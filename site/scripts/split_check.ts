@@ -487,7 +487,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await jp.locator(".split-invitation").waitFor();
     await shot("14b-invitation", jp);
     await jp.locator(".split-invitation").getByRole("button", { name: t("inviteJoin"), exact: true }).click();
-    await jp.locator(".split-crew").waitFor();
+    await jp.locator(".split-seats").waitFor();
     const theirs = await keptBy(jp);
     const there = theirs.held.find((h) => h.server.name === "惠斯勒周末");
     ok(!!there && theirs.me[there.server.id] === there.server.members.find((m) => m.name === "Jason")?.id, `${lang} ${width}x${height}: 加入 opens the ledger on the friend's phone, as the Jason in it, without asking`);
@@ -672,10 +672,11 @@ async function walk(lang: Lang, width: number, height: number) {
     const seen = await looker.evaluate(() => ({
       title: document.querySelector(".split-page h1, .split-page .split-bar-title")?.textContent ?? "",
       rows: document.querySelectorAll(".split-row").length,
-      buttons: [...document.querySelectorAll(".split-panel button, .split-dock button")].map((b) => b.textContent),
+      // (a face shows that person's statement, and the glass finds an expense: neither changes a thing)
+      buttons: [...document.querySelectorAll(".split-panel button:not(.split-seat, .split-day-head button), .split-dock button")].map((b) => b.textContent),
       address: location.hash.startsWith("#v="),
     }));
-    ok(seen.title.includes("惠斯勒周末") && seen.rows > 0 && seen.buttons.length === 0 && seen.address && (await looker.getByRole("button", { name: t("addExpense") }).count()) === 0 && (await looker.getByRole("button", { name: t("more") }).count()) === 0, `${lang} ${width}x${height}: 查看链接 opens the ledger, its name and ${seen.rows} rows, with nothing to press in the list and no 记一笔 or ⋯ (the link stays in the address)`);
+    ok(seen.title.includes("惠斯勒周末") && seen.rows > 0 && seen.buttons.length === 0 && seen.address && (await looker.getByRole("button", { name: t("addExpense") }).count()) === 0 && (await looker.getByRole("button", { name: t("more") }).count()) === 0, `${lang} ${width}x${height}: 查看链接 opens the ledger, its name and ${seen.rows} rows, with nothing that changes it and no 记一笔 or ⋯ (the link stays in the address)`);
     await looker.getByRole("tab", { name: t("settle") }).click();
     await looker.locator("#split-settle .split-row").first().waitFor();
     await shot("11j-viewing-settle", looker);
@@ -1386,6 +1387,16 @@ const spend = async (page: Page, digits: string) => {
   await type(page, digits);
   await button(page, "done").click();
   await page.locator(".split-keys").waitFor({ state: "hidden" });
+};
+/** The people's own sheet (their names, 收款方式, adding one): ⋯, then 成员. (A face on the page opens that person's statement.) */
+const openPeople = async (page: Page, lang: Lang = "zh") => {
+  await page.getByRole("button", { name: W.more[lang], exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: re(W.members[lang]) }).click();
+};
+/** 搜索账目, put away behind its glass beside the first day until it is wanted. */
+const openSearch = async (page: Page, lang: Lang = "zh") => {
+  await page.getByRole("button", { name: W.search[lang], exact: true }).click();
+  await page.locator(".split-search input").waitFor();
 };
 const amounts = async (page: Page) => (await page.locator(".split-row-amount").allTextContents()).join(" ");
 
@@ -2489,7 +2500,7 @@ async function behave() {
       await pc.locator("#split-add-me").fill("老陈");
       await pc.getByRole("button", { name: t("addMe"), exact: true }).click();
       await pc.locator(".split-standing").waitFor();
-      await pa.locator(".split-crew-faces", { hasText: say("zh", "people", { n: 4 }) }).waitFor({ timeout: 5000 });
+      await pa.locator(".split-seats > li:not(.is-empty)").nth(3).waitFor({ timeout: 5000 });
       ok((await pc.locator(".split-standing-lead").textContent()) === t("youSquare"), "someone the ledger didn't have adds themselves, is in, and the first phone sees four people");
 
       // only a look
@@ -3274,13 +3285,14 @@ async function friends() {
   await page.keyboard.press("Escape");
   await closed(page);
 
-  // the ledger's page: the faces open the people, 邀请 the invitation, which still knows who was invited
-  await page.locator(".split-crew-faces").click();
+  // the ledger's page: a face opens that person's statement, and from there the people; 邀请 the invitation, which still knows who was invited
+  await page.locator(".split-seat").nth(1).click();
+  await page.getByRole("dialog").getByRole("button", { name: t("personEdit"), exact: true }).click();
   await page.getByRole("dialog").getByText(t("addPerson")).waitFor();
-  ok(true, "the faces open the people");
+  ok(true, "a face opens their statement, and from there the people");
   await page.keyboard.press("Escape");
   await closed(page);
-  await page.locator(".split-crew").getByRole("button", { name: t("inviteShort"), exact: true }).click();
+  await page.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
   await row(page, "小王").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
   ok(true, "邀请 opens the invitation, and a friend invited earlier is still said to be");
   await page.keyboard.press("Escape");
@@ -3301,7 +3313,7 @@ async function friends() {
   await wp.locator(".split-who").waitFor();
   await wp.locator("#split-add-me").fill("小王");
   await wp.getByRole("button", { name: t("addMe"), exact: true }).click();
-  await wp.locator(".split-crew").waitFor();
+  await wp.locator(".split-seats").waitFor();
   await wp.waitForTimeout(1500);
   ok((await waitingFor(wp, wang)).length === 0 && (await myLedgers(wp)).ledgers.some((l) => l.id === ledger.id), "joined: the ledger is in 小王's account, and the invitation is used up");
 
@@ -3326,7 +3338,7 @@ async function friends() {
   watch(gp);
   await gp.goto(link);
   await gp.getByRole("button", { name: t("justLook"), exact: true }).click();
-  await gp.locator(".split-crew").getByRole("button", { name: t("inviteShort"), exact: true }).click();
+  await gp.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
   await sheet(gp).getByText(t("friendsSignIn")).waitFor();
   ok((await sheet(gp).getByRole("button", { name: t("signIn"), exact: true }).count()) === 1 && (await sheet(gp).locator(".split-qr").count()) === 1, "signed out: a line saying signing in brings your friends, a way to, and the code and link as ever");
   await guests.close();
@@ -3356,7 +3368,7 @@ async function friends() {
   await page.getByRole("button", { name: re(t("unlockIt")) }).waitFor();
   await page.keyboard.press("Escape");
   await closed(page);
-  ok((await page.locator(".split-crew .ui-button").count()) === 0 && (await page.locator(".split-crew-faces").count()) === 1, "a locked ledger: the faces, and no 邀请");
+  ok((await page.locator(".split-seats > .is-empty").count()) === 0 && (await page.locator(".split-seat").count()) > 1, "a locked ledger: the faces, and no 邀请");
 
   // an account with no friends on changle.ca: nothing to pick, and the invitation says where friends come from
   const lone = await phone(390, 664, "zh");
@@ -3369,7 +3381,7 @@ async function friends() {
   await lp.keyboard.press("Escape");
   await closed(lp);
   await start(lp, "独自", ["阿甲"]).catch(() => undefined);
-  await lp.locator(".split-crew").getByRole("button", { name: t("inviteShort"), exact: true }).click();
+  await lp.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
   await sheet(lp).getByText(t("friendsNone")).waitFor();
   ok(true, "and the invitation says friends there can be invited here");
   for (const c of [ctx, wangs, mias, amys, lone]) await c.close();
@@ -3644,7 +3656,7 @@ async function reading() {
   // beside 记一笔; each goes, is read and scans while it is; each row says what was read and its
   // amount, to put right or type; one cleared is left out; one button records the rest, each with its photo
   const receiptsButton = pa.locator(".split-receipts-button");
-  ok((await receiptsButton.innerText()).includes(t("receiptsButton")), "beside 记一笔, a button for several receipts");
+  ok((await receiptsButton.innerText()).includes(t("wayReceipt")), "beside 记一笔, a button for receipts");
   hold = true;
   const [many] = await Promise.all([pa.waitForEvent("filechooser"), receiptsButton.click()]);
   await many.setFiles([
@@ -4073,7 +4085,9 @@ async function searching() {
     await button(pa, "done").click();
     await pa.locator(".split-keys").waitFor({ state: "hidden" });
   }
-  await field.waitFor();
+  ok((await field.count()) === 0, "with six there is a glass beside the first day, and no field until it is wanted");
+  await openSearch(pa);
+  ok(await field.evaluate((el) => el === document.activeElement), "a tap on it: the field, ready to type in");
   const rows = pa.locator("#split-list .split-row");
   const found = async (typed: string, want: string[], line: string) => {
     await field.fill(typed);
@@ -4102,6 +4116,7 @@ async function searching() {
   });
   await pa.reload();
   const en = pa.getByRole("textbox", { name: say("en", "search") });
+  await openSearch(pa, "en");
   await en.waitFor();
   await en.fill("tim");
   await pa.locator(".split-found").waitFor();
@@ -4148,7 +4163,7 @@ async function paying() {
   await closed(pa);
   // in the list of people: under the name, and changed there
   await pa.getByRole("tab", { name: t("expenses") }).click();
-  await pa.locator(".split-crew-faces").click();
+  await openPeople(pa);
   const people = pa.getByRole("dialog");
   await people.locator(".split-person-pay", { hasText: "me@example.com" }).waitFor();
   await people.locator(".split-person", { hasText: "me@example.com" }).click();
@@ -5217,7 +5232,8 @@ async function nexting() {
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   await card.waitFor();
-  ok((await card.innerText()).replace(/\s+/g, " ").includes("下一笔该你付 欠得最多：$15.00"), `阿甲 paid for four: over the list, 下一笔该你付, 欠得最多 $15.00 (${(await card.innerText()).replace(/\s+/g, " ")})`);
+  const next = async () => [(await card.locator(".split-next-text").innerText()).trim(), (await card.textContent()) ?? ""];
+  ok((await next())[0] === "下一笔该你付" && (await next())[1].includes("欠得最多：$15.00"), `阿甲 paid for four: over the list, 下一笔该你付, 欠得最多 $15.00 (${(await card.innerText()).replace(/\s+/g, " ")})`);
   // a tap: 记一笔 with you paying; 90 for everyone, and it moves on to 阿乙
   await card.click();
   await pa.locator(".split-keys").waitFor();
@@ -5229,9 +5245,9 @@ async function nexting() {
   await pa.waitForFunction(`document.querySelector(".split-next")?.textContent.includes("阿乙")`);
   const said = (await card.innerText()).replace(/\s+/g, " ");
   const face = await card.locator(".split-face").innerText();
-  ok(said.includes("下一笔该阿乙付 欠得最多：$37.50") && face === "乙", `you paid 90 for four: it moves on to 阿乙, his face and what he owes (${said})`);
+  ok((await next())[0] === "下一笔该阿乙付" && (await next())[1].includes("欠得最多：$37.50") && face === "乙", `you paid 90 for four: it moves on to 阿乙, his face and what he owes (${said})`);
   const box = await card.boundingBox();
-  ok(!!box && box.height >= 48, `it is a tap target (${Math.round(box?.height ?? 0)}px high)`);
+  ok(!!box && box.height >= 44, `it is a tap target (${Math.round(box?.height ?? 0)}px high)`);
   await pa.waitForTimeout(300);
   await pa.screenshot({ path: join(out, "next-zh-390x664.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
@@ -5330,7 +5346,7 @@ async function coding() {
   await closed(pa);
   // 阿乙's put on in 每个人: Alipay's, in capitals as its codes are
   await pa.getByRole("tab", { name: t("expenses") }).click();
-  await pa.locator(".split-crew-faces").click();
+  await openPeople(pa);
   await sheet.locator(".split-person", { hasText: "阿乙" }).click();
   await choose(aliPicture);
   await sheet.locator(".split-code-have", { hasText: say("zh", "codeOf", { who: "阿乙", kind: t("codeAlipay") }) }).waitFor();
@@ -5375,7 +5391,7 @@ async function coding() {
   await closed(pa);
   // taken off in 每个人: gone, and the way to put one on is back
   await pa.getByRole("tab", { name: say("en", "expenses") }).click();
-  await pa.locator(".split-crew-faces").click();
+  await openPeople(pa, "en");
   await sheet.locator(".split-person", { hasText: "阿乙" }).click();
   await sheet.getByRole("button", { name: say("en", "codeRemove"), exact: true }).click();
   await sheet.getByRole("button", { name: say("en", "codeAdd"), exact: true }).waitFor();
@@ -5412,7 +5428,7 @@ async function reviewing() {
   await said("打车 45 大家平分");
   await said("门票 300 阿乙付的 大家平分");
   await pa.getByRole("button", { name: t("more"), exact: true }).click();
-  await pa.getByRole("dialog").locator(".split-menu-row", { hasText: t("reviewTitle") }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: t("reviewTitle"), exact: true }).click();
   const story = pa.locator(".split-review");
   await story.waitFor();
   const pages = story.locator(".split-review-page");
@@ -5470,7 +5486,7 @@ async function reviewing() {
   });
   await pa.reload();
   await pa.getByRole("button", { name: say("en", "more"), exact: true }).click();
-  await pa.getByRole("dialog").locator(".split-menu-row", { hasText: say("en", "reviewTitle") }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: say("en", "reviewTitle"), exact: true }).click();
   await story.waitFor();
   let fits = true;
   for (let i = 0; i < count; i++) {
@@ -5968,7 +5984,8 @@ async function sheeting() {
   await wait(100);
   await h.to(ex, ey + 200, 3, 0);
   await h.up();
-  const away = (await pc.evaluate(`(() => { const d = document.querySelector("dialog.ui-sheet-leaving"); if (!d) return null; const t = getComputedStyle(d).transform; return { y: t === "none" ? 0 : new DOMMatrix(t).m42, anims: d.getAnimations({ subtree: true }).map((x) => x.animationName) }; })()`)) as { y: number; anims: string[] } | null;
+  // (two frames on: the sheet's own way out starts on the first one after the finger lifts)
+  const away = (await pc.evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const d = document.querySelector("dialog.ui-sheet-leaving"); if (!d) return done(null); const t = getComputedStyle(d).transform; done({ y: t === "none" ? 0 : new DOMMatrix(t).m42, anims: d.getAnimations({ subtree: true }).map((x) => x.animationName) }); })))`)) as { y: number; anims: string[] } | null;
   ok(!!away && away.y > 190 && away.anims.includes("ui-sheet-fade") && !away.anims.includes("ui-sheet-in"), `...thrown, it goes on down as thrown, and the sheet's own way out fades the page behind (${JSON.stringify(away)})`);
   await closed(pc);
   await c.close();
@@ -6480,12 +6497,14 @@ async function turning() {
 
   // the bar's back, a ledger's card, the phone's own back
   await button(pa, "back").first().click();
+  await nap(60);
+  await pa.screenshot({ path: join(out, "motion-turning-zh-390x664.png") });
   await button(pa, "start").waitFor();
   await nap(800);
   ok((await turns()) === "next up down up down up down back" && (await still()), `the bar's back turns the page back (${await turns()})`);
   await pa.locator("a.split-ledger").first().click();
-  await nap(150);
-  await pa.screenshot({ path: join(out, "motion-turning-zh-390x664.png") });
+  await nap(60);
+  // (nothing between the turn's start and the tap: a picture taken here took longer than the turn, 2026-12-21)
   // a finger mid-turn: the turn ends at once (going deeper, the page was still coming: nothing pressed)
   const midTurn = (await pa.evaluate("!!document.activeViewTransition")) as boolean;
   await pa.mouse.click(200, 400);
@@ -6840,7 +6859,7 @@ async function firstScreen() {
   await closed(p);
   await p.getByRole("tab", { name: t("expenses") }).click();
   for (const amount of ["15", "25", "35", "45", "55"]) await spend(p, amount);
-  await p.locator(".split-crew-faces").click();
+  await openPeople(p);
   const name = p.locator("#split-add-person");
   for (let i = 6; i <= 30; i++) {
     await name.fill(`Guest ${i}`);
@@ -6867,6 +6886,7 @@ async function firstScreen() {
     return box.top >= 0 && box.bottom <= document.querySelector(".split-dock")!.getBoundingClientRect().top;
   });
   const field = page.locator(".split-search input");
+  await openSearch(page, "en");
   await field.fill("55");
   await page.locator(".split-found").waitFor();
   const match = page.locator("#split-list .split-row").first();

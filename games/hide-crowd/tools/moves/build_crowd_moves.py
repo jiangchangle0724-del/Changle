@@ -1,5 +1,5 @@
 """The crowd's extra moves for 藏在人群里 · Hide in the Crowd: a few clips from Quaternius's CC0
-Universal Animation Library 2, for the bodies in src/client/art/crowd-people*.glb (the same rig, bone
+Universal Animation Library 2, for the bodies in tools/people/source/crowd-people*.glb (the same rig, bone
 for bone: its bones sit exactly where ours do, so its clips need no retargeting).
 
 Get the pack (CC0 1.0, by Quaternius) from https://quaternius.com/packs/universalanimationlibrary2.html
@@ -8,7 +8,7 @@ Get the pack (CC0 1.0, by Quaternius) from https://quaternius.com/packs/universa
   UAL2_GLB=".../Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb" \\
   python3 tools/moves/build_crowd_moves.py
 
-It writes src/client/art/crowd-moves.glb: no body, only the clips in MOVES (renamed for what the game
+It writes tools/people/source/crowd-moves.glb: no body, only the clips in MOVES (renamed for what the game
 uses them for), each bone's turns and the hips' moves (as build_crowd_people.py keeps them), sampled at
 15 a second, the turns stored as 16-bit numbers. The game reads it with the people (people.ts).
 """
@@ -22,7 +22,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "src" / "client" / "art" / "crowd-moves.glb"
+OUT = ROOT / "tools" / "people" / "source" / "crowd-moves.glb"
 
 # what the game calls each move, and the pack's clip it comes from
 MOVES = {

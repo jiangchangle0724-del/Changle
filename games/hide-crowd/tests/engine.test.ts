@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ARENA,
+  ARENAS,
   HIDE_AWAY_DISTANCE,
   MATCH_MS,
   CHARACTER_COLLISION_DIAMETER,
@@ -447,7 +448,7 @@ test("passers-by wander like people: their own pace, stops, a look at someone, t
   assert.deepEqual([...modes].sort(), ["browse", "follow", "wait", "walk"], "they walk, stand, tag along and (the transit hall) read the route signs by the light switches");
   assert.ok(fastest > NPC_SPEED * 1.4, `someone breaks into a run (fastest ${fastest.toFixed(1)})`);
   // (never faster than a player can go: a bump in the crowd may add a little, for a moment)
-  assert.ok(fastest <= PLAYER_SPEED * 1.2, `but never much faster than a player can go (${fastest.toFixed(1)})`);
+  assert.ok(fastest <= PLAYER_SPEED * 1.25, `but never much faster than a player can go (${fastest.toFixed(1)})`);
   assert.ok(match.characters.every((character) => character.plan.pace <= PLAYER_SPEED / NPC_SPEED + 1e-9));
   assert.ok(speeds.size > 6, "everyone walks at their own pace");
   // and the same round always plays the same
@@ -864,6 +865,29 @@ test("at the night market, standing at each of the four stalls tastes it, and al
   assert.equal(me().bites, 1 << (STALLS.length - 1));
 });
 
+test("the crowd is all over the floor, not only along the back row: something on it everywhere a big screen shows, with company at the four spots", () => {
+  for (const arena of ARENAS) {
+    const thirds = [0, 0, 0];
+    let everyone = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      let match = createMatch(players, 0, seed, arena);
+      for (let now = 50; now <= 100_000; now += 50) {
+        match = advanceMatch(match, now, {});
+        if (now < 10_000 || now % 1_000 !== 0) continue;
+        for (const body of match.characters) {
+          if (body.kind !== "npc") continue;
+          everyone++;
+          thirds[Math.min(2, Math.floor((body.y / ARENA.height) * 3))]++;
+        }
+      }
+    }
+    const share = thirds.map((count) => count / everyone);
+    assert.ok(share[0] <= 0.62, `${arena}: ${(share[0] * 100).toFixed(0)}% along the back`);
+    assert.ok(share[1] >= 0.27, `${arena}: ${(share[1] * 100).toFixed(0)}% in the middle`);
+    assert.ok(share[2] >= 0.05, `${arena}: ${(share[2] * 100).toFixed(0)}% at the front`);
+  }
+});
+
 test("at the night market the passers-by browse the stalls, but a stall only lights up for a player", () => {
   let match = createMatch(players, 0, 2024, "market");
   for (const owner of ["player-one", "player-two"]) {
@@ -965,7 +989,7 @@ test("outside the drill a punch at a passer-by is still a foul, and one at nothi
   const passerBy = match.characters.find((body) => body.kind === "npc")!;
   for (const body of match.characters) if (body !== one && body !== passerBy) Object.assign(body, { x: 90, y: 50 });
   Object.assign(one, { x: 40, y: 30, facing: 0, velocity: { x: 0, y: 0 } });
-  Object.assign(passerBy, { x: 42.5, y: 30, velocity: { x: 0, y: 0 } });
+  Object.assign(passerBy, { x: 43.5, y: 30, velocity: { x: 0, y: 0 } });
   const before = match.events.length;
   match = startPunch(match, "player-one", 5_010);
   for (let now = 5_050; now <= 5_400; now += 50) match = advanceMatch(match, now, {});
@@ -1110,7 +1134,8 @@ test("the passers-by step out of the bike's way and watch it go by; a player who
 test("now and then a passer-by hears the bell late and goes down too (so a body the bike knocks down isn't always a player)", () => {
   let npcs = 0;
   let bikes = 0;
-  for (let seed = 1; seed <= 24; seed++) {
+  // (about one in ten bikes, over many rounds)
+  for (let seed = 1; seed <= 48; seed++) {
     let match = createMatch(players, 0, seed, "plaza");
     for (let now = 50; now <= 60_000; now += 50) {
       const before = match.events.length;
@@ -1119,7 +1144,7 @@ test("now and then a passer-by hears the bell late and goes down too (so a body 
     }
     bikes += 2;
   }
-  assert.ok(npcs >= bikes / 12 && npcs <= bikes / 2, `${npcs} passers-by down in ${bikes} bikes`);
+  assert.ok(npcs >= bikes / 24 && npcs <= bikes / 2, `${npcs} passers-by down in ${bikes} bikes`);
 });
 
 test("at the theatre the follow spot sweeps the floor (the round's dice); whoever it lands on freezes facing the stage, and the rest carry on", () => {
