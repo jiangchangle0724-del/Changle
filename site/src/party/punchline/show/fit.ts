@@ -7,39 +7,50 @@ import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
  */
 
 /**
+ * The size type is tried at. A line of type grows with its size, so whether words fit `w` at 60px is the
+ * same question as whether they fit `w * TRY / 60` at this one: only the box changes from try to try, and
+ * the phone doesn't have to draw up the letters again for each (Chinese ones cost it the most).
+ */
+export const TRY = 50;
+
+/**
  * Set `el`'s text at the largest size that fits `w` by `h` (between `min` and `max`), and give back the
  * block it makes. It stays on one line while that keeps at least `keep` of the size two would have.
  */
 export function fit(el: HTMLElement, w: number, h: number, min: number, max: number, keep = 0.62) {
   const s = el.style;
   s.overflowWrap = "normal";
+  // (evening the lines out changes how wide they are, never how many: that is left for the end)
+  s.setProperty("text-wrap", "wrap");
   // one line, as large as the width allows
   s.width = "max-content";
   s.whiteSpace = "nowrap";
-  s.fontSize = "100px";
-  const lineH = el.offsetHeight / 100;
-  const one = Math.min(max, (w / Math.max(1, el.offsetWidth)) * 100, h / lineH);
+  s.fontSize = `${TRY}px`;
+  const lineH = el.offsetHeight / TRY;
+  const one = Math.min(max, (w / Math.max(1, el.offsetWidth)) * TRY, h / lineH);
   // or as many as it takes
-  s.width = `${w}px`;
   s.whiteSpace = "";
   let lo = min;
   let hi = Math.max(min, max);
   for (let i = 0; i < 9 && hi - lo > 0.5; i++) {
     const mid = (lo + hi) / 2;
-    s.fontSize = `${mid}px`;
+    const k = mid / TRY;
+    s.width = `${w / k}px`;
     // (its own height, not what is in it: the words may be on the move)
-    if (el.offsetHeight <= h + 1 && el.scrollWidth <= w + 1) lo = mid;
+    if (el.offsetHeight * k <= h + 1 && el.scrollWidth * k <= w + 1) lo = mid;
     else hi = mid;
   }
   const oneLine = one >= lo * keep && one >= min;
   const size = Math.floor((oneLine ? one : lo) * 2) / 2;
   s.fontSize = `${size}px`;
+  s.width = `${w}px`;
   // (a word longer than the whole width is cut rather than lost)
   s.overflowWrap = "anywhere";
   if (oneLine) {
     s.whiteSpace = "nowrap";
     s.width = "max-content";
   }
+  s.removeProperty("text-wrap");
   // the ink's own width: what is left of the box is room to grow into
   const range = document.createRange();
   range.selectNodeContents(el);

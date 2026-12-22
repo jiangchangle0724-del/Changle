@@ -181,7 +181,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     el.style.setProperty("--lean", `${lean}px`);
     el.style.setProperty("--floor", `${h - (tv ? h : box.bottom)}px`);
     place(split.current!.v);
-  }, [box, tv, wide, m.k, m.prompt.zh, m.answers[0].text, m.answers[1].text, lang, place, v.phase, m.canVote, m.sweep, tally?.counts[0], tally?.counts[1]]);
+  }, [box, tv, wide, m.k, m.prompt.zh, m.answers[0].text, m.answers[1].text, lang, place, v.phase, m.canVote, m.sweep, !!tally?.counts[0], !!tally?.counts[1]]);
 
   usePhaseTimeline(
     (tl, q) => {

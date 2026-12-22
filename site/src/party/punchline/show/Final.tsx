@@ -8,7 +8,7 @@ import type { PunchMatch } from "../../../shared/protocol";
 import { FINAL_BEATS, finalSortAt, presentBeats, readMs } from "../../../shared/punchline";
 import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
 import { Call, PopIn } from "./Duel";
-import { fit, roomy, type Box } from "./fit";
+import { fit, roomy, TRY, type Box } from "./fit";
 import { lower, raise } from "./hands";
 import { Bubble, Glove, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
 import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
@@ -147,32 +147,33 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const left = tally && !shown ? 42 : pad;
     const roomW = w - left - pad - (tv ? 0 : votes);
     const gap = tv ? 22 : 11;
-    const measure = (size: number, lines = 0) => {
-      let sum = 0;
-      for (const t of texts) {
-        t.style.whiteSpace = "";
-        t.style.overflowWrap = "";
-        t.style.width = "max-content";
-        t.style.maxWidth = `${roomW}px`;
-        t.style.fontSize = `${size}px`;
-        t.style.webkitLineClamp = lines ? String(lines) : "";
-        t.style.display = lines ? "-webkit-box" : "";
-        sum += t.offsetHeight + gap;
-      }
-      return sum;
+    /** How tall they all are together at `size`, tried at one size in a box to match (fit.ts). */
+    const tall = (size: number) => {
+      const k = size / TRY;
+      // (all written, then all read: one layout a try, not one an answer)
+      for (const t of texts) t.style.maxWidth = `${roomW / k}px`;
+      return texts.reduce((sum, t) => sum + t.offsetHeight * k + gap, 0);
     };
     // the same size of type for everybody: as large as lets them all in
     const min = tv ? 26 : 14;
+    texts.forEach((t) => {
+      Object.assign(t.style, { width: "max-content", whiteSpace: "", overflowWrap: "", display: "", webkitLineClamp: "", fontSize: `${TRY}px` });
+      t.style.setProperty("text-wrap", "wrap");
+    });
     let lo = min;
     let hi = tv ? 92 : desk ? 72 : 44;
     for (let i = 0; i < 9 && hi - lo > 0.5; i++) {
       const mid = (lo + hi) / 2;
-      if (measure(mid) <= area) lo = mid;
+      if (tall(mid) <= area) lo = mid;
       else hi = mid;
     }
     const size = Math.floor(lo * 2) / 2;
     // (eight long ones on a small phone: each is cut to its share; the host has read them out whole)
-    if (measure(size) > area) measure(size, Math.max(1, Math.floor((area / n - gap) / (size * 1.24))));
+    const lines = tall(size) > area ? Math.max(1, Math.floor((area / n - gap) / (size * 1.24))) : 0;
+    texts.forEach((t) => {
+      Object.assign(t.style, { maxWidth: `${roomW}px`, fontSize: `${size}px`, ...(lines ? { display: "-webkit-box", webkitLineClamp: String(lines) } : {}) });
+      t.style.removeProperty("text-wrap");
+    });
     const set = texts.map((t) => ({ w: Math.max(1, t.offsetWidth), h: Math.max(1, t.offsetHeight) }));
     const used = set.reduce((a, b) => a + b.h + gap, 0);
     const level = set.map((b) => b.h + gap + Math.max(0, area - used) / n);
@@ -182,11 +183,11 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       return { w: b.w * GROW, h: b.h * GROW, lines: linesOf(b.h, size), css: { maxWidth: "none", width: `${Math.ceil((b.w + 1) * GROW)}px`, fontSize: `${size * GROW}px`, whiteSpace: "", overflowWrap: "", display, webkitLineClamp } };
     });
     // the three best, set for the stripes they end up in
-    const tall = shown ? lineup(area) : [];
+    const heights = shown ? lineup(area) : [];
     const placed = texts.map((t, i): Block | null => {
       if (!shown || rank.indexOf(i) >= named) return null;
       Object.assign(t.style, { maxWidth: "none", display: "", webkitLineClamp: "" });
-      const b = fit(t, w - left - pad - votes - (besideWords(i) ? beside : 0), Math.max(12, tall[i] - underWords(i, byH) - pad * 0.3 - (tv ? 12 : 6)), tv ? 22 : 11, tv ? 132 : desk ? 100 : 64, 0.7);
+      const b = fit(t, w - left - pad - votes - (besideWords(i) ? beside : 0), Math.max(12, heights[i] - underWords(i, byH) - pad * 0.3 - (tv ? 12 : 6)), tv ? 22 : 11, tv ? 132 : desk ? 100 : 64, 0.7);
       const { width, fontSize, whiteSpace, overflowWrap } = t.style;
       return { w: b.w, h: b.h, lines: linesOf(b.h, b.size), css: { maxWidth: "none", width, fontSize, whiteSpace, overflowWrap, display: "", webkitLineClamp: "" } };
     });
