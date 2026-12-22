@@ -258,7 +258,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
         </button>
         {/* (it just stood down: why) */}
         {fc.down && (
-          <p className="hint fz-center" role="status">
+          <p className="hint fz-center fz-cam-down" role="status">
             {camTrouble(fc.status, zh)}
           </p>
         )}

@@ -495,7 +495,11 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         </div>
         <div className="fz-foot">
           {phase === "setup" && (camOn ? <MirrorHint here={fc.here} /> : <HowTo step={demo.step} />)}
-          {phase === "setup" && camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
+          {phase === "setup" && camNote && !camOn && (
+            <p className="hint fz-center fz-cam-down" role="status">
+              {camNote}
+            </p>
+          )}
           {phase === "ready" && <p className="fz-line">{zh ? `接着第 ${Math.max(1, round)} 轮，准备好就放音乐` : `Back to round ${Math.max(1, round)}. Start the music when you're ready`}</p>}
           {phase === "dance" && (
             <>

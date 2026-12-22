@@ -977,7 +977,7 @@ FAKE_CAMERA = """() => {
   const c = document.createElement('canvas'); c.width = 640; c.height = 480;
   const g = c.getContext('2d'); let n = 0;
   setInterval(() => { n++; g.fillStyle = `hsl(${n % 360} 40% 30%)`; g.fillRect(0, 0, 640, 480); g.fillStyle = '#fff'; g.fillRect(n * 7 % 600, 200, 40, 40); }, 33);
-  navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
+  MediaDevices.prototype.getUserMedia = async () => c.captureStream(30);
 }"""
 
 # a camera with three made-up people in front of it (scripts/fixtures/freeze: MakeHuman's figures in a drawn room, CC0),
@@ -989,7 +989,7 @@ FAKE_FRIENDS = """async ([still, moved]) => {
   const g = c.getContext('2d'); let n = 0; window.__moves = 0;
   const paint = () => { n++; g.drawImage(pics[window.__moves], -10 + 3 * Math.sin(n / 9), -13 + 2 * Math.cos(n / 13), 380, 506.5); };
   paint(); setInterval(paint, 66);
-  navigator.mediaDevices.getUserMedia = async (want) => { window.__asked = want; return c.captureStream(15); };
+  MediaDevices.prototype.getUserMedia = async (want) => { window.__asked = want; return c.captureStream(15); };
 }"""
 # the browser here draws in software: the model gets its graphics, the club and the wood keep to their plain versions
 # (freeze_mirror_check.py looks at those)
@@ -1119,8 +1119,8 @@ DEAD_PICTURE = """(n) => {
   const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject');
   const none = document.createElement('canvas'); none.getContext('2d');
   window.__taken = 0; window.__askedTimes = 0;
-  const ask = navigator.mediaDevices.getUserMedia;
-  navigator.mediaDevices.getUserMedia = (w) => { window.__askedTimes++; return ask(w); };
+  const ask = MediaDevices.prototype.getUserMedia;
+  MediaDevices.prototype.getUserMedia = (w) => { window.__askedTimes++; return ask(w); };
   Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { configurable: true, get() { return real.get.call(this); }, set(s) { real.set.call(this, s && ++window.__taken <= n ? none.captureStream(0) : s); } });
 }"""
 
@@ -1141,6 +1141,24 @@ def t_freeze_camera_stuck(browser):
         pg.locator(".fz-mirror").click()
         ok(until(lambda: pg.locator(".fz-club").count() == 1, 4000), "off again")
         pg.context.close()
+
+
+def t_freeze_camera_wechat(browser):
+    """In WeChat's own browser, with no camera to be had: the button is there, and says where to open the game instead."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 760}, device_scale_factor=2, has_touch=True, is_mobile=True, user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.60(0x18003c2f) NetType/WIFI Language/zh_CN")
+    pg = ctx.new_page()
+    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:3]}
+    pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s); Object.defineProperty(Navigator.prototype, 'mediaDevices', { get: () => undefined });" % json.dumps(json.dumps(settings)))
+    pg._name = "wechat"
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.locator(".fz-mirror").click()
+    ok(until(lambda: "在 Safari 中打开" in pg.locator(".fz-foot").inner_text(), 3000), "no camera in WeChat: it says where there is one")
+    ok(pg.locator(".fz-club").count() == 1, "and the club stays")
+    shot(pg, "fz-cam-wechat")
+    pg.get_by_role("button", name="放音乐").click()
+    ok(until(lambda: fz_phase(pg) == "dance", 3000), "the game goes on without")
+    ctx.close()
 
 
 def t_freeze_online_camera(browser):
@@ -2616,7 +2634,7 @@ TESTS = {
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_online_camera],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],

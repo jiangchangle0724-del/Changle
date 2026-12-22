@@ -24,6 +24,9 @@ const ENGINE_BYTES = 11_153_617;
 /** nothing more of it for this long: the connection is gone */
 const STALL_MS = 15_000;
 
+/** in WeChat's own browser: a camera there is up to WeChat */
+export const WECHAT = typeof navigator !== "undefined" && /MicroMessenger/i.test(navigator.userAgent);
+
 /** "loading": the camera, and what sees people in its picture, are on their way; "lost": the second never came (the network) */
 export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "lost" | "on";
 
@@ -203,8 +206,9 @@ export class FreezeCamera {
     this.view.append(this.video, this.ink, this.shot);
   }
 
+  /** (WeChat's own browser may not have one: the button stays, and says where it works) */
   static supported(): boolean {
-    return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+    return typeof navigator !== "undefined" && (!!navigator.mediaDevices?.getUserMedia || WECHAT);
   }
 
   /** told when the status, or what the camera has seen, changes */
@@ -221,6 +225,11 @@ export class FreezeCamera {
   /** Best inside a tap (the browser asks for the camera then). True when the camera is on. */
   async start(facing = this.facing): Promise<boolean> {
     this.facing = facing;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.status = "noCamera";
+      this.tell();
+      return false;
+    }
     this.status = "loading";
     this.aimUntil = Infinity;
     // (on its way already while the browser asks for the camera)
