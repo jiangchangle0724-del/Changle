@@ -69,6 +69,28 @@ const askedFor = {
 /** what is being built first, then the most wanted; between equals a person's before one of ours, then the newest */
 const rank = (a: Wish, b: Wish) => Number(b.status === "planned") - Number(a.status === "planned") || b.votes - a.votes || Number(!!a.house) - Number(!!b.house) || b.at - a.at;
 
+/** The jar is at the top of the page: up there, so what happens in it is seen. */
+const toJar = () => {
+  if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" });
+};
+/**
+ * The same as a sheet closes, at once, while it still covers the page. Closing a sheet is a step back in
+ * the history (router.ts, useBackCloses), and the browser then puts the page back where it was: so again.
+ */
+const toJarUnder = () => {
+  const up = () => window.scrollTo(0, 0);
+  const again = () => {
+    up();
+    requestAnimationFrame(() => {
+      up();
+      requestAnimationFrame(up);
+    });
+  };
+  up();
+  window.addEventListener("popstate", again, { once: true });
+  window.setTimeout(() => window.removeEventListener("popstate", again), 600);
+};
+
 const starOf = (w: Wish): JarStar => ({ id: w.id, paper: paper(w), big: 1 + Math.min(0.3, w.votes * 0.04), lit: Math.min(1, w.votes / 9), little: Math.min(5, Math.max(0, w.votes - 1)) });
 
 function Wishes({ first }: { first?: number }) {
@@ -170,6 +192,7 @@ function Wishes({ first }: { first?: number }) {
     const w = now.current.find((x) => x.id === got);
     last.current = got;
     setAfter(null);
+    toJar();
     wishSfx.up(w ? paper(w) : 0);
     haptic(12);
   };
@@ -251,7 +274,7 @@ function Wishes({ first }: { first?: number }) {
   };
   const sent = async (r: { wish: Wish; same?: boolean }, from: { x: number; y: number }) => {
     setWriting(false);
-    window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" });
+    toJarUnder();
     landing.current = { id: r.wish.id, same: r.same };
     const to = jar.current?.mouth();
     if (to) await flyStar(paper(r.wish), from, to);

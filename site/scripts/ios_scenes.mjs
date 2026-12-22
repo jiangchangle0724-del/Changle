@@ -9,7 +9,7 @@
  *                                         picture, and "film" when the whole of it is to be filmed
  *
  * Steps: ["wait", ms], ["click", selector, which] (and "look" after it: only wait until it's there), ["hold", selector, ms]
- * (0: and not let go), ["type", selector, words]. `drive`: a script of the game's own instead (ios_look/), for one that
+ * (0: and not let go), ["type", selector, words], ["scroll", px]. `drive`: a script of the game's own instead (ios_look/), for one that
  * takes more than that. `wishes`: the wish jar's server is played in the page (ios_look/wishes.js).
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -65,8 +65,8 @@ const scenes = [
     name: "wish-film",
     path: "/wish",
     wishes: true,
-    steps: [["wait", 4200], ["click", ".jar-glass"], ["wait", 2400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"]],
-    seconds: 25,
+    steps: [["wait", 4200], ["click", ".jar-glass"], ["wait", 2400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"]],
+    seconds: 26,
     film: true,
   },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
@@ -93,6 +93,10 @@ const driver = async () => {
   for (const [what, a, b, look] of steps) {
     if (what === "wait") {
       await sleep(a);
+      continue;
+    }
+    if (what === "scroll") {
+      window.scrollTo(0, a);
       continue;
     }
     const el = await find(a, what === "click" ? b : 0);
