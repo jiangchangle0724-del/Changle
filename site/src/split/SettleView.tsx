@@ -22,14 +22,14 @@ import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { CATEGORY_GEL } from "./categories";
 import { expensesOf, type Ledger, type Settlement } from "./core";
-import { FromTo, mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
+import { mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
 import { money, percent } from "./format";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
 import { CATEGORY_WORD, paysLine, summaryLines } from "./lines";
 import { tonesOf } from "./people";
 import { paidId } from "./ops";
-import { copyText, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp } from "./parts";
+import { copyText, FromTo, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp } from "./parts";
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { PayFor, People } from "./People";
 import { makeViewLink } from "./ViewLink";
@@ -344,7 +344,7 @@ export function SettleView({
       >
         {line && (
           <div className="split-step" onFocus={(e) => e.target instanceof HTMLInputElement && keepInSight(e.target)}>
-            <FromTo ledger={ledger} line={line} />
+            <FromTo ledger={ledger} from={line.from} to={line.to} />
             <p className={`split-figure ${sizeClass(money(line.amount, ledger.currency, lang))}${way(line)}`}>{money(line.amount, ledger.currency, lang)}</p>
             {!reminding && (
               <>

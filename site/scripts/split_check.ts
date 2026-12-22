@@ -3348,6 +3348,9 @@ async function friends() {
   await card.waitFor();
   ok((await card.textContent())?.includes(t("invitedBy").replace("{who}", "Check")), "the invitation says who sent it");
   ok((await wp.locator(".ui-empty").count()) === 0, "and with it on the page, the page isn't empty");
+  await wp.waitForFunction(() => (document.querySelector(".split-invitation img") as HTMLImageElement | null)?.naturalWidth);
+  const mains = await wp.locator(".ui-button-primary:visible").allTextContents();
+  ok((await card.locator(".split-invitation-by .avatar").count()) === 1 && mains.length === 1 && mains[0].trim() === t("inviteJoin"), `it stands on the ledger's world, with the friend's face, and 加入 is the page's one main button (${mains.join(", ")})`);
   await card.getByRole("button", { name: t("inviteJoin"), exact: true }).click();
   await wp.locator(".split-who").waitFor();
   await wp.locator("#split-add-me").fill("小王");
@@ -5677,6 +5680,8 @@ async function reminding() {
   const sheet = pa.getByRole("dialog");
   const remind = sheet.locator(".split-remind");
   await remind.waitFor();
+  const pair = await sheet.locator(".split-from-to > .split-face").allTextContents();
+  ok(pair.length === 2 && pair[0] === "甲" && (await sheet.locator(".split-from-to .is-tip").count()) === 1, `the transfer opens on two faces, from the one who pays to the one who is paid (${pair.join(" → ")})`);
   // your 收款方式 first, so the reminder says it
   await sheet.getByPlaceholder(t("payHint")).fill("steve@gmail.com");
   await sheet.getByRole("button", { name: t("paySave"), exact: true }).click();
@@ -7329,7 +7334,7 @@ async function pushing() {
   await c.close();
 }
 
-if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
+if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [360, 800], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
 if (what === "all" || what === "fits") await fits();
 if (what === "all" || what === "behave") await behave();
 // (the photos alone, as behave has them: quicker when they are being worked on)
