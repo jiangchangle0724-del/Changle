@@ -2,7 +2,7 @@ import { Feather, Plus, Send, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "../../account/AccountContext";
 import { Sheet } from "../../components/Sheet";
-import { KINDS, type DramaKind, type DramaLevel } from "../../data/drama";
+import { KINDS, type DramaKind, type DramaLevel } from "../../data/dramaKit";
 import type { T } from "../../i18n";
 import { api, ApiError } from "../../lib/api";
 import { cleanScene, SCENE_LIMITS as L } from "../../shared/dramaScene";

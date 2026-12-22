@@ -1,0 +1,106 @@
+/* 额头便利贴 on one phone (Postit.tsx): the line over the shelf, and the phone changing hands. */
+.pi-pitch {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.pi-hand {
+  gap: var(--space-1);
+}
+.pi-hand-who {
+  width: min(68vw, 280px, 36dvh);
+  margin-bottom: calc(-1 * var(--space-2));
+  animation: pi-hand-in var(--dur-emphasis) var(--ease-pop);
+}
+/* the note is put on a moment after they turn up */
+.pi-hand-who .pi-who-note {
+  animation: pi-stick var(--dur-emphasis) var(--ease-out) 180ms backwards;
+}
+@keyframes pi-hand-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+    scale: 0.92;
+  }
+}
+@keyframes pi-stick {
+  from {
+    opacity: 0;
+    translate: 0 -26%;
+    rotate: -10deg;
+  }
+}
+.pi-how {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
+}
+.pi-how > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.pi-how > .is-ok {
+  background: color-mix(in oklab, var(--color-success) 20%, var(--color-surface));
+  color: var(--color-success);
+}
+.pi-hand > .hint {
+  max-width: 26em;
+  text-wrap: balance;
+}
+/* a short phone: the pads say what this is by themselves */
+@media (max-height: 640px) {
+  .pi-pitch,
+  .pi-hand > .hint {
+    display: none;
+  }
+  .pi-hand-who {
+    width: min(68vw, 30dvh);
+  }
+}
+/* a phone on its side: whoever is up on the left (styles/landscape.css, .side-picture), the words beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-hand-who.side-picture {
+    display: grid;
+    place-content: center;
+    aspect-ratio: auto;
+  }
+  .pi-hand-who.side-picture > img,
+  .pi-hand-who.side-picture > .pi-who-note {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(100%, 100dvh - 84px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+
+/* the round's picture: offered once the piles are counted */
+.pi-share {
+  align-self: center;
+  opacity: 0;
+  translate: 0 8px;
+}
+.pi-share.is-in {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    translate var(--dur-enter) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-hand-who,
+  .pi-hand-who .pi-who-note {
+    animation: none;
+  }
+}

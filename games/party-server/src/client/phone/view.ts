@@ -4,6 +4,7 @@
 // `live`.
 import type { HostAction, How, Results, Team } from "../../shared/protocol";
 import type { Mode } from "../../shared/show";
+import type { VideoIs } from "../tv/solo";
 
 export interface Mate {
   id: string;
@@ -45,7 +46,7 @@ export interface PhoneView {
   card: { src: string; canSend: boolean } | null;
   endArmed: boolean;
   /** the dance under way */
-  run: { title: string; artist: string; id: string; lesson: boolean; paused: boolean; held: boolean; running: boolean; song: boolean } | null;
+  run: { title: string; artist: string; id: string; lesson: boolean; teach: boolean; paused: boolean; held: boolean; running: boolean; song: boolean } | null;
   results: Results | null;
   /** songs to offer after this one */
   after: string[];
@@ -53,6 +54,19 @@ export interface PhoneView {
   calTaps: number;
   back: string | null;
   measure: boolean;
+  /** one phone by itself (solo.tsx) */
+  solo: Solo | null;
+}
+
+export interface Solo {
+  /** the song the coach is showing on the stage behind this page */
+  demo: string | null;
+  /** getting ready for the song picked, or null */
+  ready: { id: string; mode: Mode; step: "ask" | "tap" | "look" | "wait"; video: VideoIs; seen: boolean; up: number } | null;
+  /** at the results: how far along (0 to 1) the raised hands are, or null when the camera isn't watching for them */
+  up: number | null;
+  /** the camera is to score the dances */
+  scoring: boolean;
 }
 
 export interface Do {
@@ -75,6 +89,10 @@ export interface Do {
   again(): void;
   share(): Promise<void>;
   send(): Promise<void>;
+  /** one phone by itself: start the song picked now; without the camera; or pick another */
+  go(): void;
+  noCamera(): void;
+  unready(): void;
 }
 
 /** The parts join.ts moves every frame. */

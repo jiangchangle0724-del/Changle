@@ -9,7 +9,7 @@ import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { GameExitSheet } from "../../online/TableSheet";
 import { Waiting } from "../../online/games/common";
-import { BRIEF_MS } from "../../shared/engine/games/drama";
+import { BRIEF_MS } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useWakeLock } from "../sensors";
 import { useDramaMusic, useHeld } from "./score";
