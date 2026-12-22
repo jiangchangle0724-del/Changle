@@ -1,0 +1,119 @@
+/* 上菜 (Serve.tsx): over everything for a second and a bit when a game starts, on the phones and the TV. */
+.serve {
+  /* its own clock (Serve.tsx): the cloth is up, then the name, then the heads one after another */
+  --cloth: 340ms;
+  --name: 230ms;
+  --each: 26ms;
+  --unit: min(100vw, 480px);
+  --mid: 44%;
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  overflow: hidden;
+}
+.tv-canvas .serve {
+  --unit: 640px;
+  --mid: 35%;
+  position: absolute;
+}
+/* the lobby as it was, until the cloth has covered it */
+.serve-before {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+}
+.serve-before:not(:empty) {
+  background: var(--color-bg);
+}
+.serve-before *,
+.serve-before *::before,
+.serve-before *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.serve-lid {
+  position: absolute;
+  inset: 0;
+  color: var(--color-on-accent);
+}
+.serve-cloth {
+  position: absolute;
+  inset: -12% -20%;
+  border-radius: 50% / 12%;
+  background: var(--gel);
+}
+.serve-dish {
+  position: absolute;
+  left: 50%;
+  top: var(--mid);
+  width: calc(var(--unit) * 0.86);
+  height: calc(var(--unit) * 0.86);
+  margin: calc(var(--unit) * -0.55) 0 0 calc(var(--unit) * -0.43);
+}
+.serve-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--mid) + var(--unit) * 0.27);
+  padding: 0 var(--space-4);
+  font: 900 calc(var(--unit) * 0.125) / 1.12 var(--font-display);
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+.serve-crowd {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--unit) * -0.085);
+  display: flex;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+/* (the row is never wider than the screen, however many they are) */
+.serve-crowd > span {
+  --size: calc(var(--unit) * 0.44);
+  flex: none;
+  width: min(calc(var(--size) * 0.62), calc(var(--unit) * 1.04 / var(--n)));
+  height: var(--size);
+}
+.serve-crowd .guest {
+  width: var(--size);
+  margin-left: calc((min(var(--size) * 0.62, var(--unit) * 1.04 / var(--n)) - var(--size)) / 2);
+}
+.tv-canvas .serve-crowd > span {
+  --size: 310px;
+  width: min(calc(var(--size) * 0.62), calc(1560px / var(--n)));
+}
+.tv-canvas .serve-crowd .guest {
+  margin-left: calc((min(var(--size) * 0.62, 1560px / var(--n)) - var(--size)) / 2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .serve-cloth {
+    animation: serve-cloth var(--cloth) cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+  .serve-name {
+    animation: serve-name var(--dur-emphasis) var(--ease-pop) var(--name) backwards;
+  }
+  .serve-crowd > span {
+    animation: serve-head calc(1.2 * var(--dur-emphasis)) var(--ease-pop) calc(var(--name) + var(--i) * var(--each)) backwards;
+  }
+}
+@keyframes serve-cloth {
+  from {
+    transform: translateY(104%);
+  }
+}
+@keyframes serve-name {
+  from {
+    opacity: 0;
+    transform: translateY(60%) scale(0.6);
+  }
+}
+@keyframes serve-head {
+  from {
+    transform: translateY(105%);
+  }
+}

@@ -15,7 +15,9 @@ type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; d
 const HIDE: Record<string, string[]> = { superlatives: ['.award-title'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
-const screens: Screen[] = [
+/** an online table's. `seat`: the name this phone sits down with */
+type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' };
+const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
     { name: `home-desktop-${lang}`, path: '/', ready: '.board', lang, desktop: true },
@@ -37,7 +39,22 @@ const screens: Screen[] = [
     'post-it', 'limbo', 'never-have-i-ever', 'seven-eight-nine', 'freeze-dance',
     'wheel-of-fate', 'undercover', 'name-that-tune', 'punchline', 'draw-and-guess', 'euchre',
   ].map(slug => ({ name: `game-${slug}`, path: `/g/${slug}/play`, ready: READY[slug] ?? '.game-body', hide: HIDE[slug] })),
-  { name: 'tv', path: '/tv', ready: '.tv-lobby' },
+  // (a table with a number: a new one's is drawn at random, after however many draws the page has made by then)
+  { name: 'tv', path: '/tv/2874', ready: '.tv-code' },
+  { name: 'tv-desktop', path: '/tv/2874', ready: '.tv-code', desktop: true },
+  // an online table's lobby on a phone (the tables are fixtures.ts's)
+  { name: 'table-host', path: '/t/HHHH', ready: '.lobby .rt-seat', seat: '小明' },
+  { name: 'table-host-desktop', path: '/t/HHHH', ready: '.lobby .rt-seat', seat: '小明', lang: 'en', desktop: true },
+  { name: 'table-guest', path: '/t/GGGG', ready: '.lobby .rt-seat', seat: '小雨', lang: 'en' },
+  { name: 'table-alone', path: '/t/SSSS', ready: '.call-card', seat: '小明' },
+  { name: 'table-full', path: '/t/FFFF', ready: '.lobby .rt-seat', seat: 'Ken' },
+  { name: 'table-door', path: '/t/DDDD', ready: '.join-card' },
+  { name: 'table-door-sideways', path: '/t/DDDD', ready: '.join-card', sideways: true },
+  { name: 'table-nobody', path: '/t/NNNN', ready: '.sit-code' },
+  { name: 'table-people', path: '/t/HHHH', ready: '.sheet', seat: '小明', action: 'table' },
+  { name: 'table-dress', path: '/t/HHHH', ready: '.dress', seat: '小明', action: 'dress' },
+  { name: 'table-cast', path: '/t/HHHH', ready: '.cast', seat: '小明', action: 'cast' },
+  { name: 'table-night', path: '/t/HHHH', ready: '.night', seat: '小明', action: 'night' },
   ...['Button', 'Tile', 'Sheet', 'Tabs', 'Pill', 'RosterChip', 'OTPInput', 'EmptyState', 'GameHeader', 'PenaltyCard']
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
 ];
@@ -49,17 +66,25 @@ for (const screen of screens) {
     if (screen.desktop) {
       await page.setViewportSize({ width: 1280, height: 800 });
     }
-    await context.addInitScript(({ lang, roster }) => {
+    if (screen.sideways) await page.setViewportSize({ width: 844, height: 390 });
+    await context.addInitScript(({ lang, roster, seat }) => {
+      if (seat) localStorage.setItem('lazysusan.name', seat);
+      // (already dressed: no 点我换装 over their own head)
+      localStorage.setItem('changle.dressed', '1');
       localStorage.setItem('lazysusan.settings.v1', JSON.stringify({
         lang, players: roster, sound: false, music: false, customPenalty: '',
       }));
-    }, { lang: screen.lang ?? 'zh', roster: screen.empty ? [] : players });
+    }, { lang: screen.lang ?? 'zh', roster: screen.empty ? [] : players, seat: screen.seat });
     await page.goto(screen.path, { waitUntil: 'networkidle' });
     if (screen.action === 'players') await page.locator('.seats-names').click();
     if (screen.action === 'code') {
       await page.locator('#si-email').fill('reader@example.test');
       await page.locator('.signin button[type=submit]').click();
     }
+    if (screen.action === 'table') await page.locator('.table-btn').click();
+    if (screen.action === 'dress') await page.locator('.rt-tag.is-me').click();
+    if (screen.action === 'cast') await page.locator('.cast-btn').click();
+    if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();
     if (screen.action === 'price-convert') await page.locator('.shop-modes button').nth(1).tap();
     if (screen.action === 'price-typing' || screen.action === 'price-answer') {
