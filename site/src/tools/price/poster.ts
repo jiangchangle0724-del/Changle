@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { CURRENCY_BY_CODE, isCode } from "../money";
 import type { Picture } from "../PackCompare";
 import { basisOf, decimalsOf, level, roundMoney, sharedUnit, tagUnit } from "./compare";
-import { GELS, gelOf } from "./book";
+import { GELS, gelOf, shopCalled } from "./book";
 import { css, Jars, mix, pill, tokenColor, type Face, type JarSpec, type RGB } from "./jars";
 import { aboutPoster, amountParts, dayText, headline, money, perWord, roundSum, say, sizeText, unitName } from "./words";
 
@@ -139,7 +139,7 @@ export async function paintPoster({ lang, packs, look, basis, about }: Picture, 
     const main = win ? css(paper) : css(ink);
     const pad = n > 3 ? 7 : 12;
     if (about) {
-      const [at, where] = p.memo ? [dayText(lang, p.memo), p.where] : [say(lang, "today"), about.shop];
+      const [at, where] = p.memo ? [dayText(lang, p.memo), p.where && shopCalled(p.where, lang)] : [say(lang, "today"), about.shop];
       text(where ? `${at} ${where}` : at, left + pad, top + 17, 10.5, win ? css(mix(amber, paper, 0.38)) : soft, { most: wide - pad * 2 });
       top += day;
     }

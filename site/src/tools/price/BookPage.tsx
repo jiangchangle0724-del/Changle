@@ -122,7 +122,7 @@ export function BookPage({ lang, cur, rates, faces, scan, Share, book, onWithin,
           <p>
             {gone ? (
               <>
-                {say(lang, "tookOut", { name: gone.name })}
+                {say(lang, "tookOut", { name: called(gone.name, lang) })}
                 <button
                   type="button"
                   className="shop-undo"

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type
 import { afterTap, Tick } from "../lib/tick";
 import { onShelf } from "../shared/priceBook";
 import { CURRENCIES, CURRENCY_BY_CODE, isCode, type Code, type Rates } from "./money";
-import { asMemo, GELS, gelOf, lowest, usualUnit } from "./price/book";
+import { asMemo, GELS, gelOf, lowest, shopCalled, usualUnit } from "./price/book";
 import { BASES, basisOf, decimalsOf, judge, level, modern, roundMoney, sharedUnit, tagUnit, TAG_UNITS, type Look } from "./price/compare";
 import { Jars, tokenColor, type Face, type Pose, type RGB } from "./price/jars";
 import { buzz, Chips, Keypad } from "./price/Keypad";
@@ -537,7 +537,8 @@ export function PackCompare({
               const cost = p.price ? tagPrice(p.price, c) : null;
               const amount = buys(i);
               const on = (f: At["f"]) => at?.i === i && at.f === f;
-              const name = p.memo ? `${nameOf(i)}, ${dayText(lang, p.memo)}${p.where ? ` ${p.where}` : ""}` : nameOf(i);
+              const where = p.where && shopCalled(p.where, lang);
+              const name = p.memo ? `${nameOf(i)}, ${dayText(lang, p.memo)}${where ? ` ${where}` : ""}` : nameOf(i);
               // (what is remembered can't be typed over: its price and size are only to read)
               const Part = (p.memo ? "span" : "button") as "button";
               const press = (f: At["f"]) => (p.memo ? {} : { type: "button" as const, "aria-pressed": on(f), onClick: () => field({ i, f }) });
@@ -556,7 +557,7 @@ export function PackCompare({
                   <div className="shop-tag">
                     {about && (
                       <span className="tag-when" aria-hidden="true">
-                        {p.memo ? dayText(lang, p.memo) : nameOf(i)} {p.memo ? p.where : shop}
+                        {p.memo ? dayText(lang, p.memo) : nameOf(i)} {p.memo ? where : shop}
                       </span>
                     )}
                     <Part {...press("price")} className="tag-price tabular" data-at={on("price")} data-fresh={(on("price") && s.fresh) || undefined}>
