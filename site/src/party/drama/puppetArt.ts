@@ -444,12 +444,24 @@ export function moodMarks(m: Mood): string {
   return "";
 }
 
-/** The whole puppet, still, as one picture (the poster; a card). */
-export function puppetSvg(l: Look, m: Mood = "calm", open = false): string {
+/**
+ * The whole puppet, still, as one picture with a size of its own (the poster; the credits). `arms`: how
+ * far each is lifted out from its pin, in degrees, the one on the left of the picture first.
+ */
+export function puppetSvg(l: Look, m: Mood = "calm", open = false, arms: [number, number] = [0, 0]): string {
   const p = puppetLayers(l);
   const f = faceArt(m);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${PUPPET_BOX}">${p.back}${p.armR}${p.body}${p.armL}${p.head}${f.eyes}${open ? f.open : f.shut}${puppetHat(l)}</svg>`;
+  // (the pins are where drama.css has them)
+  const left = arms[0] ? `<g transform="rotate(${arms[0]} 71.9 144.8)">${p.armL}</g>` : p.armL;
+  const right = arms[1] ? `<g transform="rotate(${-arms[1]} 128.1 144.8)">${p.armR}</g>` : p.armR;
+  const mouth = open ? f.open : f.shut;
+  // (Santa's beard would hide his mouth)
+  const top = l.top === "santa" ? puppetHat(l) + mouth : mouth + puppetHat(l);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="624" height="882" viewBox="${PUPPET_BOX}">${p.back}${right}${p.body}${left}${p.head}${f.eyes}${top}</svg>`;
 }
+
+/** A drawing as a picture's address. */
+export const svgUrl = (markup: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
 
 /* ------------------------------------------------------------------ who wears what */
 

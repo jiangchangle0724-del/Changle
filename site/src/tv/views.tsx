@@ -70,7 +70,7 @@ export function publicView(v: GameView): GameView {
       return { ...v, mine: null };
     case "king":
       // who holds which number stays on each phone until its holder steps up for an order
-      return { ...v, myToken: null, pulled: false };
+      return { ...v, myToken: null, pulled: false, offer: null };
     case "prompts":
       return { ...v, mine: null };
     case "postit": {

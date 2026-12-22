@@ -379,105 +379,40 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   owner's. Let in, a draft is an event of the source "submitted" (its poster at `/go/poster/{id}`,
   public from then on), an Eventbrite event's venue is followed, and the page is published
   again. The owner's email is remembered on their first visit, for the mail door (`MAIL`).
-- `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20&q=words` (bare `/go` moves there): the page (`src/page.ts`), one day
-  at a time (today by default), at most one category and one area, free or at most $20. Without
-  `lang`, the browser's first language decides (Chinese if Chinese, English otherwise), and a few lines
-  of script then follow the language chosen on changle.ca (`lazysusan.settings.v1`). Plain HTML, every
-  filter a link. Since C13, only the unfiltered first day shown (no `day`, or that first day's date)
-  and `?day=weekend`, in Chinese and English, are indexable. `readView` decides: a category, area,
-  price, search, later day or map keeps the robots `noindex` meta, as do all other pages and the
-  page before the first run. Unread parameters (`from`, `utm_*`, `isappinstalled`) change nothing.
-  `Head.index` defaults to false; `shell()` omits the robots meta only when true, and escapes each
-  `Head.alternates` hreflang and address. These four views have their own canonical and Open Graph
-  URL: `https://changle.ca/go/?lang=zh|en` or
+- `GET /go/?lang=zh|en&day=YYYY-MM-DD|weekend&cat=x&area=y&price=free|20&q=words&view=map` (bare `/go`
+  moves there): the page (`src/hub.ts`; how it works: "The page", below). Without `lang`, the
+  browser's first language decides (Chinese if Chinese, English otherwise), and a line of script then
+  follows the language chosen on changle.ca (`lazysusan.settings.v1`). Since C13, only the unfiltered
+  day it opens on and `?day=weekend`, in Chinese and English, are indexable. `readView` decides: a
+  category, area, price, search, later day or map keeps the robots `noindex` meta, as do all other
+  pages and the page before the first run. Unread parameters (`from`, `utm_*`, `isappinstalled`)
+  change nothing. `Head.index` defaults to false; `documentOf()` omits the robots meta only when true,
+  and escapes each `Head.alternates` hreflang and address. These four views have their own canonical
+  and Open Graph URL: `https://changle.ca/go/?lang=zh|en` or
   `https://changle.ca/go/?day=weekend&lang=zh|en` (day before lang, no other parameters), three
   alternates (`zh`, `en`, `x-default`, the last without lang), a title and description in the
-  served language with the list's count and the weekend heading's dates, and the default picture
-  (`https://changle.ca/og/default.png`). Other views keep their titles. With `q` (2 December, a plain form at the top: `src/search.ts`), the
-  page searches every day shown instead of one: every word typed (at most six, 60 characters) must be
-  in an event's names, summaries, place, address, kind, area, source or "free" (folded: case, accents,
-  full width), or a word that means the same in the other language (圣诞 and christmas); a Chinese word
-  typed whole is also looked for as the words it's made of (圣诞市集: 圣诞, 市集). Results by day, from
-  the first day shown, without what has ended by now; 150 at most; the filters apply and keep `q`, a
-  day chip leaves the search; nothing found offers eight common searches. Each day chip has that day's
-  weather (2 December, `src/weather.ts`: Open-Meteo's Vancouver forecast, asked by the :05 cron and
-  kept in KV `events:weather` for two days): a lucide icon (eight kinds by WMO code) and the highest
-  °C, its words for a screen reader; the day's heading says it in words ("有雨 4–8°", with the chance
-  of rain when it may rain); the foot credits Open-Meteo (CC BY 4.0). No weather kept: none shown.
-  想去 (Saved, 2 December): each event has a heart under its time and says what a saved list keeps
-  (`data-id`, the day it was seen on `data-d`, its last day `data-e`, its place `data-v`); the top bar
-  opens the saved list in a sheet (`<dialog>`: closes on the phone's back button, Esc, a tap outside
-  or ×); the list is kept on the phone (localStorage `changle.go.saved.v1`: id, days, time, title,
-  place, link), a past event drops off, and the list copies as text to send in WeChat. The hearts and
-  the button stay hidden until the script runs; before the first run there's nothing to save.
-  One name's several listings on a day (2 December: the libraries' "Family Storytime" at ten branches,
-  a concert's three sessions) are one card: the first time and how many (共 N 场), the name, the
-  summary, then each session's time, place (its link), status and heart (`li.ev.sub`, `data-t` the
-  name to save it under), then free (when all are), the kind and the sources. Grouped by the name
-  without case, punctuation or spacing, in the part of the day of the first; a part's count counts
-  each session. A search's results are grouped the same way, day by day.
-  本周末 (`?day=weekend`, 2 December): the day strip's first chip; this weekend's days at once
-  (`weekendOf`: Friday's evening, from 17:00 or all day, Saturday and Sunday; on a Saturday it and
-  Sunday, on a Sunday Sunday; only days published), each day's own events not over by now, by the
-  filters (which count and keep it), with the highlights, the row of what has run for weeks, and a
-  section a day with its weather; a day chip leaves it.
-  Sharing one event (3 December, `src/share.ts`): each card (a one-name card too, as its first
-  session) has a share button next to its heart, hidden until the script runs: the phone's share sheet
-  where there is one, and in WeChat (no share sheet for a page) or when sharing fails, the same text
-  copied ("已复制，去微信粘贴", in a `role=status` line at the foot of the screen): the name, day, time
-  and place, and the event's own page, `/go/e/<slug>` (`slugOf`: FNV-1a of the id, base 36, at most
-  7 characters, the same every day; the script has the same function, `SLUG_JS`). That page
-  (`renderEventPage`) has the card as its day's list shows it (the name's sessions that day as one
-  card), the day and its weather, a button to the organiser's page, one to the phone's calendar
-  (`/go/e/<slug>.ics`) and one to share it on, its other days (a search for its name) and the way to
-  the whole day; its title, words and picture (else `/og/default.png`) are a chat app's link preview
-  (Open Graph), still `noindex`. Over, changed at its source or never listed: 404, saying so. The
-  saved list adds every saved event to the calendar at once (`/go/e/<slug>,<slug>,….ics`, up to 50;
-  the Chinese page's file has the Chinese names, the source's own in the description). The language
-  switch keeps an event's page (only `/go` gains the slash). A picture its site won't give (3
-  December) is left out rather than shown broken (a listener in the head, `SCRIPT`): a card's picture
-  goes, a highlight without its picture leaves its row, a row with none left goes. Moving to another
-  day, filter or search fades the page into the next where the browser can (`@view-transition`, the
-  token's 200 ms), and not with reduced motion.
-  A saved list as a page (`/go/s/<slug>,…`, 30 at most, 3 December, `renderPlan`): the saved list's
-  "发清单链接给朋友" sends it (the phone's share sheet, else the link copied), and its copied text ends
-  with it. Its events by day (each card with its heart: it adds to the reader's own list), all of
-  them to the calendar at once, a button to send it on (`data-u`: a share button sends the page it
-  names); its first picture and names are the link's preview. All of them over: 404.
-  The filters last used (3 December, `FILTERS_SCRIPT`, localStorage `changle.go.filters.v1`): kept
-  whenever a page has some; on a page without, a chip under the menus offers them back (one tap; ×
-  forgets them); coming from a filtered page to one without (clearing them) forgets them.
-  The map (`?view=map`, 3 December): a button at the foot of the screen (看地图 / 看清单, a link)
-  goes between the list and the map with the same day, weekend, filters and search (the day chips
-  and the search form keep it). The map shows the view's events, what's over by now left out, by
-  place (`placesOf`: an event's `lat`/`lon`, src/geo.ts; points within 30 m are one place, named as
-  most of its events name it), the busiest first, with how many name no place. Leaflet 1.9.4
-  (BSD-2-Clause) is copied into the Worker (`src/vendor/leaflet.ts`, written by `npm run vendor`
-  from the package; `tests/map.test.ts` checks the copy) and served at `/go/assets/leaflet-<version>.js`
-  and `.css` for a year; only the map's page loads it. Tiles: OpenStreetMap's, each tinted to the
-  night colours (a filter per tile: one on the layer drew seams), with its attribution, and the foot
-  credits OpenStreetMap and the BC Address Geocoder. A pin per place with its count (amber, night
-  text); places that would overlap at the zoom are one ring with the sum, which zooms in on a tap.
-  It opens on the places nearest the middle of the events that hold four fifths of them (one in
-  Chilliwack doesn't zoom it out to Bellingham). A pin's card over the map's foot lists its events
-  (day on a weekend or a search, time, name, free), each to its own page, and opens the place in a
-  maps app; the phone's back button, Esc, a tap on the map or × close it. A button finds where you
-  are (the browser asks first), puts a dot there and says how far each place is; away from Greater
-  Vancouver the map stays. With reduced motion nothing glides. Without script, the places are
-  listed under the map.
-  玩什么 as an app on the phone (3 December, `src/pwa.ts`): every page links `/go/manifest.webmanifest?lang=`
-  (id and scope `/go/`, opening in the page's language, standalone, night-coloured; icons
-  `/go/icon-192.png`, `/go/icon-512.png`, `/go/icon-maskable-512.png`, and `/go/apple-touch-icon.png`
-  for the iPhone: the site's chess piece, 玩 on a tool's amber, `assets/app`, `npm run icons`) and
-  registers `/go/sw.js` (scope `/go/`; the site's own worker leaves /go alone). The worker asks the
-  network first for the list, an event's page, a saved list's and `/go/weekly`, and keeps each (40 at
-  most, the oldest going first); with no network, the copy of that page, else the last list opened,
-  else `/go/offline` (kept when it installs: says so, with the saved list there from the phone). A
-  page opened with no network says it's the copy kept. The map's library and the icons are kept
-  once. The footer's "装到手机桌面" button shows where it can be done: the browser's own prompt
-  (Android, desktop Chrome), what to tap in Safari on an iPhone or iPad; not in WeChat's browser, nor
-  once it's on the home screen.
-  本周末去哪玩 (`/go/weekly`, 3 December, `src/weekly.ts`; linked under the weekend's list): this
+  served language with the list's count and the weekend heading's dates, and the city at dusk as their
+  picture (`https://changle.ca/go/a/v1/og.jpg`, `art/og.html`). Other views keep their titles.
+  With a query string it must be `/go/?…`:
+  the route `changle.ca/go` takes only the bare address, so `/go?lang=zh` goes to the site instead.
+  So the bare `/go` answers 301 to `/go/` (12 December 2026): WeChat adds `?from=…` to a page's
+  address when it's passed on from its own menu, and a page opened at `/go` (the address on the
+  weekly pictures and in a copied list) was passed on as the site's home page.
+- `GET /go/api/deck?lang=zh|en` (21 December 2026): the two weeks as the page's script has them, one
+  language, short names (`src/view/ev.ts` says what each is), nothing that ended before today;
+  about 180 KB, 45 gzipped; kept as a page is. 503 before the first run.
+- `GET /go/e/<slug>` (`renderEventPage`) and `GET /go/s/<slug>,…` (30 at most, `renderPlan`): one
+  event, a saved list. The same page with that sheet already open over its day, the city at its hour
+  and its ticket in the middle; closed, by a link where there's no script, it's the day's page. The
+  title, words and picture (else the city's) are a chat app's link preview; `noindex`. `slugOf`
+  (`src/view/slug.ts`): FNV-1a of the id, base 36, at most 7 characters, the same every day. Over,
+  changed at its source or never listed: 404, saying so over what's on now. `/go/e/<slug>,….ics` (50
+  at most) is the phone's calendar file, the Chinese names first on the Chinese page.
+- `/go/a/…`: what the phone downloads (`scripts/build.mjs` → `dist/client`), answered by Cloudflare as
+  static files without asking the Worker, kept a year: `app-<hash>.js` (its name in
+  `dist/names.json`, which the pages read), its pieces
+  `c-<hash>.js`, and the pictures `v1/` (`assets/v1`, drawn in `art/`). A changed set of pictures goes in `v2/`.
+- 本周末去哪玩 (`/go/weekly`, 3 December, `src/weekly.ts`; linked at the foot of the page): this
   weekend's picks as pictures for a WeChat group and Xiaohongshu. `weeklyPicks` takes the weekend's
   own events (Friday's evening) and what runs through it from before (only lights, markets, art,
   family and outdoor things running 92 days at most, or a season Showpass sells as one ticket: a
@@ -487,46 +422,28 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   (+2), in Chinese (+3), a Chinese name, free, Saturday or Sunday (+1 each), a library's program
   (−4), a talk (−5), a time to be announced (−2); eight at most, three of the festivals' kind and two
   of any other, three from Vancouver and two from any other area, one per building, three that run
-  through it; sixteen more to tick in. The page draws the pictures itself (canvas, 1080×1440, 3:4,
-  the site's colours read from its tokens): a cover with the best-ranked four with pictures (words
-  under each photo: a poster's own words fought them on it), pages of four, and a last one with a QR
-  code to `/go/?day=weekend&from=qr` (`QR_WEEKEND`; `from=qr` since 12 December, for the site's product record, made with python-qrcode and read back with OpenCV; for
-  WeChat: Xiaohongshu may not take a QR code, so it's the last). Each shows as a picture to
-  long-press and save (`-webkit-touch-callout` allowed on them only); "全部存到相册" shares the
-  files where the phone can. A picture that didn't come shows its kind. Ticking picks in or out
+  through it; sixteen more to tick in. The phone draws the pictures itself
+  (`src/client/weekly.ts`, a canvas each, 1080×1440, 3:4; in the page's new look since 22 December): a
+  cover with the city at dusk and the best three as small tickets, pages of four tickets on paper, and
+  a last one with the city at night and a QR code to `/go/?day=weekend&from=qr` (`QR_WEEKEND`;
+  `from=qr` since 12 December, for the site's product record, made with python-qrcode and read back
+  with OpenCV; for WeChat: Xiaohongshu may not take a QR code, so it's the last). Each shows as a
+  picture to long-press and save (`-webkit-touch-callout` allowed on them only); "全部存到相册" shares
+  the files where the phone can. A pick with no picture has its kind's toy. Ticking picks in or out
   draws them again and changes the caption (the picks in lines, the tags), which has a copy button.
   The events' pictures come through `/go/img/<slug>` (`pictureOf`: a listed event's own JPEG, PNG,
   WebP, GIF or AVIF, never an SVG, 8 MB at most, kept a day), since a canvas with another site's
-  picture can't be saved. Events that started on an earlier day are folded under the day's
-  own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
-  the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
-  elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
-  by part of the day (上午, 下午, 晚上, 全天, 时间待定) with counts, a day with 12 or more starts with up to five
-  "看点" with their own pictures (Steve's featured, then not a library's program, then shows, festivals,
-  nights out, food, art), then a row "这几周一直在办" of what has been on a week or more and still is
-  (festivals first, then shows, then art; the soonest to close first; no library program, pass or
-  course; up to 8), a picture three or more different events share (a library's banner) isn't
-  shown, and a place named by its street is said once, as the map's link. Free is a tag of its own
-  (`--color-success`, night text), the start time stands out. From 720 wide (docs/DESIGN.md's two
-  columns): the days and every filter's choices, always shown, in a side column that stays in view
-  (`.side`; on a phone it lays out as before, `display: contents`); from 1200, the cards two by two.
-  With a query string it must be `/go/?…`:
-  the route `changle.ca/go` takes only the bare address, so `/go?lang=zh` goes to the site instead.
-  So the bare `/go` answers 301 to `/go/` (12 December 2026): WeChat adds `?from=…` to a page's
-  address when it's passed on from its own menu, and a page opened at `/go` (the address on the
-  weekly pictures and in a copied list) was passed on as the site's home page.
-  On the Chinese page an event shows its Chinese name (`titleZh`) with the source's own under it, small,
-  and the AI's sentence (`summaryZh`); the English page shows the source's name. The source's picture
-  (`imageUrl`, over https) sits on top of a row, 3:1, lazy, sent without a referrer; none when there's
-  none. Pictures: the library's banner, Ticketmaster's smallest 16:9 at least 600 wide, UBC's ATTACH
-  image, SFU's thumbnail, Showpass's banner. Since 10 December 2026 the page asks for a lighter
+  picture can't be saved.
+- Pictures. The source's (`imageUrl`, over https) is sent without a referrer: the library's banner,
+  Ticketmaster's smallest 16:9 at least 600 wide, UBC's ATTACH image, SFU's thumbnail, Showpass's
+  banner; one that three or more different events share (a library's banner) isn't shown
+  (`sharedPictures`). Since 10 December 2026 the page asks for a lighter
   version where the picture's host makes one (`src/pictures.ts`; a day's page had 23 MB of pictures):
   Showpass's banner fit in 800 x 800 from its thumbnails' host (1.4 MB to about 60 KB), Squarespace's
   at `?format=750w`, and The Events Calendar sites' WordPress size 768 wide, chosen when read
   (`src/parsers/tribe.ts`). The `<img>` carries the picture itself in `data-full`, and the page's
   script asks for that, once, if the lighter one doesn't come; `imageUrl` stays the picture as it
-  came. The first highlight is asked for at once (`fetchpriority="high"`): it's what a phone paints
-  largest. Since 12 December 2026 the rest go through this Worker, `GET /go/pic/<name>`
+  came. The deck's first picture and the city's are asked for at once (`fetchpriority="high"`). Since 12 December 2026 the rest go through this Worker, `GET /go/pic/<name>`
   (`smallerPicture`): that day 201 of the list's 311 pictures had no smaller one to ask their host
   for, 52 MB as uploaded (a library poster 2.3 MB, a PNE one 4.8 MB). It answers a listed event's
   picture 800 wide at most as a WebP (quality 80, the first frame of a moving one), resized by
@@ -589,6 +506,73 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   keys can't be fetched; 400 for another source, a date that isn't today in Vancouver, a part out of
   range or a body that isn't an events page; 413 over 2 MB; otherwise kept (200), replacing that
   day's page.
+
+## The page
+
+One page with sheets over it, made of a little Vancouver on the site's lazy Susan (21 December 2026;
+Steve: "我希望这是你见过世面的最惊艳的产品"). What a reader does, in order: see what's on now, turn the table or swipe
+the tickets through the day, narrow it by a toy, open one, keep it, bring a friend.
+
+**Drawn twice from the same templates.** `src/view/` has no DOM and no Worker in it: the types
+(`ev.ts`), what a view shows and in what order (`days.ts`), the sentence search (`find.ts`), the HTML
+(`parts.ts`, `sheets.ts`), the hour's sky and where things are on the city (`sky.ts`), the style
+(`style.ts`). The Worker draws the page as it arrives (`src/hub.ts`): every day, kind, area and event is a link, sheets
+close by a link, so it reads without script. The phone's script (`src/client/`) fetches `/go/api/deck`
+once and from then on answers a tap itself, drawing with the same templates and writing the same
+address. A page that's minutes old, or has waited in a tab since yesterday, is drawn again for now.
+Now is counted from UTC with the offset the Worker gives (`data-off`, `World.off`): a phone whose time
+zones are from before March 2026 would have Vancouver an hour behind all winter.
+
+- The stage (`client/stage.ts`): 48 pictures of the city, 07:00 to 01:48 every 24 minutes, the table
+  4° further round in each (`art/shots.py` and `view/sky.ts` have the same numbers: change both). Moving:
+  the 760 wide ones, two at a time mixed by the hour; at rest: the 1320 wide one. The phone fetches
+  the small ones once the page has settled (about 2 MB; every sixth on a slow or thrifty connection). The sky, sun, moon, clouds, rain or
+  snow, 骰子团子's walk and clothes (scarf, umbrella, cap, New Year's Eve's hat) come from the hour and the day's
+  weather; amber lights on the table's edge are the hours with most on; the toy pinned on the city is where
+  the ticket in the middle is held.
+- The deck (`client/deck.ts`, `deckOf`): at most 12 tickets, 6 a day on a weekend, by their hour: Steve's featured (+6), an event's own
+  picture (+3), not a library's (+2), its kind, less for a course or what's sold out, less for a kind, place or hour already chosen; and up
+  to four of what's been on for weeks, at the hour it's best. Swiping it is the browser's own scrolling; the table and
+  the deck are one place on one line of hours. Today opens at the clock's hour (and ticks), any other
+  day on its best (`opensOn`), after 20:00 with fewer than three things left that aren't a library's on
+  tomorrow, saying so (`openDay`). Turned past the last hour: the next morning; before the first: the
+  night before.
+- What an iPhone pays for it was measured in WebKit (Playwright's, drawing in software, 22 December 2026): no `filter:drop-shadow`
+  on anything there are many of (thirteen tickets with two each: 250 MB and 4.7 of the first 8 s of CPU), but `box-shadow`, and a
+  gradient under a standing toy (`GROUND` in `view/style.ts`); the clouds go a pixel at a time (`steps()`: at rest 0.2 of a core
+  instead of 1.6). The page holds about 150 MB more there than the plain list it replaced.
+- With nothing to show (a kind and an area together, say) a blank ticket stands where the tickets would, says so and has the way out:
+  tomorrow's, everything, or another day (`deckHtml`); the table rests at noon (`REST`).
+- The colours follow the hour (`data-sky` on `<html>`): paper by day, the site's night from the time the
+  windows are lit. Values are `tokens.css`'s (`TOKENS`, checked by `tests/page.test.ts`).
+- The list: what's been on a week or more (`lasting`), then 现在就能去, 上午, 下午, 晚上, 全天, 时间待定; one name's sessions
+  are one row (`rowsOf`), the libraries' many small ones are folded once four others are listed, as are what started on an earlier day and
+  what's over today. A night that ends by 05:00 isn't on the next day's list. Eight rows a part, the rest a tap away.
+- 搜索 (`find.ts`): a sentence is read by rules as it's typed ("周六晚上带娃，免费的，列治文"): a day, a part of it, a price,
+  an area, who with, a kind, and words for the rest, each said back as a chip to take off. The words are matched as `src/search.ts` does: folded
+  (case, accents, full width), or the usual other language's word (圣诞 and christmas), or a Chinese word typed whole as the words it's made of
+  (圣诞市集: 圣诞, 市集). 120 results at most.
+- 帮我挑 (`client/roll.ts`, `candidates`): the die lands only on what suits whom it's for, likelier on what has a picture, is near, or is
+  Steve's own; never the same twice until all have been.
+- 票夹 (`client/saved.ts`): localStorage `changle.go.saved.v1`, as it has been kept since November (id, day, last day, time, name,
+  place, link); a past one drops off. Sent on as `/go/s/…`.
+- 叫上朋友 (`client/share.ts`, `client/poster.ts`): a 1080 × 1440 picture of the ticket over the city at its hour, with a code
+  (`?from=poster`); the phone's share sheet, or in WeChat the picture to long-press and the link copied (`?from=friend`).
+- 地图 (`client/map.ts`): Leaflet 1.9.4 (BSD-2-Clause, copied into the Worker by `npm run vendor`, `tests/map.test.ts` checks the copy;
+  `/go/assets/leaflet-<version>.js`) and OpenStreetMap's tiles, loaded when it's opened. Places within 40 m are one; those that would
+  overlap at a zoom are one toy with how many. Up to 60 tickets along the foot walk it from place to place.
+- Sheets (`client/sheet.ts`): a `<dialog>` that follows the finger, goes where it's thrown and can be caught; each is a step in the browser's
+  history, so the phone's back button closes it. An address is written only once the browser has stepped back (`settled`).
+- As an app (`src/pwa.ts`): `/go/manifest.webmanifest?lang=` (id and scope `/go/`), icons from `assets/app` (`npm run icons`), and
+  `/go/sw.js` (scope `/go/`; the site's own worker leaves /go alone): pages and the deck from the network first, the last copy with none (40 pages at
+  most), else `/go/offline`; the city, the toys and the script kept once.
+- The weather (`src/weather.ts`): Open-Meteo's Vancouver forecast, asked by the :05 cron and kept in KV `events:weather` for two days; none kept: none
+  shown. Credited at the foot (CC BY 4.0), as are OpenStreetMap and the BC Address Geocoder.
+- Counted (`client/track.ts`): the first page of a visit, the first event opened in it, a share, as the site's own daily totals
+  (`docs/codex-tasks/design/grow-C1-events.md`): nothing about anybody. Only on changle.ca, never a test robot.
+- The free plan's 10 ms: a page takes the Worker 2.7 ms once warm (in Node; the page before it took
+  7.7), 26 the first time. Count with `inView`, not by building `shownIn` for every day. The build
+  fails when the page's script is over 92 KB.
 
 ## The golden set (黄金集)
 

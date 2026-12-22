@@ -148,7 +148,8 @@ test.describe("T67 #10 · packing a stop", () => {
     await page.goto("/tuan/my?shop=" + slug);
     await expect(page).toHaveURL(/\/tuan\/my$/);
     expect(await saved()).toContain(one.code);
-    await page.getByRole("button", { name: alternate.name }).click();
+    await page.locator(".wb-shop").click();
+    await page.getByRole("dialog").getByRole("button", { name: alternate.name }).click();
     await expect.poll(saved).toBeNull();
     await page.goto(url);
     await open(page);

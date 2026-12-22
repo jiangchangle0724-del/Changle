@@ -5,7 +5,8 @@ games: rogue truth undercover draw king prompts dice wheel lifecycle
 """
 import os, re, sys, time
 from playwright.sync_api import sync_playwright
-import truth_play as TD
+
+import king_moves as K
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
@@ -29,7 +30,8 @@ def phone(browser, name, lang="zh"):
     )
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+    # (the home page's table spins and buzzes before anyone's touched the page: the browser says no, and that's fine)
+    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" and "navigator.vibrate" not in m.text else None)
     pg._errs = errs
     pg._name = name
     return pg
@@ -103,13 +105,13 @@ def clear_stamps(pages, wait=True):
 
 def seat_table(browser, names):
     host = phone(browser, names[0])
-    host.goto(BASE, wait_until="networkidle")
+    # (a table opens from a game's page; the lobby can start any game)
+    host.goto(BASE + "g/truth-or-dare", wait_until="networkidle")
     host.wait_for_timeout(500)
-    # (the bar's 入座: a name, and a table of your own)
-    host.locator(".dock-join").click()
-    host.locator("#online-name").fill(names[0])
+    host.get_by_role("button", name="每人用自己的手机").click()
     host.wait_for_timeout(400)
-    host.locator(".join-open").click()
+    host.locator("#online-name").fill(names[0])
+    host.get_by_role("button", name="开一桌", exact=True).click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     ok(until(lambda: room(host)) is not None, f"host opened table {code}")
@@ -118,8 +120,8 @@ def seat_table(browser, names):
         g = phone(browser, n)
         g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
         g.wait_for_timeout(300)
-        g.locator(".join-card input").fill(n)
-        g.locator(".join-card button[type=submit]").click()
+        g.get_by_placeholder("你的名字").fill(n)
+        g.get_by_role("button", name="入座").click()
         guests.append(g)
     for g in guests:
         until(lambda: room(g))
@@ -172,35 +174,45 @@ def t_dice(host, everyone):
         time.sleep(0.5)
     end_game(host, everyone)
 
+def bottle_angle(pg):
+    return pg.evaluate("() => { const g = document.querySelector('.bottle-svg g[transform^=rotate]'); return g && g.getAttribute('transform'); }")
+
 def t_truth(host, everyone):
     start_game(host, everyone, "truth")
     shot(everyone[2], "truth-start")
     for r in range(2):
         v = view(host)
         spinner = by_pid(everyone, v["spinner"])
-        TD.spin(spinner)
+        spinner.get_by_role("button", name="转瓶子").click()
         time.sleep(0.8)
         shot(everyone[3], f"truth-spinning{r}")
-        until(lambda: all(g.locator(".td-picks").count() for g in everyone), 12000)
+        until(lambda: all(g.locator(".choose-box").count() for g in everyone), 9000)
         time.sleep(0.6)
         v = view(host)
-        angles = {round(TD.angle(g)) % 360 for g in everyone}
+        angles = set()
+        for g in everyone:
+            a = bottle_angle(g)
+            m = re.search(r"rotate\((-?[\d.e-]+)", a or "")
+            angles.add(round(float(m.group(1)) % 360) if m else None)
         ok(len(angles) == 1, f"[truth] the bottle points the same way on every phone {angles}")
         chosen = by_pid(everyone, v["chosen"])
-        ok(TD.may_pick(chosen), f"[truth] only the chosen phone gets the choice ({chosen._name})")
-        others_have = [g._name for g in everyone if g is not chosen and TD.may_pick(g)]
+        ok(chosen.get_by_role("button", name="真心话").count() == 1, f"[truth] only the chosen phone gets the choice ({chosen._name})")
+        others_have = [g._name for g in everyone if g is not chosen and g.get_by_role("button", name="真心话").count()]
         ok(not others_have, f"[truth] nobody else can choose {others_have}")
         shot(chosen, f"truth-choose{r}")
-        TD.pick(chosen, "truth" if r == 0 else "dare")
+        chosen.get_by_role("button", name="真心话" if r == 0 else "大冒险").click()
+        time.sleep(0.8)
         for g in everyone:
-            TD.landed(g)
-        texts = {TD.words(g) for g in everyone}
+            if g.locator(".cloche-dome").count():
+                g.locator(".cloche-dome").click()
+        time.sleep(1.0)
+        texts = set(g.locator(".prompt-text").inner_text() for g in everyone)
         ok(len(texts) == 1, f"[truth] same card on every phone")
         shot(chosen, f"truth-card{r}")
         if r == 0:
-            TD.done(chosen)
+            chosen.get_by_role("button", name="做完了").click()
         else:
-            TD.refuse(chosen)
+            chosen.get_by_role("button", name="放弃，认罚").click()
             ok(until(lambda: chosen.locator(".stamp-layer").count()), "[truth] passing stamps the chooser")
             shot(chosen, "truth-pass-stamp")
             shot(host if host is not chosen else everyone[1], "truth-pass-stamp-watch")
@@ -308,43 +320,39 @@ def t_draw(host, everyone):
 def t_king(host, everyone):
     start_game(host, everyone, "king")
     shot(everyone[1], "king-deal")
-    for i, g in enumerate(everyone):
-        free = g.locator(".holder-svg g[role=button][aria-disabled='false']")
-        (free.last if i % 2 else free.first).click()
-        time.sleep(0.35)
-    time.sleep(0.9)
-    tokens = {}
     for g in everyone:
-        tokens[g._name] = (view(g) or {}).get("myToken")
+        K.pull(g)
+    tokens = {g._name: (view(g) or {}).get("myToken") for g in everyone}
     shot(everyone[2], "king-pulled")
-    vals = list(tokens.values())
-    ok("K" in vals and sorted(x for x in vals if x != "K") == [1, 2, 3], f"[king] one king and numbers 1..3 {tokens}")
+    vals = [x for x in tokens.values() if x != "K"]
+    # four play: a crown and four numbers, one of them the slip nobody looked at (the king's own)
+    ok(list(tokens.values()).count("K") == 1 and len(set(vals)) == 3 and set(vals) <= {1, 2, 3, 4}, f"[king] one king and three different numbers of 1..4 {tokens}")
     for g in everyone:
-        g.get_by_role("button", name="记住了").click()
+        K.got(g)
         time.sleep(0.2)
     ok(until(lambda: view(host)["phase"] == "crown"), "[king] crowned when all are ready")
-    time.sleep(0.6)
     king_pid = view(host)["king"]
     king = by_pid(everyone, king_pid)
-    shot(everyone[0] if everyone[0] is not king else everyone[1], "king-crown")
+    until(lambda: everyone[0].get_by_role("button", name=K.DRUM).count() == 1)
+    K.drum(everyone[0])
+    other = everyone[0] if everyone[0] is not king else everyone[1]
+    ok(until(lambda: king.locator(".kg-offer").count() == 3, 25000), "[king] the king's phone has three orders to choose from")
+    shot(other, "king-crown")
     shot(king, "king-crown-me")
-    king.get_by_role("button", name="国王抽命令").click()
-    ok(until(lambda: view(host)["phase"] == "command"), "[king] command drawn")
-    time.sleep(0.6)
-    nums = view(host)["cmd"]["nums"]
-    called = [g for g in everyone if (view(g) or {}).get("myToken") in nums]
-    ok(len(called) == len(nums), f"[king] {len(nums)} numbers called")
-    for g in called:
-        g.get_by_role("button", name=re.compile("站出来")).click()
-        time.sleep(0.3)
-    ok(until(lambda: len(view(host)["stepped"]) == len(nums)), "[king] the called stepped up")
+    ok(other.locator(".kg-offers").count() == 0, "[king] and nobody else's has")
+    want = K.order(king)
+    ok(until(lambda: view(host)["phase"] == "command"), "[king] the order is out")
+    ids = [c["id"] for c in view(host)["called"]]
+    ok(len(ids) == want, f"[king] {want} called {view(host)['cmd']['nums']}")
+    ok(until(lambda: other.locator(".kg-order .kg-who").count() == want, 20000), "[king] the lamps find them, by name")
     shot(king, "king-command")
-    king.get_by_role("button", name="有人不做").click()
-    time.sleep(0.3)
-    king.locator(".picker .chip:not([disabled])").first.click()
+    until(lambda: king.get_by_role("button", name=K.REFUSED).count() == 1, 12000)
+    king.get_by_role("button", name=K.REFUSED).click()
+    king.locator(".kg-judge .btn:not(.kg-revolt)").first.click()
     ok(until(lambda: stamps_up(everyone)), "[king] refusing earns a penalty")
     clear_stamps(everyone)
-    king.get_by_role("button", name=re.compile("执行完毕")).click()
+    ok(until(lambda: king.get_by_role("button", name=K.NEXT).count() == 1, 12000), "[king] the king sends them on")
+    king.get_by_role("button", name=K.NEXT).last.click()
     ok(until(lambda: view(host)["phase"] == "deal" and view(host)["round"] == 2), "[king] next round dealt")
     end_game(host, everyone)
 
