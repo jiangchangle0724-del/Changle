@@ -8,4 +8,6 @@
  */
 export type ArtSet = "dish" | "hero" | "thumb" | "mascot";
 export const ART = "/art/v1";
-export const art = (set: ArtSet, name: string) => `${ART}/${set}/${name}.webp`;
+/** drawn again since: 木头人蹦迪 was a mirror ball in ice until everything in it turned to wood (Dec 22) */
+const REDRAWN: Record<string, string> = { freeze: "/art/v2" };
+export const art = (set: ArtSet, name: string) => `${REDRAWN[name] ?? ART}/${set}/${name}.webp`;

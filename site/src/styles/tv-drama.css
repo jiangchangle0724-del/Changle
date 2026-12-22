@@ -858,40 +858,6 @@ html:lang(en) .tvd-sub-say.is-ask {
 }
 
 /* ---------- the curtain call ---------- */
-.tvd-finale-title {
-  position: absolute;
-  top: 120px;
-  left: 0;
-  right: 0;
-  margin: 0;
-  text-align: center;
-}
-.tvd-finale-title .tvx-bi {
-  align-items: center;
-  font-size: 56px;
-}
-.tvd-podium {
-  position: absolute;
-  left: 0;
-  right: 0;
-  /* lower than 猜歌名's: the awards under the names make the columns taller (the crown stays clear of the title) */
-  bottom: 36px;
-}
-.tvd-awards {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.tvd-trophy-mini {
-  display: inline-grid;
-  width: 30px;
-  height: 30px;
-}
-.tvd-trophy-mini img,
-.tvd-trophy-mini svg {
-  width: 100%;
-  height: 100%;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .tvd-theatre {
@@ -1011,15 +977,6 @@ html:lang(en) .tvd-sub-say.is-ask {
   margin: 0;
   font-size: 34px;
 }
-.tvd-award {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 10px;
-  padding-top: 18px;
-  text-align: center;
-  animation: tvd-award-in 0.5s var(--ease-out) both;
-}
 @keyframes tvd-award-in {
   from {
     opacity: 0;
@@ -1028,105 +985,6 @@ html:lang(en) .tvd-sub-say.is-ask {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-.tvd-award-count {
-  margin: 0;
-  color: var(--haze);
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-.tvd-award-icon {
-  display: grid;
-  place-items: center;
-  width: 110px;
-  height: 110px;
-  color: var(--gel-honey);
-}
-.tvd-award-icon img,
-.tvd-award-icon svg,
-.tvd-award-icon .dm-toss-art {
-  width: 100%;
-  height: 100%;
-}
-.tvd-award-title .tvx-bi {
-  align-items: center;
-  font-size: 64px;
-}
-.tvd-award-title .tvx-bi-main {
-  color: var(--gel-honey);
-}
-.tvd-award-why {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: 30px;
-}
-.tvd-award-people {
-  display: flex;
-  justify-content: center;
-  gap: 56px;
-  margin-top: 16px;
-}
-.tvd-award-person {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  opacity: 0.55;
-  filter: grayscale(0.7);
-  transition:
-    opacity var(--dur-emphasis) var(--ease-out),
-    filter var(--dur-emphasis) var(--ease-out),
-    transform var(--dur-emphasis) var(--ease-pop);
-}
-.tvd-award-person.is-win {
-  opacity: 1;
-  filter: none;
-  transform: scale(1.18);
-}
-.tvd-award-person.is-out {
-  opacity: 0.22;
-}
-.tvd-award-face .avatar {
-  box-shadow: 0 0 0 6px var(--dusk-3);
-}
-.tvd-award-person.is-win .tvd-award-face .avatar {
-  box-shadow:
-    0 0 0 7px var(--gel-honey),
-    0 0 60px 12px color-mix(in oklab, var(--gel-honey) 55%, transparent);
-}
-.tvd-award-name {
-  font-size: 34px;
-}
-.tvd-award-stat {
-  margin: 14px 0 0;
-  color: var(--moon);
-  font-size: 40px;
-  font-weight: 900;
-}
-.tvd-award:not(.is-open) .tvd-award-stat {
-  color: var(--haze);
-  font-size: 32px;
-  font-weight: 700;
-  animation: dm-wait 1.2s ease-in-out infinite;
-}
-.tvd-envelope {
-  display: grid;
-  place-items: center;
-  width: 300px;
-  height: 196px;
-  margin-top: 16px;
-  border-radius: 18px;
-  background: linear-gradient(160deg, color-mix(in oklab, var(--gel-honey) 80%, var(--moon)), var(--gel-honey));
-  box-shadow: 0 20px 50px -20px color-mix(in oklab, var(--gel-honey) 70%, transparent);
-  color: var(--night);
-  font-family: var(--font-display);
-  font-size: 96px;
-  animation: tvd-envelope 1.2s ease-in-out infinite alternate;
-}
-@keyframes tvd-envelope {
-  to {
-    transform: translateY(-8px) rotate(-1.5deg);
   }
 }
 /* the credits: rolling up the screen, the whole night, like a film's end */
@@ -1244,18 +1102,9 @@ html:lang(en) .tvd-sub-say.is-ask {
 }
 @media (prefers-reduced-motion: reduce) {
   .tvd-cer-beams i,
-  .tvd-cer-trophy,
-  .tvd-award,
-  .tvd-envelope,
-  .tvd-poster-img,
-  .tvd-award:not(.is-open) .tvd-award-stat {
+.tvd-cer-trophy,
+.tvd-poster-img {
     animation: none;
-  }
-  .tvd-award-person {
-    transition: none;
-  }
-  .tvd-award-person.is-win {
-    transform: none;
   }
   /* the credits stand still: as much of the night as fits, the rest on the phones */
   .tvd-roll-track {
