@@ -1,10 +1,13 @@
 """看图就会 of 最佳称号 as three photographs of its own stage (public/art/v1/how/superlatives-*.webp, 1080 × 454):
 the pieces are awards.py's and rogue13's, laid out by a page and photographed. No words in them: the card
-says each frame in the reader's language.
+says each frame in the reader's language. And the picture that goes with a link to the game
+(public/og/superlatives.png, 1200 × 630), with its name on it.
 
-usage: python3 scripts/art/superlatives_how.py   (needs playwright and Pillow, no server)
+usage: python3 scripts/art/superlatives_how.py [title point win link]   (needs playwright, Pillow and imagequant,
+the site's packages installed for its fonts, and Noto Sans CJK; no server)
 """
-import io, pathlib
+import io, pathlib, sys
+import imagequant
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -67,9 +70,38 @@ def prize():
                 + bits(52, 0, 1080, 0, 380) + "".join(img(back(c), x - 88, 356, 176) for c, x in house))
 
 
+def link():
+    """a winner in the light, what they won, the house from behind, and the game's name in the dark on the left"""
+    fonts = (ART.parents[2] / "node_modules" / "@fontsource-variable" / "unbounded" / "files" / "unbounded-latin-wght-normal.woff2").as_uri()
+    mid, feet = 826, 372
+    size = 520; left = mid - size * .428; top = feet - size * .812
+    podium = 500; ring = 384
+    house = [(6, 520), (0, 640), (4, 760), (2, 880), (3, 1000), (5, 1120)]
+    beams = "".join(f'<i class="beam" style="left:{x}px;top:-60px;width:480px;height:720px;rotate:{r}deg;transform-origin:50% 0"></i>' for x, r in ((500, -9), (690, 9)))
+    body = (beams + '<i class="dark" style="background:radial-gradient(46% 74% at 69% 44%,transparent 34%,rgba(14,12,34,.8))"></i>'
+            + img(f"{A}/halo-0.webp", mid - ring / 2, 2, ring) + img(f"{A}/podium.webp", mid - podium / 2, feet - podium * .111, podium)
+            + img(f"{A}/who/1-arm.webp", left, top, size) + img(f"{A}/who/1-win.webp", left, top, size)
+            + "".join(img(rose, x - 29, y - 29, 58, f"transform:rotate({a}deg)") for x, y, a in ((632, 398, -40), (700, 430, 60), (956, 430, 10), (1022, 394, 110)))
+            + bits(58, 470, 1200, 0, 470, seed=8)
+            + '<b class="won">群里永远不回消息</b>' + "".join(img(back(c), x - 80, 506, 160) for c, x in house)
+            + '<i class="dark" style="background:linear-gradient(90deg,#0e0c22 0,rgba(14,12,34,.94) 24%,rgba(14,12,34,.6) 38%,transparent 52%)"></i>'
+            + '<p class="zh">最佳<br>称号</p><p class="en">Superlatives</p><p class="at">changle.ca</p>')
+    css = f"""<style>@font-face{{font-family:U;src:url({fonts});font-weight:200 900}}body{{width:1200px!important;height:630px!important}}p{{position:absolute;left:76px;font-family:U,'Noto Sans CJK SC'}}
+.zh{{top:112px;font:900 136px/1.05 'Noto Sans CJK SC';color:#f5f4fd}}.en{{top:416px;font-weight:800;font-size:44px;line-height:1;color:#ffcf5a;letter-spacing:-.01em}}.at{{top:512px;font-weight:600;font-size:25px;line-height:1;color:#aca9c6;letter-spacing:.04em}}
+.won{{position:absolute;left:{mid - 200}px;width:400px;top:444px;padding:11px 0 14px;border-radius:14px;background:linear-gradient(100deg,#b9761d,#ffcf5a 22%,#ffe9b8 50%,#ffcf5a 78%,#b9761d);color:#1f1030;font:900 36px/1.2 'Noto Sans CJK SC';text-align:center}}</style>"""
+    return page(body, "left:-60px;width:1320px;top:-74px") + css
+
+
+ONLY = sys.argv[1:]
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1080, "height": 454})
+    if not ONLY or "link" in ONLY:
+        big = b.new_page(viewport={"width": 1200, "height": 630}, device_scale_factor=2)
+        f = pathlib.Path("/tmp/superlatives-link.html"); f.write_text(link()); big.goto(f.as_uri()); big.wait_for_function("[...document.images].every(i => i.complete)"); big.evaluate("document.fonts.ready"); big.wait_for_timeout(300)
+        im = Image.open(io.BytesIO(big.screenshot())).convert("RGB").resize((1200, 630), Image.LANCZOS); out = ART.parents[1] / "og" / "superlatives.png"
+        imagequant.quantize_pil_image(im.convert("RGBA"), dithering_level=0.8, max_colors=256).save(out, optimize=True); print(out.name, im.size, out.stat().st_size)
     for name, draw in (("title", titles), ("point", pointing), ("win", prize)):
+        if ONLY and name not in ONLY: continue
         f = pathlib.Path("/tmp") / f"superlatives-{name}.html"; f.write_text(draw()); pg.goto(f.as_uri()); pg.wait_for_function("[...document.images].every(i => i.complete)")
         im = Image.open(io.BytesIO(pg.screenshot())).convert("RGB"); out = ART / "how" / f"superlatives-{name}.webp"; im.save(out, "WEBP", quality=80, method=6); print(out.name, im.size, out.stat().st_size)
     b.close()

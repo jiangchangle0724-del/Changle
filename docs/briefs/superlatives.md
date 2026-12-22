@@ -21,7 +21,7 @@
   - `poster.ts`、`PosterSheet.tsx`：大合照和个人卡（1080×1440，带二维码 `?from=poster`）
   - `moment.ts`：每个画面开始时回到顶部；刚换上来的按钮 350 毫秒内不接受点击（防连点）
   - `seats.ts`：记住这局见过的座位，离桌的人还有名字和颜色
-- 图：`site/public/art/v1/awards/`，脚本 `site/scripts/art/awards.py`；游戏卡的三张实拍 `site/scripts/art/superlatives_how.py`（docs/ART.md）
+- 图：`site/public/art/v1/awards/`，脚本 `site/scripts/art/awards.py`；游戏卡的三张实拍和分享链接的大图 `site/scripts/art/superlatives_how.py`（docs/ART.md）
 - 内容：`site/src/data/superlatives.ts`：195 个称号，6 个题库 `PACKS`（日常、饭桌、温村、职场、过年全家、辣一点 18+），默认开前三个；其中 10 个标了和喝酒有关，全家模式不出（`packsFor`、`defaultPacks`、`deckFor(packs, family)`）。辣一点是成人题库（Steve 2026-11-26）：一夜情、床上、前任这类，点到为止，不写露骨描写，不涉及未成年和强迫。
 - 首页卡片 `site/src/games/registry.ts`、玩法三格 `site/src/games/rules/frames.ts`、长说明 `site/src/games/how.ts`：都是共用文件，只改 `superlatives` 那一项。联机画面的类型 `SuperView` 在 `site/src/shared/protocol.ts`。海报弹层的样式和别的游戏还在借的老样式在 `site/src/styles/party.css`。
 
@@ -31,6 +31,7 @@
 - `site/scripts/party_test.py superlatives`：一起指、悄悄投、偷偷问（单机）、小屏和横屏八个人、联机一整局、联机偷偷问
 - `site/scripts/watch_test.py zh superlatives`：大屏和只看的手机
 - `site/scripts/watch_players_check.py superlatives`：只看的人不在台上、不在名单里
+- Safari：PR 打 `ios-look` 标签，苹果的 iPhone 模拟器会拍 `superlatives-film`、`superlatives-envelope-film`、`superlatives-photo` 三段（`site/scripts/ios_scenes.mjs`）；本机也能装 Playwright 的 WebKit 先看（信封没拆时露出里衬就是这样发现的）
 
 ## 定过的事
 
