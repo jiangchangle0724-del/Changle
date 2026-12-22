@@ -1,9 +1,10 @@
 import { useMotionValue } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { sfx } from "../lib/sfx";
 import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
 import { useRoomEvent } from "../online/RoomContext";
+import { useRest } from "../online/useRest";
 import type { SpinScope } from "../shared/protocol";
 
 /**
@@ -33,22 +34,7 @@ export function useScreenSpin({ scope, count, rest, sound, friction, tick = 0.6 
     if (e.k === "spin" && e.scope === scope) table.play(e);
   });
 
-  // on arrival, and when the table changes size: sit on the server's slot once nothing moves
-  const first = useRef(true);
-  const live = useRef({ spinning: table.spinning, front: table.frontIndex });
-  live.current = { spinning: table.spinning, front: table.frontIndex };
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      table.jump(rest);
-      return;
-    }
-    const id = window.setTimeout(() => {
-      if (!live.current.spinning && live.current.front !== rest) table.jump(rest);
-    }, 1200);
-    return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, rest]);
+  useRest(table, count, rest);
 
   return table;
 }

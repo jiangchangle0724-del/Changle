@@ -23,6 +23,8 @@ export interface CameraHooks {
   decide(i: number, t: number | null, how: { alike: number; off: number }): void;
   /** the player's joints for the TV (body.ts liveJoints), a dozen times a second */
   pose(joints: number[]): void;
+  /** this device draws the stage as well */
+  shares?: boolean;
 }
 
 /** How often the player's joints go to the TV (ms) */
@@ -58,6 +60,7 @@ export class PhoneCamera {
         }
       }
     });
+    this.sense.shares = !!hooks.shares;
   }
 
   get on(): boolean {
@@ -96,6 +99,11 @@ export class PhoneCamera {
     return this.sense.level(local);
   }
 
+  /** How long (ms) both hands have been over the player's head: the sign to start. */
+  handsUp(local = performance.now()): number {
+    return this.sense.handsUp(local);
+  }
+
   /** How long after a beat the page's judge should wait before settling it (ms). */
   lagMs(d: Difficulty, beatMs: number): number {
     return decidedAfter(d, beatMs) + LAG_MS;
@@ -103,9 +111,10 @@ export class PhoneCamera {
 
   /**
    * (the checks) No camera and no model: a pretend player, 30 frames a second, dancing the coach's
-   * moves `lagMs` late, another move all along (`wrong`), or standing still.
+   * moves `lagMs` late, another move all along (`wrong`), or standing still; with `up`, both hands
+   * over their head while no dance plays.
    */
-  pretend(how: { lagMs?: number; wrong?: string; still?: boolean } = {}): void {
+  pretend(how: { lagMs?: number; wrong?: string; still?: boolean; up?: boolean } = {}): void {
     clearInterval(this.pretending);
     this.sense.status = "nobody";
     this.pretending = window.setInterval(() => {
@@ -119,6 +128,7 @@ export class PhoneCamera {
         const doing: Doing = how.wrong ? { kind: "move", id: how.wrong } : b.move ? { kind: "move", id: b.move.id } : { kind: "clap" };
         lm = coachLandmarks(poseOf(doing, b.move || how.wrong ? b.count - 1 + spot.frac : spot.frac, 0));
       }
+      if (how.up && !spot) lm = lm.map((p, i) => (i === 15 || i === 16 ? { ...p, y: lm[0]!.y - 0.4 } : i === 13 || i === 14 ? { ...p, y: (lm[11]!.y + lm[12]!.y) / 2 } : p));
       this.sense.take(lm, lm, local);
     }, 33);
   }

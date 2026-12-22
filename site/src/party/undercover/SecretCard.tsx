@@ -69,7 +69,8 @@ export function SecretCard({
   const size = useTransform(turn, [0, 90, 180], mini ? [0.28, 0.76, 1] : [1, 1.035, 1.03]);
   const [open, setOpen] = useState(false);
   const isOpen = useRef(false);
-  /** the word is only on the page while its side can be seen */
+  const card = useRef<HTMLButtonElement>(null);
+  /** the word is only on the page while its side can be seen, or is about to be */
   const [face, setFace] = useState(false);
   const [taught, setTaught] = useState(0);
   const since = useRef(0);
@@ -78,7 +79,11 @@ export function SecretCard({
   const calls = useRef({ onOpen, onSeen });
   calls.current = { onOpen, onSeen };
 
-  useMotionValueEvent(turn, "change", (v) => setFace(v > 86));
+  useMotionValueEvent(turn, "change", (v) => {
+    // which side faces us: said in the same frame as the turn itself, which React would be a frame late for
+    card.current?.toggleAttribute("data-face", v > 90);
+    setFace(v > 45);
+  });
 
   const show = useCallback(
     (on: boolean) => {
@@ -92,16 +97,18 @@ export function SecretCard({
     },
     [turn],
   );
-  const press = () => {
+  // times are the finger's own (the event's), not when a busy phone got round to them: a quick tap
+  // on a slow phone would count as a hold otherwise, and pass the word by unread
+  const press = (at: number) => {
     window.clearTimeout(auto.current);
-    since.current = performance.now();
+    since.current = at;
     haptic(12);
     sfx.flip();
     show(true);
   };
-  const release = () => {
+  const release = (at: number) => {
     if (!since.current) return;
-    const held = performance.now() - since.current;
+    const held = at - since.current;
     since.current = 0;
     if (held >= READ) {
       taps.current = 0;
@@ -144,17 +151,19 @@ export function SecretCard({
   const down = (e: PointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    press();
+    press(e.timeStamp);
   };
+  const up = (e: PointerEvent) => release(e.timeStamp);
   const key = (e: KeyboardEvent, on: boolean) => {
     if (e.key !== " " && e.key !== "Enter") return;
     e.preventDefault();
-    if (on && !e.repeat) press();
-    if (!on) release();
+    if (on && !e.repeat) press(e.timeStamp);
+    if (!on) release(e.timeStamp);
   };
   const style = { "--c": AV_COLORS[color] } as CSSProperties;
   return (
     <button
+      ref={card}
       type="button"
       className={`uc-card${mini ? " is-mini" : ""}`}
       style={style}
@@ -163,9 +172,9 @@ export function SecretCard({
       data-copy-off
       aria-label={face ? `${title}: ${word}` : `${label}. ${zh ? "按住看，松手就盖上" : "Hold to look, let go to hide"}`}
       onPointerDown={down}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onLostPointerCapture={up}
       onKeyDown={(e) => key(e, true)}
       onKeyUp={(e) => key(e, false)}
       onContextMenu={(e) => e.preventDefault()}
@@ -174,7 +183,7 @@ export function SecretCard({
       <motion.span className="uc-card-grow" style={{ y: lift, scale: size }}>
       <motion.span className="uc-card-turn" style={{ rotateY: turn }}>
         <span className="uc-card-side is-back" key={taught} data-taught={taught > 0 || undefined}>
-          <img src={`${UC_ART}/card-back.webp`} alt="" draggable={false} />
+          <img src={`${UC_ART}/card-back.webp`} alt="" decoding="sync" draggable={false} />
           <span className="uc-card-print">
             <Fingerprint />
             <i className="uc-card-scan" />
@@ -182,7 +191,7 @@ export function SecretCard({
           <span className="uc-card-hint">{taught > 0 && !seen ? (zh ? "按住，别松手" : "Keep holding") : (hint ?? (mini ? (zh ? "我的词" : "My word") : zh ? "按住看词" : "Hold to look"))}</span>
         </span>
         <span className="uc-card-side is-face" aria-hidden={!face}>
-          <img src={`${UC_ART}/card-front.webp`} alt="" draggable={false} />
+          <img src={`${UC_ART}/card-front.webp`} alt="" decoding="sync" draggable={false} />
           {face && (
             <span className="uc-card-word">
               <small>{title}</small>

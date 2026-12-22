@@ -92,7 +92,7 @@ def show(b, n=5):
     pg.wait_for_timeout(1500)
     shot(pg, OUT, "2-line")
     seen = lines(pg)
-    ok(len(seen) >= 13, f"every line has its turn, then a free minute ({len(seen)})")
+    ok(len(seen) == 4 * k + 1, f"every line has its turn, then a free minute ({len(seen)} for {k} actors)")
     ok(until(lambda: pg.locator(".dm-ballot").count() == 1, 4000), "the vote")
     shot(pg, OUT, "3-hands")
     ok(room_points(pg), "everyone points, the thumb holds, the mask comes off")
