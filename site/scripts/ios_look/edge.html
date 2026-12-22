@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0e0c22"><title>edge</title>
+<style>html,body{margin:0;background:#0e0c22;color:#fff;font:700 13px/1.4 ui-monospace,monospace}#say{position:fixed;left:90px;top:200px;z-index:9;background:#000c;padding:8px;white-space:pre}</style></head><body><div id="say"></div><script>
+// (for one look only, not to be merged) what a full-screen picture has to be to lie under Safari's own bars
+const v=new URLSearchParams(location.search).get('v');const H=1300;
+const paint=(css,from)=>{const c=document.createElement('canvas');c.width=804;c.height=H*2;c.style.cssText='width:402px;height:'+H+'px;'+css;const x=c.getContext('2d');x.scale(2,2);for(let y=0;y<H;y+=20){x.fillStyle=(y/20)%2?'#7a2f52':'#2f7a5a';x.fillRect(0,y,402,20);x.fillStyle='#fff';x.font='700 14px monospace';x.fillText(String(from+y),6,y+15);x.fillText(String(from+y),340,y+15)}return c};
+const strip=(css)=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;height:6px;z-index:5;'+css;document.body.append(d)};
+if(v==='1')document.body.append(paint('position:fixed;left:0;top:-100px;',-100));
+if(v==='2'){const c=paint('position:fixed;left:0;top:0;',0);const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;overflow:hidden';c.style.position='absolute';w.append(c);document.body.append(w);strip('top:0;background:#c2185b');strip('bottom:0;background:#1565c0')}
+if(v==='3'){document.documentElement.style.cssText='height:calc(100lvh + 1px)';document.body.style.cssText='position:relative;height:100%';document.body.append(paint('position:absolute;left:0;top:-100px;',-100))}
+if(v==='4'){const u=paint('',0).toDataURL();document.documentElement.style.background='#0e0c22 url('+u+') 0 0/402px '+H+'px no-repeat'}
+if(v==='5'){document.documentElement.style.background=document.body.style.background='#4a1f3c';const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;overflow:hidden';const c=paint('position:absolute;left:0;top:0;',0);w.append(c);document.body.append(w)}
+if(v==='6'){const c=paint('position:fixed;left:0;top:-100px;',-100);document.body.append(c);document.documentElement.style.overflow=document.body.style.overflow='hidden'}
+const m=(h)=>{const d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;width:1px;height:'+h;document.body.append(d);const r=d.getBoundingClientRect().height;d.remove();return Math.round(r*10)/10};
+setTimeout(()=>{document.getElementById('say').textContent=['v'+v,'inner '+innerHeight,'vv '+visualViewport.height+' top '+visualViewport.offsetTop,'lvh '+m('100lvh'),'svh '+m('100svh'),'dvh '+m('100dvh'),'safe t '+m('env(safe-area-inset-top)')+' b '+m('env(safe-area-inset-bottom)'),'screen '+screen.height,navigator.userAgent.match(/Version\S+|OS \d+_\d+/g)?.join(' ')].join('\n')},800);
+</script></body></html>

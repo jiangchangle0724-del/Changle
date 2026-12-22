@@ -202,9 +202,10 @@ const scenes = [
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
   // 你画我猜: a lap on one phone to the neon street at its end, and 画给团子猜, for one (ios_look/draw.js does the drawing)
+  ...[1, 2, 3, 4, 5, 6].map((v) => ({ name: `drawedge-${v}`, path: `/ios-edge.html?v=${v}`, players: 0, seconds: 5 })),
   { name: "drawtimes", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, drive: "times", seconds: 75 },
   { name: "draw-lid", path: "/g/draw-and-guess/play", players: 3, seconds: 8 },
-  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 90, film: true },
+  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
   // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
   { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
@@ -310,6 +311,7 @@ const driver = async () => {
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
 // (a game's own script in ios_look/ is picked up by itself: nothing to add here)
 const DRIVES = readdirSync(new URL("ios_look/", import.meta.url)).flatMap((f) => (f.endsWith(".js") ? [f.slice(0, -3)] : []));
+if (existsSync(new URL("ios_look/edge.html", import.meta.url))) cpSync(new URL("ios_look/edge.html", import.meta.url), join(dist, "ios-edge.html"));
 for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {
