@@ -29,18 +29,12 @@
 - `postit/`：额头便利贴自己的（`site/scripts/art/postit.py`，网页里从 `site/src/party/postit/art.ts` 拿）：每本词一个小玩具
   `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
   `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
-- `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`、联机桌的桌号牌 `sign`。
-- `tv/`：大屏的包厢（`site/scripts/art/tv.py`，网页里 `site/src/tv/Room.tsx`）：`city`（窗外的温哥华夜景：狮门桥、加拿大广场、
-  Harbour Centre、BC Place、科学世界、北岸的山和松鸡山的滑雪道灯，`tv_city.py`）、`room`（卡座、落地窗、地板、窗帘，窗户是透的，
-  `tv_room.py`）、`gel`（灯带照亮的地方，一张模子，网页灌上这个游戏的颜色）、`soft`（整间房虚化，垫在游戏画面后面）、`lantern` 加
-  `lantern-glow`（灯笼和它的光）、`step-gold` `step-silver` `step-bronze` 加 `step-light`（领奖台，`tv_props.py`）。房间是照着网页那张桌子
-  画的：`tv_room.py` 的 `HUB`、`U` 和 `tv/tv-lobby.css` 里桌子的位置是同一组数，动一边另一边要重画。
+- `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
 - `euchre/`：尤克牌的牌桌（`site/scripts/art/euchre.py`）：桌子 `table`，四个电脑玩家 `bot/mochi-front-happy` 这样的名字（麻薯、芝麻、芒果、
   芋圆，正面和侧面，8 种表情），人头牌 `court/JH`，花色 `suit/H`，主牌硬币 `coin/H`（`P` 是庄家的），牌背 `back.svg`。
 - `truth/`：没有脸的骰子团子（`site/scripts/art/truth.py`，真心话大冒险用）：每个人的颜色（0 到 14，和 `personColor` 一样的顺序）加白色 `m`，
   三个姿势 `rest` `wow` `up`。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
-- 分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
   打碟的三张是把游戏自己的页面放进 3D 的电视和手机里拍的（`scripts/art/how_dj.py`，2026-12-22），电视、手机、飞出去的光都能拿去用。
