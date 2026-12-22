@@ -49,6 +49,10 @@ export function Sheet(props: SheetProps) {
     if (node.classList.contains("ui-sheet-leaving")) node.dispatchEvent(new Event("close"));
     node.classList.remove("ui-sheet-leaving");
     if (!node.open) node.showModal();
+    // The browser gives the focus to the first button, the handle, and Safari draws a ring round that even
+    // when it was a finger that opened the sheet. The sheet itself has it instead: a screen reader starts at
+    // its title, and Tab goes on from there
+    if (document.activeElement?.classList.contains("ui-sheet-handle")) node.focus({ preventScroll: true });
   }, [props.open]);
   // on an iPhone, stood on the bottom of the screen by its own numbers (ui/screenAnchor)
   useScreenAnchor(dialog, props.open, true);
@@ -73,6 +77,7 @@ export function Sheet(props: SheetProps) {
   return createPortal(
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className={`ui-sheet${props.category ? ` ui-category-${props.category}` : ""}`}
       style={props.gel ? ({ "--gel": props.gel } as CSSProperties) : undefined}
       aria-modal="true"
@@ -99,7 +104,7 @@ export function Sheet(props: SheetProps) {
         );
         const first = targets[0];
         const last = targets[targets.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
           event.preventDefault();
           last?.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
