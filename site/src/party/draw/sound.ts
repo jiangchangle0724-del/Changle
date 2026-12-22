@@ -115,6 +115,45 @@ export const drawSound = {
     };
   },
 
+  /** Walking down the street of a lap's drawings: the `k`th sign comes on as it is passed. */
+  sign(k: number) {
+    const b = bus();
+    if (!b) return;
+    zap(b, 0, 0.035);
+    note(b, "bell", { f: SCALE[(k * 2) % 10], peak: 0.09, wet: 0.5 });
+    note(b, "pluck", { f: SCALE[(k * 2) % 10] / 2, peak: 0.12, wet: 0.35 });
+  },
+
+  /** ...and the cinema at its end, with who won. */
+  cinema() {
+    const b = bus();
+    if (b) chordAt(b, 0);
+  },
+
+  /** 团子 says something: a little squeak for each syllable (`up`: it's a question, or it's glad). */
+  babble(n: number, up = true) {
+    const b = bus();
+    if (!b) return;
+    const many = Math.max(2, Math.min(7, n));
+    for (let i = 0; i < many; i++) {
+      const last = i === many - 1;
+      const f = 470 * 2 ** ((Math.random() - 0.5) * 0.45) * (last ? (up ? 1.32 : 0.78) : 1);
+      const at = i * 0.078 + Math.random() * 0.012;
+      tone(b, { at, f, f2: f * (last && up ? 1.4 : 1.1), glide: 0.05, type: "triangle", peak: 0.13, attack: 0.006, decay: last ? 0.1 : 0.055, wet: 0.08 });
+      tone(b, { at, f: f * 2.02, f2: f * 2.2, glide: 0.04, type: "sine", peak: 0.045, attack: 0.004, decay: 0.05, wet: 0.08 });
+    }
+  },
+
+  /** 团子 got it (as loud as the site's own "right": it comes up to six times in two minutes). */
+  yes() {
+    const b = bus();
+    if (!b) return;
+    zap(b, 0, 0.04);
+    kick(b, { at: 0, peak: 0.28 });
+    [72, 76, 79, 84].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: 0.02 + i * 0.07, peak: 0.065, wet: 0.35 }));
+    [60, 64, 67].forEach((m) => note(b, "ep", { f: midiHz(m), at: 0.02, dur: 0.7, peak: 0.075, wet: 0.35 }));
+  },
+
   /** Nobody got it: two stutters, and it shorts out (neon/show.ts: lightsOff). */
   short() {
     const b = bus();
@@ -135,9 +174,9 @@ function zap(b: Bus, at: number, peak: number, dest?: AudioNode) {
 
 /** the sign is on */
 function chordAt(b: Bus, at: number, dest?: AudioNode) {
-  kick(b, { at, peak: 0.55, dest });
-  crash(b, { at, peak: 0.1, decay: 1.4, dest });
-  note(b, "bass", { f: midiHz(48), at, dur: 0.7, peak: 0.24, dest });
-  [60, 64, 67, 72].forEach((m, i) => note(b, "ep", { f: midiHz(m), at: at + i * 0.012, dur: 1, peak: 0.12, wet: 0.45, dest }));
+  kick(b, { at, peak: 0.44, dest });
+  crash(b, { at, peak: 0.085, decay: 1.4, dest });
+  note(b, "bass", { f: midiHz(48), at, dur: 0.7, peak: 0.19, dest });
+  [60, 64, 67, 72].forEach((m, i) => note(b, "ep", { f: midiHz(m), at: at + i * 0.012, dur: 1, peak: 0.1, wet: 0.45, dest }));
   [84, 88, 91, 96].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: at + 0.05 + i * 0.06, peak: 0.06, wet: 0.5, dest }));
 }

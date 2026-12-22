@@ -1,6 +1,9 @@
 import type { T } from "../../../i18n";
 import { Ink } from "./engine";
 import { INK, marker, NIB } from "./marker";
+import { pieces, type Piece } from "./pieces";
+
+export { pieces };
 
 /**
  * Words written on a note with a marker pen: laid out as big as the note allows, on as few lines as
@@ -8,17 +11,8 @@ import { INK, marker, NIB } from "./marker";
  */
 export type Box = { w: number; h: number };
 
-/** Where a line may break: between English words, and where a longer Chinese word falls into parts (`｜` in the decks, data/postit.ts). */
-export type Piece = { text: string; space: boolean };
-
 const HAN = /[㐀-鿿豈-﫿]/;
 export const LINE = 1.12;
-
-/** The pieces of a word: English at its spaces, Chinese at its marks (or by itself when it has none). */
-export function pieces(text: string, marked?: string): Piece[] {
-  if (marked?.includes("｜")) return marked.split("｜").map((t) => ({ text: t, space: false }));
-  return text.split(/\s+/).filter(Boolean).map((t) => ({ text: t, space: true }));
-}
 
 export type Layout = { lines: string[]; size: number };
 

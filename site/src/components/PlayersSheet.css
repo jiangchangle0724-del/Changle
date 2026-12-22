@@ -1,0 +1,74 @@
+/* 谁来了 (PlayersSheet.tsx): the little table is WhoRing.css */
+.who-count {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-sheet) 88%, transparent);
+}
+.who-count button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+}
+.who-count button:disabled {
+  color: var(--color-text-3);
+}
+.who-count output {
+  min-width: 56px;
+  color: var(--color-text);
+  font: 900 var(--text-lg) / 1.2 var(--font-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: center;
+}
+/* the keyboard is up: names now, the count when it has gone */
+.who-count[data-small] button {
+  display: none;
+}
+.who-count[data-small] {
+  padding: var(--space-1) var(--space-2);
+}
+.who-hint {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.who-field {
+  --who: var(--color-line);
+}
+.who-field::before {
+  content: "";
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-inline-start: var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--who);
+}
+.who-back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) -18px 0;
+  padding: 0 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.who-back::-webkit-scrollbar {
+  display: none;
+}
+.who-back > * {
+  flex: none;
+}
+.who-back > span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.who-done {
+  margin-top: var(--space-4);
+}

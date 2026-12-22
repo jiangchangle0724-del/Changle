@@ -886,6 +886,15 @@ chapter of eight at each place, from one beginner in a park to the whole gauntle
   its people have been drawn, or the clock starts.
 * **Kept on the phone** (`hc.levels`, `client/levels.ts`), nowhere else. Only practice can play a level: a room on the
   server takes no notice of the message.
+* **Hats** (`ui/Hats.tsx`): a whole place got through gives your 团子 the hat that goes with it: 船长帽 the captain's cap
+  (the seawall), 列车长帽 the conductor's (the station), 状元帽 the scholar's with its two wings (the theatre), 灯笼帽 the
+  lantern (the night market). It's on at once, and goes with you into friends' rooms: in the lobby, along the top of a
+  round, over your own head, on names, results, the shared picture and the big screen, so what's won alone shows in
+  company. Only for show: no body in the crowd ever wears one, which would give its player away. In the corner of a
+  chapter's picture the 团子 sleeps under its hat, how many of the eight are through beside it, and wakes up once it's
+  yours; a tap shows all four (in a room: the menu, once there's one to put on). The phone keeps which is on
+  (`hc.hat`) and tells the room (`hat`), which takes its word. Drawn in `dango.ts`, up to 13 of its 58 units over the
+  square it stands in, so nothing around it moves; a crown goes on in its place.
 
 ## The announcer
 
@@ -1035,7 +1044,7 @@ anybody.
 | `src/client/tokens.css` | changle.ca's tokens, copied from the site. Don't edit here: copy the site's file over it. |
 | `src/client/styles.css` | The game's own colours (the gel, the arena and the crowd) at the top, then the frame: room light, top bar, buttons, panels, switches, sheets, the lobby, a round on a phone (upright and sideways), the result, the penalty stamp, the big screen, the flat arena. |
 | `src/client/fonts/` | The site's two fonts, subsets copied from `games/been-there` (SIL OFL 1.1, licences beside them). |
-| `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx` | The 团子: the drawing (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table. |
+| `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx`, `ui/Hats.tsx` | The 团子: the drawing with its hats (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table; the hats won in 闯关, to put on. |
 | `src/client/ui/party.ts`, `ui/Result.tsx`, `src/client/poster.ts`, `ui/PosterSheet.tsx`, `ui/snapshot.ts`, `ui/InviteSheet.tsx`, `ui/Qr.tsx`, `src/client/track.ts` | The winner's ring and its light, the results, the match poster, asking someone in, the QR code, the counter. |
 | `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three little films. |
 | `src/client/ui/chrome.tsx`, `ui/Rules.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet; the rules. |

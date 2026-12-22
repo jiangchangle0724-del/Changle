@@ -1,33 +1,40 @@
-import { PUNCH_FINAL, PUNCH_PROMPTS, PUNCH_SAFETY } from "../../../data/punchline";
+import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName } from "../../../data/punchline";
 import type { T } from "../../../i18n";
-import type { PunchMatch, PunchView } from "../../protocol";
+import type { PenaltyKind, PunchMatch, PunchView } from "../../protocol";
 import {
+  bestLines,
   countWriters,
+  END_BEATS,
   FINAL_RESULT_MS,
   FINAL_VOTE_MS,
   FINAL_VOTES,
   FINAL_WRITE_MS,
   finalPoints,
+  forfeitBeats,
   headToHeadPoints,
   MAX_WRITERS,
+  namedOf,
   nextWriters,
   presentMs,
+  RESULT_BEATS,
   RESULT_MS,
   ROUNDS,
   SCORES_MS,
+  titlesOf,
   VOTE_MS,
   WRITE_MS,
+  type Played,
 } from "../../punchline";
-import { byPenalty, clean, range, t, type Api, type GameDef } from "../api";
+import { byPenalty, clean, intIn, range, t, type Api, type GameDef } from "../api";
 
 /**
  * Punchline (a Quiplash-style game), staged as a show. Rounds 1 and 2: every prompt goes to two
- * writers, every writer gets two prompts. Each matchup is presented (prompt, then the two
- * answers), everyone else votes (the audience too), then the votes, the names and the points
- * are revealed. The last round: one prompt, everyone answers, everyone picks up to three.
- * Up to eight people write; anyone else at the table is the audience, and writes first when the
- * table plays again. Losing a head-to-head costs a sip (two if it was a clean sweep); last place
- * drinks a full glass at the end.
+ * writers, every writer gets two prompts, and about one in three is about somebody else at the
+ * table. Each matchup is presented (prompt, then the two answers), everyone else votes (the
+ * audience too), then the votes, the names and the points are revealed. The last round: one
+ * prompt, everyone answers, everyone picks up to three. Up to eight people write; anyone else at
+ * the table is the audience, and writes first when the table plays again. Losing a head-to-head
+ * costs a sip (two if it was a clean sweep); last place drinks a full glass at the end.
  */
 
 type Match = {
@@ -64,17 +71,24 @@ type S = {
   scores: Record<string, number>;
   /** scores when this round started: the board races from these */
   before: Record<string, number>;
-  /** the three piles (prompts, final prompts, stock answers) last across 再来一局 */
+  /** the piles (prompts, prompts about someone here, final prompts, stock answers) last across 再来一局 */
   deck: number[];
+  namedDeck?: number[];
   finalDeck: number[];
   safetyDeck: number[];
   /** each pile's latest cards, newest last (missing in a game saved before piles remembered them) */
   latest?: Partial<Record<Pile, number[]>>;
+  /** who a prompt has been about, latest last: it goes round before anyone comes up again */
+  about?: string[];
+  /** every prompt as it was played, for the ending */
+  log?: Played[];
+  /** a stamp that waits for the show to get to it, `after` ms into this phase (missing in a game saved before 2.0) */
+  owed?: { who: string[]; kind: PenaltyKind; note: T; after: number } | null;
   winners: string[] | null;
   last: string[] | null;
 };
 
-type Pile = "deck" | "finalDeck" | "safetyDeck";
+type Pile = "deck" | "namedDeck" | "finalDeck" | "safetyDeck";
 
 /** A pile remembers two whole games' head-to-heads at a full table: the last game and this one so far. */
 const REMEMBER = 2 * MAX_WRITERS * (ROUNDS - 1);
@@ -89,7 +103,7 @@ const writersHere = (s: S, api: Api) => s.players.filter((pid) => api.has(pid));
  * it just had.
  */
 function deal(s: S, pile: Pile, size: number, n: number, api: Api): number[] {
-  const deck = s[pile];
+  const deck = (s[pile] ??= []);
   const latest = ((s.latest ??= {})[pile] ??= []);
   // a pile saved before its content changed may still hold cards that are gone
   for (let i = deck.length - 1; i >= 0; i--) if (deck[i] >= size) deck.splice(i, 1);
@@ -117,19 +131,61 @@ function setPhase(s: S, phase: S["phase"], ms: number, timer: string, api: Api) 
   api.timer(timer, s.endsAt);
 }
 
+/** The stamp comes once the show has said why. */
+function owe(s: S, who: string[], kind: PenaltyKind, note: T, after: number, api: Api) {
+  s.owed = { who, kind, note, after };
+  api.timer("stamp", api.now + after);
+}
+
+function pay(s: S, api: Api) {
+  const o = s.owed;
+  s.owed = null;
+  api.clear("stamp");
+  if (o) api.penalty(o.who, o.kind, o.note);
+}
+
+/**
+ * The host moves on before the loser's stamp: the rest of the reveal is up at once, the stamp with it,
+ * and the show goes on by itself a moment later. (It used to land on top of the next prompt.)
+ */
+function hurry(s: S, api: Api) {
+  const ms = s.endsAt - s.phaseAt;
+  const from = api.now - (s.owed?.after ?? 0);
+  pay(s, api);
+  setPhase(s, "result", from + ms - api.now, "next", api);
+  s.phaseAt = from;
+}
+
 function startRound(s: S, api: Api) {
   const writers = api.shuffle(writersHere(s, api));
   s.cur = 0;
   s.before = { ...s.scores };
   if (!isFinal(s)) {
     const n = writers.length;
-    const cards = deal(s, "deck", PUNCH_PROMPTS.length, n, api);
-    s.matches = range(n).map((k) => blankMatch(PUNCH_PROMPTS[cards[k]], [writers[k], writers[(k + 1) % n]], api));
+    // about one prompt in three is about somebody at the table who isn't writing it
+    const about = new Set(api.shuffle(range(n)).slice(0, namedOf(n)));
+    s.matches = range(n).map((k) => {
+      const pair = [writers[k], writers[(k + 1) % n]];
+      const who = about.has(k) ? subject(s, pair, api) : "";
+      const { zh, en } = who ? withName(PUNCH_NAMED[deal(s, "namedDeck", PUNCH_NAMED.length, 1, api)[0]], who) : PUNCH_PROMPTS[deal(s, "deck", PUNCH_PROMPTS.length, 1, api)[0]];
+      return blankMatch({ zh, en }, pair, api);
+    });
     setPhase(s, "write", WRITE_MS, "write", api);
   } else {
     s.matches = [blankMatch(PUNCH_FINAL[deal(s, "finalDeck", PUNCH_FINAL.length, 1, api)[0]], writers, api)];
     setPhase(s, "write", FINAL_WRITE_MS, "write", api);
   }
+}
+
+/** Who a prompt is about: someone here who isn't writing it, whoever hasn't come up for the longest. Their name, or "". */
+function subject(s: S, pair: string[], api: Api): string {
+  const lately = (s.about ??= []);
+  const here = api.shuffle(api.ids().filter((pid) => !pair.includes(pid) && api.name?.(pid)));
+  here.sort((a, b) => lately.indexOf(a) - lately.indexOf(b));
+  const [pid] = here;
+  if (!pid) return "";
+  s.about = [...lately.filter((p) => p !== pid), pid];
+  return api.name?.(pid) ?? "";
 }
 
 function blankMatch(prompt: T, authors: string[], api: Api): Match {
@@ -187,7 +243,7 @@ function present(s: S, i: number, api: Api) {
   if (i >= s.matches.length) return endRound(s, api);
   s.cur = i;
   const m = s.matches[i];
-  setPhase(s, "present", presentMs(m.answers.length, isFinal(s)), "present", api);
+  setPhase(s, "present", presentMs(m.prompt, m.order.map((ai) => m.answers[ai]), isFinal(s)), "present", api);
 }
 
 function openVote(s: S, api: Api) {
@@ -203,13 +259,16 @@ function settle(s: S, api: Api, forfeit = false) {
   for (const slots of Object.values(m.votes)) for (const slot of slots) counts[m.order[slot]] += 1;
   m.counts = counts;
   m.forfeit = forfeit;
+  let ms = isFinal(s) ? FINAL_RESULT_MS : RESULT_MS;
   if (isFinal(s)) {
     m.points = finalPoints(counts, m.safety);
   } else if (forfeit) {
     const winner = m.answers.findIndex(Boolean);
     m.points = m.authors.map((_, i) => (i === winner ? (m.safety[i] ? 250 : 500) * s.round : 0));
     const blank = 1 - winner;
-    if (api.has(m.authors[blank])) api.penalty([m.authors[blank]], "two", t("神回复：交了白卷", "Punchline: left it blank"), { delay: 1500 });
+    const beats = forfeitBeats(m.prompt, m.answers[winner]);
+    ms = beats.end;
+    if (api.has(m.authors[blank])) owe(s, [m.authors[blank]], "two", t("神回复：交了白卷", "Punchline: left it blank"), beats.stamp, api);
   } else {
     const r = headToHeadPoints(counts, s.round, m.safety);
     m.points = r.points;
@@ -217,11 +276,13 @@ function settle(s: S, api: Api, forfeit = false) {
     if (r.winner >= 0) {
       const loser = 1 - r.winner;
       if (api.has(m.authors[loser]))
-        api.penalty(
+        owe(
+          s,
           [m.authors[loser]],
           r.sweep >= 0 ? "two" : "sip",
           r.sweep >= 0 ? t("神回复：一票都没有", "Punchline: not a single vote") : byPenalty(api, t("神回复：票少的喝", "Punchline: fewer votes drinks"), t("神回复：票少的受罚", "Punchline: fewer votes takes the penalty")),
-          { delay: 5200 },
+          RESULT_BEATS.stamp,
+          api,
         );
     }
   }
@@ -229,7 +290,8 @@ function settle(s: S, api: Api, forfeit = false) {
     s.scores[pid] = (s.scores[pid] ?? 0) + m.points[i];
   });
   m.done = true;
-  setPhase(s, "result", isFinal(s) ? FINAL_RESULT_MS : RESULT_MS, "next", api);
+  (s.log ??= []).push({ round: s.round, final: isFinal(s), prompt: m.prompt, authors: m.authors, answers: m.answers, safety: m.safety, counts, voters: voters(s, m, api).length, forfeit });
+  setPhase(s, "result", ms, "next", api);
 }
 
 function endRound(s: S, api: Api) {
@@ -246,13 +308,14 @@ function endRound(s: S, api: Api) {
     s.winners = ids.filter((pid) => (s.scores[pid] ?? 0) === hi);
     if (hi > 0) api.won(s.winners);
     s.last = lo < hi ? ids.filter((pid) => (s.scores[pid] ?? 0) === lo) : [];
-    if (s.last.length) api.penalty(s.last, "full", t("神回复：最后一名", "Punchline: last place"), { delay: 6500 });
+    if (s.last.length) owe(s, s.last, "full", t("神回复：最后一名", "Punchline: last place"), END_BEATS.stamp, api);
     return;
   }
   setPhase(s, "scores", SCORES_MS, "next", api);
 }
 
 function advance(s: S, api: Api) {
+  if (s.owed) pay(s, api);
   if (s.phase === "result") present(s, s.cur + 1, api);
   else if (s.phase === "scores") {
     s.round += 1;
@@ -286,9 +349,13 @@ function newGame(api: Api, prev?: S): S {
     scores: Object.fromEntries(players.map((pid) => [pid, 0])),
     before: {},
     deck: prev?.deck ?? api.shuffle(range(PUNCH_PROMPTS.length)),
+    namedDeck: prev?.namedDeck ?? api.shuffle(range(PUNCH_NAMED.length)),
     finalDeck: prev?.finalDeck ?? api.shuffle(range(PUNCH_FINAL.length)),
     safetyDeck: prev?.safetyDeck ?? api.shuffle(range(PUNCH_SAFETY.length)),
     latest: prev?.latest ?? {},
+    about: prev?.about ?? [],
+    log: [],
+    owed: null,
     winners: null,
     last: null,
   };
@@ -315,8 +382,9 @@ export const punchline: GameDef<S> = {
         let text = clean(g.text, 80);
         const safety = g.safety === true;
         if (safety) {
-          // "give me one": a stock answer, worth half
-          const quip = PUNCH_SAFETY[deal(s, "safetyDeck", PUNCH_SAFETY.length, 1, api)[0]];
+          // a stock answer, worth half: the one they picked from the three their phone threw, or (an
+          // older phone just asks for one) the next in the pile
+          const quip = PUNCH_SAFETY[intIn(g.idea ?? NaN, 0, PUNCH_SAFETY.length - 1) ?? deal(s, "safetyDeck", PUNCH_SAFETY.length, 1, api)[0]];
           text = g.lang === "en" ? quip.en : quip.zh;
         }
         if (!text) return;
@@ -350,12 +418,14 @@ export const punchline: GameDef<S> = {
         if (s.phase === "write") present(s, 0, api);
         else if (s.phase === "present") openVote(s, api);
         else if (s.phase === "vote") settle(s, api);
+        else if (s.phase === "result" && s.owed) hurry(s, api);
         else advance(s, api);
         return;
       }
       case "again": {
         if (!host || s.phase !== "end") return;
         if (g.step !== undefined && Number(g.step) !== s.step) return;
+        if (s.owed) pay(s, api);
         Object.assign(s, newGame(api, s));
         return;
       }
@@ -363,7 +433,8 @@ export const punchline: GameDef<S> = {
   },
 
   timer(s, key, _data, api) {
-    if (key === "write" && s.phase === "write") present(s, 0, api);
+    if (key === "stamp") pay(s, api);
+    else if (key === "write" && s.phase === "write") present(s, 0, api);
     else if (key === "present" && s.phase === "present") openVote(s, api);
     else if (key === "vote" && s.phase === "vote") settle(s, api);
     else if (key === "next" && (s.phase === "result" || s.phase === "scores")) advance(s, api);
@@ -434,6 +505,8 @@ export const punchline: GameDef<S> = {
       before: s.before,
       winners: s.winners,
       last: s.last,
+      // (the night looked back on: only lines whose writer is still here to take a bow)
+      ...(s.phase === "end" && s.log ? { best: bestLines(s.log.map((x) => ({ ...x, answers: x.answers.map((a, i) => (api.has(x.authors[i]) ? a : "")) }))), titles: titlesOf(s.log, writersHere(s, api), s.scores) } : {}),
     };
   },
 };
