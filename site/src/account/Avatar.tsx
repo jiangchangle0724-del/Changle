@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { API } from "../config";
+import { AV_COLORS, initialOf } from "../lib/people";
 
-/** The gel palette avatars are drawn from when someone has no photo. */
-export const AV_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"];
+export { AV_COLORS, initialOf };
 
-export function initialOf(name: string) {
-  const s = name.trim();
-  if (!s) return "?";
-  return /[㐀-鿿]/.test(s[0]) ? s[0] : s[0].toUpperCase();
-}
+/** A seat's color: its account's own, its place on this phone's list (one-phone games), or one worked out from its id. */
+export const seatHue = (s: { id: string; uid?: string; ac?: number }) => AV_COLORS[(s.ac ?? (s.uid ? 0 : colorFor(s.id))) % AV_COLORS.length];
 
 export function colorFor(seed: string) {
   let h = 0;

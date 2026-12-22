@@ -3,12 +3,13 @@
  * one or two buttons at the bottom by the thumb. Loaded with the games, never with the home page.
  */
 
-/* tonight's people under the top bar: the turn is bigger and ringed, the out are faded */
+/* tonight's people under the top bar, in the middle while they fit; the turn is ringed, the out are faded */
 .game-roster {
   display: flex;
-  gap: var(--space-2);
+  flex: none;
+  gap: var(--space-1);
   margin: 0 calc(-1 * var(--gutter)) var(--space-2);
-  padding: var(--space-1) var(--gutter);
+  padding: var(--space-2) var(--gutter) var(--space-1);
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -20,6 +21,84 @@
 }
 .game-roster > * {
   flex: none;
+}
+.game-roster > :first-child {
+  margin-inline-start: auto;
+}
+.game-roster > :last-child {
+  margin-inline-end: auto;
+}
+
+/* the game stands in the middle of the room the bars leave it, however little there is of it */
+.game-screen > .game-body::before,
+.game-screen > .game-body::after {
+  content: "";
+  flex: 1 1 0;
+  /* (the column's gap would push it off the middle) */
+  margin-bottom: -16px;
+}
+.game-screen > .game-body::after {
+  margin: -16px 0 0;
+}
+.game-screen > .game-body > * {
+  flex-shrink: 0;
+}
+
+/* what can be chosen, in one line; the choices are in a sheet */
+.game-setup {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  margin-top: var(--space-4);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: start;
+}
+.game-setup > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-2);
+}
+.game-setup-says {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-setup-change {
+  flex: none;
+  color: var(--gel);
+}
+.game-setup + .game-actions {
+  margin-top: 0;
+}
+/* in the sheet: no panel round the choices, the sheet is one already */
+.game-setup-body {
+  display: grid;
+  gap: var(--space-4);
+}
+.game-setup-body > .panel,
+.game-setup-body > .porcelain {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.game-setup-done {
+  position: sticky;
+  bottom: calc(-1 * (var(--safe-bottom) + var(--space-4)));
+  z-index: 1;
+  margin-top: var(--space-4);
+  padding: var(--space-3) 0 calc(var(--safe-bottom) + var(--space-3));
+  background: linear-gradient(to top, var(--color-sheet) 78%, transparent);
 }
 
 /* the screen's one or two buttons, at the bottom by the thumb; the main one is last, on the right */
@@ -131,8 +210,7 @@
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   :where(html:not([data-turned])) {
   .game-screen > .ui-game-header {
-    min-height: calc(var(--tap) + var(--safe-top));
-    margin-bottom: calc(var(--space-1) / 2);
+    min-height: var(--tap);
   }
   .game-screen > .ui-game-header h1 small {
     display: none;
@@ -153,7 +231,7 @@
       > .game-body .lb > .limbo-scene,
       > .game-body .pl > .sh-stage.is-phone
     )
-    > :is(.game-roster, .game-actions) {
+    > :is(.game-roster, .game-setup, .game-actions) {
     margin-left: calc(44% + 20px);
     padding-left: 0;
     /* only the right edge fades here (the buttons stop a gutter short of it, so they don't) */

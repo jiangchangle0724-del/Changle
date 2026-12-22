@@ -1,6 +1,6 @@
 import { Play, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { GameShell, usePenalty } from "../../games/GameShell";
+import { GameShell, usePenalty, type GameShellProps } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
@@ -19,7 +19,7 @@ import { readKind } from "../../data/dramaReadings";
 import { ScriptBook, scriptFor } from "./script";
 import { StageBill, StageCut, useActCue, useLate, useTalking, useTopOf, useTwistHold } from "./Act";
 import { CueButtons, CueCard } from "./CueCard";
-import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, diffName, Marquee, Playbill, ReadingCard, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
 import { PhoneFinale } from "./ceremony";
@@ -209,8 +209,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, nameOf);
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
-  // each a puppet, in the colour the player's face has everywhere else (it goes by their name here)
-  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: { id: nameOf(c.pid), name: nameOf(c.pid), on: true } }));
+  // each a puppet, in the colour the player's face has everywhere else
+  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: { id: nameOf(c.pid), name: nameOf(c.pid), on: true, ac: players.findIndex((p) => p.id === c.pid) } }));
   const startled = useStartle(v.phase === "act" ? v.twist : null);
   const audience = ids.filter((pid) => !v.cast.some((c) => c.pid === pid));
   // the phone goes round the audience to vote; with nobody watching, round the actors
@@ -242,6 +242,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const privateActions = <div className="row" style={{ gap: "var(--space-3)" }} ref={setActionHost} />;
   let body: ReactNode = null;
   let actions: ReactNode = null;
+  let setup: GameShellProps["setup"];
   let turn: string | undefined;
   if (v.phase === "setup") {
     actions = (
@@ -255,11 +256,24 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         <div className="dm-stagebox">
           <Marquee />
         </div>
-        <SetupPanel cfg={v} onChange={(c) => act(host, "config", c)} />
-        {ids.length >= 3 && stageCall}
-        {tableScenes}
+        <p className="hint dm-center">{zh ? "上台的人里有一个是坏人。看戏的人来猜，再给演技打星" : "One of the actors is the culprit. The audience guesses who, then gives stars for the acting"}</p>
       </>
     );
+    setup = {
+      says: [
+        { show: zh ? "演戏猜坏人" : "Find the culprit", pk: zh ? "演技 PK" : "Acting duel", classic: zh ? "名场面" : "Famous scenes", read: zh ? "朗读" : "Read aloud" }[v.mode],
+        v.mode === "show" && diffName(v.diff, zh),
+        v.level === "spicy" ? (zh ? "辣" : "Spicy") : zh ? "全年龄" : "All ages",
+        zh ? `${v.total} 幕` : `${v.total} acts`,
+      ],
+      children: (
+        <>
+          <SetupPanel cfg={v} onChange={(c) => act(host, "config", c)} />
+          {ids.length >= 3 && stageCall}
+          {tableScenes}
+        </>
+      ),
+    };
   } else if (v.phase === "brief") {
     const readers = v.cast.map((c) => c.pid).filter((pid) => !v.ready.includes(pid));
     const reading = v.mode === "read";
@@ -484,6 +498,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         roster={v.phase === "act" ? undefined : { turn }}
         status={v.round > 0 ? { kind: "round", current: v.round, total: v.total } : undefined}
         actions={actions}
+        setup={setup}
       >
         <div className={`dm ${v.phase === "act" ? "is-acting" : ""}`}>{body}</div>
         <SceneWriter open={writing} onClose={() => setWriting(false)} level={v.level} writers={players.map((p) => ({ id: p.id, name: p.name }))} onAdd={write} full={(by) => writeFull(v, by && ids.includes(by) ? by : host, zh)} />

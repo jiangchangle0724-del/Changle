@@ -9,6 +9,7 @@ import { useTurntable } from "../lib/useTurntable";
 import { DARES, heatFor, limitsOf, promptText, SAY_NO, saysNo, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { GameShell, usePenalty } from "./GameShell";
+import { Choice, More } from "./Setup";
 import { Resume, useKeepProgress } from "./Resume";
 import { Cloche } from "../components/Cloche";
 import { DareTimer } from "../components/DareTimer";
@@ -427,18 +428,42 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       </>
     ) : undefined;
 
-  const ownButton = (
-    <button
-      type="button"
-      className="btn btn-quiet btn-sm own-open"
-      onClick={() => setOwnOpen(true)}
-      aria-label={(zh ? "自己出题" : "Your cards") + (ownList.length > 0 ? ` (${ownList.length})` : "")}
-    >
-      <PenLine aria-hidden="true" />
-      <span className={ai.status?.on ? undefined : "own-open-label"}>{zh ? "自己出题" : "Your cards"}</span>
-      {ownList.length > 0 && <span className="own-badge">{ownList.length}</span>}
-    </button>
-  );
+  const heatName = heat === 1 ? ui("mild") : heat === 2 ? ui("spicy") : zh ? "特辣" : "Extreme";
+  // between turns: how hot, whose cards, whose limits
+  const setup =
+    phase === "spin"
+      ? {
+          says: [heatName, ownList.length > 0 && (zh ? `自己出了 ${ownList.length} 题` : `${ownList.length} of your own`), !ownList.length && (zh ? "也能自己出题" : "or write your own")],
+          children: (
+            <>
+              {!family && (
+                <Choice
+                  label={ui("heat")}
+                  value={heat}
+                  onPick={setHeat}
+                  note={
+                    heat === 1
+                      ? zh ? "谁都能玩，不尴尬" : "Fine for anyone"
+                      : heat === 2
+                        ? zh ? "大胆一点，熟人局" : "Bolder, for friends"
+                        : zh ? "只给成年人，更狠" : "Adults only, and it goes further"
+                  }
+                  options={[
+                    { value: 1 as Heat, label: ui("mild") },
+                    { value: 2 as Heat, label: ui("spicy") },
+                    { value: 3 as Heat, label: <><Flame size={16} aria-hidden="true" />{zh ? "特辣" : "Extreme"}</> },
+                  ]}
+                />
+              )}
+              <div className="set-list">
+                {ai.status?.on && <More icon={<Sparkles aria-hidden="true" />} label={zh ? "AI 出题" : "AI cards"} note={zh ? "说个主题，马上出一批" : "Name a theme and it writes a batch"} onOpen={ai.show} />}
+                <More icon={<PenLine aria-hidden="true" />} label={zh ? "自己出题" : "Your cards"} note={zh ? "你们写的先抽到" : "The ones you write come up first"} count={ownList.length} onOpen={() => setOwnOpen(true)} />
+                <More icon={<ShieldCheck aria-hidden="true" />} label={zh ? "每人底线" : "Limits"} note={zh ? "谁不想被碰、不想聊感情，抽到 TA 就跳过" : "Skip touching, phones or love life for whoever would rather not"} onOpen={() => setLimitsOpen(true)} />
+              </div>
+            </>
+          ),
+        }
+      : undefined;
 
   const rules = (
     <>
@@ -475,42 +500,13 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       roster={{ turn: phase !== "spin" ? who?.id : undefined }}
       actions={actions}
       right={{ icon: ShieldCheck, label: zh ? "每人底线" : "Limits", onClick: () => setLimitsOpen(true) }}
+      setup={setup}
       recap={<TruthRecap lang={lang} people={players} picked={picked} tally={tally} />}
     >
       <TruthRoom heat={heat} mood={roomMood} flash={flash} />
       <AnimatePresence mode="wait">
         {phase !== "card" && (
           <motion.div key="bottle" className="bottle-stage" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-            <div className="segmented-row truth-top">
-              <span className="heat-group">
-                <span className="hint">{ui("heat")}</span>
-                <span className="lang-tab heat-tab" role="group" aria-label={ui("heat")}>
-                  <button aria-pressed={heat === 1} onClick={() => setHeat(1)}>
-                    {ui("mild")}
-                  </button>
-                  {!family && (
-                    <>
-                      <button aria-pressed={heat === 2} onClick={() => setHeat(2)} className="heat-spicy">
-                        {ui("spicy")}
-                      </button>
-                      <button aria-pressed={heat === 3} onClick={() => setHeat(3)} className="heat-extreme">
-                        <Flame aria-hidden="true" />
-                        {zh ? "特辣" : "Extreme"}
-                      </button>
-                    </>
-                  )}
-                </span>
-              </span>
-              {ai.status?.on ? (
-                <span className="heat-group">
-                  <button type="button" className="btn btn-quiet btn-sm own-open" onClick={ai.show}>
-                    <Sparkles aria-hidden="true" />
-                    {zh ? "AI 出题" : "AI cards"}
-                  </button>
-                  {ownButton}
-                </span>
-              ) : ownButton}
-            </div>
             <TruthBottle
               seats={players}
               count={players.length}

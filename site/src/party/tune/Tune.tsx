@@ -1,12 +1,13 @@
 import { TuneAction, TuneActionHost } from "./ShellActions";
-import { Check, Disc3, Eye, Music, Play, Radio, RotateCcw, X } from "lucide-react";
+import { Check, Eye, Music, Play, Radio, RotateCcw, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TUNES } from "../../data/tunes";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Choice, Toggle } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { clearSaved, readSaved, tableOf } from "../../games/saved";
 import { GAME_BY_ID } from "../../games/registry";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { personColor } from "../../lib/people";
 import { holdBackground, type TuneHandle } from "../../lib/music";
 import { forgetPreviews, heardSongs, loadPreview, rememberSong, type PreviewHandle } from "../../lib/preview";
 import { shuffle } from "../../lib/random";
@@ -16,9 +17,9 @@ import { usePenaltyText, useStore } from "../../store";
 import { go } from "../../router";
 import { ToastProvider } from "../../ui/Toast";
 import { CHALLENGE_MAX, newSeed, readChallenge, type Challenge } from "./challenge";
-import { ChallengeIntro, ChallengeLink, ChallengeResult, ShareChallenge } from "./ChallengeParts";
+import { ChallengeIntro, ChallengeLink, ChallengeResult, poolWords, ShareChallenge } from "./ChallengeParts";
 import { Leaderboard, NameFace } from "../common";
-import { AnswerPicker, clipSeconds, CoverLabel, hookOf, LevelPicker, playClip, PoolPicker, QuizChoices, SnapPicker, SongReveal, SongStatus, StageDots, startSong, tuneChoice, TuneTitle, useSongAudio, Vinyl } from "./parts";
+import { clipSeconds, CoverLabel, hookOf, playClip, PoolPicker, QuizChoices, SongReveal, SongStatus, StageDots, startSong, tuneChoice, TuneTitle, useSongAudio, Vinyl } from "./parts";
 import { TuneStage, type StageCue, type StageTiming } from "./stage";
 import { beatsFor } from "../../lib/beats";
 import { builtIn, loadSongbook } from "./songbook";
@@ -193,6 +194,36 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     </p>
   );
 
+  const modes: Record<Mode, string> = { songs: zh ? "真歌" : "Real songs", melody: zh ? "旋律" : "Melody", pads: zh ? "抢答器" : "Buzzers" };
+  const setup =
+    phase === "setup" && !challenge
+      ? {
+          says: [modes[mode], mode === "songs" && poolWords(pool, zh), mode !== "pads" && quiz && (zh ? "选择题" : "Multiple choice"), mode === "songs" && snap && (zh ? "一秒猜歌" : "One second"), mode !== "pads" && (zh ? `${total} 首` : `${total} songs`)],
+          children: (
+            <>
+              <Choice
+                label={zh ? "玩法" : "Way to play"}
+                value={mode}
+                onPick={setMode}
+                note={mode === "pads" ? (zh ? `DJ 用自己的音乐 App 放歌，谁先按谁回答。${people.length > 8 ? "最多 8 个按钮，名单前 8 位参加" : ""}` : `The DJ plays songs from their own music app; first touch answers.${people.length > 8 ? " Eight pads: the first eight names play" : ""}`) : mode === "melody" ? (zh ? "手机放经典旋律，不用联网" : "The phone plays classic tunes, no internet needed") : undefined}
+                options={(["songs", "melody", "pads"] as const).map((m) => ({ value: m, label: modes[m] }))}
+              />
+              {mode === "songs" && (
+                <section className="set-item">
+                  <h3 className="set-label">{zh ? "放哪些歌" : "Which songs"}</h3>
+                  <PoolPicker pool={pool} onPick={setPool} total={total} />
+                </section>
+              )}
+              {mode !== "pads" && <Choice label={zh ? "几首" : "How many"} value={total} onPick={setTotal} options={[5, 8, 12, 20].map((n) => ({ value: n, label: n }))} />}
+              {mode !== "pads" && <Toggle label={zh ? "给四个选项" : "Four titles to choose from"} note={zh ? "大家喊选哪个，点对了再点是谁答的" : "The table calls one; tap it, then tap who said it"} on={quiz} onChange={setQuiz} />}
+              {/* (a singer special's four titles are all that singer's anyway) */}
+              {mode === "songs" && quiz && !specialOf(pool) && <Toggle label={zh ? "难一点" : "Harder"} note={zh ? "只写歌名，错的尽量是同一个歌手的歌" : "Titles only, the wrong ones by the same singer where possible"} on={hard} onChange={setHard} />}
+              {mode === "songs" && <Toggle label={zh ? "一秒猜歌" : "One second"} note={zh ? "先放一秒，猜不出再多放" : "One second first, more if nobody has it"} on={snap} onChange={setSnap} />}
+            </>
+          ),
+        }
+      : undefined;
+
   return (
     <TuneActionHost.Provider value={actionHost}>
       {phase !== "play" && <ClearTune />}
@@ -205,6 +236,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
         roster={{ turn: phase === "play" && mode === "pads" ? (answerTurn ?? undefined) : undefined }}
         status={phase === "play" && mode !== "pads" ? { kind: "round", current: shellRound, total: mode === "songs" && rounds ? rounds : total } : undefined}
         actions={actions}
+        setup={setup}
       >
         <div className="tn">
           {phase === "setup" && challenge && (
@@ -216,36 +248,13 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
           {phase === "setup" && !challenge && (
             <>
               <Vinyl spinning={false} label={<Music size={30} strokeWidth={2.4} />} />
-              <div className="seg" role="group">
-                <button type="button" aria-pressed={mode === "songs"} onClick={() => setMode("songs")}>
-                  <Radio size={15} /> {zh ? "真歌" : "Real songs"}
-                </button>
-                <button type="button" aria-pressed={mode === "melody"} onClick={() => setMode("melody")}>
-                  <Music size={15} /> {zh ? "旋律" : "Melody"}
-                </button>
-                <button type="button" aria-pressed={mode === "pads"} onClick={() => setMode("pads")}>
-                  <Disc3 size={15} /> {zh ? "抢答器" : "Buzzers"}
-                </button>
-              </div>
-              {mode === "songs" && <PoolPicker pool={pool} onPick={setPool} total={total} />}
-              {mode !== "pads" && <AnswerPicker quiz={quiz} onPick={setQuiz} />}
-              {/* (a singer special's four titles are all that singer's anyway) */}
-              {mode === "songs" && quiz && !specialOf(pool) && <LevelPicker hard={hard} onPick={setHard} />}
-              {mode === "songs" && <SnapPicker snap={snap} onPick={setSnap} />}
-              {mode !== "pads" ? (
-                <div className="seg seg-sm" role="group" style={{ alignSelf: "center" }}>
-                  {[5, 8, 12, 20].map((n) => (
-                    <button key={n} type="button" aria-pressed={total === n} onClick={() => setTotal(n)}>
-                      {zh ? `${n} 首` : `${n} songs`}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="hint" style={{ textAlign: "center" }}>
-                  {zh ? "把手机平放在桌子中间，DJ 用自己的音乐 App 放歌。" : "Lay the phone flat in the middle. The DJ plays songs from their own music app."}
-                  {people.length > 8 && (zh ? " 抢答器最多 8 个按钮，名单前 8 位参加。" : " The board has eight pads: the first eight names play.")}
-                </p>
-              )}
+              <p className="hint tn-lead">
+                {mode === "songs"
+                  ? zh ? "放一小段歌，谁先喊出歌名谁得分。喊得越早分越高" : "A few seconds of a song. First to shout its title scores, and sooner is worth more"
+                  : mode === "melody"
+                    ? zh ? "只放几个音，没人猜到就多放一点。不用联网" : "Just a few notes, then a few more if nobody has it. Works offline"
+                    : zh ? "手机平放在桌子中间，每人一个按钮。DJ 用自己的音乐 App 放歌" : "Lay the phone flat in the middle, a pad each. The DJ plays songs from their own music app"}
+              </p>
             </>
           )}
 
@@ -844,7 +853,7 @@ function Pads({
     <>
       <div className={`pads n${Math.min(people.length, 8)}`}>
         {people.slice(0, 8).map((p, i) => {
-          const color = AV_COLORS[colorFor(p.name)];
+          const color = personColor(i);
           return (
             <button
               key={p.id}

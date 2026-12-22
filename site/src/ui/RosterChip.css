@@ -31,9 +31,12 @@ button.ui-roster-person {
   height: var(--ui-face-size);
   flex-shrink: 0;
   border-radius: var(--r-pill);
-  background: var(--color-raised);
+  background: var(--who, var(--color-raised));
   overflow: hidden;
   font-weight: 800;
+}
+.ui-roster[style*="--who"] .ui-roster-face {
+  color: var(--color-on-accent);
 }
 .ui-roster-face > * {
   width: 100%;
@@ -105,4 +108,70 @@ button.ui-roster-person {
 .ui-roster-away .ui-roster-face,
 .ui-roster-gone .ui-roster-face {
   opacity: 0.6;
+}
+
+/* seat: the row under a game's top bar. The name under the face, the penalties so far on its corner;
+   whoever's turn it is stands taller, ringed in the game's light */
+.ui-roster-seat {
+  --ui-face-size: 36px;
+}
+.ui-roster-seat .ui-roster-person {
+  position: relative;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 56px;
+  padding: 0;
+}
+.ui-roster-seat .ui-roster-info {
+  width: 100%;
+}
+.ui-roster-seat .ui-roster-name {
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-roster-seat.ui-roster-turn .ui-roster-name {
+  color: var(--color-text);
+  font-weight: 800;
+}
+.ui-roster-seat.ui-roster-turn .ui-roster-face {
+  width: var(--ui-face-size);
+  height: var(--ui-face-size);
+  outline-offset: 2px;
+  scale: 1.1;
+}
+.ui-roster-seat .ui-roster-drinks {
+  position: absolute;
+  top: -3px;
+  left: calc(50% + 8px);
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--r-pill);
+  outline: 2px solid var(--color-bg);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-weight: 800;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ui-roster-seat .ui-roster-face {
+    transition:
+      scale var(--dur-enter) var(--ease-pop),
+      outline-color var(--dur-enter) var(--ease-out);
+  }
+  .ui-roster-seat .ui-roster-drinks {
+    animation: roster-count var(--dur-emphasis) var(--ease-pop);
+  }
+}
+@keyframes roster-count {
+  from {
+    scale: 0;
+  }
 }

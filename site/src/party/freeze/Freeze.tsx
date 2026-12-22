@@ -1,6 +1,7 @@
 import { Camera, Check, Play, Snail } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Choice, Toggle } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { audioRunning } from "../../lib/audio/engine";
@@ -213,7 +214,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       groove={groove}
       phase={sp}
       startPerf={startPerf}
-      people={players.filter((p) => alive.includes(p.id)).map((p) => ({ seat: seatOf(p), pose: stagePose(sp, moved.includes(p.id)) }))}
+      people={players.map((p, i) => ({ seat: seatOf(p, i), pose: stagePose(sp, moved.includes(p.id)) })).filter((x) => alive.includes(x.seat.id))}
       round={round}
       left={mode === "out" ? alive.length : undefined}
       compact={compact}
@@ -289,6 +290,49 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       </button>
     ) : undefined;
 
+  const canSee = FreezeCamera.supported();
+  const setup =
+    phase === "setup"
+      ? {
+          says: [
+            mode === "out" ? (zh ? "淘汰赛" : "Knockout") : custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking",
+            track === "mix" ? (zh ? "随机换歌" : "Mixed music") : TRACKS.find((t) => t.id === track)?.[zh ? "zh" : "en"],
+            poses && (zh ? "定格造型" : "Poses"),
+            slowmo && (zh ? "慢动作" : "Slow motion"),
+            cam && (zh ? "摄像头当裁判" : "Camera judge"),
+          ],
+          children: (
+            <>
+              <Choice
+                label={zh ? "玩法" : "Mode"}
+                value={mode}
+                onPick={setMode}
+                note={mode === "out" ? (zh ? "动了就出局，剩最后一个是舞王" : "Move and you're out. The last one dancing wins") : custom ? (zh ? "动了就受罚，接着跳" : "Move and take the penalty, then dance on") : zh ? "动了就喝，接着跳" : "Move and drink, then dance on"}
+                options={[
+                  { value: "out", label: zh ? "淘汰赛" : "Knockout" },
+                  { value: "drink", label: custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking" },
+                ]}
+              />
+              <Choice label={zh ? "音乐" : "Music"} value={track} onPick={setTrack} options={[{ value: "mix", label: zh ? "随机换" : "Mix it up" }, ...TRACKS.map((t) => ({ value: t.id, label: zh ? t.zh : t.en }))]} />
+              <Toggle icon={<PosePic pose={0} />} label={zh ? "定格造型" : "Freeze poses"} note={zh ? "每轮一个造型，音乐停时摆好" : "A pose each round, struck when the music stops"} on={poses} onChange={setPoses} />
+              <Toggle icon={<Snail aria-hidden="true" />} label={zh ? "慢动作" : "Slow motion"} note={zh ? "有时音乐突然变慢，只许慢慢跳" : "Now and then the music slows: dance slowly"} on={slowmo} onChange={setSlowmo} />
+              <Toggle
+                icon={<Camera aria-hidden="true" />}
+                label={zh ? "摄像头当裁判" : "Camera judge"}
+                note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机对着大家，框出动了的人。画面只留在这部手机上" : "Point the phone at the floor: it boxes whoever moves. The picture stays on this phone"))}
+                on={cam}
+                disabled={!canSee}
+                onChange={(on) => {
+                  if (on) fc.start();
+                  else fc.stop();
+                  setCam(on);
+                }}
+              />
+            </>
+          ),
+        }
+      : undefined;
+
   return (
     <GameShell
       title={GAME_BY_ID.freeze.name}
@@ -299,6 +343,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       roster={{ out: phase === "setup" ? [] : players.filter((p) => !alive.includes(p.id)).map((p) => p.id) }}
       status={phase !== "setup" && round > 0 ? { kind: "round", current: round } : undefined}
       actions={actions}
+      setup={setup}
     >
       <div className="fz">
         {camLive && (phase === "dance" || phase === "ready" || phase === "freeze" || phase === "judge") && (
@@ -306,87 +351,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         )}
         {phase === "setup" && (
           <>
-            <Stage groove={track === "mix" ? "disco" : track} phase="idle" people={players.map((p) => ({ seat: seatOf(p), pose: "idle" as const }))} compact />
-            <div className="panel setup-panel">
-              <span className="field-label">{zh ? "玩法" : "Mode"}</span>
-              <div className="seg" role="group">
-                <button type="button" aria-pressed={mode === "out"} onClick={() => setMode("out")}>
-                  {zh ? "淘汰赛" : "Knockout"}
-                </button>
-                <button type="button" aria-pressed={mode === "drink"} onClick={() => setMode("drink")}>
-                  {custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking"}
-                </button>
-              </div>
-              <span className="field-label">{zh ? "音乐" : "Music"}</span>
-              <div className="picker">
-                <button type="button" className="chip" aria-pressed={track === "mix"} onClick={() => setTrack("mix")}>
-                  {zh ? "随机换" : "Mix it up"}
-                </button>
-                {TRACKS.map((t) => (
-                  <button key={t.id} type="button" className="chip" aria-pressed={track === t.id} onClick={() => setTrack(t.id)}>
-                    {zh ? t.zh : t.en}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="fz-option" aria-pressed={poses} onClick={() => setPoses((on) => !on)}>
-                <PosePic pose={0} />
-                <span className="fz-option-text">
-                  <strong>{zh ? "定格造型" : "Freeze poses"}</strong>
-                  <small>{poses ? (zh ? "每轮一个造型，音乐停时摆好" : "A pose each round, struck when the music stops") : zh ? "关了：停在哪就定在哪" : "Off: freeze however you land"}</small>
-                </span>
-                <span className="fz-switch" aria-hidden="true" />
-              </button>
-              <button type="button" className="fz-option" aria-pressed={slowmo} onClick={() => setSlowmo((on) => !on)}>
-                <Snail className="fz-option-icon" size={30} aria-hidden="true" />
-                <span className="fz-option-text">
-                  <strong>{zh ? "慢动作" : "Slow motion"}</strong>
-                  <small>
-                    {slowmo
-                      ? zh
-                        ? "有时音乐突然变慢，只许慢慢跳"
-                        : "Now and then the music slows: dance slowly"
-                      : zh
-                        ? "关了：音乐一直一个速度"
-                        : "Off: the music keeps one speed"}
-                  </small>
-                </span>
-                <span className="fz-switch" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="fz-option"
-                aria-pressed={cam}
-                disabled={!FreezeCamera.supported()}
-                onClick={() => {
-                  if (cam) fc.stop();
-                  else fc.start();
-                  setCam(!cam);
-                }}
-              >
-                <Camera className="fz-option-icon" size={30} aria-hidden="true" />
-                <span className="fz-option-text">
-                  <strong>{zh ? "摄像头当裁判" : "Camera judge"}</strong>
-                  <small>
-                    {!FreezeCamera.supported()
-                      ? zh
-                        ? "这个浏览器打不开摄像头"
-                        : "This browser can't open a camera"
-                      : (camNote ??
-                        (cam
-                          ? zh
-                            ? "裁判拿手机对着大家，定住时框出动了的人。画面只在这部手机上"
-                            : "Point the phone at the floor: it boxes whoever moves in the freeze. The picture stays on this phone"
-                          : zh
-                            ? "关了：裁判自己看"
-                            : "Off: the judge watches"))}
-                  </small>
-                </span>
-                <span className="fz-switch" aria-hidden="true" />
-              </button>
-            </div>
-            <p className="hint" style={{ textAlign: "center" }}>
-              {zh ? "把手机放在大家都听得到的地方，裁判看着大家。" : "Put the phone where everyone can hear it. The judge watches the floor."}
-            </p>
+            <Stage groove={track === "mix" ? "disco" : track} phase="idle" people={players.map((p, i) => ({ seat: seatOf(p, i), pose: "idle" as const }))} />
+            <p className="hint fz-center">{zh ? "手机放在大家都听得到的地方。音乐一停，谁动谁输" : "Put the phone where everyone can hear it. When the music stops, whoever moves loses"}</p>
           </>
         )}
 
@@ -434,7 +400,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         {phase === "end" && (
           <div className="fz-result">
             <p className="fz-result-title">{zh ? "最后的舞王" : "Last one dancing"}</p>
-            {alive[0] && name[alive[0]] && <Moment seat={seatOf({ id: alive[0], name: name[alive[0]] })} kind="winner" />}
+            {alive[0] && name[alive[0]] && <Moment seat={seatOf({ id: alive[0], name: name[alive[0]] }, players.findIndex((p) => p.id === alive[0]))} kind="winner" />}
             {alive[0] && <strong className="fz-winner-name">{name[alive[0]]}</strong>}
           </div>
         )}

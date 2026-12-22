@@ -1,6 +1,7 @@
 import { Check, Crown, Play, Smartphone, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Ways } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
@@ -19,7 +20,7 @@ import {
   FollowMeter,
   HOLD_MS,
   LeanGauge,
-  ModePicker,
+  modeName,
   StandingNote,
   SteadyMeter,
   TiltMeter,
@@ -37,7 +38,8 @@ import {
   variantLine,
   type LimboPick,
 } from "./parts";
-import { LimboStage, nameColor, type StageFigure } from "./Stage";
+import { LimboStage, type StageFigure } from "./Stage";
+import { personColor } from "../../lib/people";
 import "../../styles/party.css";
 
 type Mode = LimboPick;
@@ -482,7 +484,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // who stands on the stage: everyone before the game and at a real bar, otherwise whoever's turn it is,
   // leaning as the phone reads them (blind lean shows the target, never their own angle)
   const liveLean = kind === "classic" ? lean.lean : moving ? follow.lean : pose.lean;
-  const fig = (id: string, pose: StageFigure["pose"], extra?: Partial<StageFigure>): StageFigure => ({ id, color: nameColor(name[id] ?? id), name: name[id] ?? "", pose, ...extra });
+  const fig = (id: string, pose: StageFigure["pose"], extra?: Partial<StageFigure>): StageFigure => ({ id, color: personColor(players.findIndex((p) => p.id === id)), name: name[id] ?? "", pose, ...extra });
   const figures: StageFigure[] =
     phase.k === "setup"
       ? people.map((p) => fig(p.id, "idle"))
@@ -532,8 +534,36 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </button>
     ) : undefined;
 
+  const alone = people.length < 2;
+  const setup =
+    phase.k === "setup"
+      ? {
+          says: [modeName(mode, zh)],
+          children: (
+            <Ways
+              label={zh ? "玩法" : "Way to play"}
+              value={mode}
+              onPick={setMode}
+              options={MODES.map((m) => ({
+                value: m,
+                label: modeName(m, zh),
+                off: m === "blind" && alone,
+                note:
+                  m === "blind"
+                    ? alone
+                      ? zh ? "要两个人以上" : "Needs two or more players"
+                      : zh ? "看不到自己仰了多少，凭感觉停住，离得最远的出局" : "You can't see your own lean. Stop where it feels right; furthest off is out"
+                    : m === "bar"
+                      ? zh ? "拿根杆子或绳子，手机负责放音乐和记分" : "Grab a stick or a rope. The phone does the music and the scorecard"
+                      : variantLine(m, zh),
+              }))}
+            />
+          ),
+        }
+      : undefined;
+
   return (
-    <GameShell title={GAME_BY_ID.limbo.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id, out: phase.k === "setup" ? [] : phase.k === "end" && phase.winner ? people.filter((p) => p.id !== phase.winner).map((p) => p.id) : people.filter((p) => !alive.includes(p.id) || (!blind && failed.includes(p.id))).map((p) => p.id) }} status={phase.k !== "setup" ? { kind: "round", current: level + 1 } : undefined} actions={actions}>
+    <GameShell setup={setup} title={GAME_BY_ID.limbo.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id, out: phase.k === "setup" ? [] : phase.k === "end" && phase.winner ? people.filter((p) => p.id !== phase.winner).map((p) => p.id) : people.filter((p) => !alive.includes(p.id) || (!blind && failed.includes(p.id))).map((p) => p.id) }} status={phase.k !== "setup" ? { kind: "round", current: level + 1 } : undefined} actions={actions}>
       <div className="lb">
         {phase.k !== "end" && <LimboStage angle={angle} level={level} side={kind === "tilt" ? bar.side : 0} sway={sway} figures={figures} />}
         {phase.k !== "setup" && phase.k !== "end" && (
@@ -546,11 +576,9 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
         {phase.k === "setup" && (
           <>
-            <ModePicker modes={MODES} value={mode} off={people.length < 2 ? ["blind"] : []} onPick={setMode} />
             <p className="hint" style={{ textAlign: "center" }}>
               {hint}
             </p>
-            {people.length < 2 && <p className="hint" style={{ textAlign: "center" }}>{zh ? "盲仰要两个人以上" : "Blind lean needs two or more players"}</p>}
             {!realBar && sensors === "on" && (
               <p className="fz-sensor-on">
                 <Smartphone size={15} />

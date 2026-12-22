@@ -105,7 +105,8 @@ export function GameHeader({
         onClick={onBack}
       />
       <div className="ui-game-header-center">
-        <h1 title={`${title[lang]} · ${title[other]}`}>
+        {/* (on a phone the round or the clock takes the second name's line: three lines don't fit the bar) */}
+        <h1 title={`${title[lang]} · ${title[other]}`} className={status ? "has-status" : undefined}>
           <span lang={lang === "zh" ? "zh-CN" : "en"}>{title[lang]}</span>
           <small lang={other === "zh" ? "zh-CN" : "en"}>{title[other]}</small>
         </h1>

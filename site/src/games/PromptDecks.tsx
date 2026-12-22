@@ -1,20 +1,19 @@
-import { Hand } from "lucide-react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { shuffle } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
-import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
+import { CARDS, CATS, MILD, type Cat, type Mode } from "../data/prompts";
 import { GameShell, usePenalty } from "./GameShell";
+import { Choice } from "./Setup";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { UI } from "../i18n";
 import type { PromptsTally } from "../shared/protocol";
-import { counted, deal, fold, hasWho, leftIn, pickWho, WHO_MIN, type Fingers } from "../shared/prompts";
-import { Sheet } from "../ui";
+import { counted, deal, FINGERS, fold, hasWho, leftIn, pickWho, WHO_MIN, type Fingers } from "../shared/prompts";
 import { tokenMs } from "../ui/tokenTime";
-import { CatChips, FingersSwitch, Hands, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap, sayOf, toggled } from "./PromptCard";
+import { CatChips, Hands, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap, sayOf, toggled } from "./PromptCard";
 import { freshFirst, markSeen } from "./promptsRules";
 import "./PromptDecks.css";
 
@@ -188,7 +187,6 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const [counting, setCounting] = useState(false);
   const burst = useRef<HTMLCanvasElement>(null);
   const [dir, setDir] = useState(-1);
-  const [setOpen, setSetOpen] = useState(false);
   const penalty = usePenalty();
   const pen = usePenaltyText();
   const left = leftIn(piles.current[mode], CARDS[mode], packs);
@@ -391,16 +389,57 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     <p>
       {pen.line(
         {
-          zh: "我从来没有：念出卡片，做过这件事的人都喝；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的喝，平手就一起喝。把卡片往左或往右滑，也能换下一张。点「谁做过」或「数到三」会先倒数，最后一下大家同时喝、同时指，谁也别看别人。有的卡会点到在座某人的名字，被点到的人这张不用答，也不能被选。上面一排选分类，辣是大胆的成人题，点上才会出。数手指（右上角 ⋯ 里）：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it drinks; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at drinks. On a tie, they all drink. Swipe the card left or right for the next one. Who has? and Count to three start a countdown: on the last beat everyone drinks or points at once, no peeking at the others. Some cards name someone at the table; they sit that card out and can't be picked. Pick the categories in the row at the top; Spicy is the bold, adults-only one, dealt only when it's on. Fingers (in the ⋯ menu): everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人都喝；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的喝，平手就一起喝。把卡片往左或往右滑，也能换下一张。点「谁做过」或「数到三」会先倒数，最后一下大家同时喝、同时指，谁也别看别人。有的卡会点到在座某人的名字，被点到的人这张不用答，也不能被选。抽牌按钮上面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it drinks; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at drinks. On a tie, they all drink. Swipe the card left or right for the next one. Who has? and Count to three start a countdown: on the last beat everyone drinks or points at once, no peeking at the others. Some cards name someone at the table; they sit that card out and can't be picked. The line above the draw button changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
         },
         {
-          zh: "我从来没有：念出卡片，做过这件事的人都受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的受罚，平手就一起罚。把卡片往左或往右滑，也能换下一张。点「谁做过」或「数到三」会先倒数，最后一下大家同时举手、同时指，谁也别看别人。有的卡会点到在座某人的名字，被点到的人这张不用答，也不能被选。上面一排选分类，辣是大胆的成人题，点上才会出。数手指（右上角 ⋯ 里）：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at takes the penalty. On a tie, they all do. Swipe the card left or right for the next one. Who has? and Count to three start a countdown: on the last beat everyone raises a hand or points at once, no peeking at the others. Some cards name someone at the table; they sit that card out and can't be picked. Pick the categories in the row at the top; Spicy is the bold, adults-only one, dealt only when it's on. Fingers (in the ⋯ menu): everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人都受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的受罚，平手就一起罚。把卡片往左或往右滑，也能换下一张。点「谁做过」或「数到三」会先倒数，最后一下大家同时举手、同时指，谁也别看别人。有的卡会点到在座某人的名字，被点到的人这张不用答，也不能被选。抽牌按钮上面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at takes the penalty. On a tie, they all do. Swipe the card left or right for the next one. Who has? and Count to three start a countdown: on the last beat everyone raises a hand or points at once, no peeking at the others. Some cards name someone at the table; they sit that card out and can't be picked. The line above the draw button changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
         },
       )}
     </p>
   );
+
+  // what the deck is, whenever nobody is being picked: the card that's up stays, the next one follows it
+  const setup =
+    picking || out.length
+      ? undefined
+      : {
+          says: [
+            mode === "never" ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to",
+            packs.length === CATS.length ? (zh ? "全部分类" : "All categories") : CATS.filter((c) => packs.includes(c.id)).map((c) => (zh ? c.zh : c.en)).join(zh ? "、" : ", "),
+            fingers > 0 && (zh ? `数 ${fingers} 根手指` : `${fingers} fingers`),
+          ],
+          children: (
+            <>
+              <Choice
+                label={zh ? "玩法" : "Way to play"}
+                value={mode}
+                onPick={switchMode}
+                note={mode === "never" ? pen.line({ zh: "念出来，做过的人喝", en: "Read it out. Anyone who has, drinks" }, { zh: "念出来，做过的人受罚", en: "Read it out. Anyone who has takes the penalty" }) : pen.line({ zh: "念出来，数到三一起指人，被指最多的喝", en: "Read it out, point on three. The most pointed-at drinks" }, { zh: "念出来，数到三一起指人，被指最多的受罚", en: "Read it out, point on three. The most pointed-at takes the penalty" })}
+                options={[
+                  { value: "never", label: zh ? "我从来没有" : "Never have I ever" },
+                  { value: "likely", label: zh ? "谁最有可能" : "Most likely to" },
+                ]}
+              />
+              <section className="set-item">
+                <h3 className="set-label">{zh ? "抽哪些题" : "Which cards"}</h3>
+                <CatChips packs={packs} onToggle={togglePack} />
+                {spicy && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
+              </section>
+              <Choice
+                label={zh ? "数手指" : "Fingers"}
+                value={fingers}
+                onPick={switchFingers}
+                note={pen.line(
+                  { zh: "喝一次弯一根，谁先弯完谁喝一杯，这局结束", en: "Fold one each time you drink. The first to run out finishes their drink and the game is over" },
+                  { zh: "罚一次弯一根，谁先弯完谁受大罚，这局结束", en: "Fold one for each penalty. The first to run out takes the big one and the game is over" },
+                )}
+                options={FINGERS.map((f) => ({ value: f, label: f === 0 ? (zh ? "不数" : "Off") : zh ? `${f} 根` : f }))}
+              />
+            </>
+          ),
+        };
 
   return (
     <GameShell
@@ -412,24 +451,10 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       status={n > 0 ? { kind: "round", current: n } : undefined}
       roster={{}}
       actions={actions}
-      right={{ icon: Hand, label: zh ? "数手指" : "Fingers", onClick: () => setSetOpen(true) }}
+      setup={setup}
       recap={<PromptsRecap lang={lang} people={players} tally={tally} />}
     >
       <div className={`deck-stage pd-stage${picking ? " is-picking" : ""}${fingers ? " has-hands" : ""}`}>
-        <div className="segmented-row" style={{ justifyContent: "center" }}>
-          <div className="lang-tab heat-tab" role="group">
-            <button aria-pressed={mode === "never"} onClick={() => switchMode("never")}>
-              {zh ? "我从来没有" : "Never have I ever"}
-            </button>
-            <button aria-pressed={mode === "likely"} onClick={() => switchMode("likely")}>
-              {zh ? "谁最有可能" : "Most likely to"}
-            </button>
-          </div>
-        </div>
-        {/* 分类 stay in view (on one line once a card is up, 辣 first); 数手指 sits on the table while
-            the deck is face down, then moves to the bar's ⋯ so the card keeps the room */}
-        {!picking && !out.length && <CatChips packs={packs} onToggle={togglePack} strip={!!card} />}
-        {!card && !picking && !out.length && <FingersSwitch fingers={fingers} onFingers={switchFingers} />}
         {out.length > 0 && <OutLine names={nameOf(out)} fingers={fingers} lang={lang} />}
         {/* once the game is over the deck makes way: everyone's fingers and the titles are the news */}
         {!out.length && (
@@ -493,23 +518,6 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           )}
         </AnimatePresence>
       </div>
-      <Sheet open={setOpen} onClose={() => setSetOpen(false)} lang={lang} title={zh ? "数手指" : "Fingers"}>
-        <div className="pd-sheet">
-          <FingersSwitch fingers={fingers} onFingers={switchFingers} />
-          <p className="hint">
-            {pen.line(
-              {
-                zh: "每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束；换个数就重新开始。",
-                en: "Everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. A new count starts a new game.",
-              },
-              {
-                zh: "每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束；换个数就重新开始。",
-                en: "Everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. A new count starts a new game.",
-              },
-            )}
-          </p>
-        </div>
-      </Sheet>
     </GameShell>
   );
 }

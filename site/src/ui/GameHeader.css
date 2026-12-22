@@ -5,12 +5,10 @@
   grid-template-columns: 1fr minmax(0, auto) 1fr;
   align-items: center;
   gap: var(--space-2);
-  min-height: calc(var(--bar-h) + var(--safe-top));
-  padding: var(--safe-top) var(--space-2) 0;
+  min-height: var(--bar-h);
+  /* the two ends' icons line up with the page's edges, not their round tap areas */
+  margin-inline: calc(-1 * var(--space-2));
   color: var(--color-text);
-  background: var(--color-sheet);
-  backdrop-filter: var(--blur-glass);
-  border-radius: var(--r-small);
 }
 .ui-game-header-center {
   min-width: 0;
@@ -20,8 +18,13 @@
 }
 .ui-game-header h1 {
   display: grid;
+  gap: 2px;
   margin: 0;
-  font: 800 var(--text-md) / var(--leading-tight) var(--font-display);
+  font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
+  letter-spacing: -0.02em;
+}
+.ui-game-header h1 span:lang(zh-CN) {
+  letter-spacing: 0;
 }
 .ui-game-header h1 span,
 .ui-game-header h1 small {
@@ -33,6 +36,7 @@
   color: var(--color-text-2);
   font-size: var(--text-xs);
   font-weight: 500;
+  letter-spacing: 0;
 }
 .ui-game-header-actions {
   display: flex;
@@ -45,7 +49,7 @@
 }
 .ui-game-menu {
   position: fixed;
-  inset: calc(var(--bar-h) + var(--safe-top)) var(--gutter) auto auto;
+  inset: calc(var(--bar-h) + var(--safe-top) + var(--space-2)) var(--gutter) auto auto;
   padding: var(--space-2);
   border: 1px solid var(--color-line);
   border-radius: var(--r-panel);
@@ -71,10 +75,17 @@
 }
 .ui-game-status {
   display: block;
-  color: var(--color-text-2);
+  margin-top: 2px;
+  color: var(--gel);
   font-size: var(--text-xs);
+  font-weight: 700;
   line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
+}
+@media (max-width: 719px) {
+  .ui-game-header h1.has-status small {
+    display: none;
+  }
 }
 .ui-game-status-urgent {
   color: var(--color-danger);

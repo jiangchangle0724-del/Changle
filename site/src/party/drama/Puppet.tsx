@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { seatHue } from "../../account/Avatar";
 import { Figure } from "../../components/Figure";
 import { API } from "../../config";
 import type { SeatView } from "../../shared/protocol";
@@ -73,7 +73,7 @@ export function Puppet({ look, mood = "calm", talking = false, photo, seed = "" 
 }
 
 /** The colour someone has everywhere on the site. */
-export const colorOfSeat = (seat: Pick<SeatView, "id" | "uid" | "ac">) => AV_COLORS[(seat.uid ? (seat.ac ?? 0) : colorFor(seat.id)) % AV_COLORS.length];
+export const colorOfSeat = (seat: Pick<SeatView, "id" | "uid" | "ac">) => seatHue(seat);
 
 /** What a hit from the house does to a face, and for how long. */
 const HIT: Record<string, [Mood, number]> = { rose: ["proud", 1500], tomato: ["sad", 1900] };
