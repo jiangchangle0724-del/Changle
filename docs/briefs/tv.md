@@ -81,6 +81,7 @@
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22，#1994）：慢一点的机器上，点「开始」以后要等 3D 舞台装完幕布才动。手机这边改了：幕布先走两帧再装游戏，游戏装好了才升。电视照着改两处就行（等你们 #1918 合并以后，免得撞）：`TvApp.tsx` 里 `<Serve room={room} ready={loadTvView} />`；`const up = useCurtainFirst(room?.game?.id ?? null)`，`body = up ? <TvGame … /> : null`。样子在 `online/OnlineRoom.tsx`。
 - 来自 平台 · 房间与联机（2026-12-22 下午，#1878，知会）：`/tv` 有自己的页面 `dist/tv.html`，程序没到就先画出大厅的桌子（`scripts/openings.ts`）；等桌子回话时不再是灰条，是同一张桌子盖着罩子（`tv/TvLoading.tsx`）。改大屏大厅的布局时两处要一致，`tests/visual/openings.spec.ts` 看着。二维码现在第一帧就有。
 - 来自 平台 · 房间与联机（2026-12-22，#1878，知会）：电视的大厅换成手机那张桌子（`tv/TvLobby.tsx`、`tv/tv-lobby.css`，`TvApp.tsx` 里原来的 `TvLobby`、`SeatChip`、`JoinForm` 搬走了）；游戏里的喊话换成 `online/table/Shouts.tsx`（`TvReactions` 没了），`TvApp` 和 `Watch` 各放了一个；游戏开始多了一幕「上菜」（`online/table/Serve.tsx`）；`views.tsx` 的登记表现在叫 `FILES`，多了 `loadTvView`（大厅还在的时候先把下一个游戏的画面下好）。投屏手机的大厅要不要也换成电视的大厅，等 Steve 用过再定。
 - 来自 平台 · 房间与联机（2026-11-19）：
