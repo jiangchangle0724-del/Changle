@@ -162,7 +162,7 @@
 }
 .pd-text {
   font-family: var(--font-text);
-  /* (--w: a line of two halves, small enough for the longer one to stay whole) */
+  /* (--w: how wide the part is that has to stay whole on one line; PromptCard.tsx) */
   font-size: min(calc(var(--fs) * var(--k, 1)), calc((100cqw - 2 * var(--pad)) / var(--w, 1) * 0.99));
   font-weight: 900;
   line-height: 1.22;
@@ -243,8 +243,7 @@
   padding: 0 0.12em;
   border-radius: 0.2em;
   background: color-mix(in srgb, var(--shine) 58%, transparent);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  white-space: nowrap;
 }
 .pd-card.is-spicy .pd-who {
   background: var(--stop);

@@ -45,6 +45,7 @@ export function PromptPeople({
   cups = picked,
   flipping = false,
   turned = people.length,
+  glad = [],
   voters,
   photo,
   stand,
@@ -55,7 +56,7 @@ export function PromptPeople({
   named: string | null;
   /** the only one: everyone else steps back */
   star: string | null;
-  /** whoever these are lights up (the winners on the gold card); everyone when null */
+  /** online, at the reveal: these stand out, the rest take a step back */
   lit?: readonly string[] | null;
   drinks: Record<string, number>;
   /** what this card just cost each of `picked` (0: not stamped yet) */
@@ -69,6 +70,8 @@ export function PromptPeople({
   lang: Lang;
   /** absent while there's nothing to answer (the cover, the gold card) */
   onTap?: (id: string) => void;
+  /** the gold card: whoever has something to be happy about */
+  glad?: readonly string[];
   /** online: a small round face, for whoever pointed at someone */
   face?: (id: string, size: number) => ReactNode;
   /** online: their own photo, when they have one; everyone else as they sat down at the table, in what they put on */
@@ -118,10 +121,10 @@ export function PromptPeople({
     if (id === named) return "away";
     if (fingers && fingersLeft(fingers, lost, id) === 0) return "hit";
     if (cups.includes(id) && settled) return id === star ? "picked" : "hit";
-    if (picked.includes(id)) return settled ? "laugh" : "picked";
-    if (!settled) return calling ? "near" : "idle";
-    // (the gold card: the winners; after a card: everyone it missed)
-    return lit && !picked.length && !cups.length ? (lit.length === 0 || lit.includes(id) ? "laugh" : "idle") : "laugh";
+    if (picked.includes(id) && !settled) return "picked";
+    // (after a card: everyone it missed)
+    if (settled || glad.includes(id)) return "laugh";
+    return calling ? "near" : "idle";
   };
   // how many of whoever picked someone stand under them; the rest are a number
   const most = across(n) >= 5 || n > 6 ? 3 : 5;

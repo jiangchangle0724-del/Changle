@@ -9,7 +9,7 @@ import { haptic, sfx } from "../lib/sfx";
 import { track } from "../lib/track";
 import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
 import { UI } from "../i18n";
-import { FINGERS, type Fingers } from "../shared/prompts";
+import { awardsOf, FINGERS, type Fingers } from "../shared/prompts";
 import type { PromptsTally } from "../shared/protocol";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -348,6 +348,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /** Names inside a Chinese sentence: a Latin one gets a space each side. */
   const inZh = (list: readonly string[]) => names(list).replace(/^(?=[\x21-\x7e])/, " ").replace(/(?<=[\x21-\x7e])$/, " ");
   const people = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i) }));
+  /** The gold card: whoever got a title; at the end of 数手指, everyone still in it. */
+  const glad = up.kind !== "titles" ? [] : over ? players.map((p) => p.id).filter((id) => !t.out.includes(id)) : awardsOf(players.map((p) => p.id), t.tally).flatMap((a) => a.who);
 
   /* ---------- what happens ---------- */
 
@@ -828,6 +830,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             lost={t.lost}
             custom={pen.isCustom}
             calling={calling}
+            glad={glad}
             lang={lang}
             onTap={onCard && !counting ? onTap : undefined}
           />
