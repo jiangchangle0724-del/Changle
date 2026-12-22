@@ -267,11 +267,25 @@ export function WriteNote({
     },
     [paint],
   );
+  /** the sheet is put away, and the pad is clean for another go */
+  const putAway = useCallback(() => {
+    setFlying(false);
+    setRedo(false);
+    setStrokes([]);
+    setText("");
+    pull.current = { y: 0, v: 0 };
+  }, []);
+  const again = useRef(0);
+  useEffect(() => () => window.clearTimeout(again.current), []);
   const stick = () => {
     if (!ready || flying) return;
     const made: Made = how === "draw" ? { ink: pack(strokes) } : { text: text.trim() };
     field.current?.blur();
-    throwIt(() => onMade(made));
+    throwIt(() => {
+      onMade(made);
+      // (written over an earlier one: if it says the same, nothing new will come back to say so)
+      if (stuck) again.current = window.setTimeout(putAway, 600);
+    });
   };
   const dealing = useRef(false);
   const random = () => {
@@ -281,7 +295,9 @@ export function WriteNote({
     dealing.current = true;
     onMade({ random: true });
   };
-  // the server has it: the sheet is put away, and the pad is clean for another go
+  // the server has it. (Only when it says something new: the same note comes back with every note anybody
+  // else sticks on, and that must not take the sheet from under somebody writing theirs again)
+  const says = note ? `${note.zh}|${note.en}` : "";
   useEffect(() => {
     if (!stuck) return;
     if (dealing.current) {
@@ -290,12 +306,9 @@ export function WriteNote({
       sound.stick();
       buzz(BUZZ.ok);
     }
-    setFlying(false);
-    setRedo(false);
-    setStrokes([]);
-    setText("");
-    pull.current = { y: 0, v: 0 };
-  }, [stuck, note, ink]);
+    window.clearTimeout(again.current);
+    putAway();
+  }, [stuck, says, ink, putAway]);
   // (it never came back: the line dropped. Let them try again)
   useEffect(() => {
     if (!flying) return;

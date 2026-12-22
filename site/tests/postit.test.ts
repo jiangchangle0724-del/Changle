@@ -7,12 +7,13 @@
  *  2. What comes up (words.ts): nothing twice until the deck has run out, then what was seen
  *     longest ago; family mode leaves out the grown-up decks and words; a holiday's deck comes
  *     first while it lasts.
- *  3. The marker pen (scripts/marker_font.py) has every character the decks write.
+ *  3. The marker pen (scripts/marker_font.py) has every character the decks and the question cards write.
  *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
  *     few enough characters.
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
+import { QUESTIONS } from "../src/data/postitQuestions";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
 import { freshIn, pileOf } from "../src/party/postit/words";
@@ -132,9 +133,9 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   const has = new Set<number>();
   for (const [, a, b] of css.matchAll(/U\+([0-9a-f]+)(?:-([0-9a-f]+))?/g)) for (let c = parseInt(a, 16); c <= parseInt(b ?? a, 16); c++) has.add(c);
   const missing = new Set<string>();
-  const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t)];
+  const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t), ...QUESTIONS.map((x) => x.t)];
   for (const w of words) for (const c of w.zh + w.en) if (!has.has(c.codePointAt(0)!)) missing.add(c);
-  ok(missing.size === 0, `the marker pen has every character the decks write (run scripts/marker_font.py: ${[...missing].join("")})`);
+  ok(missing.size === 0, `the marker pen has every character the decks and the question cards write (run scripts/marker_font.py: ${[...missing].join("")})`);
 }
 
 {

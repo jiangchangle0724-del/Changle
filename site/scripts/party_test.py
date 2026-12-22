@@ -561,38 +561,82 @@ def t_postit_single(browser):
     pg.context.close()
 
 
+def pi_scribble(pg):
+    """Draw on the note with a finger: two eyes and a smile."""
+    box = pg.locator(".pi-write-face").bounding_box()
+    at = lambda x, y: (box["x"] + box["width"] * x, box["y"] + box["height"] * y)
+    for line in ([(0.35, 0.3), (0.35, 0.42)], [(0.65, 0.3), (0.65, 0.42)], [(0.25, 0.58), (0.4, 0.74), (0.6, 0.74), (0.75, 0.58)]):
+        pg.mouse.move(*at(*line[0]))
+        pg.mouse.down()
+        for p in line[1:]:
+            pg.mouse.move(*at(*p), steps=6)
+        pg.mouse.up()
+
+
 def t_postit_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_game(host, everyone, "postit")
-    notes = ["孙悟空", "Pikachu", "熊猫"]
-    for i, g in enumerate(everyone):
-        g.locator(".pi-note-input").fill(notes[i])
-        if i == 0:
-            shot(g, "pi-net-write")
-        g.get_by_role("button", name="贴上去").click()
+    # one drawn with a finger, one typed, one from the deck
+    host.wait_for_selector(".pi-write-sheet canvas", state="attached")
+    ok(host.locator(".pi-write-go").is_disabled(), "an empty note can't be stuck on")
+    pi_scribble(host)
+    ok(until(lambda: host.locator(".pi-write-go").is_enabled()), "a drawing is a note")
+    shot(host, "pi-net-write")
+    host.locator(".pi-write-go").click()
+    ok(until(lambda: host.locator(".pi-write.is-done").count() == 1, 6000), "it flies up and sticks")
+    guests[0].get_by_role("button", name="打字").click()
+    guests[0].locator(".pi-write-field").fill("孙悟空")
+    guests[0].locator(".pi-write-go").click()
+    guests[1].get_by_role("button", name="随机来一个").click()
     ok(until(lambda: view(host)["phase"] == "play"), "all notes stuck on: play")
     host.wait_for_timeout(600)
     v = view(host)
-    ok(v["notes"][me(host)] is None and sum(1 for n in v["notes"].values() if n) == 2, "host sees two notes, not their own")
+    ok(v["notes"][me(host)] is None and sum(1 for n in v["notes"].values() if n) == 2 and len(v["inks"]) == 1, "host sees two notes, one of them drawn, not their own")
+    drawn = next(iter(v["inks"]))
+    wearer = by_pid(everyone, drawn)
+    ok(drawn not in view(wearer)["inks"] and view(wearer)["notes"][drawn] is None, "whoever wears the drawing isn't sent it")
     turn = by_pid(everyone, v["turn"])
     others = [g for g in everyone if g is not turn]
-    turn.locator(".pi-ask input").fill("我是动物吗？")
-    turn.locator(".pi-ask button").click()
+    # a question off the cards: the table answers, and the asker keeps what it learned
+    # (an answer in the first moments of a turn was meant for the last one: it doesn't count)
+    host.wait_for_timeout(700)
+    asked = turn.locator(".pi-card").first.inner_text().strip()
+    turn.locator(".pi-card").first.click()
     until(lambda: view(others[0])["asking"])
-    others[0].locator(".pi-reply.is-no").click()
-    others[1].locator(".pi-reply.is-yes").click()
+    ok(asked in others[0].locator(".pi-bubble").inner_text(), "the card's question is on the others' phones")
+    for g in others:
+        g.locator(".pi-answer.is-yes").click()
     ok(until(lambda: len(view(turn)["replies"]) == 2), "both replies reached the asker")
+    ok(until(lambda: turn.locator(".pi-verdict.is-yes").count() == 1), "the asker reads what the table made of it")
+    turn.wait_for_timeout(500)
     shot(turn, "pi-net-ask")
     shot(others[0], "pi-net-reply")
-    # the asker's note, seen from another phone
-    mine = view(others[0])["notes"][me(turn)]
-    turn.locator(".pi-guess input").fill(mine["zh"])
-    turn.locator(".pi-guess button[type=submit]").click()
+    # the guess is said out loud, and the table says whether it was right
+    turn.locator(".pi-know").click()
+    ok(until(lambda: all(g.locator(".pi-judge").count() == 1 for g in others)), "a guess: the others judge it")
+    shot(others[0], "pi-net-judge")
+    for g in others:
+        g.locator(".pi-judge .is-yes").click()
     ok(until(lambda: me(turn) in view(host)["solved"]), "guessed right")
+    ok(until(lambda: turn.locator(".pi-reveal").count() == 1), "their own note is theirs to take off")
+    turn.wait_for_timeout(700)
+    turn.locator(".pi-reveal-pull").click()
+    ok(until(lambda: turn.locator(".pi-reveal.is-open").count() == 1, 6000), "it comes off and turns over")
     turn.wait_for_timeout(500)
     shot(turn, "pi-net-solved")
-    ok(view(turn)["notes"][me(turn)] is not None, "a solved player sees their own note")
+    v = view(turn)
+    ok(v["notes"][me(turn)] is not None or me(turn) in v["inks"], "a solved player sees their own note")
+    turn.locator(".pi-reveal-foot button").click()
+    ok(until(lambda: turn.locator(".pi-reveal").count() == 0), "and puts it away")
+    # a wrong one passes the turn on
+    nxt = by_pid(everyone, view(host)["turn"])
+    rest = [g for g in everyone if g is not nxt]
+    nxt.locator(".pi-know").click()
+    until(lambda: all(g.locator(".pi-judge").count() == 1 for g in rest))
+    for g in rest:
+        g.locator(".pi-judge .is-no").click()
+    ok(until(lambda: view(host)["turn"] != me(nxt) and me(nxt) not in view(host)["solved"]), "a wrong guess: the next one asks")
     errors(everyone)
     for g in everyone:
         g.context.close()

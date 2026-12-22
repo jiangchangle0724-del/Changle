@@ -9,6 +9,7 @@ import { paper as sound } from "./feel";
 import { NoteCard, NoteSays, Who } from "./notes";
 import { markerReady } from "./paper/marker";
 import { askingOf, Clues, Forehead, ReplyIcon, sittersOf, verdictOf, type Sitter } from "./parts";
+import "./paper/marker-more.css";
 import "../../styles/tv-postit.css";
 
 const WRITE_MS = 75_000;

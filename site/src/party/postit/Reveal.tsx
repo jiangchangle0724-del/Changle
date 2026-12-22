@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { T } from "../../i18n";
 import { seatArt } from "../../games/rogueArt";
@@ -28,7 +28,10 @@ function ends(w: number, h: number) {
  * They got it: their own note, on their own forehead, for them to take off. It comes with the finger,
  * turning over on the way, and lands in front of them with the word on it.
  */
-export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: number; paper: PaperColor; note: T | null | undefined; ink?: string; /** who wrote it */ by?: string; zh: boolean; onDone: () => void }) {
+export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { color: number; paper: PaperColor; note: T | null | undefined; ink?: string; /** who wrote it */ by?: string; zh: boolean; onDone: () => void }) {
+  // (the same words come anew with everything anybody at the table does: only other words start it over)
+  const [zhSaid, enSaid] = [said?.zh, said?.en];
+  const note = useMemo<T | null>(() => (zhSaid === undefined || enSaid === undefined ? null : { zh: zhSaid, en: enSaid }), [zhSaid, enSaid]);
   const root = useRef<HTMLDivElement>(null);
   const who = useRef<HTMLDivElement>(null);
   const hold = useRef<HTMLDivElement>(null);
@@ -39,6 +42,8 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
   const gl = useRef<{ paper: Paper; front: Ink; back: Ink; w: number; h: number } | null>(null);
   const p = useRef(0);
   const raf = useRef(0);
+  /** which way it is going by itself */
+  const going = useRef<0 | 1 | null>(null);
   const opened = useRef(false);
   const done = useRef(onDone);
   done.current = onDone;
@@ -93,19 +98,25 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
   /** The rest of the way by itself, or back. */
   const run = useCallback(
     (to: 0 | 1) => {
+      // (a tap on the button is a tap on the screen as well)
+      if (going.current === to) return;
       cancelAnimationFrame(raf.current);
       if (plain || !gl.current) {
         if (to) finish();
         return;
       }
       if (to) sound.flip();
+      going.current = to;
       let was = performance.now();
       const step = (now: number) => {
         const dt = Math.min(48, now - was);
         was = now;
         p.current += to ? dt / 620 : -dt / 260;
         const end = to ? p.current >= 1 : p.current <= 0;
-        if (end) p.current = to;
+        if (end) {
+          p.current = to;
+          going.current = null;
+        }
         draw();
         if (end && to) return finish();
         if (!end) raf.current = requestAnimationFrame(step);
@@ -148,19 +159,32 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
       window.clearTimeout(id);
       ro.disconnect();
       cancelAnimationFrame(raf.current);
+      going.current = null;
       gl.current = null;
       pg.end();
       canvas.remove();
     };
   }, [plain, note, ink, zh, draw]);
 
+  // a keyboard, or a screen reader, is on the one button there is; Escape puts the whole thing away
+  const press = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = press.current ?? root.current?.querySelector<HTMLElement>(".pi-reveal-foot button");
+    el?.focus({ preventScroll: true });
+  }, [open]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && done.current();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+
   // nobody is kept waiting for ever: it turns over by itself, and later puts itself away
   useEffect(() => {
-    const id = window.setTimeout(() => (open ? done.current() : run(1)), open ? 9000 : 9000);
+    const id = window.setTimeout(() => (open ? done.current() : run(1)), 9000);
     return () => window.clearTimeout(id);
   }, [open, run]);
 
-  const grip = useRef<{ id: number; x: number; y: number; last: number; at: number; v: number; moved: boolean } | null>(null);
+  const grip = useRef<{ id: number; from: number; x: number; y: number; last: number; at: number; v: number; moved: boolean } | null>(null);
   const far = (e: React.PointerEvent, g: { x: number; y: number }) => Math.hypot(e.clientX - g.x, e.clientY - g.y);
   // (over everything: inside the frame, on a phone held sideways, it would only cover the page's column)
   return createPortal(
@@ -173,8 +197,11 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
       aria-label={zh ? "撕下来看看" : "Take it off and look"}
       onPointerDown={(e) => {
         if (open || !e.isPrimary || grip.current) return;
+        // (caught on its way back: it stays with the finger)
+        if (going.current === 1) return;
         cancelAnimationFrame(raf.current);
-        grip.current = { id: e.pointerId, x: e.clientX, y: e.clientY, last: 0, at: e.timeStamp, v: 0, moved: false };
+        going.current = null;
+        grip.current = { id: e.pointerId, from: p.current, x: e.clientX, y: e.clientY, last: 0, at: e.timeStamp, v: 0, moved: false };
       }}
       onPointerMove={(e) => {
         const g = grip.current;
@@ -187,7 +214,7 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
         g.v += ((d - g.last) / dt - g.v) * Math.min(1, dt / 40);
         g.last = d;
         g.at = e.timeStamp;
-        p.current = Math.min(0.92, d / 300);
+        p.current = Math.min(0.92, g.from + d / 300);
         draw();
       }}
       onPointerUp={(e) => {
@@ -229,7 +256,7 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
             </Button>
           </>
         ) : (
-          <button type="button" className="pi-reveal-pull" onClick={() => run(1)}>
+          <button type="button" className="pi-reveal-pull" ref={press} onClick={() => run(1)}>
             {zh ? "把额头上的便利贴撕下来" : "Peel the note off your forehead"}
           </button>
         )}
