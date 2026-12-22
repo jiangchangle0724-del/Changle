@@ -2821,7 +2821,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
-    return shell(env, url, `在线预约 · ${data.shop.name}`, 200, false, { goods: [], photo: data.shop.look.cover ?? data.shop.look.logo, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, { path: `/shops/${b}/booking`, data });
+    return shell(env, url, `在线预约 · ${data.shop.name}`, 200, false, { goods: [], photo: data.shop.look.cover ?? data.shop.look.logo, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book"));
   }
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
