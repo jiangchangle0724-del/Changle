@@ -517,3 +517,13 @@
 {"text":"hello","intent":{}}
 {"text":"是但","intent":{"any":true}}
 {"text":"食乜好","intent":{"any":true}}
+{"text":"要不去列治文吃火锅","intent":{"hood":"Richmond","words":"火锅","likes":["hotpot"]}}
+{"text":"要不去richmond","intent":{"hood":"Richmond"}}
+{"text":"能不能去本拿比吃","intent":{"hood":"Burnaby"}}
+{"text":"要不跟朋友吃烧烤","intent":{"occasion":"friends","words":"烧烤","likes":["chinese_bbq"]}}
+{"text":"why not richmond","intent":{"hood":"Richmond"}}
+{"text":"不如去列治文","intent":{"hood":"Richmond"}}
+{"text":"去不去richmond","intent":{"hood":"Richmond"}}
+{"text":"我们不在downtown","intent":{}}
+{"text":"想去richmond但不想去downtown","intent":{"hood":"Richmond"}}
+{"text":"除了downtown都行","intent":{"any":true}}

@@ -232,14 +232,20 @@ function foodsOf(line: string): Foods {
 const EAT = /(?:想吃|想食|要吃|去吃|去食|吃|食|喝|饮|撸|涮|来(?:点|个|份|碗|顿)|整(?:点|个)|搞(?:点|个)|找(?:个|家)?)/g;
 /** Words around a food that aren't it. */
 const AROUND_ZH = /^(?:的|点儿?|个|些|顿|份|碗|家|一家|一顿|一个|那种|正宗的?|好吃的|最好吃的|新鲜的?|适合|(?:有|能|可以)(?=露台|户外|patio|看球|看比赛|看冰球|现场|live|ktv|k歌|唱歌|唱k|带狗|带猫|带宠物))+|(?:吧|呢|啊|呀|吗|了|的|的店|店|的餐厅|餐厅|餐馆|馆子|饭馆|的地方|那种|之类的?)+$/g;
-const NOT_FOOD_ZH = /饿|推荐|介绍|是但|求其|^[^饼餅粉汤湯鹅鵝蟹鸽鴿蛙参參鳗鰻螺蚝蠔藕糕粽]$|上次|老地方|口味|花样|味道|面子|体面|档次|干净|卫生|排队|等位|[份分]?量[大足]|聊天|聊聊|坐坐|坐久|久坐|新开|没去过|没吃过|评分|口碑|出名|有名|老字号|本地人|当地人|服务|什么|啥|咩|乜|哪|随便|都行|都可以|都好|无所谓|别的|其他|人多|热闹|安静|环境|氛围|停车|包间|包厢|景|拍照|出片|打卡|网红|漂亮|好看|^(?:好|别|饭|地方|店|餐厅|东西|点东西|好的|大餐|一起|饱|喝|晚饭|午饭|早饭|夜宵|宵夜|正餐|嘢)?$/;
+const NOT_FOOD_ZH = /饿|要不|不如|去不去|推荐|介绍|是但|求其|^[^饼餅粉汤湯鹅鵝蟹鸽鴿蛙参參鳗鰻螺蚝蠔藕糕粽]$|上次|老地方|口味|花样|味道|面子|体面|档次|干净|卫生|排队|等位|[份分]?量[大足]|聊天|聊聊|坐坐|坐久|久坐|新开|没去过|没吃过|评分|口碑|出名|有名|老字号|本地人|当地人|服务|什么|啥|咩|乜|哪|随便|都行|都可以|都好|无所谓|别的|其他|人多|热闹|安静|环境|氛围|停车|包间|包厢|景|拍照|出片|打卡|网红|漂亮|好看|^(?:好|别|饭|我们|咱们|大家|想去|要去|去吃|但是|不过|然后|地方|店|餐厅|东西|点东西|好的|大餐|一起|饱|喝|晚饭|午饭|早饭|夜宵|宵夜|正餐|嘢)?$/;
 /** Not a food, not a place: said to see what happens. */
 const CHAT = /^(?:你好|您好|哈喽|嗨|在吗|在不在|谢谢|好的|测试|试试|[哈呵嘻嘿嗯啊哦喔呃]+|hello|hi|hey|yo|test|testing|lol|haha\w*|wtf|omg|ok(?:ay)?|thanks|thank you)[\s!！。.~～]*$/;
 const QUESTION = /什么|怎么|为什么|哪|吗|会不会|是不是|看看|帮我|能不能|要不要|想不想|吃不吃|可以|规则|how|what|why|when|where|which|weather|rain/;
 const FILLER_EN = new Set("a an the some any i i'd we we'd want wants wanna would like to eat eating have having get getting grab grabbing craving feeling for in at on with and or but near by of my our me us is are it's its this next place places restaurant restaurants food foods spot spots best good great nice somewhere something anything someplace really feel let's lets go going out please find show recommend around lunch dinner supper meal people person fine ok okay after before work party group big small quick late early now today open snack snacks bite patio outdoor view friendly kid kid-friendly one two three four five six seven eight nine ten us both each too no not quiet talk chat coming eats past under per pp private room rooms hole wall watch game midnight hungry starving surprise recommend recommendation recommendations popular easy parking".split(" "));
 
-/** Not this place, not that company: 不去市中心, "anywhere but downtown", 不带孩子, "no kids". */
-const NOT_THIS = /(?:(?:不|别|没|唔好?)(?:想|要)?(?:去|在|带|跟|和|同)?|除了|\bnot(?: in)?|\bno|\bbut|\bexcept(?: for| in)?|\bwithout(?: the)?|\bavoid(?:ing)?|\boutside(?: of)?)\s*$/;
+/** Not this place, not that company: 不去市中心, "anywhere but downtown", 不带孩子, "no kids". (要不去列治文, "why not richmond" suggest it.) */
+const NOT_THIS = /(?:^|[^要能可想是会去])((?:不|别|没|唔好?)(?:想|要)?(?:去|在|带|跟|和|同)?|除了|\bnot(?: in)?|\bno|\bbut|\bexcept(?: for| in)?|\bwithout(?: the)?|\bavoid(?:ing)?|\boutside(?: of)?)\s*$/;
+/** Where the no before it begins, if there is one. */
+const ruledOut = (line: string, n: { start: number }): number | undefined => {
+  const before = line.slice(0, n.start);
+  const no = /\bwhy not\s*$/.test(before) ? null : before.match(NOT_THIS);
+  return no ? before.length - (no[1].length + (before.length - before.trimEnd().length)) : undefined;
+};
 
 /** What they don't eat that nobody here has a word for: 不吃牛蛙和折耳根, 芒果过敏, "no olives", "allergic to kiwi". */
 const NO_ZH = /(?:^|[^要能可想是会吃])(不(?:太|怎么|大)?(?:能|会|敢)?吃|不可以吃|吃不(?:了|得|惯)|受不了|唔食得?|戒|不(?:太|怎么|大)?(?:想|爱|喜欢)吃?|不要吃?|别吃?|唔(?:想|好)食?|除了|讨厌)\s*([^\s¦,，。;；!！?？]{1,24})/g;
@@ -377,11 +383,11 @@ export function readLine(text: string, now: number): Intent {
   const money = budgetOf(line);
   const foods = foodsOf(line);
   const everyone = matches(line, COMPANY);
-  const company = everyone.filter((n) => !NOT_THIS.test(line.slice(0, n.start)));
+  const company = everyone.filter((n) => ruledOut(line, n) === undefined);
   const near = matches(line, names(true, NEAR));
   const open = matches(line, names(true, OPEN_NOW));
   const places = matches<Area | null>(line, [...AREAS, ...ELSEWHERE]);
-  const areas = places.filter((n) => !NOT_THIS.test(line.slice(0, n.start)));
+  const areas = places.filter((n) => ruledOut(line, n) === undefined);
 
   // ---- what ----
   const kinds = foods.wanted.filter((n) => n.value.food);
@@ -400,8 +406,8 @@ export function readLine(text: string, now: number): Intent {
   read.push(...no.read, ...spans(line, /过敏/g));
   // 不带孩子, "anywhere but downtown": what they don't want is read, and so is the not.
   for (const n of [...places, ...everyone]) {
-    const not = line.slice(0, n.start).match(NOT_THIS);
-    if (not) read.push([not.index!, n.end]);
+    const no = ruledOut(line, n);
+    if (no !== undefined) read.push([no, n.end]);
   }
   if (kinds.length && joined) {
     const words = line.slice(calledBefore(line, foods.wanted[0].start, read), foods.wanted[foods.wanted.length - 1].end);
