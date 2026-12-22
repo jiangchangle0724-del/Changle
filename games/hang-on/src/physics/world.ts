@@ -3909,8 +3909,11 @@ export class Sim {
     else p.face = 'idle';
   }
 
-  /** 释放 wasm 里的世界。 */
+  private freed = false;
+  /** 释放 wasm 里的世界；放过了再叫没事。 */
   destroy(): void {
+    if (this.freed) return;
+    this.freed = true;
     this.world.free();
   }
 }
