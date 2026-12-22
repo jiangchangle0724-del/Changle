@@ -303,6 +303,22 @@
   scale: 0.94;
 }
 
+/* a squarer stage (a phone held sideways): a bigger picture, and more of what the critic said */
+@container (max-aspect-ratio: 5/4) {
+  .dm-paper-photo {
+    height: 43cqh;
+  }
+  .dm-paper-who {
+    --fig-h: 60cqh;
+    bottom: -17cqh;
+  }
+  .dm-paper blockquote {
+    font-size: max(var(--text-xs), 5cqw);
+  }
+  :lang(en) .dm-paper blockquote {
+    font-size: max(var(--text-xs), 4.7cqw);
+  }
+}
 /* the smallest phones */
 @container (max-width: 300px) {
   .dm-paper-by {
