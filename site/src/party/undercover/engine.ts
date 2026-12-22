@@ -198,6 +198,13 @@ export class StageEngine {
       const l = lineup(this.frame, this.shot.ids.length, { label: this.shot.label ?? 30, head: this.shot.head ?? 0, max: this.room.wide ? this.frame.h * 0.2 : 112 });
       this.line = l.spots;
       name = l.across - 2;
+      // what each has to its left and its right, for a tag wider than its owner to stay on the screen
+      this.shot.ids.forEach((id, i) => {
+        const el = this.puppets.get(id)?.parts?.name;
+        if (!el || !l.spots[i]) return;
+        el.style.setProperty("--uc-x", `${l.spots[i].x.toFixed(0)}px`);
+        el.style.setProperty("--uc-rest", `${(this.frame.w - l.spots[i].x).toFixed(0)}px`);
+      });
     }
     if (this.vars) {
       this.vars.style.setProperty("--uc-r", `${this.room.R.toFixed(2)}px`);

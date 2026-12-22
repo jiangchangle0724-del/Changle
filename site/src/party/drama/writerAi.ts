@@ -22,7 +22,8 @@ const DONE_MS = 900;
 /** How many go on in a scene that's written for this table: the volunteers, or as many as usual, five at most. */
 export const castFor = (v: Pick<DramaView, "next">) => Math.max(1, Math.min(5, v.next ? (v.next.auto ? Math.min(4, v.next.hi) : v.next.lo) : 2));
 
-export function useSceneWriter({ v, send, zh, family, on }: { v: DramaView; send: Send; zh: boolean; family: boolean; on: boolean }) {
+/** `only`: everyone who will read it reads this phone's language, so it's written in that alone, in about half the time. */
+export function useSceneWriter({ v, send, zh, family, on, only }: { v: DramaView; send: Send; zh: boolean; family: boolean; on: boolean; only: boolean }) {
   const [off, setOff] = useState<WriterOff | null>(null);
   /** uses left today: null for no limit, undefined until the server says */
   const [left, setLeft] = useState<number | null | undefined>(undefined);
@@ -77,7 +78,7 @@ export function useSceneWriter({ v, send, zh, family, on }: { v: DramaView; send
         method: "POST",
         headers,
         signal: ctl.signal,
-        body: JSON.stringify({ ideas: (v.own?.ideas ?? []).map((x) => x.text), cast, level: family ? "all" : v.level, family, lang: zh ? "zh" : "en" }),
+        body: JSON.stringify({ ideas: (v.own?.ideas ?? []).map((x) => x.text), cast, level: family ? "all" : v.level, family, lang: zh ? "zh" : "en", ...(only ? { only } : {}) }),
       });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const read = res.body.pipeThrough(new TextDecoderStream()).getReader();

@@ -56,7 +56,7 @@ if (process.argv.includes("--screenshots")) {
         locale: zh ? "zh-CN" : "en-CA", timezoneId: "Asia/Shanghai", serviceWorkers: "block",
       });
       await page.routeWebSocket("**/*", ws => ws.close());
-      // zh: the AI is on and writes a line with slots (grow-C12); en: no AI, so no button.
+      // zh: a member's: the AI writes a line with slots (grow-C12); en: anyone else's: the way to membership, no button.
       const asked: string[] = [];
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
@@ -64,8 +64,8 @@ if (process.argv.includes("--screenshots")) {
           const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true" };
           if (url.pathname === "/api/ai/line") asked.push(route.request().postData() ?? "");
           const json = url.pathname === "/api/status" ? { paused: false }
-            : zh && url.pathname === "/api/ai/status" ? { on: true, left: 3 }
-            : zh && url.pathname === "/api/ai/line" ? { line: { zh: "{A} 今晚喝了 7 次，{H} 滴酒不沾", en: "{A} drank 7 times; {H} stayed dry." }, left: 2 }
+            : url.pathname === "/api/ai/status" ? { on: true, left: zh ? null : 0 }
+            : zh && url.pathname === "/api/ai/line" ? { line: { zh: "{A} 今晚喝了 7 次，{H} 滴酒不沾", en: "{A} drank 7 times; {H} stayed dry." }, left: null }
             : {};
           return route.fulfill({ headers, json });
         }
@@ -92,12 +92,12 @@ if (process.argv.includes("--screenshots")) {
       if (zh) {
         await tap("让 AI 点评一句");
         await page.getByText("小夏 今晚喝了 7 次，阿柚 滴酒不沾").waitFor();
-        await page.getByText("今天还剩 2 次").waitFor();
         const sent = JSON.parse(asked[0]);
         assert.deepEqual(sent, { game: { zh: "真心话大冒险", en: "Truth or Dare" }, drinks: true, family: false, counts: [7, 5, 4, 3, 3, 2, 1, 0] });
         assert.doesNotMatch(asked[0], /Milo|桃子|Kai|小夏|Jo|蓝莓|Coco|阿柚/);
         console.log("ok   AI line: only the game, the counts and the table's settings leave the phone; names filled in here");
       } else {
+        assert.equal(await page.getByRole("link", { name: "Members get a line from the AI" }).getAttribute("href"), "/member");
         assert.equal(await page.getByRole("button", { name: "Ask AI for a line" }).count(), 0);
         assert.equal(asked.length, 0);
       }

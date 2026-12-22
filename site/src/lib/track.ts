@@ -2,7 +2,7 @@ import { API } from "../config";
 
 const channels = ["xhs", "wx", "qr", "poster", "venue", "friend"];
 const sources = [...channels, "search", "internal", "other", "direct"];
-const pages = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t"];
+const pages = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t", "wish"];
 type Event = "visit" | "start" | "again" | "join" | "share" | "pay";
 type Mode = "one" | "net" | "tv" | "-";
 
