@@ -39,6 +39,8 @@
   gap: 12px;
 }
 .tvu .uc-head {
+  /* clear of the table's code, in the corner */
+  max-width: 980px;
   font-size: 56px;
   line-height: 1.2;
 }

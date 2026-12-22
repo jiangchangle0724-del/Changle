@@ -261,7 +261,26 @@ def w_santa():
     ball(0.10, (0.60, -0.05, 1.18), m=wh)
 
 
-WEAR = dict(fedora=w_fedora, mask=w_mask, crown=w_crown, phones=w_phones, shades=w_shades, bow=w_bow, cat=w_cat, bunny=w_bunny, cap=w_cap, sprout=w_sprout, star=w_star, hat=w_hat, santa=w_santa)
+def w_wig():
+    """自己出题's judge: a court wig, rows of curls over the head and rolls stacked down both sides"""
+    curls = []
+    for y, z, half, n, r in ((-0.470, 1.015, 0.415, 6, 0.098), (-0.315, 1.130, 0.440, 6, 0.110), (-0.080, 1.195, 0.440, 6, 0.112), (0.160, 1.190, 0.430, 6, 0.112), (0.380, 1.090, 0.400, 6, 0.108)):
+        for i in range(n):
+            x = -half + 2 * half * i / (n - 1); w = half / (n - 1) * 0.34; low = 0.115 * (abs(x) / half) ** 3
+            curls.append(((x - w, y, z - low), (x + w, y, z - low), r))
+    rolls = [((s_ * (0.572 + 0.012 * j), -0.33, 0.915 - 0.168 * j), (s_ * (0.572 + 0.012 * j), 0.30, 0.915 - 0.168 * j), 0.096) for s_ in (-1, 1) for j in range(4)]
+
+    def f(X, Y, Z):
+        # a thin cap under it all, so no head shows between the curls
+        d = smax(smax(sd_box(X, Y, Z, (0, 0.03, 0.66), (0.572, 0.548, 0.470), 0.27), 0.93 - Z - 0.55 * np.clip(Y + 0.2, 0, 1), 0.04), -sd_box(X, Y, Z, (0, -0.70, 0.40), (0.470, 0.62, 0.53), 0.14), 0.04)
+        for a, b, r in curls + rolls: d = smin(d, sd_cap(X, Y, Z, a, b, r), 0.012)
+        # each side roll is wound: a hole down its middle
+        for a, b, r in rolls: d = smax(d, -(np.sqrt((X - a[0]) ** 2 + (Z - a[2]) ** 2 + (np.clip(Y + 0.40, 0, None) * 0.9) ** 2) - 0.040), 0.02)
+        return d
+    sdf_mesh(f, (-0.74, -0.62, 0.24), (0.74, 0.56, 1.36), 300, mat("wig", "#d3c8b1", rough=0.62, coat=0.12, sss=0.10))
+
+
+WEAR = dict(fedora=w_fedora, mask=w_mask, crown=w_crown, phones=w_phones, shades=w_shades, bow=w_bow, cat=w_cat, bunny=w_bunny, cap=w_cap, sprout=w_sprout, star=w_star, hat=w_hat, santa=w_santa, wig=w_wig)
 
 
 def wear(only=None):
