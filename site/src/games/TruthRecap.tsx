@@ -1,13 +1,14 @@
+import type { ReactNode } from "react";
 import type { Lang } from "../i18n";
 import type { TruthTally } from "../shared/protocol";
 import "./TruthDare.css";
 
-type Award = { key: string; zh: string; en: string; of: (id: string) => number };
+type Award = { key: string; zh: [string, string]; en: [string, string]; of: (id: string) => number };
 
 /**
- * 这局小结 for truth or dare: who the bottle picked most, who answered the most truths, did the most
- * dares, was named most in whispers (and, online, took the most penalties; on one phone the shell's
- * own tally above already says that). Only what happened shows; ties name everyone tied.
+ * 这局小结 for truth or dare, as titles: whom the bottle likes best, who answered the most truths, did
+ * the most dares, was named most in whispers (and, online, took the most penalties; on one phone the
+ * shell's own tally above already says that). Only what happened shows; ties share the title.
  */
 export function TruthRecap({
   lang,
@@ -17,7 +18,7 @@ export function TruthRecap({
   penalties = false,
 }: {
   lang: Lang;
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; face?: ReactNode }[];
   picked: Record<string, number>;
   tally: Record<string, TruthTally>;
   /** online: the penalties too */
@@ -26,30 +27,37 @@ export function TruthRecap({
   const zh = lang === "zh";
   const t = (id: string) => tally[id] ?? {};
   const awards: Award[] = [
-    { key: "picked", zh: "被瓶子指到最多", en: "Picked by the bottle the most", of: (id) => picked[id] ?? 0 },
-    { key: "t", zh: "真心话答得最多", en: "Most truths answered", of: (id) => t(id).t ?? 0 },
-    { key: "d", zh: "大冒险做得最多", en: "Most dares done", of: (id) => t(id).d ?? 0 },
-    { key: "n", zh: "悄悄话里被点名最多", en: "Named the most in whispers", of: (id) => t(id).n ?? 0 },
-    ...(penalties ? [{ key: "p", zh: "认罚最多", en: "Most penalties", of: (id: string) => t(id).p ?? 0 }] : []),
+    { key: "picked", zh: ["瓶子最爱", "被指到 {n} 次"], en: ["Bottle magnet", "picked {n}×"], of: (id) => picked[id] ?? 0 },
+    { key: "t", zh: ["最老实", "答了 {n} 个真心话"], en: ["Open book", "truths answered: {n}"], of: (id) => t(id).t ?? 0 },
+    { key: "d", zh: ["胆子最大", "做了 {n} 个大冒险"], en: ["Daredevil", "dares done: {n}"], of: (id) => t(id).d ?? 0 },
+    { key: "n", zh: ["全场焦点", "悄悄话里被点名 {n} 次"], en: ["Talk of the table", "named in whispers {n}×"], of: (id) => t(id).n ?? 0 },
+    ...(penalties ? [{ key: "p", zh: ["认罚最多", "认罚 {n} 次"], en: ["Paid the most", "penalties: {n}"], of: (id: string) => t(id).p ?? 0 } satisfies Award] : []),
   ];
   const lines = awards
     .map((a) => {
       const top = Math.max(0, ...people.map((p) => a.of(p.id)));
-      return { a, top, who: top > 0 ? people.filter((p) => a.of(p.id) === top).map((p) => p.name) : [] };
+      return { a, top, who: top > 0 ? people.filter((p) => a.of(p.id) === top) : [] };
     })
-    .filter((l) => l.top > 0);
+    // (a title everyone shares says nothing)
+    .filter((l) => l.top > 0 && l.who.length < Math.max(2, people.length));
   if (!lines.length) return <p className="own-lead">{zh ? "还没转几轮，玩一会儿再来看。" : "Not much to tell yet. Play a few rounds."}</p>;
   return (
     <ul className="truth-recap" aria-label={zh ? "这局的称号" : "This game's titles"}>
-      {lines.map(({ a, top, who }) => (
-        <li key={a.key}>
-          <span className="truth-recap-title">{zh ? a.zh : a.en}</span>
-          <span className="truth-recap-who">
-            {who.join(zh ? "、" : ", ")}
-            <span className="truth-recap-n tabular">{zh ? ` ${top} 次` : ` ×${top}`}</span>
-          </span>
-        </li>
-      ))}
+      {lines.map(({ a, top, who }) => {
+        const [title, says] = a[lang];
+        return (
+          <li key={a.key} data-award={a.key}>
+            <span className="truth-recap-faces" aria-hidden="true">
+              {who.slice(0, 3).map((p) => (
+                <span key={p.id}>{p.face}</span>
+              ))}
+            </span>
+            <span className="truth-recap-title">{title}</span>
+            <span className="truth-recap-who">{who.map((p) => p.name).join(zh ? "、" : ", ")}</span>
+            <span className="truth-recap-n tabular">{says.replace("{n}", String(top))}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

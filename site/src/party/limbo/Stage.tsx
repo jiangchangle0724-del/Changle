@@ -3,7 +3,7 @@ import { seatColor } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Backdrop, type BackdropHandle, type Word } from "./Backdrop";
-import { hourAt, hourOf } from "./hours";
+import { hourAt, hourOf, showAt } from "./hours";
 import type { Sway } from "./parts";
 import { wants3d } from "./scene3d/gl";
 import { Scene3D, freeOf, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
@@ -51,6 +51,7 @@ export function LimboStage({
   floodTone = "gel",
   names = false,
   celebrate = false,
+  fire = false,
   alone = false,
   loud = 1,
   cut = 0,
@@ -71,6 +72,8 @@ export function LimboStage({
   floodTone?: "gel" | "stop";
   names?: boolean;
   celebrate?: boolean;
+  /** ...with fireworks, and the sky dark for them */
+  fire?: boolean;
   /** nothing at the top of the screen just now: the word may have that sky too */
   alone?: boolean;
   /** how loud a splash is on this screen (0 to 1): the one whose player went in makes it, not the whole room's */
@@ -92,8 +95,10 @@ export function LimboStage({
   const backdrop = useRef<BackdropHandle>(null);
   const world = useRef<SceneHandle | null>(null);
   useImperativeHandle(still, () => (...how) => world.current?.still(...how), []);
+  // (fireworks light up a dark sky: night falls for them, and it's the bar's own hour again after)
   const evening = hourOf(level);
-  const hour = useMemo(() => hourAt(evening), [evening]);
+  const show = celebrate && fire;
+  const hour = useMemo(() => (show ? showAt(evening) : hourAt(evening)), [show, evening]);
   const swaying = !!sway && sway.bar.kind === "moving";
   const label =
     (zh ? `第 ${level + 1} 杆，后仰 ${angle} 度` : `Bar ${level + 1}: lean back ${angle} degrees`) +
@@ -207,7 +212,7 @@ export function LimboStage({
           <Scene3D
             key={how}
             drawn={how === "drawn"}
-            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, loud, cut }}
+            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, fire, loud, cut }}
             free={free}
             stage={stage}
             backdrop={backdrop}

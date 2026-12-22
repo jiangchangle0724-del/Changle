@@ -1,5 +1,5 @@
 import type { T } from "../i18n";
-import type { ReadKind, ReadPiece } from "./dramaReadings";
+import type { ReadKind, ReadPiece } from "./dramaReadingKinds";
 
 /**
  * 朗读 · 中英通用: pieces about things every table knows (the Wi-Fi, Fridays, the alarm clock, the

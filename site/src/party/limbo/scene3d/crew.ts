@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { FACE_COLS, FACE_ROWS, FACES, faceSheet, type Face } from "./faces";
 import type { Parts, Rig } from "./figure";
 import { SKIN, type Look } from "./looks";
-import { HAIRS, SLOT, SLOTS, santa, type Hair } from "./shapes";
+import type { Festive } from "../season";
+import { HAIRS, SLOT, SLOTS, cone, santa, type Hair } from "./shapes";
 
 /**
  * Draws everybody. The figures (figure.ts) are skeletons that are never drawn themselves; every
@@ -26,7 +27,7 @@ export type Crew = {
   screen(row: number, color: THREE.Color, glow: number): void;
   begin(): void;
   put(rig: Rig, row: number, hair: number, face: Face, phone: boolean): void;
-  /** A Santa hat on a head (its middle at `head`), in somebody's row of the table (it's red in all of them). */
+  /** The season's hat on a head (its middle at `head`), in the colours of somebody's row of the table. */
   hat(head: THREE.Matrix4, row: number): void;
   /** Where this hairstyle's hanging part is fixed, from the head's middle (null: it has none). */
   pivot(hair: number): [number, number, number] | null;
@@ -38,7 +39,7 @@ export type Crew = {
 
 type Batch = { mesh: THREE.InstancedMesh; row: THREE.InstancedBufferAttribute; n: number; extra?: THREE.InstancedBufferAttribute };
 
-export function makeCrew(parts: Parts): Crew {
+export function makeCrew(parts: Parts, festive: Festive = null): Crew {
   const group = new THREE.Group();
   // ---- the colour table: a row a person, a column a colour; the last number is how much it glows
   const data = new Uint8Array(SLOTS * CREW * 4);
@@ -162,7 +163,7 @@ export function makeCrew(parts: Parts): Crew {
       set(row, SLOT.hair, look.hairColor);
       set(row, SLOT.shoe, look.shoe);
       set(row, SLOT.white, "#f7f4ff");
-      set(row, SLOT.hat, "#e8304a");
+      set(row, SLOT.hat, festive === "nye" ? "#ffcf4d" : "#e8304a");
       set(row, SLOT.glow, "#b6e83a", 1);
     },
     screen(row, color, glow) {
@@ -194,7 +195,7 @@ export function makeCrew(parts: Parts): Crew {
       if (phone) give(by.phone, meshes[18].matrixWorld, row);
     },
     hat(head, row) {
-      hats ??= one(santa());
+      hats ??= one(festive === "nye" ? cone() : santa());
       give(hats, head, row);
     },
     end() {

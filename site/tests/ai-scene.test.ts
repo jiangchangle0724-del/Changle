@@ -96,7 +96,7 @@ await ready!;
 
 let brief = "";
 const table = { ideas: ["老板的假发", "一只会说话的鹦鹉"], cast: 3, level: "all", family: false, lang: "zh" };
-type Line = Record<string, unknown> & { title?: { zh: string }; role?: { name: { zh: string }; dress: string }; lines?: number; scene?: { title: { zh: string }; roles: unknown[]; lines?: { roles: unknown[] }; art?: string; secrets?: unknown[] }; left?: number; off?: string; again?: boolean };
+type Line = Record<string, unknown> & { title?: { zh: string }; role?: { name: { zh: string }; dress: string }; lines?: number; scene?: { title: { zh: string }; setup: { en: string }; roles: unknown[]; lines?: { roles: unknown[] }; art?: string; secrets?: unknown[] }; left?: number; off?: string; again?: boolean; spare?: boolean; fault?: string };
 async function ask(body: unknown = table, device = "scene-test-phone") {
   const waits: Promise<unknown>[] = [];
   const res = await aiScene(body, env, hub as never, { token: "", device }, { waitUntil: (p: Promise<unknown>) => void waits.push(p) });
@@ -169,7 +169,16 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.deepEqual((await ask()).lines, [{ off: "error" }]);
   assert.equal(requests.length, before + 1);
   assert.deepEqual(uses(), [2]);
-  console.log("ok   One more go for a scene with a hole in it; none for a server that's down; no scene, no use.");
+  // English in both halves, and the second try comes to nothing: the table plays the first, for one use
+  const plain = good.split("\n").map((x) => x.replace(/^(.*?): (.*) \|\| (.*)$/, "$1: $3 || $3").replace(/^老板 SAYS/, "Boss SAYS")).join("\n");
+  for (const [k, second] of [() => stream("I'd rather not write this one."), () => new Response("no", { status: 529 })].entries()) {
+    const answers = [() => stream(plain), second];
+    respond = async () => answers.shift()!();
+    const played = await ask({ ...table, lang: "en" }, `spare-test-phone-${k}`);
+    assert.deepEqual(played.lines.filter((l) => l.again).map((l) => l.fault), ["language"]);
+    assert.ok(played.lines.some((l) => l.spare) && played.lines.at(-1)!.scene?.setup.en === SCENES.find((x) => x.id === "office-party-speech")!.setup.en, JSON.stringify(played.lines.at(-1)).slice(0, 200));
+  }
+  console.log("ok   One more go for a scene with a hole in it, and the first if that's no better; none for a server that's down; no scene, no use.");
 }
 
 {
@@ -229,7 +238,9 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   // a title with a remark after it, or in English only: neither goes up in lights
   assert.deepEqual(fine(but(/^TITLE/, "TITLE: 假发下火锅（八个字） || The Wig Went In (fits, 19 characters)")).title, { zh: "假发下火锅", en: "The Wig Went In" });
   assert.equal(fine(but(/^TITLE/, "TITLE: The Wig || The Wig")).title.zh, SCENES.find((x) => x.id === "office-party-speech")!.ask.zh);
-  bad("language", /en 1/, but(/^SETUP/, (x) => x.replace(/\|\|.*/, "|| 全是中文")));
+  // the set-up in the table's own language only: read as it is; in the other's only: written again
+  fine(but(/^SETUP/, (x) => x.replace(/\|\|.*/, "|| 全是中文")));
+  bad("language", /^zh 1, en 0$/, but(/^SETUP/, "SETUP: All of it in English || All of it in English"));
   bad("words", /^$/, but(/^TWIST/, "TWIST: 有人掏出一把手枪 || Somebody waves a banana"));
   const wine = but(/^TWIST/, "TWIST: 有人端来一瓶红酒 || Somebody brings wine");
   fine(wine);
