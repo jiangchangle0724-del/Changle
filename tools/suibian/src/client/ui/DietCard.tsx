@@ -4,7 +4,7 @@ import { Check, X } from "lucide-preact";
 import { useRef, useState } from "preact/hooks";
 import { ALLERGENS, BUDGETS, MAX_CUSTOM, MAX_CUSTOM_LENGTH, NO_LIMITS, noLimits, type AllergenId, type AllergyLevel, type Limits } from "../../engine";
 import { CUSTOM_SUGGESTIONS, getLang, t, tx } from "../i18n";
-import { Btn, allergenWord } from "./common";
+import { Btn, allergenWord, foodWord } from "./common";
 import { Sheet } from "./Sheet";
 
 export const nothing = (l: Limits | null | undefined) => !l || noLimits(l);
@@ -12,7 +12,7 @@ export const nothing = (l: Limits | null | undefined) => !l || noLimits(l);
 /** My card in a few words, for me: "不吃花生、香菜 · 清真 · $35 以内". */
 export function dietWords(l: Limits | null): string {
   if (!l || nothing(l)) return t("nothingToAvoid");
-  const foods = [...(Object.keys(l.allergies) as AllergenId[]).map(allergenWord), ...l.custom.map((c) => c.name)];
+  const foods = [...(Object.keys(l.allergies) as AllergenId[]).map(allergenWord), ...l.custom.map((c) => foodWord(c.name))];
   return [
     foods.length ? t("dontEat", { what: foods.slice(0, 2).join(t("listSep")) + (foods.length > 2 ? t("andMore", { n: foods.length }) : "") }) : "",
     l.halal ? t("halalShort") : "",

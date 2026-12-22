@@ -119,7 +119,7 @@ export const ALLERGY_FOODS: Name<AllergenId[]>[] = [
   ...list<AllergenId[]>(["dairy"], "牛奶|奶制品|乳制品|乳糖|奶|dairy|milk|lactose"),
   ...list<AllergenId[]>(["gluten"], "麸质|无麸质|小麦|面筋|gluten|wheat"),
 ];
-/** Others people say they don't eat: they go on the card as typed, and only warn. */
+/** Others people say they don't eat: they go on the card as typed (their names in both languages, and which places are built on them: foods.ts). */
 export const OTHER_FOODS: Name<true>[] = list<true>(true, "牛肉|猪肉|羊肉|鸡肉|鸭肉|肥肉|红肉|内脏|下水|香菜|葱|洋葱|大蒜|蒜|姜|榴莲|茄子|苦瓜|蘑菇|菌菇|生的|生食|生冷|生冷的|beef|pork|lamb|mutton|chicken|duck|red meat|raw fish|raw food|cilantro|onion|onions|garlic|mushroom|mushrooms|offal|eggplant");
 
 /** Every food there are words for, each word once. */

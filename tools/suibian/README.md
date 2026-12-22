@@ -67,7 +67,7 @@ How a table goes:
    (`POST /eat/api/rooms/:code/ask`, `Room.ask`) while nobody else has sat down, so a changed word doesn't use up
    another table. Friends can still be asked along from there. What the phone keeps for that: `src/client/draft.ts`.
 2. Whoever sits down is asked one thing: 有不能吃的吗？ 都能吃 is one tap; 有忌口 opens a sheet with allergies incl.
-   chili (don't eat / severe), anything else they type in (香菜, pork…; these only warn), halal, vegetarian, budget.
+   chili (don't eat / severe), anything else they type in (香菜, pork…), halal, vegetarian, budget.
    Only the budget takes places off the list (the owner's call, 2026-11-11): the rest move places down and say why.
    The table's summary ("someone here doesn't eat peanuts", never who) comes only with the result (shown live, a line
    popping up as one person saves theirs would give them away); in round 2 a card that moved down says so the same
@@ -100,7 +100,9 @@ How a table goes:
    Round 1's 🚫 and someone's diet move places down,
    each with a line on the card: "有人不吃辣椒：川湘菜也有不辣的…" (what can still be ordered there,
    from `src/engine/tips.ts`: Google has no menus, so it's about the kind of food), and a severe
-   allergy puts its cuisines at the bottom ("去之前一定先问店里"). The top six are full cards (when
+   allergy puts its cuisines at the bottom ("去之前一定先问店里"). For anything typed or said (「不吃牛肉」)
+   that's the places built on it, by their name, what they mainly serve or their kind (`src/engine/foods.ts`:
+   台北牛肉面, a burger place, a steakhouse); for the others the table's summary is the reminder to ask. The top six are full cards (when
    nothing was liked, at most two per cuisine; only places nobody has a problem with); the rest are
    shorter cards that open, ten more at a time. Every card has its rank, a short intro (cuisine,
    what it mainly serves from its name and Google type, price range), distance and rough walking

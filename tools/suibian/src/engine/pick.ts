@@ -9,7 +9,7 @@
 import { reachOf } from "./areas";
 import { cuisinesOf } from "./cuisines";
 import { LAST_ORDER_BEFORE_CLOSE, MIN_MINUTES_BEFORE_CLOSE, PLANNED_FROM, distanceMeters, travelMinutes, vancouverClock, vancouverDay, vancouverMs } from "./clock";
-import { check, type Concern } from "./limits";
+import { check, severeIn, type Concern } from "./limits";
 import { occasionFit, type Fit, type OccasionId } from "./occasion";
 import { NO_LIMITS, type Center, type CuisineId, type Limits, type Place, type RangeId } from "./types";
 import { estimateWait } from "./wait";
@@ -181,7 +181,7 @@ export const wantsSomething = (w: Wishes): boolean => !!w.words || (Object.keys(
 
 /** Is someone at the table severely allergic to something this cuisine often uses? */
 export const severeFor = (c: CuisineId, limits: Limits) =>
-  check({ id: "", name: "", cuisine: c, lat: 0, lng: 0 }, limits ?? NO_LIMITS).concerns.some((x) => x.k === "allergy" && x.level === "severe");
+  severeIn(check({ id: "", name: "", cuisine: c, lat: 0, lng: 0 }, limits ?? NO_LIMITS).concerns);
 
 /** Starting weights for the score. To be tuned against post-meal ratings (decision 10). */
 export const WEIGHTS = {
@@ -254,6 +254,8 @@ export const DEMOTE = {
   /** Someone doesn't eat something most dishes of this cuisine use; each such thing, at most `avoidMax`. */
   avoid: 0.5,
   avoidMax: 1,
+  /** The place is built on something someone doesn't eat: beef noodles, for who doesn't eat beef. */
+  food: 1.5,
   /** Someone eats halal and the place doesn't say it is: a little for cuisines that often are. */
   halalLikely: 0.3,
   halal: 1.5,
@@ -265,15 +267,17 @@ export const DEMOTE = {
 /** Points off for the diet, but a severe allergy (see DEMOTE). */
 export function demotion(concerns: readonly Concern[]): number {
   let avoid = 0;
+  let food = 0;
   let d = 0;
   for (const c of concerns) {
     if (c.k === "allergy") {
       if (c.level === "avoid") avoid += DEMOTE.avoid;
+    } else if (c.k === "food") {
+      if (c.level === "avoid") food = DEMOTE.food;
     } else if (c.k === "halal") d += c.likely ? DEMOTE.halalLikely : DEMOTE.halal;
     else d += c.known ? DEMOTE.vegNone : DEMOTE.vegUnsure;
   }
-  d += Math.min(DEMOTE.avoidMax, avoid);
-  return d;
+  return d + Math.min(DEMOTE.avoidMax, avoid) + food;
 }
 
 /** The top of a table's list: full cards with photos; the rest are shorter rows. */
@@ -329,7 +333,7 @@ export function rank(input: RankInput): string[] {
   let scored: Scored[] = input.places
     .map((p) => {
       const concerns = check(p, input.limits).concerns;
-      const severe = concerns.some((c) => c.k === "allergy" && c.level === "severe");
+      const severe = severeIn(concerns);
       const mood = moodFor(p, input);
       const down = demotion(concerns);
       const off = !!fitFor(p, input).off;

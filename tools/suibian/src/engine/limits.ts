@@ -3,6 +3,7 @@
 // show everything in range and budget, ranked). The table's limits are the union of everyone's,
 // and nobody's name is attached.
 import { cuisinesOf } from "./cuisines";
+import { builtOn } from "./foods";
 import type { AllergenId, AllergyLevel, Budget, CuisineId, CustomItem, Limits, Place, Text } from "./types";
 
 export const ALLERGENS: Record<AllergenId, Text> = {
@@ -128,6 +129,8 @@ export type Warning =
 export type Concern =
   /** Someone doesn't eat, or is severely allergic to, something common in this cuisine. */
   | { k: "allergy"; allergen: AllergenId; level: AllergyLevel }
+  /** Something they typed or said (牛肉), and this place is built on it (foods.ts). */
+  | { k: "food"; name: string; level: AllergyLevel }
   /** Someone eats halal and the place doesn't say it is. `likely`: a cuisine that often has halal options. */
   | { k: "halal"; likely: boolean }
   /** Someone is vegetarian. `known`: Google says it has no vegetarian food; otherwise nobody says. */
@@ -155,7 +158,10 @@ export function check(place: Place, l: Limits): Verdict {
     warnings.push({ k: "allergy", allergen: a, level });
     if (served.some((c) => COMMON_IN[a]?.includes(c))) concerns.push({ k: "allergy", allergen: a, level });
   }
-  for (const c of l.custom) warnings.push({ k: "custom", name: c.name, level: c.level });
+  for (const c of l.custom) {
+    warnings.push({ k: "custom", name: c.name, level: c.level });
+    if (builtOn(place, c.name)) concerns.push({ k: "food", name: c.name, level: c.level });
+  }
   if (place.cuisine === "other" && Object.values(l.allergies).includes("severe")) warnings.push({ k: "unknownCuisine" });
   // "maybe": the search for halal places found it, but its name and description don't say.
   if (l.halal && place.halal !== "yes") concerns.push({ k: "halal", likely: place.halal === "maybe" || kinds.some((c) => HALAL_LIKELY.includes(c)) });
@@ -169,6 +175,9 @@ export function check(place: Place, l: Limits): Verdict {
   }
   return { ok: true, warnings, concerns };
 }
+
+/** Someone at the table is severely allergic to what this place is about. */
+export const severeIn = (concerns: readonly Concern[]): boolean => concerns.some((c) => (c.k === "allergy" || c.k === "food") && c.level === "severe");
 
 /** Anything that would make a person's limits nonsense (from a phone we don't trust). */
 export function cleanLimits(x: unknown): Limits {

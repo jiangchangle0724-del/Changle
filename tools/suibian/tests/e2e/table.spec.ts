@@ -1043,7 +1043,19 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await page.locator(".sheet-close").click();
   await expect(page.locator(".sheet")).toHaveCount(0);
 
+  // Who doesn't eat beef isn't sent to the beef noodle shop: it's further down, saying why, in either language.
+  await page.locator(".topbar .back").click();
+  await say(page, `${zh(on(10))}中午 市中心 台湾菜 不吃牛肉`);
+  const noodles = page.locator(".place", { hasText: "台北牛肉面" });
+  await expect(noodles).toContainText("有人不吃牛肉，这家主打的多半就是它");
+  await page.locator(".round.lang").click();
+  await expect(noodles).toContainText("Someone doesn't eat beef, and that's what this place looks to be about");
+  await expect(page.locator(".change-diet")).toHaveText("No beef");
+  await page.locator(".round.lang").click();
+
   // Decided: until that evening the home page has it to look at, not to rate.
+  await page.locator(".topbar .back").click();
+  await say(page, `${zh(on(10))}晚上七点 列治文 日料`);
   await page.locator(".cards-done").click();
   await expect(page.locator(".place.win")).toBeVisible({ timeout: 15_000 });
   await page.goto("/eat/");

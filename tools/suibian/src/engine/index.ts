@@ -1,6 +1,7 @@
 export * from "./types";
 export * from "./cuisines";
 export * from "./limits";
+export * from "./foods";
 export * from "./clock";
 export * from "./days";
 export * from "./areas";

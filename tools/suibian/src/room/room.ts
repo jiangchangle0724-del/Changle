@@ -1011,7 +1011,7 @@ export class Room {
     const st = this.st;
     const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, alone: this.alone() }, E.moodFor(won, this.wishes()));
     const v = E.check(won, table);
-    const severe = v.concerns.some((c) => c.k === "allergy" && c.level === "severe");
+    const severe = E.severeIn(v.concerns);
     return { ...card, unsafe: !v.ok ? "budget" : severe ? "severe" : false };
   }
 
