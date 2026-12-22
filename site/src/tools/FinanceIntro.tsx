@@ -1,31 +1,35 @@
-import { ChartPie, Download, FileSpreadsheet, KeyRound, LockKeyhole, Play, ShieldCheck, Tags, Target, type LucideIcon } from "lucide-react";
+import { ChartPie, Download, FileSpreadsheet, KeyRound, LockKeyhole, MessageCircleQuestion, Play, ShieldCheck, Tags, Target, type LucideIcon } from "lucide-react";
 import { MONEY } from "./financeDoor";
 
-type Point = { icon: LucideIcon; zh: string; en: string };
+type Point = { icon: LucideIcon; zhName: string; enName: string; zh: string; en: string };
 
 /** What it does: only what MoneyLens does today (what is live: docs/status/moneylens.md). */
 const DOES: readonly Point[] = [
-  { icon: FileSpreadsheet, zh: "导入从银行网站下载的账单：CSV、OFX/QFX，部分 PDF 电子账单；是哪个账户，从文件里认。", en: "Import the statements your bank's website gives you: CSV and OFX/QFX files, and some PDF e-statements. It tells from the file which account it is for." },
-  { icon: Tags, zh: "给每笔分类；改一次就能变成规则，以后同样的自动分好，没分的可以一笔一笔快快分完。还能拆分、写备注、手记一笔、给商家起名字。", en: "File each line under a category; turn a correction into a rule and the same lines file themselves from then on, and go through the unfiled ones one at a time. Split a line, add a note, enter one by hand, name a merchant." },
-  { icon: ChartPie, zh: "看板：一个月的收支、钱花在哪，还有定期扣的订阅和账单；每个月一份小结，每年一张表。", en: "An overview: a month's money in and out, where it went, and the subscriptions and bills that come back; a review of each month, and a table for each year." },
-  { icon: Target, zh: "预算和目标：每类每月一个额度，用了多少一眼看到；一个账户要存到多少，可以定日子。", en: "Budgets and goals: an amount for each category a month, and how much of it is used; an amount for an account to reach, by a day if you like." },
-  { icon: Download, zh: "随时导出成表格，分类、规则、预算和目标也能导出。", en: "Export to a spreadsheet at any time, and your categories, rules, budgets and goals too." },
+  { icon: FileSpreadsheet, zhName: "导入账单", enName: "Import statements", zh: "从银行网站下载的 CSV、OFX/QFX 和部分 PDF。几张卡、几个月的一次选好就行，是哪个账户从文件里认。", en: "The CSV and OFX/QFX files your bank's website gives you, and some PDFs. Several cards and months at once: it tells from each file which account it is for." },
+  { icon: Tags, zhName: "自动分类", enName: "Filed by itself", zh: "认得的商家自动分好。分错了改一次，以后同样的都照着分。", en: "Merchants it knows are filed for you. Correct one once, and the same ones follow from then on." },
+  { icon: ChartPie, zhName: "一眼看清", enName: "Clear at a glance", zh: "这个月花了多少、还能花多少、钱去了哪、接下来哪天进账哪天扣钱。每月有小结，每年有报告。", en: "What this month came to, what is left to spend, where it went, and which days pay comes in and bills go out. A review of each month, a report for each year." },
+  { icon: MessageCircleQuestion, zhName: "直接问", enName: "Just ask", zh: "「上个月外食花了多少」「房租什么时候扣」，中文英文都行，在你自己的手机上算。", en: "\"How much did I spend on dining last month\", \"when is rent due\". In English or Chinese, worked out on your own phone." },
+  { icon: Target, zhName: "预算和目标", enName: "Budgets and goals", zh: "每类每月花多少、一个账户存到多少，走到哪一步一眼看到。", en: "How much for each category a month, how much for an account to reach, and how far along each one is." },
+  { icon: Download, zhName: "账是你的", enName: "The records are yours", zh: "随时导出成表格，也随时能全部清空。", en: "Export them to a spreadsheet, or erase them all, at any time." },
 ];
 
 /** How the records are kept: the same words the app uses for them (D1′, docs/moneylens/account-key.md; no AI is called anywhere). */
 const KEEPS: readonly Point[] = [
-  { icon: LockKeyhole, zh: "账单在你自己的设备上读。存下来的账是加密的；钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。", en: "Statements are read on your own device. What is stored is encrypted; the key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records." },
-  { icon: ShieldCheck, zh: "不会把你的数据发给 AI。", en: "None of your data is sent to an AI." },
-  { icon: KeyRound, zh: "什么都不用记：登录 changle.ca 就能打开。所以请保护好你的邮箱。", en: "Nothing to remember: signing in to changle.ca opens it. So keep your email account safe." },
+  { icon: LockKeyhole, zhName: "加密存着", enName: "Kept encrypted", zh: "账单在你自己的设备上读，存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。", en: "Statements are read on your own device, and what is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records." },
+  { icon: ShieldCheck, zhName: "不给 AI", enName: "Not for AI", zh: "不会把你的数据发给 AI。", en: "None of your data is sent to an AI." },
+  { icon: KeyRound, zhName: "什么都不用记", enName: "Nothing to remember", zh: "登录 changle.ca 就能打开。所以请保护好你的邮箱。", en: "Signing in to changle.ca opens it. So keep your email account safe." },
 ];
 
 function Points({ points, zh }: { points: readonly Point[]; zh: boolean }) {
   return (
     <ul className="finance-points">
-      {points.map(({ icon: Icon, zh: z, en }) => (
+      {points.map(({ icon: Icon, zhName, enName, zh: z, en }) => (
         <li key={en}>
           <Icon aria-hidden="true" />
-          <span>{zh ? z : en}</span>
+          <span className="finance-point">
+            <span className="finance-point-name">{zh ? zhName : enName}</span>
+            <span>{zh ? z : en}</span>
+          </span>
         </li>
       ))}
     </ul>
@@ -52,6 +56,8 @@ export function FinanceIntro({ zh }: { zh: boolean }) {
         </span>
       </a>
       <p className="finance-note">{zh ? "演示不用登录，里面的账都是编的，什么都不会送到服务器。" : "No sign-in. The money in it is invented, and nothing is sent to the server."}</p>
+      {/* (the demo's home as it looks, drawn by the stylesheet: this page itself loads nothing) */}
+      <div className={zh ? "finance-look finance-look-zh" : "finance-look"} aria-hidden="true" />
       <section aria-labelledby="finance-does">
         <h2 id="finance-does">{zh ? "能做什么" : "What it does"}</h2>
         <Points points={DOES} zh={zh} />
@@ -64,8 +70,8 @@ export function FinanceIntro({ zh }: { zh: boolean }) {
         <h2 id="finance-when">{zh ? "什么时候能用" : "When can I use it?"}</h2>
         <p>
           {zh
-            ? "还没开放。现在只有站长自己在用自己的账单试。等律师看过隐私政策和条款、安全审查也做完，打算先请一小批人试用。"
-            : "Not yet. For now only the site's owner uses it, with his own statements. Once a lawyer has reviewed the privacy policy and terms and a security review is done, the plan is to invite a small group first."}
+            ? "还没开放。现在只有站长自己在用自己的账单试。试得放心了，打算先请一小批人来用。"
+            : "Not yet. For now only the site's owner uses it, with his own statements. Once that has gone well, the plan is to invite a small group first."}
         </p>
         <a className="finance-open" href={`${MONEY}/`}>
           {zh ? "已经受邀？打开心里有数" : "Invited? Open MoneyLens"}
