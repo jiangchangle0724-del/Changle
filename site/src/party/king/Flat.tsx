@@ -227,6 +227,21 @@ export function Flat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [total]);
 
+  // and whoever it is says hello, beside the cup for a moment
+  const [late, setLate] = useState<string | null>(null);
+  const here = guests.map((g) => g.id).join(" ");
+  const sat = useRef(here);
+  useEffect(() => {
+    const before = sat.current.split(" ");
+    sat.current = here;
+    const fresh = cup ? guests.filter((g) => !before.includes(g.id)).at(-1) : undefined;
+    setLate(fresh?.id ?? null);
+    if (!fresh) return;
+    const id = window.setTimeout(() => setLate(null), 1500);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here]);
+
   // nobody touches them: every so often one puts its head up and drops back, to say how it's done
   useEffect(() => {
     if (!open || calm || tv || !cup) return;
@@ -458,6 +473,11 @@ export function Flat({
       {cup && (
         <>
           {cup.turn && who(cup.turn) && <Person g={who(cup.turn)!} size={cupH * 0.62} x={Math.max(cupH * 0.3, mid.x - cupH * 0.92)} y={cupTop + cupH * 0.93} mood="up" name />}
+          {late && who(late) && (
+            <div key={late} className="kf-late">
+              <Person g={who(late)!} size={cupH * 0.62} x={Math.min(area.w - cupH * 0.3, mid.x + cupH * 0.92)} y={cupTop + cupH * 0.93} mood="happy" name />
+            </div>
+          )}
           <div className="kf-cup" style={{ width: cupH * 1.274, height: cupH, transform: `translate(${mid.x - cupH * 0.637}px, ${cupTop}px)` }}>
             <img src={cupPic} alt="" />
           </div>

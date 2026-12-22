@@ -1025,6 +1025,28 @@
   z-index: 3;
   filter: brightness(0.86);
 }
+/* someone who has just sat down says hello */
+.kf-late {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  animation: kf-late 1.5s var(--ease-out) both;
+}
+@keyframes kf-late {
+  0% {
+    translate: 0 46px;
+    opacity: 0;
+  }
+  14%,
+  78% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -10px;
+    opacity: 0;
+  }
+}
 .kf-slip[data-gone] {
   visibility: hidden;
 }
@@ -1142,6 +1164,7 @@
   .kg-keepit,
   .kg-keep img,
   .kf-called > *,
+  .kf-late,
   .kf-slip,
   .kf-tossed {
     animation: none;

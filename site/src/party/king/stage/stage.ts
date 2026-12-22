@@ -103,6 +103,8 @@ export function makeStage(o: {
   const folk = makeFolk(kit);
   const people = new Map<string, Person>();
   let order: Guest[] = [];
+  /** who has just sat down: beside the cup for so many seconds yet, to say hello, then into the line */
+  const late = new Map<string, number>();
 
   /* the picture and the part of it nothing covers */
   let W = 390;
@@ -296,6 +298,7 @@ export function makeStage(o: {
     const who = listed();
     const spots = lines(who.length, wide);
     who.forEach((p, i) => {
+      if (late.has(p.id)) return;
       const q = spots[i];
       const mine = p.id === s.turn;
       const x = mine ? (q.x < 0 ? -1 : 1) * mix(1.2, 1.6, wide) : q.x;
@@ -712,6 +715,7 @@ export function makeStage(o: {
       tagged.add(now.rebel);
     }
     if (now.at === "cup" && now.turn) tagged.add(now.turn);
+    if (now.at === "cup") for (const id of late.keys()) tagged.add(id);
   };
 
   /* ——— every frame ——— */
@@ -748,6 +752,16 @@ export function makeStage(o: {
     const c = cupUp.step(dt);
     cup.visible = c > 0.02;
     cup.position.y = (c - 1) * 2.9;
+    for (const [id, left] of late) {
+      if (left > dt && now?.at === "cup") {
+        late.set(id, left - dt);
+        continue;
+      }
+      // hello said: into the line
+      late.delete(id);
+      if (now?.at === "cup") setCup(now, now);
+      wantTags();
+    }
     for (const p of people.values()) p.step(dt, t, calm);
     // the crown
     cr.size.step(dt);
@@ -839,6 +853,7 @@ export function makeStage(o: {
           scene.remove(p.root);
           p.dispose();
           people.delete(id);
+          late.delete(id);
           tagOf.get(id)?.remove();
           tagOf.delete(id);
         }
@@ -850,8 +865,19 @@ export function makeStage(o: {
           scene.add(p.root);
           const q = lines(list.length, wide)[i];
           p.at(q.x, 0, q.z);
-          // (late: up it pops)
-          if (now && !calm) p.grow(0.05, true);
+          if (now?.at === "cup" && !calm) {
+            // up it pops, across the cup from whoever's turn it is
+            const turn = list.findIndex((x) => now!.at === "cup" && x.id === now!.turn);
+            const side = turn % 2 === 1 ? -1 : 1;
+            p.at(side * mix(1.2, 1.6, wide), 0, CUP_Z - 0.5);
+            p.turn(-side * 0.2, true);
+            p.grow(0.05, true);
+            p.grow(1);
+            p.act("cheer", "happy");
+            // (whoever was still at it makes room)
+            late.clear();
+            late.set(g.id, 1.25);
+          }
           const el = document.createElement("span");
           el.className = "kg-tag";
           o.tags.append(el);
@@ -864,6 +890,7 @@ export function makeStage(o: {
       });
       // the lines close up, or make room
       if (now?.at === "cup" && before !== list.map((g) => g.id).join()) setCup(now, now);
+      wantTags();
     },
     show(s: Show) {
       show(s);
