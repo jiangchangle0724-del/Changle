@@ -166,6 +166,14 @@
 .tvx-idle.is-before h1 {
   font-size: 96px;
 }
+/* (two short sentences, a line each) */
+.tvx-idle h1.is-lines {
+  font-size: 55px;
+  white-space: pre-line;
+}
+.tvx-idle.is-before h1.is-lines {
+  font-size: 79px;
+}
 .tvx-idle-side p {
   margin: 0;
   color: var(--color-text-2);
@@ -491,15 +499,22 @@
   align-items: center;
   gap: 8px;
   max-width: 380px;
-  overflow: hidden;
+  min-height: 46px;
   padding: 7px 20px;
   border-radius: var(--r-pill);
   background: var(--gel);
   color: var(--on-gel);
-  font: 900 25px / 1.25 var(--font-display);
-  text-overflow: ellipsis;
   white-space: nowrap;
   animation: tvx-pop 520ms var(--ease-pop) 260ms both;
+}
+.tvx-now-call svg {
+  flex: none;
+}
+.tvx-now-call b {
+  --px: 25px;
+  overflow: hidden;
+  font: 900 calc(var(--px) * var(--fit, 1)) / 1.25 var(--font-display);
+  text-overflow: ellipsis;
 }
 @keyframes tvx-pop {
   from {
@@ -1683,6 +1698,7 @@
     dj-gift-out 420ms var(--ease-out) calc(var(--ms) - 420ms) forwards;
 }
 /* (its words stand where the song's name is: that waits) */
+.tvx:has(.tvx-plan) .tvx-say,
 .tvx:has(.tvx-plan) .tvx-now {
   opacity: 0;
 }

@@ -190,18 +190,30 @@ export function CityNow({ city: id }: { city: string }) {
   );
 }
 
-/**
- * The arrival card's local part: hello in the local language (how to say it, what it means), the local
- * time and the weather there now, the local money and what $1 comes to, and the rent paid here in that
- * money. (The song a second visit plays has a row of its own across a phone's card, and a place of its
- * own on the big screen: NowPlaying.) On the big screen the money rides on the hello's line, to keep the
- * card short enough for the column without shrinking it.
- */
-export function ArrivalLocal({ v, city: id, land, seat }: { v: RoomView; city: string; land: number; seat: number }) {
-  const city = CITIES.find((c) => c.id === id)!;
+/** The big screen's city card: hello in the local language, big enough for the room to say it. */
+export function ArrivalHello({ city: id }: { city: string }) {
+  const { greeting } = CITIES.find((c) => c.id === id)!;
+  return (
+    <p class="arrival-hello">
+      <span lang="und">{greeting.text}</span>
+      {greeting.roman && <i>{greeting.roman}</i>}
+    </p>
+  );
+}
+
+/** …and how to say it, what it means. */
+export function ArrivalSay({ city: id }: { city: string }) {
   const lang = getLang();
   const hello = HELLO[id];
-  const say = hello?.say[lang];
+  if (!hello) return null;
+  const say = hello.say[lang];
+  return <p class="arrival-say">{say ? t("helloSay", { say, means: hello.means[lang] }) : t("helloMeans", { means: hello.means[lang] })}</p>;
+}
+
+/** …and the time and the weather there now, and the rent paid here in the local money. (The song a second
+ * visit plays has a place of its own: TvNowPlaying.) */
+export function ArrivalLocal({ v, city: id, land, seat }: { v: RoomView; city: string; land: number; seat: number }) {
+  const lang = getLang();
   const wx = useWeather(id);
   useMinute();
   const clock = localClock(id, serverNow());
@@ -212,11 +224,6 @@ export function ArrivalLocal({ v, city: id, land, seat }: { v: RoomView; city: s
   const rentLocal = rent ? localMoney(id, rent, lang) : null;
   return (
     <>
-      <p class="arrival-hello">
-        <span lang="und">{city.greeting.text}</span>
-        {city.greeting.roman && <i>{city.greeting.roman}</i>}
-      </p>
-      {hello && <p class="arrival-say">{say ? t("helloSay", { say, means: hello.means[lang] }) : t("helloMeans", { means: hello.means[lang] })}</p>}
       {(clock || wx) && (
         <p class="arrival-now">
           {clock && <span class="arrival-time">{t("localTime", { time: clock.time })}</span>}

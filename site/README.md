@@ -118,10 +118,11 @@ npx tsx tests/split-second.test.ts  # 两清的算账再算一遍：Codex 只照
 npx tsx tests/split-screens.test.ts # 两清的画面规则：键盘、三种分法、别的货币和汇率、每个改动、存在手机上的那份、邀请链接和二维码、中英文、只用 token、还没有入口
 npx tsx tests/split-changes.test.ts # 两清的改动（手机发、服务器收）：只算一次、离线几部手机怎么到都一样、不合规矩的进不来
 npx tsx tests/split-sync.test.ts    # 两清在手机上怎么同步：没信号照样记、回信丢了重发只算一次、三部手机最后都是服务器那本账、列表上的卡片问一次就跟上、开账本的人锁账本和换钥匙
-npx tsx tests/split-phone.test.ts   # 两清在手机上碰浏览器的那几处（存储、网络、实时连接都是假的）：存得住、两个标签页不互相覆盖、只认服务器自己的回答、断了的连接查得出来、点开邀请就进账本、主人钥匙只在该在的请求里
-npx tsx tests/mail.test.ts          # 房间服务器代别的 Worker 发信的入口（worker/notice.ts）：放行什么、拒绝什么、信长什么样
 npx tsx tests/toy.test.ts           # 公仔：零件齐、每个动作手不穿头和身体、存的样子查得住
 npx tsx tests/nights.test.ts        # 最近的局：按晚分组
+npx tsx tests/split-phone.test.ts   # 两清在手机上碰浏览器的那几处（存储、网络、实时连接都是假的）：存得住、两个标签页不互相覆盖、只认服务器自己的回答、断了的连接查得出来、点开邀请就进账本、主人钥匙只在该在的请求里
+npx tsx tests/mail.test.ts          # 房间服务器代别的 Worker 发信的入口（worker/notice.ts）：放行什么、拒绝什么、信长什么样
+npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts  # 有自己网址的工具问 Claude、计数的入口（worker/tool.ts）：每天 3 次、每月上限、写坏了只算钱不算次数、什么能计数
 npx tsx tests/figure.test.ts        # 以前的写实小人：每个动作有中英文名和片段，男女两个身体上现解出来，手和胳膊不穿进身体（最多 2.5 厘米）
 npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 自己打自己看叫主和得分的比例，cards 比两种出牌法，fit 重算叫主的数字
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
