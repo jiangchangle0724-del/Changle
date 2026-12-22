@@ -21,6 +21,9 @@ const open = async (page: Page, lang: string, roster: { id: string; name: string
   await page.locator('.library > .board > .board-wish').waitFor();
 };
 const box = async (page: Page, what: string) => (await page.locator(what).first().boundingBox())!;
+type Kept = { name: string; c: number; h: string };
+const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('lazysusan.settings.v1')!).players as Kept[]);
+const names = async (page: Page) => (await kept(page)).map((p) => p.name);
 
 for (const lang of ['zh', 'en']) for (const [phone, width, height] of SCREENS) {
   test(`the front door fits ${phone} (${lang})`, async ({ page }) => {
@@ -67,12 +70,77 @@ test('each place is where it was left', async ({ page }) => {
 
 test('counting people needs no names, and seats speak the language on now', async ({ page }) => {
   await open(page, 'zh', [1, 2, 3, 4].map(n => ({ id: `seat-${n}`, name: `Seat ${n}` })));
-  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('lazysusan.settings.v1')!).players.map((p: { name: string }) => p.name));
-  await expect.poll(kept).toEqual(['1号', '2号', '3号', '4号']);
+  await expect.poll(() => names(page)).toEqual(['1号', '2号', '3号', '4号']);
   await page.getByRole('button', { name: '多一个人' }).click();
-  await expect.poll(kept).toEqual(['1号', '2号', '3号', '4号', '5号']);
+  await expect.poll(() => names(page)).toEqual(['1号', '2号', '3号', '4号', '5号']);
+  await expect(page.locator('.crew-one:not(.is-gone)')).toHaveCount(5);
   await page.locator('.home-head-right > :last-child').click();
-  await expect.poll(kept).toEqual(['Seat 1', 'Seat 2', 'Seat 3', 'Seat 4', 'Seat 5']);
+  await expect.poll(() => names(page)).toEqual(['Seat 1', 'Seat 2', 'Seat 3', 'Seat 4', 'Seat 5']);
+});
+
+test.describe('who is here', () => {
+  test.use({ reducedMotion: 'no-preference' });
+  test('names, hats and places, round a small table', async ({ page, context }) => {
+    await open(page, 'zh', [1, 2, 3, 4].map(n => ({ id: `seat-${n}`, name: `Seat ${n}` })));
+    await page.getByRole('button', { name: '写上名字' }).click();
+    const seat = (n: number) => page.locator('.who-seat:not(.is-gone)').nth(n - 1);
+    const field = page.locator('.who-field input');
+    const sheet = page.locator('.sheet');
+    await seat(4).waitFor();
+    await page.waitForTimeout(700);
+    // a tap, and the name; then on to the next one without; the last two at once
+    await seat(2).click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute('placeholder', '第 2 个叫什么？');
+    await field.fill('小明');
+    await field.press('Enter');
+    await expect(field).toHaveAttribute('placeholder', '第 3 个叫什么？');
+    await field.fill('阿美、大刘');
+    await field.press('Enter');
+    await expect.poll(() => names(page)).toEqual(['1号', '小明', '阿美', '大刘']);
+    await field.blur();
+
+    // held and dragged, somebody sits down somewhere else, and everybody keeps their color
+    const before = await kept(page);
+    const cdp = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ ...at, id: 1 }] : [] });
+    const middle = async (n: number) => {
+      const b = (await seat(n).boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height * 0.62 };
+    };
+    const [from, to, top] = [await middle(2), await middle(4), (await sheet.boundingBox())!.y];
+    await touch('touchStart', from);
+    for (let i = 1; i <= 24; i++) {
+      await page.waitForTimeout(16);
+      // round the front of the table
+      await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 24, y: from.y + ((to.y - from.y) * i) / 24 + 70 * Math.sin((Math.PI * i) / 24) });
+    }
+    expect((await sheet.boundingBox())!.y, 'the sheet stays where it is').toBe(top);
+    await touch('touchEnd');
+    await expect.poll(() => names(page)).toEqual(['1号', '阿美', '大刘', '小明']);
+    const after = await kept(page);
+    for (const p of before.slice(1)) expect(after.find((x) => x.name === p.name)).toMatchObject({ c: p.c, h: p.h });
+    // (a drag isn't a tap: nobody is being renamed)
+    await expect(seat(4)).toHaveAttribute('aria-pressed', 'false');
+
+    // tapped twice: another hat. Gone, and back again by name, in their own color
+    await page.waitForTimeout(700);
+    await seat(4).click();
+    await seat(4).click();
+    await expect.poll(async () => (await kept(page))[3].h).not.toBe(after[3].h);
+    await page.getByRole('button', { name: '先走了' }).click();
+    await expect.poll(() => names(page)).toEqual(['1号', '阿美', '大刘']);
+    await page.locator('.who-back').getByRole('button', { name: '小明' }).click();
+    await expect.poll(() => names(page)).toEqual(['小明', '阿美', '大刘']);
+    expect((await kept(page))[0].c).toBe(after[3].c);
+    // what is still in the field isn't lost
+    await field.fill('Leo');
+    await page.getByRole('button', { name: '好了' }).click();
+    await expect(sheet).toHaveCount(0);
+    expect(await names(page)).toEqual(['小明', '阿美', '大刘', 'Leo']);
+    await expect(page.getByRole('button', { name: '改名单' })).toBeVisible();
+  });
 });
 
 test.describe('a sheet follows the finger', () => {
@@ -97,13 +165,14 @@ test.describe('a sheet follows the finger', () => {
     };
     const top = (await sheet.boundingBox())!.y;
     // from the middle of it, not only by its handle
-    await drag(top + 130, 80, 8);
+    const middle = (await box(page, '.who-hint')).y + 6;
+    await drag(middle, 80, 8);
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.y - top)).toBe(80);
     await page.waitForTimeout(150);
     await touch('touchEnd');
     await still();
     expect(Math.round((await sheet.boundingBox())!.y - top)).toBe(0);
-    await drag(top + 130, 110, 4);
+    await drag(middle, 110, 4);
     await touch('touchEnd');
     await expect(sheet).toHaveCount(0);
   });

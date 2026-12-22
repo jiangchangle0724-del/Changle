@@ -38,7 +38,8 @@ export const namesIn = (text: string) =>
 
 /**
  * Names written down: the first for the person chosen (`id`), if one is, the others for whoever has none
- * yet, and new people for what is left. An empty line for someone chosen gives them their number back.
+ * yet, going round from there, and new people for what is left. An empty line for someone chosen gives them
+ * their number back.
  */
 export function written(people: Person[], text: string, lang: Lang, id?: string): Person[] {
   const now = [...people];
@@ -54,13 +55,16 @@ export function written(people: Person[], text: string, lang: Lang, id?: string)
     else now[chosen] = { ...now[chosen], name: seatName(lang, chosen + 1) };
     names = names.slice(1);
   }
+  let from = chosen;
   for (const name of names) {
-    let at = now.findIndex((p) => seatNumber(p.name));
+    let at = now.findIndex((p, i) => i > from && seatNumber(p.name));
+    if (at < 0) at = now.findIndex((p) => seatNumber(p.name));
     if (at < 0) {
       if (now.length >= MOST) break;
       at = now.push(someone(lang, now.length + 1)) - 1;
     }
     put(at, name);
+    from = at;
   }
   return dressed(numbered(now, lang));
 }
