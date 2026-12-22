@@ -3,7 +3,7 @@ import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
-import { Shell, Title, TopBar, todayHere, useLang, WaysTo } from "./common";
+import { type CalendarAt, Shell, Title, TopBar, todayHere, useLang, WaysTo } from "./common";
 import { homeDay, homeHeading } from "./greeting";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
@@ -59,7 +59,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     addEventListener("popstate", changed);
     return () => removeEventListener("popstate", changed);
   }, []);
-  const lay = (what: Laid, kept?: { share: LedgerPick }): void => {
+  const lay = (what: Laid, kept?: { share: LedgerPick } | { coming: CalendarAt }): void => {
     askedLast.laid();
     history.pushState({ moneylensDemo: what, depth: depthOf() + 1, ...kept }, "");
     setLaid(what);
@@ -91,7 +91,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   };
   const spent = (pick: LedgerPick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
-  return <WaysTo.Provider value={(place) => { if (place === "budgets") setBudgetPosition(undefined); lay(place); }}><div class="page page-nav" data-at={laid ?? "home"}>
+  return <WaysTo.Provider value={(place, coming) => { if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
     <Nav at={laid === "worth" || laid === "coming" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
