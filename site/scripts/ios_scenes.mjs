@@ -23,6 +23,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CODE, PID, player } from "./ios_look/table.mjs";
 
 const dist = process.argv[2] ?? "dist";
 const NAMES = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
@@ -72,6 +73,8 @@ const spun = [["wait", 2600], ["click", ".td-dock button"], ["click", "button.td
 const pay = ".td-dock .ui-button-danger";
 
 const scenes = [
+  // an online table, from its link: the door, everyone round it, the host's hand, 随便转, 上菜, shouts (ios_look/table.mjs plays the others)
+  { name: "table-film", path: `/t/${CODE}`, players: 0, raw: { "lazysusan.pid": PID, "changle.dressed": "1" }, steps: [["wait", 3500], ["click", ".join-card button[type=submit]"], ["wait", 23500], ["report"]], seconds: 31, film: true },
   { name: "dice-table", ...dice, steps: [live], seconds: 9 },
   { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "table"], ["report"]], seconds: 15 },
   { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
@@ -284,6 +287,9 @@ const listen = () => {
   const real = console.error;
   console.error = (...x) => (keep(x.join(" ")), real(...x));
 };
+// a table's own first picture (openings.ts) stands in t.html: this one has the tape of the others in it
+mkdirSync(join(dist, "t"), { recursive: true });
+writeFileSync(join(dist, "t", `${CODE}.html`), readFileSync(join(dist, "t.html"), "utf8").replace("<head>", () => `<head><script>${player()}</script>`));
 // (a page with a file of its own opens from that file, not from index.html)
 for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
   const at = join(dist, file);
@@ -308,12 +314,13 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));
     for (const [k, v] of Object.entries(SCENE.store ?? {})) localStorage.setItem(k, JSON.stringify({ ...v, at: Date.now() }));
+    for (const [k, v] of Object.entries(SCENE.raw ?? {})) localStorage.setItem(k, v);
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, camera: s.camera, drive: s.drive, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

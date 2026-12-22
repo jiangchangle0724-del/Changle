@@ -5,11 +5,12 @@ import { useEffect } from "preact/hooks";
 import { ARENAS, type ArenaId } from "../engine";
 import { art } from "./base";
 
-export const PLACE_FILES: Record<ArenaId, { set: string; floor: string }> = {
-  plaza: { set: art("seawall.glb.gz"), floor: art("seawall-floor.webp") },
-  metro: { set: art("transit.glb.gz"), floor: art("transit-floor.webp") },
-  gallery: { set: art("courtyard.glb.gz"), floor: art("courtyard-floor.webp") },
-  market: { set: art("market.glb.gz"), floor: art("market-floor.webp") }
+/** `picture`: the place from the air with nobody in it (tools/places/maps.mjs), for 闯关's map and while the place itself comes in */
+export const PLACE_FILES: Record<ArenaId, { set: string; floor: string; picture: string }> = {
+  plaza: { set: art("seawall.glb.gz"), floor: art("seawall-floor.webp"), picture: art("map-plaza.webp") },
+  metro: { set: art("transit.glb.gz"), floor: art("transit-floor.webp"), picture: art("map-metro.webp") },
+  gallery: { set: art("courtyard.glb.gz"), floor: art("courtyard-floor.webp"), picture: art("map-gallery.webp") },
+  market: { set: art("market.glb.gz"), floor: art("market-floor.webp"), picture: art("map-market.webp") }
 };
 
 const here = new Set<ArenaId>();

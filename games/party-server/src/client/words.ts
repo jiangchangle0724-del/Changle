@@ -155,6 +155,7 @@ export function goldAheadText(k: number): string {
 
 /** The TV once a gold move is judged: `n` of `of` dancers got it. */
 export function goldCheerText(n: number, of: number): string {
+  if (of === 1) return tr("金色动作，跳中了！", "Gold move! You got it");
   return n >= of ? tr("金色动作！全场都跳中了", "Gold move! Everyone got it") : tr(`金色动作！${n} 人跳中`, `Gold move! ${n} got it`);
 }
 

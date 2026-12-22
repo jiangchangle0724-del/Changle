@@ -9,7 +9,8 @@ import { RoomProvider, useRoom } from "./RoomContext";
 import { useLit } from "./useLit";
 import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
-import { Serve } from "./table/Serve";
+import { loadScreen } from "./games/screens";
+import { Serve, useCurtainFirst } from "./table/Serve";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
@@ -75,6 +76,7 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
   // (kept once a game has been on: the last stamp may still be up when the lobby comes back)
   const played = useRef(false);
   if (room?.playing) played.current = true;
+  const up = useCurtainFirst(room?.game?.id ?? null);
   useTableSounds();
   useLit(room);
   useEffect(() => { if (room) onSeat(); }, [!!room, onSeat]);
@@ -159,7 +161,7 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
       <TablePenalty value={room.penalty ?? ""}>
         <ScreenGuard key={room.game?.id ?? "lobby"} compact>
           {room.game ? (
-            <NetGame view={room.game} onLeave={leave} />
+            up && <NetGame view={room.game} onLeave={leave} />
           ) : mirrored ? (
             <Suspense fallback={<PageLoading lang={lang} />}>
               <Watch />
@@ -168,7 +170,7 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
             <Lobby onLeave={leave} />
           )}
         </ScreenGuard>
-        <Serve room={room} />
+        <Serve room={room} ready={loadScreen} />
         <Shouts />
         <ToastLayer />
         {played.current && (
