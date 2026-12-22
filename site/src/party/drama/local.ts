@@ -66,6 +66,8 @@ export function useLocalGame<S, V extends GameView>(def: GameDef<S>, ids: string
         else emit.current({ k: "penalty", p });
       },
       fx: (fx, pid) => emit.current({ k: "fx", fx, pid }),
+      // (tonight's record is an online table's)
+      won: () => {},
       spin: () => {},
       timer: (key, at, data) => {
         timers.current = timers.current.filter((x) => x.key !== `g:${key}`);

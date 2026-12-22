@@ -12,12 +12,13 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { LINES_MAX } from "../engine/order";
-import { QTY_MAX } from "../engine/money";
+import { piecesOf, QTY_MAX } from "../engine/money";
+import { dueOf } from "../engine/summary";
 import { OFFER_RE } from "../engine/ids";
 import { SOURCES, type How, type ShopKind, type Source, type Unit } from "../engine/types";
 
@@ -359,13 +360,42 @@ export interface Mine {
   title: string;
   shop: string;
   at: number;
+  /** where it stood when last looked at (T78): its ticket is drawn at once, with no network too */
+  card?: MineCard;
 }
 export function myOrders(): Mine[] {
   return readJson<Mine[]>("tuan.orders", []).filter((o) => o && typeof o.code === "string" && typeof o.tail === "string");
 }
-/** Newest first, thirty at most. */
-export function rememberOrder(order: Mine): void {
-  write("tuan.orders", JSON.stringify([order, ...myOrders().filter((o) => o.code !== order.code)].slice(0, 30)));
+/** An order just placed, or opened: newest first, thirty at most. */
+export function rememberOrder(page: OrderPage, tail: string): void {
+  const { order, offer, shop, point, rule } = page;
+  const post = rule?.kind === "post";
+  const card: MineCard = {
+    code: order.code,
+    offerId: offer.id,
+    title: offer.kind === "store" ? "" : offer.title,
+    store: offer.kind === "store",
+    shop: { slug: shop.slug, name: shop.name, color: shop.color ?? "amber", logo: shop.logo ?? null },
+    status: order.status,
+    picked: order.picked,
+    how: order.how === "pickup" ? "pickup" : post ? "post" : "delivery",
+    place: (order.how === "pickup" ? point?.name : rule?.label) ?? "",
+    arrived: offer.arrived !== null,
+    due: dueOf(order),
+    pieces: piecesOf(order.lines),
+    createdAt: order.createdAt,
+    stars: page.review?.stars ?? null,
+    mayReview: page.mayReview ?? false,
+    open: offer.state === "open",
+    slot: order.slot,
+  };
+  const mine: Mine = { code: order.code, tail, offerId: offer.id, title: offer.title, shop: shop.name, at: order.createdAt, card };
+  write("tuan.orders", JSON.stringify([mine, ...myOrders().filter((o) => o.code !== mine.code)].slice(0, 30)));
+}
+/** Where this phone's orders stand, as just asked, kept with each. */
+export function keepStands(cards: readonly MineCard[]): void {
+  const now = new Map(cards.map((card) => [card.code, card]));
+  write("tuan.orders", JSON.stringify(myOrders().map((order) => ({ ...order, card: now.get(order.code) ?? order.card }))));
 }
 export const tailOf = (code: string): string | null => myOrders().find((o) => o.code === code)?.tail ?? null;
 

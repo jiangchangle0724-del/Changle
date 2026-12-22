@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { balances, convert, expensesOf, isRate, ITEM_NAME_MAX, itemPortions, MAX_AMOUNT, MAX_ITEMS, MAX_MEMBERS, MAX_PORTION, nextRot, portions, settlement, spent, toMinor, fromMinor, type Decimals, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
 import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, mostPaid, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, withSaid, type Draft } from "../src/split/draft";
 import { readSentence } from "../src/split/sentence";
-import { currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
+import { brief, currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
 import { asAmountText, MAX_TERMS, press, totalOf, type Key } from "../src/split/input";
 import { inviteLink, inviteText, keyFrom, qrPath, viewKeyFrom, viewKeyOf, viewLink, viewText } from "../src/split/invite";
 import { fromLegacyHash, parse } from "../src/router";
@@ -161,6 +161,7 @@ eq(money(-4250, "CAD", "zh"), "$42.50", "never a minus: the words beside it say 
 eq(money(123456789, "CAD", "en"), "$1,234,567.89", "digits in threes");
 eq(money(123456789, "CAD", "zh"), "$1,234,567.89", "in Chinese too");
 eq(money(0, "CAD", "en"), "$0.00", "nothing");
+eq([brief(4250, "CAD", "zh"), brief(-123456, "CAD", "en"), brief(333333266700, "CNY", "zh"), brief(3333332667, "JPY", "zh"), brief(-3333332667, "JPY", "en")], ["$42.50", "$1,234.56", "¥33.3亿", "JP¥33.3亿", "JP¥3.3B"], "under a face: written out while there is room, rounded past that");
 eq(money(5, "CAD", "en"), "$0.05", "five cents");
 eq(money(3000, "JPY", "zh"), "JP¥3,000", "yen has no decimals");
 eq(money(MAX_AMOUNT, "JPY", "en"), "JP¥9,999,999,999", "the most an entry can be, in yen");

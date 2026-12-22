@@ -1,6 +1,6 @@
 /*
  * A phone held sideways. The screen is short and wide, so a game's big picture (the bottle, the
- * wheel, the dice, the record and its stage, the drawing, the dance floor, the limbo bar) sits
+ * wheel, the dice, the record and its stage, the drawing, the dance floor) sits
  * on the left, centred on the height, and everything else stacks on the right and scrolls when
  * it must. The chrome gets shorter. Nothing here touches a phone held upright, a tablet in
  * portrait, or a computer window.
@@ -77,8 +77,8 @@
   }
 
   /* ---- the big picture on the left, when the screen has one ---- */
-  .game-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone),
-  .net-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox) {
+  .game-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone),
+  .net-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox) {
     padding-left: calc(44% + 20px);
   }
   .game-body .bottle-stage,
@@ -101,8 +101,6 @@
   .net-body .plate-watch,
   .game-body .fz > .floor,
   .net-body .fz > .floor,
-  .game-body .lb > .limbo-scene,
-  .net-body .lb > .limbo-scene,
   .game-body .dm-stagebox,
   .net-body .dm-stagebox {
     position: absolute;
@@ -217,7 +215,6 @@
   .net-body .plate-draw,
   .net-body .plate-watch,
   .net-body .fz > .floor,
-  .net-body .lb > .limbo-scene,
   .net-body .dm-stagebox {
     bottom: 60px;
   }
@@ -362,19 +359,13 @@
   .net-body .fz > .floor {
     inset-block: 46px 60px;
   }
-  .game-body .lb > .limbo-scene,
-  .net-body .lb > .limbo-scene {
-    height: auto;
-    max-height: 100%;
-    width: 44%;
-  }
   /* buttons in a column that is no longer the whole phone */
   .host-row {
     justify-content: flex-start;
   }
   /* text-heavy games: one comfortable column instead of a wall of text */
-  .game-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox, .eu-table)) > *,
-  .net-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox)) > * {
+  .game-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox, .eu-table)) > *,
+  .net-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox)) > * {
     max-width: 640px;
     width: 100%;
     margin-left: auto;

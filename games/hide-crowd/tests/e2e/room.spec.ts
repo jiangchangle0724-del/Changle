@@ -69,7 +69,7 @@ test("two phones join, vote and play a round: a tag scores, the most spotted tak
   await expect(steve.locator(".result")).toBeVisible();
   await expect(steve.locator(".result-title")).toHaveText("你赢了！");
   // the round's titles: the hunter's sharp eye on their own phone, in its language
-  await expect(steve.locator(".award.is-you .award-title")).toHaveText("火眼金睛");
+  await expect(steve.locator("tr.is-you .result-award")).toHaveText("火眼金睛");
   // the winner's row first, with the crown; and whom you spotted
   await expect(steve.locator(".result-table tbody tr").first()).toHaveClass(/is-winner/);
   await expect(steve.locator(".result-mine .is-got")).toContainText("Mia");
@@ -77,15 +77,23 @@ test("two phones join, vote and play a round: a tag scores, the most spotted tak
   await mia.getByRole("button", { name: "Continue" }).click();
   await expect(mia.locator(".result-title")).toHaveText("Steve wins!");
   await expect(mia.locator(".result-mine .is-by")).toContainText("Steve");
-  await expect(mia.getByText("Waiting for the host to start the next round")).toBeVisible();
+  await expect(mia.getByText("Waiting for the host")).toBeVisible();
   await shot(steve, "phone-result");
 
   // a whole match (on unless the host turns it off): the first of three places, the points so far,
   // where it goes next; then straight into the next place
   await expect(steve.locator(".result-round")).toHaveText("第 1/3 场结束");
   await expect(steve.locator(".result-table .result-total").first()).toHaveText("1");
-  await expect(steve.locator(".result-next")).toContainText("下一场");
-  await steve.getByRole("button", { name: "下一场", exact: true }).click();
+  // the result as a picture for friends: drawn on the phone, 1080 x 1350, ready to save or send
+  await steve.getByRole("button", { name: "分享战报" }).click();
+  const poster = steve.locator(".poster-picture");
+  await expect(poster).toBeVisible();
+  expect(await poster.evaluate((image) => `${(image as HTMLImageElement).naturalWidth}x${(image as HTMLImageElement).naturalHeight}`)).toBe("1080x1350");
+  await shot(steve, "phone-poster");
+  await steve.locator(".sheet").getByRole("button", { name: "关闭" }).click();
+  await expect(steve.locator(".sheet")).toHaveCount(0);
+  // the button says where it goes
+  await steve.getByRole("button", { name: /^下一场/ }).click();
   await until(mia, (v) => v.phase === "playing" && v.round === 2 && v.match?.index === 2);
   await expect(mia.locator(".controls")).toBeVisible();
   await expect(mia.locator(".hud-goal")).toContainText("Place 2 of 3");
@@ -122,7 +130,7 @@ test("the host turns the penalty off; someone who joins mid-round watches and pl
   await until(steve, (v) => v.phase === "over", 30_000);
   await expect(steve.locator("dialog.stamp")).toHaveCount(0);
   await expect(steve.locator(".result")).toBeVisible();
-  await steve.getByRole("button", { name: "下一场", exact: true }).click();
+  await steve.getByRole("button", { name: /^下一场/ }).click();
   await until(kev, (v) => v.phase === "playing" && v.round === 2 && !!v.game?.me, 25_000);
   await expect(kev.locator(".controls")).toBeVisible();
   noErrors(steve, mia, kev);
@@ -205,8 +213,8 @@ test("four players play a knockout: tied at the cut, it goes to overtime; two go
   await expect(tv.locator(".tv-result-title")).toHaveText("前 2 名晋级", { timeout: 10_000 });
   await expect(tv.locator(".result-stamp.is-through")).toHaveCount(2);
   await expect(tv.locator(".result-stamp.is-out")).toHaveCount(2);
-  await expect(tv.locator(".result-next")).toContainText("决赛：");
-  await expect(tv.locator(".result-next")).toContainText("2 个捣蛋鬼");
+  await expect(tv.locator(".result-next")).toContainText("决赛 · ");
+  await expect(tv.locator(".result-next")).toContainText("2 人加 2 个捣蛋鬼");
   await shot(tv, "tv-knockout-stage");
   const pages = [steve, ...others];
   const lots = await Promise.all(pages.map(async (page) => (await view(page))!.result!.knockout!.you));
@@ -215,7 +223,7 @@ test("four players play a knockout: tied at the cut, it goes to overtime; two go
   await expect(out[0].locator(".result-title")).toHaveText(out[0] === steve ? "你被淘汰了" : "You're out");
   await expect(out[0].locator(".result-trick-next")).toContainText(out[0] === steve ? "下一关你当捣蛋鬼" : "Next stage you're a trickster");
   // the host starts the final; the two who went out watch it
-  await steve.getByRole("button", { name: "开始决赛" }).click();
+  await steve.getByRole("button", { name: /^开始决赛/ }).click();
   await until(tv, (v) => v.phase === "playing" && !!v.knockout?.final);
   await expect(tv.locator(".tv-clock")).toContainText("决赛 · 只有一人胜出");
   // the two who went out play the final as tricksters, in passers-by's bodies, with a feint for a punch

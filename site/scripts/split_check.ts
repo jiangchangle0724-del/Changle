@@ -422,6 +422,24 @@ async function walk(lang: Lang, width: number, height: number) {
       return found;
     });
     for (const s of small) findings.push(`${name}: smaller than 44px: ${s}`);
+    // what a button or a tab says: turned at a space if it must be, never in the middle of a word ("Add expens e", 2026-12-21)
+    const broken = await on.evaluate(() => {
+      const found: string[] = [];
+      const range = document.createRange();
+      const walker = document.createTreeWalker(document.querySelector("dialog[open]") ?? document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode as Text;
+        const el = text.parentElement;
+        if (!el?.closest(".ui-button, [role=tab], [role=radio], .split-dock-way") || el.closest(".ui-visually-hidden")) continue;
+        for (const word of text.data.matchAll(/[A-Za-z][A-Za-z']{2,}/g)) {
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(`"${word[0]}" of "${text.data}"`);
+        }
+      }
+      return found;
+    });
+    for (const b of broken) findings.push(`${name}: a word broken in two: ${b}`);
   };
 
   /** 开一个账本's sheet, filled in (`press`: opened by its button; or already open) */
@@ -476,7 +494,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
   // it comes up with its invitation open: the friend picked is invited as soon as the server has the ledger
   if (local) {
-    await page.locator("dialog[open] .split-person", { hasText: "Jason" }).getByRole("button", { name: t("friendInvited"), exact: true }).waitFor({ timeout: 15_000 });
+    await page.locator("dialog[open] .split-friend-row").getByRole("button", { name: `Jason ${t("friendInvited")}`, exact: true }).waitFor({ timeout: 15_000 });
     await page.locator("dialog[open] .split-qr").waitFor();
   } else await page.locator("dialog[open] .split-invite-all").waitFor();
   await shot("02b-started");
@@ -1293,7 +1311,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await shot("49b-rate-none");
 
   const unique = [...new Set(findings)];
-  ok(!unique.length, `${lang} ${width}x${height}: ${shots} screens, nothing found by axe, nothing too wide, nothing too small to press${unique.length ? `\n     ${unique.join("\n     ")}` : ""}`);
+  ok(!unique.length, `${lang} ${width}x${height}: ${shots} screens, nothing found by axe, nothing too wide, nothing too small to press, no word broken in two${unique.length ? `\n     ${unique.join("\n     ")}` : ""}`);
   await ctx.close();
 }
 
@@ -3252,7 +3270,8 @@ async function friends() {
   const waitingFor = async (page: Page, account: string) =>
     ((await page.evaluate(`fetch("/split/api/me/invites", { headers: { authorization: "Bearer ${sessionOf(account)}" } }).then((r) => r.json())`)) as { invites: { ledger: string; name: string; member?: string; from: { id: string; name: string } }[] }).invites;
   const sheet = (page: Page) => page.locator("dialog[open]");
-  const row = (page: Page, name: string) => sheet(page).locator(".split-person", { hasText: name });
+  /** a friend's face in the invitation: one button, their name and what it says */
+  const friendly = (page: Page, name: string, said: "friendInvited" | "inviteShort") => sheet(page).locator(".split-friend-row").getByRole("button", { name: `${name} ${t(said)}`, exact: true });
 
   const ctx = await phone(390, 664, "zh");
   const steve = await signIn(ctx);
@@ -3277,9 +3296,8 @@ async function friends() {
   await starting.getByRole("button", { name: t("startIt"), exact: true }).click();
 
   // it comes up with the invitation open: the two picked are invited as the server has the ledger, and told in the chat
-  await row(page, "阿美").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor({ timeout: 15_000 });
-  await sheet(page).getByRole("button", { name: t("friendsMore").replace("{n}", "2"), exact: true }).click();
-  await row(page, "Mia").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
+  await friendly(page, "阿美", "friendInvited").waitFor({ timeout: 15_000 });
+  await friendly(page, "Mia", "friendInvited").waitFor();
   const kept = await keptBy(page);
   const ledger = kept.held[0].server;
   const idOf = (name: string) => ledger.members.find((m) => m.name === name)?.id;
@@ -3293,15 +3311,15 @@ async function friends() {
   ok(told.length === 2 && told.some((c) => c.to === amy) && told.some((c) => c.to === mia) && told.every((c) => c.body.includes("周五火锅")), `and each is told once in the site's chat (${told.length})`);
 
   // one invited from the sheet: someone who isn't in the ledger, so nobody in it is said for them
-  await row(page, "小王").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await row(page, "小王").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
-  ok((await row(page, "小王").getByRole("button").isDisabled()) && (await waitingFor(page, wang))[0]?.member === undefined, "邀请 on a friend's line: invited (and the button says so, and can't be pressed again); nobody in the ledger is said for them");
+  await friendly(page, "小王", "inviteShort").click();
+  await friendly(page, "小王", "friendInvited").waitFor();
+  ok((await friendly(page, "小王", "friendInvited").isDisabled()) && (await waitingFor(page, wang))[0]?.member === undefined, "a friend's face tapped: invited (it says so, and can't be tapped again); nobody in the ledger is said for them");
   ok(chats.filter((c) => c.from === steve && c.to === wang).length === 1, "told in the chat too");
   // a friend who isn't one any more, as the server says
   await page.route("**/split/api/ledgers/*/invites", (route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "friends" }) }));
-  await row(page, "Jason").getByRole("button", { name: t("inviteShort"), exact: true }).click();
+  await friendly(page, "Jason", "inviteShort").click();
   await sheet(page).getByText(t("friendNotFriend").replace("{who}", "Jason")).waitFor();
-  ok((await row(page, "Jason").getByRole("button", { name: t("inviteShort"), exact: true }).isEnabled()) && !chats.some((c) => c.to === friendOf(steve, "Jason")), "not a friend any more: said under the list, by name; the line can be tried again, and nobody is told");
+  ok((await friendly(page, "Jason", "inviteShort").isEnabled()) && !chats.some((c) => c.to === friendOf(steve, "Jason")), "not a friend any more: said under the faces, by name; it can be tried again, and nobody is told");
   await page.unroute("**/split/api/ledgers/*/invites");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3314,7 +3332,7 @@ async function friends() {
   await page.keyboard.press("Escape");
   await closed(page);
   await page.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await row(page, "小王").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
+  await friendly(page, "小王", "friendInvited").waitFor();
   ok(true, "邀请 opens the invitation, and a friend invited earlier is still said to be");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3330,6 +3348,9 @@ async function friends() {
   await card.waitFor();
   ok((await card.textContent())?.includes(t("invitedBy").replace("{who}", "Check")), "the invitation says who sent it");
   ok((await wp.locator(".ui-empty").count()) === 0, "and with it on the page, the page isn't empty");
+  await wp.waitForFunction(() => (document.querySelector(".split-invitation img") as HTMLImageElement | null)?.naturalWidth);
+  const mains = await wp.locator(".ui-button-primary:visible").allTextContents();
+  ok((await card.locator(".split-invitation-by .avatar").count()) === 1 && mains.length === 1 && mains[0].trim() === t("inviteJoin"), `it stands on the ledger's world, with the friend's face, and 加入 is the page's one main button (${mains.join(", ")})`);
   await card.getByRole("button", { name: t("inviteJoin"), exact: true }).click();
   await wp.locator(".split-who").waitFor();
   await wp.locator("#split-add-me").fill("小王");
@@ -3369,7 +3390,7 @@ async function friends() {
   await page.getByRole("button", { name: re(t("rekey")) }).click();
   await page.getByRole("dialog").getByRole("button", { name: t("rekeyYes"), exact: true }).click();
   await page.getByRole("dialog").getByText(t("rekeyDone")).waitFor({ timeout: 15_000 });
-  await row(page, "小王").getByRole("button", { name: t("inviteShort"), exact: true }).waitFor();
+  await friendly(page, "小王", "inviteShort").waitFor();
   ok(true, "the link changed: the friends invited with the old one can be invited again");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3391,7 +3412,7 @@ async function friends() {
   await closed(page);
   ok((await page.locator(".split-seats > .is-empty").count()) === 0 && (await page.locator(".split-seat").count()) > 1, "a locked ledger: the faces, and no 邀请");
 
-  // an account with no friends on changle.ca: nothing to pick, and the invitation says where friends come from
+  // an account with no friends on changle.ca: nothing to pick, and the invitation is the ticket alone
   const lone = await phone(390, 664, "zh");
   await signIn(lone, `lone${randomBytes(6).toString("hex")}`);
   const lp = await open(lone);
@@ -3403,8 +3424,9 @@ async function friends() {
   await closed(lp);
   await start(lp, "独自", ["阿甲"]).catch(() => undefined);
   await lp.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await sheet(lp).getByText(t("friendsNone")).waitFor();
-  ok(true, "and the invitation says friends there can be invited here");
+  await sheet(lp).locator(".split-ticket .split-qr svg").waitFor();
+  await lp.waitForTimeout(800);
+  ok((await sheet(lp).locator(".split-friends").count()) === 0 && (await sheet(lp).locator(".split-ticket").innerText()).includes("独自"), "and the invitation is the ticket alone: the ledger's name, and the code");
   for (const c of [ctx, wangs, mias, amys, lone]) await c.close();
 }
 
@@ -5691,6 +5713,8 @@ async function reminding() {
   const sheet = pa.getByRole("dialog");
   const remind = sheet.locator(".split-remind");
   await remind.waitFor();
+  const pair = await sheet.locator(".split-from-to > .split-face").allTextContents();
+  ok(pair.length === 2 && pair[0] === "甲" && (await sheet.locator(".split-from-to .is-tip").count()) === 1, `the transfer opens on two faces, from the one who pays to the one who is paid (${pair.join(" → ")})`);
   // your 收款方式 first, so the reminder says it
   await sheet.getByPlaceholder(t("payHint")).fill("steve@gmail.com");
   await sheet.getByRole("button", { name: t("paySave"), exact: true }).click();
@@ -7444,7 +7468,7 @@ async function pushing() {
   await c.close();
 }
 
-if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
+if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [360, 800], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
 if (what === "all" || what === "fits") await fits();
 if (what === "all" || what === "behave") await behave();
 // (the photos alone, as behave has them: quicker when they are being worked on)

@@ -54,10 +54,9 @@ const PLACES = FULL ? EVERY : uniq([...placesFor(1), ...placesFor(2), ...placesF
 const SOME = [placesFor(1)[0], placesFor(15)[0], placesFor(15)[14], placesFor(15)[1]];
 
 // the stage's own figure, to measure on
-const mat = new THREE.MeshBasicMaterial();
-const rig = buildFigure(makeParts(), { skin: mat, dark: mat, shoe: mat, shirt: mat }, new THREE.MeshBasicMaterial());
+const rig = buildFigure(makeParts());
 rig.root.rotation.y = FACE;
-const NAMES = ["pelvis", "chest", "neck", "head", "hair", "eyes", "left upper arm", "left forearm", "left hand", "left thigh", "left shin", "left foot", "right upper arm", "right forearm", "right hand", "right thigh", "right shin", "right foot"];
+const NAMES = ["pelvis", "chest", "neck", "head", "hair", "eyes", "left upper arm", "left forearm", "left hand", "left thigh", "left shin", "left foot", "right upper arm", "right forearm", "right hand", "right thigh", "right shin", "right foot", "phone"];
 const v = new THREE.Vector3();
 type Pt = { part: string; x: number; y: number; z: number };
 
@@ -146,7 +145,7 @@ const top = (pts: Pt[]) => pts.reduce((a, p) => (p.y > a.y ? p : a));
   ok(least >= 0.012, `at every half degree from 0° to 90°, the top of the body is under the bar's underside: at least ${cm(least)} cm of daylight (${worst})`);
   ok(most <= 0.02, `and never more than ${cm(most)} cm under it: at the bar's angle the figure just fits`);
   const flat = top(points(leaning(90, 0)));
-  ok(/chest|head|hair|eyes|neck/.test(flat.part), `flat out, the highest point is the ${flat.part}, not an arm held up`);
+  ok(/chest|head|hair|eyes|neck|phone|left hand/.test(flat.part), `flat out, the highest point is the ${flat.part}: the body, or the hand with the phone on it, not an arm held up`);
 }
 
 /**
@@ -265,9 +264,9 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   const none = (t: [number, number]) => t[0] === 0 && t[1] === 0;
   const [solo56, solo70, solo90] = [tuckOf(1, 0, 56), tuckOf(1, 0, 70), tuckOf(1, 0, 90)];
   ok(none(solo56) && none(tuckOf(3, 1, 90)) && none(tuckOf(5, 2, 90)) && none(tuckOf(2, 1, 90)), "one player keeps both arms out down to the 56° bar; whoever is in the middle of a row, and the second of two, even flat out");
-  ok(tucks > 0 && solo70[0] > 0 && solo70[0] < solo90[0] && solo90[0] < 0.5 && solo90[1] === 0, `lower than that, one player's left arm comes in a little to go by the left stand, the deeper the further (${solo70[0].toFixed(2)} of the way at 70°, ${solo90[0].toFixed(2)} flat out), and the right one stays out`);
+  ok(none(solo70) && none(solo90), "nor lower than that: the left hand is on their chest with the phone, and the right one has room");
   const [first, last20, last90, end] = [tuckOf(3, 0, 20), tuckOf(3, 2, 20), tuckOf(3, 2, 90), tuckOf(15, 14, 90)];
-  ok(first[0] > 0.9 && first[1] === 0 && none(last20) && last90[0] === 0 && last90[1] > 0 && last90[1] < 0.5 && end[0] === 0 && end[1] > last90[1] + 0.3, `whoever is first in a row brings the left one all the way in; the last of three the right one, flat out, ${last90[1].toFixed(2)} of the way; the last of a full row ${end[1].toFixed(2)}`);
+  ok(tucks > 0 && first[1] === 0 && none(last20) && last90[1] > 0 && last90[1] < 0.5 && end[1] > last90[1] + 0.3, `whoever is last in a row brings the right one in to go by the near stand: the last of three, flat out, ${last90[1].toFixed(2)} of the way; the last of a full row ${end[1].toFixed(2)}`);
 
   // a slanted bar (歪着过): lower on one side, and arms reach a long way along it. One player, a
   // row of three, and a crowd from stand to stand (the bar slants as far as the row lets it: slantFor)
@@ -380,7 +379,7 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   ok(rows.every((r, i) => r.length === i + 1 && r.every((p, k) => !k || p.slot > r[k - 1].slot)), "one place each, left to right, for 1 to 15 players");
   ok(rows.every((r) => r.every((p) => p.slot >= -0.5 - 1e-9 && p.slot <= 0.9 + 1e-9 && (p.depth === 0 || p.slot >= -0.35))), `nobody stands further left than ${Math.min(...rows.flat().map((p) => p.slot)).toFixed(2)} (the back row ${Math.min(...rows.flat().filter((p) => p.depth).map((p) => p.slot)).toFixed(2)}) or further right than ${Math.max(...rows.flat().map((p) => p.slot)).toFixed(2)}`);
   ok(rows.slice(0, 5).every((r) => r.every((p) => p.depth === 0)) && rows.slice(5).every((r) => r.some((p) => p.depth < 0) && r.some((p) => p.depth === 0)), "one row up to five players, two from six");
-  ok(Math.abs(placesFor(1)[0].slot + 0.1) < 1e-9 && placesFor(2)[1].slot - placesFor(2)[0].slot > 0.8 && rows.slice(1).every((r) => r[0].slot === -0.5), "one player stands just left of the middle; two stand well apart; every row starts at the same place on the left");
+  ok(Math.abs(placesFor(1)[0].slot + 0.2) < 1e-9 && placesFor(2)[1].slot - placesFor(2)[0].slot > 0.8 && rows.slice(1).every((r) => r[0].slot === -0.5), "one player stands just left of the middle; two stand well apart; every row starts at the same place on the left");
 }
 
 // 7. over backwards
@@ -535,7 +534,7 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
     for (const side of [-25.5, 0, 23.4]) {
       for (const room of [[0.45, Infinity], [Infinity, 0.45], [0.25, 0.25]] as ArmRoom[]) {
         const tuck = tuckFor(deg, side, room);
-        const lying = Math.min(1, Math.abs(side) / 20) * (deg / 90) ** 2 * 0.85;
+        const lying = Math.min(1, Math.abs(side) / 20) * Math.pow(deg / 90, 1.2) * 0.85;
         tilt &&= tuck.every((k) => k >= lying);
         outer &&= room.every((r, i) => r !== Infinity || tuck[i] === lying);
         const j = leaning(deg, side, 0, tuck);

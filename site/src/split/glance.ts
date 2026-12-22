@@ -1,6 +1,6 @@
 import type { Lang } from "../i18n";
 import { CATEGORIES, CATEGORY_GEL } from "./categories";
-import { paidBy, portionsOf, problem, soundTransfer, type Entry, type Ledger } from "./core";
+import { balances, paidBy, portionsOf, problem, soundTransfer, type Entry, type Ledger } from "./core";
 import { dayBefore, dayName, localDay } from "./format";
 import { say } from "./words";
 
@@ -36,6 +36,31 @@ export function rowPart(e: Entry, l: Ledger, me: string | undefined): RowPart | 
   if (net > 0) return { word: "rowLent", amount: net };
   if (net < 0) return { word: "rowBorrowed", amount: -net };
   return { word: paid ? "rowOwn" : "rowNone", amount: 0 };
+}
+
+/** What your ledgers come to in one currency: all you are owed in some of them, and all you owe in others. */
+export type Overall = { currency: string; get: number; give: number };
+
+/**
+ * Where you stand over all your ledgers, a currency at a time, the one most of them are in first. What
+ * you are owed and what you owe are kept apart: it is other people, so one doesn't settle the other.
+ * Nothing while fewer than two of them have a balance: the one's own card says it.
+ */
+export function overall(all: { ledger: Ledger; me: string | undefined }[]): Overall[] {
+  const sums = new Map<string, Overall & { ledgers: number }>();
+  let count = 0;
+  for (const { ledger, me } of all) {
+    const net = me && ledger.members.some((m) => m.id === me) ? (balances(ledger)[me] ?? 0) : 0;
+    if (!net) continue;
+    count++;
+    const sum = sums.get(ledger.currency) ?? { currency: ledger.currency, get: 0, give: 0, ledgers: 0 };
+    if (net > 0) sum.get += net;
+    else sum.give -= net;
+    sum.ledgers++;
+    sums.set(ledger.currency, sum);
+  }
+  if (count < 2) return [];
+  return [...sums.values()].sort((a, b) => b.ledgers - a.ledgers).map(({ currency, get, give }) => ({ currency, get, give }));
 }
 
 const hues = CATEGORIES.filter((kind) => kind !== "other").map((kind) => CATEGORY_GEL[kind]);

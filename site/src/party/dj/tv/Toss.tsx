@@ -7,6 +7,7 @@
  * off. With reduced motion nothing flies: the faces come up faded, the strip still fills.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { art } from "../../../lib/art";
 import { confetti } from "../../../lib/confetti";
 import { BOIL, TOSS_FACES } from "../../../shared/dj/boil";
 import type { DjView } from "../../../shared/protocol";
@@ -17,6 +18,8 @@ const W = 1600;
 const H = 900;
 /** faces in the air at most: the oldest go first */
 const MOST = 90;
+/** a face's picture as it's kept, in pixels */
+const FACE = 224;
 const G = 1500;
 
 /** Where the top of someone's 团子 is, in the stage's pixels (null: not on the floor). */
@@ -49,15 +52,17 @@ export function TossLayer({ v, zh, nameOf, fires, light, covered, onBoil }: { v:
 
   useEffect(() => {
     calm.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // each face drawn once, big: text drawn anew ninety times a frame is slow
+    // each face kept at the size it's shown: a picture scaled anew ninety times a frame is slow
     sprites.current = TOSS_FACES.map((f) => {
       const c = document.createElement("canvas");
-      c.width = c.height = 160;
-      const x = c.getContext("2d")!;
-      x.font = '128px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-      x.textAlign = "center";
-      x.textBaseline = "middle";
-      x.fillText(f.face, 80, 88);
+      c.width = c.height = FACE;
+      const im = new Image();
+      im.onload = () => {
+        const x = c.getContext("2d")!;
+        x.imageSmoothingQuality = "high";
+        x.drawImage(im, 0, 0, FACE, FACE);
+      };
+      im.src = art("thumb", f.toy);
       return c;
     });
     return () => cancelAnimationFrame(raf.current);
@@ -89,12 +94,12 @@ export function TossLayer({ v, zh, nameOf, fires, light, covered, onBoil }: { v:
           b.turn += b.spin * dt;
         }
         const fade = Math.min(1, (b.life - age) / 0.45, calm.current ? age / 0.25 : 1);
-        const s = (b.size / 160) * Math.min(1, 0.55 + age * 2.4);
+        const s = (b.size / FACE) * Math.min(1, 0.55 + age * 2.4);
         x.globalAlpha = Math.max(0, fade);
         x.setTransform(k * s * Math.cos(b.turn), k * s * Math.sin(b.turn), -k * s * Math.sin(b.turn), k * s * Math.cos(b.turn), k * b.x, k * b.y);
-        x.drawImage(sprites.current[b.k], -80, -80);
+        x.drawImage(sprites.current[b.k], -FACE / 2, -FACE / 2);
         if (b.name) {
-          x.setTransform(k, 0, 0, k, k * b.x, k * (b.y + b.size * 0.62));
+          x.setTransform(k, 0, 0, k, k * b.x, k * (b.y + b.size * 0.56));
           x.font = '800 22px "Figtree Variable","PingFang SC","Noto Sans SC",sans-serif';
           x.textAlign = "center";
           x.lineWidth = 5;
@@ -138,7 +143,8 @@ export function TossLayer({ v, zh, nameOf, fires, light, covered, onBoil }: { v:
             y: calm.current ? y - 90 - Math.random() * 160 : y,
             vx: from ? (e.px - 0.5) * 760 + (Math.random() - 0.5) * 240 : (Math.random() - 0.5) * 260 + (W / 2 - x) * 0.12,
             vy: -Math.sqrt(2 * G * rise),
-            size: 88 + Math.random() * 40,
+            // (a toy stands in the middle of its picture, with room round it)
+            size: 130 + Math.random() * 56,
             turn: (Math.random() - 0.5) * 0.5,
             spin: (Math.random() - 0.5) * 5,
             at: t + 110 + i * 80,

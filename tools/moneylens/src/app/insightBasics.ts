@@ -1,6 +1,7 @@
 import { summarize, type Entry } from "../core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import type { Store } from "../vault/sync";
+import { onceFor } from "./once";
 import { overviewData } from "./overview";
 
 export const MIN_LINES = 20, USUAL_MONTHS = 3;
@@ -30,7 +31,9 @@ export function hasActivity(data: ClassifiedMonth, today: Day, excluded: Set<str
 export function usualAmount(sum: number): number { return Math.round(sum / USUAL_MONTHS); }
 export type Usual = { category: string; currency: string; amount: number };
 /** The three complete calendar months before this one, including months with no lines. */
-export function usualOf(store: Store, today: Day): Usual[] {
+export const usualOf = (store: Store, today: Day): Usual[] => onceFor(store, `usual ${today}`, () => averages(store, today));
+
+function averages(store: Store, today: Day): Usual[] {
   const first = `${monthOf(today)}-01`;
   const { entries, kindOf } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
   const whole = summarize(entries, kindOf);
@@ -39,4 +42,11 @@ export function usualOf(store: Store, today: Day): Usual[] {
     .filter(([category]) => kindOf(category) === "expense")
     .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) }))
     .filter((usual) => usual.amount > 0));
+}
+
+/** Whether each of those three months has any line in a currency: an average over a month not imported yet says too little. */
+export function usualKnown(store: Store, today: Day, currency: string): boolean {
+  const first = `${monthOf(today)}-01`;
+  const { entries } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
+  return new Set(entries.filter((e) => e.currency === currency).map((e) => monthOf(e.posted))).size === USUAL_MONTHS;
 }

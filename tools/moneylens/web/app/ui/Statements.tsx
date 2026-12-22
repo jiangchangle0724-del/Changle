@@ -4,7 +4,7 @@ import { accounts } from "../../../src/app/ledger";
 import { statementsDue } from "../../../src/app/statements";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
-import { cardClass } from "./Accounts";
+import { accountColour } from "./Accounts";
 import { todayHere } from "./common";
 import { Info } from "./Info";
 import { dayText } from "./meters";
@@ -21,7 +21,7 @@ export function Statements({ store }: { store: Store }) {
     <ul class="statement-list">{list.map((s) => {
       const at = held.findIndex((a) => a.id === s.account), ready = s.missing.length > 0 || s.behind;
       return <li key={s.account}>
-        <span class={`statement-card ${cardClass(at)}`} aria-hidden="true" />
+        <span class={`statement-card ${accountColour(at)}`} aria-hidden="true" />
         <span class="statement-words">
           <span>{held[at]?.name}</span>
           <span class="hint">{s.behind ? t("dashStatementBehind", { date: day(s.last) })

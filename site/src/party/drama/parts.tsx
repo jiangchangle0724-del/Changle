@@ -5,8 +5,9 @@ import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, SCENES, type DramaKind, type
 import { DRAWN_ART } from "../../data/dramaArt";
 import { CLASSIC_TIPS, CSET_NAME } from "../../data/dramaClassics";
 import { READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadings";
-import { FIRST_TIME_TIPS, GENERIC_BEATS, roleGuide, sceneGuide, STARTER_TIP } from "../../data/dramaGuide";
+import { FIRST_TIME_TIPS, roleGuide, STARTER_TIP } from "../../data/dramaGuide";
 import type { RoleScript } from "../../data/dramaScripts";
+import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { gsap, reduced } from "../../lib/anim";
@@ -15,6 +16,7 @@ import type { DramaCard, DramaView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Both, Leaderboard } from "../common";
 import { Pill } from "../../ui/Pill";
+import { beatsOf } from "./cues";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
 import type { Mood } from "./puppetArt";
@@ -54,7 +56,8 @@ export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?
     const at = READ_STAGE[v.read.kind];
     return at === "classic" ? { classic: true } : at ? { kind: at } : {};
   }
-  return { scene: v.mode === "show" ? v.scene?.id : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", group: v.scene?.group };
+  // (one written at the table borrows a built-in scene's picture)
+  return { scene: v.mode === "show" ? (v.scene?.art ?? v.scene?.id) : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", group: v.scene?.group };
 }
 
 /* ------------------------------------------------------------------ the stage */
@@ -148,7 +151,23 @@ export function Curtain({ open, sound = true, rise = false }: { open: boolean; s
  * One actor on stage: a paper puppet in the role's costume (their own drawn figure if they have
  * one, Puppet.tsx), with a brass plaque for the role. `face` is their round face at any size.
  */
-export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; seat: SeatView };
+/** Someone on stage. `dress`: what they wear, as a role's name, when their own role's name doesn't say. */
+export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; seat: SeatView; dress?: T };
+
+/** Who wrote the scene on now: someone at the table, a name from the public library, or the AI and whose ideas it had (`everyone`: people with their own phones). */
+export function creditOf(v: Pick<DramaView, "credit">, nameOf: (pid: string) => string, zh: boolean, everyone: boolean): string | null {
+  const c = v.credit;
+  if (!c) return null;
+  if (c.pid) return nameOf(c.pid);
+  if (c.name !== "AI") return c.name;
+  // (whoever threw in an idea wrote it too)
+  const from = everyone ? (c.ideas ?? []).map(nameOf) : [];
+  if (!from.length) return zh ? "AI，刚写的" : "AI, just now";
+  return from.length > 3 ? (zh ? "AI 和大家" : "AI and all of you") : zh ? `AI 和${from.join("、")}` : `AI with ${from.join(", ")}`;
+}
+
+/** A role's costume, when its scene says (现编一出: the AI picks one for each). */
+export const dressIn = (c: DramaView["cast"][number]): { dress?: T } => (isDress(c.dress) ? { dress: dressRole(c.dress) } : {});
 
 /** What a reader dresses as, for each way of reading (a reading has no role to go by). */
 const READ_DRESS: Record<ReadKind, T> = {
@@ -204,7 +223,7 @@ export function Cast({ actors, culprit, best, tags, moods, speaking, talking = t
           <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""} ${aimed === a.pid ? "is-aimed" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
-              <ActorFigure seat={a.seat} role={dress ?? a.role} palace={palace} mood={mood} talking={talks && talking} />
+              <ActorFigure seat={a.seat} role={dress ?? a.dress ?? a.role} palace={palace} mood={mood} talking={talks && talking} />
               {tags?.[a.pid] && (
                 <span className="dm-actor-tag" key={String(tags[a.pid])}>
                   {tags[a.pid]}
@@ -322,7 +341,7 @@ export function Playbill({ v, credit }: { v: DramaView; credit?: string | null }
               {zh ? `台上有一个人是「${v.scene.culprit.zh}」` : `One of them is secretly ${v.scene.culprit.en.replace(/^The /, "the ")}`}
             </p>
           )}
-          <Beats beats={sceneGuide(v.scene.id)?.beats ?? GENERIC_BEATS} />
+          <Beats beats={beatsOf(v)} />
           {v.peer && v.phase !== "reveal" && (
             <p className="dm-peer-note">{zh ? "这一幕没人当观众：演完以后，演员互相猜、互相打星，不能投自己。" : "Nobody's watching this one: when it's over, the actors guess and rate each other (never themselves)."}</p>
           )}
@@ -1142,7 +1161,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: Dr
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "own">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1179,7 +1198,8 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
   );
   return (
     <div className="dm-setup">
-      {cfg.mode === "show" && (
+      {/* (现编一出 always comes with its lines) */}
+      {cfg.mode === "show" && !cfg.own && (
         <>
           {seg("diff", zh ? "台词" : "The words", [
             { value: "starter", label: zh ? "照着念" : "Read them" },
@@ -1230,7 +1250,7 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}
-      {cfg.mode === "show" && GROUPS_ON.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
+      {cfg.mode === "show" && !cfg.own && GROUPS_ON.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
       {cfg.mode === "read" && <KindPicker picked={cfg.rkinds ?? []} onChange={(rkinds) => onChange({ rkinds })} />}
     </div>
   );

@@ -188,6 +188,47 @@
 :is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-pink { --gel: var(--gel-pink); }
 :is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-cyan { --gel: var(--gel-cyan); }
 :is(.split-kind-choice, .is-kind).is-neutral { --gel: var(--color-text-3); }
+/* where you stand over all of them, on top of the list: what comes in, what goes out, side by side while both fit */
+.split-together {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.split-together h2 {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+}
+.split-together-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.split-together-sums > div {
+  --sum: var(--color-success);
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--sum) 12%, var(--color-surface));
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.split-together-sums > .is-owing {
+  --sum: var(--gel-coral);
+}
+.split-together-sums strong {
+  color: var(--sum);
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+/* (a second currency, and on: smaller, under the first) */
+.split-together-sums strong ~ strong {
+  font-size: var(--text-md);
+}
 .split-ledgers {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -326,8 +367,8 @@
   width: var(--text-sm);
   height: var(--text-sm);
 }
-/* invitations from friends, over the ledgers: each like a ledger's card, with who sent it, 加入, and
-   a way to turn it down */
+/* invitations from friends, over the ledgers: each like the card the ledger will have, its little world
+   standing on it, with who sent it, 加入, and a way to turn it down */
 .split-invitations {
   margin: var(--space-2) 0 var(--space-6);
 }
@@ -338,42 +379,56 @@
   font-weight: 600;
 }
 .split-invitation {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: var(--space-3);
+  align-items: center;
+  min-height: calc(var(--space-12) * 3.25);
   padding: var(--pad-card);
-  padding-inline-end: var(--space-2);
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
+  border-radius: var(--r-tile);
+  background:
+    radial-gradient(ellipse 62% 120% at 86% 72%, color-mix(in oklab, var(--world) 24%, transparent), transparent),
+    var(--color-surface);
   box-shadow: var(--shadow-flat);
 }
+.split-invitation > .split-world {
+  position: absolute;
+  inset-block-end: calc(var(--space-2) * -1);
+  inset-inline-end: calc(var(--space-2) * -1);
+  width: calc(var(--space-12) * 3.5);
+}
+.split-invitation > .ui-button {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+}
 .split-invitation-text {
+  position: relative;
   display: grid;
   justify-items: start;
-  gap: var(--space-1);
-  min-width: 0;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-12) * 2.75);
 }
-.split-invitation-text strong {
-  font: 700 var(--text-lg) / var(--leading-tight) var(--font-display);
-  overflow-wrap: anywhere;
-}
-.split-invitation-text > span {
+.split-invitation-by {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text-2);
   font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.split-invitation-by > :first-child {
+  flex: none;
+}
+.split-invitation-text strong {
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
 }
 .split-invitation-text .split-ledger-flag {
   display: flex;
   align-items: flex-start;
   gap: var(--space-1);
+  font-size: var(--text-sm);
   line-height: var(--leading);
-}
-.split-invitation-text .split-ledger-flag.is-loud {
-  color: var(--color-text);
-  font-weight: 700;
-}
-.split-invitation-text > .ui-button {
-  margin-top: var(--space-2);
 }
 .split-fine {
   margin: var(--space-4) 0 0;
@@ -386,12 +441,15 @@
 }
 
 /* The first page: the turntable goes from one ledger's little world to the next (FirstTime.tsx). */
+/* (as wide as the phone, and cut off there: the world whose turn is next waits at the side, and the
+   page could be pushed sideways by the bit of it that reached past the screen, 2026-12-22) */
 .split-first {
   display: grid;
   justify-items: center;
   gap: var(--space-6);
-  margin-block: auto;
-  padding-block: var(--space-4);
+  margin: auto calc(-1 * var(--gutter));
+  padding: var(--space-4) var(--gutter);
+  overflow-x: clip;
   text-align: center;
 }
 .split-show {
@@ -614,17 +672,70 @@
   justify-self: start;
 }
 
-/* ---------- an invitation: the code to scan, and what the link lets someone do ---------- */
-.split-invite {
+/* ---------- an invitation: a ticket to the ledger, and what the link lets someone do ---------- */
+/* its little world stands on it, a little higher than its edge; under the perforation, the code to scan */
+.split-ticket {
+  position: relative;
+  margin-top: var(--space-6);
+  border-radius: var(--r-panel);
+  background:
+    radial-gradient(ellipse 70% 60% at 18% 12%, color-mix(in oklab, var(--world) 26%, transparent), transparent),
+    var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.split-ticket-top {
+  display: grid;
+  grid-template-columns: calc(var(--space-12) * 2.75) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-2);
+}
+.split-ticket-top > .split-world {
+  margin-top: calc((var(--space-6) + var(--space-3)) * -1);
+}
+.split-ticket-top > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.split-ticket-top strong {
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.split-ticket-stub {
+  position: relative;
   display: grid;
   justify-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 2px dashed color-mix(in oklab, var(--color-text-3) 60%, transparent);
   text-align: center;
 }
-.split-invite p {
+/* (where it tears off: a bite out of each edge) */
+.split-ticket-stub::before,
+.split-ticket-stub::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--space-2) * -1 - 1px);
+  inset-inline-start: calc(var(--space-2) * -1);
+  width: var(--space-4);
+  aspect-ratio: 1;
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+}
+.split-ticket-stub::after {
+  inset-inline: auto calc(var(--space-2) * -1);
+}
+.split-ticket-stub > p {
   margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
   line-height: var(--leading);
-  text-wrap: balance;
+}
+.split-ticket-stub > .split-qr {
+  width: calc(var(--space-12) * 4);
+  padding: var(--space-3);
 }
 .split-invite-who {
   margin: 0;
@@ -661,15 +772,27 @@
   height: var(--text-md);
   margin-top: calc((var(--text-sm) * var(--leading) - var(--text-md)) / 2);
 }
-/* the invitation's sheet: friends on changle.ca first, then the code and the link for everyone else.
-   Both parts head their own, start-aligned, and the code's part is centred under its head */
+/* the invitation's sheet: the ticket, then friends on changle.ca */
 .split-invite-all {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 @media (max-height: 600px) {
   .split-invite-all {
     gap: var(--space-3);
+  }
+  .split-ticket-top {
+    grid-template-columns: calc(var(--space-12) * 2) minmax(0, 1fr);
+    padding-block: var(--space-2);
+  }
+  .split-ticket-stub {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .split-ticket-stub > .split-qr {
+    width: calc(var(--space-12) * 3 + var(--space-2));
+    padding: var(--space-2);
   }
   .ui-sheet-footer:has(> .split-invite-who) {
     padding-top: var(--space-2);
@@ -682,22 +805,86 @@
 .split-friends > .ui-button {
   justify-self: start;
 }
-.split-friends > .split-people {
-  margin-top: 0;
-}
 .split-friends-head {
   margin: 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 600;
 }
-.split-invite > .split-friends-head {
-  justify-self: stretch;
-  text-align: start;
+/* each friend by their face, in a row that slides sideways past the sheet's edge: a tap invites them, and
+   the mark on it says once it has */
+.split-friend-row {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-1) calc(var(--gutter) * -1);
+  padding: var(--space-1) var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  list-style: none;
 }
-/* a friend's line: their face, their name, and the button that invites them (which says once it has) */
-.split-friends .split-person > .ui-button {
-  flex: none;
+.split-friend-row::-webkit-scrollbar {
+  display: none;
+}
+.split-friend {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: calc(var(--space-12) + var(--space-8));
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--r-field);
+  color: var(--color-text);
+  background: none;
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-friend:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.split-friend:disabled {
+  cursor: default;
+}
+.split-friend-face {
+  position: relative;
+}
+.split-friend-mark {
+  position: absolute;
+  inset-block-end: calc(var(--space-1) * -1);
+  inset-inline-end: calc(var(--space-1) * -1);
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-4) + var(--space-1));
+  aspect-ratio: 1;
+  border-radius: var(--r-pill);
+  color: var(--color-on-accent);
+  background: var(--type-tool);
+  box-shadow: 0 0 0 2px var(--color-sheet);
+}
+.split-friend-mark svg {
+  width: var(--text-xs);
+  height: var(--text-xs);
+  stroke-width: 3.5;
+}
+.split-friend.is-done .split-friend-mark {
+  background: var(--color-success);
+}
+.split-friend.is-busy .split-friend-face {
+  opacity: 0.6;
+}
+.split-friend-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.split-friend-said {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.split-friend.is-done .split-friend-said {
+  color: var(--color-success);
 }
 /* the code is night on paper, with paper all round it: a scanner needs the quiet edge */
 .split-qr {
@@ -840,6 +1027,8 @@
   display: grid;
   align-items: center;
   min-height: calc(var(--space-12) * 4);
+  /* (its words never touch the tabs over them) */
+  padding-block-start: var(--space-2);
 }
 /* (words turn before the world; an amount, which can't turn, may lie over its faded edge) */
 .split-hero > :is(.split-hero-said, .split-standing) {
@@ -2096,10 +2285,15 @@ html[data-split-turn="down"]::view-transition-new(root) {
   gap: var(--space-2);
 }
 /* (the choice is quieter than the picture it changes: the chosen one is raised, not lit) */
-.split-hub .ui-tab[aria-checked="true"] {
+/* (a switch looks the same wherever it is in 两清: the choice raised on a track. In a sheet the track is the
+   night, since the sheet has the track's own colour) */
+:is(.split-hub, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-tab[aria-checked="true"] {
   color: var(--color-text);
   background: var(--color-raised);
   box-shadow: inset 0 0 0 1px var(--color-line);
+}
+:root:has(.split) dialog.ui-sheet.ui-category-tool .ui-tabs-segmented {
+  background: var(--color-bg);
 }
 .split-hub-line {
   display: flex;
@@ -2732,6 +2926,55 @@ html[data-split-turn="down"]::view-transition-new(root) {
   }
 }
 
+/* a transfer opened: from one face to the other, the line between them drawn in as it comes up */
+.split-from-to {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.split-from-to > .split-face {
+  width: calc(var(--space-12) + var(--space-2));
+  height: calc(var(--space-12) + var(--space-2));
+  font-size: var(--text-xl);
+}
+.split-from-to > svg {
+  width: calc(var(--space-12) * 2);
+  height: var(--space-6);
+}
+.split-from-to path {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 3;
+  stroke-dasharray: 1 1;
+}
+.split-from-to .is-tip {
+  fill: var(--tone);
+  stroke: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-from-to path:not(.is-tip) {
+    animation: split-draw var(--dur-enter) linear var(--dur-enter) backwards;
+  }
+  .split-from-to g:last-child path:not(.is-tip) {
+    animation-delay: calc(var(--dur-enter) * 2);
+  }
+  .split-from-to .is-tip {
+    animation: split-tip var(--dur-enter) var(--ease-pop) calc(var(--dur-enter) * 3) backwards;
+    transform-box: fill-box;
+    transform-origin: left;
+  }
+}
+@keyframes split-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes split-tip {
+  from {
+    transform: scale(0);
+  }
+}
 /* one transfer, opened: the amount, a way to copy it, and marking it */
 .split-step {
   display: grid;
@@ -3404,6 +3647,17 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-dock-row > .ui-button {
   flex: 1;
   min-width: 0;
+  /* (a word is never broken in two to fit) */
+  overflow-wrap: normal;
+}
+@media (max-width: 359px) {
+  :lang(en) .split-dock-row > .split-dock-way ~ .ui-button {
+    padding-inline: var(--space-2);
+  }
+  /* (its words say it: the room goes to them) */
+  :lang(en) .split-dock-row > .split-dock-way ~ .ui-button svg {
+    display: none;
+  }
 }
 .split-day-button {
   display: inline-flex;
@@ -5110,7 +5364,7 @@ button.split-person:active:not(:disabled) {
   background: var(--color-raised);
 }
 :is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-tab[aria-checked="true"]:active {
-  box-shadow: inset 0 0 0 3px var(--color-raised);
+  box-shadow: inset 0 0 0 3px var(--color-line);
 }
 :is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-pill-toggle {
   transition:

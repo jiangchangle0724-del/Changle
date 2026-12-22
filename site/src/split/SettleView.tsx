@@ -28,7 +28,7 @@ import { whenText } from "./history";
 import { CATEGORY_WORD, paysLine, summaryLines } from "./lines";
 import { tonesOf } from "./people";
 import { paidId } from "./ops";
-import { copyText, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp } from "./parts";
+import { copyText, FromTo, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp } from "./parts";
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { PayFor, People } from "./People";
 import { makeViewLink } from "./ViewLink";
@@ -344,6 +344,7 @@ export function SettleView({
       >
         {line && (
           <div className="split-step" onFocus={(e) => e.target instanceof HTMLInputElement && keepInSight(e.target)}>
+            <FromTo ledger={ledger} from={line.from} to={line.to} />
             <p className={`split-figure ${sizeClass(money(line.amount, ledger.currency, lang))}${way(line)}`}>{money(line.amount, ledger.currency, lang)}</p>
             {!reminding && (
               <>

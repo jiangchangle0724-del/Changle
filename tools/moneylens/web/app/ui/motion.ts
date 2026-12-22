@@ -106,7 +106,9 @@ export function navigation() {
     active = true;
     const previous = history.scrollRestoration;
     history.scrollRestoration = "manual";
-    if (standalone()) edge = edgeBack(() => steps.get(depth - 1)?.layer, () => depth > 0 && !document.querySelector("dialog[open]"), () => finish());
+    // (a step of the screen's own, as a statement looked at in the import's list: the screen behind it is the same one)
+    const own = () => (history.state as { looking?: number } | null)?.looking !== undefined;
+    if (standalone()) edge = edgeBack(() => own() ? undefined : steps.get(depth - 1)?.layer, () => depth > 0 && !document.querySelector("dialog[open]"), () => finish());
     const events = new AbortController();
     let amounts: Stop | undefined;
     const preload = async () => {
@@ -345,6 +347,8 @@ function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolea
   window.addEventListener("touchend", end, { capture: true, passive: false, signal });
   window.addEventListener("touchcancel", end, { capture: true, signal });
   window.addEventListener("resize", clear, { signal });
+  // (gone back within a screen, which says so: no screen gives way to another, so the page is put back here)
+  window.addEventListener("stayed", () => { if (committed) clear(); }, { signal });
   return {
     preload,
     completed() { const done = committed; clear(); return done; },
