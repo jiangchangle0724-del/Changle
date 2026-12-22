@@ -17,13 +17,43 @@ function who(v: RoomView, seat: number) {
   return seat >= 0 ? seatName(v, seat) : t("bank");
 }
 
-export function gameEventText(v: RoomView, e: GameEvent): string | null {
+/**
+ * What a payment is for: the tax, card, rule or fine it came with, looked for just before it (`id`, its
+ * number in the feed); "debt" for one it had to raise first. Null when nothing there says.
+ */
+function whyPaid(v: RoomView, e: Extract<GameEvent, { t: "pay" }>, id: number): string | null {
+  let i = v.feed.length - 1;
+  while (i >= 0 && v.feed[i].id !== id) i--;
+  for (let k = i - 1; k >= 0; k--) {
+    const f = v.feed[k];
+    if (f.t !== "game") continue;
+    const x = f.e;
+    // (raised at last, by selling or pledging: what was owed)
+    if (x.t === "debt" && x.p === e.p && x.amount === e.amount) return "debt";
+    if (x.t === "card") return cardTitle(x.id);
+    if (x.t === "rule") return x.city ? tx(CITIES.find((c) => c.id === x.city)!.rule.title) : null;
+    if (x.t === "roll") return x.jail && x.p === e.p && e.to < 0 ? t("immigration") : null;
+    if (x.t === "turn" || x.t === "trade") return null;
+    if (x.t === "land" && e.to < 0) {
+      const sp = BOARD[x.at];
+      if (sp.k === "tax" && sp.amount === e.amount) return spaceName(x.at);
+      // (a visitor's fee, from the travel news)
+      const news = v.game?.s.news ? newsById(v.game.s.news.id) : null;
+      if (sp.k === "city" && news?.fee === e.amount && news.cities.includes(sp.id)) return tx(news.title);
+    }
+  }
+  return null;
+}
+
+/** `id`: the event's number in the feed, for the lines that need what came before it. */
+export function gameEventText(v: RoomView, e: GameEvent, id = -1): string | null {
   const team = "p" in e ? seatName(v, e.p as number) : "";
   switch (e.t) {
     case "turn":
       return t("log_turn", { team });
     case "roll":
-      if (e.steps === 0 && e.doubles && !e.jail) return t("log_speeding", { team });
+      if (e.third) return t("log_speeding", { team });
+      if (!e.jail && e.steps !== e.dice.reduce((a, b) => a + b, 0)) return t("log_rollLess", { team, dice: e.dice.join(" + "), steps: e.steps });
       return t(e.jail ? "log_rollJail" : "log_roll", { team, dice: e.dice.join(" + ") });
     case "move":
       return e.salary ? t("log_salary", { team, amount: money(e.salary) }) : null;
@@ -49,8 +79,13 @@ export function gameEventText(v: RoomView, e: GameEvent): string | null {
       return e.to >= 0
         ? t("log_rent", { team, to: who(v, e.to), amount: money(e.amount) })
         : t("log_rentBank", { team, amount: money(e.amount) });
-    case "pay":
-      return e.to >= 0 ? t("log_pay", { team, to: who(v, e.to), amount: money(e.amount) }) : t("log_payBank", { team, amount: money(e.amount) });
+    case "pay": {
+      const why = whyPaid(v, e, id);
+      const vars = { team, to: who(v, e.to), amount: money(e.amount), why: why ?? "" };
+      if (why === "debt") return t("log_paidOff", vars);
+      if (e.to >= 0) return t(why ? "log_payToWhy" : "log_pay", vars);
+      return t(why ? "log_payWhy" : "log_payBank", vars);
+    }
     case "debt":
       return t("log_debt", { team, amount: money(e.amount) });
     case "card": {
@@ -132,15 +167,30 @@ function ruleText(v: RoomView, e: Extract<GameEvent, { t: "rule" }>, team: strin
     case "hongkong":
       return t("rule_hongkong", { team, dice: (d.dice as number[]).join(" + "), result: t(d.signal ? "signal8" : "noSignal") });
     case "":
-      return typeof d.card === "string" ? t("rule_card", { team, title: cardTitle(d.card) }) : null;
+      return typeof d.card === "string" ? cardUsed(v, d.card, d, team) : null;
   }
   return null;
+}
+
+/** A card that asked for a choice, or was kept for later: what came of it. */
+function cardUsed(v: RoomView, card: string, d: Record<string, unknown>, team: string): string {
+  switch (card) {
+    case "classmate":
+      return t("card_classmate", { team, to: seatName(v, d.player as number), amount: money(50) });
+    case "review":
+    case "typhoon":
+    case "cash":
+      return t(`card_${card}`, { team, space: spaceName(d.at as number) });
+    case "koi":
+      return t("card_koi", { team, amount: money(d.rent as number) });
+  }
+  return t("rule_card", { team, title: cardTitle(card) });
 }
 
 export function feedText(v: RoomView, f: FeedItem): string | null {
   switch (f.t) {
     case "game":
-      return gameEventText(v, f.e);
+      return gameEventText(v, f.e, f.id);
     case "joined":
       return t("log_joined", { name: f.name });
     case "left":

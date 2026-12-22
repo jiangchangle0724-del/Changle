@@ -427,6 +427,9 @@ export type DeckState = {
   crateAt: number;
   /** the last 切歌 or 上一曲 the room took (two phones pressing at once skip one song, not two) */
   ctlAt: number;
+  /** videos found in the place of one that wouldn't play here and refused as well, in a row: two, and
+   *  no more are looked for (it isn't the video; a search is the whole site's) */
+  lostN?: number;
 };
 
 /* ------------------------------------------------------------------ the mixer (混音台) */

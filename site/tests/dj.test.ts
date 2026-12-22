@@ -7,7 +7,7 @@ import type { Rendered } from "../src/party/dj/fake/render";
 import { beatFrames, SECTIONS, sectionFrames, type Section } from "../src/party/dj/fake/sections";
 import { ALL_SECTIONS, ANY_SECTION, BED, KITS, sectionById, sectionOf } from "../src/party/dj/fake/styles";
 import { CLIP_DB, ClipDeck, clipOf, loadClip, type Clip } from "../src/party/dj/clip/clip";
-import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
+import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
 import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
@@ -1285,6 +1285,18 @@ await test("youtube: how long a found video is, and only what plays in Canada (D
     }
   };
   const full = () => Response.json({ error: { errors: [{ reason: "quotaExceeded" }] } }, { status: 403 });
+
+test("a song nobody picks a video for: one of a song's length, its singer's if there's one, never the one that wouldn't play", () => {
+  const h = (id: string, t: string, a: string, s?: number) => ({ id, t, a, ...(s ? { s } : {}) });
+  const clip = h("KLVzYtTeNS8", "What Makes You Beautiful", "Clips", 49);
+  const cover = h("aaaaaaaaaa1", "What Makes You Beautiful (cover)", "Somebody", 200);
+  const theirs = h("aaaaaaaaaa2", "What Makes You Beautiful", "OneDirectionVEVO", 199);
+  const hour = h("aaaaaaaaaa3", "One Direction - What Makes You Beautiful (1 hour)", "Loops", 3600);
+  ok(songOf([clip, cover, hour, theirs], "One Direction")?.id === theirs.id, "its singer's, not a 49-second clip, a cover or an hour of it");
+  ok(songOf([clip, cover, theirs], "One Direction", theirs.id)?.id === cover.id, "that one wouldn't play: another whole one");
+  ok(songOf([clip, cover], "")?.id === cover.id && songOf([clip], "One Direction")?.id === clip.id, "no singer known; nothing better");
+  ok(songOf([h("aaaaaaaaaa4", "晴天", "周杰倫 Jay Chou")], "周杰伦")?.id === "aaaaaaaaaa4" && songOf([], "x") === undefined && songOf([clip], "x", clip.id) === undefined, "its length not known (an older rooms server); none");
+});
   const fine = (what: string, u: URL) =>
     what === "search"
       ? Response.json({ items: ["a", "b", "c"].map((c) => ({ id: { videoId: c.repeat(11) }, snippet: { title: c, channelTitle: "" } })) })
