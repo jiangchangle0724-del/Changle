@@ -19,6 +19,10 @@
 .trip .btn-lg svg {
   margin-right: 2px;
 }
+/* (while everyone boards: the one thing to say first) */
+.trip-saved {
+  align-self: center;
+}
 
 .trip-pass {
   position: relative;
