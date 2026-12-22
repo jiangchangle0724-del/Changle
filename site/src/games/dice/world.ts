@@ -591,7 +591,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
         /* glsl */ `#include <color_fragment>
         float pipRed;
         vec4 pipHere = pipAt(vDie, pipRed);
-        float pipEdge = max(fwidth(pipHere.w), 0.002);
+        // (never wide: over the edge of a side the distance jumps to another side's pips)
+        float pipEdge = clamp(fwidth(pipHere.w), 0.002, 0.03);
         float pipOn = 1.0 - smoothstep(-pipEdge, pipEdge, pipHere.w);
         // a soft dark line just inside the lip: it is a hollow
         float pipDip = smoothstep(-0.05, 0.0, pipHere.w) * pipOn;

@@ -8,7 +8,8 @@
  *   node scripts/ios_scenes.mjs dist      one line per scene: its name, its address, seconds until the
  *                                         picture, and "film" when the whole of it is to be filmed
  *
- * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go).
+ * Steps: ["wait", ms], ["until", selector], ["click", selector, which], ["hold", selector, ms] (0: and
+ * not let go), ["flick", selector, [x, y], ms] (taken by its middle and thrown that far, in points).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +28,30 @@ function kept(phase, more = {}) {
 const main = ".game-actions .btn-primary";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 
+/** 七八九 with a few throws behind it (games/dice/local.ts `Kept`, version 2) */
+function thrown(more) {
+  const order = people(5).map((p) => p.id);
+  const s = { turn: "p0", level: 0.45, pot: 1, phase: "roll", dice: [5, 3], roll: 4, rolledAt: 0, outcome: null, dir: 1, full: true, again: 0, stays: false, pour: null, over: false, fling: { x: 20, z: -70, seed: 9 }, n: 5, order, ...more };
+  return { "changle.game.dice": { v: 2, at: "now", table: people(5).map((p) => `${p.id}:${p.name}`).join("|"), data: { s, told: { throws: 4, drunk: { p1: 0.4 }, spills: {}, bold: null, row: null } } } };
+}
+const dice = { path: "/g/seven-eight-nine/play", players: 5 };
+const live = ["until", ".dc-box[data-deep]"]; // the 3D table is up
+const seven = { phase: "pour", dice: [3, 4], outcome: "seven" };
+
 const scenes = [
+  { name: "dice-table", ...dice, steps: [live], seconds: 9 },
+  { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
+  { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
+  { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
+  {
+    // poured too much, drunk to the bottom, and thrown again by hand
+    name: "dice-film",
+    ...dice,
+    store: thrown(seven),
+    steps: [goOn, live, ["wait", 1200], ["hold", ".dc-hold", 1900], ["wait", 3600], ["until", ".dc-drink"], ["wait", 1300], ["click", ".dc-drink"], ["until", '.dc[data-phase="roll"]'], ["wait", 1500], ["flick", ".dc-grip", [40, -190], 420], ["wait", 6000]],
+    seconds: 26,
+    film: true,
+  },
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
@@ -61,9 +85,13 @@ const driver = async () => {
     document.title = `not found: ${sel}`;
     return null;
   };
-  for (const [what, a, b] of steps) {
+  for (const [what, a, b, ms] of steps) {
     if (what === "wait") {
       await sleep(a);
+      continue;
+    }
+    if (what === "until") {
+      if (!(await find(a))) return;
       continue;
     }
     const el = await find(a, what === "click" ? b : 0);
@@ -71,6 +99,14 @@ const driver = async () => {
     const r = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", at));
+    if (what === "flick") {
+      for (let t = 0; t <= ms; t += 16) {
+        await sleep(16);
+        const k = (t / ms) ** 2;
+        Object.assign(at, { clientX: r.left + r.width / 2 + b[0] * k, clientY: r.top + r.height / 2 + b[1] * k });
+        el.dispatchEvent(new PointerEvent("pointermove", at));
+      }
+    }
     if (what === "hold") {
       if (!b) return;
       await sleep(b);
