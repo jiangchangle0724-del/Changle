@@ -1,8 +1,11 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
-import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
+import type { BillRule, Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, Past, PlanError } from "./engine/booking";
+import type { FloorExtras, FloorNow, FloorReport } from "./engine/floor";
 import type { LineError, Waiter } from "./engine/line";
+import type { CodesError, MenuItem, TableCodes, TableWant, WantError } from "./engine/table";
+import type { ScreenCall } from "./engine/screen";
 import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, CustomPlanError, CustomRequest } from "./engine/custom";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
@@ -45,6 +48,8 @@ export type ApiErrorCode =
   | ApplyError
   | HelperError
   | BookingError
+  | WantError
+  | CodesError
   | LineError
   | PlanError
   | MoveError
@@ -358,6 +363,11 @@ export interface BookPage extends BookingNow {
   shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo">;
   now: number;
 }
+/** 店里的大屏 (T87, src/engine/screen.ts; GET /tuan/api/shops/<slug>/screen), for everyone in the room: the page people book on, the numbers called (the last one first) and those that wait. Nobody's name. */
+export interface ScreenPage extends BookPage {
+  calls: ScreenCall[];
+  waiting: number[];
+}
 /** 一个号 (T85, src/engine/line.ts), as whoever took it sees it (its code and the phone's last four open it, as an order). */
 export interface LinePage {
   ticket: Pick<Waiter, "code" | "no" | "kind" | "what" | "people" | "name" | "status" | "calledAt" | "createdAt"> & { unit: BookingUnit; tail: string };
@@ -407,6 +417,8 @@ export interface BookingPage {
   words: string;
   /** may still be changed or cancelled by the one who made it: until it starts */
   mayChange: boolean;
+  /** 桌码 (T91): they're there now, and their table has a page: its address in the shop's ("x7k2-pool-3") */
+  table?: string;
   now: number;
 }
 /** 我的 and home: a phone's bookings, each as its ticket shows it (POST /tuan/api/bookings/mine). */
@@ -436,8 +448,13 @@ export interface BoardPage {
   day: string;
   /** (a name and a number only for those who may see the shop's customers) */
   bookings: Booking[];
+  /** who's been before (T92), by the code of a booking still to come, or of whoever is here; those who give no number aren't in it */
+  past: Record<string, Past>;
   /** 排队等位 (T85): who waits this evening, and who has just left the line; none where the shop has no line */
   line: Waiter[];
+  /** 桌码 (T91): what its tables ask for that nobody has seen to, and what can be put on a bill; null: it has no codes */
+  codes: TableCodes | null;
+  wants: TableWant[];
   /** the days that can be looked at, each with how many are booked */
   days: { day: string; n: number }[];
   /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
@@ -447,6 +464,45 @@ export interface BoardPage {
 }
 export interface BoardMoved {
   booking: Booking;
+  now: number;
+}
+
+// ---------- 桌码 (T91, src/engine/table.ts) ----------
+
+/** A table as whoever plays there sees it, by the code on it (GET, and POST what it asks for, /tuan/api/shops/<slug>/table/<x7k2-pool-3>). Nobody's name is in it. */
+export interface TablePage {
+  shop: Pick<ShopCard, "slug" | "name" | "demo"> & { color: Color; logo: string | null };
+  /** its kind's name ("" where every kind is done at the same places), what the shop calls it, and what one is called */
+  what: string;
+  label: string;
+  unit: BookingUnit;
+  /** the shop starts a clock when somebody sits down: `stay` says how it runs */
+  live: boolean;
+  /** whoever has it now, since when and till when (null: as long as they like), what their time costs and what's on their bill */
+  stay: (Pick<Booking, "at" | "price" | "rates" | "whole" | "extras"> & { since: number; until: number | null }) | null;
+  /** …or whoever had it till a moment ago: how long, and what it came to */
+  over: { at: number; minutes: number; amount: number | null } | null;
+  /** how time is charged there */
+  rule: BillRule;
+  menu: MenuItem[];
+  /** what it asked for since they came, the newest first */
+  wants: Pick<TableWant, "id" | "what" | "lines" | "status" | "createdAt" | "updatedAt">[];
+  /** when somebody else has it booked today, or null */
+  next: number | null;
+  now: number;
+}
+/** The shop's own page of its codes (GET, POST /tuan/api/my/shops/<slug>/codes); `codes` null: it never made any. */
+export interface CodesSetup {
+  name: string;
+  look: Pick<ShopLook, "color" | "logo">;
+  demo: boolean;
+  plan: BookingPlan | null;
+  codes: TableCodes | null;
+}
+/** Something a table wanted, seen to (POST /tuan/api/my/wants/<id>); `booking`: whose bill it went on. */
+export interface WantMoved {
+  want: TableWant;
+  booking: Booking | null;
   now: number;
 }
 
@@ -694,7 +750,18 @@ export interface ReportPage {
   goods: ReportGood[];
   /** 订单从哪来: the orders in the report's periods by where they came in from, the most first */
   sources: ReportSource[];
+  /** what its tables came to; none where the shop never took bookings */
+  floor?: FloorSales;
   now: number;
+}
+
+/** What a shop's tables came to in the same periods (T86, src/engine/floor.ts), and how many were opened in each hour of the day (24 numbers, midnight first). */
+export interface FloorSales extends FloorReport {
+  unit: BookingUnit;
+  priced: boolean;
+  hours: number[];
+  /** 桌码 (T91): what was brought to them, in the sums above too */
+  brought: FloorExtras;
 }
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
@@ -1105,6 +1172,32 @@ export interface MyOffer {
   goods: number;
 }
 
+/** How a shop's floor stands this minute (在线预约, T80; T86), on its merchant's home. */
+export interface ShopFloor {
+  on: boolean;
+  /** how many are still to come today, wait for its word (whatever their day), and wait in line now (排队等位, T85) */
+  today: number;
+  fresh: number;
+  waiting: number;
+  /** 桌码 (T91): what its tables ask for that nobody has seen to */
+  wants: number;
+  /** somebody has booked with it on the site, ever */
+  first: boolean;
+  unit: BookingUnit;
+  /** it says what one costs (or did): what its tables came to is worth saying in money */
+  priced: boolean;
+  /** open now, and until when; or when it opens next */
+  open: boolean;
+  turns: number | null;
+  /** places free for half an hour or more (what its page says), and how every one of them stands */
+  spare: number;
+  now: FloorNow;
+  /** the next few to come today; a name only for those who may see its customers */
+  coming: Pick<Booking, "code" | "at" | "what" | "people" | "name" | "status">[];
+  /** what its tables came to on each of the last seven days, today the last; for those who see its numbers */
+  days: { day: string; n: number; amount: number }[] | null;
+}
+
 export interface MyShop {
   /** 税和小费 (T73): what it charges, where it charges anything */
   tax?: ShopTax;
@@ -1138,8 +1231,8 @@ export interface MyShop {
   application?: Application;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
-  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word (and in line); absent: it never set them up */
-  booking?: { on: boolean; today: number; fresh: number; /** 排队等位 (T85): how many wait in line now */ waiting: number };
+  /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
+  booking?: ShopFloor;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
   custom?: { on: boolean; fresh: number; due: number; open: number };
 }

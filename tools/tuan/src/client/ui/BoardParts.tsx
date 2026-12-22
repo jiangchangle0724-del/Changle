@@ -1,13 +1,15 @@
 // What the shop's board (Board.tsx) and the line on it (BoardLine.tsx) both say things with: which table,
 // how long ago, and who it is.
-import type { Booking, BookingUnit } from "../../engine/booking";
+import { labelOf, type Booking, type BookingPlan, type BookingUnit, type Past } from "../../engine/booking";
 import { phoneText } from "../../engine/phone";
-import { t } from "../i18n";
+import { vancouverDay } from "../../engine/time";
+import { slotDayWords, t, type Key } from "../i18n";
 import { Facts } from "./BookCard";
 import { IconPhone } from "./icons-my";
 
-/** "3 号台", "Room 3" */
-export const placeName = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "placeDesk" : unit === "room" ? "placeRoom" : unit === "court" ? "placeCourt" : unit === "seat" ? "placeSeat" : "placeTable", { n });
+const PLACES: Record<BookingUnit, Key> = { table: "placeTable", desk: "placeDesk", room: "placeRoom", court: "placeCourt", seat: "placeSeat" };
+/** One of a shop's places by the number that's on it: "3 号台", "Room 301" */
+export const placeOf = (plan: BookingPlan, kind: string | null, place: number): string => t(PLACES[plan.unit], { n: labelOf(plan, kind, place) });
 export const minutesPast = (since: number, now: number): number => Math.max(1, Math.round((now - since) / 60_000));
 
 /** How long since, as a clock runs: "1:24" */
@@ -20,8 +22,11 @@ export const running = (ms: number): string => {
 export type Someone = Pick<Booking, "name" | "phone" | "people"> & Partial<Pick<Booking, "source">>;
 export const whoOf = (one: Pick<Someone, "name" | "source">): string => one.name || t(one.source === "walkin" ? "bdWalkin" : "bdSomeone");
 
-/** Who it is, and their number to call. `named`: the name is said over it already. */
-export function Person({ one, named = false }: { one: Someone; named?: boolean }) {
+/** Who's been before (T92), in a few words: that they didn't come, else how often they have; null where they gave no number. */
+export const pastText = (past: Past | undefined): string | null => (!past ? null : past.missed ? t("pastMissed", { n: past.missed }) : past.came ? t("pastCame", { n: past.came }) : t("pastFirst"));
+
+/** Who it is, and their number to call; and whether they've been before. `named`: the name is said over it already. */
+export function Person({ one, named = false, past, now = 0 }: { one: Someone; named?: boolean; past?: Past; now?: number }) {
   const digits = /^\d{10}$/.test(one.phone);
   const number = digits ? phoneText(one.phone) : one.phone;
   const people = one.people > 0 && t(one.people === 1 ? "bookPeopleOne" : "bookPeopleN", { n: one.people });
@@ -33,6 +38,12 @@ export function Person({ one, named = false }: { one: Someone; named?: boolean }
       <span class="who-what">
         <strong>{named ? number || people : whoOf(one)}</strong>
         <Facts parts={named ? [number && people] : [number, people]} />
+        {past && (
+          <span class="who-past">
+            {(past.came > 0 || !past.missed) && <span class={past.came ? "chip chip-good" : "chip"}>{[past.came ? t("pastCame", { n: past.came }) : t("pastFirst"), past.last !== null && t("pastLast", { day: slotDayWords(vancouverDay(past.last), vancouverDay(now)).date })].filter(Boolean).join(" · ")}</span>}
+            {past.missed > 0 && <span class="chip chip-bad">{t("pastMissed", { n: past.missed })}</span>}
+          </span>
+        )}
       </span>
       {digits && (
         <a class="btn btn-quiet btn-sm" href={`tel:${one.phone}`}>

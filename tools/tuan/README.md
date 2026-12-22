@@ -38,6 +38,8 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/s/<shop>/book` | Booking a table, a room or someone's time there: which, the day, how long, the time, and who (在线预约, below). |
 | `/tuan/b/<booking code>` | A booking, as a ticket: when, where, the code to show at the desk, and its time to change or call off. |
 | `/tuan/s/<shop>/line` | Taking a number at a shop where every table is taken: what for, how many people, and a name to call (排队等位, below). The code on the shop's door leads to its page, which starts with this. |
+| `/tuan/s/<shop>/screen` | The screen on a hall's wall: which tables are free, the number called (read out loud), who waits, and the code to scan (店里的大屏, below). Nobody signs in for it. |
+| `/tuan/s/<shop>/<x7k2-pool-3>` | A table's own page, by the code on it: how long they've had it, what it comes to so far, and asking for a drink, for someone to come, for more time or for the bill (桌码, below). |
 | `/tuan/q/<code>` | A number in a line: how many are before it, about how long, and 到你了 when the desk calls. Opens with the phone's last four digits, as an order. |
 | `/tuan/s/<shop>/custom` | Asking a shop to make something: pictures, a few words, what the shop needs to know, the day, and who to answer (定制, below). |
 | `/tuan/c/<code>` | Something asked for, as a ticket: the shop's price to say yes to, how far it's got, how to pay, and what the two of them write to each other. Opens with the phone's last four digits, as an order. |
@@ -54,6 +56,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
 | `/tuan/my/s/<shop>/bookings` | 预约和开台: a day's bookings and every table, for the desk (在线预约, below). |
 | `/tuan/my/s/<shop>/booking` | What can be booked at a shop, when, and by which rules. |
+| `/tuan/my/s/<shop>/codes` | 桌上的码: what the tables may ask for, and their codes to print (桌码, below). |
 | `/tuan/my/s/<shop>/customs` | 定制: what the shop's been asked to make, each with its next step, and 记一单 for one agreed on somewhere else; `/customs/<code>` is one of them, to price, turn down, make and hand over. |
 | `/tuan/my/s/<shop>/custom` | What a shop makes to order, what it asks about each, and by which days and terms. |
 | `/tuan/my/s/<shop>/words` | 中英对照: everything a shop wrote and how it reads in the other language, each to put its own way (商家的话，两种语言, below). |
@@ -525,6 +528,7 @@ carefully (`src/server/notify.ts`):
 | Orders in a group buy, cancelled ones included | 500 |
 | Different things in an order, and the most of one thing | 60, 99 |
 | Goods in a group buy; pickup points; delivery areas | 200; 12; 12 |
+| Orders a table may have that nobody has brought yet; the most of one thing in one; what one network's tables may ask for in a day | 5; 20; 1,200 |
 | New pictures a day for one shop; for the whole tool (KV's free plan writes 1,000 a day, two a picture) | 150; 300 |
 
 A network is told apart by its address, kept only as a fingerprint, in the `gates` table (one row
@@ -746,7 +750,9 @@ in `shops.booking`; the bookings in their own table, `migrations/0070_bookings.s
 `src/server/bookings.ts`). Each booking holds one of its kind, so a time is full only once every one
 is taken; the table it's put at is the one that fits best, and the shop may move it. Where every kind
 is done at the same chairs (美甲: whoever is free does any of them), the plan says how many chairs
-there are (`shared`) and the kinds are full together. Two that stand never hold one place at one
+there are (`shared`) and the kinds are full together. A hall whose tables have numbers of
+their own painted on them, or a KTV with a room 301, types them once (`labels`, T88: "7-12", "A1 A2 A5";
+`readLabels`, `labelOf`), and the board, its words and the wall say those. Two that stand never hold one place at one
 time: that's checked in the same statement that writes it. The site takes no money: it says about
 what it comes to, and people pay there.
 
@@ -766,6 +772,20 @@ what it comes to, and people pay there.
   is the day across all tables, 名单 the day's list; 记一笔预约 is for someone who called. Nearly
   everything can be taken back. The customer's code scanned opens their booking (`?see=<code>`). It
   reads again every fifteen seconds, and rings for a new booking.
+* **Who's been before** (T92, `Past` in `src/engine/booking.ts`, `pastOf` in `src/server/bookings.ts`): beside whoever
+  is still to come the board says 第一次来, 来过 6 次 or 放过 1 次鸽子, by the number they book with (a year back for
+  coming, half a year for not). A shop picks whose booking waits for its word: nobody's, everyone's, or theirs who
+  booked and didn't come (`wary`); theirs says 等店里确认 like any other that waits, and not why.
+* **What it costs** (`piecesOf`, `bookingPrice` and `billOf` in `src/engine/booking.ts`; T89, T90): so much an
+  hour, or one price where a kind takes a set time. It may be another price at some times (分时段价格, `rates`:
+  平日白天 till six, 周末, any other; the upper one counts where two overlap): a stay over two of them is
+  charged each for its own, by the evening it began. Time goes by the minute, or by the shop's rule
+  (`billStep`, `billLeast`: 不满半小时按半小时, an hour the least). Whoever books sees what the hours of the day
+  picked cost, and under each time what it comes to from then, the least lit; the bill says how it was worked out,
+  a line a price, and what else they had (桌码). Where something else was taken (a discount) 改一下 writes that in
+  its place.
+  Each booking keeps the prices it was made with, and once closed what it came to
+  (`migrations/0074_billed.sql`): a price raised tomorrow changes neither.
 * **Its settings** (`/tuan/my/s/<shop>/booking`, `ui/BookSetup.tsx`; the right `page`): the first time
   it asks only what kind of place it is and fills in what's usual there (`presetPlan`). It also draws
   a sign for the door, a large code to scan (`drawSign` in `ui/poster.ts`).
@@ -804,10 +824,84 @@ calls them in (`src/engine/line.ts`; `migrations/0073_line.sql`; `src/server/lin
   (`turnsNow`); a table just closed offers it in its bill, and a free one in its sheet. 帮客人取号 writes
   down someone with no phone in hand. 发短信 opens the phone's own messages with the words written.
   It rings for a new number, and the shop's phones hear of one.
-  On a tablet or a computer (900 px and wider) whoever waits stands beside the tables.
+  On a tablet or a computer (900 px and wider) whoever waits stands beside the tables; on a phone, where the
+  tables come under the line, only the next three are over them, and the rest a tap away.
 * **An example shop** plays along: the kind it has the fewest of is always taken (`fullKind`), two
   people wait for it, and a visitor's number is called after some seventeen seconds. Visitors' numbers
   go after seven days.
+
+## 店里的大屏
+
+What hangs on a hall's wall (T87): a TV, or an old tablet by the door, showing which tables are free, the number
+the desk calls, who waits, and the code to scan (`ui/Screen.tsx`; the rules, `src/engine/screen.ts`; its words,
+`i18n-screen.ts`). It comes with the merchant's pages, so no buyer downloads any of it, and nobody signs in for it.
+
+* **Its address** is `/tuan/s/<shop>/screen`, short enough to type on a TV, which leads to
+  `/tuan/my/s/<shop>/screen`. The shop's booking settings lead there too, and say what it's for the first time
+  (`?intro`). `GET /tuan/api/shops/<slug>/screen` answers anyone: the page people book on, with the numbers called
+  and those that wait. Numbers only: no name, phone or ticket's code is in it.
+* **A call** (叫号 on the board) comes up as large as it goes, with a chime (`notes` in `ui/sound.ts`), and is
+  read out loud in the screen's language and then in the other, by the voices the device has (`speechSynthesis`).
+  A browser lets a page make a sound only once somebody has touched it, so until then the screen asks for a tap.
+  Called again, it's said again; seated or passed over, it goes; forgotten there, it goes after twenty minutes.
+  What was up before the screen was turned on isn't said.
+* **It looks** every eight seconds while people wait or are called, every twenty-five with nobody waiting, and
+  once a minute while the shop's shut. It keeps the screen from going to sleep where the browser can.
+* **It fills what it's on**: laid out once lying down (1280 × 720) and once standing (720 × 1080), and drawn as many
+  times larger as fits (`useFit`, `--k`). The tables take the largest size there's room for, down to a line a kind
+  (`useSize`). On a phone it's a page to scroll. Its keys (full screen, the language, the way back) go out of sight
+  when nobody touches it. Most of its words are there twice, in the other language smaller.
+* **At an example hall** number 10 is called every minute, so whoever looks hears how it goes.
+
+## 台面
+
+The back office of a shop that takes bookings (T86). One that lists no goods (`booksOnly` in `ui/Desk.tsx`: a
+hall, a KTV, a salon) used to find one row on its home and a report that asked it to start a group buy; its
+tables are its sales (`src/engine/floor.ts`, pure rules over the bookings; `floorToday` and `floorSales` in
+`src/server/worker.ts`).
+
+* **On 今天** (`Floor` in `ui/Today.tsx`): how the tables stand this minute, in the board's own words and bar
+  (`FloorBar`), what waits for a yes, who waits in line, and the next three to come, each a tap from their
+  booking on the board. A shop with goods has it among its orders' tiles.
+* **What today and seven days came to** (`Tables`), as a shop with goods has its sales; and the first steps of
+  such a shop (`FloorSteps`): its bookings are open, a sign for the door (`…/booking?sign=1` opens it), someone
+  has booked or taken a number, its page is dressed. It has no 订单 place: its orders are its board, and the
+  orders page opened by its address says so.
+* **In 销售报表** (`FloorPart` in `ui/Report.tsx`): what the tables came to by day, week or month against the
+  stretch before, how many times one was opened and for how long, by kind, and the hours of the day people come
+  (the busiest three lit); a spreadsheet of it. Under the goods for a shop that has both.
+* **How it's counted** (`rowsOf`, `floorRowsOf`): what each came to when it was closed, by its clock, its prices
+  and the shop's rule for time, or as the shop then wrote it; one in use, what it would come to now; nothing for
+  someone who didn't come or called off. A day is an evening: till six in the morning it's still the one before.
+  What else a table had is in it once it's on the bill (桌码), listed under the sums; tax isn't, and it says so. A
+  hall with no prices set gets times and hours.
+* **An example hall's** is made up from its days as its board has them (`sampleFloor`), the same whenever it's
+  looked at.
+
+## 桌码
+
+A code on every table (T91): whoever plays there scans it, and never has to walk to the desk (`src/engine/table.ts`,
+the rules; `src/server/table.ts`; `migrations/0075_tables.sql`; the words, `i18n-table.ts` for the table's page and
+`i18n-book.ts` for the shop's side). For any place that takes bookings: rooms, courts, chairs and desks too.
+
+* **A table's page** (`ui/TableTop.tsx`): the table as it is in the room, its number on a ball; the clock, running, and
+  what it comes to so far (a tap says how: the time, and what they had); its last quarter of an hour counted down. Under
+  it 叫人过来, 想加时, 结账, one tap each, and the shop's list, each thing with a price: sent, it says 马上来, then
+  送到了 or 没有了. Nobody signs in, no money is taken, and it knows nobody's name. Whoever booked finds it on their
+  ticket once they've come. Closed, it says what it came to for ten minutes more; the next ones start with nothing.
+* **Its address** has four characters in it (`mark`) that only the codes say, so nobody orders to table 3 from home by
+  counting. They stay the same whatever is changed; 换一套码 makes new ones, and the old codes stop working.
+* **The desk** (`ui/BoardWants.tsx`, on the board's 现在): what's wanted, a table at a time, the longest waiting first,
+  with a chime and a notification on the phones that have them on. 送到了 puts it on the bill of whoever has the table
+  (`bookings.extras`; 撤销 takes it off again); 没有了 is said in the table's own sheet, which can also put something on
+  the bill that was asked for out loud. 加时 and 结台 see to what was asked for of the kind; 换台 takes the rest along.
+  One table asks for the same thing once until it's seen to, and what nobody saw to goes after six hours.
+* **Its settings** (`/tuan/my/s/<shop>/codes`, `ui/TableSetup.tsx`; the right `page`): the list (up to 60 things, each
+  marked 没有了 with a tap), and the codes, six to a sheet of Letter paper with lines to cut along (`drawCodes` in
+  `ui/poster.ts`): all of them in one PDF made on the phone or the computer (`client/pdf.ts`), or a sheet at a time as
+  pictures, which is what WeChat can keep. They carry `?from=qr`.
+* **At an example hall** what's asked for comes by itself in five seconds, on that phone only, and its board has two
+  tables that want something (`sampleWants`).
 
 ## 定制
 
@@ -861,7 +955,7 @@ first knowing which group buy it came in.
   the site's owner. An account sees the ones it has a right for (`placesOf`). They all draw from the merchant's
   home, read once and kept, so going from one to the next draws at once and finds each where it was scrolled to.
 * **今天** (`ui/Today.tsx`): three tiles, what waits to be confirmed, to be paid and to be handed over, each a tap
-  from the list of them; the board, for a shop that takes bookings; the next booked times to hand over; today's
+  from the list of them; how its tables stand, for a shop that takes bookings (台面, above); the next booked times to hand over; today's
   and the week's sales; what's on sale; what's running low and who waits for an answer. Nothing waiting: it says
   so. A shop still asking to open, or new, has that first.
 * **订单** (`ui/MyOrders.tsx`; the rules, `src/engine/desk.ts`; `GET /tuan/api/my/shops/<slug>/orders`, the last 30
@@ -1164,6 +1258,7 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   goods, each with a bar of its share of the best; and both as spreadsheets (`periodsCsv`,
   `goodsCsv`, the same rules as the orders' file).
 - **The way in**: a tile on the merchant's home for each shop.
+- **A shop that takes bookings** has what its tables came to there too (台面, above).
 
 ### 订单从哪来
 

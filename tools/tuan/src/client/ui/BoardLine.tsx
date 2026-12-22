@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import { Facts } from "./BookCard";
 import { minutesPast, Person, running } from "./BoardParts";
 import { IconDown, IconPlus } from "./common";
+import { useWide } from "./Desk";
 import { PeopleStepper } from "./Times";
 
 /** "3 人" */
@@ -19,11 +20,18 @@ const peopleOf = (one: Pick<Waiter, "people">): string | false => one.people > 0
 /** How long since: "26 分", and past an hour as a clock runs, "1:24". */
 const sinceText = (since: number, now: number): string => (now - since < 3_600_000 ? t("blMinutes", { n: minutesPast(since, now) }) : running(now - since));
 
+/** On a phone the tables come under the line: this many of those who wait are over them, with whoever's turn it could be, and the rest a tap away. */
+const NEXT_SHOWN = 3;
 /** The line, on 现在. `ready`: whose turn it could be now, a table of theirs being free. */
 export function LinePart({ plan, line, now, ready, busy, onMove, onSeat, onOpen, onAdd }: { plan: BookingPlan; line: readonly Waiter[]; now: number; ready: ReadonlySet<string>; busy: boolean; onMove: (one: Waiter, move: LineMove) => void; onSeat: (one: Waiter) => void; onOpen: (one: Waiter) => void; onAdd: () => void }) {
   const called = line.filter((one) => one.status === "called").sort((a, b) => (a.calledAt ?? 0) - (b.calledAt ?? 0));
   const waiting = line.filter((one) => one.status === "waiting").sort((a, b) => a.no - b.no);
   const gone = line.filter((one) => one.status === "gone").sort((a, b) => b.updatedAt - a.updatedAt);
+  const wide = useWide();
+  const [all, setAll] = useState(false);
+  const next = waiting.filter((one, at) => at < NEXT_SHOWN || ready.has(one.code));
+  // (one more is as short as saying there's one more)
+  const more = wide || waiting.length - next.length < 2 ? 0 : waiting.length - next.length;
   const row = (one: Waiter) => {
     const late = one.status === "called" && plan.hold > 0 && now - (one.calledAt ?? now) > plan.hold * 60_000;
     return (
@@ -64,7 +72,13 @@ export function LinePart({ plan, line, now, ready, busy, onMove, onSeat, onOpen,
           {t("blAdd")}
         </button>
       </h2>
-      {called.length + waiting.length > 0 && <ul>{[...called, ...waiting].map(row)}</ul>}
+      {called.length + waiting.length > 0 && <ul>{[...called, ...(more && !all ? next : waiting)].map(row)}</ul>}
+      {more > 0 && (
+        <button type="button" class="board-line-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t("blFewer") : t("blMore", { n: more })}
+          <IconDown />
+        </button>
+      )}
       {gone.length > 0 && (
         <details class="board-rest">
           <summary>
