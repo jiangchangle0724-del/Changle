@@ -3,6 +3,7 @@ import re
 import time
 
 PULL = re.compile("帮我拔一支|Pull one for me")
+HOLD = re.compile("按住看签|按住再看一眼|Hold to look")
 GOT = re.compile("记住了|Got it")
 DRUM = re.compile("敲！|Drum!")
 SEAL = re.compile("盖章下旨|Seal it")
@@ -13,6 +14,13 @@ NEXT = re.compile("下一轮|Next round")
 def pull(pg, timeout=40000):
     """Pull a slip, hold to look at it, let go. It stays in the hand until got(pg)."""
     b = pg.get_by_role("button", name=PULL)
+    # (a new hand may not have reached this phone yet)
+    end = time.time() + 10
+    while time.time() < end and not b.count():
+        pg.wait_for_timeout(100)
+        if pg.get_by_role("button", name=HOLD).count():
+            pg.wait_for_timeout(500)
+            break
     if b.count():
         b.first.click()
     hold = pg.locator(".kg-dock .btn").first

@@ -6,7 +6,7 @@ import { sfx } from '../audio/sfx';
 import { tr } from '../i18n';
 import { h } from './dom';
 import { icon } from './icons';
-import { settingRows } from './settings';
+import { actionRow, settingRows } from './settings';
 import { openSheet, type Sheet } from './sheet';
 
 export interface PauseOptions {
@@ -20,6 +20,8 @@ export interface PauseOptions {
   lobby: () => void;
   /** 联机桌：回到桌上。 */
   table?: () => void;
+  /** 再教我一遍怎么玩（马上教）。 */
+  teach?: () => void;
   /** 房间码（有别人能进来的时候）。 */
   code?: () => string;
   /** 下面多放几行（加入的手机：换样子、连接怎么样）。 */
@@ -56,7 +58,7 @@ export function openPause(o: PauseOptions): Sheet {
           o.stopped() ? null : h('p', { class: 'pause-note', text: tr('菜单开着的时候，大家还在玩。「回大厅」是所有人一起回去。', 'The others keep playing while this is open. Lobby takes everyone back.') }),
           code ? h('p', { class: 'pause-code' }, tr('房间码', 'Room code'), h('b', { text: code })) : null,
         ),
-        h('div', { class: 'pause-side' }, ...settingRows({ touch: o.touch }), ...(o.more?.() ?? [])),
+        h('div', { class: 'pause-side' }, ...settingRows({ touch: o.touch }), o.teach ? actionRow('hand', tr('再教我一遍怎么玩', 'Teach me again'), '', act(o.teach)) : null, ...(o.more?.() ?? [])),
       );
     },
   });

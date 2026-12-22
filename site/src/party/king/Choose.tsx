@@ -10,6 +10,22 @@ import { playCoin } from "./sound";
 
 export type Offer = { id: string; text: T; people: number; heat: number; toy: string };
 export type Given = { id: string; nums: number[] } | { own: string; nums: number[] };
+
+/** One, two or three little chilis. */
+function Chilis({ n }: { n: Heat }) {
+  return (
+    <svg className={`kg-chili is-${n}`} viewBox={`0 0 ${8.5 * n + 7.5} 16`} height="16" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <g key={i} transform={`translate(${i * 8.5} 0)`} fill="none" strokeLinecap="round">
+          <path d="M9.1 4.5c1.9-.7 4.3.1 4.5 2.3.4 3.9-4.2 8.3-11.2 7.7-.6-.1-.7-.8-.1-1 3.2-.9 4.6-2.9 5-5.4.2-1.6.6-3.1 1.8-3.6z" fill="currentColor" />
+          <path d="M10.7 6.2c.9-.1 1.5.3 1.7 1.1" stroke="#fff" strokeOpacity="0.6" />
+          <path className="kg-stem" d="M11 4.6c-.1-1.2.3-2.1 1.3-2.8" strokeWidth="1.7" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 /**
  * What a king does with a crown: picks one of three orders (or gives his own), calls the numbers, and
  * brings the seal down. The panel is the page's; its buttons go in the dock through `dock`.
@@ -101,7 +117,7 @@ export function Choose({
               <div className="kg-heat" role="radiogroup" aria-label={zh ? "尺度" : "How spicy"}>
                 {HEATS.map((h) => (
                   <button key={h} type="button" role="radio" aria-checked={heat === h} className={heat === h ? "is-on" : ""} onClick={() => h !== heat && onHeat(h)}>
-                    <i className={`kg-chili is-${h}`} aria-hidden="true" />
+                    <Chilis n={h} />
                     {HEAT_NAMES[h][lang]}
                   </button>
                 ))}
