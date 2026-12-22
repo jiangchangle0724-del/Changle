@@ -1,5 +1,5 @@
 import { Users } from "lucide-react";
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { GAME_BY_ID, GAMES, isNewGame, type GameId, type GameMeta } from "../games/registry";
 import type { T } from "../i18n";
 import { takeOff } from "../lib/flight";
@@ -150,6 +150,12 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
   const filters = FILTERS.filter((f) => !(custom && f.drinkWord));
   const active: Filter = filters.some((f) => f.key === filter) ? filter : "all";
   const useFit = fit && n >= 2;
+  // the first two rows with the page, the rest a moment later: laying out 22 names at once held up the table
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => startTransition(() => setAll(true)), 350);
+    return () => window.clearTimeout(id);
+  }, []);
   const shown = board.filter((g) => passes(g, active) && (!useFit || fits(g, n)));
   return (
     <section className="library" id="games" aria-labelledby="all-games">
@@ -181,7 +187,7 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
       </div>
       {shown.length ? (
         <div className="board">
-          {shown.map((g) => (
+          {(all ? shown : shown.slice(0, 6)).map((g) => (
             <div key={g.id} className="board-cell" data-tile={g.id}>
               <Tile
                 name={g.name}

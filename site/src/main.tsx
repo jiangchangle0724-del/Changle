@@ -6,7 +6,6 @@ import "./styles/components.css";
 import "./styles/online.css";
 import "./styles/home.css";
 import "./styles/account.css";
-import "./styles/figures.css";
 import "./styles/landscape.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

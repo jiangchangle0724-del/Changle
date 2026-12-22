@@ -387,11 +387,14 @@
 
 /* a computer or a tablet on its side: the table on the left, the games on the right */
 @media (min-width: 720px) {
+  .app:has(> * .home) {
+    max-width: 680px;
+  }
   .board {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 521px) {
   .app:has(> * .home) {
     max-width: 1160px;
   }
@@ -417,5 +420,15 @@
 @media (min-width: 1200px) {
   .home .board {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* a phone on its side */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app:has(> * .home) {
+    max-width: none;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  }
+  .home .board {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }

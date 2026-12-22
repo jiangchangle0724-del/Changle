@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { GameMeta } from "../games/registry";
 import { ART, art } from "../lib/art";
-import { haptic, homeSfx as sfx } from "../lib/homeAudio";
+import { audioRunning, haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
 import { useStore } from "../store";
 
@@ -107,7 +107,7 @@ export const Table = forwardRef<
     const u = unit.current;
     if (!u) return;
     const R = RING * u;
-    if (top.current) top.current.style.transform = `perspective(${R * EYE}px) rotateX(55deg) rotateZ(${((m.pos * STEP * 180) / Math.PI).toFixed(3)}deg)`;
+    if (top.current) top.current.style.transform = `rotateX(55deg) rotateZ(${((m.pos * STEP * 180) / Math.PI).toFixed(3)}deg)`;
     // things on a turning table lean the other way
     const lean = Math.max(-9, Math.min(9, m.v * -0.9));
     for (let s = 0; s < SEATS; s++) {
@@ -170,8 +170,8 @@ export const Table = forwardRef<
         m.front = front;
         setFront(front);
         calls.current.onFront(mod(front, calls.current.games.length), false);
-        const speed = Math.abs(m.v);
-        sfx.tick(1.15 - Math.min(0.6, speed * 0.03));
+        // (not before the first tap: starting the sound engine takes a slow phone a tenth of a second, for a tick nobody hears)
+        if (audioRunning()) sfx.tick(1.15 - Math.min(0.6, Math.abs(m.v) * 0.03));
         haptic(4);
       }
       draw();
@@ -230,19 +230,17 @@ export const Table = forwardRef<
 
   useImperativeHandle(handle, () => ({ whirl, step: (by) => coast(Math.round(m.motion.kind === "coast" ? m.motion.to : m.pos) + by) }), [coast, m, whirl]);
 
-  // the table is as wide as its column
+  // table.css says how big the table is on each kind of screen; the round part, 426 units across, tells the script
   useLayoutEffect(() => {
-    const el = stage.current;
-    if (!el) return;
+    const eye = top.current?.parentElement;
+    if (!eye) return;
     const size = () => {
-      // on a phone the table runs off both sides of the screen; on a computer all of it shows (table.css)
-      unit.current = window.matchMedia("(min-width: 900px)").matches ? el.clientWidth / 440 : el.clientWidth / 390;
-      el.style.setProperty("--u", `${unit.current}px`);
+      unit.current = eye.getBoundingClientRect().width / 426;
       draw();
     };
     size();
     const ro = new ResizeObserver(size);
-    ro.observe(el);
+    ro.observe(eye);
     return () => {
       ro.disconnect();
       cancelAnimationFrame(m.raf);
@@ -488,9 +486,11 @@ const TableTop = forwardRef<HTMLDivElement>(function TableTop(_, ref) {
   return (
     <>
       <img className="susan-base" src={`${ART}/table/base.webp`} alt="" decoding="sync" draggable={false} />
-      <div className="susan-top" ref={ref}>
-        <img src={`${ART}/table/inlay.svg`} alt="" decoding="sync" draggable={false} />
-        <img className="susan-bulbs" src={`${ART}/table/bulbs.svg`} alt="" decoding="sync" draggable={false} />
+      <div className="susan-eye">
+        <div className="susan-top" ref={ref}>
+          <img src={`${ART}/table/inlay.svg`} alt="" decoding="sync" draggable={false} />
+          <img className="susan-bulbs" src={`${ART}/table/bulbs.svg`} alt="" decoding="sync" draggable={false} />
+        </div>
       </div>
       <div className="susan-spot" />
     </>

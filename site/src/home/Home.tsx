@@ -66,13 +66,20 @@ export function Home({
     else if (tab === "wish") setLight(LIGHTS.wish);
   }, [tab]);
 
-  // fetch the other places once the page is idle, so opening them is instant
+  // fetch the other places once the page is idle, one at a time, so opening them is instant and
+  // turning the table meanwhile isn't held up
   useEffect(() => {
-    const fetchTabs = () => void Promise.all([loadTools(), loadWishlist(), import("./GameModes"), import("../games/rules/RuleStrip"), import("../account/MePage")]).catch(() => {});
+    let live = true;
     // (Safari has no requestIdleCallback)
-    const idle = (window as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (idle) idle(fetchTabs, { timeout: 4000 });
-    else window.setTimeout(fetchTabs, 2500);
+    const idle = (cb: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : (window as Window).setTimeout(cb, 700));
+    const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
+      idle(() => live && load && void load().then(() => next(rest), () => {}));
+    // what a tap on the table needs first
+    const id = window.setTimeout(() => next([() => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
+    return () => {
+      live = false;
+      window.clearTimeout(id);
+    };
   }, []);
 
   return (

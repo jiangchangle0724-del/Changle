@@ -8,7 +8,8 @@ import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { labels } from "../ui/labels";
 
-const GameModes = lazy(() => import("./GameModes"));
+const loadModes = () => import("./GameModes");
+const GameModes = lazy(loadModes);
 
 /** How many seats a quick start fills: as many as there are people (4 when nobody has said), within the game's range. */
 export const quickSeats = (g: GameMeta, n = 4) => Math.min(g.maxPlayers, Math.max(g.solo?.min ?? g.minPlayers, n));
@@ -36,9 +37,19 @@ export function GameSheet({ game: g, onClose, ...modes }: ModeProps & { game: Ga
   const last = useRef(g);
   if (g) last.current = g;
   const shown = g ?? last.current;
+  // opened by its address (a shared link): the card waits below the screen for what is on it, a moment
+  // at most, and rises whole. A tap on the home page never waits.
+  const [ready, setReady] = useState(!g);
+  useEffect(() => {
+    if (ready) return;
+    const rise = () => setReady(true);
+    void Promise.all([loadModes(), import("../games/rules/RuleStrip")]).then(rise, rise);
+    const id = window.setTimeout(rise, 1500);
+    return () => window.clearTimeout(id);
+  }, [ready]);
   return (
     // the card's own address (/g/<slug>) is its history entry, so the sheet adds none
-    <Sheet open={!!g} onClose={onClose} gel={g?.gel} history={false} art={shown && <Landing key={shown.id} id={shown.id} />} title={
+    <Sheet open={!!g && ready} onClose={onClose} gel={g?.gel} history={false} art={shown && <Landing key={shown.id} id={shown.id} />} title={
         shown && (
           <span className="game-card-names">
             <span>{shown.name[lang]}</span>

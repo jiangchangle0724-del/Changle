@@ -77,11 +77,12 @@
   padding-bottom: calc(var(--safe-bottom) + 62px + var(--space-12));
 }
 
-@media (min-width: 900px) {
+/* at the top on a computer, and on a phone on its side, which has no height to spare */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
   .dock {
     top: calc(var(--safe-top) + var(--space-2));
     bottom: auto;
-    width: 460px;
+    width: min(460px, 100vw - 268px);
     height: 56px;
     align-items: center;
   }
