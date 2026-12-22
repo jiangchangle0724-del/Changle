@@ -257,14 +257,30 @@ export class JarStage {
         });
         if (!old) pile.settle(this.rnd);
         pile.bury();
+        if (this.still) this.lie();
         this.lamp = this.light();
         return this.go();
       }
     }
+    if (this.still) {
+      // (they're simply there)
+      fresh.forEach((who, k) => {
+        const size = this.sizeOf(who, base);
+        pile.add(who, size, Pile.above(k, size, this.rnd), anyTurn(this.rnd));
+      });
+      this.lie();
+      return this.go();
+    }
     // (the big ones first, the small ones over them; however many there are, it's soon over)
     const gap = Math.min(0.075, 1.7 / fresh.length);
-    fresh.forEach((who, k) => this.queue.push({ who, at: this.clock + (this.still ? 0 : 0.15 + k * gap) }));
+    fresh.forEach((who, k) => this.queue.push({ who, at: this.clock + 0.15 + k * gap }));
     this.go();
+  }
+
+  /** nothing should move: what changed has come to rest before it's seen */
+  private lie() {
+    if (!this.pile.asleep) this.pile.settle(this.rnd, 4, 1);
+    this.pile.asleep = true;
   }
 
   private keep() {
@@ -322,7 +338,7 @@ export class JarStage {
     this.home();
     pile.remove(pile.at(who));
     // the others jump as it goes
-    if (this.still) pile.settle(this.rnd, 4, 1);
+    if (this.still) this.lie();
     else pile.knock(0.9);
     this.launch(who, size, at, turn);
     return who;
@@ -370,7 +386,7 @@ export class JarStage {
     const p = offPicture(c.x, c.y, HOVER.depth);
     if (this.still) {
       this.pile.add(star.id, small, [0, 0, 1.1], anyTurn(this.rnd));
-      this.pile.settle(this.rnd, 4, 1);
+      this.lie();
       this.says.in(star.id);
       return this.go();
     }
@@ -396,7 +412,7 @@ export class JarStage {
   private land(f: Flyer) {
     const i = this.pile.add(f.id, f.small, this.still ? [0, 0, 1.05] : [f.p[0] * 0.5, f.p[1] * 0.5, f.p[2]], f.now, [0, 0, -2.6]);
     if (i >= 0 && !this.still) this.pile.spin.set([5 - 10 * Math.random(), 4 - 8 * Math.random(), 6 - 12 * Math.random()], i * 3);
-    if (this.still) this.pile.settle(this.rnd, 4, 1);
+    if (this.still) this.lie();
     this.says.in(f.id);
   }
 
@@ -501,6 +517,8 @@ export class JarStage {
   }
 
   private touchAt(clientX: number, clientY: number) {
+    // (when nothing should move, only the one under the finger lights up)
+    if (this.still) return this.go();
     const at = this.point(clientX, clientY);
     // through the front of the glass, a little way in
     const y = -0.34;
@@ -511,7 +529,7 @@ export class JarStage {
     finger.y = p[1];
     finger.z = p[2];
     finger.r = 0.17;
-    finger.on = !this.still;
+    finger.on = true;
     this.pile.wake();
     this.go();
   }
@@ -535,7 +553,7 @@ export class JarStage {
     const s = this.stroke;
     this.stroke = null;
     if (thrown && s && Math.abs(s.speed) > 1.6 && t - s.t < 90) this.knock(Math.min(3.4, Math.abs(s.speed) * 0.55), Math.sign(s.speed));
-    this.pile.wake();
+    if (!this.still) this.pile.wake();
     this.go();
   }
 
@@ -721,11 +739,13 @@ export class JarStage {
       this.owed -= steps / 60;
     }
     while (steps-- > 0) this.pile.step();
+    // (when nothing should move, a star is out where place() put it, or it's in)
     const bits = Math.max(1, Math.ceil(real * 120));
-    this.flyers = this.flyers.filter((f) => {
-      for (let k = 0; k < bits; k++) if (!this.fly(f, real / bits)) return false;
-      return true;
-    });
+    if (!this.still)
+      this.flyers = this.flyers.filter((f) => {
+        for (let k = 0; k < bits; k++) if (!this.fly(f, real / bits)) return false;
+        return true;
+      });
     this.unhang();
     if (this.hot !== null && !this.warm.has(this.hot)) this.warm.set(this.hot, 0);
     let warming = false;

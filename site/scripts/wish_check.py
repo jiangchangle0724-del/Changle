@@ -181,6 +181,16 @@ def main():
         v.locator(".slip-close").tap()
         v.wait_for_timeout(900)
         check(v.locator(".slip").count() == 0 and where(v) == "/wish", "放回去 puts it back")
+        # (a wish's sheet opened while a star is on its way out, and closed again; the first time only fetches it)
+        for shaken in ("", "document.querySelector('.wish-go .pick-side').click();"):
+            v.evaluate(shaken + "document.querySelector('.wish-row-open').click()")
+            v.wait_for_selector(".wish-sheet")
+            v.wait_for_timeout(2400)
+            v.keyboard.press("Escape")
+            v.wait_for_timeout(700)
+        check(v.locator(".slip-flat").count() == 1 and where(v).startswith("/wish/"), "a star that came out behind an open sheet still has its own address")
+        v.keyboard.press("Escape")
+        v.wait_for_timeout(900)
 
         # ---- writing one ----
         v.locator(".pick-start").tap()

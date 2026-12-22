@@ -61,9 +61,13 @@ export const Jar = forwardRef<
   const says = useRef({ onOut, onOff, onIn, onShaken });
   says.current = { onOut, onOff, onIn, onShaken };
 
+  const over = useRef(0);
   const feel = (m: Mood, ms: number) => {
     setMood(m);
     moodEnds.current = performance.now() + ms;
+    // (when nothing moves by itself, his own clock, below, doesn't run either)
+    window.clearTimeout(over.current);
+    if (reduced() && m !== "wow") over.current = window.setTimeout(() => setMood("idle"), ms);
   };
 
   useLayoutEffect(() => {
@@ -74,7 +78,10 @@ export const Jar = forwardRef<
         feel("wow", 1500);
         says.current.onOut(id);
       },
-      off: (id) => says.current.onOff(id),
+      off: (id) => {
+        if (reduced()) setMood("idle");
+        says.current.onOff(id);
+      },
       in: (id) => says.current.onIn(id),
       touch: (paper, hard) => {
         starNote(paper, hard);

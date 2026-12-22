@@ -200,25 +200,22 @@ function Wishes({ first }: { first?: number }) {
     jar.current?.home();
     sfx.tap();
   };
+  /** the address of what is out, known at once (React draws a moment later) */
+  const own = useRef("/wish");
   const onOut = (id: number) => {
     setOut(id);
     wishSfx.paper();
-    readdress(`/wish/${id}`);
+    readdress((own.current = `/wish/${id}`));
   };
   const onOff = () => {
     setOut(null);
-    readdress("/wish");
+    readdress((own.current = "/wish"));
   };
 
   // arrived by a link to one wish: once the stars have come down, it comes out
   const arrived = useRef(!first);
   useEffect(() => {
-    if (!first || !wishes) return;
-    if (arrived.current) {
-      // (a sheet closed over an address the page has moved on from since)
-      if (first !== out) readdress(out === null ? "/wish" : `/wish/${out}`);
-      return;
-    }
+    if (!first || !wishes || arrived.current) return;
     arrived.current = true;
     const w = wishes.find((x) => x.id === first && !x.hidden);
     if (!w) {
@@ -231,6 +228,16 @@ function Wishes({ first }: { first?: number }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, wishes]);
+
+  // a star came out, or went home, behind an open sheet: closing the sheet, a step back in the history,
+  // brings the address from before with it
+  useEffect(() => {
+    const put = () => {
+      if (/^\/wish(\/|$)/.test(window.location.pathname) && window.location.pathname !== own.current) readdress(own.current);
+    };
+    window.addEventListener("popstate", put);
+    return () => window.removeEventListener("popstate", put);
+  }, []);
 
   /* ---------------- wanting one, writing one ---------------- */
 
