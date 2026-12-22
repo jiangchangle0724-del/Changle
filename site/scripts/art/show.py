@@ -152,6 +152,25 @@ def golden_mic():
     group(c.objs, (0, 0, 0), (0, 0, -14), 0.92)
 
 
+def crown(n=5, A=200):
+    """for the best answer of the last round: it sits on whoever wrote it"""
+    g = gold(); vs, fs = [], []; tip = lambda w: 0.36 + 0.52 * abs(2 * ((w * n / (2 * math.pi)) % 1) - 1) ** 1.1; wide = lambda z: 0.60 + 0.20 * z
+    for i in range(A):
+        w = 2 * math.pi * i / A
+        for z in (0, tip(w)): vs.append((wide(z) * math.cos(w), wide(z) * math.sin(w), z))
+    for i in range(A): j = (i + 1) % A; fs.append((2 * i, 2 * j, 2 * j + 1, 2 * i + 1))
+    me = bpy.data.meshes.new("crown"); me.from_pydata(vs, [], fs); me.update()
+    o = bpy.data.objects.new("crown", me); bpy.context.collection.objects.link(o); give(o, g)
+    m = o.modifiers.new("s", "SOLIDIFY"); m.thickness = 0.075; m.offset = 0
+    m = o.modifiers.new("b", "BEVEL"); m.width = 0.03; m.segments = 5; m.limit_method = "ANGLE"
+    smooth(o, 40)
+    for z, r in ((0.03, 0.062), (0.24, 0.036)): torus(wide(z) + 0.02, r, (0, 0, z), m=g)
+    for k in range(n):
+        w = 2 * math.pi * k / n; z = tip(w) + 0.05; ball(0.085, (wide(z) * math.cos(w), wide(z) * math.sin(w), z), m=mat("pearl", "#fff7ff", rough=0.12, coat=1))
+        v = w + math.pi / n
+        for q, c in ((w, "pink"), (v, "cyan")): ball(0.062, (0.665 * math.cos(q), 0.665 * math.sin(q), 0.135), m=mat("gem" + c, c, rough=0.08, coat=1, emit=0.15))
+
+
 def outline(face, ch, size, number=0):
     """a letter's outline as a path, `size` to the em, its middle on x = 0 and its feet near y = 0; and how wide it is"""
     key = (face, number)
@@ -249,6 +268,7 @@ POSES = ("idle", "talk", "wow", "win", "lose")
 FRAME = dict(pitch=6, ortho=2.5, target=(0, 0, 1.19))
 SHOW = {f"{n}-{p}": ((lambda s=s, p=p: comedian(s, p)), FRAME, 640, 420) for n, s in (("a", -1), ("b", 1)) for p in POSES}
 SHOW["mic"] = (golden_mic, dict(pitch=10, ortho=2.5, target=(0, 0, 1.05)), 760, 560)
+SHOW["crown"] = (crown, dict(pitch=16, ortho=2.0, target=(0, 0, 0.44), yaw=10), 480, 240)
 SHOW["hook"] = (hook, dict(pitch=4, ortho=5.5, target=(2.1, 0, -0.36)), 1200, 1000)
 def big(make, ortho, px=1200, small=1000): return (make, dict(pitch=-4, ortho=ortho, target=(0, 0, 0.86)), px, small)
 SHOW["word-zh"] = big(lambda: words("神回复！", CJK, 1.0, 0.07, number=2), 4.3)

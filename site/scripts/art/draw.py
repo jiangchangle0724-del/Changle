@@ -80,7 +80,7 @@ for name in names:
         png = f"{OUT}/show-curtain.png"; curtain(png, px(640), px(1280), samples); webp(png, "show/curtain", 512, 72)
     elif name.startswith("show:"):
         name = name[5:]; make, frame, big, small = SHOW[name]
-        png = f"{OUT}/show-{name}.png"; reset(); studio(); bounce(color="#8f86c8") if name[:2] in ("a-", "b-", "mi") else light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 160, "#ffffff", 5.0)
+        png = f"{OUT}/show-{name}.png"; reset(); studio(); bounce(color="#8f86c8") if name[:2] in ("a-", "b-", "mi", "cr") else light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 160, "#ffffff", 5.0)
         make(); camera(**frame); render(png, px(big), samples)
         im = Image.open(png).convert("RGBA"); box = im.getbbox() if name[:2] not in ("a-", "b-") else None  # (every pose keeps the same frame)
         if box: im.crop(box).save(png)

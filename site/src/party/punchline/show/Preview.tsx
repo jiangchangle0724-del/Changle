@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Avatar } from "../../../account/Avatar";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Avatar, AV_COLORS } from "../../../account/Avatar";
 import type { PunchMatch, PunchView } from "../../../shared/protocol";
 import { headToHeadPoints } from "../../../shared/punchline";
 import { useStore } from "../../../store";
@@ -106,7 +106,19 @@ function view(scene: string, phaseAt: number): PunchView {
     case "scores":
       return { ...base, phase: "scores", endsAt: 0 };
     case "end":
-      return { ...base, round: 3, phase: "end", endsAt: 0, winners: ["p2"], last: ["p4"] };
+      return {
+        ...base,
+        round: 3,
+        phase: "end",
+        endsAt: 0,
+        winners: ["p2"],
+        last: ["p4"],
+        best: [
+          { round: 1, final: false, prompt: { zh: "外星人来到地球后发的第一条朋友圈", en: "The first post aliens make after landing on Earth" }, text: "这里的人类会自己给自己拍照，还加滤镜", by: "p2", votes: 6, of: 6, sweep: true },
+          { round: 2, final: false, prompt: { zh: "「在路上了」其实在哪", en: "Where \"on my way\" really is" }, text: "床上，但是坐起来了", by: "p1", votes: 5, of: 6, sweep: false },
+        ],
+        titles: { p2: "king", p1: "sweep", p0: "short", p3: "novel", p4: "crickets", p5: "stock" },
+      };
     default:
       return base;
   }
@@ -118,7 +130,10 @@ export function ShowPreview() {
   const scene = params.get("scene") ?? "present";
   const mode = (params.get("mode") as "tv" | "phone") ?? "tv";
   const t = Number(params.get("t") ?? 6);
+  // `t`: seconds into the scene; `hold`: the clock stands still there (a picture of that moment)
   const [phaseAt] = useState(() => Date.now() - t * 1000);
+  const hold = params.has("hold");
+  const now = useCallback(() => (hold ? phaseAt + t * 1000 : Date.now()), [hold, phaseAt, t]);
   const v = useMemo(() => view(scene, phaseAt), [scene, phaseAt]);
   const [k, setK] = useState(1);
   useEffect(() => {
@@ -131,10 +146,10 @@ export function ShowPreview() {
   const who = (pid: string) => {
     const i = IDS.indexOf(pid);
     const name = NAMES[i] ?? "?";
-    return { name, face: (size: number) => <Avatar name={name} ac={i * 3} size={size} /> };
+    return { name, face: (size: number) => <Avatar name={name} ac={i * 3} size={size} />, color: AV_COLORS[(i * 3) % AV_COLORS.length] };
   };
-  const stage = <Stage v={v} who={who} now={() => Date.now()} mode={mode} sound={false} lang={lang} me="p0" onVote={() => {}} />;
-  if (mode === "phone") return <div style={{ padding: 16, maxWidth: 420, margin: "0 auto" }}>{stage}</div>;
+  const stage = <Stage v={v} who={who} now={now} mode={mode} sound={false} lang={lang} me="p0" onVote={() => {}} />;
+  if (mode === "phone") return <div className="screen">{stage}</div>;
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "#07040a", overflow: "hidden" }}>
       <div style={{ width: 1600, height: 900, transform: `scale(${k})`, flex: "none" }}>{stage}</div>

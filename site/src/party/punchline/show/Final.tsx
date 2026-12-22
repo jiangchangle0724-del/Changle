@@ -1,0 +1,456 @@
+import { Check, Minus } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { confetti } from "../../../lib/confetti";
+import { gsap } from "../../../lib/anim";
+import { art } from "../../../lib/art";
+import { haptic, sfx } from "../../../lib/sfx";
+import type { PunchMatch } from "../../../shared/protocol";
+import { FINAL_BEATS, finalSortAt, presentBeats, readMs } from "../../../shared/punchline";
+import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
+import { Call, PopIn } from "./Duel";
+import { type Box } from "./fit";
+import { lower, raise } from "./hands";
+import { Bubble, Glove, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
+import { say } from "./voice";
+
+/**
+ * The last word: one prompt, everybody's answer, all on the screen at once as stripes of color. Each one
+ * is large while it is read, then they stand level. As the votes come in a stripe grows with every
+ * hand; then they line up by them, and the three best show who wrote them.
+ */
+type FinalProps = StageProps & { m: PunchMatch; tx: Tx; box: Box; canvas: RefObject<HTMLCanvasElement | null> };
+
+/** One stripe: where it is, how tall, and how much of it is kept for the name under the words. */
+type Stripe = { y: number; h: number; by: number; mini: number };
+/** (`end`: kept free at the right, for the votes) */
+type Plan = { w: number; h: number; top: number; bottom: number; lean: number; pad: number; left: number; end: number; votes: number; byH: number; tv: boolean; blocks: { w: number; h: number }[]; level: number[] };
+
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang, onVote, tally, box, canvas }: FinalProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const plan = useRef<Plan | null>(null);
+  const tv = mode === "tv";
+  const n = m.answers.length;
+  const shown = v.phase === "result";
+  const counts = m.answers.map((a) => a.votes ?? 0);
+  const most = Math.max(0, ...counts);
+  /** the stripes from the top once the votes are in: most first, the first one shown first on a tie */
+  const rank = range(n).sort((a, b) => counts[b] - counts[a] || a - b);
+
+  /** Put stripe `i` where its numbers say. */
+  const draw = (i: number) => {
+    const el = root.current?.querySelector<HTMLElement>(`.pn-row[data-slot="${i}"]`);
+    const p = plan.current;
+    const s = stripes.current[i];
+    if (!el || !p) return;
+    el.style.transform = `translate3d(0, ${(s.y - p.lean).toFixed(2)}px, 0)`;
+    el.style.height = `${Math.max(0, s.h + 2 * p.lean).toFixed(2)}px`;
+    const text = el.querySelector<HTMLElement>(".pn-row-text");
+    const by = el.querySelector<HTMLElement>(".pn-row-by");
+    const b = p.blocks[i];
+    const room = Math.max(1, s.h - s.by - p.pad * 0.3);
+    const wide = p.w - p.left - p.pad - p.end;
+    const k = Math.max(0.2, Math.min(tv ? 1.7 : 1.6, wide / b.w, room / b.h));
+    // the words and the name under them, together in the middle of the stripe
+    const mid = p.left + wide / 2;
+    const cy = p.lean + (s.h - s.by) / 2;
+    if (text) {
+      text.style.transform = `translate3d(${mid.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(${k.toFixed(4)})`;
+      text.style.opacity = String(1 - s.mini);
+    }
+    const mini = el.querySelector<HTMLElement>(".pn-mini");
+    if (mini) {
+      mini.style.opacity = String(s.mini);
+      mini.style.transform = `translate3d(0, ${(p.lean + s.h / 2).toFixed(2)}px, 0)`;
+    }
+    if (by) by.style.transform = `translate3d(${mid.toFixed(2)}px, ${(cy + (b.h * k) / 2 + s.by * 0.56).toFixed(2)}px, 0)`;
+    const end = el.querySelector<HTMLElement>(".pn-row-end");
+    if (end) {
+      const kn = Math.min(1, s.h / (tv ? 74 : 40));
+      end.style.transform = `translate3d(${(p.w - p.pad * 0.8).toFixed(2)}px, ${(p.lean + s.h / 2).toFixed(2)}px, 0) scale(${Math.max(0.4, kn).toFixed(3)})`;
+      end.style.opacity = String(1 - s.mini);
+    }
+  };
+  const stripes = useRef<Stripe[]>([]);
+  if (stripes.current.length !== n) stripes.current = range(n).map((i) => stripe(() => draw(i)));
+  const drawAll = () => range(n).forEach(draw);
+
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || !box.ready) return;
+    const { w, h } = box;
+    const bubble = el.querySelector<HTMLElement>(".pn-bubble");
+    const ask = el.querySelector<HTMLElement>(".pn-ask");
+    const wide = w > h * 1.15;
+    const pad = tv ? 70 : 16;
+    const lean = tv ? 16 : 7;
+    // (the big screen's votes are faces, and only come in at the end: till then the words have the whole width)
+    const votes = tv ? 330 : 62;
+    const end = tv && !shown ? 0 : votes;
+    if (ask) {
+      ask.style.fontSize = "";
+      ask.style.width = "auto";
+      ask.style.whiteSpace = "";
+      ask.style.maxWidth = `${tv ? 1080 : w - 64}px`;
+      const main = ask.textContent ?? "";
+      ask.style.fontSize = `${tv ? (main.length > 40 ? 40 : 54) : wide ? 20 : main.length > 34 ? 17 : 21}px`;
+    }
+    const bubbleTop = tv ? 22 : box.top + (wide ? 0 : 2);
+    if (bubble) bubble.style.top = `${bubbleTop}px`;
+    const top = bubbleTop + (bubble?.offsetHeight ?? 0) + (tv ? 30 : 22);
+    const bottom = tv ? h : box.bottom;
+    const area = bottom - top;
+    const texts = range(n).map((i) => el.querySelector<HTMLElement>(`.pn-row[data-slot="${i}"] .pn-row-text > span`)!);
+    // (the shared phone's minus buttons stand at the left edge)
+    const left = tally && !shown ? 42 : pad;
+    const roomW = w - left - pad - (tv ? 0 : votes);
+    const gap = tv ? 22 : 11;
+    const measure = (size: number, lines = 0) => {
+      let sum = 0;
+      for (const t of texts) {
+        t.style.width = "max-content";
+        t.style.maxWidth = `${roomW}px`;
+        t.style.fontSize = `${size}px`;
+        t.style.webkitLineClamp = lines ? String(lines) : "";
+        t.style.display = lines ? "-webkit-box" : "";
+        sum += t.offsetHeight + gap;
+      }
+      return sum;
+    };
+    // the same size of type for everybody: as large as lets them all in
+    const min = tv ? 26 : 14;
+    let lo = min;
+    let hi = tv ? 92 : 44;
+    for (let i = 0; i < 9 && hi - lo > 0.5; i++) {
+      const mid = (lo + hi) / 2;
+      if (measure(mid) <= area) lo = mid;
+      else hi = mid;
+    }
+    const size = Math.floor(lo * 2) / 2;
+    // (eight long ones on a small phone: each is cut to its share; the host has read them out whole)
+    if (measure(size) > area) measure(size, Math.max(1, Math.floor((area / n - gap) / (size * 1.24))));
+    const blocks = texts.map((t) => ({ w: Math.max(1, t.offsetWidth), h: Math.max(1, t.offsetHeight) }));
+    const used = blocks.reduce((a, b) => a + b.h + gap, 0);
+    const level = blocks.map((b) => b.h + gap + Math.max(0, area - used) / n);
+    plan.current = { w, h, top, bottom, lean, pad, left, end, votes, byH: tv ? 74 : 34, tv, blocks, level };
+    el.style.setProperty("--lean", `${lean}px`);
+    el.style.setProperty("--floor", `${h - bottom}px`);
+    el.style.setProperty("--top", `${top}px`);
+  }, [box, tv, n, m.prompt.zh, lang, v.phase, shown, !!tally]);
+
+  /** Heights for these weights, top to bottom in this order. */
+  const stack = (order: number[], heights: number[]): Partial<Stripe>[] => {
+    const p = plan.current!;
+    const sum = order.reduce((a, i) => a + heights[i], 0);
+    const area = p.bottom - p.top;
+    const out: Partial<Stripe>[] = range(n).map(() => ({}));
+    let y = p.top;
+    for (const i of order) {
+      const h = (heights[i] / sum) * area;
+      out[i] = { y, h };
+      y += h;
+    }
+    // (the last one goes on to the bottom of the screen, under the buttons)
+    return out;
+  };
+
+  usePhaseTimeline(
+    (tl, q) => {
+      const p = plan.current;
+      if (!p) return;
+      const s = stripes.current;
+      const to = (at: number, dur: number, goal: Partial<Stripe>[], ease = "power3.inOut") => goal.forEach((g, i) => tl.to(s[i], { ...g, duration: dur, ease }, at));
+      const put = (goal: Partial<Stripe>[]) => goal.forEach((g, i) => Object.assign(s[i], g));
+      const stage = root.current!.closest(".pn-stage");
+      const lit = (on: boolean, at = 0) => stage && tl.set(stage, { attr: { "data-lit": on ? "1" : "0" } }, at);
+      gsap.set(q(".pn-row, .pn-top"), { clearProps: "opacity,visibility,backgroundColor" });
+      range(n).forEach((i) => gsap.set(q(`.pn-row[data-slot="${i}"]`), { zIndex: i + 2 }));
+      gsap.set(q(".pn-bubble, .pn-host, .pn-row-by-in, .pn-token, .pn-row-n, .pn-bit, .pn-crown"), { clearProps: "transform,opacity,visibility" });
+      const all = range(n);
+      const level = stack(all, p.level).map((g) => ({ ...g, by: 0, mini: 0 }));
+
+      if (v.phase === "present") {
+        const beats = presentBeats(
+          m.prompt,
+          m.answers.map((a) => a.text),
+          true,
+        );
+        lit(false);
+        put(all.map(() => ({ y: p.h + 60, h: 0, by: 0, mini: 0 })));
+        const bubble = q(".pn-bubble")[0];
+        const down = p.h * 0.4 - (bubble.offsetTop + bubble.offsetHeight / 2);
+        const large = Math.min(tv ? 1.4 : 1.12, (p.w - (tv ? 120 : 16)) / bubble.offsetWidth);
+        tl.set(q(".pn-row, .pn-top"), { autoAlpha: 0 }, 0);
+        tl.fromTo(bubble, { y: down + p.h * 0.5, scale: 0.6, rotate: -7 }, { y: down, scale: large, rotate: -1.5, duration: 0.6, ease: "back.out(1.5)" }, 0.05);
+        const host = q(".pn-host");
+        tl.fromTo(host, { yPercent: 120, rotate: 12 }, { yPercent: 0, rotate: 0, duration: 0.55, ease: "back.out(1.7)" }, 0.2);
+        cue(tl, sound, 0.34, () => sfx.slam(0.8));
+        cue(tl, voice, 0.5, () => say(lang === "zh" ? m.prompt.zh : m.prompt.en, lang));
+        const first = beats.answersAt[0] / 1000;
+        tl.to(host, { yPercent: 130, duration: 0.35, ease: "back.in(1.6)" }, first - 0.45);
+        tl.to(bubble, { y: 0, scale: 1, rotate: 0, duration: 0.5, ease: "power4.inOut" }, first - 0.42);
+        lit(true, first);
+        tl.set(q(".pn-top"), { autoAlpha: 1 }, first - 0.1);
+        m.answers.forEach((a, i) => {
+          const at = beats.answersAt[i] / 1000;
+          // the newest is the largest, the ones before make room above it
+          const goal = stack(
+            range(i + 1),
+            p.level.map((h, j) => (j === i ? Math.max(h * 2.4, (p.bottom - p.top) * 0.3) : h)),
+          );
+          tl.set(q(`.pn-row[data-slot="${i}"]`), { autoAlpha: 1 }, at - 0.2);
+          range(i + 1).forEach((j) => tl.to(s[j], { ...goal[j], duration: 0.45, ease: j === i ? "back.out(1.2)" : "power3.out" }, at - 0.2));
+          const bits = q(`.pn-row[data-slot="${i}"] .pn-bit`);
+          tl.fromTo(bits, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)", stagger: { amount: Math.min(1.3, (readMs(a.text) / 1000) * 0.7) } }, at);
+          cue(tl, sound, at - 0.05, () => sfx.slam(0.55));
+          cue(tl, voice, at, () => say(a.text, lang));
+        });
+        to(beats.end / 1000 - 0.55, 0.5, level);
+      } else if (v.phase === "vote") {
+        lit(true);
+        put(level);
+        tl.fromTo(q(".pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.05);
+        cue(tl, sound, 0.05, () => sfx.woodblock(1.3, 0.9));
+      } else if (shown) {
+        lit(true);
+        put(level);
+        reveal(tl, q, to);
+      }
+      drawAll();
+    },
+    root,
+    v.phaseAt,
+    now,
+    [v.phase, v.phaseAt, box],
+  );
+
+  function reveal(tl: Timeline, q: (sel: string) => HTMLElement[], to: (at: number, dur: number, goal: Partial<Stripe>[], ease?: string) => void) {
+    const p = plan.current!;
+    const start = FINAL_BEATS.votes / 1000;
+    const step = FINAL_BEATS.gap / 1000;
+    if (tv) tl.fromTo(p, { end: 0 }, { end: p.votes, duration: 0.6, ease: "power3.inOut", onUpdate: drawAll }, 0.1);
+    cue(tl, sound, 0, () => sfx.drumroll(start));
+    // each hand makes its stripe grow
+    q(".pn-row-n").forEach((el) => tl.fromTo(el, { textContent: 0 }, { textContent: 0, duration: 0.001 }, 0));
+    for (let k = 1; k <= most; k++) {
+      const at = start + (k - 1) * step;
+      to(at, step, stack(range(n), p.level.map((h, i) => h * (1 + (1.5 * Math.min(k, counts[i])) / Math.max(1, most)))), "back.out(1.6)");
+      counts.forEach((c, i) => {
+        if (c < k) return;
+        const num = q(`.pn-row[data-slot="${i}"] .pn-row-n`)[0];
+        tl.set(num, { textContent: k }, at + 0.05);
+        tl.fromTo(num, { scale: 1.5 }, { scale: 1, duration: 0.22, ease: "back.out(3)", immediateRender: false }, at + 0.05);
+        tl.fromTo(q(`.pn-row[data-slot="${i}"] .pn-token[data-i="${k - 1}"]`), { scale: 0, y: 30 }, { scale: 1, y: 0, duration: 0.28, ease: "back.out(2.2)" }, at);
+      });
+      cue(tl, sound, at + 0.05, () => sfx.vote((k - 1) % 6));
+    }
+    // then they line up: the best on top with half the screen, two after it, the rest a line each
+    const sortAt = finalSortAt(most) / 1000;
+    const small: number = tv ? 46 : 27;
+    const area = p.bottom - p.top;
+    const rest = Math.max(0, n - 3);
+    const large = area - rest * small;
+    const heights: number[] = range(n).map(() => small);
+    rank.forEach((i, pos) => {
+      if (pos === 0) heights[i] = large * (n > 1 ? 0.48 : 1);
+      else if (pos < 3) heights[i] = (large * 0.52) / Math.min(2, n - 1);
+    });
+    const lined = stack(rank, heights).map((g, i) => ({ ...g, mini: rank.indexOf(i) >= 3 ? 1 : 0 }));
+    const first = q(`.pn-row[data-slot="${rank[0]}"]`)[0];
+    rank.forEach((i, pos) => tl.set(q(`.pn-row[data-slot="${i}"]`), { zIndex: pos + 2 }, sortAt + 0.3));
+    to(sortAt, 0.75, lined, "power4.inOut");
+    if (first) tl.to(q(".pn-top"), { backgroundColor: getComputedStyle(first.querySelector(".pn-row-fill")!).backgroundColor, duration: 0.5 }, sortAt + 0.2);
+    cue(tl, sound, sortAt, () => sfx.whoosh(0.5));
+    // who wrote them: third, second, and the best one last
+    const names = sortAt + 0.9;
+    const best = rank.slice(0, Math.min(3, n)).reverse();
+    best.forEach((i, k) => {
+      const at = names + k * 0.65;
+      tl.to(stripes.current[i], { by: p.byH * (i === rank[0] ? 1.5 : 1), duration: 0.35, ease: "power3.out" }, at);
+      tl.fromTo(q(`.pn-row[data-slot="${i}"] .pn-row-by-in`), { autoAlpha: 0, scale: 0.4 }, { autoAlpha: 1, scale: 1, duration: 0.4, ease: "back.out(2)" }, at + 0.08);
+      const pts = q(`.pn-row[data-slot="${i}"] .pn-row-pts i`)[0];
+      if (pts) countUp(tl, pts, 0, Number(pts.dataset.n ?? 0), at + 0.1, 0.6);
+      cue(tl, sound, at, () => (k === best.length - 1 ? sfx.crown() : sfx.flip()));
+    });
+    tl.fromTo(q(".pn-mini-by"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, names);
+    if (most > 0) {
+      const at = names + (best.length - 1) * 0.65;
+      tl.fromTo(q(".pn-crown"), { scale: 0, rotate: -40 }, { scale: 1, rotate: -12, duration: 0.5, ease: "back.out(2.4)" }, at + 0.15);
+      tl.call(() => confetti(canvas.current, { x: 0.5, y: tv ? 0.55 : 0.5, count: tv ? 260 : 150, spread: 110, power: tv ? 28 : 18 }), [], at + 0.1);
+      cue(tl, sound, at + 0.1, () => sfx.cheer(2.8));
+      const top = m.answers[rank[0]];
+      cue(tl, voice, at + 0.3, () => top.by && say(who(top.by).name, lang));
+    }
+  }
+
+  const voting = v.phase === "vote" && m.canVote && !!onVote;
+  const counting = v.phase === "vote" && !!tally;
+  const press = (slot: number) => {
+    if (!tally) {
+      onVote?.(slot);
+      return;
+    }
+    const next = raise(tally, slot);
+    if (next[slot] === tally.counts[slot]) {
+      haptic(4);
+      return;
+    }
+    tally.set(next);
+    sfx.vote(Math.min(5, next[slot]));
+    haptic(10);
+  };
+
+  // (the stripes sit still between phases, but their type is set again whenever the room changes)
+  useEffect(() => {
+    if (v.phase === "vote") drawAll();
+  });
+
+  const full = m.myVotes.length >= m.maxVotes;
+  return (
+    <div className="pn-final" ref={root} data-phase={v.phase}>
+      <div className="pn-top" style={{ ["--side" as string]: ROWS[0] } as React.CSSProperties} aria-hidden="true" />
+      {m.answers.map((a, slot) => {
+        const picked = m.myVotes.includes(slot);
+        const mine = m.mine === slot;
+        const pos = rank.indexOf(slot);
+        const can = (voting && !mine && !!a.text) || counting;
+        const cls = `pn-row ${picked ? "is-picked" : ""} ${full && !picked && voting ? "is-passed" : ""} ${mine && v.phase === "vote" ? "is-mine" : ""}`;
+        const style = { ["--side" as string]: ROWS[slot % ROWS.length] } as React.CSSProperties;
+        const inside = (
+          <>
+            <span className="pn-row-fill" aria-hidden="true" />
+            <span className="pn-row-text" aria-hidden={can ? true : undefined}>
+              <span className={a.text ? "" : "is-blank"} lang={/[\u4e00-\u9fff]/.test(a.text) ? "zh-CN" : "en"}>
+                {a.text ? <Letters text={a.text} /> : tx("（交了白卷）", "(left it blank)")}
+              </span>
+            </span>
+            {shown && (
+              <span className="pn-mini" aria-hidden="true">
+                <span className="pn-mini-text">{a.text || tx("（交了白卷）", "(left it blank)")}</span>
+                <span className="pn-mini-by">
+                  {a.by === me ? tx("你", "You") : a.by ? who(a.by).name : ""}
+                  <b className="tabular">+{a.points ?? 0}</b>
+                  <b className="pn-mini-n tabular">{a.votes ?? 0}</b>
+                </span>
+              </span>
+            )}
+            {shown && a.by && pos < 3 && (
+              <span className={`pn-row-by ${pos === 0 ? "is-best" : ""}`}>
+                <span className="pn-row-by-in">
+                  <span className="pn-row-face">
+                    {who(a.by).face((tv ? 62 : 30) * (pos === 0 ? 1.45 : 1))}
+                    {pos === 0 && most > 0 && <img className="pn-crown" src={pic("crown")} alt="" width={240} height={200} draggable={false} />}
+                  </span>
+                  <b>{a.by === me ? tx("你", "You") : who(a.by).name}</b>
+                  <span className="pn-row-pts tabular">
+                    +<i data-n={a.points ?? 0}>{a.points ?? 0}</i>
+                  </span>
+                </span>
+              </span>
+            )}
+            <span className="pn-row-end">
+              {shown ? (
+                <>
+                  {tv && !tally && (
+                    <span className="pn-tokens">
+                      {(a.voters ?? []).slice(0, 7).map((pid, i) => (
+                        <span key={pid} className="pn-token" data-i={i}>
+                          {who(pid).face(50)}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  <b className="pn-row-n tabular">{a.votes ?? 0}</b>
+                </>
+              ) : tally ? (
+                tally.counts[slot] > 0 && <b className="pn-row-n tabular">{tally.counts[slot]}</b>
+              ) : mine && v.phase === "vote" ? (
+                <span className="pn-tag">{tx("你的", "Yours")}</span>
+              ) : (
+                picked && (
+                  <PopIn>
+                    <Glove size={tv ? 80 : 46} />
+                  </PopIn>
+                )
+              )}
+            </span>
+          </>
+        );
+        return can ? (
+          <button
+            key={slot}
+            type="button"
+            className={cls}
+            data-slot={slot}
+            style={style}
+            aria-pressed={tally ? undefined : picked}
+            aria-label={tally ? tx(`${a.text}：${tally.counts[slot]} 只手，点一下多一只`, `${a.text}: ${tally.counts[slot]} hands. Tap for one more`) : a.text}
+            onClick={() => press(slot)}
+          >
+            {inside}
+          </button>
+        ) : (
+          <div key={slot} className={cls} data-slot={slot} style={style}>
+            {inside}
+          </div>
+        );
+      })}
+      {counting && (
+        <div className="pn-fewer">
+          {m.answers.map((a, slot) => tally!.counts[slot] > 0 && <Fewer key={slot} slot={slot} root={root} label={tx(`${a.text}：少一只手`, `${a.text}: one hand fewer`)} onClick={() => tally!.set(lower(tally!, slot))} />)}
+        </div>
+      )}
+      {v.phase === "present" && <img className="pn-host" src={art("mascot", "point")} alt="" draggable={false} />}
+      <Bubble t={m.prompt} lang={lang}>
+        {counting && !tally!.counts.some(Boolean) && <span className="pn-call is-how">{tx("每人举手选三个，点哪条加一只手", "Three hands each. Tap a line to add one")}</span>}
+        {v.phase === "vote" && !tally && (
+          <>
+            <Call v={v} m={m} tx={tx} now={now} wide={false} />
+            {voting && (
+              <span className={`pn-call is-left ${full ? "is-done" : ""}`}>
+                {full && <Check size={15} strokeWidth={3.4} aria-hidden="true" />}
+                {tx(`选 ${m.maxVotes} 个：${m.myVotes.length}/${m.maxVotes}`, `Pick ${m.maxVotes}: ${m.myVotes.length}/${m.maxVotes}`)}
+              </span>
+            )}
+          </>
+        )}
+      </Bubble>
+    </div>
+  );
+}
+
+/** One hand back off a stripe: a small button of its own at its left edge (a miscount). */
+function Fewer({ slot, root, label, onClick }: { slot: number; root: RefObject<HTMLDivElement | null>; label: string; onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const row = root.current?.querySelector<HTMLElement>(`.pn-row[data-slot="${slot}"]`);
+    const me = ref.current;
+    if (!row || !me) return;
+    const y = new DOMMatrix(getComputedStyle(row).transform).m42 + row.offsetHeight / 2;
+    me.style.transform = `translate3d(0, ${y - me.offsetHeight / 2}px, 0)`;
+  });
+  return (
+    <button ref={ref} type="button" className="pn-fewer-btn" aria-label={label} onClick={onClick}>
+      <span>
+        <Minus size={16} strokeWidth={3.2} aria-hidden="true" />
+      </span>
+    </button>
+  );
+}
+
+/** A stripe's numbers: a timeline setting one of them moves it (also while seeking). */
+function stripe(draw: () => void): Stripe {
+  const at = { y: 0, h: 0, by: 0, mini: 0 };
+  const it = {} as Stripe;
+  for (const key of ["y", "h", "by", "mini"] as const)
+    Object.defineProperty(it, key, {
+      enumerable: true,
+      get: () => at[key],
+      set: (v: number) => {
+        at[key] = v;
+        draw();
+      },
+    });
+  return it;
+}

@@ -78,6 +78,9 @@ export function presentBeats(prompt: T, answers: string[], final: boolean) {
  */
 export const RESULT_BEATS = { roll: 0, votes: 1100, voteGap: 300, votesMax: 2100, decide: 3500, names: 4300, points: 5000, stamp: 7200 };
 
+/** On one phone the whole table has just counted the hands: straight to who wrote them. */
+export const HANDS_BEATS = { decide: 900, names: 1700, points: 2400, stamp: 4700 };
+
 /** When vote number `i` of `n` lands. */
 export const voteAt = (i: number, n: number) => RESULT_BEATS.votes + i * Math.min(RESULT_BEATS.voteGap, RESULT_BEATS.votesMax / Math.max(1, n));
 

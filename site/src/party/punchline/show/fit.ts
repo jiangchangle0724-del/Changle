@@ -1,0 +1,104 @@
+import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+
+/*
+ * Giant type. An answer is a word or eighty characters, on a phone or across a TV: it is set at the
+ * largest size its box takes, on one line when that costs little, and every screen works it out for
+ * itself (each device has its own Chinese face).
+ */
+
+/**
+ * Set `el`'s text at the largest size that fits `w` by `h` (between `min` and `max`), and give back the
+ * block it makes. It stays on one line while that keeps at least `keep` of the size two would have.
+ */
+export function fit(el: HTMLElement, w: number, h: number, min: number, max: number, keep = 0.62) {
+  const s = el.style;
+  s.overflowWrap = "normal";
+  // one line, as large as the width allows
+  s.width = "max-content";
+  s.whiteSpace = "nowrap";
+  s.fontSize = "100px";
+  const lineH = el.offsetHeight / 100;
+  const one = Math.min(max, (w / Math.max(1, el.offsetWidth)) * 100, h / lineH);
+  // or as many as it takes
+  s.width = `${w}px`;
+  s.whiteSpace = "";
+  let lo = min;
+  let hi = Math.max(min, max);
+  for (let i = 0; i < 9 && hi - lo > 0.5; i++) {
+    const mid = (lo + hi) / 2;
+    s.fontSize = `${mid}px`;
+    // (its own height, not what is in it: the words may be on the move)
+    if (el.offsetHeight <= h + 1 && el.scrollWidth <= w + 1) lo = mid;
+    else hi = mid;
+  }
+  const oneLine = one >= lo * keep && one >= min;
+  const size = Math.floor((oneLine ? one : lo) * 2) / 2;
+  s.fontSize = `${size}px`;
+  // (a word longer than the whole width is cut rather than lost)
+  s.overflowWrap = "anywhere";
+  if (oneLine) {
+    s.whiteSpace = "nowrap";
+    s.width = "max-content";
+  }
+  // the ink's own width: what is left of the box is room to grow into
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const k = el.getBoundingClientRect().width / Math.max(1, el.offsetWidth) || 1;
+  const ink = Math.min(el.offsetWidth, range.getBoundingClientRect().width / k || el.offsetWidth);
+  return { size, w: Math.max(1, ink), h: Math.max(1, el.offsetHeight) };
+}
+
+/** The stage in its own px, and how much of it the bars above and below leave free. */
+export type Box = { w: number; h: number; top: number; bottom: number; ready: boolean };
+
+/** What lies over the stage on a phone: the top bar and the strips under it, and the buttons at the bottom. */
+const ABOVE = ".ui-game-header, .topbar, .watch-strip, .sound-nudge";
+const BELOW = ".game-foot, .react-dock, .pn-foot";
+
+/**
+ * Measure the stage. On a phone it fills the whole screen behind the game's bars, so what has to be
+ * read stays between them, whatever they are just now (a strip more, a button less).
+ */
+export function useBox(root: RefObject<HTMLElement | null>, bars: boolean, deps: unknown[]): Box {
+  const [box, setBox] = useState<Box>({ w: 0, h: 0, top: 0, bottom: 0, ready: false });
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const screen = bars ? el.closest(".screen") : null;
+    const measure = () => {
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      let top = 0;
+      let bottom = h;
+      const me = el.getBoundingClientRect();
+      const k = me.height / Math.max(1, h) || 1;
+      screen?.querySelectorAll<HTMLElement>(`${ABOVE}, ${BELOW}`).forEach((bar) => {
+        const r = bar.getBoundingClientRect();
+        if (!r.height) return;
+        if (bar.matches(BELOW)) bottom = Math.min(bottom, (r.top - me.top) / k);
+        else top = Math.max(top, (r.bottom - me.top) / k);
+      });
+      setBox((b) => (b.ready && Math.abs(b.w - w) < 1 && Math.abs(b.h - h) < 1 && Math.abs(b.top - top) < 1 && Math.abs(b.bottom - bottom) < 1 ? b : { w, h, top, bottom, ready: w > 0 }));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    screen?.querySelectorAll(`${ABOVE}, ${BELOW}`).forEach((bar) => seen.observe(bar));
+    window.addEventListener("resize", measure);
+    return () => {
+      seen.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bars, ...deps]);
+  // the Latin face arrives after the first picture: a new box (the same size), so whoever sets type by it does so again
+  useEffect(() => {
+    let on = true;
+    void document.fonts?.ready.then(() => on && setBox((b) => ({ ...b })));
+    return () => {
+      on = false;
+    };
+  }, []);
+  return box;
+}
