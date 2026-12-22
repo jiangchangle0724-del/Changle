@@ -5,7 +5,7 @@ import type { RoomView, TeamView } from "../../room/protocol";
 import { CHARACTERS, CharacterArt, type Mood } from "../art/characters";
 import { BASE } from "../base";
 import { world3dWanted } from "./want3d";
-import { getLang, money, other, t, type Key } from "../i18n";
+import { getLang, money, other, t, tx, type Key } from "../i18n";
 import { getState, serverNow } from "../store";
 import { shakeState, watchShake } from "../controls";
 
@@ -90,9 +90,10 @@ export function teamOf(v: RoomView, seat: number): TeamView | undefined {
   return v.teams.find((x) => x.id === id);
 }
 
+/** What a team is called: its own name; a computer's goes by its traveler's. */
 export function teamLabel(team: TeamView | undefined): string {
   if (!team) return "?";
-  if (team.bot) return t("botTeam", { style: t(`style_${team.bot}` as Key) });
+  if (team.bot) return tx(CHARACTERS[team.color % CHARACTERS.length].name);
   return team.name;
 }
 
@@ -203,9 +204,9 @@ export function Btn(props: {
  * since Safari 26.5 only a real tap does it, so this is for the player's own taps: the dice, buying,
  * dancing). Anywhere else it's an ordinary button, and the keyboard reaches it through the switch.
  */
-export function HapticBtn(props: { onClick: () => void; children: ComponentChildren; kind?: "primary" | "quiet"; wide?: boolean; disabled?: boolean }) {
+export function HapticBtn(props: { onClick: () => void; children: ComponentChildren; kind?: "primary" | "quiet"; wide?: boolean; disabled?: boolean; hero?: boolean }) {
   return (
-    <label class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
+    <label class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.hero ? " hero" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
       <input
         type="checkbox"
         class="haptic"

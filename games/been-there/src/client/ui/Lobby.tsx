@@ -1,14 +1,23 @@
+// Before a game (a phone's, a laptop's): the table itself, a photograph of it, and one card with who's
+// playing and a big Start. Nothing has to be filled in: a phone that opens a room's link is given a team
+// of its own, the one-phone game is ready to start as it opens. What can be changed waits behind a tap:
+// a traveler (its name, who it is, how a computer plays it), the rules, how the game goes.
 import qrcode from "qrcode-generator";
-import { useState } from "preact/hooks";
-import { MAX_TEAMS, MAX_TEAM_SIZE, TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type RoomView } from "../../room/protocol";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { MAX_TEAMS, MAX_TEAM_SIZE, TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type RoomView, type TeamView } from "../../room/protocol";
 import { START_CASH, START_CASH_CHOICES, TARGETS, type CashChoice, type Mode, type StyleId } from "../../engine";
-import { backToTable, joinUrl, onChangle, tableFrom } from "../base";
-import { colon, money, t, type Key } from "../i18n";
+import { BASE, backToTable, joinUrl, onChangle, tableFrom } from "../base";
+import { CHARACTERS } from "../art/characters";
+import { colon, getLang, money, setLang, t, tx, type Key } from "../i18n";
 import { prefs } from "../prefs";
-import { send } from "../store";
-import { CityPoster } from "../art/posters";
+import { send, update } from "../store";
+import { FaceRing } from "./Hud";
+import { HowTo } from "./HowTo";
+import { RobotIcon, ShareIcon } from "./icons";
 import { WatchTv } from "./Settings";
-import { Btn, GameTitle, TEAM_COLORS, TEAM_LETTERS, TeamFace, styleName, teamLabel } from "./common";
+import { Switch } from "./Switch";
+import { warmTable } from "./warm3d";
+import { Btn, GameTitle, Sheet, styleName, teamLabel } from "./common";
 
 export function Qr({ text, size = 180 }: { text: string; size?: number }) {
   const qr = qrcode(0, "M");
@@ -21,199 +30,385 @@ export function Qr({ text, size = 180 }: { text: string; size?: number }) {
 export function RoomCode({ code, table, demo }: { code: string; table: string | null; demo?: boolean }) {
   const [copied, setCopied] = useState(false);
   if (demo) return null;
+  const url = joinUrl(code, table);
+  const share = () => {
+    const done = () => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    };
+    // (the phone's own share sheet, where it has one; else the link is copied)
+    if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) navigator.share({ title: t("title"), text: t("shareText"), url }).catch(() => {});
+    else void navigator.clipboard?.writeText(url).then(done);
+  };
   return (
     <div class="roomcode">
       <span class="muted">{table ? t("tableCode") : t("room")}</span>
       <b class={table ? "tablecode" : "num"}>{table ?? code}</b>
-      <Btn
-        kind="quiet"
-        onClick={() => {
-          void navigator.clipboard?.writeText(joinUrl(code, table)).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          });
-        }}
-      >
-        {copied ? t("copied") : t("shareLink")}
+      <Btn kind="ghost" onClick={share}>
+        <ShareIcon size={20} /> {copied ? t("copied") : t("invite")}
       </Btn>
     </div>
   );
 }
 
-/** The postcards fanned out at the top of a phone's lobby. */
-const LOBBY_POSTERS = ["venice", "rio", "hongkong"];
+const STYLES: StyleId[] = ["balanced", "tycoon", "saver", "jetsetter", "gambler"];
 
 export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
   const me = v.members.find((m) => m.id === v.you.id);
   const [name, setName] = useState(me?.name ?? prefs.name);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [rules, setRules] = useState(false);
+  const [howTo, setHowTo] = useState(false);
   const host = v.you.host;
-  const ready = v.teams.filter((x) => x.bot || x.members.length > 0).length >= 2;
+  const ready = v.teams.filter((x) => x.bot || demo || x.members.length > 0).length >= 2;
   const unassigned = v.members.filter((m) => !m.team && m.role === "player");
   const table = demo ? null : tableFrom(v);
+  const full = v.teams.length >= MAX_TEAMS;
+  const people = v.teams.filter((x) => !x.bot);
+  const computers = v.teams.filter((x) => x.bot);
+  // A phone that has just come in gets a team of its own: nobody has to find the button for it. (Once: a
+  // player who leaves it, to watch or to join a friend's, isn't put back.)
+  const seated = useRef(!!v.you.team);
+  useEffect(() => {
+    if (v.you.team) seated.current = true;
+    else if (!seated.current && !demo && v.you.role === "player" && !full) {
+      seated.current = true;
+      send({ t: "team", op: "create" });
+    }
+  }, [v.you.team, full]);
+  // (the 3D table is fetched while people get ready, so it's there when the game starts)
+  useEffect(() => warmTable(), []);
+  const team = v.teams.find((x) => x.id === picked);
+  const changed = rulesNow(v);
   return (
-    <main class="lobby">
-      {table && (
-        <Btn kind="ghost" class="back-table" onClick={() => backToTable(table)}>
-          ‹ {t("backToTable")}
-        </Btn>
-      )}
-      {/* (the game's postcards fanned out beside its name, as on the big screen's lobby: Screen.tsx) */}
-      <header class="lobby-hero">
-        <div class="lobby-posters" aria-hidden="true">
-          {LOBBY_POSTERS.map((id) => (
-            <div key={id} class="poster">
-              <CityPoster id={id} />
-            </div>
-          ))}
-        </div>
-        <GameTitle />
-      </header>
-      <RoomCode code={v.code} table={table} demo={demo} />
-      {!demo && (
-        <details class="qrbox">
-          <summary>QR</summary>
-          <Qr text={joinUrl(v.code, table)} />
-        </details>
-      )}
-      {demo && onChangle() && (
-        <Btn kind="ghost" class="back-table" onClick={() => location.assign("/")}>
-          ‹ {t("backToSite")}
-        </Btn>
-      )}
-      {demo && (
-        <header class="demohead">
-          <p class="hint">{t("localDemo")}</p>
-        </header>
-      )}
-      {!demo && (
-        <label class="field">
-          <span>{t("yourName")}</span>
-          <input
-            value={name}
-            maxLength={16}
-            onInput={(e) => setName((e.target as HTMLInputElement).value)}
-            onBlur={() => {
-              prefs.name = name;
-              send({ t: "name", name });
-            }}
-          />
-        </label>
-      )}
-      <h2>{t("teams")}</h2>
-      {!v.you.team && !demo && <p class="hint">{t("noTeamYet")}</p>}
-      <ul class="teams">
-        {v.teams.map((team) => {
-          const mineTeam = v.you.team === team.id;
-          return (
-            <li key={team.id} class={mineTeam ? "mine" : ""} style={{ "--team": TEAM_COLORS[team.color] }}>
-              <TeamFace color={team.color} size={40} />
-              <span class="letter">{TEAM_LETTERS[team.color]}</span>
-              <div class="grow">
-                {mineTeam || (host && !team.bot) ? <TeamName team={team} /> : <b>{teamLabel(team)}</b>}
-                <p class="muted">
-                  {team.members
-                    .map((id) => v.members.find((m) => m.id === id))
-                    .map((m) => (m ? `${m.name}${m.id === v.you.id ? t("youTag") : ""}${m.online ? "" : ` · ${t("away")}`}` : ""))
-                    .join("、")}
-                </p>
-              </div>
-              {team.bot && host && (
-                <span class="bot-tools">
-                  <select aria-label={t("botStyle")} value={team.bot} onChange={(e) => send({ t: "bot", op: "style", team: team.id, style: (e.target as HTMLSelectElement).value as StyleId })}>
-                    {(["balanced", "tycoon", "saver", "jetsetter", "gambler"] as StyleId[]).map((st) => (
-                      <option key={st} value={st}>
-                        {styleName(st)}
-                      </option>
-                    ))}
-                  </select>
-                  <Btn kind="quiet" onClick={() => send({ t: "bot", op: "remove", team: team.id })}>
-                    {t("removeBot")}
-                  </Btn>
-                </span>
-              )}
-              {!team.bot && !mineTeam && !demo && team.members.length < MAX_TEAM_SIZE && (
-                <Btn onClick={() => send({ t: "team", op: "join", team: team.id })}>{t("joinTeam")}</Btn>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <div class="choices">
-        {(!v.you.team || demo) && v.teams.length < MAX_TEAMS && (
-          <Btn onClick={() => send({ t: "team", op: "create" })}>{demo ? t("demoAdd") : t("newTeam")}</Btn>
-        )}
-        {v.you.team && !demo && (
-          <Btn kind="quiet" onClick={() => send({ t: "team", op: "leave" })}>
-            {t("leaveTeam")}
+    <main class={`lobby${demo ? " solo" : ""}`}>
+      <div class="lobby-pic" aria-hidden="true" style={{ "--tall": `url(${BASE}/3d/table-tall.webp)`, "--wide": `url(${BASE}/3d/table-wide.webp)` }} />
+      <header class="lobby-top">
+        {table ? (
+          <Btn kind="ghost" class="back-table" onClick={() => backToTable(table)}>
+            ‹ {t("backToTable")}
           </Btn>
+        ) : demo && onChangle() ? (
+          <Btn kind="ghost" class="back-table" onClick={() => location.assign("/")}>
+            ‹ {t("backToSite")}
+          </Btn>
+        ) : (
+          <span />
         )}
-        {host && v.teams.length < MAX_TEAMS && <Btn onClick={() => send({ t: "bot", op: "add" })}>{t("addBot")}</Btn>}
+        <LangButton />
+      </header>
+      <div class="lobby-card">
+        <GameTitle />
+        <p class="lobby-goal">{t(v.settings.mode === "target" ? "goalLine_target" : "goalLine_time", targets(v))}</p>
+        {!demo && (
+          <div class="lobby-invite">
+            <Qr text={joinUrl(v.code, table)} size={104} />
+            <div>
+              <p class="invite-say">{t("scanIn")}</p>
+              <RoomCode code={v.code} table={table} />
+            </div>
+          </div>
+        )}
+        <ul class="teams">
+          {v.teams.map((x) => {
+            const mine = v.you.team === x.id;
+            const who = x.members
+              .map((id) => v.members.find((m) => m.id === id))
+              .map((m) => (m ? `${m.name}${m.id === v.you.id ? t("youTag") : ""}${m.online ? "" : ` · ${t("away")}`}` : ""))
+              .join("、");
+            return (
+              <li key={x.id} class={`${mine ? "mine" : ""}${x.bot ? " bot" : ""}`}>
+                <button type="button" onClick={() => setPicked(x.id)} title={teamLabel(x)}>
+                  <FaceRing color={x.color} size={58} p={null} mood="happy" />
+                  {x.bot && (
+                    <i class="rival-bot" title={t("computerTeam")}>
+                      <RobotIcon size={14} />
+                    </i>
+                  )}
+                  <b>{teamLabel(x)}</b>
+                  <small class="muted">{x.bot ? t("computerTeam") : who || t("onThisPhone")}</small>
+                </button>
+              </li>
+            );
+          })}
+          {host && !demo && !full && (
+            <li class="add">
+              <button type="button" aria-label={t("addBot")} onClick={() => send({ t: "bot", op: "add" })}>
+                <span class="add-face">
+                  <RobotIcon size={24} />
+                </span>
+                <b>{t("addComputer")}</b>
+              </button>
+            </li>
+          )}
+          {!v.you.team && !demo && !full && (
+            <li class="add">
+              <button type="button" onClick={() => send({ t: "team", op: "create" })}>
+                <span class="add-face">＋</span>
+                <b>{t("newTeam")}</b>
+              </button>
+            </li>
+          )}
+        </ul>
+        {demo && (
+          <div class="counts">
+            <Count
+              label={t("countPeople")}
+              n={people.length}
+              less={people.length > 1 ? () => send({ t: "team", op: "drop", team: people[people.length - 1].id }) : undefined}
+              more={!full ? () => send({ t: "team", op: "create" }) : undefined}
+              lessLabel={t("dropPerson")}
+              moreLabel={t("demoAdd")}
+            />
+            <Count
+              label={t("countComputers")}
+              n={computers.length}
+              less={v.teams.length > 2 && computers.length ? () => send({ t: "bot", op: "remove", team: computers[computers.length - 1].id }) : undefined}
+              more={!full ? () => send({ t: "bot", op: "add" }) : undefined}
+              lessLabel={t("dropBot")}
+              moreLabel={t("addBot")}
+            />
+          </div>
+        )}
+        {!demo && (
+          <label class="field lobby-name">
+            <span>{t("yourName")}</span>
+            <input
+              value={name}
+              maxLength={16}
+              autocomplete="nickname"
+              enterkeyhint="done"
+              onInput={(e) => setName((e.target as HTMLInputElement).value)}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              onBlur={() => {
+                prefs.name = name;
+                send({ t: "name", name });
+              }}
+            />
+          </label>
+        )}
+        {unassigned.length > 0 && !demo && (
+          <p class="muted lobby-watching">
+            {t("spectators")}
+            {colon()}
+            {unassigned.map((m) => m.name).join("、")}
+          </p>
+        )}
+        {host ? (
+          <div class="lobby-go">
+            <Btn kind="primary" wide class="big" disabled={!ready} onClick={() => send({ t: "start" })}>
+              {t("start")}
+            </Btn>
+            {!ready && <p class="hint center">{t("needTwo")}</p>}
+          </div>
+        ) : (
+          <p class="lobby-wait">
+            <i />
+            {t("waitHost")}
+          </p>
+        )}
+        <nav class="lobby-more">
+          <button type="button" onClick={() => setHowTo(true)}>
+            {t("howTo")}
+          </button>
+          {host && (
+            <button type="button" onClick={() => setRules(true)}>
+              {t("gameRules")}
+              {changed.length > 0 && <i class="dot" />}
+            </button>
+          )}
+          {!demo && <LobbyWatch v={v} />}
+        </nav>
+        {!host && changed.length > 0 && <p class="muted center">{t("moreRulesNow", { list: changed.join(" · ") })}</p>}
       </div>
-      {unassigned.length > 0 && !demo && (
-        <p class="muted">
-          {t("spectators")}{colon()}{unassigned.map((m) => m.name).join("、")}
-        </p>
-      )}
-      {!demo && <LobbyWatch v={v} />}
-      {host ? (
-        <section class="host">
-          <h2>{t("hostControls")}</h2>
-          <fieldset class="modes">
-            <legend>{t("length")}</legend>
-            {(["target", 15, 60] as Mode[]).map((m) => (
-              <label key={String(m)} class="radio">
-                <input type="radio" name="mode" checked={v.settings.mode === m} onChange={() => send({ t: "settings", mode: m })} />
+      {team && <TeamSheet v={v} team={team} demo={demo} onClose={() => setPicked(null)} />}
+      {rules && <RulesSheet v={v} onClose={() => setRules(false)} />}
+      {howTo && <HowTo onClose={() => setHowTo(false)} />}
+    </main>
+  );
+}
+
+/** 中文 or English, for a visitor who can't read what the page opened in. */
+function LangButton() {
+  const other = getLang() === "zh" ? "en" : "zh";
+  return (
+    <Btn
+      kind="ghost"
+      class="lang-btn"
+      onClick={() => {
+        prefs.lang = other;
+        setLang(other);
+        send({ t: "lang", lang: other });
+        update({});
+      }}
+    >
+      {other === "en" ? "English" : "中文"}
+    </Btn>
+  );
+}
+
+/** How many of something, with a button either side. */
+function Count({ label, n, less, more, lessLabel, moreLabel }: { label: string; n: number; less?: () => void; more?: () => void; lessLabel: string; moreLabel: string }) {
+  return (
+    <div class="count">
+      <span>{label}</span>
+      <button type="button" aria-label={lessLabel} disabled={!less} onClick={less}>
+        −
+      </button>
+      <b class="num">{n}</b>
+      <button type="button" aria-label={moreLabel} disabled={!more} onClick={more}>
+        ＋
+      </button>
+    </div>
+  );
+}
+
+/** A traveler tapped in the lobby: who it is, its name, how a computer plays it; joining it, leaving it. */
+function TeamSheet({ v, team, demo, onClose }: { v: RoomView; team: TeamView; demo?: boolean; onClose: () => void }) {
+  const mine = v.you.team === team.id;
+  const host = v.you.host;
+  const mayChange = mine || host;
+  return (
+    <Sheet title={teamLabel(team)} onClose={onClose} half>
+      <div class="team-sheet">
+        {mayChange && (
+          <div class="looks" role="group" aria-label={t("pickLook")}>
+            {CHARACTERS.map((c, color) => {
+              const has = v.teams.find((x) => x.color === color && x.id !== team.id);
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  aria-pressed={team.color === color}
+                  disabled={!!has && !has.bot && !host}
+                  onClick={() => send({ t: "team", op: "look", color, team: mine ? undefined : team.id })}
+                >
+                  <FaceRing color={color} size={58} p={null} mood={team.color === color ? "happy" : "idle"} />
+                  <small>{tx(c.name)}</small>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!team.bot && mayChange && <TeamName key={team.id} team={team} />}
+        {team.bot && host && (
+          <fieldset class="modes styles">
+            <legend>{t("botStyle")}</legend>
+            {STYLES.map((st) => (
+              <button key={st} type="button" class="pill" aria-pressed={team.bot === st} onClick={() => send({ t: "bot", op: "style", team: team.id, style: st })}>
+                {styleName(st)}
+              </button>
+            ))}
+          </fieldset>
+        )}
+        <div class="choices">
+          {!team.bot && !mine && !demo && team.members.length < MAX_TEAM_SIZE && (
+            <Btn
+              kind="primary"
+              onClick={() => {
+                send({ t: "team", op: "join", team: team.id });
+                onClose();
+              }}
+            >
+              {t("joinThis")}
+            </Btn>
+          )}
+          {mine && !demo && (
+            <Btn
+              kind="quiet"
+              onClick={() => {
+                send({ t: "team", op: "leave" });
+                onClose();
+              }}
+            >
+              {t("leaveTeam")}
+            </Btn>
+          )}
+          {team.bot && host && v.teams.length > (demo ? 2 : 1) && (
+            <Btn
+              kind="danger"
+              onClick={() => {
+                send({ t: "bot", op: "remove", team: team.id });
+                onClose();
+              }}
+            >
+              {t("removeBot")}
+            </Btn>
+          )}
+          {demo && !team.bot && !mine && (
+            <Btn
+              kind="danger"
+              onClick={() => {
+                send({ t: "team", op: "drop", team: team.id });
+                onClose();
+              }}
+            >
+              {t("removeBot")}
+            </Btn>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** The game's rules the host can change: how it ends, forfeits, news, the quiz, and the more rules. */
+function RulesSheet({ v, onClose }: { v: RoomView; onClose: () => void }) {
+  const st = v.settings;
+  const set = (s: Partial<Record<"party" | "news" | "trivia" | "auctions" | "hideCash" | "world", boolean>>) => send({ t: "settings", ...s });
+  return (
+    <Sheet title={t("gameRules")} onClose={onClose}>
+      <div class="rules-sheet">
+        <fieldset class="modes ends">
+          <legend>{t("length")}</legend>
+          {(["target", 15, 60] as Mode[]).map((m) => (
+            <label key={String(m)} class="radio card">
+              <input type="radio" name="mode" checked={st.mode === m} onChange={() => send({ t: "settings", mode: m })} />
+              <span>
+                <b>{t(`mode_${m}` as Key)}</b>
+                <small>{t(`modeHint_${m}` as Key, targets(v))}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <Switch on={st.party} onChange={(party) => set({ party })} label={t("party")} hint={t("partyHint")} />
+        <Switch on={!!st.news} onChange={(news) => set({ news })} label={t("news")} hint={t("newsHint")} />
+        <Switch
+          on={st.trivia !== false}
+          onChange={(trivia) => set({ trivia })}
+          label={t("triviaSwitch")}
+          hint={t("triviaSwitchHint", { mins: TIMING.triviaEvery / 60_000, amount: money(TRIVIA_PRIZE), fine: money(TRIVIA_WRONG) })}
+        />
+        <Switch on={st.world !== false} onChange={(world) => set({ world })} label={t("worldSwitch")} hint={t("worldSwitchHint")} />
+        <Switch on={st.auctions !== false} onChange={(auctions) => set({ auctions })} label={t("auctionsSwitch")} hint={t("auctionsSwitchHint")} />
+        <Switch on={!!st.hideCash} onChange={(hideCash) => set({ hideCash })} label={t("hideCashSwitch")} hint={t("hideCashSwitchHint")} />
+        <fieldset class="modes cash">
+          <legend>{t("startCash")}</legend>
+          <div class="cash-row">
+            {(["low", "normal", "high"] as CashChoice[]).map((c) => (
+              <label key={c} class="radio card">
+                <input type="radio" name="cash" checked={(st.cash ?? "normal") === c} onChange={() => send({ t: "settings", cash: c })} />
                 <span>
-                  <b>{t(`mode_${m}` as Key)}</b>
-                  <small>{t(`modeHint_${m}` as Key, targets(v))}</small>
+                  <b class="num">{money(START_CASH_CHOICES[c])}</b>
+                  <small>{t(`cash_${c}` as Key)}</small>
                 </span>
               </label>
             ))}
-          </fieldset>
-          <label class="radio">
-            <input type="checkbox" checked={v.settings.party} onChange={(e) => send({ t: "settings", party: (e.target as HTMLInputElement).checked })} />
-            <span>
-              <b>{t("party")}</b>
-              <small>{t("partyHint")}</small>
-            </span>
-          </label>
-          <label class="radio">
-            <input type="checkbox" checked={!!v.settings.news} onChange={(e) => send({ t: "settings", news: (e.target as HTMLInputElement).checked })} />
-            <span>
-              <b>{t("news")}</b>
-              <small>{t("newsHint")}</small>
-            </span>
-          </label>
-          <label class="radio">
-            <input type="checkbox" checked={v.settings.trivia !== false} onChange={(e) => send({ t: "settings", trivia: (e.target as HTMLInputElement).checked })} />
-            <span>
-              <b>{t("triviaSwitch")}</b>
-              <small>{t("triviaSwitchHint", { mins: TIMING.triviaEvery / 60_000, amount: money(TRIVIA_PRIZE), fine: money(TRIVIA_WRONG) })}</small>
-            </span>
-          </label>
-          <MoreRules v={v} />
-          <Btn kind="primary" wide disabled={!ready} onClick={() => send({ t: "start" })}>
-            {t("start")}
-          </Btn>
-          {!ready && <p class="hint">{t("needTwo")}</p>}
-        </section>
-      ) : (
-        <>
-          <p class="muted center">{t("waitHost")}</p>
-          {rulesNow(v).length > 0 && <p class="muted center">{t("moreRulesNow", { list: rulesNow(v).join(" · ") })}</p>}
-        </>
-      )}
-    </main>
+          </div>
+          {st.mode === "target" && <p class="hint">{t("cashTargetMoves")}</p>}
+        </fieldset>
+      </div>
+    </Sheet>
   );
 }
 
 /** A game to the target: the targets with the host's starting cash (it moves them). */
 function targets(v: RoomView) {
   const diff = START_CASH_CHOICES[v.settings.cash ?? "normal"] - START_CASH;
-  return { amount: money(TARGETS.more + diff), two: money(TARGETS.two + diff) };
+  return { amount: money((v.teams.length === 2 ? TARGETS.two : TARGETS.more) + diff), two: money(TARGETS.two + diff) };
 }
 
-/** The more rules the host has changed from the step-3 game's, in a few words. */
+/** The rules the host has changed from the step-3 game's, in a few words. */
 function rulesNow(v: RoomView): string[] {
   const st = v.settings;
   const cash = st.cash ?? "normal";
@@ -225,71 +420,38 @@ function rulesNow(v: RoomView): string[] {
   ];
 }
 
-/** 更多规则: the starting cash, auctions, hidden money, world upheaval. Folded away; what's changed shows on its fold. */
-function MoreRules({ v }: { v: RoomView }) {
-  const st = v.settings;
-  const cash = st.cash ?? "normal";
-  const now = rulesNow(v);
+/** 接电视 in the lobby: this device can become the room's big screen instead of playing. */
+function LobbyWatch({ v }: { v: RoomView }) {
+  const [asked, setAsked] = useState(false);
+  const [open, setOpen] = useState(false);
   return (
-    <details class="more-rules">
-      <summary>
-        {t("moreRules")}
-        {now.length > 0 && <small>{t("moreRulesNow", { list: now.join(" · ") })}</small>}
-      </summary>
-      <fieldset class="modes">
-        <legend>{t("startCash")}</legend>
-        {(["low", "normal", "high"] as CashChoice[]).map((c) => (
-          <label key={c} class="radio">
-            <input type="radio" name="cash" checked={cash === c} onChange={() => send({ t: "settings", cash: c })} />
-            <span>
-              <b>{money(START_CASH_CHOICES[c])}</b>
-              <small>{t(`cash_${c}` as Key)}</small>
-            </span>
-          </label>
-        ))}
-        {st.mode === "target" && <p class="hint">{t("cashTargetMoves")}</p>}
-      </fieldset>
-      <label class="radio">
-        <input type="checkbox" checked={st.auctions !== false} onChange={(e) => send({ t: "settings", auctions: (e.target as HTMLInputElement).checked })} />
-        <span>
-          <b>{t("auctionsSwitch")}</b>
-          <small>{t("auctionsSwitchHint")}</small>
-        </span>
-      </label>
-      <label class="radio">
-        <input type="checkbox" checked={!!st.hideCash} onChange={(e) => send({ t: "settings", hideCash: (e.target as HTMLInputElement).checked })} />
-        <span>
-          <b>{t("hideCashSwitch")}</b>
-          <small>{t("hideCashSwitchHint")}</small>
-        </span>
-      </label>
-      <label class="radio">
-        <input type="checkbox" checked={st.world !== false} onChange={(e) => send({ t: "settings", world: (e.target as HTMLInputElement).checked })} />
-        <span>
-          <b>{t("worldSwitch")}</b>
-          <small>{t("worldSwitchHint")}</small>
-        </span>
-      </label>
-    </details>
+    <>
+      <button type="button" onClick={() => setAsked(true)}>
+        {t("tvShort")}
+      </button>
+      {asked && (
+        <Sheet title={t("watchTv")} onClose={() => setAsked(false)}>
+          <WatchTv v={v} open={open} onOpen={() => setOpen(true)} />
+        </Sheet>
+      )}
+    </>
   );
 }
 
-/** 旁观（接电视） in the lobby: this device can become the room's big screen instead of joining a team. */
-function LobbyWatch({ v }: { v: RoomView }) {
-  const [open, setOpen] = useState(false);
-  return <WatchTv v={v} open={open} onOpen={() => setOpen(true)} />;
-}
-
-function TeamName({ team }: { team: RoomView["teams"][number] }) {
+function TeamName({ team }: { team: TeamView }) {
   const [name, setName] = useState(team.name);
   return (
-    <input
-      class="teamname"
-      value={name}
-      maxLength={16}
-      aria-label={t("renameTeam")}
-      onInput={(e) => setName((e.target as HTMLInputElement).value)}
-      onBlur={() => name !== team.name && send({ t: "team", op: "rename", name, team: team.id })}
-    />
+    <label class="field">
+      <span>{t("renameTeam")}</span>
+      <input
+        class="teamname"
+        value={name}
+        maxLength={16}
+        enterkeyhint="done"
+        onInput={(e) => setName((e.target as HTMLInputElement).value)}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        onBlur={() => name !== team.name && send({ t: "team", op: "rename", name, team: team.id })}
+      />
+    </label>
   );
 }

@@ -818,6 +818,20 @@ export class Room {
       const team = this.st.teams.find((t) => t.id === teamId);
       if (!team || team.bot) return;
       team.name = clampName(msg.name, team.name);
+    } else if (msg.op === "look") {
+      if (g || !isInt(msg.color) || msg.color < 0 || msg.color >= MAX_TEAMS) return;
+      const host = this.st.hostId === m.id;
+      const teamId = typeof msg.team === "string" && host ? msg.team : m.team;
+      const team = this.st.teams.find((t) => t.id === teamId);
+      const other = this.st.teams.find((t) => t.color === msg.color);
+      if (!team || other === team) return;
+      if (other && !other.bot && !host) return this.toast(m.id, "lookTaken");
+      if (other) other.color = team.color;
+      team.color = msg.color;
+    } else if (msg.op === "drop") {
+      const team = this.st.teams.find((t) => t.id === msg.team);
+      if (g || this.st.hostId !== m.id || !team || team.bot || this.teamMembers(team.id).length) return;
+      this.st.teams = this.st.teams.filter((t) => t !== team);
     }
     this.dirty = true;
   }

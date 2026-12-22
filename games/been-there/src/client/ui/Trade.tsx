@@ -20,10 +20,9 @@ const citiesOf = (o: { give: Offer; get: Offer }) => [...o.get.deeds, ...o.give.
 /** The trades (`shown`: where the player sees them, open on a phone): the cities an offer is about light
  * up on the board for a moment (ui/spot.ts) as one comes in for this team, when the trades are opened,
  * and when the offer is tapped; and the ones in an offer being made, as they're picked. */
-export function Trade({ v, shown = true }: { v: RoomView; shown?: boolean }) {
+export function Trade({ v, seat, shown = true, dealWith }: { v: RoomView; seat: number | undefined; shown?: boolean; dealWith?: { seat: number; key: number } | null }) {
   const g = v.game!;
   const mine = v.you.seats;
-  const seat = mine[0];
   const coming = g.trades.filter((o) => mine.includes(o.to) && citiesOf(o).length);
   const newest = coming[coming.length - 1];
   useEffect(() => {
@@ -65,19 +64,26 @@ export function Trade({ v, shown = true }: { v: RoomView; shown?: boolean }) {
           );
         })}
       </ul>
-      {seat !== undefined && !g.s.ps[seat].out && <Composer v={v} seat={seat} />}
+      {seat !== undefined && !g.s.ps[seat].out && <Composer v={v} seat={seat} dealWith={dealWith} />}
     </div>
   );
 }
 
 const empty = (): Offer => ({ cash: 0, deeds: [], cards: [] });
 
-function Composer({ v, seat }: { v: RoomView; seat: number }) {
+function Composer({ v, seat, dealWith }: { v: RoomView; seat: number; dealWith?: { seat: number; key: number } | null }) {
   const s = v.game!.s;
   const others = activePlayers(s).filter((q) => q !== seat);
   const [to, setTo] = useState<number | null>(null);
   const [give, setGive] = useState<Offer>(empty());
   const [get, setGet] = useState<Offer>(empty());
+  // (a rival tapped at the top of the screen, and "trade with them")
+  useEffect(() => {
+    if (dealWith && others.includes(dealWith.seat) && dealWith.seat !== to) {
+      setTo(dealWith.seat);
+      setGet(empty());
+    }
+  }, [dealWith?.key]);
   const tradeable = (p: number) =>
     s.deeds
       .map((d, at) => ({ d, at }))

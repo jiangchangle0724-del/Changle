@@ -236,10 +236,15 @@ export const PROBE_PATIENCE = 30;
  * the lamp's shadow map (0: no shadows, nothing cast on the board). A light phone starts a step down;
  * a slow screen steps down (ui/World3D.tsx) before it gives up the 3D board. */
 export const QUALITY = [
-  { dpr: 2, shadow: 2048 },
-  { dpr: 1.5, shadow: 1024 },
-  { dpr: 1, shadow: 0 },
+  { dpr: 2, shadow: 2048, most: 2.6e6 },
+  { dpr: 1.5, shadow: 1024, most: 1.3e6 },
+  { dpr: 1, shadow: 0, most: 0.8e6 },
 ];
+/** How many pixels to each of the page's a picture `w` by `h` is drawn with at a step of `QUALITY`: the
+ * step's, the screen's, and no more in all than `most` (the picture fills the screen, and a tablet's or
+ * a laptop's has five times a phone's). */
+export const sharpness = (level: number, w: number, h: number, screen: number): number =>
+  Math.max(0.6, Math.min(screen, QUALITY[level].dpr, Math.sqrt(QUALITY[level].most / Math.max(1, w * h))));
 
 const KEYS = ["click", "snooze", "flaggy", "packy", "trunky", "globey"];
 const COLORS = [
@@ -968,7 +973,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
     level = n;
     shadowAge = SHADOW_REST;
     const q = QUALITY[n];
-    dpr = Math.min(window.devicePixelRatio || 1, q.dpr);
     shownW = -1;
     key.castShadow = q.shadow > 0;
     catcher.visible = q.shadow > 0;
@@ -1046,6 +1050,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     if (f.w !== shownW || f.h !== shownH) {
       shownW = f.w;
       shownH = f.h;
+      dpr = sharpness(level, f.w, f.h, window.devicePixelRatio || 1);
       renderer.setPixelRatio(dpr);
       renderer.setSize(f.w, f.h, false);
       room?.size(f.w, f.h, dpr);

@@ -54,12 +54,12 @@ test("手机锁屏 60 秒后回来，回到原来的座位", async ({ browser, r
   await phones[0].page.getByRole("button", { name: "开始", exact: true }).click();
   const [a, locked, c] = phones;
   await expect(locked.page.locator(".game")).toBeVisible();
-  const seat = (await locked.page.locator(".top .chip").textContent()) ?? "";
+  const seat = (await locked.page.locator(".wallet .face-letter").textContent()) ?? "";
   // Lock the phone: the page (and its connection) goes away; storage stays, like a real phone.
   await locked.page.close();
   const start = Date.now();
   // The others see the computer step in for the locked team…
-  const covering = a.page.locator(".side .standings .tag", { hasText: "电脑代打中" });
+  const covering = a.page.locator(".rivals .rival.covered", { hasText: "电脑代打中" });
   await playUntil([a, c], async () => (await covering.count()) > 0, 30_000);
   // …and keep playing for the rest of the minute.
   await playUntil([a, c], async () => Date.now() - start >= 60_000, 90_000);
@@ -68,7 +68,7 @@ test("手机锁屏 60 秒后回来，回到原来的座位", async ({ browser, r
   watch(locked, locked.page);
   await locked.page.goto(`/trip/r/${code}`);
   await expect(locked.page.locator(".game")).toBeVisible();
-  await expect(locked.page.locator(".top .chip")).toHaveText(seat);
+  await expect(locked.page.locator(".wallet .face-letter")).toHaveText(seat);
   await expect(locked.page.getByText("电脑在替你们玩")).toHaveCount(0);
   // …and plays on from that seat.
   const before = locked.taps;
@@ -123,17 +123,17 @@ test("两人同时出价不出错", async ({ browser, request, contextOptions })
   gates[1].release();
   expect(pressed).toEqual(["出 $10", "出 $10"]);
   // Exactly one leads at $10, every phone agrees, and the other is told it was a moment too late.
-  // (Wait for the leader's line: the no-bids line says "最低 $10" too.)
-  const leads = phones.map((p) => p.page.locator(".decide.auction .big"));
-  await expect(leads[0]).toContainText("出价最高：$10");
+  // (Wait for the leader's figure: the no-bids line says "最低 $10" too.)
+  const leads = phones.map((p) => p.page.locator(".decide.auction .lot-bid:has(b)"));
+  await expect(leads[0]).toContainText("$10");
   // (The toast is only up for 3.5 s, so it's looked at first.)
-  const loser = (await leads[0].innerText()).includes("你们出价最高") ? y : x;
+  const loser = (await leads[0].innerText()).includes("你们最高") ? y : x;
   await expect(loser.page.locator(".toasts")).toContainText("慢了一步");
-  for (const l of leads) await expect(l).toContainText("出价最高：$10");
-  // The first-arrival scene never covers an auction.
-  for (const p of phones) expect(await p.page.locator(".touchdown").count()).toBe(0);
+  for (const l of leads) await expect(l).toContainText("$10");
+  // A new city's postcard never lies over an auction.
+  for (const p of phones) expect(await p.page.locator(".postcard").count()).toBe(0);
   const texts = await Promise.all(leads.map((l) => l.innerText()));
-  expect(texts.filter((s) => s.includes("你们出价最高"))).toHaveLength(1);
+  expect(texts.filter((s) => s.includes("你们最高"))).toHaveLength(1);
   // The auction closes after the countdown and the city goes to the leader: every board stamps it 成交.
   await expect(x.page.locator(".decide.auction")).toHaveCount(0, { timeout: 20_000 });
   for (const p of phones) await expect.poll(() => p.page.evaluate(() => (window as unknown as { __stamps: string[] }).__stamps)).toEqual(["成交"]);

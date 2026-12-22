@@ -37,7 +37,7 @@ import type { DanceView } from "../../room/protocol";
 
 type WorldModule = { mountWorld: typeof mountWorld };
 let loading: Promise<WorldModule> | null = null;
-function loadWorld(): Promise<WorldModule> {
+export function loadWorld(): Promise<WorldModule> {
   loading ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = `${BASE}/world3d.js`;

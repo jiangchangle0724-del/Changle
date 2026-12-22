@@ -1,5 +1,5 @@
-// The game on a phone (issue #37): the map's size (small fits the whole board, medium and large draw it
-// bigger and drag), remembered on the phone; bigger tokens that stay whole when several teams share a
+// The game on a phone (issue #37; the table fills the screen since 12-21): the map's size (small shows the
+// whole board, medium and large draw it bigger and drag), remembered on the phone; bigger tokens that stay whole when several teams share a
 // city; every key screen at 390x844, 375x667 and 320x568 with no sideways scrolling and its buttons at
 // least 44 px, inside the screen; and the keyboard never covering a trade's amounts.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -467,9 +467,8 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
         over: !!q("main.over"),
         quiz: !!pop && pop.getAttribute("data-state") === "ask" && !pop.getAnimations().some((x) => x.playState === "running"),
         auction: !!q('.playwin[data-open="1"] .decide.auction'),
-        roll: !!q('.playwin[data-open="1"] .decide[data-kind="roll"]:not(.waiting)') && !q(".settling") && !q(".ride") && !q(".playwin.moving"),
-        quiet: !q(".banner.me") && !q('.playwin[data-open="1"]') && !q(".ride") && !q(".touchdown") && !q(".quizpop") && !q(".sheet-bg:not([hidden])") && !q(".roll-moment"),
-        touchdown: !!q(".touchdown"),
+        roll: !!q('.playwin[data-open="1"] .decide[data-kind="roll"]:not(.waiting)') && !q(".settling") && !q(".ride"),
+        quiet: !q(".banner.me") && !q('.playwin[data-open="1"]') && !q(".ride") && !q(".quizpop") && !q(".sheet-bg:not([hidden])") && !q(".roll-moment"),
       };
     });
   // The screens of another team's turn (the board, the menu, a trade) are checked together, in one quiet
@@ -491,7 +490,6 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
         }
         continue;
       }
-      if (s.touchdown) await p.page.locator(".touchdown").click({ timeout: 800 }).catch(() => {});
       if (s.quiz && !done.has("quiz")) {
         await fits(p, "quiz", ".quizpop");
         done.add("quiz");
@@ -523,7 +521,7 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
         await expect(open).toHaveCount(0);
         done.add("menu");
       }
-      if (s.quiet && !done.has("trade") && (await p.page.locator("nav.tabs button").nth(2).click({ timeout: 5_000 }).then(() => true, () => false))) {
+      if (s.quiet && !done.has("trade") && (await p.page.locator("nav.tabs .tab-trade").click({ timeout: 5_000 }).then(() => true, () => false))) {
         const sheet = open.locator(".sheet");
         await expect(sheet.locator(".composer")).toBeVisible();
         await sheet.locator(".composer .choices .btn").first().click();
@@ -571,7 +569,7 @@ test("键盘弹出来时，交易金额那一格在键盘上面，交易单不�
     };
   });
   await startWithComputer(p, code);
-  await p.page.locator("nav.tabs button").nth(2).click();
+  await p.page.locator("nav.tabs .tab-trade").click();
   const sheet = p.page.locator(".sheet-bg:not([hidden]) .sheet");
   await sheet.locator(".composer .choices .btn").first().click();
   const cash = sheet.locator(".sides input[type=number]").first();

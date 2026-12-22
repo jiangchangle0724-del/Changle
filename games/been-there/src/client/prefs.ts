@@ -138,6 +138,13 @@ export const prefs = {
   set shake(v: boolean) {
     set("bt.shake", v ? "1" : "0");
   },
+  /** How many throws on this phone have said that it can be shaken (the first few do; then it's known). */
+  get shakeSaid(): number {
+    return Number(get("bt.shake.said")) || 0;
+  },
+  set shakeSaid(v: number) {
+    set("bt.shake.said", String(v));
+  },
   /** The board's size on this phone (the menu, or the button on the board), remembered. */
   get mapSize(): MapSize {
     const v = get("bt.map");

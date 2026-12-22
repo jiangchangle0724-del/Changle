@@ -9,6 +9,7 @@ import { MAP_SIZES, prefs } from "../prefs";
 import { setMuted } from "../sound";
 import { getState, send, update } from "../store";
 import { setMapSize } from "./Board";
+import { TvIcon } from "./icons";
 import { Btn, Sheet, useShakeState } from "./common";
 import { Credits } from "./Credits";
 import { FullscreenGuide, useFullscreen } from "./Fullscreen";
@@ -33,7 +34,7 @@ export function WatchTv({ v, open, onOpen }: { v: RoomView; open: boolean; onOpe
       </p>
       {inTeam && open && <p class="muted">{t("watchTvLeave")}</p>}
       <Btn kind="quiet" onClick={inTeam && !open ? onOpen : go}>
-        📺 {t("watchTvGo")}
+        <TvIcon size={20} /> {t("watchTvGo")}
       </Btn>
     </div>
   );

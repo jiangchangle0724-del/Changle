@@ -30,11 +30,13 @@ test("更多规则：房主选 $2,000、不拍卖、藏起钱；别的手机在�
   for (const p of [a, b]) await expect(p.page.locator(".game")).toBeVisible({ timeout: 15_000 });
   for (const p of [a, b]) {
     // Its own cash in the top bar is real: $2,000 and the seat's catch-up.
-    await expect(p.page.locator(".top .stat").first()).toContainText("$2,0");
-    await expect(p.page.locator(".standings .num")).toHaveCount(2);
-    await expect(p.page.locator(".standings .num", { hasText: "?" })).toHaveCount(1);
-    await expect(p.page.locator(".standings .num", { hasText: "$" })).toHaveCount(1);
+    await expect(p.page.locator(".wallet .wallet-cash")).toContainText("$2,0");
+    // The other team's isn't told, there or in its own sheet, which says why.
+    await expect(p.page.locator(".rivals .rival .num")).toHaveText(["?"]);
+    await p.page.locator(".rivals .rival button").click();
+    await expect(p.page.locator(".rival-nums dd")).toHaveText(["?", "?"]);
     await expect(p.page.locator(".cash-note")).toHaveText("各队的钱不公开，结束时揭晓");
+    await p.page.keyboard.press("Escape");
   }
   expect([...a.errors, ...b.errors]).toEqual([]);
 });

@@ -1,16 +1,17 @@
 // The board on a phone or a laptop at the size the player picked (prefs.mapSize: the menu, or the
-// button on the board). Small fits all of it in its box; medium and large draw it bigger, and the box
-// shows part of it, which a finger (or the mouse) drags round. It is one CSS transform on .board-pan, a
-// frame round the board's own (.board-view, which a move's camera moves), written straight to the page
-// on the animation clock, as the ride does: nothing is drawn again for it.
+// button on the screen). Small shows all of it; medium and large draw it bigger, and the screen shows
+// part of it, which a finger (or the mouse) drags round. It is one CSS transform on .board-pan, the
+// board's square on the screen (ui/frame.ts), round the board's own frame (.board-view, which a move's
+// camera moves), written straight to the page on the animation clock, as the ride does: nothing is
+// drawn again for it.
 //
 // The view follows the token of the team on turn, in step as it walks (so it never shows where a token
 // will land before it gets there), until the player drags the map to look round: then it stays where
-// they left it until the turn passes or the size changes. With the play window up over the bottom of
-// the board, the token stands in the middle of the part the window leaves (`cover`); under a half sheet
-// (Mine, the trades) the board may go up past its bottom edge for it (`past`). While a question
-// about a space is up (where a jump would land: ui/aim.ts), the view looks at that space instead, zoomed
-// in at least to the middle size (`aim`); a city tapped in a sheet, for a moment (ui/spot.ts, `look`).
+// they left it until the turn passes or the size changes. What it looks at stands in the middle of the
+// part of the screen left free (`free`: a card or a sheet coming up moves the view over), kept near the
+// board (`reach`). While a question about a space is up (where a jump would land: ui/aim.ts), the view
+// looks at that space instead, zoomed in at least to the middle size (`aim`); a city tapped in a sheet,
+// for a moment (ui/spot.ts, `look`).
 // This phone's own move (ui/Ride.tsx) takes the
 // view over where the map is (release), its camera starting from there and coming back to the map's
 // size over where the token landed (adopt): one camera, no jump at either end. Every change of view
@@ -23,13 +24,18 @@ import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { angleOf, xy, type Rig } from "../art/RoundBoard";
 import type { MapSize } from "../prefs";
+import { hold, reach, soft, type Frame, type Free } from "./frame";
 
-/** How much bigger than its box each size draws the board. */
+/** How much bigger than its square each size draws the board. */
 export const ZOOM: Record<MapSize, number> = { s: 1, m: 1.5, l: 2.2 };
 
 /** How quickly the view eases toward its size and toward the token (s: about two thirds of the way). */
 const EASE_ZOOM = 0.13;
 const EASE_FOLLOW = 0.2;
+/** And toward the middle of what's free, as a card or a sheet comes up or goes. */
+const EASE_FREE = 0.15;
+/** How quickly it comes back to its reach, dragged or flicked past it. */
+const EASE_BACK = 0.1;
 /** A finger has to move this far (px) to drag the map rather than tap a city. */
 const SLOP = 8;
 /** A flick glides on, slowing by this much a second. */
@@ -61,15 +67,9 @@ export function pushStep(p: { a: number; b: number }, to: number, dt: number): v
   if (Math.abs(to - p.a) < 0.002 && Math.abs(to - p.b) < 0.002) p.a = p.b = to;
 }
 
-/** The middle of the view, kept where the box stays on the board at zoom `z` (board units). */
-export const keepIn = (c: number, z: number) => {
-  const lim = Math.max(0, 500 - 500 / z);
-  return Math.max(-lim, Math.min(lim, c));
-};
-
 /** The move's camera (ui/Ride.tsx, its zoom and pan in board units) that shows the board as the map
- * does at zoom `z` round (cx, cy). */
-export const mapCam = (z: number, cx: number, cy: number) => ({ z, tx: -z * keepIn(cx, z), ty: -z * keepIn(cy, z) });
+ * does at zoom `z`, the board's point (cx, cy) in the middle of its square (`MapHand`). */
+export const mapCam = (z: number, cx: number, cy: number) => ({ z, tx: -z * cx, ty: -z * cy });
 
 export interface MapViewOptions {
   /** The size picked: 1 fits the whole board. */
@@ -92,17 +92,16 @@ export interface MapViewOptions {
    * as the question is up, with the zoom `push` at least, in place of the token; keyed by the question.
    * On the phone asked (`mine`), even after a drag. */
   aim?: { at: number; key: string; push: number; mine: boolean } | null;
-  /** Where a point of the board (board units, before the table turns) shows in the box, the table
-   * turned to `rot`: board units from the box's middle (the board leaning back as it rests: the map
+  /** Where a point of the board (board units, before the table turns) shows in its square, the table
+   * turned to `rot`: board units from the square's middle (the board leaning back as it rests: the map
    * is the board as it shows). None: the table only turns. */
   place?: (x: number, y: number, rot: number) => [number, number];
-  /** How much of the box (px, from its bottom) the play window covers on a phone, while it's up: what
-   * the view follows stands in the middle of the part it leaves, not of the whole box. */
-  cover?: number;
-  /** What `cover` covers isn't to be seen at all (a half sheet, Mine or the trades: not the play window,
-   * which a move's camera takes over from): the view may go past the board's bottom edge by as much, so
-   * a city at the bottom of the board still shows above it. */
-  past?: boolean;
+  /** The board's square on the screen, and the part of the screen that's free now (ui/frame.ts): what the
+   * view looks at stands in the middle of it. */
+  frame: Frame;
+  free: Free;
+  /** How tall the board shows of its width, leaning back as it does. */
+  tall: number;
   /** Two fingers on the board (a phone): pinched, the map zooms (and the size nearest when they let go is
    * picked: `onSize`; without it, two fingers do nothing here); twisted, the table turns (`onTurn`:
    * degrees past where it rests, and `done` when they let go); both moved up or down together, the board
@@ -112,12 +111,15 @@ export interface MapViewOptions {
   onLean?: (deg: number, done: boolean) => void;
 }
 
-/** How this phone's own move takes the view over, and gives it back (ui/Ride.tsx). */
+/** How this phone's own move takes the view over, and gives it back (ui/Ride.tsx). The move's camera
+ * works in the board's square: (cx, cy) here is the board's point that shows in the square's middle. */
 export interface MapHand {
   /** The size picked. */
   zoom: number;
   /** The view as the map shows it now; from now on the move's camera draws it. */
   release(): { z: number; cx: number; cy: number };
+  /** Where the map would rest at zoom `z`, looking at (x, y) (board units, as the board shows). */
+  rest(x: number, y: number, z: number): [number, number];
   /** The move is over: the map shows the board at zoom `z` round (cx, cy), as the camera left it. */
   adopt(z: number, cx: number, cy: number): void;
 }
@@ -129,17 +131,18 @@ export interface MapView extends Omit<MapHand, "zoom"> {
 
 /** What the map remembers between frames. Board units: the board is -500..500 across, as turned on screen. */
 interface View {
+  /** The board's point the view looks at, and where on the screen that shows (px: the middle of what's
+   * free, eased there). */
   cx: number;
   cy: number;
+  fx: number;
+  fy: number;
   /** The zoom as drawn now (it eases toward the size picked). */
   z: number;
   /** The player dragged the map: it stays put until the turn passes. */
   held: boolean;
   /** A move's camera has the view (release, adopt). */
   ridden: boolean;
-  /** The box's size (px): read when it changes, never in a frame. */
-  w: number;
-  h: number;
   /** A flick's glide, board units a second. */
   vx: number;
   vy: number;
@@ -150,8 +153,6 @@ interface View {
   lookFrom: number;
   lookUntil: number;
   lookPush: number;
-  /** How far the view may go past the board's bottom edge now (board units, `past`): it eases there. */
-  past: number;
   raf: number;
   last: number;
   shown: string;
@@ -167,7 +168,7 @@ interface View {
 export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLDivElement>, rig: RefObject<Rig | null>, o: MapViewOptions): MapView {
   const opts = useRef(o);
   opts.current = o;
-  const view = useRef<View>({ cx: 0, cy: 0, z: Math.max(1, o.zoom), held: false, ridden: false, w: 0, h: 0, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, past: 0, raf: 0, last: 0, shown: "", pinch: null, pinched: 0, turnAt: -1e12, push: { a: 0, b: 0 } });
+  const view = useRef<View>({ cx: 0, cy: 0, fx: o.free.x, fy: o.free.y, z: Math.max(1, o.zoom), held: false, ridden: false, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, raf: 0, last: 0, shown: "", pinch: null, pinched: 0, turnAt: -1e12, push: { a: 0, b: 0 } });
   const kick = useRef<(watch?: number) => void>(() => {});
   const write = useRef<() => void>(() => {});
 
@@ -176,8 +177,6 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     const layer = pan.current;
     if (!box || !layer) return;
     const v = view.current;
-    v.w = box.clientWidth;
-    v.h = box.clientHeight;
     /** Looking at a city now (`look`). */
     const looking = (now = performance.now()) => v.lookAt !== null && now >= v.lookFrom && now < v.lookUntil;
     /** The zoom the view eases to: the size picked, or more while it pushes in on a city (or a question's). */
@@ -196,30 +195,27 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       const t = now - v.turnAt - TURN_PUSH.wait;
       return t >= 0 && t < TURN_PUSH.stay;
     };
-    /** How far past the board's bottom edge the view may go at zoom `z`: as far as a half sheet covers. */
-    const pastGoal = (z: number) => {
-      const o = opts.current;
-      return o.past && o.cover && v.h ? Math.min(o.cover, v.h * 0.8) * (1000 / (z * v.h)) : 0;
-    };
-    /** The middle of the view up and down, kept on the board (and up to `v.past` past its bottom edge). */
-    const keepY = (c: number, z: number) => {
-      const lim = Math.max(0, 500 - 500 / z);
-      return Math.max(-lim, Math.min(lim + v.past, c));
-    };
+    /** Px to a board unit at zoom `z`. */
+    const unit = (z: number) => Math.max(0.001, (z * opts.current.frame.size) / 1000);
+    /** How far from the board's middle the view may look at zoom `z` (ui/frame.ts). */
+    const lim = (z: number) => reach(z, opts.current.frame.size, opts.current.free, opts.current.tall);
     write.current = () => {
-      const { z, w, h } = v;
+      const { z } = v;
+      const { frame } = opts.current;
       let tf = "";
-      if (!v.ridden && z > 1.0005 && w > 0) {
-        const px = ((keepIn(v.cx, z) + 500) / 1000) * z * w - w / 2;
-        const py = ((keepY(v.cy, z) + 500) / 1000) * z * h - h / 2;
-        tf = `translate(${(-px).toFixed(1)}px, ${(-py).toFixed(1)}px) scale(${z.toFixed(4)})`;
+      if (!v.ridden && frame.size > 0) {
+        const k = unit(z);
+        const x = v.fx - frame.x - (v.cx + 500) * k;
+        const y = v.fy - frame.y - (v.cy + 500) * k;
+        // (at rest as laid out: nothing to move)
+        if (Math.abs(z - 1) > 0.0005 || Math.abs(x) > 0.04 || Math.abs(y) > 0.04) tf = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${z.toFixed(4)})`;
       }
       if (tf !== v.shown) {
         v.shown = tf;
         layer.style.transform = tf;
       }
     };
-    /** Where a point of the board shows in the box (board units from its middle), as the table is turned. */
+    /** Where a point of the board shows in its square (board units from its middle), as the table is turned. */
     const shown = (x: number, y: number, r: Rig): [number, number] => {
       const rot = r.rotation();
       const place = opts.current.place;
@@ -228,7 +224,7 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
     };
     /** Where the followed token stands now (or the city looked at, or the space a question is about), as
-     * it shows in the box, or null. */
+     * it shows in the square, or null. */
     const target = (): [number, number] | null => {
       const seat = opts.current.follow;
       const r = rig.current;
@@ -249,7 +245,8 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       return shown(x, y, r);
     };
 
-    const drag = { id: -1, x0: 0, y0: 0, x: 0, y: 0, t: 0, on: false, vx: 0, vy: 0 };
+    // (`rx`, `ry`: where the finger has taken the view, before the reach holds it back)
+    const drag = { id: -1, x0: 0, y0: 0, x: 0, y: 0, rx: 0, ry: 0, t: 0, on: false, vx: 0, vy: 0 };
     let swallowUntil = 0;
 
     const frame = (now: number) => {
@@ -272,32 +269,34 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
         v.z += (zt - v.z) * (1 - Math.exp(-dt / EASE_ZOOM));
         if (Math.abs(zt - v.z) < 0.002) v.z = zt;
       }
-      // (a half sheet up over the bottom: the board may go up past its edge as far, easing there and back)
-      const pt = pastGoal(zt);
-      if (still) v.past = pt;
-      else {
-        v.past += (pt - v.past) * (1 - Math.exp(-dt / EASE_ZOOM));
-        if (Math.abs(pt - v.past) < 0.5) v.past = pt;
+      // (a card or a sheet up, or gone: what's looked at goes over to the middle of what's free)
+      const fx = o.free.x;
+      const fy = o.free.y;
+      const kf = still ? 1 : 1 - Math.exp(-dt / EASE_FREE);
+      v.fx += (fx - v.fx) * kf;
+      v.fy += (fy - v.fy) * kf;
+      if (Math.abs(fx - v.fx) < 0.3 && Math.abs(fy - v.fy) < 0.3) {
+        v.fx = fx;
+        v.fy = fy;
       }
       // (and a push still to come, or on its way in or out)
       const pushBusy = !still && !!o.turnPush && (v.push.b !== pushTo || v.push.a !== pushTo || (clock < v.turnAt + TURN_PUSH.wait + TURN_PUSH.stay && !v.held && o.zoom > 1.0005));
-      let busy = v.z !== zt || v.past !== pt || drag.on || pushBusy;
+      let busy = v.z !== zt || v.fx !== fx || v.fy !== fy || drag.on || pushBusy;
+      const r = lim(zt);
       if (!drag.on && (v.vx || v.vy)) {
-        // a flick glides on
-        v.cx = keepIn(v.cx + v.vx * dt, zt);
-        v.cy = keepY(v.cy + v.vy * dt, zt);
-        const f = Math.exp(-FRICTION * dt);
+        // a flick glides on (and is soon stopped past the reach)
+        v.cx += v.vx * dt;
+        v.cy += v.vy * dt;
+        const past = Math.abs(v.cx) > r.x || Math.abs(v.cy) > r.y;
+        const f = Math.exp(-(past ? 5 * FRICTION : FRICTION) * dt);
         v.vx *= f;
         v.vy *= f;
         if (Math.hypot(v.vx, v.vy) < 15) v.vx = v.vy = 0;
         busy = true;
-      } else if (!drag.on && !v.held && zt > 1) {
+      } else if (!drag.on && !v.held) {
         const t = target();
         if (t) {
-          // (the play window up over the bottom of the box: in the middle of what it leaves)
-          const lift = o.cover && v.h ? (Math.min(o.cover, v.h * 0.8) / 2) * (1000 / (zt * v.h)) : 0;
-          const tx = keepIn(t[0], zt);
-          const ty = keepY(t[1] + lift, zt);
+          const [tx, ty] = hold(t[0], t[1], r);
           const k = still ? 1 : 1 - Math.exp(-dt / EASE_FOLLOW);
           v.cx += (tx - v.cx) * k;
           v.cy += (ty - v.cy) * k;
@@ -307,6 +306,19 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
           } else busy = true;
         }
         if (now < v.until) busy = true;
+      }
+      // (left past its reach by a finger, or by a size or a sheet that changed it: back to it)
+      if (!drag.on && v.pinch === null) {
+        const [bx, by] = hold(v.cx, v.cy, r);
+        if (bx !== v.cx || by !== v.cy) {
+          const k = still ? 1 : 1 - Math.exp(-dt / EASE_BACK);
+          v.cx += (bx - v.cx) * k;
+          v.cy += (by - v.cy) * k;
+          if (Math.abs(bx - v.cx) < 0.3 && Math.abs(by - v.cy) < 0.3) {
+            v.cx = bx;
+            v.cy = by;
+          } else busy = true;
+        }
       }
       // (a city to push in on, even at the size that shows the whole board: wait for it, and see it through)
       if (v.lookAt !== null && now < v.lookUntil) busy = true;
@@ -324,12 +336,6 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       }
     };
 
-    const sized = new ResizeObserver(() => {
-      v.w = box.clientWidth;
-      v.h = box.clientHeight;
-      write.current();
-    });
-    sized.observe(box);
 
     // Two fingers (a phone): pinch to zoom (and pan with them), twist to turn the table, both up or
     // down together to lean the board back more or less. The rest of the gesture is the board's.
@@ -365,6 +371,8 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     /** The size nearest zoom `z`. */
     const nearest = (z: number) =>
       (Object.keys(ZOOM) as MapSize[]).reduce((a, b) => (Math.abs(ZOOM[b] - z) < Math.abs(ZOOM[a] - z) ? b : a));
+    /** The zoom two fingers ask for, held back a little past the smallest and the largest. */
+    const pinched = (z: number) => (z < 1 ? 1 - (1 - z) * 0.35 : z > ZOOM.l ? Math.min(ZOOM.l + 0.5, ZOOM.l + (z - ZOOM.l) * 0.5) : z);
     const startTwo = () => {
       if (drag.on) box.classList.remove("dragging");
       drag.id = -1;
@@ -381,8 +389,8 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       two.my0 = g.my;
       two.z0 = v.z;
       // (the point of the board between the fingers, which stays between them as they pinch)
-      two.bx = keepIn(v.cx, v.z) + ((g.mx - v.w / 2) * 1000) / (v.z * Math.max(1, v.w));
-      two.by = keepY(v.cy, v.z) + ((g.my - v.h / 2) * 1000) / (v.z * Math.max(1, v.h));
+      two.bx = v.cx + (g.mx - v.fx) / unit(v.z);
+      two.by = v.cy + (g.my - v.fy) / unit(v.z);
       v.vx = v.vy = 0;
       v.held = true;
       for (const id of two.ids)
@@ -408,11 +416,12 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
         o.onLean?.(two.lean, false);
         return;
       }
-      const z = Math.max(1, Math.min(ZOOM.l + 0.4, (two.z0 * g.d) / two.d0));
+      const z = pinched((two.z0 * g.d) / two.d0);
       v.pinch = z;
       v.z = z;
-      v.cx = keepIn(two.bx - ((g.mx - v.w / 2) * 1000) / (z * Math.max(1, v.w)), z);
-      v.cy = keepY(two.by - ((g.my - v.h / 2) * 1000) / (z * Math.max(1, v.h)), z);
+      const r = lim(z);
+      v.cx = soft(two.bx - (g.mx - v.fx) / unit(z), r.x);
+      v.cy = soft(two.by - (g.my - v.fy) / unit(z), r.y);
       // (a twist turns the table once it's clearly meant: past 12 degrees)
       if (!two.twisting && Math.abs(da) > 12) two.twisting = true;
       if (two.twisting && o.onTurn) {
@@ -453,7 +462,7 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       }
       // (one finger still down after two doesn't start a drag)
       if (two.on || two.after) return;
-      if (v.ridden || goal() <= 1 || drag.id !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (v.ridden || drag.id !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
       if ((e.target as Element | null)?.closest?.("button, a, input, select, .sheet-bg")) return;
       drag.id = e.pointerId;
       drag.x0 = drag.x = e.clientX;
@@ -485,15 +494,18 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
         }
         box.classList.add("dragging");
         // from where the map is drawn now (a follow or a glide may have been under way)
-        v.cx = keepIn(v.cx, goal());
-        v.cy = keepY(v.cy, goal());
+        drag.rx = v.cx;
+        drag.ry = v.cy;
         kick.current();
       }
-      const unit = 1000 / (v.z * Math.max(1, v.w));
-      const dx = (e.clientX - drag.x) * unit;
-      const dy = (e.clientY - drag.y) * unit;
-      v.cx = keepIn(v.cx - dx, goal());
-      v.cy = keepY(v.cy - dy, goal());
+      const u = 1 / unit(v.z);
+      const dx = (e.clientX - drag.x) * u;
+      const dy = (e.clientY - drag.y) * u;
+      drag.rx -= dx;
+      drag.ry -= dy;
+      const r = lim(goal());
+      v.cx = soft(drag.rx, r.x);
+      v.cy = soft(drag.ry, r.y);
       const dt = Math.max(8, e.timeStamp - drag.t) / 1000;
       drag.vx = 0.6 * (-dx / dt) + 0.4 * drag.vx;
       drag.vy = 0.6 * (-dy / dt) + 0.4 * drag.vy;
@@ -541,14 +553,14 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       const mx = e.clientX - r.left;
       const my = e.clientY - r.top;
       const z0 = v.z;
-      const bx = keepIn(v.cx, z0) + ((mx - v.w / 2) * 1000) / (z0 * Math.max(1, v.w));
-      const by = keepY(v.cy, z0) + ((my - v.h / 2) * 1000) / (z0 * Math.max(1, v.h));
+      const bx = v.cx + (mx - v.fx) / unit(z0);
+      const by = v.cy + (my - v.fy) / unit(z0);
       const z = Math.max(1, Math.min(ZOOM.l + 0.4, z0 * Math.exp(-e.deltaY * 0.01)));
       v.pinch = z;
       v.z = z;
       v.held = true;
-      v.cx = keepIn(bx - ((mx - v.w / 2) * 1000) / (z * Math.max(1, v.w)), z);
-      v.cy = keepY(by - ((my - v.h / 2) * 1000) / (z * Math.max(1, v.h)), z);
+      const lm = lim(z);
+      [v.cx, v.cy] = hold(bx - (mx - v.fx) / unit(z), by - (my - v.fy) / unit(z), lm);
       write.current();
       clearTimeout(wheelEnd);
       wheelEnd = window.setTimeout(() => {
@@ -571,7 +583,6 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     box.addEventListener("click", click, true);
     kick.current(WATCH_MS);
     return () => {
-      sized.disconnect();
       cancelAnimationFrame(v.raf);
       v.raf = 0;
       clearTimeout(wheelEnd);
@@ -596,10 +607,22 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     turnWas.current = o.turnKey;
     kick.current(WATCH_MS);
   }, [o.turnKey, o.zoom]);
-  // The token moves on: ease along with it. (The play window comes up or goes: make room.)
+  // The token moves on: ease along with it.
   useEffect(() => {
     kick.current(WATCH_MS);
-  }, [o.moveKey, o.follow, o.reduced, o.cover, o.past]);
+  }, [o.moveKey, o.follow, o.reduced]);
+  // A card or a sheet comes up or goes: over to the middle of what's free. The screen turned or changed
+  // its size (the board's square with it): there at once, before it's painted.
+  const { frame, free } = o;
+  useLayoutEffect(() => {
+    const v = view.current;
+    v.fx = free.x;
+    v.fy = free.y;
+    write.current();
+  }, [frame.size, frame.x, frame.y]);
+  useEffect(() => {
+    kick.current();
+  }, [free.x, free.y, free.w, free.h, frame.size]);
   // A city built on: look at it for a moment (even after a drag), then back to the team on turn.
   useEffect(() => {
     const v = view.current;
@@ -624,6 +647,11 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     kick.current(WATCH_MS);
   }, [o.aim?.key]);
 
+  /** How far a place on the screen (px) is from the middle of the board's square, in board units at zoom `z`. */
+  const off = (axis: "x" | "y", at: number, z: number) => {
+    const { frame } = opts.current;
+    return ((at - frame[axis] - frame.size / 2) * 1000) / (z * Math.max(1, frame.size));
+  };
   return {
     recentre: () => {
       const v = view.current;
@@ -634,7 +662,7 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     release: () => {
       const v = view.current;
       const z = v.z;
-      const out = { z, cx: keepIn(v.cx, z), cy: keepIn(v.cy, z) };
+      const out = { z, cx: v.cx - off("x", v.fx, z), cy: v.cy - off("y", v.fy, z) };
       cancelAnimationFrame(v.raf);
       v.raf = 0;
       v.vx = v.vy = 0;
@@ -646,13 +674,20 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       write.current();
       return out;
     },
+    rest: (x, y, z) => {
+      const { frame, free, tall } = opts.current;
+      const [cx, cy] = hold(x, y, reach(z, frame.size, free, tall));
+      return [cx - off("x", free.x, z), cy - off("y", free.y, z)];
+    },
     adopt: (z, cx, cy) => {
       const v = view.current;
       v.ridden = false;
       v.held = false;
       v.z = z;
-      v.cx = cx;
-      v.cy = cy;
+      v.fx = opts.current.free.x;
+      v.fy = opts.current.free.y;
+      v.cx = cx + off("x", v.fx, z);
+      v.cy = cy + off("y", v.fy, z);
       write.current();
       kick.current(WATCH_MS);
     },

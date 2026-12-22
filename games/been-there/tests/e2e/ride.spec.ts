@@ -200,13 +200,13 @@ test("我们掷骰：骰子当场就转，镜头推进、跟走、出发牌逐�
   await expect(ride).toBeVisible({ timeout: 4_000 });
   await p.page.waitForTimeout(1_000);
   const landed = await ride.locator(".ride-land.on").count();
-  await p.page.locator(".stage .boardwrap").click({ position: { x: 40, y: 40 } });
+  await p.page.locator(".stage .boardwrap").click({ position: { x: 195, y: 330 } });
   // (at once: with the next frame the page draws. GitHub's WebKit run can take a second over one, and
   // a short move may be put away by the clock before it: stampDown)
   const slow = browserName !== "chromium";
   if (!landed && slow) await expect.poll(async () => (await ride.count()) === 0 || (await ride.locator(".ride-land.on").count()) > 0, { timeout: 3_000, message: "skipped to the stamp" }).toBe(true);
   else if (!landed) await expect(ride.locator(".ride-land"), "skipped to the stamp").toHaveClass(/\bon\b/, { timeout: 400 });
-  await p.page.locator(".stage .boardwrap").click({ position: { x: 40, y: 40 } });
+  await p.page.locator(".stage .boardwrap").click({ position: { x: 195, y: 330 } });
   await expect(ride, "skipped past it").toHaveCount(0, { timeout: slow ? 3_500 : 1_500 });
   expect(p.errors).toEqual([]);
 });
