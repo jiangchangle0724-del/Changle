@@ -83,7 +83,7 @@ const scenes = [
   // an online table, from its link: the door, everyone round it, the host's hand, 随便转, 上菜, shouts (ios_look/table.mjs plays the others)
   { name: "table-film", path: `/t/${CODE}`, players: 0, raw: { "lazysusan.pid": PID, "changle.dressed": "1" }, steps: [["wait", 3500], ["click", ".join-card button[type=submit]"], ["wait", 23500], ["report"]], seconds: 31, film: true },
   { name: "dice-table", ...dice, steps: [live], seconds: 9 },
-  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "table"], ["report"]], seconds: 15 },
+  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "at rest"], ["flick", ".dc-grip", [30, -150], 900], ["fps", "thrown"], ["report"]], seconds: 18 },
   { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
   { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
   { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },

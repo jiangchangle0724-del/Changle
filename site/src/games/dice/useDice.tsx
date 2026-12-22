@@ -6,7 +6,7 @@ import type { DiceView } from "../../shared/protocol";
 import { upOf, useSensorStatus } from "../../party/sensors";
 import { useStore } from "../../store";
 import { useShakeToShuffle } from "../rogueShake";
-import { DiceStage, tossed } from "./Stage";
+import { DiceStage, follow, tossed } from "./Stage";
 import type { Table } from "./table";
 import { useTable, type Sip } from "./useTable";
 import { LEGEND, saysOf, TONE } from "./words";
@@ -370,7 +370,7 @@ export function DrinkButton({ table, drunk, onDone }: { table: Table; drunk: boo
       data-state={drunk ? "done" : state}
       onPointerDown={(e) => {
         if (drunk || (e.pointerType === "mouse" && e.button)) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
+        follow(e);
         down();
       }}
       onPointerUp={up}
