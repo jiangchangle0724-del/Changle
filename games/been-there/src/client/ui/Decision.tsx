@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
+  BOARD,
   BOARD_SIZE,
   CAIRO,
   CITY_AT,
@@ -9,24 +10,32 @@ import {
   activePlayers,
   canBuildFree,
   canSell,
+  groupAt,
   priceOf,
+  raisePlan,
   rentAt,
   type Action,
   type Pending,
 } from "../../engine";
 import { TIMING, type RoomView } from "../../room/protocol";
-import { cardTitle, colon, getLang, money, spaceName, t, tx, type Key } from "../i18n";
+import { cardTitle, colon, getLang, groupName, money, spaceName, t, tx, type Key } from "../i18n";
 import { BUZZ, allowShake, buzz, onShake } from "../controls";
+import { prefs } from "../prefs";
 import { send } from "../store";
-import { placeTag } from "../art/stamps";
-import { Assets } from "./Assets";
-import { Btn, Countdown, GroupIcon, HapticBtn, Money, SeatChip, moneyOrHidden, seatName, useCountdown, useShakeState } from "./common";
+import { Btn, Countdown, HapticBtn, SeatChip, moneyOrHidden, seatName, teamOf, useCountdown, useShakeState } from "./common";
+import { Fuse, PlacePic, SetDots, TeamOption, Where, otherName, wouldComplete } from "./AskParts";
+import { Deeds } from "./Deeds";
+import { FaceRing } from "./Hud";
+import { isNew, tell } from "./Tip";
+import { canBuildNow, nothingLeft } from "./tips";
 import { sfx } from "../sound";
 import { startThrow } from "./throwing";
 import { SambaLesson, useDanceClock } from "./Samba";
 import { quizItemText } from "./feedText";
 import { IdleNote, useIdleWarn, type IdleWarn } from "./TurnClock";
 import { LocalMoney } from "./Local";
+import { DiceIcon, NextIcon } from "./icons";
+import { cardThisTurn } from "./Moments";
 
 /** One line saying what the table is waiting for (for people who aren't deciding, and the big screen). */
 export function pendingSummary(v: RoomView): string {
@@ -98,6 +107,17 @@ export function pendingSummary(v: RoomView): string {
   }
 }
 
+/** Whether all there is to do is press one button (throw, end the turn): the big round one in the middle
+ * of the bar, no card over the table. (A card drawn this turn is still to be read: that takes a card.) */
+export function isBare(v: RoomView): boolean {
+  const g = v.game!;
+  const pd = g.s.pending;
+  if (!pd || g.paused || g.auction || g.quiz || cardThisTurn(v)) return false;
+  return (pd.k === "roll" && !pd.jail && v.you.seats.includes(pd.who)) || (pd.k === "end" && v.you.seats.includes(pd.who));
+}
+
+/** Questions that carry their own heading, or have no city behind them. */
+const PLAIN = ["roll", "end", "buy", "debt", "koi", "permit", "card-route", "card-player", "card-house", "tango-reply"];
 const SIMULTANEOUS = ["water", "scores", "freeze", "splash", "coe"];
 
 /**
@@ -113,7 +133,8 @@ function useSettled(key: unknown, ms = 350) {
   return settled === key;
 }
 
-export function Decision({ v }: { v: RoomView }) {
+/** `live`: the player is looking at it, with nothing else up (the turn may end by itself then). */
+export function Decision({ v, live = true }: { v: RoomView; live?: boolean }) {
   const g = v.game!;
   const acting = v.you.seats.find((x) => g.mustAct.includes(x));
   // Each question of ours comes in fresh (its own state, its slide-in) and settles before it takes a
@@ -133,12 +154,12 @@ export function Decision({ v }: { v: RoomView }) {
   const idle = useIdleWarn(v);
   return (
     <div key={key} class={settled ? "settle" : "settle settling"}>
-      <Panel v={v} acting={acting} act={act} idle={idle} />
+      <Panel v={v} acting={acting} act={act} idle={idle} live={live && settled} />
     </div>
   );
 }
 
-function Panel({ v, acting, act, idle }: { v: RoomView; acting: number | undefined; act: (a: Action) => void; idle: IdleWarn | null }) {
+function Panel({ v, acting, act, idle, live }: { v: RoomView; acting: number | undefined; act: (a: Action) => void; idle: IdleWarn | null; live: boolean }) {
   const g = v.game!;
   const s = g.s;
   const pd = s.pending;
@@ -149,21 +170,27 @@ function Panel({ v, acting, act, idle }: { v: RoomView; acting: number | undefin
   if (pd.k === "quiz" && g.quiz) return <QuizPanel v={v} />;
   if (pd.k === "silence") return <SilencePanel v={v} acting={acting} act={act} pd={pd} />;
   if (acting === undefined) return <Waiting v={v} idle={idle} />;
+  // (a question of a city's comes under its picture and its rule's name; one about the player's own
+  // money or cards, or that says all of it itself, doesn't)
+  const from = "at" in pd && typeof pd.at === "number" ? pd.at : s.ps[s.turn]?.pos;
   return (
     <div class="decide" data-kind={pd.k}>
-      <Strip label={t("boardingPass")} at={s.ps[acting]?.pos} />
+      {!PLAIN.includes(pd.k) && from !== undefined && CITY_AT[from] && <Where at={from} />}
+      {pd.k === "roll" && pd.jail && <Where at={s.ps[acting].pos} note={t("jailNote")} />}
       {idle && <IdleNote v={v} warn={idle} />}
       {mine.length > 1 && (
         <p class="acting">
           <SeatChip v={v} seat={acting} />
         </p>
       )}
-      <Ask v={v} pd={pd} seat={acting} act={act} />
+      <Ask v={v} pd={pd} seat={acting} act={act} live={live} />
       {SIMULTANEOUS.includes(pd.k) && <Votes v={v} />}
     </div>
   );
 }
 
+/** The first few throws on a phone say it can be shaken; after that it's known (and in the menu). */
+const SHAKE_SAID = 3;
 /**
  * Shake the phone to roll: listening while the roll is up. Before that, a tap on "turn on", from which
  * an iPhone asks whether the page may feel motion; and where the phone said no (or asked nothing), how
@@ -172,38 +199,32 @@ function Panel({ v, acting, act, idle }: { v: RoomView; acting: number | undefin
 function ShakeToRoll({ roll }: { roll: () => void }) {
   const state = useShakeState();
   const [tried, setTried] = useState(false);
+  // (not on the very first throw: one thing at a time)
+  const [say] = useState(() => prefs.shakeSaid < SHAKE_SAID && !isNew("throw"));
+  useEffect(() => {
+    if (say && state !== "off") prefs.shakeSaid += 1;
+  }, []);
   const latest = useRef(roll);
   latest.current = roll;
   useEffect(() => onShake(() => latest.current()), [state]);
   // (straight from the tap: nothing may come before the question, or an iPhone won't ask it)
   const ask = () => void allowShake().then((s) => setTried(s !== "on"));
-  if (state === "off") return null;
-  if (state === "on") return <span class="shake-hint">📳 {t("shakeHint")}</span>;
+  if (state === "off" || (!say && !tried)) return null;
+  if (state === "on") return <span class="shake-hint">{t("shakeHint")}</span>;
   if (state === "ask" && !tried)
     return (
       <Btn kind="ghost" class="shake-ask" onClick={ask}>
-        📳 {t("shakeEnable")}
+        {t("shakeEnable")}
       </Btn>
     );
   return (
     <details class="shake-no" open={tried}>
-      <summary>📳 {t("shakeNo")}</summary>
+      <summary>{t("shakeNo")}</summary>
       <p>{t("shakeFix")}</p>
       <Btn kind="ghost" onClick={ask}>
         {t("shakeAgain")}
       </Btn>
     </details>
-  );
-}
-
-/** The dark strip across the top of a decision, like the top of a boarding pass. */
-function Strip({ label, at }: { label: string; at?: number }) {
-  const city = at !== undefined ? CITY_AT[at] : undefined;
-  return (
-    <p class="pass-strip">
-      <span>{label}</span>
-      {at !== undefined && <span>{city ? placeTag(city.id, getLang()) : spaceName(at)}</span>}
-    </p>
   );
 }
 
@@ -274,27 +295,188 @@ function Choices<T>({ items, label, pick }: { items: T[]; label: (x: T) => strin
   );
 }
 
-export function CityBrief({ v, at }: { v: RoomView; at: number }) {
+/** A city, a route or a service to buy: what it is, what it costs and what's left after, what it brings
+ * in, how its set stands. */
+function Buy({ v, at, price, seat, act }: { v: RoomView; at: number; price: number; seat: number; act: (a: Action) => void }) {
   const s = v.game!.s;
+  const me = s.ps[seat];
   const city = CITY_AT[at];
-  if (!city) return null;
-  const r = s.cfg.rents[city.id];
+  const r = city ? s.cfg.rents[city.id] : null;
+  const route = BOARD[at].k === "route";
+  const left = me.cash - price;
+  const set = wouldComplete(s, seat, at);
+  // (the very first city: what buying one is for, in place of its rule)
+  const [first] = useState(() => isNew("buy"));
+  useEffect(() => {
+    if (first) return () => tell("buy");
+  }, []);
   return (
-    <div class="brief">
-      <p>
-        <GroupIcon group={city.group} size={14} /> <b>{tx(city.name)}</b> · <Money n={priceOf(s, at)} />
-        <LocalMoney city={city.id} n={priceOf(s, at)} /> · {t("rent")} {money(r[0])}–{money(r[6])}
-      </p>
-      <p class="muted">
-        <b>{tx(city.rule.title)}</b>{colon()}{tx(city.rule.text)}
-      </p>
+    <>
+      <div class="buy">
+        <PlacePic at={at} />
+        <p class="buy-name">
+          <b>{spaceName(at)}</b>
+          {otherName(at) && <small>{otherName(at)}</small>}
+        </p>
+        <SetDots v={v} at={at} />
+        {/* (in dollars it's on the button; here, what it would be there) */}
+        <p class="buy-price">
+          <b class="num">{money(price)}</b>
+          <LocalMoney city={city?.id} n={price} />
+        </p>
+        <p class="buy-rent">
+          {r ? t("rentRange", { a: money(r[0]), b: money(r[6]) }) : route ? t("routeRent", { list: s.cfg.routeRent.map(money).join(" / ") }) : t("serviceRent", { a: s.cfg.serviceTimes[0], b: s.cfg.serviceTimes[1] })}
+        </p>
+      </div>
+      {set ? (
+        <p class="buy-tip gold">{t("completesSet", { set: groupName(groupAt(at)!) })}</p>
+      ) : first ? (
+        <p class="buy-tip lit">{t("tip_buy")}</p>
+      ) : (
+        city && (
+          <p class="buy-tip">
+            <b>{tx(city.rule.title)}</b>
+            {colon()}
+            {tx(city.rule.text)}
+          </p>
+        )
+      )}
+      <div class="choices answers">
+        <Btn onClick={() => act({ yes: false })}>{t("buyNo")}</Btn>
+        <HapticBtn kind="primary" disabled={left < 0} onClick={() => act({ yes: true })}>
+          <span class="two">
+            <span>{t("buyYes", { price: money(price) })}</span>
+            <small>{left < 0 ? t("shortBy", { amount: money(-left) }) : price !== priceOf(s, at) ? t("pointsNote") : t("leftAfter", { amount: money(left) })}</small>
+          </span>
+        </HapticBtn>
+      </div>
+    </>
+  );
+}
+
+/**
+ * More to pay than there is in cash. The way out is worked out (engine/helper.ts raisePlan: what to
+ * mortgage or sell so that the least is lost) and one button does it and pays; whoever would rather
+ * choose opens their cities. Only when all of it wouldn't be enough is there going broke.
+ */
+function Debt({ v, amount, to, seat, act }: { v: RoomView; amount: number; to: number; seat: number; act: (a: Action) => void }) {
+  const s = v.game!.s;
+  const cash = s.ps[seat].cash;
+  const [own, setOwn] = useState(false);
+  const [sure, setSure] = useState(false);
+  const sureSettled = useSettled(sure);
+  const plan = raisePlan(s, seat, amount);
+  const sells = plan.ops.filter((x) => x.k === "sell").length;
+  const pledged = plan.ops.filter((x) => x.k === "mortgage").map((x) => spaceName(x.at));
+  const zh = getLang() === "zh";
+  const steps = [sells > 0 && (sells === 1 ? t("raiseSellOne") : t("raiseSell", { n: sells })), pledged.length > 0 && t("raiseMortgage", { list: pledged.join(zh ? "、" : ", ") })];
+  const line = steps.filter(Boolean).join(zh ? "，" : ", ");
+  const how = line.slice(0, 1).toUpperCase() + line.slice(1);
+  const covered = cash >= amount;
+  const broke = (
+    <Btn kind="danger" onClick={() => setSure(true)}>
+      {t("goBroke")}
+    </Btn>
+  );
+  return (
+    <>
+      <p class="ask">{to >= 0 ? t("debtTo", { amount: money(amount), team: seatName(v, to) }) : t("debtBank", { amount: money(amount) })}</p>
+      <div class="debt-way" style={{ "--have": Math.max(0, Math.min(1, cash / amount)) }}>
+        <i />
+        <span>{t("debtHave", { cash: money(cash) })}</span>
+        <b>{covered ? t("debtEnough") : t("shortBy", { amount: money(amount - cash) })}</b>
+      </div>
+      {!covered && !own && <p class="buy-tip">{plan.enough ? how : t("raiseNot", { amount: money(plan.cash) })}</p>}
+      {sure ? (
+        <div class={sureSettled ? "confirm" : "confirm settling"} role="alertdialog" aria-label={t("confirmBroke")}>
+          <p>{t("confirmBroke")}</p>
+          <div class="choices">
+            <Btn onClick={() => setSure(false)}>{t("keepPlaying")}</Btn>
+            <Btn kind="danger" onClick={() => act({ bankrupt: true })}>
+              {t("confirmBrokeYes")}
+            </Btn>
+          </div>
+        </div>
+      ) : covered ? (
+        <div class="choices answers">
+          <HapticBtn kind="primary" onClick={() => act({ pay: true })}>
+            {t("pay", { amount: money(amount) })}
+          </HapticBtn>
+        </div>
+      ) : plan.enough ? (
+        <div class="choices answers">
+          <Btn aria-expanded={own} onClick={() => setOwn(!own)}>
+            {own ? t("raiseBack") : t("raiseOwn")}
+          </Btn>
+          <HapticBtn kind="primary" onClick={() => act({ raise: true })}>
+            <span class="two">
+              <span>{t("raiseDo")}</span>
+              <small>{t("leftAfterPay", { amount: money(plan.cash - amount) })}</small>
+            </span>
+          </HapticBtn>
+        </div>
+      ) : (
+        <div class="choices answers">{broke}</div>
+      )}
+      {own && !covered && (
+        <>
+          <p class="hint">{t("raiseOwnHint")}</p>
+          <Deeds v={v} seat={seat} />
+          {!sure && broke}
+        </>
+      )}
+    </>
+  );
+}
+
+/** How long the end of a turn with nothing left to do waits before it goes by itself (ms). */
+const END_MS = 4000;
+
+/**
+ * The end of the turn: the big round button. With nothing left to do (ui/tips.ts nothingLeft) the ring
+ * round it runs down and the turn ends by itself; a touch anywhere else on the screen stops it, and
+ * then it waits to be pressed.
+ */
+function EndTurn({ v, seat, act, live }: { v: RoomView; seat: number; act: (a: Action) => void; live: boolean }) {
+  const g = v.game!;
+  const [stopped, setStopped] = useState(false);
+  const offers = g.trades.filter((o) => o.to === seat || o.from === seat).length;
+  const going = live && !stopped && prefs.autoEnd && !g.paused && nothingLeft(g.s, seat, offers);
+  const latest = useRef(act);
+  latest.current = act;
+  const button = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!going) return;
+    const id = window.setTimeout(() => !document.hidden && latest.current({}), END_MS);
+    const stop = (e: Event) => {
+      if (!button.current?.contains(e.target as Node)) setStopped(true);
+    };
+    addEventListener("pointerdown", stop, true);
+    addEventListener("keydown", stop, true);
+    return () => {
+      clearTimeout(id);
+      removeEventListener("pointerdown", stop, true);
+      removeEventListener("keydown", stop, true);
+    };
+  }, [going]);
+  return (
+    <div class="end-turn" ref={button}>
+      <Btn kind="primary" wide class="hero" onClick={() => act({})}>
+        <span class="hero-in">
+          <NextIcon size={28} />
+          <span>{t("endTurn")}</span>
+        </span>
+      </Btn>
+      {going && (
+        <svg class="end-ring" viewBox="0 0 100 100" aria-hidden="true" style={{ "--end": `${END_MS}ms` }}>
+          <circle cx="50" cy="50" r="47" pathLength={1} />
+        </svg>
+      )}
     </div>
   );
 }
 
-function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act: (a: Action) => void }) {
-  const [sure, setSure] = useState(false);
-  const sureSettled = useSettled(sure);
+function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: number; act: (a: Action) => void; live: boolean }) {
   const g = v.game!;
   const s = g.s;
   const me = s.ps[seat];
@@ -314,7 +496,6 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
         <>
           {pd.jail ? (
             <>
-              <p class="muted">{t("jailNote")}</p>
               <HapticBtn kind="primary" wide onClick={() => throwDice({ how: "roll" })}>
                 {t("rollJail")}
               </HapticBtn>
@@ -328,10 +509,13 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
               )}
             </>
           ) : (
-            <HapticBtn kind="primary" wide onClick={() => throwDice({})}>
-              {/* (one item in the button's grid: held down, the die rattles in the hand, styles.css) */}
-              <span>
-                <span class="roll-die">🎲</span> {t("roll")}
+            <HapticBtn kind="primary" wide hero onClick={() => throwDice({})}>
+              {/* (one item in the button's grid: held down, the dice rattle in the hand, hud.css) */}
+              <span class="hero-in">
+                <span class="roll-die">
+                  <DiceIcon />
+                </span>
+                <span>{t("roll")}</span>
               </span>
             </HapticBtn>
           )}
@@ -339,7 +523,7 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
           {/* (one line under the dice where they fit: shaking, and where building is) */}
           <div class="roll-more hint">
             <ShakeToRoll roll={() => throwDice(pd.jail ? { how: "roll" } : {})} />
-            <span>{t("manageFirst")}</span>
+            {canBuildNow(s, seat) && <span>{t("manageFirst")}</span>}
           </div>
         </>
       );
@@ -347,10 +531,8 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
     case "end":
       return (
         <>
-          <Btn kind="primary" wide onClick={() => act({})}>
-            {t("endTurn")}
-          </Btn>
-          <p class="hint">{t("manageFirst")}</p>
+          <EndTurn v={v} seat={seat} act={act} live={live} />
+          {canBuildNow(s, seat) && <p class="hint center">{t("manageFirst")}</p>}
         </>
       );
     case "permit": {
@@ -369,49 +551,9 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
       );
     }
     case "buy":
-      return (
-        <>
-          <p class="ask">{t("buyAsk", { space: spaceName(pd.at) })}</p>
-          <CityBrief v={v} at={pd.at} />
-          {pd.price !== priceOf(s, pd.at) && <p class="muted">{t("pointsNote")}</p>}
-          <div class="choices answers">
-            <HapticBtn kind="primary" disabled={me.cash < pd.price} onClick={() => act({ yes: true })}>
-              {t("buyYes", { price: money(pd.price) })}
-            </HapticBtn>
-            <Btn onClick={() => act({ yes: false })}>{t("buyNo")}</Btn>
-          </div>
-          {me.cash < pd.price && <p class="muted">{t("cantAfford")}</p>}
-        </>
-      );
+      return <Buy v={v} at={pd.at} price={pd.price} seat={seat} act={act} />;
     case "debt":
-      return (
-        <>
-          <p class="ask">{t("debtTitle", { amount: money(pd.amount), cash: money(me.cash) })}</p>
-          <p class="muted">{t("debtHint")}</p>
-          <div class="choices">
-            <Btn kind="primary" disabled={me.cash < pd.amount} onClick={() => act({ pay: true })}>
-              {t("pay", { amount: money(pd.amount) })}
-            </Btn>
-            {!sure && (
-              <Btn kind="danger" onClick={() => setSure(true)}>
-                {t("goBroke")}
-              </Btn>
-            )}
-          </div>
-          {sure && (
-            <div class={sureSettled ? "confirm" : "confirm settling"} role="alertdialog" aria-label={t("confirmBroke")}>
-              <p>{t("confirmBroke")}</p>
-              <div class="choices">
-                <Btn kind="danger" onClick={() => act({ bankrupt: true })}>
-                  {t("confirmBrokeYes")}
-                </Btn>
-                <Btn onClick={() => setSure(false)}>{t("keepPlaying")}</Btn>
-              </div>
-            </div>
-          )}
-          <Assets v={v} seat={seat} compact />
-        </>
-      );
+      return <Debt v={v} amount={pd.amount} to={pd.to} seat={seat} act={act} />;
     case "card-route":
       return (
         <>
@@ -430,7 +572,11 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
       return (
         <>
           <p class="ask">{t("pickPlayer")}</p>
-          <Choices items={others} label={name} pick={(player) => act({ player })} />
+          <div class="choices teams">
+            {others.map((q) => (
+              <TeamOption key={q} v={v} seat={q} onClick={() => act({ player: q })} />
+            ))}
+          </div>
         </>
       );
     case "card-house": {
@@ -463,8 +609,8 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
         <>
           <p class="ask">{t("waterAsk")}</p>
           <div class="choices">
-            <Btn onClick={() => act({ use: false })}>💧 {t("save_water")}</Btn>
-            <Btn onClick={() => act({ use: true })}>🚿 {t("use_water")}</Btn>
+            <Btn onClick={() => act({ use: false })}>{t("save_water")}</Btn>
+            <Btn onClick={() => act({ use: true })}>{t("use_water")}</Btn>
           </div>
         </>
       );
@@ -472,7 +618,14 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
       return (
         <>
           <p class="ask">{t("tangoAsk")}</p>
-          <Choices items={[...others, -1]} label={(q) => (q < 0 ? t("noTango") : `💃 ${name(q)} · ${spaceName(s.ps[q].pos)}`)} pick={(q) => act({ partner: q < 0 ? null : q })} />
+          <div class="choices teams">
+            {others.map((q) => (
+              <TeamOption key={q} v={v} seat={q} sub={t("standsAt", { space: spaceName(s.ps[q].pos) })} onClick={() => act({ partner: q })} />
+            ))}
+          </div>
+          <div class="choices answers">
+            <Btn onClick={() => act({ partner: null })}>{t("noTango")}</Btn>
+          </div>
         </>
       );
     case "tango-reply":
@@ -525,7 +678,7 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
             <Btn onClick={() => act({ bet: 0 })}>{t("betNone")}</Btn>
             {amounts.map((n) => (
               <Btn key={n} onClick={() => act({ bet: n })}>
-                🎰 {t("bet", { n: money(n) })}
+                {t("bet", { n: money(n) })}
               </Btn>
             ))}
           </div>
@@ -541,7 +694,7 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
             {spaceName(pd.at)} · {money(rentAt(s, pd.at, 0))} → {money(s.cfg.rents[CITY_AT[pd.at]!.id][0])} · {t("owner")} {owner >= 0 ? name(owner) : ""}
           </p>
           <div class="choices">
-            <Btn onClick={() => act({ yes: true })}>✋ {t("yesVote")}</Btn>
+            <Btn onClick={() => act({ yes: true })}>{t("yesVote")}</Btn>
             <Btn onClick={() => act({ yes: false })}>{t("noVote")}</Btn>
           </div>
         </>
@@ -563,7 +716,11 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
       return (
         <>
           <p class="ask">{t("splashAsk")}</p>
-          <Choices items={others} label={(q) => `💦 ${name(q)}`} pick={(target) => act({ target })} />
+          <div class="choices teams">
+            {others.map((q) => (
+              <TeamOption key={q} v={v} seat={q} onClick={() => act({ target: q })} />
+            ))}
+          </div>
         </>
       );
     case "reverse":
@@ -571,7 +728,7 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
         <>
           <p class="ask">{t("reverseAsk")}</p>
           <div class="choices">
-            <Btn onClick={() => act({ yes: true })}>🔄 {t("reverse")}</Btn>
+            <Btn onClick={() => act({ yes: true })}>{t("reverse")}</Btn>
             <Btn onClick={() => act({ yes: false })}>{t("keepOrder")}</Btn>
           </div>
         </>
@@ -595,7 +752,7 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
         <>
           <p class="ask">{t("salesAsk")}</p>
           <div class="choices">
-            <Btn onClick={() => act({ yes: true })}>🛍️ {t("callSales")}</Btn>
+            <Btn onClick={() => act({ yes: true })}>{t("callSales")}</Btn>
             <Btn onClick={() => act({ yes: false })}>{t("notNow")}</Btn>
           </div>
         </>
@@ -722,23 +879,31 @@ function AuctionPanel({ v }: { v: RoomView }) {
   const s = g.s;
   const seats = v.you.seats.filter((x) => !s.ps[x].out);
   const min = a.price === 0 ? 10 : a.price + 10;
+  const team = a.leader === null ? undefined : teamOf(v, a.leader);
   return (
     <div class="decide auction" aria-live="polite">
-      <Strip label={t("stripAuction")} at={a.at} />
-      <p class="ask">{t("auction", { space: spaceName(a.at) })}</p>
-      <CityBrief v={v} at={a.at} />
-      <p class="big num">
-        {a.leader === null
-          ? t("auctionNone")
-          : seats.includes(a.leader)
-            ? t("auctionYouLead", { price: money(a.price) })
-            : t("auctionLead", { team: seatName(v, a.leader), price: money(a.price) })}
-      </p>
-      <p>
-        <Countdown until={a.endsAt} label="soldIn" />
-      </p>
+      <div class="lot-head">
+        <PlacePic at={a.at} />
+        <div class="lot-in">
+          <p class="lot-kind">{t("stripAuction")}</p>
+          <p class="ask">{spaceName(a.at)}</p>
+          <SetDots v={v} at={a.at} />
+        </div>
+        <div class={`lot-bid${a.leader !== null && seats.includes(a.leader) ? " ours" : ""}`}>
+          {a.leader === null ? (
+            <p class="muted">{t("auctionNone")}</p>
+          ) : (
+            <>
+              <FaceRing color={team?.color ?? 0} size={36} p={null} />
+              <b class="num">{money(a.price)}</b>
+              <small>{seats.includes(a.leader) ? t("auctionYou") : seatName(v, a.leader)}</small>
+            </>
+          )}
+        </div>
+      </div>
+      <Fuse key={a.price} until={a.endsAt} ms={a.leader === null ? TIMING.auctionOpen : TIMING.auctionStep} />
       {seats.map((seat) => (
-        <div class="choices" key={seat}>
+        <div class="choices bids answers" key={seat}>
           {seats.length > 1 && <SeatChip v={v} seat={seat} small />}
           {[min, min + 40, min + 90].map((amount, i) => (
             <Btn
@@ -762,7 +927,7 @@ function QuizPanel({ v }: { v: RoomView }) {
   const mine = v.you.seats.includes(q.visitor);
   return (
     <div class="decide quiz" aria-live="polite">
-      <Strip label={t("stripQuiz")} />
+      {CITY_AT[g.s.ps[g.s.turn]?.pos] && <Where at={g.s.ps[g.s.turn].pos} />}
       <p class="ask">{mine ? t("quizAsk", { item: quizItemText(q.item) }) : t("quizWatch", { team: seatName(v, q.visitor), item: quizItemText(q.item) })}</p>
       <p>
         <Countdown until={q.endsAt} />
@@ -787,7 +952,7 @@ function SilencePanel({ v, acting, act, pd }: { v: RoomView; acting: number | un
   if (left !== null && left > 0)
     return (
       <div class="decide silence" aria-live="polite">
-        <p class="ask">🤫 {t("silenceTitle")}</p>
+        <p class="ask">{t("silenceTitle")}</p>
         <p class="huge num">{left}</p>
         <p class="muted">{t("silencePull")}</p>
       </div>
@@ -795,7 +960,7 @@ function SilencePanel({ v, acting, act, pd }: { v: RoomView; acting: number | un
   if (acting !== pd.who) return <Waiting v={v} />;
   return (
     <div class="decide silence">
-      <Strip label={t("stripSilence")} />
+      {CITY_AT[g.s.ps[g.s.turn]?.pos] && <Where at={g.s.ps[g.s.turn].pos} />}
       <p class="ask">{t("silenceAsk")}</p>
       <Choices items={[-1, ...others]} label={(q) => (q < 0 ? t("nobody") : seatName(v, q))} pick={(q) => act({ sound: q < 0 ? null : q })} />
     </div>

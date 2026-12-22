@@ -2,7 +2,7 @@
 // out from last place to first, their money counting up; then the winners: their face, the winner's
 // stamp, the stamps in their passport dealt out one by one, and a shower of paper. Phones and the big
 // screen show the same, the big screen larger and side by side.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import type { Mood } from "../art/characters";
 import { Stamp } from "../art/stamps";
@@ -14,7 +14,9 @@ import { send, serverNow } from "../store";
 import { reducedMotion } from "./Board";
 import { Btn, TEAM_COLORS, TeamChip, TeamFace, seatName, teamOf } from "./common";
 import { Feed } from "./Game";
-import { ReportCard } from "./ReportCard";
+import { FaceRing, wayTo } from "./Hud";
+import { ShareIcon } from "./icons";
+import { ReportCard, useReport } from "./ReportCard";
 
 /** The big screen turns between the standings and the report card, this long each (ms). */
 const TURN_MS = 12_000;
@@ -27,20 +29,13 @@ const EACH = 0.55;
 const TRIP = 12;
 const TRIP_BIG = 7;
 
+/** The end on the big screen. */
 export function Over({ v, big }: { v: RoomView; big?: boolean }) {
   const g = v.game!;
   const s = g.s;
-  const order = s.ps.map((_, seat) => seat).sort((a, b) => (b === s.winner ? 1 : 0) - (a === s.winner ? 1 : 0) || g.worth[b] - g.worth[a]);
+  const order = ranking(v);
   const still = reducedMotion();
-  // Every screen keeps the same clock, from the moment the game ended, so the stamps land together;
-  // a phone that comes back later just finds the result.
-  const [since] = useState(() => {
-    for (let i = v.feed.length - 1; i >= 0; i--) {
-      const f = v.feed[i];
-      if (f.t === "game" && f.e.t === "over") return Math.max(0, (serverNow() - f.at) / 1000);
-    }
-    return 0;
-  });
+  const [since] = useState(() => sinceOver(v));
   // When the team at `rank` comes in (the winners, rank 0, last), in seconds from now.
   const at = (rank: number) => (still ? 0 : FIRST_AT + (order.length - 1 - rank) * EACH - since);
   const ours = s.winner !== null && v.you.seats.includes(s.winner);
@@ -114,6 +109,134 @@ export function Over({ v, big }: { v: RoomView; big?: boolean }) {
       {!big && <Feed v={v} n={12} />}
     </main>
   );
+}
+
+/**
+ * The end on a player's own screen: the table stays, its camera down by the winner, who dances
+ * (ui/Board.tsx `finale`); over it who won, and from below a card with every team, its money counting
+ * up, last place first, and what to do next, always in reach: another game, or the trip report to
+ * send. What the game was like (the awards, the dice) is further down the card.
+ */
+export function PhoneFinale({ v }: { v: RoomView }) {
+  const g = v.game!;
+  const s = g.s;
+  const order = ranking(v);
+  const still = reducedMotion();
+  const [since] = useState(() => sinceOver(v));
+  const at = (rank: number) => (still ? 0 : FIRST_AT + (order.length - 1 - rank) * EACH - since);
+  const won = s.winner;
+  const ours = won !== null && v.you.seats.includes(won);
+  const alone = v.settings.hotseat && v.you.seats.length < 2;
+  const table = v.settings.hotseat ? null : tableFrom(v);
+  const card = useRef<HTMLElement>(null);
+  const report = useReport(v);
+  useEffect(() => {
+    const cheer = () => {
+      sfx.win();
+      if (ours) buzz([40, 60, 40, 60, 160]);
+    };
+    if (still) return cheer();
+    const later = (when: number, play: () => void) => (when > -0.25 ? setTimeout(play, Math.max(0, when) * 1000) : undefined);
+    const timers = [later(STAMP_AT - since, sfx.stamp), later(at(0), cheer)];
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  return (
+    <>
+      <header class="fin-head" data-hud="top" style={{ "--at": `${at(0)}s` }}>
+        <h1>{t("gameOver")}</h1>
+        {won !== null && (
+          <>
+            <p class={`fin-who${ours && (alone || v.you.seats.length === 1) ? "" : " named"}`}>{ours && (alone || v.you.seats.length === 1) ? t("youWin") : t("winner", { team: seatName(v, won) })}</p>
+            <p class="fin-why">{t(`reason_${s.reason}` as Key)}</p>
+          </>
+        )}
+      </header>
+      <section class="fin-card" ref={card} data-hud="bottom" aria-label={t("reportTitle")}>
+        <ol class="fin-rank">
+          {order.map((seat, rank) => {
+            const team = teamOf(v, seat);
+            const p = s.ps[seat];
+            return (
+              <li key={seat} class={`${seat === won ? "won" : ""}${p.out ? " broke" : ""}`} style={{ "--at": `${at(rank)}s`, "--team": TEAM_COLORS[team?.color ?? 0] }}>
+                <span class="fin-n num">{rank + 1}</span>
+                <FaceRing color={team?.color ?? 0} size={42} p={wayTo(v, g.worth[seat])} mood={seat === won ? "happy" : p.out || rank === order.length - 1 ? "sad" : "idle"} />
+                <span class="fin-name">
+                  <b>{seatName(v, seat)}</b>
+                  {/* (the rent only where there's room for all of it: it drops to a line nobody sees) */}
+                  <small>
+                    <span>{p.out ? t("out") : t("finalCities", { n: s.deeds.filter((d) => d?.owner === seat).length })}</span>
+                    {!p.out && <span>{t("finRent", { amount: money(s.stats.rentByOwner[seat] ?? 0) })}</span>}
+                  </small>
+                </span>
+                <CountUp to={g.worth[seat]} at={at(rank)} />
+              </li>
+            );
+          })}
+        </ol>
+        <div class="fin-go">
+          <button type="button" class="btn fin-share" disabled={report.busy} onClick={report.open}>
+            <ShareIcon size={20} /> {t("finShare")}
+          </button>
+          {v.you.host ? (
+            <Btn kind="primary" onClick={() => send({ t: "again" })}>
+              {t("again")}
+            </Btn>
+          ) : table ? (
+            <Btn kind="primary" onClick={() => backToTable(table, { over: v.code })}>
+              {t("backToTable")}
+            </Btn>
+          ) : (
+            <p class="lobby-wait">
+              <i />
+              {t("waitHost")}
+            </p>
+          )}
+        </div>
+        <ReportCard v={v} at={at(0) + 1.2} save={false} />
+        {s.ps.some((p, seat) => v.you.seats.includes(seat) && p.stamps.length > 0) && <Trip v={v} />}
+        {v.you.host && table && (
+          <Btn kind="quiet" wide onClick={() => backToTable(table, { over: v.code })}>
+            {t("backToTable")}
+          </Btn>
+        )}
+      </section>
+      {won !== null && !still && at(0) > -3 && <Confetti at={at(0)} />}
+      {report.sheet}
+    </>
+  );
+}
+
+/** Where this phone's team has been: its stamps, dealt out. */
+function Trip({ v }: { v: RoomView }) {
+  const seat = v.you.seats.find((x) => v.game!.s.ps[x].stamps.length > 0)!;
+  const ids = v.game!.s.ps[seat].stamps;
+  const lang = getLang();
+  return (
+    <section class="fin-trip">
+      <h2>{t("passport")}</h2>
+      <p>
+        {ids.map((id, i) => (
+          <Stamp key={id} id={id} size={64} turn={(i % 2 ? 1 : -1) * (3 + ((i * 7) % 10))} lang={lang} />
+        ))}
+      </p>
+    </section>
+  );
+}
+
+/** The teams, the winner first, then by what they're worth. */
+const ranking = (v: RoomView) => {
+  const g = v.game!;
+  return g.s.ps.map((_, seat) => seat).sort((a, b) => (b === g.s.winner ? 1 : 0) - (a === g.s.winner ? 1 : 0) || g.worth[b] - g.worth[a]);
+};
+
+/** Seconds since the game ended. Every screen keeps the same clock, so the stamps land together; one that
+ * comes back later just finds the result. */
+function sinceOver(v: RoomView): number {
+  for (let i = v.feed.length - 1; i >= 0; i--) {
+    const f = v.feed[i];
+    if (f.t === "game" && f.e.t === "over") return Math.max(0, (serverNow() - f.at) / 1000);
+  }
+  return 0;
 }
 
 /** Today, the way an exit stamp prints it. */

@@ -151,6 +151,11 @@ export type ClientMsg =
   | { t: "team"; op: "join"; team: string }
   | { t: "team"; op: "leave" }
   | { t: "team"; op: "rename"; name: string; team?: string }
+  /** The traveler a team plays as (its colour, 0 to 5): its own, or any team's from the host. One a computer
+   * team has, or that the host gives away, is swapped. */
+  | { t: "team"; op: "look"; color: number; team?: string }
+  /** The host takes away a team nobody is on (the one-phone game's extra teams of people). */
+  | { t: "team"; op: "drop"; team: string }
   | { t: "bot"; op: "add"; style?: StyleId }
   | { t: "bot"; op: "remove"; team: string }
   | { t: "bot"; op: "style"; team: string; style: StyleId }

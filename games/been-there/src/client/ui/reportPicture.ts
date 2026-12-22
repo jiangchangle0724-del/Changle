@@ -1,12 +1,18 @@
-// The report card (战报) as a picture to keep or send: 1080 × 1350 (the shape of a phone's photo), drawn
-// on a canvas in the game's own fonts and colours, from the same standings, awards and dice as the card
-// on the finale. Made only when someone asks for it.
+// The trip report as a picture to send or keep: 1080 × 1350 (the shape of a phone's photo), a poster
+// drawn on a canvas in the game's own fonts and colours. The winner, arms up, over a photograph of the
+// table; who won, and with how much; every team; the evening's awards; and at the foot the game's name
+// and a code to scan, so whoever is sent it can start a game of their own. Made only when it's asked for.
+import qrcode from "qrcode-generator";
 import type { RoomView } from "../../room/protocol";
-import { money, t, type Key } from "../i18n";
-import { TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
-import { LONG_RUN, awards, diceOf, type Award } from "./tripReport";
+import { CHARACTERS } from "../art/characters";
+import { BASE } from "../base";
+import { getLang, money, other, t, type Key } from "../i18n";
+import { TEAM_COLORS, seatName, teamOf } from "./common";
+import { awards, type Award } from "./tripReport";
 
 export const PICTURE = { w: 1080, h: 1350 };
+/** Where the code leads: the one-phone game, one tap from the table. (`from`: our own count of what brings people.) */
+export const REPORT_LINK = "https://changle.ca/trip/demo?from=poster";
 
 /** Today, the way the exit stamp prints it. */
 function today() {
@@ -15,22 +21,48 @@ function today() {
   return `${d.getFullYear()}·${p(d.getMonth() + 1)}·${p(d.getDate())}`;
 }
 
+type Canvas2d = CanvasRenderingContext2D;
+
 /** A rounded rectangle's path (a plain one where the canvas is too old for rounded ones). */
-function box(x: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, r: number) {
+function box(x: Canvas2d, left: number, top: number, w: number, h: number, r: number) {
   x.beginPath();
   if (typeof x.roundRect === "function") x.roundRect(left, top, w, h, r);
   else x.rect(left, top, w, h);
 }
 
 /** Cut `text` to `max` pixels wide with an ellipsis, in the context's font. */
-function fit(x: CanvasRenderingContext2D, text: string, max: number) {
+function fit(x: Canvas2d, text: string, max: number) {
   if (x.measureText(text).width <= max) return text;
   let s = text;
   while (s.length > 1 && x.measureText(`${s}…`).width > max) s = s.slice(0, -1);
   return `${s}…`;
 }
 
-/** The picture, or null where a canvas can't be had. `awardText` says what an award was for. */
+/** The largest size, up to `size`, at which `text` is no wider than `max`; the context's font is left at it. */
+function sized(x: Canvas2d, text: string, font: (px: number) => string, size: number, max: number): number {
+  let px = size;
+  x.font = font(px);
+  while (px > 24 && x.measureText(text).width > max) x.font = font((px -= 4));
+  return px;
+}
+
+/** One of the game's own pictures, or null if it doesn't come (the poster is drawn without it). */
+const picture = (src: string): Promise<HTMLImageElement | null> =>
+  new Promise((done) => {
+    const img = new Image();
+    const late = setTimeout(() => done(null), 6000);
+    img.onload = () => {
+      clearTimeout(late);
+      done(img);
+    };
+    img.onerror = () => {
+      clearTimeout(late);
+      done(null);
+    };
+    img.src = src;
+  });
+
+/** The poster, or null where a canvas can't be had. `awardText` says what an award was for. */
 export async function drawReport(v: RoomView, awardText: (a: Award) => string): Promise<HTMLCanvasElement | null> {
   const g = v.game;
   if (!g?.tally) return null;
@@ -40,138 +72,217 @@ export async function drawReport(v: RoomView, awardText: (a: Award) => string): 
   const displayZh = font("--display-zh", "sans-serif");
   const text = font("--font", "sans-serif");
   const ui = font("--ui", "sans-serif");
-  const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const night = color("--night", "#0e0c22");
-  const dusk = color("--dusk", "#181633");
-  const moon = color("--moon", "#f5f4fd");
-  const haze = color("--haze", "#b6b4d0");
-  const dim = color("--dim", "#7f7c9d");
-  const gel = color("--gel", "#ff8a6b");
-  // (the fonts a page hasn't used yet load first, or the canvas would draw in the fallback)
-  await Promise.all(
-    [`800 96px ${displayZh}`, `800 56px ${display}`, `700 40px ${text}`, `400 30px ${text}`, `700 32px ${ui}`].map((f) =>
-      document.fonts ? document.fonts.load(f).catch(() => []) : Promise.resolve([]),
-    ),
-  );
+  const gold = "#ffd166";
+  const moon = "#f8f6ff";
+  const haze = "#c5c1e0";
+  const s = g.s;
+  const zh = getLang() === "zh";
+  const big = zh ? displayZh : display;
+  const order = s.ps.map((_, seat) => seat).sort((a, b) => (b === s.winner ? 1 : 0) - (a === s.winner ? 1 : 0) || g.worth[b] - g.worth[a]);
+  const first = s.winner ?? order[0];
+  const kindOf = (seat: number) => teamOf(v, seat)?.color ?? 0;
+  const face = (seat: number, hero: boolean) => `${BASE}/3d/portrait-${CHARACTERS[kindOf(seat) % CHARACTERS.length].key}${hero ? "-hero" : ""}.webp`;
+  // (the fonts a page hasn't used yet load first, or the canvas would draw in the fallback; the
+  // pictures with them)
+  const [table, hero, ...faces] = await Promise.all([
+    picture(`${BASE}/3d/table-tall.webp`),
+    picture(face(first, true)),
+    ...order.map((seat) => picture(face(seat, false))),
+    ...[`800 96px ${displayZh}`, `800 56px ${display}`, `700 40px ${text}`, `400 30px ${text}`, `700 32px ${ui}`].map((f) => (document.fonts ? document.fonts.load(f).then(() => null, () => null) : null)),
+  ]);
   const c = document.createElement("canvas");
   c.width = PICTURE.w;
   c.height = PICTURE.h;
   const x = c.getContext("2d");
   if (!x) return null;
   const { w, h } = PICTURE;
-  const left = 80;
-  const right = w - 80;
+  const left = 72;
+  const right = w - 72;
+  const cx = w / 2;
 
-  // The night, with the game's warm light from the top.
+  // The table, warm and out of the way; the night comes up from below.
+  x.fillStyle = "#14112e";
+  x.fillRect(0, 0, w, h);
+  if (table) {
+    const k = w / table.width;
+    x.drawImage(table, 0, -90, w, table.height * k);
+  }
+  const night = x.createLinearGradient(0, 0, 0, h);
+  night.addColorStop(0, "rgba(20, 15, 46, 0.62)");
+  night.addColorStop(0.3, "rgba(20, 15, 46, 0.34)");
+  night.addColorStop(0.5, "rgba(18, 14, 42, 0.95)");
+  night.addColorStop(1, "#100d26");
   x.fillStyle = night;
   x.fillRect(0, 0, w, h);
-  const glow = x.createRadialGradient(w / 2, -120, 40, w / 2, -120, 900);
-  glow.addColorStop(0, "rgba(255, 138, 107, 0.34)");
-  glow.addColorStop(1, "rgba(255, 138, 107, 0)");
-  x.fillStyle = glow;
-  x.fillRect(0, 0, w, h);
 
-  // The title, and the day.
-  x.textBaseline = "alphabetic";
-  x.fillStyle = moon;
-  x.font = `800 96px ${displayZh}`;
-  x.fillText(t("title"), left, 150);
-  x.fillStyle = gel;
-  x.font = `800 44px ${display}`;
-  x.fillText(`${t("reportTitle")} · ${today()}`, left, 212);
-
-  // The standings, the winners first.
-  const s = g.s;
-  const order = s.ps.map((_, seat) => seat).sort((a, b) => (b === s.winner ? 1 : 0) - (a === s.winner ? 1 : 0) || g.worth[b] - g.worth[a]);
-  let y = 270;
-  const row = order.length > 4 ? 84 : 96;
-  order.forEach((seat, rank) => {
-    const team = teamOf(v, seat);
-    const won = seat === s.winner;
-    x.fillStyle = won ? "rgba(255, 138, 107, 0.16)" : dusk;
-    box(x, left - 20, y, right - left + 40, row - 14, 22);
-    x.fill();
-    const mid = y + (row - 14) / 2;
-    x.fillStyle = won ? gel : haze;
-    x.font = `800 48px ${display}`;
-    x.textBaseline = "middle";
-    x.fillText(String(rank + 1), left, mid + 2);
-    x.fillStyle = TEAM_COLORS[team?.color ?? 0];
+  // Light behind the winner, in rays.
+  const my = 330;
+  x.save();
+  x.translate(cx, my);
+  for (let i = 0; i < 18; i++) {
+    x.rotate((Math.PI * 2) / 18);
+    const ray = x.createLinearGradient(0, 0, 0, -520);
+    ray.addColorStop(0, "rgba(255, 209, 102, 0.42)");
+    ray.addColorStop(1, "rgba(255, 209, 102, 0)");
+    x.fillStyle = ray;
     x.beginPath();
-    x.arc(left + 92, mid, 28, 0, Math.PI * 2);
+    x.moveTo(-8, 0);
+    x.lineTo(-52, -520);
+    x.lineTo(52, -520);
+    x.lineTo(8, 0);
     x.fill();
-    x.fillStyle = night;
-    x.font = `700 30px ${ui}`;
+  }
+  x.restore();
+  const team = TEAM_COLORS[kindOf(first)];
+  // The winner's medal: its colour in a gold ring, the winner out of it to the elbows.
+  const R = 208;
+  const disc = x.createRadialGradient(cx, my - 60, 20, cx, my, R);
+  disc.addColorStop(0, team);
+  disc.addColorStop(1, "#1b1540");
+  x.fillStyle = disc;
+  x.beginPath();
+  x.arc(cx, my, R, 0, Math.PI * 2);
+  x.fill();
+  x.lineWidth = 14;
+  x.strokeStyle = gold;
+  x.stroke();
+  if (hero) {
+    // (arms up and out of the poster: its own edge cuts them, never a line inside it)
+    const size = 560;
+    const top = my + R - 8 - size;
+    // (and the portrait's own sides, where an elbow leaves it, go soft)
+    const soft = document.createElement("canvas");
+    soft.width = soft.height = size;
+    const sx = soft.getContext("2d");
+    if (sx) {
+      sx.drawImage(hero, 0, 0, size, size);
+      const sides = sx.createLinearGradient(0, 0, size, 0);
+      sides.addColorStop(0, "rgba(0, 0, 0, 0)");
+      sides.addColorStop(0.09, "#000");
+      sides.addColorStop(0.91, "#000");
+      sides.addColorStop(1, "rgba(0, 0, 0, 0)");
+      sx.globalCompositeOperation = "destination-in";
+      sx.fillStyle = sides;
+      sx.fillRect(0, 0, size, size);
+    }
+    x.save();
+    // (cut by the ring below, free above it)
+    x.beginPath();
+    x.rect(0, 0, w, my);
+    x.arc(cx, my, R - 7, 0, Math.PI);
+    x.clip();
+    x.drawImage(sx ? soft : hero, cx - size / 2, top, size, size);
+    x.restore();
+  }
+
+  // What this is, and the day: in the two corners, clear of the winner's arms.
+  x.textBaseline = "alphabetic";
+  x.fillStyle = "rgba(255, 255, 255, 0.9)";
+  x.font = `700 32px ${text}`;
+  x.textAlign = "left";
+  x.fillText(t("reportTitle"), 48, 72);
+  x.textAlign = "right";
+  x.fillText(today(), w - 48, 72);
+
+  // Who won, and with how much. (In the reading font: a name is whatever someone typed, and the
+  // display font has only the game's own characters.)
+  x.textAlign = "center";
+  const say = [t("me"), other("me")].includes(seatName(v, first)) ? t("iWon") : t("winner", { team: seatName(v, first) });
+  x.fillStyle = gold;
+  x.shadowColor = "rgba(10, 6, 30, 0.8)";
+  x.shadowBlur = 24;
+  sized(x, say, (px) => `800 ${px}px ${text}`, 112, right - left);
+  x.fillText(say, cx, 664);
+  x.shadowBlur = 0;
+  x.fillStyle = moon;
+  x.font = `700 44px ${ui}`;
+  x.fillText(money(g.worth[first]), cx, 730);
+
+  // Everyone else, in order.
+  x.textAlign = "left";
+  const rest = order.filter((seat) => seat !== first);
+  const row = rest.length > 4 ? 62 : 72;
+  let y = 768;
+  rest.forEach((seat, i) => {
+    const mid = y + (row - 8) / 2;
+    x.fillStyle = "rgba(255, 255, 255, 0.075)";
+    box(x, left, y, right - left, row - 8, (row - 8) / 2);
+    x.fill();
+    x.textBaseline = "middle";
+    x.fillStyle = haze;
+    x.font = `700 28px ${ui}`;
     x.textAlign = "center";
-    x.fillText(TEAM_LETTERS[team?.color ?? 0], left + 92, mid + 2);
-    x.textAlign = "left";
-    x.fillStyle = moon;
-    x.font = `700 40px ${text}`;
-    const worth = money(g.worth[seat]);
-    x.font = `800 52px ${display}`;
-    const worthW = x.measureText(worth).width;
-    x.font = `700 40px ${text}`;
-    x.fillText(fit(x, seatName(v, seat), right - worthW - (left + 140) - 30), left + 140, mid + 2);
-    x.font = `800 52px ${display}`;
+    x.fillText(String(i + 2), left + 42, mid + 2);
+    const r = (row - 18) / 2;
+    const fx = left + 96;
+    x.fillStyle = TEAM_COLORS[kindOf(seat)];
+    x.beginPath();
+    x.arc(fx, mid, r, 0, Math.PI * 2);
+    x.fill();
+    const img = faces[order.indexOf(seat)];
+    if (img) {
+      // (its first picture of six: at ease)
+      const cell = img.height;
+      x.save();
+      x.beginPath();
+      x.arc(fx, mid, r, 0, Math.PI * 2);
+      x.clip();
+      x.drawImage(img, 0, 0, cell, cell, fx - r, mid - r, r * 2, r * 2);
+      x.restore();
+    }
     x.textAlign = "right";
-    x.fillStyle = won ? gel : moon;
-    x.fillText(worth, right, mid + 4);
+    x.fillStyle = moon;
+    x.font = `700 32px ${ui}`;
+    const worth = money(g.worth[seat]);
+    x.fillText(worth, right - 30, mid + 2);
+    const worthW = x.measureText(worth).width;
     x.textAlign = "left";
+    x.font = `700 34px ${text}`;
+    x.fillText(fit(x, seatName(v, seat), right - 60 - worthW - (left + 144)), left + 144, mid + 2);
     y += row;
   });
 
-  // The awards.
-  y += 24;
+  // The awards that fit between them and the foot.
+  const foot = h - 196;
+  y += 14;
   x.textBaseline = "alphabetic";
   for (const a of awards(g.tally)) {
-    x.fillStyle = gel;
-    x.font = `700 34px ${text}`;
+    if (y + 44 > foot - 16) break;
     const kind = t(`award_${a.kind}` as Key);
-    x.fillText(kind, left, y + 34);
+    x.fillStyle = gold;
+    x.font = `800 30px ${text}`;
+    x.fillText(kind, left + 8, y + 32);
     const kindW = x.measureText(kind).width;
     x.fillStyle = moon;
-    x.font = `400 32px ${text}`;
+    x.font = `500 30px ${text}`;
     const who = a.seats.map((seat) => seatName(v, seat)).join("、");
-    x.fillText(fit(x, `${who} · ${awardText(a)}`, right - left - kindW - 24), left + kindW + 24, y + 34);
-    y += 60;
+    x.fillText(fit(x, `${who} · ${awardText(a)}`, right - left - kindW - 36), left + kindW + 28, y + 32);
+    y += 48;
   }
 
-  // How the dice fell: a bar for each total, a dot where the long run would have it.
-  const dice = diceOf(g.tally);
-  const chartTop = Math.max(y + 90, h - 300);
-  x.fillStyle = gel;
-  x.font = `700 34px ${text}`;
-  x.fillText(t("reportDiceTitle"), left, chartTop - 34);
-  const chartH = 120;
-  const bw = 58;
-  const gap = (right - left - bw * 11) / 10;
-  const expected = LONG_RUN.map((p) => p * dice.throws);
-  const top = Math.max(1, ...dice.totals, ...expected);
-  dice.totals.forEach((n, i) => {
-    const bx = left + i * (bw + gap);
-    const bh = Math.max(2, (n / top) * chartH);
-    x.fillStyle = haze;
-    box(x, bx, chartTop + chartH - bh, bw, bh, 8);
-    x.fill();
-    x.fillStyle = gel;
-    x.beginPath();
-    x.arc(bx + bw / 2, chartTop + chartH - (expected[i] / top) * chartH, 7, 0, Math.PI * 2);
-    x.fill();
-    x.fillStyle = dim;
-    x.font = `700 26px ${ui}`;
-    x.textAlign = "center";
-    x.fillText(String(i + 2), bx + bw / 2, chartTop + chartH + 38);
-    x.textAlign = "left";
-  });
+  // The foot: a code to scan, what it opens, the game's name.
+  const qr = qrcode(0, "M");
+  qr.addData(REPORT_LINK);
+  qr.make();
+  const n = qr.getModuleCount();
+  const side = 156;
+  x.fillStyle = "#fff";
+  box(x, left, foot, side, side, 22);
+  x.fill();
+  const pad = 13;
+  const m = (side - pad * 2) / n;
+  x.fillStyle = "#17122f";
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) if (qr.isDark(i, j)) x.fillRect(left + pad + j * m, foot + pad + i * m, Math.ceil(m * 10) / 10 + 0.4, Math.ceil(m * 10) / 10 + 0.4);
+  const tx0 = left + side + 34;
+  x.fillStyle = moon;
+  sized(x, t("title"), (px) => `800 ${px}px ${big}`, 64, right - tx0);
+  x.fillText(t("title"), tx0, foot + 60);
   x.fillStyle = haze;
-  x.font = `400 28px ${text}`;
-  x.fillText(fit(x, t("reportDiceShort", { n: dice.throws, avg: dice.avg.toFixed(1), d: dice.doubles }), right - left), left, chartTop + chartH + 92);
-
-  // Where it's from.
-  x.fillStyle = dim;
-  x.font = `700 26px ${ui}`;
-  x.textAlign = "right";
-  x.fillText("changle.ca/trip", right, h - 40);
-  x.textAlign = "left";
+  x.font = `600 28px ${zh ? display : text}`;
+  x.fillText(other("title"), tx0, foot + 98);
+  x.fillStyle = gold;
+  x.font = `700 28px ${text}`;
+  x.fillText(fit(x, t("reportScan"), right - tx0), tx0, foot + 142);
   return c;
 }
