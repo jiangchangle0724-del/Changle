@@ -21,7 +21,7 @@
 ## 文件
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/limbo.ts`（每种杆子要什么、跟着动的杆的路线 `barAngleAt`、派对怎么抽）
-- 页面：`site/src/party/limbo/`，单机 `Limbo.tsx`，联机 `NetLimbo.tsx`，电视 `TvLimbo.tsx`，三个都用同一个全屏舞台（`Stage.tsx`）。`Cue.tsx` 是有人仰的时候给全屋看的东西（`readPose`、`readFollow`、`readBlind` 把读数变成「多亮、哪句话、撑了多少」，`CueSign` 那一句，`EdgeRing` 屏幕边上的撑住进度，`useChest` 手机贴上胸口自己开始）；`guide.tsx` 是玩法选择、三张图的说明、一句话的要求、规则页的字；`Keepsake.tsx`、`poster.ts` 是结束的海报；`tally.ts` 是名次、称号、这部手机的纪录；`parts.tsx` 只剩传感器的几个钩子（`useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding`）和 `useLinger`、`useMoment`、`useUncovered`。样式全在 `site/src/styles/limbo.css`（12-21 起从 `party.css` 搬出来），电视多几条在 `tv-limbo.css`。
+- 页面：`site/src/party/limbo/`，单机 `Limbo.tsx`，联机 `NetLimbo.tsx`，电视 `TvLimbo.tsx`，三个都用同一个全屏舞台（`Stage.tsx`）。`Cue.tsx` 是有人仰的时候给全屋看的东西（`readPose`、`readFollow`、`readBlind` 把读数变成「多亮、哪句话、撑了多少」，`CueSign` 那一句，`EdgeRing` 屏幕边上的撑住进度，`useChest` 手机贴上胸口自己开始）；`guide.tsx` 是三张图的说明、一句话的要求、规则页的字；`Modes.tsx` 是选玩法（按钮上面一行，点开是单子）；`replay.ts` 是结束的回放；`tip.ts` 是歪手机时画面跟着转；`Keepsake.tsx`、`poster.ts` 是结束的海报；`tally.ts` 是名次、称号、这部手机的纪录；`parts.tsx` 只剩传感器的几个钩子（`useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding`）和 `useLinger`、`useMoment`、`useUncovered`。样式全在 `site/src/styles/limbo.css`（12-21 起从 `party.css` 搬出来），电视多几条在 `tv-limbo.css`。
 - 只支持竖屏：`site/src/party/limbo/portrait.ts`（`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`limbo.css` 开头那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
 - 判定的小零件：`site/src/party/limbo/measure.ts`（纯函数：`atBar`、`atSide` 到位的迟滞，`holdAfter` 只掉不清零的撑住进度；站直校准 `standingWatch`、`standingOf`、`leanFrom`；仰过头会摔 `fallLine`、`pastAfter`、`nearFall`；`parts.tsx` 的 `useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding` 用它）
 - 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的；12-21 起整屏就是手机的舞台：所有人并排站在杆后、头上有名字、跟着各自的手机仰，天上一个大字，底下一句这一杆要什么）。
@@ -51,6 +51,8 @@
   - 全过了一次降两格（只有单机传手机，真杆子和盲仰不算）：六个人传一部手机，一杆要一分半，前几杆人人都过，等得没意思。大字上面写「全过了，降两格」，棘轮响两遍；杆数照打过的数（`skips`）。联机大家同时仰，不用。
   - 彩色的大字出来时灯光暗下去（`Backdrop.tsx` 的 `.lbs-dusk`，太阳变成余烬）：新的一杆、过了、没过；原来绿字和红字压在橙色太阳上，隔远了分不清。电视上只在报杆时暗，开始仰就亮回来。
   - 拿在手里左右歪一下手机，画面跟着转一点，像隔着窗看（`tip.ts`；贴在胸口的时候不动；iPhone 要先允许过动作感应）。舞台上谁都可以戳，会跳一下叫一声。
+  - 选玩法跟别的游戏一样了（全站设计 #1850 的「一行 + 换」）：按钮上面一行写现在是什么、怎么过，点开是七种玩法的单子，每种一张小图一句话，点一下就选好、单子自己收起，身后的横杆跟着变。原来是一排横着滑的按钮，有四个在屏幕外面，也不说是什么。单机、联机同一个 `ModeLine`。
+  - 顶上那排人换成每个人自己的颜色（和衣服一样），角上是罚了几口。
   - 名字不再互相盖住（`tags.ts`：同一排的往两边让开，不出屏幕），九个长名字也看得全。电视上「点一下打开声音」那条不再盖住杆数，大厅的说明不再压在人脚上。
   - 已知、没改：跟着动的杆摆 20°，站在中间不动也一直在 ±12° 里，能过；要改就是规则变严，等 Steve 说。
 

@@ -13,11 +13,12 @@ import { NameFace } from "../common";
 import { enableSensors, sensorStatus, useSensorStatus, useWakeLock } from "../sensors";
 import type { Word } from "./Backdrop";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, useChest, type Reading } from "./Cue";
-import { HowTo, ModePicker, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
+import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { QUIET, coaching, useCoach } from "./coach";
 import { hourOf } from "./hours";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
 import { Keepsake } from "./Keepsake";
+import { ModeLine } from "./Modes";
 import { usePortrait } from "./portrait";
 import type { Poster } from "./poster";
 import { highlights, makeTape, takeLight, takeWord, useReplay } from "./replay";
@@ -785,7 +786,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           {phase.k === "setup" && (
             <>
               <HowTo mode={mode} />
-              <ModePicker modes={MODES} value={mode} off={people.length < 2 ? ["blind"] : []} onPick={setMode} />
+              <ModeLine modes={MODES} value={mode} off={people.length < 2 ? ["blind"] : []} onPick={setMode} />
               {note && (
                 <p className="lb-note" role="alert">
                   {note}

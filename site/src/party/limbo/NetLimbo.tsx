@@ -17,10 +17,11 @@ import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors"
 import type { Word } from "./Backdrop";
 import { QUIET, coaching, useCoach } from "./coach";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, type Reading } from "./Cue";
-import { HowTo, ModePicker, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
+import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
 import { hourOf } from "./hours";
 import { Keepsake } from "./Keepsake";
+import { ModeLine } from "./Modes";
 import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import type { Poster } from "./poster";
 import { highlights, takeLight, takeWord, useNetTape, useReplay } from "./replay";
@@ -432,7 +433,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           {lobby && (
             <>
               <HowTo mode={v.mode} />
-              {isHost && <ModePicker modes={LIMBO_MODES} value={v.mode} onPick={(m) => g("mode", { mode: m })} />}
+              {isHost && <ModeLine modes={LIMBO_MODES} value={v.mode} onPick={(m) => g("mode", { mode: m })} />}
               {!watching && noSensor && (
                 <p className="lb-note" role="alert">
                   {sensors === "denied"

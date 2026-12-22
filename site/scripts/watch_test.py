@@ -1557,7 +1557,7 @@ def t_limbo(t):
     # blind lean: the phones measure, and nobody's angle shows until the round is over
     tap(t.host.get_by_role("button", name=L("再来一局", "Play again")), 12000)
     ok(t.wait_phase("ready"), "limbo: again")
-    t.host.get_by_role("button", name=L("盲仰", "Blind lean")).click()
+    P.limbo_mode(t.host, L("盲仰", "Blind lean"))
     ok(until(lambda: view(t.tv)["mode"] == "blind"), "limbo: blind lean")
     for g in t.players:
         wobble(g)
