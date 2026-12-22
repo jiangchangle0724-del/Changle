@@ -8,6 +8,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ARENA, STALLS, type ArenaId } from "../../engine";
 import { SCENE_PER_WORLD } from "../people";
 import { glowTexture } from "./lights";
+import { ownGlow } from "./night";
 
 export interface QuestSpotsPalette {
   /** the four spots' colours, left to right */
@@ -59,7 +60,7 @@ function shapeFor(arena: ArenaId): Shape | null {
     return { body: frame, trim: legs, x: (spot) => sceneX(STALLS[spot]), y: 0, z: -4.62, glow: { y: 1.14, z: 0.06, size: 1.5 } };
   }
   if (arena === "metro") {
-    // a lamp strip over each of the train's doors (the dressing's doors: x ±1.8 and ±5.4, their tops at 2.57)
+    // a lamp strip over each of the train's doors (tools/places/transit.py: x ±1.8 and ±5.4, their tops at 2.57)
     const strip = new THREE.BoxGeometry(0.46, 0.09, 0.05);
     const doors = [-5.4, -1.8, 1.8, 5.4];
     return { body: strip, trim: null, x: (spot) => doors[spot], y: 2.74, z: -5.31, glow: { y: 0, z: 0.05, size: 1.1 } };
@@ -95,7 +96,10 @@ export function addQuestSpots(scene: THREE.Scene, arena: ArenaId, palette: Quest
   const white = new THREE.Color(palette.flash);
   // the frames and the lanterns wear their spot's colour; the lamps are dark until lit
   const lamps = arena === "metro";
-  const bodies = instanced(shape.body, lamps ? new THREE.MeshBasicMaterial({ toneMapped: false }) : new THREE.MeshStandardMaterial({ roughness: 0.6 }));
+  const paper = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  // (paper lanterns, lit from inside once it's dark)
+  if (arena === "gallery") ownGlow(paper, 1.7);
+  const bodies = instanced(shape.body, lamps ? new THREE.MeshBasicMaterial({ toneMapped: false }) : paper);
   const trims = shape.trim ? instanced(shape.trim, new THREE.MeshStandardMaterial({ color: palette.trim, roughness: 0.5, metalness: arena === "gallery" ? 0.5 : 0 })) : null;
   const glowMap = glowTexture();
   keep.push(glowMap);

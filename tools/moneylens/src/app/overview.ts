@@ -8,6 +8,7 @@ import { findRecurring, type Charge, type Recurring } from "../core/recurring";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
+import { onceFor } from "./once";
 import { standingOf, type Standing } from "./month";
 import { reachOf } from "./reach";
 
@@ -35,7 +36,9 @@ export type Overview = { months: string[]; month: string | null; asOf: Day | nul
 
 const empty = (): Totals => ({ income: 0, spending: 0, net: 0, byCategory: {}, unsortedOut: 0, unsortedIn: 0, movedOut: 0, movedIn: 0, count: 0 });
 
-export function overviewOf(store: Store, o: { month?: string; today: Day }): Overview {
+export const overviewOf = (store: Store, o: { month?: string; today: Day }): Overview => onceFor(store, `overview ${o.today} ${o.month ?? ""}`, () => draw(store, o));
+
+function draw(store: Store, o: { month?: string; today: Day }): Overview {
   const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
   const lines = txns(store).filter((t) => kept.has(t.account));
   const months = [...new Set(lines.map((t) => monthOf(t.posted)))].sort().reverse();

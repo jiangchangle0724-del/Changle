@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { AV_COLORS, Avatar, colorFor } from "../account/Avatar";
+import { AV_COLORS, Avatar, seatColor } from "../account/Avatar";
 import { API } from "../config";
 import type { SeatView } from "../shared/protocol";
+// (with whoever draws a person, not with the home page)
+import "../styles/figures.css";
 
 /**
  * Someone at the table, standing: their AI-drawn figure (lifted off its backdrop), or, without
@@ -9,7 +11,7 @@ import type { SeatView } from "../shared/protocol";
  */
 export function Figure({ seat, className = "" }: { seat: SeatView; className?: string }) {
   const [broken, setBroken] = useState(false);
-  const color = AV_COLORS[(seat.uid ? (seat.ac ?? 0) : colorFor(seat.id)) % AV_COLORS.length];
+  const color = AV_COLORS[seatColor(seat)];
   const src = seat.uid && seat.fg && !broken ? `${API}/figure/${seat.uid}/cut?v=${seat.fg}` : null;
   return (
     <span className={`fig ${className}`} style={{ ["--tc" as string]: color }}>
@@ -18,7 +20,7 @@ export function Figure({ seat, className = "" }: { seat: SeatView; className?: s
       ) : (
         <span className="fig-token">
           <span className="fig-token-head">
-            <Avatar uid={seat.uid} name={seat.name} av={seat.av ?? 0} ac={seat.uid ? seat.ac : colorFor(seat.id)} size={64} frame={seat.fr} />
+            <Avatar uid={seat.uid} name={seat.name} av={seat.av ?? 0} ac={seatColor(seat)} size={64} frame={seat.fr} />
           </span>
           <svg className="fig-token-body" viewBox="0 0 60 56" aria-hidden="true">
             <g stroke="rgba(14,12,34,0.55)" strokeWidth="2.2">

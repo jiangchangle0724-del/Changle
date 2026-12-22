@@ -36,5 +36,8 @@ export const dollars = (cents: number): string => {
   return `${cents < 0 ? "-" : ""}$${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${part}`;
 };
 
+/** "$12.50", but "$60": whole dollars without their cents, where a price stands in a line of words. */
+export const plainDollars = (cents: number): string => dollars(cents).replace(/\.00$/, "");
+
 /** "1.5", "2", "0.25": an amount without its unit. */
 export const amountText = (qty: number): string => String(qty / MILLI);

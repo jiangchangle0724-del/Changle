@@ -1,0 +1,125 @@
+/** How each game is played, in two or three lines: on its card where it has no pictures (rules/frames.ts), in search results, on the seasonal pages. */
+import type { T } from "../i18n";
+import { LC_CALL } from "../shared/lastcard/name";
+import type { GameId } from "./registry";
+
+const t = (zh: string, en: string): T => ({ zh, en });
+
+/** 最后一张: one text, its last words the table's penalty. */
+const lcHow = (zh: string, en: string) =>
+  t(`每人 7 张，跟颜色、数字或符号出牌，出不了就摸。剩一张要喊「${LC_CALL.zh}」，没喊被抓到摸 2 张。先出完的赢，剩牌最多的${zh}。`, `Seven cards each: match the colour, number or symbol, or draw. Call it at one card, or draw 2 if caught. First out wins; most cards left ${en}.`);
+
+/** `custom`: the same lines when this phone has its own penalty instead of drinking (games whose lines say drink) */
+export const HOW: Record<GameId, { how: T; custom?: T }> = {
+  truth: {
+    how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "Whoever the bottle stops at picks truth or dare. Won't do either? Take the penalty."),
+  },
+  rogue: {
+    how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose…"),
+    custom: t("轮流抽牌，A 到 K 每张都有一条规矩：指定谁受罚、陪罚、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: hand someone the penalty, a penalty buddy, a bathroom pass, touch your nose…"),
+  },
+  trip: {
+    how: t(
+      "掷骰子绕地球一圈，买下 22 座真城、盖民宿收租金。每座城都有一条按它真实特点定的规则：威尼斯涨潮租金减半，东京早高峰被挤到下一格。2 到 6 队，每队 1 到 3 人，人不够就加电脑队。",
+      "Roll your way round the world: buy 22 real cities, build, collect rent. Every city has a rule from a real fact: Venice floods and rent halves, Tokyo's rush hour shoves you on a space. 2 to 6 teams of 1 to 3, with computer teams to fill in.",
+    ),
+  },
+  superlatives: {
+    how: t("每轮一个称号，大家投票选人，票最多的拿奖也喝。也能玩偷偷问：一个人看题当众点名，被点名的喝一口才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the drink. Or play paranoia: one person reads the title and names someone, who drinks to see it. Awards ceremony at the end."),
+    custom: t("每轮一个称号，大家投票选人，票最多的拿奖也受罚。也能玩偷偷问：一个人看题当众点名，被点名的受罚才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the penalty. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. Awards ceremony at the end."),
+  },
+  king: {
+    how: t("每人抽一支签，抽到王冠的是国王。国王点号码下命令，被点到的号码必须照做。", "Everyone draws a stick. The crown is the king, who calls out numbers and gives orders. Numbers must obey."),
+  },
+  drama: {
+    how: t(
+      "每轮几个人上台演一段狗血剧情，其中一个人偷偷是小三或凶手。观众猜是谁，再给每个人的演技打星。被识破的、演得最差的受罚。",
+      "Each round a few players act out a soap-opera scene, and one of them is secretly the culprit. The audience guesses who, then gives every actor stars. Get caught, or act worst, and you pay.",
+    ),
+  },
+  postit: {
+    how: t("每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，猜错喝一口，最后一个没猜出来的喝一杯。一部手机就举到额头上，大家给提示。", "A note on every forehead that everyone sees except you. Take turns asking yes or no questions; a wrong guess is a sip, and the last one still guessing drinks a glass. On one phone, hold it to your forehead while the room gives clues."),
+    custom: t("每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，猜错受罚，最后一个没猜出来的也受罚。一部手机就举到额头上，大家给提示。", "A note on every forehead that everyone sees except you. Take turns asking yes or no questions; a wrong guess takes the penalty, and so does the last one still guessing. On one phone, hold it to your forehead while the room gives clues."),
+  },
+  limbo: {
+    how: t("手机屏幕朝外贴在胸口，往后仰，它测你仰了多少度，过了这一杆横杆再降。看不见屏幕也不怕，提示音告诉你该再仰还是回来。没过的出局喝一口。还有稳住、跟着动的杆、歪着过三种玩法，派对玩法每杆随机一种。盲仰玩法：看不到自己的角度，凭感觉仰到目标，离得最远的喝。也可以拉一根真杆子，手机放音乐记分。", "Hold the phone to your chest, screen out, and lean back: it measures how far you go, and its sounds tell you whether to go lower or come up. Clear the bar and it drops again. Miss and you're out (drink). Also hold steady, moving bar and tilt through; party mode picks one at random each bar. Blind lean: hit a target angle without seeing your own; furthest off drinks. Or use a real bar, and the phone does the music and the score."),
+    custom: t("手机屏幕朝外贴在胸口，往后仰，它测你仰了多少度，过了这一杆横杆再降。看不见屏幕也不怕，提示音告诉你该再仰还是回来。没过的出局受罚。还有稳住、跟着动的杆、歪着过三种玩法，派对玩法每杆随机一种。盲仰玩法：看不到自己的角度，凭感觉仰到目标，离得最远的受罚。也可以拉一根真杆子，手机放音乐记分。", "Hold the phone to your chest, screen out, and lean back: it measures how far you go, and its sounds tell you whether to go lower or come up. Clear the bar and it drops again. Miss and you're out (penalty). Also hold steady, moving bar and tilt through; party mode picks one at random each bar. Blind lean: hit a target angle without seeing your own; furthest off takes the penalty. Or use a real bar, and the phone does the music and the score."),
+  },
+  prompts: {
+    how: t("念一句“我曾经……”，做过的人喝。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has, drinks. Switch to Most Likely To and everyone points at once."),
+    custom: t("念一句“我曾经……”，做过的人受罚。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has takes the penalty. Switch to Most Likely To and everyone points at once."),
+  },
+  euchre: {
+    how: t("24 张牌，叫主、跟牌、抢墩，先到 10 分的队赢。人不够四个，电脑补位。", "24 cards. Call trump, follow suit, take tricks. First team to 10 wins. Short of four? Bots fill the seats."),
+  },
+  dice: {
+    how: t("掷出七往公杯里倒酒，八喝一半，九全喝，双一指定别人喝完。", "Roll a seven, top up the shared glass. Eight, drink half. Nine, drink it all. Snake eyes, pick someone to finish it."),
+    custom: t("掷出七罚池加码，八罚一半，九全罚，双一指定别人全罚。", "Roll a seven and the shared pot grows. Eight, take half of it. Nine, take it all. Snake eyes, pick someone to take the lot."),
+  },
+  freeze: {
+    how: t("音乐响就跳，突然停下时所有人定住不动。动了的人喝。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves, drinks. Online, every phone stops at the same moment."),
+    custom: t("音乐响就跳，突然停下时所有人定住不动。动了的人受罚。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves takes the penalty. Online, every phone stops at the same moment."),
+  },
+  wheel: {
+    how: t("转盘上写满惩罚，可以自己改。转到什么做什么。", "The wheel is loaded with penalties you can edit. Spin it, do what it lands on."),
+  },
+  undercover: {
+    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover."),
+  },
+  straightface: {
+    how: t(
+      "每轮一个裁判、一个冷门词。只有老实人看过真释义，其他人现编。大家轮流一本正经地解释，裁判追问、贴疑点，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。",
+      "Each round: a judge and an obscure word. Only the honest one has read the real meaning; everyone else makes one up. Explain it in turn with a straight face; the judge asks, tags a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink.",
+    ),
+    custom: t(
+      "每轮一个裁判、一个冷门词。只有老实人看过真释义，其他人现编。大家轮流一本正经地解释，裁判追问、贴疑点，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。",
+      "Each round: a judge and an obscure word. Only the honest one has read the real meaning; everyone else makes one up. Explain it in turn with a straight face; the judge asks, tags a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it.",
+    ),
+  },
+  tune: {
+    how: t(
+      "放真歌的 30 秒试听，抢答说出歌名，华语、英文或混着来。也可以只放旋律，或者用自己的音乐 App 放歌，这里只管抢答和计分。",
+      "Real songs play as 30-second previews: buzz in and name them, in Chinese, English or both. Or play melodies, or play songs from your own music app and use this for buzzers and scores.",
+    ),
+  },
+  punchline: {
+    how: t("每个题目两个人各写一个答案，其他人投票。票少的喝，全票通过有加分。", "Two players answer each prompt, everyone else votes. Fewer votes, you drink. A clean sweep scores a bonus."),
+    custom: t("每个题目两个人各写一个答案，其他人投票。票少的受罚，全票通过有加分。", "Two players answer each prompt, everyone else votes. Fewer votes, you take the penalty. A clean sweep scores a bonus."),
+  },
+  draw: {
+    how: t("轮到的人看词作画，其他人猜。一分钟没人猜中，画的人喝。", "The drawer sees a word and draws it; everyone else guesses. Nobody gets it in a minute? The drawer drinks."),
+    custom: t("轮到的人看词作画，其他人猜。一分钟没人猜中，画的人受罚。", "The drawer sees a word and draws it; everyone else guesses. Nobody gets it in a minute? The drawer takes the penalty."),
+  },
+  dj: {
+    how: t(
+      "电视或电脑打开 changle.ca/dj（没有的话，一台公用手机投屏也行），大家扫码进来。手机上点一首，电视就放整首的 MV，一首接一首；谁都能暂停、切歌。把表情往上一甩，它飞到电视上；大家一起甩满，全场沸腾。散场时，今晚的歌压成一张唱片海报，每人存一张。",
+      "Open changle.ca/dj on a TV or computer (or mirror a shared phone) and scan in. Tap a song on your phone and the TV plays the whole video, one after another; anyone can pause or skip. Flick a face up and it flies onto the TV; fill the room's heat together and the whole stage goes off. At the end, tonight's songs become one record to keep.",
+    ),
+  },
+  hide: {
+    how: t(
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的喝一口。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes a sip. The TV shows the whole crowd and never marks who's human.",
+    ),
+    custom: t(
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的受罚。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes the penalty. The TV shows the whole crowd and never marks who's human.",
+    ),
+  },
+  lastcard: {
+    how: lcHow("喝一口", "drinks"),
+    custom: lcHow("受罚", "takes the penalty"),
+  },
+  dance: {
+    how: t(
+      "电视或电脑打开 changle.ca/party/screen 当舞台，大家扫码进来。电视上的 3D 老师先一段一段教，再跟着音乐一起跳，手里的手机知道你有没有踩在拍子上。6 支练习舞，还有一串热歌（江南Style、APT.、爱你……），零基础也能跳完一首。",
+      "Open changle.ca/party/screen on a TV or computer: that's the stage. Everyone scans in. A 3D coach on the TV teaches a few easy moves, then everyone dances to the music, and the phone in your hand knows if you're on the beat. Six practice dances and a set of hit songs (Gangnam Style, APT. and more). Anyone can finish a song.",
+    ),
+  },
+  hangon: {
+    how: t(
+      "电视或电脑打开 changle.ca/hang-on 当大屏，大家用手机扫码进来当手柄；没有电视，就在一部手机上打开，大家都在自己手机上看。每人是一个糯米团，不能跳，只有两只手：按住就抓，松开就放，摇杆管身体往哪边荡。1 到 6 个人合作，全队都到顶才算过关，摔下去会在存档点复活；可以拉着队友荡过去，也可以把队友丢过去。48 关：从年夜饭桌一路爬到温哥华海湾，难关里有竹签、热油锅、电线、会动的台子和转杆；还有后厨、雪山缆车、老宅、太空站，每处都有自己的机关。开局前还能选比谁先（先到顶的赢）和坐不住（摔了不复活，最后挂着的赢）；4 到 6 个人还能选大团队，有几段非得大家一起才过得去。",
+      "Open changle.ca/hang-on on a TV or computer as the big screen. Everyone scans in, and each phone becomes a controller. No TV? Open it on one phone, and everyone plays on their own screen. You're a rice dumpling with two arms and no jumping: hold a button to grab, let go to drop, and the stick swings your body. 1 to 6 players work together, and the whole team has to reach the top. Fall and you come back at the last checkpoint. Swing a teammate across, or throw one. 48 levels, from a family dinner table to Vancouver's harbour, with skewers, hot woks, live wires, moving platforms and spinning bars on the hard ones. Then a restaurant kitchen, a snowy cable car, an old house and a space station, each with its own gadgets. Before you start you can also pick Race (first to the top wins) or Last one hanging (no respawns: the last one still holding on wins). With 4 to 6 players there's also Big team, where some stretches need everyone together.",
+    ),
+  },
+};

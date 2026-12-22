@@ -138,6 +138,29 @@ export const prefs = {
   set shake(v: boolean) {
     set("bt.shake", v ? "1" : "0");
   },
+  /** How many throws on this phone have said that it can be shaken (the first few do; then it's known). */
+  get shakeSaid(): number {
+    return Number(get("bt.shake.said")) || 0;
+  },
+  set shakeSaid(v: number) {
+    set("bt.shake.said", String(v));
+  },
+  /** What this phone has told its player already, and how often (ui/tips.ts). */
+  get told(): string {
+    return get("bt.told") ?? "";
+  },
+  set told(v: string) {
+    set("bt.told", v);
+  },
+  /** A turn with nothing left to do ends by itself (the menu). (Not in a browser that's driven by a test,
+   * unless it asks for it: a test takes its own time.) */
+  get autoEnd(): boolean {
+    const v = get("bt.autoend");
+    return v === null ? !(typeof navigator !== "undefined" && navigator.webdriver) : v === "1";
+  },
+  set autoEnd(v: boolean) {
+    set("bt.autoend", v ? "1" : "0");
+  },
   /** The board's size on this phone (the menu, or the button on the board), remembered. */
   get mapSize(): MapSize {
     const v = get("bt.map");

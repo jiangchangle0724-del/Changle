@@ -1,0 +1,34 @@
+/* ---------- an amount to set with the thumb (Stepper.tsx): less, the amount, more ---------- */
+.stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stepper > input {
+  min-width: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.stepper-go {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  touch-action: manipulation;
+}
+.stepper-go svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@media (max-width: 340px) {
+  .stepper-go { width: var(--tap-crowded); height: var(--tap-crowded); }
+}

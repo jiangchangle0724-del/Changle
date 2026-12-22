@@ -17,7 +17,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 - 退款：月付不退；年付和终身付款 7 天内全额退（Steve 在 Stripe 后台点）。**2026-11-29 Steve 改了**，按 BC 2026-08-01 起的订阅新规（BPCPA：60 天以内续费的要能随时取消、续费后取消要退；60 天以上的续费前 30 到 60 天要书面通知）：月付随时可以取消，续费前后都不收费，续费以后才取消的退这一期；年付每次续费前 30 到 60 天发中英文通知（续费日期、价格、怎么取消），随时可以取消，续费以后才取消的退；终身付款 7 天内全额退。退全额还是按没用的部分退，请律师确认。条款草稿已经这样写（`docs/legal/terms-draft.md` 第 5 条）。
 - 会员头像旁边有一个小皇冠。
 - 站长账号不计次；站长在后台能手动送会员（一个月、一年、终身）、结束会员。
-- 随便改成认主站账号，Google 登录留一个月过渡。
+- 随便改成认主站账号，Google 登录留一个月过渡。（12-21 做了：两种都能登，第一次用主站账号时，把 Google 那边的忌口和上次那桌带过来；Google 登录什么时候拿掉等 Steve 说。）
 
 ## 分四步
 
@@ -28,7 +28,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 已经有的（第 1 步，平台）
 
-- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。`AI_LIVE` 2026-12-20 起是 true（AI 出题上线）：会员页和我的主页显示「今天免费还剩」。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。算次数的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置），每天合起来 3 次。
+- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。`AI_LIVE` 2026-12-20 起是 true（AI 出题上线）：会员页和我的主页显示「今天免费还剩」。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。算次数的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算次数），每天合起来 3 次。
 - 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，一天不会多出第 4 次。
 - 给别的 Worker 的门：`site/worker/member.ts`，具名入口 `Member`，只能用 service binding 进来：
   `"services": [{ "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }]`

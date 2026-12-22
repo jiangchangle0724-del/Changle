@@ -20,13 +20,14 @@ test("move tolerates a JSON object that cannot be converted to a number", () => 
   assert.equal(room.view("player-2", "player", 50).phase, "playing");
 });
 
-// The scoreboard can credit a disconnected player for a punch already winding up.
-test("a punch cannot score after disconnect", { todo: "Decide whether an accepted punch should finish" }, () => {
+// A punch the room has taken is thrown: a phone whose line drops as its fist goes out (150 ms) still
+// lands it, as on every other screen (decided 2026-12-21: a blip of the line shouldn't rob a punch).
+test("a punch the room has taken still lands if its phone drops out as it winds up", () => {
   const room = duel();
   room.handle("player-1", { t: "punch" }, 0);
   room.presence("player-1", false, 0);
   for (let tick = 1; tick <= 4; tick++) room.advance(tick * SIMULATION_STEP_MS);
-  assert.equal(room.view("player-2", "player", 4 * SIMULATION_STEP_MS).players[0].score, 0);
+  assert.equal(room.view("player-2", "player", 4 * SIMULATION_STEP_MS).players[0].score, 1);
 });
 
 // Two phones, three with two TVs on the production clock, and a full knockout.

@@ -55,61 +55,73 @@ export function phrasesOf(text: string): string[][] | null {
   });
 }
 
-const MARK = /[，。！？；：、”」）…]/;
 /** how wide a character sets, in ems of the card's type: Chinese and its marks one, a letter about half */
 const emOf = (ch: string) => (/[\u2e80-\uffef“”…]/.test(ch) ? 1 : /[A-ZMWm%@]/.test(ch) ? 0.74 : /[\sil.,'!|]/.test(ch) ? 0.3 : 0.6);
+const emsOf = (s: string) => [...s].reduce((w, c) => w + emOf(c), 0);
+
+/** a place where a line may end, for the browser: no width and nothing to see */
+const SOFT = "\u200b";
 
 /**
- * How a Chinese text falls on lines `k` ems wide, as the browser lays it (word-break: keep-all: a line
- * ends after a comma, a stop or a space; only a phrase too long for a whole line is cut inside):
- * how many lines, and how badly they break (a word cut in two is 1, a number parted from its unit or
- * one character left alone on the last line a bit less).
+ * A Chinese text with the places its lines may end marked, for lines `k` ems wide (the card sets
+ * word-break: keep-all, so a line ends nowhere else): after a comma or a stop, and between the words
+ * of a phrase too long for a line. Still one piece of text, the marks aside.
+ */
+export function marked(text: string, k: number): string {
+  const phrases = phrasesOf(text);
+  if (!phrases) return text;
+  return phrases.map((words) => words.join(emsOf(words.join("")) > k ? SOFT : "")).join(SOFT);
+}
+/** ...and without them. */
+export const unmarked = (text: string) => text.replace(/\u200b/g, "");
+
+/**
+ * How a Chinese text falls on lines `k` ems wide once it is marked: how many lines, and how badly they
+ * break (a phrase going on to the next line a little, one or two characters left alone there more, a
+ * word or a number and its unit parted the most).
  */
 export function layLines(text: string, k: number): { lines: number; bad: number } {
   const phrases = phrasesOf(text) ?? [[text]];
   let lines = 1;
   let x = 0;
   let bad = 0;
+  const next = () => {
+    lines++;
+    x = 0;
+  };
   for (const words of phrases) {
-    const phrase = words.join("");
-    const ends = new Set<number>();
-    let n = 0;
-    for (const w of words) ends.add((n += [...w].length));
-    let at = 0;
-    // (in pieces, each up to and with its space)
-    (phrase.match(/\S*\s|\S+$/g) ?? []).forEach((piece, i, pieces) => {
-      const chars = [...piece];
-      const wide = chars.reduce((w, c) => w + emOf(c), 0) - (/\s$/.test(piece) ? 0.3 : 0);
-      if (x > 0 && x + wide > k) {
-        lines++;
-        x = 0;
-        if (i > 0) bad += /\d\s$/.test(pieces[i - 1]) ? 1 : 0.5;
-      }
-      if (wide <= k) {
-        x += chars.reduce((w, c) => w + emOf(c), 0);
-        at += chars.length;
-        return;
-      }
-      chars.forEach((c) => {
-        if (x > 0 && x + emOf(c) > k) {
-          lines++;
-          x = 0;
-          // (cut wherever it is full, even just before a comma: worse than any cut word)
-          if (MARK.test(c)) bad += 1.5;
-          else if (!ends.has(at)) bad += 1;
+    const whole = words.join("");
+    const split = emsOf(whole) > k;
+    (split ? words : [whole]).forEach((unit, u) => {
+      // (a space is a place to break too)
+      (unit.match(/\S*\s|\S+$/g) ?? []).forEach((piece, i, pieces) => {
+        const wide = emsOf(piece) - (/\s$/.test(piece) ? 0.3 : 0);
+        if (x > 0 && x + wide > k) {
+          next();
+          bad += i > 0 ? (/\d\s$/.test(pieces[i - 1]) ? 1 : 0.5) : u > 0 ? 0.12 : 0;
         }
-        x += emOf(c);
-        at++;
+        if (wide <= k) {
+          x += emsOf(piece);
+          return;
+        }
+        // one word longer than a line: cut wherever it is full
+        for (const c of piece) {
+          if (x > 0 && x + emOf(c) > k) {
+            next();
+            bad += 1;
+          }
+          x += emOf(c);
+        }
       });
-      if (x < 2.2) bad += 0.6;
     });
+    if (split && x < 2.2) bad += 0.6;
   }
   return { lines, bad };
 }
 
 /**
  * The type for a Chinese card with a box `w` by `h` to fill: the size (px) and how wide to set it (em),
- * the largest that fits, giving up a little size where that saves a word from being cut in two.
+ * the largest that fits, giving up a little size for lines that break well.
  */
 export function fitLines(text: string, w: number, h: number, o: { max: number; min: number; leading: number }): { size: number; wide: number } {
   let best = { size: o.min, wide: w / o.min - 0.15, score: -Infinity };

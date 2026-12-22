@@ -13,7 +13,7 @@ const store = new Map<string, string>();
   removeItem: (k: string) => void store.delete(k),
 };
 
-const { fairSeats, freshFirst, fitLines, layLines, markSeen, OWN_MAX, phrasesOf, readOwn, readSeating, seatPeople, writeOwn, writeSeating } = await import("../src/games/truthRules");
+const { fairSeats, freshFirst, fitLines, layLines, marked, unmarked, markSeen, OWN_MAX, phrasesOf, readOwn, readSeating, seatPeople, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
@@ -80,8 +80,11 @@ ok(
 const starts = every.flatMap((t) => phrasesOf(t)!.flat()).filter((w) => /^[，。！？；：”」）、]/.test(w));
 ok(starts.length === 0, `no word starts with a comma or a stop (${starts.slice(0, 3)})`);
 ok(layLines("你最近一次心软，答应了吗？", 8).lines === 2 && layLines("你最近一次心软，答应了吗？", 8).bad === 0, "a line ends at the comma when the phrase fits");
-ok(layLines("你最近一次心软，答应了吗？", 7).bad >= 1.5, "a comma alone on a line is the worst break of all");
-ok(layLines("坚持 20 秒", 4).bad >= 1, "a number parted from its unit counts against it");
+ok(layLines("你最近一次心软，答应了吗？", 7).lines === 3 && layLines("你最近一次心软，答应了吗？", 7).bad < 0.5, "a phrase too long for a line goes on between two words");
+ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).split("\u200b").every((x) => !/^西|东$/.test(x)), `a word is never cut (${marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).replace(/\u200b/g, "|")})`);
+ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 9).endsWith("\u200b比如室友的外卖。"), "a phrase that fits a line stays in one piece");
+ok(marked("Who here would you call at 3 a.m.?", 6) === "Who here would you call at 3 a.m.?", "English has its spaces");
+ok(every.every((t) => [6, 8, 11].every((k) => unmarked(marked(t, k)) === t)), "the marks aside, the words are the card's own");
 // every card, at an iPhone's card and at a small one's: big enough to read, and inside its box
 for (const [w, h] of [
   [310, 330],

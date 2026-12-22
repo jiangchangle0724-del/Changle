@@ -14,6 +14,7 @@ import { goalAccounts, goalsOf, progressOf as goalProgressOf, type Goal, type Go
 import { hasActivity } from "./insightBasics";
 import { aheadOf, isLeft, leftToSpend, type Due, type Left } from "./left";
 import { accounts, bookOf, txns } from "./ledger";
+import { onceFor } from "./once";
 import { monthsOf, monthShown, standingOf, type MonthSum, type Standing } from "./month";
 import { overviewData } from "./overview";
 import { inUse, reachOf } from "./reach";
@@ -53,8 +54,16 @@ export const AHEAD_DAYS = 14;
 /** What is left to spend is only said while the lines are this recent: later than that, too much has gone out unseen. */
 const LEFT_DAYS = 7;
 
-/** `most`: how many months the bars show. */
-export function homeOf(store: Store, today: Day, most: number): Home {
+/** One account as its transactions show it at their head: what it holds, how far it is known and when its next statement is. */
+export function accountNow(store: Store, today: Day, id: string): Pick<HomeAccount, "balance" | "asOf" | "due"> {
+  const known = netWorth(store, today).holdings.find((h) => h.account.id === id)?.today, due = statementsDue(store, today).find((s) => s.account === id);
+  return { balance: known?.amount ?? null, ...(known?.asOf ? { asOf: known.asOf } : {}), ...(due ? { due } : {}) };
+}
+
+/** `most`: how many months the bars show. Drawn once for each version of the book: coming back to the home finds it ready. */
+export const homeOf = (store: Store, today: Day, most: number): Home => onceFor(store, `home ${today} ${most}`, () => draw(store, today, most));
+
+function draw(store: Store, today: Day, most: number): Home {
   const held = accounts(store).filter((a) => !a.closed), of = new Map(held.map((a) => [a.id, a]));
   const lines = txns(store).filter((l) => of.has(l.account));
   const book = bookOf(store);

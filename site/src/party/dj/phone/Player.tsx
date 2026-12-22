@@ -1,197 +1,230 @@
-import { FastForward, Hand, Maximize2, Mic, Minimize2, Pause, Play, Rewind, SkipBack, SkipForward } from "lucide-react";
-import { useRef, useState } from "react";
+import { Disc3, ListMusic, Maximize2, Minimize2, Music4, Pause, PartyPopper, Play, SkipBack, SkipForward, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useRoom } from "../../../online/RoomContext";
-import { onAir, reqOrder } from "../../../shared/dj/deck";
 import { DECK } from "../../../shared/dj/types";
-import type { DjView, ReqView } from "../../../shared/protocol";
+import type { DjView } from "../../../shared/protocol";
 import { haptic } from "../../../lib/sfx";
-import { AUTO_BY, CHEERS, songName } from "../deck/words";
-import { mixLine } from "../parts";
-import { useBeat, useBeatStyle } from "./beat";
+import { useStore } from "../../../store";
+import { Sheet } from "../../../ui/Sheet";
+import { Record } from "../art";
+import { giftTag } from "../deck/words";
+import { AUTO_BY } from "../deck/words";
+import { clockOf, nowOf, useBar, usePlace } from "../now";
+import type { G } from "./ask";
 
-/** What a phone tells the room: the game action `{ x, ...data }`. */
-export type G = (x: string, data?: Record<string, unknown>) => void;
+export type { G } from "./ask";
+export type Tab = "songs" | "queue" | "vibe";
 
-/**
- * The player on every phone (Steve on Nov 12: "手机上点完歌后可以直接在玩家手机上一键播放，切歌，暂停，
- * 上一曲"): what the TV plays now and what comes next, then 上一曲, 暂停 or 播放, and 切歌, for anyone at
- * the table; the video over the whole TV; and a word when the TV wants a tap (its video: an iPhone's
- * YouTube player, the night's first song; or its sound, stopped). The shared phone has it too
- * (SharedSongs.tsx, `me` its SHARED_BY): the room takes those from the speaker only. 切歌 and 上一曲
- * work while a song is coming on too (another goes in on its bar). Under them, 快退 and 快进 30 秒 (Steve
- * on Nov 18) for a song playing whole.
- */
-export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string }) {
-  const { now } = useRoom();
+/** Whose it is, for the line under a song's name. */
+function whose(v: DjView, zh: boolean, me: string, nameOf: (pid: string) => string): string {
+  const n = nowOf(v, zh);
+  if (n.kind === "dj") return n.artist;
+  if (n.kind === "wait" || n.kind === "end") return zh ? "电视上点「开始」就开场" : "Press Start on the TV";
+  const by = n.r?.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : n.by === me ? (zh ? "你点的" : "Yours") : n.by ? (zh ? `${nameOf(n.by)} 点的` : `${nameOf(n.by)}'s`) : "";
+  return [n.artist, by].filter(Boolean).join(" · ");
+}
+
+/** 上一曲, 暂停 or 播放, 切歌 (Steve on Nov 12: "手机上点完歌后可以直接在玩家手机上一键播放，切歌，暂停，上一曲"): what each can do now. */
+function useKeys(v: DjView, g: G) {
   const d = v.deck;
   const live = v.phase !== "wait" && v.phase !== "end";
-  const paused = !!d.paused;
-  const song = d.song;
-  // the song playing whole (the night's list has it last), or the one the switch is going into
-  const cur: ReqView | null = song && d.heard.at(-1)?.id === song.id ? d.heard.at(-1)! : null;
-  const coming = !song && d.drop && d.up ? d.up : null;
-  // 点给谁 (Dec 2): who the song on the air is for and the line to them; a birthday song lights every phone
-  const aired: ReqView | null = cur ?? (live && !song ? d.now : null);
-  const gift = aired && (aired.to || aired.note) ? aired : null;
-  const giftLine = gift ? (zh ? `${gift.to ? `点给 ${gift.to}` : ""}${gift.to && gift.note ? "：" : ""}${gift.note ?? ""}` : `${gift.to ? `For ${gift.to}` : ""}${gift.to && gift.note ? ": " : ""}${gift.note ?? ""}`) : null;
-  const bday = live && aired?.bday ? aired : null;
-  // 唱歌模式 (Dec 2): someone sings the song on now: the table cheers them on (the singer sees the count)
-  const singing = live && song?.sing ? song : null;
-  // the look (Dec 2): a record turning while the music plays, and the card and its bars lit on the
-  // music's beat, every phone at the table with the TV
-  const beat = useBeat(v);
-  const { key: beatKey, style: beatStyle } = useBeatStyle(beat, song?.id ?? "dj");
-  const turning = live && !paused;
-  const [pops, setPops] = useState<{ id: number; k: number }[]>([]);
-  const popN = useRef(0);
-  const cheer = (k: number) => {
-    haptic(8);
-    g("cheer", { k });
-    const id = ++popN.current;
-    setPops((list) => [...list.slice(-11), { id, k }]);
-    window.setTimeout(() => setPops((list) => list.filter((p) => p.id !== id)), 800);
-  };
-  const by = song?.by ?? coming?.by ?? null;
-  const nameIn = (r: ReqView | null) => (r ? (songName(r, zh) ?? (r.yt ? (zh ? "一首 YouTube 上的歌" : "A song from YouTube") : zh ? "一首歌" : "A song")) : null);
-  const whose = (pid: string, r?: ReqView | null) => (r?.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : pid === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(pid)} 点的` : `${nameOf(pid)}'s`);
-  const kicker = !live ? (v.phase === "end" ? (zh ? "这一场结束了" : "The set is over") : zh ? "还没开始" : "Not started") : paused ? (zh ? "暂停了" : "Paused") : song ? (zh ? "电视上在放" : "On the TV") : coming ? (zh ? "马上开始" : "Coming on") : zh ? "DJ 在放" : "The DJ plays";
-  // (the DJ playing: the host's song on the air, or its styles and tempo)
-  const onDeck = d.local ? v.onDecks?.[onAir(d)] : null;
-  const djPlays = onDeck ? `${onDeck.a ? `${onDeck.a} · ` : ""}${onDeck.t}` : mixLine(v.mix, zh);
-  const title = song ? (nameIn(cur) ?? (song.yt ? (zh ? "一首 YouTube 上的歌" : "A song from YouTube") : zh ? "一首手机传的歌" : "A song from a phone")) : coming ? nameIn(coming) : live ? djPlays : v.phase === "end" ? (zh ? "主人可以再来一场" : "The host can start another set") : zh ? "电视上点「开始派对」就开场" : "Press Start the party on the TV";
-  // a song before the one playing (none playing: the last one) to go back to
-  const before = d.heard.length - (cur ? 1 : 0) > 0;
-  // (a switch with a countdown on its way can't be taken back; 点歌模式's quiet one takes another song)
+  const cur = d.song && d.heard.at(-1)?.id === d.song.id;
   const moving = !!d.drop && !d.drop.quiet;
-  // what comes after: the song up next, or (that one coming on now) the first one waiting
-  const line = reqOrder(d.reqs, d.reqOn, now());
-  const next = d.up && d.up.id !== coming?.id ? d.up : (line[0] ?? null);
-  const more = d.reqs.length - (next && next.id !== d.up?.id ? 1 : 0);
   const press = (x: "play" | "pause" | "next" | "prev") => {
     haptic(12);
     g(x);
   };
+  return { live, paused: !!d.paused, back: live && !moving && d.heard.length - (cur ? 1 : 0) > 0, skip: live && !moving && (!!d.song || !!d.up), press };
+}
+
+function Keys({ v, g, zh, big = false }: { v: DjView; g: G; zh: boolean; big?: boolean }) {
+  const k = useKeys(v, g);
+  const s = big ? 30 : 24;
+  return (
+    <>
+      <button type="button" className="djr-key" disabled={!k.back} onClick={() => k.press("prev")} aria-label={zh ? "上一曲" : "Previous"}>
+        <SkipBack size={s} fill="currentColor" aria-hidden="true" />
+      </button>
+      <button type="button" className="djr-key is-main" disabled={!k.live} onClick={() => k.press(k.paused ? "play" : "pause")} aria-label={k.paused ? (zh ? "播放" : "Play") : zh ? "暂停" : "Pause"}>
+        {k.paused ? <Play size={big ? 36 : 26} fill="currentColor" aria-hidden="true" /> : <Pause size={big ? 36 : 26} fill="currentColor" aria-hidden="true" />}
+      </button>
+      <button type="button" className="djr-key" disabled={!k.skip} onClick={() => k.press("next")} aria-label={zh ? "切歌" : "Next"}>
+        <SkipForward size={s} fill="currentColor" aria-hidden="true" />
+      </button>
+    </>
+  );
+}
+
+/**
+ * The bottom of every phone's page (Dec 21): what plays, 上一曲, 暂停 and 切歌 always in reach, and the
+ * three tabs under it. A tap on the song opens the whole player (NowSheet).
+ */
+export function Dock({ v, me, g, zh, nameOf, tab, go, count, open }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string; tab: Tab; go: (t: Tab) => void; count: number; open: () => void }) {
+  const { now } = useRoom();
+  const n = nowOf(v, zh);
+  const bar = useRef<HTMLSpanElement>(null);
+  useBar(bar, v, now);
+  const live = v.phase !== "wait" && v.phase !== "end";
+  const at = tab === "songs" ? 0 : tab === "queue" ? 1 : 2;
+  const tabs: { id: Tab; zh: string; en: string; icon: LucideIcon }[] = [
+    { id: "songs", zh: "点歌", en: "Songs", icon: Music4 },
+    { id: "queue", zh: "歌单", en: "Playlist", icon: ListMusic },
+    { id: "vibe", zh: "气氛", en: "Vibe", icon: PartyPopper },
+  ];
+  return (
+    <div className="djr-dock">
+      <section className="djr-mini" aria-label={zh ? "正在放" : "Now playing"}>
+        <button type="button" className="djr-now" onClick={open} aria-haspopup="dialog">
+          <Record yt={n.yt} name={n.title} spin={live && !v.deck.paused} blank={!n.r && !n.yt} />
+          <span className="djr-now-text">
+            <span key={n.title} className="djr-now-t">
+              {n.title}
+            </span>
+            <span className="djr-now-a">{v.deck.paused ? (zh ? "暂停了" : "Paused") : n.kind === "coming" ? (zh ? "马上开始" : "Coming on") : whose(v, zh, me, nameOf)}</span>
+          </span>
+        </button>
+        <span className="djr-keys">
+          <Keys v={v} g={g} zh={zh} />
+        </span>
+        <span className="djr-bar" aria-hidden="true">
+          <span ref={bar} />
+        </span>
+      </section>
+      <nav className="djr-tabs" role="tablist" style={{ ["--at" as string]: at }}>
+        <span className="djr-tabs-on" aria-hidden="true" />
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`djr-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`djr-panel-${t.id}`}
+            onClick={() => {
+              if (tab !== t.id) haptic(8);
+              go(t.id);
+            }}
+          >
+            <span className="djr-tab-icon" {...(t.id === "queue" ? { "data-fly-to": "" } : {})}>
+              <t.icon size={24} strokeWidth={2.2} aria-hidden="true" />
+              {t.id === "queue" && count > 0 && (
+                <span key={count} className="djr-tab-n tabular">
+                  {count}
+                </span>
+              )}
+            </span>
+            {zh ? t.zh : t.en}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+/** The song's bar, dragged to a place in it; the room jumps when it's let go. */
+function Scrub({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
+  const { now } = useRoom();
+  const place = usePlace(v, now);
+  const [pull, setPull] = useState<number | null>(null);
+  // (let go: held there till the room has jumped, so the bar doesn't fall back for a moment)
+  const song = v.deck.song;
+  useEffect(() => setPull(null), [song?.at, song?.id]);
+  if (!place) return <div className="djr-scrub is-off" aria-hidden="true" />;
+  const len = place.len;
+  if (!len)
+    return (
+      <div className="djr-scrub is-bare tabular">
+        <span>{clockOf(place.at)}</span>
+      </div>
+    );
+  const at = pull ?? place.at;
+  return (
+    <div className="djr-scrub">
+      <input
+        type="range"
+        min={0}
+        max={len}
+        step={1}
+        value={Math.round(at)}
+        style={{ ["--p" as string]: `${(100 * at) / len}%` }}
+        aria-label={zh ? "拖到歌里的一处" : "Drag to a place in the song"}
+        aria-valuetext={`${clockOf(at)} / ${clockOf(len)}`}
+        onChange={(e) => setPull(Number(e.target.value))}
+        onPointerUp={() => {
+          if (pull === null) return;
+          haptic(10);
+          g("seek", { to: pull });
+          window.setTimeout(() => setPull(null), 1500);
+        }}
+        onKeyUp={(e) => {
+          if (pull !== null && /Arrow|Home|End|Page/.test(e.key)) g("seek", { to: pull });
+        }}
+      />
+      <span className="djr-scrub-times tabular">
+        <span>{clockOf(at)}</span>
+        <span>{`-${clockOf(len - at)}`}</span>
+      </span>
+    </div>
+  );
+}
+
+/** A 30 with a turning arrow round it: back or on (Steve on Nov 18: "一个快进和快退30秒的功能"). */
+function Jump({ back, zh, on, press }: { back: boolean; zh: boolean; on: boolean; press: () => void }) {
+  return (
+    <button type="button" className="djr-key is-jump" disabled={!on} onClick={press} aria-label={back ? (zh ? "快退 30 秒" : "Back 30 seconds") : zh ? "快进 30 秒" : "Ahead 30 seconds"}>
+      <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" style={back ? undefined : { transform: "scaleX(-1)" }}>
+        <path d="M13.2 8.6A14 14 0 1 1 6.6 16.4" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M14.6 2.8 12.4 9l6.4 1.7" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <b className="tabular">30</b>
+    </button>
+  );
+}
+
+/** The whole player: the record, the song, its bar, every key, and the video over the whole TV. */
+export function NowSheet({ v, me, g, zh, nameOf, gel, on, close }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string; gel?: string; on: boolean; close: () => void }) {
+  const { lang } = useStore();
+  return (
+    <Sheet open={on} onClose={close} lang={lang} title={zh ? "正在放" : "Now playing"} gel={gel}>
+      {on && <NowBody v={v} me={me} g={g} zh={zh} nameOf={nameOf} />}
+    </Sheet>
+  );
+}
+
+export function NowBody({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string }) {
+  const n = nowOf(v, zh);
+  const d = v.deck;
+  const live = v.phase !== "wait" && v.phase !== "end";
   const jump = (by: number) => {
     haptic(12);
     g("seek", { by });
   };
+  const next = d.up && d.up.id !== n.r?.id ? d.up : (d.reqs[0] ?? null);
+  const tag = n.r && (n.r.to || n.r.bday || n.r.note) ? [giftTag(n.r, zh), n.r.note].filter(Boolean).join(zh ? "：" : ": ") : null;
   return (
-    <section className={`djk-player${paused ? " is-paused" : ""}`} style={beatStyle} aria-label={zh ? "播放" : "Player"}>
-      {beat && <span key={beatKey} className="djk-player-glow" aria-hidden="true" />}
-      {bday && (
-        <p className="djk-bday" role="status">
-          <span aria-hidden="true">🎂</span>
-          {zh ? `祝 ${bday.to ?? "寿星"} 生日快乐！` : `Happy birthday${bday.to ? `, ${bday.to}` : ""}!`}
-        </p>
-      )}
-      <div className="djk-player-now" aria-live="polite">
-        <span className={`djk-disc${turning ? " is-on" : ""}`} aria-hidden="true">
-          <i />
-        </span>
-        <span className="djk-player-text">
-          <span className="djk-player-kicker">{kicker}</span>
-          <span key={title} className="djk-player-title">
-            {title}
-          </span>
-          {by && <span className="djk-player-by">{whose(by, cur ?? coming)}</span>}
-        </span>
-        {beat && (
-          <span key={beatKey} className="djk-eq" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-        )}
+    <div className="djr-full">
+      <Record className="is-big" yt={n.yt} name={n.title} spin={live && !d.paused} blank={!n.r && !n.yt} large />
+      <div className="djr-full-text">
+        <b>{n.title}</b>
+        <span>{whose(v, zh, me, nameOf)}</span>
+        {tag && <em>{tag}</em>}
       </div>
-      {giftLine && (
-        <span className="djk-player-gift">
-          <span aria-hidden="true">🎁</span>
-          {giftLine}
-        </span>
-      )}
-      {singing &&
-        (singing.by === me ? (
-          <p className="djk-sing-you" role="status">
-            <Mic size={20} aria-hidden="true" />
-            <span>{zh ? "你在唱！歌词在电视上" : "You're singing! The lyrics are on the TV"}</span>
-            {(singing.cheers ?? 0) > 0 && <b className="tabular">{`${CHEERS[0].face} ${singing.cheers}`}</b>}
-          </p>
-        ) : (
-          <div className="djk-cheer" role="group" aria-label={zh ? `给 ${nameOf(singing.by)} 喝彩` : `Cheer ${nameOf(singing.by)} on`}>
-            <span className="djk-cheer-head">
-              <Mic size={18} aria-hidden="true" />
-              <span>{zh ? `${nameOf(singing.by)} 在唱，给 TA 喝彩` : `${nameOf(singing.by)} is singing. Cheer them on`}</span>
-              {(singing.cheers ?? 0) > 0 && <b className="tabular">{`${CHEERS[0].face} ${singing.cheers}`}</b>}
-            </span>
-            <span className="djk-cheer-keys">
-              {CHEERS.map((c, k) => (
-                <button key={c.face} type="button" className="djk-cheer-key" onClick={() => cheer(k)}>
-                  <span className="djk-cheer-face" aria-hidden="true">
-                    {c.face}
-                  </span>
-                  {zh ? c.zh : c.en}
-                  {pops
-                    .filter((p) => p.k === k)
-                    .map((p) => (
-                      <span key={p.id} className="djk-cheer-pop" aria-hidden="true">
-                        {c.face}
-                      </span>
-                    ))}
-                </button>
-              ))}
-            </span>
-          </div>
-        ))}
-      <div className="djk-player-keys" role="group" aria-label={zh ? "播放控制" : "Playback"}>
-        <button type="button" className="djk-key" disabled={!live || moving || !before} onClick={() => press("prev")}>
-          <SkipBack size={24} aria-hidden="true" />
-          <span>{zh ? "上一曲" : "Previous"}</span>
-        </button>
-        <button type="button" className="djk-key is-main" disabled={!live} onClick={() => press(paused ? "play" : "pause")}>
-          {paused ? <Play size={30} aria-hidden="true" /> : <Pause size={30} aria-hidden="true" />}
-          <span>{paused ? (zh ? "播放" : "Play") : zh ? "暂停" : "Pause"}</span>
-        </button>
-        <button type="button" className="djk-key" disabled={!live || moving || (!song && !d.up)} onClick={() => press("next")}>
-          <SkipForward size={24} aria-hidden="true" />
-          <span>{zh ? "切歌" : "Next"}</span>
-        </button>
+      <Scrub v={v} g={g} zh={zh} />
+      <div className="djr-full-keys" role="group" aria-label={zh ? "播放控制" : "Playback"}>
+        <Jump back zh={zh} on={live && !!d.song} press={() => jump(-DECK.seekS)} />
+        <Keys v={v} g={g} zh={zh} big />
+        <Jump back={false} zh={zh} on={live && !!d.song} press={() => jump(DECK.seekS)} />
       </div>
-      {/* (a song playing whole: the DJ's own music has no place in it to jump to) */}
-      <div className="djk-player-seek" role="group" aria-label={zh ? "快退快进" : "Jump back or ahead"}>
-        <button type="button" className="djk-key is-seek" disabled={!live || !song} onClick={() => jump(-DECK.seekS)}>
-          <Rewind size={20} aria-hidden="true" />
-          <span>{zh ? `快退 ${DECK.seekS} 秒` : `Back ${DECK.seekS}s`}</span>
-        </button>
-        <button type="button" className="djk-key is-seek" disabled={!live || !song} onClick={() => jump(DECK.seekS)}>
-          <FastForward size={20} aria-hidden="true" />
-          <span>{zh ? `快进 ${DECK.seekS} 秒` : `Ahead ${DECK.seekS}s`}</span>
-        </button>
-      </div>
-      {live && d.tap && (
-        <p className="djk-player-tap" role="status">
-          <Hand size={18} aria-hidden="true" />
-          {zh ? "电视要点一下才出声：点电视上的视频，或者「声音停了」那个按钮" : "The TV needs a tap for sound: its video, or its The sound stopped button"}
-        </p>
-      )}
-      {live && (
-        <p className="djk-player-next">
-          {next
-            ? zh
-              ? `下一首：${nameIn(next)} · ${whose(next.by, next)}${more ? ` · 歌单里还有 ${more} 首` : ""}`
-              : `Up next: ${nameIn(next)} · ${whose(next.by, next)}${more ? ` · ${more} more on the playlist` : ""}`
-            : zh
-              ? "歌单空着：在下面点歌，点的歌一首接一首放"
-              : "The playlist is empty: ask for songs below, they play one after another"}
-        </p>
-      )}
-      {/* the video over the whole TV, or back in its corner (anyone at the table; a song file from a phone has none) */}
-      {song?.yt && (
-        <button type="button" className="btn btn-ghost btn-block" aria-pressed={!!v.full} onClick={() => g("full", { on: !v.full })}>
-          {v.full ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
-          {v.full ? (zh ? "电视上回到小窗" : "Back to the corner on the TV") : zh ? "电视上全屏看视频" : "Video over the whole TV"}
+      {d.song?.yt && (
+        <button type="button" className="djr-wide" aria-pressed={v.full} onClick={() => g("full", { on: !v.full })}>
+          {v.full ? <Minimize2 size={20} aria-hidden="true" /> : <Maximize2 size={20} aria-hidden="true" />}
+          {v.full ? (zh ? "电视上缩回小窗" : "Back to the stage on the TV") : zh ? "视频铺满电视" : "Video over the whole TV"}
         </button>
       )}
-    </section>
+      <p className="djr-full-next">
+        <Disc3 size={18} aria-hidden="true" />
+        {next ? (zh ? `下一首：${next.text ?? "一首歌"}` : `Up next: ${next.text ?? "a song"}`) : zh ? "后面还没有歌" : "Nothing after this yet"}
+      </p>
+    </div>
   );
 }

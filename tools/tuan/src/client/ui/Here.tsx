@@ -13,15 +13,16 @@ const NEAR_MS = 2 * 3_600_000;
 
 /**
  * Whether its page offers 我到了: a pickup that stands and isn't in its buyer's hands, once its goods
- * can be picked up (a group buy's goods are in; an order from a shop's own goods is confirmed), or
- * while a time it booked is near.
+ * can be picked up (a group buy's goods are in; an order from a shop's own goods is confirmed, and
+ * the time it booked, if any, isn't still far off), or while a time it booked is near.
  */
 export function mayHere(page: OrderPage, now: number): boolean {
   const { order, offer } = page;
   if (order.how !== "pickup" || order.status === "cancelled" || order.picked) return false;
   if (order.here != null) return true;
   if (order.slot && now > order.slot.at - NEAR_MS && now < order.slot.end + NEAR_MS) return true;
-  return offer.kind === "store" ? order.status === "confirmed" : offer.arrived !== null;
+  if (offer.kind !== "store") return offer.arrived !== null;
+  return order.status === "confirmed" && !(order.slot && now < order.slot.at - NEAR_MS);
 }
 
 export function hereState(order: Pick<OrderPage["order"], "picked" | "hereSeen">) {
@@ -64,17 +65,17 @@ export function HerePanel({ page, code, tail, onPage, say }: { page: OrderPage; 
 
   if (here === null) {
     return (
-      <section class="stack">
+      <section class="here">
+        <h2 class="here-title">{t("hereTitle")}</h2>
+        <label class="field">
+          <span class="hidden-words">{t("hereNoteLabel")}</span>
+          <input type="text" name="here-note" maxLength={HERE_NOTE_MAX} autocomplete="off" enterKeyHint="send" placeholder={t("hereNoteHint")} value={note} onInput={(event) => setNote(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && !busy && void send()} />
+        </label>
         <button type="button" class="btn btn-primary here-btn" disabled={busy} onClick={() => void send()}>
           <IconPin />
           <span>{t("hereButton")}</span>
         </button>
-        <h2 class="panel-title">{t("hereTitle")}</h2>
         <p class="hint">{t("hereLine")}</p>
-        <label class="field">
-          <span class="field-label">{t("hereNoteLabel")}</span>
-          <input type="text" name="here-note" maxLength={HERE_NOTE_MAX} autocomplete="off" enterKeyHint="send" placeholder={t("hereNoteHint")} value={note} onInput={(event) => setNote(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && !busy && void send()} />
-        </label>
       </section>
     );
   }

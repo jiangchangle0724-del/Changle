@@ -439,44 +439,6 @@
   }
 }
 
-/* limbo: the players between the poles, the bar drawn in front of them */
-.limbo-stage {
-  position: relative;
-  width: min(100%, 292px);
-  aspect-ratio: 320 / 230;
-  margin: 0 auto;
-}
-.limbo-stage .limbo-scene {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-height: none;
-}
-.limbo-bar-front {
-  z-index: 2;
-  pointer-events: none;
-}
-.limbo-people {
-  position: absolute;
-  left: 16%;
-  right: 16%;
-  top: 0;
-  bottom: 7%;
-  z-index: 1;
-  /* the dancers are sized by this box's height (cqh), so their initials scale with them */
-  container-type: size;
-}
-.limbo-people .lineup {
-  --fig-h: 64cqh;
-  height: 100%;
-  padding: 0;
-  gap: 0;
-}
-.limbo-people .lineup::before {
-  display: none;
-}
-
 /* raising a glass (Never Have I Ever: whoever has done it) */
 .lineup-fig[data-pose="cheers"] {
   animation: cheers 1.1s ease-in-out infinite;

@@ -2,12 +2,13 @@ import type { MotionValue } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
-import { reduced } from "../lib/motion";
+import { landing } from "../lib/flight";
+import { EASE, play, reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
-import { BottleDefs, BottleGlass, useBottleIds } from "./TruthBottle";
+import { LaidBottle, LaidTable } from "./TruthBottle";
 import { Dumpling, type Face } from "./TruthDumpling";
 import { Sparks } from "./TruthReveal";
-import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, TruthGlass, type GlassState } from "./truthGlass";
+import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
 import "./TruthDare.css";
 
 const RAD = Math.PI / 180;
@@ -25,8 +26,8 @@ const plain = () => {
 };
 
 /**
- * The bottle on its table: glass drawn with WebGL (truthGlass.ts), or the older drawn bottle where
- * there is none. It turns with `rotation`, the wine and the air inside slosh with it, and it draws
+ * The bottle on its table: glass drawn with WebGL (truthGlass.ts), or the site's picture of it where
+ * there is none. The table itself lies there from the first moment. It turns with `rotation`, the wine and the air inside slosh with it, and it draws
  * only while something moves. `picked`: it has landed on someone, so its light is on them and the cork
  * is off; each new `pop` is the moment it lands (a game picked up again starts at 0 and doesn't pop).
  */
@@ -34,7 +35,6 @@ export function GlassTable({
   rotation,
   heat,
   dry,
-  lang,
   picked,
   pop,
   behind = false,
@@ -43,7 +43,6 @@ export function GlassTable({
   heat: Heat;
   /** nothing in it for a family table or one with its own penalty: 0% on the label */
   dry: boolean;
-  lang: Lang;
   picked: boolean;
   pop: number;
   /** someone's cards are over it: it comes to rest at once, so a phone has only the cards to move */
@@ -54,8 +53,8 @@ export function GlassTable({
   /** each time the browser takes the drawing away (a phone back from its pocket), a fresh one */
   const [tries, setTries] = useState(0);
   const glass = useRef<{ look: () => void; pick: (on: boolean) => void; pop: () => void } | null>(null);
-  const now = useRef({ heat, dry, lang, picked, behind });
-  now.current = { heat, dry, lang, picked, behind };
+  const now = useRef({ heat, dry, picked, behind });
+  now.current = { heat, dry, picked, behind };
 
   useLayoutEffect(() => {
     const box = host.current;
@@ -137,7 +136,7 @@ export function GlassTable({
         setBy("svg");
         return;
       }
-      if (state === "building") {
+      if (state === "building" || !gl.laid) {
         raf = requestAnimationFrame(frame);
         return;
       }
@@ -209,10 +208,10 @@ export function GlassTable({
       if (!raf && !gone) raf = requestAnimationFrame(frame);
     };
     const look = () => {
-      const { heat: h, dry: d, lang: l } = now.current;
+      const { heat: h, dry: d } = now.current;
       const room = GLASS_ROOMS[h];
       gl.room(token(room.gel), token(room.gel2), token(room.hot));
-      gl.paper(drawLabel({ heat: h, dry: d, lang: l, color: token }));
+      gl.paper(drawLabel({ heat: h, dry: d, color: token }));
       wake();
     };
     glass.current = {
@@ -229,6 +228,11 @@ export function GlassTable({
     measure();
     look();
     settled();
+    void tableTop().then((picture) => {
+      if (gone) return;
+      gl.table(picture);
+      wake();
+    });
     const sizes = new ResizeObserver(() => {
       measure();
       // (a new size empties it, and this runs just before the screen is painted)
@@ -266,7 +270,7 @@ export function GlassTable({
     };
   }, [rotation, tries]);
 
-  useEffect(() => glass.current?.look(), [heat, dry, lang]);
+  useEffect(() => glass.current?.look(), [heat, dry]);
   useEffect(() => glass.current?.pick(picked), [picked]);
   const popped = useRef(pop);
   useEffect(() => {
@@ -277,15 +281,15 @@ export function GlassTable({
 
   return (
     <div ref={host} className="td-glass" data-by={by} aria-hidden="true">
-      {by === "svg" && <DrawnBottle rotation={rotation} host={host} landed={picked} />}
+      {by !== "gl" && <LaidTable />}
+      {by === "svg" && <DrawnBottle rotation={rotation} host={host} />}
     </div>
   );
 }
 
-/** Where there's no WebGL: the bottle as it was drawn before, on the same table: one picture that is only turned. */
-function DrawnBottle({ rotation, host, landed }: { rotation: MotionValue<number>; host: { current: HTMLDivElement | null }; landed: boolean }) {
-  const id = useBottleIds();
-  const bottle = useRef<SVGSVGElement>(null);
+/** Where there's no WebGL: the bottle's picture on the same table, only turned. */
+function DrawnBottle({ rotation, host }: { rotation: MotionValue<number>; host: { current: HTMLDivElement | null } }) {
+  const bottle = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     let idle = 0;
     const turn = (r: number) => {
@@ -302,12 +306,7 @@ function DrawnBottle({ rotation, host, landed }: { rotation: MotionValue<number>
       window.clearTimeout(idle);
     };
   }, [rotation, host]);
-  return (
-    <svg ref={bottle} viewBox="50 50 260 260" className="td-drawn">
-      <BottleDefs id={id} />
-      <BottleGlass id={id} landed={landed} />
-    </svg>
-  );
+  return <LaidBottle ref={bottle} />;
 }
 
 export type TableSeat = {
@@ -426,6 +425,16 @@ export function TruthTable({
 }) {
   const n = Math.max(1, slots);
   const box = useRef<HTMLDivElement>(null);
+  // the dish that was tapped on the home page (or waited while this downloaded) grows into the table
+  useLayoutEffect(() => {
+    const from = landing();
+    const el = box.current;
+    if (!from || !el) return;
+    const to = el.getBoundingClientRect();
+    if (!to.width || !from.width) return;
+    const start = `translate(${from.left + from.width / 2 - to.left - to.width / 2}px, ${from.top + from.height / 2 - to.top - to.height / 2}px) scale(${from.width / to.width})`;
+    play(el, [{ transform: start, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }], { duration: 560, easing: EASE.settle });
+  }, []);
   const els = useRef<(HTMLLIElement | null)[]>([]);
   const cork = useRef<HTMLElement>(null);
   const bonk = useRef(onBonk);
@@ -712,7 +721,7 @@ export function TruthTable({
 
   return (
     <div ref={box} className="td-table" data-seating={moves?.on || undefined} data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3) } as CSSProperties} {...hands} onContextMenu={(e) => e.preventDefault()}>
-      <GlassTable rotation={rotation} heat={heat} dry={dry} lang={lang} picked={pickedAt >= 0} pop={pop} behind={behind} />
+      <GlassTable rotation={rotation} heat={heat} dry={dry} picked={pickedAt >= 0} pop={pop} behind={behind} />
       <ul className="td-seats">
         {seats.map((p, i) => {
           // (whoever's place someone is held over moves to the empty one)

@@ -1,7 +1,7 @@
 import { Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CardArt, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
-import { Dumpling, seatColor, type Face } from "../../games/TruthDumpling";
+import { Dumpling, type Face } from "../../games/TruthDumpling";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
@@ -13,7 +13,7 @@ import { Bi, RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
 import type { TvViewProps } from "../../tv/views";
 import { useReached } from "../RoomContext";
-import { photoOf } from "./NetTruth";
+import { hueOf, photoOf } from "./truthSeat";
 import "../../styles/tv-truth.css";
 
 const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp: () => {}, onPointerCancel: () => {} };
@@ -113,13 +113,13 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const fating = v.phase === "card" && !!v.rand && !fated && kind !== "secret";
   const slots = useRef<Slots>({});
 
-  const ring = useMemo(() => players.map((s, i) => ({ id: s.id, name: s.name, color: seatColor(i), avatar: photoOf(s, 100), dots: v.tally?.[s.id]?.p, away: !s.on })), [players, v.tally]);
+  const ring = useMemo(() => players.map((s) => ({ id: s.id, name: s.name, color: hueOf(s), avatar: photoOf(s, 100), dots: v.tally?.[s.id]?.p, away: !s.on })), [players, v.tally]);
   const who = (id: string | null | undefined, face: Face, size: number) => {
     const i = players.findIndex((s) => s.id === id);
     if (i < 0) return null;
     return (
       <span className="tvtd-face" style={{ "--face": `${size}px` } as CSSProperties}>
-        {photoOf(players[i], size) ?? <Dumpling color={seatColor(i)} face={face} />}
+        {photoOf(players[i], size) ?? <Dumpling color={hueOf(players[i])} face={face} />}
       </span>
     );
   };

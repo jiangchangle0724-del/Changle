@@ -7,7 +7,7 @@ import { durationLabel } from "../lib/duration";
 import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 import { Dumpling } from "./TruthDumpling";
-import { fitLines, phrasesOf } from "./truthRules";
+import { fitLines, marked, phrasesOf, unmarked } from "./truthRules";
 import { truthSfx } from "./truthSound";
 import "./TruthDare.css";
 
@@ -187,8 +187,8 @@ export function TruthPicks({
 
 /**
  * The words on a card, as large as the room they've got allows: read across a table. The words stay one
- * piece of text (the owner can long-press and change them, lib/copyPatch.ts), so where the lines break
- * is steered by the size and the width they're set at (truthRules.ts fitLines).
+ * piece of text (the owner can long-press and change them, lib/copyPatch.ts), with the places a line may
+ * end marked in it (truthRules.ts).
  */
 export function CardWords({ text }: { text: string }) {
   return (
@@ -209,7 +209,7 @@ function useFit(text: string) {
     const fit = () => {
       const w = el.clientWidth;
       const h = el.clientHeight;
-      const says = words.textContent ?? "";
+      const says = unmarked(words.textContent ?? "");
       const state = `${w}x${h} ${says}`;
       if (state === seen || !h) return;
       seen = state;
@@ -225,6 +225,8 @@ function useFit(text: string) {
         const leading = (parseFloat(getComputedStyle(words).lineHeight) || hi * 1.36) / hi;
         const { size, wide } = fitLines(says, w, h, { max: hi, min: least, leading });
         words.style.maxWidth = `min(100%, ${(wide + 0.15).toFixed(2)}em)`;
+        const node = words.firstChild;
+        if (node && words.childNodes.length === 1) node.nodeValue = marked(says, wide);
         set(size);
         // (as good as the guess is, the browser has the last word)
         for (let s = size; !fits() && s > least; s--) set(s - 1);

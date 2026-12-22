@@ -1,0 +1,34 @@
+# 3D 图：每个游戏和工具都是一个玩具
+
+首页的转桌、游戏卡、所有列表、电视画面用的图，都是这里自己建模、自己渲染的（Blender，代码在 `site/scripts/art/`），
+没有买图，也没有用别人的图。同一个镜头、同一套灯、同一种质感（亮面搪胶玩具），所以放在一起是一家的。
+
+## 在哪、怎么用
+
+- 图在 `site/public/art/v1/`，网页里只写名字：`art("thumb", "king")`（`site/src/lib/art.ts`），或者直接用组件
+  `<Art name="king" />`（`site/src/ui/Art.tsx`，`set="hero"` 是大图）。名字就是游戏的 id；工具是 `when` `go` `eat` `tuan`
+  `split` `finance` `currency` `clock` `price`，另有 `wish`（星星罐）`tip`（啤酒）`join`（红凳子）`nye`（香槟）`cny`（灯笼）。
+- 派对用的（`site/scripts/art/party.py`，打碟先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`fire` `clap` `heart` `popper`
+  `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
+  `lightstick` `tape`（磁带）`family`，`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
+- 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
+- `mascot/`：骰子团子的表情：idle blink left right wave cheer dizzy wow point。
+- `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
+  从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
+  翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
+  手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
+- `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
+- 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**，再改 `lib/art.ts` 里的版本号；
+  往 `v1/` 里加一张新名字的图不用。
+- 独立的小应用（/eat、/when……）同一个域名，直接写 `/art/v1/thumb/eat.webp` 就行。
+
+## 加一个新游戏的图
+
+1. `models.py` 里写一个函数，把玩具摆在原点：大约 2 宽、1.6 高，站在 z = 0，正面朝 -Y。底部的 `GAMES`（或 `TOOLS`）里登记名字和盘子边的颜色。
+2. `python draw.py --draft 名字` 出小样（`scripts/art/out/`），看着改；满意了 `python draw.py 名字` 出正式的三张。
+3. 首页的转桌自动会有它（`home/Hero.tsx` 的 `STARTERS` 决定先后）。
+
+好看的规矩：一件一眼认得出的东西，最多配一两件小的；圆角大一点；颜色用 `kit.py` 里 `GEL` 那几个；
+字用 `text(..., face=UNB)`，中文用 `CJK`；软的、不规则的形状用 `sdf_mesh`（像捏黏土）。骰子团子直接用 `dumpling(...)`，可以戴帽子、换表情。
+
+环境：Python 3.11，`pip install -r requirements.txt`（bpy 就是 Blender 本体），加系统里的 Noto 中文字体。没有显卡也能跑，一张大约一分钟。

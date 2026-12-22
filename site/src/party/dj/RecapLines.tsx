@@ -1,57 +1,48 @@
-import { useRoom } from "../../online/RoomContext";
+import { ExternalLink } from "lucide-react";
+import { firstName } from "../../shared/dj/midnight";
 import type { DjView } from "../../shared/protocol";
-import { reqLine } from "./deck/words";
-import { STYLE_NAMES } from "./parts";
-import { recapOf } from "./recap";
+import { albumOf } from "./album";
+import { Cover } from "./art";
+import { AUTO_BY } from "./deck/words";
 import { useDjNames } from "./names";
 
-/** How many songs the recap names (the rest are counted). */
-const SONGS_NAMED = 4;
-
 /**
- * 今晚回顾, the night's recap, as lines: the TV's end card and the phones show the same (a phone
- * adds the player's own line above). A song a player typed stays theirs: the others read only who
- * asked for one.
+ * 今晚放过的, under the poster on a phone (Dec 21; before, the night's recap as lines): every song of the
+ * night and whose it was, for "那首叫什么来着"; a tap opens it on YouTube.
  */
-export function RecapLines({ v, zh, line, note }: { v: DjView; zh: boolean; line: string; note: string }) {
-  const { now } = useRoom();
+export function RecapSongs({ v, me, zh }: { v: DjView; me: string; zh: boolean }) {
   const nameOf = useDjNames(zh);
-  const r = recapOf(v, now());
-  const styleName = (s: (typeof r.styles)[number]["style"]) => (s === "mine" ? (zh ? "主人的歌" : "The host's songs") : zh ? STYLE_NAMES[s].zh : STYLE_NAMES[s].en);
-  const sep = zh ? "、" : ", ";
-  const songs = r.songs.slice(-SONGS_NAMED).map((x) => reqLine(x, nameOf(x.by), zh));
-  const more = r.songs.length - songs.length;
+  const songs = albumOf(v);
+  if (!songs.length) return null;
   return (
-    <>
-      <p className={`${line} tabular`}>{zh ? `放了 ${r.minutes} 分钟，🔥 一共 ${r.fires} 次` : `${r.minutes} ${r.minutes === 1 ? "minute" : "minutes"} of music, ${r.fires} 🔥 in all`}</p>
-      {r.styles.length > 0 && (
-        <p className={line}>
-          {zh ? "放得最久：" : "Played most: "}
-          {r.styles.map((s) => (zh ? `${styleName(s.style)} ${s.minutes} 分钟` : `${styleName(s.style)} ${s.minutes} min`)).join(" · ")}
-        </p>
-      )}
-      {songs.length > 0 && (
-        <p className={line}>
-          {zh ? `点歌放了 ${r.songs.length} 首：` : `${r.songs.length} ${r.songs.length === 1 ? "song" : "songs"} asked for played: `}
-          {songs.join(zh ? "，" : "; ")}
-          {more > 0 && (zh ? `，还有 ${more} 首` : `, and ${more} more`)}
-        </p>
-      )}
-      {r.fans.length > 0 && (
-        <p className={line}>
-          {zh ? "最嗨：" : "Most fired up: "}
-          {r.fans.map((f) => (zh ? `${nameOf(f.pid)} 🔥 ${f.n}` : `${nameOf(f.pid)} (🔥 ${f.n})`)).join(sep)}
-        </p>
-      )}
-      {r.perfect.length > 0 && (
-        <p className={line}>
-          {zh ? "完美 Drop：" : "Perfect drops: "}
-          {r.perfect.map((f) => (zh ? `${nameOf(f.pid)} ${f.n} 次` : `${nameOf(f.pid)} ×${f.n}`)).join(sep)}
-        </p>
-      )}
-      {v.speaker && v.speaker.seconds > 0 && (
-        <p className={note}>{r.stalls === 0 ? (zh ? "今晚声音一直没断" : "The sound never broke tonight") : zh ? `今晚声音卡了 ${r.stalls} 次` : `The sound stalled ${r.stalls} ${r.stalls === 1 ? "time" : "times"} tonight`}</p>
-      )}
-    </>
+    <section className="djr-end-songs">
+      <h3>{zh ? `今晚放过的 ${songs.length} 首` : `Tonight's ${songs.length} ${songs.length === 1 ? "song" : "songs"}`}</h3>
+      <ol>
+        {songs.map((r) => {
+          const by = r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : r.by === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(r.by)} 点的` : nameOf(r.by);
+          const body = (
+            <>
+              <Cover yt={r.yt} name={r.text ?? "♪"} />
+              <span className="djr-song-text">
+                <span className="djr-song-t">{r.text ?? (zh ? "一首歌" : "A song")}</span>
+                <span className="djr-song-a">{[r.first && firstName(r.first, zh), r.artist, by].filter(Boolean).join(" · ")}</span>
+              </span>
+            </>
+          );
+          return (
+            <li key={r.id}>
+              {r.yt ? (
+                <a href={`https://www.youtube.com/watch?v=${r.yt}`} target="_blank" rel="noopener noreferrer">
+                  {body}
+                  <ExternalLink size={18} aria-hidden="true" />
+                </a>
+              ) : (
+                <span>{body}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

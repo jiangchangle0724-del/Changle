@@ -1,6 +1,8 @@
-// The end of a round on a phone: who won, everyone's tags and how often they were spotted, who
-// spotted you and whom you spotted, and the host's Play again (the same place) or Pick another arena
-// (back to the lobby, or practice's picker). (The penalty stamp comes first, see Room.tsx.)
+// The end of a round on a phone: on one side the winner, still dancing in the middle of the crowd (the
+// arena itself, its shot moved over to make room), with who won and whom you spotted over it; on the
+// other a card with everyone's tags, how often they were spotted and the title each earned, and the
+// host's Play again (the same place) or Pick another arena (back to the lobby, or practice's picker).
+// Held upright, the winner's above the card. (The penalty stamp comes first, see Room.tsx.)
 //
 // It plays in quickly (Steve, 2026-11-25: a quick animated results page): the title pops, the rows
 // come in best first and fill their points one by one, the titles stamp on, all in about a second
@@ -11,7 +13,11 @@ import type { ClientMsg, PlayerView, RoomView, TallyView } from "../../room/prot
 import { reducedNow } from "../prefs";
 import { t } from "../i18n";
 import { Icon } from "./chrome";
-import { Awards, useLotCall } from "./roundFx";
+import { Dango, seatStyle } from "./Dango";
+import { awardName, useLotCall } from "./roundFx";
+import { PosterSheet } from "./PosterSheet";
+import { track } from "../track";
+import type { AwardView } from "../../room/protocol";
 
 /** When a row's points start to fill (after the row comes in), and how long each point takes. */
 const COUNT_AFTER_MS = 150;
@@ -43,6 +49,9 @@ export function resultTitle(view: RoomView): string {
   if (result.winner) return t("wins", { name: result.winner });
   return view.players.some((player) => player.inRound && player.score > 0) ? t("draw") : t("noScore");
 }
+
+/** The colours of everyone in the round, as they sit. */
+export const inRound = (view: RoomView): number[] => view.players.filter((player) => player.inRound).map((player) => player.seat);
 
 /**
  * The round's players, best first: most tags, then least spotted, then the order they joined in. In
@@ -105,7 +114,21 @@ function Count(props: { to: number; delay: number; now: boolean; target: number 
   );
 }
 
+/**
+ * The titles beside the names: the round's, a match's last place's, or a knockout's once it's won
+ * (between its stages, none: who's through is the news).
+ */
+export function resultAwards(view: RoomView): AwardView[] {
+  const result = view.result;
+  if (!result) return [];
+  if (result.knockout) return result.knockout.done ? result.knockout.awards : [];
+  return result.match?.done ? result.match.awards : result.awards ?? [];
+}
+
 export function ResultTable(props: { view: RoomView; now?: boolean }) {
+  const awards = new Map(resultAwards(props.view).map((award) => [award.seat, award]));
+  // (the side quest's title is the place's own; over a whole match, a plain one)
+  const quest = props.view.result?.knockout?.done || props.view.result?.match?.done ? null : props.view.game?.arena ?? null;
   const match = props.view.result?.match ?? null;
   const knockout = props.view.result?.knockout ?? null;
   const players = ranked(props.view.players, !!match, !!knockout);
@@ -114,7 +137,7 @@ export function ResultTable(props: { view: RoomView; now?: boolean }) {
   // (a crown for the round's winner, or once a match is over, the match's, or a knockout's champion; none in a draw)
   const crowned = knockout?.done ? knockout.champion : match?.done ? match.winner : props.view.result?.winner ?? null;
   return (
-    <table class="result-table">
+    <table class={`result-table${players.length > 5 ? " is-many" : ""}`}>
       <thead>
         <tr>
           <th scope="col">
@@ -133,14 +156,25 @@ export function ResultTable(props: { view: RoomView; now?: boolean }) {
           // a knockout: through or out, stamped on; the champion's stamp once it's won; a line under the last through
           const stamp = !knockout ? null : knockout.done && first ? "koStampChampion" : player.through && !knockout.final ? "koStampThrough" : "koStampOut";
           const cut = !!knockout && !knockout.final && index === knockout.through - 1 && index < players.length - 1;
+          const award = awards.get(player.seat);
           return (
-            <tr key={index} class={`${player.you ? "is-you" : ""}${first ? " is-winner" : ""}${cut ? " is-cut" : ""}`} style={`--i: ${index}`}>
+            <tr key={index} class={`${player.you ? "is-you" : ""}${first ? " is-winner" : ""}${cut ? " is-cut" : ""}`} style={{ "--i": index, ...seatStyle(player.seat) }}>
               <th scope="row">
-                <span class="result-place" aria-hidden="true">
-                  {first ? <Icon name="crown" size={18} /> : place}
+                <span class="result-player">
+                  <span class="result-place" aria-hidden="true">
+                    {place}
+                  </span>
+                  <span class="result-face">
+                    <Dango seat={player.seat} mood={first ? "happy" : stamp === "koStampOut" ? "dizzy" : "calm"} crown={first} />
+                  </span>
+                  <span class="result-name">{player.name}</span>
+                  {stamp && <span class={`result-stamp ${stamp === "koStampOut" ? "is-out" : "is-through"}`}>{t(stamp)}</span>}
+                  {award && (
+                    <b class="result-award" title={t(awardName(award.award, quest).why)}>
+                      {t(awardName(award.award, quest).title)}
+                    </b>
+                  )}
                 </span>
-                <span class="result-name">{player.name}</span>
-                {stamp && <span class={`result-stamp ${stamp === "koStampOut" ? "is-out" : "is-through"}`}>{t(stamp)}</span>}
               </th>
               <td>
                 <Count to={player.score} delay={ROWS_FROM_MS + index * ROW_STEP_MS + COUNT_AFTER_MS} now={!!props.now} target={target} />
@@ -155,25 +189,48 @@ export function ResultTable(props: { view: RoomView; now?: boolean }) {
   );
 }
 
-/** Where the match or the knockout goes next (and with how many, a knockout's), if it goes on. */
-export function NextLine(props: { view: RoomView }) {
-  const result = props.view.result;
+/** Titles earned by someone who isn't in the table (out of the knockout before its final): a chip each, under it. */
+export function MoreTitles(props: { view: RoomView }) {
+  const { view } = props;
+  const result = view.result;
+  if (!result) return null;
+  const quest = result.knockout?.done || result.match?.done ? null : view.game?.arena ?? null;
+  const shown = new Set(ranked(view.players, !!result.match, !!result.knockout).map((player) => player.seat));
+  const list = resultAwards(view).filter((award) => !shown.has(award.seat));
+  if (!list.length) return null;
+  return (
+    <p class="result-titles">
+      {list.map((award) => (
+        <span key={award.seat} class={award.you ? "is-you" : ""} title={t(awardName(award.award, quest).why)}>
+          <Dango seat={award.seat} mood="happy" />
+          {award.name}
+          <b>{t(awardName(award.award, quest).title)}</b>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** Where the match or the knockout goes next, if it goes on: the place, and for a knockout how many play and how many trick them. */
+export function nextUp(view: RoomView): string | null {
+  const result = view.result;
   const knockout = result?.knockout;
-  if (knockout?.next) {
-    const vars = { place: t(knockout.next), n: knockout.nextPlayers };
-    const line = t(knockout.nextPlayers <= 3 ? "koNextFinal" : "koNext", vars);
-    // (and how many play it as tricksters; a phone that's one hears it's theirs)
-    const tricksters = knockout.nextTricksters ?? 0;
-    const mine = props.view.knockout?.out !== null && props.view.knockout?.out !== undefined;
-    return (
-      <>
-        <p class="result-next">{tricksters > 0 ? t("koNextTricksters", { line, k: tricksters }) : line}</p>
-        {mine && tricksters > 0 && <p class="result-trick-next">{t("koYouTrickNext")}</p>}
-      </>
-    );
-  }
-  if (result?.match?.next) return <p class="result-next">{t("matchNext", { place: t(result.match.next) })}</p>;
-  return null;
+  if (knockout?.next) return t(knockout.nextTricksters ? "nextTricksters" : "nextPlayers", { place: t(knockout.next), n: knockout.nextPlayers, k: knockout.nextTricksters ?? 0 });
+  return result?.match?.next ? t(result.match.next) : null;
+}
+
+/** What the next one is called: 下一场, 下一关, 开始决赛 (or once it's all over, another go). */
+function nextName(view: RoomView): string {
+  const knockout = view.result?.knockout;
+  const match = view.result?.match;
+  if (knockout) return t(knockout.done ? "koAgain" : knockout.nextPlayers <= 3 ? "koFinalGo" : "koNextGo");
+  return t(match ? (match.done ? "matchAgain" : "matchNextGo") : "again");
+}
+
+/** The big screen's line on it (a phone has it on the button that starts it). */
+export function NextLine(props: { view: RoomView }) {
+  const place = nextUp(props.view);
+  return place ? <p class="result-next">{t("nextIs", { next: props.view.result?.knockout && props.view.result.knockout.nextPlayers <= 3 ? t("koFinalName") : nextName(props.view), place })}</p> : null;
 }
 
 /**
@@ -188,25 +245,9 @@ export function TricksterResult(props: { view: RoomView }) {
       <span class="result-tricksters-label">{t("trickResult")}</span>
       {list.map((item) => (
         <span key={item.name} class={`result-trickster${item.you ? " is-you" : ""}`}>
+          <Dango seat={item.seat} mood="sly" />
           {item.name}
           <b class="tabular">{item.n}</b>
-        </span>
-      ))}
-    </p>
-  );
-}
-
-/** While a knockout's stage is on, under the big screen's standings: the tricksters and the punches each has drawn. */
-export function TricksterRow(props: { view: RoomView }) {
-  const list = props.view.players.filter((player) => player.trickster !== undefined);
-  if (!list.length || props.view.game?.phase !== "playing") return null;
-  return (
-    <p class="trick-row" aria-label={t("trickRow")}>
-      <span class="trick-row-label">{t("trickRow")}</span>
-      {list.map((player) => (
-        <span key={player.name} class="trick-row-who">
-          {player.name}
-          <b class="tabular">{player.trickster}</b>
         </span>
       ))}
     </p>
@@ -228,6 +269,7 @@ function Mine(props: { mine: { by: TallyView[]; got: TallyView[] } }) {
           <dd>
             {line.list.map((item) => (
               <span key={item.name} class="result-who">
+                <Dango seat={item.seat} mood={line.bad ? "fierce" : "dizzy"} />
                 {item.name}
                 {item.n > 1 && <small class="tabular">{t("times", { n: item.n })}</small>}
               </span>
@@ -239,71 +281,99 @@ function Mine(props: { mine: { by: TallyView[]; got: TallyView[] } }) {
   );
 }
 
+/**
+ * Who won, said big as the camera comes down to them (the blow has landed by then: the CSS waits), until
+ * the replay, the penalty or the results take the screen.
+ */
+export function Victory(props: { view: RoomView; tv?: boolean }) {
+  const { view } = props;
+  const result = view.result;
+  if (!result) return null;
+  const star = result.knockout ? (result.knockout.done ? result.knockout.championSeat : null) : result.winnerSeat;
+  return (
+    <p class={`victory${props.tv ? " is-tv" : ""}`} role="status">
+      {star !== null && star !== undefined && <Dango seat={star} mood="happy" crown />}
+      <strong>{resultTitle(view)}</strong>
+    </p>
+  );
+}
+
 export function Result(props: { view: RoomView; send: (message: ClientMsg) => void; onTable?: () => void; practice?: boolean }) {
   const { view, send } = props;
   const result = view.result;
   // a tap on the results (not on a button) shows it all at once
   const [now, setNow] = useState(false);
-  useEffect(() => setNow(false), [result?.round]);
+  const [poster, setPoster] = useState(false);
+  useEffect(() => {
+    setNow(false);
+    setPoster(false);
+  }, [result?.round]);
   // (a knockout: this phone's lot, said as the results come up)
   useLotCall(view, false);
   if (!result) return null;
   const online = view.players.filter((player) => player.online).length;
-  const mine = result.mine;
-  const match = result.match ?? null;
   const knockout = result.knockout ?? null;
-  // (the last place of a match, or a knockout's final: their titles instead of the round's; between a
-  // knockout's stages, none: who's through is the news)
-  const awards = knockout ? (knockout.done ? knockout.awards : []) : match?.done ? match.awards : result.awards ?? [];
-  const side = awards.length > 0 || !!(mine && (mine.by.length || mine.got.length));
+  const next = nextName(view);
+  const place = nextUp(view);
   return (
-    <div class="result-layer">
-      <section
-        class={`result${side ? " has-awards" : ""}${now ? " is-now" : ""}`}
-        aria-labelledby="result-title"
-        onClick={(event) => {
-          if (!(event.target as HTMLElement).closest("button")) setNow(true);
-        }}
-      >
-        <div class="result-main">
-          <p class="result-round">{resultLabel(view, props.practice)}</p>
-          <h2 id="result-title" class="result-title">
-            {resultTitle(view)}
-          </h2>
-          <ResultTable view={view} now={now} />
-          <TricksterResult view={view} />
-        </div>
-        <div class="result-side">
-          {mine && <Mine mine={mine} />}
-          <Awards
-            awards={awards}
-            label={knockout?.done ? "koTitles" : match?.done ? "matchTitles" : "awards"}
-            quest={knockout?.done || match?.done ? null : props.view.game?.arena ?? null}
-          />
-          <NextLine view={view} />
-          <div class="result-actions">
-            {view.you.host ? (
-              <>
-                <button type="button" class="btn btn-primary btn-lg btn-block" disabled={online < 2} onClick={() => send({ t: "start" })}>
-                  {t(knockout ? (knockout.done ? "koAgain" : knockout.nextPlayers <= 3 ? "koFinalGo" : "koNextGo") : match ? (match.done ? "matchAgain" : "matchNextGo") : "again")}
-                </button>
-                <button type="button" class="btn btn-quiet btn-block" onClick={() => send({ t: "lobby" })}>
-                  {t("otherArena")}
-                </button>
-              </>
-            ) : (
-              <p class="dock-wait" role="status">
-                {t("waitNext")}
-              </p>
-            )}
-            {props.onTable && (
-              <button type="button" class="btn btn-ghost btn-block" onClick={props.onTable}>
-                {t("backToTable")}
+    <>
+    <div
+      class={`result-layer${now ? " is-now" : ""}`}
+      onClick={(event) => {
+        if (!(event.target as HTMLElement).closest("button")) setNow(true);
+      }}
+    >
+      <header class="result-scene">
+        <p class="result-round">{resultLabel(view, props.practice)}</p>
+        <h2 id="result-title" class="result-title">
+          {resultTitle(view)}
+        </h2>
+        {result.mine && <Mine mine={result.mine} />}
+        {/* (out of a knockout, there's still a part to play: this phone is told whose) */}
+        {!!knockout?.next && (knockout.nextTricksters ?? 0) > 0 && view.knockout?.out != null && <p class="result-trick-next">{t("koYouTrickNext")}</p>}
+        {props.onTable && (
+          <button type="button" class="btn btn-ghost result-table-back" onClick={props.onTable}>
+            <Icon name="back" size={18} />
+            {t("backToTable")}
+          </button>
+        )}
+      </header>
+      <section class="result" aria-labelledby="result-title">
+        <ResultTable view={view} now={now} />
+        <TricksterResult view={view} />
+        <MoreTitles view={view} />
+        <div class="result-actions">
+          {view.you.host ? (
+            <>
+              <button
+                type="button"
+                class="btn btn-primary btn-lg"
+                disabled={online < 2}
+                onClick={() => {
+                  track("again", props.practice ? "one" : "net");
+                  send({ t: "start" });
+                }}
+              >
+                {next}
+                {place && <small>{place}</small>}
               </button>
-            )}
-          </div>
+              <button type="button" class="btn btn-quiet btn-lg" onClick={() => send({ t: "lobby" })}>
+                {t("otherArena")}
+              </button>
+            </>
+          ) : (
+            <p class="dock-wait" role="status">
+              {t("waitNext")}
+              {place && <small>{t("nextIs", { next, place })}</small>}
+            </p>
+          )}
+          <button type="button" class="btn btn-quiet btn-lg result-share" aria-label={t("share")} title={t("share")} onClick={() => setPoster(true)}>
+            <Icon name="share" size={20} />
+          </button>
         </div>
       </section>
     </div>
+    <PosterSheet open={poster} onClose={() => setPoster(false)} view={view} practice={props.practice} />
+    </>
   );
 }

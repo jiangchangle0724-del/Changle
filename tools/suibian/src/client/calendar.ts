@@ -18,7 +18,7 @@ export interface MealEvent {
 const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
 /** RFC 5545 text: backslashes, semicolons, commas and line breaks escaped. */
-const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 /** Lines longer than 75 bytes go on, after a line break and a space (RFC 5545 §3.1). */
 function fold(line: string): string {

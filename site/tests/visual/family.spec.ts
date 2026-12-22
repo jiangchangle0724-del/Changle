@@ -39,7 +39,7 @@ for (const lang of ['zh', 'en'] as const) {
     await expect(titles).toHaveText(familyBoard.map(g => g.name[lang]));
     await expect(marked.locator('.ui-tile-title > span'))
       .toHaveText(familyBoard.filter(g => allAges.includes(g.id)).map(g => g.name[lang]));
-    await expect(page.locator('.now .ui-tile')).toBeVisible();
+    await expect(page.locator('.susan-dish[data-front]')).toBeVisible();
     await expect(page.locator('.party .ui-category-drink')).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     await expect.soft(page).toHaveScreenshot(`home-family-${lang}.png`);
@@ -50,7 +50,12 @@ for (const lang of ['zh', 'en'] as const) {
     // the third rule frame's penalty version: words and a picture without a drink
     await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => (f.custom ?? f).say[lang]));
     await page.goto('/g/truth-or-dare/play');
-    await expect(page.locator('.heat-tab button')).toHaveText([zh ? '温和' : 'Mild']);
+    // how spicy is in the sheet behind the line above the button
+    const heats = page.getByRole('group', { name: zh ? '尺度' : 'Heat' }).getByRole('button');
+    await expect(page.locator('.game-setup-says')).toContainText(zh ? '温和' : 'Mild');
+    await page.locator('.game-setup').click();
+    await expect(page.locator('.game-setup-body')).toBeVisible();
+    await expect(heats).toHaveCount(0);
     await page.goto('/');
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
     await chip.click();
@@ -59,7 +64,8 @@ for (const lang of ['zh', 'en'] as const) {
     await page.goto('/g/draw-and-guess');
     await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => f.say[lang]));
     await page.goto('/g/truth-or-dare/play');
-    await expect(page.locator('.heat-tab button')).toHaveCount(3);
+    await page.locator('.game-setup').click();
+    await expect(heats).toHaveCount(3);
   });
 }
 

@@ -182,18 +182,28 @@ test("the cards' fingerprint: the same while nothing changes, new when the list 
   assert.notEqual(room.view(ids[0]).cardsRev, b.cardsRev);
 });
 
-test("nothing fits: back to the lobby with a reason, host can widen the range", () => {
+test("nothing found, or nothing fits: back to the lobby with a reason; the host looks further and it searches at once", () => {
   const s = setup();
   const { room, ids } = s;
   toCards(s, []);
   assert.equal(room.st.phase, "lobby");
   assert.equal(room.st.error, "nothingNearby");
+  room.flush();
   room.handle(ids[0], { t: "again", range: "drive15" });
   assert.equal(room.st.range, "drive15");
   assert.equal(room.st.error, null);
+  assert.equal(room.st.phase, "finding");
+  const want = room.flush().want as { k: string; range: string };
+  assert.deepEqual([want.k, want.range], ["search", "drive15"]);
   const closed: Place[] = [{ id: "x", name: "x", cuisine: "thai", lat: center.lat, lng: center.lng, openNow: false }];
-  toCards(s, closed);
+  room.found(closed);
+  assert.equal(room.st.phase, "lobby");
   assert.equal(room.st.error, "nothingFits");
+  // Only so many searches a table: after the last one it says so instead.
+  room.st.searches = MAX_SEARCHES;
+  room.handle(ids[0], { t: "again" });
+  assert.equal(room.st.error, "searchLimit");
+  assert.equal(room.st.phase, "lobby");
 });
 
 test("when the host's phone is gone, anyone can move the table along (after a minute's grace)", () => {
@@ -278,6 +288,30 @@ test("ratings: about one per person over the table's life; the meal before 'star
   assert.equal(t.room.st.phase, "lobby");
   assert.deepEqual(t.room.rate("22222222", r), { status: "new", winner: won });
   assert.equal(t.room.rate("11111111", r).status, "again");
+});
+
+test("another meal at the same table: who was only at the last one isn't drawn at this one, but what they can't eat still counts (2026-12-22)", () => {
+  const s = setup();
+  const { room, ids, advance } = s;
+  room.handle(ids[2], { t: "limits", limits: { allergies: { peanut: "severe" }, custom: [], halal: false, vegetarian: false, budget: 0 } });
+  toResult(s);
+  const absent = () => room.view(ids[0]).members.filter((m) => m.absent).map((m) => m.id);
+  room.leave(ids[1]);
+  room.leave(ids[2]);
+  assert.deepEqual(absent(), [], "phones in pockets while they eat");
+  advance(TIMING.lastMeal + 60_000);
+  assert.deepEqual(absent(), [], "still this meal");
+  room.handle(ids[0], { t: "again" });
+  assert.deepEqual(absent(), [ids[1], ids[2]]);
+  toResult(s);
+  assert.equal(room.view(ids[0]).table.allergies.peanut, "severe", "nobody's allergy is ever dropped");
+  // One of them opens the link again.
+  assert.ok(room.join(ids[1], `${ids[1]}-key-long-enough`, { lang: "zh" }));
+  assert.deepEqual(absent(), [ids[2]]);
+  // Someone who puts the phone away after it started is at this meal.
+  room.leave(ids[1]);
+  advance(TIMING.lastMeal * 2);
+  assert.deepEqual(absent(), [ids[2]]);
 });
 
 test("a table runs at most MAX_SEARCHES searches, then says to start a new one", () => {
@@ -448,12 +482,11 @@ test("a search that finds nothing goes back to the lobby keeping round 1's picks
   room.handle(ids[0], { t: "next", phase: "mood" });
   room.found([]);
   assert.equal(room.st.error, "nothingNearby");
+  assert.deepEqual(room.view(ids[1]).you.mood, { hotpot: "like" });
+  room.handle(ids[1], { t: "again", range: "drive15" });
+  assert.equal(room.st.phase, "lobby", "only the host looks again");
   room.handle(ids[0], { t: "again", range: "drive15" });
-  room.handle(ids[0], { t: "start" });
-  assert.equal(room.st.phase, "mood");
-  assert.deepEqual(room.view(ids[1]).you.mood, { hotpot: "like" }, "still there to change or keep");
-  assert.equal(room.view(ids[0]).members.find((m) => m.id === ids[1])!.done, false, "but not done yet");
-  room.handle(ids[0], { t: "next", phase: "mood" });
+  assert.equal(room.st.phase, "finding", "nobody has to press 好了 again");
   assert.deepEqual((room.flush().want as { liked: CuisineId[] }).liked, ["hotpot"]);
   room.found(s.places());
   for (const id of ids) room.handle(id, { t: "ballot", approve: [room.st.cards[0]], veto: null, done: true });

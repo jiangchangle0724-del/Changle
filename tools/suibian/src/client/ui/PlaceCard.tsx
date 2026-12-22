@@ -1,19 +1,21 @@
-// One restaurant on the list: its place on it, photo (with who took it), name, a short intro
-// (cuisine, what it mainly serves, price), how far on foot and by car, what speaks for it and why it
-// may be further down (with what can still be ordered), Google's descriptions, wait, call and map,
-// and ordering it in. Round 2's cards start folded: photo, facts, wait and the votes, with the rest
-// one tap away under "More" (Steve, 2026-12-02); further down a card starts without its photo (`compact`).
-import { Camera, ChevronDown, ChevronUp, MapPin, Star, TriangleAlert } from "lucide-preact";
-import type { ComponentChildren } from "preact";
+// One restaurant (2026-12-21): its picture first, big, with its place on the list; then its name and
+// stars, a short intro (cuisine, what it mainly serves, price, how far), what matters now as small
+// facts (the wait, minutes on foot and by car, last orders), what speaks for it and why it may be
+// further down, with what can still be ordered. The rest (Google's words, Steve's pick, phone, map,
+// ordering in) is one tap away. Without a photo it wears its cuisine's dish. Further down the list a
+// card starts small, the picture beside the words (`compact`).
+import { Bike, Camera, Car, ChevronDown, ChevronUp, Clock, Flame, Footprints, Heart, MapPin, Phone, Star, TriangleAlert, Hourglass, CalendarCheck } from "lucide-preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CUISINES, DISHES, avoidTip, badgesFor, cuisinesOf, type OccasionId, type Off, type Place, type Reason } from "../../engine";
+import { CUISINES, DISHES, avoidTip, badgesFor, cuisinesOf, type CuisineId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
 import type { CardView } from "../../room/protocol";
+import { Dish } from "../art/dishes";
 import { getLang, t, tx, type Key } from "../i18n";
+import { enter, play } from "../motion";
 import { serverNow } from "../store";
-import { timeLabel } from "../when";
+import { clockLabel, timeLabel } from "../when";
 import { Message, allergenWord } from "./common";
 import { Delivery } from "./Delivery";
-import { enter, play } from "../motion";
 
 export function waitKey(level: number): Key {
   return level === 2 ? "wait2" : level === 1 ? "wait1" : "wait0";
@@ -36,20 +38,23 @@ export function price(p: Place): string | undefined {
   return undefined;
 }
 
+/** Its cuisines, one the table liked first. */
+export const cuisinesOn = (c: CardView): CuisineId[] => (c.cuisines?.length ? c.cuisines : [c.place.cuisine]);
+
 /**
- * The short intro: its cuisines (one the table liked first: "🍢 中式烧烤 · 串串、火锅"), what it
- * mainly serves (unless a cuisine already says it), price.
+ * The short intro: its cuisines ("中式烧烤 · 串串、火锅"), how far, the price, what it mainly serves (unless
+ * a cuisine already says it). In the order they matter: a folded card has one line for it.
  */
-function intro(c: CardView): string {
+function intro(c: CardView): string[] {
   const p = c.place;
-  const shown = c.cuisines?.length ? c.cuisines : [p.cuisine];
-  const kind = shown.map((x) => tx(CUISINES[x])).join(getLang() === "zh" ? "、" : ", ");
-  const parts = [`${CUISINES[shown[0]].emoji} ${kind}`];
-  const dishes = (p.dishes ?? []).flatMap((d) => (DISHES[d] ? [tx(DISHES[d])] : [])).filter((d) => !kind.toLowerCase().includes(d.toLowerCase()));
-  if (dishes.length) parts.push(t("mainly", { what: dishes.join(getLang() === "zh" ? "、" : ", ") }));
+  const sep = t("listSep");
+  const kind = cuisinesOn(c).map((x) => tx(CUISINES[x])).join(sep);
+  const parts = [kind, distance(c.meters)];
   const pr = price(p);
   if (pr) parts.push(pr);
-  return parts.join(" · ");
+  const dishes = (p.dishes ?? []).flatMap((d) => (DISHES[d] ? [tx(DISHES[d])] : [])).filter((d) => !kind.toLowerCase().includes(d.toLowerCase()));
+  if (dishes.length) parts.push(t("mainly", { what: dishes.join(sep) }));
+  return parts;
 }
 
 /** Why it is further down for this table, and what can still be ordered there. */
@@ -85,207 +90,223 @@ function reasonText(r: Reason, c: CardView, occasion?: OccasionId): string {
   if (r === "fits") {
     const why = (c.fit?.why ?? []).map((w) => t(`fitWhy_${w}` as Key));
     const fits = t(`fits_${occasion ?? "casual"}` as Key);
-    return why.length ? `${fits}${getLang() === "zh" ? "：" : ": "}${why.join(getLang() === "zh" ? "、" : ", ")}` : fits;
+    return why.length ? `${fits}${getLang() === "zh" ? "：" : ": "}${why.join(t("listSep"))}` : fits;
   }
   return t(`why_${r}` as Key);
 }
 
-export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, heat = 0, win, arrival, onOpen }: { c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; heat?: number; win?: boolean; arrival?: number; onOpen?: () => void }) {
-  // Only the result shows everything at once; round 2 keeps each card short enough to vote on.
-  const [open, setOpen] = useState(!!win);
+/** Art colors are a named palette: a soft tablecloth under each kind of dish. */
+const CLOTH = ["var(--gel-honey)", "var(--gel-mint)", "var(--gel-rose)", "var(--gel-cyan)", "var(--gel-lemon)", "var(--gel-vermilion)", "var(--gel-periwinkle)"] as const;
+const clothOf = (c: CuisineId) => CLOTH[Math.max(0, Object.keys(CUISINES).indexOf(c)) % CLOTH.length];
+
+/** Its picture: Google's photo with who took it, or its cuisine's dish on a cloth (kept under the photo, so nothing jumps while it loads). */
+export function Cover({ c, children, eager, links = true }: {
+  c: CardView; children?: ComponentChildren; eager?: boolean;
+  /** Inside a button there can be no link: the photographer's name alone. */
+  links?: boolean;
+}) {
+  const p = c.place;
+  const dish = cuisinesOn(c)[0];
+  const [seen, setSeen] = useState(false);
+  return (
+    <figure class={`cover${p.photo ? " has-photo" : ""}`} style={`--cloth:${clothOf(dish)}`}>
+      <Dish id={dish} />
+      {p.photo && <img src={p.photo} alt="" class={seen ? "seen" : ""} loading={eager ? "eager" : "lazy"} decoding="async" referrerpolicy="no-referrer" draggable={false} onLoad={() => setSeen(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !seen) setSeen(true); }} />}
+      {p.photo && p.photoBy && (
+        <figcaption>
+          <Camera aria-hidden="true" />{" "}
+          {p.photoBy.uri && links ? <a href={p.photoBy.uri} target="_blank" rel="noopener">{p.photoBy.name}</a> : p.photoBy.name}
+        </figcaption>
+      )}
+      {children}
+    </figure>
+  );
+}
+
+export const Stars = ({ p }: { p: Place }) => (
+  <span class="stars num">
+    {p.rating !== undefined ? (
+      <>
+        <Star aria-hidden="true" /><b>{p.rating.toFixed(1)}</b> <small aria-label={t("ratings", { n: p.ratings ?? 0 })}>({(p.ratings ?? 0).toLocaleString("en-CA")})</small>
+      </>
+    ) : <small>{t("noRating")}</small>}
+  </span>
+);
+
+/** Minutes to last orders from which a card says so in amber. */
+const SOON = 60;
+
+/** What matters now, each with its icon: the wait, how to get there, how long the kitchen is open, booking. */
+export function Facts({ c }: { c: CardView }) {
+  // Now: until when the kitchen takes orders. Planned: when it closes then.
+  const last = c.at === undefined && c.lastOrderAt !== undefined ? Math.round((c.lastOrderAt - serverNow()) / 60_000) : undefined;
+  const until = c.at !== undefined ? c.closesAt : undefined;
+  const walk = <li key="walk"><Footprints aria-hidden="true" /><span class="sr">{t("rangeWalk")}</span>{c.walkMin > 60 ? t("overHour") : t("minutesN", { n: c.walkMin })}</li>;
+  const drive = <li key="drive"><Car aria-hidden="true" /><span class="sr">{t("rangeDrive")}</span>{t("minutesN", { n: c.driveMin })}</li>;
+  return (
+    <ul class="facts">
+      <li class={`wait-${c.wait.level}`}><Hourglass aria-hidden="true" />{t(`waitShort${c.wait.level}` as Key)}</li>
+      {c.drive ? [drive, walk] : [walk, drive]}
+      {last !== undefined && <li class={last <= SOON ? "soon" : undefined}><Clock aria-hidden="true" />{last > 180 ? t("closesLate") : t("lastOrderBy", { time: clockLabel(c.lastOrderAt!) })}</li>}
+      {until !== undefined && <li><Clock aria-hidden="true" />{t("openUntil", { time: timeLabel(until) })}</li>}
+      {/* Booking matters for a meal planned ahead; for one right now it's in the details. */}
+      {c.place.reservable && c.at !== undefined && <li><CalendarCheck aria-hidden="true" />{t("reservable")}</li>}
+    </ul>
+  );
+}
+
+/** What speaks for it, in a line. */
+export function Reasons({ c, occasion, children }: { c: CardView; occasion?: OccasionId; children?: ComponentChildren }) {
+  if (!children && !c.reasons.length) return null;
+  return (
+    <p class="reasons">
+      {children}
+      {c.reasons.map((r) => <span key={r} class={`reason ${r}`}>{reasonText(r, c, occasion)}</span>)}
+    </p>
+  );
+}
+
+/** Cautions, and why it's further down. */
+export function Cautions({ c, occasion }: { c: CardView; occasion?: OccasionId }) {
+  return (
+    <>
+      {c.open === undefined && <Message class="small">{t(c.at !== undefined ? "hoursUnknownThen" : "hoursUnknown")}</Message>}
+      {c.warnings.filter((w) => w.k !== "allergy" && w.k !== "custom").map((w, i) => <Message key={i} class="small">{t(`warn_${w.k}` as Key)}</Message>)}
+      {notes(c, occasion).map((l, i) => (
+        <p key={i} class={`note small${l.severe ? " severe" : ""}`}><TriangleAlert aria-hidden="true" /><span>{l.text}</span></p>
+      ))}
+    </>
+  );
+}
+
+/** The rest: why the wait, Google's words, our own numbers, Steve's pick, phone and map, ordering in. */
+export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
+  const p = c.place;
+  const o = p.ours;
+  const total = o ? o.up + o.mid + o.down : 0;
+  return (
+    <>
+      <p class="wait">
+        {t(waitKey(c.wait.level))}
+        {c.wait.ours !== undefined && <small> {t("waitOurs", { n: c.wait.ours })}</small>}
+        {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join(t("listSep"))}</small>}
+        {p.reservable && c.at === undefined && !c.wait.reasons.includes("reservable") && <small class="muted"> · {t("reservable")}</small>}
+      </p>
+      {p.about && <p class="about">{p.about}</p>}
+      {p.summary && (
+        <div class="summary">
+          <p>{p.summary.text}</p>
+          <p class="small muted">
+            {p.summary.disclosure}
+            {p.summary.flag && <>{" · "}<a class="flag" href={p.summary.flag} target="_blank" rel="noopener">{t("flagSummary")}</a></>}
+          </p>
+        </div>
+      )}
+      {o && total >= OURS_MIN && <p class="ours small">{t("oursRating", { pct: Math.round((100 * o.up) / total), n: total })}</p>}
+      {p.waitQuote && <blockquote class="quote">“{p.waitQuote.text}” <cite>— {p.waitQuote.author}, Google</cite></blockquote>}
+      {p.recommend && (
+        <div class="recommend">
+          <p><b><Star aria-hidden="true" />{t("recommendBy", { by: p.recommend.by ?? "changle" })}</b> {tx(p.recommend.note)}</p>
+          {p.recommend.links.length > 0 && (
+            <p class="rlinks">
+              {p.recommend.links.map((l, i) => <a key={i} href={l.url} target="_blank" rel="noopener">{l.platform}{l.title ? ` · ${l.title}` : ""} ↗</a>)}
+            </p>
+          )}
+        </div>
+      )}
+      {links && (p.phone || p.mapsUrl) && (
+        <p class="links">
+          {p.phone && <a class="btn quiet press" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" />{t("call")}</a>}
+          {p.mapsUrl && <a class="btn quiet press" href={p.mapsUrl} target="_blank" rel="noopener"><MapPin aria-hidden="true" />{t("map")}</a>}
+        </p>
+      )}
+      <Delivery name={p.name} icon={<Bike aria-hidden="true" />} />
+    </>
+  );
+}
+
+export function Badges({ c, occasion }: { c: CardView; occasion?: OccasionId }) {
+  if (!c.place.badges?.length) return null;
+  return (
+    <p class="badges">
+      {badgesFor(c.place.badges, occasion).map((b, i) => {
+        const label = `${tx(b.label)}${b.year ? ` ${b.year}` : ""}`;
+        return b.url ? <a key={i} class="badge" href={b.url} target="_blank" rel="noopener">{label}</a> : <span key={i} class="badge">{label}</span>;
+      })}
+    </p>
+  );
+}
+
+/** "3 人想去", or that everyone does: on the picture's corner. */
+export function Heat({ matched, heat, tagRef }: { matched?: boolean; heat: number; tagRef?: { current: HTMLSpanElement | null } }) {
+  if (!matched && heat <= 0) return null;
+  return (
+    <span class={`heat num${matched ? " all" : ""}`} ref={tagRef}>
+      {matched ? <Heart aria-hidden="true" /> : <Flame aria-hidden="true" />}{matched ? t("matchTag") : t("heat", { n: heat })}
+    </span>
+  );
+}
+
+/** Its place on the list. */
+export const Rank = ({ n }: { n: number }) => <span class="rank num" role="img" aria-label={t("rank", { n })}>{n}</span>;
+
+export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, heat = 0, arrival, onOpen, plain, open: always, win }: {
+  c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; heat?: number; arrival?: number; onOpen?: () => void;
+  /** In the deck: nothing to open, the whole card moves. */
+  plain?: boolean;
+  /** On its own, in a sheet: everything is there from the start. */
+  open?: boolean;
+  /** Where the table eats. */
+  win?: boolean;
+}) {
+  const [asked, setOpen] = useState(false);
+  const open = !!always || asked;
+  const small = compact && !open;
   const article = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (article.current && arrival !== undefined) return enter(article.current, arrival, arrival >= 0);
   }, []);
   // One-shot moves for what changes while the card is on screen; none when it first appears.
   const heatEl = useRef<HTMLSpanElement>(null);
-  const tagEl = useRef<HTMLSpanElement>(null);
   const stampEl = useRef<HTMLSpanElement>(null);
   const detailsEl = useRef<HTMLDivElement>(null);
   const was = useRef({ heat, matched, vetoed, open });
   useLayoutEffect(() => {
     const before = was.current;
-    if (heat > before.heat && heatEl.current) play(heatEl.current, "bump");
-    if (matched && !before.matched && tagEl.current) play(tagEl.current, "matched");
+    if ((heat > before.heat || (matched && !before.matched)) && heatEl.current) play(heatEl.current, "bump");
     if (vetoed && !before.vetoed && stampEl.current) play(stampEl.current, "veto", undefined, "stamp-settle");
     if (open && !before.open && detailsEl.current) play(detailsEl.current, "rise");
     was.current = { heat, matched, vetoed, open };
   }, [heat, matched, vetoed, open]);
   const p = c.place;
-  const o = p.ours;
-  const total = o ? o.up + o.mid + o.down : 0;
-  const walk = c.walkMin > 60 ? t("walkFar") : t("walkMin", { n: c.walkMin });
-  const drive = t("driveMin", { n: c.driveMin });
-  // Now: minutes until last orders. Planned: when it closes then.
-  const last = c.at === undefined && c.lastOrderAt !== undefined ? Math.round((c.lastOrderAt - serverNow()) / 60_000) : undefined;
-  const until = c.at !== undefined ? c.closesAt : undefined;
-  const lines = notes(c, occasion);
   return (
-    <article ref={article} class={`place${compact ? " compact" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
-      {(open || !compact) && p.photo && (
-        <figure class="photo">
-          <img src={p.photo} alt="" loading="lazy" referrerpolicy="no-referrer" />
-          {p.photoBy && (
-            <figcaption>
-              <Camera aria-hidden="true" />{" "}
-              {p.photoBy.uri ? (
-                <a href={p.photoBy.uri} target="_blank" rel="noopener">
-                  {p.photoBy.name}
-                </a>
-              ) : (
-                p.photoBy.name
-              )}
-            </figcaption>
-          )}
-        </figure>
-      )}
+    <article ref={article} class={`place${small ? " compact" : ""}${open || win ? " opened" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
+      <Cover c={c} eager={c.rank <= 2 || win || always}>
+        {ranked && <Rank n={c.rank} />}
+        <Heat matched={matched} heat={heat} tagRef={heatEl} />
+        {/* This phone's own veto, stamped on (Steve, 2026-12-02); nobody else's phone shows it. */}
+        {vetoed && <span class="veto-stamp" ref={stampEl} aria-hidden="true">{t("veto")}</span>}
+      </Cover>
       <div class="body">
         <div class="head">
-          {ranked && (
-            <span class="rank num" role="img" aria-label={t("rank", { n: c.rank })}>
-              {c.rank}
-            </span>
-          )}
           <h3>{p.name}</h3>
+          <Stars p={p} />
         </div>
-        {!!p.badges?.length && (
-          <p class="badges">
-            {badgesFor(p.badges, occasion).map((b, i) => {
-              const label = `🏅 ${tx(b.label)}${b.year ? ` ${b.year}` : ""}`;
-              return b.url ? (
-                <a key={i} class="badge" href={b.url} target="_blank" rel="noopener">
-                  {label}
-                </a>
-              ) : (
-                <span key={i} class="badge">
-                  {label}
-                </span>
-              );
-            })}
-          </p>
-        )}
-        <p class="intro">{intro(c)}</p>
-        {/* Three numbers in a strip, as the App Store and Maps show them: rating, how far, the wait. */}
-        <div class="facts stats">
-          <p class="stat">
-            <b class="num">{p.rating !== undefined ? <>{p.rating.toFixed(1)}<Star aria-hidden="true" /></> : "—"}</b>
-            <small>{p.rating !== undefined ? t("ratings", { n: p.ratings ?? 0 }) : t("noRating")}</small>
-          </p>
-          <p class="stat">
-            <b class="num"><MapPin aria-hidden="true" />{distance(c.meters)}</b>
-            <small>{c.drive ? drive : walk}</small>
-            <small>{c.drive ? walk : drive}</small>
-          </p>
-          <p class={`stat wait-${c.wait.level}`}>
-            <b>{t(`waitShort${c.wait.level}` as Key)}</b>
-            <small>{t("waitLabel")}</small>
-          </p>
-        </div>
-        {/* Hours and cautions stay out of the fold on the full cards, as before it existed. */}
-        {(open || !compact) && (
-          <>
-            {(last !== undefined || until !== undefined || p.reservable) && (
-              <p class="meta">
-                {last !== undefined && <span>{last > 180 ? t("closesLate") : t("lastOrder", { n: Math.max(0, last) })}</span>}
-                {until !== undefined && <span>{t("openUntil", { time: timeLabel(until) })}</span>}
-                {p.reservable && <span>{t("reservable")}</span>}
-              </p>
-            )}
-            {c.open === undefined && <Message class="small">{t(c.at !== undefined ? "hoursUnknownThen" : "hoursUnknown")}</Message>}
-            {c.warnings
-              .filter((w) => w.k !== "allergy" && w.k !== "custom")
-              .map((w, i) => (
-                <Message key={i} class="small">{t(`warn_${w.k}` as Key)}</Message>
-              ))}
-          </>
-        )}
-        {/* Who wants it leads the reasons' line, so the name keeps the whole width (Codex's review, 2026-12-03). */}
-        {(matched || heat > 0 || !!c.reasons.length) && (
-          <p class="reasons">
-            {matched ? <span class="matched-tag" ref={tagEl}>{t("matchTag")}</span> : heat > 0 && <span class="heat num" ref={heatEl}>{t("heat", { n: heat })}</span>}
-            {c.reasons.map((r) => (
-              <span key={r} class={`reason ${r}`}>
-                {reasonText(r, c, occasion)}
-              </span>
-            ))}
-          </p>
-        )}
-        {lines.map((l, i) => (
-          <p key={i} class={`note small${l.severe ? " severe" : ""}`}>
-            {!l.severe && <TriangleAlert aria-hidden="true" />}{l.text}
-          </p>
-        ))}
-        {open && (
-          <div class="details" ref={detailsEl}>
-            <p class="wait">
-              {t(waitKey(c.wait.level))}
-              {c.wait.ours !== undefined && <small> {t("waitOurs", { n: c.wait.ours })}</small>}
-              {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join("、")}</small>}
-            </p>
-            {p.about && <p class="about">{p.about}</p>}
-            {p.summary && (
-              <div class="summary">
-                <p>{p.summary.text}</p>
-                <p class="small muted">
-                  ✨ {p.summary.disclosure}
-                  {p.summary.flag && (
-                    <>
-                      {" · "}
-                      <a class="flag" href={p.summary.flag} target="_blank" rel="noopener">
-                        {t("flagSummary")}
-                      </a>
-                    </>
-                  )}
-                </p>
-              </div>
-            )}
-            {o && total >= OURS_MIN && <p class="ours small">{t("oursRating", { pct: Math.round((100 * o.up) / total), n: total })}</p>}
-            {p.waitQuote && (
-              <blockquote class="quote">
-                “{p.waitQuote.text}” <cite>— {p.waitQuote.author}, Google</cite>
-              </blockquote>
-            )}
-            {p.recommend && (
-              <div class="recommend">
-                <p>
-                  <b>⭐ {t("recommendBy", { by: p.recommend.by ?? "changle" })}</b> {tx(p.recommend.note)}
-                </p>
-                {p.recommend.links.length > 0 && (
-                  <p class="rlinks">
-                    {p.recommend.links.map((l, i) => (
-                      <a key={i} href={l.url} target="_blank" rel="noopener">
-                        {l.platform}
-                        {l.title ? ` · ${l.title}` : ""} ↗
-                      </a>
-                    ))}
-                  </p>
-                )}
-              </div>
-            )}
-            {!win && <p class="links">
-              {p.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{t("call")}</a>}
-              {p.mapsUrl && (
-                <a href={p.mapsUrl} target="_blank" rel="noopener">
-                  {t("map")}
-                </a>
-              )}
-            </p>}
-            <Delivery name={p.name} />
-          </div>
-        )}
-        {!win && (
-          <button type="button" class="btn quiet press more" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>
+        <p class="intro">{intro(c).map((part, i) => <Fragment key={i}>{i > 0 && " · "}<span>{part}</span></Fragment>)}</p>
+        <Badges c={c} occasion={occasion} />
+        <Facts c={c} />
+        <Reasons c={c} occasion={occasion} />
+        <Cautions c={c} occasion={occasion} />
+        {open && <div class="details" ref={detailsEl}><Details c={c} /></div>}
+      </div>
+      <div class="foot">
+        {children}
+        {!plain && !always && (
+          <button type="button" class="btn more press" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>
             {t(open ? "lessInfo" : "moreInfo")}{open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
         )}
-        {children}
       </div>
-      {/* This phone's own veto, stamped on (Steve, 2026-12-02); nobody else's phone shows it. */}
-      {vetoed && (
-        <span class="veto-stamp" ref={stampEl} aria-hidden="true">
-          {t("veto")}
-        </span>
-      )}
     </article>
   );
 }

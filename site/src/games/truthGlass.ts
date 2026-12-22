@@ -1,23 +1,25 @@
 /**
- * The table in Truth or Dare: a real glass bottle on a lacquered turntable with a neon edge, drawn
- * with WebGL and nothing to download (2026-12-21; before it, an SVG bottle, still the stand-in when a
- * browser has no WebGL, TruthBottle.tsx).
+ * The table in Truth or Dare: a real glass bottle on the site's own turntable (the one on the home
+ * page: lacquer, a gold lip and inlay, a ring of bulbs; ui/props.ts), drawn with WebGL. Where a browser
+ * has none, the pictures alone (TruthBottle.tsx).
  *
- * Three small programs. The plate (lacquer, a dotted ring, the neon tube) is drawn once for a size
- * and a heat. The bottle is traced on every frame it moves: the lamp and the neon slide along the
- * glass as it turns, the plate shows through it bent, the wine sloshes. The last one puts them
- * together: the shadow, the blur of a fast spin, the neon chasing the mouth, the light on whoever it
- * picked. Nothing is drawn while nothing moves.
+ * Three small programs. The table is drawn once for a size and a heat: its picture, the room's light on
+ * it, the glow outside its lip. The bottle is traced on every frame it moves: the lamp and the neon
+ * slide along the glass as it turns, the gold inlay shows through it bent, the wine sloshes. The last
+ * one puts them together: the shadow, the blur of a fast spin, the bulbs chasing the mouth, the light on
+ * whoever it picked. Nothing is drawn while nothing moves.
  *
- * Everything is measured in plate radii: the plate is a circle of 1, the canvas reaches GLASS_REACH.
+ * Everything is measured in table radii: the table is a circle of 1, the canvas reaches GLASS_REACH.
  */
 import type { Heat } from "../data/truthDare";
-import type { Lang } from "../i18n";
+import { ART } from "../lib/art";
+import { prop, TABLE_LIP } from "../ui/props";
 
 /** half the canvas, in plate radii: the plate, its glow and the light that leaves the mouth */
 export const GLASS_REACH = 1.3;
-/** where the cork's tip is, in plate radii from the middle */
+/** where the cork's tip is, in table radii from the middle, and the foot on the other side */
 export const GLASS_MOUTH = 0.868;
+export const GLASS_FOOT = -0.8;
 
 /** the sprite's box round the bottle: along the axis from MID - LONG to MID + LONG, across ±WIDE */
 const MID = 0.03;
@@ -40,26 +42,35 @@ vec3 film(vec3 x){ x = max(x, 0.); x = x*(2.51*x + .03)/(x*(2.43*x + .59) + .14)
 vec3 neonAt(vec2 d){ return mix(uGel, uGel2, smoothstep(.15, .85, .5 + .5*sin(atan(d.x, d.y) + .7))); }
 `;
 
-/** Lacquer under a lamp, with fine rings turned into it, a ring of dots and the neon tube. */
-const PLATE = `${HEAD}
+/** the ring of bulbs, as in public/art/v1/table/bulbs.svg: how many, and how far out */
+const BULBS = `
+const float NB = 35.;
+const float RBULB = .8915;
+// the bulb nearest p: its place on the ring, how near its middle, its color
+vec3 bulbAt(vec2 p, out float k, out float d){
+  k = floor(atan(p.x, p.y)/(2.*PI)*NB + .5);
+  float a = k*2.*PI/NB; d = length(p - RBULB*vec2(sin(a), cos(a)));
+  float m = mod(mod(k + NB, NB), 3.);
+  return m < .5 ? vec3(1., .27, .52) : m < 1.5 ? vec3(1., .88, .58) : vec3(.21, .72, 1.);
+}
+`;
+
+/** The turntable under the room's lamp, its bulbs just warm, and the glow outside its lip. */
+const PLATE = `${HEAD}${BULBS}
+uniform sampler2D uTop;
 void main(){
   vec2 p = v*uE; float r = length(p);
-  vec3 c = mix(vec3(.026,.022,.070), vec3(.010,.009,.030), smoothstep(0., .95, r));
-  float th = atan(p.y, p.x);
-  float groove = .75 + .25*sin(r*260.)*smoothstep(.06, .2, r);
-  float sheen = pow(abs(cos(th - 2.25)), 26.) + .55*pow(abs(cos(th - .62)), 40.);
-  c += sheen*groove*mix(vec3(.050,.046,.095), neonAt(p)*.09, .45)*smoothstep(1.02, .30, r)*smoothstep(.02, .25, r);
-  c += vec3(.034,.028,.055)*exp(-dot(p - vec2(-.16,.2), p - vec2(-.16,.2))*3.);
-  c += neonAt(p)*(.30*exp(-(1. - r)*13.) + .055*exp(-(1. - r)*3.4));
-  float seg = 64.; float a = (fract(th/(2.*PI)*seg + .5) - .5)*(2.*PI)/seg*r;
-  c += vec3(.42,.40,.62)*.55*smoothstep(.0085 + uPx, .0085 - uPx, length(vec2(a, r - .885)));
-  float inside = smoothstep(1. + uPx, 1. - uPx, r);
+  vec4 top = texture2D(uTop, vec2(p.x, -p.y)*${(TABLE_LIP / 2).toFixed(4)} + .5);
+  vec3 c = pow(top.rgb, vec3(2.2))*1.25;
+  // the lamp over it in the game's color, brighter as the questions get hotter
+  c += pow(uGel, vec3(.8))*(.16*exp(-dot(p - vec2(-.10, .14), p - vec2(-.10, .14))*3.2) + .03)*top.a*smoothstep(.96, .90, r);
+  float k, d; vec3 bc = bulbAt(p, k, d);
+  c += top.a*(mix(bc, vec3(1.), .55)*smoothstep(.0165 + uPx, .0165 - uPx, d)*.62 + bc*exp(-sq(d/.026))*.20);
   vec3 nc = neonAt(p);
-  float tube = exp(-sq((r - 1.)/.0085));
-  float halo = exp(-abs(r - 1.)*26.)*.34 + exp(-abs(r - 1.)*7.5)*.085;
-  vec3 o = film(c*inside + mix(nc, vec3(1.), .5*tube)*tube*1.30 + nc*halo*.62);
-  o *= mix(smoothstep(uE, 1.02, r), 1., inside);
-  gl_FragColor = vec4(o, max(inside, max(o.r, max(o.g, o.b))));
+  float out1 = 1. - top.a;
+  float halo = exp(-max(r - 1., 0.)*30.)*.55 + exp(-max(r - 1., 0.)*8.)*.20;
+  vec3 o = pow(clamp(c, 0., 1.), vec3(1./2.2)) + film(nc*halo*.9)*out1*smoothstep(uE, 1.02, r);
+  gl_FragColor = vec4(o, max(top.a, max(o.r, max(o.g, o.b))*step(1e-3, out1)));
 }`;
 
 /** The bottle, seen from above at the angle it lies: glass, wine, air, label, foil, cork, beads of cold. */
@@ -92,7 +103,7 @@ float prof(float t){
   r *= sqrt(max(1. - c*c*.92, 0.));
   return r + .013*smoothstep(.720, .728, t)*smoothstep(.782, .774, t);
 }
-vec3 plateAt(vec2 h){ return pow(texture2D(uPlate, clamp(h/(2.*uE) + .5, 0., 1.)).rgb, vec3(2.2))*1.5; }
+vec3 plateAt(vec2 h){ return pow(texture2D(uPlate, clamp(h/(2.*uE) + .5, 0., 1.)).rgb, vec3(2.2)); }
 
 void main(){
   float t = ${MID.toFixed(3)} + v.x*${LONG.toFixed(3)}, u = v.y*${WIDE.toFixed(3)};
@@ -174,8 +185,8 @@ void main(){
   gl_FragColor = vec4(film(col)*cov, cov);
 }`;
 
-/** The two together: the shadow, the blur of a spin, the neon chasing the mouth, the light on whoever it picked. */
-const TABLE = `${HEAD}
+/** The two together: the shadow, the blur of a spin, the bulbs chasing the mouth, the light on whoever it picked. */
+const TABLE = `${HEAD}${BULBS}
 uniform float uAng, uVel, uBeam, uFlash, uLift, uSeed;
 uniform sampler2D uPlate, uBottle;
 float prof(float t){ float k = smoothstep(.02, .50, t); return mix(.205, .064, k*(.86 + .14*k)); }
@@ -183,10 +194,11 @@ void main(){
   vec2 p = v*uE; float r = length(p);
   vec4 b = texture2D(uPlate, v*.5 + .5);
   float fast = smoothstep(.02, .16, abs(uVel));
-  vec3 c = b.rgb*mix(1., mix(.42, .80, smoothstep(.93, .99, r)), uBeam)*(1. - .52*fast*smoothstep(.90, .985, r));
+  vec3 c = b.rgb*mix(1., mix(.42, .80, smoothstep(.93, .99, r)), uBeam);
   float inside = smoothstep(1. + uPx, 1. - uPx, r);
   vec2 ax = vec2(sin(uAng), cos(uAng)), bx = vec2(cos(uAng), -sin(uAng));
   float blur = clamp(abs(uVel)*.9, 0., .6);
+  float over = 0.;
   if (r < .92) {
     // its shadow, and the green light that comes through the glass
     vec2 o = p - vec2(.030, -.042)*(1. + 1.1*uLift);
@@ -205,15 +217,21 @@ void main(){
     }
     acc /= 10.;
     c = c*(1. - acc.a) + acc.rgb;
+    over = acc.a;
   }
-  // the neon runs ahead of the mouth: a point of light at rest, a comet's tail in a spin
-  float an = atan(dot(p, bx), dot(p, ax));
+  // the bulbs run ahead of the mouth: the few it points at when it lies still, a comet's tail in a spin
+  float k, d; vec3 bc = bulbAt(p, k, d);
+  float ba = k*2.*PI/NB; vec2 bd = vec2(sin(ba), cos(ba));
+  float an = atan(dot(bd, bx), dot(bd, ax));
   float tail = an*sign(uVel + 1e-6);
-  float len = .10 + min(abs(uVel)*5., 1.5);
-  float head = mix(exp(-sq(an/.16)), smoothstep(-len, 0., tail)*smoothstep(.10, 0., tail), smoothstep(.01, .06, abs(uVel)));
-  vec3 nc = neonAt(p);
-  float near = exp(-sq((r - 1.)/.0105)), halo = exp(-abs(r - 1.)*24.)*.62 + exp(-abs(r - 1.)*7.)*.22;
-  vec3 glow = (mix(nc, vec3(1.), .55*near)*near + pow(nc, vec3(.45))*halo)*head*(.75 + .5*uBeam + .35*fast);
+  float len = .30 + min(abs(uVel)*9., 2.4);
+  float head = mix(exp(-sq(an/.20)), smoothstep(-len, 0., tail)*smoothstep(.22, 0., tail), smoothstep(.01, .06, abs(uVel)));
+  float lit = head*(.80 + .5*uBeam) + .35*uFlash;
+  vec3 glow = (vec3(1.)*smoothstep(.0175 + uPx, .0175 - uPx, d) + pow(bc, vec3(.6))*(exp(-sq(d/.034))*.75 + exp(-d*16.)*.30))*lit*(1. - .85*over);
+  // and the light outside the lip goes with them
+  float ap = atan(dot(p, bx), dot(p, ax)), tp = ap*sign(uVel + 1e-6);
+  float lead = mix(exp(-sq(ap/.30)), smoothstep(-len, 0., tp)*smoothstep(.22, 0., tp), smoothstep(.01, .06, abs(uVel)));
+  glow += pow(neonAt(p), vec3(.45))*exp(-max(r - 1., 0.)*13.)*smoothstep(.985, 1.01, r)*lead*(.55 + .4*uBeam + .25*fast);
   // the light out of the mouth, onto whoever it picked
   vec2 m = p - ax*.80; float al = dot(m, ax), ac = abs(dot(m, bx));
   float cone = smoothstep(.05 + al*.62, .02 + al*.30, ac)*smoothstep(-.02, .10, al)*exp(-max(al, 0.)*2.);
@@ -256,6 +274,7 @@ export class TruthGlass {
   private plate: Target | null = null;
   private bottle: Target | null = null;
   private label: WebGLTexture | null = null;
+  private top: WebGLTexture | null = null;
   private programs: { plate: Program; bottle: Program; table: Program } | null = null;
   private pending: { p: WebGLProgram; shaders: WebGLShader[] }[] = [];
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
@@ -299,6 +318,11 @@ export class TruthGlass {
     const corners = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corners);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  }
+
+  /** Everything it draws with is there. */
+  get laid() {
+    return !!this.top;
   }
 
   /** "ready" once the programs are built; a browser that can builds them without holding the page up. */
@@ -350,6 +374,21 @@ export class TruthGlass {
     this.smooth();
   }
 
+  /** The table's picture (tableTop), square; without it nothing is drawn yet. */
+  table(picture: HTMLCanvasElement) {
+    const { gl } = this;
+    this.top ??= gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.top);
+    // (its edge fades into nothing: premultiplied, or it would fade into black)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    this.smooth();
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.stale = true;
+  }
+
   private smooth() {
     const { gl } = this;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -398,7 +437,7 @@ export class TruthGlass {
 
   draw(s: GlassState, seed = 0) {
     const { gl, programs } = this;
-    if (!programs || !this.label || !this.size || gl.isContextLost()) return;
+    if (!programs || !this.label || !this.top || !this.size || gl.isContextLost()) return;
     const px = (2 * GLASS_REACH) / this.size;
     gl.disable(gl.BLEND);
     if (this.stale || !this.plate || !this.bottle) {
@@ -409,6 +448,7 @@ export class TruthGlass {
       const w = Math.min(1536, Math.ceil((LONG / GLASS_REACH) * this.size * 1.25));
       this.bottle = this.target(this.bottle, w, Math.ceil((w * WIDE) / LONG));
       this.pass(programs.plate, this.plate, px);
+      this.use(programs.plate, "uTop", 0, this.top);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     const b = programs.bottle;
@@ -439,6 +479,47 @@ export class TruthGlass {
   }
 }
 
+let top: Promise<HTMLCanvasElement> | null = null;
+/** The table from above, put together once: the lacquer in its gold lip, and the inlay on it (plain lacquer if the pictures don't arrive). */
+export function tableTop(): Promise<HTMLCanvasElement> {
+  const load = (src: string) =>
+    new Promise<HTMLImageElement>((ok, no) => {
+      const img = new Image();
+      img.onload = () => ok(img);
+      img.onerror = no;
+      img.src = src;
+    });
+  const side = 1024;
+  const c = document.createElement("canvas");
+  top ??= Promise.all([load(prop("table")), load(`${ART}/table/inlay.svg`)]).then(
+    ([base, inlay]) => {
+      c.width = c.height = side;
+      const x = c.getContext("2d");
+      x?.drawImage(base, 0, 0, side, side);
+      // (the inlay is drawn to the lacquer's edge, just inside the lip)
+      const gold = side * TABLE_LIP * (1.42 / 1.475);
+      x?.drawImage(inlay, (side - gold) / 2, (side - gold) / 2, gold, gold);
+      return c;
+    },
+    () => {
+      top = null;
+      c.width = c.height = side;
+      const x = c.getContext("2d");
+      if (x) {
+        x.fillStyle = "#1c1046";
+        x.strokeStyle = "#c98a3a";
+        x.lineWidth = 26;
+        x.beginPath();
+        x.arc(side / 2, side / 2, (side / 2) * TABLE_LIP - 13, 0, 7);
+        x.fill();
+        x.stroke();
+      }
+      return c;
+    },
+  );
+  return top;
+}
+
 /** The neon, its partner and the lamp at each heat, by their names in styles/tokens.css. */
 export const GLASS_ROOMS: Record<Heat, { gel: string; gel2: string; hot: string }> = {
   1: { gel: "--gel-pink", gel2: "--gel-periwinkle", hot: "--moon" },
@@ -449,8 +530,8 @@ export const GLASS_ROOMS: Record<Heat, { gel: string; gel2: string; hot: string 
 /** How strong it says it is, for the heat it deals: a joke on the label (nothing in it for a family table). */
 const PROOF: Record<Heat, string> = { 1: "5%", 2: "38%", 3: "66%" };
 
-/** The label: the site's dumpling, the two words in short, and the proof. */
-export function drawLabel(o: { heat: Heat; dry: boolean; lang: Lang; color: (token: string) => string }): HTMLCanvasElement {
+/** The label, as on the home page's bottle: two bands and a star, which here has a face, and the proof. */
+export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) => string }): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 320;
@@ -461,46 +542,38 @@ export function drawLabel(o: { heat: Heat; dry: boolean; lang: Lang; color: (tok
   const gel = o.color(o.heat === 3 ? "--stop" : o.heat === 2 ? "--gel-tangerine" : "--gel-pink");
   x.fillStyle = paper;
   x.fillRect(0, 0, 256, 320);
-  x.strokeStyle = ink;
-  x.lineWidth = 6;
-  x.strokeRect(16, 16, 224, 288);
-  x.lineWidth = 2;
-  x.strokeRect(27, 27, 202, 266);
-  const round = (l: number, t: number, w: number, h: number, r: number) => {
-    x.beginPath();
-    x.moveTo(l + r, t);
-    x.arcTo(l + w, t, l + w, t + h, r);
-    x.arcTo(l + w, t + h, l, t + h, r);
-    x.arcTo(l, t + h, l, t, r);
-    x.arcTo(l, t, l + w, t, r);
-    x.closePath();
-  };
   x.fillStyle = gel;
-  round(68, 52, 120, 112, 40);
-  x.fill();
-  x.fillStyle = paper;
+  x.fillRect(0, 22, 256, 20);
+  x.fillRect(0, 278, 256, 20);
+  // the star, its points a little round
   x.beginPath();
-  x.arc(128, 74, 8.5, 0, 7);
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 40 : 76;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    x.lineTo(128 + r * Math.cos(a), 128 + r * Math.sin(a));
+  }
+  x.closePath();
+  x.lineJoin = "round";
+  x.lineWidth = 16;
+  x.strokeStyle = gel;
   x.fill();
+  x.stroke();
   x.fillStyle = ink;
-  for (const cx of [106, 150]) {
+  for (const cx of [111, 145]) {
     x.beginPath();
-    x.arc(cx, 110, 8.5, 0, 7);
+    x.arc(cx, 122, 7.5, 0, 7);
     x.fill();
   }
   x.strokeStyle = ink;
-  x.lineWidth = 6.5;
+  x.lineWidth = 6;
   x.lineCap = "round";
   x.beginPath();
-  x.moveTo(116, 130);
-  x.quadraticCurveTo(128, 142, 140, 130);
+  x.moveTo(117, 140);
+  x.quadraticCurveTo(128, 151, 139, 140);
   x.stroke();
-  x.fillStyle = ink;
   x.textAlign = "center";
   const face = getComputedStyle(document.documentElement).getPropertyValue("--font-display") || "sans-serif";
-  x.font = `900 ${o.lang === "zh" ? 46 : 38}px ${face}`;
-  x.fillText(o.lang === "zh" ? "真 · 险" : "T · D", 128, 224);
-  x.font = `800 26px ${face}`;
-  x.fillText(`${o.dry ? "0%" : PROOF[o.heat]} VOL`, 128, 270);
+  x.font = `900 30px ${face}`;
+  x.fillText(`${o.dry ? "0%" : PROOF[o.heat]} VOL`, 128, 258);
   return c;
 }

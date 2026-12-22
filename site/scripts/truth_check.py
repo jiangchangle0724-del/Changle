@@ -432,10 +432,10 @@ def whisper_online(everyone, pg, chosen):
     others = [g for g in everyone if g is not pg]
     question = T.view(pg)["prompt"]["zh"]
     ok(all((T.view(g) or {}).get("prompt") is None for g in others), "only the one picked gets its words")
-    ok(all(question not in g.content() for g in others), "and no other phone shows them")
+    ok(all(question not in says(g) for g in others), "and no other phone shows them")
     ok(T.until(lambda: "只有 TA 看得到" in others[0].locator(".td-cardbox").inner_text()), "the others wait for a name")
     ok(T.until(lambda: TV.locator(".tvtd-card.is-secret").count() == 1, 6000), "the big screen says it's a whisper")
-    ok(question not in TV.content(), "and shows nothing of it")
+    ok(question not in says(TV), "and shows nothing of it")
     TV.screenshot(path=os.path.join(OUT, "online-whisper-tv.png"))
     landed(pg)
     ok(hold_to_read(pg) == question, "held, it reads")
@@ -456,7 +456,7 @@ def whisper_online(everyone, pg, chosen):
         pg.wait_for_timeout(550)  # (for 0.4 s after a change taps do nothing)
         target.get_by_role("button", name="认罚看题").click()
         T.clear_stamps(everyone)
-    ok(T.until(lambda: all(g.locator(".td-coin .prompt-text", has_text=question).count() == 1 for g in everyone), 6000), f"{coin}: then every phone shows the question")
+    ok(T.until(lambda: all(g.locator(".td-coin .prompt-text").count() == 1 and TD.words(g) == question for g in everyone), 6000), f"{coin}: then every phone shows the question")
     T.shot(others[0], "online-whisper-open")
     pg.get_by_role("button", name="下一轮").click()
     ok(T.until(lambda: (T.view(pg) or {}).get("phase") == "spin"), "back to the bottle")
@@ -535,8 +535,8 @@ def online(browser):
             ok(chosen != mia_id and v["prompt"]["zh"].startswith("用 Steve 的语气"), f"the table's card goes to someone who didn't write it ({chosen})")
         landed(pg)
         words = v["prompt"]["zh"]
-        ok(T.until(lambda: all(g.locator(".td-face .prompt-text", has_text=words).count() == 1 for g in everyone), 9000), f"round {rnd + 1}: the same card turned over on every phone")
-        ok(words not in TV.content(), f"round {rnd + 1}: and not a word of it on the big screen")
+        ok(T.until(lambda: all(g.locator(".td-face .prompt-text").count() == 1 and TD.words(g) == words for g in everyone), 9000), f"round {rnd + 1}: the same card turned over on every phone")
+        ok(words not in says(TV), f"round {rnd + 1}: and not a word of it on the big screen")
         if rnd == 1 and v.get("swapLeft"):
             fits(pg, "online, a card")
             pg.get_by_role("button", name=re.compile("换一张")).click()

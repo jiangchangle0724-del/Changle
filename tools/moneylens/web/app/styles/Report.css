@@ -1,26 +1,52 @@
-/* ---------- a year at a glance (Report.tsx): its totals, its months as bars, and the facts in words ---------- */
-.glance { display: grid; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-line); }
-.glance-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
-/* with room, money in and out sit side by side under what was left, and the year's three facts beside its bars */
-@media (min-width: 720px) {
-  .glance { grid-template-columns: minmax(0, calc(var(--tap) * 10)) minmax(0, 1fr); column-gap: var(--space-12); align-items: center; }
-  .glance-totals { grid-column: 1 / -1; grid-template-columns: repeat(2, max-content); column-gap: var(--space-12); }
-}
-/* what was left over in the year first and large, across the top; money in and out under it (the words keep their order) */
-.glance-totals .glance-net { grid-column: 1 / -1; grid-row: 1; }
-.glance-totals .glance-net dd { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: var(--leading-tight); }
-.glance-totals div { display: grid; gap: var(--space-1); min-width: 0; }
-.glance-totals dt { color: var(--color-text-2); font-size: var(--text-sm); }
-.glance-totals dd { margin: 0; font-size: var(--text-md); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.glance-chart { display: grid; gap: var(--space-1); width: 100%; max-width: calc(var(--tap) * 10); }
-.glance-bars { display: block; width: 100%; height: auto; }
-.glance-slot { fill: var(--color-raised); }
-.glance-bar { fill: color-mix(in oklab, var(--cobalt) 55%, var(--color-sheet)); }
-.glance-bar.is-most { fill: var(--cobalt); }
-.glance-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
-.glance-facts { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+/* ---------- a year at a glance (Report.tsx): what was kept of it, its months as bars, and the facts in words ---------- */
+.report-currency { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.glance { gap: var(--space-1); padding-top: var(--space-4); }
+.glance-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; }
+.glance-totals dt { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-2); font-size: var(--text-sm); }
+.glance-totals dd { margin: 0; font-size: var(--text-lg); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* a month is picked from its own column: a finger running sideways runs along them; up and down, it still scrolls */
+.glance-chart { height: calc(var(--space-12) * 3); margin-top: var(--space-3); border-radius: var(--r-field); touch-action: pan-y pinch-zoom; cursor: pointer; }
+.glance-bars { display: block; width: 100%; height: 100%; }
+.glance-slot { fill: transparent; }
+.is-at > .glance-slot { fill: var(--color-raised); }
+.glance-in { fill: color-mix(in oklab, var(--success-ink) 26%, var(--color-paper)); }
+.glance-out { fill: var(--cobalt); }
+.is-dim > :is(.glance-in, .glance-out) { opacity: 0.5; }
+.glance-day { fill: var(--color-text-2); font-size: var(--text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.is-at > .glance-day { fill: var(--color-text); }
+.glance-facts { align-content: center; min-height: calc(var(--space-12) * 2); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; line-height: 1.6; }
+.glance-facts > .btn { min-height: var(--tap-crowded); }
 
-.report-currency { min-width: 0; }
+/* a category's year: its months as small bars under its name; pressed, its months in figures */
+.year-bars { grid-area: bar; display: block; width: 100%; height: var(--space-6); }
+.year-slot { fill: var(--color-line); }
+.year-bar { fill: currentColor; }
+.year-line > .chevron { transition: rotate var(--dur-enter) var(--ease-out); }
+.year-line[aria-expanded="false"] > .chevron { rotate: 90deg; }
+.year-line[aria-expanded="true"] > .chevron { rotate: -90deg; }
+.year-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-1) 0 var(--space-4); list-style: none; }
+.year-months > li > * { display: grid; align-content: center; width: 100%; min-height: var(--tap-crowded); padding: var(--space-2) var(--space-3); border-radius: var(--r-small); background: var(--color-raised); text-align: start; font-variant-numeric: tabular-nums; line-height: var(--leading-tight); }
+.year-months span > span, .year-months button > span { color: var(--color-text-2); font-size: var(--text-xs); }
+.year-months strong { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.year-months .is-none { background: none; color: var(--color-text-2); }
+.report-fold { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--tap); margin-block: calc(-1 * var(--space-2)); font-weight: 700; text-align: start; }
+.report-fold > span { flex: 1; }
+.report-fold > .chevron { transition: rotate var(--dur-enter) var(--ease-out); }
+.report-fold[aria-expanded="false"] > .chevron { rotate: 90deg; }
+.report-fold[aria-expanded="true"] > .chevron { rotate: -90deg; }
+
+@media (min-width: 1180px) {
+  /* with room: the year beside its bars across the top, where it went beside where it came from, then the table */
+  .report-currency { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .report-currency > :is(.glance, .hint, .report-whole) { grid-column: 1 / -1; }
+  .glance { grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr); column-gap: var(--space-12); }
+  .glance > :not(.glance-chart, .wallet-light) { grid-column: 1; }
+  .glance > .glance-chart { grid-column: 2; grid-row: 1 / span 4; align-self: center; height: calc(var(--space-12) * 4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .year-line > .chevron, .report-fold > .chevron { transition: none; }
+}
+
 /* the widest table scrolls inside its panel, never the page */
 .report-wrap {
   max-width: 100%;
@@ -78,7 +104,8 @@
 /* Fit whole columns between the sticky names and the card edge, even at the last scroll stop.
    Align the right edges so neither the name column nor a fade covers the first digit. */
 @media screen {
-  .report-currency { container-type: inline-size; }
+  .report-whole { container-type: inline-size; }
+  .report-wrap.is-folded { display: none; }
   .report-wrap {
     --names: min(7.5rem, 40cqi);
     --columns: 2;
@@ -93,12 +120,11 @@
     table-layout: fixed;
     width: calc(var(--names) + 13 * var(--amount));
   }
-  .report-wide .report-table { --amount: calc((100cqi - var(--names)) * 2 / var(--columns)); }
+  /* (long figures take two columns' room: on a phone from $10,000.00, with room only the longest) */
+  @container (max-width: 41.99rem) { .report-wide .report-table { --amount: calc((100cqi - var(--names)) * 2 / var(--columns)); } }
+  .report-wider .report-table { --amount: calc((100cqi - var(--names)) * 2 / var(--columns)); }
   @container (max-width: 18rem) {
-    .report-currency .report-table { --amount: calc(100cqi - var(--names)); }
-  }
-  @container (max-width: 24rem) {
-    .report-wide .glance-totals { grid-template-columns: minmax(0, 1fr); }
+    .report-whole .report-table { --amount: calc(100cqi - var(--names)); }
   }
   .report-table caption { position: sticky; left: 0; width: 100cqi; }
   .report-table th:first-child:not([colspan]) {
@@ -136,9 +162,11 @@
   @page { size: landscape; margin: 12mm; }
   .page:has(.report-currency) > :not(.main),
   .hero:has(.report-currency) > :not(.report-currency),
-  .report-currency > :not(.report-wrap) { display: none; }
+  .report-currency > :not(.report-whole),
+  .report-whole > :not(.report-wrap) { display: none; }
   .page:has(.report-currency) { max-width: none; padding: 0; }
-  .report-currency { padding: 0; box-shadow: none; break-inside: avoid; }
+  .report-currency { display: block; }
+  .report-whole { padding: 0; box-shadow: none; break-inside: avoid; }
   .report-wrap { overflow: visible; }
   .report-table { font-size: var(--text-xs); }
   .report-table th:first-child { position: static; }

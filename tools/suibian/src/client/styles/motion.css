@@ -1,0 +1,66 @@
+/* Moves that answer something (motion.ts sets data-anim, and takes it off at the end), how screens
+   change, and what's left of it all for people who ask for less. Always the last file. */
+
+/* A press answers at once, going down fast and coming back softer. */
+.press { transition: transform var(--dur-enter) var(--ease-pop), opacity var(--dur-enter) var(--ease-out); }
+.press:active:not(:disabled) { transform: scale(0.95); transition-duration: var(--dur-exit); transition-timing-function: var(--ease-out); }
+.press:disabled { transform: none; }
+
+.motion-screen, .result-reveal { display: contents; }
+[data-anim="rise"] { animation: rise var(--dur-enter) var(--ease-out) calc(var(--enter-order, 0) * var(--dur-exit) / 4) backwards; }
+[data-anim="fade"] { animation: fade var(--dur-enter) var(--ease-out) backwards; }
+[data-anim="hop"] { animation: hop var(--dur-emphasis) var(--ease-out); }
+@keyframes fade { from { opacity: 0; } to { opacity: var(--fade-opacity, 1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(var(--motion-shift)); } to { opacity: 1; transform: none; } }
+@keyframes hold { from, to { opacity: 1; } }
+@keyframes lit { 0%, 100% { transform: none; } 35% { transform: translateY(calc(-1 * var(--space-1))) scale(1.05); } }
+@keyframes hop { 0%, 100% { transform: none; } 18% { transform: scale(1.12, 0.86); } 55% { transform: translateY(calc(var(--space-4) * -1)) scale(0.96, 1.06); } 84% { transform: scale(1.06, 0.94); } }
+@keyframes nope { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(calc(var(--space-1) * -1)); } 40%, 80% { transform: translateX(var(--space-1)); } }
+@keyframes picked { 0%, 100% { transform: none; } 40% { transform: scale(1.15); } }
+@keyframes join { from { opacity: 0; transform: translateY(var(--motion-shift)) scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes ready { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: none; } }
+.face[data-anim="dot"] { animation: picked var(--dur-emphasis) var(--ease-pop); }
+.seat-in[data-anim="join"] { animation: join var(--dur-emphasis) var(--ease-pop) backwards; }
+.ready-badge[data-anim="ready"] { animation: ready var(--dur-emphasis) var(--ease-pop) backwards; }
+
+/* A new screen pushes in from the right as on an iPhone, back slides it away; the bar and the dock stay
+   (store.ts sets html[data-nav]). */
+@view-transition { navigation: auto; }
+html:not([data-nav])::view-transition-old(root) { animation: var(--dur-exit) var(--ease-out) both fade-out; }
+html:not([data-nav])::view-transition-new(root) { animation: var(--dur-enter) var(--ease-out) both rise-in; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(var(--motion-shift)); } }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: var(--dur-emphasis); animation-timing-function: var(--ease-out); }
+html[data-nav="forward"]::view-transition-new(root) { animation-name: push-in; }
+html[data-nav="forward"]::view-transition-old(root) { animation-name: push-under; }
+html[data-nav="back"]::view-transition-old(root) { z-index: 1; animation-name: pop-out; }
+html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
+@keyframes push-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes push-under { from { opacity: 1; transform: none; } to { opacity: 0.5; transform: translateX(-30%); } }
+@keyframes pop-out { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes pop-under { from { opacity: 0.5; transform: translateX(-30%); } to { opacity: 1; transform: none; } }
+
+/* Someone who asked their phone for less see-through, or for more contrast, gets solid things and clear edges. */
+@media (prefers-reduced-transparency: reduce) {
+  .round, .seat-name { background: var(--color-surface); }
+  .topbar.scrolled::before { opacity: 1; }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --color-text-2: color-mix(in oklab, var(--night) 84%, var(--color-paper));
+    --color-line: color-mix(in oklab, var(--night) 60%, var(--color-paper));
+    --shadow-glass: 0 0 0 1px var(--color-line);
+  }
+}
+
+/* Less movement: everything still says what it says, with fades instead of travel. */
+@media (prefers-reduced-motion: reduce) {
+  [data-anim], .bubble, .toast, .duel-pair .duel-card, .duel-pair .duel-vs, .diners[data-anim] .diner { animation: fade var(--dur-enter) var(--ease-out) backwards !important; }
+  .duel-card.lost { opacity: 0; }
+  .spark-burst, .flying { display: none; }
+  .press { transition: opacity var(--dur-enter) var(--ease-out); }
+  .press:active:not(:disabled) { transform: none; }
+  .segmented-thumb, .seat, .susan .dish, .plate::after, .pick.like .dish, .mood-tag, .switch::after { transition: opacity var(--dur-enter) var(--ease-out); }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

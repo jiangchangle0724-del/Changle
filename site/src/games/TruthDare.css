@@ -81,8 +81,8 @@
   position: relative;
   flex: 1 1 0;
   display: grid;
-  /* the heat and more cards, the table, a line about what to do, the buttons */
-  grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  /* the table, a line about what to do, what it's set to, the buttons */
+  grid-template: minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
   min-height: 0;
   margin-inline: calc(var(--gutter) * -1);
 }
@@ -99,117 +99,60 @@
 [data-kind="secret"] {
   --k: var(--gel-periwinkle);
 }
-.td-top {
-  grid-row: 1;
-  display: flex;
+/* what the game is set to (TruthSetup): the site's own line; it steps back while someone is up, and
+   keeps its place, so the table never moves */
+.td > .td-setup,
+.td-seat-says {
+  grid-row: 3;
+  width: auto;
+  min-height: var(--tap-crowded);
+  margin: var(--space-1) var(--gutter) 0;
+}
+.td-setup {
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.td[data-up] .td-setup {
+  opacity: 0;
+  transition-duration: var(--dur-exit);
+}
+/* in the sheet, the heat it's on burns in its own color */
+.td-heat[data-heat="2"] button[aria-pressed="true"] {
+  background: var(--gel-coral);
+  color: var(--color-on-accent);
+}
+.td-heat[data-heat="3"] button[aria-pressed="true"] {
+  background: var(--stop);
+  color: var(--color-on-danger);
+}
+.td-heat button {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding-inline: var(--gutter);
-}
-.td-top .lang-tab button {
-  padding-inline: var(--space-4);
-  font-size: var(--text-sm);
-}
-.heat-tab button.heat-extreme {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-1);
 }
-.heat-tab button.heat-extreme svg {
-  width: var(--text-sm);
-  height: var(--text-sm);
-  flex: none;
-}
-.heat-tab button.heat-extreme[aria-pressed="true"] {
-  background: var(--stop);
-  color: var(--color-on-danger);
-  box-shadow: 0 0 var(--space-4) calc(var(--space-1) * -1) color-mix(in oklab, var(--stop) 80%, transparent);
-}
-.td-top button.heat-spicy[aria-pressed="true"] {
-  background: var(--gel-coral);
-  color: var(--color-on-accent);
-}
-/* online: the heat for everyone but the host, and what's folded away */
-.td-heat {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: calc(var(--tap) - var(--space-2));
-  padding: 0 var(--space-4);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  font-size: var(--text-sm);
-  font-weight: 800;
-}
-.td-heat[data-heat="2"] {
-  background: var(--gel-coral);
-  color: var(--color-on-accent);
-}
-.td-heat[data-heat="3"] {
-  background: var(--stop);
-  color: var(--color-on-danger);
-}
-.td-heat svg {
-  width: var(--text-md);
-  height: var(--text-md);
-}
-.td-more {
-  min-width: var(--tap);
-  padding: 0;
-}
-.td-more svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
+/* online, beside what everyone else is waiting for */
 .own-open {
   gap: var(--space-1);
   padding: 0 var(--space-4) 0 var(--space-3);
   white-space: nowrap;
-}
-/* the narrowest phones, where English needs the room */
-@media (max-width: 359px) {
-  /* (online there is a ⋯ as well) */
-  .td.is-net .td-top .own-open {
-    min-width: var(--tap);
-    padding: 0 var(--space-2);
-  }
-  .td.is-net .td-top .own-open > span:not(.own-badge) {
-    display: none;
-  }
-  .td-top .lang-tab button {
-    padding-inline: var(--space-3);
-  }
-  .td-top {
-    gap: var(--space-1);
-    padding-inline: var(--space-2);
-  }
 }
 .own-open svg {
   width: var(--text-lg);
   height: var(--text-lg);
   flex: none;
 }
-.td-top,
-.td-stage {
-  transition:
-    opacity var(--dur-emphasis) var(--ease-out),
-    transform var(--dur-emphasis) var(--ease-out);
-}
-.td[data-up] .td-top {
-  opacity: 0;
-  transition-duration: var(--dur-exit);
-}
 
 /* ---------- the table ---------- */
 .td-stage {
-  grid-row: 2;
+  grid-row: 1;
   position: relative;
   container-type: size;
   display: grid;
   place-items: center;
   min-height: 11rem;
+  transition:
+    opacity var(--dur-emphasis) var(--ease-out),
+    transform var(--dur-emphasis) var(--ease-out);
 }
 /* someone is up: the table falls back into the dark behind them */
 .td[data-up] .td-stage {
@@ -256,40 +199,43 @@
   pointer-events: none;
 }
 .td-glass canvas,
-.td-glass .td-drawn {
+.td-laid,
+.td-laid > img,
+.td-drawn {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+.td-glass canvas {
   opacity: 0;
 }
-.td-glass .td-drawn {
-  will-change: transform;
-}
-.td-glass[data-by="gl"] canvas,
-.td-glass[data-by="svg"] .td-drawn {
+.td-glass[data-by="gl"] canvas {
   opacity: 1;
 }
-/* until the glass is ready (and where it's drawn the older way), the neon round the plate on its own */
-.td-table::before {
+/* the table as a picture: there from the first moment, and all a phone without glass needs */
+.td-laid > img {
+  height: auto;
+  margin: auto;
+}
+/* the game's light round its lip, as the glass one has it */
+.td-laid::before {
   content: "";
   position: absolute;
-  inset: 0;
-  border: 2px solid var(--gel);
+  inset: 11.6%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, var(--night-2), var(--night));
-  box-shadow:
-    0 0 var(--space-4) color-mix(in oklab, var(--gel) 55%, transparent),
-    inset 0 0 var(--space-6) color-mix(in oklab, var(--gel) 28%, transparent);
+  box-shadow: 0 0 var(--space-6) color-mix(in oklab, var(--gel) 60%, transparent);
 }
-.td-table[data-heat="2"]::before {
-  border-color: var(--gel-coral);
+.td-table[data-heat="2"] .td-laid::before {
+  box-shadow: 0 0 var(--space-6) color-mix(in oklab, var(--gel-coral) 70%, transparent);
 }
-.td-table[data-heat="3"]::before {
-  border-color: var(--stop);
+.td-table[data-heat="3"] .td-laid::before {
+  box-shadow: 0 0 var(--space-8) color-mix(in oklab, var(--stop) 80%, transparent);
 }
-.td-table:has([data-by="gl"])::before {
-  visibility: hidden;
+.td-drawn {
+  display: grid;
+  place-items: center;
+  will-change: transform;
 }
 
 /* everyone round it, on the neon itself */
@@ -332,7 +278,11 @@
   top: calc(100% + 1px);
   left: 50%;
   max-width: min(var(--near), calc(var(--edge) / 2 + var(--near) / 2));
+  padding: 0 var(--space-1);
   overflow: hidden;
+  border-radius: var(--r-pill);
+  /* (over the gold lip and its bulbs too) */
+  background: color-mix(in oklab, var(--night) 56%, transparent);
   color: var(--moon);
   font-size: clamp(var(--text-sm), calc(var(--seat) * 0.25), var(--text-lg));
   font-weight: 800;
@@ -401,10 +351,10 @@
   bottom: calc(100% + 1px);
   transform: translateX(-50%);
 }
+/* (in place of the settings line, and as tall: the table must not move) */
 .td-seat-says {
-  /* (as tall as the buttons it stands in for: the table under it must not move) */
-  min-height: calc(var(--tap) + 6px);
-  margin: 0;
+  display: grid;
+  place-items: center;
   color: var(--color-paper);
   font-size: var(--text-lg);
   font-weight: 800;
@@ -459,7 +409,7 @@
   stroke: none;
 }
 .td-hint {
-  grid-row: 3;
+  grid-row: 2;
   position: relative;
   display: grid;
   place-items: center;
@@ -1821,21 +1771,20 @@ span.people-name {
     display: none;
   }
   .td {
-    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(15rem, 38%);
+    grid-template: minmax(0, 1fr) auto auto auto / minmax(0, 1fr) minmax(15rem, 38%);
     column-gap: var(--space-4);
     margin-inline: 0;
-  }
-  .td-top {
-    grid-area: 1 / 2;
-    flex-wrap: wrap;
-    align-content: center;
-    padding: 0;
   }
   .td-hint {
     grid-area: 2 / 2;
   }
-  .td-dock {
+  .td > .td-setup,
+  .td-seat-says {
     grid-area: 3 / 2;
+    margin-inline: 0;
+  }
+  .td-dock {
+    grid-area: 4 / 2;
     flex-direction: column-reverse;
     justify-content: end;
     gap: var(--space-2);
@@ -1845,11 +1794,11 @@ span.people-name {
     flex: none;
   }
   .td-stage {
-    grid-area: 1 / 1 / 4 / 2;
+    grid-area: 1 / 1 / 5 / 2;
     min-height: 0;
   }
   .td-scene {
-    grid-area: 1 / 1 / 4 / 2;
+    grid-area: 1 / 1 / 5 / 2;
     padding: 0 var(--space-2) var(--space-1);
   }
   .td-scene:has(.td-picks) {

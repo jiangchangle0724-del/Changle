@@ -1,321 +1,188 @@
 /* ---------- the front door ---------- */
-.home {
-  padding-bottom: 76px;
-}
-
 .home-head {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 58px;
-  margin: 2px 0 10px;
+  min-height: 52px;
 }
 .home-head-right {
   display: flex;
   align-items: center;
-  gap: 4px;
 }
-/* the music switch: in the bar where it fits beside the wordmark (most phones keep it in settings) */
-.home-music {
-  display: none;
-}
-@media (min-width: 420px) {
-  .home-music {
-    display: inline-grid;
-  }
-}
-.home-music[aria-pressed="true"] {
+.home-music[aria-pressed="true"],
+.home-music[aria-pressed="true"]:hover {
   background: var(--color-text);
-  color: var(--night);
+  color: var(--color-on-accent);
 }
-
 .wordmark {
   display: inline-flex;
   align-items: baseline;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   letter-spacing: -0.045em;
   line-height: 1;
 }
-.wordmark-char {
-  display: inline-block;
-}
-@media (max-width: 370px) {
-  .wordmark {
-    font-size: var(--text-2xl);
-  }
-  .home-head-right {
-    gap: 2px;
-  }
-}
-/* a 320px phone: the wordmark, the language switch, settings and the account button in one row */
-@media (max-width: 345px) {
-  .wordmark {
-    font-size: var(--text-lg);
-  }
-  .home-head-right {
-    gap: 0;
-  }
-  .home-head-right .acct-btn {
-    margin-left: 0;
-  }
-}
 .wordmark-dot {
-  display: inline-block;
   color: var(--light);
-  text-shadow:
-    0 0 12px var(--light),
-    0 0 34px color-mix(in oklab, var(--light) 60%, transparent);
-  transform-origin: 50% 80%;
-}
-
-/* tabs: one bright pill slides under the active one */
-.tabs {
-  position: sticky;
-  top: calc(var(--safe-top) + 6px);
-  z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 5px;
-  border-radius: var(--r-panel);
-  background: color-mix(in oklab, var(--dusk) 84%, transparent);
-  backdrop-filter: blur(16px) saturate(1.3);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  box-shadow: var(--shadow-float);
-  margin-bottom: 20px;
-}
-.tabs-indicator {
-  position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 0;
-  width: 0;
-  border-radius: var(--r-field);
-  background: var(--moon);
-  box-shadow: 0 6px 20px -8px color-mix(in oklab, var(--light) 80%, transparent);
-}
-.tab {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-height: 52px;
-  color: var(--haze);
-  transition: color var(--dur-enter);
-}
-.tab[aria-selected="true"] {
-  color: var(--night);
-}
-.tab-main {
-  font-weight: 800;
-  font-size: var(--text-md);
-  line-height: 1.15;
-}
-.tab-sub {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  opacity: 0.72;
-  line-height: 1.15;
+  text-shadow: 0 0 12px var(--light);
 }
 
 .section-title {
   font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.02em;
 }
-
-/* ---------- party ---------- */
-.tonight {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 28px;
-}
-.tonight-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
+.section-title small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
+/* ---------- the people on this phone ---------- */
 .roster {
-  align-self: flex-start;
   display: flex;
   align-items: center;
-  max-width: 100%;
-  padding: 6px 16px 6px 14px;
-  border-radius: var(--r-pill);
-  background: var(--dusk-2);
-  box-shadow: var(--shadow-flat);
-  transition: transform var(--dur-exit) var(--ease-out);
-}
-.roster:active {
-  transform: scale(0.97);
+  min-width: 0;
+  min-height: var(--tap-crowded);
+  padding-left: 8px;
 }
 .roster-face {
-  width: 38px;
-  height: 38px;
-  margin-left: -8px;
-  border-radius: var(--r-pill);
   display: grid;
   place-items: center;
-  font-weight: 800;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-left: -8px;
+  border-radius: var(--r-pill);
+  color: var(--color-on-accent);
   font-size: var(--text-sm);
-  color: var(--night);
-  box-shadow: 0 0 0 2.5px var(--dusk-2);
-  background: var(--gel-pink);
+  font-weight: 800;
+  outline: 2px solid var(--color-surface);
 }
-.roster-face:nth-child(8n + 2) {
-  background: var(--gel-amber);
-}
-.roster-face:nth-child(8n + 3) {
-  background: var(--gel-mint);
-}
-.roster-face:nth-child(8n + 4) {
-  background: var(--gel-cyan);
-}
-.roster-face:nth-child(8n + 5) {
-  background: var(--gel-violet);
-}
-.roster-face:nth-child(8n + 6) {
-  background: var(--gel-lemon);
-}
-.roster-face:nth-child(8n + 7) {
-  background: var(--gel-coral);
-}
-.roster-face:nth-child(8n + 8) {
-  background: var(--gel-blue);
-}
-.roster-more {
-  background: var(--dusk-3) !important;
-  color: var(--moon);
+.roster > .roster-more {
+  background: var(--color-raised);
+  color: var(--color-text);
   font-size: var(--text-xs);
 }
 .roster-count {
-  margin-left: 12px;
-  font-weight: 700;
+  margin-left: var(--space-2);
+  font-weight: 800;
   white-space: nowrap;
 }
-.roster-empty {
-  justify-content: flex-start;
-  border-radius: var(--r-panel);
-  min-height: 56px;
-  box-shadow: var(--shadow-flat);
-  background: transparent;
-}
 
-.online-row {
-  display: flex;
-  gap: 8px;
+/* ---------- every game (also the online table's board) ---------- */
+.library {
+  position: relative;
+  z-index: 1;
+  margin-top: var(--space-8);
+  scroll-margin-top: var(--space-4);
 }
-.online-btn {
-  flex: 1;
+.library-head {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  padding: 10px 16px;
-  border-radius: var(--r-panel);
-  background: var(--dusk-2);
-  box-shadow: var(--shadow-flat);
-  text-align: left;
-  transition: transform var(--dur-exit) var(--ease-out);
+  justify-content: space-between;
+  gap: var(--space-3);
 }
-.online-btn:active {
-  transform: scale(0.98);
+.filters {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) calc(-1 * var(--gutter)) var(--space-4);
+  padding: var(--space-1) var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
 }
-.online-btn > svg {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  padding: 10px;
+.filters::-webkit-scrollbar {
+  display: none;
+}
+/* quiet until chosen: the color of a kind is a dot beside its name */
+.filters > .ui-pill-toggle {
+  flex: none;
+  gap: var(--space-2);
+  border-color: transparent;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.filters > .ui-pill-toggle[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.filters > :is(.ui-pill-drink, .ui-pill-body, .ui-pill-online)::before {
+  content: "";
+  width: 8px;
+  height: 8px;
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--gel-mint) 20%, transparent);
-  color: var(--gel-mint);
+  background: var(--ui-tone);
 }
-.online-btn strong {
-  display: block;
-  font-size: var(--text-md);
-  font-weight: 800;
-}
-.online-btn small {
-  display: block;
-  font-size: var(--text-sm);
-  color: var(--haze);
-  line-height: 1.35;
-  /* beside the key and the scan, a narrow phone wraps this line: at the comma, not mid-phrase */
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-.online-code {
-  width: 64px;
-  height: auto;
-  min-height: 64px;
-  border-radius: var(--r-panel);
-  background: var(--dusk-2);
-  box-shadow: var(--shadow-flat);
-}
-
 .board-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
-.spin-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--tap);
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  background: var(--moon);
-  color: var(--night);
-  font-weight: 800;
-  font-size: var(--text-md);
-  box-shadow: 0 8px 26px -10px color-mix(in oklab, var(--light) 90%, transparent);
-  transition:
-    transform var(--dur-exit) var(--ease-out),
-    opacity var(--dur-enter);
-  min-height: var(--tap);
-}
-.spin-btn:active {
-  transform: scale(0.95);
-}
-.spin-btn:disabled {
-  opacity: 0.7;
-}
-
-/* the lighting board: the home page's games and the online table's (both are ui/Tile) */
 .board {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+  align-items: start;
 }
-
-.board-head-soon {
-  margin-top: 28px;
+.board-cell {
+  display: grid;
+  min-width: 0;
 }
-
+/* the random pick on a table: every tile goes dim but the one under the light */
+.board.is-spinning .ui-tile {
+  transition: filter var(--dur-enter) var(--ease-out);
+}
+.board.is-spinning .ui-tile:not(.ui-tile-lit) {
+  filter: saturate(0.4) brightness(0.5);
+}
+.board-empty {
+  margin: var(--space-8) 0;
+  text-align: center;
+}
 .board-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 18px;
+  margin-top: var(--space-4);
+  text-align: center;
+}
+.library-wish {
+  width: 100%;
+  margin-top: var(--space-6);
+}
+.occasions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.occasions a {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
   font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.library-wish .ui-art {
+  flex: none;
+  width: 72px;
+  margin: calc(-1 * var(--space-3)) 0;
 }
 
-/* the tools or wishlist tab while its file is on the way (UI plan C5): blocks where its cards go */
+/* a place whose file is on the way (UI plan C5): blocks where its cards go */
 .tab-loading {
   display: grid;
   gap: var(--space-3);
 }
-/* a pill where the tab's first row goes and a card under it, pulsing until the tab arrives */
 .tab-loading::before,
 .tab-loading::after {
   content: "";
@@ -341,48 +208,42 @@
   }
 }
 
-/* ---------- game card (sheet) ---------- */
-.game-card-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+/* ---------- game card (sheet): the picture stands on the sheet's edge, the names beside it ---------- */
+.game-card-art {
+  position: absolute;
+  z-index: 1;
+  top: -76px;
+  left: 6px;
+  width: 172px;
+  pointer-events: none;
 }
-.game-card-icon {
-  flex-shrink: 0;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--r-panel);
+.game-card-names {
   display: grid;
-  place-items: center;
-  background: var(--gel);
-  color: var(--night);
-  box-shadow: var(--glow);
+  gap: 2px;
+  margin: var(--space-2) 0 0 172px;
+  font: 900 var(--text-xl) / 1.15 var(--font-text);
+  letter-spacing: 0;
+  text-wrap: balance;
 }
-.game-card-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+:lang(en) > .game-card-names {
+  font: 800 var(--text-lg) / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
 }
-.game-card-title.is-zh {
-  font-weight: 800;
+.game-card-names small {
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / 1.35 var(--font-text);
   letter-spacing: 0;
 }
-.game-card-sub {
-  margin-top: 3px;
-  color: var(--haze);
-  font-weight: 600;
-}
 .game-card-how {
-  margin: 18px 0 8px;
+  margin: var(--space-4) 0 var(--space-2);
   font-size: var(--text-md);
   line-height: var(--leading);
 }
-.game-card-meta {
-  color: var(--haze);
-  font-size: var(--text-sm);
-  font-weight: 700;
+/* as tall as the pictures and two ways to play, so the card doesn't grow while it is rising */
+.game-card-loading {
+  align-content: start;
+  min-height: 396px;
+  padding-top: var(--space-4);
 }
 .game-card-modes {
   display: flex;
@@ -397,7 +258,7 @@
   min-height: 72px;
   padding: 12px 18px;
   border-radius: var(--r-panel);
-  background: var(--dusk-2);
+  background: var(--color-surface);
   box-shadow: var(--shadow-flat);
   text-align: left;
   transition: transform var(--dur-exit) var(--ease-out);
@@ -409,11 +270,13 @@
   display: block;
   font-size: var(--text-lg);
   font-weight: 800;
+  line-height: 1.3;
 }
 .mode-btn small {
   display: block;
+  color: var(--color-text-2);
   font-size: var(--text-sm);
-  color: var(--haze);
+  line-height: 1.4;
 }
 .mode-btn > svg {
   flex-shrink: 0;
@@ -421,8 +284,8 @@
 .mode-help {
   padding: 12px 16px;
   border-radius: var(--r-field);
-  background: color-mix(in oklab, var(--gel) 14%, var(--dusk-2));
-  color: var(--moon);
+  background: color-mix(in oklab, var(--gel) 14%, var(--color-surface));
+  color: var(--color-text);
   font-size: var(--text-sm);
   line-height: var(--leading);
 }
@@ -431,12 +294,12 @@
 }
 .mode-primary {
   background: var(--gel);
-  color: var(--night);
+  color: var(--color-on-accent);
   box-shadow: var(--glow);
 }
 /* (night text like the line above: a 68% night was 4.03:1 on the pink) */
 .mode-primary small {
-  color: var(--night);
+  color: var(--color-on-accent);
   font-weight: 500;
 }
 .game-card-soon {
@@ -446,354 +309,45 @@
   margin-top: 18px;
   padding: 16px;
   border-radius: var(--r-panel);
-  background: var(--dusk-2);
-  color: var(--haze);
+  background: var(--color-surface);
+  color: var(--color-text-2);
 }
 
-/* ---------- tip jar ---------- */
-.tip-btn {
-  position: fixed;
-  right: max(16px, calc((100vw - 560px) / 2 + 16px));
-  bottom: calc(var(--safe-bottom) + 16px);
-  z-index: 30;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 44px;
-  padding: 0 16px 0 14px;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--dusk-2) 86%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--gel-amber);
-  font-weight: 800;
-  font-size: var(--text-sm);
-  box-shadow: var(--shadow-float);
-  transition: transform var(--dur-exit) var(--ease-out);
+/* ---------- sitting down at a table (online/OnlineSheet.tsx) ---------- */
+.join {
+  display: grid;
+  gap: var(--space-4);
 }
-.tip-btn:active {
-  transform: scale(0.95);
-}
-.tip {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.tip-body {
-  font-size: var(--text-md);
-  line-height: var(--leading);
-}
-.tip-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: var(--r-panel);
-  background: var(--dusk-2);
-}
-.tip-email {
-  font-size: var(--text-lg);
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
-.tip-thanks {
-  color: var(--gel-amber);
-  font-weight: 800;
-}
-
-/* ---------- wishlist ---------- */
-.wish {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.wish-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  margin-bottom: 6px;
-}
-.wish-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-}
-.wish-form .field {
-  background: var(--dusk);
-}
-.wish-form .field textarea {
-  min-width: 0;
-}
-.wish-field-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 0 2px;
-}
-.wish-field-head .field-label {
-  margin: 0 0 0 2px;
-}
-.wish-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.wish-count.is-ok {
-  color: var(--go);
-}
-.wish-field-hint {
-  margin: 0 0 7px 2px;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.wish-form-row {
-  display: flex;
-  gap: 8px;
-}
-/* the promise: a wish that goes live earns its maker the gold frame and the limited outfits */
-.wish-reward {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px 12px 12px;
-  border-radius: var(--r-field);
-  background: color-mix(in oklab, #ffcf5a 11%, var(--dusk));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, #ffcf5a 30%, transparent);
-}
-.wish-reward-face {
-  flex-shrink: 0;
-  margin: 5px;
-}
-/* signed out: a crown where your face would be, already in the frame */
-.avatar.wish-reward-crown {
-  width: 40px;
-  height: 40px;
-  background: var(--dusk-3);
-  color: #ffcf5a;
-}
-.wish-reward-text {
-  min-width: 0;
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.wish-reward-signin {
-  margin-top: 2px;
-  color: var(--haze);
-}
-.wish-reward-signin .link-btn {
-  margin: -6px 0;
-  padding: 6px 0;
-  font-size: inherit;
-  color: #ffcf5a;
-  text-decoration-color: color-mix(in oklab, #ffcf5a 50%, transparent);
-}
-.wish-name {
-  flex: 1;
-  min-width: 0;
-}
-.form-error {
-  color: var(--stop);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.wish-sort {
-  display: flex;
-}
-.wish-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.wish-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  border-radius: var(--r-panel);
-  background: var(--dusk);
-  box-shadow: var(--shadow-flat);
-}
-.vote {
-  position: relative;
-  flex-shrink: 0;
-  width: 54px;
-  min-height: 58px;
-  border-radius: var(--r-field);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  background: var(--dusk-2);
-  color: var(--haze);
-  font-weight: 800;
-  font-size: var(--text-sm);
-  transition:
-    background-color var(--dur-enter),
-    color var(--dur-enter);
-}
-.vote.is-voted {
-  background: color-mix(in oklab, var(--gel-tangerine) 22%, var(--dusk-2));
-  color: var(--gel-tangerine);
-}
-.vote-plus {
+.join-art {
   position: absolute;
-  top: 2px;
-  font-weight: 800;
-  font-size: var(--text-sm);
-  color: var(--gel-tangerine);
+  top: -58px;
+  right: 56px;
+  width: 128px;
   pointer-events: none;
 }
-.wish-body {
-  min-width: 0;
-  flex: 1;
+.join-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
 }
-.wish-text {
-  font-size: var(--text-md);
-  line-height: var(--leading);
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.join-row > .code-field:only-child {
+  grid-column: 1 / -1;
 }
-.wish-desc {
-  margin-top: 3px;
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
+.join-row .field {
+  min-height: 60px;
 }
-/* the rules, folded away until asked for */
-.wish-rules-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--tap);
-  margin: 0 0 -6px;
-  padding: 0 10px 0 0;
-  color: var(--moon);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.wish-chev {
-  color: var(--haze);
-  transition: transform var(--dur-emphasis) var(--ease-out);
-}
-[aria-expanded="true"] > .wish-chev {
-  transform: rotate(180deg);
-}
-.wish-reveal[hidden] {
-  display: none;
-}
-.wish-rules {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: var(--r-small);
-  background: var(--dusk-2);
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-.wish-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-top: 7px;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.wish-kind,
-.wish-status {
-  padding: 2px 9px;
-  border-radius: var(--r-pill);
-  background: var(--dusk-3);
-  color: var(--haze);
-}
-.wish-status.is-planned {
-  background: color-mix(in oklab, var(--gel-amber) 20%, transparent);
-  color: var(--gel-amber);
-}
-.wish-status.is-done {
-  background: color-mix(in oklab, var(--go) 20%, transparent);
-  color: var(--go);
-}
-/* what got made, folded away under the open wishes */
-.wish-made {
-  display: flex;
-  flex-direction: column;
-}
-.wish-made-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 50px;
-  padding: 0 14px 0 12px;
-  border-radius: var(--r-panel);
-  background: var(--dusk);
-  box-shadow: var(--shadow-flat);
-  color: var(--haze);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  text-align: left;
-}
-.wish-made-tick,
-.wish-made-mark {
+.join-scan {
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--go) 18%, transparent);
-  color: var(--go);
-}
-.wish-made-tick {
-  width: 26px;
-  height: 26px;
-}
-.wish-made-n {
-  color: var(--color-text-2);
-}
-.wish-made-head .wish-chev {
-  margin-left: auto;
-}
-.wish-made .wish-list {
-  padding-top: 8px;
-}
-.wish-made-mark {
-  width: 34px;
-  height: 34px;
-  margin: 1px 4px 0;
-}
-.wish-item.is-made {
-  background: color-mix(in oklab, var(--dusk) 60%, var(--night));
-}
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 32px 10px;
-  color: var(--haze);
-  text-align: center;
-}
-
-/* ---------- forms in sheets ---------- */
-.join-form {
-  gap: 0;
-  margin-top: 24px;
+  align-content: center;
+  gap: 1px;
+  width: 72px;
+  border-radius: var(--r-field);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1.2;
 }
 .code-field .code-input {
   font-family: var(--font-display);
@@ -812,82 +366,50 @@
   font-size: var(--text-xs);
 }
 
-/* ---------- the party tab's order (UI plan A4): tonight, 现在玩这个, filters, games by kind ---------- */
-.now .board-head {
-  margin-bottom: var(--space-1);
-}
-.now-why {
-  margin: 0 0 var(--space-3);
-}
-/* on the home page the big card is a banner, not a poster */
-.now .ui-tile-hero {
-  min-height: calc(var(--tap) * 5);
-}
-
-.filters {
-  display: flex;
-  gap: var(--space-2);
-  margin: var(--space-6) calc(-1 * var(--gutter)) var(--space-4);
-  padding: 0 var(--gutter) var(--space-1);
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.filters::-webkit-scrollbar {
-  display: none;
-}
-.filters > * {
-  flex: none;
-}
-
-.board-cell {
-  display: grid;
-  min-width: 0;
-}
-.board .ui-tile {
-  transition:
-    transform var(--dur-enter) var(--ease-out),
-    filter var(--dur-enter) var(--ease-out);
-}
-/* the random pick: every tile goes dim but the one under the light */
-.board.is-spinning .ui-tile:not(.ui-tile-lit) {
-  filter: saturate(0.3) brightness(0.5);
-}
-.board.is-spinning .ui-tile-lit {
-  transition-duration: 0s;
-}
-.board-empty {
-  margin: var(--space-4) 0;
-  text-align: center;
-}
-
-/* a computer or a tablet on its side: tonight and the suggestion on the left, the games on the right */
+/* a computer or a tablet on its side: the table on the left, the games on the right */
 @media (min-width: 720px) {
-  .app:has(.party) {
-    max-width: 1120px;
+  .app:has(> * .home) {
+    max-width: 680px;
   }
-  .party {
-    display: grid;
-    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-    gap: var(--space-8);
-    align-items: start;
-  }
-  .party-side {
-    position: sticky;
-    top: var(--space-4);
-  }
-  .party-main .filters {
-    margin-top: 0;
-  }
-  .board {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1200px) {
   .board {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-.home-music[aria-pressed="true"]:hover {
-  background: var(--color-text);
+@media (min-width: 900px) and (min-height: 521px) {
+  .app:has(> * .home) {
+    max-width: 1160px;
+  }
+  .home-tools .home-panel,
+  .home-wish .home-panel {
+    width: min(100%, 760px);
+    margin-inline: auto;
+  }
+  .party {
+    display: grid;
+    grid-template-columns: 440px minmax(0, 1fr);
+    gap: var(--space-12);
+    align-items: start;
+  }
+  .hero {
+    position: sticky;
+    top: var(--space-4);
+  }
+  .library {
+    margin-top: var(--space-4);
+  }
+}
+@media (min-width: 1200px) {
+  .home .board {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* a phone on its side */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app:has(> * .home) {
+    max-width: none;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  }
+  .home .board {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }

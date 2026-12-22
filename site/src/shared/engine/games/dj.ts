@@ -11,7 +11,9 @@
  */
 import { SONG_ROWS } from "../../../data/songs";
 import { ENERGY, FAKE_MIX, heatLean, LEAN_MS, mixFor, playing } from "../../dj/curve";
+import { fillOf, meterAdd, resting, TOSS } from "../../dj/boil";
 import { DANMU, DANMU_READY, maskDanmu } from "../../dj/danmu";
+import { ahead, midnightOk, wants } from "../../dj/midnight";
 import { SFX, SFX_TIMES } from "../../dj/sfx";
 import { aim, beatAt, beatMsOf, chargeNow, cued, deckWeights, freshDeck, grade, hasB, leader, offAir, onAir, reaim, reqOrder, rested, styleOn } from "../../dj/deck";
 import { hintOf, styleForRequest, trackFor } from "../../dj/requests";
@@ -53,7 +55,7 @@ import {
   type StyleId,
   type Track,
 } from "../../dj/types";
-import type { DeckView, DjTrack, DjView, ReqView } from "../../protocol";
+import type { DeckView, DjTrack, DjView } from "../../protocol";
 import { YT_ID } from "../../dj/youtube";
 import { fromRow, type Song } from "../../songs";
 import { clean, num, type Api, type GameDef } from "../api";
@@ -71,6 +73,7 @@ function fresh(set: number): RoomState {
     phaseAt: 0,
     nextAt: 0,
     capAt: 0,
+    seenAt: 0,
     mix: mixFor("wait", FAKE_MIX),
     source: "fake",
     fires: [],
@@ -100,6 +103,10 @@ function fresh(set: number): RoomState {
     sfxLast: [],
     cheerAt: {},
     autoNext: true,
+    tossAt: {},
+    heat: { m: 0, at: 0 },
+    boil: { at: 0, n: 0 },
+    first: { list: [], done: null, on: true },
   };
 }
 
@@ -134,6 +141,11 @@ function norm(s: RoomState): RoomState {
   s.sfxLast ??= [];
   s.cheerAt ??= {};
   s.autoNext ??= true;
+  s.tossAt ??= {};
+  s.heat ??= { m: 0, at: 0 };
+  s.boil ??= { at: 0, n: 0 };
+  s.first ??= { list: [], done: null, on: true };
+  s.seenAt ??= 0;
   // a deck saved before a field existed gets it fresh
   s.deck = { ...freshDeck(), ...s.deck };
   return s;
@@ -466,10 +478,17 @@ function fromYt(v: unknown): { id: string; t: string; a: string } | null {
   if (!Array.isArray(v) || v.length !== 3) return null;
   const [id, t, a] = v as unknown[];
   if (typeof id !== "string" || !YT_ID.test(id)) return null;
-  const title = cleanAsk(t, REQ_CHARS.max);
+  // (word-filtered, as the 弹幕 are: the whole table reads them since Dec 21)
+  const title = maskDanmu(cleanAsk(t, REQ_CHARS.max));
   if (!title) return null;
-  return { id, t: title, a: cleanAsk(a, 40) };
+  return { id, t: title, a: maskDanmu(cleanAsk(a, 40)) };
 }
+
+/** The phone's own mark on what it asks for. */
+const KEY = /^[a-z0-9]{1,12}$/;
+const keyOf = (v: unknown) => (typeof v === "string" && KEY.test(v) ? v : undefined);
+/** Whether the room has that very tap already (a phone that didn't hear back says it again). */
+const taken = (d: RoomState["deck"], by: string, key: string | undefined) => !!key && [d.up, d.now, ...d.reqs, ...d.heard.slice(-5)].some((r) => r?.by === by && r.key === key);
 
 /**
  * A song asked for (`by`: a player, or the big screen's own 点歌, `SHARED_BY`): its remix goes on
@@ -482,7 +501,8 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   const now = api.now;
   if (s.phase === "end" || (gap && (d.reqAt[by] ?? -Infinity) > now - DECK.reqGapMs)) return false;
   const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
-  if (d.reqs.length >= DECK.reqMax || theirs >= each) return false;
+  const key = keyOf(g.key);
+  if (d.reqs.length >= DECK.reqMax || theirs >= each || taken(d, by, key)) return false;
   let r: SongReq;
   const c = typeof g.local === "string" ? s.crate.find((x) => x.id === g.local) : undefined;
   if (d.local || c) {
@@ -497,7 +517,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
     // typed (the remix alone)
     const song = listed(g.song);
     const yt = fromYt(g.yt);
-    const text = song ? song.t : yt ? yt.t : cleanAsk(g.text, REQ_CHARS.max);
+    const text = song ? song.t : yt ? yt.t : maskDanmu(cleanAsk(g.text, REQ_CHARS.max));
     if (Array.from(text).length < REQ_CHARS.min) return false;
     const style = song ? styleForRequest(`${song.t} ${song.a} ${song.ae}`, hintOf(song)) : styleForRequest(yt ? `${yt.t} ${yt.a}` : text);
     const tube = yt ? { yt: yt.id, ytT: yt.t } : {};
@@ -512,6 +532,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   if (note) r.note = note;
   if (g.bday === true || (note && BDAY_WORDS.test(note))) r.bday = true;
   if (g.sing === true) r.sing = true;
+  if (key) r.key = key;
   if (g.auto === true) {
     // 歌单空了自动续歌: the speaker's pick, with its video, one at a time, while the host has it on
     if (by !== SHARED_BY || !s.autoNext || !r.yt || d.reqs.some((x) => x.auto) || d.up?.auto) return false;
@@ -633,13 +654,17 @@ function carryOn(s: RoomState, api: Api): boolean {
  * whole jumps `by` seconds on (back, less than nothing), never to before its start; paused, it stays
  * paused there. Past its end, it ends (the big screen says so). False: no song playing whole.
  */
-function seek(s: RoomState, by: unknown, api: Api): boolean {
+function seek(s: RoomState, g: { [k: string]: unknown }, api: Api): boolean {
   const d = s.deck;
-  if (!playing(s.phase) || !d.song || typeof by !== "number" || !Number.isFinite(by)) return false;
-  const step = Math.round(Math.max(-DECK.seekMaxS, Math.min(DECK.seekMaxS, by))) * 1000;
+  if (!playing(s.phase) || !d.song) return false;
   const here = d.paused || api.now;
   const into = here - d.song.at;
-  const to = Math.max(0, into + step);
+  let to: number;
+  if (typeof g.to === "number" && Number.isFinite(g.to)) {
+    // (Dec 21: the bar dragged, to a place in the song; never past its last moments)
+    to = Math.round(Math.max(0, Math.min(d.song.len ? Math.max(0, d.song.len - 2) : DECK.songMaxMs / 1000, g.to))) * 1000;
+  } else if (typeof g.by === "number" && Number.isFinite(g.by)) to = Math.max(0, into + Math.round(Math.max(-DECK.seekMaxS, Math.min(DECK.seekMaxS, g.by))) * 1000);
+  else return false;
   if (to === into) return false;
   d.song = { ...d.song, at: here - to };
   if (!d.paused) api.timer("song", d.song.at + DECK.songMaxMs);
@@ -697,16 +722,151 @@ function stepBack(s: RoomState, api: Api): boolean {
 }
 
 /**
- * A song asked for, as `pid` sees it: a name the player typed, or found on YouTube, shows only to
- * them and the host (a YouTube one still plays for everyone: its player shows what it is).
+ * 点给谁 and 我来唱 after the song was asked for (Dec 21: a tap puts it on the 歌单, the rest comes
+ * after, if they like): `by`'s own song, waiting or up next. Singing it takes its karaoke video
+ * (`yt`), not once its switch is on the way. False: nothing changed.
  */
-function reqFor(r: SongReq, pid: string, host: boolean): ReqView {
-  // (one picked on the big screen itself was typed on the screen everyone watches)
-  // (导入歌单 from another app: the app's name for it, word-filtered, for the whole table: the big
-  // screen finds its video by it)
-  if ((r.song !== undefined && !r.ytT) || r.local !== undefined || r.by === pid || r.by === SHARED_BY || host || r.from !== undefined) return r;
-  const { artist: _artist, ytT: _ytT, ...rest } = r;
-  return { ...rest, text: r.song !== undefined ? r.text : null };
+function dress(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api): boolean {
+  const d = s.deck;
+  const r = d.up?.id === g.id ? d.up : d.reqs.find((x) => x.id === g.id);
+  if (!r || r.by !== by || r.auto) return false;
+  const was = JSON.stringify(r);
+  if (typeof g.to === "string") {
+    const to = maskDanmu(cleanAsk(g.to, GIFT.to));
+    if (to) r.to = to;
+    else delete r.to;
+  }
+  if (typeof g.note === "string") {
+    const note = maskDanmu(cleanAsk(g.note, GIFT.note));
+    if (note) r.note = note;
+    else delete r.note;
+    if (note && BDAY_WORDS.test(note)) r.bday = true;
+  }
+  if (g.bday === true) r.bday = true;
+  else if (g.bday === false) delete r.bday;
+  if (typeof g.sing === "boolean" && !(r === d.up && d.drop)) {
+    const yt = fromYt(g.yt);
+    if (yt) {
+      r.yt = yt.id;
+      r.ytT = yt.t;
+      delete r.find;
+      delete r.ytNo;
+    }
+    if (g.sing && r.yt) r.sing = true;
+    else if (!g.sing) delete r.sing;
+  }
+  if (JSON.stringify(r) === was) return false;
+  // (up next: a moment for the big screen to load the other video)
+  if (r === d.up && !d.drop && !d.paused && playing(s.phase)) api.timer("req", api.now + (s.juke ? DECK.jukeWaitMs : DECK.reqWaitMs));
+  return true;
+}
+
+/** The host: a waiting song plays next (Dec 21); the one that was up next waits right after it. */
+function bump(s: RoomState, id: unknown, api: Api): boolean {
+  const d = s.deck;
+  const i = d.reqs.findIndex((r) => r.id === id);
+  if (i < 0) return false;
+  const [one] = d.reqs.splice(i, 1);
+  const { back: _back, auto: _auto, ...r } = one;
+  if (d.drop || !playing(s.phase)) {
+    d.reqs.unshift({ ...r, back: true });
+    return true;
+  }
+  if (d.up) d.reqs.unshift({ ...d.up, back: true });
+  putUp(s, r, api);
+  return true;
+}
+
+/** A song played tonight, asked for again as `by`'s (Dec 21): the song only, not who it was for. */
+function redo(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api): boolean {
+  const d = s.deck;
+  const old = d.heard.find((r) => r.id === g.id);
+  if (!old || s.phase === "end" || (d.reqAt[by] ?? -Infinity) > api.now - DECK.reqGapMs) return false;
+  const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
+  const key = keyOf(g.key);
+  if (d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach || taken(d, by, key)) return false;
+  if (old.local && !s.crate.some((x) => x.id === old.local)) return false;
+  const { to: _to, note: _note, bday: _bday, sing: _sing, auto: _auto, back: _back, cheers: _cheers, key: _key, first: _first, ...song } = old;
+  d.reqAt[by] = api.now;
+  d.reqs.push({ ...song, id: trackId(s, api), by, at: api.now, ...(key ? { key } : {}) });
+  api.fx("req", by);
+  nextReq(s, api);
+  return true;
+}
+
+/**
+ * 甩表情 (Dec 21): `n` faces flicked at the big screen. Said to every screen at once, nothing stored
+ * and no view sent (a party throws a lot): the night's count, the DJ's reading of the floor and a
+ * singer's cheers keep them in here till the next change. Together they fill the meter; full, 全场沸腾.
+ * True when it was full.
+ */
+function toss(s: RoomState, pid: string, g: { [k: string]: unknown }, api: Api): boolean {
+  const now = api.now;
+  const k = typeof g.k === "number" && Number.isInteger(g.k) && g.k >= 0 && g.k < TOSS.kinds ? g.k : -1;
+  const n = typeof g.n === "number" && Number.isFinite(g.n) ? Math.max(1, Math.min(TOSS.most, Math.round(g.n))) : 1;
+  if (k < 0 || (s.tossAt[pid] ?? -Infinity) > now - TOSS.takeMs) return false;
+  s.tossAt[pid] = now;
+  const at = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.max(0, Math.min(1, v)) * 100) : d);
+  api.fx("toss", pid, [k, n, at(g.px, 50), at(g.v, 60)]);
+  if (k === TOSS.cold) {
+    s.colds = keep([...s.colds, { pid, at: now }], KEEP_REACTS);
+    return false;
+  }
+  s.total[pid] = (s.total[pid] ?? 0) + n;
+  s.fires = keep([...s.fires, { pid, at: now }], KEEP_REACTS);
+  const song = s.deck.song;
+  if (song?.sing && !s.deck.paused) song.cheers = (song.cheers ?? 0) + n;
+  if (!playing(s.phase) || resting(s.boil.at, now)) return false;
+  s.heat = meterAdd(s.heat, n, now);
+  if (s.heat.m < fillOf(api.ids().filter((p) => api.online(p)).length)) return false;
+  s.heat = { m: 0, at: now };
+  s.boil = { at: now, n: s.boil.n + 1 };
+  api.fx("boil", pid, [s.boil.n]);
+  return true;
+}
+
+/**
+ * 跨年 (Dec 21, midnight.ts): `pid` wants this song as the new year's first: one put forward (`yt`), or
+ * one that is already (`id`). One each: wanting another moves their vote. False: nothing changed.
+ */
+function wish(s: RoomState, pid: string, g: { [k: string]: unknown }, api: Api): boolean {
+  if (!s.first.on || s.phase === "end") return false;
+  const yt = fromYt(g.yt);
+  const next = wants(s.first.list, pid, yt ? { yt: yt.id, text: yt.t, ...(yt.a ? { artist: yt.a } : {}), at: api.now } : typeof g.id === "string" ? g.id : "");
+  if (JSON.stringify(next) === JSON.stringify(s.first.list)) return false;
+  s.first.list = next;
+  return true;
+}
+
+/**
+ * Midnight, as the speaker counted it: the song on now ends, and the new year's first goes in: the one
+ * the most want; none put forward, the next on the 歌单; nothing on it, the speaker's own (`yt`). Once
+ * for each midnight. On a night of the host's own songs, the next of those asked for.
+ */
+function newYear(s: RoomState, g: { [k: string]: unknown }, api: Api): boolean {
+  if (!s.first.on || s.first.done === g.key || !midnightOk(g.key, api.now, api.anyDay)) return false;
+  s.first.done = g.key;
+  const d = s.deck;
+  const best = d.local ? null : ahead(s.first.list);
+  s.first.list = [];
+  if (!playing(s.phase)) return true;
+  const spare = best || d.local || d.up || d.reqs.length ? null : fromYt(g.yt);
+  const song = best ? { yt: best.yt, t: best.text, a: best.artist ?? "", by: best.by } : spare ? { yt: spare.id, t: spare.t, a: spare.a, by: SHARED_BY } : null;
+  if (song) {
+    const r: SongReq = { id: trackId(s, api), by: song.by, text: song.t, ...(song.a ? { artist: song.a } : {}), yt: song.yt, ytT: song.t, style: styleForRequest(`${song.t} ${song.a}`), track: trackFor(song.t), at: api.now, first: g.key, ...(spare ? { auto: true as const } : {}) };
+    if (d.up) d.reqs.unshift({ ...d.up, back: true });
+    // (a switch into another on its way: this one goes in on that bar)
+    if (d.drop) retarget(s, r);
+    else putUp(s, r, api);
+  } else {
+    if (!d.up && !d.drop) nextReq(s, api);
+    if (d.up) d.up.first = g.key;
+  }
+  if (!d.up) return true;
+  d.paused = 0;
+  if (d.song) songOver(s, api, true);
+  else if (!d.drop) autoDrop(s, api, "req", DECK.ctlBeats);
+  return true;
 }
 
 /** No music: nothing building, nothing on its way (a song up next waits, first in line). */
@@ -761,16 +921,24 @@ function goTo(s: RoomState, phase: DjPhase, api: Api) {
   if (phase === "end") {
     api.clear("wind");
     api.clear("cap");
+    api.clear("idle");
   }
   if (!playing(phase)) calm(s, api);
+}
+
+/** The set ends itself at `at`, winding down before it. */
+function capped(s: RoomState, at: number, api: Api) {
+  s.capAt = at;
+  api.timer("wind", at - DJ_TIMES.cool);
+  api.timer("cap", at);
 }
 
 /** The music started on the speaker: the set begins, with its cap. */
 function begin(s: RoomState, api: Api) {
   s.liveAt = api.now;
-  s.capAt = api.now + DJ_TIMES.cap;
-  api.timer("wind", s.capAt - DJ_TIMES.cool);
-  api.timer("cap", s.capAt);
+  s.seenAt = api.now;
+  capped(s, api.now + (s.source === "lyria" ? DJ_TIMES.cap : DJ_TIMES.night), api);
+  api.timer("idle", api.now + DJ_TIMES.idle);
   goTo(s, "warm", api);
   // a night of the host's songs: the decks take them
   setLocal(s, s.source === "local", api);
@@ -854,6 +1022,7 @@ export const dj: GameDef<RoomState> = {
 
   act(s, pid, g, api) {
     norm(s);
+    s.seenAt = api.now;
     const host = api.isHost(pid);
     switch (g.x) {
       case "fire":
@@ -934,6 +1103,34 @@ export const dj: GameDef<RoomState> = {
       }
       case "unreq": {
         if (!unask(s, g.id, pid, host, api)) return api.quiet();
+        return;
+      }
+      case "dress": {
+        if (!dress(s, pid, g, api)) return api.quiet();
+        return;
+      }
+      case "bump": {
+        if (!host || !bump(s, g.id, api)) return api.quiet();
+        return;
+      }
+      case "redo": {
+        if (!redo(s, pid, g, api)) return api.quiet();
+        return;
+      }
+      case "toss": {
+        // (the throw goes out as an event either way; only 全场沸腾 is a change)
+        if (!toss(s, pid, g, api)) return api.quiet();
+        return;
+      }
+      case "first": {
+        if (!wish(s, pid, g, api)) return api.quiet();
+        return;
+      }
+      case "midnight": {
+        // the host, from their phone: the countdown on or off
+        const on = g.on === true;
+        if (!host || s.first.on === on) return api.quiet();
+        s.first = { ...s.first, on };
         return;
       }
       case "drop": {
@@ -1057,10 +1254,13 @@ export const dj: GameDef<RoomState> = {
         next.danmuOn = s.danmuOn;
         next.danmuN = s.danmuN;
         next.dancer = s.dancer;
+        next.autoNext = s.autoNext;
+        next.first = s.first;
         Object.assign(s, next);
         syncMix(s);
         api.clear("next");
         api.clear("wind");
+        api.clear("idle");
         api.clear("cap");
         api.clear("drop");
         api.clear("req");
@@ -1136,7 +1336,7 @@ export const dj: GameDef<RoomState> = {
       }
       case "seek": {
         // the player's 快退 and 快进 30 秒, anyone at the table
-        if (!seek(s, g.by, api)) return api.quiet();
+        if (!seek(s, g, api)) return api.quiet();
         return;
       }
       case "voice": {
@@ -1249,6 +1449,8 @@ export const dj: GameDef<RoomState> = {
         const source = g.source === "lyria" ? "lyria" : g.source === "fake" ? "fake" : g.source === "local" && s.crate.length ? "local" : null;
         if (!source || source === s.source || api.now - s.deck.srcAt < DECK.gridGapMs) return false;
         s.source = source;
+        // (Lyria coming in on a set already going: its own four hours from here, at most)
+        if (source === "lyria" && s.capAt > api.now + DJ_TIMES.cap) capped(s, api.now + DJ_TIMES.cap, api);
         s.deck.srcAt = api.now;
         setLocal(s, source === "local", api);
         return true;
@@ -1380,6 +1582,8 @@ export const dj: GameDef<RoomState> = {
       // its own 音效 too (Steve on Nov 14: "投屏的手机也可以发音效"), as the table's
       case "sfx":
         return fromSpeaker(s, sid, api) && sfx(s, SHARED_BY, g, api);
+      case "newyear":
+        return fromSpeaker(s, sid, api) && newYear(s, g, api);
       case "found": {
         // 导入歌单 from another app: the video the speaker found on YouTube for the song up next (none:
         // it plays as the DJ's remix); its switch then starts as any other's
@@ -1415,7 +1619,7 @@ export const dj: GameDef<RoomState> = {
       case "songskip":
         return fromSpeaker(s, sid, api) && control(s, g.x === "songskip" ? "next" : g.x, api);
       case "seek":
-        return fromSpeaker(s, sid, api) && seek(s, g.by, api);
+        return fromSpeaker(s, sid, api) && seek(s, g, api);
       case "tap": {
         // its YouTube player wants a tap on the video (an iPhone's, the night's first song): the phones say so
         const on = g.on === true;
@@ -1451,6 +1655,21 @@ export const dj: GameDef<RoomState> = {
         songOver(s, api);
         return true;
       }
+      case "len": {
+        // (Dec 21) how long the song playing whole is, once its player knows: the bar on the phones
+        const song = s.deck.song;
+        const sec = within(g.s, 5, 6 * 3600);
+        if (!fromSpeaker(s, sid, api) || !song || song.id !== g.id || sec === null || song.len === Math.round(sec)) return false;
+        song.len = Math.round(sec);
+        return true;
+      }
+      // (the shared phone: its own songs dressed, one moved up, one again)
+      case "dress":
+        return fromSpeaker(s, sid, api) && dress(s, SHARED_BY, g, api);
+      case "bump":
+        return fromSpeaker(s, sid, api) && bump(s, g.id, api);
+      case "redo":
+        return fromSpeaker(s, sid, api) && redo(s, SHARED_BY, g, api);
       case "nosong": {
         // the big screen, getting the song up next ready, heard from YouTube that its video won't
         // play here (removed, private, or not allowed outside YouTube): the video comes off it, so
@@ -1550,7 +1769,18 @@ export const dj: GameDef<RoomState> = {
       if (s.phase !== "cool") goTo(s, "cool", api);
       return;
     }
-    if (key === "cap") goTo(s, "end", api);
+    if (key === "cap") {
+      goTo(s, "end", api);
+      return;
+    }
+    if (key === "idle") {
+      // the party's over and nobody said so: no phone touched for hours, nothing asked for left to play
+      const d = s.deck;
+      const theirs = [d.up, d.song && d.heard.at(-1), ...d.reqs].some((r) => r && !r.auto);
+      if (api.now < s.seenAt + DJ_TIMES.idle) api.timer("idle", s.seenAt + DJ_TIMES.idle);
+      else if (theirs) api.timer("idle", api.now + 15 * 60_000);
+      else goTo(s, "end", api);
+    }
   },
 
   view(s, pid, api): DjView {
@@ -1584,7 +1814,7 @@ export const dj: GameDef<RoomState> = {
       // that locks keeps its seat, and the music)
       lab: api.ids().some((p) => api.isOwner(p)),
       set: s.set,
-      deck: deckView(s, pid, host),
+      deck: deckView(s),
       crateN: s.crate.length,
       crateV: s.crateV,
       mine: s.mine,
@@ -1599,6 +1829,8 @@ export const dj: GameDef<RoomState> = {
       danmuOn: s.danmuOn,
       dancer: s.dancer,
       autoNext: s.autoNext,
+      boil: s.boil,
+      first: s.first,
     };
   },
 
@@ -1614,11 +1846,11 @@ export const dj: GameDef<RoomState> = {
 const SONG_ID = /^[a-z0-9]{1,12}$/i;
 
 /**
- * The deck as `pid` reads it: the taps the room is about to add stay in the room, and so does its
- * bookkeeping; a song's name a player typed shows only to them and the host.
+ * The deck as every phone and screen reads it: the taps the room is about to add stay in the room,
+ * and so does its bookkeeping. (Until Dec 21 a song's name a player typed, or found on YouTube, went
+ * only to them and the host; now everyone reads it, word-filtered as it came in: `fromYt`, `ask`.)
  */
-function deckView(s: RoomState, pid: string, host: boolean): DeckView {
+function deckView(s: RoomState): DeckView {
   const { pending: _pending, padAt: _padAt, voteAt: _voteAt, reqAt: _reqAt, mixAt: _mixAt, gridFrom: _gridFrom, speakerAt: _speakerAt, decksAt: _decksAt, srcAt: _srcAt, crateAt: _crateAt, ctlAt: _ctlAt, ...rest } = s.deck;
-  const see = (r: SongReq | null) => (r ? reqFor(r, pid, host) : null);
-  return { ...rest, reqs: rest.reqs.map((r) => reqFor(r, pid, host)), up: see(rest.up), now: see(rest.now), heard: rest.heard.map((r) => reqFor(r, pid, host)) };
+  return rest;
 }

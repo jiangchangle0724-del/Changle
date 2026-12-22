@@ -1,6 +1,7 @@
 import { GAME_BY_ID, isGameId } from "../games/registry";
 import { ago } from "../lib/time";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { EmptyState } from "../ui/EmptyState";
 
 export type HistoryRow = { id: number; game: string; mode: "online" | "single" | string; room: string; players: string[]; drinks: number; minutes: number; at: number };
@@ -17,11 +18,10 @@ export function HistoryList({ rows, empty }: { rows: HistoryRow[]; empty?: strin
     <ul className="history">
       {rows.map((r) => {
         const g = isGameId(r.game) ? GAME_BY_ID[r.game] : null;
-        const Icon = g?.icon;
         return (
           <li key={r.id} className="history-row" style={{ ["--gel" as string]: g?.gel ?? "#8c86ff" }}>
             <span className="history-icon" aria-hidden="true">
-              {Icon && <Icon size={22} strokeWidth={1.9} />}
+              {g && <Art name={g.id} />}
             </span>
             <span className="history-main">
               <strong>{g ? (zh ? g.name.zh : g.name.en) : zh ? "一个已经下架的游戏" : "A game that's no longer here"}</strong>
@@ -49,11 +49,10 @@ export function FavoriteGame({ id }: { id: string | null }) {
   const zh = lang === "zh";
   const g = id && isGameId(id) ? GAME_BY_ID[id] : null;
   if (!g) return null;
-  const Icon = g.icon;
   return (
     <div className="fav-row" style={{ ["--gel" as string]: g.gel }}>
       <span className="fav-icon" aria-hidden="true">
-        <Icon size={20} strokeWidth={2} />
+        <Art name={g.id} />
       </span>
       <span className="fav-text">
         <small>{zh ? "最常玩" : "Plays most"}</small>

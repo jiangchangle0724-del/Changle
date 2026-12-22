@@ -1,37 +1,36 @@
 import { AnimatePresence } from "motion/react";
-import { Dices, Ear, Ellipsis, Flame, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
+import { Dices, Ear, PenLine, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { SAY_NO, saysNo, type Heat, type Limit } from "../../data/truthDare";
+import { SAY_NO, saysNo, type Limit } from "../../data/truthDare";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { UI } from "../../i18n";
 import { useWakeLock } from "../../party/sensors";
-import type { SeatView, TruthView } from "../../shared/protocol";
+import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
-import { Dumpling, seatColor, type Face } from "../../games/TruthDumpling";
+import { Dumpling, type Face } from "../../games/TruthDumpling";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
+import { More } from "../../games/Setup";
 import { TruthRules } from "../../games/TruthRules";
+import { HeatChoice, heatName, TruthSetup } from "../../games/TruthSetup";
 import { hop, seatUnder, TruthTable } from "../../games/TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../games/truthRules";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { truthSfx } from "../../games/truthSound";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { usePlayers } from "../players";
 import { HostButton, useYourTurn, Waiting } from "./common";
+import { hueOf, photoOf } from "./truthSeat";
 import "../../games/TruthDare.css";
-
-/** Their own photo when they have one; everyone else is a dumpling (undefined: the table draws it). */
-export const photoOf = (s: SeatView, size = 56) => (s.uid && s.av ? <SeatFace seat={s} size={size} /> : undefined);
 
 /** The cork's way up and down (TruthTable), after which the two cards come up. */
 const CORK_MS = 430;
@@ -272,7 +271,6 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const slips = v.slips ?? { truth: 0, dare: 0, mine: 0 };
   const waiting = slips.truth + slips.dare;
   // my limits: kept on this phone, sent to the table whenever a game starts without them
-  const [moreOpen, setMoreOpen] = useState(false);
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
   const [mine, setMine] = useState<Limit[]>(() => readLimits().me ?? []);
@@ -289,15 +287,9 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   };
 
   const roomMood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : secret && !v.named ? "secret" : "card";
-  const ring = useMemo(() => seats.map((s, i) => ({ id: s.id, name: s.name, color: seatColor(i), avatar: photoOf(s), dots: v.tally?.[s.id]?.p, away: !s.on, me: s.id === me })), [seats, v.tally, me]);
+  const ring = useMemo(() => seats.map((s) => ({ id: s.id, name: s.name, color: hueOf(s), avatar: photoOf(s), dots: v.tally?.[s.id]?.p, away: !s.on, me: s.id === me })), [seats, v.tally, me]);
   const people = ring.map((s) => ({ id: s.id, name: s.name, face: s.avatar ?? <Dumpling color={s.color} /> }));
   const namedAt = v.named ? seats.findIndex((s) => s.id === v.named) : -1;
-  const heats: { h: Heat; name: string; className?: string }[] = [
-    { h: 1, name: ui("mild") },
-    { h: 2, name: ui("spicy"), className: "heat-spicy" },
-    { h: 3, name: zh ? "特辣" : "Extreme", className: "heat-extreme" },
-  ];
-
   const addCards = v.slips && (
     <button type="button" className="btn btn-quiet btn-sm own-open" onClick={() => setOwnOpen(true)} aria-label={(zh ? "加题" : "Add cards") + (waiting > 0 ? ` (${waiting})` : "")}>
       <Plus aria-hidden="true" />
@@ -443,7 +435,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       <WhisperNamed
         by={nameOf(v.chosen)}
         name={nameOf(v.named)}
-        face={namedAt >= 0 && (photoOf(seats[namedAt], 44) ?? <Dumpling color={seatColor(namedAt)} face={coin ? "picked" : "near"} />)}
+        face={namedAt >= 0 && (photoOf(seats[namedAt], 44) ?? <Dumpling color={hueOf(seats[namedAt])} face={coin ? "picked" : "near"} />)}
         lang={lang}
         mine={chosenMe}
       />
@@ -469,30 +461,6 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     <NetFrame title={UI.gameTruth} rules={<TruthRules lang={lang} net />} onLeave={onLeave}>
       <TruthRoom heat={v.heat} mood={roomMood} flash={pop} />
       <div ref={whole} onClickCapture={calmly} className="td is-net" data-phase={v.phase} data-up={showing ? "" : undefined} data-heat={v.heat}>
-        <div className="td-top" inert={showing || undefined}>
-          {isHost ? (
-            <span className="lang-tab heat-tab" role="group" aria-label={ui("heat")}>
-              {heats.map(({ h, name: label, className }) => (
-                <button key={h} type="button" aria-pressed={v.heat === h} onClick={() => g("heat", { heat: h })} className={className}>
-                  {h === 3 && <Flame aria-hidden="true" />}
-                  {label}
-                </button>
-              ))}
-            </span>
-          ) : (
-            <span className="td-heat" data-heat={v.heat}>
-              {v.heat > 1 && <Flame aria-hidden="true" />}
-              {heats[v.heat - 1].name}
-            </span>
-          )}
-          {addCards}
-          {v.limits && (
-            <button type="button" className="btn btn-quiet btn-sm td-more" onClick={() => setMoreOpen(true)} aria-label={zh ? "我的底线和这局小结" : "My limits and the recap"}>
-              <Ellipsis aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
         <div ref={stage} className="td-stage" inert={showing || undefined}>
           <TruthTable
             seats={ring}
@@ -517,6 +485,21 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         <div className="td-hint" aria-live="polite">
           {!mySpin || table.spinning ? null : nudged ? (zh ? "再用力一点" : "Harder than that") : zh ? "拨一下瓶子，或点一下" : "Flick the bottle, or tap it"}
         </div>
+        <TruthSetup
+          away={v.phase !== "spin" || table.spinning}
+          says={[heatName(v.heat, zh), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} of the table's own`) : !!v.slips && (zh ? "能自己加题" : "add your own cards")]}
+        >
+          {isHost ? (
+            <HeatChoice heat={v.heat} onPick={(h) => g("heat", { heat: h })} />
+          ) : (
+            <p className="set-note">{zh ? `尺度现在是「${heatName(v.heat, zh)}」，由桌主定` : `The heat is ${heatName(v.heat, zh)}. The host sets it`}</p>
+          )}
+          <div className="set-list">
+            {v.slips && <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={zh ? "没人知道是谁写的，加的先抽到" : "Nobody sees who wrote them, and they come up first"} count={waiting} onOpen={() => setOwnOpen(true)} />}
+            {v.limits && <More icon={<ShieldCheck aria-hidden="true" />} label={zh ? "我的底线" : "My limits"} note={zh ? "不想碰的，轮到你就跳过" : "What you'd rather skip never comes to you"} count={mine.length} onOpen={() => setLimitsOpen(true)} />}
+            {v.limits && <More icon={<Trophy aria-hidden="true" />} label={zh ? "这局小结" : "This game so far"} note={zh ? "谁被转到最多，谁认罚最多" : "Who came up most, who paid most"} onOpen={() => setRecapOpen(true)} />}
+          </div>
+        </TruthSetup>
 
         <div ref={scene} className="td-scene" aria-live="polite" data-kind={open ? kind : undefined}>
           {showing && (
@@ -525,8 +508,8 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               place={place}
               name={name}
               face={
-                (chosenSeat && photoOf(chosenSeat, 104)) ?? (
-                  <Dumpling color={seatColor(Math.max(0, chosenAt))} face={fating ? "near" : !open || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} />
+                photoOf(chosenSeat, 104) ?? (
+                  <Dumpling color={hueOf(chosenSeat)} face={fating ? "near" : !open || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} />
                 )
               }
             >
@@ -587,32 +570,6 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         onAdd={(k, text) => g("add", { kind: k, text })}
         onClear={isHost ? () => g("clearOwn") : undefined}
       />
-      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} lang={lang} title={zh ? "更多" : "More"}>
-        <div className="own-ways">
-          <Button
-            tone="quiet"
-            block
-            icon={ShieldCheck}
-            onClick={() => {
-              setMoreOpen(false);
-              setLimitsOpen(true);
-            }}
-          >
-            {(zh ? "我的底线" : "My limits") + (mine.length ? ` (${mine.length})` : "")}
-          </Button>
-          <Button
-            tone="quiet"
-            block
-            icon={Trophy}
-            onClick={() => {
-              setMoreOpen(false);
-              setRecapOpen(true);
-            }}
-          >
-            {zh ? "这局小结" : "Recap"}
-          </Button>
-        </div>
-      </Sheet>
       <TruthLimits open={limitsOpen} onClose={() => setLimitsOpen(false)} lang={lang} limits={mine} onChange={setMyLimits} />
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <TruthRecap lang={lang} people={people} picked={v.picked ?? {}} tally={v.tally ?? {}} penalties />

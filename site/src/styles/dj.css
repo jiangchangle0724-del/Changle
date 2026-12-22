@@ -200,30 +200,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.dj-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--moon);
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-}
-.dj-title svg {
-  color: var(--gel);
-  animation: dj-turn 1.8s linear infinite;
-}
-.dj-stage:not(.is-live) .dj-title svg,
-.dj-stage.is-wait .dj-title svg,
-.dj-stage.is-end .dj-title svg {
-  animation: none;
-}
-.dj-title small {
-  color: var(--haze);
-  font-family: var(--font-body, inherit);
-  font-size: 20px;
-  font-weight: 700;
-}
 @keyframes dj-turn {
   to {
     rotate: 360deg;
@@ -249,149 +225,6 @@
     0 18px 50px rgba(0, 0, 0, 0.55);
   translate: -50% 0;
 }
-.dj-record {
-  position: relative;
-  flex: none;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, var(--gel) 0 17%, #120a1d 17.5% 19%, transparent 19.5%),
-    repeating-radial-gradient(circle at 50% 50%, #17121f 0 2px, #0c0912 2px 4px);
-  box-shadow:
-    0 0 0 4px #1d1630,
-    0 6px 16px rgba(0, 0, 0, 0.6);
-  transform: rotate(var(--spin));
-  will-change: transform;
-}
-.dj-record::after {
-  /* the light catching the grooves */
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(from 20deg, transparent 0 12%, rgba(255, 255, 255, 0.16) 16%, transparent 22% 62%, rgba(255, 255, 255, 0.1) 66%, transparent 72%);
-}
-.dj-record.is-right {
-  transform: rotate(calc(var(--spin) * -1 + 140deg));
-}
-.dj-deck-mid {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
-.dj-now {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-}
-.dj-now-src {
-  color: var(--gel);
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.dj-now-mix {
-  color: var(--moon);
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.dj-meter {
-  display: flex;
-  gap: 5px;
-  height: 22px;
-}
-.dj-meter i {
-  width: 18px;
-  height: 100%;
-  border-radius: 4px;
-  background: color-mix(in oklab, var(--gel-2) calc(100% - var(--k) * 6%), var(--gel));
-  opacity: clamp(0.12, calc(var(--pulse) * 15 - var(--k)), 1);
-  box-shadow: 0 0 10px color-mix(in oklab, var(--gel) 50%, transparent);
-}
-
-/* top right: scan in */
-.dj-join {
-  position: absolute;
-  top: 36px;
-  right: 48px;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 20px 10px 10px;
-  border-radius: 22px;
-  background: rgba(7, 4, 12, 0.78);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-}
-.dj-join-qr {
-  display: grid;
-  place-items: center;
-  width: 108px;
-  height: 108px;
-  padding: 9px;
-  border-radius: 16px;
-  background: #fff;
-}
-.dj-join-qr span,
-.dj-join-qr svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.dj-join-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.dj-join-label {
-  color: var(--haze);
-  font-size: 18px;
-  font-weight: 700;
-}
-.dj-join-code {
-  font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-}
-/* (below the decks' panel at its tallest: a song on the air and 点歌模式's line, nobody at the table
-   yet, as on a shared phone) */
-.dj-join.is-big {
-  top: 300px;
-  right: 50%;
-  flex-direction: column;
-  gap: 18px;
-  padding: 26px 34px;
-  translate: 50% 0;
-}
-.dj-join.is-big .dj-join-qr {
-  width: 196px;
-  height: 196px;
-  padding: 20px;
-  border-radius: 26px;
-  box-shadow: 0 0 0 8px color-mix(in oklab, var(--gel) 45%, transparent);
-}
-.dj-join.is-big .dj-join-text {
-  align-items: center;
-}
-.dj-join.is-big .dj-join-label {
-  color: var(--moon);
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-}
-.dj-join.is-big .dj-join-code {
-  font-size: 72px;
-}
 
 /* the floor: everyone at the table */
 .dj-floor {
@@ -406,12 +239,6 @@
   align-items: center;
   gap: 0;
   pointer-events: none;
-}
-/* beside a song's video in the middle (Steve on Nov 14: the players and the video swap places): in
-   the right-hand column, under the code to scan */
-.dj-stage.has-tube .dj-floor {
-  left: 1232px;
-  right: 16px;
 }
 .dj-row {
   display: flex;
@@ -453,9 +280,6 @@
   opacity: 0.42;
   filter: grayscale(0.7);
 }
-/* the shared phone (SharedPhone.tsx): its 点歌 button in the page's own pixels (a phone's stage is
-   drawn at under half size), at the right edge between the code to scan and the song's corner (on a
-   phone sideways, in the band beside the stage) */
 /* the shared phone's two buttons, 点歌 and under it 音效, at the screen's right edge (in the page's own pixels) */
 .dj-share-col {
   position: fixed;
@@ -504,10 +328,6 @@
   color: var(--on-gel);
   font-size: var(--text-sm);
 }
-/* the song box in the shared phone's sheet: the phones' own (dj-deck.css), the sheet titled 点歌 */
-.dj-share .djk-req-title {
-  display: none;
-}
 /* held upright: turn it sideways (the TV shows the phone as it's held) */
 .dj-turn {
   position: fixed;
@@ -554,10 +374,7 @@
     transform: rotate(-90deg);
   }
 }
-/* the floor in 3D (Floor3D.tsx): the robots drawn between the dancer and the right edge, low on the
-   stage as the drawn floor; each one's face and name over its head (a crowded floor's front row:
-   under its feet, the back row standing over their heads). A song's video in the middle: in the
-   right-hand column instead, under the code to scan (Steve on Nov 14: they swap places) */
+/* the floor in 3D (Floor3D.tsx): everyone's 团子, their names underfoot */
 .dj-floor3d {
   position: absolute;
   left: 400px;
@@ -566,11 +383,6 @@
   width: 800px;
   height: 470px;
   pointer-events: none;
-}
-.dj-stage.has-tube .dj-floor3d {
-  left: 1232px;
-  width: 352px;
-  height: 600px;
 }
 .dj-floor3d canvas {
   position: absolute;
@@ -596,79 +408,8 @@
 .dj-f3-tag.is-away {
   opacity: 0.5;
 }
-/* a crowded floor's front row: the tag under its feet, its flames and notes still from the head */
-.dj-f3-tag.is-under {
-  translate: -50% 0;
-}
-.dj-f3-tag.is-under .dj-flame {
-  bottom: calc(100% + var(--up) - 6px);
-}
 .dj-stage.is-end .dj-floor3d {
   opacity: 0.4;
-}
-/* singing along to a whole song: notes going up from each of them, in their colour, as far as
-   they're tall */
-.dj-f3-tag.is-singing::before,
-.dj-f3-tag.is-singing::after {
-  content: "♪";
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  color: var(--tc);
-  font-size: calc(var(--fig-h) * 0.15);
-  font-weight: 800;
-  line-height: 1;
-  opacity: 0;
-  animation: dj-note calc(var(--dur-emphasis) * 6) var(--ease-out) infinite;
-  animation-delay: calc(var(--k, 0) * var(--dur-emphasis) * -0.9);
-  pointer-events: none;
-}
-.dj-f3-tag.is-singing::after {
-  content: "♫";
-  animation-name: dj-note-2;
-  animation-delay: calc(var(--k, 0) * var(--dur-emphasis) * -0.9 - var(--dur-emphasis) * 3);
-}
-.dj-f3-tag.is-under.is-singing::before,
-.dj-f3-tag.is-under.is-singing::after {
-  bottom: calc(100% + var(--up));
-}
-@keyframes dj-note {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 0) rotate(-8deg);
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--fig-h) * 0.12), calc(var(--fig-h) * -0.32)) rotate(14deg);
-  }
-}
-@keyframes dj-note-2 {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 0) rotate(8deg);
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% - var(--fig-h) * 0.12), calc(var(--fig-h) * -0.32)) rotate(-14deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  /* still there, standing still */
-  .dj-f3-tag.is-singing::before,
-  .dj-f3-tag.is-singing::after {
-    animation: none;
-    opacity: 0.85;
-    transform: translate(calc(-50% + var(--fig-h) * 0.07), 0);
-  }
-  .dj-f3-tag.is-singing::after {
-    transform: translate(calc(-50% - var(--fig-h) * 0.07), calc(var(--fig-h) * -0.14));
-  }
 }
 /* 真歌时间: a whole song from YouTube, in YouTube's own player, in the middle of the TV (Steve on Nov
    14: where the players were, and bigger; they go to its right): ready there while it's up next, and
@@ -714,7 +455,6 @@
   border-radius: 0;
   box-shadow: none;
 }
-.dj-tube.is-full .dj-tube-head,
 .dj-tube.is-full .dj-tube-note:not(.is-ask) {
   display: none;
 }
@@ -729,14 +469,6 @@
   border-radius: var(--r-pill);
   background: var(--color-surface);
   transform: translateX(-50%);
-}
-.dj-tube-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--moon);
-  font-size: var(--text-lg);
-  font-weight: 800;
 }
 .dj-tube-slot {
   position: relative;
@@ -894,78 +626,6 @@
     transform: translateY(-260%) scale(0.9);
   }
 }
-.dj-empty {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 118px;
-  z-index: 5;
-  color: var(--haze);
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 800;
-  text-align: center;
-}
-
-/* along the bottom, on the right: the heat (the night's curve beside it went on Nov 14) */
-.dj-foot {
-  position: absolute;
-  left: 48px;
-  right: 170px;
-  bottom: 24px;
-  z-index: 6;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 30px;
-}
-.dj-heat {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgba(7, 4, 12, 0.72);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-}
-.dj-heat-n {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #ffb14a;
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 900;
-}
-.dj-heat-label {
-  display: flex;
-  flex-direction: column;
-  color: var(--haze);
-  font-size: 17px;
-  font-weight: 700;
-}
-.dj-heat-n.is-cold {
-  color: #8fd3ff;
-  font-size: 28px;
-}
-.dj-heat-read {
-  color: var(--moon);
-  font-size: 15px;
-}
-.dj-fans {
-  display: flex;
-  gap: 10px;
-  padding-left: 12px;
-  border-left: 1px solid var(--line-soft);
-}
-.dj-fan {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--moon);
-  font-size: 18px;
-  font-weight: 800;
-}
 
 /* notes over the stage */
 .dj-buffer {
@@ -989,128 +649,6 @@
 }
 .dj-stage.is-end .dj-floor {
   opacity: 0.4;
-}
-.dj-end {
-  position: absolute;
-  top: 200px;
-  left: 50%;
-  z-index: 12;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  min-width: 620px;
-  padding: 34px 50px;
-  border-radius: 32px;
-  background: rgba(10, 6, 18, 0.95);
-  box-shadow:
-    inset 0 0 0 1px var(--line-soft),
-    0 0 0 2px color-mix(in oklab, var(--gel) 40%, transparent),
-    0 30px 70px rgba(0, 0, 0, 0.6);
-  text-align: center;
-  translate: -50% 0;
-}
-.dj-end-title {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-size: 58px;
-  font-weight: 900;
-}
-.dj-end-kicker {
-  margin-top: -8px;
-  color: var(--gel);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-.dj-end-line {
-  max-width: 1100px;
-  margin: 0;
-  color: var(--moon);
-  font-size: 26px;
-  font-weight: 700;
-  text-wrap: balance;
-}
-.dj-end-note {
-  margin: 8px 0 0;
-  color: var(--haze);
-  font-size: 19px;
-  font-weight: 700;
-}
-
-/* the music reaches a new stretch of the night: its name across the floor, on the beat */
-.dj-drop {
-  position: absolute;
-  top: 236px;
-  left: 0;
-  right: 0;
-  z-index: 13;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  pointer-events: none;
-  animation: dj-drop 2.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.dj-drop-name {
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 132px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  text-shadow:
-    0 0 24px color-mix(in oklab, var(--gel) 85%, transparent),
-    0 0 80px color-mix(in oklab, var(--gel) 60%, transparent),
-    0 8px 30px rgba(0, 0, 0, 0.6);
-}
-/* 报幕 across the floor: who the song coming in is from (said too, where the screen's voice can: announce.ts) */
-.dj-drop.is-say .dj-drop-name {
-  font-size: 76px;
-  text-align: center;
-}
-.dj-drop-line {
-  color: var(--moon);
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 800;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.7);
-}
-@keyframes dj-drop {
-  0% {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-  9% {
-    opacity: 1;
-    transform: scale(1.06);
-  }
-  16% {
-    transform: scale(1);
-  }
-  78% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.02) translateY(-20px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dj-drop {
-    animation-timing-function: linear;
-  }
-  @keyframes dj-drop {
-    0%,
-    100% {
-      opacity: 0;
-    }
-    10%,
-    80% {
-      opacity: 1;
-    }
-  }
 }
 
 /* an iPhone or iPad stopped the sound (locked, a call): one tap brings it back */
@@ -1137,58 +675,9 @@
 }
 
 /* the first tap: this screen becomes the speaker */
-.dj-start {
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  display: grid;
-  place-items: center;
-  background: rgba(7, 4, 12, 0.74);
-}
-.dj-start-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  max-width: 880px;
-  padding: 50px 60px;
-  border-radius: 36px;
-  background: linear-gradient(180deg, #1a1230, #0f0a1c);
-  box-shadow:
-    inset 0 0 0 1px var(--line-soft),
-    0 0 0 2px color-mix(in oklab, var(--gel) 45%, transparent),
-    0 40px 90px rgba(0, 0, 0, 0.6);
-  text-align: center;
-}
-.dj-start-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 52px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-}
-.dj-start-text {
-  margin: 0;
-  color: var(--haze);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: var(--leading);
-}
-.dj-start-btn {
-  min-height: 96px;
-  padding: 0 52px;
-  font-size: 34px;
-}
-.dj-start-error {
-  margin: 0;
-  color: var(--gel-coral);
-  font-size: 22px;
-  font-weight: 700;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .dj-beams span,
-  .dj-title svg {
+  .dj-beams span {
     animation: none;
   }
   .dj-flash {
@@ -1407,56 +896,6 @@
     left: var(--gutter);
     animation-name: dj-danmu-still;
   }
-}
-
-/* a song file a phone sent, playing whole (PhoneSong.tsx): a card where YouTube's video sits */
-.dj-file {
-  position: absolute;
-  top: 330px;
-  left: 1120px;
-  z-index: 11;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  width: 440px;
-  padding: var(--space-4);
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
-  box-shadow:
-    var(--shadow-flat),
-    var(--shadow-float);
-}
-.dj-file-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--gel-amber);
-  font-size: var(--text-lg);
-  font-weight: 800;
-}
-.dj-file-title {
-  color: var(--color-text);
-  font-size: var(--text-2xl);
-  font-weight: 900;
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-.dj-file-artist {
-  color: var(--color-text-2);
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
-.dj-file-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--text-md);
-  font-weight: 700;
-  line-height: var(--leading);
-}
-.dj-file-note svg {
-  flex: none;
 }
 
 /* 点给谁 on the big screen (GiftCard.tsx, Dec 2): a dedicated song coming on, big over everything
@@ -1832,7 +1271,7 @@
   background: var(--color-paper);
   box-shadow: 0 24px 60px color-mix(in oklab, var(--night) 70%, transparent);
 }
-.dj-polaroid img {
+.dj-polaroid > img {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 5;
@@ -1919,169 +1358,4 @@
   .dj-photo-flash {
     display: none;
   }
-}
-
-/* 今晚回顾海报 on the big screen (Poster.tsx, Dec 2): the night as a poster when the set is over, the
-   wall's photos as polaroids dropping in one by one */
-.dj-end.dj-poster {
-  top: 80px;
-  display: grid;
-  grid-template-columns: 1fr 500px;
-  gap: 40px;
-  align-items: stretch;
-  width: 1380px;
-  min-width: 0;
-  min-height: 700px;
-  padding: 48px 56px;
-  border-radius: 40px;
-  background:
-    radial-gradient(90% 70% at 0% 0%, color-mix(in oklab, var(--gel) 26%, transparent), transparent 70%),
-    radial-gradient(70% 60% at 100% 100%, color-mix(in oklab, var(--gel) 16%, transparent), transparent 70%),
-    var(--night);
-  text-align: left;
-  animation: dj-gift-in var(--dur-emphasis) var(--ease-pop) both;
-}
-.dj-poster-side {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-width: 0;
-}
-.dj-poster-kicker {
-  color: var(--gel);
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-}
-.dj-poster-title {
-  margin: 0;
-  color: var(--moon);
-  font-family: var(--font-display);
-  font-size: 76px;
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-.dj-poster-tiles {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 16px;
-}
-.dj-poster-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 20px;
-  border-radius: 24px;
-  background: color-mix(in oklab, var(--moon) 7%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gel) 35%, transparent);
-  color: var(--haze);
-  font-size: 24px;
-  font-weight: 700;
-}
-.dj-poster-tile b {
-  color: var(--moon);
-  font-family: var(--font-display);
-  font-size: 60px;
-  font-weight: 900;
-  line-height: 1;
-}
-.dj-poster-honors {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dj-poster-honors li {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  color: var(--moon);
-  font-family: var(--font-display);
-  font-size: 38px;
-  font-weight: 900;
-}
-.dj-poster-honors em {
-  padding: 4px 16px;
-  border-radius: var(--r-pill);
-  background: var(--gel);
-  color: var(--night);
-  font-size: 24px;
-  font-style: normal;
-  font-weight: 800;
-}
-.dj-poster-honors small {
-  color: var(--haze);
-  font-size: 26px;
-  font-weight: 800;
-}
-.dj-poster .dj-end-note {
-  margin-top: auto;
-}
-.dj-poster-wall {
-  position: relative;
-  min-height: 600px;
-}
-.dj-poster-wall.is-lines {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 10px;
-}
-.dj-poster-wall .dj-polaroid {
-  position: absolute;
-  width: 250px;
-  padding: 10px 10px 12px;
-  gap: 6px;
-  animation: dj-photo-in var(--dur-emphasis) var(--ease-pop) both;
-  animation-delay: calc(var(--i) * 140ms + 300ms);
-}
-.dj-poster-wall .dj-polaroid figcaption {
-  font-size: 20px;
-}
-.dj-poster-wall .dj-polaroid:nth-child(1) {
-  top: 0;
-  left: 10px;
-  rotate: -7deg;
-}
-.dj-poster-wall .dj-polaroid:nth-child(2) {
-  top: 30px;
-  right: 0;
-  rotate: 6deg;
-}
-.dj-poster-wall .dj-polaroid:nth-child(3) {
-  top: 270px;
-  left: 0;
-  rotate: 4deg;
-}
-.dj-poster-wall .dj-polaroid:nth-child(4) {
-  top: 300px;
-  right: 10px;
-  rotate: -5deg;
-}
-.dj-poster-wall .dj-polaroid:nth-child(5) {
-  top: 160px;
-  left: 120px;
-  rotate: -2deg;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dj-end.dj-poster,
-  .dj-poster-wall .dj-polaroid {
-    animation: dj-gift-fade var(--dur-enter) linear both;
-  }
-}
-/* (the poster up: the logo and the card to scan step aside; the poster says where it's from) */
-.dj-stage:has(.dj-poster) .dj-head,
-.dj-stage:has(.dj-poster) .dj-join,
-.dj-stage:has(.dj-poster) .dj-local-btn {
-  visibility: hidden;
-}
-.dj-poster-brand {
-  color: var(--haze);
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 800;
 }

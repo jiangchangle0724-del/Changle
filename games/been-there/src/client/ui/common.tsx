@@ -1,13 +1,17 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { GROUPS, STYLES, type Shape } from "../../engine";
 import type { RoomView, TeamView } from "../../room/protocol";
 import { CHARACTERS, CharacterArt, type Mood } from "../art/characters";
 import { BASE } from "../base";
 import { world3dWanted } from "./want3d";
-import { getLang, money, other, t, type Key } from "../i18n";
+import { getLang, money, other, t, tx, type Key } from "../i18n";
 import { getState, serverNow } from "../store";
 import { shakeState, watchShake } from "../controls";
+import { useBackCloses } from "./back";
+import { useSheetDrag } from "./drag";
+import { useSide } from "./floats";
+import { CloseIcon } from "./icons";
 
 /** Whether shaking rolls the dice, kept up to date (the phone's yes can come from a tap anywhere, or later). */
 export function useShakeState() {
@@ -90,9 +94,10 @@ export function teamOf(v: RoomView, seat: number): TeamView | undefined {
   return v.teams.find((x) => x.id === id);
 }
 
+/** What a team is called: its own name; a computer's goes by its traveler's. */
 export function teamLabel(team: TeamView | undefined): string {
   if (!team) return "?";
-  if (team.bot) return t("botTeam", { style: t(`style_${team.bot}` as Key) });
+  if (team.bot) return tx(CHARACTERS[team.color % CHARACTERS.length].name);
   return team.name;
 }
 
@@ -203,9 +208,9 @@ export function Btn(props: {
  * since Safari 26.5 only a real tap does it, so this is for the player's own taps: the dice, buying,
  * dancing). Anywhere else it's an ordinary button, and the keyboard reaches it through the switch.
  */
-export function HapticBtn(props: { onClick: () => void; children: ComponentChildren; kind?: "primary" | "quiet"; wide?: boolean; disabled?: boolean }) {
+export function HapticBtn(props: { onClick: () => void; children: ComponentChildren; kind?: "primary" | "quiet"; wide?: boolean; disabled?: boolean; hero?: boolean }) {
   return (
-    <label class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
+    <label class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.hero ? " hero" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
       <input
         type="checkbox"
         class="haptic"
@@ -234,10 +239,16 @@ export function GameTitle() {
   );
 }
 
-/** A sheet rising from the bottom. `hidden` keeps it built while closed (a half-made offer survives).
- * `half`: on a phone held upright it rises only over the bottom of the screen, the board still to be seen
- * above it (Mine and the trades: a city tapped in them lights up there, ui/spot.ts). */
-export function Sheet({ title, onClose, children, hidden, half }: { title: string; onClose: () => void; children: ComponentChildren; hidden?: boolean; half?: boolean }) {
+/**
+ * A sheet, `hidden` while closed where a half-made offer is to survive it: up from the bottom over the page (`half`: over the table's lower part only, which stays in
+ * sight; `tall`: most of the way up), or, on a screen wider than tall, a half one is a drawer on the
+ * left. It goes with the finger (ui/drag.ts), and with the back button, Escape, or a tap beside it.
+ */
+export function Sheet({ title, onClose, children, hidden, half, tall }: { title: string; onClose: () => void; children: ComponentChildren; hidden?: boolean; half?: boolean; tall?: boolean }) {
+  const el = useRef<HTMLDivElement>(null);
+  const side = useSide();
+  useSheetDrag(el, onClose, !hidden && !(half && side));
+  useBackCloses(!hidden, onClose);
   useEffect(() => {
     if (hidden) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -246,11 +257,11 @@ export function Sheet({ title, onClose, children, hidden, half }: { title: strin
   }, [onClose, hidden]);
   return (
     <div class={half ? "sheet-bg half" : "sheet-bg"} hidden={hidden} onClick={onClose}>
-      <div class={half ? "sheet half" : "sheet"} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div ref={el} class={`sheet${half ? " half" : ""}${tall ? " tall" : ""}`} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{title}</h2>
           <button type="button" class="x" aria-label={t("close")} onClick={onClose}>
-            ×
+            <CloseIcon size={22} />
           </button>
         </header>
         {children}

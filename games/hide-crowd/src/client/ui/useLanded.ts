@@ -9,8 +9,8 @@ export const LANDING_MS = 1_400;
 /** after the round ends, when the camera starts down to the winner, and how long it takes */
 export const CLOSE_AFTER_MS = 1_200;
 export const CLOSE_MS = 1_100;
-/** with a winner: the slow-motion blow, the move down to them, and a moment of the confetti */
-export const LANDING_WINNER_MS = CLOSE_AFTER_MS + CLOSE_MS + 1_100;
+/** with a winner: the slow-motion blow, the move down to them, and a moment of the whole crowd dancing round them */
+export const LANDING_WINNER_MS = CLOSE_AFTER_MS + CLOSE_MS + 2_000;
 
 /** True once `over` has held for a moment (at once with reduced motion: nothing to watch then). */
 export function useLanded(over: boolean, round: number, winner = false): boolean {

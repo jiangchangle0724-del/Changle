@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { vancouverDay } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { as, offerOf, shopOnly, still } from "./help.ts";
@@ -70,17 +71,16 @@ test.describe("T50 · prices and pickup filters", () => {
         await page.goto(shop);
         const tile = page.locator(".good-cell", { hasText: name });
         await expect(tile).toBeVisible();
-        await expect(tile.locator(".hint")).toHaveText(ask);
+        await expect(page.locator(".slip-when")).toHaveText(ask);
         await expect(page.locator(".home-kinds")).toHaveCount(0);
-        await page.goto("/tuan/");
-        await page.getByRole("button", { name: zh ? "任何一天" : "Any day" }).click();
-        await page.getByRole("dialog").getByRole("button", { name: zh ? "明天" : "Tomorrow" }).click();
+        // (tomorrow, picked on home)
+        await page.evaluate((day) => localStorage.setItem("tuan.pickup", JSON.stringify({ day })), vancouverDay(Date.now() + 86_400_000));
         await page.goto(shop);
-        await expect(page.locator(".shop-part > .search + .home-kinds .tab")).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".shop-part .home-kinds .tab")).toHaveAttribute("aria-pressed", "true");
         await expect(page.locator(".shop-head .home-kinds")).toHaveCount(0);
-        await expect(tile.locator(".hint")).toHaveText(ask);
+        await expect(page.locator(".slip-when")).toHaveText(ask);
         await tile.locator("a.good").click();
-        await expect(page.locator(".detail-price + .hint")).toHaveText(ask);
+        await expect(page.locator(".slip-when")).toHaveText(ask);
         await expect(page.locator(".home-kinds")).toHaveCount(0);
       });
 
@@ -93,7 +93,7 @@ test.describe("T50 · prices and pickup filters", () => {
         await expect(page.getByRole("button", { name: zh ? "列治文" : "Richmond" })).toHaveAttribute("aria-pressed", "true");
         await expect(page.locator(".good-cell")).toHaveCount(0);
         await page.goto(good);
-        await expect(page.locator(".detail-price + .hint")).toHaveText(zh ? "没有符合条件的商品，换个条件试试。" : "No goods match. Try changing your filters.");
+        await expect(page.locator(".detail-info > .hint").first()).toHaveText(zh ? "没有符合条件的商品，换个条件试试。" : "No goods match. Try changing your filters.");
         await page.goto(shop);
         await page.getByRole("button", { name: zh ? "清除" : "Clear", exact: true }).click();
         await expect(page.locator(".good-cell", { hasText: name })).toBeVisible();

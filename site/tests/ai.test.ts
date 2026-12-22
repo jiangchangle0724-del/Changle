@@ -304,7 +304,7 @@ if (process.argv.includes("--screenshots")) {
       await sheet.getByRole("textbox").fill(zh ? "同学聚会" : "Class reunion");
       await sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" }).click();
       await expect(sheet).toBeHidden();
-      await open.click();
+      await show();
       await expect(sheet).toContainText(zh ? "今天还剩 2 次" : "2 left today");
       await page.evaluate(() => document.fonts.ready);
       const path = `test-results/ai-${lang}.png`;

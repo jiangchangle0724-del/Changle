@@ -55,6 +55,8 @@ export interface RoomState {
   v: 1;
   code: string;
   createdAt: number;
+  /** When this meal started: "start over" begins another at the same table, maybe days later. */
+  mealAt?: number;
   lastActive: number;
   hostId: string;
   center: E.Center;
@@ -268,9 +270,15 @@ export class Room {
         if (ph !== "result" && ph !== "lobby" && !this.st.error) return;
         if (!this.isHost(id)) return;
         if (E.isRange(msg.range)) this.st.range = msg.range;
+        // The search found nothing: look again right away, with round 1's picks as they are. (Until
+        // 2026-12-21 it only went back to the lobby, and everyone had to press 好了 again.)
+        if (ph === "lobby" && this.st.error && this.st.error !== "searchLimit") {
+          if ((this.st.searches ?? 0) >= MAX_SEARCHES) this.st.error = "searchLimit";
+          else this.search();
+          break;
+        }
         const won = ph === "result" && this.st.result ? this.st.places.find((p) => p.id === this.st.result!.winner) : undefined;
         if (won) this.st.last = { winner: won.id, name: won.name, raters: Object.keys(this.st.ratings) };
-        // After a search that found nothing, round 1's picks stay for the next try.
         this.toLobby({ keepMoods: ph === "lobby" });
         break;
       }
@@ -520,7 +528,13 @@ export class Room {
   private toLobby(o: { keepMoods?: boolean } = {}) {
     Object.assign(this.st, { phase: "lobby", phaseEnds: null, places: [], detailed: [], cards: [], result: null, ratings: {}, error: null, duel: null });
     for (const m of Object.values(this.st.members)) Object.assign(m, { mood: o.keepMoods ? m.mood : {}, moodDone: false, ballot: { approve: [], veto: null }, ballotDone: false });
+    if (!o.keepMoods) this.st.mealAt = this.env.now();
     this.bump();
+  }
+
+  /** Someone from the table's last meal who was gone long before this one started, and hasn't come back. */
+  private absent(m: Member): boolean {
+    return this.st.mealAt !== undefined && !m.online && (m.leftAt ?? 0) < this.st.mealAt - TIMING.lastMeal;
   }
 
   /** The list or its places changed: everyone gets the cards again. */
@@ -868,7 +882,7 @@ export class Room {
       },
       members: Object.values(st.members)
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map((m) => ({ id: m.id, name: m.name, online: this.present(m), host: m.id === st.hostId, ready: m.limits !== null, done: phaseDone(m) })),
+        .map((m) => ({ id: m.id, name: m.name, online: this.present(m), host: m.id === st.hostId, ready: m.limits !== null, done: phaseDone(m), ...(this.absent(m) ? { absent: true as const } : {}) })),
       range: st.range,
       searchesLeft: Math.max(0, MAX_SEARCHES - (st.searches ?? 0)),
       match: this.matches(),

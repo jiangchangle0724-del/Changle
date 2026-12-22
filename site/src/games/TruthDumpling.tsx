@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 
 /**
- * 骰子团子 at this table: everyone's own, in their own color, with a face that plays along (2026-12-21).
- * The same shape as the home page's (home/Mascot.tsx). Every face is drawn and the styles show one of
+ * 骰子团子 at this table: everyone's own, in the color they have all evening (lib/people.ts), with a face
+ * that plays along (2026-12-21). Every face is drawn and the styles show one of
  * them (TruthDare.css, by `data-face` on the seat round it), so the table can change a face on every
  * tick of a spin without React drawing anything again.
  *
@@ -10,10 +10,6 @@ import type { CSSProperties } from "react";
  * hit: the cork got me · picked: it's me · laugh: it's not me · away: not here
  */
 export type Face = "idle" | "near" | "phew" | "hit" | "picked" | "laugh" | "away";
-
-/** Everyone's own color, by place at the table: neighbours are never alike. */
-const COLORS = ["cyan", "amber", "pink", "mint", "periwinkle", "tangerine", "aqua", "orchid", "lemon", "blue", "coral", "lime", "violet", "jade", "rose"];
-export const seatColor = (i: number) => `var(--gel-${COLORS[((i % COLORS.length) + COLORS.length) % COLORS.length]})`;
 
 export function Dumpling({ color, face, className = "" }: { color?: string; face?: Face; className?: string }) {
   return (

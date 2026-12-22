@@ -18,10 +18,18 @@ export const saleNow = nowish;
 /** A sale on at this moment, one to come, or neither (none, or over). */
 export const saleState = (sale: Sale | null, now: number): "on" | "soon" | null => (!sale || now >= sale.until ? null : now >= sale.from ? "on" : "soon");
 
-/** On a row while it's on: "限时 · 还剩 3 小时"; `tile`: on a tile's picture. */
-export function SaleTag({ sale, now = nowish(), tile = false }: { sale: Sale | null; now?: number; tile?: boolean }) {
+/** A sale's last stretch: the time left is worth saying (T76: 「还剩 26 天」 on every picture hurried nobody). */
+const LAST_MS = 48 * 3_600_000;
+
+/** On a row while it's on: "限时 · 还剩 3 小时", further off "特价"; told the price before, what it takes off, and in its last stretch the time left; `tile`: that, on the good's picture. */
+export function SaleTag({ sale, price = 0, compareAt = null, now = nowish(), tile = false }: { sale: Sale | null; price?: number; compareAt?: number | null; now?: number; tile?: boolean }) {
   if (!sale || saleState(sale, now) !== "on") return null;
-  return <span class={tile ? "good-tag good-tag-sale" : "item-tag item-tag-sale"}>{t("saleTag", { left: leftText(sale.until - now) })}</span>;
+  const left = leftText(sale.until - now);
+  const last = sale.until - now <= LAST_MS;
+  const off = compareAt && compareAt > price ? Math.round((1 - price / compareAt) * 100) : 0;
+  if (!tile && !off) return <span class="item-tag item-tag-sale">{last ? t("saleTag", { left }) : t("whySale")}</span>;
+  const words = off ? t("dealPercent", { n: String((100 - off) / 10), p: String(off) }) : t("whySale");
+  return <span class={tile ? "good-tag good-tag-sale" : "item-tag item-tag-sale good-note"}>{last ? `${words} · ${t("saleShort", { left })}` : words}</span>;
 }
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -33,7 +41,10 @@ function clock(ms: number): string {
   return days ? t("saleClockDays", { d: days, clock: hms }) : hms;
 }
 
-/** Beside home's 限时特价: the time left of the one that ends next, ticking; `onEnd` once it's over (home takes it away, and counts the next). */
+/** The last day of a sale: its seconds count. */
+const CLOCK_MS = 24 * 3_600_000;
+
+/** Beside home's 限时特价: in the last day of the one that ends next, its time left, ticking; `onEnd` once it's over (home takes it away, and counts the next). */
 export function SaleClock({ until, onEnd }: { until: number; onEnd: () => void }) {
   const [now, setNow] = useState(nowish);
   useEffect(() => {
@@ -45,6 +56,8 @@ export function SaleClock({ until, onEnd }: { until: number; onEnd: () => void }
     }, 1000);
     return () => clearInterval(timer);
   }, [until]);
+  // (T77: ticking only in its last day; 「26 天 08:26:59」 hurried nobody)
+  if (until - now > CLOCK_MS) return null;
   return (
     <span class="sale-clock" role="timer">
       <IconClock size={14} />

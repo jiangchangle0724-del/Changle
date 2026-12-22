@@ -19,6 +19,8 @@ export const TIMING = {
    * table this long, so a round doesn't end without them while they look at a card's map.
    */
   awayGrace: 60_000,
+  /** Gone this long before "start over": they were at the table's last meal, not this one (MemberView.absent). */
+  lastMeal: 45 * 60_000,
 };
 
 /** People at one table, at most (a dinner, not a stadium; it also bounds the ratings it can give). */
@@ -47,7 +49,7 @@ export type ClientMsg =
   | { t: "ballot"; approve: string[]; veto: string | null; done: boolean; round?: number }
   /** Host: end this round now. `phase` is the round the button was on: a late or second tap is ignored. */
   | { t: "next"; phase?: Phase }
-  /** Host: back to the lobby for a new search (wider range, someone new). */
+  /** Host: back to the lobby for a new meal; after a search that found nothing, search again right away (with another range). */
   | { t: "again"; range?: RangeId }
   /**
    * Host: one step back for the whole table (Steve, 2026-11-26: the top bar's back is the step
@@ -94,7 +96,8 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: "view"; view: WireView }
   | { t: "toast"; key: string; vars?: Record<string, string | number> }
-  | { t: "pong"; now: number }
+  /** The answer to a ping: from Cloudflare itself (no time on it), or from the table for a page that words its ping otherwise. */
+  | { t: "pong"; now?: number }
   | { t: "fatal"; key: string };
 
 export interface MemberView {
@@ -106,6 +109,11 @@ export interface MemberView {
   ready: boolean;
   /** Finished the current round. */
   done: boolean;
+  /**
+   * Left over from this table's last meal: gone well before this one started, and not back. What they
+   * can't eat still counts (their phone may only be in a pocket); they just aren't drawn at the table.
+   */
+  absent?: true;
 }
 
 /** How a duel's match was decided: all the same pick, the most picks, two of you differing (whose turn it was), a tie (the better match). */

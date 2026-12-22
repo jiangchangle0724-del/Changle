@@ -13,8 +13,10 @@
  *     up to 10° of standing lean is left alone, more than that counts as 10°, flat is still flat.
  *  6. Too far: 20° past the bar is the fall line, 350 ms past it is a fall, a swing past and back
  *     isn't, the warning starts 14° past, and a bar within 20° of flat has no line.
+ *  7. The phone going onto the chest (the game counts in by itself): read, turned round, upright and
+ *     still, from whole simulated turns of a phone; and not when it's only read, shown or carried.
  */
-import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch } from "../src/party/limbo/measure";
+import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch, chestWatch, handover, heldAt } from "../src/party/limbo/measure";
 import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
 
 let failed = 0;
@@ -223,6 +225,119 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(pastAfter(300, 89, 70, 50) === 0 && pastAfter(300, 90, 88, 50) === 0, "a bar with no line: nobody is ever past it");
   ok(FALL_WARN_DEG === 14 && nearFall(34, 20) === 0 && nearFall(32, 20) === 0 && close(nearFall(37, 20), 0.5) && nearFall(40, 20) === 1 && nearFall(60, 20) === 1, `the warning: none up to ${FALL_WARN_DEG}° past the bar (a lean a little past it is fine), half way at 17°, all the way at the line`);
   ok(nearFall(89, 75) === 0, "and none at a bar with no line");
+}
+
+// 7. the phone going onto the chest: whole turns of a phone in the room, read back as the three
+// angles a browser gives (W3C: Z, then X, then Y), so near upright they jump about as they really do
+{
+  const RAD = Math.PI / 180;
+  // (the same shake every run)
+  let seed = 7;
+  const noise = (deg: number) => (((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1) * deg;
+  type M = number[][];
+  const mul = (a: M, b: M): M => a.map((r) => [0, 1, 2].map((j) => r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]));
+  /** the phone upright, its screen facing `yaw` (0 faces south, whoever stands there reads it), tipped up `tip`, and turned `roll` in its own plane */
+  const phone = (yaw: number, tip: number, roll = 0): M => {
+    const [y, t, r] = [yaw * RAD, tip * RAD, roll * RAD];
+    const stand: M = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]; // flat on a table to standing up, its screen to the south
+    const back: M = [[1, 0, 0], [0, Math.cos(-t), -Math.sin(-t)], [0, Math.sin(-t), Math.cos(-t)]];
+    const turn: M = [[Math.cos(y), -Math.sin(y), 0], [Math.sin(y), Math.cos(y), 0], [0, 0, 1]];
+    const spin: M = [[Math.cos(r), -Math.sin(r), 0], [Math.sin(r), Math.cos(r), 0], [0, 0, 1]];
+    return mul(turn, mul(back, mul(stand, spin)));
+  };
+  const angles = (m: M) => {
+    const [m12, m22, m31, m32, m33] = [m[0][1], m[1][1], m[2][0], m[2][1], m[2][2]];
+    const b = Math.asin(Math.max(-1, Math.min(1, m32)));
+    const front = m33 > 0;
+    const alpha = front ? Math.atan2(-m12, m22) : Math.atan2(m12, -m22);
+    return { alpha: ((alpha / RAD) % 360 + 360) % 360, beta: (front ? b : (b >= 0 ? Math.PI : -Math.PI) - b) / RAD, gamma: (front ? Math.atan2(-m31, m33) : Math.atan2(m31, -m33)) / RAD };
+  };
+  const held = (yaw: number, tip: number, roll = 0) => {
+    const { alpha, beta, gamma } = angles(phone(yaw, tip, roll));
+    return heldAt(alpha, beta, gamma);
+  };
+  const h = held(0, 40);
+  ok(close(h.tip, 40, 1e-6) && close(h.heading!, -90, 1e-6) && held(90, 10).heading !== null && close(held(90, 10).heading!, 0, 1e-6), "how it's held, from the three angles: tipped up 40°, its screen to the south; turned a quarter, to the east");
+  ok(held(20, 90).heading === null, "lying flat it faces nowhere along the ground");
+  let steady = 0;
+  for (let i = 0; i < 400; i++) {
+    const a = held(180 + noise(1.2), noise(1.2), noise(1.2));
+    steady = Math.max(steady, Math.abs((((a.heading! - 90) % 360) + 540) % 360 - 180));
+  }
+  ok(steady < 7, `standing dead upright and shaking a little, the heading holds (${steady.toFixed(1)}° at the most) where the angles themselves jump`);
+
+  type Step = { ms: number; yaw: [number, number]; tip: [number, number] };
+  /** goes through the steps at 60 readings a second, a hand's shake on top; when it says "on" (ms after the last step began) and whether it ever said "off" */
+  const run = (steps: Step[], shake = 1.1) => {
+    const w = chestWatch();
+    let t = 0;
+    let onAt = -1;
+    let offAt = -1;
+    const began: number[] = [];
+    for (const s of steps) {
+      began.push(t);
+      for (let ms = 0; ms < s.ms; ms += 1000 / 60) {
+        const u = ms / s.ms;
+        const r = w.add(held(s.yaw[0] + (s.yaw[1] - s.yaw[0]) * u + noise(shake), s.tip[0] + (s.tip[1] - s.tip[0]) * u + noise(shake), noise(shake)), t);
+        if (r.on >= 1 && onAt < 0) onAt = t;
+        if (r.off && offAt < 0) offAt = t;
+        t += 1000 / 60;
+      }
+    }
+    return { on: onAt < 0 ? null : onAt - began[began.length - 1], onAt, offAt, began };
+  };
+  const reading: Step = { ms: 1500, yaw: [0, 4], tip: [42, 38] };
+  const flip: Step = { ms: 550, yaw: [4, 182], tip: [38, 8] };
+  const chest: Step = { ms: 1600, yaw: [182, 184], tip: [8, 10] };
+  const plain = run([reading, flip, chest]);
+  ok(plain.on !== null && plain.on > 500 && plain.on < 1000, `read, turned round onto the chest and held there: it says so ${plain.on?.toFixed(0)} ms after it gets there`);
+  ok(run([reading, { ...flip, yaw: [4, -176] }, { ...chest, yaw: [-176, -174] }]).on !== null, "turned the other way round: the same");
+  ok(run([reading, flip, { ...chest, tip: [22, 24] }]).on !== null, "on a chest that slopes 23°: the same");
+  ok(run([{ ...reading, ms: 9000 }]).on === null, "just read, for nine seconds: nothing");
+  ok(run([{ ...reading, ms: 700 }, { ms: 500, yaw: [0, 60], tip: [40, 5] }, { ms: 2500, yaw: [60, 62], tip: [5, 5] }]).on === null, "held upright and turned only 60°: nothing");
+  ok(run([reading, { ms: 700, yaw: [0, 180], tip: [40, -40] }, { ms: 2500, yaw: [180, 180], tip: [-40, -38] }]).on === null, "turned round and carried face down at someone's side: nothing");
+  // off one chest and into the next hands: chest, taken off and read, then on the next chest
+  const off: Step = { ms: 1200, yaw: [184, 184], tip: [9, 9] };
+  const taken = run([off, { ms: 450, yaw: [184, 10], tip: [9, 44] }, { ...reading, yaw: [10, 6] }]);
+  ok(taken.on === null, "off someone's chest and read: nothing yet");
+  ok(run([off, { ms: 450, yaw: [184, 10], tip: [9, 44] }, { ...reading, yaw: [10, 60] }, { ms: 600, yaw: [60, 238], tip: [40, 10] }, { ...chest, yaw: [238, 240] }]).on !== null, "and onto the next one's, who stands another way: on");
+  // on, and then turned back to look: off
+  const back = run([reading, flip, chest, { ms: 500, yaw: [184, 4], tip: [10, 45] }, { ms: 900, yaw: [4, 4], tip: [45, 45] }]);
+  ok(back.onAt > 0 && back.offAt > back.began[3] && back.offAt < back.began[4] + 600, `turned back to look at it: off again ${(back.offAt - back.began[3]).toFixed(0)} ms after it starts to move`);
+  const sway = run([reading, flip, chest, { ms: 3000, yaw: [184, 200], tip: [10, 30] }]);
+  ok(sway.offAt < 0, "shifting about and leaning back 30° with it on: still on");
+
+  // from one player to the next: a lean, up again, and then somebody takes it off that chest
+  const pass = (steps: Step[], same = false) => {
+    const w = handover();
+    let t = 0;
+    let on = -1;
+    let began = 0;
+    const go = (s: Step, k: "add" | "none") => {
+      began = t;
+      for (let ms = 0; ms < s.ms; ms += 1000 / 60) {
+        const u = ms / s.ms;
+        const h = held(s.yaw[0] + (s.yaw[1] - s.yaw[0]) * u + noise(1.1), s.tip[0] + (s.tip[1] - s.tip[0]) * u + noise(1.1), noise(1.1));
+        if (k === "add" && w.add(h, t, same).on >= 1 && on < 0) on = t;
+        t += 1000 / 60;
+      }
+    };
+    w.played(held(184, 9));
+    go({ ms: 1800, yaw: [184, 184], tip: [9, 46] }, "none");
+    w.over();
+    for (const s of steps) go(s, "add");
+    return on < 0 ? null : on - began;
+  };
+  const upAgain: Step = { ms: 900, yaw: [184, 184], tip: [46, 9] };
+  ok(pass([upAgain, { ms: 500, yaw: [184, 184], tip: [9, 9] }, { ms: 450, yaw: [184, 2], tip: [9, 12] }, { ms: 3000, yaw: [2, 0], tip: [12, 10] }]) === null, "up from a lean, taken off and held up straight to read how it went: nothing starts");
+  ok(pass([upAgain, { ms: 4000, yaw: [184, 186], tip: [9, 9] }]) === null, "or left on the same chest: nothing");
+  const next = pass([upAgain, { ms: 450, yaw: [184, 2], tip: [9, 44] }, { ...reading, yaw: [2, 70] }, { ms: 600, yaw: [70, 250], tip: [40, 9] }, { ...chest, yaw: [250, 251] }]);
+  ok(next !== null && next > 500 && next < 1000, `taken off, handed on, read, and onto the next chest: on, ${next?.toFixed(0)} ms after it gets there`);
+  // somebody playing alone keeps it on: standing straight and still again is enough
+  const solo = pass([upAgain, { ms: 4000, yaw: [184, 186], tip: [9, 9] }], true);
+  ok(solo !== null && solo > 1200 && solo < 2200, `the same player again, standing straight with it on: ready ${solo?.toFixed(0)} ms after they're up`);
+  ok(pass([{ ms: 4000, yaw: [184, 186], tip: [46, 40] }], true) === null, "still leaning back: not yet");
+  ok(pass([upAgain, { ms: 450, yaw: [184, 2], tip: [9, 44] }, { ms: 3000, yaw: [2, 6], tip: [44, 40] }], true) === null, "or taken off to read it: not yet");
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

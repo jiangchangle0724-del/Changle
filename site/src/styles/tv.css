@@ -530,11 +530,9 @@ html.tv-mode .room-light {
   display: grid;
   place-items: center;
   flex: none;
-  width: 92px;
-  height: 92px;
-  border-radius: 26px;
-  background: var(--gel);
-  color: var(--night);
+  width: 132px;
+  height: 132px;
+  margin: -34px -6px -14px -8px;
 }
 .tv-front-text {
   display: flex;
@@ -597,13 +595,10 @@ html.tv-mode .room-light {
 .tv-now-icon {
   display: grid;
   place-items: center;
-  width: 200px;
-  height: 200px;
-  margin-bottom: 20px;
-  border-radius: 56px;
-  background: var(--gel);
-  color: var(--night);
-  box-shadow: 0 0 80px color-mix(in oklab, var(--gel) 55%, transparent);
+  width: 360px;
+  height: 360px;
+  margin: -40px 0 4px;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 45%, transparent), transparent);
 }
 .tv-now-name {
   font-family: var(--font-display);
