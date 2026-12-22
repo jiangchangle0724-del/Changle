@@ -71,7 +71,7 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
   },
   undercover: {
-    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover."),
+    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. Play with everyday words, Vancouver ones, or your own."),
   },
   straightface: {
     how: t(

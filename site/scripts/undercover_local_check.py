@@ -12,8 +12,11 @@ arrest is held, and let go half way it's nothing. The table ties: a run-off betw
 then a second tie, and nobody goes; round 2 never opens with the blank. The page is reloaded and
 the game picks up. The blank is voted out and guesses wrong; the game goes on until the undercover
 is caught. The next game the blank guesses right and wins alone: everyone else drinks. The case
-file is saved as a picture. No page scrolls sideways or logs an error. Screenshots go to
-local-shots/undercover-local/.
+file is saved as a picture. From the second game on the words to play with are on the table: a game
+with 温哥华的词, then one with somebody's own (自己出题): Kevin writes two words, judges and isn't
+dealt in; the first player sends them back for others; he stands in the photo at the end in his
+wig, and the next one round the table writes the next pair. No page scrolls sideways or logs an
+error. Screenshots go to local-shots/undercover-local/.
 """
 import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
@@ -98,11 +101,10 @@ def holder(pg):
     return until(lambda: next((n for n in NAMES if n in head(pg)), None))
 
 
-def deal_all(pg, first=False):
-    """The phone goes round: everyone holds their card. Returns who holds which word (None for the blank)."""
+def deal_all(pg, first=False, judge=None):
+    """The phone goes round: everyone (but the judge) holds their card. Returns who holds which word (None for the blank)."""
     words = {}
-    for i in range(len(NAMES)):
-        name = NAMES[i]
+    for i, name in enumerate(n for n in NAMES if n != judge):
         until(lambda: holder(pg) == name)
         pg.wait_for_timeout(250)
         if first and i == 0:
@@ -144,8 +146,10 @@ def to_vote(pg):
 def arrest(pg, name):
     on_stage(pg, name).click()
     until(lambda: name in head(pg))
+    before = pg.evaluate("() => window.__said.length")
     press(pg, ".uc-hold", 1050)
-    ok(until(lambda: T("的真实身份是", "is really") in text(pg), 3000), f"{name} is arrested, and the lamp goes out")
+    # (the dark lasts two seconds: the page itself keeps what was said, for an engine too busy to be asked in time)
+    ok(until(lambda: pg.evaluate("([n, w]) => window.__said.slice(n).some((t) => t.includes(w))", [before, T("的真实身份是", "is really")]), 6000), f"{name} is arrested, and the lamp goes out")
     until(lambda: pg.locator(".uc-stamp").count() > 0, 6000)
     pg.wait_for_timeout(800)
 
@@ -160,6 +164,14 @@ def clear_stamp(pg):
         except Exception:
             pass
         pg.wait_for_timeout(400)
+
+
+def van_words():
+    """every word of the 温哥华 bank, as its cards say them"""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "data", "undercover.ts"), encoding="utf-8").read()
+    bank = src[src.index("export const VAN_PAIRS") :]
+    bank = bank[: bank.index("\n];")]
+    return {json.loads(f'"{w}"') for w in re.findall(r'"((?:[^"\\]|\\.)*)"', bank)}
 
 
 def main():
@@ -178,10 +190,12 @@ def main():
         # every frame of the night: nothing may stick out sideways, not even for the moment a stamp lands
         # (a phone zooms the whole page out to show it)
         pg.add_init_script(
-            """window.__wide = [];
+            """window.__wide = []; window.__said = [];
             addEventListener('DOMContentLoaded', () => {
               const look = () => {
                 const e = document.documentElement;
+                const words = document.querySelector('.uc-words')?.innerText.replace(/\\s+/g, ' ') ?? '';
+                if (words !== __said.at(-1)) __said.push(words);
                 if (e.scrollWidth > e.clientWidth + 1 && __wide.length < 5) __wide.push(e.scrollWidth + ' at ' + (document.querySelector('.uc-words')?.innerText ?? '').slice(0, 40));
                 requestAnimationFrame(look);
               };
@@ -196,13 +210,13 @@ def main():
         pg.wait_for_timeout(1200)
 
         says = lambda: pg.locator(".game-setup-says").inner_text()
-        ok(says() == T("7 人，2 个卧底", "7 players, 2 undercovers"), f"it opens on the table, ready to deal ({says()})")
+        ok(says() == T("日常词 · 7 人，2 个卧底", "Everyday words · 7 players, 2 undercovers"), f"it opens on the table, ready to deal ({says()})")
         shot(pg, "00-setup")
         pg.locator(".game-setup").click()
         pg.get_by_role("button", name=re.compile("^" + T("加一个白板", "Add a blank"))).click()
         shot(pg, "00-choices")
         tap(pg, "好了", "Done")
-        ok(until(lambda: says() == T("7 人，1 个卧底 · 加一个白板", "7 players, 1 undercover · One blank")), f"a blank takes the place of one undercover ({says()})")
+        ok(until(lambda: says() == T("日常词 · 7 人，1 个卧底 · 加一个白板", "Everyday words · 7 players, 1 undercover · One blank")), f"a blank takes the place of one undercover ({says()})")
         until(lambda: not pg.locator("dialog.ui-sheet[open], .ui-sheet[open]").count())
         pg.wait_for_timeout(300)
         tap(pg, "发词", "Deal the words")
@@ -327,6 +341,84 @@ def main():
         shot(pg, "13-penalty")
         clear_stamp(pg)
         ok(until(lambda: pg.get_by_role("button", name=T("再来一局", "Play again")).count() == 1), "and the table can go again")
+
+        # from the second game on, the words to play with are on the table: 温哥华的词
+        tap(pg, "再来一局", "Play again")
+        chip = lambda z, e: pg.locator(".uc-packs .chip", has_text=T(z, e))
+        ok(until(lambda: pg.locator(".uc-packs .chip").count() == 4), "four kinds of words, a tap away")
+        chip("温哥华", "Vancouver").click()
+        ok(until(lambda: says().startswith(T("温哥华的词", "Vancouver words"))), f"the line follows ({says()})")
+        pg.wait_for_timeout(500)
+        shot(pg, "14-vancouver")
+        tap(pg, "发词", "Deal the words")
+        van = van_words()
+        words = deal_all(pg)
+        held = [w for w in words.values() if w]
+        ok(len(words) == 7 and all(w in van for w in held), f"and so do the cards ({sorted(set(held))})")
+        civ_word = max(set(held), key=held.count)
+        speaking(pg)
+        for out in [n for n, w in words.items() if w is None or w != civ_word]:
+            to_vote(pg)
+            arrest(pg, out)
+            if words[out] is None:
+                tap(pg, "猜平民的词", "Guess the word")
+                pg.wait_for_timeout(400)
+                press(pg, ".uc-card", 520)
+                tap(pg, "没猜中", "Wrong")
+            if pg.get_by_role("button", name=T("下一轮", "Next round")).count():
+                tap(pg, "下一轮", "Next round")
+                speaking(pg)
+        tap(pg, "看结案", "Close the case")
+        until(lambda: T("平民赢了", "civilians win") in head(pg))
+        pg.wait_for_timeout(900)
+        tap(pg, "再来一局", "Play again")
+
+        # 自己出题: whoever the table is turned to writes, judges, and sits it out
+        until(lambda: chip("自己出题", "Our own").count() == 1)
+        chip("自己出题", "Our own").click()
+        ok(until(lambda: "Steve" in head(pg)), f"the first at the table writes unless somebody else is tapped ({head(pg)})")
+        on_stage(pg, "Kevin").evaluate("e => e.click()")
+        ok(until(lambda: "Kevin" in head(pg)), "a tap on Kevin, and he does")
+        pg.wait_for_timeout(1200)
+        shot(pg, "15-own")
+        tap(pg, "去写词", "Write the words")
+        two = pg.locator(".uc-write textarea")
+        until(lambda: two.count() == 2)
+        deal = lambda: pg.get_by_role("button", name=T("发词", "Deal the words"))
+        civ, other, better = T("奶茶", "Bubble tea"), T("咖啡", "Coffee"), T("珍珠奶茶", "Pearl milk tea")
+        two.nth(0).fill(civ)
+        two.nth(1).fill(f"{civ} ")
+        ok(until(lambda: pg.locator(".uc-warn").count() == 1) and deal().is_disabled(), "the same word twice isn't a pair")
+        two.nth(1).fill(T("一二三四五六七八九十十一", "a very very very long word"))
+        ok(len(two.nth(1).input_value()) == T(10, 20), f"a word stops at what a card has room for ({two.nth(1).input_value()})")
+        two.nth(1).fill(other)
+        pg.wait_for_timeout(600)
+        shot(pg, "16-write")
+        two.nth(1).press("Enter")
+        until(lambda: "Steve" in head(pg))
+        pg.wait_for_timeout(250)
+        got = press(pg, ".uc-card", 520, lambda: until(lambda: word_on(pg), 2500))
+        ok(got in (civ, other), f"the first card says one of the two ({got})")
+        # they don't know it: back to Kevin, his words still there to change
+        tap(pg, "不认识这个词", "Don't know it")
+        ok(until(lambda: "Kevin" in head(pg) and two.count() == 2 and two.nth(0).input_value() == civ), "not known: the phone goes back to Kevin, with his words as they were")
+        two.nth(1).fill(better)
+        tap(pg, "发词", "Deal the words")
+        words = deal_all(pg, judge="Kevin")
+        held = list(words.values())
+        ok("Kevin" not in words and sorted((held.count(civ), held.count(better))) == [1, 5], f"six are dealt in, one of them the undercover, and Kevin isn't ({words})")
+        ok(held.count(better) == 1, "the undercover has the word he wrote for them")
+        speaking(pg)
+        ok(pg.locator(".uc-p:not([data-away])").count() == 6, "Kevin isn't at the table either")
+        to_vote(pg)
+        arrest(pg, next(n for n, w in words.items() if w == better))
+        tap(pg, "看结案", "Close the case")
+        ok(until(lambda: pg.locator(".uc-p:not([data-away])").count() == 7), "but he is in the photo at the end")
+        ok(until(lambda: T("法官", "Judge") in pg.locator(".uc-p-name", has_text="Kevin").inner_text()), "as the judge")
+        pg.wait_for_timeout(1500)
+        shot(pg, "17-own-end")
+        tap(pg, "再来一局", "Play again")
+        ok(until(lambda: "阿强" in head(pg)), f"and the next one round the table writes the next pair ({head(pg)})")
 
         wide = pg.evaluate("() => window.__wide")
         ok(not wide, f"nothing sticks out sideways, in any frame ({wide})")

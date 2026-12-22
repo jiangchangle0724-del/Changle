@@ -2,13 +2,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { pick, shuffle } from "../lib/random";
-import { ADULT_PAIRS, WORD_PAIRS, type WordPair } from "../data/undercover";
-import { defaultUc, maxSide, maxUc } from "../shared/engine/games/undercover";
+import { BANKS, isWords, type Bank, type WordPair, type Words } from "../data/undercover";
+import { defaultUc, isPair, maxSide, maxUc } from "../shared/engine/games/undercover";
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
 import { reduced } from "../lib/motion";
 import { castOf, type Member } from "../party/undercover/cast";
-import { Choices, saysOf } from "../party/undercover/Choices";
+import { Choices, saysOf, wordsFor, WordsRow } from "../party/undercover/Choices";
 import type { StageEngine, Shot } from "../party/undercover/engine";
 import type { FaceName } from "../party/undercover/Face";
 import { HoldButton } from "../party/undercover/HoldButton";
@@ -20,6 +20,7 @@ import { Stage, type Light } from "../party/undercover/Stage";
 import { Stamp } from "../party/undercover/Stamp";
 import { useTruth } from "../party/undercover/useTruth";
 import { brief, CountIn, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
+import { NO_PAIR, WriteWords, type OwnPair } from "../party/undercover/WriteWords";
 import { GameShell, usePenalty } from "./GameShell";
 import { GameToy } from "./GameToy";
 import { Resume, useKeepProgress } from "./Resume";
@@ -29,8 +30,10 @@ import { UI } from "../i18n";
 
 type Role = "civilian" | "undercover" | "blank";
 type Seat = { player: Player; role: Role; alive: boolean };
-/** talk: one after another, then all together; guess: the blank was voted out and has one try at the civilians' word */
-type Phase = "setup" | "deal" | "talk" | "vote" | "reveal" | "guess" | "end";
+/** 自己出题: whoever wrote the words judges: not in the game, and not at the table while it's on. `at`: their place there, for everyone's colours */
+type Judge = { player: Player; at: number };
+/** write: the judge is putting two words down; talk: one after another, then all together; guess: the blank was voted out and has one try at the civilians' word */
+type Phase = "setup" | "write" | "deal" | "talk" | "vote" | "reveal" | "guess" | "end";
 type Winner = "civilians" | "undercovers" | "blank";
 /** 换一组词 at most this many times a game, as online */
 const MAX_REDEALS = 3;
@@ -63,13 +66,13 @@ function keepTonight(used: string[]) {
 }
 
 /** A pair this phone hasn't dealt tonight; once every pair has been, the bank starts over. */
-function dealPair(adult: boolean): WordPair {
-  const bank = adult ? ADULT_PAIRS : WORD_PAIRS;
+function dealPair(from: Bank): WordPair {
+  const bank = BANKS[from];
   const keyOf = (p: WordPair) => `${p.a.zh}|${p.b.zh}`;
   const used = dealtTonight();
   const fresh = bank.filter((p) => !used.includes(keyOf(p)));
   const pair = pick(fresh.length ? fresh : bank);
-  // a bank dealt all the way through starts over; the other bank's memory stays
+  // a bank dealt all the way through starts over; the other banks' memory stays
   const mine = new Set(bank.map(keyOf));
   keepTonight([...(fresh.length ? used : used.filter((k) => !mine.has(k))), keyOf(pair)]);
   return pair;
@@ -80,8 +83,10 @@ type Kept = {
   /** the number of undercovers the host set by hand; null follows the table's size */
   undercovers: number | null;
   withBlank: boolean;
-  /** 成人档: the grown-ups' words (off whenever the game is opened fresh) */
-  adult: boolean;
+  /** where the words come from (everyday ones whenever the game is opened fresh); a game kept before 2026-12-22 only says whether it's 成人档 */
+  words?: Words;
+  adult?: boolean;
+  judge?: Judge | null;
   phase: Phase;
   pair: WordPair | null;
   /** which of the pair's two words the undercover holds, decided at each deal, so the word itself gives nothing away */
@@ -109,16 +114,31 @@ export function Undercover({ onBack }: { onBack: () => void }) {
   );
 }
 
+/**
+ * A link can say which words the game opens with (/g/undercover?words=van, in a post about them);
+ * never the grown-ups'. The router has tidied the address by now, and there may have been names to
+ * write first: what the page was opened with is still known to the browser.
+ */
+function linked(): Words | null {
+  try {
+    const w = new URL(performance.getEntriesByType("navigation")[0].name).searchParams.get("words");
+    return isWords(w) && w !== "adult" ? w : null;
+  } catch {
+    return null;
+  }
+}
+
 const SIDE = { civilian: "civ", undercover: "uc", blank: "blank" } as const;
 /** a face for everyone who has nothing in particular to do, the same one for the same seat and moment */
 const IDLE: FaceName[] = ["calm", "think", "calm", "sly", "calm", "worry", "calm", "happy"];
 
 function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, tr, lang } = useStore();
+  const { players, tr, lang, family } = useStore();
   const zh = lang === "zh";
   const [chosen, setChosen] = useState<number | null>(saved?.undercovers ?? null);
   const [withBlank, setWithBlank] = useState(saved?.withBlank ?? false);
-  const [adult, setAdult] = useState(saved?.adult ?? false);
+  const [picked, setPicked] = useState<Words>(() => saved?.words ?? (saved?.adult ? "adult" : (linked() ?? "daily")));
+  const [judge, setJudge] = useState<Judge | null>(saved?.judge ?? null);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "setup");
   const [pair, setPair] = useState<WordPair | null>(saved?.pair ?? null);
   const [flip, setFlip] = useState(saved?.flip ?? false);
@@ -133,7 +153,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const [guessed, setGuessed] = useState<boolean | null>(saved?.guessed ?? null);
   const [redeals, setRedeals] = useState(saved?.redeals ?? 0);
   // kept from the deal to the end (a word half-read comes back with its card face down again)
-  useKeepProgress<Kept>({ undercovers: chosen, withBlank, adult, phase, pair, flip, seats, dealIndex, round, order, turn, tied, eliminated, winner, guessed, redeals }, phase !== "setup" && phase !== "end");
+  useKeepProgress<Kept>({ undercovers: chosen, withBlank, words: picked, judge, phase, pair, flip, seats, dealIndex, round, order, turn, tied, eliminated, winner, guessed, redeals }, phase !== "setup" && phase !== "write" && phase !== "end");
 
   /* ---- what only this screen knows, and a reload may forget ---- */
   /** the word on the card has been seen; someone is looking at it now */
@@ -151,6 +171,11 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   // 忘词了: whoever forgot takes the phone, taps their own name and holds the card once more
   const [peekOpen, setPeekOpen] = useState(false);
   const [paid, setPaid] = useState(false);
+  /** 自己出题: who writes next (the first at the table until somebody else is picked), and what they've put down */
+  const [writer, setWriter] = useState<string | null>(null);
+  const [typed, setTyped] = useState<OwnPair>(NO_PAIR);
+  /** games played since this was opened: from the second on, nobody needs the rules under the heading */
+  const [games, setGames] = useState(0);
   /** the game's toy, over from the home page's table, till the office's own pictures have come */
   const [toy, setToy] = useState(!saved);
   const penalty = usePenalty();
@@ -159,18 +184,27 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const paper = useRef<HTMLCanvasElement>(null);
   const free = useFree(words);
 
+  const from = wordsFor(picked, players.length, family);
+  const writing = from === "own" ? (players.find((p) => p.id === writer) ?? players[0]) : null;
   // the same table math as online: how many undercovers a table this size takes, and how many unless set
-  // by hand. A blank sits on their side of the table, so it takes the place of one
-  const blankFits = maxSide(players.length) >= 2;
+  // by hand. A blank sits on their side of the table, so it takes the place of one; whoever writes the
+  // words isn't in the game
+  const inIt = players.length - (writing ? 1 : 0);
+  const blankFits = maxSide(inIt) >= 2;
   const blankIn = withBlank && blankFits;
-  const maxUndercovers = blankIn ? Math.min(3, maxSide(players.length) - 1) : maxUc(players.length);
-  const undercovers = Math.min(chosen ?? defaultUc(players.length), maxUndercovers);
+  const maxUndercovers = blankIn ? Math.min(3, maxSide(inIt) - 1) : maxUc(inIt);
+  const undercovers = Math.min(chosen ?? defaultUc(inIt), maxUndercovers);
   const dealt = useRef(-1);
   const moved = useRef("");
 
-  const inGame = phase !== "setup" && seats.length > 0;
-  const table = inGame ? seats.map((s) => s.player) : players;
+  const inGame = phase !== "setup" && phase !== "write" && seats.length > 0;
+  const table = inGame ? seats.map((s) => s.player) : [...players];
+  // (the judge keeps their place in the row, and so everyone keeps their colour)
+  if (inGame && judge) table.splice(judge.at, 0, judge.player);
   const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the judge has the phone, not a seat, till the photo at the end
+  const away = inGame && phase !== "end" ? judge?.player.id : undefined;
+  const onStage = useMemo(() => (away ? cast.filter((m) => m.id !== away) : cast), [cast, away]);
   const who = useCallback((id: string | undefined | null): Member | undefined => cast.find((m) => m.id === id), [cast]);
   const seatOf = (id: string | null | undefined) => seats.find((s) => s.player.id === id);
   const alive = useMemo(() => seats.filter((s) => s.alive), [seats]);
@@ -184,17 +218,22 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
 
   // 换一组词 keeps its count; a fresh game starts it again
   const start = (redeal = false) => {
+    if (writing && !isPair(typed)) return;
     setRedeals(redeal ? (r) => r + 1 : 0);
-    const p = dealPair(adult);
-    const order = shuffle(players);
+    // 自己出题: the writer said which word is whose
+    const own = writing && { a: { zh: typed.civ.trim(), en: typed.civ.trim() }, b: { zh: typed.uc.trim(), en: typed.uc.trim() } };
+    const p = own || dealPair(from === "own" ? "daily" : from);
+    const dealtIn = players.filter((pl) => pl.id !== writing?.id);
+    const order = shuffle(dealtIn);
     const roles: Role[] = [];
-    for (let i = 0; i < players.length; i++) roles.push(i < undercovers ? "undercover" : i === undercovers && blankIn ? "blank" : "civilian");
+    for (let i = 0; i < dealtIn.length; i++) roles.push(i < undercovers ? "undercover" : i === undercovers && blankIn ? "blank" : "civilian");
     const byId = new Map(order.map((pl, i) => [pl.id, roles[i]]));
     setPair(p);
+    setJudge(writing ? { player: writing, at: players.indexOf(writing) } : null);
     // heads or tails for which word is the undercover's: with it always the pair's second word, a
     // regular would know their side from the word alone
-    setFlip(Math.random() < 0.5);
-    setSeats(players.map((pl) => ({ player: pl, role: byId.get(pl.id)!, alive: true })));
+    setFlip(!own && Math.random() < 0.5);
+    setSeats(dealtIn.map((pl) => ({ player: pl, role: byId.get(pl.id)!, alive: true })));
     dealt.current = -1;
     moved.current = "";
     setDealIndex(0);
@@ -324,9 +363,20 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       winner === "civilians" ? (zh ? "卧底被揪出来了" : "The undercover got caught") : winner === "blank" ? (zh ? "白板猜中了平民的词" : "The blank guessed the civilians' word") : zh ? "卧底赢了" : "The undercover wins";
     penalty.show({ who: seats.filter(lost).map((s) => s.player.name), kind: "sip", note }, () => setPaid(true));
   };
+  // the next game: with people's own words, whoever is next round the table writes them
+  const again = () => {
+    if (judge) {
+      const at = players.findIndex((p) => p.id === judge.player.id);
+      setWriter(players[(at + 1) % players.length]?.id ?? null);
+    }
+    setTyped(NO_PAIR);
+    setJudge(null);
+    setPhase("setup");
+  };
   // case closed: paper everywhere
   useEffect(() => {
     if (phase !== "end") return;
+    setGames((n) => n + 1);
     const t = window.setTimeout(() => {
       sfx.win();
       haptic([20, 40, 60]);
@@ -400,6 +450,8 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const front = useRef<string | undefined>(undefined);
   front.current = speaker;
   const onFront = (id: string, still: boolean) => {
+    // 自己出题: whoever the table is turned to writes
+    if (phase === "setup" && writing) return void (still && setWriter(id));
     if (phase !== "talk" || !front.current || id === front.current) return;
     const at = order.indexOf(id);
     if (at >= 0) return setTurn(at);
@@ -443,6 +495,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       return;
     }
     if (choosing) return;
+    if (phase === "setup" && writing) setWriter(id);
     poke(id);
   };
 
@@ -462,7 +515,13 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   });
   const each = (f: (id: string, i: number, s: Seat) => Look) => seats.forEach((s, i) => s.alive && (looks[s.player.id] = f(s.player.id, i, s)));
   if (phase === "setup") {
-    players.forEach((p, i) => (looks[p.id] = { face: IDLE[(i * 3) % IDLE.length] === "worry" ? "calm" : IDLE[(i * 3) % IDLE.length] }));
+    if (writing) shot = { kind: "ring", front: writing.id };
+    players.forEach((p, i) => (looks[p.id] = { face: IDLE[(i * 3) % IDLE.length] === "worry" ? "calm" : IDLE[(i * 3) % IDLE.length], role: p.id === writing?.id ? "judge" : null }));
+  } else if (phase === "write" && writing) {
+    shot = { kind: "close", id: writing.id };
+    watch = writing.id;
+    // the others look away: the words are being written
+    players.forEach((p) => (looks[p.id] = p.id === writing.id ? { role: "judge", face: isPair(typed) ? "sly" : "think", nameless: true } : { face: "calm", pose: "cover", nameless: true }));
   } else if (phase === "deal" && turnSeat) {
     const id = turnSeat.player.id;
     shot = { kind: "close", id };
@@ -495,12 +554,13 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     for (const id of Object.keys(looks)) if (id !== outId) looks[id] = { ...looks[id], nameless: true };
   } else if (phase === "end") {
     // the photo for the file: everyone in a row, their side under their name
-    shot = { kind: "line", ids: seats.map((s) => s.player.id), label: 46 };
+    shot = { kind: "line", ids: cast.map((x) => x.id), label: 46 };
     light = "party";
     seats.forEach((s) => {
       const bad = lost(s);
       looks[s.player.id] = { role: SIDE[s.role], face: bad ? "cry" : s.role === "undercover" ? "sly" : "happy", pose: bad ? "slump" : "cheer", tag: s.role === "civilian" ? null : roleName(s.role), tone: SIDE[s.role] };
     });
+    if (judge) looks[judge.player.id] = { role: "judge", face: "happy", tag: zh ? "法官" : "Judge", tone: "judge" };
   }
   if (poked && looks[poked.id] && !looks[poked.id].out) looks[poked.id] = { ...looks[poked.id], face: poked.face };
 
@@ -517,14 +577,37 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     </button>
   );
   const say = (() => {
-    if (phase === "setup") return <Say k="setup" head={zh ? "你们当中，混进了卧底" : "Someone here is undercover"} sub={zh ? "大家的词都一样，只有卧底的差一点点。" : "Everyone gets the same word. The undercover's is a little off."} />;
+    if (phase === "setup") {
+      const row = games > 0 && <WordsRow now={from} people={players.length} family={family} zh={zh} onPick={setPicked} />;
+      if (writing)
+        return (
+          <Say k={`setup-own-${writing.id}`} head={zh ? <>这局 {m(writing.id)} 出题</> : <>{m(writing.id)} writes the words</>} sub={row ? (zh ? "点谁就换谁" : "Tap someone else to swap") : zh ? "写完当法官，这局不玩。点谁就换谁。" : "They judge and sit this one out. Tap someone else to swap."}>
+            {row}
+          </Say>
+        );
+      return (
+        <Say k="setup" head={zh ? "你们当中，混进了卧底" : "Someone here is undercover"} sub={row ? undefined : zh ? "大家的词都一样，只有卧底的差一点点。" : "Everyone gets the same word. The undercover's is a little off."}>
+          {row}
+        </Say>
+      );
+    }
+    if (phase === "write" && writing)
+      return (
+        <Say k="write" over={zh ? "别让人看见" : "Don't let anyone look"} head={zh ? <>{m(writing.id)}，写两个像又不一样的词</> : <>{m(writing.id)}, write two similar words</>}>
+          <WriteWords value={typed} onChange={setTyped} onDone={() => start(!!judge)} lang={lang} />
+        </Say>
+      );
     if (phase === "deal" && turnSeat) {
       const c = cardOf(turnSeat);
       const w = who(turnSeat.player.id)!;
       return (
         // a fresh pair (换一组词) is a fresh card
         <Say k={`deal-${redeals}-${dealIndex}`} over={
-            seen && turnSeat.role !== "blank" && redeals < MAX_REDEALS ? (
+            seen && turnSeat.role !== "blank" && judge ? (
+              <button type="button" className="uc-quiet" onClick={() => setPhase("write")}>
+                {zh ? <>不认识这个词？让 {brief(judge.player.name)} 换</> : <>Don't know it? Back to {brief(judge.player.name)}</>}
+              </button>
+            ) : seen && turnSeat.role !== "blank" && redeals < MAX_REDEALS ? (
               <button type="button" className="uc-quiet" onClick={() => start(true)}>
                 {zh ? "不认识这个词？换一组" : "Don't know it? New pair"}
               </button>
@@ -626,7 +709,10 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
               winner: winner === "civilians" ? "civ" : winner === "blank" ? "blank" : "uc",
               civ: civWord,
               uc: ucWord,
-              people: seats.map((s) => ({ who: who(s.player.id)!, role: SIDE[s.role], lost: lost(s) })),
+              people: cast.map((x) => {
+                const s = seatOf(x.id);
+                return s ? { who: x, role: SIDE[s.role], lost: lost(s) } : { who: x, role: "judge", lost: false };
+              }),
             })}
           />
         </Say>
@@ -638,13 +724,34 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const quiet = "btn btn-ghost btn-lg";
   // each moment's button, at the bottom by the thumb
   const actions =
-    phase === "setup" ? (
+    phase === "setup" && writing ? (
+      <button
+        type="button"
+        className={big}
+        onClick={() => {
+          setPhase("write");
+          sfx.pop();
+        }}
+      >
+        {zh ? "去写词" : "Write the words"}
+      </button>
+    ) : phase === "setup" ? (
       <button type="button" className={big} onClick={() => start()}>
         {zh ? "发词" : "Deal the words"}
       </button>
+    ) : phase === "write" ? (
+      <>
+        {/* (asked for another pair half way through the deal, there may be nothing wrong with this one) */}
+        <button type="button" className={`${quiet} uc-narrow`} onClick={() => setPhase(judge ? "deal" : "setup")}>
+          {zh ? "返回" : "Back"}
+        </button>
+        <button type="button" className={big} disabled={!isPair(typed)} onClick={() => start(!!judge)}>
+          {zh ? "发词" : "Deal the words"}
+        </button>
+      </>
     ) : phase === "deal" ? (
         <button type="button" className={big} disabled={!seen} onClick={gotIt}>
-          {!seen ? (zh ? "先按住卡片看词" : "Hold the card first") : dealIndex + 1 >= seats.length ? (zh ? "记住了，开始" : "Got it, start") : zh ? `记住了，传给 ${brief(seats[dealIndex + 1]?.player.name)}` : `Got it, pass to ${brief(seats[dealIndex + 1]?.player.name)}`}
+          {!seen ? (zh ? "先按住卡片看词" : "Hold the card first") : dealIndex + 1 >= seats.length ? (judge ? (zh ? `记住了，还给 ${brief(judge.player.name)}` : `Got it, back to ${brief(judge.player.name)}`) : zh ? "记住了，开始" : "Got it, start") : zh ? `记住了，传给 ${brief(seats[dealIndex + 1]?.player.name)}` : `Got it, pass to ${brief(seats[dealIndex + 1]?.player.name)}`}
         </button>
     ) : phase === "talk" && choosing ? (
       <button type="button" className={quiet} onClick={() => engine.current?.finish()}>
@@ -719,7 +826,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       </button>
     ) : phase === "end" ? (
       <>
-        <button type="button" className={paid ? big : quiet} onClick={() => setPhase("setup")}>
+        <button type="button" className={paid ? big : quiet} onClick={again}>
           {zh ? "再来一局" : "Play again"}
         </button>
         {!paid && (
@@ -731,12 +838,13 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     ) : undefined;
 
   // before the words are dealt: one line says how, a sheet changes it (as in every game)
-  const now = { people: players.length, uc: undercovers, blank: blankIn, adult };
-  const setup = phase === "setup" ? { says: saysOf(now, zh), children: <Choices now={now} max={maxUndercovers} blankFits={blankFits} zh={zh} onUc={setChosen} onBlank={setWithBlank} onAdult={setAdult} /> } : undefined;
+  const now = { people: players.length, uc: undercovers, blank: blankIn, words: from };
+  const setup = phase === "setup" ? { says: saysOf(now, zh), children: <Choices now={now} max={maxUndercovers} blankFits={blankFits} zh={zh} family={family} onUc={setChosen} onBlank={setWithBlank} onWords={setPicked} /> } : undefined;
 
   const lines = zh
     ? ["每人按住卡片看一个词。大多数人的词一样，卧底的差一点点。", "轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮，又平了就没人出局。", `卧底全部出局，平民赢；卧底人数追平平民，卧底赢。输的一方${custom ? "受罚" : "喝"}。`, "加了白板：白板没有词，跟卧底一伙。白板出局时能猜一次平民的词，猜中他一个人赢。"]
     : ["Everyone holds the card to see a word. Most share the same one; the undercover's is a little off.", "Take turns describing your word in one sentence. Don't say the word itself.", "Three, two, one: everyone points at a suspect. Most fingers is out. A tie means a run-off; tied again and nobody goes.", `All undercovers out: civilians win. Undercovers as many as civilians: undercovers win. The losing side ${custom ? "takes the penalty" : "drinks"}.`, "With a blank: it has no word and sides with the undercover. Voted out, it gets one guess at the civilians' word and wins alone if it's right."];
+  if (from === "own" || judge) lines.push(zh ? "自己出题：一个人写两个像又不一样的词，当法官，这局不玩。下一局轮到下一个人写。" : "Your own words: one of you writes two similar words, judges, and sits the game out. Next game, the next person writes.");
   const rules = (
     <ol className="rule-list">
       {lines.map((l, i) => (
@@ -752,7 +860,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     <GameShell title={UI.gameUndercover} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={inGame && phase !== "end" ? { kind: "round", current: round } : undefined} actions={actions} setup={setup}>
       <div className="uc-fill" style={{ "--below": `${free.bottom}px` } as CSSProperties} onClick={dark ? truth.skip : undefined}>
         <Stage
-          cast={cast}
+          cast={onStage}
           looks={looks}
           shot={shot}
           light={light}
@@ -764,7 +872,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           onOpen={() => setToy(false)}
           onWhirl={whirled}
           onTap={dark || phase === "end" ? undefined : tap}
-          tapLabel={(id) => (phase === "vote" ? (suspect === id ? (zh ? "已选" : "chosen") : zh ? "点他" : "choose") : undefined)}
+          tapLabel={(id) => (phase === "vote" ? (suspect === id ? (zh ? "已选" : "chosen") : zh ? "点他" : "choose") : phase === "setup" && writing ? (writing.id === id ? (zh ? "这局出题" : "writes this game") : zh ? "换他出题" : "let them write") : undefined)}
           bulbs={clock}
           label={zh ? "圆桌" : "The table"}
         />
