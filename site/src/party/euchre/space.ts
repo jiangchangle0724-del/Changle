@@ -78,22 +78,23 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
   if (tv) {
     const R = 326;
     const p = 176;
-    const cy = top + p * 0.86 + R * 0.77;
+    const cy = top + p * 0.84 + R * 0.77;
     const cw = R * 0.44;
     return { w, h, wide: false, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: 0, right: w, top: h - 90, h: 90 }, face: faces(R, p, false), top };
   }
   if (!how.hand) {
-    // watching on a phone: the whole table in the middle of the room
-    const R = Math.min((w - 8) / 2.43, (h - safe - top - 12) / (wide ? 2.5 : 2.62));
+    // watching on a phone: the whole table in the middle of the room, a line of words under it
+    const room = h - safe - top - (wide ? 34 : 92);
+    const R = Math.min((w - 8) / 2.43, room / (wide ? 2.5 : 2.62));
     const p = clamp(44, R * 0.56, 130);
-    const cy = top + (h - safe - top) / 2 - R * 0.12 + p * 0.3;
+    const cy = top + room / 2 - R * 0.12 + p * 0.3;
     const cw = R * 0.44;
     return { w, h, wide, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: 16, right: w - 16, top: h - safe - 72, h: 56 }, face: faces(R, p, false), top };
   }
   const cw = wide ? clamp(64, h * 0.25, 112) : clamp(62, Math.min(w * 0.245, h * 0.15), 132);
   const ch = cw * 1.4;
   // the hand sits a little under the screen's edge; held sideways, about a third of it does
-  const crop = wide ? 0.34 : 0.05;
+  const crop = wide ? 0.4 : 0.05;
   const mid = h - safe * 0.6 - ch * (1 - crop) + ch / 2;
   const handTop = mid - ch / 2;
   const lift = wide ? 10 : 12;
@@ -101,8 +102,8 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
   if (wide) {
     // the near rail goes behind the hand; the trick and the five places for it stay clear
     const p = clamp(48, h * 0.16, 84);
-    const R = Math.min(w * 0.25, (handTop - lift - 14 - top + 8 - p * 0.62) / 1.42);
-    const cy = handTop - lift - 14 - R * 0.62;
+    const R = Math.min(w * 0.25, (handTop - lift - 6 - top + 8 - p * 0.62) / 1.48);
+    const cy = handTop - lift - 6 - R * 0.72;
     const reach = cw * (0.76 * 4 + 1) * 0.5 + 18;
     return {
       w, h, wide, tv, R, cx: w / 2, cy, cw, ch,

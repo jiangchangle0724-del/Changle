@@ -1,10 +1,12 @@
 import { RotateCcw, Share2 } from "lucide-react";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { clearConfetti, confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
+import { track } from "../../lib/track";
 import { team } from "../../shared/euchre";
 import type { EuchreView } from "../../shared/protocol";
 import { botPic } from "./art";
+import type { Player } from "./report";
 import type { Who } from "./Seat";
 import type { Layout } from "./space";
 import type { Lang } from "./words";
@@ -21,12 +23,47 @@ export function SeatPic({ who, seat, size, mood }: { who: Who; seat: number; siz
   return who.bot ? <img src={botPic(who.bot, "front", mood)} width={size} height={size} alt="" draggable={false} data-seat={seat} /> : <span className="eu-seatpic">{who.face?.(Math.round(size * 0.74))}</span>;
 }
 
+/** The picture to send round (report.ts), drawn while the confetti falls: a phone's share sheet opens only straight from the tap. */
+function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mode: "one" | "net") {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const made = useRef<Promise<Blob> | null>(null);
+  const draw = () => {
+    if (!players) return Promise.reject(new Error("nobody"));
+    return (made.current ??= import("./report").then((r) => r.renderReport({ lang, v, players })));
+  };
+  useEffect(() => {
+    made.current = null;
+    if (!players) return;
+    const id = window.setTimeout(() => void draw().catch(() => (made.current = null)), 1500);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, !!players]);
+  const share = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const blob = await draw();
+      const { sharePicture } = await import("./report");
+      if (await sharePicture(blob)) track("share", "euchre", mode);
+    } catch {
+      made.current = null;
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { share, busy, failed };
+}
+
 /**
  * The game is over: who won in big words over the table, what each of the four did under it, and the two
  * things to do next where the hand was.
  */
-export function Finale({ v, who, L, lang, sides, onAgain, onShare, sharing, note, tv = false }: { v: EuchreView; who: (seat: number) => Who; L: Layout; lang: Lang; sides: [string, string]; onAgain?: () => void; onShare?: () => void; sharing?: boolean; note?: ReactNode; tv?: boolean }) {
+export function Finale({ v, who, L, lang, sides, players, mode = "one", onAgain, note, tv = false }: { v: EuchreView; who: (seat: number) => Who; L: Layout; lang: Lang; sides: [string, string]; /** the four as the picture to share names them; without them there is no picture (the big screen) */ players?: Player[]; mode?: "one" | "net"; onAgain?: () => void; note?: ReactNode; tv?: boolean }) {
   const zh = lang === "zh";
+  const report = useReport(v, lang, players, mode);
   const base = v.mySeat ?? 0;
   const us = team(base);
   const won = v.winner === us;
@@ -48,7 +85,7 @@ export function Finale({ v, who, L, lang, sides, onAgain, onShare, sharing, note
   return (
     <>
       <canvas className="eu-confetti" ref={canvas} aria-hidden="true" />
-      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"}`} style={{ left: L.cx, top: L.wide ? L.top + (L.h - L.top) * 0.2 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
+      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"}`} style={{ left: L.cx, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
         <strong>{title}</strong>
         <span className="tabular">
           {v.score[us]} : {v.score[1 - us]}
@@ -64,18 +101,18 @@ export function Finale({ v, who, L, lang, sides, onAgain, onShare, sharing, note
               {t && (
                 <span>
                   {zh ? `${t.taken[seat]} 墩` : `${t.taken[seat]} tricks`}
-                  <small>{t.named[seat] ? (zh ? `叫主 ${t.named[seat]} 次成 ${t.made[seat]}` : `made ${t.made[seat]} of ${t.named[seat]}`) : zh ? "没叫过主" : "never named"}</small>
+                  <small>{t.named[seat] ? (zh ? `叫成 ${t.made[seat]}/${t.named[seat]}` : `made ${t.made[seat]}/${t.named[seat]}`) : zh ? "没叫过主" : "no calls"}</small>
                 </span>
               )}
             </li>
           ))}
         </ul>
-        {(onShare || onAgain) && (
+        {(players || onAgain) && (
           <div className="eu-finale-do">
-            {onShare && (
-              <button type="button" className="eu-btn" onClick={onShare} disabled={sharing} aria-busy={sharing}>
+            {players && (
+              <button type="button" className="eu-btn" onClick={() => void report.share()} aria-busy={report.busy}>
                 <Share2 size={20} aria-hidden="true" />
-                {zh ? "分享" : "Share"}
+                {report.failed ? (zh ? "再试一次" : "Try again") : zh ? "发战报" : "Share"}
               </button>
             )}
             {onAgain && (

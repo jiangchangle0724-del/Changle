@@ -54,12 +54,6 @@
   gap: 6px;
   width: 330px;
 }
-.is-tv .eu-score.is-us {
-  left: 48px;
-}
-.is-tv .eu-score.is-them {
-  right: 48px;
-}
 .is-tv .eu-score-name {
   max-width: 100%;
   overflow: hidden;
@@ -78,6 +72,9 @@
 .is-tv .eu-score-lamps i {
   width: 26px;
   height: 26px;
+}
+.is-tv .eu-end p {
+  max-width: none;
 }
 .is-tv .eu-named > span {
   font-size: 30px;
@@ -145,12 +142,12 @@
 .tveu-note {
   position: absolute;
   z-index: 2;
-  left: 0;
-  right: 0;
-  bottom: 34px;
+  left: 52px;
+  top: 392px;
+  width: 300px;
   margin: 0;
   color: var(--color-text);
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 700;
-  text-align: center;
+  line-height: 1.45;
 }

@@ -48,6 +48,7 @@ export function Hand({
   zh,
   onPlay,
   onNo,
+  onCarry,
 }: {
   L: Layout;
   cards: ECard[];
@@ -62,6 +63,8 @@ export function Hand({
   zh: boolean;
   onPlay: (c: ECard, t: Thrown | null) => void;
   onNo: (c: ECard) => void;
+  /** a card is being carried about (or has just been let go) */
+  onCarry: (on: boolean) => void;
 }) {
   const grab = useRef<Grab | null>(null);
   const done = useRef(0);
@@ -129,6 +132,7 @@ export function Hand({
   };
 
   const carry = (g: Grab) => {
+    onCarry(true);
     // a card that may not be played only gives a little, like something on elastic
     const give = g.free ? 1 : 0.24;
     const r = rest(g.card);
@@ -178,6 +182,7 @@ export function Hand({
     if (!g || g.id !== e.pointerId) return;
     grab.current = null;
     done.current = performance.now();
+    onCarry(false);
     if (g.mode === "press") return play(g.card, null);
     if (g.mode === "browse") return settle(g.card);
     // (a finger that stopped before letting go isn't throwing)
@@ -195,6 +200,7 @@ export function Hand({
     const g = grab.current;
     if (!g || g.id !== e.pointerId) return;
     grab.current = null;
+    onCarry(false);
     settle(g.card);
   };
 

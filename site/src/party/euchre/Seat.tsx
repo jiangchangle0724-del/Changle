@@ -46,7 +46,7 @@ export type Bubble = { id: string; text: string; suit?: ESuit; tone: "pass" | "c
 /** The name on the rail in front of them, and what they are saying. */
 export function Tag({ rel, who, L, side, turn, note, bubble }: { rel: Rel; who: Who; L: Layout; side: "us" | "them"; turn: boolean; note?: string; bubble: Bubble | null }) {
   const p = L.face[rel];
-  const y = rel === 2 ? L.cy - 0.735 * L.R : rel === 0 ? L.cy + p.y : L.cy + p.y + p.size * 0.44;
+  const y = rel === 2 ? L.cy - 0.735 * L.R : rel === 0 ? L.cy + p.y + p.size * 0.62 : L.cy + p.y + p.size * 0.44;
   const x = L.cx + (rel === 1 ? Math.max(p.x + p.size * 0.06, 8 - L.cx + 34) : rel === 3 ? Math.min(p.x - p.size * 0.06, L.w - 8 - L.cx - 34) : 0);
   return (
     <>

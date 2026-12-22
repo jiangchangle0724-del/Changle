@@ -10,6 +10,7 @@ import { Engine, type How, type Pose } from "./engine";
 import { Hand, type Thrown } from "./Hand";
 import { Markers, Score, Sockets, TablePic } from "./Hud";
 import { flyPoints, HandEnd, Named, slam } from "./Moments";
+import { Ranks } from "./Ranks";
 import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf, sceneOf, seatOf, socketOf, TURN_AT, wonPose, type Sprite } from "./scene";
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
@@ -174,7 +175,7 @@ export function Table({
   const raise = (c: ECard) => (sitting ? 0.3 : act === "play" ? (c === tip ? -0.15 : v.legal.includes(c) ? -0.085 : 0.03) : act === "discard" && c === tip ? -0.12 : 0);
   const handPose = (s: Sprite, l: Layout): Pose => {
     const p = poseOf(s.place, l, tv);
-    return s.place.at === "hand" ? { ...p, y: p.y + raise(s.card!) * l.ch } : p;
+    return s.place.at === "hand" ? { ...p, y: p.y + raise(s.card!) * l.ch * (l.wide ? 0.6 : 1) } : p;
   };
 
   useLayoutEffect(() => {
@@ -438,6 +439,13 @@ export function Table({
     setSent({ card, hand: v.handNo });
     onMove?.(t && t.hit > 0.05 ? { t: "play", card, hit: t.hit } : { t: "play", card });
   };
+  // (it stays on top till it has come down)
+  const carried = useRef(0);
+  const carry = (on: boolean) => {
+    window.clearTimeout(carried.current);
+    if (on) front.current?.classList.add("is-carrying");
+    else carried.current = window.setTimeout(() => front.current?.classList.remove("is-carrying"), 240);
+  };
   const refuse = (card: ECard) => {
     const led = ledSuit(v);
     const el = els.current.get(keyOf(card))?.[0]?.firstElementChild;
@@ -464,16 +472,18 @@ export function Table({
   // while hearts are only on offer, the hand shows what they'd be worth
   const wouldBe = v.trump ?? (v.phase === "bid1" && v.upcard && up ? (v.upcard.slice(-1) as ESuit) : v.phase === "setup" ? "H" : null);
   const ask = myTurn ? askOf(v, lang, who(v.dealer).name) : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
-  const lastAsk = useRef("");
-  if (ask) lastAsk.current = ask;
+  // (what it said stays on it while it fades)
+  const asked = useRef<Omit<Parameters<typeof Ask>[0], "L" | "lang" | "no" | "coach"> | null>(null);
+  if (ask) asked.current = { ask, advice: myTurn && advice ? whisper(advice, lang) : null, go: advice?.move.t !== "pass", onCoach: myTurn ? onCoach : undefined, up: bidding };
   const news = useNews(v, who, lang, up);
   const end = ended && v.result ? { ...handEnd(v.result, us, (t) => sides[t === us ? 0 : 1], me === null, lang), points: `${sides[v.result.team === us ? 0 : 1]} +${v.result.points}`, tone: (me === null ? "plain" : v.result.team === us ? "good" : "bad") as "good" | "bad" | "plain", big: v.result.points > 1 } : null;
   const cls = `${tv ? "is-tv" : ""} ${L?.wide ? "is-wide" : ""}`;
 
   return (
     <div className={`eu ${cls}`} ref={anchor} data-phase={v.phase}>
-      <div className={`eu-back ${cls} ${named?.alone || (v.alone && !over && live) ? "is-alone" : ""} ${ended && v.phase === "end" ? "is-over" : ""}`} ref={back}>
+      <div className={`eu-back ${cls} ${named?.alone || (v.alone && !over && live) ? "is-alone" : ""} ${ended && v.phase === "end" ? "is-over" : ""}`}>
         <i className="eu-room" />
+        <div className="eu-scene" ref={back}>
         {L && (
           <>
             {RELS.filter((r) => r !== 0).map((rel) => {
@@ -485,8 +495,9 @@ export function Table({
             <Markers L={L} maker={v.maker === null ? null : relOf(v.maker, base)} trump={v.trump} dealer={live ? relOf(v.dealer, base) : null} zh={zh} show={!named} />
           </>
         )}
+        </div>
       </div>
-      <div className={`eu-front ${cls}`} ref={front} style={{ ["--eu-top" as string]: `${L?.top ?? 0}px` } as CSSProperties}>
+      <div className={`eu-front ${cls}`} ref={front} onScroll={(e) => (e.currentTarget.scrollTop = 0)} style={{ ["--eu-top" as string]: `${L?.top ?? 0}px`, ["--eu-edge" as string]: `${L ? (tv ? 48 : Math.max(16, L.cx - Math.max(L.R * 1.7, 272))) : 16}px` } as CSSProperties}>
         {onHurry && <button type="button" className="eu-hurry" tabIndex={-1} aria-label={zh ? "快一点" : "Hurry up"} onClick={() => (over ? ended : up && !named) && onHurry()} />}
         {L && (
           <>
@@ -529,9 +540,9 @@ export function Table({
             {named && <Named key={named.id} L={L} suit={named.suit} title={namedTitle(named.suit, lang)} who={named.seat === me ? (zh ? "你叫的，要拿 3 墩" : "You called it: take 3 tricks") : zh ? `${who(named.seat).name}叫的，要拿 3 墩` : `${who(named.seat).name} needs 3 tricks`} alone={named.alone ? (zh ? "单干！" : "Alone!") : null} />}
             {end && !children && <HandEnd L={L} end={end} />}
             {me !== null && live && cards.length > 0 && (
-              <Hand L={L} cards={cards} keyOf={keyOf} engine={engine} rest={(c) => handPose({ key: keyOf(c), card: c, place: { at: "hand", i: cards.indexOf(c), n: cards.length } }, L)} legal={v.legal} act={act} trump={wouldBe} zh={zh} onPlay={playCard} onNo={refuse} />
+              <Hand L={L} cards={cards} keyOf={keyOf} engine={engine} rest={(c) => handPose({ key: keyOf(c), card: c, place: { at: "hand", i: cards.indexOf(c), n: cards.length } }, L)} legal={v.legal} act={act} trump={wouldBe} zh={zh} onPlay={playCard} onNo={refuse} onCarry={carry} />
             )}
-            {me !== null && <div className={`eu-asks ${ask && !named ? "is-on" : ""}`}>{lastAsk.current && <Ask L={L} ask={ask || lastAsk.current} advice={myTurn && advice ? whisper(advice, lang) : null} go={advice?.move.t !== "pass"} coach={coach} onCoach={myTurn ? onCoach : undefined} up={bidding} no={no?.text ?? null} lang={lang} />}</div>}
+            {me !== null && <div className={`eu-asks ${ask && !named ? "is-on" : ""}`}>{asked.current && <Ask L={L} {...asked.current} coach={coach} no={no?.text ?? null} lang={lang} />}</div>}
             {myTurn && bidding && <Bids v={v} lang={lang} alone={alone} setAlone={setAlone} onMove={send} advice={advice} L={L} />}
             {ended && next && !children && (
               <Row L={L} className="is-next">
@@ -540,6 +551,7 @@ export function Table({
                 </button>
               </Row>
             )}
+            {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} />}
             {corner && (
               <div className="eu-corner" style={L.wide ? { right: 16, bottom: L.h - L.dock.top + 10 } : { right: 12, bottom: L.h - L.dock.top + 8 }}>
                 {corner}

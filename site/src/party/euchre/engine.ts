@@ -218,8 +218,11 @@ export class Engine {
       const v0 = still();
       const T = how.ms / 1000;
       if (how.v) {
-        v0.x = how.v.x;
-        v0.y = how.v.y;
+        // as fast as it was thrown, but never so fast that it would fly past and have to come back
+        const keep = (v: number, d: number) => (v * d > 0 ? Math.sign(d) * Math.min(Math.abs(v), (2.7 * Math.abs(d)) / T) : Math.sign(v) * Math.min(Math.abs(v), (0.5 * Math.abs(d) + 12) / T));
+        v0.x = keep(how.v.x, to.x - b.now.x);
+        v0.y = keep(how.v.y, to.y - b.now.y);
+        v0.z = (to.z - b.now.z) * (1.5 / T);
       } else {
         // off quickly, in gently
         v0.x = (to.x - b.now.x) * (1.7 / T);
@@ -267,8 +270,8 @@ export class Engine {
   }
 
   private frame = (t: number) => {
-    // (a page that was away comes back where it was, not a minute later in one step)
-    const dt = Math.max(0.001, Math.min(0.034, (t - this.last) / 1000));
+    // real time, so a slow phone drops frames and not behind (but a page that was away picks up where it was)
+    const dt = Math.max(0.001, Math.min(0.25, (t - this.last) / 1000));
     this.last = t;
     let busy = false;
     for (const b of [...this.bodies.values()]) {

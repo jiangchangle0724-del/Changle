@@ -10,7 +10,7 @@ import { courtPic, suitPic } from "./art";
  * width (--cw), so one drawing does for the hand, the table and the TV.
  */
 
-const PATH: Record<ESuit, string> = {
+export const SUIT_PATH: Record<ESuit, string> = {
   S: "M12 1.5C16.8 7.3 22 9.9 22 14.6a4.7 4.7 0 0 1-8.6 2.6c.3 2.6 1.2 4.4 2.6 5.3H8c1.4-.9 2.3-2.7 2.6-5.3A4.7 4.7 0 0 1 2 14.6C2 9.9 7.2 7.3 12 1.5z",
   H: "M12 21.8C5.2 16.2 1.8 12.5 1.8 8.2A5.5 5.5 0 0 1 12 5.2a5.5 5.5 0 0 1 10.2 3C22.2 12.5 18.8 16.2 12 21.8z",
   D: "M12 1.3Q16 7 20.8 12 16 17 12 22.7 8 17 3.2 12 8 7 12 1.3z",
@@ -28,7 +28,7 @@ export const SUIT_NAME: Record<ESuit, T> = {
 export function Suit({ suit, plain = false, className = "" }: { suit: ESuit; plain?: boolean; className?: string }) {
   return (
     <svg className={`eu-suit ${plain ? "" : isRed(suit) ? "is-red" : "is-ink"} ${className}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d={PATH[suit]} />
+      <path d={SUIT_PATH[suit]} />
     </svg>
   );
 }

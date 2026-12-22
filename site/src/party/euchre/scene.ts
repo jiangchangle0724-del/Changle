@@ -79,7 +79,7 @@ export const handX = (L: Layout, i: number, n: number) => L.hand.x + (i - (n - 1
 
 /** Where each seat's fan of backs is, and which way it leans. */
 const FAN: Record<Rel, { u: number; v: number; h: number; lean: number }> = {
-  0: { u: 0, v: 0.86, h: 0.12, lean: 0 },
+  0: { u: 0, v: 1.04, h: 0.16, lean: 0 },
   1: { u: -0.68, v: -0.31, h: 0.06, lean: -18 },
   2: { u: 0, v: -0.725, h: 0.06, lean: 0 },
   3: { u: 0.68, v: -0.31, h: 0.06, lean: 18 },

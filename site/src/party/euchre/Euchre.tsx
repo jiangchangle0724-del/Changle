@@ -133,6 +133,8 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       ? { name: myName, mine: true, face: (size) => (account ? <Avatar uid={account.id} name={account.name} av={account.av} ac={account.ac} size={size} /> : <Avatar name={myName} size={size} />) }
       : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
 
+  // (on the picture to send round, "you" would be whoever is reading it)
+  const players = [{ name: account?.name || (zh ? "我" : "Me"), color: account ? (account.ac ?? 0) : 0 }, ...BOTS.slice(1).map((b) => ({ name: b.name[lang], bot: b.id, color: 0 }))];
   const v = viewOf(st.current, 0, SEATS, target);
   const sides: [string, string] = zh ? ["我们", "对方"] : ["Us", "Them"];
   const setup =
@@ -176,7 +178,7 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         onHurry={v.phase === "hand" ? nextUp : v.phase === "setup" || v.phase === "end" ? undefined : hurry}
         next={v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: nextUp } : null}
       >
-        {ended ? (L) => <Finale v={v} who={who} L={L} lang={lang} sides={sides} onAgain={again} /> : undefined}
+        {ended ? (L) => <Finale v={v} who={who} L={L} lang={lang} sides={sides} players={players} onAgain={again} /> : undefined}
       </Table>
     </GameShell>
   );

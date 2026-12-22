@@ -103,6 +103,6 @@ export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (
     case "march":
       return { title: zh ? "五墩全拿！" : "All five!", why: zh ? `${who}叫了主，5 墩都是${watching ? "他们" : mine ? "我们" : "对方"}的` : `${who} named trump and took every trick` };
     default:
-      return { title: mine ? (zh ? "成了！" : "Made it!") : watching ? (zh ? `${who}成了` : `${who} made it`) : zh ? "对方成了" : "They made it", why: zh ? `${who}叫了主，拿够了 3 墩` : `${who} named trump and took at least 3` };
+      return { title: watching || mine ? (zh ? "成了！" : "Made it!") : zh ? "对方成了" : "They made it", why: zh ? `${who}叫了主，拿够了 3 墩` : `${who} named trump and took at least 3` };
   }
 }

@@ -1,5 +1,6 @@
 import { Shuffle, SlidersHorizontal, SmilePlus } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { seatColor } from "../../account/Avatar";
 import { Choice } from "../../games/Setup";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
@@ -68,6 +69,10 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
 
+  const players = [0, 1, 2, 3].map((seat) => {
+    const s = room?.seats.find((x) => x.id === v.seats[seat]?.pid);
+    return s ? { name: s.name, color: seatColor(s) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id, color: 0 };
+  });
   const sides: [string, string] = v.mySeat === null ? (zh ? ["A 队", "B 队"] : ["Team A", "Team B"]) : zh ? ["我们", "对方"] : ["Us", "Them"];
   const wait = v.mySeat === null && !watching ? (zh ? "座位满了，你这局在旁边看" : "The seats are full. You're watching this one.") : "";
 
@@ -95,6 +100,8 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
                   L={L}
                   lang={lang}
                   sides={sides}
+                  players={players}
+                  mode="net"
                   onAgain={isHost ? () => g("again") : undefined}
                   note={isHost ? undefined : <Waiting>{zh ? "等主人再开一局" : "Waiting for the host to start another"}</Waiting>}
                 />
@@ -163,7 +170,7 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
   const two = taken.length === 2;
   const together = two && taken[0] % 2 === taken[1] % 2;
   const free = taken.length < 4;
-  const says = [two ? (together ? (zh ? "你们俩一队" : "You two are partners") : zh ? "你们俩对打" : "You two are rivals") : zh ? "空位电脑补" : "Computers fill in", zh ? `先到 ${v.target} 分` : `First to ${v.target}`];
+  const says = [two ? (together ? (zh ? "你们俩一队" : "You two are partners") : zh ? "你们俩对打" : "You two are rivals") : free ? (zh ? "空位电脑补" : "Computers fill in") : zh ? "四个人都坐好了" : "All four seats taken", zh ? `先到 ${v.target} 分` : `First to ${v.target}`];
   const chairs = ([1, 2, 3, 0] as Rel[]).filter((r) => (r !== 0 || v.mySeat === null) && !v.seats[seatOf(r, base)].pid);
   const at: Record<Rel, [number, number]> = { 0: [0, 0.5], 1: [-0.6, -0.42], 2: [0, -0.62], 3: [0.6, -0.42] };
   return (

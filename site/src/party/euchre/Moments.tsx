@@ -83,14 +83,15 @@ export function slam(layer: HTMLElement, shaken: (HTMLElement | null)[], L: Layo
   ring.style.left = `${x}px`;
   ring.style.top = `${y}px`;
   layer.appendChild(ring);
-  const size = L.R * (0.7 + hit * 0.9);
+  const size = L.R * (0.9 + hit * 1.1);
   ring.style.width = ring.style.height = `${size}px`;
   ring.animate(
     [
-      { transform: "translate(-50%, -50%) scale(0.25, 0.19)", opacity: 0.9 },
+      { transform: "translate(-50%, -50%) scale(0.3, 0.23)", opacity: 1 },
+      { transform: "translate(-50%, -50%) scale(0.8, 0.613)", opacity: 0.6, offset: 0.4 },
       { transform: "translate(-50%, -50%) scale(1, 0.766)", opacity: 0 },
     ],
-    { duration: 420, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "both" },
+    { duration: 520, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "both" },
   ).onfinish = () => ring.remove();
   const bits = Math.round(5 + hit * 9);
   for (let i = 0; i < bits; i++) {
