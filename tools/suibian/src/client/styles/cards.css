@@ -79,6 +79,7 @@
 .stars small { color: var(--color-text-2); font-size: var(--text-xs); }
 .intro { color: var(--color-text-2); font-size: var(--text-sm); text-wrap: pretty; }
 /* One line until the card is opened: on an iPhone the first card's two answers have to be on the screen. */
+.place.opened .intro span { display: inline-block; max-width: 100%; }
 .place:not(.opened):not(.compact) .intro { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; white-space: nowrap; }
 .facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); font-weight: 600; line-height: var(--leading); }
 .facts li { display: inline-flex; align-items: center; gap: var(--space-1); }
@@ -234,10 +235,12 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .deck-card .place { height: 100%; }
 .deck-card .cover { flex: 1 1 calc(var(--tap) * 3); height: auto; min-height: calc(var(--tap) * 1.75); }
 .deck-card .cover .dish { height: min(82%, calc(var(--tap) * 5)); }
-.deck-card .body { padding-bottom: var(--space-4); }
+.deck-card .body { padding-bottom: var(--space-8); }
 /* its foot is always blank: that strip is what shows of the cards behind the top one */
 .deck-card .place::after { content: ""; position: absolute; inset: auto 0 0; height: var(--space-8); background: linear-gradient(transparent, var(--color-surface) 40%); }
 .deck-card .foot { display: none; }
+/* On a short screen the wait and the minutes matter more than the lists it's on (a tap on 列表 has them). */
+@media (max-height: 600px) { .deck-card .badges { display: none; } }
 .deck-stamp {
   position: absolute;
   z-index: 1;

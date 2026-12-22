@@ -108,6 +108,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 随便: a second meal at the same table draws only who's at it; the deck's last line clear of its edge (#PRNUM)
 - 2026-12-21 随便: a long menu isn't a cuisine; the first card fits with real places' words (#1834)
 - 2026-12-21 随便: one turning table from start to finish; a few tables a day without signing in (#1829)
 - 2026-12-12 随便: the table's four steps at the top of every screen; a screen's one main button stands 56px tall
@@ -198,3 +199,4 @@
 - 2026-12-12 晚上：一句话开桌合并上线（#1425，没钥匙不显示）。Codex 的一张一张刷（#1428）检查时发现它把四个文件整个改成了 CRLF，换回 LF、按钮挪到卡片上面、加了拖动时的章，作为 #1436 合并上线。DeepSeek 写的 40 条测试句子拿回来了，改了三处约定（附近、早茶时间、天气那句只给 Claude），交给 Codex 做本地读法。豆包写的 4 篇小红书笔记核对过，放在 Claude 项目文档 `claude/xiaohongshu-drafts-2026-12.md`，封面图在豆包电脑版那个对话里。
 - 2026-12-12 深夜（预约的回头检查）：docs PR #1442 合并。Codex 的本地读法 #1444 换行是 LF，只改了卡上的文件；手试发现「近一点」被读成一点钟、「city centre」被读成高贵林、「预算不限」被读成距离不限等，改好加了测试，作为 #1455 合并。没钥匙首页也会出现一句话开桌。
 - 2026-12-21 Steve 要完整扫描加大升级，不用管 token。扫描和重做都在这个对话里做完（见「定过的事」）：单元测试 240 个、浏览器测试 27 个、axe 全部通过，中英文 5 种屏幕的截图都看过，慢手机上首页 2 秒能用（以前首屏会跳 0.47，现在 0.04）。#1829。
+- 2026-12-21 晚上在线上用真的 Google 数据走了两遍（Metrotown，两台没登录的手机，桌号 3138）：第一遍查出 Earls 排第一、按钮被挤下去，#1834 修好；第二遍第一名是 The Meat Up BBQ，前八家全是火锅和寿司，两个按钮都在第一屏。顺手查出同一桌第二顿时，上一顿来过、这顿没来的人还画在桌上和海报上，#PRNUM 修好（45 分钟前就离开、没再打开的不画；他们的忌口照样算，免得漏掉过敏）。
