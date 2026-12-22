@@ -45,7 +45,7 @@
 {"text":"北温的意大利菜","intent":{"hood":"North Vancouver","likes":["italian"],"words":"意大利菜"}}
 {"text":"Steveston 海鲜","intent":{"hood":"Steveston","likes":["seafood"],"words":"海鲜"}}
 {"text":"白石镇吃fish and chips","intent":{"hood":"White Rock","likes":["seafood"],"words":"fish and chips"}}
-{"text":"半夜还开着的","intent":{"occasion":"latenight","open":true}}
+{"text":"半夜还开着的","intent":{"occasion":"latenight","day":1,"minutes":0,"open":true}}
 {"text":"现在还开门的茶餐厅","intent":{"likes":["hk_cafe"],"words":"茶餐厅","open":true}}
 {"text":"后天晚上六点半 列治文 酸菜鱼","intent":{"day":2,"minutes":1110,"hood":"Richmond","likes":["sichuan"],"words":"酸菜鱼"}}
 {"text":"下周三中午跟同事吃饭 温哥华市中心","intent":{"occasion":"colleagues","day":8,"minutes":720,"hood":"Downtown"}}
@@ -139,7 +139,7 @@
 {"text":"一小时后吃拉面","intent":{"day":0,"minutes":930,"likes":["ramen"],"words":"拉面"}}
 {"text":"in an hour, tacos","intent":{"day":0,"minutes":930,"likes":["mexican"],"words":"tacos"}}
 {"text":"半小时后 附近 咖啡","intent":{"day":0,"minutes":900,"near":true,"likes":["cafe"],"words":"咖啡"}}
-{"text":"今晚12点吃宵夜","intent":{"occasion":"latenight","day":0,"minutes":1410}}
+{"text":"今晚12点吃宵夜","intent":{"occasion":"latenight","day":1,"minutes":0}}
 {"text":"晚上11点 烧烤","intent":{"minutes":1380,"day":0,"likes":["chinese_bbq"],"words":"烧烤"}}
 {"text":"还开着的 附近","intent":{"near":true,"open":true}}
 {"text":"open now ramen downtown","intent":{"hood":"Downtown","likes":["ramen"],"words":"ramen","open":true}}
@@ -204,8 +204,8 @@
 {"text":"Kirin dim sum richmond","intent":{"hood":"Richmond","likes":["cantonese"],"words":"Kirin dim sum"}}
 {"text":"刘一手火锅","intent":{"likes":["hotpot"],"words":"刘一手火锅"}}
 {"text":"新开的韩国烤肉","intent":{"likes":["kbbq"],"words":"韩国烤肉"}}
-{"text":"凌晨1点吃宵夜","intent":{"occasion":"latenight","minutes":1410,"day":0}}
-{"text":"今晚1点 烧烤","intent":{"day":0,"minutes":1410,"likes":["chinese_bbq"],"words":"烧烤"}}
+{"text":"凌晨1点吃宵夜","intent":{"occasion":"latenight","day":1,"minutes":60}}
+{"text":"今晚1点 烧烤","intent":{"day":1,"minutes":60,"likes":["chinese_bbq"],"words":"烧烤"}}
 {"text":"周六早上6点 早餐","intent":{"day":4,"minutes":360,"likes":["brunch"],"words":"早餐"}}
 {"text":"早上7点吃brunch","intent":{"day":1,"minutes":420,"likes":["brunch"],"words":"brunch"}}
 {"text":"晚上5点半","intent":{"minutes":1050,"day":0}}
@@ -227,8 +227,8 @@
 {"text":"team lunch thursday 12:30 burnaby","intent":{"occasion":"colleagues","day":2,"minutes":750,"hood":"Burnaby"}}
 {"text":"kids friendly brunch north van","intent":{"occasion":"family","hood":"North Vancouver","likes":["brunch"],"words":"brunch"}}
 {"text":"family dinner sunday 6pm richmond chinese","intent":{"occasion":"family","day":5,"minutes":1080,"hood":"Richmond","likes":"chinese","words":"chinese"}}
-{"text":"midnight snack","intent":{"occasion":"latenight"}}
-{"text":"late night food near me","intent":{"occasion":"latenight","near":true}}
+{"text":"midnight snack","intent":{"occasion":"latenight","day":1,"minutes":0}}
+{"text":"late night food near me","intent":{"occasion":"latenight","minutes":1350,"day":0,"near":true}}
 {"text":"patio lunch","intent":{"minutes":720,"day":0,"words":"restaurant with patio"}}
 {"text":"想去吃点好的","intent":{"any":true}}
 {"text":"有什么推荐的吗","intent":{"any":true}}
@@ -348,11 +348,11 @@
 {"text":"能喝酒的","intent":{"words":"酒吧"}}
 {"text":"能喝一杯的地方","intent":{"words":"酒吧"}}
 {"text":"有酒的","intent":{"words":"酒吧"}}
-{"text":"宵夜 烧烤 12点","intent":{"occasion":"latenight","minutes":1410,"day":0,"words":"烧烤","likes":["chinese_bbq"]}}
-{"text":"宵夜12点","intent":{"occasion":"latenight","minutes":1410,"day":0}}
-{"text":"半夜1点 吃烧烤","intent":{"occasion":"latenight","minutes":1410,"day":0,"words":"烧烤","likes":["chinese_bbq"]}}
-{"text":"凌晨两点吃什么","intent":{"occasion":"latenight","minutes":1410,"day":0}}
-{"text":"晚上12点还开着的","intent":{"minutes":1410,"day":0,"open":true}}
+{"text":"宵夜 烧烤 12点","intent":{"occasion":"latenight","day":1,"minutes":0,"likes":["chinese_bbq"],"words":"烧烤"}}
+{"text":"宵夜12点","intent":{"occasion":"latenight","day":1,"minutes":0}}
+{"text":"半夜1点 吃烧烤","intent":{"occasion":"latenight","day":1,"minutes":60,"likes":["chinese_bbq"],"words":"烧烤"}}
+{"text":"凌晨两点吃什么","intent":{"occasion":"latenight","day":1,"minutes":120}}
+{"text":"晚上12点还开着的","intent":{"day":1,"minutes":0,"open":true}}
 {"text":"新开的店","intent":{"any":true}}
 {"text":"没去过的","intent":{"any":true}}
 {"text":"好吃的","intent":{"any":true}}
@@ -535,7 +535,7 @@
 {"text":"下班以后随便吃口热乎的","intent":{"occasion":"casual","day":0,"minutes":1110,"likes":["hotpot","noodles","ramen"]}}
 {"text":"两个人，不想排队，拉面","intent":{"likes":["ramen"],"words":"拉面","cant":"line"}}
 {"text":"明天中午同事聚餐六个人，本拿比附近，有停车位","intent":{"occasion":"colleagues","day":1,"minutes":720,"hood":"Burnaby","cant":"parking"}}
-{"text":"附近还开着的，能吃夜宵的地方","intent":{"occasion":"latenight","near":true,"open":true}}
+{"text":"附近还开着的，能吃夜宵的地方","intent":{"occasion":"latenight","minutes":1350,"day":0,"near":true,"open":true}}
 {"text":"素食，印度菜，走路能到","intent":{"range":"walk15","likes":["vegetarian","indian"]}}
 {"text":"想喝奶茶吃甜品","intent":{"likes":["cafe"]}}
 {"text":"周三晚上七点半 高贵林 韩国烤肉 4个人","intent":{"day":1,"minutes":1170,"hood":"Coquitlam","likes":["kbbq"],"words":"韩国烤肉"}}
@@ -572,7 +572,7 @@
 {"text":"拍婚纱照完想吃顿好的 两个人","intent":{"any":true}}
 {"text":"考完试了！想吃顿好的犒劳自己","intent":{"any":true}}
 {"text":"刚下飞机 机场附近有什么吃的","intent":{"hood":"Richmond"}}
-{"text":"看完电影去哪吃宵夜 metrotown","intent":{"occasion":"latenight","hood":"Burnaby Metrotown"}}
+{"text":"看完电影去哪吃宵夜 metrotown","intent":{"occasion":"latenight","minutes":1350,"day":0,"hood":"Burnaby Metrotown"}}
 {"text":"滑雪回来想吃火锅 北温","intent":{"hood":"North Vancouver","likes":["hotpot"],"words":"火锅"}}
 {"text":"打完球想喝啤酒吃烤串","intent":{"likes":["chinese_bbq"]}}
 {"text":"健身完想吃高蛋白","intent":{"likes":["japanese","vegetarian","cantonese"]}}
@@ -663,7 +663,7 @@
 {"text":"craving something spicy","intent":{"likes":["sichuan"]}}
 {"text":"idk what to eat lol","intent":{"any":true}}
 {"text":"something quick before the canucks game downtown","intent":{"hood":"Downtown"}}
-{"text":"late night eats in richmond","intent":{"occasion":"latenight","hood":"Richmond"}}
+{"text":"late night eats in richmond","intent":{"occasion":"latenight","minutes":1350,"day":0,"hood":"Richmond"}}
 {"text":"i want noodles but not ramen","intent":{"likes":["noodles"],"bans":["ramen"],"words":"noodles"}}
 {"text":"anything but chinese","intent":{"bans":["cantonese","hk_cafe","sichuan","hotpot","taiwanese","shanghai","northern","noodles","chinese_bbq","chinese"]}}
 {"text":"sushi or korean, friday, burnaby","intent":{"day":3,"hood":"Burnaby","likes":["japanese","korean"]}}
@@ -671,7 +671,7 @@
 {"text":"fancy dinner for our anniversary dec 30 7:30pm","intent":{"occasion":"date","day":8,"minutes":1170}}
 {"text":"cheap eats near sfu for students","intent":{"hood":"Burnaby","limits":{"budget":20}}}
 {"text":"vegan friendly place for a group of 6","intent":{"occasion":"friends","limits":{"vegetarian":true}}}
-{"text":"where to get late night congee","intent":{"occasion":"latenight","likes":["cantonese"],"words":"congee"}}
+{"text":"where to get late night congee","intent":{"occasion":"latenight","minutes":1350,"day":0,"likes":["cantonese"],"words":"congee"}}
 {"text":"hot pot for 4 tonight 8pm richmond","intent":{"day":0,"minutes":1200,"hood":"Richmond","likes":["hotpot"],"words":"hot pot"}}
 {"text":"best brunch in kits this weekend","intent":{"day":4,"minutes":660,"hood":"Kitsilano","likes":["brunch"],"words":"brunch"}}
 {"text":"celebrating my promotion tonight","intent":{"occasion":"friends","day":0,"minutes":1110}}
@@ -836,7 +836,7 @@
 {"text":"唔想行太遠","intent":{"near":true}}
 {"text":"禮拜六夜晚生日飯 十二個人","intent":{"occasion":"birthday","day":4,"minutes":1110}}
 {"text":"邊度有好食嘅泰國菜","intent":{"likes":["thai"],"words":"泰國菜"}}
-{"text":"宵夜食乜好","intent":{"occasion":"latenight"}}
+{"text":"宵夜食乜好","intent":{"occasion":"latenight","minutes":1350,"day":0}}
 {"text":"想飲奶茶","intent":{"likes":["cafe"],"words":"奶茶"}}
 {"text":"唔食牛 唔食辣","intent":{"limits":{"allergies":{"chili":"avoid"},"custom":[{"name":"牛","level":"avoid"}]}}}
 {"text":"同女朋友食飯 有氣氛啲","intent":{"occasion":"date"}}

@@ -11,7 +11,7 @@ import { MAX_CUSTOM } from "./limits";
 import { NO_LIMITS } from "./types";
 import type { AllergyLevel, CuisineId, CustomItem, Limits, RangeId } from "./types";
 import type { OccasionId } from "./occasion";
-import { ANYWHERE, AREAS, COMPANY, EDIBLES, ELSEWHERE, FROM_THERE, MANY, MEALS, NEAR, NOT_FAR, OPEN_NOW, PLACES, SEARCHED, VAGUE, WALKABLE, matches, names, simple, type Edible, type Found } from "./words";
+import { ANYWHERE, AREAS, COMPANY, EDIBLES, ELSEWHERE, FROM_THERE, LATE, MANY, MEALS, NEAR, NOT_FAR, OPEN_NOW, PLACES, SEARCHED, VAGUE, WALKABLE, matches, names, simple, type Edible, type Found } from "./words";
 
 /** A stretch of the line that has been read. */
 type Span = [start: number, end: number];
@@ -29,14 +29,14 @@ const NOT_OF = "(?![\\d%$:.]|\\s*(?:am|pm|a\\.m|p\\.m|people|ppl|of us|persons?|
 const AT = new RegExp(`(?:\\bat|\\baround|\\babout|\\bby|\\bafter|\\bpast|@)\\s*(\\d{1,2})(?:\\s*ish|\\s*o'?clock)?${NOT_OF}|\\b(\\d{1,2})\\s?ish\\b`, "g");
 /** Right after a day: "tmr 7", "sat 7". */
 const BARE = new RegExp(`^\\s+(\\d{1,2})${NOT_OF}`);
-const PERIOD = /下午|傍晚|晚上|今晚|明晚|听晚|夜晚|中午|上午|早上|今早|明早|朝早|凌晨|半夜|morning|afternoon|evening|night|tonight|tonite/g;
+const PERIOD = /(?:跨年|平安|圣诞|新年|除夕)夜|下午|傍晚|晚上|今晚|明晚|听晚|夜晚|中午|上午|早上|今早|明早|朝早|凌晨|半夜|morning|afternoon|evening|night|tonight|tonite/g;
 const MORNING = /早茶|早餐|早饭|早点|早上|今早|明早|朝早|上午|早晨|早午餐|breakfast|brunch|morning/;
 
 /** A meal at a bare 1 to 9 o'clock is in the afternoon or the evening, unless it's a morning one. Past 24: after midnight, that night. */
 function hourOf(hour: number, before: string, line: string): number {
   const said = [...before.matchAll(PERIOD)].pop()?.[0] ?? (/宵夜|夜宵|深夜|late[- ]night/.test(line) ? "晚上" : undefined);
   if (said && /凌晨|半夜/.test(said)) return hour === 12 || hour < 5 ? (hour % 12) + 24 : hour;
-  if (said && /晚|evening|night|tonite/.test(said)) return hour === 12 || hour < 5 ? (hour % 12) + 24 : hour < 12 ? hour + 12 : hour;
+  if (said && /晚|夜|evening|night|tonite/.test(said)) return hour === 12 || hour < 5 ? (hour % 12) + 24 : hour < 12 ? hour + 12 : hour;
   if (said && /下午|afternoon/.test(said)) return hour < 12 ? hour + 12 : hour;
   if (said === "中午") return hour < 5 ? hour + 12 : hour;
   if (said) return hour;
@@ -45,12 +45,16 @@ function hourOf(hour: number, before: string, line: string): number {
 }
 
 interface Clock {
+  /** Minutes after midnight; past 24 hours: after midnight, that night. */
   minutes?: number;
+  /** 凌晨, "1 am": the small hours of the day named, not the night after it. */
+  small?: boolean;
   read: Span[];
 }
 function clockOf(line: string, days: DaySaid[]): Clock {
   const read: Span[] = [];
   let minutes: number | undefined;
+  let small = false;
   for (const m of line.matchAll(CLOCK)) {
     const hour = numberOf(m[1] ?? m[8]);
     const minute = m[2] ? 30 : m[3] ? (m[3] === "一刻" ? 15 : 45) : m[4] ? numberOf(m[4]) : Number(m[5] ?? m[6] ?? 0);
@@ -60,7 +64,10 @@ function clockOf(line: string, days: DaySaid[]): Clock {
     // 近一点, 便宜一点, 一点点: "a bit", not one o'clock, unless a day or a part of the day says so.
     if (m[1] === "一" && !m[2] && !m[3] && !m[4] && !m[5] && !m[6] && !half && !/(?:中午|下午|晚上|今晚|明晚|凌晨|早上|上午|今天|明天|后天|[周期拜][一二三四五六日天])\s*$/.test(before)) continue;
     read.push([m.index, m.index + m[0].length]);
-    minutes ??= (half ? (hour % 12) + (half === "p" ? 12 : 0) : hourOf(hour, before, line)) * 60 + minute;
+    if (minutes !== undefined) continue;
+    // "Friday 12 am" is that night's midnight; "1 am" is 1 am.
+    minutes = (half ? (half === "a" && hour < 6 ? hour + 24 : half === "a" && hour === 12 ? 24 : (hour % 12) + (half === "p" ? 12 : 0)) : hourOf(hour, before, line)) * 60 + minute;
+    small = (half === "a" && hour < 6) || (!half && /(?:凌晨|半夜)[^晚]*$/.test(before));
   }
   for (const m of line.matchAll(AT)) {
     const hour = Number(m[1] ?? m[2]);
@@ -74,8 +81,7 @@ function clockOf(line: string, days: DaySaid[]): Clock {
     read.push([d.end, d.end + m[0].length]);
     minutes ??= hourOf(+m[1], line.slice(0, d.end), line) * 60;
   }
-  // Midnight and after: as late as the time picker goes.
-  return { minutes: minutes === undefined ? undefined : Math.min(minutes, 23 * 60 + 30), read };
+  return { minutes, small, read };
 }
 
 /** "一小时后", "in 2 hours": minutes from now. */
@@ -546,10 +552,20 @@ export function readLine(text: string, now: number): Intent {
     return cleanIntent(result);
   }
   result.day = dayOf(days);
-  const meal = matches(line, MEALS)[0]?.value ?? undefined;
+  const meals = matches(line, MEALS).flatMap((n) => n.value ?? []);
+  // 今晚宵夜 is late, not dinner. Asked for late in the evening, it's now.
+  const late = meals.find((m) => m >= LATE);
+  const already = mins < 5 * 60 || (late !== undefined && late < 1440 && mins >= 21 * 60);
+  const meal = late === undefined ? meals[0] : result.day === undefined && already ? undefined : late;
   // 早茶 or 下午茶 without a day is what to eat, not when.
   const named = meal !== undefined && (![660, 900].includes(meal) || result.day !== undefined || /早上|上午|今早|朝早|下午(?!茶)|\bmorning\b|\bafternoon\b(?! tea)/.test(line)) ? meal : undefined;
   result.minutes = clock.minutes ?? named;
+  if (result.minutes !== undefined && result.minutes >= 1440) {
+    // After midnight. 周六晚上一点 is Sunday by the calendar, 周六凌晨一点 is Saturday; with no day, the next time it comes round.
+    result.minutes -= 1440;
+    if (!result.day) result.day = mins < result.minutes ? 0 : 1;
+    else if (!clock.small) result.day += 1;
+  }
   // 今天 alone is the next meal: now, around noon and in the evening; lunch, in the morning.
   if (result.day === 0 && result.minutes === undefined && days.every((d) => d.weak)) {
     if ((mins >= 10.5 * 60 && mins < 13.5 * 60) || mins >= 17 * 60) result.day = undefined;

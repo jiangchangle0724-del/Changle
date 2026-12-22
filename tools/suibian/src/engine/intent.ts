@@ -153,13 +153,12 @@ export function cleanIntent(x: unknown): Intent {
 
 /**
  * The table's planned time for what the line said, as the time picker can show it (every half hour
- * from 7:00 to 23:30, at least half an hour ahead, inside the four weeks ahead); null means now, also
- * for a time today that has gone. A day with no time: dinner.
+ * of the day, at least half an hour ahead, inside the four weeks ahead); null means now, also for a
+ * time today that has gone. A day with no time: dinner.
  */
 export function intentAt(i: Intent, now: number): number | null {
   if (i.day === undefined) return null;
-  // Six in the morning is the earliest it has that day, never now.
-  const minutes = Math.max(7 * 60, Math.min(23 * 60 + 30, Math.round((i.minutes ?? DINNER) / 30) * 30));
+  const minutes = Math.round((i.minutes ?? DINNER) / 30) * 30;
   const at = vancouverMs(vancouverDay(now, i.day), minutes);
   if (at - now < 2 * PLANNED_FROM || at >= planUntil(now)) return null;
   return at;

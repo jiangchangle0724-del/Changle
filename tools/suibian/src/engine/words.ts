@@ -169,6 +169,8 @@ const OCCASIONS: Record<OccasionId, string> = {
   latenight: "宵夜|夜宵|半夜|深夜|凌晨|通宵|late night|midnight",
 };
 export const COMPANY = (Object.keys(OCCASIONS) as OccasionId[]).flatMap((o) => list(o, OCCASIONS[o]));
+/** 宵夜 is about half past ten: from here on, a meal is late. */
+export const LATE = 22 * 60 + 30;
 /** This many or more, and nobody said who: friends, for places that take a big table. */
 export const MANY = 5;
 
@@ -185,7 +187,11 @@ export const MEALS = [
   ...names<number | null>(DINNER, ["晚上", "晚饭", "晚餐", "今晚", "明晚", "听晚", "傍晚", "夜晚", "下班", "下班后", "dinner", "supper", "tonight", "tonite", "night", "nite", "evening", "after work"]),
   ...names<number | null>(660, ["早茶", "早餐", "早饭", "早点", "breakfast", "brunch", "早午餐", "早上", "上午", "明早", "今早", "朝早", "听朝", "morning", "yum cha"]),
   ...names<number | null>(15 * 60, ["下午", "下午茶", "afternoon", "afternoon tea", "high tea"]),
-  ...names<number | null>(null, ["late night", "date night", "宵夜", "夜宵", "半夜", "深夜", "凌晨"]),
+  // Late: half past ten, midnight, one o'clock.
+  ...names<number | null>(LATE, ["late night", "宵夜", "夜宵", "深夜"]),
+  ...names<number | null>(24 * 60, ["midnight", "半夜", "午夜", "三更半夜"]),
+  ...names<number | null>(25 * 60, ["凌晨"]),
+  ...names<number | null>(null, ["date night"]),
 ];
 
 // ---- traditional characters ----
