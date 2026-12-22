@@ -292,7 +292,7 @@ const BYTES = 17_000_000;
 export function fetchAhead(): Promise<Uint8Array | null> {
   return (ahead.got ??= (async () => {
     let had = 0;
-    const get = async (url: string): Promise<Uint8Array[]> => {
+    const get = async (url: string, keep: boolean): Promise<Uint8Array[]> => {
       const res = await fetch(url);
       if (!res.ok || !res.body) throw new Error(`${res.status}`);
       const reader = res.body.getReader();
@@ -300,14 +300,14 @@ export function fetchAhead(): Promise<Uint8Array | null> {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) return parts;
-        parts.push(value);
+        if (keep) parts.push(value);
         had += value.byteLength;
         ahead.part = Math.min(0.99, had / BYTES);
       }
     };
     try {
       const wasm = (await FilesetResolver.forVisionTasks(`${FILES}/wasm`)).wasmBinaryPath;
-      const [model] = await Promise.all([get(`${FILES}/pose_landmarker_lite.task`), get(wasm)]);
+      const [model] = await Promise.all([get(`${FILES}/pose_landmarker_lite.task`, true), get(wasm, false)]);
       const whole = new Uint8Array(model.reduce((n, p) => n + p.byteLength, 0));
       let at = 0;
       for (const p of model) {

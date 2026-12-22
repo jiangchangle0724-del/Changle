@@ -303,8 +303,9 @@ function onMsg(m: ServerMsg) {
         }
       }
       if (state.phase === "results" && results) {
-        if (before !== "results") bestBefore = bestScore(results.routineId);
-        danced(results.routineId);
+        // (once a dance: what's offered next stays put while the last bars come in)
+        if (before !== "results") danced(results.routineId);
+        if (songById(results.routineId)) keepBest(results.routineId, scoreNow());
       }
       if (state.phase === "ended") leaveForTable();
       track();
@@ -459,26 +460,24 @@ function judgeBeats(now: number) {
 
 // ---------- songs to offer
 
-/** The dances this phone's room has done tonight, so the next ones offered are others. */
+/** The dances this phone's room has done tonight, so the next ones offered are others; and the songs whose video can't be had here. */
 const done: string[] = [];
-let doneKey = "";
+const gone = new Set<string>();
 let after: string[] = [];
 /** This phone's best at the dance just done, before it. */
 let bestBefore = 0;
 /** This player's score in the results that are up (0: none). */
 const scoreNow = () => results?.players.find((p) => p.id === myId)?.participation ?? 0;
+const isRecord = () => bestBefore > 0 && scoreNow() > bestBefore;
 function danced(id: string) {
-  const key = `${id}|${state?.updatedAt ?? 0}`;
-  if (key === doneKey) return;
-  doneKey = key;
   if (!done.includes(id)) done.push(id);
   after = [];
-  if (songById(id)) keepBest(id, scoreNow());
+  bestBefore = bestScore(id);
 }
 /** Any song, but not one they've just danced: in the season a New Year one as likely as a famous one. */
 function anySong(but: readonly string[]): string {
   const season = festiveSeason(new Date().getMonth());
-  const fit = SONGS.filter((s) => (s.festive ? season : s.aligned) && !but.includes(s.id));
+  const fit = SONGS.filter((s) => (s.festive ? season : s.aligned) && !but.includes(s.id) && !gone.has(s.id));
   const from = fit.length ? fit : SONGS;
   return from[Math.floor(Math.random() * from.length)]!.id;
 }
@@ -578,7 +577,8 @@ function talk(words: string, volume = 1) {
   u.lang = getLang() === "zh" ? "zh-CN" : "en-CA";
   u.rate = 1.05;
   u.volume = volume;
-  speechSynthesis.cancel();
+  // (only when there's something to stop: some browsers drop what follows a needless cancel)
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
 /** (an iPhone lets a page talk only once it has in a tap: the first one says nothing, quietly) */
@@ -613,8 +613,8 @@ function sayAfter() {
   const next = danceName(afterNow()[0]!) ?? "";
   talk(
     tr(
-      `${n ? `${["一", "两", "三", "四", "五"][n - 1]}颗星！` : "跳完啦！"}再跳一遍，举双手。下一首${next}，举一只手。`,
-      `${n ? `${["One star", "Two stars", "Three stars", "Four stars", "Five stars"][n - 1]}!` : "What a dance!"} Again: both hands up. Next, ${next}: one hand up.`,
+      `${n ? `${["一", "两", "三", "四", "五"][n - 1]}颗星！` : "跳完啦！"}${isRecord() ? "新纪录！" : ""}再跳一遍，举双手。下一首${next}，举一只手。`,
+      `${n ? `${["One star", "Two stars", "Three stars", "Four stars", "Five stars"][n - 1]}!` : "What a dance!"} ${isRecord() ? "A new best! " : ""}Again: both hands up. Next, ${next}: one hand up.`,
     ),
   );
 }
@@ -680,6 +680,9 @@ if (SOLO)
     if (ready) {
       const video = videoNow();
       if (video === "bad") {
+        // (not offered again tonight)
+        gone.add(ready.id);
+        after = after.filter((id) => id !== ready!.id);
         say(errorText("song_blocked", ""));
         unready();
       } else {
@@ -940,7 +943,7 @@ function viewNow(): PhoneView {
           }
         : null,
     results: phase === "results" ? results : null,
-    record: phase === "results" && bestBefore > 0 && scoreNow() > bestBefore,
+    record: phase === "results" && isRecord(),
     after: phase === "results" ? afterNow() : [],
     over: fatal ? fatal.key : phase === "ended" ? "ended" : null,
     calTaps,
