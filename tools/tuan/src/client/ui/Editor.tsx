@@ -1585,7 +1585,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       const now = (first.current = draftFrom(got, false));
       bare.current = now.points.length + now.rules.length === 0;
       const left = savedDraft<KeptChange>(`${offerId}.edit`);
-      const mine = left?.revision === got.revision && Array.isArray(left.draft?.items) ? changesOver(left, now) : null;
+      const mine = left && left.revision === got.revision && Array.isArray(left.draft?.items) ? changesOver(left, now) : null;
       setAgain(mine !== null);
       setDraft(mine ?? now);
       return;
