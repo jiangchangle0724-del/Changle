@@ -15,7 +15,6 @@ import type { TvViewProps } from "../../tv/views";
 import { useReached } from "../RoomContext";
 import { hueOf, photoOf, useBottleAt } from "./truthSeat";
 import "../../styles/tv-truth.css";
-import { warm } from "../../ui/props";
 
 const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp: () => {}, onPointerCancel: () => {} };
 
@@ -223,4 +222,3 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
     </TvShow>
   );
 }
-TvTruth.ahead = () => warm(["table"]);

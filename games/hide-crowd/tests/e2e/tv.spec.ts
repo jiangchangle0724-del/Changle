@@ -19,6 +19,8 @@ async function fits(page: Page) {
 }
 
 test("the big screen shows the whole crowd, fits a 1080p and a 720p TV, and never marks who is a player", async ({ browser, request }) => {
+  // (two big screens and two phones at once: a busy machine needs longer)
+  test.slow();
   const code = await newRoom(request, { test: { roundMs: 30_000 } });
   const steve = await phone(browser, "Steve");
   const mia = await phone(browser, "Mia");

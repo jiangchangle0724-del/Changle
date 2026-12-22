@@ -665,7 +665,7 @@ try {
   const readerFile = modules.find((file) => /^reader-[A-Z0-9]+\.js$/.test(file))!;
   const scripts = modules.filter((file) => file !== readerFile).map(source).join("\n");
   assert.ok(readerFile && scripts.includes(readerFile), "Import names the reader worker");
-  assert.ok(!scripts.includes("Cloudpebble") && !scripts.includes("snapshot(){return{seq:this.seq"), "the demo and MemoryRemote stay out of the app");
+  assert.ok(!/cloudpebble/i.test(scripts) && !scripts.includes("snapshot(){return{seq:this.seq"), "the demo and MemoryRemote stay out of the app");
   const workerScript = source(readerFile);
   for (const word of ["BANKTRANLIST", "titulaire", "CCSTMTRS"]) assert.deepEqual([scripts.includes(word), workerScript.includes(word)], [false, true], word);
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -1129,7 +1129,7 @@ try {
   await rail.getByRole("button", { name: "拆分", exact: true }).waitFor();
   await rail.getByRole("button", { name: "分类", exact: true }).click();
   await until(page, 'document.activeElement?.classList.contains("tile")', "swiping to sort focuses the categories");
-  await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
+  await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商家" }).waitFor();
   // The one it is in is marked. Correct the dictionary's dining category, then turn that correction into a rule.
   assert.equal(await page.locator(".tile-choices").getByRole("button", { name: "外食", exact: true }).getAttribute("aria-pressed"), "true");
   await category(page, "购物");
@@ -1217,11 +1217,11 @@ try {
   };
   await openNaming();
   assert.equal(await naming.getByLabel("描述里有这些字的，都叫这个名字", { exact: true }).inputValue(), "TIM HORTONS");
-  assert.equal(await naming.getByLabel("商户名", { exact: true }).inputValue(), "Tim Hortons");
-  await naming.getByLabel("商户名", { exact: true }).fill("");
+  assert.equal(await naming.getByLabel("商家名", { exact: true }).inputValue(), "Tim Hortons");
+  await naming.getByLabel("商家名", { exact: true }).fill("");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByText("名字和字都不能空着。", { exact: true }).waitFor();
-  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商家名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   const willName = await naming.getByText(/^\d+ 笔会叫「提姆咖啡」。$/).innerText();
   const namedTim = Number(willName.split(" ")[0]);
@@ -1241,7 +1241,7 @@ try {
   if ((await timLines.first().getAttribute("aria-expanded")) !== "true") await timLines.first().click();
   assert.match(await timLines.first().innerText(), /Tim Hortons[\s\S]*TIM HORTONS/);
   await openNaming();
-  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商家名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await page.getByText(`${namedTim} 笔叫「提姆咖啡」了。`, { exact: true }).waitFor();
@@ -1256,7 +1256,7 @@ try {
   assert.equal(await lines.filter({ hasText: "提姆咖啡" }).count(), 0);
   // C44: use the same invented lines. One manually filed, one filed by the rule, both named.
   await openNaming();
-  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商家名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await category(page, "购物");
@@ -1709,12 +1709,12 @@ try {
   // ---- C26: nothing exported yet, with lines in the vault: one of the things to do on the home, the least pressing
   // of them, and a press opens the Privacy page; in English too
   const exportReminder = page.locator(".todo .sort-prompt").filter({ hasText: "自己留一份备份" });
-  await exportReminder.getByText("还没导出过。导出一份放在自己的地方，留一份自己保管的副本。", { exact: true }).waitFor();
+  await exportReminder.getByText("还没导出过。导出一份，自己存好。", { exact: true }).waitFor();
   assert.equal(await exportReminder.count(), 1);
   assert.ok((await exportReminder.boundingBox())!.height >= 48);
   assert.ok(await exportReminder.evaluate((el) => el.parentElement!.lastElementChild === el), "after what is more pressing");
   await railLanguage(page, "English");
-  await page.locator(".todo .sort-prompt").filter({ hasText: "Keep a copy of your own" }).getByText("You have not exported yet. Keep an export somewhere of your own, so you have your own copy.", { exact: true }).waitFor();
+  await page.locator(".todo .sort-prompt").filter({ hasText: "Keep a copy of your own" }).getByText("Not exported yet. Keep one somewhere of your own.", { exact: true }).waitFor();
   await railLanguage(page, "中文");
   await screen(page, "home-export-reminder");
   await exportReminder.click();
@@ -1931,21 +1931,23 @@ try {
   await screen(page, "report-year");
   await wholeTable(page);
   await yearTable.waitFor();
-  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: 12 }, (_, i) => `${i + 1} 月`), "全年"]);
+  // (the year is still running: it goes as far as this month, November, and then its total)
+  const ran = 11;
+  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: ran }, (_, i) => `${i + 1} 月`), "全年"]);
   // money in, out and left over first; then income by category, then spending by category
   const reportRow = (name: string) => yearTable.locator("tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) }).locator("td");
   assert.deepEqual((await yearTable.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["收入", "支出", "结余", "收入，按分类"]);
   const dollars = (text: string): number => Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
   const yearIn = await reportRow("收入").allInnerTexts(), yearOut = await reportRow("支出").allInnerTexts();
-  assert.equal(yearIn.length, 13);
+  assert.equal(yearIn.length, ran + 1);
   for (const [month, [money, spent]] of flowByMonth) assert.deepEqual([yearIn[month - 1], yearOut[month - 1]], [money, spent], `month ${month}: the overview's figures`);
-  assert.deepEqual([yearIn[11], yearOut[11]], ["$0.00", "$0.00"]); // (nothing in December yet)
-  for (const row of [yearIn, yearOut]) assert.equal(dollars(row[12]!), row.slice(0, 12).reduce((sum, cell) => sum + dollars(cell), 0), "the year is the sum of its months");
+  assert.deepEqual([yearIn[0], yearOut[0]], ["$0.00", "$0.00"]); // (nothing in January)
+  for (const row of [yearIn, yearOut]) assert.equal(dollars(row[ran]!), row.slice(0, ran).reduce((sum, cell) => sum + dollars(cell), 0), "the year is the sum of its months");
   assert.equal((await reportRow("手续费和利息").allInnerTexts())[9], "$4.00");
   // the year at a glance above the table: the same totals, and the month most was spent in is the table's
   const glance = page.locator(".report-currency .glance").first();
-  assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[12], yearOut[12]]);
-  const mostMonth = yearOut.slice(0, 12).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
+  assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[ran], yearOut[ran]]);
+  const mostMonth = yearOut.slice(0, ran).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
   await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1} 月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
   await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
   // a month picked from the bars is told in the year's place: with the keys, and with a press on its column
@@ -1963,7 +1965,7 @@ try {
   assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[10], yearOut[10]]);
   assert.equal(await glance.getByRole("button", { name: /的小结$/ }).count(), 0, "the month still going has no review");
   await glance.getByRole("button", { name: "看全年", exact: true }).click();
-  assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[12], yearOut[12]]);
+  assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[ran], yearOut[ran]]);
   // a category's line opens its months in figures; one of them opens its lines, and Back finds it open again
   const feeYear = page.locator(".year-line").filter({ hasText: "手续费和利息" });
   assert.match(await feeYear.locator(".spend-amount").innerText(), /^\$4\.00 · /);
@@ -2026,7 +2028,7 @@ try {
     await yearTable.waitFor();
     assert.equal(await reportYear.inputValue(), "2026");
   }
-  // C34: only a past month with lines opens its review; November is still going, December is ahead.
+  // C34: only a past month with lines opens its review; November is still going, and December is not there yet.
   const octoberReview = yearTable.getByRole("button", { name: "看 10 月的小结", exact: true });
   assert.ok((await octoberReview.boundingBox())!.height >= 44);
   for (const i of [0, 10, 11]) assert.equal(await yearTable.locator("thead th").nth(i + 1).getByRole("button").count(), 0);
@@ -2066,7 +2068,7 @@ try {
   assert.deepEqual(reportRows[0], ["币种", "收支", "分类", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`), "全年"]);
   assert.deepEqual(reportRows[1]!.slice(0, 3), ["CAD", "合计", "收入"]);
   assert.equal(reportRows[1]![12], (dollars(flowByMonth.get(10)![0]!) / 100).toFixed(2)); // a decimal, with no $ or grouping
-  assert.equal(reportRows[2]![15], (dollars(yearOut[12]!) / 100).toFixed(2));
+  assert.equal(reportRows[2]![15], (dollars(yearOut[ran]!) / 100).toFixed(2));
   assert.ok(reportRows.some((row) => row[1] === "支出" && row[2] === "手续费和利息" && row[12] === "4.00"));
   for (let tries = 0; times("sync/push") === beforeOverview; tries++) {
     assert.ok(tries < 200, "never: the record of the report's export was sent");
@@ -2077,7 +2079,7 @@ try {
   await title(page, "Year report").waitFor();
   const yearTableEn = page.getByRole("table", { name: "2026 · CAD", exact: true });
   await yearTableEn.getByRole("button", { name: "See Oct in review", exact: true }).waitFor();
-  assert.deepEqual(await yearTableEn.locator("thead th").allInnerTexts(), ["Category", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"]);
+  assert.deepEqual(await yearTableEn.locator("thead th").allInnerTexts(), ["Category", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Year"]);
   assert.deepEqual((await yearTableEn.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["Money in", "Money out", "Left over", "Money in, by category"]);
   await yearTableEn.getByRole("rowheader", { name: "Fees and interest", exact: true }).waitFor();
   await page.getByRole("button", { name: "Export this year (CSV)", exact: true }).waitFor();
@@ -2105,7 +2107,7 @@ try {
   const settledPushes = times("sync/push");
   assert.equal(settledPushes, beforePrivacy, "viewing the Privacy page must not change the vault");
   const privacyCount = (name: string) => page.locator(".privacy-counts > div").filter({ has: page.getByText(name, { exact: true }) }).locator("dd");
-  for (const [name, n] of [["账户", 4], ["交易", 34], ["其中你手记的", 0], ["导入记录", 9], ["规则", 0], ["商户名", 0]] as const) {
+  for (const [name, n] of [["账户", 4], ["交易", 34], ["其中你手记的", 0], ["导入记录", 9], ["规则", 0], ["商家名", 0]] as const) {
     assert.equal(await privacyCount(name).innerText(), String(n));
   }
   const { readFile: readDownload } = await import("node:fs/promises");
@@ -2464,7 +2466,7 @@ try {
   await page.locator(".line-head").first().click();
   const merchantNaming = page.locator(".editor .name-line");
   await page.locator(".editor").getByRole("button", { name: "修改商家名", exact: true }).click();
-  await merchantNaming.getByLabel("商户名", { exact: true }).fill("编造的影厅");
+  await merchantNaming.getByLabel("商家名", { exact: true }).fill("编造的影厅");
   await merchantNaming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await merchantNaming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await only.locator(".ledger-only-amount").filter({ hasText: /^\$0\.00$/ }).waitFor();
@@ -3792,7 +3794,7 @@ try {
     await demo.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
     await title(demo, "月度小结").waitFor();
     // (the $400 dinner entered above did all of it)
-    await demo.locator(".review-cover .month-story").getByText(/^比 9 月多花 \$[\d,]+\.\d\d，主要是外食多了 \$[\d,]+\.\d\d。$/).waitFor();
+    await demo.locator(".review-cover .month-story").getByText(/^比 9 月多花 \$[\d,]+\.\d\d，主要是外食多了\s\$[\d,]+\.\d\d。$/).waitFor();
     await demo.getByText(/^\d+ 个预算，守住了 \d+ 个。$/).waitFor();
     await demo.getByRole("heading", { name: "定期扣的钱", exact: true }).waitFor();
     await banner();

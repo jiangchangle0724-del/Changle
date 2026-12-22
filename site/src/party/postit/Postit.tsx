@@ -14,7 +14,7 @@ import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { deckArt, noteArt, padOf, POSTIT_ART, warm } from "./art";
 import { BUZZ, buzz, paper, tick } from "./feel";
 import { Haul, type Answer } from "./Haul";
-import { Who, Written } from "./notes";
+import { NoteSays, Who } from "./notes";
 import type { Face } from "./paper/faces";
 import { markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
@@ -44,9 +44,6 @@ type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string,
 
 const COUNT_MS = 820;
 const TIME_MS = 1600;
-/** nobody knows yet: as big as the note takes it */
-const QUESTION: T = { zh: "?", en: "?" };
-const ASK = { w: 90, h: 72, most: 60 };
 const LAST_DECK = "changle.postit.deck";
 const lastDeck = () => {
   try {
@@ -363,7 +360,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         {phase.k === "ready" && cur && (
           <div className="pass-curtain pi-hand" key={cur.id}>
             <Who color={players.length ? i : 4} paper={color} className="pi-hand-who side-picture">
-              <Written word={QUESTION} zh={zh} box={ASK} />
+              <NoteSays note={null} zh={zh} />
             </Who>
             <p className="pass-lead">{resume.current?.i === i ? (zh ? `还有 ${resume.current.left} 秒，接着来` : `${resume.current.left}s left. Carry on`) : zh ? "轮到" : "Up next"}</p>
             <p className="pass-name">{cur.name}</p>
