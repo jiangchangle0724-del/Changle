@@ -89,11 +89,13 @@ anywhere else (Codex's cloud, GitHub, a phone-shaped Playwright page) blocks
 Our own counter (grow-C1, live 2026-12-19) keeps daily totals and nothing about any person; Steve
 reads them in the back office (数据). In the main site call `track(e, i, m)` from
 `site/src/lib/track.ts`: `e` is start, again, join, share or pay, `i` the game id (or what
-`docs/codex-tasks/design/grow-C1-events.md` lists), `m` one, net, tv or `-`. Visits and where they
-came from count by themselves. A standalone app on changle.ca sends
-`POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no credentials (the card has
-the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr, poster, venue,
-friend). Never send a name, an id, an email or anything else about a person.
+`docs/codex-tasks/design/grow-C1-events.md` lists), `m` one, net, tv or `-`. A tool can count its
+own steps too, with its id as `i`: open (a friend opens the shared link for the first time), fill
+(does their part), set (it's decided); the back office then shows them in a row, so you see where
+people drop out. Visits and where they came from count by themselves. A standalone app on changle.ca
+sends `POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no credentials (the
+card has the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr,
+poster, venue, friend). Never send a name, an id, an email or anything else about a person.
 
 ## Design
 
