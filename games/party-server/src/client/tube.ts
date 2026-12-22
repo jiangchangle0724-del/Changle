@@ -104,9 +104,19 @@ export type TubeStatus =
 const START_LEAD_MS = 150;
 /** Asked to play with sound and not playing after this long: it wants a tap. */
 const TAP_AFTER_MS = 2500;
+/** YouTube's player not even there after this long: no YouTube here, or a network that can't carry it. */
+const NO_PLAYER_MS = 20000;
+/** Its player is there and the video still isn't: the same (but not while something plays: that's an ad). */
+const NO_VIDEO_MS = 30000;
+/** One that couldn't be had isn't asked for again by itself before this. */
+const RETRY_MS = 20000;
 /** The song fades out over this long when its dance is over (then stops). */
 const FADE_MS = 2500;
 const ENDED = 0;
+/** The API's script never came: the next one to want it asks for it again. */
+const startAgain = () => {
+  if (!(window as unknown as { YT?: { Player?: unknown } }).YT?.Player) api = null;
+};
 
 export class Tube {
   status: TubeStatus = "idle";
@@ -116,6 +126,8 @@ export class Tube {
   private p: YtPlayer | null = null;
   private making = false;
   private live = false;
+  /** which player is being made (one given up on may still turn up, and isn't wanted) */
+  private maker = 0;
   private video = "";
   /** where it is in getting ready: none, cue, buffer, hold, ready, start, on; paused mid-song */
   private step: "none" | "cue" | "buffer" | "hold" | "ready" | "start" | "on" | "paused" = "none";
@@ -129,6 +141,10 @@ export class Tube {
   private lastPlayed = 0;
   /** fading out at the dance's end: when it started (performance.now), or null */
   private fadeFrom: number | null = null;
+  /** when (performance.now) this video was asked for; when one couldn't be had; when it was last looked at */
+  private askedAt = 0;
+  private failedAt = -Infinity;
+  private tickAt = 0;
   /** called when something the screen shows changes */
   onChange: () => void = () => {};
 
@@ -139,8 +155,9 @@ export class Tube {
 
   /** The video to have ready (buffered and held at 0:00). */
   load(videoId: string) {
-    if (videoId === this.video && this.status !== "bad" && this.status !== "offline") return;
+    if (videoId === this.video && (!this.failed || this.failedLately)) return;
     this.video = videoId;
+    this.askedAt = performance.now();
     this.goAt = null;
     this.clearTimer();
     this.clock.reset();
@@ -152,27 +169,33 @@ export class Tube {
       this.go("cue", "loading");
       return;
     }
+    this.set("loading");
     if (this.making) return;
     this.making = true;
-    this.set("loading");
+    const me = ++this.maker;
     const slot = document.createElement("div");
     this.box.replaceChildren(slot);
     loadYt().then(
       (YT) => {
+        if (me !== this.maker) return;
+        const first = this.video;
         this.p = new YT.Player(slot, {
-          videoId: this.video,
+          videoId: first,
           width: "100%",
           height: "100%",
           playerVars: { playsinline: 1, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3 },
           events: {
             onReady: () => {
+              if (me !== this.maker) return;
               this.live = true;
               this.making = false;
               this.p!.mute();
+              // (another song was picked while it was being made)
+              if (this.video && this.video !== first) this.p!.cueVideoById(this.video);
               this.go("cue", "loading");
             },
             onError: (e) => {
-              if (FOR_GOOD.has(e.data)) this.set("bad");
+              if (FOR_GOOD.has(e.data)) this.fail("bad");
             },
             onAutoplayBlocked: () => {
               if (this.step === "start") this.set("tap");
@@ -181,8 +204,9 @@ export class Tube {
         });
       },
       () => {
+        if (me !== this.maker) return;
         this.making = false;
-        this.set("offline");
+        if (this.video) this.fail("offline");
       },
     );
   }
@@ -263,6 +287,14 @@ export class Tube {
   get ready(): boolean {
     return this.status === "ready";
   }
+  /** This video can't be had: YouTube isn't to be reached, or won't play it here. */
+  get failed(): boolean {
+    return this.status === "bad" || this.status === "offline";
+  }
+  /** One couldn't be had a moment ago (this one, or the one before it). */
+  get failedLately(): boolean {
+    return performance.now() - this.failedAt < RETRY_MS;
+  }
   get playing(): boolean {
     return this.status === "playing";
   }
@@ -278,10 +310,25 @@ export class Tube {
   /** Look at the player (every 25 ms or so): get it ready, start it, measure it. */
   tick() {
     const p = this.p;
-    if (!p || !this.live || this.status === "bad") return;
+    const local = performance.now();
+    // (a page put away isn't waiting: a screen that slept has the whole wait again)
+    if (local - this.tickAt > 2000) this.askedAt = local;
+    this.tickAt = local;
+    if (this.making && this.status === "loading" && local - this.askedAt > NO_PLAYER_MS) {
+      // (given up on: the next song asked for starts from nothing)
+      this.maker++;
+      this.making = false;
+      this.p = null;
+      startAgain();
+      this.fail("offline");
+    }
+    if (!p || !this.live || this.failed) return;
     const st = p.getPlayerState();
     const t = p.getCurrentTime();
-    const local = performance.now();
+    if ((this.step === "cue" || this.step === "buffer" || this.step === "hold") && st !== PLAYING && local - this.askedAt > NO_VIDEO_MS) {
+      this.fail("offline");
+      return;
+    }
     switch (this.step) {
       case "cue":
         if (st === CUED || st === PAUSED || st === -1) {
@@ -400,6 +447,11 @@ export class Tube {
       this.fast = null;
     }
     this.set(status);
+  }
+
+  private fail(why: "bad" | "offline") {
+    this.failedAt = performance.now();
+    this.set(why);
   }
 
   private set(s: TubeStatus) {

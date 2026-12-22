@@ -5,7 +5,7 @@
 // turned on.
 
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
-import { angleOf, playerBody, raised, type Body, type Landmark } from "./body";
+import { HIGH, angleOf, oneUp, playerBody, raised, type Body, type Landmark } from "./body";
 
 /** Where the camera's files are served (scripts/build.mjs puts them there). */
 const FILES = "/party/camera";
@@ -39,6 +39,21 @@ const INK: Record<string, string> = { arm: "#5cf2ff", leg: "#ff5fd2", back: "#ff
 const WRONG = "#ff4d6d";
 const WRONG_MS = 600;
 
+/** A sign held: since when, and when last seen (page clock). A few pictures that miss it (or a phone busy for a moment) don't end it. */
+const HELD_GAP_MS = 700;
+class Held {
+  private since = -1;
+  private last = -1e9;
+  take(on: boolean, local: number) {
+    if (!on) return;
+    if (this.since < 0 || local - this.last >= HELD_GAP_MS) this.since = local;
+    this.last = local;
+  }
+  ms(local: number): number {
+    return this.since >= 0 && local - this.last < HELD_GAP_MS ? this.last - this.since : 0;
+  }
+}
+
 export class CameraSense {
   status: CamStatus = "off";
   facing: "user" | "environment" = "user";
@@ -61,8 +76,10 @@ export class CameraSense {
   private cost = 0;
   private pictures = 0;
 
-  /** both hands over the head: since when, and when last seen so (page clock) */
-  private up = { since: -1, seen: -1e9 };
+  /** the signs given from across the room: both hands up; both well over the head; one */
+  private readonly up = new Held();
+  private readonly both = new Held();
+  private readonly one = new Held();
 
   /** The parts the last beat got wrong (body.ts offParts) and when it was judged: red on the preview a moment. */
   wrong = { mask: 0, at: -1e9 };
@@ -96,6 +113,8 @@ export class CameraSense {
   async start(facing: "user" | "environment" = this.facing): Promise<boolean> {
     this.facing = facing;
     this.status = "loading";
+    // (its files come while the browser asks and its player steps back)
+    void fetchAhead();
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
     } catch (e) {
@@ -148,9 +167,9 @@ export class CameraSense {
     return this.energy.v * Math.exp(-Math.max(0, local - this.energy.at) / 400);
   }
 
-  /** How long (ms) the player has held both hands over their head: the sign to start, from across the room. */
-  handsUp(local = performance.now()): number {
-    return this.up.since >= 0 && local - this.up.seen < 400 ? this.up.seen - this.up.since : 0;
+  /** How long (ms) the player has held up both hands (`both`: well over the head), or one: what they want, told from across the room. */
+  signs(local = performance.now()): { up: number; both: number; one: number } {
+    return { up: this.up.ms(local), both: this.both.ms(local), one: this.one.ms(local) };
   }
 
   /** A frame's landmarks (world, then picture), as the model gives them or the checks make them. */
@@ -162,7 +181,11 @@ export class CameraSense {
       const seen = (i: number) => (feet[i]?.visibility ?? 0) > 0.5;
       this.status = seen(27) || seen(28) ? "ok" : "feet";
     }
-    if (body && raised((picture ?? world)!)) this.up = { since: this.up.since >= 0 && local - this.up.seen < 400 ? this.up.since : local, seen: local };
+    if (body) {
+      this.up.take(raised((picture ?? world)!), local);
+      this.both.take(raised((picture ?? world)!, HIGH), local);
+      this.one.take(oneUp((picture ?? world)!), local);
+    }
     if (body && this.prev && local > this.prev.at) {
       let turn = 0;
       for (let k = 0; k < 10; k++) turn += angleOf(body, this.prev.body, k) * Math.min(body.sure[k]!, this.prev.body.sure[k]!);
@@ -259,10 +282,54 @@ export class CameraSense {
   }
 }
 
+/**
+ * The model and its WebAssembly, 17 MB (about 9 over the line), fetched as soon as they're likely to be
+ * wanted: `part` is how far along, 0 to 1. The WebAssembly goes into the browser's own store, where
+ * MediaPipe finds it; the model is handed over.
+ */
+export const ahead = { part: 0, got: null as Promise<Uint8Array | null> | null };
+const BYTES = 17_000_000;
+export function fetchAhead(): Promise<Uint8Array | null> {
+  return (ahead.got ??= (async () => {
+    let had = 0;
+    const get = async (url: string, keep: boolean): Promise<Uint8Array[]> => {
+      const res = await fetch(url);
+      if (!res.ok || !res.body) throw new Error(`${res.status}`);
+      const reader = res.body.getReader();
+      const parts: Uint8Array[] = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return parts;
+        if (keep) parts.push(value);
+        had += value.byteLength;
+        ahead.part = Math.min(0.99, had / BYTES);
+      }
+    };
+    try {
+      const wasm = (await FilesetResolver.forVisionTasks(`${FILES}/wasm`)).wasmBinaryPath;
+      const [model] = await Promise.all([get(`${FILES}/pose_landmarker_lite.task`, true), get(wasm, false)]);
+      const whole = new Uint8Array(model.reduce((n, p) => n + p.byteLength, 0));
+      let at = 0;
+      for (const p of model) {
+        whole.set(p, at);
+        at += p.byteLength;
+      }
+      ahead.part = 1;
+      return whole;
+    } catch {
+      // (MediaPipe asks for them itself, then, and says what's wrong)
+      ahead.got = null;
+      return null;
+    }
+  })());
+}
+
 async function load(delegate: "GPU" | "CPU"): Promise<PoseLandmarker> {
+  const model = await fetchAhead();
   const files = await FilesetResolver.forVisionTasks(`${FILES}/wasm`);
   return PoseLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: `${FILES}/pose_landmarker_lite.task`, delegate },
+    // (a copy: it's given away, and a second try with the processor needs it too)
+    baseOptions: { ...(model ? { modelAssetBuffer: model.slice() } : { modelAssetPath: `${FILES}/pose_landmarker_lite.task` }), delegate },
     runningMode: "VIDEO",
     numPoses: 2,
     minPoseDetectionConfidence: 0.5,

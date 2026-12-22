@@ -56,7 +56,7 @@ async function read(page: Page) {
     return { type: el.src.slice(0, el.src.indexOf(";")), size: [el.naturalWidth, el.naturalHeight], alt: el.alt, ink, held: !held.defaultPrevented };
   });
 }
-const invite = async (page: Page, button = "发给朋友", tile = "存成图片") => {
+const invite = async (page: Page, button = "发到群里", tile = "存成图片") => {
   await page.getByRole("button", { name: button }).last().click();
   await sheet(page).getByRole("button", { name: tile }).click();
 };
@@ -81,7 +81,7 @@ test("the invitation is a picture a scanner takes to this gathering, in either l
   // in English the picture is drawn again, with the same code
   await closeSheet(host);
   await host.click(".bar-lang");
-  await invite(host, "Send to friends", "A picture");
+  await invite(host, "Tell the group", "A picture");
   expect((await read(host)).alt).toContain("Invitation: 周末火锅");
   expect(await scan(host, "img.share-img")).toEqual([link, link]);
 });
@@ -100,7 +100,7 @@ test("once the time is set there is the ticket as a picture; in WeChat a picture
   const link = `${baseURL}/when/${p.code}?from=qr`;
   await act(request, p, { do: "settle", slot: `${days[1]}:eve`, from: 1140, to: 1320 });
   const host = await open(browser, p, "host");
-  await invite(host, "发到群里");
+  await invite(host);
   await expect(sheet(host).locator("h2")).toHaveText("结果图");
   const seen = await read(host);
   expect(seen).toMatchObject({ type: "data:image/jpeg", size: [W, H], held: true });
@@ -111,7 +111,7 @@ test("once the time is set there is the ticket as a picture; in WeChat a picture
 
   // a guest in WeChat: the same picture, and no buttons that wouldn't work there
   const guest = await open(browser, p, "阿May", { userAgent: WECHAT });
-  await invite(guest, "发到群里");
+  await invite(guest);
   await read(guest);
   expect(await scan(guest, "img.share-img")).toEqual([link, link]);
   await expect(sheet(guest).locator(".hint")).toContainText("长按图片");

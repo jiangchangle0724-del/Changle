@@ -28,6 +28,18 @@ test("a small table keeps six places, and people sit across from each other firs
   assert.equal(seatPlan(0).stools.length, 6);
 });
 
+test("a table set for a known number has exactly that many places, evenly round it", () => {
+  for (const n of [2, 3, 4, 5]) {
+    const { seats, stools } = seatPlan(n, true, true);
+    assert.equal(seats.length, n);
+    assert.equal(stools.length, 0);
+    assert.ok(seats[0].y > 0 && Math.abs(seats[0].x) < 0.1, "whoever holds the phone, at the bottom");
+    const turns = seats.map((seat) => (seat.turn - seats[0].turn + 360) % 360);
+    turns.forEach((turn, i) => assert.ok(Math.abs(turn - (i * 360) / n) < 0.11, `${n}: ${turns}`));
+  }
+  assert.deepEqual(seatPlan(8, true, true), seatPlan(8, true));
+});
+
 test("nobody sits on anybody, up to forty people, and all of it is inside the picture", () => {
   for (let n = 1; n <= 40; n++) {
     const { seats, scale } = seatPlan(n, true);

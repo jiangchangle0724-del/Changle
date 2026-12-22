@@ -38,7 +38,7 @@ test("the host's list, who's still to answer as people come in, the words to nud
 
   // someone on the list comes in, tapping her name: the line follows on every page
   const may = await open(browser, p);
-  await expect(may.locator(".meta")).toContainText(`${by}前填好`);
+  await expect(may.locator(".meta")).toContainText(`${by} 前填好`);
   await done(may).click();
   await sheet(may).getByRole("button", { name: "阿May" }).click();
   for (const page of [host, may]) await expect(page.locator(".missing p")).toHaveText("还差 2 个：小王、老李");
@@ -47,7 +47,7 @@ test("the host's list, who's still to answer as people come in, the words to nud
   await host.getByRole("button", { name: "催一下" }).click();
   const words = sheet(host).locator(".words-text");
   await sheet(host).getByRole("button", { name: "正经" }).click();
-  await expect(words).toHaveText(new RegExp(`^「周末火锅」\\n小王、老李，.+请在${by}前填好。\\n\\S+${p.url}\\?from=friend$`));
+  await expect(words).toHaveText(new RegExp(`^「周末火锅」\\n小王、老李，.+请在 ${by} 前填好。\\n\\S+${p.url}\\?from=friend$`));
   const plain = await words.innerText();
   await sheet(host).getByRole("button", { name: "轻松" }).click();
   await expect(words).not.toHaveText(plain);
@@ -58,12 +58,12 @@ test("the host's list, who's still to answer as people come in, the words to nud
   await expect.poll(() => copied(host)).toBe(await words.innerText());
   await sheet(host).getByRole("button", { name: "用英文" }).click();
   await expect(words).toHaveText(new RegExp(`^"周末火锅"\\n.*小王, 老李.*Please reply by ${dayLabel(tomorrow, "en")}, 8 pm\\.\\n`, "s"));
-  // the tone stays as picked on this phone: the invitation starts with it, with the days asked
+  // the tone stays as picked on this phone: what the host tells the whole group starts with it, and says by when too
   await sheet(host).getByRole("button", { name: "搞笑" }).click();
   await closeSheet(host);
-  await host.getByRole("button", { name: "发给朋友" }).last().click();
+  await host.getByRole("button", { name: "发到群里" }).click();
   await expect(sheet(host).locator('.words .chip[aria-pressed="true"]')).toHaveText("搞笑");
-  await expect(words).toContainText(`请在${by}前填好。`);
+  await expect(words).toContainText(`请在 ${by} 前填好。`);
   await closeSheet(host);
 
   // a phone whose clock is past the deadline: it says so, marks who's still to answer, and the
@@ -134,8 +134,8 @@ test("only the host writes the list and the deadline; a guest sees them, and can
   await expect(sheet(guest).locator(".words-text")).toContainText("May");
   await closeSheet(guest);
   // the one still to answer, tapped at the table, opens the same words
-  const seat = (await guest.locator("svg.table .seat-name", { hasText: "May" }).boundingBox())!;
-  await guest.mouse.click(seat.x + seat.width / 2, seat.y - 20);
+  const seat = (await guest.locator("svg.table .seat", { has: guest.locator(".seat-name", { hasText: "May" }) }).locator(".seat-away").boundingBox())!;
+  await guest.mouse.click(seat.x + seat.width / 2, seat.y + seat.height / 2);
   await expect(sheet(guest).locator("h2")).toHaveText("Nudge who's left");
   // the server takes the list from the host only
   const answer = await request.post(`/when/api/e/${p.code}/host`, { headers: { "x-when-key": p.keys.Sam }, data: { do: "edit", invited: [] } });
