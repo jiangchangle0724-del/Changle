@@ -6,7 +6,7 @@ import { Resume, useKeepProgress } from "../../games/Resume";
 import { clearSaved, readSaved, tableOf } from "../../games/saved";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
-import { forgetPreviews } from "../../lib/preview";
+import { cutOff, forgetPreviews } from "../../lib/preview";
 import { setLight } from "../../lib/motion";
 import { track as count } from "../../lib/track";
 import { DEFAULT_POOL } from "../../shared/songs";
@@ -104,8 +104,11 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const [log, setLog] = useState<RoundLog[]>([]);
   const [round, setRound] = useState(1);
   const [run, setRun] = useState(0);
+  const [retried, setRetried] = useState(false);
   const from = useRef<From | null>(null);
   const first = useRef(saved);
+  /** where the round stood last, for picking it up again when the connection comes back */
+  const stood = useRef<TableKept | null>(null);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const crate = useRef<HTMLDivElement>(null);
   const disc = useRef<HTMLSpanElement>(null);
@@ -145,6 +148,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     from.current = leaveShelf(refs);
     sleeveSlide();
     first.current = null;
+    setRetried(false);
     setGame(g);
     setScores({});
     setLog([]);
@@ -170,12 +174,15 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   // a song that's gone from Apple's shelves: a spare in its place, or one fewer
   const rounds = game ? (dealt ? Math.min(game.total, tracks.length) : game.total) : 0;
   const onDead = useCallback(
-    (i: number) =>
+    (i: number) => {
+      // (two in a row that never came: that's the connection, not the songs)
+      if (cutOff()) return setProblem("offline");
       setTracks((ts) => {
         const spare = ts.length > (game?.total ?? 0) ? ts[ts.length - 1] : null;
         if (spare && i < ts.length - 1) return ts.slice(0, -1).map((t, k) => (k === i ? spare : t));
         return ts.length > 1 ? ts.filter((_, k) => k !== i) : ts;
-      }),
+      });
+    },
     [game?.total],
   );
 
@@ -193,6 +200,14 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     if (lo === Math.max(...vals)) return;
     const losers = playing.filter((p) => (final[p.id] ?? 0) === lo).map((p) => p.name);
     window.setTimeout(() => penalty.show({ who: losers, kind: "two", note: zh ? "猜歌名：最后一名" : "Name That Tune: last place" }), 3200);
+  };
+  const again = () => {
+    if (!game) return;
+    if (!dealt || !tracks.length) return void deal(game);
+    first.current = { game, tracks, scores, table: stood.current ?? undefined };
+    setRetried(true);
+    setProblem("");
+    setRun((r) => r + 1);
   };
   const toShelf = () => {
     if (asked || game?.challenge) go({ kind: "game", id: "tune" }, true);
@@ -320,7 +335,8 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
             scores={scores}
             setScores={setScores}
             saved={first.current?.table ?? null}
-            keepWith={(table) => keepWith({ table })}
+            eager={retried}
+            keepWith={(table) => keepWith({ table: (stood.current = table) })}
             from={from.current}
             onRound={setRound}
             onWrong={wrong}
@@ -332,6 +348,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
           <Stuck
             what={problem}
             onShelf={toShelf}
+            onAgain={again}
             onBox={() => {
               setProblem("");
               start({ rec: "box", pool: "", way: "tune", hard: false, total: how.total, seed: newSeed(), challenge: null, day: "", alone });
@@ -415,26 +432,27 @@ function Ask({ c, onTake, onOwn, refs }: { c: Challenge; onTake: () => void; onO
 }
 
 /** No songs: the list didn't load, or this mix has none. */
-function Stuck({ what, onShelf, onBox }: { what: "offline" | "empty"; onShelf: () => void; onBox: () => void }) {
+function Stuck({ what, onShelf, onAgain, onBox }: { what: "offline" | "empty"; onShelf: () => void; onAgain: () => void; onBox: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
+  const off = what === "offline";
   return (
     <div className="shf-stuck">
       <img src="/art/v1/record/box.webp" alt="" width={180} height={180} />
-      <h2>{what === "offline" ? (zh ? "没连上网" : "No connection") : zh ? "这样挑，一首歌都没有" : "No songs in that mix"}</h2>
-      <p>{what === "offline" ? (zh ? "歌要联网才放得出来。八音盒不用。" : "Real songs need the internet. The Music Box doesn't.") : zh ? "少选一个类别或年代试试。" : "Try one category or decade fewer."}</p>
-      <TuneAction>
-        <button type="button" className={`btn btn-lg btn-block ${what === "offline" ? "btn-ghost" : "btn-primary"}`} onClick={onShelf}>
-          {zh ? "换一张" : "Another record"}
-        </button>
-      </TuneAction>
-      {what === "offline" && (
+      <h2>{off ? (zh ? "网络断了" : "No connection") : zh ? "这样挑，一首歌都没有" : "No songs in that mix"}</h2>
+      <p>{off ? (zh ? "歌要联网才放得出来，分数都还在。八音盒不用联网。" : "Real songs need the internet. Your scores are safe, and the Music Box plays without it.") : zh ? "少选一个类别或年代试试。" : "Try one category or decade fewer."}</p>
+      {off && (
         <TuneAction>
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onBox}>
-            {zh ? "放八音盒" : "Play the Music Box"}
+          <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={onBox}>
+            {zh ? "放八音盒" : "Music Box"}
           </button>
         </TuneAction>
       )}
+      <TuneAction>
+        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={off ? onAgain : onShelf}>
+          {off ? (zh ? "再试一次" : "Try again") : zh ? "换一张" : "Another record"}
+        </button>
+      </TuneAction>
     </div>
   );
 }

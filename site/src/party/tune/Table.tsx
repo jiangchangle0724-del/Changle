@@ -54,6 +54,8 @@ type Props = {
   scores: Record<string, number>;
   setScores: (s: Record<string, number>) => void;
   saved: TableKept | null;
+  /** straight on with it, if the round hadn't begun */
+  eager?: boolean;
   /** the game as it is kept for later, round and all */
   keepWith: (k: TableKept) => unknown;
   /** where the player and the record come from */
@@ -72,7 +74,7 @@ type Props = {
  * wrong, and they're out till the next song while the record picks up again. Alone, the four titles are
  * there from the first note and a wrong one costs a point.
  */
-export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScores, saved, keepWith, from, onRound, onWrong, onDead, onEnd }: Props) {
+export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScores, saved, eager = false, keepWith, from, onRound, onWrong, onDead, onEnd }: Props) {
   const { lang, setSound } = useStore();
   const zh = lang === "zh";
   const solo = people.length < 2;
@@ -80,7 +82,8 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
 
   const [round, setRound] = useState(saved ? saved.round + (saved.scored ? 1 : 0) : 0);
   const fresh = !saved || saved.scored;
-  const [step, setStep] = useState<Step>(saved ? "paused" : "cue");
+  // (one from before waits for a tap; after 再试一次, that was the tap)
+  const [step, setStep] = useState<Step>(saved && !(eager && saved.spent < 0.3 && (fresh || !saved.out.length)) ? "paused" : "cue");
   const [stage, setStage] = useState(fresh ? 0 : saved.stage);
   const [misses, setMisses] = useState(fresh ? 0 : saved.misses);
   const [out, setOut] = useState<string[]>(fresh ? [] : saved.out);
@@ -102,7 +105,7 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
   /* ---------- sound ---------- */
 
   const audio = useSongAudio(track?.url ?? null);
-  const ready = tune || (audio.url === track?.url && (audio.status === "ready" || audio.status === "failed"));
+  const ready = tune || (audio.url === track?.url && (audio.status === "ready" || (audio.status === "failed" && !audio.dead && !audio.lost)));
   const muted = !tune && audio.status === "muted";
   const player = useRef(new SongPlayer()).current;
   const melody = useRef<TuneHandle | null>(null);
@@ -442,9 +445,9 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
   // (back from a reload: the song from where the needle was)
   useState(() => player.seek(clock.spent));
 
-  // a preview gone from Apple's shelves: another song in its place
+  // a preview gone from Apple's shelves, or one that never came: another song in its place
   useEffect(() => {
-    if (step === "cue" && audio.url === track?.url && audio.status === "failed" && audio.dead) onDead(round);
+    if ((step === "cue" || step === "paused") && audio.url === track?.url && audio.status === "failed" && (audio.dead || audio.lost)) onDead(round);
   }, [step, audio, track?.url, round, onDead]);
 
   const keep: TableKept = { round, out, tried, misses, stage, spent: step === "play" ? 0 : Math.round(clock.spent * 10) / 10, scored: step === "right" || step === "reveal", log: log.current };

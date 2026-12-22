@@ -1,8 +1,9 @@
-"""The live site after a deploy: Name That Tune's new pools and quiz on one phone (upright and
-sideways), then an online table with three phones and a phone that only watches.
+"""The live site after a deploy: Name That Tune on one phone (upright and sideways) from the crate to a
+reveal, then a table of three phones, the big screen beside it, and a phone that only watches. A
+production build has no test hook: a table is read off its screens.
 
 usage: python3 scripts/live_tune_check.py [out_dir]
-(BASE=https://<branch>.changle-ets.pages.dev/ checks a preview instead; ONLY=solo skips the online table)
+(BASE=https://<branch>.changle-ets.pages.dev/ checks a preview instead; ONLY=solo skips the table)
 """
 import json, os, re, sys
 
@@ -20,47 +21,48 @@ PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "小雨", 
 ok = T.ok
 
 
+def quiet(ctx):
+    """Visitor numbers count people, not this (AGENTS.md)."""
+    ctx.route(re.compile(r"/cdn-cgi/rum|beacon\.min\.js"), lambda r: r.abort())
+    ctx.route("**/api/ev", lambda r: r.fulfill(status=204, body="", headers={"access-control-allow-origin": "*"}))
+
+
+def at(pg, step, timeout=25000):
+    return T.until(lambda: pg.locator(f'.tb[data-step="{step}"]').count() == 1, timeout)
+
+
 def solo(browser, w, h, tag):
-    pg = T.phone(browser, "solo-" + tag, players=PLAYERS, w=w, h=h)
-    pg.goto(BASE + "#/g/tune", wait_until="networkidle")
-    pg.wait_for_selector(".vinyl")
-    btn = lambda name: pg.get_by_role("button", name=name, exact=True)
-    cats = lambda: pg.locator(".tn-pool-cats .chip").all_inner_texts()
-    picked = lambda: pg.locator(".tn-pool-cats .chip[aria-pressed=true]").all_inner_texts()
-    for name in ["韩语", "华语", "英文"]:  # add Korean, then drop the two picked to start with
-        btn(name).click()
-        pg.wait_for_timeout(150)
-    ok("摇滚" not in cats(), f"[{tag}] Korean alone: no rock to pick {cats()}")
-    btn("粤语").click()
-    pg.wait_for_timeout(200)
-    ok("摇滚" in cats(), f"[{tag}] Korean and Cantonese together: Cantonese brings rock")
-    pg.locator(".tn-pool-cats .chip", has_text="摇滚").click()
-    pg.locator(".tn-pool-cats .chip", has_text="老歌").click()
-    pg.wait_for_timeout(200)
-    ok(sorted(picked()) == ["摇滚", "老歌"], f"[{tag}] two categories at once {picked()}")
-    btn("粤语").click()
-    pg.wait_for_timeout(300)
-    ok(picked() == ["老歌"], f"[{tag}] Cantonese dropped: rock goes with it, oldies stay {picked()}")
-    pg.get_by_role("button", name="选择题").click()
-    pg.get_by_role("button", name="5 首").click()
-    T.shot(pg, "setup")
-    pg.get_by_role("button", name="开始").click()
-    up = T.until(lambda: pg.locator(".tn-stage").count() > 0 and pg.locator(".tn-option").count() >= 4, 15000)
-    ok(up, f"[{tag}] a Korean song is up with four titles to choose from")
-    pg.wait_for_timeout(1500)
-    T.shot(pg, "quiz")
+    pg = T.phone(browser, "solo-" + tag, players=PLAYERS, w=w, h=h, sound=True)
+    quiet(pg.context)
+    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+    ok(T.until(lambda: pg.locator(".shf").count() == 1, 15000), f"[{tag}] the crate")
+    pg.wait_for_timeout(900)
+    T.shot(pg, "shelf")
+    pg.locator(".game-actions .btn-primary").click()
+    ok(at(pg, "play"), f"[{tag}] a real song is on")
+    pg.wait_for_timeout(1200)
+    T.shot(pg, "play")
     wide = pg.evaluate("() => document.documentElement.scrollWidth - innerWidth")
     ok(wide <= 0, f"[{tag}] nothing runs off the side ({wide})")
+    pg.locator(".bz-pad").nth(1).dispatch_event("pointerdown")
+    ok(at(pg, "answer", 4000) and pg.locator(".fo-one").count() == 4, f"[{tag}] a slap, and four titles")
+    pg.wait_for_timeout(700)
+    i = T.tune_right(pg)
+    pg.locator(".fo-one").nth(i).click()
+    ok(at(pg, "reveal", 6000), f"[{tag}] right")
+    pg.wait_for_timeout(1500)
+    ok(pg.evaluate("() => { const i = document.querySelector('.bl-cover'); return !!i && i.naturalWidth > 100; }"), f"[{tag}] its cover, from Apple")
+    T.shot(pg, "reveal")
     T.errors([pg])
     pg.context.close()
 
 
 def seat_table(browser, names):
-    """The production build has no test hook, so everything here is read off the screen."""
     host = T.phone(browser, names[0])
-    host.goto(BASE, wait_until="networkidle")
+    quiet(host.context)
+    host.goto(BASE + "g/name-that-tune", wait_until="networkidle")
     host.wait_for_timeout(400)
-    host.locator(".online-btn").click()
+    host.get_by_role("button", name=re.compile("每人用自己的手机")).first.click()
     host.wait_for_timeout(400)
     host.locator("#online-name").fill(names[0])
     host.get_by_role("button", name="开一桌", exact=True).click()
@@ -69,7 +71,8 @@ def seat_table(browser, names):
     guests = []
     for n in names[1:]:
         g = T.phone(browser, n)
-        g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
+        quiet(g.context)
+        g.goto(BASE + f"t/{code}", wait_until="networkidle")
         g.wait_for_timeout(400)
         g.locator(".join-card input").fill(n)
         g.locator(".join-card button[type=submit]").click()
@@ -80,41 +83,44 @@ def seat_table(browser, names):
 
 def online(browser):
     host, guests, code = seat_table(browser, ["Steve", "小雨", "Kevin"])
-    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
-    watcher = ctx.new_page()
-    watcher._errs = []
-    watcher._name = "watcher"
-    watcher.on("pageerror", lambda e: watcher._errs.append(str(e)))
-    watcher.goto(BASE + f"#/r/{code}", wait_until="networkidle")
-    watcher.wait_for_timeout(600)
-    btn = watcher.get_by_role("button", name=re.compile("只看不玩"))
-    ok(btn.count() == 1, "the join card offers to just watch")
-    btn.click()
-    ok(T.until(lambda: "/tv/" in watcher.url, 6000), "the watcher goes to the big-screen view")
-    watcher.wait_for_timeout(1500)
     everyone = [host] + guests
-    host.locator(f'.lobby .tile[data-tile="{T.GAME_INDEX["tune"]}"]').click()
-    host.wait_for_timeout(800)
-    host.locator(".lobby-actions .btn-primary").click()
-    ok(all(T.until(lambda g=g: g.locator(".vinyl").count() > 0, 10000) for g in everyone), "[tune] every phone is in the game")
+    screens = []
+    for name, path, size in (("tv", f"tv/{code}", {"width": 1600, "height": 900}), ("watcher", f"tv/{code}", {"width": 844, "height": 390})):
+        ctx = browser.new_context(viewport=size, locale="zh-CN")
+        quiet(ctx)
+        pg = ctx.new_page()
+        pg._errs, pg._name = [], name
+        pg.on("pageerror", lambda e, pg=pg: pg._errs.append(str(e)))
+        pg.goto(BASE + path, wait_until="networkidle")
+        screens.append(pg)
+    host.locator(".lobby .tile, .lobby .ui-tile", has_text="猜歌名").first.click()
     host.wait_for_timeout(600)
-    host.get_by_role("button", name="韩语", exact=True).click()
-    ok(T.until(lambda: guests[0].locator(".chip[aria-pressed=true]", has_text="韩语").count() == 1, 6000), "the host picks Korean songs; the table sees it")
-    quiz = host.get_by_role("button", name="选择题")
-    if quiz.count():
-        quiz.click()
-    T.shot(host, "net-setup")
-    host.get_by_role("button", name="放第一首").click()
-    ok(T.until(lambda: guests[0].locator(".tn-option").count() >= 4, 15000), "a guest gets four titles to choose from")
-    host.wait_for_timeout(2000)
-    T.shot(guests[0], "net-quiz")
-    watcher.screenshot(path=os.path.join(OUT, "net-watcher.png"))
-    shown = watcher.evaluate("() => { const c = document.querySelector('.tv-canvas'); if (!c) return null; const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), innerWidth]; }")
-    ok(shown is not None and shown[0] >= -1 and shown[1] <= shown[2] + 1, f"the watching phone sees the whole stage ({shown})")
-    T.errors(everyone)
+    host.locator(".lobby-actions .btn-primary").click()
+    ok(T.until(lambda: all(g.locator(".shf").count() == 1 for g in everyone), 12000), "every phone sees the host's crate")
+    host.locator(".crate-all").click()
+    host.locator(".crate-grid button", has_text="KTV").first.click()
+    ok(T.until(lambda: all("KTV" in g.locator(".sl.is-now").inner_text() for g in guests + screens), 6000), "the host turns to KTV 必点: the guests' crates and the big screen turn too")
+    host.wait_for_timeout(900)
+    T.shot(guests[0], "net-ready")
+    screens[0].screenshot(path=os.path.join(OUT, "net-tv-ready.png"))
+    host.locator(".nt-acts .btn-primary").click()
+    ok(T.until(lambda: all(g.locator("button.fo-one:not([disabled])").count() == 4 for g in everyone), 20000), "the song is on: four titles on every phone")
+    host.wait_for_timeout(900)
+    T.shot(guests[0], "net-listen")
+    screens[0].screenshot(path=os.path.join(OUT, "net-tv-listen.png"))
     for g in everyone:
+        g.locator(".fo-one").nth(0).click()
+    ok(T.until(lambda: all(g.locator(".bl-title").count() == 1 for g in everyone), 8000), "the answer, on every phone")
+    host.wait_for_timeout(2600)
+    ok(all(g.locator(".stamp-layer").count() == 0 for g in everyone) and guests[0].locator(".nt-tag").count() == 3, "everyone's points or sip, and nothing over the cover")
+    T.shot(guests[0], "net-told")
+    for pg in screens:
+        pg.screenshot(path=os.path.join(OUT, f"net-{pg._name}-told.png"))
+    shown = screens[1].evaluate("() => { const c = document.querySelector('.tv-canvas'); if (!c) return null; const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), innerWidth]; }")
+    ok(shown is not None and shown[0] >= -1 and shown[1] <= shown[2] + 1, f"the watching phone sees the whole stage ({shown})")
+    T.errors(everyone + screens)
+    for g in everyone + screens:
         g.context.close()
-    ctx.close()
 
 
 ONLY = os.environ.get("ONLY", "solo,online").split(",")

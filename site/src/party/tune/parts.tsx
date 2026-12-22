@@ -4,7 +4,7 @@ import { POOL_CATS, POOL_ERAS } from "../../data/songPools";
 import { clipOf, TUNES, type Tune } from "../../data/tunes";
 import { gsap, reduced } from "../../lib/anim";
 import { playMelody, type TuneHandle } from "../../lib/music";
-import { isDead, loadPreview, playElement, playPreview, type PreviewHandle } from "../../lib/preview";
+import { isDead, isLost, loadPreview, playElement, playPreview, type PreviewHandle } from "../../lib/preview";
 import { curveAt, type BeatMap } from "../../lib/beats";
 import { isSfxEnabled } from "../../lib/sfx";
 import { CATS, DEFAULT_HOOK_MS, DEFAULT_POOL, ERAS, HOOK_MAX_MS, parsePool, poolOf, SNAP_SECONDS, SOURCES, specialOf, type CatKey, type EraKey, type SongPool, type SourceKey } from "../../shared/songs";
@@ -118,7 +118,7 @@ export function TuneTitle({ tune }: { tune: number }) {
 
 /* ---------- real songs ---------- */
 
-export type SongAudio = { url: string | null; buf: AudioBuffer | null; status: "idle" | "loading" | "ready" | "failed" | "muted"; /** Apple no longer has it: nothing on this phone will play it */ dead?: boolean };
+export type SongAudio = { url: string | null; buf: AudioBuffer | null; status: "idle" | "loading" | "ready" | "failed" | "muted"; /** Apple no longer has it: nothing on this phone will play it */ dead?: boolean; /** it never came: no connection to speak of */ lost?: boolean };
 
 /** Load a preview as soon as its URL is known; `status` says whether this phone can play it. */
 export function useSongAudio(url: string | null): SongAudio {
@@ -136,7 +136,7 @@ export function useSongAudio(url: string | null): SongAudio {
     let gone = false;
     setSt({ url, buf: null, status: "loading" });
     void loadPreview(url).then((buf) => {
-      if (!gone) setSt({ url, buf, status: buf ? "ready" : "failed", dead: !buf && isDead(url) });
+      if (!gone) setSt({ url, buf, status: buf ? "ready" : "failed", dead: !buf && isDead(url), lost: !buf && isLost(url) });
     });
     return () => {
       gone = true;

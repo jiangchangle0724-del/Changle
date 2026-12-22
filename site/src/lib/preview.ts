@@ -16,6 +16,12 @@ const loads = new Map<string, Promise<AudioBuffer | null>>();
 /** previews Apple's server says it no longer has */
 const dead = new Set<string>();
 export const isDead = (url: string) => dead.has(url);
+/** previews this phone asked for twice with no answer at all, and how many of those in a row */
+const lost = new Set<string>();
+let row = 0;
+export const isLost = (url: string) => lost.has(url);
+/** One song that doesn't come is that song. Two in a row is the connection. */
+export const cutOff = () => row >= 2;
 
 function decode(c: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
   return new Promise((resolve, reject) => {
@@ -37,7 +43,17 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
   p = (async () => {
     const b = bus();
     if (!b) return null;
-    const r = await fetch(url, { mode: "cors", credentials: "omit" });
+    const ask = () => fetch(url, { mode: "cors", credentials: "omit" });
+    // (a phone between two cell towers: once more, a moment later)
+    const r = await ask()
+      .catch(() => new Promise((go) => setTimeout(go, 700)).then(ask))
+      .catch((e: unknown) => {
+        lost.add(url);
+        row++;
+        throw e;
+      });
+    lost.delete(url);
+    row = 0;
     if (!r.ok) {
       if (r.status === 403 || r.status === 404 || r.status === 410) dead.add(url);
       throw new Error(String(r.status));
@@ -45,6 +61,9 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
     return await decode(b.c, await r.arrayBuffer());
   })().catch(() => null);
   loads.set(url, p);
+  // one that didn't work isn't kept: asked for again, it's tried again
+  const mine = p;
+  void mine.then((buf) => !buf && loads.get(url) === mine && loads.delete(url));
   while (loads.size > KEEP) loads.delete(loads.keys().next().value as string);
   return p;
 }
