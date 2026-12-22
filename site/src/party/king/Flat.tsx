@@ -509,13 +509,14 @@ export function Flat({
           {guests.map((g, i) => {
             const s = photoSpot(i);
             const it = landed && over === i;
-            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y} z={n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} bare={it} />;
+            // (whoever it is comes up over the rest, wherever they stood)
+            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y - (it ? photoSize * 0.3 : 0)} z={it ? 30 : n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} bare={it} />;
           })}
           <img
             className={`kf-crown${landed ? " is-down" : ""}`}
             src={crownPic}
             alt=""
-            style={{ width: photoSize * 0.86, transform: `translate(${photoSpot(over).x - photoSize * 0.43}px, ${photoSpot(over).y - photoSize * (landed ? 1.52 : 1.62)}px)`, zIndex: 40 }}
+            style={{ width: photoSize * 0.86, transform: `translate(${photoSpot(over).x - photoSize * 0.43}px, ${photoSpot(over).y - photoSize * (landed ? 1.82 : 1.62)}px)`, zIndex: 40 }}
           />
         </>
       )}

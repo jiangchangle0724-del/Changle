@@ -97,7 +97,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   king: [
     real("king-pull", f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } })),
     real(
-      "king-crown",
+      "king-cloud",
       f("拔到王冠的是国王", "The crown makes you king.", {
         left: { prop: "slip", label: "2" },
         center: { mascot: "cheer", wear: "crown" },
