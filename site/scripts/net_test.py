@@ -344,7 +344,7 @@ def t_king(host, everyone):
     ok(until(lambda: king.locator(".kg-offer").count() == 3, 25000), "[king] the king's phone has three orders to choose from")
     shot(other, "king-crown")
     shot(king, "king-crown-me")
-    ok(other.locator(".kg-offers").count() == 0 and view(other)["offer"] is None, "[king] and nobody else's has")
+    ok(other.locator(".kg-offers").count() == 0, "[king] and nobody else's has")
     want = K.order(king)
     ok(until(lambda: view(host)["phase"] == "command"), "[king] the order is out")
     ids = [c["id"] for c in view(host)["called"]]

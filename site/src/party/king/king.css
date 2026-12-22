@@ -532,7 +532,8 @@
   --lag: 340ms;
   position: relative;
   z-index: 2;
-  margin: var(--space-2) 9px;
+  /* (its rollers stand out past it, all round) */
+  margin: var(--space-2) 9px var(--space-3);
 }
 .kg-edict.is-still {
   --lag: 0ms;
@@ -1136,11 +1137,20 @@
 
 /* ---------- a phone on its side: the court on the left, the words and buttons on the right ---------- */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  :where(html:not([data-turned])) :is(.game-body, .net-body) > .kg.kg {
+    /* (the whole width, not the narrow column a game's words get) */
+    max-width: none;
+    margin-inline: 0;
+  }
   :where(html:not([data-turned])) .kg {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     column-gap: var(--space-4);
+  }
+  :where(html:not([data-turned])) .kg > .kg-dock {
+    grid-column: 2;
+    grid-row: 3;
   }
   :where(html:not([data-turned])) .kg > .kg-window {
     grid-column: 1;

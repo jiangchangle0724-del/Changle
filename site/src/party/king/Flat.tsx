@@ -220,7 +220,7 @@ export function Flat({
   }, [open, calm, tv, now]);
 
   // how big the cup and its slips are in what room there is
-  const cupH = Math.min(area.ah * 0.52, area.aw * 0.62, 300);
+  const cupH = Math.min(area.ah * 0.48, area.aw * 0.62, 300);
   const slipW = cupH * 0.36;
   const slipH = (slipW * PY) / PX;
   const cupTop = mid.y + area.ah / 2 - cupH - Math.min(24, area.ah * 0.04);
@@ -404,8 +404,11 @@ export function Flat({
     return { x: mid.x + (col - (here - 1) / 2) * photoSize * 1.08, y: mid.y + area.ah * 0.36 - row * photoSize * 0.62 };
   };
   // where the throne's seat is in the lit pictures (measured from the 3D court they're cut from)
+  // (the window off to one side, a phone held sideways: the picture goes with it, and is wide enough to)
+  const aside = Math.abs(mid.x - area.w / 2) > area.w * 0.06;
+  const bw = aside ? 2 * Math.max(mid.x, area.w - mid.x) : area.w;
   const pic = land ? { w: 1600, h: 900, feet: 0.6345, tall: 0.1609 } : { w: 860, h: 1720, feet: 0.5076, tall: 0.1063 };
-  const scale = Math.max(area.w / pic.w, area.h / pic.h);
+  const scale = Math.max(bw / pic.w, area.h / pic.h);
   const seat = area.h / 2 + (pic.feet - 0.5) * pic.h * scale;
   // slid up or down so the throne is in what's free
   const slide = lit ? Math.min(0, area.y + area.ah * (show.at === "order" ? 0.74 : 0.46) - seat) : 0;
@@ -421,11 +424,11 @@ export function Flat({
 
   return (
     <div className={`kf${going ? " is-going" : ""}`} ref={root} data-calm={calm || undefined}>
-      <div className="kf-bg" style={{ transform: `translateY(${slide}px)` }}>
+      <div className="kf-bg" style={{ transform: `translateY(${slide}px)`, left: aside ? mid.x - bw / 2 : undefined, width: aside ? bw : undefined }}>
         <img src={land ? wide : tall} alt="" />
         <img src={land ? litWide : litTall} alt="" className={lit ? "is-on" : ""} />
         {king && lit && !called.some((c) => c.id === king) && who(king) && (
-          <Person g={who(king)!} size={kingTall} x={area.w / 2} y={seat} mood={show.at === "call" ? "giggle" : "proud"} crowned />
+          <Person g={who(king)!} size={kingTall} x={bw / 2} y={seat} mood={show.at === "call" ? "giggle" : "proud"} crowned />
         )}
       </div>
       {!lit && <span className="kf-dim" data-at={show.at} />}
