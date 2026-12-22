@@ -79,15 +79,14 @@
 .tvu .uc-p-name {
   top: 10px;
   gap: 4px;
-  max-width: 250px;
-  padding: 3px 14px 5px;
+  max-width: min(250px, var(--uc-name, 250px));
+  padding: 3px 12px 5px;
   font-size: 26px;
   line-height: 1.25;
 }
-.tvu .uc-p-name b {
-  max-width: 220px;
-}
 .tvu .uc-p-name small {
+  position: static;
+  transform: none;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

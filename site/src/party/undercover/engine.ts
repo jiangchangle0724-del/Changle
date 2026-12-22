@@ -111,7 +111,7 @@ export class StageEngine {
   /** whom everyone looks at (us, when it's nobody), and a finger on the screen, which they watch before anything else */
   private look: string | null = null;
   private finger: { x: number; y: number } | null = null;
-  private grab: { angle: number; rot: number; dx: number; dy: number; x: number; linear: boolean; moved: boolean; from: number } | null = null;
+  private grab: { angle: number; rot: number; dx: number; dy: number; x: number; linear: boolean; moved: boolean; /** it was still turning, and the finger stopped it */ caught: boolean; from: number } | null = null;
   private trail: { t: number; x: number }[] = [];
   private world: HTMLElement | null = null;
   private back: HTMLElement | null = null;
@@ -192,12 +192,20 @@ export class StageEngine {
 
   private measure() {
     this.room = room(this.frame, Math.max(1, this.order.length));
-    if (this.shot.kind === "line") this.line = lineup(this.frame, this.shot.ids.length, { label: this.shot.label ?? 30, head: this.shot.head ?? 0, max: this.room.wide ? this.frame.h * 0.2 : 112 }).spots;
+    // a name may be as wide as the way to the next one's
+    let name = Math.max(52, 2.1 * this.room.R * Math.sin(Math.PI / Math.max(3, this.order.length)));
+    if (this.shot.kind === "line") {
+      const l = lineup(this.frame, this.shot.ids.length, { label: this.shot.label ?? 30, head: this.shot.head ?? 0, max: this.room.wide ? this.frame.h * 0.2 : 112 });
+      this.line = l.spots;
+      name = l.across - 2;
+    }
     if (this.vars) {
       this.vars.style.setProperty("--uc-r", `${this.room.R.toFixed(2)}px`);
       this.vars.style.setProperty("--uc-cx", `${this.room.cx.toFixed(1)}px`);
       this.vars.style.setProperty("--uc-cy", `${this.room.cy.toFixed(1)}px`);
       this.vars.toggleAttribute("data-wide", this.room.wide);
+      this.vars.style.setProperty("--uc-name", `${name.toFixed(0)}px`);
+      this.vars.toggleAttribute("data-tight", name < 60);
       // the room behind is drawn 3.1 rings wide (tall screens) or 5.2 (wide ones): bigger when that isn't enough
       const { R, cx, cy, wide } = this.room;
       const half = Math.max(cx, this.frame.w - cx);
@@ -277,6 +285,8 @@ export class StageEngine {
 
   /** Turn the table until someone is at the front, the short way. */
   turnTo(id: string, now = false) {
+    // (a turn asked for by a button isn't the finger's any more: the seats it passes are nobody's choice)
+    this.mine = false;
     const to = this.rot.x + shortest(this.rot.x, this.home(id));
     if (now || this.reduced) {
       this.rot = { x: to, v: 0 };
@@ -415,7 +425,8 @@ export class StageEngine {
     if (shot.kind === "close") {
       const s = unit * (1.16 + Math.min(0.24, this.order.length * 0.014));
       const free = f.h - f.top - f.bottom;
-      const z = Math.max(1.12, Math.min(2.3, (free * 0.5) / (s * HAT), (f.w * 0.44) / (s * BODY)));
+      // (on a wide screen the people in front would come between us and them if it went any closer)
+      const z = Math.max(1.12, Math.min(this.room.wide ? 1.62 : 2.3, (free * 0.5) / (s * HAT), ((f.w - f.left - f.right) * 0.46) / (s * BODY)));
       // their middle at the middle of what is free, a little low: there's a hat, and the lamp
       return { x: cx, y: f.top + free * 0.6 + (HEAD / 2) * s * z + HUB_UP * R * 0.6 * z, z };
     }
@@ -449,11 +460,14 @@ export class StageEngine {
 
   /** Everything where it belongs, at once: for a picture taken in a hurry, or a phone that wants no movement. */
   finish() {
-    if (this.turn.kind === "coast" || this.turn.kind === "whirl") this.rot = { x: this.turn.to, v: 0 };
+    const t = this.turn;
+    if (t.kind === "coast" || t.kind === "whirl") this.rot = { x: t.to, v: 0 };
     this.turn = { kind: "rest" };
+    this.front = this.frontIndex();
     this.keep(() => {}, true);
     this.camera(true);
     this.wake();
+    if (t.kind === "whirl") this.on.onSettled?.(this.order[this.front]);
   }
 
   private turnTable(now: number, dt: number): boolean {
@@ -682,7 +696,13 @@ export class StageEngine {
       dy = this.cam.y.x + p.at.y * this.cam.z.x - y;
     }
     const g = this.under(x + dx, y + dy);
-    this.grab = { angle: g.angle, rot: this.rot.x, dx, dy, x, linear: g.r < 0.5 || g.r > 2.2, moved: false, from: this.frontIndex() };
+    const caught = this.turn.kind === "coast" && Math.abs(this.rot.v) > 0.5;
+    if (caught) {
+      this.turn = { kind: "drag" };
+      this.rot.v = 0;
+      this.mine = true;
+    }
+    this.grab = { angle: g.angle, rot: this.rot.x, dx, dy, x, linear: g.r < 0.5 || g.r > 2.2, moved: false, caught, from: this.frontIndex() };
     this.trail = [{ t, x: this.rot.x }];
   }
 
@@ -737,7 +757,7 @@ export class StageEngine {
     this.grab = null;
     this.finger = null;
     this.wake();
-    if (!g?.moved) return false;
+    if (!g || (!g.moved && !g.caught)) return false;
     const a = this.trail[0];
     const b = this.trail[this.trail.length - 1];
     const v = b.t - a.t > 8 && t - b.t < 90 ? ((b.x - a.x) / (b.t - a.t)) * 1000 : 0;
@@ -757,7 +777,7 @@ export class StageEngine {
 
   /** The gesture was taken away (a call, a notification): settle where it is. */
   cancel() {
-    if (this.grab?.moved) this.up(performance.now() + 1000);
+    if (this.grab?.moved || this.grab?.caught) this.up(performance.now() + 1000);
     this.grab = null;
     this.finger = null;
     this.wake();

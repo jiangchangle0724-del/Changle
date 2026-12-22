@@ -66,7 +66,9 @@ export function room(f: Frame, n: number): Room {
   const w = Math.max(1, f.w - f.left - f.right);
   const h = Math.max(1, f.h - f.top - f.bottom);
   const wide = f.w > f.h * 1.05;
-  const R = Math.max(40, Math.min(w * (wide ? 0.33 : 0.386), h / (ABOVE + BELOW), wide ? f.h * 0.36 : 230));
+  // whoever is going by the side is the furthest out: as big a ring as keeps them on the screen
+  const reach = 1.039 + (1.09 * bodyWidth(n)) / 300;
+  const R = Math.max(40, Math.min(wide ? w * 0.33 : (w / 2 - 2) / reach, h / (ABOVE + BELOW), wide ? f.h * 0.36 : 230));
   const spare = Math.max(0, h - R * (ABOVE + BELOW));
   return { R, cx: f.left + w / 2, cy: f.top + spare * 0.5 + R * ABOVE, unit: ((bodyWidth(n) / BODY) * R) / 150, wide };
 }
@@ -77,11 +79,11 @@ export type Spot = { x: number; y: number; s: number };
  * A line-up of `n`: rows of people facing us, as big as fits. Points are on the screen, at their
  * feet; `label` px are kept free under each for the name, `head` px over each for a hat or a count.
  */
-export function lineup(f: Frame, n: number, opts: { label?: number; gap?: number; max?: number; head?: number } = {}): { spots: Spot[]; cols: number; rows: number } {
+export function lineup(f: Frame, n: number, opts: { label?: number; gap?: number; max?: number; head?: number } = {}): { spots: Spot[]; cols: number; rows: number; /** px from one to the next */ across: number } {
   const { label = 30, gap = 6, max = 118, head = 0 } = opts;
   const w = Math.max(1, f.w - f.left - f.right);
   const h = Math.max(1, f.h - f.top - f.bottom);
-  if (n <= 0) return { spots: [], cols: 0, rows: 0 };
+  if (n <= 0) return { spots: [], cols: 0, rows: 0, across: w };
   let best = { s: 0, cols: 1, rows: n };
   for (let cols = 1; cols <= Math.min(n, 8); cols++) {
     const rows = Math.ceil(n / cols);
@@ -105,7 +107,7 @@ export function lineup(f: Frame, n: number, opts: { label?: number; gap?: number
     const inRow = each + (row >= first && row < first + extra ? 1 : 0);
     for (let col = 0; col < inRow; col++) spots.push({ x: f.left + w / 2 + (col - (inRow - 1) / 2) * across, y: top + (row + 1) * down - label - gap, s });
   }
-  return { spots, cols, rows };
+  return { spots, cols, rows, across };
 }
 
 /** The shortest way round from one angle to another. */

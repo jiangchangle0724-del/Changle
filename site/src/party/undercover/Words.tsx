@@ -20,18 +20,20 @@ export function useFree(words: RefObject<HTMLElement | null>): Free {
     if (!el) return;
     const screen = el.closest(".screen") ?? document.body;
     const bar = screen.querySelector("header");
+    // the stage itself, not the window: a phone's window isn't always the size it says it is
+    const stage = screen.querySelector(".uc-fill");
     const read = () => {
       const r = el.getBoundingClientRect();
-      const top = Math.round(bar?.getBoundingClientRect().bottom ?? 60);
+      const all = stage?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+      const top = Math.round((bar?.getBoundingClientRect().bottom ?? 60) - all.top);
       const side = window.matchMedia(SIDEWAYS).matches;
-      const next: Free = side ? { top, bottom: 6, left: 0, right: Math.max(0, Math.round(window.innerWidth - r.left)) } : { top, bottom: Math.max(0, Math.round(window.innerHeight - r.top)), left: 0, right: 0 };
+      const next: Free = side ? { top, bottom: 6, left: 0, right: Math.max(0, Math.round(all.right - r.left)) } : { top, bottom: Math.max(0, Math.round(all.bottom - r.top)), left: 0, right: 0 };
       setFree((f) => (f.top === next.top && f.bottom === next.bottom && f.right === next.right ? f : next));
     };
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
-    if (el.parentElement) ro.observe(el.parentElement);
-    if (bar) ro.observe(bar);
+    for (const x of [el.parentElement, bar, stage]) if (x) ro.observe(x);
     window.addEventListener("resize", read);
     return () => {
       ro.disconnect();
@@ -53,6 +55,19 @@ export function Say({ k, over, head, sub, children, className = "" }: { k: strin
   );
 }
 
+/** A name on a button: the start of a long one is enough to know whose it is. */
+export function brief(name: string | undefined): string {
+  if (!name) return "";
+  let wide = 0;
+  let out = "";
+  for (const c of name) {
+    wide += /[ᄀ-￿]/.test(c) ? 1 : 0.56;
+    if (wide > 6.4) return `${out.trimEnd()}…`;
+    out += c;
+  }
+  return out;
+}
+
 /** A name in its owner's colour. */
 export const Name = ({ who }: { who: { name: string; color: number } }) => (
   <b className="uc-who" style={{ color: AV_COLORS[who.color] }}>
@@ -62,10 +77,11 @@ export const Name = ({ who }: { who: { name: string; color: number } }) => (
 
 /** 三、二、一，指！ over everything; a tap skips it. */
 export function CountIn({ n, lang, onSkip }: { n: number; lang: "zh" | "en"; onSkip?: () => void }) {
+  const word = n > 0 ? String(n) : lang === "zh" ? "指！" : "Point!";
   return (
     <button type="button" className="uc-count" onClick={onSkip} aria-label={lang === "zh" ? "数到一，一起指" : "Point on zero"}>
-      <motion.span key={n} className={lang === "zh" ? "zh-display" : "en-display"} initial={{ scale: 1.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 24 }}>
-        {n > 0 ? n : lang === "zh" ? "指！" : "Point!"}
+      <motion.span key={n} className={lang === "zh" ? "zh-display" : "en-display"} style={{ "--ems": wordEms(word).toFixed(2) } as CSSProperties} initial={{ scale: 1.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 24 }}>
+        {word}
       </motion.span>
     </button>
   );

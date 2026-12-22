@@ -16,7 +16,7 @@ import { ucSfx } from "../../party/undercover/sounds";
 import { Stage, type Light } from "../../party/undercover/Stage";
 import { Stamp } from "../../party/undercover/Stamp";
 import { useVerdict } from "../../party/undercover/useVerdict";
-import { Name, Say, useFree, WordPairCards } from "../../party/undercover/Words";
+import { brief, Name, Say, useFree, WordPairCards } from "../../party/undercover/Words";
 import { MAX_REDEALS, saidBefore, saysWord } from "../../shared/engine/games/undercover";
 import type { UcRole, UndercoverView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
@@ -217,7 +217,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
     light = "party";
     for (const id of ids) {
       const r = v.roles[id];
-      looks[id] = { role: r, face: lost(r) ? "cry" : r === "uc" ? "sly" : "happy", pose: lost(r) ? "slump" : "cheer", tag: roleName(r), tone: r };
+      looks[id] = { role: r, face: lost(r) ? "cry" : r === "uc" ? "sly" : "happy", pose: lost(r) ? "slump" : "cheer", tag: r === "civ" ? null : roleName(r), tone: r };
     }
   }
   if (poked && looks[poked.id] && !looks[poked.id].out) looks[poked.id] = { ...looks[poked.id], face: poked.face };
@@ -432,7 +432,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
                   setSuspect(null);
                 }}
               >
-                {same ? (zh ? "已经投他了" : "Your vote") : zh ? `投 ${nameOf(suspect)}` : `Vote ${nameOf(suspect)}`}
+                {same ? (zh ? "已经投他了" : "Your vote") : zh ? `投 ${brief(nameOf(suspect))}` : `Vote ${brief(nameOf(suspect))}`}
               </button>
             </div>
           </Say>

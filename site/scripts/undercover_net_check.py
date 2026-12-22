@@ -47,6 +47,18 @@ def page(browser, name, lang, viewport, scale=2, mobile=True, still=False):
     pg = ctx.new_page()
     settings = {"lang": lang, "sound": False, "music": False, "customPenalty": "", "players": []}
     pg.add_init_script("sessionStorage.setItem('lazysusan.entered','1'); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
+    # every frame of the game: nothing may stick out sideways, not even for the moment a stamp lands
+    pg.add_init_script(
+        """window.__wide = [];
+        addEventListener('DOMContentLoaded', () => {
+          const look = () => {
+            const e = document.documentElement;
+            if (e.scrollWidth > e.clientWidth + 1 && __wide.length < 5) __wide.push(e.scrollWidth + ' at ' + (document.querySelector('.uc-words')?.innerText ?? '').slice(0, 40));
+            requestAnimationFrame(look);
+          };
+          look();
+        });"""
+    )
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
@@ -115,8 +127,9 @@ def clear_stamps(pages, wait=True):
         time.sleep(0.45)
 
 
-def no_sideways(pg):
-    return pg.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")
+def sideways(pg):
+    """what stuck out of the screen sideways, in any frame since the page opened"""
+    return pg.evaluate("() => window.__wide")
 
 
 def person(pg, name):
@@ -359,7 +372,8 @@ def main():
         shot(rp, "12-replay")
 
         for g in phones:
-            ok(no_sideways(g), f"{g._name}: nothing scrolls sideways")
+            wide = sideways(g)
+            ok(not wide, f"{g._name}: nothing sticks out sideways, in any frame ({wide})")
         for g in phones + [tv]:
             errs = [e for e in g._errs if "favicon" not in e]
             ok(not errs, f"{g._name}: no errors ({errs[:2]})")

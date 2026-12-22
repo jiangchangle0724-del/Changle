@@ -18,7 +18,7 @@ import { ucSfx } from "../party/undercover/sounds";
 import { Stage, type Light } from "../party/undercover/Stage";
 import { Stamp } from "../party/undercover/Stamp";
 import { useTruth } from "../party/undercover/useTruth";
-import { CountIn, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
+import { brief, CountIn, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
@@ -495,7 +495,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     light = "party";
     seats.forEach((s) => {
       const bad = lost(s);
-      looks[s.player.id] = { role: SIDE[s.role], face: bad ? "cry" : s.role === "undercover" ? "sly" : "happy", pose: bad ? "slump" : "cheer", tag: roleName(s.role), tone: SIDE[s.role] };
+      looks[s.player.id] = { role: SIDE[s.role], face: bad ? "cry" : s.role === "undercover" ? "sly" : "happy", pose: bad ? "slump" : "cheer", tag: s.role === "civilian" ? null : roleName(s.role), tone: SIDE[s.role] };
     });
   }
   if (poked && looks[poked.id] && !looks[poked.id].out) looks[poked.id] = { ...looks[poked.id], face: poked.face };
@@ -577,7 +577,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
               zh ? (
                 "换了一组新词，从头再看一次"
               ) : (
-                "A fresh pair: everyone looks again from the start"
+                "A fresh pair: everyone looks again"
               )
             ) : (
               `${dealIndex + 1} / ${seats.length}`
@@ -657,7 +657,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     }
     if (phase === "guess" && civWord && outId)
       return (
-        <Say k="guess" head={zh ? <>{m(outId)}，大声说出平民的词</> : <>{m(outId)}, say the civilians' word out loud</>} sub={zh ? "说完了自己按住看答案，别人别看" : "Then hold the card yourself to check. Everyone else, look away"}>
+        <Say k="guess" head={zh ? <>{m(outId)}，大声说出平民的词</> : <>{m(outId)}, guess the word out loud</>} sub={zh ? "说完了自己按住看答案，别人别看" : "Then hold the card to check. Everyone else, look away"}>
           <SecretCard lang={lang} title={zh ? "平民的词" : "The civilians' word"} word={tr(civWord)} second={zh ? civWord.en : civWord.zh} color={who(outId)!.color} seen={seen} onOpen={setPeeking} onSeen={() => setSeen(true)} label={eliminated!.player.name} hint={zh ? "按住看答案" : "Hold to check"} />
         </Say>
       );
@@ -689,7 +689,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       </button>
     ) : phase === "deal" ? (
         <button type="button" className={big} disabled={!seen} onClick={gotIt}>
-          {!seen ? (zh ? "先按住卡片看词" : "Hold the card first") : dealIndex + 1 >= seats.length ? (zh ? "记住了，开始" : "Got it, start") : zh ? `记住了，传给 ${seats[dealIndex + 1]?.player.name}` : `Got it, pass to ${seats[dealIndex + 1]?.player.name}`}
+          {!seen ? (zh ? "先按住卡片看词" : "Hold the card first") : dealIndex + 1 >= seats.length ? (zh ? "记住了，开始" : "Got it, start") : zh ? `记住了，传给 ${brief(seats[dealIndex + 1]?.player.name)}` : `Got it, pass to ${brief(seats[dealIndex + 1]?.player.name)}`}
         </button>
     ) : phase === "talk" && choosing ? (
       <button type="button" className={quiet} onClick={() => engine.current?.finish()}>
@@ -703,7 +703,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           </button>
         )}
         <button type="button" className={big} onClick={() => toSpeaker(turn + 1)}>
-          {next ? (zh ? `下一个：${who(next)?.name}` : `Next: ${who(next)?.name}`) : zh ? "说完了" : "Done"}
+          {next ? (zh ? `下一个：${brief(who(next)?.name)}` : `Next: ${brief(who(next)?.name)}`) : zh ? "说完了" : "Done"}
         </button>
       </>
     ) : phase === "talk" ? (
@@ -739,7 +739,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
             setPhase("talk");
           }}
         >
-          {zh ? "再聊一会儿" : "Talk more"}
+          {zh ? "再聊聊" : "Talk more"}
         </button>
         <button type="button" className={quiet} onClick={() => (tied.length ? nobody() : setTying([]))}>
           {tied.length ? (zh ? "又平了" : "Tied again") : zh ? "平票了" : "It's a tie"}

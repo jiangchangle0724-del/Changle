@@ -3,6 +3,17 @@
  * party/undercover/stage.css).
  * The stage lies under the whole screen; the words stand at its foot, by the thumb.
  */
+/* the cards: gold on lacquer on the back; on the front, cream paper and ink */
+.uc-card,
+.uc-paper {
+  --gold: #ffcf6b;
+  --gold-pale: #ffe6b0;
+  --gold-deep: #e8a94c;
+  --paper: #fff6e6;
+  --paper-low: #f3e2c9;
+  --ink-soft: #6a5a78;
+  --ink-red: #b3203c;
+}
 .uc-fill {
   position: fixed;
   inset: 0;
@@ -31,13 +42,26 @@
   position: absolute;
   inset: 0 0 auto;
   z-index: 1;
-  height: calc(var(--safe-top) + 92px);
-  background: linear-gradient(color-mix(in oklab, var(--color-bg) 92%, transparent) 30%, transparent);
+  height: calc(var(--safe-top) + 100px);
+  background: linear-gradient(color-mix(in oklab, var(--color-bg) 94%, transparent) 46%, transparent);
   pointer-events: none;
 }
 .screen:has(> .game-body .uc-fill) > .game-actions {
   background: none;
   margin-top: var(--space-2);
+}
+/* a wide window: the picture has all of it, so the bar goes from edge to edge too */
+@media (min-width: 720px) and (min-height: 521px) {
+  .screen:has(.uc-fill) > :is(.ui-game-header, .topbar) {
+    margin-inline: calc(50% - 50vw + var(--space-3));
+  }
+}
+/* a stamp comes down from bigger than the screen: that never makes the page itself any wider (a
+   phone would zoom out to show it) */
+@media (max-width: 719px) {
+  :is(.game-body, .net-body):has(.uc-fill) {
+    overflow-x: clip;
+  }
 }
 .uc-words {
   position: relative;
@@ -255,7 +279,6 @@ button.uc-chip:active {
   border-radius: 46%;
 }
 .uc-print {
-  --gold: #ffcf6b;
   display: block;
   width: 100%;
   overflow: visible;
@@ -307,9 +330,16 @@ button.uc-chip:active {
   bottom: 11.5%;
   left: 24%;
   right: 24%;
-  color: #ffe6b0;
+  color: var(--gold-pale);
   font: 800 var(--text-md) / 1.25 var(--font-display);
   text-align: center;
+}
+/* English is longer: it has the card's whole width between the corners, on one line or two */
+:lang(en) .uc-card-hint {
+  left: 14%;
+  right: 14%;
+  font-size: max(var(--text-xs), calc(var(--card) * 0.054));
+  text-wrap: balance;
 }
 .uc-card-word {
   position: relative;
@@ -324,7 +354,7 @@ button.uc-chip:active {
 .uc-card-word small {
   font-size: var(--text-sm);
   font-weight: 700;
-  color: #6a5a78;
+  color: var(--ink-soft);
 }
 .uc-card-word strong {
   font-size: min(3.5rem, calc(var(--card) * 0.746 * 0.78 / var(--ems, 3)));
@@ -335,13 +365,13 @@ button.uc-chip:active {
   font-style: normal;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: #6a5a78;
+  color: var(--ink-soft);
 }
 .uc-card-word span {
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.4;
-  color: #6a5a78;
+  color: var(--ink-soft);
 }
 
 /* ---------- hold to arrest ---------- */
@@ -398,6 +428,7 @@ button.uc-chip:active {
   position: absolute;
   inset: 0;
   z-index: 30;
+  overflow: hidden;
   display: grid;
   place-items: center;
   border: 0;
@@ -406,7 +437,7 @@ button.uc-chip:active {
   cursor: pointer;
 }
 .uc-count span {
-  font-size: var(--text-poster);
+  font-size: min(var(--text-poster), calc((100vw - 48px) / var(--ems, 1)));
   line-height: 1;
   text-shadow: 0 10px 50px color-mix(in oklab, var(--gel) 70%, transparent);
 }
@@ -420,6 +451,9 @@ button.uc-chip:active {
   border: 4px solid currentColor;
   border-radius: var(--r-field);
   font: 800 var(--text-3xl) / 1.12 var(--font-display);
+  /* one line, however small the phone: Undercover is a long word */
+  font-size: min(var(--text-3xl), calc((100vw - 96px) / var(--ems, 3)));
+  white-space: nowrap;
   color: var(--moon);
   rotate: -5deg;
 }
@@ -450,15 +484,15 @@ button.uc-chip:active {
   gap: 2px;
   min-height: 92px;
   padding: var(--space-2) var(--space-3);
-  border: 2px solid #e8a94c;
+  border: 2px solid var(--gold-deep);
   border-radius: var(--r-panel);
-  background: linear-gradient(#fff6e6, #f3e2c9);
+  background: linear-gradient(var(--paper), var(--paper-low));
   color: var(--night);
   transform-origin: 50% 0;
 }
 .uc-paper small,
 .uc-paper em {
-  color: #6a5a78;
+  color: var(--ink-soft);
   font-size: var(--text-sm);
   font-style: normal;
   font-weight: 700;
@@ -472,7 +506,7 @@ button.uc-chip:active {
   text-wrap: balance;
 }
 .uc-paper.is-uc small {
-  color: #b3203c;
+  color: var(--ink-red);
 }
 .uc-confetti {
   position: absolute;
@@ -518,11 +552,20 @@ button.uc-chip:active {
     margin-left: 54%;
     padding-inline: 0;
   }
+  /* (not one of the column's blocks, which landscape.css keeps to a comfortable width) */
+  .uc-fill {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
   .uc-fill::after {
-    display: none;
+    inset: 0 0 0 auto;
+    width: 54%;
+    height: auto;
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-bg) 78%, transparent) 40%);
   }
   .uc-words {
-    margin-block: auto;
+    margin-block: auto !important;
   }
   .uc-card {
     --card: clamp(150px, 48vh, 220px);
@@ -541,6 +584,12 @@ button.uc-chip:active {
 /* beside a big button, a small one: no wider than its words */
 .game-actions > .uc-narrow {
   flex: 0 1 auto;
+}
+/* on the smallest phones the words have the button's whole width */
+@media (max-width: 360px) {
+  .screen:has(.uc-fill) :is(.game-actions, .uc-buttons) > :is(.btn, .uc-hold) {
+    padding-inline: var(--space-2);
+  }
 }
 
 /* ---------- your own word, kept in the corner: hold it and it comes up ---------- */
