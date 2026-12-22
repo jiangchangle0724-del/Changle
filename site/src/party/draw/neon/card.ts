@@ -6,7 +6,7 @@ import { FLOATS } from "./pieces";
  */
 
 export type Target = { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number };
-export type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null };
+export type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null; /** what it is made of, until it is made */ parts: WebGLShader[] };
 /** lines as pieces: a buffer, and how to read it */
 export type Batch = { buf: WebGLBuffer; vao: WebGLVertexArrayObject };
 
@@ -26,36 +26,59 @@ export class Card {
   readonly float: boolean;
   /** what a pass over the whole picture reads: nothing */
   readonly none: WebGLVertexArrayObject;
+  /** a phone that says whether a program is made without making us wait until it is */
+  readonly patient: KHR_parallel_shader_compile | null;
 
   constructor(readonly gl: WebGL2RenderingContext) {
     this.float = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
     this.none = gl.createVertexArray()!;
+    this.patient = gl.getExtension("KHR_parallel_shader_compile");
   }
 
+  /**
+   * A program, started and not waited for: a phone makes several at once, and the first question about one
+   * stands still until it is made. Start them all, then `check` them.
+   */
   program(vs: string, fs: string, attribs?: readonly string[]): Program {
     const gl = this.gl;
     const p = gl.createProgram()!;
-    for (const [type, src] of [
-      [gl.VERTEX_SHADER, vs],
-      [gl.FRAGMENT_SHADER, fs],
-    ] as const) {
+    const parts = (
+      [
+        [gl.VERTEX_SHADER, vs],
+        [gl.FRAGMENT_SHADER, fs],
+      ] as const
+    ).map(([type, src]) => {
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src);
       gl.compileShader(s);
       gl.attachShader(p, s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
-    }
+      return s;
+    });
     attribs?.forEach((a, i) => gl.bindAttribLocation(p, i, a));
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? "link");
     const known = new Map<string, WebGLUniformLocation | null>();
     return {
       p,
+      parts,
       u: (name) => {
         if (!known.has(name)) known.set(name, gl.getUniformLocation(p, name));
         return known.get(name)!;
       },
     };
+  }
+
+  /** Is it made? (On a phone that can't say: yes, and `check` does the waiting.) */
+  made(p: Program): boolean {
+    return !this.patient || this.gl.isContextLost() || !!this.gl.getProgramParameter(p.p, this.patient.COMPLETION_STATUS_KHR);
+  }
+
+  /** Waits until these are made; throws if one of them didn't come out. */
+  check(...programs: Program[]) {
+    const gl = this.gl;
+    for (const q of programs) {
+      if (!gl.getProgramParameter(q.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error([...q.parts.map((s) => gl.getShaderInfoLog(s)), gl.getProgramInfoLog(q.p)].filter(Boolean).join("\n") || "a program didn't link");
+      q.parts.splice(0).forEach((s) => gl.deleteShader(s));
+    }
   }
 
   /** Pieces (pieces.ts) as instances: where each of their numbers goes. */
