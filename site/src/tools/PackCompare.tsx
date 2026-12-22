@@ -6,7 +6,7 @@ import { Jars, tokenColor, type Face, type Pose, type RGB } from "./price/jars";
 import { buzz, Chips, Keypad } from "./price/Keypad";
 import { keyOf, type Key } from "./price/keys";
 import { emptyPack, example, missing, shelf, start, type At, type Shelf } from "./price/shelf";
-import { amountParts, headline, money, perWord, roundSum, say, sizeFigure, unitName, useUpText, which, type Lang } from "./price/words";
+import { amountParts, ems, headline, money, perWord, roundSum, say, sizeFigure, sizeText, unitName, useUpText, which, type Lang } from "./price/words";
 import { keptPacks, MAX_PACKS, readPast, remember, sizeOf, type Kind, type Pack, type Past } from "./units";
 
 const KEY = "changle.price.compare";
@@ -260,13 +260,17 @@ export function PackCompare({
     });
   }, [frame, look, face, winners.join(), n, lang, out]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // more things than fit side by side: the row scrolls, and the one being filled in is in sight
+  // more things than fit side by side: the row scrolls, and the one being filled in is in sight, or the one to take
+  const sight = at ? at.i : winners.length ? winners[0] : null;
+  const opened = useRef(false);
   useLayoutEffect(() => {
     const row = tags.current;
-    if (!row || at === null || row.scrollWidth <= row.clientWidth) return;
-    const el = row.children[at.i] as HTMLElement;
-    row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: calm() ? "auto" : "smooth" });
-  }, [at?.i, n]); // eslint-disable-line react-hooks/exhaustive-deps
+    const first = !opened.current;
+    opened.current = true;
+    if (!row || sight === null || row.scrollWidth <= row.clientWidth) return;
+    const el = row.children[sight] as HTMLElement;
+    row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: first || calm() ? "auto" : "smooth" });
+  }, [sight, n]);
 
   const settledOnce = useRef(false);
   useLayoutEffect(() => {
@@ -494,7 +498,7 @@ export function PackCompare({
                         </span>
                       )}
                     </button>
-                    <button type="button" className="tag-size tabular" data-at={on("qty")} data-fresh={(on("qty") && s.fresh) || undefined} aria-pressed={on("qty")} onClick={() => field({ i, f: "qty" })}>
+                    <button type="button" className="tag-size tabular" style={{ "--ems": ems(sizeText(lang, p)) } as CSSProperties} data-at={on("qty")} data-fresh={(on("qty") && s.fresh) || undefined} aria-pressed={on("qty")} onClick={() => field({ i, f: "qty" })}>
                       <span className="ui-visually-hidden">{`${name}, ${say(lang, "size")}${p.qty ? ":" : ""}`}</span>
                       {p.qty || on("qty") ? (
                         <>

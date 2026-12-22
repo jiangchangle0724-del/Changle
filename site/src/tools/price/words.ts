@@ -27,6 +27,8 @@ export const roundSum = (lang: Lang, v: number, cur: Code) => CURRENCY_BY_CODE[c
 export const unitName = (lang: Lang, u: Unit, n = 2) => (lang === "zh" ? u.zh : u.id === "each" ? (n === 1 ? "item" : "items") : u.en);
 /** "750" → "750", "12×355" → "12 × 355" */
 export const sizeFigure = (qty: string) => qty.replace("×", " × ");
+/** About how wide a text is, in its own font size: what decides how big it can be on a narrow tag. */
+export const ems = (text: string) => [...text].reduce((w, c) => w + (c === " " ? 0.27 : c.charCodeAt(0) > 0x2e7f ? 1 : c === "." ? 0.3 : 0.64), 0);
 export const sizeText = (lang: Lang, p: Pack) => {
   const u = tagUnit(p.unit);
   return `${sizeFigure(p.qty)} ${unitName(lang, u, sizeOf(p.qty))}`;

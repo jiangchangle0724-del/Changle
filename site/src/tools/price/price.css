@@ -391,11 +391,13 @@
   vertical-align: text-top;
 }
 .tag-size {
+  /* as big as fits on one line: "12 × 355 毫升" on one of four tags */
+  --fit: calc((100cqi - 21px) / var(--ems, 4));
   align-items: baseline;
   gap: 4px;
   min-height: var(--tap);
   padding-top: 12px !important;
-  font-size: var(--text-md);
+  font-size: clamp(var(--text-xs), var(--fit), var(--text-md));
   font-weight: 800;
   line-height: 1.25;
 }
@@ -726,6 +728,9 @@
   line-height: 1.25;
   white-space: pre-line;
 }
+.pad-key.pad-go:lang(en) {
+  font-size: var(--text-md);
+}
 .pad-go:active {
   background: color-mix(in oklab, var(--color-paper) 16%, var(--night));
 }
@@ -793,14 +798,17 @@
   padding: var(--space-1) var(--side) var(--space-2);
 }
 .shop-kinds {
+  --pad: clamp(var(--space-1), 2.7vw, var(--space-3));
+  flex: none;
   display: flex;
   gap: 2px;
-  margin-left: calc(var(--space-3) * -1);
+  margin-left: calc(var(--pad) * -1);
 }
 .shop-kinds button {
   position: relative;
+  min-width: var(--tap);
   min-height: var(--tap);
-  padding: 0 var(--space-3);
+  padding: 0 var(--pad);
   color: var(--color-text-3);
   font-size: var(--text-lg);
   font-weight: 800;
@@ -812,7 +820,7 @@
 .shop-kinds button::after {
   content: "";
   position: absolute;
-  inset: auto var(--space-3) 5px;
+  inset: auto var(--pad) 5px;
   height: 4px;
   border-radius: var(--r-pill);
   background: var(--shelf);
@@ -824,6 +832,7 @@
 }
 .unit-also {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: var(--space-1);
   color: var(--color-text-2);
@@ -832,7 +841,7 @@
   white-space: nowrap;
 }
 .unit-also select {
-  min-width: var(--tap);
+  min-width: 0;
   max-width: 116px;
   min-height: var(--tap);
   padding: 0 var(--space-2);
@@ -1220,6 +1229,32 @@
     box-sizing: border-box;
     width: min(calc(100% - var(--aside)), 720px);
     margin-left: max(0px, calc((100% - var(--aside) - 720px) / 2));
+  }
+}
+@media (max-width: 380px) {
+  .shop-kinds button {
+    font-size: var(--text-md);
+  }
+}
+/* a zoomed iPhone */
+@media (max-width: 340px) {
+  .shop-modes button {
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+  }
+  .shop-kinds {
+    --pad: var(--space-1);
+  }
+  .unit-also > span[aria-hidden] {
+    display: none;
+  }
+  .pad-key.pad-go:lang(en) {
+    font-size: var(--text-sm);
+  }
+}
+@media (max-width: 340px) and (min-height: 601px) and (max-height: 720px) {
+  .shop-say {
+    --room: 92px;
   }
 }
 /* a phone on its side, or a window that is hardly there: the page scrolls rather than squeeze the shelf flat */

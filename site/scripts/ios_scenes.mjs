@@ -10,7 +10,7 @@
  *
  * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go).
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const dist = process.argv[2] ?? "dist";
@@ -26,6 +26,10 @@ function kept(phase, more = {}) {
 }
 const main = ".game-actions .btn-primary";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
+/** 哪个更划算's own keypad: digits, 下一步, a unit by its name (the driver looks an element up by its place in the row) */
+const keys = (list) => [...list].flatMap((k) => [["click", `.pad-key[data-key="${k}"]`, 0], ["wait", 130]]);
+const next = ["click", ".pad-go", 0];
+const chip = (name) => ["click", ".pad-chip", ["克", "毫升", "磅", "公斤"].indexOf(name)];
 
 const scenes = [
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
@@ -42,6 +46,13 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
+  { name: "price-example", path: "/tools/price", players: 0, seconds: 8 },
+  { name: "price-typing", path: "/tools/price", players: 0, steps: [["wait", 1500], ["click", ".shop-main"], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21")], seconds: 10 },
+  { name: "price-film", path: "/tools/price", players: 0, steps: [["wait", 2600], ["click", ".shop-main"], ["wait", 500], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21"), ...keys([".99"]), next, ["wait", 500], chip("公斤")], seconds: 17, film: true },
+  { name: "price-four", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "7.99", qty: "12×355", unit: "ml", cur: "CAD" }, { price: "3.29", qty: "2", unit: "l", cur: "CAD" }, { price: "2.49", qty: "591", unit: "ml", cur: "CAD" }, { price: "9.99", qty: "24×355", unit: "ml", cur: "CAD" }] } }, seconds: 9 },
+  { name: "price-share", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "12.99", qty: "1", unit: "lb", cur: "CAD" }, { price: "21.99", qty: "1", unit: "kg", cur: "CAD" }] } }, steps: [["wait", 1500], ["click", ".shop-move", 1]], seconds: 12 },
+  { name: "price-convert", path: "/tools/price", players: 0, steps: [["wait", 800], ["click", ".shop-modes button", 1]], seconds: 8 },
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
@@ -80,9 +91,13 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
-const index = join(dist, "index.html");
-const html = readFileSync(index, "utf8");
-if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script></body>'));
+// (a page with a file of its own opens from that file, not from index.html)
+for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
+  const at = join(dist, file);
+  if (!existsSync(at)) continue;
+  const html = readFileSync(at, "utf8");
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("</body>", '<script defer src="/ios-driver.js"></script></body>'));
+}
 
 for (const s of scenes) {
   const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };
