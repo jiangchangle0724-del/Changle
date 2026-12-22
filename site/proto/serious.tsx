@@ -174,7 +174,7 @@ function Lab() {
             <div key={c.id + honest} className="dict" data-card={`${c.id} ${honest ? "honest" : "bluffer"}`} style={{ ["--dw" as string]: `${q.get("dw") ?? 221}px`, margin: 4 }}>
               <div className="dict-tilt">
                 <div className="dict-page">
-                  <PartPage honest={honest} term={c.term} definition={c.definition} seeds={[0, 1].map((k) => ({ zh: c.bluffSeeds.zh[k], en: c.bluffSeeds.en[k] }))} round={i} seat={honest ? 0 : 1} />
+                  <PartPage honest={honest} term={c.term} definition={c.definition} seeds={[0, 1].map((k) => k + Number(q.get("k") ?? 0)).map((k) => ({ zh: c.bluffSeeds.zh[k], en: c.bluffSeeds.en[k] }))} round={i} seat={honest ? 0 : 1} />
                 </div>
               </div>
             </div>
