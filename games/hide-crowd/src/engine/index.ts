@@ -53,6 +53,12 @@ export const PUNCH_COOLDOWN_MS = 820;
 export const CROWD_PUNCH_EVERY_MS = 12_000;
 export const CROWD_PUNCH_GAP_MS = 2_500;
 export const CROWD_PUNCH_REST_MS = 20_000;
+/**
+ * A round opens with this long to get ready (Steve, 2026-12-21: the big upgrade): the camera comes down,
+ * everyone finds which body is theirs (they can walk already), the count goes three, two, one. Nothing
+ * else counts until then: no punches, no side quest, no clock.
+ */
+export const READY_MS = 4_200;
 export const STUN_MS = 1_150;
 export const NPC_FOUL_STUN_MS = 620;
 export const BLEND_MS = 1_450;
@@ -631,7 +637,7 @@ export function createMatch(
   now = 0,
   seed = 1,
   arena: ArenaId = "plaza",
-  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[] } = {}
+  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number } = {}
 ): MatchState {
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
   const random = seeded(seed);
@@ -688,8 +694,9 @@ export function createMatch(
   return {
     phase: "playing",
     arena,
-    startedAt: now,
-    endsAt: now + MATCH_MS,
+    // (with time to get ready: the round starts, and its clock runs, once that's over)
+    startedAt: now + (options.readyMs ?? 0),
+    endsAt: now + (options.readyMs ?? 0) + MATCH_MS,
     scoreToWin: options.scoreToWin === undefined ? SCORE_TO_WIN : options.scoreToWin,
     ...(options.cut !== undefined ? { cut: options.cut } : {}),
     ...(options.overtimeMs !== undefined ? { overtimeMs: options.overtimeMs } : {}),
@@ -715,8 +722,11 @@ function addEvent(state: MatchState, t: MatchEvent["t"], actor: string | null, t
   if (state.events.length > 18) state.events.splice(0, state.events.length - 18);
 }
 
+/** Still getting ready: everyone walks about, nothing else counts yet. */
+export const gettingReady = (state: Pick<MatchState, "startedAt">, now: number) => now < state.startedAt;
+
 export function startPunch(state: MatchState, ownerId: string, now: number): MatchState {
-  if (state.phase !== "playing") return state;
+  if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || now < actor.cooldownUntil || now < actor.stunnedUntil || actor.attackResolveAt !== null || actor.hideAt !== null) return state;
   const next = { ...state, characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
@@ -733,7 +743,7 @@ export function startPunch(state: MatchState, ownerId: string, now: number): Mat
  * nothing, so every eye in the room goes there. Twice a round; only the player hears of it.
  */
 export function startDistract(state: MatchState, ownerId: string, now: number): MatchState {
-  if (state.phase !== "playing") return state;
+  if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || (actor.distracts ?? 0) <= 0 || now < actor.stunnedUntil || actor.hideAt !== null) return state;
   const free = (body: Character) => body.decoyAt === null || body.decoyAt === undefined || now > body.decoyAt + DECOY_MS;
@@ -770,7 +780,7 @@ export function pullSwitch(state: MatchState, ownerId: string, now: number): Mat
 }
 
 export function startBlend(state: MatchState, ownerId: string, now: number): MatchState {
-  if (state.phase !== "playing") return state;
+  if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || now < actor.blendCooldownUntil || now < actor.stunnedUntil) return state;
   const next = { ...state, characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
@@ -1288,13 +1298,21 @@ function punchTarget(state: MatchState, attacker: Character, now: number, drill 
     const dx = body.x - attacker.x;
     const dy = body.y - attacker.y;
     if (Math.abs(dx) > range || Math.abs(dy) > range) continue;
-    const distance = Math.hypot(dx, dy);
-    if (distance > range || (nearest && distance === range)) continue;
-    if (angleDifference(Math.atan2(dy, dx), attacker.facing) > PUNCH_ARC / 2) continue;
+    const distance = reachTo(attacker, body);
+    if (distance === null || distance > range || (nearest && distance === range)) continue;
     nearest = body;
     range = distance;
   }
   return nearest;
+}
+
+/** How far away a body is, if a punch thrown from here, facing this way, would reach it; null if it wouldn't. */
+export function reachTo(attacker: { x: number; y: number; facing: number }, body: { x: number; y: number }): number | null {
+  const dx = body.x - attacker.x;
+  const dy = body.y - attacker.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance > PUNCH_RANGE || angleDifference(Math.atan2(dy, dx), attacker.facing) > PUNCH_ARC / 2) return null;
+  return distance;
 }
 
 function startCrowdPunch(state: MatchState, now: number) {
@@ -1580,6 +1598,8 @@ function turnToward(current: number, target: number, maxStep: number): number {
 }
 
 function metroDrift(startedAt: number, now: number): number {
+  // (still while everyone gets ready)
+  if (now < startedAt) return 0;
   const phase = (now - startedAt) % 12_000;
   if (phase < 2_600) return 4.5;
   if (phase >= 6_000 && phase < 8_600) return -4.5;
@@ -1692,7 +1712,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     if (character.x !== nextX) character.velocity.x = 0;
     if (character.y !== nextY) character.velocity.y = 0;
     // (a player standing at a stall tastes it however the crowd jostles them: it's the stick that counts)
-    if (character.kind === "player" && next.phase === "playing") taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
+    if (character.kind === "player" && next.phase === "playing" && !gettingReady(next, now)) taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
     if (character.attackResolveAt !== null && now < character.attackResolveAt) character.pose = "windup";
     else if (character.attackResolveAt !== null && !character.attackResolved && now >= character.attackResolveAt) {
       character.attackResolved = true;
