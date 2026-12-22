@@ -67,7 +67,7 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
   const top = box.top + hemOf(box);
   const room = box.bottom - top;
   const bare = !tv && room < 320;
-  const lane = tv ? Math.min(100, Math.floor(546 / n - 12)) : Math.round(Math.min(roomy(box) ? 84 : 60, Math.max(19, (room - (bare ? 12 : 116)) / n - 8)));
+  const lane = tv ? Math.min(100, Math.floor(600 / n - 12)) : Math.round(Math.min(roomy(box) ? 84 : 60, Math.max(19, (room - (bare ? 12 : 116)) / n - 8)));
   const face = tv ? lane - 4 : lane - 3;
   return (
     <div className={`pn-race ${bare ? "is-bare" : ""}`} ref={root} style={{ paddingTop: tv ? 172 : top, paddingBottom: tv ? 24 : box.h - box.bottom, ["--lane" as string]: `${lane}px` } as React.CSSProperties}>

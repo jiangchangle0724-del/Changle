@@ -1355,8 +1355,12 @@ button.pn-row:active .pn-row-fill::after {
 .is-tv .pn-race {
   gap: 28px;
 }
+/* (on the curtain, as the writing page's own line is: right under its hem there was no air) */
 .is-tv .pn-race-title {
+  position: absolute;
+  inset: 30px 0 auto;
   font-size: 68px;
+  text-align: center;
 }
 .is-tv .pn-lanes {
   gap: 12px;
