@@ -83,6 +83,10 @@ test("what this phone is to the gathering comes from the phone: the host's tools
   release();
   await expect(page.locator(".everyone")).toBeVisible();
   await page.unrouteAll({ behavior: "ignoreErrors" });
+  // one that thinks it has none, and does: put right as soon as the server has said so
+  await page.addInitScript(() => localStorage.setItem("when.recent", localStorage.getItem("when.recent")!.replace('"seat":true', '"seat":false')));
+  await page.reload();
+  await expect(page.locator(".everyone")).toBeVisible();
   // someone whose row the host has taken out since: they fill in as anyone new
   const other = await open(browser, p, "老王");
   await expect(other.locator(".everyone")).toBeVisible();

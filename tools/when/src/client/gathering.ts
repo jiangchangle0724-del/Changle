@@ -85,6 +85,8 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const saving = useRef(false);
   const firstLook = useRef(true);
+  // whose phone this is was the phone's own idea so far: the server's first answer says whether it's right
+  const unsure = useRef(had !== null);
   // the first look with a key a link brought says whose row this phone edits now
   const welcome = useRef(arrived?.taken ?? false);
 
@@ -125,6 +127,8 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
         remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length });
+        if (unsure.current && fresh.me !== had!.me && !now.current.draft) firstLook.current = true;
+        unsure.current = false;
         look(fresh);
       },
       (error) => {

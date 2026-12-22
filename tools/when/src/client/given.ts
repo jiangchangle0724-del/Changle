@@ -17,8 +17,9 @@ export function given(code: string): Snapshot | null {
   }
   if (state?.code !== code) return null;
   const was = recents().find((r) => r.code === code);
-  if (was ? was.seat && !was.me : storedKey(code)) return null;
   const me = was?.me ?? null;
+  // (kept before `me` and `seat` were, or a key with nothing kept beside it)
+  if (was ? !me && was.seat !== false : storedKey(code)) return null;
   // its row is gone: the host took it out, or another of this person's phones has it now
   if (me && !state.people.some((p) => p.id === me)) return null;
   return { state, host: was?.mine ?? false, me, here: { at: 0, ids: [], others: 0, host: false } };
