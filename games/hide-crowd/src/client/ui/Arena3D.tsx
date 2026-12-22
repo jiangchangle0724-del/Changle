@@ -10,7 +10,7 @@ import { frameFloor, frameFloorIn, type FloorBox, type ScreenMargins, type Scree
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
 import { hourAt, roundHour } from "../daylight";
 import { carried, drawn } from "../predict";
-import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, MATCH_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_SPEED, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt } from "../../engine";
+import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, MATCH_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_SPEED, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt, topOf } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import type { NetStats } from "./Room";
@@ -32,7 +32,7 @@ import { addFloorArt, type FloorArtPalette } from "./floorArt";
 import { dangoPaint, type DangoMood } from "../dango";
 import { CLOSE_AFTER_MS } from "./useLanded";
 import { addMarker, MARKER_Y, paintName, type Marker } from "./marker";
-import { addModeFx, type ModeFx, type ModeShow } from "./modeFx";
+import { addModeFx, GIANT, type ModeFx, type ModeShow } from "./modeFx";
 import { lampFloor, night, setSpotlight, underLamps } from "./night";
 import { loadPlace, type Place } from "./place";
 import { addSky } from "./sky";
@@ -198,8 +198,8 @@ const FLOOR_BOX: FloorBox = {
   // (the top of the "you" marker over a head: the back row's has to be on screen too)
   height: 3.3
 };
-/** 木头人: with room for the big dumpling behind the back row (modeFx.ts) */
-const GIANT_BOX: FloorBox = { ...FLOOR_BOX, far: -6.3, height: 3.6 };
+/** 木头人: with room for the big dumpling on the floor's back edge (modeFx.ts) */
+const GIANT_BOX: FloorBox = { ...FLOOR_BOX, far: GIANT.z - GIANT.size * 0.45, height: GIANT.size * 0.94 };
 /** the people's shadows lie over the floor, its art and the transit hall's walkways (0.012) */
 const SHADOW_Y = 0.016;
 /** the floor reaches past every edge of the screen (the camera sees about 12 units behind the crowd on a big screen; and to the sides, from the lobby's stage, past 24) */
@@ -795,6 +795,15 @@ function writeInstance(mesh: THREE.InstancedMesh, index: number, dummy: THREE.Ob
   mesh.setMatrixAt(index, dummy.matrix);
 }
 
+/**
+ * The graphics chip let go of the picture (a phone short of memory, a computer waking up): the flat arena
+ * takes over, and a fresh canvas is tried this soon after, this many times a minute before it stays flat.
+ */
+const AGAIN_MS = 1_200;
+const TRIES = 4;
+/** the chip has drawn for this page before (without WebGL at all there's nothing to try again) */
+let drewBefore = false;
+
 export function Arena3D(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targets = useRef(props.avatars);
@@ -821,6 +830,8 @@ export function Arena3D(props: Props) {
   const staged = useRef(props.stage ?? null);
   const clockNow = useRef(props.clock ?? null);
   const [supported, setSupported] = useState(true);
+  const [again, setAgain] = useState(0);
+  const lostAt = useRef<number[]>([]);
   const [frameMetrics, setFrameMetrics] = useState<FrameMetrics | null>(null);
   const asked = new URLSearchParams(window.location.search);
   const showFps = asked.get("fps") === "1";
@@ -854,18 +865,45 @@ export function Arena3D(props: Props) {
   clockNow.current = props.clock ?? null;
 
   useEffect(() => {
+    // (flat until now: another place is another go at it)
+    if (supported) return;
+    lostAt.current = [];
+    setAgain((n) => n + 1);
+    setSupported(true);
+  }, [props.arena]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let renderer: THREE.WebGLRenderer;
     let frame = 0;
     let resizeObserver: ResizeObserver | undefined;
+    let disposed = false;
     let lost = false;
+    let retry = 0;
+    const lose = () => {
+      if (lost || disposed) return;
+      lost = true;
+      setSupported(false);
+      const now = Date.now();
+      lostAt.current = [...lostAt.current.filter((at) => now - at < 60_000), now];
+      if (!drewBefore || lostAt.current.length > TRIES) return;
+      retry = window.setTimeout(() => {
+        setAgain((n) => n + 1);
+        setSupported(true);
+      }, AGAIN_MS);
+    };
+    const letGo = (event: Event) => {
+      event.preventDefault();
+      lose();
+    };
     try {
       // (a big screen is plugged in: where a computer has a stronger graphics chip, it's asked for)
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: props.bigScreen ? "high-performance" : "low-power" });
+      drewBefore = true;
     } catch {
-      setSupported(false);
-      return;
+      lose();
+      return () => window.clearTimeout(retry);
     }
     let qualityState = { ...INITIAL_RENDER_QUALITY };
     /** the picture's density: the device's, within the quality's cap and its pixel budget for this canvas */
@@ -884,7 +922,6 @@ export function Arena3D(props: Props) {
     const haze = new THREE.Color(palette.bg);
     scene.background = haze;
     scene.fog = new THREE.Fog(haze, 46, 170);
-    let disposed = false;
     const camera = new THREE.PerspectiveCamera(24, 1, 0.5, 170);
     const eye = new THREE.Vector3(0, 19, 15);
     const look = new THREE.Vector3(0, 0, -1);
@@ -1114,6 +1151,8 @@ export function Arena3D(props: Props) {
     const modeOn = (mode: ModeShow["mode"]) => {
       if (mode === modeShown) return;
       modeShown = mode;
+      // (the side quest is 混战's; in 木头人 its four spots would stand in the big dumpling's way)
+      questSpots?.show(mode !== "statues");
       modeFx?.dispose();
       if (modeRoot) scene.remove(modeRoot);
       modeRoot = mode === "classic" ? null : new THREE.Group();
@@ -1216,11 +1255,7 @@ export function Arena3D(props: Props) {
     resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
     resize();
-    canvas.addEventListener("webglcontextlost", (event) => {
-      event.preventDefault();
-      lost = true;
-      setSupported(false);
-    });
+    canvas.addEventListener("webglcontextlost", letGo);
 
     let previous = 0;
     let fpsStartedAt = 0;
@@ -1303,6 +1338,8 @@ export function Arena3D(props: Props) {
       frameTimes.push(frameMs);
       const elapsed = time - fpsStartedAt;
       if (elapsed >= 1_000 && fpsSamples > 0) {
+        // (the browser may never say so: a blank picture is no picture)
+        if (renderer.getContext().isContextLost()) return lose();
         const p95 = percentile95(frameTimes);
         const previousQuality = qualityState.level;
         qualityState = observeRenderQuality(qualityState, p95, fpsTotalMs / fpsSamples);
@@ -1523,7 +1560,7 @@ export function Arena3D(props: Props) {
         // (no guessing ahead while stunned, the rules ignore the stick then, nor once the round is over,
         // nor in a replay)
         const mine = !!avatar.me && !replay;
-        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, wallNow, lead.current, maxSpeed.current, drift.current);
+        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, wallNow, lead.current, maxSpeed.current, drift.current, topOf(modeShown));
         const worldX = on.x;
         const worldY = on.y;
         const velocityX = on.vx;
@@ -2001,6 +2038,8 @@ export function Arena3D(props: Props) {
 
     return () => {
       disposed = true;
+      window.clearTimeout(retry);
+      canvas.removeEventListener("webglcontextlost", letGo);
       cancelAnimationFrame(frame);
       noMorePhotos();
       photoAsked?.done(null);
@@ -2048,14 +2087,19 @@ export function Arena3D(props: Props) {
       bloom?.dispose();
       key.shadow.map?.dispose();
       renderer.dispose();
+      // (and everything this canvas still holds on the graphics chip, at once: the people are kept for the
+      // next round, and each place used to leave their shapes and pictures behind there, a hundred and
+      // fifty buffers a round, until the page was closed)
+      renderer.forceContextLoss();
     };
-  }, [props.arena]);
+  }, [props.arena, again]);
 
   const qualityLabel = frameMetrics?.quality === "high" ? t("qualityHigh") : frameMetrics?.quality === "balanced" ? t("qualityBalanced") : t("qualityEfficient");
   const fpsBadge = showFps && frameMetrics && <output class="arena__fps" aria-live="off">{t("fpsStats", { ...frameMetrics, quality: qualityLabel })}</output>;
   if (!supported) return <div class={"arena arena--" + props.arena} role={showFps ? "group" : "img"} aria-label={props.label}>{props.fallback}{fpsBadge}</div>;
   return <div class={"arena arena--" + props.arena + " arena--3d"} role={showFps ? "group" : "img"} aria-label={props.label}>
-    <canvas class="arena__canvas" ref={canvasRef} aria-hidden="true"></canvas>
+    {/* (a canvas of its own for every place) */}
+    <canvas key={`${props.arena}:${again}`} class="arena__canvas" ref={canvasRef} aria-hidden="true"></canvas>
     {fpsBadge}
   </div>;
 }

@@ -1,7 +1,8 @@
 // 淘汰挑战赛 · The Gauntlet (Steve, 2026-12-22: "也许可以增加淘汰筛选挑战赛或者更多的玩法"): eight in the crowd, whoever is
 // missing played by computers, and five stages, each another way to play in another place. The last few go
-// out in each (8, 6, 4, 3, 2), and whoever wins the last is its champion. About ten minutes. Pure: room.ts
-// runs it.
+// out in each (8, 6, 4, 3, 2), and whoever wins the last is its champion. About ten minutes. Each of the
+// people comes back once (`comebacks`): a first evening against computers shouldn't end in its first
+// stage. Pure: room.ts runs it.
 import { seeded, type Mode } from "../engine";
 import type { Level } from "./computers";
 
@@ -45,6 +46,27 @@ export function gauntletModes(players: number, seed: number): Mode[] {
   const most = Math.max(...roads.map(kinds));
   const best = roads.filter((road) => kinds(road) === most);
   return best[Math.floor(seeded(Math.imul(seed, 7_907) + 5)() * best.length)];
+}
+
+/**
+ * 复活: the first time one of the people doesn't make it through, they stay in, in the place of the last
+ * computer that did (once a gauntlet; the best of them first, while there are computers to take from).
+ * `order`: the stage's players, best first. Who goes on, and who took whose place.
+ */
+export function comebacks(order: readonly string[], through: number, computer: (owner: string) => boolean, spent: (owner: string) => boolean): { alive: string[]; back: { who: string; from: string }[] } {
+  const alive = order.slice(0, through);
+  const back: { who: string; from: string }[] = [];
+  // (the final leaves one, whoever that is)
+  if (through <= 1) return { alive, back };
+  for (const owner of order.slice(through)) {
+    if (computer(owner) || spent(owner)) continue;
+    let at = alive.length - 1;
+    while (at >= 0 && !computer(alive[at])) at--;
+    if (at < 0) break;
+    back.push({ who: owner, from: alive[at] });
+    alive.splice(at, 1);
+  }
+  return { alive: [...alive, ...back.map((item) => item.who)], back };
 }
 
 /** How a stage runs: how long at the most, how many times across, how long with the crown wins (engine createMatch). */

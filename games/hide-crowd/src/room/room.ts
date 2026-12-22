@@ -55,7 +55,7 @@ import {
   type Vector
 } from "../engine";
 import { COMPUTER_NAMES, Computers, type Level } from "./computers";
-import { NEXT_STAGE_MS, fillLevels, gauntletCut, gauntletLevels, gauntletModes, gauntletPath, stageRules } from "./gauntlet";
+import { NEXT_STAGE_MS, comebacks, fillLevels, gauntletCut, gauntletLevels, gauntletModes, gauntletPath, stageRules } from "./gauntlet";
 import type { AvatarView, ClientMsg, EventView, GameView, Lang, PlaceView, Play, Role, RoomInfo, RoomView, ServerMsg, TallyView } from "./protocol";
 
 const ROOM_TTL_MS = 3 * 60 * 60_000;
@@ -193,7 +193,7 @@ export interface Knockout {
   /** who's out, and in which stage (1 is the first) */
   out: Record<string, number>;
   /** the stage just played: its players best first, and how many of them went through */
-  last: { order: string[]; through: number } | null;
+  last: { order: string[]; through: number; back?: { who: string; from: string }[] } | null;
   /** the last one in, once the final is played (or nobody, if the room emptied) */
   champion: string | null;
   done: boolean;
@@ -203,6 +203,8 @@ export interface Knockout {
   modes?: Mode[];
   nextAt?: number;
   gone?: string[];
+  /** 淘汰挑战赛: who has come back once already (gauntlet.ts comebacks) */
+  spent?: string[];
 }
 
 /** How many go through from this many: in 淘汰挑战赛 by its own road. */
@@ -870,12 +872,18 @@ export class Room {
         const order = stageRanking(next);
         const through = cutOf(knockout, order.length);
         const stage = knockout.played + 1;
-        knockout.alive = order.slice(0, through);
-        for (const owner of order.slice(through)) knockout.out[owner] = stage;
-        knockout.last = { order, through };
+        // (in a gauntlet each of the people still here comes back once, in a computer's place)
+        const { alive, back } = knockout.modes
+          ? comebacks(order, through, (owner) => this.member(owner)?.bot !== undefined, (owner) => !!knockout.spent?.includes(owner) || !this.member(owner)?.online)
+          : { alive: order.slice(0, through), back: [] };
+        const out = order.filter((owner) => !alive.includes(owner));
+        knockout.alive = alive;
+        for (const owner of out) knockout.out[owner] = stage;
+        knockout.last = { order, through, ...(back.length ? { back } : {}) };
         knockout.played = stage;
+        if (back.length) knockout.spent = [...(knockout.spent ?? []), ...back.map((item) => item.who)];
         if (knockout.modes) {
-          knockout.gone = [...order.slice(through), ...(knockout.gone ?? [])];
+          knockout.gone = [...out, ...(knockout.gone ?? [])];
           // (every person is out: the computers don't play on for nobody, and the best of them has won)
           if (through > 1 && !knockout.alive.some((owner) => this.member(owner)?.bot === undefined)) {
             knockout.champion = order[0];
@@ -895,7 +903,7 @@ export class Room {
     }
   }
 
-  /** Who drinks: 混战's most spotted; in a gauntlet, the people who just went out; in the other modes, the last of the people. */
+  /** Who drinks: 混战's most spotted; in a gauntlet, the people who didn't make it through (coming back costs a sip); in the other modes, the last of the people. */
   private penaltyFor(game: MatchState): Penalty | null {
     const knockout = this.st.knockout;
     const mode = game.mode ?? "classic";
@@ -953,7 +961,7 @@ export class Room {
         const rank = staged.indexOf(member.id);
         const out = knockout?.out[member.id];
         return {
-          ...(rank >= 0 ? { rank: rank + 1, through: rank < cut } : {}),
+          ...(rank >= 0 ? { rank: rank + 1, through: game?.phase === "over" && knockout?.modes ? knockout.alive.includes(member.id) : rank < cut } : {}),
           ...(out !== undefined ? { out } : {}),
           ...(body?.kind === "trickster" && !game?.roster?.includes(member.id) ? { trickster: body.fooled ?? 0 } : {}),
           ...(member.bot !== undefined ? { bot: true as const } : {}),
@@ -1148,7 +1156,11 @@ export class Room {
           path: koPath,
           out: asPlayer ? knockout.out[id] ?? null : null,
           done: knockout.done,
-          ...(knockout.modes ? { modes: knockout.modes.slice(0, Math.max(1, koPath.length - 1)) } : {})
+          ...(knockout.modes ? { modes: knockout.modes.slice(0, Math.max(1, koPath.length - 1)) } : {}),
+          // (this phone's player, still in: whether they can still come back once, while there are computers to take from)
+          ...(knockout.modes && asPlayer && !knockout.done && knockout.alive.includes(id) && koThrough > 1 && knockout.alive.some((owner) => this.member(owner)?.bot !== undefined)
+            ? { spare: !knockout.spent?.includes(id) }
+            : {})
         }
       : null;
     const place = (owner: string, more: Partial<PlaceView> & { n: number }): PlaceView => ({
@@ -1158,9 +1170,21 @@ export class Room {
       ...(this.member(owner)?.bot !== undefined ? { bot: true as const } : {}),
       ...more
     });
-    const koYou = (): "through" | "out" | "champion" | null => {
+    /** where someone came in the round just over; in a gauntlet's stage, whether they go on, and who came back in whose place */
+    const stood = (item: { owner: string; n: number }, index: number): PlaceView => {
+      const swap = knockout?.last?.back?.find((other) => other.who === item.owner || other.from === item.owner);
+      return place(item.owner, {
+        n: item.n,
+        ...(knockout?.last ? { through: knockout.modes ? knockout.alive.includes(item.owner) : index < knockout.last.through } : {}),
+        ...(swap ? { swap: nameOf(swap.who === item.owner ? swap.from : swap.who) ?? "?" } : {})
+      });
+    };
+    // (淘汰挑战赛: only whoever drew a punch, there's enough to read)
+    const tricked = (item: { fooled: number }) => item.fooled > 0 || !knockout?.modes;
+    const koYou = (): "through" | "back" | "out" | "champion" | null => {
       if (!knockout || !asPlayer || !knockout.last?.order.includes(id)) return null;
       if (knockout.champion === id) return "champion";
+      if (knockout.last.back?.some((item) => item.who === id)) return "back";
       return knockout.alive.includes(id) ? "through" : "out";
     };
     return {
@@ -1183,7 +1207,7 @@ export class Room {
         ? {
             round: result.round,
             mode: result.mode ?? "classic",
-            ...(result.order ? { board: result.order.map((item, index) => place(item.owner, { n: item.n, ...(knockout?.last ? { through: index < knockout.last.through } : {}) })) } : {}),
+            ...(result.order ? { board: result.order.map(stood) } : {}),
             winner: nameOf(result.winnerId),
             winnerSeat: result.winnerId ? seatOf(result.winnerId) : null,
             youWon: asPlayer && result.winnerId === id,
@@ -1191,7 +1215,7 @@ export class Room {
               ? { kind: result.penalty.kind, who: result.penalty.who.map((owner) => nameOf(owner) ?? "?"), seats: result.penalty.who.map(seatOf), times: result.penalty.times }
               : null,
             overtime: !!result.overtime,
-            ...(result.tricksters ? { tricksters: result.tricksters.map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), n: item.fooled, you: asPlayer && item.owner === id })) } : {}),
+            ...(result.tricksters?.some(tricked) ? { tricksters: result.tricksters.filter(tricked).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), n: item.fooled, you: asPlayer && item.owner === id })) } : {}),
             awards: (result.awards ?? []).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), award: item.award, you: asPlayer && item.owner === id })),
             mine: asPlayer ? tallies(result.spottedBy ?? {}, id, nameOf, seatOf) : null,
             match: match

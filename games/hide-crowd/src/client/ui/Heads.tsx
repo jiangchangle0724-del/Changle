@@ -3,6 +3,7 @@
 // them). Their faces follow the round: glad for a moment after a tag, dizzy after being spotted, asleep
 // while their phone is away; points fly up into whoever they go to. The best so far wears the crown.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { livesFor } from "../../engine";
 import type { EventView, GameView, PlayerView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { freshEvents } from "../fresh";
@@ -86,6 +87,8 @@ export function Heads(props: { view: RoomView; game: GameView; names?: boolean; 
   const gains = useGains(players);
   const knockout = game.scoreToWin === null ? view.knockout : null;
   const { mode, hot, crown, beat } = game;
+  // (烫手团子: pips only when there's more than one life to lose)
+  const lives = mode === "hot" ? livesFor(view.players.filter((player) => player.inRound).length) : 0;
   const ahead = mode === "classic" ? leader(view.players.filter((player) => player.inRound)) : null;
   return (
     <ol class={`heads${names ? " has-names" : ""}${players.length > 5 ? " is-many" : ""}`} aria-label={props.label ?? t("score")}>
@@ -118,10 +121,10 @@ export function Heads(props: { view: RoomView; game: GameView; names?: boolean; 
                 ))}
               </span>
             )}
-            {mode === "hot" || (mode === "statues" && !player.home) ? (
+            {mode === "hot" && lives < 2 ? null : mode === "hot" || (mode === "statues" && !player.home) ? (
               <span class={`head-pips is-${mode}`} aria-hidden="true">
                 {/* (lives left; times across) */}
-                {Array.from({ length: mode === "hot" ? Math.max(1, value) : beat?.laps ?? 1 }, (_, pip) => (
+                {Array.from({ length: mode === "hot" ? lives : beat?.laps ?? 1 }, (_, pip) => (
                   <i key={pip} class={pip < value ? "is-on" : ""} />
                 ))}
               </span>

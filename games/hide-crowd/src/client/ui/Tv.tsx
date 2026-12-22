@@ -562,7 +562,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
                   <MoreTitles view={view} />
                   <NextLine view={view} />
                   <LotCall view={view} />
-                  <p class="tv-wait">{t("nextWhenReady")}</p>
+                  {view.result?.knockout?.nextInMs === undefined && <p class="tv-wait">{t("nextWhenReady")}</p>}
                 </section>
               </>
             )}

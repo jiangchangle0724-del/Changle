@@ -76,7 +76,11 @@ export function ModeCard(props: { view: RoomView; game: GameView; receivedAt: nu
           <small aria-hidden="true">{other(PLAY_NAME[game.mode])}</small>
         </h2>
         <p class="mode-card-how">{t(MODE_HOW[game.mode])}</p>
-        <p class="mode-card-goal">{goal(view, game)}</p>
+        <p class="mode-card-foot">
+          <b class="mode-card-goal">{goal(view, game)}</b>
+          {/* (this phone's own comeback: still to be had, or gone) */}
+          {stage?.spare !== undefined && <span class={`mode-card-spare${stage.spare ? "" : " is-spent"}`}>{t(stage.spare ? "gauntletSpare" : "gauntletSpent")}</span>}
+        </p>
       </div>
       <i class="mode-card-left" style={{ animationDuration: `${CARD_MS}ms` }} aria-hidden="true" />
     </div>

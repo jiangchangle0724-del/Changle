@@ -44,8 +44,9 @@ export function resultTitle(view: RoomView): string {
     if (knockout.you === "champion") return t("koYouChampion");
     if (knockout.done) return knockout.champion ? t("koChampion", { name: knockout.champion }) : t("koNoChampion");
     if (knockout.you === "through") return t(knockout.nextMode ? "gauntletYouThrough" : "koYouThrough");
+    if (knockout.you === "back") return t("gauntletYouBack");
     if (knockout.you === "out") return t("koYouOut");
-    return knockout.nextMode ? t("cardThrough", { n: result.board?.length ?? knockout.through, k: knockout.through }) : t("koThrough", { n: knockout.through });
+    return t(knockout.nextMode ? "gauntletThroughN" : "koThrough", { n: knockout.through });
   }
   // the last place of a match: the match's winner
   const match = result.match;
@@ -58,6 +59,9 @@ export function resultTitle(view: RoomView): string {
   if (result.winner) return t("wins", { name: result.winner });
   return view.players.some((player) => player.inRound && player.score > 0) ? t("draw") : t("noScore");
 }
+
+/** A title that needs smaller letters on a phone (a Chinese one is as wide as twice its letters). */
+const isLong = (title: string) => [...title].reduce((wide, letter) => wide + (letter > "\u2e7f" ? 2 : 1), 0) > 24;
 
 /** The colours of everyone in the round, as they sit. */
 export const inRound = (view: RoomView): number[] => view.players.filter((player) => player.inRound).map((player) => player.seat);
@@ -157,7 +161,8 @@ function BoardTable(props: { board: readonly PlaceView[]; mode: Mode; final: boo
       <tbody>
         {board.map((place, index) => {
           const first = index === 0 && (final || !stage || cut === 1);
-          const stamp = final ? (first ? "koStampChampion" : null) : !stage ? null : cut === 1 && first ? "koStampChampion" : place.through ? "gauntletThrough" : "koStampOut";
+          // (someone who came back stands below the line, in the place of the computer above it)
+          const stamp = final ? (first ? "koStampChampion" : null) : !stage ? null : cut === 1 && first ? "koStampChampion" : place.through ? (place.swap ? "gauntletBack" : "gauntletThrough") : place.swap ? "gauntletBumped" : "koStampOut";
           return (
             <tr key={index} class={`${place.you ? "is-you" : ""}${first ? " is-winner" : ""}${stage && !final && cut > 1 && index === cut - 1 ? " is-cut" : ""}`} style={{ "--i": index, ...seatStyle(place.seat) }}>
               <th scope="row">
@@ -166,11 +171,11 @@ function BoardTable(props: { board: readonly PlaceView[]; mode: Mode; final: boo
                     {index + 1}
                   </span>
                   <span class="result-face">
-                    <Dango seat={place.seat} mood={first ? "happy" : stamp === "koStampOut" ? "dizzy" : "calm"} crown={first} />
+                    <Dango seat={place.seat} mood={first || stamp === "gauntletBack" ? "happy" : stamp === "koStampOut" ? "dizzy" : stamp === "gauntletBumped" ? "shock" : "calm"} crown={first} />
                   </span>
                   <span class="result-name">{place.name}</span>
                   {place.bot && <small class="result-bot">{t("computer")}</small>}
-                  {stamp && <span class={`result-stamp ${stamp === "koStampOut" ? "is-out" : "is-through"}`}>{t(stamp)}</span>}
+                  {stamp && <span class={`result-stamp ${stamp === "gauntletBack" ? "is-back" : stamp === "koStampOut" || stamp === "gauntletBumped" ? "is-out" : "is-through"}`}>{t(stamp)}</span>}
                 </span>
               </th>
               <td class="tabular">{final ? (place.out ? t("gauntletOutAt", { n: place.out }) : "") : mode === "crown" ? t("crownSeconds", { n: Math.floor(place.n / 10) }) : place.n}</td>
@@ -280,7 +285,7 @@ export function MoreTitles(props: { view: RoomView }) {
 export function nextUp(view: RoomView): string | null {
   const result = view.result;
   const knockout = result?.knockout;
-  if (knockout?.next && knockout.nextMode) return t("gauntletNextWhere", { place: t(knockout.next), n: knockout.nextPlayers });
+  if (knockout?.next && knockout.nextMode) return t(knockout.next);
   if (knockout?.next) return t(knockout.nextTricksters ? "nextTricksters" : "nextPlayers", { place: t(knockout.next), n: knockout.nextPlayers, k: knockout.nextTricksters ?? 0 });
   return result?.match?.next ? t(result.match.next) : null;
 }
@@ -300,12 +305,14 @@ export function NextLine(props: { view: RoomView }) {
   const place = nextUp(props.view);
   if (place && props.view.result?.knockout?.nextMode)
     return (
-      <p class="result-next is-gauntlet">
+      <div class="result-next is-gauntlet">
         <Road view={props.view} />
-        <strong>{nextName(props.view)}</strong>
-        <span>{place}</span>
+        <p>
+          <strong>{nextName(props.view)}</strong>
+          <small>{place}</small>
+        </p>
         <Countdown view={props.view} />
-      </p>
+      </div>
     );
   return place ? <p class="result-next">{t("nextIs", { next: props.view.result?.knockout && props.view.result.knockout.nextPlayers <= 3 ? t("koFinalName") : nextName(props.view), place })}</p> : null;
 }
@@ -323,7 +330,7 @@ function Countdown(props: { view: RoomView }) {
     return () => window.clearInterval(timer);
   }, [left === undefined]);
   if (left === undefined) return null;
-  return <small class="tabular">{t("gauntletIn", { n: Math.max(0, Math.ceil((ends - Date.now()) / 1_000)) })}</small>;
+  return <span class="result-countdown tabular">{t("gauntletIn", { n: Math.max(0, Math.ceil((ends - Date.now()) / 1_000)) })}</span>;
 }
 
 /**
@@ -391,8 +398,10 @@ export function Victory(props: { view: RoomView; tv?: boolean }) {
   );
 }
 
-/** 淘汰挑战赛, all over: where this phone's player came. */
+/** 淘汰挑战赛: whose place this phone's player came back in; and all over, where they came. */
 function YourPlace(props: { view: RoomView }) {
+  const swap = props.view.result?.knockout?.you === "back" ? props.view.result.board?.find((place) => place.you)?.swap : undefined;
+  if (swap) return <p class="result-yours">{t("gauntletBackWhy", { name: swap })}</p>;
   const mine = props.view.result?.knockout?.table?.find((place) => place.you);
   if (!mine || mine.n === 1) return null;
   return <p class="result-yours">{t("gauntletPlaceYou", { n: mine.n })}</p>;
@@ -413,8 +422,15 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
   if (!result) return null;
   const online = view.players.filter((player) => player.online).length;
   const knockout = result.knockout ?? null;
+  const title = resultTitle(view);
   const next = nextName(view);
   const place = nextUp(view);
+  // (a gauntlet goes on by itself: under what's next, how long until then, and where)
+  const under = place && knockout?.nextMode ? (
+    <small>
+      <Countdown view={view} /> · {place}
+    </small>
+  ) : null;
   const gauntlet = !!knockout?.nextMode || !!knockout?.table;
   // (混战 takes two people; anything else fills up with computers)
   const enough = online >= (view.settings.play === "classic" && !props.practice ? 2 : 1);
@@ -428,8 +444,8 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
     >
       <header class="result-scene">
         <p class="result-round">{resultLabel(view, props.practice)}</p>
-        <h2 id="result-title" class="result-title">
-          {resultTitle(view)}
+        <h2 id="result-title" class={`result-title${isLong(title) ? " is-long" : ""}`}>
+          {title}
         </h2>
         {knockout?.nextMode && <Road view={view} />}
         <YourPlace view={view} />
@@ -460,8 +476,7 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
                 }}
               >
                 {next}
-                {place && <small>{place}</small>}
-                {knockout?.nextMode && <Countdown view={view} />}
+                {under ?? (place && <small>{place}</small>)}
               </button>
               <button type="button" class="btn btn-quiet btn-lg" onClick={() => send({ t: "lobby" })}>
                 {t(gauntlet || result.mode !== "classic" || props.practice ? "changePlay" : "otherArena")}
@@ -470,8 +485,7 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
           ) : (
             <p class="dock-wait" role="status">
               {knockout?.nextMode ? next : t("waitNext")}
-              {place && <small>{knockout?.nextMode ? place : t("nextIs", { next, place })}</small>}
-              {knockout?.nextMode && <Countdown view={view} />}
+              {under ?? (place && <small>{t("nextIs", { next, place })}</small>)}
             </p>
           )}
           <button type="button" class="btn btn-quiet btn-lg result-share" aria-label={t("share")} title={t("share")} onClick={() => setPoster(true)}>

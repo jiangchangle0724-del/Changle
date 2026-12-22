@@ -11,7 +11,7 @@
 // * And what's plain to see of anyone: a sneeze.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { ARENA, FINISH_X, START_X, STOP_GRACE_MS, type Mode } from "../../engine";
+import { ARENA, FINISH_X, START_X, STATUES_TOP, STOP_GRACE_MS, type Mode } from "../../engine";
 import type { BeatView } from "../../room/protocol";
 import { dangoPaint, paintDango, type DangoMood } from "../dango";
 import { SCENE_PER_WORLD } from "../people";
@@ -252,7 +252,7 @@ function paintBubble(context: CanvasRenderingContext2D, text: string, fill: stri
 /** how long each of them shows */
 const LASTS = { boom: 900, glint: 1_150, sneeze: 1_500, caught: 1_500 } as const;
 /** the big dumpling: how big, and where its middle stands */
-const GIANT = { size: 4.1, x: 0, z: -6.9 } as const;
+export const GIANT = { size: 3.7, x: 0, z: -4.4 } as const;
 /** it leans back a little (radians): the camera looks down on it, and its face (or its five) is what matters */
 const GIANT_LEANS = -0.42;
 /** it swings round this quickly, and looks away again */
@@ -433,12 +433,14 @@ export function addModeFx(scene: THREE.Object3D, mode: Mode, colors: ModeColors,
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapT = THREE.RepeatWrapping;
       texture.anisotropy = 8;
-      const depth = ARENA.height * SCENE_PER_WORLD;
+      // (from just above the top of the way across down past the bottom of the picture)
+      const from = STATUES_TOP - 1.5;
+      const depth = (ARENA.height - from) * SCENE_PER_WORLD;
       const wide = checked ? 0.9 : 0.36;
       texture.repeat.set(1, depth / (checked ? 0.9 : 0.72));
       const strip = new THREE.Mesh(keep(new THREE.PlaneGeometry(wide, depth)), keep(new THREE.MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
       strip.rotation.x = -Math.PI / 2;
-      strip.position.set((at - ARENA.width / 2) * SCENE_PER_WORLD, 0.05, 0);
+      strip.position.set((at - ARENA.width / 2) * SCENE_PER_WORLD, 0.05, (from - ARENA.height / 2) * SCENE_PER_WORLD + depth / 2);
       strip.userData.floor = true;
       strip.receiveShadow = true;
       scene.add(strip);

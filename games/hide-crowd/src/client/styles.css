@@ -1248,6 +1248,13 @@ button.arena-option:active {
   .has-warm .lobby-settings .switch-hint {
     display: none;
   }
+  /* (only the penalty to set: the whole width, and room for what it is) */
+  .has-warm .lobby-settings:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .has-warm .lobby-settings:has(> :only-child) .switch-hint {
+    display: block;
+  }
   .has-warm .arena-option {
     aspect-ratio: auto;
     height: max(88px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 180px) / 2));
@@ -2024,7 +2031,7 @@ button.arena-option:active {
   justify-content: center;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-  margin: var(--space-3) 0 0;
+  margin: var(--space-3) 0;
   animation: fade-in var(--dur-enter) var(--ease-out) both;
   animation-delay: calc(var(--dur-emphasis) * 2);
 }
@@ -2439,6 +2446,9 @@ button.arena-option:active {
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
+.result-title.is-long {
+  font-size: var(--text-2xl);
+}
 .result-table-back {
   margin-top: auto;
   background: color-mix(in oklab, var(--color-bg) 66%, transparent);
@@ -2628,6 +2638,11 @@ button.arena-option:active {
   background: color-mix(in oklab, var(--color-danger) 20%, transparent);
   color: var(--color-danger);
 }
+/* (淘汰挑战赛: back in, in a computer's place) */
+.result-stamp.is-back {
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
 .result-table tr.is-winner .result-stamp.is-through {
   background: var(--gel);
 }
@@ -2735,9 +2750,15 @@ button.arena-option:active {
   animation: none;
 }
 .result-actions {
+  /* (always in sight: on a smaller phone still, the table scrolls under them) */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  background: var(--color-sheet);
+  box-shadow: 0 0 0 var(--space-1) var(--color-sheet);
 }
 .result-actions .btn {
   min-width: 0;
@@ -2783,6 +2804,23 @@ button.arena-option:active {
 }
 .result .result-table.is-many .result-stamp {
   padding-block: 1px;
+}
+/* (a small phone sideways, the browser's bars still there) */
+@media (orientation: landscape) and (max-height: 350px) {
+  .result {
+    padding-block: var(--space-2);
+  }
+  .result .result-table.is-many {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .result .result-table.is-many :is(th, td) {
+    padding-block: 0;
+    line-height: 1.4;
+  }
+  .result .result-table.is-many .result-face {
+    width: 20px;
+  }
 }
 
 .result-actions .result-share {
@@ -3489,6 +3527,8 @@ html.is-tv body::before {
 .tv-result-title {
   font: 800 var(--text-headline) / 1.12 var(--font-display);
   overflow-wrap: anywhere;
+  /* (Chinese breaks at its punctuation, as .result-title) */
+  word-break: keep-all;
 }
 .tv-result {
   padding: 40px 40px 32px;
@@ -3874,6 +3914,18 @@ html.is-tv body::before {
   font-weight: 800;
   white-space: nowrap;
   transform: translateX(-50%);
+}
+
+/* (the big screen without WebGL, an old television's browser: seen from the sofa) */
+.tv-arena .flat-avatar :is(.flat-avatar__shadow, .flat-avatar__turn) {
+  scale: 2.1;
+}
+.tv-arena .flat-avatar__you {
+  margin-bottom: 26px;
+  font-size: var(--text-md);
+}
+.tv-arena .flat-avatar__you .dango {
+  width: 36px;
 }
 
 /* ---------- the computer's own start page, and credits ---------- */
@@ -5039,6 +5091,19 @@ html.is-tv body::before {
   font: 700 var(--text-md) / var(--leading) var(--font-text);
   text-wrap: pretty;
 }
+.mode-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.mode-card-spare {
+  color: var(--color-success);
+  font: 800 var(--text-sm) / 1.5 var(--font-text);
+}
+.mode-card-spare.is-spent {
+  color: var(--color-danger);
+}
 .mode-card-goal {
   padding: var(--space-1) var(--space-4);
   border-radius: var(--r-pill);
@@ -5216,6 +5281,13 @@ button.play-option:active {
   .play-option:is(*, .is-gauntlet, .is-classic) {
     grid-column: auto;
   }
+  /* (its name is the longest) */
+  .lobby .play-options {
+    grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr));
+  }
+  .lobby .play-text strong {
+    font-size: var(--text-sm);
+  }
 }
 /* (practice: a row of them over the four places) */
 @media (orientation: landscape) {
@@ -5301,8 +5373,20 @@ button.play-option:active {
   color: var(--color-text-2);
   font: 700 var(--text-md) / 1 var(--font-display);
 }
+/* (while the warm-up is played: small, under the title in its corner) */
 .tv-lobby.is-playing .tv-play {
-  opacity: 0;
+  position: absolute;
+  top: 152px;
+  left: 72px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  font-size: var(--text-lg);
+  text-shadow: none;
+  animation: fade-in var(--dur-emphasis) var(--ease-out) both;
+}
+.tv-lobby.is-playing .tv-play small {
+  display: none;
 }
 
 /* 木头人: what the big dumpling says, in a bubble beside it: 一, 二, 三 at its knocks, 停！, 走！ */
@@ -5387,6 +5471,113 @@ button.play-option:active {
 .play.is-stare .play-arena::after,
 .tv-arena.is-stare::after {
   opacity: 1;
+}
+
+/* the flat arena's own marks for them (no WebGL: ui/ModeFlat.tsx) */
+.flat-line {
+  position: absolute;
+  z-index: 1;
+  top: 8%;
+  bottom: 8%;
+  width: 6px;
+  transform: translateX(-50%);
+  background: repeating-linear-gradient(180deg, var(--color-text) 0 14px, transparent 14px 26px);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.flat-line.is-finish {
+  width: 16px;
+  background: repeating-conic-gradient(var(--color-text) 0 25%, var(--color-bg) 0 50%) 0 0 / 16px 16px;
+}
+.flat-giant {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--safe-top) + 48px);
+  left: 50%;
+  width: 84px;
+  transform: translateX(-50%);
+  fill: var(--color-bg);
+  pointer-events: none;
+}
+.flat-giant rect {
+  fill: var(--color-text);
+}
+.flat-giant.is-call {
+  animation: flat-knock var(--dur-emphasis) var(--ease-out) infinite alternate;
+}
+.tv-arena .flat-giant {
+  top: 150px;
+  width: 170px;
+}
+@keyframes flat-knock {
+  to {
+    transform: translate(-50%, -10px);
+  }
+}
+.flat-avatar.is-marked {
+  z-index: 700 !important;
+}
+.flat-mark {
+  position: absolute;
+  bottom: calc(100% + 30px);
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font: 800 var(--text-md) / 1.4 var(--font-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.flat-mark.is-glint {
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
+.flat-mark.is-sneeze {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.flat-mark.is-boom {
+  background: var(--gel-coral);
+  color: var(--color-on-accent);
+  font-size: var(--text-2xl);
+}
+.flat-lean {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--gel-coral);
+  pointer-events: none;
+}
+.flat-lean::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 2px);
+  border: 12px solid transparent;
+  border-inline: 24px solid var(--gel-coral);
+  border-inline-end-width: 0;
+  transform: translateY(-50%);
+}
+.flat-lean.is-close {
+  box-shadow: 0 0 0 9px var(--gel-coral);
+}
+.flat-lean.is-close::after {
+  display: none;
+}
+.flat-avatar__you.is-burning {
+  isolation: isolate;
+}
+.flat-avatar__you.is-burning .flame {
+  position: absolute;
+  bottom: -2px;
+  left: -9px;
+  z-index: -1;
+  width: 44px;
+  height: 50px;
 }
 
 /* the calls: whose hands it's in now, burning; whose head it's on */
@@ -5593,22 +5784,45 @@ button.play-option:active {
   white-space: nowrap;
 }
 .result-yours {
+  margin-top: var(--space-2);
   font: 800 var(--text-lg) / var(--leading-tight) var(--font-text);
 }
+/* (the big screen: the road so far, what's next and where, and how long until it starts by itself) */
 .result-next.is-gauntlet {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
+  gap: var(--space-6);
+  margin: var(--space-4) 0 0;
   color: var(--color-text);
   font-size: var(--text-lg);
+  text-align: start;
+  white-space: nowrap;
+}
+.result-next.is-gauntlet p {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.result-next.is-gauntlet strong {
+  font-weight: 800;
 }
 .result-next.is-gauntlet small {
-  color: var(--gel-amber);
-  font-size: var(--text-lg);
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+}
+.result-next.is-gauntlet .result-countdown {
+  margin-inline-start: auto;
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--r-pill);
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  font-size: var(--text-md);
+  font-weight: 800;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.mode-card, .mode-card .film, .mode-card-text > *, .flame, .tv-fuse, .road-stop, .caught-list li, .beat-say) {
+  :is(.mode-card, .mode-card .film, .mode-card-text > *, .flame, .tv-fuse, .road-stop, .caught-list li, .beat-say, .flat-giant) {
     animation: none;
   }
   .film:is(.is-hot, .is-crown, .is-statues, .is-classic) img {
@@ -5616,7 +5830,7 @@ button.play-option:active {
     transform: translateX(-62.5%);
   }
 }
-:root[data-reduced="1"] :is(.mode-card, .mode-card .film, .mode-card-text > *, .flame, .tv-fuse, .road-stop, .caught-list li, .beat-say) {
+:root[data-reduced="1"] :is(.mode-card, .mode-card .film, .mode-card-text > *, .flame, .tv-fuse, .road-stop, .caught-list li, .beat-say, .flat-giant) {
   animation: none;
 }
 :root[data-reduced="1"] .film:is(.is-hot, .is-crown, .is-statues, .is-classic) img {

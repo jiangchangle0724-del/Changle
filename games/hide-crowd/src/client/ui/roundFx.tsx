@@ -422,7 +422,7 @@ export function useLotCall(view: RoomView, screen: boolean): void {
         : null
       : knockout.you === "champion"
         ? "champion"
-        : knockout.you === "through"
+        : knockout.you === "through" || knockout.you === "back"
           ? "qualified"
           : knockout.you === "out"
             ? "eliminated"

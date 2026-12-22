@@ -8,7 +8,7 @@ const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
   view: "code table phase round you arenaVotes arenaVoters players screens speakers stage settings match knockout game result ended now",
   you: "role host vote", arenaVotes: "plaza gallery metro market", arenaVoters: "plaza gallery metro market", settings: "penalties custom match play",
   players: "name seat online host inRound you score tagged total rank through out trickster bot lives kept laps fallen home",
-  match: "index of", knockout: "stage stages through final path out done modes",
+  match: "index of", knockout: "stage stages through final path out done modes spare",
   game: "phase mode keep hot crown beat arena drift endsAt remainingMs readyMs intoMs scoreToWin overtime thinning avatars events me moment glance lights",
   hot: "name seat you leftMs lastsMs body", crown: "name seat you goalMs", beat: "phase n sinceMs callMs laps",
   drift: "x y", overtime: "sinceMs", glance: "x y endsInMs", lights: "box sinceMs",
@@ -21,7 +21,7 @@ const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
   mine: "by got", by: "name seat n", got: "name seat n",
   resultMatch: "index of next done winner winnerSeat youWon awards",
   resultKnockout: "stage final through you next nextPlayers nextTricksters nextMode nextInMs table done champion championSeat awards",
-  board: "name seat you bot n through out", table: "name seat you bot n through out"
+  board: "name seat you bot n through swap out", table: "name seat you bot n through out"
 }).map(([key, names]) => [key, new Set(names.split(" "))]));
 
 // A dropped field or NaN on the wire could freeze a phone's clock or crowd.

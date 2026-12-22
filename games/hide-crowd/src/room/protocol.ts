@@ -317,6 +317,8 @@ export interface PlaceView {
   n: number;
   /** a stage: they go through */
   through?: boolean;
+  /** 淘汰挑战赛: someone who came back in this computer's place, or the computer who lost its place to them (gauntlet.ts comebacks): the other's name */
+  swap?: string;
   /** 淘汰挑战赛's last table: the stage they went out in (missing: its champion) */
   out?: number;
 }
@@ -341,14 +343,14 @@ export interface ResultView {
   match?: { index: number; of: number; next: ArenaId | null; done: boolean; winner: string | null; winnerSeat: number | null; youWon: boolean; awards: AwardView[] } | null;
   /**
    * in a knockout: the stage just played (and whether it was the final), how many went through, this
-   * phone's lot (through, out, or champion; null on the big screen or for someone watching), the next
+   * phone's lot (through, back in a computer's place, out, or champion; null on the big screen or for someone watching), the next
    * stage's place and players, and once it's won, the champion and the knockout's titles
    */
   knockout?: {
     stage: number;
     final: boolean;
     through: number;
-    you: "through" | "out" | "champion" | null;
+    you: "through" | "back" | "out" | "champion" | null;
     next: ArenaId | null;
     nextPlayers: number;
     /** 淘汰挑战赛: how the next stage is played, how long until it starts by itself, and once it's all over, where everyone came */
@@ -401,7 +403,7 @@ export interface RoomView {
    * a knockout under way or just won: the stage on or just played (1 the first) of how many, how many
    * go through from it (1 in the final), the road (8, 5, 3, 1), and this phone: out in which stage, if it is
    */
-  knockout: { stage: number; stages: number; through: number; final: boolean; path: number[]; out: number | null; done: boolean; /** 淘汰挑战赛: how each stage is played */ modes?: Mode[] } | null;
+  knockout: { stage: number; stages: number; through: number; final: boolean; path: number[]; out: number | null; done: boolean; /** 淘汰挑战赛: how each stage is played */ modes?: Mode[]; /** and whether this phone's player can still come back once (missing: nothing to say of it) */ spare?: boolean } | null;
   game: GameView | null;
   result: ResultView | null;
   /** the host took everyone back to the table: every page goes there */

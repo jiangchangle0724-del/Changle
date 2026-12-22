@@ -21,7 +21,7 @@
 // floor, and whoever it lands on freezes in its light. First to 5 points, or the most after 3 minutes
 // (Steve, 2026-11-13: 75 s and 3 points made each place feel too short). The other ways to play the same
 // crowd (烫手团子, 抢皇冠, 木头人) are in modes.ts.
-import { comeRound, marchStep, modeAfter, modeAway, modePunch, modeRanking, modeSpeed, modeStart, modeTick, modeTimeUp, proof, MODE_MS, type CrownState, type HotState, type Mode, type StatuesState } from "./modes";
+import { comeRound, marchStep, modeAfter, modeAway, modePunch, modeRanking, modeSpeed, modeStart, modeTick, modeTimeUp, proof, topOf, MODE_MS, STATUES_TOP, type CrownState, type HotState, type Mode, type StatuesState } from "./modes";
 
 export * from "./modes";
 
@@ -621,13 +621,13 @@ function slots(): Vector[] {
 /** 木头人: the players start at one side of the floor (clear of its near corner, where a phone's stick is), with some of the crowd; the rest are on their way across, or round again (modes.ts marchStep). */
 function startSlots(): Vector[] {
   const result: Vector[] = [];
-  for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) result.push({ x: 6 + col * 5.4 + (row % 2) * 2.2, y: 8 + row * 6.2 });
+  for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) result.push({ x: 6 + col * 5.4 + (row % 2) * 2.2, y: STATUES_TOP + 1 + row * 4.8 });
   return result;
 }
 const AT_THE_START = 11;
 function onTheWay(index: number, all: number): Vector {
   const x = 27 + ((index + 0.5) / all) * (ARENA.width - 27 + EXIT_PAST);
-  return { x: x > ARENA.width ? x - ARENA.width - EXIT_PAST : x, y: 8.5 + ((index * 3 + 1) % 7) * 6.8 };
+  return { x: x > ARENA.width ? x - ARENA.width - EXIT_PAST : x, y: STATUES_TOP + 1.5 + ((index * 3 + 1) % 7) * 5.4 };
 }
 
 /** A small deterministic generator (mulberry32), so a seed always gives the same crowd, and seeds next to each other give different ones. */
@@ -1680,7 +1680,7 @@ function edgeX(body: Character, x: number): number {
   return bounded(x, Math.min(ARENA.marginX, body.x), Math.max(ARENA.width - ARENA.marginX, body.x));
 }
 
-function resolveCrowdCollisions(characters: Character[]): void {
+function resolveCrowdCollisions(characters: Character[], top: number = ARENA.marginY): void {
   const diameter = CHARACTER_COLLISION_DIAMETER;
   for (let pass = 0; pass < 2; pass++) {
     for (let first = 0; first < characters.length; first++) {
@@ -1703,9 +1703,9 @@ function resolveCrowdCollisions(characters: Character[]): void {
         }
         const correction = (diameter - distance) * 0.5;
         a.x = edgeX(a, a.x + dx * correction);
-        a.y = bounded(a.y + dy * correction, ARENA.marginY, ARENA.height - ARENA.marginY);
+        a.y = bounded(a.y + dy * correction, top, ARENA.height - ARENA.marginY);
         b.x = edgeX(b, b.x - dx * correction);
-        b.y = bounded(b.y - dy * correction, ARENA.marginY, ARENA.height - ARENA.marginY);
+        b.y = bounded(b.y - dy * correction, top, ARENA.height - ARENA.marginY);
         const closing = (a.velocity.x - b.velocity.x) * dx + (a.velocity.y - b.velocity.y) * dy;
         if (closing < 0) {
           const impulse = -closing * 0.48;
@@ -1779,12 +1779,13 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     if (character.kind !== "npc" && character.hideAt !== null && now >= character.hideAt) hideAway(next, index, now);
   });
   const mode = next.mode ?? "classic";
+  const top = topOf(mode);
   if (mode !== "classic") modeTick(next, now - Math.max(state.lastTickAt, state.startedAt), now);
   for (const character of next.characters) {
     if (character.gone) continue;
     if (now < character.stunnedUntil) {
       character.x = edgeX(character, character.x + character.recoil.x * dt);
-      character.y = bounded(character.y + character.recoil.y * dt, ARENA.marginY, ARENA.height - ARENA.marginY);
+      character.y = bounded(character.y + character.recoil.y * dt, top, ARENA.height - ARENA.marginY);
       character.velocity = { x: 0, y: 0 };
       const drag = Math.exp(-dt * 6);
       character.recoil.x *= drag;
@@ -1844,7 +1845,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
       character.gone = true;
       character.velocity = { x: 0, y: 0 };
     }
-    character.y = bounded(nextY, ARENA.marginY, ARENA.height - ARENA.marginY);
+    character.y = bounded(nextY, top, ARENA.height - ARENA.marginY);
     if (character.x !== nextX) character.velocity.x = 0;
     if (character.y !== nextY) character.velocity.y = 0;
     // (a player standing at a stall tastes it however the crowd jostles them: it's the stick that counts)
@@ -1869,7 +1870,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
       character.attackResolved = false;
     }
   }
-  resolveCrowdCollisions(next.characters);
+  resolveCrowdCollisions(next.characters, top);
   startCrowdPunch(next, now);
   if (mode !== "classic") {
     modeAfter(next, inputs, now - Math.max(state.lastTickAt, state.startedAt), now);

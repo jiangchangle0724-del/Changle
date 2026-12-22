@@ -105,6 +105,10 @@ export interface CrownState {
 /** where everyone starts from, and the line they walk to */
 export const START_X = 24;
 export const FINISH_X = 91;
+/** 木头人's floor starts further down: the big dumpling stands on its back edge, in front of everything (modeFx.ts) */
+export const STATUES_TOP = 16;
+/** how far up the floor anyone can go, as it's played */
+export const topOf = (mode: Mode | undefined): number => (mode === "statues" ? STATUES_TOP : ARENA.marginY);
 /** this many times across to be home */
 export const STATUES_LAPS = 3;
 /** a player's top speed here: a little quicker than the quickest passer-by */
@@ -166,7 +170,7 @@ export function marchStep(body: Pick<Character, "id" | "x" | "y" | "plan" | "fac
   if (beat.phase === "go" && (sits || now < beat.since + 100 + late * 650)) return { ...still, glance: sits };
   const pace = 0.44 + ((own >>> 5) % 100) / 100 * 0.2;
   // (each keeps to a line of its own across the floor, wandering a little either side of it)
-  const lane = ARENA.marginY + 3 + ((own >>> 12) % 1000) / 1000 * (ARENA.height - ARENA.marginY * 2 - 6) + Math.sin(body.x / 13 + own) * 3;
+  const lane = STATUES_TOP + 3 + ((own >>> 12) % 1000) / 1000 * (ARENA.height - ARENA.marginY - STATUES_TOP - 6) + Math.sin(body.x / 13 + own) * 3;
   const y = Math.max(-0.4, Math.min(0.4, (lane - body.y) / 14));
   const length = Math.hypot(1, y);
   return { plan: body.plan, heading: { x: 1 / length, y: y / length }, pace, face: null, glance: false, leaving: true };

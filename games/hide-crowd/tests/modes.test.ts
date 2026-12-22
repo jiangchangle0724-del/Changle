@@ -37,7 +37,7 @@ import {
   type Vector
 } from "../src/engine";
 import { COMPUTER_NAMES, Computers, type Level } from "../src/room/computers";
-import { GAUNTLET_SEATS, NEXT_STAGE_MS, gauntletCut, gauntletLevels, gauntletModes, gauntletPath } from "../src/room/gauntlet";
+import { GAUNTLET_SEATS, NEXT_STAGE_MS, comebacks, gauntletCut, gauntletLevels, gauntletModes, gauntletPath } from "../src/room/gauntlet";
 import { Room } from "../src/room/room";
 import type { RoomView } from "../src/room/protocol";
 import { checkWire } from "./stress/checks";
@@ -359,6 +359,20 @@ test("淘汰挑战赛's road: eight, six, four, three, two, one; every way to pl
   for (let count = 1; count <= 8; count++) assert.equal(gauntletLevels(count, 3).length, GAUNTLET_SEATS - count);
 });
 
+test("a comeback: once each, in the place of the last computer through, the best first; never in the final", () => {
+  const computer = (owner: string) => owner.startsWith("c");
+  const nobody = () => false;
+  // a, b go out; c3 and c2 were the last computers through
+  assert.deepEqual(comebacks(["c1", "p1", "c2", "c3", "a", "c4", "b"], 4, computer, nobody), { alive: ["c1", "p1", "a", "b"], back: [{ who: "a", from: "c3" }, { who: "b", from: "c2" }] });
+  // a has had theirs
+  assert.deepEqual(comebacks(["c1", "p1", "c2", "a", "b"], 3, computer, (owner) => owner === "a"), { alive: ["c1", "p1", "b"], back: [{ who: "b", from: "c2" }] });
+  // more people than computers to take from
+  assert.deepEqual(comebacks(["p1", "c1", "a", "b"], 2, computer, nobody), { alive: ["p1", "a"], back: [{ who: "a", from: "c1" }] });
+  // no computers left; and the final has one winner
+  assert.deepEqual(comebacks(["p1", "p2", "a"], 2, computer, nobody), { alive: ["p1", "p2"], back: [] });
+  assert.deepEqual(comebacks(["c1", "a"], 1, computer, nobody), { alive: ["c1"], back: [] });
+});
+
 /** A gauntlet through the room, everyone wandering about, to its end; `each` view of the first person as it comes. */
 function gauntlet(seed: number, ids: string[], each: (view: RoomView, now: number, room: Room) => void) {
   Math.random = dice(seed);
@@ -384,10 +398,12 @@ function gauntlet(seed: number, ids: string[], each: (view: RoomView, now: numbe
 
 test("淘汰挑战赛: computers fill it up to eight, the last of each stage go out, and it goes on by itself", () => {
   let longest = 0;
+  let comeback = 0;
   for (let seed = 1; seed <= 6; seed++) {
     let stage = 0;
     let over = 0;
     let was = "";
+    const back = new Set<string>();
     const { view, room, now } = gauntlet(seed, ["person-one", "person-two"], (view, now, room) => {
       const game = view.game!;
       if (view.phase === "playing" && was !== "playing") {
@@ -405,9 +421,19 @@ test("淘汰挑战赛: computers fill it up to eight, the last of each stage go 
         assert.equal(board.length, view.knockout!.path[stage - 1]);
         assert.equal(board.filter((place) => place.through).length, view.knockout!.path[stage]);
         if (!view.result!.knockout!.done) assert.equal(view.result!.knockout!.nextMode, view.knockout!.modes![stage]);
-        // (whoever just went out drinks; computers don't)
-        const out = board.filter((place) => !place.through && !place.bot).map((place) => place.name);
-        assert.deepEqual([...(view.result!.penalty?.who ?? [])].sort(), out.sort());
+        // (whoever didn't get through drinks, back in a computer's place or not; computers don't)
+        const missed = board.filter((place) => !place.bot && (!place.through || place.swap));
+        assert.deepEqual([...(view.result!.penalty?.who ?? [])].sort(), missed.map((place) => place.name).sort());
+        for (const place of missed) {
+          if (!place.swap) continue;
+          assert.ok(!back.has(place.name), "a comeback works once");
+          back.add(place.name);
+          const from = board.find((other) => other.name === place.swap)!;
+          assert.ok(from.bot && !from.through && from.swap === place.name);
+        }
+        const mine = view.result!.knockout!.you;
+        if (view.result!.knockout!.final) assert.ok(mine !== "back" && mine !== "through");
+        else assert.equal(mine, !board.some((place) => place.you) ? null : missed.some((place) => place.you) ? (back.has("P0") && board.find((place) => place.you)!.swap ? "back" : "out") : "through");
       }
       was = view.phase;
       checkWire(view, JSON.parse(JSON.stringify(view)));
@@ -421,11 +447,14 @@ test("淘汰挑战赛: computers fill it up to eight, the last of each stage go 
     const outs = table.slice(1).map((place) => place.out ?? 99);
     assert.deepEqual(outs, [...outs].sort((a, b) => b - a), "the later out, the higher up");
     longest = Math.max(longest, now - T0);
+    comeback += back.size;
+    assert.ok(stage >= 2, "nobody's evening ends in its first stage");
     // back to the lobby: only people there
     room.handle("person-one", { t: "lobby" }, now);
     assert.deepEqual(room.view("person-one", "player", now).players.map((player) => player.name), ["P0", "P1"]);
   }
   assert.ok(longest < 15 * 60_000);
+  assert.ok(comeback > 0, "someone came back");
 });
 
 test("淘汰挑战赛: whoever comes in during it takes over a computer; whoever leaves is out; nobody can come in as one", () => {
