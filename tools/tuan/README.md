@@ -1216,8 +1216,16 @@ much there is of it, what changes most, near its foot.
 - **先不卖** takes a good off sale without taking it out: there's as much of it as is ordered already, so buyers see
   卖完了. Tapped again, it has back what it had.
 - **The save stays under the thumb** once anything has changed, with 不要了 beside it. Changes are kept on the phone
-  until they're saved (`KeptChange`, for that version of it only), so a call or a closed page loses nothing; the way
-  back asks first. A draft has its 开始接单 there.
+  until they're saved (`KeptChange`, for that version of it only), so a call or a closed page loses nothing; a tap on
+  the way to any other page asks first. A draft has its 开始接单 there.
+
+## 改了还没保存
+
+Every settings page of the back office does the same with a change until it's saved (T98, `ui/Unsaved.tsx`): 装修店铺,
+在线预约设置, 桌码 and 定制, as the editor above. The bar with 不要了 and 保存 is there only while there's something to
+save. A change is kept on this phone as it's made and is back when the page is opened again (上次改的还没保存), unless
+the shop has changed since: a plan is one thing (`useEdits`), 装修店铺 goes field by field (`LeftFields`). A tap on a
+link to another page is held and asked about (`useLeaving`): saved on the way, it goes on to where it was going.
 
 ## 定时开团和开团提醒
 

@@ -34,6 +34,7 @@ import { shopLink } from "./ShopPoster";
 import { CopyButton, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
+import { useLeaving } from "./Unsaved";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
 // Like checkout, remember only a digest and a random key across remounts.
@@ -1483,8 +1484,6 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [picked, setPicked] = useState(false);
   /** changing one: the changes left here last time are on the page again */
   const [again, setAgain] = useState(false);
-  /** …and going away with some not saved: asked first */
-  const [leaving, setLeaving] = useState(false);
   /** the folded part what's wrong is in */
   const [fault, setFault] = useState<Part | null>(null);
   const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
@@ -1628,14 +1627,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setSaid(null);
     setConflict(null);
   }
-  const bar = useRef<HTMLElement>(null);
-  const gone = useRef(false);
-  /** 不保存，离开: on to where the way back leads. */
-  function leave() {
-    gone.current = true;
-    dropDraft(`${offerId}.edit`);
-    bar.current?.querySelector("a")?.click();
-  }
+  // (saved on the way: `send` goes on to where they were going itself)
+  const leaving = useLeaving(changed && pending === null, (to) => send(false, undefined, to), () => dropDraft(`${offerId}.edit`));
 
   async function likeLast() {
     if (!last) return;
@@ -1718,7 +1711,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     go((step + 1) as Step);
   }
 
-  async function send(open: boolean, current?: MyOfferDoc) {
+  async function send(open: boolean, current?: MyOfferDoc, to?: string) {
     if (!draft || !shop) return;
     let next = draft;
     const base = first.current;
@@ -1754,7 +1747,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         } else dropDraft(shop.slug);
       }
       // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
-      location.assign(`${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
+      location.assign(to ?? `${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
     } catch (e) {
       if (e instanceof ApiFail && e.detail.current) {
         setConflict({ current: e.detail.current, changes: e.detail.changes ?? [], open });
@@ -1985,16 +1978,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   ].filter(Boolean).join(" · ");
   return (
     <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : docked ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
-      <header
-        ref={bar}
-        class="bar"
-        onClickCapture={(event) => {
-          if (!changed || busy || gone.current || !(event.target instanceof Element) || !event.target.closest("a")) return;
-          event.preventDefault();
-          event.stopPropagation();
-          setLeaving(true);
-        }}
-      >
+      <header class="bar">
         <BackLink or={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
       </header>
       <section class="hero">
@@ -2242,31 +2226,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             </>
           )}
 
-          {leaving && (
-            <Sheet
-              title={t("editLeave")}
-              onClose={() => setLeaving(false)}
-              footer={
-                <div class="row">
-                  <button type="button" class="btn btn-quiet" onClick={leave}>
-                    {t("editLeaveDrop")}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-primary grow"
-                    onClick={() => {
-                      setLeaving(false);
-                      void send(false);
-                    }}
-                  >
-                    {t("editSave")}
-                  </button>
-                </div>
-              }
-            >
-              <p>{t("editLeaveLine")}</p>
-            </Sheet>
-          )}
+          {leaving}
           {sheet?.kind === "item" && shop && (
             <ItemSheet
               slug={shop.slug}

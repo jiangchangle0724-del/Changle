@@ -262,8 +262,7 @@ test("装修店铺 on a computer has the shop's own page beside it, wearing what
   await expect(page.locator(".mirror")).toHaveCount(0);
   await expect(page.locator('[name="tagline"]')).toHaveValue("今天的米还热着");
   await fits(page, "a shop's settings with no room for its page");
-  await page.reload();
-  await expect(page.locator('[name="shopname"]')).toHaveValue(was);
+  await page.locator("#shopFront > summary").click();
   await expect(page.locator(".preview")).toBeVisible();
 });
 

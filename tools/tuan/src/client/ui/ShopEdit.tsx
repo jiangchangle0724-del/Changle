@@ -19,13 +19,14 @@ import type { InviteTerms } from "../../engine/invite";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
 import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, getHelpers, getMy, getMyShop, moveHelper, photoUrl, saveMyShop } from "../api";
+import { ApiFail, dropDraft, getHelpers, getMy, getMyShop, moveHelper, photoUrl, savedDraft, saveDraft, saveMyShop } from "../api";
 import { cents, centsText } from "../cents";
 import { t, type Key } from "../i18n";
 import { Announce, brandStyle, IconCheck, IconNext, IconTongues, kindWord, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { PhotoAlbum, PhotoField } from "./Editor";
 import { useWide } from "./Frame";
 import type { Worn } from "./Mirror";
+import { SaveBar, useLeaving } from "./Unsaved";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
@@ -33,6 +34,14 @@ import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, ty
 
 // The look is stored together, but editing the hours should not replace a newer logo.
 const lookFields = (look: ShopLook) => Object.fromEntries(Object.entries(look).map(([key, value]) => [`look.${key}`, value]));
+/** The whole form, field by field. */
+type Fields = Record<string, unknown>;
+/** Changes not saved yet, kept on this phone (T98, ui/Unsaved.tsx): each field, and what the shop had there as it was changed. */
+interface LeftFields {
+  was: Fields;
+  now: Fields;
+}
+const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** 装修 on a computer (T97, ui/Mirror.tsx): where on the shop's page each thing changed here shows; what isn't here (a color, a letter) is all over it. */
 const SHOWS: Partial<Record<keyof Words | keyof ShopLook, Worn["at"]>> = {
@@ -162,8 +171,14 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [said, setSaid] = useState<string | null>(null);
   const dirty = useRef(false);
   const revision = useRef(0);
-  const baseline = useRef<Record<string, unknown>>({});
-  const [unsaved, setUnsaved] = useState(false);
+  const baseline = useRef<Fields>({});
+  // the shop as it was last read or saved, for 不要了
+  const last = useRef<MyShopPage>();
+  const form: Fields | null = typed && { ...typed, demo, listed, summary, stamps, invite, notice, ...lookFields(look) };
+  const different = form ? Object.keys(form).filter((key) => !alike(form[key], baseline.current[key])) : [];
+  const unsaved = different.length > 0;
+  // (what was left unsaved last time is back)
+  const [again, setAgain] = useState(false);
   const retry = () => {
     setTrouble(null);
     load();
@@ -181,40 +196,56 @@ export function ShopEdit({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [said]);
 
-  function fill(mine: MyShopPage) {
-    baseline.current = {
+  /** The form as the shop is, with the changes left over it (each where the shop still has what it was changed from). */
+  function fill(mine: MyShopPage, left?: LeftFields | null) {
+    last.current = mine;
+    const own: Fields = (baseline.current = {
       ...wordsOf(mine.shop), demo: mine.shop.demo, listed: mine.listed, summary: mine.summary,
       stamps: stampsTyped(mine.stamps), invite: inviteTyped(mine.invite ?? null), notice: noticeTyped(mine.notice ?? null),
       ...lookFields(mine.shop.look),
-    };
-    setDemo(mine.shop.demo);
+    });
+    const kept = Object.keys(left?.now ?? {}).filter((key) => key in own && alike(own[key], left!.was[key]));
+    const at = <T,>(key: string): T => (kept.includes(key) ? left!.now[key] : own[key]) as T;
     setOriginal(mine.shop);
-    setTyped(wordsOf(mine.shop));
-    setLook(mine.shop.look);
-    setListed(mine.listed);
-    setSummary(mine.summary);
-    setStamps(stampsTyped(mine.stamps));
-    setInvite(inviteTyped(mine.invite ?? null));
-    setNotice(noticeTyped(mine.notice ?? null));
+    setTyped(Object.fromEntries(Object.keys(wordsOf(mine.shop)).map((key) => [key, at(key)])) as unknown as Words);
+    setLook(Object.fromEntries(Object.keys(mine.shop.look).map((key) => [key, at(`look.${key}`)])) as unknown as ShopLook);
+    setDemo(at("demo"));
+    setListed(at("listed"));
+    setSummary(at("summary"));
+    setStamps(at("stamps"));
+    setInvite(at("invite"));
+    setNotice(at("notice"));
+    setAgain(kept.length > 0);
   }
-  // Fill before paint. Never let a slow refresh replace edits made over a kept answer.
+  // Fill before paint. Never let a slow refresh replace edits made over a kept answer (what was left from last time is
+  // looked at again: the kept answer may be older than somebody else's change).
   useLayoutEffect(() => {
     if (!page || dirty.current) return;
     setHelpers(page.helpers);
-    if ("shop" in page) fill(page);
+    if ("shop" in page) fill(page, savedDraft<LeftFields>(`${slug}.shop`));
   }, [page]);
+  // by the time a change shows it is kept (a layout effect); what's said to be true is said again with the save
+  useLayoutEffect(() => {
+    if (!form || !last.current) return;
+    const keys = different.filter((key) => key !== "vouch");
+    const pick = (from: Fields) => Object.fromEntries(keys.map((key) => [key, from[key]]));
+    if (keys.length) saveDraft(`${slug}.shop`, { was: pick(baseline.current), now: pick(form) } satisfies LeftFields);
+    else dropDraft(`${slug}.shop`);
+  });
 
-  function invalid(title: Key, message: string) {
+  function invalid(title: Key, message: string): false {
     const section = document.getElementById(title);
     if (section instanceof HTMLDetailsElement) {
       section.open = true;
       section.scrollIntoView();
     }
     setSaid(message);
+    return false;
   }
 
-  async function save() {
-    if (!typed || !unsaved || busy) return;
+  /** Saved, or what's wrong said. */
+  async function save(): Promise<boolean> {
+    if (!typed || !form || !unsaved || busy) return false;
     const saving = revision.current;
     if (!typed.name.trim()) return invalid("lookWords", t("editErrName"));
     if (look.email.trim() && !readEmail(look.email)) return invalid("lookWords", t("signInErrEmail"));
@@ -231,20 +262,17 @@ export function ShopEdit({ slug }: { slug: string }) {
     setBusy(true);
     setSaid(null);
     try {
-      const form = { ...typed, demo, listed, summary, stamps, invite, notice, ...lookFields(look) };
-      const changed = Object.entries(form)
-        .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline.current[key]))
-        .map(([key]) => key);
-      const words = { ...typed, changed, demo, pays, permits: { kinds: typed.permits, at: 0 } };
+      const words = { ...typed, changed: different, demo, pays, permits: { kinds: typed.permits, at: 0 } };
       const saved = await saveMyShop(slug, words, look, listed, summary, terms, reward, hung);
       // Further edits are relative to what we sent, even if this page wasn't refilled.
       baseline.current = form;
       // Don't replace edits made while this save was in flight.
       if (saving === revision.current) {
         fill(saved);
-        setUnsaved(false);
         setSaid(t("shopSaved"));
       }
+      setBusy(false);
+      return true;
     } catch (e) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
@@ -253,13 +281,20 @@ export function ShopEdit({ slug }: { slug: string }) {
       else setSaid(t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "notice" ? "shopNoticeErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed"));
     }
     setBusy(false);
+    return false;
   }
+  /** 不要了: as the shop is. */
+  const discard = () => {
+    if (last.current) fill(last.current);
+    dirty.current = false;
+    setSaid(null);
+  };
+  const leaving = useLeaving(unsaved && !busy, save, discard);
   // where on its page the last change shows, for the mirror to go to
   const shows = useRef<Worn["at"]>(null);
   const changed = (where: Worn["at"] = null) => {
     shows.current = where;
     revision.current++;
-    setUnsaved(true);
     dirty.current = true;
     setSaid(null);
   };
@@ -308,6 +343,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       <section class="hero">
         <h1>{title}</h1>
         {!helpersOnly && <p>{t("lookLead")}</p>}
+        {again && unsaved && <p class="hint">{t("editStillHere")}</p>}
       </section>
       {trouble === "forbidden" || trouble === "notfound" ? (
         <div class="empty">
@@ -582,13 +618,8 @@ export function ShopEdit({ slug }: { slug: string }) {
           </ShopSection>
 
           <Toast text={said} action={!unsaved ? t("shopView") : undefined} onAction={() => location.assign(`${BASE}/s/${slug}`)} />
-          {unsaved && (
-            <div class="dock shop-save">
-              <button type="submit" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy}>
-                {t("editSave")}
-              </button>
-            </div>
-          )}
+          {unsaved && <SaveBar busy={busy} onDrop={discard} />}
+          {leaving}
         </form>
       )}
       {helpers && !trouble && (

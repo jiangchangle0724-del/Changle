@@ -10459,9 +10459,6 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .shop-section .preview-name {
   font-size: var(--text-lg);
 }
-.shop-save .btn {
-  min-height: var(--tap-crowded);
-}
 
 /* Merchant order shortcuts and the fixed confirmation preview. */
 .hero-offer[data-working] {
