@@ -22,7 +22,7 @@ const FLASHES = [1.05, 1.5, 1.86];
  */
 export function Finale({ people, titles, awards, best, tr, onPick, quiet, label }: { people: Star[]; titles: Record<string, LastTitle>; awards: Record<string, unknown[]>; best: string[]; tr: (t: T) => string; onPick?: (id: string) => void; quiet?: boolean; label: string }) {
   const root = useRef<HTMLDivElement>(null);
-  useRoom(root, { least: 0.6, again: `${people.length} ${label}` });
+  useRoom(root, { least: 0.6, keep: [".aw-doll", 60], again: `${people.length} ${label}` });
   // (four stand two by two: larger, and the photograph is a square of people, not a line)
   const wide = people.length === 4 ? 2 : across(people.length);
   /** on a screen wider than tall: one row up to eight, then two */

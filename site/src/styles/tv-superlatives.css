@@ -79,7 +79,14 @@
   width: 470px;
 }
 .aw.is-tv .aw-star {
-  padding: 0;
+  padding: calc(var(--d) * var(--hat, 0)) 0 0;
+}
+/* (their hats stand up into what is said over them) */
+.aw.is-tv:has(.aw-hat) .aw-cast {
+  --tall: min(calc(var(--cell) * 0.74), 142px);
+}
+.aw.is-tv:has(.aw-hat) .aw-cast:has(> :nth-child(9)) {
+  --tall: 90px;
 }
 .aw.is-tv .aw-name {
   gap: 8px;
@@ -292,8 +299,11 @@
   margin: auto 0 0;
   padding: 0;
 }
-.aw.is-tv .aw-finale[data-beside="2"] {
-  --d: 104px;
+.aw.is-tv:has(.aw-hat) .aw-finale {
+  --d: min(calc(var(--cell) * 0.64), 192px);
+}
+.aw.is-tv .aw-finale[data-beside="2"].aw-finale {
+  --d: 100px;
 }
 .aw.is-tv:has(.aw-finale[data-beside="2"]) .aw-sign.is-small {
   width: 300px;

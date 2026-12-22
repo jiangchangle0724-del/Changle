@@ -9,13 +9,15 @@ import type { T } from "../../i18n";
 import { AV_COLORS } from "../../lib/people";
 import { recapDate, recapLink } from "../../games/recapPoster";
 import { art } from "../../lib/art";
+import type { Hat } from "../../shared/looks";
 import { armArt, piece, seatArt, winArt } from "./art";
 import type { LastTitle, Won } from "./last";
+import { hatArt } from "./night/Hat";
 import { partsOf } from "./words";
 
 export type NightPoster = {
   lang: "zh" | "en";
-  people: { id: string; name: string; color: number }[];
+  people: { id: string; name: string; color: number; hat?: Hat | null }[];
   titles: Record<string, LastTitle>;
   awards: Record<string, Won[]>;
   /** whoever took the most */
@@ -112,7 +114,11 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     one ? null : load(art("hero", "superlatives")),
     QRCode.toCanvas(recapLink("superlatives"), { margin: 2, scale: 6, errorCorrectionLevel: "M", color: { dark: "#0e0c22", light: "#ffffff" } }),
     // on their own card a winner holds the trophy up; in the group photo theirs stand at their feet
-    ...cast.map(async (s) => (one && won(s.id) ? { arm: await load(armArt(s.color)), body: await load(winArt(s.color)) } : { arm: null, body: await load(seatArt(s.color, "cheer")) })),
+    ...cast.map(async (s) => {
+      const cup = !!one && won(s.id);
+      const [arm, body, hat] = await Promise.all([cup ? load(armArt(s.color)) : null, load(cup ? winArt(s.color) : seatArt(s.color, "cheer")), s.hat ? load(hatArt(s.hat)) : null]);
+      return { arm, body, hat };
+    }),
   ]);
   await document.fonts?.ready;
 
@@ -219,6 +225,9 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     ctx.fill();
     if (pic.arm) ctx.drawImage(pic.arm, left, top, size, size);
     if (pic.body) ctx.drawImage(pic.body, left, top, size, size);
+    // (the same places as .aw-hat in night/night.css)
+    if (pic.hat && cup) ctx.drawImage(pic.hat, left + size * 0.078, top + size * 0.196, size * 0.701, size * 0.701);
+    else if (pic.hat) ctx.drawImage(pic.hat, left, top - size * 0.0985, size, size);
   };
 
   if (one) {
@@ -266,13 +275,14 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     // (a row whose titles all fit on one line is that much lower)
     const under = Array.from({ length: rows }, (_, r) => nameH + 14 + titlePx * 1.18 * Math.max(...titled.slice(r * wide, (r + 1) * wide).map((l) => l.length)) + (showWhy ? whyPx * 1.5 : 0));
     const words2 = under.reduce((a, b) => a + b, 0);
-    // as large as there is room for (the arms are up a tenth over the head, the trophies a third under the feet), arm in arm
-    const d = Math.min(cell * 0.72, (tall - words2) / (1.46 * rows), 262);
-    const spare = tall - words2 - d * 1.42 * rows;
+    // as large as there is room for (the arms are up a tenth over the head, a hat two fifths; the trophies are a third under the feet), arm in arm
+    const over = cast.some((s) => s.hat) ? 1.42 : 1.1;
+    const d = Math.min(cell * 0.72, (tall - words2) / ((over + 0.36) * rows), 262);
+    const spare = tall - words2 - d * (over + 0.32) * rows;
     let y0 = top + (rows === 1 ? spare * 0.7 : spare / (rows + 1));
     const floors = under.map((u) => {
-      const floor = y0 + d * 1.1;
-      y0 += d * 1.42 + u + spare / (rows + 1);
+      const floor = y0 + d * over;
+      y0 += d * (over + 0.32) + u + spare / (rows + 1);
       return floor;
     });
     const spot = cast.map((_, i) => {

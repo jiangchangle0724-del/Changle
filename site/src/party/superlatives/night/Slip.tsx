@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { armArt, winArt } from "../art";
 import { widthOf, type Star } from "./Cast";
+import { HatOn } from "./Hat";
 import { Words } from "./Words";
 import "./night.css";
 
@@ -15,6 +16,7 @@ export function SlipWinner({ stars, names }: { stars: Star[]; names: string }) {
             <span>
               <img src={armArt(s.color)} alt="" draggable={false} />
               <img src={winArt(s.color)} alt="" draggable={false} />
+              <HatOn hat={s.hat} />
             </span>
           </span>
         ))}

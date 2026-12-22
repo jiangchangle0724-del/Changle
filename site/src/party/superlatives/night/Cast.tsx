@@ -1,12 +1,14 @@
 import { Check } from "lucide-react";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { AV_COLORS } from "../../../account/Avatar";
+import type { Hat } from "../../../shared/looks";
 import { seatArt, warm, type Mood } from "../art";
+import { HatOn } from "./Hat";
 import { useRoom } from "./room";
 import "./night.css";
 
-/** Someone in tonight's show: `color` is their place in the gel palette, theirs all night. */
-export type Star = { id: string; name: string; color: number };
+/** Someone in tonight's show: `color` is their place in the gel palette, theirs all night; `hat`, what they came in. */
+export type Star = { id: string; name: string; color: number; hat?: Hat | null };
 
 /** How many side by side, so the rows come out even, as everywhere people are picked (components/PlayerPicker.tsx). */
 export const across = (n: number) => (n <= 4 ? Math.max(n, 3) : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5);
@@ -31,6 +33,7 @@ export function Doll({ star, mood = "idle", className = "" }: { star: Star; mood
     <span className={`aw-doll ${className}`} style={{ "--beat": at } as CSSProperties} aria-hidden="true">
       <img src={seatArt(star.color, mood)} alt="" width={280} height={280} draggable={false} decoding="async" />
       {mood === "idle" && <img className="aw-blink" src={seatArt(star.color, "blink")} alt="" width={280} height={280} draggable={false} decoding="async" />}
+      <HatOn hat={star.hat} />
     </span>
   );
 }
@@ -65,7 +68,7 @@ export function Cast({
   const wide = across(people.length);
   const rows = Math.ceil(people.length / wide);
   const root = useRef<HTMLDivElement>(null);
-  useRoom(root, { least: 0.5, whole: true, again: `${people.length} ${label}` });
+  useRoom(root, { least: 0.5, keep: [".aw-doll", 60], whole: true, again: `${people.length} ${label}` });
   return (
     <div ref={root} className={`aw-cast ${picked.length ? "has-pick" : ""} ${className}`} data-rows={rows} data-n={people.length} style={{ "--up": wide, "--beside": people.length <= 8 ? people.length : Math.ceil(people.length / 2), "--rows": rows } as CSSProperties} role={onPick ? "group" : "list"} aria-label={label}>
       {people.map((p, i) => {

@@ -13,6 +13,7 @@ import { useCue, useRoom, useRoomEvent, useTicker } from "../../online/RoomConte
 import { Waiting } from "../../online/games/common";
 import { usePlayers, useWatching } from "../../online/players";
 import { HIDDEN, TOTALS } from "../../shared/engine/games/superlatives";
+import type { Hat } from "../../shared/looks";
 import type { SuperView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
@@ -21,6 +22,7 @@ import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast } from "./night/Cast";
 import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
+import { hatArt } from "./night/Hat";
 import { House, KINDS, type HouseHandle } from "./night/House";
 import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
@@ -65,7 +67,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const { seat, name, gone } = useSeatMemory();
   const star = (id: string): WinnerStar => {
     const s = seat(id);
-    return { id, name: name(id), color: s ? seatColor(s) : 0, seat: s };
+    return { id, name: name(id), color: s ? seatColor(s) : 0, hat: s?.h, seat: s };
   };
   const cast = players.map((p) => star(p.id));
   const you = { id: me, label: zh ? "你" : "You" };
@@ -103,6 +105,8 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
     ["stage-tall", "sign", "sign-0", "sign-1", "drape"].forEach((n) => warm(piece(n)));
     colors.split(",").forEach((c) => (["idle", "wow", "cheer"] as const).forEach((m) => warm(seatArt(Number(c), m))));
   }, [colors]);
+  const hats = cast.map((s) => s.hat ?? "").join();
+  useEffect(() => hats.split(",").forEach((h) => h && warm(hatArt(h as Hat))), [hats]);
   useEffect(() => {
     if (v.phase !== "setup" && colors) warmNight(colors.split(",").map(Number));
   }, [v.phase, colors]);

@@ -6,7 +6,9 @@ import { haptic } from "../../../lib/sfx";
 import type { SeatView } from "../../../shared/protocol";
 import { armArt, piece, winArt } from "../art";
 import { widthOf, type Star } from "./Cast";
+import { HatOn } from "./Hat";
 import { boxIn, type Box } from "./place";
+import { useRoom } from "./room";
 import { Called, Words } from "./Words";
 import { play, type Thrown } from "../sounds";
 import "./night.css";
@@ -34,6 +36,8 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
   landed.current = onLand;
   const few = stars.slice(0, 5);
   const key = stars.map((s) => s.id).join();
+  // (before anything moves: how high they fall from is measured on it)
+  useRoom(root, { least: 0.55, keep: [".aw-win-scene", 240], again: `${key} ${names} ${title}` });
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -117,6 +121,7 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
                         <img src={armArt(s.color)} alt="" draggable={false} />
                       </span>
                       <img src={winArt(s.color)} alt="" draggable={false} />
+                      <HatOn hat={s.hat} />
                     </>
                   )}
                 </span>

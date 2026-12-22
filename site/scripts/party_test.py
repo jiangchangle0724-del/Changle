@@ -321,6 +321,8 @@ def t_superlatives_single(browser):
         pg.locator(".game-foot .btn-primary").click()
         clear_stamps([pg])
     ok(until(lambda: pg.locator(".aw-finale").count() == 1, 5000), "one phone: after the last award, the group photo")
+    hats = pg.evaluate("() => [...document.querySelectorAll('.aw-finale .aw-hat')].map((i) => i.src)")
+    ok(len(hats) == pg.locator(".aw-last").count() and len(set(hats)) == len(hats), "one phone: everybody dressed up, no two alike")
     pg.wait_for_timeout(3000)
     ok(pg.locator(".stamp-layer").count() == 0, "one phone: nothing lands on the photo by itself")
     shot(pg, "sup-finale")
@@ -523,6 +525,8 @@ def t_superlatives_online(browser):
     names = {me(g): g._name for g in everyone}
     jay = me(guests[1])
     ok(host.locator(".aw-star", has_text="你").is_disabled(), "online: nobody votes for themselves")
+    worn = {s["name"]: s.get("h") for s in room(host)["seats"]}
+    ok(all(host.locator(".aw-star", has_text=n if n != "Steve" else "你").locator(f'.aw-hat[src$="hat-{h}.webp"]').count() == 1 for n, h in worn.items() if h) and any(worn.values()), f"online: everyone is on the stage in the hat they wear at the table {worn}")
     # everyone votes for Jay (Jay votes Mia); the first changes their mind on the way
     host.locator(".aw-star", has_text="Mia").click()
     ok(until(lambda: view(host)["myVote"] == me(guests[0]), 3000) and "Mia" in host.locator(".aw-ask").inner_text(), "online: a vote, and it can still change")

@@ -445,7 +445,7 @@
   flex: none;
   width: calc(100% / var(--across));
   min-width: 0;
-  padding: var(--space-1) 0;
+  padding: calc(var(--space-1) + var(--d) * var(--hat, 0)) 0 var(--space-1);
   color: var(--color-text);
   border-radius: var(--r-panel);
   transition: opacity var(--dur-enter);
@@ -478,6 +478,19 @@
   aspect-ratio: 1;
   animation: aw-breathe calc(2.8s + var(--beat) * 1.3s) ease-in-out calc(var(--beat) * -3s) infinite;
   transform-origin: 50% 82%;
+}
+/* what they came in (Hat.tsx). The camera that drew it had them a tenth of the picture lower: that much up, and it
+   sits on this head; it breathes with them, from the same feet */
+.aw-hat {
+  pointer-events: none;
+}
+.aw-doll > .aw-hat {
+  top: -57%;
+  transform-origin: 50% 91.9%;
+}
+/* a pointed hat needs some room over the head: a part of their height */
+.aw:has(.aw-hat) {
+  --hat: 0.2;
 }
 .aw-doll > .aw-blink {
   animation:
@@ -523,7 +536,7 @@
 .aw-done {
   position: absolute;
   left: calc(50% + var(--d) * 0.24);
-  top: 0;
+  top: calc(var(--d) * var(--hat, 0));
   z-index: 1;
   display: grid;
   place-items: center;
@@ -619,7 +632,8 @@ button.aw-star:disabled {
 .aw-win-scene {
   position: relative;
   container-type: inline-size;
-  width: min(100%, calc(var(--vh) * 47), 420px);
+  /* (--fit: room.ts takes some off when the names and the house need it) */
+  width: calc(min(100%, calc(var(--vh) * 47), 420px) * var(--fit, 1));
   aspect-ratio: 1 / 0.98;
 }
 .aw-ring {
@@ -701,6 +715,13 @@ button.aw-star:disabled {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* (with the trophy they are drawn smaller, to the left: the hat goes with them, on the stage and on the card) */
+.aw-win-body > .aw-hat,
+.aw-slip-who .aw-hat {
+  inset: 19.6% auto auto 7.8%;
+  width: 70.1%;
+  height: 70.1%;
 }
 .aw-win-arm {
   position: absolute;
@@ -853,7 +874,7 @@ button.aw-star:disabled {
 }
 /* two rows of house: the winner's scene gives up the room */
 .aw:has(.aw-house[data-rows="2"]) .aw-win-scene {
-  width: min(100%, calc(var(--vh) * 40), 420px);
+  width: calc(min(100%, calc(var(--vh) * 40), 420px) * var(--fit, 1));
 }
 @keyframes aw-arrive {
   from {
@@ -865,9 +886,37 @@ button.aw-star:disabled {
   left: 50%;
   bottom: -16%;
   width: calc(max(var(--fan), 54px) * 1.32);
-  height: auto;
-  max-width: none;
+  aspect-ratio: 1;
   translate: -50% 0;
+}
+.aw-back > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* (seen from behind, everything on their head is the other way round) */
+.aw-back > .aw-hat {
+  inset: -8.4% auto auto 0.4%;
+  width: 99%;
+  height: 99%;
+  transform: scaleX(-1);
+}
+.aw-house:has(.aw-hat) .aw-house-row {
+  padding-top: calc(var(--fan) * 0.18);
+}
+/* (a short phone: the winner first, then the hint and the air over the hats) */
+.aw-winner[data-tight] .aw-said {
+  margin-top: var(--space-1);
+}
+.aw-winner[data-tight] ~ .aw-house {
+  margin-top: var(--space-1);
+}
+.aw-winner[data-tight] ~ .aw-house .aw-house-row {
+  padding-top: 0;
+}
+.aw-winner[data-tight] ~ .aw-house > .aw-house-hint {
+  display: none;
 }
 .aw-fan:active .aw-back {
   scale: 1.06 0.92;
@@ -1350,7 +1399,7 @@ button.aw-star:disabled {
 }
 .aw-named > .aw-doll {
   --d: min(calc(var(--vh) * 20), 150px);
-  margin: var(--space-3) 0 var(--space-2);
+  margin: calc(var(--space-3) + var(--d) * 1.4 * var(--hat, 0)) 0 var(--space-2);
 }
 
 /* ------------------------------------------------------------------ lines and layout */
@@ -1479,7 +1528,7 @@ button.aw-star:disabled {
     --tall: min(calc(var(--vh) * 13), 148px);
   }
   :where(.aw:not(.is-tv)) .aw-win-scene {
-    width: min(100%, calc(var(--vh) * 48), 500px);
+    width: calc(min(100%, calc(var(--vh) * 48), 500px) * var(--fit, 1));
   }
   :where(.aw:not(.is-tv)) .aw-house-row {
     --fan: min(112px, calc((var(--room) + 2 * var(--gutter) - 8px) / var(--n)));
@@ -1521,6 +1570,10 @@ button.aw-star:disabled {
   :where(.aw:not(.is-tv)) .aw-ask {
     margin: var(--space-1) 0;
   }
+  /* (over the photograph it says one thing: the people need the room more) */
+  .aw:not(.is-tv):has(> .aw-finale:not([data-rows="1"])) > .aw-sign.is-small {
+    width: min(46%, calc(var(--vh) * 23.5), 170px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1550,6 +1603,10 @@ button.aw-star:disabled {
 }
 
 /* ------------------------------------------------------------------ the finale: everyone, and what they go home as */
+.aw:has(.aw-hat) > .aw-finale {
+  /* (what stands over their heads here is somebody else's title) */
+  --hat: 0.26;
+}
 .aw-finale {
   --across: var(--up);
   --cell: calc(var(--room) / var(--across));
@@ -1570,6 +1627,10 @@ button.aw-star:disabled {
   width: calc(100% / var(--across));
   padding-inline: 2px;
 }
+/* (where the stage is short of room, a hat may reach into what is over it) */
+.aw:has(.aw-hat) > .aw-cast[data-tight] {
+  --hat: 0.06;
+}
 /* one row of people has room to stand taller */
 .aw-finale[data-rows="1"] {
   --d: calc(min(calc(var(--cell) * 0.8), calc(var(--vh) * 19), 130px) * var(--fit, 1));
@@ -1589,7 +1650,7 @@ button.aw-star:disabled {
   align-items: center;
   width: 100%;
   height: 100%;
-  padding: 0;
+  padding: calc(var(--d) * var(--hat, 0)) 0 0;
   color: var(--color-text);
   text-align: center;
   -webkit-tap-highlight-color: transparent;
@@ -1744,11 +1805,18 @@ button.aw-last:active .aw-last-doll {
     width: min(100%, calc(var(--vh) * 74));
   }
   :where(.aw:not(.is-tv)) .aw-cast {
-    --tall: min(calc(var(--cell) * 0.6), calc(40 * var(--vh) / var(--rows)), 96px);
+    --tall: min(calc(var(--cell) * 0.6), calc(38 * var(--vh) / var(--rows)), 96px);
+  }
+  .aw:where(:not(.is-tv)) .aw-star {
+    padding-bottom: 0;
+  }
+  /* (the buttons' own shade starts a little over them) */
+  :where(.aw:not(.is-tv)) .aw-cast {
+    padding-bottom: 7px;
   }
   /* (a line over them takes its share) */
   .aw:where(:not(.is-tv)):is([data-scene="pick"], [data-scene="ballot"]) .aw-cast {
-    --tall: min(calc(var(--cell) * 0.6), calc(33 * var(--vh) / var(--rows)), 96px);
+    --tall: min(calc(var(--cell) * 0.6), calc(29.5 * var(--vh) / var(--rows)), 96px);
   }
   /* before the show: the site's own picture on the left, line on the right (GameToy.css) */
   .aw:where(:not(.is-tv))[data-scene="wait"] {
@@ -1816,7 +1884,7 @@ button.aw-last:active .aw-last-doll {
   :where(.aw:not(.is-tv)) .aw-winner > .aw-win-scene {
     grid-column: 1;
     grid-row: 1 / span 5;
-    width: min(100%, calc(var(--vh) * 68));
+    width: calc(min(100%, calc(var(--vh) * 68)) * var(--fit, 1));
   }
   :where(.aw:not(.is-tv)) .aw-win-name {
     margin-top: 0;
@@ -1845,7 +1913,7 @@ button.aw-last:active .aw-last-doll {
     --fan: min(60px, calc((100 * var(--vw) - 2 * var(--gutter)) / (2 * var(--n))));
   }
   .aw:where(:not(.is-tv)):has(.aw-house[data-rows="2"]) .aw-win-scene {
-    width: min(100%, calc(var(--vh) * 48));
+    width: calc(min(100%, calc(var(--vh) * 48)) * var(--fit, 1));
   }
   .aw:where(:not(.is-tv)):has(.aw-house[data-rows="2"]) :is(.aw-said, .aw-house-hint) {
     display: none;

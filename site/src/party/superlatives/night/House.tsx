@@ -6,6 +6,7 @@ import { art } from "../../../lib/art";
 import { backArt, piece } from "../art";
 import { play, type Thrown } from "../sounds";
 import { isLong, type Star } from "./Cast";
+import { HatOn } from "./Hat";
 import { boxIn } from "./place";
 import type { WinnerHandle } from "./Winner";
 import "./night.css";
@@ -157,7 +158,11 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
             const mine = only === undefined || only === p.id;
             const inside = (
               <>
-                <img className="aw-back" src={backArt(p.color)} alt="" width={240} height={240} draggable={false} />
+                <span className="aw-back">
+                  <img src={backArt(p.color)} alt="" width={240} height={240} draggable={false} />
+                  {/* (two rows deep, the front row's would hide the names behind it) */}
+                  {rows === 1 && <HatOn hat={p.hat} back />}
+                </span>
                 <span className={`aw-back-name ${isLong(p.name, 5) ? "is-long" : ""}`}>{p.name}</span>
                 {!!count[p.id] && (
                   <span key={count[p.id]} className="aw-back-n tabular" aria-hidden="true">

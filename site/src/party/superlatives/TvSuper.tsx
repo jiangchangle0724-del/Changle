@@ -37,7 +37,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
   const { seat, name, gone } = useSeatMemory();
   const star = (id: string): WinnerStar => {
     const s = seat(id);
-    return { id, name: name(id), color: s ? seatColor(s) : 0, seat: s };
+    return { id, name: name(id), color: s ? seatColor(s) : 0, hat: s?.h, seat: s };
   };
   const cast = players.map((p) => star(p.id));
   const and = (ids: string[]) => ids.map(name).join(zh ? "、" : " & ");
