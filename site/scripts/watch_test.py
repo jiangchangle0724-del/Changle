@@ -105,7 +105,7 @@ class Table:
         self.watcher.on("requestfailed", lambda r: print(f"  (watcher: request failed {r.url[:120]} {r.failure})", flush=True))
         self.watcher.locator(".table-btn").click()
         self.watcher.wait_for_timeout(500)
-        self.watcher.locator(".table-watch button").click()
+        self.watcher.locator(".ts-tv").click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
         ok(until(lambda: any(s["id"] == me(self.watcher) and s.get("watch") for s in room(self.host)["seats"])), "Lu just watches")
         self.watcher.keyboard.press("Escape")
         self.watcher.wait_for_timeout(400)
@@ -632,7 +632,7 @@ def t_punchline(t):
     host = t.host
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".table-watch button").click()
+    host.locator(".ts-tv").click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "punchline: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)
@@ -678,7 +678,7 @@ def t_dj(browser):
     ok(room(g)["host"] != me(g), "dj: Steve hosts, Lu doesn't")
     g.locator(".table-btn").click()
     g.wait_for_timeout(500)
-    g.locator(".table-watch button").click()
+    g.locator(".ts-tv").click(); g.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(g) and s.get("watch") for s in room(g)["seats"])), "dj: Lu just watches")
     ok(until(lambda: tv.locator(".dj-floor .dj-dancer").count() == 1, 5000), "dj: one dancer on the big screen's floor: watching, Lu doesn't dance")
     ok("Steve" in tv.locator(".dj-floor").inner_text() and "Lu" not in tv.locator(".dj-floor").inner_text(), "dj: ...it's Steve")
@@ -705,7 +705,7 @@ def small_table(browser, tag):
     w._name = f"{tag}-watcher"
     w.locator(".table-btn").click()
     w.wait_for_timeout(500)
-    w.locator(".table-watch button").click()
+    w.locator(".ts-tv").click(); w.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(w) and s.get("watch") for s in room(host)["seats"])), f"{tag}: Lu just watches")
     w.keyboard.press("Escape")
     w.wait_for_timeout(400)
@@ -739,7 +739,8 @@ def at(pg, pattern, timeout=8000):
 
 
 def page_errors(pages, label):
-    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e]
+    # (Chrome says "opt-in disabled" when the page it goes on to doesn't fade in as ours do: the stand-ins here)
+    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e and "ViewTransition opt-in" not in e]
     ok(not errs, f"{label}: no page errors {errs[:3]}")
 
 
@@ -751,12 +752,12 @@ def t_hide(browser):
     ok(until(lambda: tv.locator(".tv-lobby").count() == 1, 8000), "hide: the big screen's lobby")
     # the TV lobby: two players and a watcher are one short of a game for three
     front(host, "superlatives")
-    need = lambda: tv.locator(".tv-front-need").inner_text().strip()
+    need = lambda: tv.locator(".tv-up b").inner_text().strip()
     ok(until(lambda: need() == L("还差 1 人", "1 more to start"), 4000), f"hide: the TV lobby counts players only, not the watcher ({need()!r})")
     shot([tv], "hide-01-tv-lobby-need")
     front(host, "hide")
-    ok(until(lambda: need() == L("人够了，等主持人开始", "Ready when the host is"), 4000), f"hide: two players are enough for it ({need()!r})")
-    ok(L("藏在人群里在大屏幕上有自己的页面", "Hide in the Crowd has its own big-screen page") in tv.locator(".tv-front-note").inner_text(), "hide: the TV lobby says the game has a big screen of its own")
+    ok(until(lambda: need() == L("人够了", "Ready to start"), 4000), f"hide: two players are enough for it ({need()!r})")
+    ok(until(lambda: L("开始以后，这块屏幕自己换过去", "This screen changes over by itself when it starts") in tv.locator(".tv-up-line").inner_text(), 24000), "hide: the TV lobby says it goes to the game's own big screen")
     tv.wait_for_timeout(700)
     shot([tv], "hide-02-tv-lobby")
     stand_in([host, mia, w, tv], "hide")
@@ -1501,7 +1502,7 @@ def t_limbo(t):
     ok(sensing() == 1, "limbo: a player has the motion sensing button")
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".table-watch button").click()
+    host.locator(".ts-tv").click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "limbo: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)

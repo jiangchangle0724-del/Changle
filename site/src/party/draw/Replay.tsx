@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { reduced } from "../../lib/motion";
-import { drawLine } from "./ink";
+import { paintLines } from "./ink";
 
 /** A line of a drawing as the replays keep it: ink (or the eraser), width, and its points (0..1 of the board). */
 export type Ink = { c: string; w: number; p: readonly number[] };
@@ -30,12 +30,14 @@ export function Replay({ ink, ms = 2600, delay = 0, play = true, label, classNam
     const paint = (k: number) => {
       ctx.clearRect(0, 0, size, size);
       let left = k;
+      const some: Ink[] = [];
       for (const l of ink) {
         if (left <= 0) break;
         const n = l.p.length >> 1;
-        drawLine(ctx, n <= left ? l.p : l.p.slice(0, left * 2), l.c, l.w, size);
+        some.push(n <= left ? l : { ...l, p: l.p.slice(0, left * 2) });
         left -= n;
       }
+      paintLines(ctx, some, size);
     };
     if (!play || reduced() || !total) {
       paint(total);

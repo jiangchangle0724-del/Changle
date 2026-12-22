@@ -81,6 +81,8 @@
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22 下午，#1878，知会）：`/tv` 有自己的页面 `dist/tv.html`，程序没到就先画出大厅的桌子（`scripts/openings.ts`）；等桌子回话时不再是灰条，是同一张桌子盖着罩子（`tv/TvLoading.tsx`）。改大屏大厅的布局时两处要一致，`tests/visual/openings.spec.ts` 看着。二维码现在第一帧就有。
+- 来自 平台 · 房间与联机（2026-12-22，#1878，知会）：电视的大厅换成手机那张桌子（`tv/TvLobby.tsx`、`tv/tv-lobby.css`，`TvApp.tsx` 里原来的 `TvLobby`、`SeatChip`、`JoinForm` 搬走了）；游戏里的喊话换成 `online/table/Shouts.tsx`（`TvReactions` 没了），`TvApp` 和 `Watch` 各放了一个；游戏开始多了一幕「上菜」（`online/table/Serve.tsx`）；`views.tsx` 的登记表现在叫 `FILES`，多了 `loadTvView`（大厅还在的时候先把下一个游戏的画面下好）。投屏手机的大厅要不要也换成电视的大厅，等 Steve 用过再定。
 - 来自 平台 · 房间与联机（2026-11-19）：
   - 投屏（#656）：大厅里客人的手机有「这台手机投屏电视」，主人点头像能「用这台手机投屏电视」，都是把座位设成只看（`{ a: "watch" }`）。缺的一块是你的：投屏中的手机在大厅里应该显示大屏的大厅（桌号、二维码、谁进来了），现在 `site/src/online/Lobby.tsx` 里 `casting` 为真那一段只是一条说明加「回来玩」。`TvLobby` 在 `TvApp.tsx` 里没有导出，要能在手机的 RoomProvider 下用（竖屏也要能看）。
   - 一起跳、抓紧了上桌（#654）：`TvApp.tsx` 加了 import、两行 `else if`（`TvStage`，`site/src/party/stage/TvStage.tsx`）、两行开场说明（一起跳的舞台 / 抓紧了的大屏是它自己的页面，开始以后这块屏幕自己过去）；`tv/views.tsx` 的 `watchable` 加了 dance、hangon；`tv/Watch.tsx` 加了 `StageAway`（照 HideAway）和角标例外。都照藏在人群里的样子加的行，没动别的。电视到了一起跳的舞台页以后回不来（那边不认 `?table=`），交给一起跳对话了。

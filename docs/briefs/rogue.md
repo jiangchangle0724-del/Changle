@@ -19,9 +19,10 @@
   - `rogueCards.tsx` 牌面牌背，`rogueArt.ts` 哪张牌用哪张图、颜色，`roguePlaces.ts` 图的位置（`rogue.py` 生成，别手改）
   - `rogueRound.tsx` 单机的三个小游戏（逛三园、抢数字、逢七过）和圆盘上的钟，`rogueParts.tsx` 选园子、选起点、点脸
   - `rogueDrinkers.tsx` 罚单上在喝的团子
+  - `rogueCup.tsx` 国王杯：桌上的金杯（倒、满、倒扣）和牌上那句话；规则在 `rogue13.ts` 的 `CUP`、`cupNow`
   - `rogueHouse.tsx` 玩法单子，`rogueLog.tsx` 牌谱和结算，`rogueTitles.ts` 结算的称号，`rogueReport.ts` 战报图，`rogueCamera.tsx` 真拍照，`rogueShake.tsx` 摇一摇，`rogueSounds.ts` 音效，`rogueWarm.ts` 提前下载图和声音
-- 样式 `site/src/styles/`：`rogue-card.css` 牌，`rogue-table.css` 桌子和人，`rogue-play.css` 单机页和共用的，`rogue-sheets.css` 几张单子，`rogue-net.css` 联机，`rogue-drinkers.css`，`rogue.css` 只剩照片，`tv-rogue.css` 大屏
-- 图：`site/public/art/v1/rogue/`（2.2 MB；`card/` 每条规矩一张，`shade/` 影子，`seat/` 十五色团子的几种表情，`garden/`，`round-table`、`crown`），代码画的：`site/scripts/art/rogue.py`、`rogue_table.py`（用法和 docs/ART.md 一样）。`cup` 画好了还没用（国王杯玩法留的）
+- 样式 `site/src/styles/`：`rogue-card.css` 牌，`rogue-table.css` 桌子和人，`rogue-play.css` 单机页和共用的，`rogue-sheets.css` 几张单子，`rogue-net.css` 联机，`rogue-drinkers.css`，`rogue-cup.css` 国王杯，`rogue.css` 只剩照片，`tv-rogue.css` 大屏
+- 图：`site/public/art/v1/rogue/`（2.2 MB；`card/` 每条规矩一张，`shade/` 影子，`seat/` 十五色团子的几种表情，`garden/`，`round-table`、`crown`，国王杯的 `goblet-0` 到 `-3`、`-over`、`pour`），代码画的：`site/scripts/art/rogue.py`、`rogue_table.py`（用法和 docs/ART.md 一样；杯子是 `rogue_table.py goblet`，位置跟桌子用同一只眼睛算的，`CUP_AT`、`CUP_W` 和 `rogue-cup.css` 要一起改）
 - 主持人的声音：`site/src/games/rogueHost.ts`（什么时候说、谁的手机说），`rogueHostLines.ts` 和 `site/public/sounds/rogue/host-*.mp3` 是 `site/scripts/rogue_voice.py` 生成的，别手改
 - 录音：`site/public/sounds/rogue/`（来源和处理写在那里的 README）
 - 首页那张卡上的三张照片：`site/public/art/v1/how/rogue-*.webp`，`site/scripts/art/rogue_how.py` 从真游戏里拍的（`site/src/games/rules/frames.ts` 里 `rogue` 那一段）；分享链接带的图 `site/public/og/rogue-thirteen.png` 也是它拍的
@@ -76,6 +77,15 @@
 - 跟着顶栏的声音开关走，「玩法」单子最底下还能单独关（`changle.rogue.host`，每部手机自己记）。
 - 声音是 Kokoro（开源，Apache-2.0）说的，和木头人蹦迪一个做法，音调往上提了一点，像团子。改词、换人见 `public/sounds/rogue/README.md`。
 
+国王杯（2026-12-22，Steve 答应做的）：
+
+- K 的另一种玩法，**默认不开**，原来的规矩一条没动。桌上站一个大空杯，每张 K 往里倒一点自己的酒；这副牌**最后一张 K** 整杯喝掉（看牌堆里还有没有 K，不是数到第四张，所以中途才打开也对）。杯子是空的时候抽到最后一张 K，就照老规矩干自己的。
+- 开局前「抽牌」上面有一行字（经典玩法 / 国王杯 · 换），点开是国王杯和主持人两个开关，再往里是十三张牌的玩法单子。第一张牌一抽就收起来；一副新牌开始前又有。联机只有主人看得到这行字，换了全桌都换。单机手机记住选过什么。
+- 杯子每倒一次换一种颜色，越来越不像能喝的东西。只剩一张 K 时杯子发光、发抖；喝完了倒在桌上，这副牌剩下的时间都躺着，下一副重新站起来。
+- 桌上有自定义惩罚时不倒酒：每张 K 先不罚，往杯子里攒一次（杯边写 ×2），最后一张 K 攒了几次罚几次（罚单上 ×3，次数也按几次算）。
+- 最后一张 K 的牌有自己的画面（空杯子扣在头上，图 `cupAll`），罚单上的团子捧着金杯喝（`seat/*-cup`），一副打完还有个称号「一口闷」。
+- 主持人的四句在单独的文件里（`host-*-cup.mp3`），只有开了国王杯才下载。
+
 牌谱、结算、战报：
 
 - 牌谱是一墙小牌，角上是抽的人的脸，点一张看谁抽的、谁喝的。只记牌自己的罚，技能罚的不写在牌上（算进每人的次数）。
@@ -98,11 +108,13 @@
 ## 还剩什么
 
 - Steve 真机试：下拉的手感（`rogueDeck.tsx` 的 `PULL` 70、`FLICK` 0.55）、牌自己走的快慢（`Rogue13.tsx` 的 `TELL_MS` 2300，联机 `ROGUE_MS.told`）、三个小游戏的快慢（`rogueRound.tsx` 开头）、摇一摇的门槛、iPhone 上照相机第一次问权限；主持人的声音喜不喜欢（机器听写核对过每一句，人耳还没听过；换声音改 `rogue_voice.py` 的 `HOST`，中文一百种可选）。
-- 可以接着做的：客人的帽子（`shared/looks.ts` 的 `HATS`，图还没上 main）戴到桌边的团子头上；国王杯（每张 K 往中间的杯子倒一点，第四张喝掉；图 `cup` 已经画好）；13 张的快局；照片里自动圈出谁动了。
+- 可以接着做的：13 张的快局（十来分钟一局，抽到最后一张 K 才算完也行）；客人的帽子（`shared/looks.ts` 的 `HATS`）戴到桌边的团子头上；照片里自动圈出谁动了。国王杯要不要改成默认，看 Steve 玩过之后怎么说。
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22）：`online/games/TvRogue.tsx` 186、187 行，拍照那段的闪光和照片是兄弟，`key` 都是 `it.phase`，React 会警告重复（可能少画一个）；改成 `flash-…`、`photo-…` 就好。另外 `scripts/watch_test.py rogue` 在 main 上有几条红的（「draw 8」「10 and its line on the screens」这类），从主人报牌那次以后。
 - 平台 · 全站设计：**新图没部署完之前别去打开它的地址**。`/art/` 下不存在的路径回的是首页的 HTML，还带着「存一年」的头，那个机房从此就把它当图发出去（2026-12-22 我这样弄坏过 `rogue/table.webp`，只好换名成 `round-table.webp`）。根治的办法是让 `/art/*`、`/sounds/*` 里没有的文件老实回 404。（12-22 命运转盘的对话改好了：`postbuild.ts` 的「Missing files」，这几个文件夹里没有的文件都回 404、不存。）
+- 平台 · 首页与上线：`tests/visual/early.spec.ts` 里 `/t/ABCD` 那条有时会红（页面偶尔赶在测试结束前去问房间服务器有没有这桌，没给它准备答案）。2026-12-22 国王杯的 PR 里补了一行假答案，知道就好，不用再做。
 - 平台 · 联机：`net_test.py`、`watch_test.py` 开桌那一步（`seat_table`）还在找名字叫「联机」的按钮，现在是「每人用自己的手机」→ 名字 →「开一桌」，客人在 `/t/桌号` 填名字按「入座」。流氓十三张那几段已经按新画面改好，借一个能开桌的函数跑过，全过。
 - 平台 · 联机：顶栏那个人数按钮（`NetFrame.tsx` 的 `.table-btn`）读屏的名字是「这桌 3RZG」，上面写的是「4」，axe 4.14 报 label-content-name-mismatch（serious）。名字里带上人数就好。
 
@@ -110,6 +122,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 Rogue Thirteen: the king's cup, a golden goblet on the table that every king pours into and the last one drinks; one line above the first card to choose it
 - 2026-12-22 Rogue Thirteen: a host who calls the cards out loud and referees the rounds, in Chinese and English; its card shows the real table
 - 2026-12-22 Rogue Thirteen made over: thirteen cards that act out their rule, a round table everyone sits at, one phone that referees the rounds, the same table online and on the TV, a deck's end with a title for everyone
 - 2026-12-02 Rogue Thirteen: a smaller deck on short phones; each rank's form has ids of its own
@@ -164,3 +177,5 @@
 - 2026-12-22 重做时踩到、以后别再踩的：桌上的灯和牌的光晕是伪元素，会挡住手指（要 `pointer-events: none`）；灯会把手机页面撑到 438 宽（`overflow: clip`，不是 hidden，hidden 会让吸底的按钮失灵）；大牌在页面缩放动画里量尺寸会量小（用 `offsetWidth`）；React 重画会冲掉手动加的 class（拉过头的标记改成 `data-over`）；axe 4.14 会查按钮里画出来的字有没有在名字里，所以小牌上的点数是 `data-t` 加 `::before` 画的。`/art/` 的图在访客手机上存一年，上线后要改就换文件名或进 `v2/`。
 - 2026-12-22 检查：引擎测试加了「直接抽、换座位、先洗牌、戴王冠」一条；单机 320×568 到 1280×800、横屏、15 人都没有溢出；单机、联机、大屏的中英文在每种状态下 axe 没有 serious；4 部手机加大屏打满一副，没有报错。
 - 2026-12-22 大改版 #1877 半夜上线，#1884 补了一张图的名字（见「交给别的对话」第一条）。早上 Steve 说「继续」，接着做了主持人报牌：先让 100 个中文声音各念三句，用 SenseVoice 听写，看听不听得清、听着高不高兴，挑了 `zf_038`；英文用 `af_bella`，和木头人蹦迪一样。听写听错的词都换了说法（「左边的，喝」只剩一个字听不清，改成「你左边的，喝一口」）。顺手把首页那张卡上的三张示意图换成了真游戏的照片。
+- 2026-12-22 国王杯：Steve 早上说「继续」，这是上一条里提的下一步。引擎多一个 kind `cup` 和状态 `cup`（倒了几张 K），`cupNow` 一个函数管三个画面的「杯子里现在有多少」（牌还亮着时，这一张还没倒进去）。画图时踩到的：四层杯子叠着放，影子也叠了四遍，成了一团死黑，所以只有空杯那张带影子；瓶子第一版是绿瓶红星，太像喜力，改成蓝瓶、标签上是骰子的五点。桌沿的人名后面那个数字，自定义惩罚时前面还画着啤酒杯，顺手改成了 ×。
+- 2026-12-22 国王杯的检查：引擎测试一条（倒三次、最后一张喝、自定义惩罚三次、洗牌清零、中途换进换出）；单机 320×568 到 1280×800、横屏、15 人没有溢出，杯子不挡牌堆也不挡脸；4 部手机加大屏打过一副，中英文、自定义惩罚都过；关掉页面再回来杯子还在；省动效时直接满一格；axe 没有 serious。
