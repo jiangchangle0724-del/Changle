@@ -425,8 +425,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /** The next card, thrown or by the button. Whoever was tapped drinks to this one on the way. */
   const toss = (dir = -1, v: Speed = { x: dir * FLICK.x, y: FLICK.y }) => {
     const was = live.current;
-    if (over && was.up.kind !== "titles") return;
-    if (over) return restart(dir, v);
+    // (the last finger is down: this card stays till the whole screen has said so)
+    if (was.out.length) return was.up.kind === "card" ? home(place(was.up.key), v) : restart(dir, v);
     let now = was;
     if (was.picked.length && !was.paid) {
       now = pay(was, house);

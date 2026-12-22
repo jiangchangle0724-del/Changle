@@ -196,7 +196,9 @@ export function swap(t: Table, mode: Mode, house: House, random: Dice = Math.ran
   const { next } = t;
   const back = next.from === "deck" && next.at !== null ? { ...t.piles, [t.mode]: [...t.piles[t.mode], next.at] } : t.piles;
   const kept = next.from !== "deck" && next.card ? { [next.from]: { ...t[next.from], [t.mode]: [next.card, ...t[next.from][t.mode]] } } : {};
-  const after = { ...t, ...kept, mode, piles: back, up: cover(next.key + 1), picked: [], paid: null };
+  // someone had run out of fingers: the other way to play is a new game, with everyone's back up
+  const fresh = t.out.length ? { lost: {}, out: [], tally: {} } : {};
+  const after = { ...t, ...kept, ...fresh, mode, piles: back, up: cover(next.key + 1), picked: [], paid: null };
   return { ...after, ...dealt(after, next.key + 2, house, random) };
 }
 
