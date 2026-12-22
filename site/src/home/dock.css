@@ -76,6 +76,24 @@
 .app:has(+ .dock) {
   padding-bottom: calc(var(--safe-bottom) + 62px + var(--space-12));
 }
+/* and goes dark behind it: what scrolls under the bar sinks away instead of showing round its edges */
+.app:has(+ .dock)::after {
+  content: "";
+  position: fixed;
+  z-index: 29;
+  inset: auto 0 0;
+  height: calc(var(--safe-bottom) + 104px);
+  background: linear-gradient(to top, var(--color-bg) 36%, transparent);
+  pointer-events: none;
+}
+/* a short phone: the way to a friend's table doesn't reach up into the row of people (table.css) */
+@media (orientation: portrait) and (max-height: 640px) {
+  .dock-join .dock-icon {
+    width: 48px;
+    height: 48px;
+    margin: -22px 0 2px;
+  }
+}
 
 /* at the top on a computer, and on a phone on its side, which has no height to spare */
 @media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
@@ -124,6 +142,9 @@
   }
   .app:has(+ .dock) {
     padding-bottom: var(--space-12);
+  }
+  .app:has(+ .dock)::after {
+    content: none;
   }
 }
 

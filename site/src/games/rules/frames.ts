@@ -93,18 +93,25 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       { say: t("票最多的拿奖，也受罚", "Most votes wins the award and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
     ),
   ],
+  // (the court itself: scripts/art/king_how.py)
   king: [
-    f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } }),
-    f("拔到王冠的是国王", "The crown makes you king.", {
-      left: { prop: "slip", label: "2" },
-      center: { mascot: "cheer", wear: "crown" },
-      right: { prop: "slip", label: "3" },
-    }),
-    f(
-      "国王点号码，不做就喝",
-      "The king calls numbers. Obey, or drink.",
-      { left: { mascot: "point", wear: "crown" }, right: { prop: "slip", label: "3", mark: "!" } },
-      { say: t("国王点号码，不做就受罚", "The king calls numbers. Obey, or pay.") },
+    real("king-pull", f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } })),
+    real(
+      "king-crown",
+      f("拔到王冠的是国王", "The crown makes you king.", {
+        left: { prop: "slip", label: "2" },
+        center: { mascot: "cheer", wear: "crown" },
+        right: { prop: "slip", label: "3" },
+      }),
+    ),
+    real(
+      "king-call",
+      f(
+        "国王点号码，不做就喝",
+        "The king calls numbers. Obey, or drink.",
+        { left: { mascot: "point", wear: "crown" }, right: { prop: "slip", label: "3", mark: "!" } },
+        { say: t("国王点号码，不做就受罚", "The king calls numbers. Obey, or pay.") },
+      ),
     ),
   ],
   drama: [
@@ -188,22 +195,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { mascot: "point", tint: 2, flip: true },
     }),
   ],
+  // (its own table: scripts/art/euchre_how.py)
   euchre: [
-    f("24 张牌，两人一队，缺人电脑补", "24 cards, teams of two. Bots fill in.", {
+    real("euchre-seats", f("四个人两队，缺人电脑来坐", "Two teams of two. Computers fill empty chairs.", {
       left: { mascot: "idle", tint: 0 },
       center: { prop: "card", label: "J" },
       right: { mascot: "idle", tint: 1, flip: true },
-    }),
-    f("叫主、跟牌、抢墩", "Call trump, follow suit, take tricks.", {
+    })),
+    pages("euchre-trick", f("一人出一张，最大的拿走这一墩", "Each plays a card; the highest takes the trick.", {
       left: { prop: "card", label: "A" },
       center: { prop: "card", label: "J", mark: "star", motion: "flip" },
       right: { prop: "card", label: "K" },
-    }),
-    f("先到 10 分的队赢", "First team to 10 points wins.", {
+    })),
+    pages("euchre-three", f("叫主的一队抢到三墩就得分", "Name trump, then win three tricks to score.", {
       left: { mascot: "cheer", tint: 0 },
       center: { prop: "trophy", motion: "pop" },
       right: { mascot: "cheer", tint: 1 },
-    }),
+    })),
   ],
   dice: [
     f("轮流掷两颗骰子", "Take turns rolling two dice.", { players: 4, center: { prop: "dice", motion: "shake" } }),

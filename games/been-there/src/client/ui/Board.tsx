@@ -20,6 +20,7 @@ import { reducedMotion } from "../motion";
 import { serverNow, update } from "../store";
 import { LandStamp, Ride, leanFit, mix, placeCamLayers, project, rest, viewBoard } from "./Ride";
 import { stage, type DrawNow, type TossNow } from "./stage3d";
+import { paintStamp } from "./stampPaint";
 import { CARD_DRAW } from "../world3d/beats";
 import { cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
@@ -978,6 +979,14 @@ function OtherStamp({ rig, seat, at, land }: { rig: { current: Rig | null }; sea
     const wait = land - serverNow();
     noteStamp(seat, land, Date.now() + wait);
     box.dataset.land = String(Math.round(Date.now() + wait));
+    // (with the 3D board, the real one: world3d/stamp.ts)
+    const drawing = box.querySelector("svg");
+    const painted = stage.room && drawing ? paintStamp(drawing, land) : null;
+    if (painted) {
+      const [tx, ty] = xy(angleOf(at), TOKEN_R);
+      stage.stamp = { key: land, x: tx, y: ty, land: performance.now() + wait, quiet: reducedMotion(), ...painted };
+      box.classList.add("real");
+    }
     const on = window.setTimeout(() => box.classList.add("on"), Math.max(0, wait));
     return () => clearTimeout(on);
   }, [land]);

@@ -14,6 +14,8 @@ import { Cash } from "./Moments";
 import { currentNews } from "./News";
 import { newsTag } from "./newsTag";
 import { moveInPlay } from "./ridePlan";
+import { RuleIcon } from "./RulesOn";
+import { rulesOn } from "./lasting";
 import { WorldIcon } from "./World";
 import { currentWorld } from "./worldText";
 
@@ -114,15 +116,22 @@ export function Rivals({ v, skip, until, onPick }: { v: RoomView; skip: number |
   );
 }
 
-/** What the world is up to just now (a world event, a piece of travel news in force): a small chip each,
- * which says the whole of it when tapped. */
+/** What's in force just now (a city's rule that lasts till somebody's next turn, a world event, a piece
+ * of travel news): a small chip each, which says the whole of it when tapped. */
 export function InForce({ v, onPick }: { v: RoomView; onPick: () => void }) {
   const s = v.game!.s;
   const news = currentNews(s);
   const world = currentWorld(s);
-  if (!news && !world) return null;
+  const rules = rulesOn(s);
+  if (!news && !world && !rules.length) return null;
   return (
     <>
+      {rules.map(({ city, does }) => (
+        <button type="button" class="inforce-chip rule" key={city.id} onClick={onPick}>
+          <RuleIcon city={city.id} />
+          <b>{does}</b>
+        </button>
+      ))}
       {world && (
         <button type="button" class={`inforce-chip ${world.item.good ? "good" : "bad"}`} onClick={onPick}>
           <WorldIcon id={world.item.id} />

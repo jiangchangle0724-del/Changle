@@ -35,11 +35,13 @@ installs on its own. Node 22, as in CI.
    parsers and a whole run, in the Workers runtime), and `party.yml` (the party base's tests, the
    party server's types, tests and build). They run once per change: on the pull request (a newer
    push stops the older run), and on `main` after each merge, not again for every push to a branch.
-   GitHub Actions minutes cost money once the free plan's monthly allowance is used up (it ran out
-   on 2026-11-03), so a new workflow follows the same pattern (`branches: [main]` under `push`, and
-   the `concurrency` block).
-3. The owner (Steve) says yes, then merge. Merging deploys, as in the table above; each Cloudflare
-   build shows up as a check on the merge commit ("Cloudflare Pages", "Workers Builds: ...").
+   Everyone waits for the same few machines, so a new workflow follows the same pattern
+   (`branches: [main]` under `push`, and the `concurrency` block).
+3. Green, then merge: the owner (Steve) doesn't have to be asked (his Project instructions, 2026-12).
+   Ask him first about four things: deleting anything; keys, paid settings, the domain or DNS;
+   anything that touches real people (mail to many, their data, pausing the site); and a choice that
+   changes where the product is going or is hard to take back. Merging deploys, as in the table above;
+   each Cloudflare build shows up as a check on the merge commit ("Cloudflare Pages", "Workers Builds: ...").
 4. The rooms Worker's Cloudflare settings: root directory `/site`, no build command, deploy command
    `npx wrangler deploy -c worker/wrangler.jsonc`, build watch paths `site/worker/*`,
    `site/src/shared/*`, `site/src/data/*`, `site/src/i18n.ts`, `site/package-lock.json`. If the
@@ -93,6 +95,7 @@ npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the su
 npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
 npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
+npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
 ```
 

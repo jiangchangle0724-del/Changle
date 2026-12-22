@@ -1,9 +1,10 @@
 /**
- * 美术底子（A3）：每个世界的色板（年夜饭桌、温哥华海湾，A10 加了中餐馆后厨、雪山缆车、老宅、太空站），和程序画出来的贴图（茶布、木头、瓷、钢、冰、雪、青砖、白舱壁、面条……）。
- * 全是代码画的，没有图片文件：下载小，风格统一，也不会有原版的任何东西。
- * 贴图在一张离屏 canvas 上画好，交给 Pixi 当纹理；粒子共用一张小图集。
+ * 美术底子（A3）：每个世界的色板（年夜饭桌、温哥华海湾，A10 加了中餐馆后厨、雪山缆车、老宅、太空站），和台子的贴图（茶布、木头、瓷、钢、冰、雪、青砖、白舱壁、竹编）。
+ * 3.0 起贴图是 art/tex/ 里画好的图（scripts/textures.py 用代码画的），用到哪种下哪种；没下来之前用这里程序画的花纹顶着。
+ * 贴图都在一张离屏 canvas 上，交给 Pixi 当纹理；粒子共用一张小图集。
  */
-import { FillGradient, Rectangle, Texture, type Graphics } from 'pixi.js';
+import { CanvasSource, FillGradient, Matrix, Rectangle, Texture, type Graphics } from 'pixi.js';
+import { PAINTS, type Paint } from './paints';
 
 export type WorldId = 'table' | 'van' | 'kitchen' | 'snow' | 'house' | 'space';
 
@@ -132,18 +133,18 @@ export interface MaterialStyle {
   light: string;
   detail: string;
   /** 贴图的名字（textures() 里的键）。 */
-  texture: 'cloth' | 'wood' | 'ceramic' | 'metal' | 'ice' | 'snow' | 'brick' | 'hull';
+  texture: Paint;
 }
 
 export const MATERIALS: Record<string, MaterialStyle> = {
-  cloth: { base: '#5c9a63', dark: '#3c7046', light: '#9ed29a', detail: '#7bb881', texture: 'cloth' },
+  cloth: { base: '#3b8c6b', dark: '#1f5a45', light: '#8fd6ae', detail: '#e8c46a', texture: 'cloth' },
   wood: { base: '#c98a4b', dark: '#8a5a2b', light: '#f1c58d', detail: '#a86a33', texture: 'wood' },
   ceramic: { base: '#f3ecdd', dark: '#c8b89a', light: '#ffffff', detail: '#3b5ba5', texture: 'ceramic' },
   metal: { base: '#8c9aab', dark: '#5a6676', light: '#d3dbe6', detail: '#6f7d8f', texture: 'metal' },
   ice: { base: '#bfe6f6', dark: '#7fb9d6', light: '#ffffff', detail: '#9fd3ec', texture: 'ice' },
   noodle: { base: '#f3dc9a', dark: '#c9a860', light: '#fff4c8', detail: '#e0c070', texture: 'wood' },
   // 竹蒸笼（后厨，A10）
-  bamboo: { base: '#d9b77a', dark: '#9c7a3c', light: '#f3dfae', detail: '#b8924f', texture: 'wood' },
+  bamboo: { base: '#d9b77a', dark: '#9c7a3c', light: '#f3dfae', detail: '#b8924f', texture: 'bamboo' },
   // 压实的雪（雪山，A10）
   snow: { base: '#eef4fa', dark: '#b4c6da', light: '#ffffff', detail: '#d3e1ef', texture: 'snow' },
   // 青砖（老宅，A10）
@@ -185,11 +186,65 @@ function rng(seed: number): () => number {
   };
 }
 
-function textureOf(c: HTMLCanvasElement, repeat = true): Texture {
-  const t = Texture.from(c);
-  if (repeat) t.source.addressMode = 'repeat';
-  t.source.scaleMode = 'linear';
-  return t;
+/** 一张贴图 512 × 512，盖住游戏里 256 像素见方：手机上放大了看也不糊。 */
+const PAINT = 512;
+const PAINT_WORLD = 256;
+/** 图来了没有：每种只下一次，画到同一张画布上，已经画好的台子跟着换，不用重画。 */
+const painted = new Map<Paint, Promise<void>>();
+
+/** 先用代码画的花纹铺满（图没下来、下不来的时候就是它），图到了盖上去。 */
+function paintOf(pattern: HTMLCanvasElement): Texture {
+  const [c, ctx] = canvas(PAINT, PAINT);
+  const k = PAINT / PAINT_WORLD;
+  for (let x = 0; x < PAINT; x += pattern.width * k) for (let y = 0; y < PAINT; y += pattern.height * k) ctx.drawImage(pattern, x, y, pattern.width * k, pattern.height * k);
+  const source = new CanvasSource({ resource: c, addressMode: 'repeat', scaleMode: 'linear', autoGenerateMipmaps: true });
+  return new Texture({ source });
+}
+
+/** 这一关用到的材质，把画好的图下来换上。都到了（或者下不来）才算完。 */
+export function loadPaint(names: Iterable<Paint>): Promise<unknown> {
+  const tex = textures();
+  const one = (name: Paint): Promise<void> => {
+    const had = painted.get(name);
+    if (had) return had;
+    const url = PAINTS[name];
+    const p = new Promise<void>((done) => {
+      if (!url || typeof Image === 'undefined') return done();
+      const img = new Image();
+      img.decoding = 'async';
+      img.onerror = () => {
+        painted.delete(name);
+        done();
+      };
+      img.onload = () => {
+        const source = tex[name].source;
+        const ctx = (source.resource as HTMLCanvasElement).getContext('2d');
+        ctx?.drawImage(img, 0, 0, PAINT, PAINT);
+        source.update();
+        done();
+      };
+      img.src = url;
+    });
+    painted.set(name, p);
+    return p;
+  };
+  return Promise.all([...new Set(names)].map(one));
+}
+
+/** 会动会转的东西（箱子、跷跷板）：贴图跟着它走、跟着它转，不会在表面上滑。 */
+export function propFill(texture: Texture, p: { x: number; y: number; w: number; h: number; angle: number }): { texture: Texture; textureSpace: 'global'; matrix: Matrix } {
+  const k = PAINT_WORLD / PAINT;
+  return { texture, textureSpace: 'global', matrix: new Matrix().scale(k, k).translate(-p.w / 2, -p.h / 2).rotate(p.angle).translate(p.x, p.y) };
+}
+
+/**
+ * 贴图从这一块的左上角铺起（板缝、砖缝正好在顶边），横着错开几格，挨着的两块不会一模一样。
+ * 直接放进 Graphics.fill()：`g.roundRect(…).fill(paintFill(tex.wood, r))`。
+ */
+export function paintFill(texture: Texture, r: { x: number; y: number }): { texture: Texture; textureSpace: 'global'; matrix: Matrix } {
+  const k = PAINT_WORLD / PAINT;
+  const slide = (Math.abs(Math.round(r.x * 7 + r.y * 13)) % 8) * 32;
+  return { texture, textureSpace: 'global', matrix: new Matrix(k, 0, 0, k, r.x - slide, r.y) };
 }
 
 /** 茶布：细密的十字织纹，深浅两色。 */
@@ -478,34 +533,100 @@ function particleAtlas(): ParticleFrames {
   return { circle: frame(0), star: frame(1), square: frame(2), puff: frame(3), drop: frame(4), ring: frame(5), dot: frame(6) };
 }
 
-export interface Textures {
-  cloth: Texture;
-  wood: Texture;
-  ceramic: Texture;
-  metal: Texture;
-  ice: Texture;
-  snow: Texture;
-  brick: Texture;
-  hull: Texture;
+export interface Textures extends Record<Paint, Texture> {
   particles: ParticleFrames;
 }
 
+/** 图没来之前顶着的花纹，程序画的。 */
+const PATTERNS: Record<Paint, () => HTMLCanvasElement> = {
+  cloth: () => cloth(MATERIALS.cloth as MaterialStyle),
+  wood: () => wood(MATERIALS.wood as MaterialStyle),
+  ceramic: () => ceramic(MATERIALS.ceramic as MaterialStyle),
+  metal: () => metal(MATERIALS.metal as MaterialStyle),
+  ice: () => ice(MATERIALS.ice as MaterialStyle),
+  snow: () => snowTex(MATERIALS.snow as MaterialStyle),
+  brick: () => brickTex(MATERIALS.brick as MaterialStyle),
+  hull: () => hullTex(MATERIALS.hull as MaterialStyle),
+  bamboo: () => wood(MATERIALS.bamboo as MaterialStyle),
+};
 let cache: Textures | null = null;
-/** 所有贴图，只画一次。 */
+/** 所有贴图：哪种头一回用到才建（一张 1 MB 多，手机上用不到的不占地方），建了就一直用。 */
 export function textures(): Textures {
   if (cache) return cache;
-  cache = {
-    cloth: textureOf(cloth(MATERIALS.cloth as MaterialStyle)),
-    wood: textureOf(wood(MATERIALS.wood as MaterialStyle)),
-    ceramic: textureOf(ceramic(MATERIALS.ceramic as MaterialStyle)),
-    metal: textureOf(metal(MATERIALS.metal as MaterialStyle)),
-    ice: textureOf(ice(MATERIALS.ice as MaterialStyle)),
-    snow: textureOf(snowTex(MATERIALS.snow as MaterialStyle)),
-    brick: textureOf(brickTex(MATERIALS.brick as MaterialStyle)),
-    hull: textureOf(hullTex(MATERIALS.hull as MaterialStyle)),
-    particles: particleAtlas(),
-  };
-  return cache;
+  const made = { particles: particleAtlas() } as Textures;
+  for (const name of Object.keys(PATTERNS) as Paint[]) {
+    let t: Texture | null = null;
+    Object.defineProperty(made, name, { enumerable: true, get: () => (t ??= paintOf(PATTERNS[name]())) });
+  }
+  return (cache = made);
+}
+
+/** 台子越往下越暗，沉进场景里：眼睛自然看上面那道能站的边。颜色跟着世界（暖的地方偏暗红，夜里偏蓝）。 */
+const DEEP: Record<WorldId, string> = { table: '#3a0d18', van: '#1a1244', kitchen: '#1d1010', snow: '#2c3470', house: '#0b1030', space: '#130f3c' };
+/** 往下多少像素暗到底；再往下就一直是那么暗。 */
+const SINK = 300;
+/** 每个世界一条渐变（它背后是一张贴图），从上到下 0 到 1，画的时候只取用得到的那一截。 */
+const sinks = new Map<WorldId, FillGradient>();
+const sunk = (t: number): number => 0.6 * Math.pow(Math.min(1, Math.max(0, t)), 0.8);
+
+/** 给一块台子压上「越往下越暗」（圆角跟着正面的圆角）。 */
+export function sinkInto(g: Graphics, world: WorldId, r: { x: number; y: number; w: number; h: number }, rad: number): void {
+  let grad = sinks.get(world);
+  if (!grad) {
+    const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(DEEP[world].slice(i, i + 2), 16)) as [number, number, number];
+    grad = new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, textureSpace: 'local', colorStops: [0, 0.15, 0.35, 0.6, 1].map((t) => ({ offset: t, color: `rgba(${cr},${cg},${cb},${sunk(t).toFixed(3)})` })) });
+    sinks.set(world, grad);
+  }
+  // 上面一截是渐变；比 SINK 矮的用不满整条，就用几条平的，一条比一条深
+  const top = Math.min(r.h, SINK);
+  if (r.h >= SINK) {
+    g.rect(r.x, r.y, r.w, r.h > SINK + rad ? SINK : r.h).fill(grad);
+    if (r.h > SINK + rad) {
+      const y = r.y + SINK;
+      const b = r.y + r.h;
+      const e = r.x + r.w;
+      g.moveTo(r.x, y).lineTo(e, y).lineTo(e, b - rad).quadraticCurveTo(e, b, e - rad, b).lineTo(r.x + rad, b).quadraticCurveTo(r.x, b, r.x, b - rad).closePath().fill({ color: hex(DEEP[world]), alpha: sunk(1) });
+    }
+    return;
+  }
+  const n = Math.max(2, Math.round(top / 14));
+  for (let k = 1; k < n; k++) {
+    const y = r.y + (top * k) / n;
+    const last = k === n - 1;
+    const h = top / n;
+    const a = sunk(((k + 0.5) / n) * (top / SINK));
+    if (last) {
+      const b = y + h;
+      const e = r.x + r.w;
+      const q = Math.min(rad, h);
+      g.moveTo(r.x, y).lineTo(e, y).lineTo(e, b - q).quadraticCurveTo(e, b, e - q, b).lineTo(r.x + q, b).quadraticCurveTo(r.x, b, r.x, b - q).closePath().fill({ color: hex(DEEP[world]), alpha: a });
+    } else g.rect(r.x, y, r.w, h).fill({ color: hex(DEEP[world]), alpha: a });
+  }
+}
+
+const beams = new Map<string, Texture>();
+/** 一柱光：底下亮、往上淡，左右两边软下去（渐变只会往一个方向走，所以画成一张小图）。 */
+export function beamOf(color: string): Texture {
+  let t = beams.get(color);
+  if (!t) {
+    const [c, ctx] = canvas(64, 128);
+    const v = ctx.createLinearGradient(0, 128, 0, 0);
+    // 最底下一小截收掉：脚下没有台子的那半边不会齐齐地断一条线
+    v.addColorStop(0, `${color}00`);
+    v.addColorStop(0.08, `${color}a6`);
+    v.addColorStop(0.45, `${color}4d`);
+    v.addColorStop(1, `${color}00`);
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 64, 128);
+    const h = ctx.createLinearGradient(0, 0, 64, 0);
+    for (const [o, a] of [[0, 0], [0.14, 0.18], [0.32, 0.8], [0.5, 1], [0.68, 0.8], [0.86, 0.18], [1, 0]] as const) h.addColorStop(o, `rgba(0,0,0,${a})`);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = h;
+    ctx.fillRect(0, 0, 64, 128);
+    t = Texture.from(c);
+    beams.set(color, t);
+  }
+  return t;
 }
 
 /**
