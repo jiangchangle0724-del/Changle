@@ -553,28 +553,32 @@ Issue #44's part 1: the world inside the printed ring is real.
 ## Your move, first-person
 
 From the press on the dice to the question after the landing, in beats every screen plays from the
-server's moment of the throw (`ui/ridePlan.ts`, the beat sheet's clock):
+server's moment of the throw (`ui/ridePlan.ts`; the beat sheet's clock is `room/beats.ts`):
 
 | ms from the throw | what happens |
 | --- | --- |
 | 0 | the dice tumble (on the thrower's phone from the press, before the server answers) |
 | 600 | they settle, the number jumps out; the camera pushes in for 300 ms, without turning |
-| 900 | the walk: 200 ms a space, a long move runs (1.8 s at most), never under 150 ms a space |
+| 900 | the walk: 290 ms a space, a long move steps along (3 s at most), never under 230 ms a space: each space can be counted as it's stepped on (12-22, Steve: slower; it was 200 and 150) |
 | land | the stamp comes down (80 ms; the 3D board's real one has been falling for 300), holds (120 ms), lifts and leaves its ink; Immigration's gate +400 ms |
 | land + 80 | the stamp touches the page (`BEAT.touch`): its thump is booked for this moment, the phone buzzes, the camera's knock is at its deepest, the traveler's dip is at its lowest; from here the traveler turns to the table |
 | land + 350 | the question is back, while the camera pulls out (500 ms, without turning) |
 
-A card that sends the token on pauses 300 ms on its space, then walks 150 ms a space, or fades
+A card that sends the token on pauses 300 ms on its space, then walks 230 ms a space, or fades
 (500 ms) when it's more than six spaces. Later turns go quicker (pace 0.85 from a team's 4th turn,
-0.7 from its 11th; a second throw after doubles at 0.85 at most), never past 150 ms a space. A tap
-on the board skips to the stamp, a second past it. Worst case, from the press to the question: 4.2 s
+0.7 from its 11th; a second throw after doubles at 0.85 at most), never past 230 ms a space. A tap
+on the board skips to the stamp, a second past it. Worst case, from the press to the question: 5.3 s
 (`tests/ride-oracle.test.ts`, 10,000 throws), against 1.7 s before the ride existed.
+
+The server waits by the same sums (`beats.ts` `playMs`): a computer team's next throw comes once the
+last token is down on every screen and what came of it is showing (`room.ts` `movedAt`), so two moves
+never play on top of each other; the waiting teams' question never comes sooner than 6 s after a throw.
 
 * **One camera move at a time** (motion sickness). On a phone the table rests with the team's own
   token at 9 o'clock. Push in and pull out without turning. In between, the 3D camera follows a
   point 0.6 of a space ahead, easing in over the first space and out over the last (no lead on a
-  single step). The table turns at most 60 degrees a second. At 150 ms a space the walk uses all
-  of that, so the camera pans to carry whatever lead the turn can't. Over the last space and a
+  single step). The table turns at most 60 degrees a second. At 230 ms a space the walk uses 40
+  of that, and the camera pans to carry whatever lead the turn can't. Over the last space and a
   half it comes 6% closer and 3 degrees lower, holding there for the stamp and pulling out from
   there. With the stamp the picture dips 3 CSS px and comes back in 160 ms. The big screen gets
   half the lead, approach and dip. All three follow the walk's clock (`ui/rideCam.ts`).

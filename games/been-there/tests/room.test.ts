@@ -6,6 +6,7 @@ import * as E from "../src/engine";
 import { random } from "../src/engine/rng";
 import { TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type ClientMsg, type RoomView, type ServerMsg } from "../src/room/protocol";
 import { Room, type RoomEnv } from "../src/room/room";
+import { playMs } from "../src/room/beats";
 import { FORFEITS } from "../src/room/party";
 import { SEEN_KEEP, TRIVIA, TRIVIA_BY_ID } from "../src/room/trivia";
 
@@ -706,7 +707,8 @@ test("a team that moves on before its question is up leaves it in place: it's ab
   assert.equal(dueOf(t.game)!.at, t.clock.t + TIMING.triviaLand * 0.05);
   assert.ok(TIMING.triviaLand < TIMING.landing);
   // (the longest move, from the press on the dice to the stamp and the question's return: tests/ride-oracle.test.ts)
-  assert.ok(TIMING.triviaLand >= 4200, "never before the token is down");
+  // (the longest throw to a city: a dozen spaces, and a card that walks it six more)
+  assert.ok(TIMING.triviaLand >= playMs([{ t: "roll", p: 0, dice: [6, 6], steps: 12 }, { t: "move", p: 0, from: 0, to: 12 }, { t: "move", p: 0, from: 12, to: 18 }], 1), "never before the token is down");
 });
 
 test("waiting teams race to answer: a wrong answer locks you out, the first right one wins", () => {
@@ -1373,6 +1375,43 @@ test("turn clock: it stands still in a pause and a party forfeit", () => {
   assert.equal(g.s.pending?.k, "roll", "nothing moved while the forfeit held the game");
   t.send(other, { t: "forfeit", id: g.forfeit!.id, op: "done" });
   assert.equal(t.view(other).game!.turnClock!.at, at + ms("forfeitMax") - 10);
+});
+
+test("a computer's next throw comes once the last token is down on every screen", () => {
+  const t = new Table({ trivia: false, world: false }, 3);
+  const ps = lobby(t, 1, 3);
+  t.send(ps[0], { t: "start" });
+  const g = t.game;
+  const botAt = (seat: number) => !!t.room.st.teams.find((x) => x.id === g.seats[seat])?.bot;
+  let waited = 0;
+  let last: { at: number; ready: number } | null = null;
+  let seen = 0;
+  t.playUntil(() => {
+    for (const f of t.seen.slice(seen)) {
+      if (f.t !== "game" || f.e.t !== "roll") continue;
+      if (last && botAt(f.e.p)) {
+        assert.ok(f.at >= last.ready - 1e-6, `threw ${last.ready - f.at} ms too soon`);
+        if (f.at < last.ready + 60) waited++;
+      }
+      // (what came of this throw at once; the scripted person can throw again in the same moment)
+      const step = t.seen.filter((x) => x.t === "game" && x.at === f.at && x.id >= f.id).map((x) => (x as { e: E.GameEvent }).e);
+      // (at the quickest pace it could have had: a later turn's)
+      const ms = playMs(step, 20);
+      last = ms ? { at: f.at, ready: f.at + ms * 0.05 } : null;
+    }
+    seen = t.seen.length;
+    return g.s.turns > 40 || g.s.over;
+  });
+  assert.ok(waited > 3, `${waited} throws came the moment the last token was down`);
+  // The clock stopped, the wait stops with it.
+  t.playUntil(() => (g.movedAt ?? 0) > t.clock.t || g.s.over);
+  if (!g.s.over) {
+    const left = g.movedAt! - t.clock.t;
+    t.send(ps[0], { t: "pause", on: true });
+    t.clock.t += 60_000;
+    t.send(ps[0], { t: "pause", on: false });
+    assert.equal(g.movedAt! - t.clock.t, left);
+  }
 });
 
 test("turn clock: not for computer teams, a team the computer covers, the one-phone demo, or a question with its own clock", () => {

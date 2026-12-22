@@ -26,6 +26,7 @@ import {
   countEvent,
   emptyTally,
 } from "./protocol";
+import { playMs } from "./beats";
 import { FORFEITS } from "./party";
 import { LEGACY_ORDER, SEEN_KEEP, TRIVIA_BY_ID, cleanSeen, pickTrivia } from "./trivia";
 
@@ -211,6 +212,9 @@ interface Game {
   worldHold?: number;
   /** When every screen has played the last throw (its ride and stamp, or a first visit's landing scene). */
   playedAt?: number;
+  /** When its token is down on every screen and what came of it is showing (beats.ts): a computer
+   * team's next throw waits for it, so two moves never play on top of each other. */
+  movedAt?: number;
   /** When each human seat's last phone went away. */
   awaySince: Record<number, number>;
   /** Seats the computer was covering at the last check (to announce changes). */
@@ -374,6 +378,7 @@ export class Room {
         worldAt: room.st.settings.world === false ? null : worldIn === null ? null : now + (worldIn ?? TIMING.worldEvery * (room.st.settings.speed ?? 1)),
         worldHold: undefined,
         playedAt: undefined,
+        movedAt: undefined,
         paused: true,
         pausedAt: now,
         forfeit: null,
@@ -1050,6 +1055,7 @@ export class Room {
     if (g.worldAt != null) g.worldAt += shift;
     if (g.worldHold !== undefined) g.worldHold += shift;
     if (g.playedAt !== undefined) g.playedAt += shift;
+    if (g.movedAt !== undefined) g.movedAt += shift;
     for (const t of g.trades) t.createdAt += shift;
     for (const k of Object.keys(g.awaySince)) g.awaySince[Number(k)] += shift;
   }
@@ -1081,6 +1087,9 @@ export class Room {
     // any other space; and whether it's the team's first time there (a new stamp: its landing scene plays).
     let landed: string | null | undefined;
     let firstVisit = false;
+    const mover = (s.events ?? []).find((e) => e.t === "roll" || e.t === "move") as { p: number } | undefined;
+    const plays = mover ? playMs(s.events!, (s.ps[mover.p]?.turns ?? 0) + (s.turn === mover.p ? 1 : 0)) : 0;
+    if (plays) g.movedAt = now + plays * this.speed();
     for (const e of s.events ?? []) {
       this.push({ t: "game", e });
       countEvent((g.tally ??= s.ps.map(() => emptyTally())), e);
@@ -1643,7 +1652,7 @@ export class Room {
       } else if (tv) times.push(tv.revealUntil);
       const pd = s.pending;
       if (pd && pd.k !== "auction" && pd.k !== "quiz") {
-        const after = Math.max(g.pendingSince + this.ms("bot"), g.silenceUntil ?? 0, this.danceEnd(g));
+        const after = Math.max(g.pendingSince + this.ms("bot"), pd.k === "roll" ? (g.movedAt ?? 0) : 0, g.silenceUntil ?? 0, this.danceEnd(g));
         for (const seat of E.whoMustAct(s)) {
           const team = this.teamAt(seat);
           if (!team || team.bot || team.autoplay) times.push(after);
@@ -1798,6 +1807,8 @@ export class Room {
       return true;
     }
     if (now < g.pendingSince + this.ms("bot")) return false;
+    // (the last token is still walking: the next throw waits till it's down)
+    if (pd.k === "roll" && now < (g.movedAt ?? 0)) return false;
     // (every screen is showing a world event's card, or one is about to come)
     if (g.worldHold !== undefined && now < g.worldHold) return false;
     if (this.worldWaits(g)) return false;
