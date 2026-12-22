@@ -1,50 +1,40 @@
-import { useMemo, type CSSProperties, type ReactNode } from "react";
-import { DumplingArt } from "../dj/crowd/Dumpling";
-import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
-import { colorOf } from "../dj/crowd/who";
-import type { SeatView } from "../../shared/protocol";
-import { personColor } from "../../lib/people";
+import { useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
+import { art } from "../../lib/art";
+import { fetchFaces, Guest, type Mood } from "../../online/table/Guest";
 import { useStore } from "../../store";
 import "../../ui/base.css";
 import "./buzzers.css";
+import { looksOf, type Look } from "./looks";
 
-/** How someone looks on this phone: a colour nobody else has, and something of their own on their head. */
-export type Look = { color: string; prop: Prop };
-
-/** One phone: tonight's people in the colours they have everywhere on it (their place in the list). */
-export function looksOf(ids: string[]): Map<string, Look> {
-  const props = propsOf(ids, undefined, isXmas(new Date()));
-  return new Map(ids.map((id, i) => [id, { color: personColor(i), prop: props.get(id) ?? "sprout" }]));
-}
-/** A table's seats, as they look at the DJ booth and on the big screen: a colour nobody else there has. */
-export function looksOfSeats(seats: SeatView[], host: string | undefined): Map<string, Look> {
-  const props = propsOf(
-    seats.map((s) => s.id),
-    host,
-    isXmas(new Date()),
-  );
-  return new Map(seats.map((s) => [s.id, { color: colorOf(s), prop: props.get(s.id) ?? "sprout" }]));
-}
 export const useLooks = (people: { id: string }[]) => {
   const key = people.map((p) => p.id).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => looksOf(people.map((p) => p.id)), [key]);
 };
 
+/** Every face, and the arms of whoever's here, ahead of time: a cheer never waits for its picture. */
+export function useFigures(looks: Map<string, Look>) {
+  useEffect(() => {
+    fetchFaces();
+    for (const l of looks.values()) new Image().src = art("guest", `arm-${l.c}`);
+  }, [looks]);
+}
+
 /** easy: standing about; bop: to the beat; up: hand up, it's theirs; win, lose; out: asleep till the next song */
 export type BuddyMood = "easy" | "bop" | "up" | "win" | "lose" | "out";
+const FACE: Record<BuddyMood, Mood> = { easy: "idle", bop: "idle", up: "wave", win: "cheer", lose: "dizzy", out: "sleep" };
 
-/** Someone as a 骰子团子, as big as its box. */
-export function Buddy({ look, mood = "easy", i = 0, className = "" }: { look: Look; mood?: BuddyMood; i?: number; className?: string }) {
+/** Someone as a 骰子团子, feet at the foot of its box and as tall as it. `small`: one of many, its pictures may come a moment later. */
+export function Buddy({ look, mood = "easy", i = 0, className = "", small }: { look: Look; mood?: BuddyMood; i?: number; className?: string; small?: boolean }) {
   return (
     <span className={`bd is-${mood} ${className}`} style={{ ["--tc" as string]: look.color, ["--i" as string]: i } as CSSProperties} aria-hidden="true">
-      <DumplingArt prop={look.prop} awake={mood !== "out"} />
+      <Guest c={look.c} hat={look.hat} crown={look.crown} mood={FACE[mood]} later={small} />
     </span>
   );
 }
 
-/** how many pads side by side: two people get one each side, four a corner each */
-export const padCols = (n: number) => (n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : 5);
+/** how many pads side by side: two people get one each side, four a corner each, and no row is left with one */
+export const padCols = (n: number) => (n <= 3 ? n : n === 4 ? 2 : n <= 6 || n === 9 ? 3 : n === 10 || n > 12 ? 5 : 4);
 
 export type Pad = { id: string; name: string; look: Look; score: number; mood: BuddyMood; plus?: number };
 
@@ -58,6 +48,8 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
   const zh = lang === "zh";
   const n = pads.length;
   const cols = padCols(n);
+  // a last row that isn't full stands in the middle (the grid counts in half pads)
+  const over = n % cols;
   return (
     <div
       className={`bz ${live ? "is-live" : ""} n${n}`}
@@ -70,7 +62,7 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
           key={p.id}
           type="button"
           className={`bz-pad is-${p.mood}`}
-          style={{ ["--tc" as string]: p.look.color } as CSSProperties}
+          style={{ ["--tc" as string]: p.look.color, gridColumnStart: over && i === n - over ? cols - over + 1 : undefined } as CSSProperties}
           disabled={p.mood === "out"}
           aria-disabled={!live || undefined}
           onPointerDown={(e) => {

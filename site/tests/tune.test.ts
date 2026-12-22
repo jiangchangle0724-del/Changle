@@ -9,6 +9,10 @@ import { firstRec, CRATE, isList, LISTS, poolOfRec, recOf, shelf } from "../src/
 import { SONG_ROWS } from "../src/data/songs";
 import { challengeCode, readChallenge } from "../src/party/tune/challenge";
 import { dailyIds, dailySeed, DAILY_SONGS } from "../src/party/tune/daily";
+import { looksOf, looksOfSeats } from "../src/party/tune/looks";
+import { personColor } from "../src/lib/people";
+import type { Hat } from "../src/shared/looks";
+import type { SeatView } from "../src/shared/protocol";
 import { decoysFor, fourTitles, fromRow, isPool, knowMates, knowRecord, matesOf, poolSize, samePool, singersOf, type Song, type SongRow } from "../src/shared/songs";
 
 let failed = 0;
@@ -99,6 +103,21 @@ for (const id of LISTS) {
   ok(on("2027-06-01", false)[1] === "en" && firstRec(false) === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 2, "an English phone starts at Pop Hits, nothing lost");
   ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - 3, "at a table of phones: no record of the day, and still one on either side");
   ok(CRATE.filter((r) => isList(r.id)).length === LISTS.length, "every list is on the shelf");
+}
+
+/* how everyone looks */
+{
+  const ids = Array.from({ length: 15 }, (_, i) => `p${i * 7}`);
+  const summer = looksOf(ids, new Date("2027-07-01T12:00:00"));
+  const hats = [...summer.values()].map((l) => l.hat);
+  ok(new Set([...summer.values()].map((l) => l.color)).size === 15, "fifteen on one phone: nobody the same colour");
+  ok(new Set(hats.slice(0, 14)).size === 14 && !hats.includes("santa") && !hats.includes("ram"), "and something else on every head, nothing out of season");
+  ok([...looksOf(ids, new Date("2026-12-24T12:00:00")).values()].filter((l) => l.hat === "santa").length === 7, "at Christmas every other one in the red hat");
+  ok([...looksOf(ids.slice(0, 5)).values()].every((l, i) => l.color === personColor(i)), "the colours they have on the home page");
+  const seat = (id: string, c: number, h?: Hat): SeatView => ({ id, name: id, on: true, c, h });
+  const table = looksOfSeats([seat("a", 4), seat("b", 9, "chef"), seat("c", 2, "cat")], "a", new Date("2027-07-01T12:00:00"));
+  ok(table.get("a")!.crown === true && table.get("a")!.prop === "crown" && table.get("a")!.c === 4 && !table.get("b")!.crown, "a table: the host has the crown, everyone their seat's colour");
+  ok(table.get("b")!.hat === "chef" && table.get("c")!.hat === "cat" && table.get("c")!.prop === "cat", "and what they picked to wear");
 }
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");

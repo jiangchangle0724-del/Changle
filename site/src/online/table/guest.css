@@ -1,0 +1,174 @@
+/*
+ * 骰子团子 as a person (Guest.tsx): pictures laid over one another in one square box. The body stands on
+ * the box's lower part, with room above for a hat. The feet are at 86.7% down (docs/ART.md, guest).
+ */
+.guest {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.guest-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 88%;
+}
+.guest-body > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* an arm is drawn straight up from its shoulder, in the middle of its picture: put at the side and turned here */
+.guest-arm {
+  transform-origin: 50% 60.8%;
+}
+.guest-arm.is-left {
+  transform: translateX(-23.3%) rotate(-32deg);
+}
+.guest-arm.is-right {
+  transform: translateX(23.3%) rotate(32deg);
+}
+.guest[data-mood="dizzy"] .guest-arm.is-left {
+  transform: translateX(-23.3%) rotate(-82deg);
+}
+.guest[data-mood="dizzy"] .guest-arm.is-right {
+  transform: translateX(23.3%) rotate(82deg);
+}
+.guest-blink {
+  opacity: 0;
+}
+.guest[data-mood="sleep"] .guest-body {
+  filter: saturate(0.45) brightness(0.72);
+}
+.guest-zzz {
+  position: absolute;
+  left: 72%;
+  top: 14%;
+  font: 800 var(--text-md) / 1 var(--font-display);
+  color: var(--color-text-2);
+}
+.guest-zzz i {
+  position: relative;
+  font-style: normal;
+}
+.guest-zzz i::before {
+  content: "z";
+}
+.guest-zzz i:nth-child(2) {
+  top: -0.6em;
+}
+.guest-zzz i:nth-child(3) {
+  top: -1.3em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guest-body {
+    animation: guest-breathe 3.4s ease-in-out var(--own) infinite;
+  }
+  .guest[data-mood="sleep"] .guest-body {
+    animation-duration: 5.2s;
+  }
+  /* eyes shut for a moment every few seconds: the open face goes as the shut one comes */
+  .guest[data-mood="idle"] .guest-face:has(+ .guest-blink) {
+    animation: guest-open 4.7s linear var(--own) infinite;
+  }
+  .guest-blink {
+    animation: guest-shut 4.7s linear var(--own) infinite;
+  }
+  .guest[data-mood="cheer"] .guest-body,
+  .guest[data-mood="happy"] .guest-body {
+    animation: guest-hop calc(1.4 * var(--dur-emphasis)) var(--ease-out) 2;
+  }
+  .guest[data-mood="dizzy"] .guest-body {
+    animation: guest-sway calc(2 * var(--dur-emphasis)) ease-in-out infinite;
+  }
+  .guest[data-mood="cheer"] .guest-arm.is-left {
+    animation: guest-arm-left calc(0.9 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+  .guest[data-mood="cheer"] .guest-arm.is-right,
+  .guest[data-mood="wave"] .guest-arm {
+    animation: guest-arm-right calc(0.9 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+  .guest-zzz {
+    animation: guest-zzz 3.2s ease-in-out infinite;
+  }
+}
+@keyframes guest-breathe {
+  50% {
+    transform: scale(1.018, 0.978);
+  }
+}
+@keyframes guest-open {
+  0%,
+  95.5% {
+    opacity: 1;
+  }
+  95.6%,
+  98.6% {
+    opacity: 0;
+  }
+  98.7% {
+    opacity: 1;
+  }
+}
+@keyframes guest-shut {
+  0%,
+  95.5% {
+    opacity: 0;
+  }
+  95.6%,
+  98.6% {
+    opacity: 1;
+  }
+  98.7% {
+    opacity: 0;
+  }
+}
+@keyframes guest-hop {
+  12% {
+    transform: scale(1.07, 0.9);
+  }
+  42% {
+    transform: translateY(-15%) scale(0.95, 1.07);
+  }
+  76% {
+    transform: scale(1.06, 0.93);
+  }
+}
+@keyframes guest-sway {
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes guest-arm-left {
+  from {
+    transform: translateX(-23.3%) rotate(-14deg);
+  }
+  to {
+    transform: translateX(-23.3%) rotate(-50deg);
+  }
+}
+@keyframes guest-arm-right {
+  from {
+    transform: translateX(23.3%) rotate(14deg);
+  }
+  to {
+    transform: translateX(23.3%) rotate(50deg);
+  }
+}
+@keyframes guest-zzz {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(12%);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-12%);
+  }
+}

@@ -6,7 +6,7 @@ import { reduced, setLight } from "../../lib/motion";
 import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { Buddy } from "./Buzzers";
-import { cutsOf, headline, mostOf, type Finisher, type PlayedSong, type Result } from "./result";
+import { cutsOf, headline, mostOf, takes, type Finisher, type PlayedSong, type Result } from "./result";
 import { PTS_COLOR, ScoreDisc } from "./ScoreDisc";
 import "../../ui/base.css";
 import "./finale.css";
@@ -48,7 +48,7 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
             <ul className="fin-rest">
               {ranked.slice(steps.length).map((p) => (
                 <li key={p.id} style={{ ["--tc" as string]: p.look.color } as CSSProperties}>
-                  <Buddy look={p.look} mood={p.score === ranked[ranked.length - 1].score ? "lose" : "easy"} />
+                  <Buddy look={p.look} mood={takes(ranked, p)} />
                   <span>{p.name}</span>
                   <b className="tabular">{p.score}</b>
                 </li>
@@ -77,7 +77,6 @@ export const stepsOf = (ranked: Finisher[]) => ranked.slice(0, ranked.length ===
 
 /** The best of them on the record's steps, the winner in the middle; the same score stands at the same height. */
 export function Podium({ ranked }: { ranked: Finisher[] }) {
-  const top = ranked[0]?.score ?? 0;
   const place = (s: number) => ranked.findIndex((p) => p.score === s);
   const steps = stepsOf(ranked);
   return (
@@ -85,7 +84,7 @@ export function Podium({ ranked }: { ranked: Finisher[] }) {
       {steps.map((p, i) => (
         <li key={p.id} className={`is-${place(p.score) + 1}`} style={{ ["--tc" as string]: p.look.color, ["--k" as string]: i } as CSSProperties}>
           <span className="fin-who">
-            <Buddy look={p.look} mood={p.score === top && top > 0 ? "win" : i === 3 ? "lose" : "easy"} i={i} />
+            <Buddy look={p.look} mood={takes(ranked, p)} i={i} />
           </span>
           <span className="fin-step">
             <strong className="tabular">{p.score}</strong>
@@ -118,7 +117,7 @@ function SongRow({ song, r, zh }: { song: PlayedSong; r: Result; zh: boolean }) 
       {song.link && <ExternalLink className="fin-out" size={15} aria-hidden="true" />}
       <span className={`fin-got ${best ? "" : "is-none"}`} style={{ ["--tc" as string]: r.solo ? PTS_COLOR[best] : who[0]?.look.color } as CSSProperties}>
         {who.slice(0, 3).map((p) => (
-          <Buddy key={p.id} look={p.look} />
+          <Buddy key={p.id} look={p.look} small />
         ))}
         <b className="tabular">{who.length > 3 ? (zh ? `${who.length} 人` : `×${who.length}`) : best ? `+${best}` : "0"}</b>
       </span>

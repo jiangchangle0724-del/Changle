@@ -5,14 +5,14 @@ import { setLight } from "../../lib/motion";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
-import { Buddy, useLooks } from "./Buzzers";
+import { Buddy, useFigures, useLooks } from "./Buzzers";
 import { poolWords } from "./ChallengeParts";
 import { Crate } from "./Crate";
 import { Deck } from "./Deck";
 import { PoolPicker } from "./parts";
 import { SingerSheet } from "./SingerSheet";
 import { specialBy, specialName } from "./specials";
-import { WhoSheet } from "./Who";
+import { MOST, WhoSheet } from "./Who";
 import "./shelf.css";
 
 export type ShelfRefs = { crate: RefObject<HTMLDivElement | null>; disc: RefObject<HTMLSpanElement | null>; deck: RefObject<HTMLDivElement | null> };
@@ -57,6 +57,7 @@ export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, on
   const [who, setWho] = useState(false);
   const own = useLooks(people);
   const looks = looksBy ?? own;
+  useFigures(looks);
   const special = singer ? specialBy(singer) : null;
   const singerName = special ? specialName(special, zh) : singer;
   const still = useRef(() => ({ turning: false, at: null })).current;
@@ -123,7 +124,7 @@ function Crowd({ people, looks, onEdit, zh }: { people: { id: string; name: stri
           <small>{p.name}</small>
         </span>
       ))}
-      {onEdit && (
+      {onEdit && people.length < MOST && (
         <span className="shf-one shf-plus">
           <i>
             <Plus aria-hidden="true" />

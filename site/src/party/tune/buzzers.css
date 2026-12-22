@@ -5,88 +5,47 @@
   width: 100%;
   height: 100%;
 }
-.bd .dumpling {
-  display: block;
-  height: 100%;
-  margin: 0 auto;
-  overflow: visible;
+/* the picture has room round it for hats and arms (its feet end 91% down): here the feet stand at the
+   foot of the box, and the hat reaches its top */
+.bd > .guest {
+  position: absolute;
+  bottom: calc(-0.09 * var(--bd-k, 1.26) * 100%);
+  left: 50%;
+  width: auto;
+  height: calc(var(--bd-k, 1.26) * 100%);
+  translate: -50% 0;
+  transform-origin: 50% 87%;
 }
-.bd .du-arm {
-  transform-box: view-box;
-  transition: transform 180ms var(--ease-pop);
+/* (that room round someone at the edge of the screen must not make the page any wider) */
+#root:has(.bd) {
+  overflow-x: clip;
 }
-.bd .du-arm.is-left {
-  transform: rotate(calc(22deg + var(--la, 0.08) * 112deg));
-  transform-origin: 15px 88px;
-}
-.bd .du-arm.is-right {
-  transform: rotate(calc(-22deg - var(--ra, 0.08) * 112deg));
-  transform-origin: 105px 88px;
-}
-.bd .du-mouth {
-  opacity: var(--open, 0);
-}
-.bd .du-smile {
-  opacity: calc(1 - var(--open, 0));
-}
-.bd .du-shut,
-.bd .is-asleep .du-eyes {
+/* (dizzy: only the face, and a shake; the arms would lie across whoever is next to them) */
+.bd.is-lose .guest-arm {
   display: none;
 }
-.bd .is-asleep .du-shut {
-  display: inline;
+/* they move with the browser's own animations: nothing runs in script, whatever the song does. What
+   the song has them do is here; the breathing and the blinking are the picture's own (guest.css) */
+.bd:is(.is-bop, .is-up, .is-win, .is-lose) .guest-body {
+  animation: none;
 }
-.bd.is-up,
-.bd.is-win {
-  --open: 1;
-  --ra: 1;
-}
-.bd.is-win {
-  --la: 1;
-}
-.bd.is-lose .dumpling {
-  filter: saturate(0.6);
-}
-.bd.is-lose .du-smile {
-  transform: rotate(180deg);
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-.bd.is-out .dumpling {
-  filter: grayscale(0.85) brightness(0.62);
-}
-/* they move with the browser's own animations: nothing runs in script, whatever the song does */
-.bd > .dumpling {
-  transform-origin: 50% 96%;
-}
-.bd.is-easy > .dumpling {
-  animation: bd-breathe 3.2s ease-in-out calc(var(--i, 0) * -0.7s) infinite;
-}
-.bd.is-bop > .dumpling {
+.bd.is-bop > .guest {
   animation: bd-bop var(--beat, 0.6s) linear var(--since, 0s) infinite;
 }
-.bd.is-bop:nth-child(n) > .dumpling {
-  animation-name: bd-bop;
-}
-.bz-pad:nth-child(3n + 2) .bd.is-bop > .dumpling {
+.bz-pad:nth-child(3n + 2) .bd.is-bop > .guest {
   animation: bd-sway calc(var(--beat, 0.6s) * 2) linear var(--since, 0s) infinite;
 }
-.bz-pad:nth-child(3n) .bd.is-bop > .dumpling {
+.bz-pad:nth-child(3n) .bd.is-bop > .guest {
   animation: bd-step calc(var(--beat, 0.6s) * 2) linear var(--since, 0s) infinite;
 }
-.bd.is-up > .dumpling {
+.bd.is-up > .guest {
   animation: bd-jump 520ms var(--ease-out) both;
 }
-.bd.is-win > .dumpling {
+.bd.is-win > .guest {
   animation: bd-win 620ms linear infinite;
 }
-.bd.is-lose > .dumpling {
+.bd.is-lose > .guest {
   animation: bd-lose 620ms var(--ease-out) both;
-}
-@keyframes bd-breathe {
-  50% {
-    transform: scale(1.02, 0.975);
-  }
 }
 @keyframes bd-bop {
   0%,
@@ -171,13 +130,14 @@
 /* ---- the buzzers ---- */
 .bz {
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-columns: repeat(calc(2 * var(--cols)), minmax(0, 1fr));
   grid-auto-rows: minmax(0, 260px);
   align-content: stretch;
   gap: var(--space-2);
 }
 .bz-pad {
   position: relative;
+  grid-column-end: span 2;
   container-type: size;
   min-width: 0;
   min-height: 0;
@@ -232,10 +192,6 @@
   width: 82%;
   margin-bottom: 4px;
 }
-.bz-pad .dumpling {
-  width: 100%;
-  height: 100%;
-}
 .bz-name {
   max-width: 100%;
   overflow: hidden;
@@ -270,8 +226,8 @@
 .bz-plus {
   position: absolute;
   z-index: 2;
-  top: 18%;
-  left: 50%;
+  top: 6%;
+  left: 80%;
   color: var(--tc);
   font-family: var(--font-display);
   font-size: var(--text-2xl);
@@ -317,13 +273,14 @@
   font-size: var(--text-sm);
 }
 .bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-score {
-  top: 5px;
-  left: 5px;
+  /* (on the pad's corner, clear of the hats) */
+  top: -4px;
+  left: -4px;
   font-size: var(--text-xs);
 }
 @media (prefers-reduced-motion: reduce) {
-  .bd > .dumpling,
-  .bz-pad .bd > .dumpling,
+  .bd > .guest,
+  .bz-pad .bd > .guest,
   .bz-score,
   .bz-plus {
     animation: none !important;

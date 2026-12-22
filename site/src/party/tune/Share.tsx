@@ -1,5 +1,5 @@
 import { Download, Link2, Share2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { recapDate, recapLink } from "../../games/recapPoster";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic } from "../../lib/sfx";
@@ -9,7 +9,6 @@ import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
 import { useToast } from "../../ui/Toast";
-import { DumplingArt } from "../dj/crowd/Dumpling";
 import { challengeScore, challengeUrl } from "./challenge";
 import { drawPoster, POSTER_H, POSTER_W } from "./poster";
 import { cutsOf, headline, mostOf, type Result } from "./result";
@@ -40,7 +39,6 @@ function ShareBody({ r }: { r: Result }) {
   const zh = lang === "zh";
   const toast = useToast();
   const line = headline(r, zh);
-  const box = useRef<HTMLDivElement>(null);
   const [made, setMade] = useState<{ url: string; blob: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
   const [link, setLink] = useState("");
@@ -51,7 +49,6 @@ function ShareBody({ r }: { r: Result }) {
     let gone = false;
     let made = "";
     const id = window.setTimeout(async () => {
-      const art = box.current ? Array.from(box.current.querySelectorAll<SVGSVGElement>("svg")) : [];
       const blob = await drawPoster({
         zh,
         rec: r.rec,
@@ -61,7 +58,7 @@ function ShareBody({ r }: { r: Result }) {
         line,
         score: ranked[0]?.score ?? 0,
         most: mostOf(r),
-        guests: solo ? [] : ranked.map((x, i) => ({ name: x.name, score: x.score, color: x.look.color, art: art[i] ?? null })),
+        guests: solo ? [] : ranked.map((x) => ({ name: x.name, score: x.score, look: x.look })),
         link: c ? from(challengeUrl(c, "https://changle.ca"), "poster") : recapLink(GAME_BY_ID.tune.slug),
         same: !!c,
       }).catch(() => null);
@@ -135,9 +132,6 @@ function ShareBody({ r }: { r: Result }) {
 
   return (
     <div className="shr">
-      <div ref={box} hidden>
-        {!solo && ranked.map((x) => <DumplingArt key={x.id} prop={x.look.prop} />)}
-      </div>
       <div className="shr-pic">
         {made ? (
           <img src={made.url} width={POSTER_W} height={POSTER_H} alt={`${title}: ${line}`} />

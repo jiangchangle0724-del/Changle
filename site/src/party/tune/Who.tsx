@@ -5,10 +5,12 @@ import { haptic, sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
-import { Buddy, looksOf } from "./Buzzers";
+import { Buddy } from "./Buzzers";
+import { looksOf } from "./looks";
 import "./who.css";
 
-const MOST = 15;
+/** as many as the site has room for on one phone */
+export const MOST = 15;
 
 /**
  * How many are playing, and a 团子 for each: tap the fourth and there are four. Names are one more tap,
@@ -62,7 +64,7 @@ export function WhoSheet({ open, onClose, alone, onAlone, gel }: { open: boolean
         <div className="wh-grid" role="radiogroup" aria-label={zh ? "几个人" : "How many people"}>
           {ids.map((id, i) => (
             <button key={i} type="button" role="radio" aria-checked={n === i + 1} aria-label={zh ? `${i + 1} 个人` : `${i + 1} people`} className={`wh-one ${i < n ? "is-in" : ""}`} onClick={() => set(i + 1)}>
-              <Buddy look={looks.get(id)!} mood={i < n ? "easy" : "out"} i={i} />
+              <Buddy look={looks.get(id)!} mood={i < n ? "easy" : "out"} i={i} small />
               <span>{n > 1 && i < n && players[i] ? players[i].name : i + 1}</span>
             </button>
           ))}

@@ -6,6 +6,9 @@
  */
 import QRCode from "qrcode";
 import { sleeveArt, type Rec } from "../../data/records";
+import { art } from "../../lib/art";
+import { FACE, TUCKED, type Mood } from "../../online/table/Guest";
+import type { Look } from "./looks";
 import { bandsOf, type Cut } from "./ScoreDisc";
 
 /** three by four: how 小红书 and 朋友圈 show a picture whole */
@@ -17,7 +20,7 @@ const NIGHT = "#0e0c22";
 const MOON = "#f5f4fd";
 const HAZE = "#b6b4d0";
 
-export type PosterGuest = { name: string; score: number; color: string; art: SVGSVGElement | null };
+export type PosterGuest = { name: string; score: number; look: Look };
 export type PosterOf = {
   zh: boolean;
   rec: Rec;
@@ -52,16 +55,25 @@ async function picture(src: string): Promise<HTMLImageElement | null> {
     return null;
   }
 }
-/** A drawn 团子 off the page as a picture: arms up, singing out, or just standing there. */
-function dumpling(svg: SVGSVGElement, color: string, up: boolean) {
-  const s = svg.cloneNode(true) as SVGSVGElement;
-  s.querySelectorAll(up ? ".du-shut, .du-smile" : ".du-shut, .du-mouth").forEach((x) => x.remove());
-  s.querySelector(".du-arm.is-left")?.setAttribute("transform", `rotate(${up ? 126 : 32} 15 88)`);
-  s.querySelector(".du-arm.is-right")?.setAttribute("transform", `rotate(${up ? -126 : -32} 105 88)`);
-  s.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  s.setAttribute("width", "480");
-  s.setAttribute("height", "608");
-  return picture(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(s).replaceAll("var(--tc)", color))}`);
+/** Someone as they look in the game (Guest.tsx's layers, laid over one another), 360 square, feet 86.7% down. */
+async function figure(look: Look, mood: Mood) {
+  const up = mood === "cheer";
+  const hat = look.hat && !(look.crown && TUCKED.includes(look.hat)) ? `hat-${look.hat}` : null;
+  const [arm, body, face, on, crown] = await Promise.all([up ? `arm-${look.c}` : null, `body-${look.c}`, `face-${FACE[mood]}`, hat, look.crown ? "hat-crown" : null].map((n) => (n ? picture(art("guest", n)) : null)));
+  if (!body) return null;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 360;
+  const c = cv.getContext("2d")!;
+  if (arm)
+    for (const side of [-1, 1]) {
+      c.save();
+      c.translate(180 + side * 0.233 * 360, 0.608 * 360);
+      c.rotate((side * 38 * Math.PI) / 180);
+      c.drawImage(arm, -180, -0.608 * 360, 360, 360);
+      c.restore();
+    }
+  for (const layer of [body, face, on, crown]) if (layer) c.drawImage(layer, 0, 0, 360, 360);
+  return cv;
 }
 
 export async function drawPoster(o: PosterOf): Promise<Blob | null> {
@@ -72,7 +84,7 @@ export async function drawPoster(o: PosterOf): Promise<Blob | null> {
   cv.height = POSTER_H;
   const c = cv.getContext("2d");
   if (!c) return null;
-  const [wax, toy, ...dolls] = await Promise.all([picture("/art/v1/deck/vinyl.webp"), picture(sleeveArt(rec)), ...guests.slice(0, 6).map((g, i) => (g.art ? dumpling(g.art, g.color, i === 0) : Promise.resolve(null)))]);
+  const [wax, toy, ...dolls] = await Promise.all([picture("/art/v1/deck/vinyl.webp"), picture(sleeveArt(rec)), ...guests.slice(0, 5).map((g, i) => figure(g.look, i === 0 ? "cheer" : "happy"))]);
 
   c.fillStyle = NIGHT;
   c.fillRect(0, 0, POSTER_W, POSTER_H);
@@ -161,7 +173,7 @@ export async function drawPoster(o: PosterOf): Promise<Blob | null> {
   c.textAlign = "center";
   if (guests.length) {
     const d = dolls[0];
-    if (d) c.drawImage(d, X - L * 0.68, Y - L * 0.92, L * 1.36, (L * 1.36 * 152) / 120);
+    if (d) c.drawImage(d, X - L * 1.08, Y - L * 1.24, L * 2.16, L * 2.16);
   } else {
     say(String(o.score), X, Y + 44, 150, NIGHT, L * 1.7, DISPLAY, 900);
     say(zh ? `满分 ${o.most}` : `out of ${o.most}`, X, Y + 96, 38, NIGHT, L * 1.5);
@@ -177,10 +189,12 @@ export async function drawPoster(o: PosterOf): Promise<Blob | null> {
     row.forEach((g, i) => {
       const x = 64 + each * i;
       const d = dolls[i];
-      if (d) c.drawImage(d, x, floor - 6, each * 0.8, (each * 0.8 * 152) / 120);
+      // (standing on one line, whatever they have on)
+      const w = each * 1.34;
+      if (d) c.drawImage(d, x + each * 0.4 - w / 2, floor + each - w * 0.867, w, w);
       c.textAlign = "center";
       say(g.name, x + each * 0.4, floor + each * 1.02 + 34, 28, MOON, each - 8);
-      say(String(g.score), x + each * 0.4, floor + each * 1.02 + 78, 40, g.color, each - 8, DISPLAY, 900);
+      say(String(g.score), x + each * 0.4, floor + each * 1.02 + 78, 40, g.look.color, each - 8, DISPLAY, 900);
       c.textAlign = "left";
     });
     if (guests.length > row.length) say(zh ? `还有 ${guests.length - row.length} 人` : `+${guests.length - row.length}`, 64 + each * row.length, floor + 80, 26, HAZE, 120);
@@ -194,7 +208,7 @@ export async function drawPoster(o: PosterOf): Promise<Blob | null> {
   const code = QRCode.create(o.link, { errorCorrectionLevel: "L" }).modules;
   const side = 240;
   const qx = POSTER_W - 66 - side;
-  const qy = guests.length ? 1136 : 1144;
+  const qy = guests.length ? 1112 : 1144;
   c.fillStyle = "#ffffff";
   c.beginPath();
   c.roundRect(qx - 18, qy - 18, side + 36, side + 36, 26);
@@ -204,7 +218,7 @@ export async function drawPoster(o: PosterOf): Promise<Blob | null> {
   for (let row = 0; row < code.size; row++) for (let col = 0; col < code.size; col++) if (code.data[row * code.size + col]) c.fillRect(qx + col * unit, qy + row * unit, unit + 0.4, unit + 0.4);
   if (guests.length) {
     c.textAlign = "center";
-    say(o.same ? (zh ? "扫码猜同一张唱片" : "Scan: the same songs") : zh ? "扫码一起玩" : "Scan to play", qx + side / 2, 1424, 27, MOON, side + 30);
+    say(o.same ? (zh ? "扫码猜同一张唱片" : "Scan: the same songs") : zh ? "扫码一起玩" : "Scan to play", qx + side / 2, 1402, 27, MOON, side + 30);
     c.textAlign = "left";
   }
   return new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.93));

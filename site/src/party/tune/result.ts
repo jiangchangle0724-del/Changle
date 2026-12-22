@@ -1,10 +1,16 @@
 /** A finished game of 猜歌名, from one phone or a whole table of them: what the last screen and the poster are made of. */
 import type { Rec } from "../../data/records";
-import type { Look } from "./Buzzers";
+import type { Look } from "./looks";
 import type { Challenge } from "./challenge";
 import { PTS_COLOR, type Cut } from "./ScoreDisc";
 
 export type Finisher = { id: string; name: string; score: number; look: Look };
+/** How each takes it: the best cheer, last place is dizzy (and drinks); a draw all round, and nobody lost. */
+export function takes(ranked: Finisher[], p: Finisher): "win" | "lose" | "easy" {
+  const top = ranked[0]?.score ?? 0;
+  const last = ranked[ranked.length - 1]?.score ?? 0;
+  return p.score === top && top > 0 ? "win" : p.score === last && last < top ? "lose" : "easy";
+}
 /** a song that played, and who got it, the soonest first */
 export type PlayedSong = { key: string; t: string; by: string; art: string; link: string; got: { id: string; pts: number }[] };
 

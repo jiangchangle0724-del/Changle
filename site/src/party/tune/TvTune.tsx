@@ -11,7 +11,8 @@ import type { TvViewProps } from "../../tv/views";
 import type { Say } from "../dj/Floor";
 import { Floor3D } from "../dj/Floor3D";
 import { Bloom } from "./Bloom";
-import { Buddy, looksOfSeats, type BuddyMood, type Look } from "./Buzzers";
+import { Buddy, useFigures, type BuddyMood } from "./Buzzers";
+import { looksOfSeats, type Look } from "./looks";
 import { poolWords } from "./ChallengeParts";
 import { Crate } from "./Crate";
 import { Deck, type DeckMood } from "./Deck";
@@ -20,7 +21,7 @@ import { Four } from "./Four";
 import { levelName, songsWord } from "./How";
 import { netResult } from "./netResult";
 import { tuneChoice } from "./parts";
-import { headline, type Result } from "./result";
+import { headline, takes, type Result } from "./result";
 import { specialBy, specialName } from "./specials";
 import { tintOf, type Tint } from "./tint";
 import { useNetSong } from "./useNetSong";
@@ -54,6 +55,7 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
   // everyone in the colour and the hat they have on the phones (the DJ plays the songs, so isn't guessing)
   const seatKey = `${host}|${dj}|${seats.map((s) => `${s.id}:${s.c}:${s.h}:${s.on}:${s.watch}:${s.name}`).join()}`;
   const looks = useMemo(() => looksOfSeats(seats, host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFigures(looks);
   const floor = useMemo(() => seats.filter((s) => players.some((p) => p.id === s.id) && (!dj || ready || s.id !== host)), [seatKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- the song is out: its cover, and what it brought each of them ---------- */
@@ -399,7 +401,7 @@ function End({ r, zh, sound, burst }: { r: Result; zh: boolean; sound: boolean; 
           <ul className="tvt-rest">
             {rest.map((p) => (
               <li key={p.id} style={{ ["--tc" as string]: p.look.color } as CSSProperties}>
-                <Buddy look={p.look} mood={p.score === r.people[r.people.length - 1].score ? "lose" : "easy"} />
+                <Buddy look={p.look} mood={takes(r.people, p)} />
                 <span>{p.name}</span>
                 <b className="tabular">{p.score}</b>
               </li>

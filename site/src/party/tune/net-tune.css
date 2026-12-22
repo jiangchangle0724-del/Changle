@@ -120,7 +120,7 @@
 .nt-tag {
   position: absolute;
   z-index: 1;
-  top: -20px;
+  top: -28px;
   min-width: 30px;
   padding: 2px 7px;
   border-radius: var(--r-pill);
@@ -133,6 +133,9 @@
 .nt-tag.is-good {
   background: var(--tc);
   font-size: var(--text-md);
+}
+.is-two .nt-tag {
+  top: -20px;
 }
 .tb.is-net[data-told] :is(.nt-one b, .nt-name) {
   opacity: 1;

@@ -1,7 +1,7 @@
 /** A finished game at a table of phones, for the last screen, the poster and the TV's podium. */
 import type { Rec } from "../../data/records";
 import type { SeatView, TuneView } from "../../shared/protocol";
-import type { Look } from "./Buzzers";
+import type { Look } from "./looks";
 import { challengeFrom } from "./challenge";
 import type { Result } from "./result";
 import { specialBy, specialName } from "./specials";

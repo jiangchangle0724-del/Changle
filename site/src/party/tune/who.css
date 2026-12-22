@@ -33,7 +33,10 @@
   scale: 0.82;
   opacity: 0.6;
 }
-.wh-one span:last-child {
+.wh-one .guest-zzz {
+  display: none;
+}
+.wh-one > span:last-child {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
