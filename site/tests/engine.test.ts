@@ -3142,6 +3142,8 @@ test("limbo: lean to pass, miss and drink, last one wins", () => {
 });
 
 test("limbo: how someone looks is their own to pick, everyone sees it, and it stays for the next game", () => {
+  // (the clock and the dice put back after: tests further down count on where they were)
+  const seedWas = seed, clockWas = clock;
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });
   const looks = () => JSON.stringify(t.view<V<"limbo">>("p2").looks);
@@ -3160,6 +3162,8 @@ test("limbo: how someone looks is their own to pick, everyone sees it, and it st
   ok(t.view<V<"limbo">>("p0").phase === "end", "a game played through");
   t.g("p0", "again");
   ok(looks() === '{"p1":4}', "and p1 still looks the way they picked");
+  seed = seedWas;
+  clock = clockWas;
 });
 
 test("limbo: the bar goes down to the floor, and there the slowest under it is out, so the game ends", () => {
