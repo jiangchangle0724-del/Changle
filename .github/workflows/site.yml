@@ -106,7 +106,7 @@ jobs:
 
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 20
     permissions:
       contents: read
     defaults:
@@ -121,8 +121,16 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # (a mirror that stopped answering held this until the job ran out of time, three times: a minute and a half each, three tries)
-      - run: for i in 1 2 3; do sudo timeout 90 apt-get update && sudo timeout 90 apt-get install -y fonts-noto-cjk && exit 0; done; exit 1
+      # the Chinese font comes from Ubuntu's servers, which on some days take longer than the whole
+      # job used to have (2026-12-22): it is kept after the first time, and stays the same one
+      - uses: actions/cache@v4
+        with:
+          path: ~/fonts
+          key: fonts-noto-cjk-1
+      - run: |
+          mkdir -p ~/fonts && cd ~/fonts
+          ls *.deb 2>/dev/null || { sudo apt-get update && apt-get download fonts-noto-cjk; }
+          sudo dpkg -i *.deb
       - run: npm run build
       - run: npx playwright test
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai.test.ts --screenshots
