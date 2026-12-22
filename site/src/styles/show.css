@@ -58,10 +58,19 @@
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: max(18cqh, 90px);
-  background: url("/art/v1/show/curtain.webp") 50% 100% / auto max(46cqh, 300px) repeat-x;
-  mask-image: linear-gradient(to bottom, black 70%, black);
+  /* (as far below the bar as over the chat: the hem stays put from the writing to the prizes) */
+  height: calc(var(--head, 56px) + 24px);
+  background: url("/art/v1/show/curtain.webp") 50% 100% / auto 300px repeat-x;
   filter: brightness(0.62);
+}
+.is-tv > .pn-room::before {
+  height: 18cqh;
+  background-size: auto 46cqh;
+}
+@container (max-height: 460px) {
+  .is-phone > .pn-room::before {
+    height: var(--head, 56px);
+  }
 }
 
 /* (while they write, what it says at the top of a TV hangs on the velvet) */
@@ -75,6 +84,8 @@
   left: 50%;
   z-index: 6;
   display: grid;
+  /* (a long line in the other language is cut short, and never widens the bubble) */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 2px;
   width: max-content;
@@ -743,7 +754,7 @@ button.pn-row:active .pn-row-fill::after {
   font-weight: 900;
 }
 .is-tv .pn-mini {
-  right: 330px;
+  right: 56px;
   left: 70px;
   font-size: 25px;
 }
@@ -917,7 +928,7 @@ button.pn-row:active .pn-row-fill::after {
   justify-content: center;
   gap: var(--space-6);
   height: 100%;
-  padding: 24px var(--space-4) 0;
+  padding: 0 var(--space-4);
 }
 .pn-back-head {
   position: relative;
@@ -1180,7 +1191,8 @@ button.pn-row:active .pn-row-fill::after {
   gap: var(--space-4);
 }
 .pn-race-title {
-  margin: 0;
+  /* (room for the leader's crown) */
+  margin: 0 0 calc(var(--lane, 46px) * 0.22);
   font: 800 var(--text-2xl) / var(--leading-tight) var(--font-display);
   text-align: center;
 }

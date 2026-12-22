@@ -469,7 +469,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setup={
         phase.k === "setup"
           ? {
-              says: [wanted === 2 ? (zh ? "两轮" : "Two rounds") : zh ? "三轮" : "Three rounds", packNames.length ? packNames.map((t) => (zh ? t.zh : t.en)).join(zh ? "、" : ", ") : zh ? "什么题都有" : "All kinds of prompts", choices.voice && canSpeak() && (zh ? "主持人念题" : "Read out loud")],
+              says: [wanted === 2 ? (zh ? "两轮" : "2 rounds") : zh ? "三轮" : "3 rounds", packNames.length ? packNames.map((t) => (zh ? t.zh : t.en)).join(zh ? "、" : ", ") : zh ? "什么题都有" : "Any prompts", choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
               children: (
                 <>
                   <Several<Pack>

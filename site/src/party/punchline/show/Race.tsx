@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { gsap, reduced } from "../../../lib/anim";
 import { sfx } from "../../../lib/sfx";
 import { cue, countUp, usePassed, usePhaseTimeline } from "./clock";
-import type { Box } from "./fit";
+import { hemOf, type Box } from "./fit";
 import { pic, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
@@ -64,12 +64,13 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
 
   const order = moved ? after : before;
   // a lane each, as tall as the room between the bars allows; with little of it, only the lanes
-  const room = box.bottom - box.top;
+  const top = box.top + hemOf(box);
+  const room = box.bottom - top;
   const bare = !tv && room < 320;
-  const lane = tv ? Math.min(100, Math.floor(546 / n - 12)) : Math.round(Math.min(46, Math.max(19, (room - (bare ? 12 : 104)) / n - 8)));
+  const lane = tv ? Math.min(100, Math.floor(546 / n - 12)) : Math.round(Math.min(60, Math.max(19, (room - (bare ? 12 : 116)) / n - 8)));
   const face = tv ? lane - 4 : lane - 3;
   return (
-    <div className={`pn-race ${bare ? "is-bare" : ""}`} ref={root} style={{ paddingTop: tv ? 172 : box.top, paddingBottom: tv ? 24 : box.h - box.bottom, ["--lane" as string]: `${lane}px` } as React.CSSProperties}>
+    <div className={`pn-race ${bare ? "is-bare" : ""}`} ref={root} style={{ paddingTop: tv ? 172 : top, paddingBottom: tv ? 24 : box.h - box.bottom, ["--lane" as string]: `${lane}px` } as React.CSSProperties}>
       <h2 className="pn-race-title">{tx(`第 ${v.round} 轮打完`, `After round ${v.round}`)}</h2>
       <ol className="pn-lanes">
         {order.map((pid) => {

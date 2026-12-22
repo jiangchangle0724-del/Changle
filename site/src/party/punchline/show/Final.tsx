@@ -8,7 +8,7 @@ import type { PunchMatch } from "../../../shared/protocol";
 import { FINAL_BEATS, finalSortAt, presentBeats, readMs } from "../../../shared/punchline";
 import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
 import { Call, PopIn } from "./Duel";
-import { type Box } from "./fit";
+import { fit, type Box } from "./fit";
 import { lower, raise } from "./hands";
 import { Bubble, Glove, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
@@ -22,12 +22,15 @@ type FinalProps = StageProps & { m: PunchMatch; tx: Tx; box: Box; canvas: RefObj
 
 /**
  * One stripe: where it is, how tall, how much of its height is kept for the name under the words (`by`), or how
- * far that name has moved in beside them (`side`, 0 to 1: across a TV there is the width for it), and
- * whether it is down to a single line (`mini`, 0 to 1).
+ * far that name has moved in beside them (`side`, 0 to 1: across a TV there is the width for it),
+ * whether it is down to a single line (`mini`, 0 to 1), and whether its words are set for the place it
+ * came in (`set`, 0 to 1: five short lines that were large on their own are two long ones in a thin stripe).
  */
-type Stripe = { y: number; h: number; by: number; side: number; mini: number };
+type Stripe = { y: number; h: number; by: number; side: number; mini: number; set: number };
+/** An answer as it is set: the room it takes, and how to set it so. */
+type Block = { w: number; h: number; lines: number; css: Partial<CSSStyleDeclaration> };
 /** (`end`: kept free at the right, for the votes) */
-type Plan = { w: number; h: number; top: number; bottom: number; lean: number; pad: number; left: number; end: number; votes: number; byH: number; tv: boolean; blocks: { w: number; h: number }[]; level: number[] };
+type Plan = { w: number; h: number; top: number; bottom: number; lean: number; pad: number; left: number; end: number; votes: number; byH: number; tv: boolean; blocks: Block[]; placed: (Block | null)[]; level: number[] };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 /** The words are set at the largest they are ever shown, and scaled down from there (Duel.tsx). */
@@ -51,6 +54,21 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
   /** the stripes from the top once the votes are in: most first, the first one shown first on a tie */
   const rank = range(n).sort((a, b) => counts[b] - counts[a] || a - b);
 
+  /** How tall each stands once they have lined up: the best has half the screen, two come after it, the rest are a line each. */
+  const lineup = (area: number) => {
+    const rest = Math.max(0, n - named);
+    const small = low ? Math.min(27, (area * 0.6) / Math.max(1, rest)) : tv ? 50 : 27;
+    const large = area - rest * small;
+    return range(n).map((i) => {
+      const pos = rank.indexOf(i);
+      if (pos >= named) return small;
+      return pos === 0 ? large * (n > 1 && named > 1 ? 0.48 : 1) : (large * 0.52) / Math.min(2, n - 1);
+    });
+  };
+  /** Whether a writer's name comes in beside their words (there is the width for it), or under them. */
+  const besideWords = (i: number) => low || (tv && i !== rank[0]);
+  const underWords = (i: number, byH: number) => (besideWords(i) ? 0 : byH * (i === rank[0] ? 1.5 : 1));
+
   /** Put stripe `i` where its numbers say. */
   const draw = (i: number) => {
     const el = root.current?.querySelector<HTMLElement>(`.pn-row[data-slot="${i}"]`);
@@ -61,7 +79,14 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     el.style.height = `${Math.max(0, s.h + 2 * p.lean).toFixed(2)}px`;
     const text = el.querySelector<HTMLElement>(".pn-row-text");
     const by = el.querySelector<HTMLElement>(".pn-row-by");
-    const b = p.blocks[i];
+    const placed = p.placed[i];
+    const b = placed && s.set > 0.5 ? placed : p.blocks[i];
+    const words = text?.firstElementChild as HTMLElement | null;
+    const as = b === placed ? "placed" : "level";
+    if (words && words.dataset.set !== as) {
+      words.dataset.set = as;
+      Object.assign(words.style, b.css);
+    }
     const room = Math.max(1, s.h - s.by - p.pad * 0.3);
     const wide = p.w - p.left - p.pad - p.end - s.side * beside;
     const k = Math.max(0.2 / GROW, Math.min(1, wide / b.w, room / b.h));
@@ -70,7 +95,8 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const cy = p.lean + (s.h - s.by) / 2;
     if (text) {
       text.style.transform = `translate3d(${mid.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(${k.toFixed(4)})`;
-      text.style.opacity = String(1 - s.mini);
+      // (the words blink while their lines are broken anew)
+      text.style.opacity = String((1 - s.mini) * (placed && placed.lines !== p.blocks[i].lines ? Math.abs(1 - 2 * s.set) : 1));
     }
     const mini = el.querySelector<HTMLElement>(".pn-mini");
     if (mini) {
@@ -122,6 +148,8 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const measure = (size: number, lines = 0) => {
       let sum = 0;
       for (const t of texts) {
+        t.style.whiteSpace = "";
+        t.style.overflowWrap = "";
         t.style.width = "max-content";
         t.style.maxWidth = `${roomW}px`;
         t.style.fontSize = `${size}px`;
@@ -146,13 +174,25 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const set = texts.map((t) => ({ w: Math.max(1, t.offsetWidth), h: Math.max(1, t.offsetHeight) }));
     const used = set.reduce((a, b) => a + b.h + gap, 0);
     const level = set.map((b) => b.h + gap + Math.max(0, area - used) / n);
-    texts.forEach((t, i) => {
-      t.style.maxWidth = "none";
-      t.style.width = `${Math.ceil((set[i].w + 1) * GROW)}px`;
-      t.style.fontSize = `${size * GROW}px`;
+    const byH = tv ? 74 : 34;
+    const blocks = set.map((b, i): Block => {
+      const { display, webkitLineClamp } = texts[i].style;
+      return { w: b.w * GROW, h: b.h * GROW, lines: linesOf(b.h, size), css: { maxWidth: "none", width: `${Math.ceil((b.w + 1) * GROW)}px`, fontSize: `${size * GROW}px`, whiteSpace: "", overflowWrap: "", display, webkitLineClamp } };
     });
-    const blocks = set.map((b) => ({ w: b.w * GROW, h: b.h * GROW }));
-    plan.current = { w, h, top, bottom, lean, pad, left, end, votes, byH: tv ? 74 : 34, tv, blocks, level };
+    // the three best, set for the stripes they end up in
+    const tall = shown ? lineup(area) : [];
+    const placed = texts.map((t, i): Block | null => {
+      if (!shown || rank.indexOf(i) >= named) return null;
+      Object.assign(t.style, { maxWidth: "none", display: "", webkitLineClamp: "" });
+      const b = fit(t, w - left - pad - votes - (besideWords(i) ? beside : 0), Math.max(12, tall[i] - underWords(i, byH) - pad * 0.3 - (tv ? 12 : 6)), tv ? 22 : 11, tv ? 132 : 64, 0.7);
+      const { width, fontSize, whiteSpace, overflowWrap } = t.style;
+      return { w: b.w, h: b.h, lines: linesOf(b.h, b.size), css: { maxWidth: "none", width, fontSize, whiteSpace, overflowWrap, display: "", webkitLineClamp: "" } };
+    });
+    texts.forEach((t, i) => {
+      t.dataset.set = "level";
+      Object.assign(t.style, blocks[i].css);
+    });
+    plan.current = { w, h, top, bottom, lean, pad, left, end, votes, byH, tv, blocks, placed, level };
     el.style.setProperty("--lean", `${lean}px`);
     el.style.setProperty("--floor", `${h - bottom}px`);
     el.style.setProperty("--top", `${top}px`);
@@ -187,7 +227,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       range(n).forEach((i) => gsap.set(q(`.pn-row[data-slot="${i}"]`), { zIndex: i + 2 }));
       gsap.set(q(".pn-bubble, .pn-host, .pn-row-by-in, .pn-token, .pn-row-n, .pn-bit, .pn-crown"), { clearProps: "transform,opacity,visibility" });
       const all = range(n);
-      const level = stack(all, p.level).map((g) => ({ ...g, by: 0, side: 0, mini: 0 }));
+      const level = stack(all, p.level).map((g) => ({ ...g, by: 0, side: 0, mini: 0, set: 0 }));
 
       if (v.phase === "present") {
         const beats = presentBeats(
@@ -196,7 +236,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
           true,
         );
         lit(false);
-        put(all.map(() => ({ y: p.h + 60, h: 0, by: 0, side: 0, mini: 0 })));
+        put(all.map(() => ({ y: p.h + 60, h: 0, by: 0, side: 0, mini: 0, set: 0 })));
         const bubble = q(".pn-bubble")[0];
         const down = p.h * 0.4 - (bubble.offsetTop + bubble.offsetHeight / 2);
         const large = Math.min(tv ? 1.4 : 1.12, (p.w - (tv ? 120 : 16)) / bubble.offsetWidth);
@@ -266,19 +306,11 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     }
     // then they line up: the best on top with half the screen, two after it, the rest a line each
     const sortAt = finalSortAt(most) / 1000;
-    const area = p.bottom - p.top;
-    const rest = Math.max(0, n - named);
-    const small = low ? Math.min(27, (area * 0.6) / Math.max(1, rest)) : tv ? 50 : 27;
-    const large = area - rest * small;
-    const heights: number[] = range(n).map(() => small);
-    rank.forEach((i, pos) => {
-      if (pos === 0) heights[i] = large * (n > 1 && named > 1 ? 0.48 : 1);
-      else if (pos < named) heights[i] = (large * 0.52) / Math.min(2, n - 1);
-    });
-    const lined = stack(rank, heights).map((g, i) => ({ ...g, mini: rank.indexOf(i) >= named ? 1 : 0 }));
+    const lined = stack(rank, lineup(p.bottom - p.top)).map((g, i) => ({ ...g, mini: rank.indexOf(i) >= named ? 1 : 0 }));
     const first = q(`.pn-row[data-slot="${rank[0]}"]`)[0];
     rank.forEach((i, pos) => tl.set(q(`.pn-row[data-slot="${i}"]`), { zIndex: pos + 2 }, sortAt + 0.3));
     to(sortAt, 0.75, lined, "power4.inOut");
+    rank.forEach((i) => tl.to(stripes.current[i], { set: 1, duration: 0.34, ease: "none" }, sortAt + 0.2));
     if (first) tl.to(q(".pn-top"), { backgroundColor: getComputedStyle(first.querySelector(".pn-row-fill")!).backgroundColor, duration: 0.5 }, sortAt + 0.2);
     cue(tl, sound, sortAt, () => sfx.whoosh(0.5));
     // who wrote them: third, second, and the best one last
@@ -286,8 +318,8 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const best = rank.slice(0, Math.min(named, n)).reverse();
     best.forEach((i, k) => {
       const at = names + k * 0.65;
-      if (low || (tv && i !== rank[0])) tl.to(stripes.current[i], { side: 1, duration: 0.35, ease: "power3.out" }, at);
-      else tl.to(stripes.current[i], { by: p.byH * (i === rank[0] ? 1.5 : 1), duration: 0.35, ease: "power3.out" }, at);
+      if (besideWords(i)) tl.to(stripes.current[i], { side: 1, duration: 0.35, ease: "power3.out" }, at);
+      else tl.to(stripes.current[i], { by: underWords(i, p.byH), duration: 0.35, ease: "power3.out" }, at);
       tl.fromTo(q(`.pn-row[data-slot="${i}"] .pn-row-by-in`), { autoAlpha: 0, scale: 0.4 }, { autoAlpha: 1, scale: 1, duration: 0.4, ease: "back.out(2)" }, at + 0.08);
       const pts = q(`.pn-row[data-slot="${i}"] .pn-row-pts i`)[0];
       if (pts) countUp(tl, pts, 0, Number(pts.dataset.n ?? 0), at + 0.1, 0.6);
@@ -459,11 +491,13 @@ function Fewer({ slot, root, label, onClick }: { slot: number; root: RefObject<H
   );
 }
 
+const linesOf = (h: number, size: number) => Math.max(1, Math.round(h / (size * 1.17)));
+
 /** A stripe's numbers: a timeline setting one of them moves it (also while seeking). */
 function stripe(draw: () => void): Stripe {
-  const at = { y: 0, h: 0, by: 0, side: 0, mini: 0 };
+  const at: Stripe = { y: 0, h: 0, by: 0, side: 0, mini: 0, set: 0 };
   const it = {} as Stripe;
-  for (const key of ["y", "h", "by", "side", "mini"] as const)
+  for (const key of ["y", "h", "by", "side", "mini", "set"] as const)
     Object.defineProperty(it, key, {
       enumerable: true,
       get: () => at[key],

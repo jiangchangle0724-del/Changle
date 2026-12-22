@@ -6,7 +6,7 @@ import { art } from "../../../lib/art";
 import { sfx } from "../../../lib/sfx";
 import type { PunchView } from "../../../shared/protocol";
 import { cue, useCountdown, usePhaseTimeline } from "./clock";
-import type { Box } from "./fit";
+import { hemOf, type Box } from "./fit";
 import { pic, type Lang, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
@@ -63,11 +63,12 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
   const left = useCountdown(v.endsAt, now);
   const done = v.players.length - v.writing.length;
   // (a small phone, or one on its side: who is still writing matters more than the host's advice)
-  const room = box.bottom - box.top;
+  const top = box.top + hemOf(box);
+  const room = box.bottom - top;
   const tight = !tv && room < 190 + Math.ceil(v.players.length / Math.max(1, Math.floor((box.w - 32) / 84))) * 124;
   const face = tv ? (v.players.length > 6 ? 116 : 136) : tight ? 46 : 54;
   return (
-    <div className="pn-write" ref={root} style={{ paddingTop: tv ? 0 : box.top, paddingBottom: tv ? 0 : box.h - box.bottom }}>
+    <div className="pn-write" ref={root} style={{ paddingTop: tv ? 0 : top, paddingBottom: tv ? 0 : box.h - box.bottom }}>
       <RoundTitle v={v} lang={lang} tx={tx} />
       <div className={`pn-back ${tight ? "is-tight" : ""}`}>
         <header className="pn-back-head">

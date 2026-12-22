@@ -7,7 +7,7 @@ import { sfx } from "../../../lib/sfx";
 import { END_BEATS } from "../../../shared/punchline";
 import { usePenaltyText } from "../../../store";
 import { cue, countUp, usePassed, usePhaseTimeline } from "./clock";
-import { fit, type Box } from "./fit";
+import { fit, hemOf, type Box } from "./fit";
 import { joined, pic, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
@@ -38,7 +38,8 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
   );
 
   /** the height there is, between the bars */
-  const room = tv ? box.h : box.bottom - box.top;
+  const roof = box.top + hemOf(box);
+  const room = tv ? box.h : box.bottom - roof;
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || !box.ready) return;
@@ -100,7 +101,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
 
   const face = open ? (tv ? 150 : 64) : tv ? 220 : Math.round(Math.min(116, room * 0.21));
   return (
-    <div className={`pn-end ${open ? "is-open" : ""} ${wide ? "is-wide" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : box.top, paddingBottom: tv ? 0 : box.h - box.bottom, ["--room" as string]: `${room}px` } as React.CSSProperties}>
+    <div className={`pn-end ${open ? "is-open" : ""} ${wide ? "is-wide" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : roof, paddingBottom: tv ? 0 : box.h - box.bottom, ["--room" as string]: `${room}px` } as React.CSSProperties}>
       <section className="pn-won">
         <p className="pn-won-lead">{open ? tx("金话筒", "The Golden Mic") : tx("今晚的金话筒，颁给", "Tonight's golden mic goes to")}</p>
         <img className="pn-mic" src={pic("mic")} alt="" width={560} height={992} draggable={false} />

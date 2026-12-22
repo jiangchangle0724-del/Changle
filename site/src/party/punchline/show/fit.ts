@@ -51,6 +51,9 @@ export function fit(el: HTMLElement, w: number, h: number, min: number, max: num
 /** The stage in its own px, and how much of it the bars above and below leave free. */
 export type Box = { w: number; h: number; top: number; bottom: number; ready: boolean };
 
+/** How far the curtain hangs below a phone's bar: what has to be read starts under its gold hem (sideways there is no room for one). */
+export const hemOf = (box: Box) => (box.h > 460 ? 24 : 0);
+
 /** What lies over the stage on a phone: the top bar and the strips under it, and the buttons at the bottom. */
 const ABOVE = ".ui-game-header, .topbar, .watch-strip, .sound-nudge";
 const BELOW = ".game-foot, .react-dock, .pn-foot, .pn-edit, .pn-watching";
