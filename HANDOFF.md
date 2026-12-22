@@ -254,6 +254,14 @@ A file of the site's that isn't there answers 404 and nobody keeps the answer (`
 with the home page, to be kept for a year, so asking for a new file a moment before its update had arrived broke it
 for everyone near that data centre. A page that arrives before the app's files looks again by itself (`site/index.html`).
 
+An update takes the better part of a minute to reach all of Cloudflare's servers, and until then the old and the new
+version answer in turns (94 updates on 2026-12-22, so more than an hour of that day). Two things keep people playing
+through it. Every build puts the last ten versions' files beside its own (`site/scripts/keep.ts`, the list is
+`changle.ca/versions.json`), so a page that is open goes on with its own version and a game on one phone isn't lost.
+And a page that is newer than the server it asked waits under 「网站刚更新」 until the site says the same thing several
+times running, and then opens (`site/src/lib/freshness.ts`, `ScreenGuard.tsx`; one around the whole page too, so
+whatever breaks, nobody is left with an empty screen).
+
 ## Settings (names only, never the values)
 
 | App | Secrets (Cloudflare) | Other variables |

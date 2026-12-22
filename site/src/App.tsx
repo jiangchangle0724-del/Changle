@@ -280,9 +280,12 @@ function Scene({ sceneKey, children }: { sceneKey: string; children: React.React
 export default function App() {
   return (
     <StoreProvider>
-      <AccountProvider>
-        <Shell />
-      </AccountProvider>
+      {/* (what breaks outside any screen: the big screen, the sign-in sheet, the bar) */}
+      <ScreenGuard whole>
+        <AccountProvider>
+          <Shell />
+        </AccountProvider>
+      </ScreenGuard>
     </StoreProvider>
   );
 }

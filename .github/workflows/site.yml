@@ -79,6 +79,8 @@ jobs:
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
+      - run: npx tsx tests/freshness.test.ts
+      - run: npx tsx tests/keep.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/routes.test.ts
       - run: npx tsx tests/cny-dates.test.ts
