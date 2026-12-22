@@ -761,7 +761,8 @@ function reveal(s: S, api: Api) {
   const reading = s.mode === "read";
   // best actor is a contest: a monologue has nobody to beat. A reading has a bar instead: five
   // stars from everyone takes the trophy, under three pays
-  const best = reading ? rated.filter((pid) => stars[pid] >= 5) : rated.length > 1 ? rated.filter((pid) => stars[pid] === hi) : [];
+  // (everyone level on three, as when nobody was moved to rate anyone, is nobody's trophy)
+  const best = reading ? rated.filter((pid) => stars[pid] >= 5) : rated.length > 1 && (lo < hi || hi >= 4) ? rated.filter((pid) => stars[pid] === hi) : [];
   // with everyone level, nobody stands out as the worst
   const worst = reading ? rated.filter((pid) => stars[pid] < READ_PASS) : rated.length && lo < hi ? rated.filter((pid) => stars[pid] === lo) : [];
 
@@ -886,8 +887,9 @@ export const drama: GameDef<S> = {
       diff: "starter",
       pen: "drink",
       voice: true,
-      total: 5,
-      plan: 5,
+      // (three, so a first table gets as far as the awards; 再演三幕 is a tap away)
+      total: 3,
+      plan: 3,
       round: 0,
       used: [],
       scene: null,

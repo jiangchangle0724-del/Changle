@@ -373,7 +373,7 @@
   max-width: 100%;
 }
 .dm-plaque small {
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-weight: 600;
   opacity: 0.75;
   white-space: nowrap;
@@ -395,8 +395,7 @@
   pointer-events: none;
   animation: dm-mask-on 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
-.dm-actor-mask > svg,
-.dm-suspect-mask > svg {
+.dm-actor-mask > svg {
   position: absolute;
   top: -6px;
   right: -6px;
@@ -829,7 +828,7 @@
   font-weight: 600;
   color: var(--haze);
 }
-.dm-setup {
+.dm-premise {
   margin: 0;
   color: var(--haze);
   font-size: 16px;
@@ -944,8 +943,7 @@ li.is-ready .dm-roster-state {
   grid-area: 1 / 1;
   aspect-ratio: 3 / 4.15;
 }
-.dm-card-back,
-.dm-card-front {
+.dm-card-back {
   position: relative;
   grid-area: 1 / 1;
   border-radius: 20px;
@@ -1003,93 +1001,8 @@ li.is-ready .dm-roster-state {
     opacity: 0.6;
   }
 }
-.dm-card-front {
-  transform: rotateY(180deg);
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 20px 18px;
-  overflow-y: auto;
-  background: linear-gradient(170deg, #2a2148, #181633 70%);
-  box-shadow:
-    inset 0 0 0 1.5px color-mix(in oklab, #f3d27a 70%, transparent),
-    0 22px 50px -18px rgba(0, 0, 0, 0.8);
-  text-align: left;
-}
 .dm-card.is-flipped .dm-card-tap {
   display: none;
-}
-/* the mask, large and faint, behind what the card says */
-.dm-card-watermark {
-  position: absolute;
-  right: -14%;
-  top: 4%;
-  width: 70%;
-  z-index: -1;
-  opacity: 0.16;
-  transform: rotate(14deg);
-  pointer-events: none;
-}
-.dm-card-watermark img,
-.dm-card-watermark svg {
-  width: 100%;
-  height: auto;
-}
-.dm-card-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: #f3d27a;
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.dm-card-role {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 28px;
-  line-height: 1.1;
-}
-.dm-card-brief {
-  margin: 0;
-  color: var(--haze);
-  font-size: 14.5px;
-  line-height: var(--leading);
-}
-.dm-card-secret,
-.dm-card-task {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 13px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-}
-.dm-card-secret p:not(.dm-card-label),
-.dm-card-task p:not(.dm-card-label) {
-  margin: 0;
-  font-size: 16px;
-  line-height: var(--leading);
-}
-/* a duel card: a long style name steps down a size, the example reads as an aside, tonight's line
-   is the thing to remember, and the link to videos sits under the card */
-.dm-card-role.is-long {
-  font-size: var(--text-xl);
-  line-height: var(--leading-tight);
-}
-.dm-card-demo p:not(.dm-card-label) {
-  color: var(--color-text-2);
-}
-.dm-card-line {
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--gel) 70%, transparent);
-}
-.dm-card-line p:not(.dm-card-label) {
-  font-size: var(--text-lg);
-  font-weight: 800;
 }
 .dm-card-see {
   display: inline-flex;
@@ -1212,171 +1125,6 @@ li.is-ready .dm-roster-state {
   font-family: var(--font-display);
   font-size: 24px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
-}
-
-/* ---------- the ballot ---------- */
-
-.dm-ballot {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.dm-ballot section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.dm-ask {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 700;
-  text-align: center;
-}
-.dm-ask svg {
-  color: var(--gel);
-}
-.dm-suspects {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 8px;
-}
-.dm-suspect {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 8px 10px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--dusk-2);
-  color: var(--moon);
-  font: inherit;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-  transition: transform 0.25s var(--ease-out), box-shadow 0.25s;
-}
-.dm-suspect strong {
-  font-size: 15px;
-  line-height: 1.2;
-  text-align: center;
-}
-.dm-suspect small {
-  color: var(--haze);
-  font-size: 12.5px;
-}
-.dm-suspect.is-on {
-  transform: translateY(-3px);
-  box-shadow:
-    inset 0 0 0 2px var(--gel),
-    0 14px 30px -14px color-mix(in oklab, var(--gel) 80%, transparent);
-}
-.dm-suspect-face {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.dm-suspect-mask {
-  position: absolute;
-  inset: -4px -8px;
-  display: grid;
-  place-items: center;
-  color: var(--moon);
-  animation: dm-mask-on 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-.dm-suspect-mask img {
-  width: 110%;
-  height: auto;
-}
-.dm-rates {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-  container-type: inline-size;
-}
-.dm-rates li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  padding: 8px 10px;
-  border-radius: 16px;
-  background: var(--dusk-2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-}
-.dm-rate-who {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-/* the name and role beside the face (the face is a span too, and keeps its own centring) */
-.dm-rate-who > span:not(.avatar) {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-/* the whole role, on two lines if it needs them */
-.dm-rate-who strong {
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-/* a phone held upright: the stars go under the name, every row the same */
-@container (max-width: 405px) {
-  .dm-rates li {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-  .dm-rate-who {
-    flex-basis: 100%;
-  }
-  .dm-stars {
-    margin-left: 46px;
-  }
-}
-/* a small phone: five full-size stars only fit from the row's edge */
-@container (max-width: 330px) {
-  .dm-stars {
-    margin-left: 0;
-  }
-}
-.dm-rate-who small {
-  color: var(--haze);
-  font-size: 12.5px;
-}
-.dm-stars {
-  display: flex;
-  flex-shrink: 0;
-}
-.dm-star {
-  display: grid;
-  place-items: center;
-  /* five side by side: the crowded tap size */
-  width: var(--tap-crowded);
-  height: var(--tap-crowded);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fog);
-  cursor: pointer;
-  transition: color 0.15s, transform 0.2s var(--ease-out);
-}
-.dm-star.is-on {
-  color: var(--gel);
-}
-.dm-star.is-on svg {
-  fill: currentColor;
-  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--gel) 70%, transparent));
-}
-.dm-star:active {
-  transform: scale(0.85);
 }
 
 /* ---------- the reveal ---------- */
@@ -1542,63 +1290,10 @@ li.is-ready .dm-roster-state {
 
 /* ---------- setup and finale ---------- */
 
-.dm-setup .seg {
-  flex-wrap: wrap;
-}
-/* four ways to play: two by two, so no name has to break over three lines */
-.dm-setup .seg.dm-modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-radius: var(--r-field);
-}
-.dm-marquee {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding-bottom: 6%;
-  text-align: center;
-  color: #f3d27a;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
-}
-.dm-marquee-masks {
-  display: flex;
-  align-items: center;
-  margin-bottom: 2px;
-}
-.dm-marquee-masks > * {
-  width: clamp(54px, 15vw, 76px);
-  height: auto;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6));
-}
-.dm-marquee-masks > :first-child {
-  transform: rotate(-12deg) translateX(8px);
-  animation: dm-mask-bob 3.4s ease-in-out infinite;
-}
-.dm-marquee-masks > :last-child {
-  transform: rotate(10deg) translateX(-8px);
-  animation: dm-mask-bob 3.4s ease-in-out -1.7s infinite;
-}
 @keyframes dm-mask-bob {
   50% {
     translate: 0 -5px;
   }
-}
-.dm-marquee strong {
-  font-family: var(--font-display);
-  font-size: clamp(30px, 9vw, 44px);
-  font-weight: 800;
-  color: #fff1c9;
-}
-.dm-marquee small {
-  max-width: 80%;
-  color: var(--moon);
-  font-size: 14.5px;
-  font-weight: 600;
 }
 .dm-wait-note {
   margin: 0;
@@ -1791,18 +1486,16 @@ li.is-ready .dm-roster-state {
 
 @media (prefers-reduced-motion: reduce) {
   .dm-backdrop.is-live .dm-backdrop-img,
-  .dm-backdrop.is-live .dm-backdrop-light,
-  .dm-actor,
-  .dm-truths li,
-  .dm-headline,
-  .dm-actor-mask,
-  .dm-actor-trophy,
-  .dm-suspect-mask,
-  .dm-card-tap,
-  .dm-marquee-masks > *,
-  .dm-finale-trophy,
-  .dm-drum,
-  .dm-clock.is-late span {
+.dm-backdrop.is-live .dm-backdrop-light,
+.dm-actor,
+.dm-truths li,
+.dm-headline,
+.dm-actor-mask,
+.dm-actor-trophy,
+.dm-card-tap,
+.dm-finale-trophy,
+.dm-drum,
+.dm-clock.is-late span {
     animation: none;
   }
 }
@@ -1821,9 +1514,6 @@ li.is-ready .dm-roster-state {
     height: calc(100dvh - 196px);
     min-height: 150px;
   }
-  .dm-card-role {
-    font-size: 22px;
-  }
   /* here the card keeps to the height there is, and a long one scrolls inside */
   .dm-card-inner {
     display: block;
@@ -1832,8 +1522,7 @@ li.is-ready .dm-roster-state {
   .dm-card-inner::before {
     content: none;
   }
-  .dm-card-back,
-  .dm-card-front {
+  .dm-card-back {
     position: absolute;
     inset: 0;
   }
@@ -1889,25 +1578,6 @@ li.is-ready .dm-roster-state {
 .dm-roster-main > .dm-roster-play {
   color: var(--color-text);
 }
-.dm-card-play {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.dm-card-play strong {
-  color: var(--gel);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.dm-card-first p:not(.dm-card-label) {
-  font-weight: 700;
-}
 .dm-tips {
   border-radius: var(--r-field);
   background: var(--color-surface);
@@ -1928,59 +1598,6 @@ li.is-ready .dm-roster-state {
 }
 
 /* ---------- who's on stage next; a monologue's three secrets; the actors' own vote ---------- */
-
-.dm-stagecall {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--pad-card);
-}
-.dm-stagecall-title {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--text-lg);
-  font-weight: 800;
-}
-.dm-stagecall-hint,
-.dm-stagecall-next {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.dm-stagecall-next {
-  color: var(--color-text);
-  font-weight: 700;
-}
-.dm-stagecall-names {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.dm-stagecall-names .ui-pill-toggle {
-  min-height: var(--tap-crowded);
-  padding-inline: var(--space-2) var(--space-4);
-  gap: var(--space-2);
-}
-.dm-stagecall-who {
-  display: grid;
-  gap: var(--space-1);
-}
-.dm-stagecall-who p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.dm-stagecall-who strong {
-  color: var(--color-text);
-}
-.dm-stagecall-who svg {
-  color: var(--gel);
-}
 
 .dm-hunt-secrets {
   width: 100%;
@@ -2085,20 +1702,6 @@ li.is-ready .dm-roster-state {
 .dm-secret-results li.is-true strong {
   color: var(--gel);
 }
-/* nobody here can vote (one person on stage): the room's question, and the three secrets to shout */
-.dm-crowd {
-  display: grid;
-  gap: var(--space-3);
-}
-.dm-crowd-ask {
-  max-width: 34em;
-  margin: 0 auto;
-  color: var(--color-text);
-  font-size: var(--text-md);
-  font-weight: 800;
-  line-height: var(--leading);
-  text-align: center;
-}
 .dm-peer-note {
   max-width: 34em;
   margin: 0;
@@ -2149,12 +1752,6 @@ li.is-ready .dm-roster-state {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-.dm-groups-read {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--text-md);
-  font-weight: 700;
 }
 .dm-groups-hint {
   margin: 0;
@@ -2396,113 +1993,6 @@ li.is-ready .dm-roster-state {
   color: var(--haze);
   font-size: var(--text-sm);
   line-height: var(--leading);
-}
-
-/* under the card: the lines, step by step */
-.dm-book {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-panel);
-  background: var(--dusk-2);
-}
-.dm-book-head {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: var(--space-2);
-  margin: 0;
-}
-.dm-book-head svg {
-  color: var(--gel);
-}
-.dm-book-head strong {
-  font-size: var(--text-lg);
-}
-.dm-book-head span {
-  grid-column: 1 / -1;
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.dm-book-steps {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dm-book-steps li {
-  display: grid;
-  gap: var(--space-1);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line-soft);
-}
-.dm-book-beat {
-  margin: 0;
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.dm-book-n {
-  margin-right: var(--space-2);
-  color: var(--gel);
-  font-weight: 800;
-}
-.dm-book-say,
-.dm-book-ask {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  line-height: var(--leading);
-}
-.dm-book-say svg,
-.dm-book-ask svg {
-  flex: none;
-  margin-top: 0.3em;
-  color: var(--gel);
-}
-.dm-book-say strong,
-.dm-book-ask strong {
-  margin-right: var(--space-1);
-  color: var(--haze);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.dm-book-say {
-  font-size: var(--text-md);
-  font-weight: 700;
-}
-.dm-book-ask {
-  font-size: var(--text-sm);
-}
-.dm-book-extra {
-  padding: var(--space-3);
-  border: 1px dashed var(--gel);
-  border-radius: var(--r-field);
-}
-.dm-book-extra-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  color: var(--gel);
-  font-weight: 800;
-}
-.dm-book-extra ul {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.dm-book-extra strong {
-  margin-right: var(--space-2);
 }
 
 /* ---------- 台下送花、扔番茄、飘弹幕 (toss.tsx) ---------- */
