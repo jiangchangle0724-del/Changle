@@ -16,7 +16,7 @@ import { quizItemText } from "./feedText";
 import { FitColumn } from "./Fit";
 import { ForfeitHold } from "./Forfeit";
 import { TvFinale } from "./Finale";
-import { Arrival, Clock, Feed, lastId } from "./Game";
+import { Arrival, Clock, Feed, arrivedAt, lastId } from "./Game";
 import { useHeld, useRerenderAt } from "./held";
 import { FaceRing, wayTo } from "./Hud";
 import { CrownIcon, RobotIcon } from "./icons";
@@ -219,7 +219,7 @@ function TvGame({ v }: { v: RoomView }) {
             big as there's room for. Under it the last things that happened. */}
         <FitColumn class="tv-now">
           <TriviaCard v={v} big />
-          <Departures v={v} move={move} />
+          <Departures v={v} move={move} brief={!!g.trivia || !!arrivedAt(v, landAt)} />
           <Arrival v={v} after={landAt} />
           <WorldBanner v={v} big />
           <NewsBanner v={v} big />
@@ -231,7 +231,7 @@ function TvGame({ v }: { v: RoomView }) {
               {t("betQuestion", { team: seatName(v, g.bets.seat) })} {t("betOdds", { yes: g.bets.yes, no: g.bets.no })}
             </p>
           )}
-          <Feed v={v} n={4} said />
+          <Feed v={v} n={3} said />
           {v.settings.hideCash && <p class="hint cash-note">{t("cashHiddenNote")}</p>}
         </div>
       </aside>
