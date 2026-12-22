@@ -25,6 +25,7 @@ import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns, unsureMoves } from "./ledger";
+import { onceFor } from "./once";
 export { sameAccounts } from "./ledger";
 
 /** A transaction as the screen shows it: with its account, and its category and where that came from. */
@@ -454,7 +455,10 @@ export function joinAccounts(store: Store, keep: string, other: string): Whole |
 }
 
 /** Copies across imports, preserving repeated purchases within the keeper's import. */
-export function twice(store: Store, account?: string): { txn: Txn; account: Account; keeps: string }[] {
+export const twice = (store: Store, account?: string): Twice[] => onceFor(store, `twice ${account ?? ""}`, () => findTwice(store, account));
+type Twice = { txn: Txn; account: Account; keeps: string };
+
+function findTwice(store: Store, account?: string): Twice[] {
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const history = new Map(imports(store).map((r) => [r.id, r]));
   const sets = new Map<string, Map<string, Txn[]>>();
@@ -466,7 +470,7 @@ export function twice(store: Store, account?: string): { txn: Txn; account: Acco
     if (!group.has(t.importId)) group.set(t.importId, []);
     group.get(t.importId)!.push(t);
   }
-  const out: ReturnType<typeof twice> = [];
+  const out: Twice[] = [];
   const time = (id: string): number => { const at = Date.parse(history.get(id)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
   for (const group of sets.values()) {
     const ordered = [...group].sort(([a, aa], [b, bb]) => bb.length - aa.length || time(a) - time(b) || (a < b ? -1 : a > b ? 1 : 0));
@@ -518,7 +522,10 @@ function sameCharge(a: Txn, b: Txn, book: ReturnType<typeof bookOf>): boolean {
  * the two uses never meet. The line that stays is the one the person touched (category, note, split or move), else the
  * one from the earlier import.
  */
-export function nearTwice(store: Store, account?: string): { txn: Txn; account: Account; keeps: Txn }[] {
+export const nearTwice = (store: Store, account?: string): NearTwice[] => onceFor(store, `near ${account ?? ""}`, () => findNearTwice(store, account));
+type NearTwice = { txn: Txn; account: Account; keeps: Txn };
+
+function findNearTwice(store: Store, account?: string): NearTwice[] {
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const history = new Map(imports(store).map((r) => [r.id, r]));
   const exact = new Set(twice(store, account).map((r) => r.txn.id));
@@ -534,7 +541,7 @@ export function nearTwice(store: Store, account?: string): { txn: Txn; account: 
   const time = (t: Txn): number => { const at = Date.parse(history.get(t.importId!)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
   const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined ? 1 : 0);
   const apart = (a: Txn, b: Txn): boolean => (a.notWith ?? []).includes(b.id) || (b.notWith ?? []).includes(a.id);
-  const out: ReturnType<typeof nearTwice> = [];
+  const out: NearTwice[] = [];
   for (const lines of groups.values()) {
     if (lines.length < 2 || new Set(lines.map((t) => t.importId)).size < 2) continue;
     const order = [...lines].sort((a, b) => touched(b) - touched(a) || time(a) - time(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

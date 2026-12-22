@@ -33,6 +33,7 @@
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .tile-sign {
   display: grid;

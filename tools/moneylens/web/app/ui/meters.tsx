@@ -149,8 +149,8 @@ export function goalWords(p: GoalProgress, today: Day): string {
 }
 
 /**
- * The ring's radius in a box of 48: wide enough inside for its share in figures ("123%") at the type's least size,
- * however large the ring is drawn. The filled circle is measured as 100 long (`pathLength`), so a share is its own dash.
+ * The ring's radius in a box of 48: wide enough inside for its share in figures ("123%"), which are drawn in the box's
+ * own measure (12 of 48) and so grow with the ring, and the ring with the person's letters. The filled circle is measured as 100 long (`pathLength`), so a share is its own dash.
  */
 const R = 19;
 
@@ -165,7 +165,7 @@ export function Ring({ share, tone, label }: { share: number; tone: string; labe
     <svg class={`ring ring-${tone}`} ref={useMeter<SVGSVGElement>()} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <circle class="ring-track" cx={24} cy={24} r={R} />
       {filled > 0 && <circle class="ring-fill" cx={24} cy={24} r={R} pathLength={100} stroke-dasharray={`${filled} ${100 - filled}`} stroke-dashoffset={25} />}
-      <text class={label.length > 3 ? "ring-text is-long" : "ring-text"} x={24} y={24} text-anchor="middle" dominant-baseline="central">
+      <text class={label.length > 3 ? "ring-text is-long" : "ring-text"} x={24} y={24} font-size={12} text-anchor="middle" dominant-baseline="central">
         {label}
       </text>
     </svg>
