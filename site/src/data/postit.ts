@@ -101,7 +101,7 @@ export const NOTES: Note[] = [
 ];
 
 /** Which shelf of the deck picker a deck is on. */
-export type DeckGroup = "classic" | "party" | "world";
+export type DeckGroup = "classic" | "party" | "world" | /** written on this phone (party/postit/own.ts) */ "own";
 export type HeadsDeck = {
   id: string;
   name: T;
@@ -119,7 +119,7 @@ const GROWN_UP = new Set([
   "龙舌兰", "玛格丽特", "莫吉托", "冰酒", "干杯", "教父", "权力的游戏", "被裁员",
 ]);
 /** A deck's words for this table. */
-export const wordsOf = (deck: HeadsDeck, family: boolean) => (family ? deck.words.filter((w) => !GROWN_UP.has(w.zh)) : deck.words);
+export const wordsOf = (deck: HeadsDeck, family: boolean) => (family && deck.group !== "own" ? deck.words.filter((w) => !GROWN_UP.has(w.zh)) : deck.words);
 
 /** Is a holiday's deck in season? `day` is "MM-DD". */
 export const inSeason = (deck: HeadsDeck, day: string) => !!deck.season && day >= deck.season[0] && day <= deck.season[1];

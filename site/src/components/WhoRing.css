@@ -1,0 +1,92 @@
+/* tonight's people round a small table (WhoRing.tsx). --u: one pixel of a 390px phone, by the room there is */
+.who {
+  --u: 1px;
+  position: relative;
+  height: calc(272px * var(--tall, 1));
+  margin: 0 -18px;
+  overflow: hidden;
+}
+.who-table {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + (var(--low) + 10) * var(--u));
+  width: calc(250 * var(--u));
+  height: auto;
+  transform: translate(-50%, -46%);
+  pointer-events: none;
+}
+.who-hub {
+  position: absolute;
+  z-index: 95;
+  left: 50%;
+  top: calc(50% + (var(--low) - 16) * var(--u));
+  transform: translate(-50%, -50%);
+}
+.who-seat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  height: 100px;
+  /* its feet are 86.7% down its picture (docs/ART.md, guest): that is the point it stands on */
+  margin: -86.7px 0 0 -50px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-origin: 50% 86.7%;
+  cursor: grab;
+  touch-action: none;
+}
+.who-seat.is-held {
+  cursor: grabbing;
+  will-change: transform;
+}
+.who-shade {
+  position: absolute;
+  inset: auto 24% 8%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-bg) 85%, transparent), transparent);
+}
+.who-seat:focus {
+  outline: none;
+}
+.who-seat:is(.is-on, :focus-visible) .guest-body {
+  filter: drop-shadow(0 0 3px var(--color-text)) drop-shadow(0 0 3px var(--color-text));
+}
+/* names on a layer of their own: never behind the next one, never smaller than 12px */
+.who-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: calc(var(--name) * var(--u));
+  min-width: 26px;
+  padding: 0 min(7px, calc(var(--name) * 0.1px));
+  text-align: center;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 84%, transparent);
+  color: var(--color-text);
+  font: 800 var(--text-xs) / 1.65 var(--font-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.who-name.is-number {
+  color: var(--color-text-2);
+}
+.who-name.is-on {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .who {
+    transition: height var(--dur-enter) var(--ease-out);
+  }
+  .who-seat > .guest {
+    animation: crew-in calc(1.15 * var(--dur-emphasis)) var(--ease-out) backwards;
+  }
+  .who-seat.is-gone > .guest {
+    animation: crew-out calc(0.8 * var(--dur-emphasis)) ease-in forwards;
+  }
+}

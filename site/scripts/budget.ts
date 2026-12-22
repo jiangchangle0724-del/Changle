@@ -43,7 +43,11 @@ import { gzipSync } from "node:zlib";
 // The five home cues stay available immediately. Audio still unlocks inside the tap.
 // 114.5 → 115 (2026-12-19): main stood just over 114.5 once grow-C5 merged beside grow-C4: its four
 // collection pages' addresses and tab titles in the router add 0.2 KB. Still 10 KB under the old 125.
-const BUDGET = { js: 115, css: 22 };
+// 115 → 112 (2026-12-22): 115.4 → 110.5. The list of every other screen, with the names of the 340 files they
+// are made of, was 5 KB of this and grew each time a game was split up better: it is a file of its own now
+// (screens.tsx). In the same change 谁来了 put tonight's people on the front door (2.3 KB: the guests of the
+// online table, their colours and hats).
+const BUDGET = { js: 112, css: 22 };
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");

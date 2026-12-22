@@ -79,6 +79,22 @@ function read(): Saved {
 const current = (): Saved => (state ??= read());
 
 /**
+ * Has this phone no record of ledgers at all, not even an empty one? Then it has never had any, or
+ * what it kept was cleared: Safari does that by itself, a week of using it without a visit here.
+ */
+export function blank(): boolean {
+  try {
+    return localStorage.getItem(KEY) === null;
+  } catch {
+    return false;
+  }
+}
+/** Its ledgers were looked for and there is nothing to bring back: it keeps a record from now on, if an empty one, and isn't blank again. */
+export function begin() {
+  if (blank()) commit(fresh());
+}
+
+/**
  * What is kept at this moment, to write from. Another tab may have written since this page last
  * looked (it is told, but a moment later): then the record is read again first.
  */

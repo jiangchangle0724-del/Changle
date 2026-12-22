@@ -99,7 +99,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   king: [
     real("king-pull", f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } })),
     real(
-      "king-crown",
+      "king-cloud",
       f("拔到王冠的是国王", "The crown makes you king.", {
         left: { prop: "slip", label: "2" },
         center: { mascot: "cheer", wear: "crown" },
@@ -172,30 +172,37 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (its own cards and gloves, and the people of the house: scripts/art/prompts_how.py)
   prompts: [
-    f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } }),
-    f(
-      "做过的人就喝",
-      "Anyone who has, drinks.",
-      {
-        left: { mascot: "drink", tint: 0 },
-        center: { mascot: "idle", tint: 1 },
-        right: { mascot: "drink", tint: 2, flip: true },
-      },
-      {
-        say: t("做过的人受罚", "Anyone who has takes the penalty."),
-        scene: {
-          left: { mascot: "shy", tint: 0, mark: "!" },
+    pages("prompts-cards", f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } })),
+    pages(
+      "prompts-who",
+      f(
+        "做过的人就喝",
+        "Anyone who has, drinks.",
+        {
+          left: { mascot: "drink", tint: 0 },
           center: { mascot: "idle", tint: 1 },
-          right: { mascot: "shy", tint: 2, mark: "!" },
+          right: { mascot: "drink", tint: 2, flip: true },
         },
-      },
+        {
+          say: t("做过的人受罚", "Anyone who has takes the penalty."),
+          scene: {
+            left: { mascot: "shy", tint: 0, mark: "!" },
+            center: { mascot: "idle", tint: 1 },
+            right: { mascot: "shy", tint: 2, mark: "!" },
+          },
+        },
+      ),
     ),
-    f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
-      left: { mascot: "point", tint: 0 },
-      center: { mascot: "shy", tint: 1, mark: "?" },
-      right: { mascot: "point", tint: 2, flip: true },
-    }),
+    real(
+      "prompts-point",
+      f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
+        left: { mascot: "point", tint: 0 },
+        center: { mascot: "shy", tint: 1, mark: "?" },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
   ],
   // (its own table: scripts/art/euchre_how.py)
   euchre: [
@@ -269,13 +276,17 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (the game's own 3D wheel and its people: scripts/art/wheel_how.py)
   wheel: [
-    f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
-    f("换一套，或者自己写", "Swap the wheel, or write your own.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
-    f("转到什么，就做什么", "Spin it. Do what it lands on.", {
-      left: { prop: "wheel", motion: "spin" },
-      center: { mascot: "point", flip: true, mark: "!" },
-    }),
+    pages("wheel-full", f("转盘上写满要做的事", "The wheel is full of things to do.", { players: 4, center: { prop: "wheel" } })),
+    pages("wheel-write", f("也能大家来写，每人塞一格", "Or fill it together: everyone puts a slice on.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } })),
+    pages(
+      "wheel-land",
+      f("转到什么，就做什么", "Spin it. Do what it lands on.", {
+        left: { prop: "wheel", motion: "spin" },
+        center: { mascot: "point", flip: true, mark: "!" },
+      }),
+    ),
   ],
   undercover: [
     f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
@@ -294,21 +305,31 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "hand" },
     }),
   ],
+  // (its own 3D things: proto/serious.tsx, ?s=how)
   straightface: [
-    f("只有老实人看过真释义", "Only the honest one knows the real meaning.", {
-      left: { prop: "book" },
-      center: { mascot: "think", mark: "check" },
-      right: { mascot: "think", tint: 1, mark: "?", flip: true },
-    }),
-    f("大家一本正经地解释", "Everyone explains it with a straight face.", {
-      left: { mascot: "point", tint: 0 },
-      center: { mascot: "point", tint: 1 },
-      right: { mascot: "point", tint: 2, flip: true },
-    }),
-    f("裁判指认老实人，被指的得分", "The judge names the honest one, who scores.", {
-      left: { mascot: "point", mark: "check" },
-      right: { mascot: "cheer", tint: 1, mark: "star" },
-    }),
+    real(
+      "serious-books",
+      f("每人一本词典，只有一本印了释义", "A dictionary each. Only one has the meaning.", {
+        left: { prop: "book" },
+        center: { mascot: "think", mark: "check" },
+        right: { mascot: "think", tint: 1, mark: "?", flip: true },
+      }),
+    ),
+    real(
+      "serious-stand",
+      f("轮流上台，一本正经地解释", "Take the stand and keep a straight face.", {
+        left: { mascot: "point", tint: 0 },
+        center: { mascot: "point", tint: 1 },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
+    real(
+      "serious-open",
+      f("裁判指认老实人，翻开词典见分晓", "The judge names the honest one. Books open!", {
+        left: { mascot: "point", mark: "check" },
+        right: { mascot: "cheer", tint: 1, mark: "star" },
+      }),
+    ),
   ],
   tune: [
     f("放一段 30 秒的真歌", "A real song plays for 30 seconds.", {
@@ -387,7 +408,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       players: 5,
       center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
     }),
-    f("认出对手就出拳，先到 5 分赢", "Spot a rival and punch. First to 5 wins.", {
+    f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
       left: { mascot: "point", tint: 1, mark: "!" },
       center: { prop: "dare", motion: "pop" },
       right: { mascot: "dizzy", tint: 2, flip: true },

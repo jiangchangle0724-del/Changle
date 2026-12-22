@@ -1,8 +1,10 @@
 import type { Heat } from "../../data/truthDare";
-import { DEFAULT_SLICES, widthOf, type Slice } from "../../data/wheel";
+import { cutLabel, DEFAULT_SLICES, IDEAS, OWN_TOYS, widthOf, type OwnToy, type Slice } from "../../data/wheel";
 import type { T } from "../../i18n";
 import { homeSeason } from "../../router";
-import { OWN_TOYS, type Toy } from "./looks";
+import type { Toy } from "./looks";
+
+export { IDEAS };
 
 /**
  * 命运转盘 · the wheels a table can put on: the ready-made ones, the things to do a slice can say,
@@ -152,24 +154,6 @@ export function seasonWheels(today: Date): Preset[] {
   return SEASONS.filter((p) => (p.id === "xmas" ? xmas : p.id === at));
 }
 
-/** Things to do, for a slice of the table's own: one tap instead of typing. */
-export const IDEAS: { toy: Toy; label: T }[] = [
-  { toy: "sing", label: { zh: "唱一句歌", en: "Sing a line" } },
-  { toy: "dance", label: { zh: "跳十秒舞", en: "Dance ten seconds" } },
-  { toy: "joke", label: { zh: "讲个冷笑话", en: "Tell a bad joke" } },
-  { toy: "mimic", label: { zh: "模仿一个人", en: "Mimic someone" } },
-  { toy: "animal", label: { zh: "学动物叫", en: "Animal sound" } },
-  { toy: "praise", label: { zh: "夸左边的人", en: "Praise your left" } },
-  { toy: "photo", label: { zh: "和左边合影", en: "Selfie, your left" } },
-  { toy: "squat", label: { zh: "深蹲十个", en: "Ten squats" } },
-  { toy: "star", label: { zh: "用方言说句话", en: "Say it in an accent" } },
-  { toy: "joke", label: { zh: "讲件糗事", en: "An oops story" } },
-  { toy: "star", label: { zh: "来段绕口令", en: "Tongue twister" } },
-  { toy: "dance", label: { zh: "走一圈猫步", en: "One catwalk lap" } },
-  { toy: "sing", label: { zh: "全桌合唱", en: "All sing" } },
-  { toy: "squat", label: { zh: "单脚站十秒", en: "One leg, ten seconds" } },
-  { toy: "photo", label: { zh: "摆搞怪表情", en: "Silliest face" } },
-];
 let made = 0;
 /** A slice of the table's own: a thing to do, with its toy. */
 export const ownSlice = (toy: Toy, label: T, w?: number): Slice => ({ id: `own-${toy}-${(made = (made + 1) % 1000).toString(36)}`, kind: "custom", label: { ...label }, ...(w && w !== 1 ? { w } : {}) });
@@ -224,7 +208,6 @@ export function storeMine(list: SavedWheel[]) {
 /* ---------- a wheel as a link ---------- */
 
 export const NAME_MAX = 16;
-export const LABEL_MAX = 16;
 export const SLICES_MAX = 12;
 
 const BUILT_IN = new Map(DEFAULT_SLICES.map((x) => [x.id, x]));
@@ -236,6 +219,9 @@ const tidy = (x: unknown, max: number) =>
         .join("")
         .trim()
     : "";
+
+/** A slice's words, as long as a slice takes. */
+const tidyLabel = (x: unknown) => cutLabel(tidy(x, 60));
 
 const to64 = (text: string) => {
   let bytes = "";
@@ -253,9 +239,9 @@ export function packWheel(name: string, slices: readonly Slice[], both = true): 
     const b = BUILT_IN.get(x.id);
     const plain = b && b.label.zh === x.label.zh && b.label.en === x.label.en;
     const id = b ? x.id : /^(own-[a-z]+|task-[a-z]+)/.exec(x.id)?.[0] ?? "own-star";
-    const row: (string | number)[] = plain ? [id] : [id, tidy(x.label.zh, LABEL_MAX)];
+    const row: (string | number)[] = plain ? [id] : [id, tidyLabel(x.label.zh)];
     const w = widthOf(x);
-    const en = both && x.label.en !== x.label.zh ? tidy(x.label.en, 24) : "";
+    const en = both && x.label.en !== x.label.zh ? tidyLabel(x.label.en) : "";
     if (!plain && (en || w !== 1)) row.push(en);
     else if (plain && w !== 1) row.push("", "");
     if (w !== 1) row.push(w);
@@ -274,11 +260,11 @@ export function readWheel(code: string): { name: string; slices: Slice[] } | nul
     got[2].slice(0, SLICES_MAX).forEach((raw, i) => {
       if (!Array.isArray(raw) || typeof raw[0] !== "string") return;
       const b = BUILT_IN.get(raw[0]);
-      const zh = tidy(raw[1], LABEL_MAX);
-      const en = tidy(raw[2], 24) || zh;
+      const zh = tidyLabel(raw[1]);
+      const en = tidyLabel(raw[2]) || zh;
       if (!b && !zh) return;
       const w = widthOf({ w: raw[3] as number });
-      const toy = (/^own-([a-z]+)$/.exec(raw[0])?.[1] ?? "star") as Toy;
+      const toy = (/^own-([a-z]+)$/.exec(raw[0])?.[1] ?? "star") as OwnToy;
       const id = b ? b.id : /^task-[a-z]{1,12}$/.test(raw[0]) ? raw[0] : `own-${OWN_TOYS.includes(toy) ? toy : "star"}-l${i.toString(36)}`;
       slices.push({ id, kind: b ? b.kind : "custom", label: zh ? { zh, en } : { ...b!.label }, ...(w !== 1 ? { w } : {}) });
     });

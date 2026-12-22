@@ -137,6 +137,8 @@ ok(marks("小明", "小雨", "小雨儿", "老王", "Amy", "amy") === "明小儿
 // nobody's called by a number: those are for the slips
 const seated = byHat(["Steve", "2号", "3号", "Seat 4", "5号楼的老王"].map((name, i) => ({ id: `p${i}`, name })), "zh").map((p) => p.name);
 ok(seated.join() === "Steve,小猫,兔兔,豆苗,5号楼的老王", `seats without names go by their hats: ${seated.join()}`);
+const seats = (n: number) => byHat(Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), "zh").map((p) => p.name).join();
+ok(Array.from({ length: 12 }, (_, i) => i + 3).every((n) => seats(n + 1).startsWith(`${seats(n)},`)), "one more sits down, and nobody else is called anything new");
 for (const lang of ["zh", "en"] as const) {
   const all = byHat(Array.from({ length: 15 }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), lang).map((p) => p.name);
   ok(new Set(all).size === 15 && all.every((x) => !/\d/.test(x) && x.length <= 9), `${lang}: fifteen of them, all different: ${all.join()}`);
