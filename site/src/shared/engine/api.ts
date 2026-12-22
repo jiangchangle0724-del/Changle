@@ -25,6 +25,8 @@ export interface Api {
   /** `say`: what to do instead of drinking, when the game names it (push-ups, a dare). */
   penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number }): void;
   fx(fx: Fx, pid?: string, data?: number[]): void;
+  /** These players have just won a match of this game (a team, a side, a tie: all of them): tonight's record at the table counts it. */
+  won(pids: string[]): void;
   spin(scope: SpinScope, by: string, index: number, delta: number, duration: number): void;
   /** Set (or replace) a game timer; it fires `timer(key)` on the game. */
   timer(key: string, at: number, data?: unknown): void;
