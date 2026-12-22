@@ -1169,13 +1169,16 @@ why, for whoever works here next:
   they keep of them goes to the room (`plan`) and plays whenever no song asked for waits: `takePlanned`
   makes each a request of the table's (`auto`, `plan`), so everything that puts asked-for songs first
   holds for it. One of them asked for is that player's from then on. `plan` in the view is what's left;
-  its name stays after the last is taken, for the songs still on. The picking is `POST /api/ai/songs`
-  (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate, three free a day with the site's other AI): it gets
-  the words, our song list by number (under the heading each song belongs to) and the numbers heard
-  tonight, says who's there and what mix that wants, and answers with numbers and four spares, so only
-  songs we know come back, two by one singer at most unless they asked for that singer. Used up, off,
-  slow or wrong: the rules on the phone do it (`planOf`), and the sheet says so. The words are kept
-  nowhere. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
+  its name stays after the last is taken, for the songs still on. For members the picking is `POST /api/ai/songs`
+  (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate; Steve on Dec 22: what an AI does is the members'):
+  it gets the words, our song list by number (under the heading each song belongs to) and the numbers
+  heard tonight, says who's there and what mix that wants, and answers with numbers and four spares, so
+  only songs we know come back, two by one singer at most unless they asked for that singer. The words are
+  kept nowhere. Everyone else has the list from the rules on the phone (`planOf`), with the way to
+  membership under it, and so does a member when the AI is off, slow or wrong. The rules know the kinds
+  people say (who's there, what for, a mood), a singer of ours by name or nickname (`singersIn`), rock, a
+  broken heart, half and half (turn about), which new year by the day (`onDay`); no song about breaking up
+  at a birthday, a wedding or with children. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
   list and says it (`announce.ts` `usePlanLine`, the 报幕 switch); the list's first song then comes in
   without a 报幕 of its own.
 - **The party songs** (`data/djSongs.ts`) are made by `scripts/dj_songs/make.ts` from `wanted.txt`: add a

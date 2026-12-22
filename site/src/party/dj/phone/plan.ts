@@ -5,7 +5,7 @@
  * videos the table heard tonight.
  */
 import { api } from "../../../lib/api";
-import { PLAN, planName, planOf, planSay, type Plan } from "../../../shared/dj/plan";
+import { onDay, PLAN, planName, planOf, planSay, type Plan } from "../../../shared/dj/plan";
 import type { DjView } from "../../../shared/protocol";
 
 export type Picked = {
@@ -13,12 +13,10 @@ export type Picked = {
   /** what the DJ says as it starts (none from a rooms server that doesn't yet) */
   say?: Plan["say"];
   songs: Plan["songs"];
-  /** the AI picked it: how many of today's free uses are left (null: a member's, without limit) */
-  left?: number | null;
-  /** the rules picked it: today's free uses of the AI are gone, or it didn't answer */
-  why?: "limit" | "off";
+  /** the rules picked it: the AI is the members' (or a day's free uses of it are gone), or it didn't answer */
+  why?: "member" | "off";
 };
-type Answer = { songs: Plan["songs"]; name: Plan["name"]; say?: Plan["say"]; left: number | null } | { off: string };
+type Answer = { songs: Plan["songs"]; name: Plan["name"]; say?: Plan["say"] } | { off: string };
 
 /** how long the AI has (the server gives it 8 s) */
 const WAIT_MS = 9500;
@@ -33,8 +31,8 @@ export async function pickPlan(v: DjView, words: string, zh: boolean, signal: Ab
   let why: Picked["why"] = "off";
   try {
     const r = await api<Answer>("/ai/songs", { body: { words, played }, signal: stop.signal });
-    if ("songs" in r && r.songs.length >= PLAN.least) return { name: r.name, say: r.say, songs: r.songs, left: r.left };
-    if ("off" in r && r.off === "limit") why = "limit";
+    if ("songs" in r && r.songs.length >= PLAN.least) return { name: r.name, say: r.say, songs: r.songs };
+    if ("off" in r && (r.off === "limit" || r.off === "member")) why = "member";
   } catch {
     // (no connection, or a rooms server without it yet: the rules below)
   } finally {
@@ -42,5 +40,7 @@ export async function pickPlan(v: DjView, words: string, zh: boolean, signal: Ab
     signal.removeEventListener("abort", end);
   }
   const { DJ_SONGS } = await import("../../../data/djSongs");
-  return { name: planName(words), say: planSay(words), songs: planOf(DJ_SONGS, words, zh, new Set(played)).map(([yt, t, a]) => [yt, t, a]), why };
+  const day = new Date();
+  const said = onDay(words, day.getMonth() + 1, day.getDate());
+  return { name: planName(said, DJ_SONGS), say: planSay(said, DJ_SONGS), songs: planOf(DJ_SONGS, said, zh, new Set(played)).map(([yt, t, a]) => [yt, t, a]), why };
 }
