@@ -115,8 +115,11 @@ html[data-carry="to-home"]::view-transition-new(disc) { animation: var(--crossin
 .carry-ghost { position: fixed; border-radius: 50%; pointer-events: none; }
 /* (while it is small, the ones past the edges of the screen are seen too) */
 html[data-carry="to-home"] .wheel { overflow: visible; }
-/* Safari shows what's past the page's end behind its toolbar meanwhile: amber there, as the page itself is */
-html[data-carry="to-home"] { background: linear-gradient(var(--color-bg), var(--color-bg)) 0 calc(var(--space-12) * -4) / 100% calc(100% + var(--space-12) * 4) no-repeat, var(--table); }
+/* the dish on its way to the front brings its shadow when it lands */
+html[data-carry="to-home"] .wheel-dish:has(> .plate[style*="view-transition-name"])::before { opacity: 0; }
+/* meanwhile Safari shows the page's own color behind its toolbar and the clock: off the ticket's amber it stays amber */
+html[data-amber] { background: var(--table); }
+html[data-amber] body { background: var(--color-bg); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

@@ -44,7 +44,7 @@ function letGo(): void {
   ghosts.clear();
   tap(null);
   $(".home-table")?.style.removeProperty("clip-path");
-  for (const what of ["data-carry", "data-drawn"]) root.removeAttribute(what);
+  for (const what of ["data-carry", "data-drawn", "data-amber"]) root.removeAttribute(what);
   for (const what of ["--from-table", "--table-at"]) root.style.removeProperty(what);
 }
 
@@ -58,9 +58,9 @@ const oneLine = (el: Element | null): Element | null => (el && el.getBoundingCli
 /**
  * What the page left was about, for the next to know whether the same thing stands there: a dish
  * turns into itself, words into the same words. A gathering's: which it was, and where its table
- * stood.
+ * stood; `amber`: the whole page was the table.
  */
-type Left = { code?: string; title: string; table?: Spot };
+type Left = { code?: string; title: string; table?: Spot; amber?: boolean };
 const LEFT = "when.left";
 /** Twice what a crossing takes and more. */
 const LONGEST_MS = 1200;
@@ -81,7 +81,8 @@ function listed(code: string | undefined): HTMLElement | null {
 function home(page: HTMLElement, left: Left | null): Left {
   const field = $<HTMLElement>(".what input", page) as HTMLInputElement;
   const title = (tapped ? $("b", tapped)!.textContent! : field.value).trim();
-  if (sameDish(left, title)) name(tapped ? $(".plate", tapped) : $('.wheel-dish[aria-pressed="true"]', page), "dish");
+  // (coming, the plate itself: Safari on an iPhone doesn't draw a new picture of what has `will-change`, as the turntable's dishes do)
+  if (sameDish(left, title)) name($(tapped ? ".plate" : `.wheel-dish[aria-pressed="true"]${left ? " .plate" : ""}`, tapped ?? page), "dish");
   if (sameWords(left, title)) name(tapped ? $("b", tapped) : field, "title");
   const top = $(".wheel-top", page)!;
   name(top, "disc");
@@ -93,6 +94,7 @@ function home(page: HTMLElement, left: Left | null): Left {
     root.style.setProperty("--table-at", `${there.x - box.left}px ${there.y - box.top}px`);
     root.style.setProperty("--from-table", `translate(${left.table.x - there.x}px, ${left.table.y - there.y}px) scale(${left.table.r / there.r})`);
   }
+  root.toggleAttribute("data-amber", !!left?.amber);
   const [words, days, go] = [".home-name", ".home-table", ".home-go"].map((part) => $(part, page)!);
   name(words, "words");
   name(days, "days");
@@ -141,7 +143,7 @@ function gathering(left: Left | null): Left {
     }
   }
   ghost(table, "disc");
-  return { code: location.pathname.slice(BASE.length + 1), title, table };
+  return { code: location.pathname.slice(BASE.length + 1), title, table, amber: !!ticket };
 }
 
 /** Everything on this page that goes across, under its name. */
