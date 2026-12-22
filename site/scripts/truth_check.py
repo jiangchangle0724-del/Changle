@@ -824,6 +824,7 @@ def chairs(browser):
     host.wait_for_timeout(500)
     host.go_back()
     ok(T.until(lambda: host.locator(".td-table[data-seating]").count() == 0 and host.locator(".td-table").count() == 1, 3000), "the phone's back button ends it, and the game is still there")
+    host.wait_for_timeout(500)  # (taps do nothing for 0.4 s after a change)
 
     # somebody spins while the host is arranging: the game goes on
     if by[T.view(host)["spinner"]] is host:

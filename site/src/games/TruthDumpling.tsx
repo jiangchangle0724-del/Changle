@@ -52,8 +52,8 @@ export const capOf = (w: Wear | undefined) => Math.max(0, ...wornBy(w).map((name
 const held = new Map<string, HTMLImageElement>();
 const here = new Set<string>();
 
-/** Everyone's pictures, before a face is needed: the bodies at rest first, they're what the table shows. */
-export function bringDumplings(who: readonly { color?: string; wear?: Wear }[]) {
+/** Everyone's pictures (by color, or with what they wear), before a face is needed: the bodies at rest first, they're what the table shows. */
+export function bringDumplings(who: readonly (string | { color?: string; wear?: Wear })[]) {
   const bring = (src: string | undefined) => {
     if (!src || held.has(src)) return;
     const im = new Image();
@@ -62,7 +62,8 @@ export function bringDumplings(who: readonly { color?: string; wear?: Wear }[]) 
     held.set(src, im);
   };
   for (const pose of POSES)
-    for (const { color, wear } of who) {
+    for (const one of who) {
+      const { color, wear } = typeof one === "string" ? { color: one } : one;
       bring(bodyOf(color, pose));
       for (const name of wornBy(wear)) bring(hatArt(name));
     }

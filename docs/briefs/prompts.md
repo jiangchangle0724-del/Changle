@@ -81,6 +81,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 真心话大冒险（2026-12-22，知会）：`TruthDumpling.tsx` 的团子能戴帽子了（`wear={{ hat, crown }}`，图是大厅的 `art/v1/guest/hat-*`）。单机传 `p.h`（「谁来了」给的），联机用 `online/games/truthSeat.tsx` 的 `wearOf(seat, room.host)`。`PromptPeople.css` 里加一条 `.dp-hat`（位置照 `TruthDare.css` 的），同一个人从大厅到你们的游戏就是一个样子。`bringDumplings` 照旧能只传颜色。
 - 平台 · 房间与联机（`rooms.md`）：`site/scripts/watch_players_check.py` 过期了。#155、#157 以后，只看的手机显示的是大屏画面，脚本还在那部手机上找手机画面的投票名单和计数，所以跑不过。11-04 在 main 上 11 个游戏有 7 个不过（真心话大冒险、最佳称号、我从来没有、国王游戏、你画我猜、木头人蹦迪、额头便利贴），11-05 再跑我从来没有还是不过。不影响玩家，也不在 CI 里。要改的是脚本：只看的那部手机改查大屏画面上该有的东西。
 - 平台 · 房间与联机：`net_test.py`、`party_test.py` 在新大厅里点不到游戏（选择器要改成 `.lobby [data-tile="N"] .ui-tile`）；`net_test.py` 的 `seat_table` 还在找老首页的「联机」按钮（`party_test.py` 的能用）。12-22 用改了这两处的临时副本跑过 `prompts`，都过。
 
