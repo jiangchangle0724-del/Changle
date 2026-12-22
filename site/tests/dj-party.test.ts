@@ -2,10 +2,13 @@
    what's typed, a song's colours, the crowd's steps, the night's poster. Run with
    `npx tsx tests/dj-party.test.ts`; the rules themselves are in engine.test.ts. */
 import { DJ_SONGS } from "../src/data/djSongs";
+import { typedAs } from "../src/data/pinyin";
+import { toSimplified } from "../src/data/t2s";
 import { albumOf } from "../src/party/dj/album";
 import { isXmas, JUMP_MS, jumpAt, moveAt, poseAt, propsOf, STEP_BEATS } from "../src/party/dj/crowd/moves";
 import { clockOf } from "../src/party/dj/now";
-import { pickOf, saidSong, searchBook, tidy, type Book, type Entry } from "../src/party/dj/phone/songs";
+import { FACE_FROM } from "../src/party/dj/phone/faces";
+import { folder, pickOf, saidSong, searchBook, singerTyped, tidy, wordsFor, type Book, type Entry } from "../src/party/dj/phone/songs";
 import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
 import { fitAlone, fitBeside } from "../src/party/dj/tv/fit";
@@ -15,7 +18,7 @@ import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, midnigh
 import { pickKnown } from "../src/shared/dj/autonext";
 import { onDay, PLAN, moodsIn, planName, planOf, planSay, singersIn } from "../src/shared/dj/plan";
 import type { ReqView } from "../src/shared/protocol";
-import { DJ_MOODS, hasSongs, inSeason, moodsOn, songsOf } from "../src/shared/dj/moods";
+import { DJ_MOODS, hasSongs, inSeason, moodsOn, singersOf, songsOf } from "../src/shared/dj/moods";
 
 let failures = 0;
 function ok(cond: unknown, msg: string) {
@@ -64,13 +67,39 @@ test("the moods by the day: 圣诞 in December, 跨年 over New Year, 过年 bef
   eq(on(7, 1)[0], "hot", "热门 first");
   const en = moodsOn(7, 1, false).map((x) => x.key);
   ok(en.indexOf("en") < en.indexOf("ktv"), "in English, English songs before 必唱");
-  const zh = songsOf(DJ_SONGS, "hot", true, 0, 6);
-  const enHot = songsOf(DJ_SONGS, "hot", false, 0, 6);
+  const zh = songsOf(DJ_SONGS, "hot", true).slice(0, 6);
+  const enHot = songsOf(DJ_SONGS, "hot", false).slice(0, 6);
   ok(zh.every((s) => /\p{Script=Han}/u.test(s[1] + s[2])), "a Chinese page's 热门 starts in Chinese");
   ok(enHot.every((s) => !/\p{Script=Han}/u.test(s[1] + s[2])), "an English one's in English");
-  const a = songsOf(DJ_SONGS, "hot", true, 0, 12).map((s) => s[0]);
-  const b = songsOf(DJ_SONGS, "hot", true, 1, 12).map((s) => s[0]);
-  ok(new Set(a).size === a.length && a.some((x) => !b.includes(x)), "换一批: others, none twice");
+  const all = songsOf(DJ_SONGS, "hot", true).map((s) => s[0]);
+  ok(new Set(all).size === all.length && all.length === DJ_SONGS.filter((s) => s[3].split(" ").includes("hot")).length, "all of a mood's songs, none twice: 再看 12 首 goes on through them");
+});
+
+test("歌手: a KTV's way in (Dec 22): faces, most songs first, the page's language ahead, nobody who isn't a singer", () => {
+  const zh = singersOf(DJ_SONGS, true, FACE_FROM);
+  const en = singersOf(DJ_SONGS, false);
+  eq(zh.slice(0, 3).map((x) => x.a), ["周杰伦", "五月天", "陈奕迅"], "the most songs first");
+  ok(zh.length > 80 && zh.every((x) => x.n > 1 && x.n === DJ_SONGS.filter((s) => s[2] === x.a).length), "everyone with more than one, counted right");
+  ok(zh.slice(0, 16).some((x) => x.a === "BLACKPINK") && en.slice(0, 16).every((x) => !/\p{Script=Han}/u.test(x.a)), "both pages: who their guests ask for, on the first screen");
+  ok(!zh.some((x) => ["儿歌", "新年歌", "Christmas", "群星"].includes(x.a)), "a kind of song isn't a singer");
+  ok(zh.every((x) => DJ_SONGS.some((s) => s[0] === x.yt && s[2] === x.a)), "each face from a video of their own");
+  const wrong = Object.entries(FACE_FROM).filter(([a, t]) => !DJ_SONGS.some((s) => s[2] === a && s[1] === t));
+  eq(wrong, [], "the pictures picked by eye: their songs are still on the list");
+});
+
+test("a song by its pinyin, or its first letters, as at a KTV: gbqq (Dec 22)", () => {
+  eq([typedAs("gbqq", "告白气球"), typedAs("gaobaiqiqiu", "告白气球"), typedAs("gaobaiqq", "告白气球"), typedAs("gb", "告白气球"), typedAs("gaob", "告白气球"), typedAs("gaobaiqiqi", "告白气球")], [2, 2, 2, 1, 1, 2], "letters, syllables, both; its start; the last still being typed");
+  eq([typedAs("gbqx", "告白气球"), typedAs("gbqqq", "告白气球"), typedAs("g", "告白气球"), typedAs("bqq", "告白气球"), typedAs("love", "爱"), typedAs("ab", "ABBA")], [0, 0, 0, 0, 0, 0], "a letter off, one too many, one alone, not from the start; not for a name with no Chinese in it");
+  eq([typedAs("kuaile", "快乐"), typedAs("yinyue", "音乐"), typedAs("rad", "热爱105度的你"), typedAs("ra105dudeni", "热爱105度的你")], [2, 2, 0, 2], "one written the same and said two ways; numbers as they are");
+  const fold = folder(toSimplified);
+  const entry = ([yt, t, a]: (typeof DJ_SONGS)[number], i: number): Entry => ({ id: -1 - i, t, a, c: 2, tk: fold(t), key: fold(`${t} ${a}`), yt });
+  const b: Book = { list: DJ_SONGS.map(entry), fold, typedAs };
+  const first = (q: string) => searchBook(b, q)[0]?.t;
+  eq(["gbqq", "hai kuo", "hktk", "qingtian", "tmm", "yequ", "happy", "bad guy"].map(first), ["告白气球", "海阔天空", "海阔天空", "晴天", "甜蜜蜜", "夜曲", "Happy", "bad guy"], "found, and an English name is still an English name");
+  eq(["周杰伦", "周杰倫", "周董", "Jay Chou", "zjl", "zhou jie lun", "ldh", "beyond", "TAYLOR SWIFT", "wangfei"].map((q) => singerTyped(DJ_SONGS, q, b)), ["周杰伦", "周杰伦", "周杰伦", "周杰伦", "周杰伦", "周杰伦", "刘德华", "Beyond", "Taylor Swift", "王菲"], "a singer's name, a name people call them, their letters");
+  eq(["晴天", "周杰伦 晴天", "z", "zj", "wo", "love"].map((q) => singerTyped(DJ_SONGS, q, b)), [null, null, null, null, null, null], "a song's name, or both, or too little: a search");
+  const words = (q: string) => wordsFor(q, searchBook(b, q)[0], singerTyped(DJ_SONGS, q, b), b);
+  eq(["gbqq", "zjl", "Jay Chou", "happy", "晴天", "wonderful tonight"].map(words), ["告白气球 周杰伦", "周杰伦", "周杰伦", "happy", "晴天", "wonderful tonight"], "asked of YouTube by name, never by the letters");
 });
 
 test("said, not typed: what's left is the song", () => {
