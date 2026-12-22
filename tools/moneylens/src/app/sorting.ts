@@ -1,13 +1,11 @@
 // Filing what nothing has filed yet, one line after another (web/app/ui/Sort.tsx): which lines are left, the categories
 // in the order they are offered for one of them, and how many lines a rule just made filed among those that were left.
 // A single choice can teach a merchant rule. A batch changes only the lines the person reviewed.
-import { classify, phraseOf } from "../core/classify";
-import type { Txn } from "../core/model";
+import { phraseOf } from "../core/classify";
 import type { Store } from "../vault/sync";
-import { accounts, bookOf, txns } from "./ledger";
 import { guesser, type Guess } from "./suggest";
 import { learnable, ruleWords, type Changed, type Offer, type Shown } from "./transactions";
-import { newestFirst, unsorted } from "./unsorted";
+import { unsorted } from "./unsorted";
 
 export { offeredFor } from "./usual";
 export { unsorted } from "./unsorted";

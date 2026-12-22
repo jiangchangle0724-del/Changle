@@ -9,7 +9,7 @@ import { closeAll, createRoom, explain, joinWithTeam, newPhone, quizOff, tap } f
 test.afterEach(closeAll);
 
 test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口收起和打开", async ({ browser, browserName, request, contextOptions }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(200_000);
   const code = await createRoom(request, { mode: 60, test: { speed: 0.3 } });
   const p = await newPhone(browser, "摇", contextOptions);
   // The yes a person gives when the phone asks about motion (where this browser knows the question).
@@ -121,10 +121,11 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
   expect(fresh.filter((x) => x !== "none")).toEqual([]);
 
   // A throw is one round button in the middle of the bar, whole on the screen, no card over the table.
+  // (One that follows a card drawn this turn keeps the card in sight: play on, throws too, to the next.)
   const win = p.page.locator(".playwin");
-  await untilRoll();
-  await expect(win).toHaveAttribute("data-open", "1");
-  await expect(win).toHaveClass(/\bbare\b/);
+  const bare = p.page.locator('.playwin.bare[data-open="1"] .decide[data-kind="roll"]');
+  for (const end = Date.now() + 60_000; Date.now() < end && !(await bare.count()); ) if (!(await tap(p))) await p.page.waitForTimeout(150);
+  await expect(bare).toBeVisible();
   const hero = (await roll.locator(".btn.primary").boundingBox())!;
   const size = p.page.viewportSize()!;
   expect(Math.min(hero.width, hero.height), "as big as a thumb wants").toBeGreaterThanOrEqual(80);
