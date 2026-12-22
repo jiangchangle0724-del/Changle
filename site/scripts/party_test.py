@@ -1157,7 +1157,8 @@ def limbo_poster(pg, tag):
     pg.locator(".ui-sheet:has(.lb-poster)").get_by_role("button", name="关闭").last.click()
     ok(until(lambda: not pg.locator(".lb-poster img").is_visible(), 3000), f"{tag}: and away again")
     after = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
-    ok(before == after, f"{tag}: the stage is its own size again {after}")
+    # (a slow machine may have gone down a step in sharpness meanwhile)
+    ok(after[0] <= before[0] and abs(after[0] / after[1] - before[0] / before[1]) < 0.01, f"{tag}: the stage is its own size again {after}")
 
 
 def limbo_mode(pg, name):
@@ -1228,6 +1229,7 @@ def t_limbo_single(browser):
     clear_stamps([pg])
     ok(champion(pg, "Steve"), "Steve clears, Mia misses: Steve is champion")
     ok(pg.locator(".lb-board").count() == 0, "with the screen to himself first")
+    ok(until(lambda: pg.evaluate("() => window.__limbo3d.stars") > 20, 6000, 60), "and it's a record: fireworks")
     ok(until(lambda: pg.locator(".lb-board li").count() == 2, 6000) and "Steve" in pg.locator(".lb-board li").first.inner_text() and "20°" in pg.locator(".lb-board li").first.inner_text(), "then the standings, the deepest bar by each name")
     ok("新纪录" in pg.locator(".lb-record").inner_text(), "the first game sets this phone's record")
     pg.wait_for_timeout(600)
@@ -1311,6 +1313,9 @@ def t_limbo_alone(browser):
     ok(until(lambda: pg.locator(".lb-count").count() == 1, 9000), "straight again with the phone still on: it counts in the next bar")
     pg.wait_for_selector(".lb .gauge", timeout=9000)
     ok(gauge_target(pg) > first, f"and that one is lower ({first} then {gauge_target(pg)})")
+    ok(until(lambda: pg.locator(".lb-verdict.is-fail").count() == 1, 20000), "stays up this time: not through")
+    ok(until(lambda: pg.locator(".lb-champ").count() == 1 and "20°" in said(pg) and "你过了 1 杆" in said(pg), 9000), "nobody to wait for: how far it got")
+    ok(until(lambda: pg.evaluate("() => window.__limbo3d.shot") == "top" and poses(pg)["p0"] == "champ", 3000) and "新纪录" in pg.locator(".lb-record").inner_text(), "and as nobody went deeper on this phone, up on the plinth with the crown")
     errors([pg])
     pg.context.close()
 
@@ -1555,6 +1560,7 @@ def t_limbo_online(browser):
     clear_stamps(everyone)
     ok(champion(host, "你") and champion(jay, "Steve"), "Steve is champion on every phone")
     ok(until(lambda: host.locator(".lb-board li").count() == 2, 9000), "and the standings after that")
+    ok("你的新纪录" in host.locator(".lb-record").inner_text(), "his own phone remembers how deep he got")
     shot(host, "lb-net-end")
     ok(view(host)["winner"] == me(host), "Steve wins the limbo")
     limbo_poster(jay, "online")
