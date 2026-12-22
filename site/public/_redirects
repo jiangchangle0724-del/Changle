@@ -2,6 +2,8 @@
 # type it). It opens the home page with ?from=xhs, so the product record (docs/codex-tasks/design/
 # grow-C1-events.md) can tell where a visitor came from. Static, so it stays above the /split/* one.
 /hi /?from=xhs 302
+# ... and 谁是卧底 with 温哥华的词 on (卧底 in pinyin), for the post about them
+/wodi /g/undercover?words=van&from=xhs 302
 
 # An online table's own address (/t/ABCD, as invite links and QR codes have it) gets the table's page
 # (dist/t.html, scripts/postbuild.ts), so a chat app's link preview says 来坐 and not the home page.
