@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Crown, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useAccount } from "../../account/AccountContext";
+import { isOwner, useAccount } from "../../account/AccountContext";
 import { DrawingPlate, type DrawingPlateHandle, type Tool } from "../../components/DrawingPlate";
 import { BRUSHES, PLATE_LABELS } from "../../components/plateLabels";
 import { EYE_WORDS } from "../../data/drawEye";
@@ -75,7 +75,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
   const { lang, tr, players, sound } = useStore();
   const zh = lang === "zh";
   const { me: account, status, openSignIn } = useAccount();
-  const invited = !SOLO_FOR_MEMBERS || !!account?.member || !!account?.master;
+  const invited = !SOLO_FOR_MEMBERS || !!account?.member || isOwner(account);
   /** not for this account (while that is still being asked, the button waits) */
   const shut = !invited && status !== "loading";
   const [phase, setPhase] = useState<Phase>("hello");
