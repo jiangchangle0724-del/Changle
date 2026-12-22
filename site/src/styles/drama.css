@@ -208,7 +208,7 @@
 
 /* the cast stands on the apron, in front of the curtain */
 .dm-cast {
-  --fig-h: clamp(78px, 22vw, 132px);
+  --fig-h: clamp(84px, 27vw, 150px);
   position: absolute;
   left: 3%;
   right: 3%;
@@ -267,7 +267,7 @@
   height: var(--fig-h);
 }
 .dm-cast.n4 {
-  --fig-h: clamp(70px, 19.5vw, 122px);
+  --fig-h: clamp(72px, 23vw, 134px);
 }
 /* one on stage: a monologue, front and centre */
 .dm-cast.n1 .dm-actor {
@@ -277,67 +277,65 @@
   width: max-content;
   max-width: 220%;
 }
-/* five to eight: a company in two rows, the back one a step smaller (three a row for five or six, four for seven or eight) */
+/* five to eight: a company in one row, shoulder to shoulder */
 .dm-cast.n5,
-.dm-cast.n6,
-.dm-cast.n7,
-.dm-cast.n8 {
-  --fig-h: clamp(46px, 13vw, 92px);
-  --per-row: 3;
-  flex-wrap: wrap;
-  align-content: flex-end;
-  row-gap: var(--space-1);
+.dm-cast.n6 {
+  --fig-h: clamp(64px, 20vw, 118px);
+  left: 1%;
+  right: 1%;
+  gap: 0;
 }
 .dm-cast.n7,
 .dm-cast.n8 {
-  --fig-h: clamp(42px, 11vw, 84px);
-  --per-row: 4;
+  --fig-h: clamp(56px, 17vw, 104px);
+  left: 1%;
+  right: 1%;
+  gap: 0;
 }
-.dm-cast.n5 .dm-actor,
-.dm-cast.n6 .dm-actor,
-.dm-cast.n7 .dm-actor,
-.dm-cast.n8 .dm-actor {
-  flex-basis: calc((100% - (var(--per-row) - 1) * 4px) / var(--per-row));
+/* their plaques would be too narrow to read on a phone: only whoever the light is on keeps one, as
+   wide as it needs (the list below names the rest) */
+.dm-cast:is(.n5, .n6, .n7, .n8) .dm-plaque {
+  width: max-content;
+  max-width: 34vw;
 }
-.dm-cast.n5 .dm-actor:nth-child(-n + 3),
-.dm-cast.n6 .dm-actor:nth-child(-n + 3),
-.dm-cast.n7 .dm-actor:nth-child(-n + 4),
-.dm-cast.n8 .dm-actor:nth-child(-n + 4) {
-  scale: 0.9;
-  transform-origin: 50% 100%;
+.dm-cast:is(.n5, .n6, .n7, .n8) .dm-actor {
+  flex: 1 1 0;
 }
-/* a company's plaques name the role; who plays it is the face on the figure and the list below */
-.dm-cast.n5 .dm-plaque small,
-.dm-cast.n6 .dm-plaque small,
-.dm-cast.n7 .dm-plaque small,
-.dm-cast.n8 .dm-plaque small {
-  display: none;
+.dm-cast:is(.n5, .n6, .n7, .n8) .dm-actor:not(.is-speaking, .is-culprit, .is-best) .dm-plaque {
+  visibility: hidden;
 }
-.dm-cast.n5 .dm-plaque strong,
-.dm-cast.n6 .dm-plaque strong,
-.dm-cast.n7 .dm-plaque strong,
-.dm-cast.n8 .dm-plaque strong {
+/* the big screen has the width for everyone's plaque, and the names */
+.tvd .dm-cast:is(.n5, .n6) {
+  --fig-h: 216px;
+}
+.tvd .dm-cast:is(.n7, .n8) {
+  --fig-h: 172px;
+}
+.tvd-theatre.is-act .dm-cast:is(.n5, .n6) {
+  --fig-h: 262px;
+  left: 9%;
+  right: 9%;
+}
+.tvd-theatre.is-act .dm-cast:is(.n7, .n8) {
+  --fig-h: 226px;
+  left: 8%;
+  right: 8%;
+}
+.tvd .dm-cast:is(.n5, .n6, .n7, .n8) .dm-actor .dm-plaque {
+  visibility: visible;
+  max-width: 100%;
+  padding: 5px 9px 7px;
+}
+.tvd .dm-cast:is(.n5, .n6, .n7, .n8) .dm-plaque strong {
+  font-size: 21px;
   overflow-wrap: break-word;
   hyphens: auto;
 }
-/* the big screen has room for two rows of tall figures, and the names */
-.tvd .dm-cast.n5,
-.tvd .dm-cast.n6,
-.tvd .dm-cast.n7,
-.tvd .dm-cast.n8,
-.tvd-theatre.is-act .dm-cast.n5,
-.tvd-theatre.is-act .dm-cast.n6,
-.tvd-theatre.is-act .dm-cast.n7,
-.tvd-theatre.is-act .dm-cast.n8 {
-  --fig-h: 150px;
-  /* the rows' sums count on the phone's narrow gap: wider, and a row of four becomes three, and three rows */
-  column-gap: 4px;
+.tvd .dm-cast:is(.n5, .n6, .n7, .n8) .dm-plaque small {
+  font-size: 18px;
 }
-.tvd .dm-cast.n5 .dm-plaque small,
-.tvd .dm-cast.n6 .dm-plaque small,
-.tvd .dm-cast.n7 .dm-plaque small,
-.tvd .dm-cast.n8 .dm-plaque small {
-  display: revert;
+.tvd-theatre:not(.is-act) .dm-cast:is(.n5, .n6, .n7, .n8) .dm-plaque strong {
+  font-size: 18px;
 }
 .dm-actor-face {
   display: grid;
@@ -392,10 +390,11 @@
 .dm-actor-mask {
   position: absolute;
   z-index: 2;
-  top: calc(var(--fig-h) * 0.07);
+  /* over the puppet's eyes */
+  top: calc(var(--fig-h) * 0.29);
   left: 50%;
-  width: calc(var(--fig-h) * 0.52);
-  translate: -50% 0;
+  width: calc(var(--fig-h) * 0.56);
+  translate: -50% -56%;
   display: grid;
   place-items: center;
   color: var(--moon);
@@ -429,7 +428,7 @@
 .dm-actor-trophy {
   position: absolute;
   z-index: 2;
-  top: -42px;
+  top: calc(var(--fig-h) * -0.44);
   left: 50%;
   width: 46px;
   translate: -50% 0;
@@ -461,6 +460,329 @@
   opacity: 1;
   width: 150%;
 }
+/* ---------- the paper puppets (Puppet.tsx) ---------- */
+
+/* a toy theatre's cast: card, cut out with a cream edge and pinned at the joints. Each piece is a
+   picture of its own, so moving one redraws nothing */
+.pp-actor {
+  position: relative;
+  display: block;
+  width: calc(var(--fig-h) * 0.8);
+  height: 100%;
+}
+.pp-actor.is-own {
+  width: auto;
+}
+.pp {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: block;
+  translate: -50% 0;
+  /* the drawing keeps room over the head for a tall hat: a head that much closer to the figure's top */
+  height: calc(var(--fig-h) * 1.22);
+  aspect-ratio: 208 / 294;
+}
+.pp-move,
+.pp-l {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pp-l {
+  overflow: visible;
+}
+.pp-move {
+  transform-origin: 50% 97%;
+  animation: pp-sway 3.4s ease-in-out calc(var(--pp-beat) * -3.4s) infinite alternate;
+}
+.pp-head,
+.pp-back {
+  transform-origin: 50% 56%;
+  animation: pp-nod 4.7s ease-in-out calc(var(--pp-beat) * -4.7s) infinite alternate;
+}
+.pp-arm-l {
+  transform-origin: 36.5% 61.5%;
+  animation: pp-arm-l 3.4s ease-in-out calc(var(--pp-beat) * -3.4s) infinite alternate;
+}
+.pp-arm-r {
+  transform-origin: 63.5% 61.5%;
+  animation: pp-arm-r 3.4s ease-in-out calc(var(--pp-beat) * -3.4s) infinite alternate;
+}
+@keyframes pp-sway {
+  from {
+    transform: rotate(-1.4deg);
+  }
+  to {
+    transform: rotate(1.4deg);
+  }
+}
+@keyframes pp-nod {
+  from {
+    transform: rotate(-2.4deg);
+  }
+  to {
+    transform: rotate(2.4deg);
+  }
+}
+@keyframes pp-arm-l {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@keyframes pp-arm-r {
+  from {
+    transform: rotate(3deg);
+  }
+  to {
+    transform: rotate(-5deg);
+  }
+}
+/* a blink now and then */
+.pp-eyes {
+  transform-box: view-box;
+  transform-origin: 100px 88px;
+  animation: pp-blink 4.9s linear calc(var(--pp-beat) * -4.9s) infinite;
+}
+@keyframes pp-blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.08);
+  }
+}
+.pp-open {
+  opacity: 0;
+}
+
+/* talking: a bounce, a wave of the arm, the mouth going (its own uneven rhythm, as speech has) */
+.pp.is-talking .pp-move {
+  animation: pp-bounce 0.46s ease-in-out infinite alternate;
+}
+.pp.is-talking .pp-head,
+.pp.is-talking .pp-back {
+  animation: pp-chat 0.92s ease-in-out infinite alternate;
+}
+.pp.is-talking .pp-arm-r {
+  animation: pp-wave 0.92s ease-in-out infinite alternate;
+}
+.pp.is-talking .pp-arm-l {
+  animation: pp-wave-l 1.38s ease-in-out infinite alternate;
+}
+.pp.is-talking .pp-open {
+  animation: pp-mouth 1.7s steps(1) infinite;
+}
+.pp.is-talking .pp-shut {
+  animation: pp-mouth 1.7s steps(1) infinite reverse;
+}
+@keyframes pp-bounce {
+  from {
+    transform: translateY(0) rotate(-1.6deg);
+  }
+  to {
+    transform: translateY(-3.5%) rotate(1.6deg);
+  }
+}
+@keyframes pp-chat {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@keyframes pp-wave {
+  from {
+    transform: rotate(-34deg);
+  }
+  to {
+    transform: rotate(-78deg);
+  }
+}
+@keyframes pp-wave-l {
+  from {
+    transform: rotate(2deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+@keyframes pp-mouth {
+  0% {
+    opacity: 1;
+  }
+  9% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  27% {
+    opacity: 0;
+  }
+  33% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0;
+  }
+  88% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 0;
+  }
+}
+/* a photo for a face: the top of the head flips open at the mouth */
+.pp-lid {
+  transform-box: view-box;
+  transform-origin: 151px 107px;
+}
+.pp.is-talking .pp-lid {
+  animation: pp-lid 0.34s ease-in-out infinite alternate;
+}
+@keyframes pp-lid {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-6px) rotate(9deg);
+  }
+}
+/* a feeling is in the body too: shaking with fear or laughter, a tipsy lean, slow motion */
+.pp[data-mood="scared"] .pp-move {
+  animation: pp-shake 0.11s linear infinite alternate;
+}
+.pp[data-mood="scared"] .pp-arm-l {
+  animation: none;
+  transform: rotate(52deg);
+}
+.pp[data-mood="scared"] .pp-arm-r {
+  animation: none;
+  transform: rotate(-52deg);
+}
+.pp[data-mood="laugh"] .pp-move {
+  animation: pp-bounce 0.24s ease-in-out infinite alternate;
+}
+.pp[data-mood="angry"] .pp-arm-r {
+  animation: pp-wave 0.3s ease-in-out infinite alternate;
+}
+.pp[data-mood="drunk"] .pp-move {
+  animation: pp-tipsy 1.9s ease-in-out infinite alternate;
+}
+.pp[data-mood="sleepy"] .pp-l,
+.pp[data-mood="sleepy"] .pp-move {
+  animation-duration: 6s;
+}
+.pp[data-mood="proud"] .pp-arm-l {
+  animation: none;
+  transform: rotate(118deg);
+}
+.pp[data-mood="proud"] .pp-arm-r {
+  animation: none;
+  transform: rotate(-118deg);
+}
+@keyframes pp-shake {
+  from {
+    transform: translateX(-1.4%);
+  }
+  to {
+    transform: translateX(1.4%);
+  }
+}
+@keyframes pp-tipsy {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+/* someone's own drawn figure talks with its whole body */
+.pp-actor.is-own.is-talking .fig {
+  transform-origin: 50% 100%;
+  animation: pp-bounce 0.46s ease-in-out infinite alternate;
+}
+
+/* whoever has the line: the stage goes dark round them and the light finds them */
+.dm-cast::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: -500% -20% -60%;
+  background: rgba(8, 4, 16, 0.56);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s var(--ease-out);
+}
+.dm-cast.has-speaker::before {
+  opacity: 1;
+}
+.dm-actor.is-speaking {
+  z-index: 2;
+  transform: translateY(-3%) scale(1.13);
+}
+.dm-actor::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: 26px;
+  width: calc(var(--fig-h) * 1.5);
+  height: calc(var(--fig-h) * 3);
+  translate: -50% 0;
+  background: linear-gradient(to bottom, rgba(255, 241, 201, 0.5), rgba(255, 241, 201, 0.1) 78%, transparent);
+  clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s var(--ease-out);
+}
+.dm-actor.is-speaking::before {
+  opacity: 1;
+}
+.dm-actor.is-speaking .dm-actor-spot {
+  opacity: 1;
+  width: 150%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-move,
+  .pp-l,
+  .pp-eyes,
+  .pp .pp-open,
+  .pp .pp-shut,
+  .pp .pp-lid,
+  .pp-actor.is-own.is-talking .fig {
+    animation: none !important;
+  }
+  .pp.is-talking .pp-open {
+    opacity: 1;
+  }
+  .pp.is-talking .pp-shut {
+    opacity: 0;
+  }
+}
+
 .dm-minimask {
   display: inline-grid;
   place-items: center;

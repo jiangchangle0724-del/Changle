@@ -189,6 +189,8 @@ export function holds(l: Ledger, c: Change): boolean {
     }
     case "hub":
       return (l.hub ?? null) === c.member;
+    case "world":
+      return (l.world ?? null) === c.world;
   }
 }
 

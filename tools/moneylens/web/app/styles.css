@@ -1522,18 +1522,13 @@ ul {
   position: absolute;
   inset: 0;
   z-index: -1;
-  width: 100%;
-  height: 100%;
-  opacity: 0.34;
   pointer-events: none;
+  background:
+    radial-gradient(85% 58% at 100% 0%, color-mix(in oklab, var(--gel-periwinkle) 36%, transparent), transparent),
+    radial-gradient(60% 46% at 106% 74%, color-mix(in oklab, currentColor 13%, transparent), transparent);
 }
-.wallet-light circle {
-  fill: currentColor;
-}
-.wallet-light-plain {
-  color: var(--gel-periwinkle);
-}
-.wallet-light-top { opacity: 0.55; }
+/* (with nothing sorted yet there is no category's ink to take) */
+:where(.wallet-light) { color: var(--gel-periwinkle); }
 .wallet-light, .door-light { --category-base: var(--color-paper); }
 .wallet-head {
   display: flex;

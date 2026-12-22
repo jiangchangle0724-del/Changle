@@ -99,7 +99,7 @@ function throwAt(layer: HTMLElement, fig: HTMLElement, kind: Kind, still: boolea
   const size = f.h * SIZE[kind];
   // a rose at the heart, a tomato in the face (the figure stands in the middle of its box)
   const tx = f.x + f.w / 2 + rnd(-0.12, 0.12) * Math.min(f.w, f.h * 0.6);
-  const ty = f.y + f.h * (kind === "rose" ? rnd(0.34, 0.46) : rnd(0.14, 0.24));
+  const ty = f.y + f.h * (kind === "rose" ? rnd(0.44, 0.56) : rnd(0.2, 0.32));
   const node = part(layer, `dm-fly is-${kind}`, kind === "rose" ? ROSE : TOMATO, size);
   gsap.set(node, { xPercent: -50, yPercent: -50 });
   if (still) {
@@ -142,6 +142,7 @@ function throwAt(layer: HTMLElement, fig: HTMLElement, kind: Kind, still: boolea
       land();
       if (kind === "rose") {
         petals(layer, tx, ty, size);
+        fig.querySelector(".pp-actor")?.dispatchEvent(new CustomEvent("pp:hit", { detail: "rose" }));
         fig.animate?.([{ translate: "0 0" }, { translate: "0 -6%" }, { translate: "0 0" }], { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" });
         rest(layer, node, f, size, pile, false);
       } else {
@@ -224,6 +225,7 @@ function splat(layer: HTMLElement, fig: HTMLElement, x: number, y: number, size:
       .to(j, { y: `+=${size * rnd(0.5, 1)}`, opacity: 0, duration: 0.5, ease: "power1.in" });
   }
   gsap.to(gone, { opacity: 0, duration: 0.9, delay: 3.4, onComplete: () => gone.forEach((g) => g.remove()) });
+  fig.querySelector(".pp-actor")?.dispatchEvent(new CustomEvent("pp:hit", { detail: "tomato" }));
   fig.animate?.([{ rotate: "0deg" }, { rotate: "-8deg" }, { rotate: "5deg" }, { rotate: "-2deg" }, { rotate: "0deg" }], { duration: 520, easing: "ease-out" });
 }
 
