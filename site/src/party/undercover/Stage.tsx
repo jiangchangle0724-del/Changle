@@ -4,7 +4,7 @@ import { reduced } from "../../lib/motion";
 import { AV_COLORS } from "../../account/Avatar";
 import { UC_ART, type Member } from "./cast";
 import { StageEngine, type Shot } from "./engine";
-import { onTable } from "./layout";
+import { isWide, onTable } from "./layout";
 import { Puppet, type Look } from "./Puppet";
 import { ucSfx } from "./sounds";
 import { Yarn, type Thread } from "./Yarn";
@@ -99,6 +99,8 @@ export function Stage({
 
   // the stage's own size, and what is free of it
   const size = useRef({ w: 0, h: 0 });
+  /** which of the two pictures of the room goes behind: only that one is loaded */
+  const [wide, setWide] = useState(() => isWide({ w: window.innerWidth, h: window.innerHeight }));
   const freeRef = useRef(free);
   freeRef.current = free;
   const { top, bottom, left = 0, right = 0 } = free;
@@ -107,10 +109,12 @@ export function Stage({
     const read = () => {
       size.current = { w: el.clientWidth, h: el.clientHeight };
       const f = freeRef.current;
-      if (size.current.w && size.current.h) engine.size({ ...size.current, top: f.top, bottom: f.bottom, left: f.left ?? 0, right: f.right ?? 0 });
+      if (!size.current.w || !size.current.h) return false;
+      engine.size({ ...size.current, top: f.top, bottom: f.bottom, left: f.left ?? 0, right: f.right ?? 0 });
+      return true;
     };
     read();
-    const ro = new ResizeObserver(read);
+    const ro = new ResizeObserver(() => read() && setWide(isWide(size.current)));
     ro.observe(el);
     return () => ro.disconnect();
   }, [engine]);
@@ -242,6 +246,8 @@ export function Stage({
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
+      // (for browsers without overflow: clip, stage.css)
+      onScroll={(e) => e.target === e.currentTarget && e.currentTarget.scrollTo(0, 0)}
       onClickCapture={(e) => {
         // the click that ends a turn of the table isn't a tap on whoever is under it
         if (performance.now() - swallow.current < 80) {
@@ -251,8 +257,7 @@ export function Stage({
       }}
     >
       <div className="uc-back" ref={back}>
-        <img className="uc-room is-tall" src={`${UC_ART}/room-tall.webp`} alt="" draggable={false} loading="lazy" />
-        <img className="uc-room is-wide" src={`${UC_ART}/room-wide.webp`} alt="" draggable={false} loading="lazy" />
+        <img key={wide ? "wide" : "tall"} className={wide ? "uc-room is-wide" : "uc-room"} src={`${UC_ART}/room-${wide ? "wide" : "tall"}.webp`} alt="" draggable={false} />
       </div>
       <div className="uc-wall" aria-hidden="true">
         {[190, 180, 170, 160, 150, 140, 130, 120].map((cm, i) => (

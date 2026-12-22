@@ -132,8 +132,8 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   const seats = cur.who.map((pid) => room.seats.find((s) => s.id === pid)).filter(Boolean) as SeatView[];
   const done = drank[cur.id] ?? [];
   const mark = custom ? ui("doneMark") : ui("drankMark");
-  // 流氓十三张 shows whoever it landed on, drinking, in place of the glass (as on the phones)
-  const colors = room.playing === "rogue" && !safe ? tableColors(playersOf(room.seats)) : null;
+  // 流氓十三张 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass (as on the phones)
+  const colors = (room.playing === "rogue" || room.playing === "truth") && !safe ? tableColors(playersOf(room.seats)) : null;
   return (
     <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom && !safe ? "is-custom" : ""} ${scene ? "is-scene" : ""}`} ref={ref} role="status">
       <i className="tv-stamp-flash" aria-hidden="true" />

@@ -15,7 +15,7 @@ import type { Word } from "./Backdrop";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, useChest, type Reading } from "./Cue";
 import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { QUIET, coaching, useCoach } from "./coach";
-import { hourOf } from "./hours";
+import { SHOW, hourOf } from "./hours";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
 import { Keepsake } from "./Keepsake";
 import { ModeLine } from "./Modes";
@@ -26,6 +26,7 @@ import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding } from "./parts";
 import { keepStyle, lookOf, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
+import { festiveNow } from "./season";
 import { LimboStage, type StagePerson, type Still } from "./Stage";
 import { bestHere, keepBest, leaned, missedBy, outAt, standings, under, type Scores, type Standing } from "./tally";
 import type { LimboPick } from "./guide";
@@ -583,13 +584,17 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const colors = useMemo(() => tableColors(people.map((p, i) => ({ id: p.id, color: i }))), [people]);
   // (before a game somebody or other is always waving)
   const [waver, setWaver] = useState(0);
-  const hanging = phase.k === "setup" || (phase.k === "end" && !phase.winner);
+  /** who has the plinth at the end: the champion; or somebody practising alone, when it was a record */
+  const star = phase.k === "end" ? (phase.winner ?? (record && people.length === 1 ? people[0].id : null)) : null;
+  const hanging = phase.k === "setup" || (phase.k === "end" && !star);
   useEffect(() => {
     if (!hanging || reduced()) return;
     const id = window.setInterval(() => setWaver((w) => w + 1), 2300);
     return () => window.clearInterval(id);
   }, [hanging]);
   const winner = phase.k === "end" ? phase.winner : null;
+  /** a record has fireworks, and round New Year everybody does */
+  const fire = record || festiveNow() === "nye";
   // the end: the champion, and the best of the game played again (not behind the poster)
   const [keeping, setKeeping] = useState(false);
   const replay = useReplay(ended && !finale && !keeping && !reduced(), () => highlights(tape.current.clips()));
@@ -603,7 +608,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       return { ...who, at: "bar", phone: true, full: true, pose: stage === "lean" ? "lean" : clip.how, lean: again.lean, side: again.side };
     }
     if (hanging) return { ...who, at: "photo", pose: (seat * 2 + waver) % Math.max(4, people.length + 1) === 0 ? "wave" : "idle" };
-    if (phase.k === "end") return p.id === winner ? { ...who, at: "top", pose: "champ", phone: !realBar } : { ...who, at: "round", pose: "clap" };
+    if (phase.k === "end") return p.id === star ? { ...who, at: "top", pose: "champ", phone: !realBar } : { ...who, at: "round", pose: "clap" };
     if (phase.k === "bar") return alive.includes(p.id) ? { ...who, at: "bar", pose: passed.includes(p.id) ? "pass" : failed.includes(p.id) ? "fail" : "idle" } : { ...who, at: "crowd", pose: "sit", sit: true };
     if (p.id !== cur?.id) return { ...who, at: "crowd", pose: out ? "sit" : "idle", sit: out };
     return {
@@ -685,7 +690,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       lang: zh ? "zh" : "en",
       word: word.text,
       over: solo ? (players.length ? `${people[0].name} · ${cleared}` : cleared) : `${zh ? board[0].title[0] : board[0].title[1]}${!blind && markOf(board[0]) ? ` · ${markOf(board[0])}` : ""}`,
-      angle: hourOf(level),
+      angle: fire ? Math.max(SHOW, hourOf(level)) : hourOf(level),
       rows: board.map((r) => ({ place: r.place, name: name[r.id], color: colors[r.id], title: r.title[zh ? 0 : 1], mark: markOf(r) })),
       dare: solo ? [zh ? "你能比我低吗？" : "Can you go lower?", record ? (zh ? "这部手机的新纪录" : "A new record on this phone") : zh ? "一部手机就能玩，不用下载" : "One phone, nothing to install"] : undefined,
       sub: `${modeName(mode, zh)} · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
@@ -760,6 +765,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           floodTone={again ? takeLight(again).tone : reading?.tone}
           names={hanging && !again && people.length > 1 && people.length <= 9}
           celebrate={!again && (!!winner || record)}
+          fire={fire}
           alone={phase.k === "count" || phase.k === "try"}
           loud={again ? 0.7 : 1}
           cut={replay.cut}

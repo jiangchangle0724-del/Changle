@@ -64,16 +64,19 @@ const ASKED: [string, string[]][] = [
   ["recurring", ["有哪些订阅", "订阅一个月多少钱", "固定支出有哪些", "每个月固定要付多少", "Netflix 还在扣吗", "房租多少钱", "what subscriptions do I have", "how much do my subscriptions cost per month", "how much rent do I pay"]],
   ["yearly", ["订阅一年多少钱", "Netflix 一年多少钱"]],
   ["forecast", ["这个月底会花多少", "How much will I spend by the end of the month?"]],
-  ["have", ["我有多少钱", "有多少钱", "余额多少", "支票账户还有多少钱", "储蓄里有多少钱", "我的净资产是多少", "信用卡余额", "我有幾多錢", "how much money do I have", "what's my balance", "what's my net worth", "credit card balance", "how much is in my chequing account"]],
-  ["owe", ["我欠多少钱", "信用卡欠多少", "信用卡要还多少", "how much do I owe"]],
-  ["left", ["还剩多少可以花", "还能花多少", "这个月每天还能花多少", "能花500吗", "还能买一双200块的鞋吗", "买得起1000块的手机吗", "還能花多少", "how much is left to spend", "how much can I spend per day", "can I afford a $300 jacket", "can I spend 200"]],
+  ["have", ["我有多少钱", "有多少钱", "余额多少", "支票账户还有多少钱", "储蓄里有多少钱", "我的净资产是多少", "信用卡余额", "我有幾多錢", "how much money do I have", "what's my balance", "what's my net worth", "credit card balance", "how much is in my chequing account", "上个月底我有多少钱", "12月5号账户里有多少钱", "昨天我有多少钱", "今天我有多少钱", "what was my balance at the end of November"]],
+  ["owe", ["我欠多少钱", "信用卡欠多少", "信用卡要还多少", "how much do I owe", "how much do I owe on my card"]],
+  ["then", ["月底账户还剩多少", "月底还有多少钱", "下个月底我还有多少钱", "月底我還有幾多錢", "1月15号我有多少钱", "发工资前还有多少钱", "付完账单还剩多少", "付完房租还剩多少", "钱够付房租吗", "付得起房租吗", "够不够付下个月的账单", "钱够撑到发工资吗", "这个月会不会透支",
+    "how much will I have at the end of the month", "what will my balance be at the end of the month", "how much will I have left after rent", "can I afford rent", "do I have enough for my next bills", "can I make it to payday", "will I run out of money before payday"]],
+  ["card", ["信用卡什么时候还", "信用卡几号还", "什么时候还卡", "下个月要还多少信用卡", "信用卡賬單什麼時候付", "when is my credit card due", "next credit card payment"]],
+  ["left", ["还剩多少可以花", "还能花多少", "这个月每天还能花多少", "能花500吗", "还能买一双200块的鞋吗", "买得起1000块的手机吗", "到月底还能花多少", "够花吗", "钱够付 500 吗", "還能花多少", "how much is left to spend", "how much can I spend per day", "can I afford a $300 jacket", "can I spend 200"]],
   ["budget", ["预算还剩多少", "买菜预算还剩多少", "预算超了吗", "外食预算超了没有", "还有多少预算", "am I over budget"]],
   ["goals", ["目标存到哪了", "离目标还差多少", "how are my goals", "how close am I to my goal"]],
-  ["bills", ["下个月要付哪些账单", "接下来有什么账单", "下周要扣哪些钱", "未来10天要付什么", "房租什么时候扣", "Netflix 什么时候扣款", "what bills are coming up", "what's due next week", "what do I have to pay next month", "when is rent due"]],
+  ["bills", ["下个月要付哪些账单", "接下来有什么账单", "下周要扣哪些钱", "未来10天要付什么", "房租什么时候扣", "Netflix 什么时候扣款", "what bills are coming up", "what's due next week", "what do I have to pay next month", "when is rent due", "明天要付什么", "what bills are due tomorrow"]],
   ["payday", ["什么时候发工资", "下次发工资是哪天", "发工资还有几天", "when do I get paid"]],
   ["help", ["你能做什么", "你好", "hi", "what can you do"]],
   // what it cannot say, it does not make up
-  ["unknown", ["天气怎么样", "股票赚了多少", "怎么省钱", "给妈妈转了多少钱", "为什么这个月还能花这么少", "上个月预算还剩多少", "明年能存多少", "what is the meaning of life", "should I buy a house", "how much tax will I owe next year", "cancel netflix", "how much did I not spend"]],
+  ["unknown", ["天气怎么样", "股票赚了多少", "怎么省钱", "给妈妈转了多少钱", "为什么这个月还能花这么少", "上个月预算还剩多少", "明年能存多少", "what is the meaning of life", "should I buy a house", "how much tax will I owe next year", "cancel netflix", "how much did I not spend", "上个月底花了多少", "12月后花了多少", "买得起衣服吗", "how much did I spend after December"]],
 ];
 
 test("some two hundred everyday questions, each understood for what it asks", async () => {
