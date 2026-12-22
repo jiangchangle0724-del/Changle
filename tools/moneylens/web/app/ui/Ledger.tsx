@@ -2,16 +2,21 @@
 // its category and where that came from (CLS-2); a category chosen for one with one press (CLS-1), and given back to
 // the rules; a rule made from one, shown first for what it would change, and taken back (UX-6); a note. What it does
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { isUnsorted, queryIndex, queryLines, ledgerTotals, runningBalances, recentSearches } from "../../../src/app/query";
 import { accounts, bookOf, imports, storedTxns, txns } from "../../../src/app/ledger";
+import { accountNow } from "../../../src/app/home";
+import { offeredFor, usualOf, type Usual } from "../../../src/app/usual";
+import { monthly } from "../../../src/core/analytics";
 import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import { ownNames, shownName } from "../../../src/app/names";
-import { MerchantName } from "./MerchantName";
+import { heldName, MerchantName } from "./MerchantName";
+import { Snack } from "./Snack";
 import { lineMerchant } from "../../../src/app/overview";
 import { fold } from "../../../src/core/text";
 import { repeatsName, tidyName } from "../../../src/core/tidyname";
@@ -19,13 +24,13 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, kindText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { Glyph, Sign, SIGN, Swatch } from "./glyphs";
-import { categoryClass } from "./category";
+import { CategoryPick } from "./CategoryPick";
+import { Chevron, Sign, SIGN, Swatch } from "./glyphs";
 import { dayText } from "./meters";
-import { CardHead, type Lifted } from "./Accounts";
+import { accountColour, CardHead, standsUnder, type Lifted } from "./Accounts";
 import { attachSheet } from "./sheet";
 import { Info } from "./Info";
-import { monthText } from "./charts";
+import { monthName, monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { AskEntry, SortPrompt } from "./Dashboard";
 import { answerLines, dayName, ledgerPositionIn, lineSheet, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
@@ -36,7 +41,7 @@ export { dayName, ledgerPositionIn, type LedgerPosition };
 // Recents last only for this open vault on this device, across trips out of the ledger.
 // They never become a record in the book, a URL or a browser storage key.
 const searches = new WeakMap<OpenVault, string[]>();
-const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value]) => amountText(value, currency)).join(" · ");
+const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value]) => moneyText(value, currency)).join(" · ");
 
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
@@ -49,6 +54,9 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
   | { kind: "learned"; id: string; was: string | null; now: string; rule: Rule; filed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
+
+/** What was done, as one string: another thing done is another bar, which comes in again. */
+const undoKey = (undo: Undo): string => undo.kind + ("id" in undo ? undo.id : "rule" in undo ? undo.rule.id : "offer" in undo ? undo.offer.alias.id : "was" in undo ? undo.was.id : undo.lines.length) + ("now" in undo ? undo.now : "");
 
 /**
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
@@ -70,6 +78,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const [recent, setRecent] = useState(() => searches.get(vault) ?? []);
   const [running, setRunning] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const picks = useRef<HTMLDivElement>(null);
   const saveSearch = (text: string) => {
     const updated = recentSearches(recent, text);
     searches.set(vault, updated);
@@ -164,7 +173,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
     const parts = answer?.parts;
     const counted = parts ? found.rows.map(row => parts.has(row.txn.id)
       ? { ...row, txn: { ...row.txn, amount: parts.get(row.txn.id)! } } : row) : found.rows;
-    return { ...found, total: count, sums: ledgerTotals(counted),
+    return { ...found, found: found.rows, total: count, sums: ledgerTotals(counted),
       rows: count - most <= SPILL ? found.rows : found.rows.slice(0, most) };
   }, [ready, index, answer, today, search, filter, only, moved, duplicates, nearly, most]);
   const balances = useMemo(() => {
@@ -174,8 +183,34 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       storedTxns(ready, account.id), result.rows.map((r) => r.txn));
   }, [ready, running, result]);
 
-  // (opened from its card in the wallet: that card at the head, from the first moment, while the lines are read)
-  const head = card && filter === card.id ? <CardHead card={card} /> : null;
+  // The account chosen, as its card: opened from the home, the very card that was pressed, from the first moment, while
+  // the lines are read.
+  const pressed = card && filter === card.id ? card : null;
+  const face = useMemo((): Lifted | null => {
+    const held = ready ? accounts(ready) : [], a = held.find((a) => a.id === filter);
+    if (!ready || !a) return pressed;
+    const now = accountNow(ready, today, a.id);
+    return { id: a.id, name: heldName(a.name), kind: a.kind, currency: a.currency, index: Math.max(0, held.filter((x) => !x.closed).indexOf(a)),
+      ...(now.balance === null ? { figure: pressed?.figure, said: pressed?.said } : { figure: amountText(now.balance, a.currency), said: standsUnder({ kind: a.kind, ...now }, today) }) };
+  }, [ready, version, filter, today]);
+  const head = (face ?? pressed) && <CardHead card={(face ?? pressed)!} />;
+  // (the account chosen is brought into sight among the others, sideways only: the page stays where it is)
+  const loaded = !!result;
+  useLayoutEffect(() => {
+    const row = picks.current, one = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && one) row.scrollLeft = one.offsetLeft - (row.clientWidth - one.offsetWidth) / 2;
+  }, [filter, loaded]);
+  // (worked out once, as the screen opens: a category keeps its place while lines are filed)
+  const usual = useRef<Usual | null>(null);
+  if (!usual.current && ready && index) usual.current = usualOf(index.rows, bookOf(ready).categories);
+  // What went out in each month of the lines shown, as the home counts it: not between the person's own accounts, and
+  // over all of them, not in an account no longer kept.
+  const spentIn = useMemo(() => {
+    if (!result || only || answer) return null;
+    const entries = result.found.filter((r) => filter || !r.account.closed)
+      .map(({ txn, account, classified }) => ({ posted: txn.posted, amount: txn.amount, currency: account.currency, category: classified.category, pair: txn.pair, splits: txn.splits }));
+    return monthly(entries, (id) => index!.kinds.get(id));
+  }, [result, only, answer]);
   if (room === "taken" || room === "broken")
     return (
       <Shell back={back}>
@@ -224,14 +259,13 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   };
 
   // the lines, by month, and in each month by day
-  const months: { month: string; days: { day: string; rows: Shown[] }[]; count: number }[] = [];
+  const months: { month: string; days: { day: string; rows: Shown[] }[] }[] = [];
   for (const row of shown.rows) {
     const month = row.txn.posted.slice(0, 7);
-    if (months.at(-1)?.month !== month) months.push({ month, days: [], count: 0 });
+    if (months.at(-1)?.month !== month) months.push({ month, days: [] });
     const at = months.at(-1)!;
     if (at.days.at(-1)?.day !== row.txn.posted) at.days.push({ day: row.txn.posted, rows: [] });
     at.days.at(-1)!.rows.push(row);
-    at.count++;
   }
   const kindOf = new Map(book.categories.map((c) => [c.id, c.kind]));
   const merchantLines = (row: Shown): (() => void) | undefined => {
@@ -242,9 +276,19 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   };
 
 
+  const chosen = held.find((a) => a.id === filter);
+  const see = (id: string): void => { setFilter(id); setMost(PAGE); setOpen(null); setJoined(null); };
+  // (the accounts in the home's order and colours, those no longer kept last)
+  const kept = held.filter((a) => !a.closed);
+  const pickable = [...kept.map((a, i) => ({ a, card: accountColour(i) })), ...held.filter((a) => a.closed).map((a) => ({ a, card: "" }))];
+
   return (
-    <Shell back={back}>
-      {head}
+    <Shell back={back} aside={
+      <button type="button" class="ledger-add" aria-expanded={entering} onClick={() => setEntering(!entering)}>
+        <svg class="btn-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+        {t("ledgerEnter")}
+      </button>
+    }>
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {answer && <section class="panel ledger-only" aria-labelledby="ask-lines">
@@ -257,29 +301,11 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? <><span><MerchantName name={only.merchant} own={own} /></span>{only.month && <span class="ledger-only-month">{monthText(only.month)}</span>}</> : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
           <Info topic="transactions" title={t("ledgerTitle")}>{t("ledgerShareHint")}</Info>
         </div>
-        <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
-        {"merchant" in only && <p class="hint">{t("ledgerCharges", { n: shown.total })}</p>}
+        <p class="ledger-only-figures"><span class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</span> <span class="hint">{t("ledgerCount", { n: shown.total })}</span></p>
         <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.({ filter, search, most: PAGE, open: null, entered, moved: [] }))}>{t("ledgerShareAll")}</button>
       </section>}
-      <div class="ledger-filters">
-      <div class="field">
-        <label class="field-label sr-only" for="ledger-account">
-          {t("ledgerAccount")}
-        </label>
-        <select id="ledger-account" value={filter} onChange={(e) => (setFilter((e.currentTarget as HTMLSelectElement).value), setMost(PAGE), setOpen(null), setJoined(null))}>
-          <option value="">{t("ledgerAll")}</option>
-          {held.map((a) => (
-            <option value={a.id} key={a.id}>
-              {a.name} · {kindText(a.kind)}
-              {a.closed ? ` · ${t("ledgerClosed")}` : ""}
-            </option>
-          ))}
-        </select>
-      </div>
       <div class="field ledger-find">
-        <label class="field-label sr-only" for="ledger-search">
-          {t("ledgerSearch")}
-        </label>
+        <label class="sr-only" for="ledger-search">{t("ledgerSearch")}</label>
         <span class="search-box">
           <svg class="search-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 20 20" /></svg>
           <input ref={field} id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" enterKeyHint="search" placeholder={t("ledgerFindHint")}
@@ -293,11 +319,13 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         </span>
         {spent && <AskEntry store={store} vault={vault} spent={spent} />}
       </div>
-      <button type="button" class="btn btn-quiet btn-with-sign ledger-add" aria-expanded={entering} onClick={() => setEntering(!entering)}>
-        <svg class="btn-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
-        <span class="wide-only">{t("ledgerEnter")}</span>
-      </button>
-      </div>
+      {/* (which account: one press, each with its card's colour) */}
+      {held.length > 1 && <div class="account-pick" role="group" aria-label={t("ledgerAccount")} ref={picks}>
+        <button type="button" aria-pressed={!filter} onClick={() => see("")}>{t("ledgerAll")}</button>
+        {pickable.map(({ a, card }) => <button type="button" key={a.id} aria-pressed={a.id === filter} onClick={() => see(a.id)}>
+          <span class={`account-dot ${card}`} aria-hidden="true" /><span>{heldName(a.name)}</span>{a.closed && <small>{t("ledgerClosed")}</small>}
+        </button>)}
+      </div>}
       {shown.chips.length > 0 && <div class="chips ledger-chips">
         {shown.chips.map(({ text, without }, i) =>
           <button type="button" key={i} class="btn chip btn-small list-main" aria-label={t("ledgerRemoveFilter", { text })}
@@ -307,55 +335,26 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         {recent.map((text) => <button type="button" key={text} class="btn btn-small chip" onClick={() => { saveSearch(text); find(text); }}>{text}</button>)}
         <button type="button" class="btn btn-small" onClick={() => { searches.delete(vault); setRecent([]); field.current?.focus(); }}>{t("ledgerClearRecent")}</button>
       </div>}
-      {(() => {
-        const chosen = held.find((a) => a.id === filter && !a.closed);
-        return chosen ? <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {
-          setFilter(keep); setMost(PAGE); setOpen(null); setUndo(null); setJoined(name);
-        }} /> : null;
-      })()}
-      {joined && <Note tone="done">{t("accountJoined", { to: joined })}</Note>}
-      {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
-        setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
+      {entering && <EnterLine store={store} held={kept} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
+        // (every account in view: it stays so, the line is there too)
+        setEntering(false); if (filter && filter !== account) setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
-      <div class="overview-head ledger-summary">
-        <p class="hint" id="ledger-count" role="status" aria-atomic="true">
-          {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "merchant" in only ? "ledgerMerchantNone" : "ledgerShareNone" : "ledgerNone") :
-            <><span>{t("ledgerCount", { n: shown.total })}</span>{(!only || search) && <> · <strong>{t("ledgerTotal", { amount: totalText(shown.sums.all) })}</strong></>}</>}
-        </p>
+      {head}
+      {chosen && <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {
+        setFilter(keep); setMost(PAGE); setOpen(null); setUndo(null); setJoined(name);
+      }}>
         {shown.account && shown.total > 0 && <button type="button" id="ledger-running" class="btn btn-small chip"
           aria-pressed={running} onClick={() => setRunning(!running)}>{t("ledgerRunning")}</button>}
-      </div>
-      {!answer && !only && !search.trim() && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
+      </AccountTools>}
+      {joined && <Note tone="done">{t("accountJoined", { to: joined })}</Note>}
+      {/* (said for a search; otherwise only read out, and where nothing is shown) */}
+      <p class={search.trim() || shown.total === 0 ? "hint" : "sr-only"} id="ledger-count" role="status" aria-atomic="true">
+        {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "merchant" in only ? "ledgerMerchantNone" : "ledgerShareNone" : "ledgerNone") :
+          <><span>{t("ledgerCount", { n: shown.total })}</span>{search && <> · <strong>{t("ledgerTotal", { amount: totalText(shown.sums.all) })}</strong></>}</>}
+      </p>
+      {!answer && !only && !filter && !search.trim() && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
-      {undo && (
-        <div class="row">
-          <Note tone="done">{undo.kind === "unpaired" ? t("ledgerUnpaired") : undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
-            : undo.kind === "learned" ? t(undo.filed > 0 ? "ledgerLearnedMore" : "ledgerLearned", { category: categoryText(undo.now), words: undo.rule.text ?? "", n: undo.filed })
-            : undo.kind === "named" ? t("ledgerNamed", { n: undo.offer.lines, name: undo.offer.alias.name }) : undo.kind === "unnamed" ? t("ledgerUnnamed", { name: undo.was.name })
-            : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}</Note>
-          <button
-            type="button"
-            class="btn btn-quiet btn-small"
-            onClick={() => {
-              // (what was learned goes with the choice it was learned from)
-              if (undo.kind === "learned" && !did(takeBack(store, undo.rule.id))) return;
-              if (did(undo.kind === "choice" || undo.kind === "learned" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id)
-                : undo.kind === "named" ? undoName(store, undo.offer) : undo.kind === "unnamed" ? saveName(store, undo.was)
-                : undo.kind === "unpaired" ? setUnpaired(store, undo.id, undo.other, false)
-                : putBack(store, undo.lines, undo.records))) setUndo(null);
-            }}
-          >
-            {t("ledgerUndo")}
-          </button>
-          {/* (the line keeps its category, and its merchant's other lines go back to what they were) */}
-          {undo.kind === "learned" && (
-            <button type="button" class="btn btn-quiet btn-small" onClick={() => { if (did(takeBack(store, undo.rule.id))) setUndo({ kind: "choice", id: undo.id, was: undo.was, now: undo.now }); }}>
-              {t("ledgerJustThis")}
-            </button>
-          )}
-        </div>
-      )}
-      {!answer && !only && copies.length > 0 && <div class="panel">
+      {!answer && !only && copies.length > 0 && <div class="panel copies">
         <Note tone="warn">{t("ledgerTwice", { n: copies.length })}</Note>
         <div class="row">
           <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeTwice} onClick={() => setSeeTwice(!seeTwice)}>{t("ledgerSeeTwice")}</button>
@@ -366,7 +365,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         </div>
         {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
       </div>}
-      {!answer && !only && near.length > 0 && <div class="panel near-copies">
+      {!answer && !only && near.length > 0 && <div class="panel copies near-copies">
         <Note tone="warn">{t("ledgerNear", { n: near.length })}</Note>
         <div class="row">
           <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeNear} onClick={() => setSeeNear(!seeNear)}>{t("ledgerSeeNear")}</button>
@@ -382,47 +381,60 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           </div>
         </li>)}</ul>}
       </div>}
-      {extra && <ul class="list lines"><Line row={extra} balance={balances ? balances.get(extra.txn.id) ?? null : undefined} merchantLines={merchantLines(extra)} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={made} /></ul>}
-      {months.map(({ month, days, count }) => (
-        <section class="month" key={month} aria-labelledby={`month-${month}`}>
+      {extra && <div class="month-lines"><ul class="list lines"><Line row={extra} balance={balances ? balances.get(extra.txn.id) ?? null : undefined} merchantLines={merchantLines(extra)} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} usual={usual.current!} store={store} own={own} did={did} made={made} /></ul></div>}
+      {months.map(({ month, days }) => {
+        const out = spentIn ? Object.entries(spentIn[month] ?? {}).filter(([, sum]) => sum.spending > 0) : [];
+        return <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub month-head" id={`month-${month}`}>
-            <span>{monthText(month)}</span>
-            <span class="month-count">{t("ledgerMonthLines", { n: count })}</span>
+            <span>{month.slice(0, 4) === today.slice(0, 4) ? monthName(month) : monthText(month)}</span>
+            {out.length > 0 && <span class="month-out">{t("ledgerMonthOut", { amount: out.map(([currency, sum]) => amountText(sum.spending, currency)).join(" · ") })}</span>}
           </h2>
-          {days.map(({ day, rows }) => {
-            const net = totalText(shown.sums.days.get(day)!);
-            return (
-              <div class="day" key={day}>
-                {/* Include matches on the next page when a day straddles the page break. */}
-                <h3 class="day-head">
-                  <span>{dayName(day)}</span>
-                  <span class="day-out">{net}</span>
-                </h3>
-                <ul class="list lines">
-                  {rows.map((row) => (
-                    <Line
-                      key={row.txn.id}
-                      row={row}
-                      part={answer?.parts?.get(row.txn.id)}
-                      balance={balances ? balances.get(row.txn.id) ?? null : undefined}
-                      merchantLines={merchantLines(row)}
-                      all={!filter}
-                      open={open === row.txn.id}
-                      toggle={() => setOpen(open === row.txn.id ? null : row.txn.id)}
-                      categoryText={categoryText}
-                      categories={book.categories.filter((c) => !c.hidden)}
-                      store={store}
-                      own={own}
-                      did={did}
-                      made={made}
-                    />
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </section>
-      ))}
+          <div class="month-lines">{days.map(({ day, rows }) => (
+            <div class="day" key={day}>
+              <h3 class="day-head">
+                <span>{dayName(day)}</span>
+                {/* (one line's amount says itself; include matches on the next page when a day straddles the page break) */}
+                {rows.length > 1 && <span class="day-out">{totalText(shown.sums.days.get(day)!)}</span>}
+              </h3>
+              <ul class="list lines">
+                {rows.map((row) => (
+                  <Line
+                    key={row.txn.id}
+                    row={row}
+                    part={answer?.parts?.get(row.txn.id)}
+                    balance={balances ? balances.get(row.txn.id) ?? null : undefined}
+                    merchantLines={merchantLines(row)}
+                    all={!filter}
+                    open={open === row.txn.id}
+                    toggle={() => setOpen(open === row.txn.id ? null : row.txn.id)}
+                    categoryText={categoryText}
+                    usual={usual.current!}
+                    store={store}
+                    own={own}
+                    did={did}
+                    made={made}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}</div>
+        </section>;
+      })}
+      {undo && <Snack key={undoKey(undo)} close={() => setUndo(null)} said={undo.kind === "unpaired" ? t("ledgerUnpaired") : undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
+            : undo.kind === "learned" ? t(undo.filed > 0 ? "ledgerLearnedMore" : "ledgerLearned", { category: categoryText(undo.now), words: undo.rule.text ?? "", n: undo.filed })
+            : undo.kind === "named" ? t("ledgerNamed", { n: undo.offer.lines, name: undo.offer.alias.name }) : undo.kind === "unnamed" ? t("ledgerUnnamed", { name: undo.was.name })
+            : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}>
+        {/* (the line keeps its category, and its merchant's other lines go back to what they were) */}
+        {undo.kind === "learned" && <button type="button" onClick={() => { if (did(takeBack(store, undo.rule.id))) setUndo({ kind: "choice", id: undo.id, was: undo.was, now: undo.now }); }}>{t("ledgerJustThis")}</button>}
+        <button type="button" onClick={() => {
+          // (what was learned goes with the choice it was learned from)
+          if (undo.kind === "learned" && !did(takeBack(store, undo.rule.id))) return;
+          if (did(undo.kind === "choice" || undo.kind === "learned" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id)
+            : undo.kind === "named" ? undoName(store, undo.offer) : undo.kind === "unnamed" ? saveName(store, undo.was)
+            : undo.kind === "unpaired" ? setUnpaired(store, undo.id, undo.other, false)
+            : putBack(store, undo.lines, undo.records))) setUndo(null);
+        }}>{t("ledgerUndo")}</button>
+      </Snack>}
       {shown.total > shown.rows.length && (
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setMost(most + PAGE)}>
           {t("ledgerMore", { n: Math.min(PAGE, shown.total - shown.rows.length), total: shown.total })}
@@ -593,7 +605,7 @@ function LineMenu({ name, actions, done }: { name: string; actions: Action[]; do
 }
 
 /** One transaction: a line that opens to what can be done with it. */
-function Line({ row, part, balance, merchantLines, all, open, toggle, categoryText, categories, store, own, did, made }: {
+function Line({ row, part, balance, merchantLines, all, open, toggle, categoryText, usual, store, own, did, made }: {
   row: Shown;
   part?: number;
   balance?: number | null;
@@ -602,7 +614,8 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
   open: boolean;
   toggle: () => void;
   categoryText: (id: string | null) => string;
-  categories: ReturnType<typeof bookOf>["categories"];
+  /** the categories shown first, for money in and out */
+  usual: Usual;
   store: Store;
   own: ReadonlySet<string>;
   did: (outcome: { ok: true } | { ok: false; why: string }) => boolean;
@@ -618,6 +631,8 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
   const current = classified.category;
   const [menu, setMenu] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
+  /** the one way of changing the line that is open under it */
+  const [way, setWay] = useState<"rename" | "split" | null>(null);
   const [copied, setCopied] = useState<Key | null>(null);
   const head = useRef<HTMLButtonElement>(null);
   const editor = useRef<HTMLDivElement>(null);
@@ -649,14 +664,11 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
   }, [copied]);
   useLayoutEffect(() => {
     if (!action || !open) return;
-    const form = editor.current!;
-    if (action === "split" && !form.querySelector(".split-part")) {
-      form.querySelector<HTMLButtonElement>(".split-editor button")?.click();
-    }
-    const target = action === "sort" ? ".chip-category" : action === "rename" ? ".name-line input" :
+    if (action === "split" || action === "rename") setWay(action);
+    const target = action === "sort" ? ".tile" : action === "rename" ? ".name-line input" :
       action === "note" ? ".line-note" : ".split-part input";
     requestAnimationFrame(() => {
-      const control = form.querySelector<HTMLElement>(target);
+      const control = editor.current?.querySelector<HTMLElement>(target);
       control?.focus({ preventScroll: true });
       control?.scrollIntoView({ block: "center" });
     });
@@ -693,11 +705,12 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
         {(classified.merchant !== undefined || name !== txn.description) && (open || !repeatsName(txn.description, name)) && (
           <span class="list-sub line-words">{txn.description}</span>
         )}
+        {/* (closed, what it is filed under and whose it is; who filed it is said once it is open) */}
         <span class="list-sub facts">
-          {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span>{categoryText(current)}</span>}
-          {txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(SOURCE[classified.source])}</span>}
-          {txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
-          {all && <span>{account.name}</span>}
+          {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span class={isUnsorted(row) ? "line-unsorted" : undefined}>{categoryText(current)}</span>}
+          {all && <span>{heldName(account.name)}</span>}
+          {open && (txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(SOURCE[classified.source])}</span>)}
+          {open && txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
         </span>
         {part !== undefined && <span class="list-sub">{t("askPart", { amount: moneyText(part, account.currency) })}</span>}
         {txn.note && <span class="list-sub">{txn.note}</span>}
@@ -709,27 +722,13 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
       {copied && <Note tone={copied === "ledgerCopied" ? "done" : "error"}>{t(copied)}</Note>}
       {open && (
         <div class="editor" ref={editor} id={panel}>
-          <button type="button" class="btn btn-small btn-quiet" aria-haspopup="dialog" onClick={() => setMenu(true)}>{t("ledgerActions")}</button>
-          {txn.importId === undefined && <p class="hint">{t("whyEntered")}</p>}
-          <p class="hint">{txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store)}</p>
-          {merchantLines && <button type="button" class="btn btn-quiet btn-small" onClick={merchantLines}>{t("ledgerMerchantLines", { merchant: shownName(lineMerchant(txn, classified), getLang(), own) })}</button>}
-          <NameLine txn={txn} store={store} did={did} made={made} />
-          {!txn.splits?.length && <fieldset class="choices">
-            <legend class="field-label">{t("ledgerCategory")}</legend>
-            <div class="chips">
-              {categories.map((c) => (
-                <button type="button" class="btn btn-small chip chip-category" aria-pressed={c.id === current && classified.source === "user"} key={c.id} onClick={() => pick(c.id)}>
-                  <span class={`chip-sign ${categoryClass(c.id)}`} aria-hidden="true"><Glyph category={c.id} /></span>
-                  <span>{getLang() === "zh" ? c.zh : c.en}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>}
-          {!txn.splits?.length && classified.source === "user" && (
-            <button type="button" class="link-btn" onClick={() => pick(null)}>
-              {t("ledgerBackToRules")}
-            </button>
-          )}
+          {/* what it is filed under comes first: that is what a line is mostly opened for */}
+          {!txn.splits?.length && <CategoryPick legend={t("ledgerCategory")} usual={txn.amount < 0 ? usual.out : usual.in} groups={offeredFor(store, txn.amount)} current={current} pick={pick} />}
+          <div class="line-why">
+            <p class="hint">{txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store)}
+              {txn.importId === undefined && <> {t("whyEntered")}</>}</p>
+            {!txn.splits?.length && classified.source === "user" && <button type="button" class="more-link" onClick={() => pick(null)}>{t("ledgerBackToRules")}</button>}
+          </div>
           {!txn.splits?.length && words !== null && current !== null && !offer && (
             <div class="field">
               <label class="field-label" for={`${panel}-words`}>
@@ -781,26 +780,31 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
               </div>
             </div>
           )}
-          {txn.pair !== undefined && (
-            <button type="button" class="btn btn-quiet btn-small" onClick={() => {
-              const other = txn.pair;
-              if (other !== undefined && did(setUnpaired(store, txn.id, other, true))) made({ kind: "unpaired", id: txn.id, other });
-            }}>{t("ledgerUnpair")}</button>
-          )}
-          {txn.pair === undefined && <SplitLine row={row} store={store} categories={categories} categoryText={categoryText} changed={(result) => did(result)} />}
-          <div class="field">
+          <form class="field" onSubmit={(e) => { e.preventDefault(); did(noteOn(store, txn.id, note)); }}>
             <label class="field-label" for={`${panel}-note`}>
               {t("ledgerNote")}
             </label>
-            <input class="line-note" id={`${panel}-note`} value={note} maxLength={NOTE_MAX} autoComplete="off" onInput={(e) => setNote((e.currentTarget as HTMLInputElement).value)} />
-            <button type="button" class="btn btn-quiet btn-small" onClick={() => did(noteOn(store, txn.id, note))} disabled={note === (txn.note ?? "")}>
-              {t("ledgerNoteSave")}
-            </button>
+            <div class="line-note-row">
+              <input class="line-note" id={`${panel}-note`} value={note} maxLength={NOTE_MAX} autoComplete="off" enterKeyHint="done" onInput={(e) => setNote((e.currentTarget as HTMLInputElement).value)} />
+              {note !== (txn.note ?? "") && <button type="submit" class="btn btn-primary btn-small">{t("ledgerNoteSave")}</button>}
+            </div>
+          </form>
+          <div class="line-ways">
+            {merchantLines && <button type="button" class="way" onClick={merchantLines}><span>{t("ledgerMerchantLines", { merchant: shownName(lineMerchant(txn, classified), getLang(), own) })}</span><Chevron /></button>}
+            <button type="button" class="way" aria-expanded={way === "rename"} onClick={() => setWay(way === "rename" ? null : "rename")}><span>{t("ledgerRename")}</span><Chevron /></button>
+            {way === "rename" && <NameLine txn={txn} store={store} did={did} made={made} />}
+            {txn.pair === undefined && <button type="button" class="way" aria-expanded={way === "split"} onClick={() => setWay(way === "split" ? null : "split")}><span>{t("ledgerSplit")}</span><Chevron /></button>}
+            {txn.pair === undefined && way === "split" && <SplitLine row={row} store={store} categoryText={categoryText} changed={did} close={() => setWay(null)} />}
+            {!!txn.splits?.length && <button type="button" class="way" onClick={() => { if (did(splitLine(store, txn.id, null))) setWay(null); }}><span>{t("ledgerUnsplit")}</span></button>}
+            {txn.pair !== undefined && <button type="button" class="way" onClick={() => {
+              const other = txn.pair;
+              if (other !== undefined && did(setUnpaired(store, txn.id, other, true))) made({ kind: "unpaired", id: txn.id, other });
+            }}><span>{t("ledgerUnpair")}</span></button>}
+            {txn.importId === undefined && <button type="button" class="way is-danger" onClick={() => {
+              const result = removeLine(store, txn.id);
+              if (did(result) && result.ok) made({ kind: "removed", lines: [result.removed], records: [] });
+            }}><span>{t("ledgerRemoveLine")}</span></button>}
           </div>
-          {txn.importId === undefined && <button type="button" class="btn btn-danger btn-small" onClick={() => {
-            const result = removeLine(store, txn.id);
-            if (did(result) && result.ok) made({ kind: "removed", lines: [result.removed], records: [] });
-          }}>{t("ledgerRemoveLine")}</button>}
         </div>
       )}
     </li>
@@ -859,13 +863,14 @@ function NameLine({ txn, store, did, made }: { txn: Txn; store: Store; did: (out
   );
 }
 
-function SplitLine({ row, store, categories, categoryText, changed }: {
-  row: Shown; store: Store; categories: ReturnType<typeof bookOf>["categories"]; categoryText: (id: string | null) => string;
+function SplitLine({ row, store, categoryText, changed, close }: {
+  row: Shown; store: Store; categoryText: (id: string | null) => string; close: () => void;
   changed: (result: { ok: true } | { ok: false; why: string }) => boolean;
 }) {
   const { txn, account } = row;
-  const [editing, setEditing] = useState(false);
-  const [parts, setParts] = useState<{ amount: string; category: string; note?: string }[]>([]);
+  const categories = bookOf(store).categories.filter((c) => !c.hidden);
+  const [parts, setParts] = useState<{ amount: string; category: string; note?: string }[]>(() =>
+    txn.splits?.map((p) => ({ amount: toDecimalString(Math.abs(p.amount), account.currency), category: p.category ?? "", note: p.note })) ?? [{ amount: toDecimalString(Math.abs(txn.amount), account.currency), category: "" }, { amount: "", category: "" }]);
   const [error, setError] = useState(false);
   const [refused, setRefused] = useState(false);
   const amounts = parts.map((p) => parseAmount(p.amount, account.currency));
@@ -875,18 +880,11 @@ function SplitLine({ row, store, categories, categoryText, changed }: {
     setParts(parts.map((p, n) => n === i ? { ...p, [field]: value } : p)); setError(false); setRefused(false);
   };
   return <div class="split-editor">
-    <div class="row">
-      <button type="button" class="btn btn-quiet btn-small" onClick={() => {
-        setParts(txn.splits?.map((p) => ({ amount: toDecimalString(Math.abs(p.amount), account.currency), category: p.category ?? "", note: p.note })) ?? [{ amount: toDecimalString(Math.abs(txn.amount), account.currency), category: "" }, { amount: "", category: "" }]);
-        setEditing(true); setError(false); setRefused(false);
-      }}>{t("ledgerSplit")}</button>
-      {!!txn.splits?.length && <button type="button" class="btn btn-quiet btn-small" onClick={() => { if (changed(splitLine(store, txn.id, null))) setEditing(false); }}>{t("ledgerUnsplit")}</button>}
-    </div>
-    {editing && <form class="panel" onSubmit={(e) => {
+    <form onSubmit={(e) => {
       e.preventDefault();
       if (amounts.some((n) => n === null || n === 0) || left !== 0) return setError(true);
       const result = splitLine(store, txn.id, parts.map((p, i) => ({ category: p.category || null, amount: Math.abs(amounts[i]!) * Math.sign(txn.amount), ...(p.note ? { note: p.note } : {}) })));
-      if (changed(result)) setEditing(false); else setRefused(true);
+      if (changed(result)) close(); else setRefused(true);
     }}>
       {parts.map((p, i) => {
         const bad = error && (amounts[i] === null || amounts[i] === 0);
@@ -913,9 +911,9 @@ function SplitLine({ row, store, categories, categoryText, changed }: {
       <div class="row">
         <button type="button" class="btn btn-quiet btn-small" disabled={parts.length >= 12} onClick={() => setParts([...parts, { amount: "", category: "" }])}>{t("ledgerAddPart")}</button>
         <button type="submit" class="btn btn-primary btn-small">{t("ledgerSplitSave")}</button>
-        <button type="button" class="btn btn-quiet btn-small" onClick={() => setEditing(false)}>{t("ledgerRuleCancel")}</button>
+        <button type="button" class="btn btn-quiet btn-small" onClick={close}>{t("ledgerRuleCancel")}</button>
       </div>
-    </form>}
+    </form>
   </div>;
 }
 
@@ -937,15 +935,17 @@ function EnterLine({ store, held, initial, categoryText, saved, cancel }: {
     const result = addLine(store, { account, posted, amount: parsed === null ? 0 : Math.abs(parsed) * (direction === "out" ? -1 : 1), description, category: category || null, note }, todayHere());
     if (result.ok) saved(result.id, account); else setFailed(true);
   }}>
-    <div class="field"><label class="field-label" for="entry-account">{t("ledgerAccount")}</label>
-      <select id="entry-account" value={account} required onChange={(e) => setAccount(e.currentTarget.value)}>{held.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select>
+    <div class="entry-fields">
+      <div class="field"><label class="field-label" for="entry-amount">{t("ledgerAmount", { currency })}</label><input id="entry-amount" inputMode="decimal" value={amount} maxLength={40} required onInput={(e) => setAmount(e.currentTarget.value)} /></div>
+      <div class="field"><label class="field-label" for="entry-direction">{t("ledgerDirection")}</label><select id="entry-direction" value={direction} onChange={(e) => setDirection(e.currentTarget.value)}><option value="out">{t("columnOut")}</option><option value="in">{t("columnIn")}</option></select></div>
+      <div class="field entry-wide"><label class="field-label" for="entry-description">{t("columnDescription")}</label><input id="entry-description" value={description} maxLength={200} required onInput={(e) => setDescription(e.currentTarget.value)} /></div>
+      <div class="field"><label class="field-label" for="entry-category">{t("ledgerCategory")}</label><select id="entry-category" value={category} onChange={(e) => setCategory(e.currentTarget.value)}><option value="">{t("uncategorized")}</option>{bookOf(store).categories.filter((c) => !c.hidden).map((c) => <option key={c.id} value={c.id}>{categoryText(c.id)}</option>)}</select></div>
+      <div class="field"><label class="field-label" for="entry-day">{t("columnDate")}</label><input id="entry-day" type="date" min="1900-01-01" max={todayHere()} value={posted} required onInput={(e) => setPosted(e.currentTarget.value)} /></div>
+      <div class="field entry-wide"><label class="field-label" for="entry-account">{t("ledgerAccount")}</label>
+        <select id="entry-account" value={account} required onChange={(e) => setAccount(e.currentTarget.value)}>{held.map((a) => <option key={a.id} value={a.id}>{heldName(a.name)} · {a.currency}</option>)}</select>
+      </div>
+      <div class="field entry-wide"><label class="field-label" for="entry-note">{t("ledgerNote")}</label><input id="entry-note" value={note} maxLength={NOTE_MAX} onInput={(e) => setNote(e.currentTarget.value)} /></div>
     </div>
-    <div class="field"><label class="field-label" for="entry-day">{t("columnDate")}</label><input id="entry-day" type="date" min="1900-01-01" max={todayHere()} value={posted} required onInput={(e) => setPosted(e.currentTarget.value)} /></div>
-    <div class="field"><label class="field-label" for="entry-direction">{t("ledgerDirection")}</label><select id="entry-direction" value={direction} onChange={(e) => setDirection(e.currentTarget.value)}><option value="out">{t("columnOut")}</option><option value="in">{t("columnIn")}</option></select></div>
-    <div class="field"><label class="field-label" for="entry-amount">{t("ledgerAmount", { currency })}</label><input id="entry-amount" inputMode="decimal" value={amount} maxLength={40} required onInput={(e) => setAmount(e.currentTarget.value)} /></div>
-    <div class="field"><label class="field-label" for="entry-description">{t("columnDescription")}</label><input id="entry-description" value={description} maxLength={200} required onInput={(e) => setDescription(e.currentTarget.value)} /></div>
-    <div class="field"><label class="field-label" for="entry-category">{t("ledgerCategory")}</label><select id="entry-category" value={category} onChange={(e) => setCategory(e.currentTarget.value)}><option value="">{t("uncategorized")}</option>{bookOf(store).categories.filter((c) => !c.hidden).map((c) => <option key={c.id} value={c.id}>{categoryText(c.id)}</option>)}</select></div>
-    <div class="field"><label class="field-label" for="entry-note">{t("ledgerNote")}</label><input id="entry-note" value={note} maxLength={NOTE_MAX} onInput={(e) => setNote(e.currentTarget.value)} /></div>
     {failed && <Note tone="error">{t("ledgerEntryInvalid")}</Note>}
     <div class="row"><button type="submit" class="btn btn-primary btn-small" disabled={!held.length}>{t("ledgerEnterSave")}</button><button type="button" class="btn btn-quiet btn-small" onClick={cancel}>{t("ledgerRuleCancel")}</button></div>
   </form>;
@@ -979,7 +979,7 @@ function why(classified: Classified, store: Store): string {
  * the same card under a new number, which the four digits alone can't tell. Putting one into another asks once more,
  * with how many lines move, since it is not taken back here.
  */
-function AccountTools({ store, account, lines, did, joined }: { store: Store; account: Account; lines: number; did: (outcome: { ok: true } | { ok: false; why: string }) => boolean; joined: (keep: string, name: string) => void }) {
+function AccountTools({ store, account, lines, did, joined, children }: { children?: ComponentChildren; store: Store; account: Account; lines: number; did: (outcome: { ok: true } | { ok: false; why: string }) => boolean; joined: (keep: string, name: string) => void }) {
   useLang();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(account.name);
@@ -991,7 +991,8 @@ function AccountTools({ store, account, lines, did, joined }: { store: Store; ac
   if (!open) {
     return (
       <div class="row account-tools-open">
-        <button type="button" class="btn btn-quiet btn-small" aria-expanded={false} onClick={() => setOpen(true)}>{t("accountTools")}</button>
+        {children}
+        {!account.closed && <button type="button" class="btn btn-quiet btn-small" aria-expanded={false} onClick={() => setOpen(true)}>{t("accountTools")}</button>}
       </div>
     );
   }

@@ -40,3 +40,10 @@ export function usualOf(store: Store, today: Day): Usual[] {
     .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) }))
     .filter((usual) => usual.amount > 0));
 }
+
+/** Whether each of those three months has any line in a currency: an average over a month not imported yet says too little. */
+export function usualKnown(store: Store, today: Day, currency: string): boolean {
+  const first = `${monthOf(today)}-01`;
+  const { entries } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
+  return new Set(entries.filter((e) => e.currency === currency).map((e) => monthOf(e.posted))).size === USUAL_MONTHS;
+}

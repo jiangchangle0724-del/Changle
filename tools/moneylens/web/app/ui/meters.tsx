@@ -100,12 +100,16 @@ export function dayText(day: Day, today: Day): string {
   return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** What a budget's line under its bar says: what is left, or how far over, in the person's own numbers. */
+/** Where a budget stands, at its row's end: what is left, or how far over, in the person's own numbers. */
 export function budgetWords(p: Progress): string {
   const amount = (n: number): string => amountText(n, p.currency);
-  return p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) })
-    : p.state === "ahead" ? t("budgetsAhead", { left: amount(p.left), extra: amount(p.spent - p.expected) })
-    : t("budgetsWithin", { left: amount(p.left) });
+  return p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) }) : t("budgetsWithin", { left: amount(p.left) });
+}
+
+/** What of it is spent, under its name; and how far that is ahead of the days gone, where that is worth knowing. */
+export function budgetSpent(p: Progress): string {
+  const amount = (n: number): string => amountText(n, p.currency);
+  return t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) }) + (p.state === "ahead" ? " · " + t("budgetsAhead", { extra: amount(p.spent - p.expected) }) : "");
 }
 
 /**
@@ -161,7 +165,7 @@ export function Ring({ share, tone, label }: { share: number; tone: string; labe
     <svg class={`ring ring-${tone}`} ref={useMeter<SVGSVGElement>()} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <circle class="ring-track" cx={24} cy={24} r={R} />
       {filled > 0 && <circle class="ring-fill" cx={24} cy={24} r={R} pathLength={100} stroke-dasharray={`${filled} ${100 - filled}`} stroke-dashoffset={25} />}
-      <text class="ring-text" x={24} y={24} text-anchor="middle" dominant-baseline="central">
+      <text class={label.length > 3 ? "ring-text is-long" : "ring-text"} x={24} y={24} text-anchor="middle" dominant-baseline="central">
         {label}
       </text>
     </svg>
