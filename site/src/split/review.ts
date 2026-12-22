@@ -2,14 +2,18 @@
  * 账本回顾 (2026-12-02, Steve's eighth of eight): a ledger's story, a page at a time: what it all
  * came to, where the money went, the day that cost the most, the dearest single thing, who paid,
  * and how few transfers square it. Worked out here from the ledger alone, so it is tested as it is
- * written (tests/split-screens.test.ts); ReviewSheet.tsx shows it, paint.ts paints its picture.
+ * written (tests/split-screens.test.ts); ReviewPage.tsx shows it, paint.ts paints its picture.
  */
 import type { Lang } from "../i18n";
 import { expensesOf, paidBy, settlement, type Expense, type Ledger } from "./core";
 import { byKind, type KindSpent } from "./kinds";
 import { dayName, localDay, money, percent } from "./format";
-import { CATEGORY_WORD, nameFor } from "./lines";
+import type { Category } from "./categories";
+import { CATEGORY_WORD } from "./lines";
+import { facesOf, grainOf, SITE, type PictureFace } from "./picture";
 import { say } from "./words";
+import { worldOf } from "./worldname";
+import type { World } from "./worlds";
 
 /** One bar of the spending over time: a day ("2026-11-14") or, past a month of days, a month ("2026-11"). */
 export type Bar = { when: string; amount: number };
@@ -102,28 +106,35 @@ export function reviewOf(l: Ledger): Review | null {
   };
 }
 
+/** Something worth telling on the picture: what it is, small, then the day, thing or person and what that came to. */
+export type Told = { label: string; what: string; sum: string };
+
 /** 账本回顾's picture, in words (paint.ts, paintReview, draws it): as the group reads it, so nobody is 你. */
 export type ReviewPicture = {
   mark: string;
+  /** the ledger's name, and the little world it stands on */
   name: string;
+  world: World;
   days: string;
   spent: string;
   each: string;
-  /** what each of four things came to: where it went, the dearest day, the dearest thing, who paid most */
-  rows: { label: string; value: string; parts?: string[] }[];
-  /** how few transfers square it (or how many are still to make), and whether they are all made */
+  /** where it went: each kind, the most first, how much of it, and that in words ("餐饮 35%") */
+  kinds: { kind: Category; part: number; said: string }[];
+  /** the day that cost the most, over every day (or month) it ran; none for a single day */
+  day?: Told;
+  bars: { part: number; top: boolean }[];
+  /** the dearest single thing, and who paid most */
+  dearest: Told;
+  payer?: Told & { face: PictureFace };
+  /** how few transfers square it (or how many are still to make), and whether they are all made: then it has its seal */
   end: string;
   square: boolean;
+  grain: number;
+  scan: string;
   site: string;
   /** all of it, a line each: read out in its place */
   text: string;
 };
-
-/** The kinds named on the picture: the three it went on most. */
-const KINDS_PICTURED = 3;
-
-/** Where it went: each kind with its share, kept as pairs so the picture never cuts one in half (U8 #18). */
-const kindsRow = (parts: string[], lang: Lang) => ({ label: say(lang, "reviewKindsHead"), value: parts.join(" · "), parts });
 
 export function reviewPicture(l: Ledger, r: Review, lang: Lang, year: number): ReviewPicture {
   const sum = (n: number) => money(n, l.currency, lang);
@@ -131,23 +142,29 @@ export function reviewPicture(l: Ledger, r: Review, lang: Lang, year: number): R
   const allKinds = r.kinds.reduce((n, k) => n + k.amount, 0);
   const allPaid = r.payers.reduce((n, p) => n + p.amount, 0);
   const left = r.transfers - r.done;
-  const rows = [
-    ...(r.kinds.length ? [kindsRow(r.kinds.slice(0, KINDS_PICTURED).map((k) => `${say(lang, CATEGORY_WORD[k.kind])} ${percent(k.amount, allKinds, lang)}`), lang)] : []),
-    ...(r.days > 1 ? [{ label: say(lang, "reviewDaysHead"), value: say(lang, "reviewTopDay", { day: day(r.topDay.day, true), amount: sum(r.topDay.amount) }) }] : []),
-    { label: say(lang, "reviewDearestHead"), value: `${r.dearest.note || r.dearest.merchant || say(lang, "noNote")} ${sum(r.dearest.amount)}` },
-    ...(r.payers.length ? [{ label: say(lang, "reviewPayersHead"), value: say(lang, "reviewPayerTop", { who: nameFor(l, r.payers[0].id, undefined, lang), share: percent(r.payers[0].amount, allPaid, lang) }) }] : []),
-  ];
+  const kinds = r.kinds.map((k) => ({ kind: k.kind, part: k.amount, said: `${say(lang, CATEGORY_WORD[k.kind])} ${percent(k.amount, allKinds, lang)}` }));
+  const top = (b: Bar) => (r.by === "day" ? b.when === r.topDay.day : b.when === r.topDay.day.slice(0, 7));
+  const face = facesOf(l, lang).find((f) => f.id === r.payers[0]?.id);
   const picture = {
     mark: say(lang, "reviewTitle"),
     name: l.name,
+    world: worldOf(l),
     days: r.days > 1 ? say(lang, "reviewDays", { from: day(r.first), to: day(r.last), n: r.days }) : say(lang, "reviewOneDay", { day: day(r.first) }),
     spent: sum(r.spent),
     each: r.days > 1 ? say(lang, "reviewEach", { each: sum(r.each), daily: sum(r.daily) }) : say(lang, "reviewEachOnly", { each: sum(r.each) }),
-    rows,
+    kinds,
+    ...(r.days > 1 && { day: { label: say(lang, "reviewDaysHead"), what: day(r.topDay.day, true), sum: sum(r.topDay.amount) } }),
+    bars: r.bars.map((b) => ({ part: b.amount, top: top(b) })),
+    dearest: { label: say(lang, "reviewDearestHead"), what: r.dearest.note || r.dearest.merchant || say(lang, "noNote"), sum: sum(r.dearest.amount) },
+    ...(face && { payer: { label: say(lang, "reviewPayersHead"), what: face.name, sum: percent(r.payers[0].amount, allPaid, lang), face } }),
     end: r.transfers === 0 ? say(lang, "momentNobody") : left === 0 ? (r.transfers === 1 ? say(lang, "momentOne") : say(lang, "momentTransfers", { n: r.transfers })) : left === 1 ? say(lang, "reviewEndLeftOne") : say(lang, "reviewEndLeft", { n: left }),
     square: left === 0,
-    site: "changle.ca/split",
+    grain: grainOf(l),
+    scan: say(lang, "posterScan"),
+    site: SITE,
   };
-  const text = [picture.mark, picture.name, picture.days, `${say(lang, "reviewSpentHead")} ${picture.spent}`, picture.each, ...rows.map((x) => say(lang, "reviewRow", { label: x.label, value: x.value })), picture.end].join("\n");
+  const row = (t: Told | undefined) => (t ? [say(lang, "reviewRow", { label: t.label, value: `${t.what} ${t.sum}` })] : []);
+  const went = kinds.length ? [say(lang, "reviewRow", { label: say(lang, "reviewKindsHead"), value: kinds.slice(0, 3).map((k) => k.said).join(" · ") })] : [];
+  const text = [picture.mark, picture.name, picture.days, `${say(lang, "reviewSpentHead")} ${picture.spent}`, picture.each, ...went, ...row(picture.day), ...row(picture.dearest), ...row(picture.payer), picture.end].join("\n");
   return { ...picture, text };
 }

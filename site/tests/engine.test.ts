@@ -4795,10 +4795,10 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   t.g("p1", "idea", { text: "  老板的\n假发  " });
   t.g("p2", "idea", { text: "一只会说话的鹦鹉" });
   t.g("p2", "idea", { text: "一只会说话的鹦鹉" });
-  t.g("p2", "idea", { text: "一".repeat(60) });
+  t.g("p2", "idea", { text: "一".repeat(80) });
   t.g("p2", "idea", { text: "第三个" });
   t.g("p3", "idea", { text: "   " });
-  ok(v().own!.ideas.length === 3 && v().own!.ideas[0].text === "老板的 假发" && Array.from(v().own!.ideas[2].text).length === 40, "two each, no copies, no blanks, kept short");
+  ok(v().own!.ideas.length === 3 && v().own!.ideas[0].text === "老板的 假发" && Array.from(v().own!.ideas[2].text).length === 60, "two each, no copies, no blanks, kept short");
   t.g("p3", "unidea", { n: v().own!.ideas[0].n });
   ok(v().own!.ideas.length === 3, "nobody else's to take back");
   t.g("p2", "unidea", { n: v().own!.ideas[2].n });
@@ -4854,6 +4854,28 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   t.advance(20_000);
   t.g("p0", "next");
   ok(v().phase === "brief" && v().scene?.title.zh === "手写的" && !s.mine[0].scene.lines, "nothing new written: the next one waiting goes on, and the played script is dropped");
+
+  // written between acts and sent up at once; never past the last act
+  const y = setup(4);
+  y.act("p0", { a: "start", game: "drama" });
+  y.g("p0", "config", { own: true, total: 2 });
+  y.g("p0", "writing", { on: true, title: src.title, lines: 5, of: 12 });
+  ok(y.view<V>("p1").own!.writing!.lines === 5 && y.view<V>("p1").own!.writing!.of === 12, "how many lines it has done");
+  y.g("p0", "write", { ai: true, go: true, scene: scene() });
+  ok(y.view<V>("p1").phase === "brief" && y.view<V>("p1").round === 1 && y.view<V>("p1").scene?.title.zh === src.title.zh, "ready: the curtain goes up on it");
+  const over = () => {
+    for (const c of y.view<V>("p0").cast) y.g(c.pid, "ready");
+    y.g("p0", "cut");
+    y.advance(60_000);
+    y.advance(20_000);
+  };
+  over();
+  ok(y.view<V>("p0").phase === "reveal", "that act over");
+  y.g("p0", "write", { ai: true, go: true, scene: scene({ title: { zh: "第二出", en: "The second" } }) });
+  ok(y.view<V>("p1").phase === "brief" && y.view<V>("p1").round === 2 && y.view<V>("p1").scene?.title.zh === "第二出", "and the next, from the reveal");
+  over();
+  y.g("p0", "write", { ai: true, go: true, scene: scene({ title: { zh: "第三出", en: "The third" } }) });
+  ok(y.view<V>("p1").phase === "reveal" && y.view<V>("p1").round === 2, "two acts were two acts");
 
   // two people: one alone on stage, with three secrets
   const solo = DRAMA_SCENES.find((x) => x.id === "solo-parents-evening")!;
