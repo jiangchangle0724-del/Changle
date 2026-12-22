@@ -39,22 +39,20 @@ export function standings(ids: string[], scores: Scores, winner: string | null, 
   // (the deepest anyone but the champion leaned, if it was anything to speak of)
   const bendy = order.filter((id) => id !== winner && of(id).lean >= 30).sort((a, b) => of(b).lean - of(a).lean)[0];
   let place = 0;
+  // (each title goes to one person: the first in the order it fits)
+  const given = new Set<string>();
+  const give = (zh: string, en: string, fits: boolean): [string, string] | null => (fits && !given.has(zh) ? (given.add(zh), [zh, en]) : null);
   return order.map((id, i) => {
     const s = of(id);
     const before = i ? order[i - 1] : null;
     if (before === null || last(before) !== last(id)) place = i + 1;
     const title: [string, string] =
-      id === winner
-        ? blind ? ["手感之王", "Perfect feel"] : ["林波之王", "Limbo champion"]
-        : s.out?.how === "fall"
-          ? ["水花最大", "Biggest splash"]
-          : place === 2 && order.length > 2
-            ? ["就差一点", "So close"]
-            : id === bendy && !blind
-              ? ["腰最软", "Bendiest"]
-              : (s.out?.level ?? 0) === 0
-                ? ["热身而已", "Just warming up"]
-                : ["下次再来", "Next time"];
+      (blind ? give("手感之王", "Perfect feel", id === winner) : give("林波之王", "Limbo champion", id === winner)) ??
+      give("就差一点", "So close", i === 1 && order.length > 2) ??
+      give("水花最大", "Biggest splash", s.out?.how === "fall") ??
+      give("腰最软", "Bendiest", id === bendy && !blind) ??
+      give("热身而已", "Just warming up", (s.out?.level ?? 0) === 0) ??
+      ["下次再来", "Next time"];
     return { id, place, score: s, title };
   });
 }

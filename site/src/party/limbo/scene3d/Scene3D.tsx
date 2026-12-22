@@ -6,7 +6,8 @@ import type { Hour } from "../hours";
 import type { Sway } from "../parts";
 import type { FigurePose } from "./figure";
 import { RATIOS, ratio, watchFrames } from "./gl";
-import type { FigureSpec, ShotName, World } from "./world";
+import type { ShotName } from "./shots";
+import type { FigureSpec, World } from "./world";
 
 /** Someone on the stage: who they are and how they look, where they are, what they're doing, and (their own phone) how far back they really are. */
 export type StagePerson = {
@@ -43,7 +44,7 @@ export type Scene = {
 export type SceneHandle = { drag(deg: number): void; release(speed: number): void; pick(x: number, y: number): string | null; hop(id: string): void };
 
 /** The free part of the stage in its own pixels: whatever `el` covers. */
-function freeOf(el: HTMLElement | null, stage: HTMLElement) {
+export function freeOf(el: HTMLElement | null, stage: HTMLElement) {
   const W = stage.clientWidth;
   const H = stage.clientHeight;
   if (!el) return { x: W / 2, y: H / 2, w: W, h: H };

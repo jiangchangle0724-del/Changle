@@ -54,7 +54,10 @@ export const nameHue = (name: string) => colorFor(name);
 
 const KEY = "changle.limbo.looks.v1";
 type Kept = Record<string, number>;
+/** (private browsing has no storage: the looks last as long as the page) */
+let page: Kept | null = null;
 const read = (): Kept => {
+  if (page) return page;
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Kept) : {};
@@ -70,16 +73,19 @@ export function lookOf(name: string, seat: number) {
 }
 /** Remember a hairstyle for a name on this phone (nothing leaves it). */
 export function keepStyle(name: string, style: number) {
+  const all = { ...read() };
+  delete all[name];
+  all[name] = style % STYLES;
+  // (the last forty names: this is a party game, not an address book)
+  const kept = Object.fromEntries(Object.entries(all).slice(-40));
   try {
-    const all = read();
-    delete all[name];
-    all[name] = style % STYLES;
-    // (the last forty names: this is a party game, not an address book)
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-40))));
+    localStorage.setItem(KEY, JSON.stringify(kept));
   } catch {
-    // (private browsing: the look lasts as long as the page)
+    page = kept;
   }
 }
+/** Has anyone here changed how somebody looks yet? */
+export const styled = () => Object.keys(read()).length > 0;
 
 /** Everything about how someone looks, from their colour, their seat and their hairstyle. */
 export function lookFor(color: string, seat: number, hair: number): Look {

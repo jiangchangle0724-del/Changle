@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AV_COLORS, colorFor } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -6,8 +6,8 @@ import { Backdrop, type BackdropHandle, type Word } from "./Backdrop";
 import { hourAt, hourOf } from "./hours";
 import { LimboScene, type Sway } from "./parts";
 import { wants3d } from "./scene3d/gl";
-import { Scene3D, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
-import type { ShotName } from "./scene3d/world";
+import { Scene3D, freeOf, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
+import { SKY, type ShotName } from "./scene3d/shots";
 import "../../styles/limbo.css";
 
 export type { StagePerson } from "./scene3d/Scene3D";
@@ -15,6 +15,9 @@ export type { Word } from "./Backdrop";
 
 /** Someone's colour, as their avatar and their drawn figure have it. */
 export const seatHue = (seat: SeatView) => (seat.uid ? (seat.ac ?? 0) : colorFor(seat.id)) % AV_COLORS.length;
+
+/** Over the giant word: the little sign above it, and the air round both (pixels). */
+const SIGN = 50;
 
 /** A finger's travel that turns the picture (degrees a pixel), and how far it may go and still be a tap. */
 const TURN = 0.38;
@@ -41,6 +44,7 @@ export function LimboStage({
   floodTone = "gel",
   names = false,
   celebrate = false,
+  alone = false,
   free,
   onPick,
   drawn,
@@ -57,6 +61,8 @@ export function LimboStage({
   floodTone?: "gel" | "stop";
   names?: boolean;
   celebrate?: boolean;
+  /** nothing at the top of the screen just now: the word may have that sky too */
+  alone?: boolean;
   free: RefObject<HTMLElement | null>;
   onPick?: (id: string) => void;
   drawn?: ReactNode;
@@ -76,17 +82,25 @@ export function LimboStage({
     (side ? (zh ? `，往${side > 0 ? "右" : "左"}歪 ${Math.abs(side)} 度` : `, tilt ${side > 0 ? "right" : "left"} ${Math.abs(side)} degrees`) : "") +
     (swaying ? (zh ? "，横杆上下浮动" : ", the bar floats up and down") : "");
 
-  // drawn: the horizon where the drawn floor is
-  useEffect(() => {
-    if (three) return;
+  // how much sky the word may fill; and (drawn, with no camera) the horizon put where the 3D has it
+  const [room, setRoom] = useState(120);
+  const signed = !!word?.over;
+  useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const place = () => backdrop.current?.place(el.clientHeight * 0.47, 30);
-    place();
-    const ro = new ResizeObserver(place);
+    const fit = () => {
+      const v = freeOf(free.current, el);
+      const top = alone ? 10 : v.y - v.h / 2;
+      const line = v.y + (SKY[shot] - 0.5) * v.h;
+      setRoom(Math.round(line - top - (signed ? SIGN : 12)));
+      if (!three) backdrop.current?.place(line, 30);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
+    if (free.current) ro.observe(free.current);
     return () => ro.disconnect();
-  }, [three]);
+  }, [three, shot, alone, signed, free]);
 
   // the finger, on the part of the screen left free
   const pick = useRef(onPick);
@@ -158,7 +172,7 @@ export function LimboStage({
 
   return (
     <div className={`lbs ${up ? "is-up" : ""} ${three ? "" : "is-drawn"}`} ref={stage}>
-      <Backdrop hour={hour} angle={evening} word={word} near={near} flood={flood} floodTone={floodTone} handle={backdrop} />
+      <Backdrop hour={hour} angle={evening} word={word} room={room} aside={shot === "lean" ? 0.12 : 0} near={near} flood={flood} floodTone={floodTone} handle={backdrop} />
       {three ? (
         <div className="lbs-scene limbo-3d" role="img" aria-label={label}>
           <Scene3D

@@ -8,6 +8,7 @@ import { FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approac
 import { lookFor, type Look } from "./looks";
 import { PLINTH_H, TOP, photo, round, watching, type Place } from "./places";
 import { HEAD, HEAD_Y } from "./shapes";
+import { SKY, type ShotName } from "./shots";
 import { BAR_LEN, makeStands, radial } from "./stands";
 import { makeTags } from "./tags";
 import { makeWater } from "./water";
@@ -26,9 +27,6 @@ import { makeWater } from "./water";
 
 /** Someone on the stage. `at`: under the bar, watching, in the group photo, or round (or as) the champion. */
 export type FigureSpec = { id: string; name: string; color: string; seat: number; hair: number; at: "bar" | "crowd" | "photo" | "round" | "top"; sit?: boolean };
-
-/** Which picture the game wants. */
-export type ShotName = "photo" | "ready" | "count" | "lean" | "pass" | "fail" | "fall" | "bar" | "table" | "top";
 
 export type Stats = {
   calls: number;
@@ -255,6 +253,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   let shotName: ShotName = "photo";
   let cheering = false;
 
+  /** the lane is being kept clear for a lean (from the count-in to how it went) */
+  let clearing = false;
   const homes = () => {
     const live = figures.filter((f) => !f.leaving);
     const of = (at: FigureSpec["at"]) => live.filter((f) => f.spec.at === at);
@@ -267,7 +267,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       go(bar[i], { x: p.slot, z: Z_BEFORE + p.depth, yaw: FACE });
     });
     const crowd = of("crowd");
-    watching(crowd.length, crowd.map((f) => !!f.spec.sit)).forEach((p, i) => go(crowd[i], p));
+    watching(crowd.length, crowd.map((f) => !!f.spec.sit), clearing).forEach((p, i) => go(crowd[i], p));
     const group = of("photo");
     photo(group.length).forEach((p, i) => go(group[i], p));
     const near = of("round");
@@ -362,20 +362,22 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const z = f ? f.home.z : 0;
     const k = f && f.state.pose === "lean" ? clamp01(f.state.lean / 90) : 0;
     const n = figures.filter((g) => !g.leaving).length;
-    const shots: Record<ShotName, Shot> = {
-      photo: { yaw: 9, sky: 0.225, at: [0, 0.98, 0.95], wide: n <= 2 ? 1.12 : n <= 4 ? 1.28 : 1.42, tall: 1.14, drift: 9, ease: 0.7 },
-      ready: { yaw: 32, sky: 0.235, at: [x + 0.14, 0.94, z], wide: 0.98, tall: 1.2, drift: 3, ease: 0.62 },
-      count: { yaw: 34, sky: 0.235, at: [x + 0.1, 0.98, z], wide: 0.88, tall: 1.1, ease: 0.7 },
-      // round to their side a little, and down with them as they go: back is to the right of the picture
-      lean: { yaw: 32, sky: 0.255, at: [x + 0.16 + 0.04 * k, 0.86 - 0.32 * k, z - 0.36 * k], wide: 0.98, tall: 1.12 - 0.14 * k, ease: 0.5 },
-      pass: { yaw: 14, sky: 0.29, at: [x - 0.5, 0.96, 0.85], wide: 0.98, tall: 1.2, ease: 0.85, drift: 4 },
-      fail: { yaw: 34, sky: 0.3, at: [x + 0.14, 0.52, z - 0.12], wide: 1.06, tall: 0.92, ease: 0.6, drift: 3 },
-      fall: { yaw: 40, sky: 0.3, at: [x + 0.2, 0.34, z - 0.3], wide: 1.16, tall: 0.86, ease: 0.55, drift: 3 },
-      bar: { yaw: 26, sky: 0.27, at: [0, 0.94, 0], wide: 1.32, tall: 1.16, ease: 0.7, drift: 4 },
-      table: { yaw: 44, sky: 0.25, at: [-0.05, 0.9, -0.1], wide: 1.5, tall: 1.14, ease: 0.7, drift: 3 },
-      top: { yaw: 3, sky: 0.36, at: [0, 1.24, TOP.z], wide: 1.12, tall: 1.34, drift: 11, ease: 0.8 },
+    // (standing people reach 1.8 m: from a little higher than that they are all under the horizon, and
+    // the word has the sky to itself. The count's number is so big that a head in front only sets it back.)
+    const shots: Record<ShotName, Omit<Shot, "sky"> & { sky?: number }> = {
+      photo: { yaw: 9, at: [0, 0.95], eye: 2.06, foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : 1.36, drift: 9, ease: 0.7 },
+      ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
+      count: { yaw: 34, at: [x + 0.1, z], eye: 1.6, foot: 0.94, wide: 0.86, ease: 0.7 },
+      // round to their side a little, and down with them as they go (more sky then): back is to the right of the picture
+      lean: { yaw: 32, at: [x + 0.16 + 0.04 * k, z - 0.36 * k], sky: SKY.lean + 0.14 * k, eye: 1.92 - 0.62 * k, foot: 0.95, wide: 0.98 - 0.08 * k, ease: 0.5 },
+      pass: { yaw: 14, at: [x - 0.5, 0.85], eye: 1.92, foot: 0.96, wide: 0.98, ease: 0.85, drift: 4 },
+      fail: { yaw: 34, at: [x + 0.14, z - 0.12], eye: 1.86, foot: 0.96, wide: 1.0, ease: 0.6, drift: 3 },
+      fall: { yaw: 40, at: [x + 0.2, z - 0.3], eye: 1.86, foot: 0.9, wide: 1.08, ease: 0.55, drift: 3 },
+      bar: { yaw: 26, at: [0, 0], eye: 1.95, foot: 0.96, wide: 1.3, ease: 0.7, drift: 4 },
+      table: { yaw: 44, at: [-0.05, -0.1], eye: 1.95, foot: 0.96, wide: 1.5, ease: 0.7, drift: 3 },
+      top: { yaw: 3, at: [0, TOP.z], eye: 2.5, foot: 0.95, wide: 1.1, drift: 11, ease: 0.8 },
     };
-    director.call(shots[shotName], cut);
+    director.call({ sky: SKY[shotName], ...shots[shotName] }, cut);
   };
 
   const tmp = new THREE.Vector3();
@@ -839,6 +841,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     },
     shot(name, cut) {
       shotName = name;
+      const clear = name === "count" || name === "lean" || name === "fail" || name === "fall";
+      if (clear !== clearing) {
+        clearing = clear;
+        homes();
+      }
       frameShot(cut);
     },
     names(on) {

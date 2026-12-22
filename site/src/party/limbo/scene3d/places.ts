@@ -45,16 +45,16 @@ export function photo(n: number): Place[] {
 
 /**
  * The ones watching: loose rows well behind the stands, across the camera's usual view (from the
- * right), the middle left open for whoever plays; the first two just inside the picture's edges.
+ * right), the middle left open for whoever plays. `clear`: somebody is about to lean back that way, so
+ * the ones on the right make room and go and stand on the far side of the near stand.
  */
-export function watching(n: number, seats: boolean[]): Place[] {
+export function watching(n: number, seats: boolean[], clear = false): Place[] {
   return Array.from({ length: n }, (_, i) => {
     const row = Math.floor(i / 6);
     const k = i % 6;
     const s = k % 2 ? 1 : -1;
     const step = Math.floor(k / 2);
-    // (whoever leans back goes to the right of the picture: more room on that side)
-    const across = (s > 0 ? 1.42 : -1.02) + s * (step * 0.66 + row * 0.33);
+    const across = (s > 0 ? (clear ? 1.95 : 1.04) : clear ? -0.72 : -0.8) + s * (step * 0.62 + row * 0.33);
     const depth = 3.1 + row * 0.8 + (jig(i, 4) - 0.5) * 0.3;
     const a = 37 * (Math.PI / 180);
     const x = -0.15 + across * Math.cos(a) - depth * Math.sin(a);

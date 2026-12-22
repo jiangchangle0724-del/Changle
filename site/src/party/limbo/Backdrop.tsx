@@ -48,7 +48,7 @@ function inkOf(text: string, font: CSSStyleDeclaration): Ink {
 }
 
 /** The giant word: as wide as the stage lets it be, its ink standing exactly on the horizon, and upside down in the water under it. */
-function Giant({ word }: { word: Word }) {
+function Giant({ word, room, aside }: { word: Word; room: number; aside: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ px: 120, drop: 102, up: 90 });
   const fit = word.fit ?? word.text;
@@ -60,7 +60,7 @@ function Giant({ word }: { word: Word }) {
       const ink = inkOf(fit, css);
       // (clientWidth: the page may be turned against the phone, and a turned box still knows its own size)
       const wide = Math.min(el.clientWidth * 0.9, 620);
-      const tall = Math.min(el.clientHeight || 400, 340);
+      const tall = Math.max(48, Math.min(room, 300));
       const px = Math.max(24, Math.min((wide / Math.max(1, ink.w)) * SAMPLE, (tall / Math.max(1, ink.up + Math.max(0, ink.down))) * SAMPLE));
       const k = px / SAMPLE;
       const drop = (ink.base + ink.down) * k;
@@ -76,8 +76,8 @@ function Giant({ word }: { word: Word }) {
       gone = true;
       ro.disconnect();
     };
-  }, [fit]);
-  const style = { "--px": `${size.px}px`, "--drop": `${size.drop}px`, "--rise": `${size.up}px` } as CSSProperties;
+  }, [fit, room, aside]);
+  const style = { right: `${aside * 100}%`, "--px": `${size.px}px`, "--drop": `${size.drop}px`, "--rise": `${size.up}px` } as CSSProperties;
   const letters = <span className="lbs-ink">{word.text}</span>;
   return (
     <div className="lbs-giant" ref={box} style={style}>
@@ -140,6 +140,8 @@ export function Backdrop({
   hour,
   angle,
   word,
+  room,
+  aside = 0,
   near = 0,
   flood,
   floodTone = "gel",
@@ -149,6 +151,10 @@ export function Backdrop({
   /** this bar's angle: the green light of the last ones comes with it */
   angle: number;
   word: Word | null;
+  /** how tall the word may be: the sky between whatever is at the top of the screen and the horizon (pixels) */
+  room: number;
+  /** how much of the width on the right the word leaves alone (a stand comes up there while someone leans) */
+  aside?: number;
   /** how near the bar whoever leans is (0 to 1): the game's colour comes up over the water */
   near?: number;
   /** the whole picture in one colour (0 or 1), the game's or a miss's */
@@ -225,7 +231,7 @@ export function Backdrop({
       <i className="lbs-tide" ref={tide} aria-hidden="true" />
       <i className={`lbs-flood is-${floodTone}`} style={{ opacity: flood }} aria-hidden="true" />
       <div className="lbs-type" ref={type}>
-        {word && <Giant word={word} />}
+        {word && <Giant word={word} room={room} aside={aside} />}
       </div>
     </div>
   );

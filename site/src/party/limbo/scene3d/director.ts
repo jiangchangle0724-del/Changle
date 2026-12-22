@@ -14,13 +14,17 @@ export const FOV = 28;
 export type View = { x: number; y: number; w: number; h: number };
 
 /**
- * Where a shot looks from (yaw: 0 is straight in front of the bar, positive to its right) and at
- * (x, y, z), and how much it must show either side of there (metres). How far from above goes by
- * `sky`: the horizon's place in the free part of the screen, 0 its top and 1 its foot, because the
- * giant word stands on it and has to fit over it (a horizon a quarter of the way down is a camera at
- * about the height of a head: whoever stands up reaches a little way into the word).
+ * Where a shot is taken from. `yaw`: 0 is straight in front of the bar, positive to its right. `at`: the
+ * spot on the water it is about, [x, z]. The camera is always level, like a camera on a tripod whose
+ * lens slides up and down: posts stay upright, and the horizon is exactly where the shot wants it.
+ *
+ * `sky` is the horizon's place in the free part of the screen (0 its top, 1 its foot), because the giant
+ * word stands on it. `eye` is how high the camera is (metres), so everything lower than that is under
+ * the horizon: a little over a head, and nobody stands in front of the word. `foot` is where that spot on
+ * the water should be, down the free part of the screen, and `wide` how much must show either side of
+ * it (metres): whichever asks for more distance decides.
  */
-export type Shot = { yaw: number; sky: number; at: [number, number, number]; wide: number; tall: number; /** how long the glide takes, more or less (seconds) */ ease?: number; /** how far it drifts from side to side while nothing happens (degrees) */ drift?: number };
+export type Shot = { yaw: number; at: [number, number]; sky: number; eye: number; foot: number; wide: number; /** how long the glide takes, more or less (seconds) */ ease?: number; /** how far it drifts from side to side while nothing happens (degrees) */ drift?: number };
 
 type Spring = { v: number; to: number; s: number };
 
@@ -54,7 +58,7 @@ export type Director = {
 export function makeDirector(reduced: boolean): Director {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 80);
   const s = (v: number): Spring => ({ v, to: v, s: 0 });
-  const p = { yaw: s(20), sky: s(0.27), x: s(0), y: s(1), z: s(0), wide: s(1.3), tall: s(1.2) };
+  const p = { yaw: s(20), sky: s(0.27), eye: s(1.9), foot: s(0.95), x: s(0), z: s(0), wide: s(1.3) };
   const all = Object.values(p);
   let ease = 0.5;
   let drift = 0;
@@ -80,20 +84,21 @@ export function makeDirector(reduced: boolean): Director {
     const yaw = (p.yaw.v + turn + (reduced ? 0 : Math.sin(t * 0.32) * driftNow)) * RAD;
     const w = Math.max(40, vw.v);
     const h = Math.max(40, vh.v);
-    const down = Math.atan(((0.5 - p.sky.v) * h * 2 * tanV) / H);
-    const dist = Math.max((p.wide.v * H) / (tanV * w), (p.tall.v * H) / (tanV * h));
-    look.set(p.x.v, p.y.v, p.z.v);
-    camera.position.set(look.x + Math.sin(yaw) * Math.cos(down) * dist, Math.max(0.12, look.y + Math.sin(down) * dist), look.z + Math.cos(yaw) * Math.cos(down) * dist);
+    const eye = Math.max(0.12, p.eye.v);
+    // pixels to a metre, at the spot the shot is about
+    const scale = Math.max(8, Math.min(w / (2 * p.wide.v), ((p.foot.v - p.sky.v) * h) / eye));
+    const dist = H / (2 * tanV * scale);
+    look.set(p.x.v, eye, p.z.v);
+    camera.position.set(look.x + Math.sin(yaw) * dist, eye, look.z + Math.cos(yaw) * dist);
     if (trauma > 0) {
       const k = trauma * trauma * dist * 0.006;
       camera.position.x += Math.sin(t * 57) * k;
       camera.position.y += Math.sin(t * 71 + 1) * k;
+      look.y = camera.position.y;
     }
     camera.lookAt(look);
-    camera.setViewOffset(W, H, W / 2 - vx.v, H / 2 - vy.v, W, H);
-    // straight ahead and level is as far up the picture as the camera looks down
-    const tilt = Math.asin(Math.max(-1, Math.min(1, (camera.position.y - look.y) / dist)));
-    horizonY = vy.v - ((Math.tan(tilt) / tanV) * H) / 2;
+    horizonY = vy.v + (p.sky.v - 0.5) * h;
+    camera.setViewOffset(W, H, W / 2 - vx.v, H / 2 - horizonY, W, H);
   };
 
   return {
@@ -118,9 +123,10 @@ export function makeDirector(reduced: boolean): Director {
     call(shot, cut) {
       p.yaw.to = shot.yaw;
       p.sky.to = shot.sky;
-      [p.x.to, p.y.to, p.z.to] = shot.at;
+      p.eye.to = shot.eye;
+      p.foot.to = shot.foot;
+      [p.x.to, p.z.to] = shot.at;
       p.wide.to = shot.wide;
-      p.tall.to = shot.tall;
       ease = shot.ease ?? 0.55;
       drift = shot.drift ?? 0;
       if (cut || first || reduced) {

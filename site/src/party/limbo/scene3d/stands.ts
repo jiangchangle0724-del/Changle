@@ -8,7 +8,8 @@ import { BAR_R, POLE_X, barHeight } from "./figure";
  * stripes and a glow round it. The bar is also a lamp: whoever goes under it is lit by it.
  */
 
-const POLE_H = 2.08;
+/** Just taller than the first bar: a camera at 1.95 m has all of a stand under the horizon, out of the giant word's way. */
+const POLE_H = 1.85;
 export const BAR_LEN = 2.5;
 
 /** A soft round blob on a canvas (halos, shadows). */
@@ -131,7 +132,7 @@ export function makeStands(): Stands {
     air.color.copy(color).multiplyScalar(0.85 * shine);
     dim.color.copy(color).multiplyScalar(0.7 + 0.25 * (shine - 1));
     lamp.color.copy(color);
-    lamp.intensity = 0.55 + 0.12 * (shine - 1);
+    lamp.intensity = 0.2 + 0.1 * (shine - 1);
   };
   return {
     group,

@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FOLLOW_DEG } from "../../shared/engine/games/limbo";
 import type { LimboKind } from "../../shared/protocol";
 import { handover, heldAt } from "./measure";
@@ -77,11 +77,30 @@ export function CueSign({ r, target, band, fall, want }: { r: Reading; target?: 
   );
 }
 
-/** The hold, running round the edge of the screen until it closes. */
+/** The hold, climbing both edges of the screen from the middle of its foot until the two ends meet at the top. */
 export function EdgeRing({ k, tone }: { k: number; tone: Reading["roundTone"] }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    // (clientWidth: on a page turned against the phone, its own width)
+    const fit = () => setBox({ w: el.clientWidth || el.getBoundingClientRect().width, h: el.clientHeight || el.getBoundingClientRect().height });
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const { w, h } = box;
+  const m = 7;
+  const r = 40;
+  const side = (s: 1 | -1) => {
+    const x = s > 0 ? w - m : m;
+    return `M${w / 2} ${h - m}H${x - s * r}A${r} ${r} 0 0 ${s > 0 ? 0 : 1} ${x} ${h - m - r}V${m + r}A${r} ${r} 0 0 ${s > 0 ? 0 : 1} ${x - s * r} ${m}H${w / 2}`;
+  };
   return (
-    <svg className={`lb-ring is-${tone}`} aria-hidden="true" style={{ opacity: k > 0 ? 1 : 0 }}>
-      <rect pathLength="100" strokeDasharray={`${Math.min(1, k) * 100} 200`} />
+    <svg ref={svg} className={`lb-ring is-${tone}`} aria-hidden="true" style={{ opacity: k > 0 ? 1 : 0 }}>
+      {w > 0 && [1 as const, -1 as const].map((s) => <path key={s} d={side(s)} pathLength="100" strokeDasharray={`${Math.min(1, k) * 100} 200`} />)}
     </svg>
   );
 }
