@@ -101,7 +101,10 @@ if (process.argv.includes("--screenshots")) {
         assert.equal(await page.getByRole("button", { name: "Ask AI for a line" }).count(), 0);
         assert.equal(asked.length, 0);
       }
-      const [download] = await Promise.all([page.waitForEvent("download"), tap(zh ? "分享战报" : "Share the recap")]);
+      // (a phone without a share sheet: the picture comes on a sheet of its own, lib/handOut.ts)
+      await tap(zh ? "分享战报" : "Share the recap");
+      await page.locator(".picture-out img").waitFor();
+      const [download] = await Promise.all([page.waitForEvent("download"), tap(zh ? "保存图片" : "Save the picture")]);
       assert.equal(download.suggestedFilename(), "changle-truth-or-dare-2026-12-19.png");
       const path = `test-results/recap-${lang}.png`;
       await download.saveAs(path);

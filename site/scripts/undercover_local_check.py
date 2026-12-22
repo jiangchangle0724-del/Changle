@@ -310,11 +310,16 @@ def main():
         ok(pg.locator(".stamp-layer").count() == 0, "and nothing covers the end until somebody asks")
         pg.wait_for_timeout(1500)
         shot(pg, "11-end")
+        # (a phone without a share sheet: the picture comes on a sheet of its own, lib/handOut.ts)
+        tap(pg, "存下结案报告", "Save the case file")
+        pg.locator(".picture-out img").wait_for(timeout=30000)
         with pg.expect_download(timeout=30000) as d:
-            tap(pg, "存下结案报告", "Save the case file")
+            pg.locator("dialog[open] .ui-sheet-footer button").click()
         path = os.path.join(OUT, f"{LANG}-case.png")
         d.value.save_as(path)
         ok(os.path.getsize(path) > 100_000, f"the case file is a picture ({os.path.getsize(path) // 1024} KB)")
+        pg.keyboard.press("Escape")
+        pg.locator(".picture-out").wait_for(state="detached")
 
         # the next game the blank guesses right and wins alone
         tap(pg, "再来一局", "Play again")

@@ -92,7 +92,12 @@ async function phone(lang: "zh" | "en") {
   await shot(page, "phone-" + lang, true);
 
   const share = page.locator(".nye-share button");
-  const [download] = await Promise.all([page.waitForEvent("download"), share.first().click()]);
+  // (a phone without a share sheet: the picture comes on a sheet of its own, lib/handOut.ts)
+  await share.first().click();
+  await page.locator(".picture-out img").waitFor();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("dialog[open] .ui-sheet-footer button").click()]);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".picture-out")).toHaveCount(0);
   await checkQr(page, await readFile(await download.path()), "poster");
   if (shots) await download.saveAs(join(shots, "poster-" + lang + ".png"));
   await share.last().click();
