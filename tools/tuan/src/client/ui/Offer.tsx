@@ -9,7 +9,7 @@ import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, 
 import { BASE } from "../../base";
 import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI } from "../../engine/money";
-import { centsOf, multiCents, multiKey, multiNeed } from "../../engine/multi";
+import { centsOf, multiKey } from "../../engine/multi";
 import { ratesOf, taxesOf, tipOf, TIP_CHOICES, TIP_MAX } from "../../engine/tax";
 import { caseFill } from "../../engine/cases";
 import { quoteOf, type Quote, deliveryFee, LINES_MAX, ORDERS_PER_PHONE, priceCart } from "../../engine/order";
@@ -25,7 +25,7 @@ import { flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
-import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
+import { amountOf, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
@@ -711,7 +711,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           !gone && (
             <section class="panel">
               <CaseBar item={item} qty={cart[item.id] ?? 0} before={heldOf(item)} />
-              <p class="hint">{t("caseAbout", { size: amountWith(item, item.case) })}</p>
+              <p class="hint">{t("caseAbout", { size: amountOf(item.unit, item.case) })}</p>
             </section>
           )
         }
@@ -905,9 +905,6 @@ function Thumb({ item, onLook, onGone }: { item: PublicItem; onLook: (from: HTML
   );
 }
 
-/** An amount with its unit: "6 lb", "12 袋". */
-const amountWith = (item: PublicItem, n: number): string => (weighed(item.unit) ? qtyText(item.unit, n) : `${qtyText(item.unit, n)} ${unitName(item.unit)}`);
-
 /**
  * An item that comes only by the case (src/engine/cases.ts): how far everyone's orders fill it,
  * this cart counted (`qty`, in place of what the order being changed held, `before`).
@@ -917,12 +914,12 @@ function CaseBar({ item, qty, before }: { item: PublicItem; qty: number; before:
   const fill = caseFill(item.case, Math.max(0, item.held - before + qty));
   const text =
     fill.full === 0 && fill.part === 0
-      ? t("caseSize", { n: amountWith(item, fill.size) })
+      ? t("caseSize", { n: amountOf(item.unit, fill.size) })
       : fill.short === 0
         ? t("caseFull", { n: fill.full })
         : fill.full
-          ? t("caseNext", { full: fill.full, n: amountWith(item, fill.short) })
-          : t("caseShort", { n: amountWith(item, fill.short) });
+          ? t("caseNext", { full: fill.full, n: amountOf(item.unit, fill.short) })
+          : t("caseShort", { n: amountOf(item.unit, fill.short) });
   return (
     <p class={fill.short === 0 ? "case case-full" : "case"}>
       <span class="case-track" aria-hidden="true">
@@ -1082,7 +1079,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       {item.case !== null && !gone && (
         <>
           <CaseBar item={item} qty={qty} before={before} />
-          <p class="hint">{t("caseAbout", { size: amountWith(item, item.case) })}</p>
+          <p class="hint">{t("caseAbout", { size: amountOf(item.unit, item.case) })}</p>
         </>
       )}
     </Sheet>

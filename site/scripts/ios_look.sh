@@ -1,9 +1,10 @@
 #!/bin/bash
 # The built site in Apple's iPhone simulator (macOS with Xcode only; .github/workflows/ios-look.yml runs it).
 # Usage: bash scripts/ios_look.sh [path ...]     pictures land in ios-look/
+# ONLY="freeze" bash scripts/ios_look.sh         just the scenes that begin with these words (ios_scenes.mjs)
 # The site is built for a rooms server on this machine (VITE_ROOMS_URL), so nothing here reaches the real one.
-# Last comes an online table: made-up people sit round it (fake_table.mjs), the host turns it and starts a
-# game, and it is filmed (table.mp4).
+# After the pages comes an online table: made-up people sit round it (fake_table.mjs), the host turns it and
+# starts a game, and it is filmed (table.mp4).
 set -u
 cd "$(dirname "$0")/.."
 OUT=ios-look; mkdir -p "$OUT"
@@ -40,6 +41,7 @@ curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0
 
 # Safari's first start shows its own welcome; get that over with on a blank page
 xcrun simctl openurl "$ID" "http://127.0.0.1:4173/robots.txt"; sleep 25
+if [ -z "${ONLY:-}" ]; then
 xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/home.mp4" & FILM=$!
 sleep 3
 i=0
@@ -66,6 +68,7 @@ xcrun simctl openurl "$ID" "http://127.0.0.1:4173/ios-sit.html"
 for s in $(seq 1 14); do sleep 1.6; xcrun simctl io "$ID" screenshot "$OUT/table-$(printf %02d $s).png" > /dev/null 2>&1; done
 kill -INT $FILM; wait $FILM 2>/dev/null
 rm -f dist/ios-sit.html
+fi
 # games under way (ios_scenes.mjs puts a driver into this copy of the site that taps for us)
 if [ $# -eq 0 ]; then
   node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"

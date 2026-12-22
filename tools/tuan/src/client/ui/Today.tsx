@@ -10,13 +10,13 @@ import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { weighed } from "../../engine/types";
-import { dayText, slotDayWords, t, unitName } from "../i18n";
+import { amountOf, dayText, slotDayWords, t } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { Cheer, cheerDue } from "./Cheer";
-import { IconCalendar, IconCheck, IconNext, money, qtyText } from "./common";
-import { booksOnly, Desk, isTaking, shutWord, type DeskAt } from "./Desk";
+import { IconCalendar, IconCheck, IconNext, money } from "./common";
+import { booksOnly, Columns, Desk, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
+import { IconMade } from "./CustomCard";
 import { IconBox, IconChat, IconCoins } from "./icons-my";
 import { offerState } from "./My";
 import { ShopBadges } from "./MyBadges";
@@ -58,6 +58,7 @@ function NoShop({ home }: { home: MyHome }) {
 
 function TodayAt({ desk }: { desk: DeskAt }) {
   const { home, shop, now, owner, looking, came, say } = desk;
+  const wide = useWide();
   const [poster, setPoster] = useState(false);
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
   // order's toast would, which would sit over its buttons
@@ -82,7 +83,8 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const sold = shop.offers.some((offer) => offer.orders > 0);
   const selling = shop.offers.filter((offer) => ["open", "soon"].includes(offerState(offer, now)) || (!goods && offer.status !== "draft"));
   const steps = setup && !only && !toBook && <FirstSteps shop={shop} listed={listed} starting={!listed && !sold} />;
-  return (
+  // what to do; how it's selling; what it sells; and what else wants a look
+  const work = (
     <>
       {asked && (
         <section class="panel">
@@ -110,8 +112,13 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {steps && !sold && steps}
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
       {live && <BookingDoor shop={shop} />}
+      {live && <CustomDoor shop={shop} />}
       {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
-      {live && can(shop.rights, "numbers") && <Sales shop={shop} />}
+    </>
+  );
+  const sales = live && can(shop.rights, "numbers") && <Sales shop={shop} />;
+  const onSale = (
+    <>
       {shop.role === "helper" && !looking && can(shop.rights, "handle") && (
         <p class="hint">
           <span class="chip">{t("helperChip")}</span> {t("helperHome")}
@@ -137,6 +144,10 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       )}
       {/* (once it sells, what's left of the first steps comes after the work) */}
       {steps && sold && steps}
+    </>
+  );
+  const mind = (
+    <>
       {live && <Minding shop={shop} />}
       {live && listed && shop.status === "live" && page && !owner && !looking && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {live && !looking && shop.offers.some((offer) => offerState(offer, now) === "open") && <DingRow say={say} />}
@@ -144,6 +155,11 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {live && <ShopBadges shop={shop} owner={owner} quiet={cheer} row={false} />}
       {/* (a helper, or someone looking at an example shop's: a shop of their own comes after the work here) */}
       {(looking || (!home.me.owner && mayApply(home))) && <ApplyIntro />}
+    </>
+  );
+  return (
+    <>
+      {wide ? <Columns main={[work, onSale]} side={[sales, mind]} /> : [work, sales, onSale, mind]}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {cheer && (
         <Cheer
@@ -301,7 +317,7 @@ function Minding({ shop }: { shop: MyShop }) {
           <a key={good.name} class="wb-row" href={`${BASE}/my/goods`}>
             <IconBox />
             <span>{good.name}</span>
-            <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: `${qtyText(good.unit, good.left)}${weighed(good.unit) ? "" : ` ${unitName(good.unit)}`}` })}</strong>
+            <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: amountOf(good.unit, good.left) })}</strong>
             <IconNext size={16} />
           </a>
         ))}
@@ -314,14 +330,34 @@ function Minding({ shop }: { shop: MyShop }) {
 function BookingDoor({ shop }: { shop: MyShop }) {
   const { booking } = shop;
   if (!booking || !can(shop.rights, "handle")) return null;
+  const now = booking.fresh || booking.waiting;
   return (
-    <a class="book-door" data-fresh={booking.fresh > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/bookings`}>
+    <a class="book-door" data-fresh={now > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/bookings`}>
       <span class="book-door-n" aria-hidden="true">
-        {booking.fresh || booking.today}
+        {now || booking.today}
       </span>
       <span class="book-door-what">
         <strong>{t("doorTitle")}</strong>
-        <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
+        <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.waiting > 0 ? t("doorWaiting", { n: booking.waiting }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
+      </span>
+      <IconNext size={18} />
+    </a>
+  );
+}
+
+/** 定制 (T83): the way to what the shop's been asked to make: how many wait for its price or an answer, how many are due by tomorrow. */
+function CustomDoor({ shop }: { shop: MyShop }) {
+  const { custom } = shop;
+  if (!custom || !can(shop.rights, "handle") || (!custom.on && !custom.open)) return null;
+  const n = custom.fresh || custom.due;
+  return (
+    <a class="book-door" data-fresh={custom.fresh > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/customs`}>
+      <span class="book-door-n" aria-hidden="true">
+        {n || <IconMade size={22} />}
+      </span>
+      <span class="book-door-what">
+        <strong>{t("madeDoor")}</strong>
+        <span class="hint">{custom.fresh > 0 ? t("madeDoorFresh", { n: custom.fresh }) : custom.due > 0 ? t("madeDoorDue", { n: custom.due }) : custom.open > 0 ? t("madeDoorOpen", { n: custom.open }) : t("madeDoorNone")}</span>
       </span>
       <IconNext size={18} />
     </a>

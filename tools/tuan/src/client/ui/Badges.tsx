@@ -4,12 +4,12 @@
 // badge newly earned is cheered once on this phone: the seal pops in, light runs over it, and a
 // burst of paper comes from it (none of the moving where motion isn't welcome).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { createPortal } from "preact/compat";
 import type { ComponentChildren } from "preact";
 import { BUYER_NEEDS, SHOP_NEEDS, STARS_AT, type Badge, type BuyerBadgeId, type ShopBadgeId } from "../../engine/badges";
 import { dollars } from "../../engine/money";
 import { t, type Key } from "../i18n";
 import { confetti } from "./confetti";
+import { onBody } from "./onbody";
 import { IconCheck, Sheet } from "./common";
 
 export type BadgeKind = "shop" | "buyer";
@@ -304,7 +304,7 @@ export function BadgeSheet({ kind, badge, how, about, onClose }: { kind: BadgeKi
   // (a shop's page for buyers says only what it has earned; its own people and a buyer see the way on)
   const full = badge.next !== undefined;
   // (on the body: over everything on the page, the tab bar along the bottom too)
-  return createPortal(
+  return onBody(
     <Sheet title={t(look.name)} onClose={onClose}>
       <div class="badge-detail">
         <Medal kind={kind} badge={badge} size="lg" ring={full} />
@@ -331,7 +331,6 @@ export function BadgeSheet({ kind, badge, how, about, onClose }: { kind: BadgeKi
         )}
       </div>
     </Sheet>,
-    document.body,
   );
 }
 
@@ -362,7 +361,7 @@ export function BadgeStack({ badges }: { badges: readonly BadgeView[] }) {
         {t("homeBadges", { n: shown.length })}
       </button>
       {/* (on the body: the page's head is a layer of its own, under the row of parts and the cart) */}
-      {open && createPortal(
+      {open && onBody(
         <Sheet title={t("badgesShop")} onClose={() => setOpen(false)}>
           <ul class="badge-wall">
             {shown.map((badge, at) => (
@@ -376,7 +375,6 @@ export function BadgeStack({ badges }: { badges: readonly BadgeView[] }) {
           </ul>
           <p class="hint">{t("badgeAboutShop")}</p>
         </Sheet>,
-        document.body,
       )}
     </>
   );
@@ -392,7 +390,7 @@ export function HealthMark({ level, children }: { level: number; children?: Comp
         {level > 0 && <Medal kind="shop" badge={badge} size="xs" />}
         {t(level >= 2 ? "healthShort2" : level ? "healthShort1" : "permit")}
       </button>
-      {open && createPortal(
+      {open && onBody(
         <Sheet title={t(level > 0 ? "bHealth" : "permit")} onClose={() => setOpen(false)}>
           {level > 0 && (
             <div class="badge-detail">
@@ -403,7 +401,6 @@ export function HealthMark({ level, children }: { level: number; children?: Comp
           )}
           {children}
         </Sheet>,
-        document.body,
       )}
     </>
   );
@@ -467,7 +464,7 @@ export function BadgeCheer({ kind, fresh, line, onAll, onClose }: { kind: BadgeK
       cheering = false;
     };
   }, []);
-  return createPortal(
+  return onBody(
     <Sheet
       title={t("badgeNewTitle")}
       onClose={onClose}
@@ -505,6 +502,5 @@ export function BadgeCheer({ kind, fresh, line, onAll, onClose }: { kind: BadgeK
         )}
       </div>
     </Sheet>,
-    document.body,
   );
 }
