@@ -4,7 +4,8 @@
  * description, canonical address and share-card tags, so search engines and chat apps that don't
  * run JavaScript see the right page. Cloudflare Pages serves dist/g/truth-or-dare.html at
  * /g/truth-or-dare; every other address falls back to index.html. (Never add a dist/404.html:
- * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break.)
+ * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break. The
+ * folders that hold only files each have one of their own: see "Missing files" below.)
  *
  * A share picture is used when there is one: public/og/<slug>.png, else public/og/default.png.
  */
@@ -143,6 +144,13 @@ const local = (process.env.VITE_ROOMS_URL ?? "").trim().replace(/\/$/, "");
 write("_headers", headers.replace("{{csp}}", csp(inline, local ? `${local.replace(/^ws/, "http")} ${local.replace(/^http/, "ws")}` : undefined)));
 const long = readFileSync(join(dist, "_headers"), "utf8").split("\n").find((line) => line.length > 2000);
 if (long) throw new Error(`dist/_headers: a line of ${long.length} characters (Cloudflare Pages drops one over 2,000): ${long.slice(0, 80)}…`);
+
+// Missing files. A file under /assets/ or /art/ that isn't there used to answer with the home page, and with
+// public/_headers' year of caching: whoever asked for a new file a moment before an update had reached their
+// data centre left the home page there in its place, for everyone near it (an empty site on 2026-12-22, and a
+// broken picture the same day). With a 404.html in the folder Pages says 404 instead, and "no-store".
+for (const folder of ["assets", "art", "sounds", "media", "models", "drama", "icons", "og"]) write(`${folder}/404.html`, `<!doctype html><meta charset="utf-8"><title>404 · changle.ca</title><p>没有这个文件。There is no such file. <a href="/">changle.ca</a>\n`);
+if (existsSync(join(dist, "404.html"))) throw new Error("dist/404.html: with it, every address without a page of its own stops opening (see the top of this file)");
 
 // Include content revisions as well as names: changing only the HTML must also update the worker.
 const files = (dir: string): string[] => readdirSync(join(dist, dir), { withFileTypes: true }).flatMap((entry) => {
