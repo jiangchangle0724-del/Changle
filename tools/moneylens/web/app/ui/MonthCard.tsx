@@ -134,7 +134,7 @@ export function MonthCard({ months, month, choose, currency, standing, categoryT
   let left = 0;
   return <section class={`wallet-front dashboard-month${run ? " is-running" : ""}`} aria-labelledby={heading}>
     <Light shares={shown.shares} />
-    <div class="month-head">
+    <div class="month-top">
       <h2 class="month-name" id={heading}>{t("monthSpent", { month: monthName(shown.month) })}</h2>
       {pick}
       <button type="button" class="more-link month-more" onClick={() => overview(shown.month)}><span>{t("overviewLink")}</span><Chevron /></button>

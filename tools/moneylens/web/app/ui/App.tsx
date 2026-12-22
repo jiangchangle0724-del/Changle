@@ -142,12 +142,12 @@ const monthIn = (state: unknown): string | undefined => {
 const reportIn = (state: unknown): ReportPosition | undefined => {
   const kept = typeof state === "object" && state !== null ? (state as { report?: unknown }).report : undefined;
   if (typeof kept !== "object" || kept === null) return undefined;
-  const { year, top, left } = kept as Record<string, unknown>;
+  const { year, top, left, open, table } = kept as Record<string, unknown>;
   const scroll = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
   if (typeof year !== "string" || !/^\d{4}$/.test(year) || !scroll(top) || typeof left !== "object" || left === null || Array.isArray(left)) return undefined;
   const positions = Object.entries(left);
   if (!positions.every(([currency, n]) => /^[A-Z]{3}$/.test(currency) && scroll(n))) return undefined;
-  return { year, top, left: Object.fromEntries(positions) as Record<string, number> };
+  return { year, top, left: Object.fromEntries(positions) as Record<string, number>, ...(typeof open === "string" && open.length <= 80 ? { open } : {}), ...(typeof table === "boolean" ? { table } : {}) };
 };
 
 /** The one way this page asks the server anything. Made once: a new one at every drawing would start the page over each time. */
