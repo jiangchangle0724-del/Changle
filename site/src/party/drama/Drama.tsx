@@ -1,6 +1,5 @@
 import { Clapperboard, Play, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Figure } from "../../components/Figure";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
@@ -18,7 +17,7 @@ import { useDramaMusic } from "./score";
 import { loadLibrary, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
 import { readKind } from "../../data/dramaReadings";
 import { ScriptBook, scriptFor, TablePrompter } from "./script";
-import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, TwistBanner, type Actor, type Face } from "./parts";
+import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
 import { PhoneFinale } from "./ceremony";
@@ -205,8 +204,9 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, nameOf);
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
-  // a face on a little body, in the colour the player's face has everywhere else
-  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), body: <Figure seat={{ id: nameOf(c.pid), name: nameOf(c.pid), on: true }} /> }));
+  // each a puppet, in the colour the player's face has everywhere else (it goes by their name here)
+  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: { id: nameOf(c.pid), name: nameOf(c.pid), on: true } }));
+  const startled = useStartle(v.phase === "act" ? v.twist : null);
   const audience = ids.filter((pid) => !v.cast.some((c) => c.pid === pid));
   // the phone goes round the audience to vote; with nobody watching, round the actors
   const voters = v.peer ? v.cast.map((c) => c.pid) : audience;
@@ -218,7 +218,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const stage = (open: boolean, live: boolean, extra?: ReactNode) => (
     <div className="dm-stagebox">
       <Backdrop {...stageOf(v)} live={live}>
-        <Cast actors={actors} />
+        <Cast actors={actors} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
         <Curtain open={open} />
         {extra}
       </Backdrop>

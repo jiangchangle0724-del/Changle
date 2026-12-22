@@ -11,10 +11,13 @@ import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
-import type { DramaCard, DramaView } from "../../shared/protocol";
+import type { DramaCard, DramaView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Both, Leaderboard } from "../common";
 import { Pill } from "../../ui/Pill";
+import { ActorFigure } from "./Puppet";
+import { revealMoods } from "./moods";
+import type { Mood } from "./puppetArt";
 import { dramaSfx } from "./sound";
 import "../../styles/party.css";
 import "../../styles/drama.css";
@@ -134,22 +137,64 @@ export function Curtain({ open, sound = true }: { open: boolean; sound?: boolean
 }
 
 /**
- * One actor on stage: standing (their drawn figure, or a face on a little body), with a brass
- * plaque for the role. `body` is the standing figure; `face` a round face at any size.
+ * One actor on stage: a paper puppet in the role's costume (their own drawn figure if they have
+ * one, Puppet.tsx), with a brass plaque for the role. `face` is their round face at any size.
  */
-export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; body: ReactNode };
-export function Cast({ actors, culprit, best, tags }: { actors: Actor[]; culprit?: string | null; best?: string[]; tags?: Record<string, ReactNode> }) {
+export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; seat: SeatView };
+
+/** What a reader dresses as, for each way of reading (a reading has no role to go by). */
+const READ_DRESS: Record<ReadKind, T> = {
+  cry: { zh: "新娘", en: "Bride" },
+  deadpan: { zh: "老师", en: "Teacher" },
+  breakup: { zh: "前任", en: "Ex" },
+  court: { zh: "礼部侍郎", en: "Minister" },
+  anchor: { zh: "主持人", en: "Host" },
+  rant: { zh: "实习生", en: "Intern" },
+  melodrama: { zh: "霸总", en: "The CEO" },
+  sell: { zh: "带货主播", en: "Streamer" },
+  sorry: { zh: "明星", en: "Star" },
+  voice: { zh: "导演", en: "Director" },
+  deep: { zh: "新郎", en: "Groom" },
+};
+
+/** Who the puppets dress as, where the plaque isn't a role: a reading goes by its kind. */
+export function dressOf(v: Pick<DramaView, "mode" | "read">): T | undefined {
+  return v.mode === "read" && v.read ? READ_DRESS[v.read.kind] : undefined;
+}
+
+/** True for a moment after the twist lands: everyone on stage jumps. */
+export function useStartle(twist: T | null | undefined, ms = 2600): boolean {
+  const [on, setOn] = useState(false);
+  const last = useRef(twist?.zh);
+  useEffect(() => {
+    if (last.current === twist?.zh) return;
+    last.current = twist?.zh;
+    if (!twist) return;
+    setOn(true);
+    const id = window.setTimeout(() => setOn(false), ms);
+    return () => window.clearTimeout(id);
+  }, [twist?.zh]); // eslint-disable-line react-hooks/exhaustive-deps
+  return on;
+}
+
+/**
+ * The cast, along the front of the stage. `moods` puts a feeling on a face; `speaking` is whoever has
+ * the line now: they step forward into the light and talk, and the rest of the stage goes dark.
+ */
+export function Cast({ actors, culprit, best, tags, moods, speaking, dress, palace, startled }: { actors: Actor[]; culprit?: string | null; best?: string[]; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; dress?: T; palace?: boolean; startled?: boolean }) {
   const { lang } = useStore();
   return (
-    <div className={`dm-cast n${actors.length}`}>
+    <div className={`dm-cast n${actors.length} ${speaking ? "has-speaker" : ""}`}>
       {actors.map((a, i) => {
         const isCulprit = culprit === a.pid;
         const isBest = best?.includes(a.pid);
+        const talks = speaking === a.pid;
+        const mood: Mood = startled ? "scared" : (moods?.[a.pid] ?? (isBest ? "proud" : "calm"));
         return (
-          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
+          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
-              {a.body}
+              <ActorFigure seat={a.seat} role={dress ?? a.role} palace={palace} mood={mood} talking={talks} />
               {tags?.[a.pid] && (
                 <span className="dm-actor-tag" key={String(tags[a.pid])}>
                   {tags[a.pid]}
@@ -1070,7 +1115,7 @@ export function Reveal({ v, actors, me, face, nameOf }: { v: DramaView; actors: 
       <canvas className="dm-confetti" ref={canvas} aria-hidden="true" />
       <Backdrop {...stageOf(v)} live>
         <div className={`dm-spot-culprit ${step >= 1 && v.mode === "show" && !options ? "is-on" : ""}`} aria-hidden="true" />
-        <Cast actors={actors} culprit={step >= 1 && v.mode === "show" && !options ? r.culprit : null} best={step >= 3 ? r.best : []} />
+        <Cast actors={actors} culprit={step >= 1 && v.mode === "show" && !options ? r.culprit : null} best={step >= 3 ? r.best : []} moods={revealMoods(v, step)} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} />
       </Backdrop>
       <div className="dm-verdict" data-step={step}>
         {step === 0 && !(r.quiet && v.mode === "read") ? (
