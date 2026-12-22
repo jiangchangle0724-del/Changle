@@ -18,7 +18,7 @@ import type { NetStats } from "./Room";
 import { BASE } from "../base";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
-import { lookOf, peopleKit, Person, PERSON_SCALE, SCENE_PER_WORLD, setRim, type Mood, type PeopleKit } from "../people";
+import { lookOf, peopleKit, Person, SCENE_PER_WORLD, setRim, type Mood, type PeopleKit } from "../people";
 import { addEnvironmentalLandmarks } from "./landmarks";
 import { addBike } from "./bike";
 import { addCinema } from "./cinema";
@@ -1251,8 +1251,8 @@ export function Arena3D(props: Props) {
     // the seawall's bike, with its line on the floor while it comes (its shadow is the people's)
     const bike = props.arena === "plaza" ? addBike(scene, { frame: palette.bike, tyre: palette.tyre, steel: palette.steel, saddle: palette.saddle, wicker: palette.wicker, bread: palette.stone, lane: palette.warn, laneEdge: palette.grime }, shadowMat) : null;
     // the people: until their file is in (it's fetched while the lobby is up), simple stand-ins in each look's colours
-    const standInBodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.3, 1.05, 4, 10), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
-    const standInHeads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.21, 12, 9), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
+    const standInBodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.27, 0.62, 4, 10), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
+    const standInHeads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 14, 10), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
     for (let index = 0; index < MAX_CHARACTERS; index++) {
       const look = lookOf(index);
       standInBodies.setColorAt(index, new THREE.Color(look.colors.top));
@@ -1763,13 +1763,13 @@ export function Arena3D(props: Props) {
             if (!reduced) burst(visual.x, visual.z, time, "dust");
           }
         } else {
-          writeInstance(standInBodies, index, dummy, visual.x, 0.82 * PERSON_SCALE, visual.z, visual.facing, 1, 1, 1, visual.lean, visual.roll);
-          writeInstance(standInHeads, index, dummy, visual.x, 1.62 * PERSON_SCALE, visual.z, visual.facing, 1, 1, 1);
+          writeInstance(standInBodies, index, dummy, visual.x, 0.6, visual.z, visual.facing, 1, 1, 1, visual.lean, visual.roll);
+          writeInstance(standInHeads, index, dummy, visual.x, 1.66, visual.z, visual.facing, 1, 1, 1);
         }
         // stars round a stunned head (it falls with the body), dust behind a run
         if (staggered) {
           if (kit && people[index]) people[index].headPosition(headAt);
-          else headAt.set(visual.x, 1.62 * PERSON_SCALE, visual.z);
+          else headAt.set(visual.x, 1.66, visual.z);
           effects.dizzy(headAt.x, headAt.y, headAt.z, visual.poseStartedAt);
         }
         effects.run(index, visual.x, visual.z, visual.facing, over ? 0 : visual.speed, time);

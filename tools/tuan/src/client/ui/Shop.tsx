@@ -507,7 +507,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         </p>
         {/* 卫生许可 (T75): registered, or checked by Van Finds; then its permits, on the first screen whatever order its parts are in */}
         <HealthMark level={health} />
-        <PermitsLine shop={shop} heading={null} checked={health >= 2} />
+        <PermitsLine shop={shop} heading={null} />
         {/* what buyers say, the way to their reviews */}
         {page.reviews.count > 0 && (
           <button type="button" class="how-chip" onClick={() => document.getElementById("reviews")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>

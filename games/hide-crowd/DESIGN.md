@@ -107,10 +107,31 @@ screen empty and out of reach, a blurry background, a double tap that zoomed) wa
 
 ## The people
 
-Steve's report of 2026-11-04 also said the people moved crudely ("粗糙"): they were a sheet of flat
-pictures, four directions and four poses, that swapped as they walked. Since 2026-11-12 they are 3D
-bodies on a skeleton (`src/client/people.ts`), moved the way big animated games move theirs:
+Steve's report of 2026-11-04 said the people moved crudely ("粗糙"): they were a sheet of flat
+pictures. From 2026-11-12 they were 3D bodies on a skeleton, but shop-window mannequins with small
+heads and no real clothes: from the play camera a crowd of them read as pegs. **Since 2026-12-21 they
+are little toy people sculpted for this game** (`tools/people`, `src/client/people.ts`), moved the way
+big animated games move theirs:
 
+* **Toy proportions.** About three heads tall: a big round head (the face and the hat are what you
+  see from above), short legs and arms, mittens for hands. The camera looks down at them, so everyone's
+  chin is up a little. Sculpted in code from scratch as distance fields (`sculpt.py`: shapes melted
+  together, cut and hung round the body, then turned into a mesh whose light comes from the exact
+  field, so few triangles still look round), with the creases baked dark.
+* **A wardrobe, not two bodies.** 56 pieces: hair eleven ways (and the same hair cut to fit under a
+  hat), hats, hoods, headphones, glasses, eleven tops with real thickness (a down jacket's rows, a
+  hoodie's hood, a raincoat's bell), bottoms, shoes, bags, and things to hold (bubble tea, coffee, a
+  phone). A look names its pieces, a print for the chest and back (`prints.py`: stripes, a zip, 88,
+  flowers, a badge…) and a colour for each part; the game puts it together into one draw. **32 looks,
+  no two alike**, so a full arena never holds the same person twice, and "黄雨衣那个" means one body.
+  `tests/people.test.ts` holds a look to 7,000 triangles, two units of height, and shoes on the floor.
+* **A face with bones** (each eye, each brow, the mouth, its corners, and the mouth wide open): it
+  reads in the close-ups, and from the play camera it's the hats, the heights and the colours that make
+  the crowd a crowd.
+* **A punch you can see from the sofa.** The fist grows as it goes out and the whole body leans into
+  it; the rules' own timing is unchanged (it lands when the clip's arm is straight).
+* **Room for the heads.** Two bodies stand at least 3 units apart (it was 2.4), so heads don't sink
+  into each other.
 * **A rim light, and a lens's corners** (2026-12-02, the look one step up). Everyone's edges catch a
   soft light, as a stage's back light catches them (`setRim` in `people.ts`, worked into the people's
   one shader): the place's light with a touch of its colour, 0.28 to 0.32 by day, 0.46 in the night
@@ -133,16 +154,6 @@ bodies on a skeleton (`src/client/people.ts`), moved the way big animated games 
   seawall's sea shimmers: bands of light roll over it and sparse glints come and go where a wide swell
   is up, bright enough to glow on the big screen; the night market's stalls steam over their
   counters (`ambience.ts`). With reduced motion the sea holds still and there's no steam.
-* **Two bodies, twelve looks.** A man's and a woman's (Quaternius's CC0 mannequins, rebuilt for the game
-  by `tools/blender/build_crowd_people.py`: fingers merged, about 2,600 faces each, 23 bones). Each
-  face knows which part of the clothes it is, and each look paints the parts from a 16-colour strip:
-  skin, top, sleeves, trousers or shorts, shoes, hair, a bag. Hair (short, a bun, a ponytail, a cap),
-  backpacks, satchels and the eyes are simple shapes made in the same script, on the head's and the
-  back's bones; the game skins each look's parts into its body when the file loads, so a person is
-  one draw (`tests/people.test.ts` checks every part still sits where it did on its bone). A person is drawn 2.15 units tall with a head a fifth bigger than life, so the crowd reads
-  from above on a phone; tops are bright enough to tell apart on the darkest floor (the transit
-  hall's walkways). The flat arena's `--look-*` colours are the looks' tops (`tests/people.test.ts`
-  checks).
 * **Clips blended by what the body does.** Standing (three ways: arms down, arms folded, on the
   phone), walking (two ways), a slow jog at a player's top speed, all on one stride clock that
   follows the body's real speed, so planted feet keep still at the crowd's pace (the test walks a
@@ -153,29 +164,22 @@ bodies on a skeleton (`src/client/people.ts`), moved the way big animated games 
   the wind-up); a tagged body turns to the blow, is knocked off its feet and is up again by the time
   the rules let go (1.15 s, then they slip into the crowd); a puncher who hit a passer-by recoils
   without falling. Every one-off move crossfades in and out over the legs, never snaps.
-* **Faces, gear and heights** (2026-11-18, the big upgrade; made in code on top of the files, so
-  still one draw a person). A mouth and two brows join the file's eyes, laid on the face where it
-  curves; the face moves between five shapes (morph targets on the body: a blink, an open mouth, a
-  smile, brows up, brows down) by what the body is doing: a blink every three to five seconds, each
-  on its own beat; a shout with brows down as it punches; a gasp when it's knocked down, then eyes
-  shut on the floor; a wince at a foul; a grin as it dances; and by what's around it (`Mood`, worked
-  out in the arena from where the body stands): "ooh" with the head tipped back at the fireworks, a
-  start (a quick recoil, mouth open) within 2.6 units of a firecracker's bang, brows up at the horn
-  and the gong; and some faces smile a little more than others when nothing is happening. Six new
-  looks wear gear the files don't have, built from boxes, cylinders and balls on a bone: a beanie
-  with a pompom, a bucket hat, sunglasses, a scarf, a phone in the right hand, a coffee in the left,
-  a tote at the hip with its strap on the shoulder. Every body is 6 % taller or shorter than the
-  next, by its place in the crowd (the same on every screen), and strides to its own legs. The faces
-  read in the close-ups (the opening sweep, the winner's shot); from the play camera it's the hats,
-  the heights and the colours that make the crowd a crowd. The bench used to check them, a page that
-  draws the looks and the faces up close, isn't in the game.
-* **More moves** (2026-11-19; `crowd-moves.glb`, five clips from Quaternius's second pack, the same
-  rig bone for bone, taken out by `tools/moves/build_crowd_moves.py` with plain Python). Anyone
+* **Faces and heights** (2026-11-18; on bones since 2026-12-21). The face moves between five shapes (a
+  blink, an open mouth, a smile, brows up, brows down) by what the body is doing: a blink every three to
+  five seconds, each on its own beat; a shout with brows down as it punches; a gasp when it's knocked
+  down, then eyes shut on the floor; a wince at a foul; a grin as it dances; and by what's around it
+  (`Mood`, worked out in the arena from where the body stands): "ooh" with the head tipped back at the
+  fireworks, a start (a quick recoil, mouth open) within 2.6 units of a firecracker's bang, brows up at
+  the horn and the gong; and some faces smile a little more than others when nothing is happening.
+  Every body is 6 % taller or shorter than the next, by its place in the crowd (the same on every
+  screen), and strides to its own legs.
+* **More moves** (2026-11-19; five clips from Quaternius's second pack, the same rig bone for bone,
+  taken out by `tools/moves/build_crowd_moves.py` with plain Python). Anyone
   standing about nods or shakes their head now and then: after a second and a half standing still,
   each on its own beat nine to eighteen seconds apart, never while busy, watching or eating, the same
   for every body (a player standing still nods like anyone). At the night market anyone standing at a
   stall eats, the hand up to the mouth: a player tasting and a passer-by waiting alike (the same rule
-  as the tasting: `stallAt`). Without the file the crowd plays as before.
+  as the tasting: `stallAt`).
 * **People beside the place** (`ui/extras.ts`): two leaning on the seawall's railing, looking at the
   sea; two holding paper lanterns out at the front corners of the courtyard's stage; two eating at the
   night market's tables. They're off the crowd's floor, out of everyone's reach, in no rules, the same
@@ -820,7 +824,8 @@ Every round ends in a penalty moment, as on the rest of changle.ca:
 | `src/client/ui/Arena.tsx`, `Arena3D.tsx`, `floorArt.ts`, `landmarks.ts`, `ArenaFallback.tsx` | The arena: loaded when needed, the 3D scene (its floor and what lies on it, each place's light, the rules' marks, the Blender set), the stand-in venue drawn in code until the set arrives, and the flat arena without WebGL. |
 | `src/client/ui/market.ts`, `src/client/fireworks.ts`, `src/client/ui/crackers.ts`, `src/client/ui/cinema.ts`, `src/client/ui/effects.ts`, `src/client/ui/shake.ts` | The night market's lights, pools and fireworks (with the fireworks' timing, shared with the sound); its firecrackers (the throw, the ring, the fuse, the bang, the red paper); the camera's opening sweep, the glance at a distraction, the winner's shot, the confetti for the winner and for a tag; the punches' swooshes, the blows' bursts, the dizzy stars, the dust and the bangs' smoke; the camera's shake. |
 | `src/client/people.ts`, `camera.ts`, `renderQuality.ts` | The people (their looks, their clips and how they blend), the camera's framing (`frameFloor`), the frame-rate budget. |
-| `tools/blender/` | The scripts that build the 3D sets and the people's files. |
+| `tools/people/` | The scripts that sculpt the people and their clothes, draw the prints and pack the clips (`build_people.py`, `sculpt.py`, `prints.py`, `pack.mjs`). |
+| `tools/blender/`, `tools/moves/` | The scripts that build the 3D sets, and the ones that trimmed Quaternius's clips. |
 | `tools/voice/make.py` | The announcer's calls: Kokoro speech, made big, over a stinger, to `art/voice/*.mp3` (model files downloaded beside it, never committed). |
 | `src/client/ui/Sideways.tsx`, `ui/HomeScreen.tsx`, `device.ts` | The turn-sideways screen, the iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
 | `src/client/i18n.ts` | Every word, in Chinese and English (`tests/strings.test.ts` checks both exist, no em dashes, no curly quotes). |
@@ -830,9 +835,9 @@ Every round ends in a penalty moment, as on the rest of changle.ca:
 | File | Size | What | Where it comes from | Licence |
 | --- | --- | --- | --- | --- |
 | `thumb-*.webp` | 12 to 17 KB each | The lobby's pictures of the four arenas, 320 x 180 | The seawall's, the transit hall's and the theatre's are **AI-made**: cropped from three panoramas drawn with ChatGPT's image generation (OpenAI), by Codex for PR #5 (the panoramas themselves were dropped on 2026-11-11: the arena doesn't draw them). The night market's (`thumb-market.webp`) is a picture of the game itself, taken in a browser | OpenAI's terms assign the output to the user; no third-party art in it. The market's is ours |
-| `crowd-people.glb` | 201 KB | The crowd's man: his body on a 23-bone skeleton, the hair, caps, bags and eyes, and the eleven clips everyone moves with (three ways of standing, two walks, a jog, a punch, a fall, a get-up, a recoil, a dance) | Quaternius's Universal Animation Library 1 and 2 (the mannequin and the clips), rebuilt by `tools/blender/build_crowd_people.py`; the hair, caps and bags made from scratch in the same script | CC0 1.0 (public domain); the gear ours |
-| `crowd-people-f.glb` | 96 KB | The crowd's woman: her body, her hair, caps, bags and eyes | Quaternius's Universal Animation Library 2 (the female mannequin), the same script | CC0 1.0; the gear ours |
-| `crowd-moves.glb` | 64 KB | The crowd's extra moves, no body: a nod, a shake of the head, eating, leaning on a rail, a lantern held out | Quaternius's Universal Animation Library 2 (the Standard pack; also on OpenGameArt), five clips taken out by `tools/moves/build_crowd_moves.py` (each bone's turns and the hips' moves, 15 a second, turns as 16-bit numbers) | CC0 1.0 |
+| `crowd-toys.glb` | 237 KB | The crowd: a 31-bone skeleton at a toy's proportions and the wardrobe (heads, hair, hats, clothes, shoes, bags, things to hold), meshopt-packed | Sculpted from scratch in code by `tools/people/build_people.py` (Python: numpy, scikit-image, fast-simplification); the skeleton's joints are Quaternius's mannequin's, shortened | ours; the skeleton CC0 1.0 |
+| `crowd-clips.bin` | 84 KB | The sixteen clips everyone moves with (three ways of standing, two walks, a jog, a punch, a fall, a get-up, a recoil, a dance, a nod, a shake of the head, eating, leaning on a rail, a lantern held out), each bone's turns as 16-bit numbers, 15 a second | Quaternius's Universal Animation Library 1 and 2, trimmed by `tools/blender/build_crowd_people.py` and `tools/moves/build_crowd_moves.py` (their files, with the mannequins the game used until 2026-12-21, are in `tools/people/source/`), brought to the toys' proportions by `build_people.py` | CC0 1.0 (public domain) |
+| `crowd-prints.webp` | 20 KB | What's printed on the clothes: sixteen tiles, front and back | Drawn in code by `tools/people/prints.py` | ours |
 | `seawall-dressing.glb` | 390 KB | The seawall's 3D set: cedars, benches, railing, lamps, signs | Made from scratch by `tools/blender/generate_arena_dressing.py` (Blender 5.2), no outside models or textures | ours |
 | `transit-dressing.glb` | 262 KB | The transit hall's 3D set: carriage, canopy, platform edge | The same script | ours |
 | `courtyard-dressing.glb` | 354 KB | The courtyard's 3D set: stage, pavilion, curtains, lanterns | The same script | ours |
