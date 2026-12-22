@@ -1,0 +1,270 @@
+/* everyone at the table, under the card (PromptPeople.tsx) */
+.pd-people {
+  --n: var(--across);
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 2px 0;
+  /* (a little into the page's sides, so eight in a row are still a thumb each) */
+  width: calc(100% + 2 * var(--space-2));
+  max-width: calc(var(--n) * 104px);
+  margin-inline: calc(-1 * var(--space-2));
+  justify-self: center;
+}
+.pd-one {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--tap-crowded);
+  padding: 7px 2px 2px;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.pd-one[aria-disabled="true"] {
+  cursor: default;
+}
+.pd-one-face {
+  position: relative;
+  display: grid;
+  border-radius: var(--r-pill);
+}
+.pd-one-face > .avatar {
+  box-shadow:
+    inset 0 2px 1px color-mix(in srgb, var(--color-paper) 55%, transparent),
+    inset 0 -3px 4px color-mix(in srgb, var(--night) 22%, transparent);
+}
+/* tapped: up out of the row, ringed */
+.pd-one.is-on .pd-one-face {
+  translate: 0 -6px;
+  box-shadow:
+    0 0 0 3px var(--color-bg),
+    0 0 0 6px var(--stop),
+    0 14px 22px -8px var(--stop);
+}
+.pd-one-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-one.is-on .pd-one-name {
+  color: var(--stop);
+}
+/* not in it: whoever a card names, everyone but the only one */
+.pd-one.is-back {
+  opacity: 0.38;
+}
+.pd-one.is-star .pd-one-face {
+  scale: 1.14;
+}
+.pd-one.is-out .pd-one-face > .avatar {
+  opacity: 0.45;
+}
+
+/* the drink in their hand */
+.pd-one-cup {
+  position: absolute;
+  right: -11px;
+  bottom: -9px;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--night) 55%, transparent));
+}
+/* sips so far */
+.pd-one-n {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  outline: 2px solid var(--color-bg);
+  background: var(--moon);
+  color: var(--night);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1;
+}
+/* fingers still up */
+.pd-one-hand {
+  position: absolute;
+  top: -11px;
+  right: -17px;
+  display: flex;
+  align-items: center;
+}
+.pd-one-hand img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--night) 55%, transparent));
+}
+.pd-one-hand b {
+  margin-left: -6px;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  text-shadow: 0 1px 3px var(--night);
+}
+.pd-one-hand.is-last b {
+  color: var(--warn);
+}
+.pd-one.is-out .pd-one-hand b {
+  color: var(--stop);
+}
+/* online: this phone's own player; has answered (not what); who pointed at them */
+.pd-one.is-me .pd-one-name {
+  color: var(--gel);
+}
+.pd-one-in {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  outline: 2px solid var(--color-bg);
+  background: var(--gel);
+  color: var(--night);
+}
+.pd-one-in > svg {
+  width: 12px;
+  height: 12px;
+}
+.pd-one-from {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+}
+.pd-one-from > i {
+  display: grid;
+  border-radius: var(--r-pill);
+  outline: 1.5px solid var(--color-bg);
+}
+.pd-one-from > i + i {
+  margin-left: -6px;
+}
+.pd-one-from > b {
+  margin-left: 3px;
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+/* +1 */
+.pd-one-gain {
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  translate: -50% 0;
+  color: var(--stop);
+  font-size: var(--text-lg);
+  font-weight: 900;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* a short phone: smaller faces in fewer rows, so the card keeps its room */
+@media (max-height: 600px) {
+  .pd-people {
+    --n: var(--across-short);
+  }
+  .pd-one-face {
+    zoom: var(--short);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pd-one-face {
+    transition:
+      translate 260ms var(--ease-pop),
+      scale 320ms var(--ease-pop),
+      box-shadow var(--dur-enter) var(--ease-out);
+  }
+  .pd-one {
+    transition:
+      opacity var(--dur-enter) var(--ease-out),
+      scale var(--dur-exit) var(--ease-out);
+  }
+  .pd-one:active:not([aria-disabled]) {
+    scale: 0.92;
+  }
+  .pd-one-cup {
+    animation: pd-cup 280ms var(--ease-pop);
+  }
+  .pd-one-n,
+  .pd-one-hand {
+    animation: pd-n 340ms var(--ease-pop);
+  }
+  .pd-one-gain {
+    animation: pd-gain 900ms var(--ease-out);
+  }
+  /* 数到三 is over: the faces hop, one after another, each a little sooner after the last */
+  .pd-people.is-calling .pd-one-face {
+    animation: pd-hop 420ms var(--ease-out) calc(var(--i) * 34ms);
+  }
+}
+/* online: the answers turn over one by one, left to right, and what each came to lands with it */
+@media (prefers-reduced-motion: no-preference) {
+  .pd-people.is-flipping .pd-one {
+    transition-delay: calc(260ms + var(--i) * var(--flip));
+  }
+  .pd-people.is-flipping .pd-one-face {
+    transition-delay: calc(260ms + var(--i) * var(--flip));
+    animation: pd-turnover 300ms var(--ease-out) calc(120ms + var(--i) * var(--flip)) backwards;
+  }
+  .pd-people.is-flipping .pd-one-cup {
+    animation-delay: calc(300ms + var(--i) * var(--flip));
+    animation-fill-mode: backwards;
+  }
+  .pd-people.is-flipping .pd-one-from > i {
+    animation: pd-cup 260ms var(--ease-pop) calc(260ms + var(--i) * var(--flip) + var(--k) * 60ms) backwards;
+  }
+}
+@keyframes pd-turnover {
+  50% {
+    transform: scaleX(0.08);
+  }
+}
+@keyframes pd-cup {
+  from {
+    scale: 0;
+    rotate: -50deg;
+  }
+}
+@keyframes pd-n {
+  from {
+    scale: 1.7;
+  }
+}
+@keyframes pd-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+  25%,
+  60% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+@keyframes pd-hop {
+  40% {
+    transform: translateY(-9px);
+  }
+}

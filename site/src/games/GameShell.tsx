@@ -59,6 +59,8 @@ export type GameShellProps = {
   actions?: ReactNode;
   /** what can be chosen now: said in a few words above the buttons (淘汰赛 · 随机换歌), changed in a sheet */
   setup?: { says: (string | false | undefined)[]; children: ReactNode };
+  /** the game counts the penalties itself, by name (我从来没有 stamps them on its own card): these stand in the tally, not this shell's count of its stamps */
+  counts?: Record<string, number>;
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
   recap?: ReactNode;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
@@ -88,6 +90,7 @@ export function GameShell({
   roster,
   actions,
   setup,
+  counts,
   recap,
   bleed,
   figure,
@@ -135,7 +138,8 @@ export function GameShell({
     : undefined;
 
   // the penalties so far, counted from the stamps this game showed (the people row's dots, the tally)
-  const [dots, setDots] = useState<Record<string, number>>(() => keeping?.dots ?? {});
+  const [stamped, setDots] = useState<Record<string, number>>(() => keeping?.dots ?? {});
+  const dots = counts ?? stamped;
   useEffect(() => {
     if (!penalty) return;
     const names = penalty.who.length ? penalty.who : players.map((p) => p.name);
@@ -145,8 +149,8 @@ export function GameShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [penalty]);
   useEffect(() => {
-    if (keeping && Object.keys(dots).length) writeSavedDots(keeping.game, dots);
-  }, [keeping, dots]);
+    if (keeping && Object.keys(stamped).length) writeSavedDots(keeping.game, stamped);
+  }, [keeping, stamped]);
 
   // the row scrolls sideways when the table is long: bring whoever's turn it is into the middle
   const rosterRow = useRef<HTMLDivElement>(null);

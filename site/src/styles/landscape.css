@@ -418,10 +418,21 @@
   .screen .pass-note {
     margin-bottom: 0;
   }
-  /* the deck of cards: as tall as its card, in the middle of the left side */
+  /* a card fills the left side, clear of its toy above and the deck's edge below */
   .pd-deck.side-picture {
     display: block;
-    height: fit-content;
+    top: 74px;
+    bottom: 30px;
+    max-height: none;
+  }
+  .net-body .pd-deck.side-picture {
+    bottom: 84px;
+  }
+  .game-body > .pd-table {
+    justify-content: center;
+    padding-top: 0;
+  }
+  .game-body > .pd-table > .pd-side {
     margin-block: auto;
   }
   /* (a stage with a perspective or a place of its own would hold the picture inside it) */

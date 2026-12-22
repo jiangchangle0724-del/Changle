@@ -2,6 +2,7 @@
 
     python draw.py king dice          these toys: on a plate (dish), alone large (hero) and small (thumb)
     python draw.py fire cake          the party's own (party.py: thrown faces, song moods, sounds): alone only
+    python draw.py cozy abroad        what stands on 我从来没有's cards (cards.py): alone only
     python draw.py mascot             骰子团子's moods
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
     python draw.py bottle die-3 ...   what stands on a game's own stage (props.py); `props`: all of them
@@ -18,10 +19,12 @@ from kit import *
 from inlay import inlay
 from models import ALL, GAMES
 from party import PARTY
+from cards import CARDS
 from props import PROPS, TUMBLE
 from table import table
 
 ALL.update(PARTY)
+ALL.update(CARDS)
 
 OUT, ART = os.path.join(HERE, "out"), os.path.join(HERE, "../../public/art/v1")
 MOODS = dict(

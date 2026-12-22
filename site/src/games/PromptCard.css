@@ -1,291 +1,458 @@
 /*
- * 我从来没有's table (PromptCard.tsx), on one phone and on every phone online: white card stock
- * lit by the game's gel, dealt from a deck lying face down, each card turning over as it comes up.
- * 辣 is Stop Red: its cards print in it, and the deck's backs turn red while 辣 is in the mix. The
- * big screen draws its own (styles/tv-prompts.css).
+ * 我从来没有's cards (PromptCard.tsx), on one phone, on every phone online and on the big screen. A
+ * card is a poster: its 分类's color all over, its toy standing out over the top edge, the line as big
+ * as it goes. Everything on it is sized by the box it lies in (.pd-deck, a size container), so the
+ * same card fills a small phone, half of one held sideways, and a TV.
  */
 
-/* the props (docs/DESIGN.md: a game's prop colors live at the top of its own file) */
-.pd-deck,
-.pd-hands,
-.pd-out {
-  --pd-light: var(--gel);
-  --pd-back-light: var(--gel);
-  --pd-paper: var(--color-paper);
-  --pd-ink: var(--night);
-  /* 7.6:1 on the card */
-  --pd-ink-2: color-mix(in oklab, var(--night) 66%, var(--pd-paper));
-  /* the gel printed dark enough to read on the card: 8:1 (辣 5.2:1) */
-  --pd-mark: color-mix(in oklab, var(--pd-light) 42%, var(--night));
-  --pd-rule: color-mix(in oklab, var(--pd-light) 45%, transparent);
-  --pd-stripe: color-mix(in srgb, var(--pd-paper) 16%, transparent);
-  --pd-sheen: color-mix(in srgb, var(--pd-paper) 30%, transparent);
-  --pd-card-h: 264px;
+/* each 分类's color, on its cards and in the sheet where it's picked */
+:is(.pd-card, .pd-pick) {
+  --c: var(--gel);
 }
-.pd-deck.is-spicy {
-  --pd-back-light: var(--stop);
+:is(.pd-card, .pd-pick).is-life {
+  --c: var(--gel-lemon);
 }
-/* (a custom property made from another one is worked out where it's set, so 辣 sets all three) */
-.pd-card.is-spicy {
-  --pd-light: var(--stop);
-  --pd-mark: color-mix(in oklab, var(--stop) 72%, var(--night));
-  --pd-rule: color-mix(in oklab, var(--stop) 45%, transparent);
+:is(.pd-card, .pd-pick).is-awk {
+  --c: var(--gel-lime);
+}
+:is(.pd-card, .pd-pick).is-love {
+  --c: var(--gel-pink);
+}
+:is(.pd-card, .pd-pick).is-party {
+  --c: var(--gel-violet);
+}
+:is(.pd-card, .pd-pick).is-abroad {
+  --c: var(--gel-cyan);
+}
+:is(.pd-card, .pd-pick).is-work {
+  --c: var(--gel-tangerine);
+}
+:is(.pd-card, .pd-pick).is-spicy {
+  --c: var(--stop);
+}
+.pd-card.is-own {
+  --c: var(--gel-aqua);
+}
+.pd-card.is-ai {
+  --c: var(--gel-periwinkle);
+}
+.pd-card.is-cover {
+  --c: var(--gel-mint);
+}
+.pd-card.is-titles {
+  --c: var(--gel-honey);
 }
 
-/* ---------- the deck ---------- */
+/* ---------- where the card lies ---------- */
 .pd-deck {
   position: relative;
-  margin-bottom: var(--space-4);
-  perspective: 1400px;
+  container-type: size;
+  perspective: 1200px;
 }
-/* a card's back: the gel, a stripe, a sheen in the top corner (流氓十三张's deck wears the same) */
-.pd-back {
-  border-radius: var(--r-tile);
-  background:
-    repeating-linear-gradient(-45deg, var(--pd-stripe) 0 var(--space-3), transparent var(--space-3) var(--space-6)),
-    radial-gradient(120% 90% at 0% 0%, var(--pd-sheen), transparent 60%),
-    var(--pd-back-light);
-  color: var(--on-gel);
-}
-/* the cards still under the top one, showing at its bottom edge */
-.pd-under {
+/* the rest of the deck, one card's edge at the very bottom */
+.pd-base {
   position: absolute;
   inset: 0;
-  translate: 0 var(--space-2);
-  rotate: 1.5deg;
-  opacity: 0.5;
-}
-.pd-under.is-2 {
-  translate: 0 var(--space-4);
-  rotate: -2.5deg;
-  opacity: 0.25;
-}
-/* the glove printed on every back, standing off it */
-.pd-emblem {
-  width: 132px;
-  height: 132px;
-  filter: drop-shadow(0 var(--space-2) var(--space-3) color-mix(in srgb, var(--night) 34%, transparent));
-}
-.pd-emblem.is-likely {
-  rotate: 24deg;
-}
-/* face down, before the first card: tapping it draws */
-.pd-down {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  width: 100%;
-  min-height: var(--pd-card-h);
-  padding: var(--space-6);
-  box-shadow: var(--shadow-float), var(--glow);
-  text-align: center;
-}
-.pd-down.is-tap {
-  cursor: pointer;
-  transition: scale var(--dur-enter) var(--ease-out);
-}
-.pd-down.is-tap:active {
-  scale: 0.98;
-}
-.pd-down-hint {
-  font-size: var(--text-lg);
-  font-weight: 800;
-  line-height: var(--leading);
+  translate: 0 20px;
+  scale: 0.93;
+  rotate: -2.2deg;
+  border-radius: var(--r-sheet);
+  background: color-mix(in oklab, var(--gel) 42%, var(--night));
 }
 
-/* ---------- the card face up ---------- */
+/* ---------- the card ---------- */
 .pd-card {
-  position: relative;
-  min-height: var(--pd-card-h);
-  border-radius: var(--r-tile);
-  box-shadow: var(--shadow-float), var(--glow);
-}
-.pd-turn {
-  position: relative;
-  min-height: inherit;
-  transform-style: preserve-3d;
-}
-.pd-turn.is-new {
-  animation: pd-turn var(--dur-emphasis) var(--ease-out) both;
-}
-@keyframes pd-turn {
-  from {
-    transform: rotateY(-180deg);
-  }
-}
-.pd-face,
-.pd-back-face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-.pd-back-face {
+  --ink: var(--night);
+  --mark: color-mix(in oklab, var(--c) 34%, var(--night));
+  --shine: var(--color-paper);
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  transform: rotateY(180deg);
+  border-radius: var(--r-sheet);
+  background:
+    radial-gradient(90% 70% at 84% 4%, color-mix(in oklab, var(--shine) 62%, var(--c)), transparent 70%),
+    linear-gradient(165deg, color-mix(in oklab, var(--shine) 14%, var(--c)), var(--c) 52%, color-mix(in oklab, var(--night) 12%, var(--c)));
+  box-shadow:
+    0 26px 50px -22px color-mix(in oklab, var(--c) 70%, transparent),
+    inset 0 1.5px 0 color-mix(in srgb, var(--shine) 60%, transparent),
+    inset 0 -4px 0 color-mix(in srgb, var(--night) 16%, transparent);
+  color: var(--ink);
 }
-.pd-face {
-  position: relative;
-  min-height: var(--pd-card-h);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-8) var(--space-6);
-  border-radius: var(--r-tile);
-  background: linear-gradient(to bottom, color-mix(in oklab, var(--pd-light) 14%, var(--pd-paper)), var(--pd-paper) 55%);
-  color: var(--pd-ink);
-  text-align: center;
+/* 辣 is the black card, lit red from behind its flame */
+.pd-card.is-spicy {
+  --ink: var(--moon);
+  --mark: var(--stop);
+  background:
+    radial-gradient(80% 66% at 80% 10%, color-mix(in oklab, var(--stop) 62%, var(--night)), transparent 72%),
+    linear-gradient(165deg, color-mix(in oklab, var(--stop) 17%, var(--night)), color-mix(in oklab, var(--stop) 6%, var(--night)) 60%, var(--night));
+  box-shadow:
+    0 26px 50px -20px color-mix(in oklab, var(--stop) 60%, transparent),
+    inset 0 0 0 1.5px color-mix(in oklab, var(--stop) 62%, transparent),
+    inset 0 -4px 0 color-mix(in srgb, var(--stop) 30%, transparent);
 }
-/* the frame printed inside the edge, as on a real card */
-.pd-face::before {
+/* the light behind the toy */
+.pd-rays {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.pd-rays::before {
   content: "";
   position: absolute;
-  inset: var(--space-2);
-  border: 1px solid var(--pd-rule);
-  border-radius: var(--r-panel);
+  inset: -40%;
+  background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--shine) 34%, transparent) 0 7deg, transparent 7deg 18deg);
+  -webkit-mask-image: radial-gradient(46% 40% at 64% 34%, black, transparent);
+  mask-image: radial-gradient(46% 40% at 64% 34%, black, transparent);
+  opacity: 0.75;
+}
+.pd-card.is-spicy .pd-rays::before {
+  background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--stop) 70%, transparent) 0 7deg, transparent 7deg 18deg);
+  opacity: 0.22;
+}
+.pd-toy {
+  position: absolute;
+  right: -6px;
+  top: -26px;
+  width: min(56cqw, 62cqh);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 14px color-mix(in srgb, var(--night) 34%, transparent));
   pointer-events: none;
 }
-.pd-pip {
+
+/* what it says, standing on its bottom edge */
+.pd-face {
   position: absolute;
-  top: var(--space-4);
-  left: var(--space-4);
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  color: var(--pd-mark);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: clamp(14px, 5.6cqmin, 40px);
+  text-align: start;
 }
-/* the card's 分类, printed in the other top corner */
+.pd-face > p {
+  max-width: 100%;
+  margin: 0;
+}
 .pd-cat {
   position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
-  color: var(--pd-mark);
-  font-size: var(--text-xs);
+  top: clamp(14px, 5.6cqmin, 40px);
+  left: clamp(14px, 5.6cqmin, 40px);
+  padding: 0.5em 0.8em;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--c);
+  font-size: clamp(0.875rem, 4.2cqmin, 1.75rem);
   font-weight: 800;
+  line-height: 1;
 }
-.pd-pip.is-end {
-  top: auto;
-  left: auto;
-  right: var(--space-4);
-  bottom: var(--space-4);
-  rotate: 180deg;
+.pd-card.is-spicy .pd-cat {
+  background: var(--stop);
+  color: var(--night);
 }
 .pd-lead {
-  margin: 0;
-  color: var(--pd-mark);
-  font-size: var(--text-md);
+  color: var(--mark);
+  font-size: clamp(0.9375rem, 4.4cqmin, 2rem);
   font-weight: 800;
+  line-height: 1.3;
 }
 .pd-text {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 800;
-  line-height: var(--leading);
+  font-family: var(--font-text);
+  font-size: calc(var(--fs) * var(--k, 1));
+  font-weight: 900;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.pd-text.is-short {
-  font-size: var(--text-2xl);
+.pd-text[data-size="1"] {
+  --fs: clamp(2.25rem, min(20cqw, 27cqh), 9rem);
+}
+.pd-text[data-size="2"] {
+  --fs: clamp(1.875rem, min(13cqw, 19cqh), 7.5rem);
+}
+.pd-text[data-size="3"] {
+  --fs: clamp(1.625rem, min(10.4cqw, 14cqh), 6.25rem);
+}
+.pd-text[data-size="4"] {
+  --fs: clamp(1.375rem, min(8.4cqw, 11.4cqh), 5rem);
+}
+.pd-text[data-size="5"] {
+  --fs: clamp(1.25rem, min(7.4cqw, 9.6cqh), 4.25rem);
+}
+/* a tall card is a poster: the words fill it */
+@container (min-aspect-ratio: 1/3) and (max-aspect-ratio: 1.08) {
+  .pd-text[data-size="1"] {
+    --fs: min(25cqw, 24cqh);
+  }
+  .pd-text[data-size="2"] {
+    --fs: min(17cqw, 17cqh);
+  }
+  .pd-text[data-size="3"] {
+    --fs: min(13.4cqw, 13cqh);
+  }
+  .pd-text[data-size="4"] {
+    --fs: min(10.8cqw, 10.4cqh);
+  }
+  .pd-text[data-size="5"] {
+    --fs: min(9.2cqw, 8.6cqh);
+  }
 }
 .pd-other {
-  max-width: 34ch;
-  margin: 0;
-  color: var(--pd-ink-2);
-  font-size: var(--text-sm);
+  color: color-mix(in oklab, var(--ink) 76%, var(--c));
+  font-size: clamp(0.8125rem, 4cqmin, 1.875rem);
   font-weight: 600;
-  line-height: var(--leading);
-  text-wrap: balance;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.pd-card.is-spicy .pd-other {
+  color: var(--haze);
+}
+/* 点名卡: the player it names, under a highlighter */
+.pd-who {
+  padding: 0 0.12em;
+  border-radius: 0.2em;
+  background: color-mix(in srgb, var(--shine) 58%, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.pd-card.is-spicy .pd-who {
+  background: var(--stop);
+  color: var(--night);
+}
+/* Chinese breaks between words, never inside one (words() marks where) */
+.pd-text:lang(zh) {
+  word-break: keep-all;
+}
+/* a short box has no room for the second language, nor for the 分类 beside a flag */
+@container (max-height: 215px) {
+  .pd-other {
+    display: none;
+  }
+}
+@container (max-height: 290px) {
+  .pd-cat:has(+ .pd-twist) {
+    display: none;
+  }
+  .pd-twist ~ .pd-text {
+    --k: 0.86;
+  }
+}
+/* fifteen people on the smallest phone */
+@container (max-height: 165px) {
+  .pd-cat,
+  .pd-twist ~ .pd-lead {
+    display: none;
+  }
+  .pd-text {
+    --k: 0.9;
+  }
 }
 
-/* ---------- 分类 ---------- */
+/* ---------- 加料卡: a flag folded round the card's left edge, just over the line it changes ---------- */
+.pd-face > .pd-twist {
+  position: relative;
+  max-width: calc(100% + 12px);
+  margin: 0 0 6px calc(-7px - clamp(14px, 5.6cqmin, 40px));
+  padding: 8px 18px 8px clamp(18px, calc(5.6cqmin + 4px), 40px);
+  border-radius: 4px var(--r-pill) var(--r-pill) 4px;
+  background: var(--moon);
+  box-shadow: 0 8px 16px -6px color-mix(in srgb, var(--night) 60%, transparent);
+  color: var(--night);
+  font-size: clamp(0.9375rem, 4cqmin, 1.75rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.pd-twist em {
+  margin-inline-end: 2px;
+  color: color-mix(in oklab, var(--stop) 78%, var(--night));
+  font-style: normal;
+  font-weight: 900;
+}
+
+/* ---------- the stamp, once someone has drunk to it: over the toy, clear of the words ---------- */
+.pd-stamp {
+  --press: color-mix(in oklab, var(--stop) 84%, var(--night));
+  position: absolute;
+  top: 27cqh;
+  right: 4cqw;
+  padding: 0.1em 0.3em 0.14em;
+  border: 0.1em solid var(--press);
+  border-radius: 0.3em;
+  outline: 0.07em solid var(--shine);
+  background: var(--shine);
+  box-shadow: 0 0.16em 0.4em -0.1em color-mix(in srgb, var(--night) 55%, transparent);
+  color: var(--press);
+  font-family: var(--font-zh);
+  font-size: clamp(2.125rem, 14.5cqmin, 8rem);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pd-stamp:lang(en) {
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 9cqmin, 5rem);
+}
+
+/* ---------- the cover ---------- */
+.pd-card.is-cover .pd-rays::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--shine) 13%, transparent) 0 14px, transparent 14px 28px);
+}
+.pd-card.is-cover .pd-toy {
+  width: min(66cqw, 66cqh);
+}
+.pd-card.is-cover:has(.is-likely) .pd-toy {
+  translate: 4% 4%;
+  rotate: 16deg;
+}
+.pd-title {
+  font-family: var(--font-text);
+  font-size: clamp(2.25rem, min(17cqw, 20cqh), 9rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.pd-title:lang(en) {
+  font-size: clamp(2rem, min(13cqw, 17cqh), 7rem);
+}
+.pd-title-2 {
+  color: var(--mark);
+  font-family: var(--font-display);
+  font-size: clamp(0.875rem, 4cqmin, 2rem);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.pd-how {
+  margin-top: 4px;
+  font-size: clamp(0.9375rem, 4.2cqmin, 2rem);
+  font-weight: 700;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* ---------- the gold card: 中场战报, and the end of a game of 数手指 ---------- */
+.pd-card.is-titles .pd-toy {
+  width: min(42cqw, 46cqh);
+}
+.pd-face.is-titles .pd-title {
+  max-width: 62%;
+  font-size: clamp(1.625rem, min(9cqw, 11cqh), 4.5rem);
+  letter-spacing: -0.02em;
+}
+.pd-face.is-titles .pd-recap {
+  align-self: stretch;
+  gap: clamp(4px, 1.6cqh, 14px);
+  margin-top: clamp(4px, 2cqh, 16px);
+}
+.pd-face.is-titles .pd-recap li {
+  padding-top: clamp(4px, 1.6cqh, 14px);
+  border-top: 1.5px solid color-mix(in srgb, var(--night) 16%, transparent);
+}
+.pd-face.is-titles :is(.pd-recap-title, .pd-recap-n) {
+  color: var(--mark);
+  font-size: clamp(0.8125rem, 3.6cqmin, 1.75rem);
+}
+.pd-face.is-titles .pd-recap-who {
+  font-size: clamp(1rem, 4.8cqmin, 2.25rem);
+}
+@container (max-height: 300px) {
+  .pd-face.is-titles .pd-recap li:nth-child(n + 4) {
+    display: none;
+  }
+}
+@container (max-height: 225px) {
+  .pd-face.is-titles .pd-recap li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+/* ---------- 分类, picked by its toy ---------- */
 .pd-cats {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
 }
-/* while a card is up: one line that scrolls sideways, 辣 first so it's always in view */
-.pd-cats.is-strip {
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.pd-cats.is-strip::-webkit-scrollbar {
-  display: none;
-}
-/* 辣 stays put at the start of the line while the others scroll under it */
-.pd-cats.is-strip .pd-chip.is-spicy {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--color-bg);
-  /* a ring of the page's color hides the chips passing under its rounded ends */
-  box-shadow:
-    0 0 0 var(--space-2) var(--color-bg),
-    var(--space-3) 0 var(--space-2) var(--color-bg);
-}
-.pd-cats.is-strip .pd-chip.is-spicy[aria-pressed="true"] {
-  background: var(--stop);
-}
-.pd-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.pd-pick {
+  display: grid;
+  justify-items: center;
+  align-content: start;
   gap: var(--space-1);
-  min-width: var(--tap-crowded);
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
-  border-radius: var(--r-pill);
-  background: transparent;
+  min-width: 0;
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--r-field);
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 1px var(--color-line);
   color: var(--color-text-2);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 700;
-  cursor: pointer;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
   transition:
+    scale var(--dur-exit) var(--ease-out),
     background-color var(--dur-enter) var(--ease-out),
     color var(--dur-enter) var(--ease-out);
 }
-.pd-chip[aria-pressed="true"] {
-  border-color: var(--gel);
-  background: var(--gel);
-  color: var(--on-gel);
+.pd-pick img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  opacity: 0.5;
+  filter: saturate(0.35);
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    scale var(--dur-enter) var(--ease-pop);
+  scale: 0.88;
 }
-.pd-chip.is-spicy {
-  border-color: var(--stop);
-  color: var(--stop);
+.pd-pick[aria-pressed="true"] {
+  background: var(--c);
+  box-shadow: none;
+  color: var(--night);
 }
-.pd-chip.is-spicy[aria-pressed="true"] {
-  background: var(--stop);
-  color: var(--on-gel);
+.pd-pick[aria-pressed="true"] img {
+  opacity: 1;
+  filter: none;
+  scale: 1;
 }
-.pd-chip:disabled {
+/* the eighth: not a 分类 to turn on, a card to write */
+.pd-pick.is-write {
+  position: relative;
+  background: none;
+  box-shadow: none;
+  outline: 1.5px dashed var(--color-line);
+  outline-offset: -1.5px;
+  color: var(--color-text);
+}
+.pd-pick.is-write img {
+  opacity: 1;
+  filter: none;
+  scale: 1;
+}
+.pd-pick em {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--gel-aqua);
+  color: var(--night);
+  font: 800 var(--text-xs) / 22px var(--font-text);
+}
+.pd-pick:active:not(:disabled) {
+  scale: 0.95;
+}
+.pd-pick:disabled {
   cursor: default;
-}
-.pd-chip svg {
-  width: var(--text-md);
-  height: var(--text-md);
-}
-
-/* ---------- 数手指 ---------- */
-.pd-settings {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2) var(--space-4);
-}
-.pd-set {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 /* ---------- everyone's fingers ---------- */
@@ -377,7 +544,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ---------- 这局小结 ---------- */
+/* ---------- 这局小结: a title, who has it, how many times ---------- */
 .pd-recap {
   display: grid;
   gap: var(--space-3);
@@ -387,20 +554,28 @@
 }
 .pd-recap li {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
 }
 .pd-recap-title {
+  grid-column: 1 / -1;
   color: var(--color-text-2);
   font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
 }
 .pd-recap-who {
+  overflow: hidden;
   font-size: var(--text-md);
   font-weight: 800;
-  line-height: var(--leading);
-  overflow-wrap: anywhere;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pd-recap-n {
   color: var(--color-text-2);
+  font-size: var(--text-sm);
   font-weight: 700;
 }
 .pd-recap-empty {
@@ -409,78 +584,6 @@
   line-height: var(--leading);
 }
 
-/* with reduced motion a card fades in instead of turning over, and nothing grows */
-@media (prefers-reduced-motion: reduce) {
-  .pd-turn.is-new {
-    animation: pd-fade var(--dur-enter) var(--ease-out) both;
-  }
-  .pd-hand.is-hot .pd-gloves {
-    animation: none;
-  }
-  .pd-down.is-tap:active {
-    scale: none;
-  }
-}
-@keyframes pd-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-/* ---------- online: the reveal's lines, and the recap button under the game ---------- */
-.pd-reveal {
-  display: grid;
-  gap: var(--space-1);
-  text-align: center;
-}
-.pd-reveal .reveal-line {
-  margin: 0;
-}
-.pd-more {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--space-2);
-}
-.pd-more .btn {
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
-}
-.pd-more svg {
-  width: var(--text-md);
-  height: var(--text-md);
-  flex: none;
-}
-
-/* ---------- one phone: the bar's sheet with 尺度 and 数手指 ---------- */
-.pd-sheet {
-  display: grid;
-  gap: var(--space-4);
-  padding-top: var(--space-2);
-}
-.pd-sheet .pd-settings {
-  justify-content: flex-start;
-}
-
-/* ---------- 点名卡: the player a card names, printed like a highlighter mark ---------- */
-.pd-who {
-  padding: 0 var(--space-1);
-  border-radius: var(--r-small);
-  background: color-mix(in oklab, var(--pd-light) 30%, transparent);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
-/* online: the player a 点名卡 names waits for the others' answers */
-.pd-about-me {
-  margin: 0;
-  color: var(--gel);
-  font-size: var(--text-lg);
-  font-weight: 800;
-  line-height: var(--leading);
-  text-align: center;
-}
-
-/* shared by the one-phone and online screens: */
 /* confetti for 全员沦陷 and the titles (with reduced motion it never fires) */
 .pd-confetti {
   position: fixed;
@@ -489,4 +592,13 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-hand.is-hot .pd-gloves {
+    animation: none;
+  }
+  .pd-pick:active:not(:disabled) {
+    scale: none;
+  }
 }

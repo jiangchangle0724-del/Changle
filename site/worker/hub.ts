@@ -19,6 +19,7 @@ import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut"
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
+import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
@@ -347,6 +348,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/status" && m === "GET") return aiCards(this.sql, this.env, me?.id, master, c.device, null, Date.now());
     if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, master, c.device, b, Date.now());
     if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, master, c.device, b, Date.now());
+    if (path === "/ai/prompts" && m === "POST") return aiPrompts(this.sql, this.env, me?.id, master, c.device, b, Date.now());
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, master, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
