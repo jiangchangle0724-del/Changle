@@ -92,7 +92,7 @@ export function cueOf(v: V, i: number): LiveCue | null {
     if (!script || !st) return base;
     // alone on stage: the line, then the question, a cue each
     if (v.cast.length === 1) return { ...base, say: i % 2 ? st.ask : st.say, trait: script.trait };
-    return { ...base, say: st.say, ask: st.ask, to: askedOf(st.ask, v.cast, me.pid), trait: script.trait };
+    return { ...base, say: st.say, ask: st.ask, to: (st.to !== undefined && v.cast[st.to]?.pid !== me.pid ? v.cast[st.to]?.pid : null) ?? askedOf(st.ask, v.cast, me.pid), trait: script.trait };
   }
   return base;
 }

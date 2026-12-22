@@ -845,7 +845,7 @@ export type DramaView = {
     culprit: T;
     group?: DramaGroupKey;
     art?: string;
-    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T }[] }[]; culprit: T[] };
+    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T; to?: number }[] }[]; culprit: T[] };
   } | null;
   /**
    * who plays whom, in order (a famous scene: `brief` is how to play the part, `first` its opening
