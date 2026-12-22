@@ -25,7 +25,7 @@
 - 只支持竖屏：`site/src/party/limbo/portrait.ts`（`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`limbo.css` 开头那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
 - 判定的小零件：`site/src/party/limbo/measure.ts`（纯函数：`atBar`、`atSide` 到位的迟滞，`holdAfter` 只掉不清零的撑住进度；站直校准 `standingWatch`、`standingOf`、`leanFrom`；仰过头会摔 `fallLine`、`pastAfter`、`nearFall`；`parts.tsx` 的 `useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding` 用它）
 - 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的；12-21 起整屏就是手机的舞台：所有人并排站在杆后、头上有名字、跟着各自的手机仰，天上一个大字，底下一句这一杆要什么）。
-- 舞台：`Stage.tsx`（`LimboStage`：后面是网页画的天空、太阳、水面和一个巨字 `Backdrop.tsx`，颜色按杆的角度从日落走到极光 `hours.ts`；前面是一张透明画布。手指在空着的那块拖就转镜头，点人就点到人）和 `scene3d/`：`world.ts` 管舞台上发生的一切（谁在哪、横杆、过杆慢动作、撞杆、水花、皇冠、灯光、镜头用哪个），`shots.ts` + `director.ts` 是镜头（永远放平，地平线在屏幕的哪里由 `SKY` 定，比人头略高，所以巨字永远不被挡），`places.ts` 是站位（合影、围观、冠军台），`figure.ts` 是人的骨架和姿势（`leaning(deg, side)`、`barHeight(deg)`、过杆 `planPass`、摔倒），`shapes.ts` 身体、衣服、十种发型，`faces.ts` 八种表情，`looks.ts` 每个人的颜色和发型，`crew.ts` 一次画完所有人，`water.ts` 会倒映的水面，`stands.ts` 立柱和发光横杆，`bits.ts` 彩纸、水珠、天灯，`tags.ts` 名字，`painter.ts` 没有显卡或者太慢时用普通画布画同一个舞台（同样的人、动作、镜头、倒影），`gl.ts` 决定用哪种、多清楚。
+- 舞台：`Stage.tsx`（`LimboStage`：后面是网页画的天空、太阳、水面和一个巨字 `Backdrop.tsx`，颜色按杆的角度从日落走到极光 `hours.ts`；前面是一张透明画布。手指在空着的那块拖就转镜头，点人就点到人）和 `scene3d/`：`world.ts` 管舞台上发生的一切（谁在哪、横杆、过杆慢动作、撞杆、水花、皇冠、灯光、镜头用哪个），`shots.ts` + `director.ts` 是镜头（永远放平，地平线在屏幕的哪里由 `SKY` 定，比人头略高，所以巨字永远不被挡），`places.ts` 是站位（合影、围观、冠军台），`figure.ts` 是人的骨架和姿势（`leaning(deg, side)`、`barHeight(deg)`、过杆 `planPass`、摔倒），`shapes.ts` 身体、衣服、十种发型，`faces.ts` 八种表情，`looks.ts` 每个人的颜色和发型，`crew.ts` 一次画完所有人，`water.ts` 会倒映的水面，`stands.ts` 立柱和发光横杆，`bits.ts` 彩纸、水珠、天灯，`tags.ts` 名字，`float.ts` 吉祥物，`painter.ts` 没有显卡或者太慢时用普通画布画同一个舞台（同样的人、动作、镜头、倒影），`gl.ts` 决定用哪种、多清楚。
 - 提示音（教练）：`site/src/party/limbo/coach.ts`（`coaching()` 从测到的角度算该说什么，`useCoach()` 在音乐的十六分音符格子上说出来，提示一变就说一句话）
 - 语音：`site/src/party/limbo/voice.ts`（台词表 `LINES`，中英各六句；播放 `public/sounds/limbo/<lang>/<line>.mp3` 的录音，没有文件就不说话；一种语言没录音就放英语的）；解说：`site/src/party/limbo/hype.ts`（台词表 `HYPE_LINES`，五档加一个没过的，`cheerFor(angle)` 按角度挑一档随机喊一句不重复上一句，`groanFor()` 叹气，`preloadHype()` 开局时预加载；文件在 `public/sounds/limbo/hype/<id>.mp3`）。录音都由 `site/scripts/limbo_voices.py` 用 MiniMax 生成（`--hype` 录解说，每档情绪、音量、语速不同），GitHub 上有个手动的 workflow `.github/workflows/limbo-voices.yml` 跑它（输入 `what`：cues / hype / voices（只列出可用的人声），要仓库 secrets `MINIMAX_API_KEY`、`MINIMAX_GROUP_ID`），生成的文件推到 `claude/limbo-voices-<run_id>` 分支，PR 手动开
 - 乐队：`site/src/party/limbo/music.ts`（`limboStyle(level)` 把 lib/music 的 calypso 改成这一杆的样子，自己的音序器 `startLimboMusic`、`useLimboMusic`，还有倒数的 riser、降杆的棘轮声、过深杆的欢呼；三个画面都用它，大屏 `TvLimbo.tsx` 只改了那一行）
@@ -47,6 +47,7 @@
 - **存海报、水声、造型、护着（2026-12-22，大改版的第二批）**
   - 存海报：结束页「存海报」画一张 1080×1440 的图（`poster.ts`，点了才下载才画）：最后那一杆的天空、冠军的名字站在地平线上、舞台上此刻的所有人（`world.ts` 的 `still()`：同一张画布临时放大拍一张，马上还原，看不见）、名次、二维码（`changle.ca/g/limbo?from=poster`）。名字长的时候镜头抬高，冠军的手不挡字。一个人玩的写「你能比我低吗？」。`Keepsake.tsx` 管按钮和弹层：手机走系统分享，电脑下载，微信里长按。分享和保存都记一次 `share`。
   - 落水：往后摔的人落地那一刻是水花声（舞台落地时才响，`createWorld` 的 `heard`），之前一声往下滑的哨音，之后解说喊 oh no（去掉了长号）；横杆掉进水里也有一声。联机时只有自己摔的那部手机响，电视也响。
+  - 骰子团子也来了：站点的吉祥物套着泳圈漂在旁边（`scene3d/float.ts`，图用首页那套 `art("mascot", …)`，泳圈是代码搭的）。谁上场它看谁，仰过 32° 它张着嘴，过了欢呼，有人往后摔它被浪打晕，冠军时跟着庆祝；戳它会吱一声跳一下。每个镜头它漂在哪由 `world.ts` 的 `FLOATS` 定（屏幕宽度的比例和前后几米），换镜头时先沉下去再在新地方冒出来，不从人身上穿过去。平面画的那版、电视、海报里也有它。多两次绘制，八张小图共 50 KB，舞台搭好以后才下载。
   - 联机造型：大厅里点自己换发型，新动作 `look`（`{ n }`，0 到 63 的整数），`LimboView.looks` 告诉所有手机和电视；手机记得上次选的，坐下就报给桌子。再来一局不变，离桌才清。
   - 安全：56° 起准备页那句换成「后面站个人护着，再开始」（一个人玩是「身后放张床或沙发」），电视也写，规则页加了一段（`guide.tsx` 的 `spotLine`、`careRules`）。
   - 中文巨字上面那行小字原来会压到字的顶（汉字比基线低一截，高度没算进去），`Backdrop.tsx` 改成按墨迹从脚到顶量。
@@ -168,7 +169,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-22 林波舞：结束存海报、落水的声音、联机造型大家都看得到、深杆提醒有人护着（#1846）
+- 2026-12-22 林波舞：结束存海报、骰子团子套着泳圈来看热闹、落水的声音、联机造型大家都看得到、深杆提醒有人护着（#1846）
 - 2026-12-21 林波舞：「天空之镜」大改版：全屏水面舞台和巨字、免点开局、每个人不一样、冠军时刻和名次，单机、联机、电视一起换（#1835）
 - 2026-12-12 林波舞：一排人张开的手臂不再穿过旁边的人（Codex 做的卡 C2，审的时候改成表一片一片地量，#1474）
 - 2026-12-12 林波舞：跟着动的杆到底了也分出输赢，平均离杆最远的出局（Codex 做的卡 C1，审的时候改成比到 0.01°，#1438）

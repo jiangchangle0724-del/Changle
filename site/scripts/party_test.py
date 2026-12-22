@@ -32,7 +32,8 @@ def phone(browser, name, lang="zh", players=None, w=390, h=844, sound=False):
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+    # (the home page's table buzzes as it turns by itself, before anybody has tapped: the browser says it won't)
+    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" and "navigator.vibrate" not in m.text else None)
     pg._errs = errs
     pg._name = name
     return pg
@@ -134,8 +135,7 @@ def by_pid(pages, pid):
 
 
 def errors(pages):
-    # (the home page's table buzzes as it turns by itself, before anybody has tapped: the browser says it won't)
-    errs = [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
+    errs = [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 

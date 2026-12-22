@@ -7,7 +7,8 @@ import { hourAt, hourOf } from "./hours";
 import type { Sway } from "./parts";
 import { wants3d } from "./scene3d/gl";
 import { Scene3D, freeOf, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
-import { SKY, type ShotName } from "./scene3d/shots";
+import { squeak } from "./music";
+import { MASCOT, SKY, type ShotName } from "./scene3d/shots";
 import "../../styles/limbo.css";
 
 export type { StagePerson } from "./scene3d/Scene3D";
@@ -162,13 +163,14 @@ export function LimboStage({
         world.current?.release(e.timeStamp - t > 90 ? 0 : speed);
         return;
       }
-      if (e.type === "pointerup" && e.timeStamp - t0 < 500 && Math.abs(e.clientY - y0) < TAP && pick.current) {
+      if (e.type === "pointerup" && e.timeStamp - t0 < 500 && Math.abs(e.clientY - y0) < TAP) {
         const r = stage.current?.getBoundingClientRect();
         const who = r && world.current?.pick(e.clientX - r.left, e.clientY - r.top);
-        if (who) {
-          world.current?.hop(who);
-          pick.current(who);
-        }
+        if (!who || (who !== MASCOT && !pick.current)) return;
+        world.current?.hop(who);
+        // (the mascot is always there to be poked)
+        if (who === MASCOT) squeak();
+        else pick.current?.(who);
       }
     };
     el.addEventListener("pointerdown", down);

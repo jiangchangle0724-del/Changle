@@ -179,6 +179,14 @@ export function plop(loud = 1) {
     tone(b, { at: 0.16 + i * 0.09, f, f2: f * 1.7, glide: 0.05, peak: 0.04 * loud, attack: 0.002, decay: 0.05, wet: 0.4 });
   }
 }
+/** The mascot, poked. */
+export function squeak() {
+  const b = bus();
+  if (!b) return;
+  const f = 640 + Math.random() * 160;
+  tone(b, { f, f2: f * 1.9, glide: 0.08, peak: 0.16, attack: 0.004, decay: 0.09, wet: 0.2 });
+  tone(b, { at: 0.11, f: f * 1.25, f2: f * 2.3, glide: 0.07, peak: 0.14, attack: 0.004, decay: 0.1, wet: 0.25 });
+}
 export function crowdFor(level: number) {
   if (level < 2) return;
   sfx.applause(0.7 + 0.2 * Math.min(level, 6), 0.3 + 0.07 * Math.min(level, 6));

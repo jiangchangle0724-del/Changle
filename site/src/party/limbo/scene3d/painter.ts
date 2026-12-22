@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Face } from "./faces";
+import type { Float } from "./float";
 import { BAR_R, POLE_X, barHeight, type Rig } from "./figure";
 import { SKIN, type Look } from "./looks";
 import { HEAD } from "./shapes";
@@ -20,7 +21,7 @@ export type Painter = {
   size(w: number, h: number, dpr: number): void;
   /** One person's picture, for this frame. */
   person(rig: Rig, look: Look, face: Face, phone: boolean, scale: number): void;
-  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean }): void;
+  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean; float: Float }): void;
 };
 
 /** A colour darker (k below 0) or lighter; worked out once for each. */
@@ -298,6 +299,53 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
               g.strokeStyle = o.gel;
               g.lineWidth = 0.022 * top.k;
               g.stroke();
+            },
+          });
+        }
+        // the mascot: the far side of its ring, its picture, the near side
+        const pic = o.float.group.visible ? o.float.picture() : null;
+        if (pic) {
+          const s = o.float.size;
+          const at = o.float.group.position;
+          const inner = o.float.group.children[0];
+          const y = inner.position.y;
+          const p = spot(v.set(at.x, y, at.z));
+          const roll = inner.rotation.z;
+          out.push({
+            d: p.d,
+            paint: (g) => {
+              const flat = Math.max(0.1, Math.abs(p.y - o.horizon) / (p.k * p.d));
+              const rx = s.ring * p.k;
+              const wide = s.tube * 2 * p.k;
+              g.save();
+              // (what is under the water stays there)
+              const line = spot(v.set(at.x, 0, at.z));
+              g.beginPath();
+              if (up > 0) g.rect(p.x - 400, line.y - 800, 800, 800 + (rx * flat + wide) * 1.1);
+              else g.rect(p.x - 400, line.y - (rx * flat + wide) * 1.1, 800, 800);
+              g.clip();
+              g.translate(p.x, p.y);
+              g.rotate(-roll * up);
+              g.lineCap = "butt";
+              const half = (from: number) => {
+                for (let i = 0; i < 4; i++) {
+                  g.strokeStyle = i % 2 ? o.gel : "#f6f3ff";
+                  g.lineWidth = wide;
+                  g.beginPath();
+                  g.ellipse(0, 0, rx, rx * flat, 0, from + (i * Math.PI) / 4, from + ((i + 1) * Math.PI) / 4 + 0.02);
+                  g.stroke();
+                }
+              };
+              half(Math.PI);
+              g.save();
+              g.scale(1, up);
+              const w = s.w * p.k;
+              const h = s.h * p.k;
+              const size = (pic as HTMLImageElement).naturalWidth || 360;
+              g.drawImage(pic, 0, 0, size, size * s.cut, -w / 2, s.sink * p.k - h, w, h);
+              g.restore();
+              half(0);
+              g.restore();
             },
           });
         }

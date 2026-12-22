@@ -52,6 +52,8 @@ export type Director = {
   step(t: number, dt: number): void;
   /** For a picture taken from somewhere else: the camera held still now, and put back where it was (and how it was moving) by calling what this gives. */
   keep(): () => void;
+  /** A spot on the water: `u` of the way from the middle of the free part of the screen to its side (-1 left, 1 right), `deep` metres behind what the shot is about. */
+  spot(u: number, deep: number): { x: number; z: number };
   /** The horizon's height on the canvas, pixels from its top; and which way the camera looks (degrees). */
   horizon(): number;
   yaw(): number;
@@ -175,6 +177,15 @@ export function makeDirector(reduced: boolean): Director {
         camera.aspect = W / H;
         camera.updateProjectionMatrix();
       };
+    },
+    spot(u, deep) {
+      // (from where the camera is going, not where it is)
+      const yaw = p.yaw.to * RAD;
+      const eye = Math.max(0.12, p.eye.to);
+      const scale = Math.max(8, Math.min(vw.to / (2 * p.wide.to), ((p.foot.to - p.sky.to) * vh.to) / eye));
+      const dist = H / (2 * tanV * scale);
+      const across = (u * (vw.to / 2) * (dist + deep)) / (scale * dist);
+      return { x: p.x.to + Math.cos(yaw) * across - Math.sin(yaw) * deep, z: p.z.to - Math.sin(yaw) * across - Math.cos(yaw) * deep };
     },
     horizon: () => horizonY,
     yaw: () => p.yaw.v + turn,
