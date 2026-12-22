@@ -1463,7 +1463,12 @@ def tap(loc, timeout=8000):
 
 def wobble(pg, on=True):
     """A phone that won't hold still, so it locks no lean until the test leans it (lean())."""
-    pg.evaluate("(on) => { clearInterval(window.__wobble); if (on) window.__wobble = setInterval(() => { window.__beta = 65 + Math.random() * 25; }, 60); }", on)
+    # (another reading every time it's asked: a timer changing it falls behind on a busy machine, and then the phone holds still for a moment after all)
+    pg.evaluate("""(on) => {
+      delete window.__beta;
+      if (on) Object.defineProperty(window, "__beta", { get: () => 65 + Math.random() * 25, set: () => {}, configurable: true });
+      else window.__beta = 90;
+    }""", on)
 
 
 def lean(pg, deg):
@@ -1572,7 +1577,7 @@ def t_limbo(t):
     shot(t.screens, "lb-08-blind-result")
     clear_stamps(t.players)
     ok(until(lambda: view(t.tv)["phase"] == "go" and view(t.tv)["level"] == 1, 12000), "limbo blind: round two by itself")
-    ok(until(lambda: L("凭感觉", "by feel") in line(), 9000), "limbo blind: lean again")
+    ok(until(lambda: L("凭感觉", "by feel") in line(), 9000) and until(lambda: steve.locator(".lb-blind-target").count() == 1, 9000), "limbo blind: lean again")
     target = view(t.tv)["angle"]
     lean(steve, target)
     lean(mia, target + 12 if target + 12 <= 85 else target - 12)
