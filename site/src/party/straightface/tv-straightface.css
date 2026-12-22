@@ -216,9 +216,10 @@
   display: block;
   height: var(--fig-h);
 }
-/* (a drawing from head to foot: down to the chest) */
+/* (their own figure, from head to foot and more than half of it head: down to the collar, so the microphones
+   don't stand before its eyes) */
 .lect-person.is-drawn {
-  --fig-h: 470px;
+  --fig-h: 360px;
 }
 .tvsf-talk .lect-lamp {
   inset: 0 -40px 12%;
@@ -540,6 +541,13 @@
 }
 .tvsf-champ:is(:has(+ .tvsf-champ), .tvsf-champ + .tvsf-champ) {
   --fig-h: 190px;
+}
+/* (their own figure is as tall as its box, with no room kept over it for a cap) */
+.tvsf-champ.is-drawn {
+  --fig-h: 380px;
+}
+.tvsf-champ.is-drawn:is(:has(+ .tvsf-champ), .tvsf-champ + .tvsf-champ) {
+  --fig-h: 250px;
 }
 /* the cap, over a head that hops: the same box as the figure's own hats, and the same hop */
 .tvsf-cap {
