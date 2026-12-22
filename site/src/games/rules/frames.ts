@@ -35,14 +35,18 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "dare", mark: "cross" },
     }),
   ],
+  // (the real table and its cards: scripts/art/rogue_how.py)
   rogue: [
-    f("轮流抽一张牌", "Take turns drawing a card.", { players: 4, center: { prop: "card", label: "?", motion: "flip" } }),
-    f("A 到 K，每张一条规矩", "Ace to King: every card has a rule.", {
-      left: { prop: "card", label: "A" },
-      center: { prop: "card", label: "7" },
-      right: { prop: "card", label: "K" },
-    }),
-    f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } }),
+    real("rogue-draw", f("轮到谁，谁往下拉一张牌", "On your turn, pull down a card.", { players: 4, center: { prop: "card", label: "?", motion: "flip" } })),
+    real(
+      "rogue-cards",
+      f("A 到 K，每张一条规矩", "Ace to King: every card has a rule.", {
+        left: { prop: "card", label: "A" },
+        center: { prop: "card", label: "7" },
+        right: { prop: "card", label: "K" },
+      }),
+    ),
+    real("rogue-do", f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } })),
   ],
   // (the real 3D table: games/been-there)
   trip: [

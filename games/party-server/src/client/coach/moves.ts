@@ -323,7 +323,17 @@ export const moveAnim = (id: string): MoveAnim | null => A[id] ?? SONG_ANIMS[id]
 export const animatedMoves = () => Object.keys(A);
 export type { MoveAnim } from "./kit";
 
-export type Doing = { kind: "move"; id: string } | { kind: "clap" } | { kind: "cheer" } | { kind: "idle" };
+/** In the lobby: one hand on the hip, the other pointing people to the code beside the coach. */
+const INVITE: MoveAnim = {
+  len: 2,
+  groove: 0.9,
+  pose: keys(BASE, 2, [
+    [0, P({ hL: [-0.235, -0.40, 0.06], eL: [-1, -0.1, -0.35], pL: [0.4, 0, -1], hR: [0.60, 0.02, 0.20], pR: [0, -0.4, 1], eR: [0.5, -1, -0.2], px: 0.035, roll: -0.05, cRoll: -0.05, cYaw: 0.12, hYaw: 0.20, hRoll: -0.10 }), "hit"],
+    [1, P({ hL: [-0.235, -0.40, 0.06], eL: [-1, -0.1, -0.35], pL: [0.4, 0, -1], hR: [0.45, -0.06, 0.25], pR: [0, -0.4, 1], eR: [0.5, -1, -0.2], px: 0.015, roll: -0.02, cRoll: -0.02, cYaw: 0.05, hYaw: 0.05, hRoll: 0.05 })],
+  ]),
+};
+
+export type Doing = { kind: "move"; id: string } | { kind: "clap" } | { kind: "cheer" } | { kind: "invite" } | { kind: "idle" };
 
 /**
  * The coach's pose: dancing `doing` at beat position `p` (in its 8-count; `frac` how far through the
@@ -331,7 +341,7 @@ export type Doing = { kind: "move"; id: string } | { kind: "clap" } | { kind: "c
  */
 export function poseOf(doing: Doing, p: number, secs: number): Pose {
   if (doing.kind === "idle") return idle(secs);
-  const anim = doing.kind === "move" ? (moveAnim(doing.id) ?? CLAPPING) : doing.kind === "cheer" ? CHEER : CLAPPING;
+  const anim = doing.kind === "move" ? (moveAnim(doing.id) ?? CLAPPING) : doing.kind === "cheer" ? CHEER : doing.kind === "invite" ? INVITE : CLAPPING;
   const o = anim.pose(p);
   anim.extra?.(p, o);
   return groove(o, p - Math.floor(p), anim.groove);
