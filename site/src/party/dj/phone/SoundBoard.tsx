@@ -5,7 +5,8 @@ import { haptic } from "../../../lib/sfx";
 import { useBackCloses } from "../../../router";
 import { SFX, SFX_CATS, SFX_TIMES, sfxOf, type SfxCat } from "../../../shared/dj/sfx";
 import { playHere } from "../sfx/here";
-import { SFX_ICON } from "../sfx/look";
+import { SFX_TOY } from "../sfx/look";
+import { Toy } from "../toys";
 import type { G } from "./Player";
 
 /**
@@ -57,16 +58,12 @@ export function SoundBoard({ g, zh, nameOf, me: who, here = false }: { g: G; zh:
             <small>{who ? (zh ? "点了马上响" : "They play at once") : here ? (zh ? "电视没开，在这台手机上响" : "No TV on: they play on this phone") : zh ? "点了电视上马上响" : "They play on the TV at once"}</small>
           </span>
           <div className="djk-cats">
-            {SFX_CATS.map((c) => {
-              const Icon = SFX_ICON[c.id];
-              return (
-                <button key={c.id} type="button" className={`djk-cat is-${c.id}`} onClick={() => setCat(c.id)}>
-                  <Icon size={26} aria-hidden="true" />
-                  <span className="djk-cat-name">{zh ? c.zh : c.en}</span>
-                  <span className="djk-cat-n tabular">{sfxOf(c.id).length}</span>
-                </button>
-              );
-            })}
+            {SFX_CATS.map((c) => (
+              <button key={c.id} type="button" className={`djk-cat is-${c.id}`} onClick={() => setCat(c.id)}>
+                <Toy name={SFX_TOY[c.id]} />
+                <span className="djk-cat-name">{zh ? c.zh : c.en}</span>
+              </button>
+            ))}
           </div>
         </>
       ) : (
@@ -76,6 +73,7 @@ export function SoundBoard({ g, zh, nameOf, me: who, here = false }: { g: G; zh:
               <ChevronLeft size={22} aria-hidden="true" />
               {zh ? "分类" : "Kinds"}
             </button>
+            <Toy name={SFX_TOY[open.id]} />
             <span className="djk-board-name">{zh ? open.zh : open.en}</span>
           </div>
           <div className={`djk-sfx-list is-${open.id}`}>

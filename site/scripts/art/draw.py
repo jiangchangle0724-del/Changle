@@ -1,6 +1,7 @@
 """Draw the site's 3D pictures and put them in site/public/art/v1 (docs/ART.md).
 
     python draw.py king dice          these toys: on a plate (dish), alone large (hero) and small (thumb)
+    python draw.py fire cake          the party's own (party.py: thrown faces, song moods, sounds): alone only
     python draw.py mascot             骰子团子's moods
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
     python draw.py all
@@ -15,7 +16,10 @@ from PIL import Image
 from kit import *
 from inlay import inlay
 from models import ALL, GAMES
+from party import PARTY
 from table import table
+
+ALL.update(PARTY)
 
 OUT, ART = os.path.join(HERE, "out"), os.path.join(HERE, "../../public/art/v1")
 MOODS = dict(

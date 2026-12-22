@@ -6,10 +6,14 @@ import { haptic } from "../../../lib/sfx";
 import { useRoom, useTicker } from "../../../online/RoomContext";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { useStore } from "../../../store";
+import { colorOf } from "../crowd/who";
 import { useMeter } from "../meter";
+import { useMidnight } from "../midnight/clock";
+import { MidnightPhone } from "../midnight/PhoneMidnight";
 import { useDjNames } from "../names";
 import { nowOf } from "../now";
 import { useTint } from "../tint";
+import { Toy } from "../toys";
 import { AskedCard, SongSheet } from "./AskedCard";
 import { useAsk } from "./ask";
 import { useBeat, useBeatStyle } from "./beat";
@@ -107,6 +111,10 @@ export function DeckPad({ v }: { v: DjView }) {
   const { style: beatStyle } = useBeatStyle(beat, v.deck.song?.id ?? "dj");
   const style = useMemo(() => ({ ...(tint ? { "--tint": tint.main, "--tint-2": tint.second } : {}), ...beatStyle }) as CSSProperties, [tint, beatStyle]);
 
+  // 跨年 and 春节 (Dec 21): the new year's first song, picked together; the last ten seconds on every phone
+  const near = useMidnight(v.first?.on === false || v.phase === "end");
+  const own = room?.seats.find((s) => s.id === me);
+
   const noTv = (room?.screens ?? 0) === 0;
   const singer = v.deck.song?.sing && !v.deck.paused ? v.deck.song : null;
   const aired = now.r;
@@ -125,7 +133,7 @@ export function DeckPad({ v }: { v: DjView }) {
         </p>
       )}
       <div id="djr-panel-songs" role="tabpanel" aria-labelledby="djr-tab-songs" className="djr-panel" hidden={tab !== "songs"}>
-        <SongBox v={v} g={g} zh={zh} ask={ask} />
+        <SongBox v={v} g={g} zh={zh} ask={ask} near={near} />
       </div>
       <div id="djr-panel-queue" role="tabpanel" aria-labelledby="djr-tab-queue" className="djr-panel" hidden={tab !== "queue"}>
         <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={isHost ? () => setSheet("party") : undefined} go={() => go("songs")} />
@@ -146,14 +154,18 @@ export function DeckPad({ v }: { v: DjView }) {
           </p>
         ) : bday ? (
           <p className="djr-nudge is-bday" role="status">
-            <span aria-hidden="true">🎂</span>
+            <Toy name="cake" />
             {zh ? `祝 ${bday.to ?? "寿星"} 生日快乐！` : `Happy birthday${bday.to ? `, ${bday.to}` : ""}!`}
           </p>
         ) : singer && tab !== "vibe" ? (
           <button type="button" className="djr-nudge" onClick={() => go("vibe")}>
             <Mic size={22} aria-hidden="true" />
             {singer.by === me ? (zh ? "你在唱！歌词在电视上" : "You're on! The lyrics are on the TV") : zh ? `${nameOf(singer.by)} 在唱，去喝彩` : `${nameOf(singer.by)} is singing. Cheer them on`}
-            {(singer.cheers ?? 0) > 0 && <b className="tabular">👏 {singer.cheers}</b>}
+            {(singer.cheers ?? 0) > 0 && (
+              <b className="tabular">
+                <Toy name="clap" /> {singer.cheers}
+              </b>
+            )}
           </button>
         ) : null}
         <Dock v={v} me={me} g={g} zh={zh} nameOf={nameOf} tab={tab} go={go} count={ask.line.length} open={() => setSheet("now")} />
@@ -161,6 +173,7 @@ export function DeckPad({ v }: { v: DjView }) {
 
       <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={tint?.main ?? gel} on={sheet === "now"} close={() => setSheet(null)} />
       <PartySheet v={v} g={g} zh={zh} gel={gel} on={sheet === "party"} close={() => setSheet(null)} />
+      {near && <MidnightPhone near={near} v={v} zh={zh} gel={own ? colorOf(own) : gel} />}
       <SongSheet r={find(pick)} mine={find(pick)?.by === me} host={isHost} g={g} zh={zh} gel={gel} close={() => setPick(null)} gift={(r) => setGift(r.id)} />
       <GiftSheet r={find(gift)} g={g} zh={zh} gel={gel} close={() => setGift(null)} />
       <NeedSheet ask={ask} zh={zh} gel={gel} />

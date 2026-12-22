@@ -13,13 +13,16 @@ export type Groove = { id: string; main: string; second: string };
 /** A gel's own colour, for a song with no picture: read off the page's tokens. */
 const gel = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#ff5fa2";
 
-/** The songs that go on the record: the ones that played, each once, the first first. */
-export function albumOf(v: DjView): ReqView[] {
-  const seen = new Set<string>();
-  return (v.deck?.heard ?? []).filter((r) => {
+/** The songs that go on the record: the ones that played, each once, the first first (one played earlier too that was a new year's first is still that). */
+export function albumOf(v: Pick<DjView, "deck">): ReqView[] {
+  const on = new Map<string, ReqView>();
+  for (const r of v.deck?.heard ?? []) {
     const k = r.yt ?? r.local ?? (r.song !== undefined ? String(r.song) : r.id);
-    return !seen.has(k) && !!seen.add(k);
-  });
+    const was = on.get(k);
+    if (!was) on.set(k, r);
+    else if (r.first) on.set(k, { ...was, first: r.first });
+  }
+  return [...on.values()];
 }
 
 export async function groovesOf(songs: ReqView[]): Promise<Groove[]> {

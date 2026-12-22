@@ -13,6 +13,7 @@ import { SONG_ROWS } from "../../../data/songs";
 import { ENERGY, FAKE_MIX, heatLean, LEAN_MS, mixFor, playing } from "../../dj/curve";
 import { fillOf, meterAdd, resting, TOSS } from "../../dj/boil";
 import { DANMU, DANMU_READY, maskDanmu } from "../../dj/danmu";
+import { ahead, midnightOk, wants } from "../../dj/midnight";
 import { SFX, SFX_TIMES } from "../../dj/sfx";
 import { aim, beatAt, beatMsOf, chargeNow, cued, deckWeights, freshDeck, grade, hasB, leader, offAir, onAir, reaim, reqOrder, rested, styleOn } from "../../dj/deck";
 import { hintOf, styleForRequest, trackFor } from "../../dj/requests";
@@ -72,6 +73,7 @@ function fresh(set: number): RoomState {
     phaseAt: 0,
     nextAt: 0,
     capAt: 0,
+    seenAt: 0,
     mix: mixFor("wait", FAKE_MIX),
     source: "fake",
     fires: [],
@@ -104,6 +106,7 @@ function fresh(set: number): RoomState {
     tossAt: {},
     heat: { m: 0, at: 0 },
     boil: { at: 0, n: 0 },
+    first: { list: [], done: null, on: true },
   };
 }
 
@@ -141,6 +144,8 @@ function norm(s: RoomState): RoomState {
   s.tossAt ??= {};
   s.heat ??= { m: 0, at: 0 };
   s.boil ??= { at: 0, n: 0 };
+  s.first ??= { list: [], done: null, on: true };
+  s.seenAt ??= 0;
   // a deck saved before a field existed gets it fresh
   s.deck = { ...freshDeck(), ...s.deck };
   return s;
@@ -781,7 +786,7 @@ function redo(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api): 
   const key = keyOf(g.key);
   if (d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach || taken(d, by, key)) return false;
   if (old.local && !s.crate.some((x) => x.id === old.local)) return false;
-  const { to: _to, note: _note, bday: _bday, sing: _sing, auto: _auto, back: _back, cheers: _cheers, key: _key, ...song } = old;
+  const { to: _to, note: _note, bday: _bday, sing: _sing, auto: _auto, back: _back, cheers: _cheers, key: _key, first: _first, ...song } = old;
   d.reqAt[by] = api.now;
   d.reqs.push({ ...song, id: trackId(s, api), by, at: api.now, ...(key ? { key } : {}) });
   api.fx("req", by);
@@ -817,6 +822,50 @@ function toss(s: RoomState, pid: string, g: { [k: string]: unknown }, api: Api):
   s.heat = { m: 0, at: now };
   s.boil = { at: now, n: s.boil.n + 1 };
   api.fx("boil", pid, [s.boil.n]);
+  return true;
+}
+
+/**
+ * 跨年 (Dec 21, midnight.ts): `pid` wants this song as the new year's first: one put forward (`yt`), or
+ * one that is already (`id`). One each: wanting another moves their vote. False: nothing changed.
+ */
+function wish(s: RoomState, pid: string, g: { [k: string]: unknown }, api: Api): boolean {
+  if (!s.first.on || s.phase === "end") return false;
+  const yt = fromYt(g.yt);
+  const next = wants(s.first.list, pid, yt ? { yt: yt.id, text: yt.t, ...(yt.a ? { artist: yt.a } : {}), at: api.now } : typeof g.id === "string" ? g.id : "");
+  if (JSON.stringify(next) === JSON.stringify(s.first.list)) return false;
+  s.first.list = next;
+  return true;
+}
+
+/**
+ * Midnight, as the speaker counted it: the song on now ends, and the new year's first goes in: the one
+ * the most want; none put forward, the next on the 歌单; nothing on it, the speaker's own (`yt`). Once
+ * for each midnight. On a night of the host's own songs, the next of those asked for.
+ */
+function newYear(s: RoomState, g: { [k: string]: unknown }, api: Api): boolean {
+  if (!s.first.on || s.first.done === g.key || !midnightOk(g.key, api.now, api.anyDay)) return false;
+  s.first.done = g.key;
+  const d = s.deck;
+  const best = d.local ? null : ahead(s.first.list);
+  s.first.list = [];
+  if (!playing(s.phase)) return true;
+  const spare = best || d.local || d.up || d.reqs.length ? null : fromYt(g.yt);
+  const song = best ? { yt: best.yt, t: best.text, a: best.artist ?? "", by: best.by } : spare ? { yt: spare.id, t: spare.t, a: spare.a, by: SHARED_BY } : null;
+  if (song) {
+    const r: SongReq = { id: trackId(s, api), by: song.by, text: song.t, ...(song.a ? { artist: song.a } : {}), yt: song.yt, ytT: song.t, style: styleForRequest(`${song.t} ${song.a}`), track: trackFor(song.t), at: api.now, first: g.key, ...(spare ? { auto: true as const } : {}) };
+    if (d.up) d.reqs.unshift({ ...d.up, back: true });
+    // (a switch into another on its way: this one goes in on that bar)
+    if (d.drop) retarget(s, r);
+    else putUp(s, r, api);
+  } else {
+    if (!d.up && !d.drop) nextReq(s, api);
+    if (d.up) d.up.first = g.key;
+  }
+  if (!d.up) return true;
+  d.paused = 0;
+  if (d.song) songOver(s, api, true);
+  else if (!d.drop) autoDrop(s, api, "req", DECK.ctlBeats);
   return true;
 }
 
@@ -872,16 +921,24 @@ function goTo(s: RoomState, phase: DjPhase, api: Api) {
   if (phase === "end") {
     api.clear("wind");
     api.clear("cap");
+    api.clear("idle");
   }
   if (!playing(phase)) calm(s, api);
+}
+
+/** The set ends itself at `at`, winding down before it. */
+function capped(s: RoomState, at: number, api: Api) {
+  s.capAt = at;
+  api.timer("wind", at - DJ_TIMES.cool);
+  api.timer("cap", at);
 }
 
 /** The music started on the speaker: the set begins, with its cap. */
 function begin(s: RoomState, api: Api) {
   s.liveAt = api.now;
-  s.capAt = api.now + DJ_TIMES.cap;
-  api.timer("wind", s.capAt - DJ_TIMES.cool);
-  api.timer("cap", s.capAt);
+  s.seenAt = api.now;
+  capped(s, api.now + (s.source === "lyria" ? DJ_TIMES.cap : DJ_TIMES.night), api);
+  api.timer("idle", api.now + DJ_TIMES.idle);
   goTo(s, "warm", api);
   // a night of the host's songs: the decks take them
   setLocal(s, s.source === "local", api);
@@ -965,6 +1022,7 @@ export const dj: GameDef<RoomState> = {
 
   act(s, pid, g, api) {
     norm(s);
+    s.seenAt = api.now;
     const host = api.isHost(pid);
     switch (g.x) {
       case "fire":
@@ -1062,6 +1120,17 @@ export const dj: GameDef<RoomState> = {
       case "toss": {
         // (the throw goes out as an event either way; only 全场沸腾 is a change)
         if (!toss(s, pid, g, api)) return api.quiet();
+        return;
+      }
+      case "first": {
+        if (!wish(s, pid, g, api)) return api.quiet();
+        return;
+      }
+      case "midnight": {
+        // the host, from their phone: the countdown on or off
+        const on = g.on === true;
+        if (!host || s.first.on === on) return api.quiet();
+        s.first = { ...s.first, on };
         return;
       }
       case "drop": {
@@ -1185,10 +1254,13 @@ export const dj: GameDef<RoomState> = {
         next.danmuOn = s.danmuOn;
         next.danmuN = s.danmuN;
         next.dancer = s.dancer;
+        next.autoNext = s.autoNext;
+        next.first = s.first;
         Object.assign(s, next);
         syncMix(s);
         api.clear("next");
         api.clear("wind");
+        api.clear("idle");
         api.clear("cap");
         api.clear("drop");
         api.clear("req");
@@ -1377,6 +1449,8 @@ export const dj: GameDef<RoomState> = {
         const source = g.source === "lyria" ? "lyria" : g.source === "fake" ? "fake" : g.source === "local" && s.crate.length ? "local" : null;
         if (!source || source === s.source || api.now - s.deck.srcAt < DECK.gridGapMs) return false;
         s.source = source;
+        // (Lyria coming in on a set already going: its own four hours from here, at most)
+        if (source === "lyria" && s.capAt > api.now + DJ_TIMES.cap) capped(s, api.now + DJ_TIMES.cap, api);
         s.deck.srcAt = api.now;
         setLocal(s, source === "local", api);
         return true;
@@ -1508,6 +1582,8 @@ export const dj: GameDef<RoomState> = {
       // its own 音效 too (Steve on Nov 14: "投屏的手机也可以发音效"), as the table's
       case "sfx":
         return fromSpeaker(s, sid, api) && sfx(s, SHARED_BY, g, api);
+      case "newyear":
+        return fromSpeaker(s, sid, api) && newYear(s, g, api);
       case "found": {
         // 导入歌单 from another app: the video the speaker found on YouTube for the song up next (none:
         // it plays as the DJ's remix); its switch then starts as any other's
@@ -1693,7 +1769,18 @@ export const dj: GameDef<RoomState> = {
       if (s.phase !== "cool") goTo(s, "cool", api);
       return;
     }
-    if (key === "cap") goTo(s, "end", api);
+    if (key === "cap") {
+      goTo(s, "end", api);
+      return;
+    }
+    if (key === "idle") {
+      // the party's over and nobody said so: no phone touched for hours, nothing asked for left to play
+      const d = s.deck;
+      const theirs = [d.up, d.song && d.heard.at(-1), ...d.reqs].some((r) => r && !r.auto);
+      if (api.now < s.seenAt + DJ_TIMES.idle) api.timer("idle", s.seenAt + DJ_TIMES.idle);
+      else if (theirs) api.timer("idle", api.now + 15 * 60_000);
+      else goTo(s, "end", api);
+    }
   },
 
   view(s, pid, api): DjView {
@@ -1743,6 +1830,7 @@ export const dj: GameDef<RoomState> = {
       dancer: s.dancer,
       autoNext: s.autoNext,
       boil: s.boil,
+      first: s.first,
     };
   },
 
