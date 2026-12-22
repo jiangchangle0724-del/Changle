@@ -108,6 +108,10 @@
 .lect-up .worn {
   --ws: calc(var(--lw) * 0.35) !important;
 }
+/* (the question mark over the lectern's edge, not behind it) */
+.lect-up .worn-tag {
+  inset: -4% -20% auto auto;
+}
 .lect-up .avatar {
   width: 100% !important;
   height: 100% !important;

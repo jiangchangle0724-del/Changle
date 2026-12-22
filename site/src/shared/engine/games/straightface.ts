@@ -41,8 +41,8 @@ const deps: Deps = { cards: CARDS };
 /** Penalty notes: what happened, never the penalty itself (a table with its own penalty reads them too). */
 const NOTE = {
   fooled: t("一本正经：裁判看走眼", "In All Seriousness: the judge was fooled"),
-  caught: t("一本正经：瞎编被疑点抓包", "In All Seriousness: tagged and caught bluffing"),
-  master: t("一本正经：大忽悠点了你", "In All Seriousness: the master bluffer picked you"),
+  caught: t("一本正经：瞎编被抓包", "In All Seriousness: tagged and caught bluffing"),
+  master: t("一本正经：骗过裁判的人挑了你", "In All Seriousness: whoever fooled the judge picked you"),
 };
 /** The fooled and the caught take theirs once the books have all opened, on every phone and the big screen. */
 const afterShow = (r: { speakOrder: string[]; accusedId: string | null; honestId: string }) => GAVEL_MS + runningTime(r.speakOrder, r.accusedId ?? r.honestId, r.honestId) + 200;

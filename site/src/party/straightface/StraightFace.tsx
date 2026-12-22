@@ -99,9 +99,10 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   const [pick, setPick] = useState<string | null>(null);
   const [gavel, setGavel] = useState(false);
   // (what was on its way when the phone was put down has been: the books are open, the drinks drunk)
-  const [after, setAfter] = useState<After>(kept ? (kept.after === "pick" ? "pick" : "result") : "show");
+  const wasRevealed = kept?.game?.phase === "reveal";
+  const [after, setAfter] = useState<After>(wasRevealed ? (kept.after === "pick" ? "pick" : "result") : "show");
   const [master, setMaster] = useState<string | null>(kept?.master ?? null);
-  const cameBack = useRef(!!kept);
+  const cameBack = useRef(wasRevealed);
   // whose dictionary has been opened, and whether they have had it for as long as everyone gets
   const [look, setLook] = useState<{ id: string; ready: boolean } | null>(null);
   const lookTimer = useRef(0);
