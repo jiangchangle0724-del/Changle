@@ -4,6 +4,7 @@ import { render } from "preact";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/ids";
 import { takeMoveKey } from "./api";
+import { watchRoom } from "./room";
 import { visit } from "./track";
 import { EventPage } from "./ui/Event";
 import { Home } from "./ui/Home";
@@ -16,6 +17,7 @@ document.documentElement.addEventListener("click", () => {});
 // must not put the page where it was when the sheet opened: another screen may have come up since.
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
+watchRoom();
 const path = location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, "");
 // a key brought by someone's own "edit on another phone" link: off the address before anything else.
 // The link pasted into a tab already on the gathering only changes what follows "#": start again then.

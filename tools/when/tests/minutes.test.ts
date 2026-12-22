@@ -16,7 +16,7 @@ const person = (id: string, answers: Answers, times?: Times): Person => ({ id, n
 
 test("the words for a time", () => {
   assert.equal(spanLabel([at(19, 30), at(22)], "zh"), "19:30–22:00");
-  assert.equal(spanLabel(EVENING, "zh"), "18:00–23:59");
+  assert.equal(spanLabel(EVENING, "zh"), "18:00–24:00");
   // English says which half of the day once when both ends are in it, and midnight by its name
   assert.equal(spanLabel([at(19, 30), at(22)], "en"), "7:30–10 pm");
   assert.equal(spanLabel([at(11), at(14)], "en"), "11 am–2 pm");

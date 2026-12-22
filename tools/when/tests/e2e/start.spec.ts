@@ -1,51 +1,47 @@
-// 几点开始, the second of two steps (A4, 2026-11-20): once the time is set, the host asks what time
-// to start, everyone taps the times that suit them, and the host sets one, which the words for the
-// group chat then say.
-import { expect, test } from "@playwright/test";
-import { at, cell, closePhones, join, make, phone, saved } from "./helpers";
+// 几点开始, the second of two steps (2026-11-20): once the time is set, the host asks what time to
+// start, everyone taps the times that suit them on the ticket, and the host sets one, which the
+// ticket and the words for the group chat then say.
+import { expect, test, type Page } from "@playwright/test";
+import { act, ahead, closePhones, closeSheet, on, open, plan, sheet, stateOf } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
 });
+const days = ahead(7);
+const ticket = (page: Page) => page.locator(".ticket-card");
+const times = (page: Page) => page.locator(".starts-times button");
+const set = (page: Page) => page.locator(".starts-host .btn");
+const pick = (page: Page, time: string) => sheet(page).locator(".starts-pick button", { hasText: time });
 
-test("the host asks what time to start, everyone says, the host sets it", async ({ browser }) => {
-  const host = await phone(browser);
-  const { url } = await make(host, "几点开始");
-  await join(host, url, "Steve");
-  await cell(host, at(1, "eve")).click();
-  const guest = await phone(browser);
-  await join(guest, url, "甲");
-  await cell(guest, at(1, "eve")).click();
-  await saved(guest);
-  await saved(host);
-
-  await expect(host.locator(".best li")).toHaveCount(1);
-  await host.locator(".best li .btn").click();
-  await expect(host.locator(".set")).toBeVisible();
-  await expect(guest.locator(".set-host")).toHaveCount(0);
+test("the host asks what time to start, everyone says on the ticket, the host sets it", async ({ browser, request }) => {
+  const p = await plan(request, "吃火锅", { days, people: { Steve: on(days, "eve:1"), 甲: on(days, "eve:1") }, host: "Steve" });
+  await act(request, p, { do: "settle", slot: `${days[1]}:eve` });
+  const host = await open(browser, p, "host");
+  const guest = await open(browser, p, "甲");
+  await expect(guest.getByRole("button", { name: "几点开始" }), "only the host asks").toHaveCount(0);
 
   // the host picks the times: the first three half hours of the evening are offered first
-  await host.locator(".set .link-btn", { hasText: "问大家几点开始" }).click();
-  const picks = host.locator(".sheet .starts-pick button");
-  await expect(picks.first()).toHaveText("18:00");
-  await expect(host.locator('.sheet .starts-pick button[aria-pressed="true"]')).toHaveText(["18:00", "18:30", "19:00"]);
-  await host.locator(".sheet .starts-pick button", { hasText: "19:00" }).click();
-  await expect(host.locator(".sheet-foot .btn")).toBeEnabled();
-  await host.locator(".sheet .starts-pick button", { hasText: "18:00" }).click();
-  await expect(host.locator(".sheet-foot .btn"), "one time is no question").toBeDisabled();
-  await host.locator(".sheet .starts-pick button", { hasText: "18:00" }).click();
-  await host.locator(".sheet .starts-pick button", { hasText: "19:00" }).click();
-  await host.locator(".sheet-foot .btn").click();
+  await host.getByRole("button", { name: "几点开始" }).click();
+  const on3 = sheet(host).locator('.starts-pick button[aria-pressed="true"]');
+  await expect(on3).toHaveText(["18:00", "18:30", "19:00"]);
+  const ask = sheet(host).getByRole("button", { name: "问大家" });
+  await pick(host, "19:00").click();
+  await expect(ask).toBeEnabled();
+  await pick(host, "18:00").click();
+  await expect(sheet(host)).toContainText("挑了 1 个");
+  await expect(ask, "one time is no question").toBeDisabled();
+  await pick(host, "18:00").click();
+  await pick(host, "19:00").click();
+  await ask.click();
 
-  // everyone sees the times; someone without a name is asked for one first
-  const times = (page: typeof host) => page.locator(".set .starts-times button");
+  // everyone sees the times; someone who hasn't answered is asked to do that first
   await expect(times(guest)).toHaveText(["18:00", "18:30", "19:00"]);
-  await expect(host.locator(".starts .btn-on-gel")).toHaveText("还没人点");
-  await expect(host.locator(".starts .btn-on-gel")).toBeDisabled();
-  const stranger = await phone(browser);
-  await stranger.goto(url);
+  await expect(set(host)).toHaveText("还没人点");
+  await expect(set(host)).toBeDisabled();
+  const stranger = await open(browser, p);
+  await expect(ticket(stranger)).toBeVisible();
   await expect(times(stranger).first()).toBeDisabled();
-  await expect(stranger.locator(".starts-note")).toHaveText("在下面写上名字就能点");
+  await expect(stranger.locator(".starts-note")).toHaveText("先填你的时间，就能点");
 
   await times(guest).nth(1).click();
   await times(guest).nth(2).click();
@@ -54,38 +50,40 @@ test("the host asks what time to start, everyone says, the host sets it", async 
   await expect(times(guest).nth(1)).toHaveAttribute("aria-pressed", "true");
   await expect(times(host).nth(1)).toHaveAccessibleName("18:30，2 个人可以");
 
-  // the host sets the one most people tapped: the set time says when it starts, and so do the words
-  await host.locator(".starts .btn-on-gel").click();
-  await expect(host.locator(".set strong")).toContainText("晚上 18:30 开始");
-  await expect(guest.locator(".set strong")).toContainText("晚上 18:30 开始");
-  await expect(guest.locator(".starts")).toHaveCount(0);
-  await expect(host.locator(".after .words-text")).toContainText("18:30 开始");
+  // the host sets the one most people tapped: the ticket says when it starts, and so do the words
+  await expect(set(host)).toHaveText("定在 18:30 开始");
+  await set(host).click();
+  for (const page of [host, guest]) {
+    await expect(ticket(page)).toContainText("18:30 开始");
+    await expect(page.locator(".starts")).toHaveCount(0);
+  }
+  await host.getByRole("button", { name: "发到群里" }).click();
+  await expect(sheet(host).locator(".words-text")).toContainText("18:30 开始");
+  await closeSheet(host);
   await host.click(".bar-lang");
-  await expect(host.locator(".set strong")).toHaveText(/, from 18:30$/);
+  await expect(ticket(host)).toContainText("from 6:30 pm");
 });
 
-test("the host can change the times asked about, or stop asking", async ({ browser }) => {
-  const host = await phone(browser);
-  const { url } = await make(host, "改选项");
-  await join(host, url, "Steve");
-  await cell(host, at(1, "eve")).click();
-  await saved(host);
-  await host.locator(".best li .btn").click();
-  await host.locator(".set .link-btn", { hasText: "问大家几点开始" }).click();
-  await host.locator(".sheet-foot .btn").click();
-  await host.locator(".set .starts-times button").first().click();
-  await expect(host.locator(".starts .btn-on-gel")).toHaveText("定在 18:00 开始");
+test("the host can change the times asked about, or stop asking", async ({ browser, request }) => {
+  const p = await plan(request, "改选项", { days, people: { Steve: on(days, "eve:1") }, host: "Steve" });
+  await act(request, p, { do: "settle", slot: `${days[1]}:eve` });
+  const host = await open(browser, p, "host");
+  await host.getByRole("button", { name: "几点开始" }).click();
+  await sheet(host).getByRole("button", { name: "问大家" }).click();
+  await times(host).first().click();
+  await expect(set(host)).toHaveText("定在 18:00 开始");
 
-  await host.locator(".set .link-btn", { hasText: "改时间选项" }).click();
-  await expect(host.locator('.sheet .starts-pick button[aria-pressed="true"]')).toHaveText(["18:00", "18:30", "19:00"]);
-  await host.locator(".sheet .starts-pick button", { hasText: "18:00" }).click();
-  await host.locator(".sheet .starts-pick button", { hasText: "20:00" }).click();
-  await host.locator(".sheet-foot .btn").click();
-  await expect(host.locator(".set .starts-times button")).toHaveText(["18:30", "19:00", "20:00"]);
-  await expect(host.locator(".starts .btn-on-gel"), "a vote for a time no longer asked about is gone").toHaveText("还没人点");
+  await host.getByRole("button", { name: "改时间选项" }).click();
+  await expect(sheet(host).locator('.starts-pick button[aria-pressed="true"]')).toHaveText(["18:00", "18:30", "19:00"]);
+  await pick(host, "18:00").click();
+  await pick(host, "20:00").click();
+  await sheet(host).getByRole("button", { name: "问大家" }).click();
+  await expect(times(host)).toHaveText(["18:30", "19:00", "20:00"]);
+  await expect(set(host), "a vote for a time no longer asked about is gone").toHaveText("还没人点");
 
-  await host.locator(".set .link-btn", { hasText: "改时间选项" }).click();
-  await host.locator(".sheet .link-btn", { hasText: "不问了" }).click();
+  await host.getByRole("button", { name: "改时间选项" }).click();
+  await sheet(host).getByRole("button", { name: "不问了" }).click();
   await expect(host.locator(".starts")).toHaveCount(0);
-  await expect(host.locator(".set .link-btn", { hasText: "问大家几点开始" })).toBeVisible();
+  await expect(host.getByRole("button", { name: "几点开始" })).toBeVisible();
+  expect((await stateOf(request, p.code)).starts).toEqual([]);
 });

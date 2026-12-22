@@ -160,9 +160,9 @@ export async function thumbs(page: Page) {
   const small = await page.evaluate(() =>
     [...document.querySelectorAll("button, a[href]")]
       .filter((el) => !el.closest("[aria-hidden=true], .wx-credit") && el.getClientRects().length > 0)
-      .map((el) => ({ el, box: el.getBoundingClientRect(), hit: getComputedStyle(el, "::after") }))
+      .map((el) => ({ el, box: el.getBoundingClientRect(), round: ["::before", "::after"].map((it) => getComputedStyle(el, it)) }))
       // a small mark may have a larger place to tap round it
-      .filter(({ box, hit }) => box.height > 0 && box.height < 43.5 && !(hit.content !== "none" && hit.position === "absolute" && parseFloat(hit.height) >= 43.5))
+      .filter(({ box, round }) => box.height > 0 && box.height < 43.5 && !round.some((hit) => hit.content !== "none" && hit.position === "absolute" && parseFloat(hit.height) >= 43.5))
       .map(({ el, box }) => `${el.className}: ${el.textContent} (${Math.round(box.height)})`),
   );
   expect(small).toEqual([]);

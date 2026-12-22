@@ -900,6 +900,10 @@ html.has-sheet body {
   align-self: center;
   width: min(72vw, 40vh, 300px);
 }
+/* one's own link: what's said about it matters as much, and stays in sight under it */
+.qr-small {
+  width: min(60vw, 32vh, 240px);
+}
 .qr-paper {
   fill: var(--color-paper);
 }
@@ -1277,6 +1281,19 @@ html.has-sheet body {
   max-width: 60%;
   min-height: 60px;
   font-size: var(--text-lg);
+}
+:root[data-room="short"] .foot {
+  padding-top: 14px;
+}
+:root[data-room="tight"] .foot {
+  padding-top: 10px;
+  padding-bottom: calc(var(--safe-bottom) + var(--space-2));
+}
+:root[data-room="tight"] .foot-in {
+  min-height: 64px;
+}
+:root[data-room="tight"] .foot-in > .btn {
+  min-height: 52px;
 }
 .foot-say {
   display: flex;

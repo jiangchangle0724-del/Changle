@@ -44,14 +44,15 @@
   border-radius: var(--r-small);
   line-height: 1.1;
 }
+/* the words round the grid grow with the browser's text, but never wider than their columns (the vw) */
 .grid-day small {
   color: var(--color-text-2);
-  font-size: var(--text-xs);
+  font-size: min(var(--text-xs), 4.1vw);
   font-weight: 700;
 }
 .grid-day b {
   font-family: var(--font-display);
-  font-size: var(--text-lg);
+  font-size: min(var(--text-lg), 6vw);
   font-weight: 800;
   letter-spacing: -0.05em;
 }
@@ -94,7 +95,7 @@
   line-height: 1.2;
 }
 .grid-part b {
-  font-size: var(--text-sm);
+  font-size: min(var(--text-sm), 4.4vw);
   font-weight: 800;
 }
 .grid-part b,
@@ -103,7 +104,7 @@
 }
 .grid-part small {
   color: var(--color-text-2);
-  font-size: var(--text-xs);
+  font-size: min(var(--text-xs), 4.1vw);
   font-weight: 600;
   letter-spacing: -0.02em;
 }

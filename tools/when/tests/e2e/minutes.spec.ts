@@ -33,7 +33,7 @@ test("part of an evening: by keys, by dragging, by typing; kept, shown, and the 
   await slot(host, days[1], "eve").click();
   await said(host).getByRole("button", { name: "只有几点到几点？" }).click();
   const s = time(host);
-  await expect(sheet(host).locator(".hint").first()).toContainText("这一段是 18:00–23:59");
+  await expect(sheet(host).locator(".hint").first()).toContainText("这一段是 18:00–24:00");
   await expect(s.from).toHaveValue("18:00");
   await expect(s.to).toHaveValue("23:59");
   await expect(sheet(host).locator('.seg button[aria-pressed="true"]')).toHaveText("有空");
@@ -41,9 +41,9 @@ test("part of an evening: by keys, by dragging, by typing; kept, shown, and the 
   // the start by keys: an hour and a half later, then a minute at a time (Home: back to the start)
   await s.start.click();
   await host.keyboard.press("Home");
-  await expect(s.reads).toHaveText("18:00–23:59");
+  await expect(s.reads).toHaveText("18:00–24:00");
   for (let i = 0; i < 6; i++) await host.keyboard.press("PageUp");
-  await expect(s.reads).toHaveText("19:30–23:59");
+  await expect(s.reads).toHaveText("19:30–24:00");
   await host.keyboard.press("ArrowRight");
   await expect(s.start).toHaveAttribute("aria-valuetext", "19:31");
   await host.keyboard.press("ArrowLeft");
@@ -64,7 +64,7 @@ test("part of an evening: by keys, by dragging, by typing; kept, shown, and the 
   expect(Math.abs(dragged - (1080 + 0.7 * 359))).toBeLessThanOrEqual(3);
   // "all of it" puts the whole evening back; then the times typed
   await sheet(host).getByRole("button", { name: "整段都行" }).click();
-  await expect(s.reads).toHaveText("18:00–23:59");
+  await expect(s.reads).toHaveText("18:00–24:00");
   await type(s.from, "19:30");
   await type(s.to, "22:15");
   await s.done.click();

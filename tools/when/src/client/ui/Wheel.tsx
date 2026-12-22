@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ACTIVITIES, activityTitle } from "../../engine";
 import type { Activity } from "../../engine";
 import { t } from "../i18n";
+import { letGo, traced, type Trace } from "../letgo";
 import { still, useLang } from "./common";
 import { Plate } from "./Plate";
 
@@ -30,7 +31,7 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
   const said = useRef(front);
   const tell = useRef(onPick);
   tell.current = onPick;
-  const drag = useRef<{ id: number; x0: number; from: number; angle: number; moved: boolean; at: [number, number][] } | null>(null);
+  const drag = useRef<{ id: number; x0: number; from: number; angle: number; moved: boolean; at: Trace } | null>(null);
 
   /** How large the table is here, how far round it the dishes stand, and where its middle is. A phone sees its near edge, a wide screen all of it. */
   const measure = () => {
@@ -150,7 +151,7 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
     if (turn > 180) turn -= 360;
     if (turn < -180) turn += 360;
     pos.current = now.from - turn / shape().step;
-    now.at = [...now.at.filter(([when]) => e.timeStamp - when < 90), [e.timeStamp, pos.current]];
+    now.at = traced(now.at, e.timeStamp, pos.current);
     place();
   };
   const up = (e: PointerEvent) => {
@@ -158,10 +159,8 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
     if (!now || e.pointerId !== now.id) return;
     drag.current = null;
     if (!now.moved) return spin(Math.round(pos.current));
-    const [t0, p0] = now.at[0];
-    const [t1, p1] = now.at[now.at.length - 1];
     // on at the speed it was let go at, as far as that carries it, to the dish nearest there
-    speed.current = e.type === "pointercancel" || t1 - t0 < 8 ? 0 : ((p1 - p0) / (t1 - t0)) * 1000;
+    speed.current = e.type === "pointercancel" ? 0 : letGo(now.at, e.timeStamp) * 1000;
     spin(Math.round(pos.current + Math.max(-5, Math.min(5, speed.current * 0.22))));
   };
   const clicked = useRef(0);

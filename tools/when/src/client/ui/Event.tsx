@@ -11,6 +11,7 @@ import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import { crews, moveLink, recents } from "../api";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
+import { useRoom } from "../room";
 import { TABLE_R, VIEW } from "../seats";
 import { passed, track } from "../track";
 import { CopySheet, SentenceSheet, SetTimeSheet, SlotSheet } from "./Answers";
@@ -77,6 +78,7 @@ function flood(): Promise<void> {
 export function EventPage({ code, moving = null }: { code: string; moving?: string | null }) {
   const lang = useLang();
   const wide = useMedia("(min-width: 900px)");
+  const tight = useRoom() === "tight" && !wide;
   const link = `${location.origin}${BASE}/${code}`;
   const [stage, setStage] = useState<"fill" | "all">("fill");
   const [open, setOpen] = useState<Open>(null);
@@ -325,6 +327,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       others={others.length > 0}
       titleRef={title as RefObject<HTMLDivElement>}
       wide={wide}
+      tight={tight}
       just={filled}
       onDone={doneFilling}
       onSee={() => go("all")}
@@ -391,10 +394,12 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const settledWeather = state.settled && view.weatherOf(state.settled.day, state.settled.part, state.settled.from, state.settled.to);
   const pictureOf = () => (state.settled && settledTally ? resultPicture(state, settledTally, view, link, lang, settledWeather) : invitePicture(state, view, link, lang));
   const window = startWindow(state.grain, state.settled);
+  // the title is up in the bar on everyone's screen, and on mine where there's little height
+  const inBar = !wide && !showTicket && (stage === "fill" || g.proxy ? tight : true);
   const tally = (slot: SlotKey) => view.tallyOf(slot);
   return (
     <div class={`page page-event ${wide && !(showTicket && view.done) ? "page-wide" : ""}`}>
-      <TopBar title={state.title} back={home} backLabel={t("backHome")} heading={!wide && !showTicket && stage === "all" && !g.proxy} under={wide || stage === "fill" || g.proxy || showTicket ? title : undefined} />
+      <TopBar title={state.title} back={home} backLabel={t("backHome")} heading={inBar} under={inBar ? undefined : title} />
       {wide ? (
         <div class="sides">
           {!(showTicket && view.done) && fill}

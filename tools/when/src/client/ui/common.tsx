@@ -7,6 +7,7 @@ import type { Activity } from "../../engine";
 import { copyText } from "../api";
 import { dishArt, PLATE } from "../art/dishes";
 import { getLang, onLang, setLang, t } from "../i18n";
+import { letGo, traced, type Trace } from "../letgo";
 
 /**
  * WeChat's built-in browser. Google won't let anyone sign in there (随便 needs that to open a
@@ -169,7 +170,7 @@ let openSheets = 0;
 let stepBack: ReturnType<typeof setTimeout> | undefined;
 let leaving: HTMLElement | null = null;
 /** Let go past this share of its height, or faster than this (pixels a millisecond), and a sheet goes. */
-const LET_GO = 0.4;
+const FAR = 0.4;
 const FLICK = 0.5;
 
 /** The sheet as it was slides away on its own once it's closed, however it was closed: the page under it is ready at once. */
@@ -212,7 +213,7 @@ export function Sheet({ title, sub, onClose, children, footer, class: name = "" 
   /** how far down it has been dragged, and whether it was dragged away for good */
   const down = useRef(0);
   const gone = useRef(false);
-  const drag = useRef<{ id: number; from: number; at: [number, number][] } | null>(null);
+  const drag = useRef<{ id: number; from: number; at: Trace } | null>(null);
 
   const place = (y: number) => {
     // above where it rests it gives a little, and less and less
@@ -245,18 +246,16 @@ export function Sheet({ title, sub, onClose, children, footer, class: name = "" 
   const pull = (e: PointerEvent) => {
     const now = drag.current;
     if (!now || e.pointerId !== now.id) return;
-    now.at = [...now.at.filter(([when]) => e.timeStamp - when < 90), [e.timeStamp, e.clientY]];
+    now.at = traced(now.at, e.timeStamp, e.clientY);
     place(e.clientY - now.from);
   };
   const drop = (e: PointerEvent) => {
     const now = drag.current;
     if (!now || e.pointerId !== now.id) return;
     drag.current = null;
-    const [t0, y0] = now.at[0];
-    const [t1, y1] = now.at[now.at.length - 1];
-    const speed = t1 > t0 ? (y1 - y0) / (t1 - t0) : 0;
+    const speed = letGo(now.at, e.timeStamp);
     const height = panel.current!.offsetHeight;
-    if (e.type === "pointerup" && down.current > 6 && (speed > FLICK || (down.current > height * LET_GO && speed > -FLICK))) {
+    if (e.type === "pointerup" && down.current > 6 && (speed > FLICK || (down.current > height * FAR && speed > -FLICK))) {
       gone.current = true;
       // on from the finger at the speed it had
       return glide(height, still() ? 1 : Math.min(300, Math.max(120, (height - down.current) / Math.max(speed, 1.2))), "linear", () => close.current());
@@ -339,9 +338,9 @@ export function Sheet({ title, sub, onClose, children, footer, class: name = "" 
  * Copies `text`. If the phone won't (an old WeChat), the text appears in a field that can be
  * pressed, selected and copied by hand.
  */
-export function CopyButton({ text, label, kind = "quiet", icon = true }: { text: string; label: string; kind?: "ink" | "quiet"; icon?: boolean }) {
+export function CopyButton({ text, label, kind = "quiet", icon = true, manual = false }: { text: string; label: string; kind?: "ink" | "quiet"; icon?: boolean; /** it is known not to work here: the field is there from the start */ manual?: boolean }) {
   useLang();
-  const [state, setState] = useState<"idle" | "done" | "manual">("idle");
+  const [state, setState] = useState<"idle" | "done" | "manual">(manual ? "manual" : "idle");
   useEffect(() => {
     if (state !== "done") return;
     const timer = setTimeout(() => setState("idle"), 2000);
@@ -383,7 +382,7 @@ export function Qr({ text, label, activity }: { text: string; label: string; act
   const plate = n * 0.27;
   const middle = (n + 8) / 2;
   return (
-    <svg class="qr" viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={label}>
+    <svg class={activity ? "qr" : "qr qr-small"} viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={label}>
       <rect class="qr-paper" width={n + 8} height={n + 8} rx="3" />
       <path class="qr-ink" d={path} shape-rendering="crispEdges" />
       {activity && (

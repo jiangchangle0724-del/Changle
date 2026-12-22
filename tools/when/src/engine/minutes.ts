@@ -11,10 +11,10 @@ export const MIN_SPAN = 30;
 /** A stretch of a day: minutes from midnight, from `from` up to (not including) `to`. */
 export type Span = readonly [number, number];
 
-/** "19:30–22:00"; "7:30–10 pm", "11 am–2 pm", "6 pm–midnight". */
+/** "19:30–22:00", "18:00–24:00"; "7:30–10 pm", "11 am–2 pm", "6 pm–midnight". */
 export function spanLabel([from, to]: Span, lang: Lang): string {
-  if (lang === "zh") return `${clock(from, lang)}–${clock(to, lang)}`;
   // the evening ends at 23:59, which nobody says
+  if (lang === "zh") return `${clock(from, lang)}–${to >= 1439 ? "24:00" : clock(to, lang)}`;
   const end = to >= 1439 ? "midnight" : clock(to, lang);
   const start = clock(from, lang);
   return `${end.slice(-3) === start.slice(-3) ? start.slice(0, -3) : start}–${end}`;

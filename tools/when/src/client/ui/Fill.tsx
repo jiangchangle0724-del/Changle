@@ -33,6 +33,7 @@ export function Fill({
   others,
   titleRef,
   wide,
+  tight,
   just: said,
   onDone,
   onSee,
@@ -49,6 +50,8 @@ export function Fill({
   titleRef: Ref<HTMLDivElement>;
   /** everyone's times stand beside it: a computer, a tablet */
   wide: boolean;
+  /** little height: the title is up in the bar, and what there is to say about it stands under the question */
+  tight: boolean;
   /** what a sheet has just filled in (a sentence, another gathering's answers), to light up and offer back */
   just: { row: Row; slots: SlotKey[] } | null;
   onDone: () => void;
@@ -173,31 +176,38 @@ export function Fill({
     </>
   );
 
+  const meta = (
+    <p class="meta">
+      <span>{view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}</span>
+      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}</span>}
+    </p>
+  );
+  const see =
+    wide || g.proxy ? null : view.answered > 0 ? (
+      <button type="button" class="see" onClick={onSee} aria-label={t("seeAll")}>
+        <Faces people={state.people} tones={view.tones} most={3} size={30} />
+        <ChevronRight size={18} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+      </button>
+    ) : g.host ? (
+      // nobody there to see yet: the host can still send it on without filling in first
+      <button type="button" class="chip" onClick={onShare}>
+        <Send size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+        {t("share")}
+      </button>
+    ) : null;
+
   return (
     <section class="fill" data-proxy={g.proxy ? "" : undefined}>
-      <div class="head" ref={titleRef}>
-        <Plate activity={view.activity} class="head-plate" />
-        <div>
-          <h1>{state.title}</h1>
-          <p class="meta">
-            {view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}
-            {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}</span>}
-          </p>
+      {!tight && (
+        <div class="head" ref={titleRef}>
+          <Plate activity={view.activity} class="head-plate" />
+          <div>
+            <h1>{state.title}</h1>
+            {meta}
+          </div>
+          {see}
         </div>
-        {!wide && view.answered > 0 && !g.proxy && (
-          <button type="button" class="see" onClick={onSee} aria-label={t("seeAll")}>
-            <Faces people={state.people} tones={view.tones} most={3} size={30} />
-            <ChevronRight size={18} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-          </button>
-        )}
-        {/* nobody there to see yet: the host can still send it on without filling in first */}
-        {!wide && view.answered === 0 && g.host && (
-          <button type="button" class="chip" onClick={onShare}>
-            <Send size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-            {t("share")}
-          </button>
-        )}
-      </div>
+      )}
 
       <div class="ask">
         <h2>
@@ -207,8 +217,8 @@ export function Fill({
                 .map((words, i) => (i ? [<b key="name">{g.proxy!.name}</b>, words] : words))
             : t("askWhen")}
         </h2>
-        <p>{t("askHow")}</p>
-        {g.me && !g.proxy && <YouAre me={g.me} tone={view.tones.get(g.me.id) ?? 0} onOpen={onMe} />}
+        {tight ? meta : <p>{t("askHow")}</p>}
+        {g.me && !g.proxy ? <YouAre me={g.me} tone={view.tones.get(g.me.id) ?? 0} onOpen={onMe} /> : tight && see}
       </div>
 
       <div class="brushes" role="radiogroup" aria-label={t("brushLabel")}>

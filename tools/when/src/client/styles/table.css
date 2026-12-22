@@ -122,10 +122,16 @@
 
 /* ---------- the best time, and the table under it ---------- */
 .hero {
-  --table-w: min(100vw, 420px, 56vh);
-  --table-w: min(100vw, 420px, 56dvh);
+  --table-w: min(100vw, 420px, 52vh);
   position: relative;
   margin: 0 calc(var(--gutter) * -1);
+}
+/* the whole table over the button, whoever sits at its near edge included; by the height the page
+   opened with (svh), so it doesn't grow while the page is scrolled and Safari puts its bars away */
+@supports (height: 1svh) {
+  .hero {
+    --table-w: min(100vw, 420px, max(300px, 52svh));
+  }
 }
 .hero-table {
   position: absolute;

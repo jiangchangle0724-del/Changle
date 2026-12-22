@@ -81,7 +81,7 @@ export function ShareSheet({ title, lead, name, link, write, onPicture, onQr, on
           {t("shareAsQr")}
         </button>
       </div>
-      {copied === "failed" && <CopyButton text={words.text} label={t("copyWords")} />}
+      {copied === "failed" && <CopyButton text={words.text} label={t("copyWords")} manual />}
     </Sheet>
   );
 }

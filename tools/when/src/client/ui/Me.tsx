@@ -78,13 +78,12 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
 export function MoveSheet({ link, host, onClose }: { link: string; host: boolean; onClose: () => void }) {
   useLang();
   return (
-    <Sheet title={t("moveTitle")} onClose={onClose}>
+    <Sheet title={t("moveTitle")} onClose={onClose} footer={<CopyButton text={link} label={t("moveCopy")} kind="ink" />}>
       <p>{t("moveHint")}</p>
       <Qr text={link} label={t("moveQr")} />
       <p class="note" role="note">
         {t(host ? "moveWarnHost" : "moveWarn")}
       </p>
-      <CopyButton text={link} label={t("moveCopy")} kind="ink" />
     </Sheet>
   );
 }
@@ -112,7 +111,8 @@ export function YouAre({ me, tone, onOpen }: { me: Person; tone: number; onOpen:
     <button type="button" class="you" onClick={onOpen} aria-label={`${t("youAre")} ${me.name}, ${t("rename")}`}>
       <Face name={me.name} tone={tone} size={28} />
       <span>
-        {t("youAre")} <b>{me.name}</b>
+        <i class="you-are">{t("youAre")} </i>
+        <b>{me.name}</b>
       </span>
     </button>
   );

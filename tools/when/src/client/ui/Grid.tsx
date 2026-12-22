@@ -4,10 +4,11 @@
 // where each cell fills up like a cup with the share of people who are free.
 import type { ComponentChildren, JSX, Ref } from "preact";
 import { Pointer } from "lucide-preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { addDays, allFree, brushed, clockShort, columnsOf, dateLabel, dayLabel, dayNotes, gridBlocks, hoursLabel, parseSlot, partHeading, partHeadingShort, partLabel, partRange, quickSlots, reason, slotKey, slotLabel, spanLabel, weekday, weekdayLabel } from "../../engine";
 import type { Answer, Answers, Block, Day, Grain, Lang, Part, Person, SlotKey, Tally, Times } from "../../engine";
 import { t } from "../i18n";
+import { useRoom, viewHeight } from "../room";
 import { IconCheck, IconStar, still, useLang } from "./common";
 import type { Ping } from "./pings";
 
@@ -15,6 +16,8 @@ import type { Ping } from "./pings";
 const HOLD_MS = 260;
 /** How far a finger goes before it is a swipe (across: paints) or a scroll (up or down). */
 const SLOP = 7;
+/** The lowest a cell gets where there's little height: a finger's size. */
+const CELL_LEAST = 44;
 
 const WEEK_SHORT: Record<Lang, readonly string[]> = { zh: ["日", "一", "二", "三", "四", "五", "六"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 const month = (day: Day, lang: Lang) => (lang === "zh" ? String(Number(day.slice(5, 7))) : dateLabel(day, "en").slice(0, 3));
@@ -183,6 +186,21 @@ export function FillGrid({
   const [stroke, setStroke] = useState<Stroke | null>(null);
   const covered = useMemo(() => new Set(stroke?.slots), [stroke]);
   const show = (next: Stroke | null) => (setStroke(next), onStroke(next));
+
+  // where there's little height, the first week takes what's left between its days' names and the
+  // button, as long as a finger still fits: nobody has to find out that the evenings are further down
+  const room = useRoom();
+  useLayoutEffect(() => {
+    const el = box.current!;
+    el.style.removeProperty("--cell");
+    const [cell, foot] = [el.querySelector<HTMLElement>(".cell"), document.querySelector<HTMLElement>(".foot-in")];
+    if (room === "plenty" || !cell || !foot) return;
+    const button = foot.offsetHeight + parseFloat(getComputedStyle(foot.parentElement!).paddingBottom);
+    const top = cell.getBoundingClientRect().top + scrollY;
+    // (4 px between the rows, and a little under the last)
+    const fits = Math.floor((viewHeight() - button - 8 - top) / parts.length) - 4;
+    if (fits < cell.offsetHeight) el.style.setProperty("--cell", `${Math.max(CELL_LEAST, fits)}px`);
+  }, [room, parts.length, days.join(), grain, lang]);
 
   // a finger that is painting doesn't scroll the page: only a listener that may say so can stop it
   useEffect(() => {
