@@ -224,7 +224,7 @@ html:not(.js) .save,html:not(.js) .save-big,html:not(.js) [data-do],html:not(.js
 html:not(.js) .dock{grid-template-columns:repeat(3,1fr)}
 .save svg{transition:scale var(--dur-enter) var(--ease-pop)}.save:active svg{scale:.8}
 .tk .save{width:var(--tap-crowded);height:var(--tap-crowded);right:6px;bottom:6px}
-.none{display:grid;justify-items:center;gap:6px;padding:26px 0 10px;text-align:center;color:var(--ink-2)}.none .btn{background:var(--gel-amber);color:var(--night)}
+.none{display:grid;justify-items:center;gap:6px;padding:26px 0 10px;text-align:center;color:var(--ink-2)}.none p{text-wrap:balance}.none .btn{background:var(--gel-amber);color:var(--night)}
 .blank{display:grid;justify-items:center;align-content:center;gap:2px;height:100%;padding:10px 16px;border-radius:var(--r-tile);border:2px dashed ${mix("var(--ink)", 26, "transparent")};background:${mix("var(--bg)", 72, "transparent")};text-align:center}
 .blank img{width:auto;height:calc(var(--p) - 22px);aspect-ratio:1;margin:-6px 0 -4px}.blank p{font-weight:750;line-height:1.4}.blank .btn{margin-top:8px;background:var(--gel-amber);color:var(--night)}
 .save[aria-pressed=true]{color:var(--heart)}.save[aria-pressed=true] svg{fill:currentColor}
