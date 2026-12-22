@@ -47,8 +47,10 @@ export function setLang(l: Lang): void {
   for (const fn of listeners) fn(l);
 }
 
-export function onLang(fn: (l: Lang) => void): void {
+/** 切语言时叫 fn；返回的函数是不听了。 */
+export function onLang(fn: (l: Lang) => void): () => void {
   listeners.add(fn);
+  return () => void listeners.delete(fn);
 }
 
 /**
