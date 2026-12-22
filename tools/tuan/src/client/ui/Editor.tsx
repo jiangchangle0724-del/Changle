@@ -1984,7 +1984,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     draft.rules.length > 0 && t("fdBringTo", { names: draft.rules.map((rule) => (rule.kind === "post" ? `${t("post")} ${rule.label}` : rule.label)).join(", ") }),
   ].filter(Boolean).join(" · ");
   return (
-    <div inert={guided && busy} class={docked ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : docked ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header
         ref={bar}
         class="bar"
@@ -2029,7 +2029,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
           {/* one put up already (or a draft), on one page: what changes most first, the rest a row each that says what's set in it */}
           {!guided && (
-            <>
+            <div class="beside">
+              <div>
               {!store && (
                 <section class="panel">
                   <div class="stack">
@@ -2044,6 +2045,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   {goods}
                 </div>
               </section>
+              </div>
+              <div>
               <section class="panel folds">
                 <Fold title={t("fdPlaces")} says={ways || t("fdPlacesNone")} open={bare.current} wrong={fault === "places"}>
                   {places}
@@ -2061,7 +2064,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   </Fold>
                 )}
               </section>
-            </>
+              </div>
+            </div>
           )}
 
           {shows(1) && (

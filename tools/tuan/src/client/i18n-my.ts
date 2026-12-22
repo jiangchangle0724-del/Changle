@@ -805,7 +805,7 @@ export const MY_STRINGS = {
   reconLead: { zh: "把银行的 e-Transfer 到账通知贴进来，按订单号和金额自动对上订单，一起标已收款。", en: "Paste your bank's e-Transfer notices. Each is matched to an order by its code and amount, then they're marked paid together." },
   reconPaste: { zh: "贴在这里", en: "Paste here" },
   reconPasteHint: { zh: "可以一次贴很多：到账邮件、邮件标题，或者网银里的几行流水都行。", en: "Paste as many as you like: deposit emails, their subject lines, or rows from online banking." },
-  reconPrivate: { zh: "只在这台手机上读，不会上传。", en: "Read on this phone only. Nothing is uploaded." },
+  reconPrivate: { zh: "只在你自己的设备上读，不会上传。", en: "Read on your own device only. Nothing is uploaded." },
   reconGo: { zh: "对一对", en: "Match" },
   reconAgain: { zh: "再贴一批", en: "Paste more" },
   reconExample: { zh: "要贴什么？看个例子", en: "What to paste? See an example" },

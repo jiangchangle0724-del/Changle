@@ -8942,7 +8942,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   padding: var(--space-3);
   overflow-x: auto;
   border-radius: var(--r-field);
-  background: var(--color-sheet);
+  background: var(--color-surface);
   font-size: var(--text-xs);
   line-height: var(--leading-tight);
   white-space: pre-wrap;
@@ -15017,7 +15017,8 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     gap: var(--space-4);
     min-width: 0;
   }
-  .page-desk > .tabbar {
+  .page-desk > .tabbar,
+  .my-rail > .tabbar {
     position: sticky;
     top: var(--space-6);
     bottom: auto;
@@ -15034,7 +15035,8 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     backdrop-filter: none;
     transform: none;
   }
-  .page-desk .tabbar-tab {
+  .page-desk .tabbar-tab,
+  .my-rail .tabbar-tab {
     position: relative;
     flex-direction: row;
     justify-content: flex-start;
@@ -15043,16 +15045,19 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     border-radius: var(--r-pill);
     font-size: var(--text-md);
   }
-  .page-desk .tabbar-tab[aria-current="page"] {
+  .page-desk .tabbar-tab[aria-current="page"],
+  .my-rail .tabbar-tab[aria-current="page"] {
     background: var(--color-sheet);
     box-shadow: var(--shadow-flat);
   }
   /* (the count stands at the row's end, not over the icon: nothing may hold it there) */
-  .page-desk .tabbar-tab .tabbar-icon {
+  .page-desk .tabbar-tab .tabbar-icon,
+  .my-rail .tabbar-tab .tabbar-icon {
     position: static;
     animation: none;
   }
-  .page-desk .tabbar-badge {
+  .page-desk .tabbar-badge,
+  .my-rail .tabbar-badge {
     top: calc(50% - var(--space-3));
     right: var(--space-4);
     left: auto;
@@ -15120,5 +15125,102 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     --rail: 13.5rem;
     --rail-gap: var(--space-8);
     --aside: 21rem;
+  }
+}
+
+/* ---------- …and its other pages (T96: Rail.tsx, my.tsx): the places stay at the side, a page's parts stand beside
+   each other. On a phone the frame and the pairs are nothing: what's in them is the page's own. ---------- */
+.my-frame,
+.beside,
+.beside > div {
+  display: contents;
+}
+@media (min-width: 900px) {
+  .my-frame[data-rail] {
+    --rail: 11rem;
+    --rail-gap: var(--space-6);
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--rail-gap);
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+  }
+  .my-frame[data-rail] > :last-child {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .my-rail {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-top: var(--space-6);
+  }
+  .my-rail > .wb-shop {
+    min-height: var(--bar-h);
+  }
+  .my-frame[data-rail] .page {
+    --side: 0px;
+    max-width: 44rem;
+    margin: 0;
+    padding: var(--space-6) 0 var(--space-12);
+  }
+  .my-frame[data-rail] .page-wide {
+    max-width: none;
+  }
+  /* (what waits to be saved stays in sight at the page's foot, as wide as the page) */
+  .my-frame[data-rail] .dock {
+    position: sticky;
+    left: auto;
+    bottom: var(--space-4);
+    max-width: none;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--r-tile);
+    transform: none;
+    animation: fade var(--dur-enter) var(--ease-out);
+  }
+  .my-frame[data-rail] .beside {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--space-4);
+  }
+  .my-frame[data-rail] .beside > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .my-frame[data-rail] .beside > div:empty {
+    display: none;
+  }
+  .my-frame[data-rail] .customers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    column-gap: var(--space-6);
+  }
+  .my-frame[data-rail] .customer {
+    border-top: 1px solid var(--line-soft);
+  }
+  .my-frame[data-rail] .orders {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    align-items: start;
+  }
+  .my-frame[data-rail] .slot-head {
+    grid-column: 1 / -1;
+  }
+  /* (whose shop it is stands over the places) */
+  .my-frame[data-rail] .hero .shop-name {
+    display: none;
+  }
+}
+@media (min-width: 1200px) {
+  .my-frame[data-rail] {
+    --rail: 13.5rem;
+    --rail-gap: var(--space-8);
   }
 }

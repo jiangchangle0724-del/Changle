@@ -980,8 +980,11 @@ first knowing which group buy it came in.
   its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
 * **On a computer** (900 px and wider; T84): the places stand down the side and stay there, 今天, 商品 and 店铺 have
-  their parts in two columns (`Columns`, `useWide` in `ui/Desk.tsx`), and the orders are two or three in a row. What
-  a place leads to is a phone's column still.
+  their parts in two columns (`Columns` in `ui/Desk.tsx`), and the orders are two or three in a row. Every page a place
+  leads to keeps them at its side too, in the very same spot (T96: `ui/Rail.tsx`, which a phone never fetches, in the
+  frame of `ui/Frame.tsx`; `PART_OF` says which place a page is part of): the report, payments and an editor have
+  their parts beside each other (`.beside`), customers and a group buy's orders are two in a row, and what waits to be
+  saved stays at the page's foot. The board keeps the whole screen: it's the front desk's own.
 * **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
   over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
   on its page (商家的话, below); a shop's own people see what they wrote.
