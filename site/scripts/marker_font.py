@@ -4,12 +4,13 @@
     pip install fonttools brotli
     python scripts/marker_font.py [LXGWMarkerGothic-Regular.ttf]
 
-marker.woff2       every character in the decks (src/data/postit.ts) and in this game's own screens
+marker.woff2       every character in the decks (src/data/postit.ts), on the question cards
+                   (src/data/postitQuestions.ts) and in this game's own screens
 marker-more.woff2  the rest of the 3,755 everyday characters (GB 2312's first level), fetched by a phone
                    only when somebody writes one (its unicode-range is in paper/marker-more.css)
 
 Run it again after adding a deck or a sentence the marker writes: a character that isn't in the cut
-falls to the phone's own font, and tests/postit-words.test.ts says so."""
+falls to the phone's own font, and tests/postit.test.ts says so."""
 import glob, hashlib, os, re, sys, urllib.request
 
 from fontTools import subset
@@ -24,7 +25,7 @@ if not os.path.exists(src):
     urllib.request.urlretrieve(URL, src)
 print(os.path.basename(src), hashlib.sha256(open(src, "rb").read()).hexdigest()[:16])
 
-text = "".join(open(f, encoding="utf8").read() for f in [os.path.join(SITE, "src/data/postit.ts"), *glob.glob(GAME + "/**/*.ts*", recursive=True)])
+text = "".join(open(f, encoding="utf8").read() for f in [os.path.join(SITE, "src/data/postit.ts"), os.path.join(SITE, "src/data/postitQuestions.ts"), *glob.glob(GAME + "/**/*.ts*", recursive=True)])
 used = {c for c in text if "\u3000" < c < "\u9fff" or "\uff00" <= c <= "\uffef"} | set(map(chr, [*range(0x20, 0x7F), *range(0xC0, 0x100)])) | set("·…—“”‘’✓×")
 common = {bytes((r, c)).decode("gb2312", "ignore") for r in range(0xB0, 0xD8) for c in range(0xA1, 0xFF)} - {""}
 

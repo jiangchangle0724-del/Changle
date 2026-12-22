@@ -8,18 +8,20 @@ import { Resume, useKeepProgress } from "../../games/Resume";
 import { UI, type T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
-import { usePenaltyText, useStore } from "../../store";
+import { Tick } from "../../lib/tick";
+import { PlayersAs, usePenaltyText, useStore } from "../../store";
 import { Choose, type Given } from "./Choose";
 import { Court, type CourtRef, type Show } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
 import { Rules } from "./Rules";
+import { Say } from "./Say";
 import { colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
-import { dress, letters } from "./who";
+import { byHat, dress, letters } from "./who";
 import "./king.css";
 
 type Phase = "draw" | "drum" | "crown" | "order" | "call" | "judge" | "toss" | "cheer";
@@ -55,9 +57,21 @@ const byId = new Map(COMMANDS.map((c) => [c.id, c]));
 export function KingsGame({ onBack }: { onBack: () => void }) {
   return (
     <Resume<Kept> game="king" version={2}>
-      {(saved) => <KingGame onBack={onBack} saved={saved} />}
+      {(saved) => (
+        <AtCourt>
+          <KingGame onBack={onBack} saved={saved} />
+        </AtCourt>
+      )}
     </Resume>
   );
+}
+
+/** Nobody's a number at court: 1号, 2号… go by what they wear, here and in the tally (in the language it was started in: the tally counts by name). */
+function AtCourt({ children }: { children: ReactNode }) {
+  const { players, lang } = useStore();
+  const [said] = useState(lang);
+  const named = useMemo(() => byHat(players, said), [players, said]);
+  return <PlayersAs players={named}>{children}</PlayersAs>;
 }
 
 function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
@@ -312,7 +326,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         <div className="kg-says" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: sayKey === "king" ? 0.42 : 0.12 }}>
-              <h2 className={`kg-say${sayKey === "king" || sayKey === "won" ? " is-big" : ""}`}>{say}</h2>
+              <Say className={`kg-say${sayKey === "king" || sayKey === "won" ? " is-big" : ""}`}>{say}</Say>
               {hint && <p className="kg-hint">{hint}</p>}
             </motion.div>
           </AnimatePresence>
@@ -404,6 +418,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
                 <button key="pass" type="button" className="btn btn-primary btn-lg kg-wide" onClick={pass}>
                   {next ? (zh ? `记住了，传给${/^[\x20-\x7e]/.test(nameOf(next)) ? " " : ""}${nameOf(next)}` : `Got it. Pass to ${nameOf(next)}`) : zh ? "记住了，放桌子中间" : "Got it. Put me in the middle"}
                   <ArrowRight size={20} aria-hidden="true" />
+                  <Tick />
                 </button>
               )}
             </>
@@ -414,6 +429,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           <button key="drum" type="button" className="btn btn-primary btn-lg kg-drumbtn" onPointerDown={(e) => { e.preventDefault(); court.current?.drum(); }} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && court.current?.drum()}>
             <Drum size={22} aria-hidden="true" />
             {zh ? "敲！" : "Drum!"}
+            <Tick />
           </button>,
         )}
       {(g.phase === "call" || g.phase === "cheer") &&

@@ -214,6 +214,8 @@ export type TruthView = {
   prompt: T | null;
   /** how often the bottle has picked each player this game: the spinning phone evens it out */
   picked?: Record<string, number>;
+  /** ...and what those who came later start level with (shared/truthFair.ts) */
+  head?: Record<string, number>;
   /** 听天由命: truth or dare was left to chance */
   rand?: boolean;
   /** the card on the table is one the table wrote */
@@ -293,6 +295,9 @@ export type DrawView = {
    * one character) and another letter.
    */
   hint: { zh: number; latin: number; en: string; step?: number; kind?: T | null; zhShown?: string | null } | null;
+  /** From halfway, for the players still guessing: pieces to tap in order instead of typing, and how many make the answer (none from an older server). */
+  bank?: { zh: string[]; en: string[]; zhN: number; enN: number };
+  /** The word: on the drawer's phone, on the phone of whoever has got it, and everywhere once the round is over. */
   word: T | null;
   /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server).
    * `near`: a wrong guess that's nearly right, on the phones of the one who typed it and the drawer only. */
@@ -525,6 +530,8 @@ export type PunchView = {
 };
 
 export type PostitReply = "yes" | "no" | "maybe";
+/** something a player has found out: their question (null: asked out loud), and how many said what. `id`: it came off a card (data/postitQuestions.ts) */
+export type PostitClue = { id?: string; q: T | null; yes: number; no: number; maybe: number };
 export type PostitView = {
   id: "postit";
   phase: "write" | "play" | "end";
@@ -544,9 +551,25 @@ export type PostitView = {
   pick?: string;
   asking: string | null;
   replies: Record<string, PostitReply>;
-  guess: { by: string; text: string; ok: boolean; at: number } | null;
+  /** `spoken`: said out loud and judged by the table (`text` is then the note's own word when right, empty when wrong) */
+  guess: { by: string; text: string; ok: boolean; at: number; spoken?: boolean } | null;
   solved: string[];
   tries: Record<string, number>;
+  // (a server not yet updated sends none of these: the phone then keeps to what it does send)
+  /** the question in both languages, when it came off a card or was asked out loud */
+  askingT?: T | null;
+  /** the card it came off (data/postitQuestions.ts) */
+  askingId?: string | null;
+  spoken?: boolean;
+  /** notes drawn with a finger, by whose forehead they are on; hidden as `notes` are */
+  inks?: Record<string, string>;
+  /** who wrote each note, once it has been guessed */
+  by?: Record<string, string>;
+  clues?: Record<string, PostitClue[]>;
+  /** a guess said out loud, waiting for the others to say right or wrong (`text`: typed, about a drawn note) */
+  claim?: { by: string; at: number; yes: string[]; no: string[]; text?: string } | null;
+  /** the table said no: when the turn moves on by itself (the server's clock) */
+  moveAt?: number | null;
 };
 
 export type FreezeView = {
@@ -716,9 +739,12 @@ export type TuneView = {
 export type ESuit = "S" | "H" | "D" | "C";
 /** "9S", "10H", "JD", "QC", "KS", "AH" */
 export type ECard = string;
-export type EPlay = { seat: number; card: ECard };
+/** `hit`: how hard a person slammed it down, 0 to 1 (a flick of the finger; none for a tap) */
+export type EPlay = { seat: number; card: ECard; hit?: number };
 export type EBid = { seat: number; act: "pass" | "order" | "call"; suit?: ESuit; alone?: boolean };
 export type EuchreSeatView = { pid: string | null; bot: T | null };
+/** the whole game by seat: tricks taken, hands named trump, how many of those were made, all five alone */
+export type ETally = { taken: number[]; named: number[]; made: number[]; alone: number[] };
 export type EuchreView = {
   id: "euchre";
   phase: "setup" | "bid1" | "bid2" | "discard" | "play" | "trick" | "hand" | "end";
@@ -744,6 +770,13 @@ export type EuchreView = {
   winner: 0 | 1 | null;
   handNo: number;
   target: number;
+  /** the card turned up at the deal, all hand long (`upcard` is there only while it lies on the table) */
+  turned?: ECard | null;
+  /** every card of this hand's finished tricks, in the order they fell */
+  seen?: EPlay[];
+  /** what this seat threw away as the dealer: nobody else is told */
+  buried?: ECard | null;
+  tally?: ETally;
 };
 
 /**
@@ -1246,7 +1279,9 @@ export type ServerMsg =
 export const LINE_ASK = "?";
 export const LINE_OK = "!";
 
-/** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
-export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];
+/** 你画我猜's inks, in the order the plate shows them: white, then the rainbow (red, orange, yellow, green, blue, violet). */
+export const INK_COLORS = ["#f5f4fd", "#ff4453", "#ff8c42", "#f5df3b", "#4be38f", "#31b9ff", "#b072ff"];
+/** The red and the pink of a page opened before 2026-12-22: still good ink. */
+export const INK_BEFORE = ["#ff4d6d", "#ff5fa2"];
 /** The eraser's "ink": a stroke drawn with it takes ink off the board instead of putting it on. */
 export const INK_ERASER = "erase";

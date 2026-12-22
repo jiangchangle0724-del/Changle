@@ -93,6 +93,9 @@ export const webUrl = (u: string): string | null => (/^https?:\/\/[^\s]+$/i.test
 export const two = (n: number) => String(n).padStart(2, "0");
 
 /** The day of the week of a date, 0 for Sunday. */
+/** A day's lowest and highest: "0–4°". Below zero the dash would read as one more minus: "-2~2°", "-2 to 2°". */
+export const degrees = (lo: number, hi: number, lang: Lang): string => `${lo}${lo < 0 ? (lang === "zh" ? "~" : " to ") : "–"}${hi}°`;
+
 export const weekday = (date: string): number => new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10))).getUTCDay();
 
 /** "11月3日" / "3 Nov" */

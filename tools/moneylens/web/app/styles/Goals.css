@@ -15,6 +15,7 @@
 .goal-row-main .list-main { overflow-wrap: break-word; }
 .goal-row-account { text-wrap: balance; }
 .goal-row-amount { font-variant-numeric: tabular-nums; }
+.goal-row-amount > span { display: inline-block; } /* (what is saved and what it is for: each whole on its line) */
 .goal-editor { gap: var(--space-4); }
 .goal-editor:not(.panel) { padding-block: var(--space-4) var(--space-6); }
 .goal-editor .btn, .goal-new { min-height: var(--tap-crowded); white-space: normal; }

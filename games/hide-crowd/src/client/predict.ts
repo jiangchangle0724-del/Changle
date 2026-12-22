@@ -94,8 +94,9 @@ export interface Body {
  * was sent after that, the room hadn't used yet); `to` is now. Whole steps go by what had been sent
  * as each ended; the one under way, by the stick as it is. Never more than AHEAD_MS on from `from`,
  * however long the next frame takes (and no further for a stick moved meanwhile: the body waits).
+ * `edge`: how far up the floor anyone can go, as the round is played (engine topOf).
  */
-export function ahead(body: Body, from: number, to: number, top: number, drift: Vec): Body {
+export function ahead(body: Body, from: number, to: number, top: number, drift: Vec, edge: number = ARENA.marginY): Body {
   let { x, y, vx, vy } = body;
   const end = Math.min(to, from + AHEAD_MS);
   const limit = top + Math.abs(drift.x);
@@ -115,8 +116,9 @@ export function ahead(body: Body, from: number, to: number, top: number, drift: 
     vy = steered.y;
     const nextX = x + (vx * step) / 1000;
     const nextY = y + (vy * step) / 1000;
-    x = Math.max(ARENA.marginX, Math.min(ARENA.width - ARENA.marginX, nextX));
-    y = Math.max(ARENA.marginY, Math.min(ARENA.height - ARENA.marginY, nextY));
+    // (past the floor's edge already, as 木头人 brings people in: it walks on from there, as in the room)
+    x = Math.max(Math.min(ARENA.marginX, x), Math.min(Math.max(ARENA.width - ARENA.marginX, x), nextX));
+    y = Math.max(edge, Math.min(ARENA.height - ARENA.marginY, nextY));
     if (x !== nextX) vx = 0;
     if (y !== nextY) vy = 0;
   }
@@ -154,7 +156,6 @@ export interface Drawn extends Body {
 
 const LEFT = ARENA.marginX;
 const RIGHT = ARENA.width - ARENA.marginX;
-const TOP = ARENA.marginY;
 const BOTTOM = ARENA.height - ARENA.marginY;
 
 /**
@@ -168,11 +169,11 @@ const BOTTOM = ARENA.height - ARENA.marginY;
  * sides already (engine EXIT_PAST): it goes on out of the picture, where every body used to be held
  * at the floor's edge, walking on the spot until it was gone (a second opinion from GPT, 2026-12-12).
  */
-export function drawn(body: Body, mine: boolean, still: boolean, madeAt: number, now: number, lead: number, top: number, drift: Vec): Drawn {
+export function drawn(body: Body, mine: boolean, still: boolean, madeAt: number, now: number, lead: number, top: number, drift: Vec, edge: number = ARENA.marginY): Drawn {
   if (still) return { x: body.x, y: body.y, vx: body.vx, vy: body.vy, cx: 0, cy: 0 };
   if (mine) {
     const from = madeAt - Math.max(0, lead);
-    const on = ahead(body, from, now, top, drift);
+    const on = ahead(body, from, now, top, drift, edge);
     const going = now < from + AHEAD_MS;
     return { ...on, cx: going ? on.vx : 0, cy: going ? on.vy : 0 };
   }
@@ -185,8 +186,8 @@ export function drawn(body: Body, mine: boolean, still: boolean, madeAt: number,
     on.x = Math.max(LEFT, Math.min(RIGHT, on.x));
     cx = 0;
   }
-  if (body.y >= TOP && body.y <= BOTTOM && (on.y < TOP || on.y > BOTTOM)) {
-    on.y = Math.max(TOP, Math.min(BOTTOM, on.y));
+  if (body.y >= edge && body.y <= BOTTOM && (on.y < edge || on.y > BOTTOM)) {
+    on.y = Math.max(edge, Math.min(BOTTOM, on.y));
     cy = 0;
   }
   return { x: on.x, y: on.y, vx: body.vx, vy: body.vy, cx, cy };

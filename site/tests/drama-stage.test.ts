@@ -1,5 +1,8 @@
 /* 戏精大赏's stage: the paper puppets' wardrobe. Run with `npx tsx tests/drama-stage.test.ts` */
-import { MOODS, PK_STYLES, SCENES } from "../src/data/drama";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { GROUPS, MOODS, PK_STYLES, SCENES } from "../src/data/drama";
 import { CLASSICS } from "../src/data/dramaClassics";
 import { costumeOf, lookFor, moodMarks, puppetFace, puppetLayers, puppetSvg, type Look, type Mood } from "../src/party/drama/puppetArt";
 import { moodFaces } from "../src/party/drama/moods";
@@ -35,6 +38,34 @@ test("every role in the library, the famous scenes and the duels has something t
     ok(drawn(puppetSvg(l)), `${name.zh} draws`);
   });
   ok(outfits.size >= 26 && tops.size >= 28, `most of the wardrobe is worn (${outfits.size} outfits, ${tops.size} hats and hair)`);
+});
+
+test("a phone or a TV at the table opens the game without the library: that is for whoever deals the scenes", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const resolve = (from: string, to: string) => ["", ".ts", ".tsx", "/index.ts"].map((x) => join(dirname(from), to) + x).find((x) => /\.tsx?$/.test(x) && existsSync(x));
+  // everything a file brings with it (`import type` brings nothing, and `import()` comes later)
+  const brings = (start: string) => {
+    const seen = new Set<string>();
+    const go = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const m of readFileSync(file, "utf8").matchAll(/^(?:import|export)\s+(?!type\b)[^;"]*?(?:from\s+)?"(\.[^"]+)";/gm)) {
+        const next = resolve(file, m[1]);
+        if (next) go(next);
+      }
+    };
+    go(join(root, start));
+    return new Set([...seen].map((x) => relative(root, x)));
+  };
+  const heavy = ["src/data/drama.ts", "src/data/dramaClassics.ts", "src/data/dramaReadings.ts", "src/data/dramaBook.ts", "src/data/dramaScripts.ts", "src/data/dramaGuide.ts", "src/shared/engine/games/drama.ts"];
+  for (const screen of ["src/party/drama/NetDrama.tsx", "src/party/drama/TvDrama.tsx"]) {
+    const all = brings(screen);
+    ok(all.has("src/data/dramaKit.ts") && all.size > 40, `${screen}: followed its imports (${all.size} files)`);
+    ok(!heavy.some((x) => all.has(x)), `${screen} brings ${heavy.filter((x) => all.has(x)).join(", ")}`);
+  }
+  // (and the one that does deal them has them, or this test proves nothing)
+  ok(heavy.slice(0, 3).every((x) => brings("src/party/drama/Drama.tsx").has(x)), "the one-phone game has the library");
+  ok(GROUPS.every((g) => SCENES.filter((s) => s.group === g.key).length >= 2), "every group the setup offers has scenes of its own");
 });
 
 test("the costume fits the part", () => {

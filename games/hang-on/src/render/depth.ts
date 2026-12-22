@@ -27,8 +27,8 @@ const LIGHT = (() => {
 })();
 
 interface Box {
-  /** 正面的四个角，顺时针（左上、右上、右下、左下）。 */
-  pts: [Pt, Pt, Pt, Pt];
+  /** 正面的角，顺时针：四个，或者削了角的八个（从左上角右边那点起；单数的边是角）。 */
+  pts: Pt[];
   depth: number;
   style: MaterialStyle;
   alpha: number;
@@ -57,13 +57,21 @@ function back(p: Pt, vp: Pt, s: number): Pt {
   return { x: vp.x + (p.x - vp.x) * s, y: vp.y + (p.y - vp.y) * s };
 }
 
-function rectPts(r: Rect): [Pt, Pt, Pt, Pt] {
-  return [
-    { x: r.x, y: r.y },
-    { x: r.x + r.w, y: r.y },
-    { x: r.x + r.w, y: r.y + r.h },
-    { x: r.x, y: r.y + r.h },
-  ];
+/** 正面是圆角的，后面的侧面也得削角，不然角上戳出一截来。round：正面的圆角多大。 */
+function rectPts(r: Rect, round = 0): Pt[] {
+  const { x, y } = r;
+  const e = x + r.w;
+  const b = y + r.h;
+  const c = Math.min(round, r.w / 2, r.h / 2) * 0.586;
+  if (c < 1) return [{ x, y }, { x: e, y }, { x: e, y: b }, { x, y: b }];
+  return [{ x: x + c, y }, { x: e - c, y }, { x: e, y: y + c }, { x: e, y: b - c }, { x: e - c, y: b }, { x: x + c, y: b }, { x, y: b - c }, { x, y: y + c }];
+}
+
+/** 一块平台的正面圆角多大（和 Terrain 画的一样）。 */
+export function roundOf(r: Pick<Rect, 'w' | 'h' | 'kind'>, texture: string): number {
+  if (r.kind === 'peg') return 5;
+  if (r.kind === 'cookie') return Math.min(12, r.h / 2);
+  return Math.min(texture === 'ceramic' ? 14 : texture === 'cloth' ? 6 : 10, r.h / 2);
 }
 
 /** 一块平台多厚：细筷子、钉子是圆棍（厚度 = 粗细），饼干薄一点，别的都是 70 px 的块。 */
@@ -108,7 +116,8 @@ export class Depth {
       if (r.hidden && !sim.hiddenRevealed?.[i]) continue;
       if (r.until !== undefined && t >= r.until) continue;
       if (!seen(r)) continue;
-      boxes.push({ pts: rectPts(r), depth: depthOf(r), style: this.style(r.material), alpha: 1 });
+      const style = this.style(r.material);
+      boxes.push({ pts: rectPts(r, roundOf(r, style.texture)), depth: depthOf(r), style, alpha: 1 });
     }
     for (const m of level.movers ?? []) {
       if (m.kind === 'gull') continue;
@@ -117,7 +126,7 @@ export class Depth {
       const r = { ...m, x: at.x, y: at.y };
       if (!seen(r)) continue;
       if (m.deadly) boxes.push({ pts: rectPts(r), depth: 34, style: this.hazardStyle(m.hazard ?? 'spike'), alpha: 1 });
-      else boxes.push({ pts: rectPts(r), depth: depthOf(r), style: this.style(m.material), alpha: 1 });
+      else boxes.push({ pts: rectPts(r, roundOf(r, this.style(m.material).texture)), depth: depthOf(r), style: this.style(m.material), alpha: 1 });
     }
     // 踩板门（11-13）：门在物理（或快照）说的地方，踏板不动
     (sim.gates ?? []).forEach((gv, k) => {
@@ -178,10 +187,12 @@ export class Depth {
   private box(g: Graphics, b: Box, vp: Pt): void {
     const s = FOCAL / (FOCAL + b.depth);
     const shade = this.shade(b.style);
-    const backs = b.pts.map((p) => back(p, vp, s)) as [Pt, Pt, Pt, Pt];
-    for (let i = 0; i < 4; i++) {
+    const backs = b.pts.map((p) => back(p, vp, s));
+    const sides = b.pts.length;
+    for (let i = 0; i < sides; i++) {
+      const corner = sides === 8 && i % 2 === 1;
       const a = b.pts[i] as Pt;
-      const c = b.pts[(i + 1) % 4] as Pt;
+      const c = b.pts[(i + 1) % sides] as Pt;
       // 顺时针的边，外法线 = (dy, -dx) 归一
       const dx = c.x - a.x;
       const dy = c.y - a.y;
@@ -190,7 +201,7 @@ export class Depth {
       // 镜头中心在这条边外面，背面的边就往外挪，这块侧面露出来
       if ((vp.x - a.x) * n.x + (vp.y - a.y) * n.y <= 0) continue;
       const ba = backs[i] as Pt;
-      const bc = backs[(i + 1) % 4] as Pt;
+      const bc = backs[(i + 1) % sides] as Pt;
       const lit = (facing(n) + 1) / 2;
       // 往里越深越暗：分三条，前面本色，后面压暗，像光照不进去
       for (let k = 0; k < BANDS.length - 1; k++) {
@@ -206,7 +217,7 @@ export class Depth {
       // 远处那条边描一道，卡通的轮廓
       g.moveTo(ba.x, ba.y).lineTo(bc.x, bc.y).stroke({ width: 2, color: hex(OUTLINE), alpha: 0.55 * b.alpha });
       // 侧面和正面的接缝：朝上的面在接缝亮一道（像磨圆的边）
-      if (n.y < -0.5) g.moveTo(a.x, a.y).lineTo(c.x, c.y).stroke({ width: 2, color: 0xffffff, alpha: 0.22 * b.alpha });
+      if (n.y < -0.5 && !corner) g.moveTo(a.x, a.y).lineTo(c.x, c.y).stroke({ width: 2, color: 0xffffff, alpha: 0.22 * b.alpha });
     }
   }
 
@@ -248,8 +259,8 @@ function dist2(b: Box, vp: Pt): number {
     x += p.x;
     y += p.y;
   }
-  x = x / 4 - vp.x;
-  y = y / 4 - vp.y;
+  x = x / b.pts.length - vp.x;
+  y = y / b.pts.length - vp.y;
   return x * x + y * y;
 }
 

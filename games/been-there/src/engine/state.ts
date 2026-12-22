@@ -120,7 +120,8 @@ export interface Offer {
 /** What happened, for the game log and the big screen. Never read by the rules. */
 export type GameEvent =
   | { t: "turn"; p: number }
-  | { t: "roll"; p: number; dice: number[]; steps: number; jail?: boolean; doubles?: boolean }
+  /** `third`: the third doubles in a row, which goes to Immigration instead of moving. */
+  | { t: "roll"; p: number; dice: number[]; steps: number; jail?: boolean; doubles?: boolean; third?: boolean }
   | { t: "move"; p: number; from: number; to: number; salary?: number }
   /** `from`: on a city, the last city this team landed on before (where the big screen's plane flies from). */
   | { t: "land"; p: number; at: number; from?: number }

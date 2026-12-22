@@ -29,13 +29,17 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 已经有的（第 1 步，平台）
 
-- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。`AI_LIVE` 2026-12-20 起是 true（AI 出题上线）：会员页和我的主页显示「今天免费还剩」。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。算次数的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算次数）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算次数），每天合起来 3 次。
+- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。`AI_LIVE` 2026-12-20 起是 true（AI 出题上线）：会员页和我的主页显示「今天免费还剩」。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。算次数的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算次数）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算次数）、哪个更划算的拍价签（`/ai/tag`，只送手机里缩小过的那张照片，读完就丢；没读出价签不算次数），每天合起来 3 次。
 - 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，一天不会多出第 4 次。
 - 给别的 Worker 的门：`site/worker/member.ts`，具名入口 `Member`，只能用 service binding 进来：
   `"services": [{ "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }]`
   - `await env.MEMBER.use(uid, "ai")`：AI 每跑一次之前问。回 `{ ok, member, left }`：`ok` 为真才跑（已经记了一次，会员和站长不记）；为假就不跑，换成内置的题卡，告诉用户今天的免费次数用完了，链接到 changle.ca/member。别的名字（比如原来的 `split`、`suibian`）一律回 `{ ok: false }`。
   - `await env.MEMBER.status(uid)`：显示今天还剩几次用。回 `{ member, master, left }`，账号不在就是 null。
   - 连不上 hub 时 `use` 会抛错：请用户过一会儿再试，不要放行，也不要算他用完。
+- 给有自己网址的工具问 Claude 的门：`site/worker/tool.ts`，具名入口 `Tool`，也只能用 service binding 进来：
+  `"services": [{ "binding": "SITE", "service": "changle-rooms", "entrypoint": "Tool" }]`
+  - 先 `aiOpen(手机的随机号)`，再 `aiAsk({ system, content, schema, maxTokens })`，最后一定 `aiClose(turn, [usage], 能不能用)`。钥匙、每月上限和每天 3 次都在这边；问什么、答得能不能用，由工具自己定。写坏了只算钱，不算次数。问的和答的都不存、不进日志。
+  - `count(ip, { e, i, m, s })`：和全站一起计数。工具另外能记 `step`（走到哪一步，写成「工具-步子」），后台「数据」里单独一张表，有近 7 天和一共（留 400 天）。
 - 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员或还剩几次；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
 - 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员和还剩几次）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。
 - 测试：`site/tests/hub.test.ts` 的「会员」几条。

@@ -232,6 +232,7 @@ export class PhoneView {
   /** 倒数底下：这一关叫什么、三颗星怎么拿（和主机一样）。 */
   private countText(): void {
     $('countLevel').textContent = this.levelName();
+    $('countTeach').textContent = this.menu_ ? pickLang(this.menu_.level.teach) : '';
     const mode = this.cast_?.mode ?? 'climb';
     const l = this.sim.level;
     const goals = mode === 'climb' || mode === 'team' ? goalTargets(l, Math.max(1, this.sim.players.length)).map((g) => goalText(g.key, g.target)) : [];

@@ -32,10 +32,10 @@
 匆匆那年 | 王菲 | ktv slow | fleet of time
 平凡之路 | 朴树 | ktv slow | the ordinary road
 成都 | 赵雷 | ktv slow | @UFgHbWEQXPg
-体面 | 于文文 | ktv slow | 
+体面 | 于文文 | ktv slow | @-kfVp3tqYvc
 说散就散 | JC | ktv slow | @zOEISgh7k_g
 光年之外 | 邓紫棋 | hot ktv | light years away
-泡沫 | 邓紫棋 | ktv slow | bubble
+泡沫 | 邓紫棋 | ktv slow | @mGeiABBB5f8, bubble
 倒数 | 邓紫棋 | nye party | tik tok
 多远都要在一起 | 邓紫棋 | ktv slow | long distance
 演员 | 薛之谦 | ktv slow | actor
@@ -91,7 +91,7 @@
 学猫叫 | 小潘潘 | party kids | 
 沙漠骆驼 | 展展与罗罗 | party | 
 芒种 | 音阙诗听 | party | @bwjZYMV3ET0
-大田后生仔 | 丫蛋蛋 | party | @HtZfsgYzFbU
+大田后生仔 | 丫蛋蛋 | party | @B9inYZFIkRo
 热爱105°C的你 | 阿肆 | party kids | 105
 无价之姐 | 李宇春 | party | 
 咖喱咖喱 | 牛奶咖啡 | party kids | 
@@ -155,10 +155,10 @@ Shake It Off | Taylor Swift | en party |
 Love Story | Taylor Swift | en ktv | 
 Cruel Summer | Taylor Swift | en hot | 
 Mr. Brightside | The Killers | en party | 
-Don't Stop Believin' | Journey | en ktv | 
-Sweet Caroline | Neil Diamond | en party ktv | 
+Don't Stop Believin' | Journey | en ktv old | 
+Sweet Caroline | Neil Diamond | en party ktv old | 
 Dancing Queen | ABBA | en party old | 
-Y.M.C.A. | Village People | en party | ymca
+Y.M.C.A. | Village People | en party old | ymca
 Macarena | Los Del Rio | en party kids | @zWaymcVmJ-A
 Gasolina | Daddy Yankee | en party | 
 Timber | Pitbull | en party | 
@@ -190,6 +190,22 @@ Espresso | Sabrina Carpenter | en hot |
 Please Please Please | Sabrina Carpenter | en | 
 BIRDS OF A FEATHER | Billie Eilish | en hot slow | 
 bad guy | Billie Eilish | en party | 
+Someone Like You | Adele | en ktv slow | 
+All of Me | John Legend | en ktv slow | @450p7goxZqg
+Thinking Out Loud | Ed Sheeran | en ktv slow | 
+Yellow | Coldplay | en ktv slow | 
+Let Her Go | Passenger | en slow | @RBumgq5yVrA
+Stay With Me | Sam Smith | en ktv slow | @pB-5XG-DbAA
+A Thousand Years | Christina Perri | en slow | 
+Can't Help Falling in Love | Elvis Presley | en old ktv slow | @vGJTaP6anOU
+Say You Won't Let Go | James Arthur | en slow | @0yW7w8F2TVA
+Someone You Loved | Lewis Capaldi | en ktv slow | @zABLecsR5UE
+drivers license | Olivia Rodrigo | en slow | @ZmDBbnmKpqQ
+Wonderwall | Oasis | en ktv | 
+My Heart Will Go On | Celine Dion | en old ktv slow | 
+I Will Always Love You | Whitney Houston | en old ktv slow | @3JWTaaS7LdU
+Hotel California | Eagles | en old ktv | 
+Stand By Me | Ben E. King | en old slow | @hwZNL7QVJjE
 Flowers | Miley Cyrus | en hot ktv | 
 Party In The U.S.A. | Miley Cyrus | en party ktv | 
 As It Was | Harry Styles | en hot | 
@@ -198,9 +214,9 @@ Pink Pony Club | Chappell Roan | en hot party |
 HOT TO GO! | Chappell Roan | en party hot | 
 Beautiful Things | Benson Boone | en hot | 
 Ordinary | Alex Warren | en hot | 
-Bohemian Rhapsody | Queen | en ktv | 
-Don't Stop Me Now | Queen | en party | 
-Livin' On A Prayer | Bon Jovi | en ktv party | 
+Bohemian Rhapsody | Queen | en ktv old | 
+Don't Stop Me Now | Queen | en party old | 
+Livin' On A Prayer | Bon Jovi | en ktv party old | 
 Wannabe | Spice Girls | en party ktv | 
 I Want It That Way | Backstreet Boys | en ktv | 
 ...Baby One More Time | Britney Spears | en ktv party | baby one more time
@@ -262,7 +278,7 @@ Seven | Jung Kook | kpop |
 月亮代表我的心 | 邓丽君 | old ktv slow | 
 甜蜜蜜 | 邓丽君 | old ktv slow | 
 我只在乎你 | 邓丽君 | old ktv slow | 
-小城故事 | 邓丽君 | old slow | 
+小城故事 | 邓丽君 | old slow | @n-jHlCu0k2I
 朋友 | 周华健 | old ktv slow | friends
 花心 | 周华健 | old ktv | 
 吻别 | 张学友 | old ktv slow | kiss goodbye

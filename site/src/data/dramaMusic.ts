@@ -1,5 +1,5 @@
-import type { DramaKind } from "./drama";
-import type { ReadKind } from "./dramaReadings";
+import type { DramaKind } from "./dramaKit";
+import type { ReadKind } from "./dramaReadingKinds";
 
 /**
  * 戏精大赏's music: what each act sounds like while it's played. Every scene, famous scene and

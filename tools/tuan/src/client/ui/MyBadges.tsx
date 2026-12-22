@@ -4,12 +4,12 @@
 // is cheered (卖出第一单, Cheer.tsx, says it already), not for the site's owner looking in, nor in an
 // example shop's back office.
 import { useEffect, useState } from "preact/hooks";
-import { createPortal } from "preact/compat";
 import type { MyShop } from "../../api";
 import { STARS_AT, type ShopBadgeId } from "../../engine/badges";
 import { t, type Key } from "../i18n";
 import { lookingAt } from "../look";
 import { BadgeCheer, BadgeWall, badgesSeen, freshBadges, mayCheer, Medal, seeBadges, type BadgeView } from "./Badges";
+import { onBody } from "./onbody";
 import { cheerDue } from "./Cheer";
 import { IconNext, Sheet } from "./common";
 
@@ -60,12 +60,11 @@ export function ShopBadges({ shop, owner, quiet, row = true }: { shop: MyShop; o
         <IconNext size={16} />
       </button>}
       {wall &&
-        createPortal(
+        onBody(
           <Sheet title={t("badgesShop")} onClose={() => setWall(false)}>
             <p class="hint">{t("shopBadgesNote")}</p>
             <BadgeWall kind="shop" badges={badges} how={shopHow} />
           </Sheet>,
-          document.body,
         )}
       {fresh && (
         <BadgeCheer
