@@ -8087,6 +8087,9 @@ test("just watching: the players are the ring and every list; a watcher is never
   // 谁最有可能: the watcher neither votes nor gets voted for; the three players' votes decide it
   t.act("p0", { a: "start", game: "prompts" });
   t.g("p0", "mode", { mode: "likely" });
+  // (cards that name nobody: whoever a 点名卡 names sits it out, and which card comes up is chance)
+  const nobody = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  Object.assign(t.eng.d.game!.s as object, { piles: { never: nobody("never"), likely: nobody("likely") } });
   t.g("p0", "draw");
   ok(nothing(t.g("p2", "vote", { target: "p0" })), "likely: the watcher's vote changes nothing");
   t.g("p0", "vote", { target: "p2" });
