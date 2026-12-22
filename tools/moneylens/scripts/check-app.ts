@@ -1324,7 +1324,7 @@ try {
     assert.deepEqual(await page.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$0.00", "-$139.10"]);
     assert.equal(await page.locator(".dashboard-insights .insight").count(), 0, "five lines are too few for an insight");
     // (the bars are pictures; each month's button under them says its figure)
-    assert.equal(await page.locator(".months-row button").count(), 2);
+    assert.equal(await page.locator(".months-row button").count(), 3, "September to November: the months from the first with a line");
     assert.equal(await shownMonth.getAttribute("aria-label"), english ? "Nov 2026, $139.10 spent" : "2026年11月，花了 $139.10");
     for (const bar of await page.locator(".months-row button").all()) assert.ok((await bar.boundingBox())!.height >= 44);
     const went = page.locator(".dashboard-spend .spend-row");
@@ -1621,8 +1621,8 @@ try {
   // On the home: its ring, how far it has come, and the figures said.
   const goalWordsOn = async (english = false): Promise<void> => {
     const goal = plans.locator(".plan.goal-plan");
-    assert.equal(await goal.count(), 1);
     await goal.getByText("旅行基金", { exact: true }).waitFor();
+    assert.equal(await goal.count(), 1);
     await goal.getByText("61%", { exact: true }).waitFor();
     await goal.getByText(english ? "$1,234.56 saved of $2,000.00" : "存了 $1,234.56，目标 $2,000.00", { exact: true }).waitFor({ state: "attached" });
     assert.equal(await plans.locator(".plan").count(), 2, "the budget and the goal, side by side");
@@ -1666,16 +1666,22 @@ try {
   assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026年11月");
   await overviewMonth.selectOption("2026-10");
   assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026年10月");
-  // the month's spending leads, against the month before; the months can be stepped through one at a time
-  await page.locator(".overview-hero").getByText(/^比上个月(多|少)花 \$[\d,]+\.\d\d$/).waitFor();
+  // the month's spending leads (how it stands against the month before is the home's own sentence: checked in the demo,
+  // below); the months can be stepped through one at a time
+  assert.match(await page.locator(".overview-hero-amount").innerText(), /^\$[\d,]+\.\d\d$/);
   await page.getByRole("button", { name: "上个月", exact: true }).click();
   assert.equal(await overviewMonth.inputValue(), "2026-09");
   await page.getByRole("button", { name: "下个月", exact: true }).click();
   assert.equal(await overviewMonth.inputValue(), "2026-10");
   const feeShare = page.locator(".overview-share").filter({ hasText: "手续费和利息" });
   assert.match(await feeShare.innerText(), /(^|[^+\-$])\$4\.00 · /); // how much, with no plus sign
+  // (every month's figures are folded under the bars)
   const flow = page.getByRole("table", { name: "这几个月", exact: true });
-  await flow.waitFor();
+  const openFlow = async (): Promise<void> => {
+    if (!(await flow.isVisible())) await page.locator(".overview-flow-panel summary").click();
+    await flow.waitFor();
+  };
+  await openFlow();
   await flow.getByRole("rowheader", { name: "2026年10月", exact: true }).waitFor();
   // Language changes keep the selected month; UTC month formatting cannot shift it to the previous day locally.
   await railLanguage(page, "English");
@@ -1828,6 +1834,7 @@ try {
   assert.equal(times("sync/push"), beforeOverview, "reading a month's review must not change any records");
   // ---- C31: the year's report, from the overview's button. Its figures are the overview's, month by month.
   await overviewMonth.selectOption("2026-11"); // (the months shown run up to the one chosen)
+  await openFlow();
   await flow.getByRole("rowheader", { name: "2026年11月", exact: true }).waitFor();
   // every month the overview shows, by its number: [money in, money out]
   const flowRows = await flow.locator("tbody tr").evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => (cell as HTMLElement).innerText)));
@@ -2722,7 +2729,9 @@ try {
     const findings = cold.locator(".dashboard-insights:not([aria-busy]) .insight");
     await findings.first().waitFor();
     assert.equal(await placeholder.count(), 0);
-    assert.equal(await cold.locator(".insight-all").innerText(), `All ${beforeDismiss - 1}`);
+    // (three in sight; with more, the way to all of them says how many)
+    const allFound = cold.locator(".insight-all");
+    assert.equal(await allFound.count() ? await allFound.innerText() : "", beforeDismiss - 1 > 3 ? `All ${beforeDismiss - 1}` : "");
     assert.ok(loaded.some((path) => path.startsWith("/assets/Insights-") && !first.has(path)), "the findings arrived separately");
     const initial = new Set(loaded);
     assert.ok(Math.abs(await plansTop() - beforeInsights) < 1, "the budgets above the findings stayed in place");

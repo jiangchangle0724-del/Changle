@@ -131,9 +131,9 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
   return (
     <div class="review" aria-label={many ? r.currency : undefined} role={many ? "group" : undefined}>
       {/* the cover: what was spent, against the month before; what came in and was left */}
-      <article class="wallet-front review-cover" aria-labelledby={id("cover")}>
+      <article class="wallet-front review-cover" aria-label={many ? `${monthText(month)} · ${r.currency}` : monthText(month)}>
         <Light shares={r.shares} />
-        <p class="month-name" id={id("cover")}>
+        <p class="month-name">
           {t("reviewSpentIn", { month: monthName(month) })}
           {many ? ` · ${r.currency}` : ""}
         </p>
