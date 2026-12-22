@@ -88,8 +88,8 @@ with sync_playwright() as p:
 
     # ---- Truth or Dare: amy spins on her phone
     serve(host, 1)
-    amy.get_by_role("button", name="转瓶子").click(); amy.wait_for_timeout(5500)
-    chosen = host.locator(".choose-who .turn-name").inner_text().strip()
+    amy.locator(".td-dock .ui-button").last.click(); amy.wait_for_timeout(6500)
+    chosen = host.locator(".td-who-name").inner_text().strip()
     print("chosen:", chosen)
     assert chosen in ["Steve", "小雨", "Ben"]
     shot(host, "truth-chosen"); shot(ben, "truth-chosen")

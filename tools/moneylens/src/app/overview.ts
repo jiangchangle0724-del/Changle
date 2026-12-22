@@ -1,16 +1,17 @@
 /** Read-only descriptions of the person's past, in each account's own currency (ACC-4, ACC-6). */
 import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
-import { classify, guessMerchant, type CategoryKind, type Classified } from "../core/classify";
+import { classify, writtenMerchant, type CategoryKind, type Classified } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import { add, total } from "../core/money";
 import { fold } from "../core/text";
-import { findRecurring, type Charge, type Recurring } from "../core/recurring";
+import type { Charge } from "../core/recurring";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
 import { standingOf, type Standing } from "./month";
 import { reachOf } from "./reach";
+import { seriesOf, type Series } from "./series";
 
 export type Share = { category: string | null; amount: number };
 export type Flow = { month: string; income: number; spending: number; net: number };
@@ -22,7 +23,7 @@ export type CurrencyView = {
   spending: Share[];
   income: Share[];
   flow: Flow[];
-  recurring: Recurring[];
+  recurring: Series[];
   recurringYearly: number;
   /** C55: the month's top merchants by money out less money back, at most 5; none whose lines net to zero or less. */
   merchants: MerchantMonth[];
@@ -58,7 +59,9 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
   const { entries, charges, kindOf } = overviewData(store, { from, to: last, asOf }, lines.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency })));
   const chosen = summarize(entries, kindOf, { from: first, to: last });
   const history = monthly(entries, kindOf);
-  const recurring = findRecurring(charges, asOf).filter((r) => r.active);
+  // (seen from the month's last day, or today; an account as far as its statements go, if that is less)
+  const seen = (account: string): Day => [reach.get(account)?.seen ?? asOf, asOf].sort()[0]!;
+  const recurring = seriesOf(charges, seen);
   const shares = (totals: Totals, kind: "expense" | "income"): Share[] => {
     const rows: Share[] = Object.entries(totals.byCategory).filter(([id]) => kindOf(id) === kind).map(([category, amount]) => ({ category, amount }));
     rows.push({ category: null, amount: kind === "expense" ? totals.unsortedOut : totals.unsortedIn });
@@ -94,8 +97,8 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
   return { months, month, asOf, currencies };
 }
 
-/** The merchant the overview names: the person's name, the dictionary's, or the same guess for either direction. */
-export const lineMerchant = (txn: Pick<Txn, "description">, classified: Classified): string => classified.merchant ?? guessMerchant(txn.description);
+/** The merchant the overview names: the person's name, the dictionary's, or the same guess for either direction, as its statement writes it. */
+export const lineMerchant = (txn: Pick<Txn, "description">, classified: Classified): string => classified.merchant ?? writtenMerchant(txn.description);
 
 /** Shared read-only classification; summarize remains the authority for splits, moves and refunds. */
 export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day }, source?: readonly { txn: Txn; currency: string }[]) {

@@ -4,7 +4,7 @@
  * left over is kept, and said: a stray word could turn a question round or narrow it, so it is never dropped in silence.
  * Everything is matched here, on this device; there is no model and nothing is looked up.
  */
-import type { Day } from "../core/dates";
+import { daysBetween, type Day } from "../core/dates";
 import type { AccountKind } from "../core/model";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
@@ -14,11 +14,13 @@ import { onceFor } from "./once";
 import { amountAt, queryIndex, within, type Index } from "./query";
 import { plainly } from "./simplified";
 import type { Shown } from "./transactions";
-import { before, covers, NUMBER, whenAt, type When } from "./when";
+import { before, covers, endAt, NUMBER, whenAt, type When } from "./when";
 
 export type Word =
   // where things stand
   | "have" | "held" | "owe" | "left" | "afford" | "kept" | "budget" | "goal" | "bills" | "next" | "payday" | "when" | "regular"
+  // how they will stand: 「会有多少」, 「够不够」, 「付完账单以后」, 「还卡」
+  | "will" | "enough" | "after" | "repay"
   // what is asked of the lines
   | "total" | "count" | "average" | "daily" | "weekly" | "monthly" | "yearly" | "trend" | "compare" | "more" | "extreme" | "least" | "month" | "merchant"
   | "which" | "forecast" | "list" | "where" | "what" | "why" | "often" | "latest" | "line" | "top" | "earned" | "spent"
@@ -31,6 +33,8 @@ export type Part = {
   /** Left out rather than asked about ("除了房租"). */
   not?: boolean;
   when?: When;
+  /** The day is the last of a month or of a year, and was said so ("上个月底"). */
+  last?: boolean;
   /** The two ends of an amount as they were typed; the same when it is one amount. */
   amount?: { from?: string; to?: string; open?: boolean };
   /** A category's own id, or several. */
@@ -56,9 +60,14 @@ export type Asked = {
 const HOW_MUCH = "(?:多少|几多)", COUNT = ` ?(${NUMBER}) ?`;
 const SAID: readonly [Word, RegExp][] = [
   ["have", new RegExp(`^(?:(?:还|仲)?(?:有|剩下?|存有)${HOW_MUCH}(?:存款|积蓄|资产|现金|余额|钱)(?! ?(?:能|可以|可|好))|(?:账户|银行|户头|卡里?)?的?余额|净资产|总资产|身家|家底|存款|积蓄)`)],
-  ["have", /^(?:how much (?:money |cash |savings )?(?:do i|have i|i) (?:currently |still |now )?(?:have|got)(?: got)?(?: saved(?: up)?)?(?! (?:left|to|coming))|(?:(?:bank|account|current|total) )*balances?|net ?worth|what(?:'s| is| are| am i) (?:my )?(?:total )?(?:worth|assets|savings(?! rate))|(?:total )?assets)/],
-  ["held", /^(?:(?:银行|账户|户头|卡|手|口袋|存折)(?:里|上|中)面?|账上|手头|in (?:the |my )?(?:bank|accounts?)(?: account)?)/],
+  ["have", /^(?:how much (?:money |cash |savings )?(?:do i|did i|have i|i) (?:currently |still |now )?(?:have|got)(?: got)?(?: saved(?: up)?)?(?! (?:left|to|coming))|(?:(?:bank|account|current|total) )*balances?|net ?worth|what(?:'s| is| are| am i) (?:my )?(?:total )?(?:worth|assets|savings(?! rate))|(?:total )?assets)/],
+  ["held", /^(?:(?:银行|账户|户头|卡|手|口袋|存折)(?:里|上|中)面?|账上|手头|账户|户头|in (?:the |my )?(?:bank|accounts?)(?: account)?)/],
   ["owe", new RegExp(`^(?:(?:还|一共|总共|到底)?欠(?:了|着|下)?(?:银行|信用卡|卡)?的?${HOW_MUCH}?(?:钱|债|款)?|负债|欠款|债务|卡债|要还款?的?${HOW_MUCH}?钱?|(?:still )?ow(?:e|ed|ing)(?: on)?|(?:in )?debts?)`)],
+  ["will", new RegExp(`^(?:(?:还|仲)?(?:会|将)(?:还|仲)?(?:有|剩下?|存有)${HOW_MUCH}?(?:存款|积蓄|资产|现金|余额|钱)?|how much (?:money |cash )?(?:will|would) (?:(?:i|we|there) )?(?:still |probably )?(?:have|be)(?: (?:got|left))?|will my (?:bank |account |chequing |checking )?balance be|(?:projected|expected|estimated|predicted|future) balance)`)],
+  ["enough", /^(?:钱?(?:能|可以|够|足够)(?:不够)?(?:撑|熬|用|花|坚持)(?:得|不)?到|(?:还|钱|余额|账户|户头)*(?:够不够|足够|不够|够)(?:钱|余额)?(?:来|用来)?(?:付|交|还(?!卡|信用卡)|扣|给|缴)?(?:得起|掉|完|清)?|(?:撑|熬)(?:得|不)?(?:到|住|过)|(?:会不会|会|要|快)?(?:透支|没钱了?|见底))/],
+  ["enough", /^(?:(?:(?:do|will|would|did|have) i|is there|i)(?: still)?(?: have| be| got)? )?enough(?: (?:money|cash|funds|left))*(?: in (?:my|the) (?:account|bank))?(?: (?:(?:to )?(?:pay|cover|last|make it)|for))?|^(?:(?:can|could|will) i )?make it(?: (?:to|until|till|through))?|^(?:will )?(?:my|the) money last(?: me)?(?: (?:to|until|till|through))?|^(?:(?:will|would|am|could) (?:i|my account|it) )?(?:going to |gonna )?(?:run(?:ning)? out(?: of (?:money|cash|funds))?|(?:be |get |go |going )?(?:overdrawn|negative|below zero|broke|short))|^(?:can|could|will) i (?:still )?(?:pay|cover)/],
+  ["after", /^(?:(?:付|交|扣|还|缴)(?:完|掉|清)了?(?:所有|全部|这些)?的?|(?:之|以)?后面?|after(?: (?:i|we|i've))?(?: (?:pay(?:ing)?|paid|covering|settling))?(?: off| for)?(?: all)?(?: of)?(?: (?:my|the))?)/],
+  ["repay", /^(?:还款(?:日期?)?|(?:还|付)(?:上|清|掉)?(?:信用卡|卡)(?:账单|的?钱|费)?|(?:credit )?card (?:re)?(?:payment|bill)s?|pay(?:ing)?(?: off)? (?:my |the )?(?:credit )?cards?)/],
   ["left", new RegExp(`^(?:(?:还|仲)?(?:能|可以|可)(?:再|继续|安心)?(?:花|用|使)${HOW_MUCH}?钱?|(?:还|仲)?(?:剩余|剩下|剩|余下)${HOW_MUCH}?钱?(?:(?:能|可以|可)(?:花|用|使))?|有${HOW_MUCH}钱?(?:能|可以|可|好)(?:花|用|使)|钱?够(?:不够)?(?:花|用|使)|闲钱|余钱|零花钱)`)],
   ["left", /^(?:(?:(?:can|could|may) i|i can)(?: still| safely)? (?:spend|use)|(?:is |do i have |have i got |i have |i've got )?left(?: to spend)?|(?:safe |still |remaining )?to spend|remain(?:s|ing)|spending money)/],
   ["afford", /^(?:(?:能不能|可不可以|能|可以|够钱)再?(?:买|付|换)(?:得起)?|(?:买|花|付|负担|承担|承受)(?:得|的|不)起|(?:(?:can|could) i )?(?:still |really |actually )?afford(?: to (?:buy|spend|pay))?|can i (?:still |really )?(?:buy|get))/],
@@ -66,10 +75,10 @@ const SAID: readonly [Word, RegExp][] = [
   ["kept", /^(?:(?:did i |have i |do i )?sav(?:e|ed|ing)(?: up)?(?: any(?:thing)?)?|savings rate|net (?:income|savings|cash)|cash ?flow|left over|(?:put|set) (?:away|aside|by)|(?:did i |have i )?ke(?:pt|ep))/],
   ["budget", /^(?:超?了?预算内?(?:超(?:了|出|支)*)?(?:没有|没)?|超(?:了|出|支)+(?:没有|没)?|(?:over |on |under )?budgets?|overspen(?:d|t|ding))/],
   ["goal", new RegExp(`^(?:(?:存钱|储蓄|攒钱|存款)?目标|离目标|还差${HOW_MUCH}?钱?|(?:存|攒)到(?:哪里|哪儿|哪|哪一步)了?|(?:savings? )?goals?|how close(?: am i)?(?: to)?)`)],
-  ["bills", /^(?:账单|(?:要|该|待|会|需要|得|将)(?:付|交|扣|缴|给)(?:的|款|钱)*|扣款|bills?|payments? due|due|(?:(?:do i |i )?(?:have|need|got) )?to pay|(?:do i |i )?(?:have|need) to pay)/],
-  ["next", new RegExp(`^(?:接下来|之后|往后|后面|即将|快要|马上|将来|下一?(?:次|回|笔)|未来(?:${COUNT}(天|日|周|个?星期|个?月))?|过几天|下一?个?(月|周|星期|礼拜)|快到期?)`)],
-  ["next", /^(?:coming(?: up)?|upcoming|(?:in the |over the )?next(?: (?:(\d{1,3}|two|three|four|six|few|couple of) )?(month|week|day)s?)?|soon|ahead|later(?: this month)?|(?:still )?to come)/],
-  ["payday", /^(?:(?:发|出|领|到)(?:工资|薪水?|粮|人工)|(?:工资|薪水|人工)(?:什么时候|啥时候|几时|几号|哪天)?(?:会|才|能)?(?:到账?|来|发|进账?|出)|发薪日?|(?:do i |will i |i )?(?:get|getting|be|being) paid|pay ?days?|next pay(?:ment)?(?: ?che(?:que|ck))?|pay ?che(?:que|ck)s?(?: (?:come|coming|arrive|land))?)/],
+  ["bills", /^(?:账单|(?:要|该|待|会|需要|得|将)(?:付|交|扣|缴|给)(?:的|款|钱)*|扣款|bills?|payments? due|due(?: dates?)?|(?:(?:do i |i )?(?:have|need|got) )?to pay|(?:do i |i )?(?:have|need) to pay)/],
+  ["next", new RegExp(`^(?:接下来|之后|往后|后面|即将|快要|马上|将来|下一?(?:次|回|笔)|未来(?:${COUNT}(天|日|周|个?星期|个?月))?|过几天|(?:大?后|明)天|明日|听日|下一?个?(月|周|星期|礼拜)|快到期?)`)],
+  ["next", /^(?:coming(?: up)?|upcoming|(?:in the |over the )?next(?: (?:(\d{1,3}|two|three|four|six|few|couple of) )?(month|week|day)s?)?|soon|ahead|(?:the )?(?:day after )?tomorrow|later(?: this month)?|(?:still )?to come)/],
+  ["payday", /^(?:(?:发|出|领|到)(?:工资|薪水?|粮|人工)(?:(?:之|以)?前)?|(?:工资|薪水|人工)(?:什么时候|啥时候|几时|几号|哪天)?(?:会|才|能)?(?:到账?|来|发|进账?|出)|发薪日?(?:(?:之|以)?前)?|(?:(?:before |until |till )(?:my )?(?:next )?|my next )pay ?(?:days?|che(?:que|ck))|(?:before |until |till )?(?:do i |will i |i )?(?:get|getting|be|being) paid|pay ?days?|next pay(?:ment)?(?: ?che(?:que|ck))?|pay ?che(?:que|ck)s?(?: (?:come|coming|arrive|land))?)/],
   ["when", /^(?:是?(?:什么时候|啥时候|几时|几号|哪天)(?:会|要|该|再|才)?(?:扣|交|付|到期)?(?:款|钱)?|多久(?:以后|之后)?|几天后|还有几天|when(?:'s| is| will| do| does| did)?|what (?:day|date)|how (?:long|soon)(?: until| till)?|how many days(?: until| till)?)/],
   ["regular", /^(?:还在(?:扣|付|交|收费)(?:钱|款|费)*|still (?:being )?(?:charg(?:ing|ed)|paying|active|subscribed)|(?:定期|自动|固定|每个?月)都?(?:要|会)?(?:扣|付|交)(?:的|款|钱|费)*|(?:定期|固定)(?:支出|开支|开销|花销|费用|付款|扣款)|recurring(?: (?:charges?|payments?|bills?|costs?|expenses?))?|regular (?:charges?|payments?|bills?)|fixed (?:costs?|expenses?|bills?)|auto ?pay(?:ments?)?)/],
   ["where", /^(?:(?:花|用|去|跑|流)(?:到|在|去)?了?哪(?:里|儿|去|些(?:地方|方面|东西|上面)?|个?地方|方面)*去?了?|(?:花|用)在什么(?:地方|上面|上|方面|东西)|哪(?:一|个|些|几)*(?:类|种|分类|类别|方面|项)(?:的?(?:支出|消费|开销|花销|东西))?|分类明细|支出结构|占比|构成|大头|边度)/],
@@ -159,7 +168,7 @@ const KINDS: readonly [string, RegExp][] = [
   ["订阅", /^(?:订阅|会员费?|subscriptions?|memberships?)/],
 ];
 const ACCOUNTS: readonly [AccountKind, RegExp][] = [
-  ["credit", /^(?:信用卡|credit ?cards?)/], ["chequing", /^(?:支票(?:账户|户口)?|活期|che(?:quing|cking)(?: accounts?)?)/], ["savings", /^(?:储蓄(?:账户|户口)?(?!率)|savings accounts?)/],
+  ["credit", /^(?:信用卡|(?:credit|my|the) ?cards?)/], ["chequing", /^(?:支票(?:账户|户口)?|活期|che(?:quing|cking)(?: accounts?)?)/], ["savings", /^(?:储蓄(?:账户|户口)?(?!率)|savings accounts?)/],
 ];
 
 const key = (s: string): string => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
@@ -232,14 +241,17 @@ export function read(question: string, store: Store, today: Day): Asked {
     for (const [pattern, lines] of THINGS) if (match(pattern)) offer(match(pattern), () => part("merchant", match(pattern), { thing: true, lines: new Set(lineTexts(store).filter(([, text]) => lines.test(text)).map(([id]) => id)) })());
     for (const [word, pattern] of GRAMMAR) {
       const hit = pattern.exec(tail);
-      // (「外」 says nothing but after what is left out)
-      if (hit && (word !== "outside" || parts.at(-1)?.not)) offer(hit[0].length, () => {
+      // (「外」 says nothing but after what is left out, nor 「后」 but after what is paid)
+      if (hit && (word !== "outside" || parts.at(-1)?.not) && (word !== "after" || !/^[之以]?后/.test(hit[0]) || words.has("after"))) offer(hit[0].length, () => {
         if (!words.has(word)) words.set(word, hit);
         if (word === "not") leaving = { at: pos, taken: false };
         else if (word === "outside") (parts.at(-1)!.end = pos + hit[0].length, leaving = null);
         else if (word !== "filler" && word !== "join") leaving = null;
       });
     }
+    // (after the words: a month's end by itself is the forecast's, 「月底会花多少」)
+    const end = endAt(tail, today);
+    if (end) offer(end.length, part("time", end.length, { last: true, when: { from: end.day, to: end.day, unit: "day", back: daysBetween(end.day, today) } }));
     const brand = named ? 0 : longest(own, (s) => brandKeys().has(key(fold(s))));
     if (brand) offer(brand, part("merchant", brand, { lines: new Set() }));
     if (!best) {

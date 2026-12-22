@@ -5,11 +5,29 @@ import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/king"
 import type { Lang, T } from "../../i18n";
 import { Art } from "../../ui/Art";
 import { reduced } from "../../lib/anim";
+import { haptic } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { Edict, Numbers, OrderWords, plainWords } from "./Edict";
 import { playCoin } from "./sound";
 
 export type Offer = { id: string; text: T; people: number; heat: number; toy: string };
 export type Given = { id: string; nums: number[] } | { own: string; nums: number[] };
+
+/** One, two or three little chilis. */
+function Chilis({ n }: { n: Heat }) {
+  return (
+    <svg className={`kg-chili is-${n}`} viewBox={`0 0 ${8.5 * n + 7.5} 16`} height="16" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <g key={i} transform={`translate(${i * 8.5} 0)`} fill="none" strokeLinecap="round">
+          <path d="M9.1 4.5c1.9-.7 4.3.1 4.5 2.3.4 3.9-4.2 8.3-11.2 7.7-.6-.1-.7-.8-.1-1 3.2-.9 4.6-2.9 5-5.4.2-1.6.6-3.1 1.8-3.6z" fill="currentColor" />
+          <path d="M10.7 6.2c.9-.1 1.5.3 1.7 1.1" stroke="#fff" strokeOpacity="0.6" />
+          <path className="kg-stem" d="M11 4.6c-.1-1.2.3-2.1 1.3-2.8" strokeWidth="1.7" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 /**
  * What a king does with a crown: picks one of three orders (or gives his own), calls the numbers, and
  * brings the seal down. The panel is the page's; its buttons go in the dock through `dock`.
@@ -85,7 +103,7 @@ export function Choose({
   };
   const give = () => {
     if (!full) return;
-    onGive(isOwn ? { own: own.trim(), nums } : { id: (pick as Offer).id, nums });
+    afterTap(() => onGive(isOwn ? { own: own.trim(), nums } : { id: (pick as Offer).id, nums }));
   };
 
   const calm = reduced();
@@ -101,8 +119,9 @@ export function Choose({
               <div className="kg-heat" role="radiogroup" aria-label={zh ? "尺度" : "How spicy"}>
                 {HEATS.map((h) => (
                   <button key={h} type="button" role="radio" aria-checked={heat === h} className={heat === h ? "is-on" : ""} onClick={() => h !== heat && onHeat(h)}>
-                    <i className={`kg-chili is-${h}`} aria-hidden="true" />
+                    <Chilis n={h} />
                     {HEAT_NAMES[h][lang]}
+                    <Tick />
                   </button>
                 ))}
               </div>
@@ -116,6 +135,7 @@ export function Choose({
                     lang={zh ? "zh-CN" : "en"}
                     onClick={() => {
                       if (early()) return;
+                      haptic(6);
                       setPick(o);
                       setNums([]);
                     }}
@@ -124,6 +144,7 @@ export function Choose({
                     <span>
                       <OrderWords text={o.text} lang={lang} />
                     </span>
+                    <Tick />
                   </button>
                 </motion.li>
               ))}
@@ -175,10 +196,12 @@ export function Choose({
             <button key="any" type="button" className="btn btn-quiet btn-lg" onClick={any}>
               <Dices size={20} aria-hidden="true" />
               {zh ? "随便点" : "Any"}
+              <Tick />
             </button>
             <button key="seal" type="button" className="btn btn-primary btn-lg kg-wide" onClick={give} disabled={!full}>
               <Stamp size={20} aria-hidden="true" />
               {zh ? "盖章下旨" : "Seal it"}
+              <Tick />
             </button>
           </>
         ),

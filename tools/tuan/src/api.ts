@@ -2,6 +2,8 @@
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
 import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
+import type { LineError, Waiter } from "./engine/line";
+import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, CustomPlanError, CustomRequest } from "./engine/custom";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
 import type { MealLine } from "./engine/meal";
@@ -43,8 +45,12 @@ export type ApiErrorCode =
   | ApplyError
   | HelperError
   | BookingError
+  | LineError
   | PlanError
   | MoveError
+  | CustomError
+  | CustomPlanError
+  | CustomMoveError
   | "demo"
   | "notfound"
   | "signin" // not signed in (or the sign-in has run out)
@@ -245,6 +251,8 @@ export interface HomeShop {
   badges?: number;
   /** 在线预约 (T80): it takes bookings on the site */
   books?: { unit: BookingUnit; /** free this minute, or null where it doesn't say, or is closed */ free: number | null };
+  /** 定制 (T83): what it makes to order, by name, where it does */
+  makes?: string[];
 }
 
 /** 勋章 as a buyer sees a shop's: earned, its level of how many; nothing of the numbers behind it. */
@@ -331,6 +339,8 @@ export interface ShopPage {
   badges: BadgeMark[];
   /** 在线预约 (T80): what can be booked there and what's taken, while it takes bookings */
   booking?: BookingNow;
+  /** 定制 (T83): what it makes to order, while it does */
+  custom?: CustomPlan;
   now: number;
 }
 
@@ -340,10 +350,31 @@ export interface ShopPage {
 export interface BookingNow {
   plan: BookingPlan;
   held: Held[];
+  /** 排队等位 (T85), where the shop has a line and it's open: how many wait for each kind, about how many minutes that is (null: nobody could say), and whether one's free for whoever walks in now */
+  line?: { kind: string; n: number; about: number | null; free: boolean }[];
 }
 /** The page someone books on (GET /tuan/api/shops/<slug>/booking). */
 export interface BookPage extends BookingNow {
   shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo">;
+  now: number;
+}
+/** 一个号 (T85, src/engine/line.ts), as whoever took it sees it (its code and the phone's last four open it, as an order). */
+export interface LinePage {
+  ticket: Pick<Waiter, "code" | "no" | "kind" | "what" | "people" | "name" | "status" | "calledAt" | "createdAt"> & { unit: BookingUnit; tail: string };
+  /** how many are before it; about how many minutes more, or null where nobody could say */
+  ahead: number;
+  about: number | null;
+  /** the place is kept so many minutes once it's called */
+  hold: number;
+  /** the evening it was taken on is over */
+  over: boolean;
+  shop: BookingPage["shop"];
+  address: string;
+  now: number;
+}
+/** What the shop did with one (POST /tuan/api/my/line/<code>). */
+export interface LineMoved {
+  waiter: Waiter;
   now: number;
 }
 /** A booking as the one who made it sees it (its code and the phone's last four open it, as an order). */
@@ -405,6 +436,8 @@ export interface BoardPage {
   day: string;
   /** (a name and a number only for those who may see the shop's customers) */
   bookings: Booking[];
+  /** 排队等位 (T85): who waits this evening, and who has just left the line; none where the shop has no line */
+  line: Waiter[];
   /** the days that can be looked at, each with how many are booked */
   days: { day: string; n: number }[];
   /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
@@ -414,6 +447,85 @@ export interface BoardPage {
 }
 export interface BoardMoved {
   booking: Booking;
+  now: number;
+}
+
+// ---------- 定制 (T83, src/engine/custom.ts) ----------
+
+/** The page someone says what they'd like on (GET /tuan/api/shops/<slug>/custom). */
+export interface CustomOffer {
+  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo">;
+  plan: CustomPlan;
+  /** from today to as far ahead as it goes */
+  days: CustomDay[];
+  now: number;
+}
+/** One as whoever asked for it sees it (its code and the phone's last four open it, as an order). */
+export interface MyCustom extends Pick<CustomRequest, "code" | "kind" | "what" | "answers" | "words" | "photos" | "like" | "day" | "askedDay" | "how" | "address" | "name" | "status" | "quote" | "depositAt" | "paidAt" | "byShop" | "why" | "createdAt"> {
+  tail: string;
+}
+export interface CustomPage {
+  custom: MyCustom;
+  notes: CustomNote[];
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
+  /** where to come for it, and what people should know */
+  place: string;
+  words: string;
+  now: number;
+}
+/** 我的 and home: a phone's, each as its ticket shows it (POST /tuan/api/customs/mine). */
+export interface CustomCard extends Pick<CustomRequest, "code" | "what" | "day" | "status"> {
+  /** its price, once the shop has named one (cents) */
+  price: number | null;
+  /** the shop did or wrote something since it was last looked at */
+  fresh: boolean;
+  shop: { slug: string; name: string; color: Color; logo: string | null };
+}
+export interface MyCustomsPage {
+  customs: CustomCard[];
+  now: number;
+}
+
+/** The shop's own page of what it makes to order (GET, POST /tuan/api/my/shops/<slug>/custom); null: it never said. */
+export interface CustomSetup {
+  name: string;
+  kind: ShopKind;
+  look: Pick<ShopLook, "color" | "logo">;
+  demo: boolean;
+  plan: CustomPlan | null;
+  /** pictures the shop has already, to show its work with: its goods', the newest first */
+  photos: string[];
+  /** how many aren't over yet: said before it's turned off */
+  open: number;
+}
+/** One as the shop sees it. `hidden`: a visitor's at an example shop, whose words and pictures are nobody else's to see. */
+export interface ShopCustom extends CustomRequest {
+  /** its buyer did or wrote something nobody at the shop has looked at */
+  fresh: boolean;
+  /** …and the other way round: they haven't looked since the shop last did something */
+  unseen?: boolean;
+  hidden?: true;
+}
+/** What a shop has been asked for (GET /tuan/api/my/shops/<slug>/customs): everything that isn't over, and what ended lately. */
+export interface CustomsPage {
+  name: string;
+  look: ShopLook;
+  /** 示例店: what's done here stays on this phone */
+  demo: boolean;
+  plan: CustomPlan | null;
+  customs: ShopCustom[];
+  rights: readonly Right[];
+  now: number;
+}
+/** One of them, with what's been written on it (GET /tuan/api/my/customs/<code>). */
+export interface ShopCustomPage {
+  custom: ShopCustom;
+  notes: CustomNote[];
+  shop: { slug: string; name: string; look: ShopLook; demo: boolean };
+  plan: CustomPlan | null;
+  /** how many it makes for that day already, this one not counted */
+  thatDay: number;
+  rights: readonly Right[];
   now: number;
 }
 
@@ -1026,8 +1138,10 @@ export interface MyShop {
   application?: Application;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
-  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word; absent: it never set them up */
-  booking?: { on: boolean; today: number; fresh: number };
+  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word (and in line); absent: it never set them up */
+  booking?: { on: boolean; today: number; fresh: number; /** 排队等位 (T85): how many wait in line now */ waiting: number };
+  /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
+  custom?: { on: boolean; fresh: number; due: number; open: number };
 }
 
 /** Waiting for the site's owner; sent back to be changed; let in; turned down. */
