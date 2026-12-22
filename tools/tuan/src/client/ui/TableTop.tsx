@@ -13,9 +13,10 @@ import { billOf, withExtras, type BookingUnit, type Extra } from "../../engine/b
 import { clockOf } from "../../engine/slots";
 import { ORDER_EACH, type WantWhat } from "../../engine/table";
 import { ApiFail, ask, booted, newKey } from "../api";
+import { came } from "../came";
 import { getLang, said, t, type Key } from "../i18n";
 import { lookHref } from "../look";
-import { spanText, useClock } from "./BookCard";
+import { spanText, useClock } from "./clock";
 import { Ghosts, IconBell, IconCheck, IconClock, IconDown, IconPlus, money, Stepper, svg, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
@@ -359,3 +360,5 @@ function Wanted({ wants }: { wants: readonly Want[] }) {
     </section>
   );
 }
+
+came("table", { TableView, linesText });

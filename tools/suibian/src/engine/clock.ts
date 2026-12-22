@@ -106,10 +106,20 @@ export function vancouverDay(ms: number, days = 0): Day {
 /** A wall-clock time in Vancouver (minutes after midnight on `day`) as ms since epoch. */
 export const vancouverMs = (day: Day, minutes: number): number => Date.UTC(day.y, day.m - 1, day.d, 0, minutes) - OFFSET;
 
-/** Google gives opening hours for today and the next six days: a meal can be planned up to the end of that. */
-export const planUntil = (now: number) => vancouverMs(vancouverDay(now, 7), 0);
+/**
+ * How many days a meal can be planned for, today included: four weeks (2026-12-22; it was the week that
+ * Google has dated hours for, and 「下周三」 or 「跨年」 quietly looked for a place open now).
+ */
+export const PLAN_DAYS = 28;
+export const planUntil = (now: number) => vancouverMs(vancouverDay(now, PLAN_DAYS), 0);
 
-/** A planned time from a phone: at least PLANNED_FROM ahead and within the week Google has hours for, or null for now. */
+/**
+ * Google gives a place's opening hours day by day, holidays and all, for today and the next six days.
+ * Later than that only its usual week is known (Place.week).
+ */
+export const datedUntil = (now: number) => vancouverMs(vancouverDay(now, 7), 0);
+
+/** A planned time from a phone: at least PLANNED_FROM ahead and within PLAN_DAYS, or null for now. */
 export function cleanAt(x: unknown, now: number): number | null {
   if (typeof x !== "number" || !Number.isFinite(x)) return null;
   if (x - now < PLANNED_FROM || x > planUntil(now)) return null;

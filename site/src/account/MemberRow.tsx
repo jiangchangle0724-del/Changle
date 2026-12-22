@@ -1,31 +1,12 @@
-import { ChevronRight, Crown } from "lucide-react";
-import type { CSSProperties } from "react";
 import type { Lang } from "../i18n";
 import { freeText, tierName, untilText } from "../member/words";
 import { isOwner, type SelfUser } from "./AccountContext";
 
-/** On your page: your membership and when it ends, or what's free and what members get; both lead to /member. */
-export function MemberRow({ me, lang }: { me: SelfUser; lang: Lang }) {
+/** What /me says about membership, in a title and a line: yours and when it ends, or what's free and what members get. */
+export function memberWords(me: SelfUser | null, lang: Lang): { title: string; line: string } {
   const zh = lang === "zh";
-  const owner = isOwner(me);
-  const title = me.member ? `${zh ? "会员" : "Member"} · ${tierName(me.member.tier, lang)}` : owner ? (zh ? "站长：全部不限次" : "Owner: everything without limit") : zh ? "开会员" : "Become a member";
-  const sub = me.member
-    ? untilText(me.member.until, lang)
-    : owner
-      ? zh
-        ? "看会员页"
-        : "See the member page"
-      : freeText(lang);
-  return (
-    <a className="me-3d me-member" href="/member" style={{ "--gel": "var(--gel-amber)" } as CSSProperties}>
-      <span className="me-3d-icon" aria-hidden="true">
-        <Crown size={20} />
-      </span>
-      <span className="me-3d-text">
-        <strong>{title}</strong>
-        <small>{sub}</small>
-      </span>
-      <ChevronRight size={18} aria-hidden="true" />
-    </a>
-  );
+  if (!me) return { title: zh ? "会员" : "Membership", line: freeText(lang) };
+  if (me.member) return { title: `${zh ? "会员" : "Member"} · ${tierName(me.member.tier, lang)}`, line: untilText(me.member.until, lang) };
+  if (isOwner(me)) return { title: zh ? "站长：全部不限次" : "Owner: everything without limit", line: zh ? "看会员页" : "See the member page" };
+  return { title: zh ? "开会员" : "Become a member", line: freeText(lang) };
 }

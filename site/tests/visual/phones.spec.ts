@@ -92,7 +92,7 @@ test.describe('who is here', () => {
   test('names, hats and places, round a small table', async ({ page, context }) => {
     await open(page, 'zh', [1, 2, 3, 4].map(n => ({ id: `seat-${n}`, name: `Seat ${n}` })));
     await page.getByRole('button', { name: '写上名字' }).click();
-    const seat = (n: number) => page.locator('.who-seat:not(.is-gone)').nth(n - 1);
+    const seat = (n: number) => page.locator('.wr-seat:not(.is-gone)').nth(n - 1);
     const field = page.locator('.who-field input');
     const sheet = page.locator('.sheet');
     await seat(4).waitFor();

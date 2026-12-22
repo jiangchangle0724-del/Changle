@@ -8,6 +8,8 @@ import { useStore } from "../store";
 import { labels } from "../ui/labels";
 import { LangSwitch } from "../ui/LangSwitch";
 import { loadSheetDrag } from "../ui/useSheetDrag";
+import { LateSheet, ScreenGuard } from "../components/ScreenGuard";
+import { fetchSleeper } from "../online/table/Guest";
 import { PartyTab } from "./PartyTab";
 import { toPlace } from "./places";
 import { SeasonTag } from "./SeasonTag";
@@ -82,9 +84,9 @@ export function Home({
     // (Safari has no requestIdleCallback)
     const idle = (cb: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : (window as Window).setTimeout(cb, 700));
     const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
-      idle(() => live && load && void load().then(() => next(rest), () => {}));
+      idle(() => live && load && void load().then(() => next(rest), () => next(rest)));
     // what a tap on the table needs first
-    const id = window.setTimeout(() => next([loadScreens, () => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadSheetDrag, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
+    const id = window.setTimeout(() => next([loadScreens, () => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadSheetDrag, fetchSleeper, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
     return () => {
       live = false;
       window.clearTimeout(id);
@@ -105,28 +107,32 @@ export function Home({
       </header>
       {/* music on, but the browser waits for a tap (a computer just opened, a phone back from its lock screen) */}
       {musicOn && (
-        <Suspense fallback={null}>
-          <SoundNudge lang={lang} />
-        </Suspense>
+        <ScreenGuard quiet>
+          <Suspense fallback={null}>
+            <SoundNudge lang={lang} />
+          </Suspense>
+        </ScreenGuard>
       )}
       <Panel key={tab} dir={dir}>
         {tab === "party" && <PartyTab card={game} onCard={onCard} onPlay={onPlay} onWishlist={() => onTab("wish")} />}
         {/* a tab whose file is still on the way (a slow network, right after opening): its shape, not a blank (C5) */}
-        <Suspense
-          fallback={
-            <div className={tab === "wish" ? "tab-loading is-jar" : "tab-loading"} aria-busy="true">
-              <span className="ui-visually-hidden">{labels.loading[lang]}</span>
-            </div>
-          }
-        >
-          {tab === "tools" && <ToolsTab />}
-          {tab === "wish" && <WishlistTab wish={wish} />}
-        </Suspense>
+        <ScreenGuard compact>
+          <Suspense
+            fallback={
+              <div className={tab === "wish" ? "tab-loading is-jar" : "tab-loading"} aria-busy="true">
+                <span className="ui-visually-hidden">{labels.loading[lang]}</span>
+              </div>
+            }
+          >
+            {tab === "tools" && <ToolsTab />}
+            {tab === "wish" && <WishlistTab wish={wish} />}
+          </Suspense>
+        </ScreenGuard>
       </Panel>
       {openSettings && (
-        <Suspense fallback={null}>
+        <LateSheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>
           <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-        </Suspense>
+        </LateSheet>
       )}
     </div>
   );

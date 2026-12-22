@@ -385,7 +385,7 @@ async function drawAvatar(req: Request, env: Env, hub: DurableObjectStub<Hub>, t
   const choices = cleanChoices(b.choices);
   const gate = await hub.drawGate({ token, ticket: typeof b.ticket === "string" ? b.ticket : "", ip, limited: LIMITED.includes(choices.outfit) });
   if ("error" in gate) {
-    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : gate.error === "banned" || gate.error === "locked" ? 403 : 429;
+    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : ["banned", "locked", "members"].includes(gate.error) ? 403 : 429;
     return json({ error: gate.error }, status);
   }
   const r = await drawPicture(env, pic, drawPrompt(choices, from === "photo" ? "photo" : "figure"));
@@ -417,12 +417,13 @@ export default {
     }
     if (url.pathname.startsWith("/api/")) return api(req, env, ctx, url);
     if (url.pathname === "/" || url.pathname === "/health") return cors(new Response("changle rooms ok"), req);
-    const m = /^\/room\/([A-Za-z0-9]{4})\/(ws|info|lyria|data)$/.exec(url.pathname);
+    const m = /^\/room\/([A-Za-z0-9]{4})\/(ws|info|lyria|data|show)$/.exec(url.pathname);
     if (!m) return cors(new Response("not found", { status: 404 }), req);
     if (!originOk(req)) return new Response("forbidden", { status: 403 });
     if (!(await mayPass(env.DOORS, networkOf(req.headers.get("CF-Connecting-IP"))))) return slowDown(req);
     const code = m[1].toUpperCase();
     if (!CODE_RE.test(code)) return cors(new Response("bad code", { status: 400 }), req);
+    if (m[2] === "show") return cors(req.method === "POST" ? await showHere(env, code, (url.searchParams.get("table") ?? "").toUpperCase()) : new Response("POST", { status: 405 }), req);
     const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
     const inner = new URL(req.url);
     inner.searchParams.set("code", code);
@@ -430,6 +431,19 @@ export default {
     return m[2] === "info" || m[2] === "data" ? cors(res, req) : res;
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * POST /room/SCREEN/show?table=TABLE: someone at a table has scanned the code on a big screen (SCREEN). If
+ * nobody is sitting at that one, the screen shows their table instead. Whoever can read a screen's code is
+ * standing in front of it, and the worst they can do is show it another table: no more is asked of them.
+ */
+async function showHere(env: Env, screen: string, table: string): Promise<Response> {
+  if (!CODE_RE.test(table) || table === screen) return json({ error: "table" }, 400);
+  const room = (code: string, path: string, init?: RequestInit) => env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://rooms.changle.ca/room/${code}/${path}`, init);
+  const there = (await (await room(table, `info?code=${table}`)).json()) as { exists: boolean; seated: number };
+  if (!there.exists || !there.seated) return json({ error: "table" }, 404);
+  return room(screen, `show?code=${screen}&table=${table}`, { method: "POST" });
+}
 
 export class Room extends DurableObject<Env> {
   private engine: RoomEngine | null = null;
@@ -508,6 +522,12 @@ export class Room extends DurableObject<Env> {
     if (url.pathname.endsWith("/lyria")) return this.lyriaSocket(req, url);
     // a game's big data (the DJ booth's song list): fetched once, not sent with every view
     if (url.pathname.endsWith("/data")) return Response.json(engine.gameData(), { headers: { "Cache-Control": "no-store" } });
+    if (url.pathname.endsWith("/show")) {
+      const may = engine.handOver;
+      if (may !== "ok") return json({ error: may }, may === "taken" ? 409 : 404);
+      for (const s of this.sockets()) if (s.screen) this.send(s.ws, { t: "show", code: url.searchParams.get("table") ?? "" });
+      return json({ ok: true });
+    }
     if (req.headers.get("Upgrade") !== "websocket") return Response.json(engine.info());
     if (this.ctx.getWebSockets().length >= LINES_MAX) {
       // (lines that never said who they are make room first)

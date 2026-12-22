@@ -226,7 +226,7 @@ function LobbyTable() {
             {zh ? `${fans.map((s) => (s.id === me ? "你" : s.name)).slice(0, 2).join("、")}${fans.length > 2 ? ` 等 ${fans.length} 人` : ""}想玩` : fans.length === 1 ? (fans[0].id === me ? "You want this" : `${fans[0].name} wants this`) : `${fans.length} want this`}
           </p>
         )}
-        {mine && !calling && <Emotes c={mine.c ?? 0} hat={mine.h} />}
+        {mine && !calling && <Emotes c={mine.c ?? 0} hat={mine.h} onFire={frame.openFire} />}
       </div>
 
       {casting && (

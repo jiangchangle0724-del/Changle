@@ -10,7 +10,8 @@
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
- *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/figure: the 3D figure's prototype;
+ *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/toy: making your 公仔;
+ *                                                             /me/figure: the lifelike figure before it, unlinked;
  *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱;
  *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
@@ -31,7 +32,7 @@ import { useEffect, useRef, useState } from "react";
 import { GAMES, GAME_BY_ID, isGameId, type GameId } from "./games/registry";
 import type { HomeTab } from "./home/Home";
 import type { Lang } from "./i18n";
-import { TOOLS, isToolId, type ToolId } from "./tools/ids";
+import { isToolId, type ToolId } from "./tools/ids";
 
 // The router needs only these names. Intros, search copy and game lists load with CollectionPage.
 export const COLLECTION_TITLES = {
@@ -42,6 +43,9 @@ export const COLLECTION_TITLES = {
 };
 export type CollectionId = keyof typeof COLLECTION_TITLES;
 const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
+
+/** a desk of the back office (account/AdminPage.tsx) */
+export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
 
 export type Route =
   /** `wish`: one wish's own address, on the wish tab */
@@ -55,12 +59,14 @@ export type Route =
   | { kind: "room"; code: string }
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
+  /** making your 公仔 */
+  | { kind: "toy" }
   | { kind: "emailCancel" }
   /** a page of its own to sign in on. `next`: where they were going (a tool's door sent them) */
   | { kind: "signin"; next?: string }
   | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
-  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string; desk?: AdminDesk }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -171,11 +177,14 @@ export function parse(pathname: string, search = ""): Route {
   }
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
+  if (p === "/me/toy") return { kind: "toy" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
   if (p === "/admin") {
-    const next = new URLSearchParams(search).get("next") ?? "";
-    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}) };
+    const q = new URLSearchParams(search);
+    const next = q.get("next") ?? "";
+    const desk = q.get("desk") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}), ...(/^(numbers|content|members|settings)$/.test(desk) ? { desk: desk as AdminDesk } : {}) };
   }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
@@ -216,6 +225,8 @@ export function pathOf(r: Route): string {
       return r.tab === "friends" ? "/me/friends" : "/me";
     case "figure":
       return "/me/figure";
+    case "toy":
+      return "/me/toy";
     case "emailCancel":
       return "/me/email-cancel";
     case "signin":
@@ -226,7 +237,7 @@ export function pathOf(r: Route): string {
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return r.next ? `/admin?next=${r.next}` : "/admin";
+      return r.next ? `/admin?next=${r.next}` : r.desk && r.desk !== "now" ? `/admin?desk=${r.desk}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":
@@ -275,65 +286,27 @@ export function fromLegacyHash(hash: string): string | null {
   return "/";
 }
 
-const SITE = "开席 Lazy Susan";
+export const SITE = "开席 Lazy Susan";
+export const named = (name: string) => `${name} · ${SITE}`;
 
-/** The tab's title for a page (the per-game pages built by scripts/postbuild.ts use the same words). */
-export function titleOf(r: Route, lang: Lang): string {
+/** The tab's title for the front door, a game, a table and the big screen. The other pages': titles.ts, which comes with them. */
+export function titleHere(r: Route, lang: Lang): string | undefined {
   const zh = lang === "zh";
-  const named = (a: string, b: string) => `${zh ? a : b} · ${SITE}`;
   switch (r.kind) {
     case "home":
       if (r.game) return gameTitle(r.game);
-      if (r.tab === "tools") return named("工具", "Tools");
-      if (r.tab === "wish") return named("许愿罐", "The Wish Jar");
-      return SITE;
+      return r.tab === "tools" ? named(zh ? "工具" : "Tools") : r.tab === "wish" ? named(zh ? "许愿罐" : "The Wish Jar") : SITE;
     case "game":
       return gameTitle(r.id);
-    case "tool":
-      return named(TOOLS[r.id].zh, TOOLS[r.id].en);
-    case "collection":
-      return named(COLLECTION_TITLES[r.id].zh, COLLECTION_TITLES[r.id].en);
-    case "finance":
-      return named("心里有数", "MoneyLens");
     case "room":
-      return named(`桌号 ${r.code}`, `Table ${r.code}`);
+      return named(`${zh ? "桌号" : "Table"} ${r.code}`);
     case "tv":
-      return r.game === "dj" ? named("打碟", "DJ Booth") : named("大屏幕", "Big screen");
-    case "djtest":
-      return named("打碟试音", "DJ Booth sound check");
-    case "cny":
-      return named("年夜饭游戏包", "Lunar New Year games");
-    case "nye":
-      return named("跨年夜", "New Year's Eve");
-    case "split":
-      return named("两清", "All Square");
-    case "me":
-    case "admin":
-      return named("我的", "Me");
-    case "member":
-      return named("会员", "Membership");
-    case "figure":
-      return named("3D 小人", "3D figure");
-    case "emailCancel":
-      return named("取消换邮箱", "Cancel email change");
-    case "signin":
-      return named("登录", "Sign in");
-    case "privacy":
-      return named("隐私说明", "Privacy");
-    case "terms":
-      return named("使用规则", "The rules");
-    case "deleteCancel":
-      return named("取消删号", "Cancel account deletion");
-    case "user":
-      return named("主页", "Profile");
-    case "chat":
-      return named("聊天", "Chat");
-    case "dev":
-      return SITE;
+      return named(r.game === "dj" ? (zh ? "打碟" : "DJ Booth") : zh ? "大屏幕" : "Big screen");
   }
 }
 
-export const gameTitle = (id: GameId) => `${GAME_BY_ID[id].name.zh} ${GAME_BY_ID[id].name.en} · ${SITE}`;
+/** (the per-game pages built by scripts/postbuild.ts use the same words) */
+export const gameTitle = (id: GameId) => named(`${GAME_BY_ID[id].name.zh} ${GAME_BY_ID[id].name.en}`);
 
 // ---------- moving between pages ----------
 

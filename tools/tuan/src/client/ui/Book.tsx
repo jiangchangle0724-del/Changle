@@ -18,6 +18,7 @@ import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking } from "../api-book";
+import { came } from "../came";
 import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
@@ -702,3 +703,5 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
     </>
   );
 }
+
+came("book", { BookView, BookingView });

@@ -1,7 +1,7 @@
 // A planned meal's time in words, in Vancouver time and the reader's language: "明天 18:30",
 // "Fri 6:30 p.m.", or "现在".
-import { vancouverDay, vancouverWall } from "../engine";
-import { getLang, t } from "./i18n";
+import { datedUntil, holidayOn, vancouverDay, vancouverWall } from "../engine";
+import { getLang, t, tx } from "./i18n";
 
 const locale = () => (getLang() === "zh" ? "zh-CN" : "en-CA");
 const sameDay = (a: { y: number; m: number; d: number }, b: { y: number; m: number; d: number }) => a.y === b.y && a.m === b.m && a.d === b.d;
@@ -25,16 +25,21 @@ export function clockLabel(ms: number): string {
   return clock().formatToParts(vancouverWall(ms)).filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
 }
 
-/** "今天", "明天", and within the week only its day: "周六". Further on, or `full`, the date too: "12月26日周六". */
+/** "今天", "明天", "圣诞节", and within the week only its day: "周六". Further on, or `full`, the date too: "12月26日周六". */
 export function dayLabel(ms: number, now = Date.now(), full = false): string {
   const d = vancouverDay(ms);
   if (!full) {
     if (sameDay(d, vancouverDay(now))) return t("today");
     if (sameDay(d, vancouverDay(now, 1))) return t("tomorrow");
+    const day = holidayOn(d);
+    if (day?.said) return tx(day);
   }
-  const week = !full && [2, 3, 4, 5, 6].some((k) => sameDay(d, vancouverDay(now, k)));
-  return (week ? format("weekday", { weekday: "short" }) : format("date", { weekday: "short", month: "short", day: "numeric" })).format(vancouverWall(ms));
+  if (!full && [2, 3, 4, 5, 6].some((k) => sameDay(d, vancouverDay(now, k)))) return weekday(ms);
+  return format("date", { weekday: "short", month: "short", day: "numeric" }).format(vancouverWall(ms));
 }
+
+/** Only its day of the week: "周五". */
+export const weekday = (ms: number): string => format("weekday", { weekday: "short" }).format(vancouverWall(ms));
 
 /** The meal's time, or "now". `full`: with its date, for words that someone reads another day. */
 export const whenLabel = (at: number | null | undefined, now = Date.now(), full = false) => (at ? `${dayLabel(at, now, full)} ${timeLabel(at)}` : t("whenNow"));
@@ -47,3 +52,10 @@ export function whenInside(ms: number, now = Date.now()): string {
 
 /** When a place opens next: "11:00", "明天 11:00". */
 export const opensLabel = (ms: number, now = Date.now()) => (sameDay(vancouverDay(ms), vancouverDay(now)) ? timeLabel(ms) : whenInside(ms, now));
+
+/** What to know about opening hours on the meal's day: a holiday changes them, and a day past the coming week only has the usual ones. */
+export function hoursNote(at: number | null | undefined, now = Date.now()): string | null {
+  const day = holidayOn(vancouverDay(at ?? now));
+  if (day?.shut) return t("holidayHours", { day: tx(day) });
+  return at && at >= datedUntil(now) ? t("usualHours") : null;
+}

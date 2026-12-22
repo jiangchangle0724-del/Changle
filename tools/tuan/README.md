@@ -235,16 +235,29 @@ kind, name and line (or the first sentence it says about itself), then its own g
 to three across with their names and prices over them (else its group buys taking orders; with
 neither, the rest of what it says about itself), and the code to its page.
 
-One HTML file for every page; the address decides what shows. A buyer's pages are one script
-(`src/client/main.tsx`, with what it shares with the merchant's in a chunk); the merchant's pages
-come in a script of their own (`src/client/my.tsx`, with their words in `src/client/i18n-my.ts`, and what each
-address reads in `src/client/nav-my.ts`)
-that is fetched only at `/tuan/my…`, so a buyer's phone never downloads them. The build stops if
-any of the merchant's pages ends up in what a buyer downloads, and prints the sizes (a buyer's
-page about 69 KB, 24 KB gzipped, on 2026-11-14; it was 124 KB in one script). The scripts, styles
-and fonts carry a hash in their names and are kept by phones for a year; the page itself is never
-kept (`no-store`), so a new version arrives on the next visit. A content-security policy lets
-nothing run or load but the site's own files (and Cloudflare's visitor statistics).
+One HTML file for every page; the address decides what shows. A buyer's pages start in one script
+(`src/client/main.tsx`, with what they all use) and each is a script of its own (T93, `ui/lazy.tsx`;
+which address is which page, `src/engine/routes.ts`): the page opened first brings its own, put in by
+the Worker before the app's, so it's drawn whole with the first frame; the other usual ones are
+fetched once the phone has nothing else to do, so going on to them waits for nothing; those few people
+open (在线预约, 排队等位, 定制, a table's own page, the 开店 page), as a link to one is pressed. The build
+(`scripts/build.mjs`) sorts out the rest:
+
+- what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
+- the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
+  (`wordsByFile`), so checkout's troubles aren't downloaded to look at home;
+- the styles are written in one file and cut to what each page can use, the same rules in the same
+  order (`scripts/styles.mjs`): the first page's own, then one sheet for the usual pages, or one for
+  all of them. A larger one goes in after the ones before it, never the other way round.
+
+The merchant's pages come in a script of their own (`src/client/my.tsx`, with their words in
+`src/client/i18n-my.ts`, and what each address reads in `src/client/nav-my.ts`), fetched only at
+`/tuan/my…`. The build stops if any of them ends up in what a buyer downloads, and prints the sizes:
+on 2026-12-22 a buyer's first page took 103 KB of scripts and styles gzipped (home; 154 KB before), a
+table's own page, opened by the code on it, 65 KB (165 KB before). The scripts, styles and fonts carry
+a hash in their names and are kept by phones for a year; the page itself is never kept (`no-store`),
+so a new version arrives on the next visit. A content-security policy lets nothing run or load but the
+site's own files (and Cloudflare's visitor statistics).
 
 - **No account for buyers.** A phone remembers, in its own storage: each group buy's cart, the
   name, phone number, WeChat ID, address and pickup point (by name) last ordered with, and the
@@ -1439,6 +1452,27 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   and take its first picture from a frame that shows the tool.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+
+## 台球厅的页
+
+`/tuan/hall` (T94), to send to somebody who runs a billiards hall, a KTV, a board game café, a salon:
+what 在线预约, 排队等位, 店里的大屏, 台面 and 桌码 do for such a place, told as one evening there
+(`src/client/ui/Hall.tsx`, a script of its own with its words in `src/client/i18n-hall.ts`, as 开店).
+
+- **The hall** is one drawing (SVG, seen from above) that stays on screen while the evening goes by
+  under it, beside it from 900 px. `EVENING` says how it stands at each part: which tables are on,
+  kept or free, who waits at the door, the number on the wall, two Cokes going to table 3. A part's
+  words reaching the middle of what's under the hall set it (`IntersectionObserver`), so scrolling
+  back up turns the clock back. The games are three shots over and over (`GAMES`), each table
+  somewhere else in its own; scrolled past they stop, and with reduced motion nothing moves.
+- **What's shown at each part** is drawn small from what the tool really shows then. The sums are the
+  tool's: 2 h 20 min at $18 an hour in half hours is 2.5 h, $45, and two Cokes at $2.50 make $50.
+- **自己点点看** leads into the example hall (the first example shop on home that takes bookings by the
+  table): as a guest, at the desk (`?look=`), at a table and on the wall. `/tuan/s/<example>/table`
+  goes to one of its tables somebody plays at, since a table's address has the few characters its
+  codes were made with; a real shop has no such address.
+- **For search and links sent on**, as 开店: `HALL_TITLE` and `HALL_LINE` in `worker.ts`,
+  `/tuan/share/hall.jpg`. A card on 开店 leads here, and a line at the end leads back.
 
 ## 每周好物合集
 

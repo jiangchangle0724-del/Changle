@@ -6,14 +6,15 @@ import { writeFile } from 'node:fs/promises';
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
 type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
 /**
- * 最佳称号 opens on an award drawn at random. Math.random is seeded here, but when the loading shape's
- * file lands while the game's first render is under way, React starts that render over and the deck is
- * shuffled again (61 or 120 draws): which award shows depends on when the two files arrive, so the same
- * build passed or failed on that one title. The title is hidden, not masked: a mask is drawn the size of
- * the title, and that changes with the award. The rest of the screen still counts.
+ * What a game draws at random on its opening screen, by the game's address. Math.random is seeded here, but
+ * when the loading shape's file lands while the game's first render is under way, React starts that render
+ * over and a deck is shuffled again: which card shows depends on when the two files arrive, so the same build
+ * passed or failed on that one line (最佳称号's title, until it opened on a closed curtain, 2026-12-22). It is
+ * hidden, not masked: a mask is drawn the size of the words, and that changes with them. The rest of the
+ * screen still counts.
  */
 /* (我从来没有 lies face up under its cover: the edge of the next card peeks out in the color of whatever was drawn) */
-const HIDE: Record<string, string[]> = { superlatives: ['.award-title'], 'never-have-i-ever': ['.pd-layer.is-next'] };
+const HIDE: Record<string, string[]> = { 'never-have-i-ever': ['.pd-layer.is-next'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
 /** an online table's. `seat`: the name this phone sits down with */
