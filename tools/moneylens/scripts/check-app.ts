@@ -564,7 +564,7 @@ try {
   const pulling = phone.waitForRequest(`${ORIGIN}/api/sync/pull`);
   await goBack.click();
   await pulling;
-  await phone.locator(".dashboard-empty").waitFor();
+  await phone.locator(".start").waitFor();
   await foreground();
   await phone.getByRole("button", { name: "有新版本 · 点一下更新" }).click();
   await phone.getByText("同步完成后更新").waitFor();
