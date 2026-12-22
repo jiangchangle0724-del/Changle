@@ -3716,7 +3716,7 @@ tuneTest("tune: pools by language and category, and the quiz where everyone answ
   let s = t.eng.d.game!.s as SongS;
   ok(v.quiz && v.phase === "listen" && v.choices?.length === 4 && v.mine === null && v.answered.length === 0, "a quiz: four titles up from the start, nobody has answered");
   ok(v.stageAt[1] - v.stageAt[0] === 6000 && v.stageAt[2] - v.stageAt[0] === 13_000 && v.endsAt - v.stageAt[0] === 20_000, "20 seconds: 3 points to 6, 2 to 13, then 1");
-  ok(s.song.l === 1 && s.song.y < 2000, "an English song from before 2000");
+  ok(s.song.l === 1 && (s.song.k & 1) === 1 && s.song.y < 2005, "an English song from the oldies");
   t.g("p1", "answer", { choice: s.choices[0].id });
   ok(t.view<V<"tune">>("p1").mine === null, "no answers before the song starts");
   t.advance(2600);
@@ -3926,8 +3926,10 @@ tuneTest("tune: a small pool plays each title once a game, game after game, and 
   t.g("p0", "total", { n: 8 });
   const three = play(t);
   ok(three.length === 8 && new Set(titles(three)).size === 8, "game 3, set to 8: 8 titles");
-  // a decade in one category can be tiny: the game is as long as it is
-  const tiny = "zh:pop:80s";
+  // a decade in one category can be tiny: the game is as long as it is (whichever is tiny in today's list)
+  const tiny = ["zh", "en", "yue", "ko", "ja", "vi"]
+    .flatMap((l) => ["folk", "rap", "dance", "rock"].flatMap((c) => ["pre80", "80s", "90s"].map((d) => `${l}:${c}:${d}`)))
+    .find((p) => poolSize(all, p) >= 3 && poolSize(all, p) < 8)!;
   const size = poolSize(all, tiny);
   t.g("p0", "again");
   t.g("p0", "pool", { pool: tiny });
