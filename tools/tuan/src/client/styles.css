@@ -255,7 +255,8 @@ h1[tabindex="-1"]:focus {
   padding: var(--space-4) 0 var(--space-2);
 }
 /* (a merchant's page starts right under its way back) */
-.page-grouped > .bar + .hero {
+.page-grouped > .bar + .hero,
+.page-grouped > .bar + .beside .hero {
   padding-top: 0;
 }
 .hero h1 {
@@ -15196,6 +15197,43 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   }
   .my-frame[data-rail] .beside > div:empty {
     display: none;
+  }
+  /* 顾客手机上的样子 (T97, Mirror.tsx; from 1200 px): the shop's page in a phone, in sight while its settings go by */
+  .my-frame[data-rail] .beside[data-mirror] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-8);
+  }
+  /* (the page itself, in place of its top drawn small) */
+  .beside[data-mirror] .preview {
+    display: none;
+  }
+  .mirror {
+    position: sticky;
+    top: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: min-content;
+  }
+  .mirror-phone {
+    --small: 0.76;
+    width: calc(390px * var(--small) + var(--space-4));
+    height: min(calc(100vh - 9rem), 42rem);
+    overflow: hidden;
+    border: var(--space-2) solid var(--night);
+    border-radius: var(--r-sheet);
+    background: var(--night);
+    box-shadow: var(--shadow-float);
+  }
+  .mirror-phone iframe {
+    display: block;
+    width: 390px;
+    height: calc(100% / var(--small));
+    border: 0;
+    border-radius: var(--r-panel);
+    background: var(--color-bg);
+    transform: scale(var(--small));
+    transform-origin: 0 0;
   }
   .my-frame[data-rail] .customers {
     display: grid;

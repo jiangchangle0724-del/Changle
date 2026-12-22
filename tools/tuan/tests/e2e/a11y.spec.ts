@@ -250,6 +250,13 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await expect(page.locator(".helpers li")).toHaveCount(1);
   await page.locator(".helpers").scrollIntoViewIfNeeded();
   await scan("a shop's helpers");
+  // (on a computer its own page stands beside its settings: T97)
+  const small = page.viewportSize()!;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/tuan/my/s/${at.slug}`);
+  await expect(page.frameLocator(".mirror iframe").locator(".shop-head h1")).toBeVisible();
+  await scan("a shop's settings, its page beside them");
+  await page.setViewportSize(small);
   const helper = await phone(browser, { session: helping.session });
   await helper.goto(`/tuan/my?shop=${at.slug}`);
   await expect(helper.locator(".chip", { hasText: "店员" })).toBeVisible();

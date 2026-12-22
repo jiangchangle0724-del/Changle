@@ -523,6 +523,8 @@ export const MY_STRINGS = {
   posterMade: { zh: "{day} 制作", en: "Made {day}" },
   posterSaleEnd: { zh: "特价至 {end}", en: "Sale ends {end}" },
   editSave: { zh: "保存", en: "Save" },
+  mirrorTitle: { zh: "顾客手机上的样子", en: "On a buyer's phone" },
+  mirrorLine: { zh: "改一下这里马上变，保存以后顾客才看得到。", en: "It changes as you do. Buyers see it once it's saved." },
   // the single page's folded parts, and its changes until they're saved (T95)
   fdPlaces: { zh: "取货和送货", en: "Pickup and delivery" },
   fdPlacesNone: { zh: "还没有，至少要有一个", en: "None yet: it needs at least one" },

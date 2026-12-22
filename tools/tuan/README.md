@@ -985,6 +985,10 @@ first knowing which group buy it came in.
   frame of `ui/Frame.tsx`; `PART_OF` says which place a page is part of): the report, payments and an editor have
   their parts beside each other (`.beside`), customers and a group buy's orders are two in a row, and what waits to be
   saved stays at the page's foot. The board keeps the whole screen: it's the front desk's own.
+* **顾客手机上的样子** (T97; 1200 px and wider): beside 装修店铺 stands the shop's own page in a phone, wearing every
+  look, word and notice as it's picked or typed, before anything is saved (`ui/Mirror.tsx`, fetched only there). It is
+  the real page, `/tuan/s/<shop>?mirror`, the one page our own site may frame; it's told of each change and where on
+  it that shows (`SHOWS` in `ui/ShopEdit.tsx`), and goes there. It can be scrolled, not tapped, and isn't counted.
 * **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
   over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
   on its page (商家的话, below); a shop's own people see what they wrote.

@@ -3475,6 +3475,9 @@ describe("the pages", () => {
       expect(csp).toContain("connect-src 'self' https://cloudflareinsights.com https://rooms.changle.ca;");
       expect(csp).not.toContain("unsafe");
     }
+    // 装修店铺 on a computer has the shop's own page beside it (T97): that one may be framed, by our own site alone
+    const framedBy = async (path: string) => /frame-ancestors ([^;]+)/.exec((await open(path)).headers.get("content-security-policy") ?? "")?.[1];
+    expect(await Promise.all([`/tuan/s/${at.slug}?mirror`, "/tuan/?mirror", `/tuan/t/${at.id}?mirror`, `/tuan/my/s/${at.slug}?mirror`].map(framedBy))).toEqual(["'self'", "'none'", "'none'", "'none'"]);
     // home is at /tuan/: /tuan, and the preview it was before it went on the site's Tools tab, lead there
     for (const path of ["/tuan", "/tuan/preview", "/tuan/preview/"]) {
       const res = await open(path);

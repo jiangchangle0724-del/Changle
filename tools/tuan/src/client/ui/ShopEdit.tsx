@@ -7,7 +7,7 @@
 // runs it and whether it's taking orders stay the site owner's to change. Its helpers (店员账号:
 // src/engine/helpers.ts) are its own people's to add and take out, each at once, under the form.
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { HelpersPage, MyShopPage, ShopCard } from "../../api";
 import { BASE } from "../../base";
 import { COLORS, FONTS, GALLERY_MAX, HOURS_MAX, LOOK, PARTS, THEMES, type Color, type Part, type ShopLook } from "../../engine/look";
@@ -24,6 +24,8 @@ import { cents, centsText } from "../cents";
 import { t, type Key } from "../i18n";
 import { Announce, brandStyle, IconCheck, IconNext, IconTongues, kindWord, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { PhotoAlbum, PhotoField } from "./Editor";
+import { useWide } from "./Frame";
+import type { Worn } from "./Mirror";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
@@ -32,6 +34,11 @@ import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, ty
 // The look is stored together, but editing the hours should not replace a newer logo.
 const lookFields = (look: ShopLook) => Object.fromEntries(Object.entries(look).map(([key, value]) => [`look.${key}`, value]));
 
+/** 装修 on a computer (T97, ui/Mirror.tsx): where on the shop's page each thing changed here shows; what isn't here (a color, a letter) is all over it. */
+const SHOWS: Partial<Record<keyof Words | keyof ShopLook, Worn["at"]>> = {
+  name: "top", kind: "top", tagline: "top", permits: "top", permit: "top", cover: "top", logo: "top", wechat: "top", instagram: "top", phone: "top", email: "top",
+  about: "about", hours: "hours", gallery: "gallery", contact: "contact", pay: "contact", pays: "contact",
+};
 type Words = Pick<ShopCard, "name" | "kind" | "about" | "contact" | "tagline"> & Facts;
 const wordsOf = (shop: ShopCard): Words => {
   const { name, kind, about, contact, tagline } = shop;
@@ -247,7 +254,10 @@ export function ShopEdit({ slug }: { slug: string }) {
     }
     setBusy(false);
   }
-  const changed = () => {
+  // where on its page the last change shows, for the mirror to go to
+  const shows = useRef<Worn["at"]>(null);
+  const changed = (where: Worn["at"] = null) => {
+    shows.current = where;
     revision.current++;
     setUnsaved(true);
     dirty.current = true;
@@ -255,30 +265,46 @@ export function ShopEdit({ slug }: { slug: string }) {
   };
   const set = (more: Partial<Words>) => {
     if (typed) setTyped({ ...typed, ...more });
-    changed();
+    changed(SHOWS[Object.keys(more)[0] as keyof Words]);
   };
-  const dress = (more: Partial<ShopLook>) => {
+  const dress = (more: Partial<ShopLook>, where = SHOWS[Object.keys(more)[0] as keyof ShopLook]) => {
     setLook({ ...look, ...more });
-    changed();
+    changed(where);
   };
   /** A part of the page shown or not, or moved one place up or down. */
-  const toggle = (part: Part) => dress({ parts: look.parts.includes(part) ? look.parts.filter((one) => one !== part) : [...look.parts, part] });
+  const toggle = (part: Part) => dress({ parts: look.parts.includes(part) ? look.parts.filter((one) => one !== part) : [...look.parts, part] }, part);
   const move = (part: Part, by: -1 | 1) => {
     const at = look.parts.indexOf(part);
     const to = at + by;
     if (at < 0 || to < 0 || to >= look.parts.length) return;
     const parts = [...look.parts];
     [parts[at], parts[to]] = [parts[to], parts[at]];
-    dress({ parts });
+    dress({ parts }, part);
   };
+  // 顾客手机上的样子 (T97): on a computer the shop's own page stands beside all this, wearing it as it's picked
+  const wide = useWide(1200);
+  const [mirror, setMirror] = useState<typeof import("./Mirror") | null>(null);
+  useEffect(() => {
+    if (wide && !helpersOnly && !mirror) void import("./Mirror").then(setMirror, () => {});
+  }, [wide]);
+  // (what's typed and doesn't hold yet isn't on it)
+  const worn = useMemo<Partial<ShopCard> | null>(() => {
+    if (!typed) return null;
+    const { name, kind, tagline, about, contact, pay, permit } = typed;
+    const [pays, hung, card, gift] = [paymentOf(typed), noticeOf(notice), stampsOf(stamps), inviteOf(invite)];
+    return { name, kind, tagline, about, contact, pay, permit, look, permits: { kinds: typed.permits, at: 0 }, ...(typeof pays !== "string" && { pays }), notice: hung === "bad" ? null : hung, stamps: card === "bad" ? null : card, invite: gift === "bad" ? null : gift };
+  }, [typed, look, notice, stamps, invite]);
+  const mirrored = wide && !trouble && worn && mirror;
   // the parts shown, in their order, then the ones left out
   const listedParts = [...look.parts, ...PARTS.filter((part) => !look.parts.includes(part))];
 
   return (
-    <div class={unsaved ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={unsaved ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
         <BackLink or={`${BASE}/my/shop`} />
       </header>
+      <div class="beside" data-mirror={mirrored ? "" : undefined}>
+      <div>
       <section class="hero">
         <h1>{title}</h1>
         {!helpersOnly && <p>{t("lookLead")}</p>}
@@ -292,9 +318,8 @@ export function ShopEdit({ slug }: { slug: string }) {
         </div>
       ) : trouble ? (
         <TroublePanel trouble={trouble} onRetry={retry} />
-      ) : helpersOnly && helpers ? null : !typed ? (
-        <Skeleton />
-      ) : (
+      ) : helpersOnly && helpers ? null : !typed && <Skeleton />}
+      {typed && !trouble && !(helpersOnly && helpers) && (
         <form
           noValidate
           class="stack"
@@ -508,7 +533,7 @@ export function ShopEdit({ slug }: { slug: string }) {
               typed={stamps}
               onChange={(more) => {
                 setStamps({ ...stamps, ...more });
-                changed();
+                changed("top");
               }}
             />
 
@@ -518,7 +543,7 @@ export function ShopEdit({ slug }: { slug: string }) {
               typed={invite}
               onChange={(more) => {
                 setInvite({ ...invite, ...more });
-                changed();
+                changed("top");
               }}
             />
           </ShopSection>
@@ -528,7 +553,7 @@ export function ShopEdit({ slug }: { slug: string }) {
               typed={notice}
               onChange={(more) => {
                 setNotice({ ...notice, ...more });
-                changed();
+                changed("top");
               }}
             />
           </ShopSection>
@@ -587,6 +612,9 @@ export function ShopEdit({ slug }: { slug: string }) {
           {t("shopViewPublic")}
         </a>
       )}
+      </div>
+      {mirrored && <mirror.Mirror slug={slug} worn={worn!} at={shows.current} />}
+      </div>
     </div>
   );
 }

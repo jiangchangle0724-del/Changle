@@ -219,6 +219,54 @@ test("on a computer the places stay at the side of every other page of it too, i
   await fits(page, "a phone's again");
 });
 
+test("装修店铺 on a computer has the shop's own page beside it, wearing what's picked and typed before it's saved: it goes where that shows, and is only looked at", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 1280, height: 800 }, hasTouch: false });
+  const sent: string[] = [];
+  page.on("request", (one) => void (one.method() !== "GET" && sent.push(one.url())));
+  await page.goto(`/tuan/my/s/${slug}`);
+  const mirror = page.frameLocator(".mirror iframe");
+  const name = mirror.locator(".shop-head h1");
+  const was = await page.locator('[name="shopname"]').inputValue();
+  await expect(name).toHaveText(was);
+  await expect(page.locator(".preview")).toBeHidden();
+  await fits(page, "wide, a shop's settings");
+  // a look and a color: all over it
+  await page.getByText("美食大图", { exact: true }).click();
+  await page.locator('[name="color"][value="jade"]').check({ force: true });
+  await expect(mirror.locator(".shop-page.theme-bold")).toHaveCount(1);
+  // its words: at the top; its hours: down where they are, though they come after its goods
+  await page.locator("#lookWords > summary").click();
+  await page.locator('[name="shopname"]').fill("小林的店");
+  await page.locator('[name="tagline"]').fill("今天的米还热着");
+  await expect(name).toHaveText("小林的店");
+  await expect(mirror.locator(".shop-tagline")).toHaveText("今天的米还热着");
+  const hours = mirror.locator('[data-part="hours"]');
+  await expect(hours).toHaveCount(0);
+  await page.locator('[name="hours"]').scrollIntoViewIfNeeded();
+  const still = await page.evaluate(() => scrollY);
+  await page.locator('[name="hours"]').fill("周二到周日 10am–6pm");
+  await expect(hours).toContainText("周二到周日 10am–6pm");
+  await expect(hours).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(still);
+  await page.locator('[name="phone"]').fill("604 555 0177");
+  await expect(name).toBeInViewport();
+  // nothing in it can be tapped, and none of this has gone anywhere
+  const keep = (await mirror.locator(".shop-title button").last().boundingBox())!;
+  await page.mouse.click(keep.x + keep.width / 2, keep.y + keep.height / 2);
+  await expect(mirror.locator("body")).toHaveJSProperty("inert", true);
+  await expect(mirror.locator(".shop-title button").last()).toHaveAttribute("aria-pressed", "false");
+  expect(sent).toEqual([]);
+  // no room for it: its settings alone, what's typed still in them
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(page.locator(".mirror")).toHaveCount(0);
+  await expect(page.locator('[name="tagline"]')).toHaveValue("今天的米还热着");
+  await fits(page, "a shop's settings with no room for its page");
+  await page.reload();
+  await expect(page.locator('[name="shopname"]')).toHaveValue(was);
+  await expect(page.locator(".preview")).toBeVisible();
+});
+
 for (const lang of ["zh-CN", "en-CA"]) {
   test(`what's behind 店铺 fits a small phone (${lang})`, async ({ browser, request }) => {
     const { id, slug } = await start(request);

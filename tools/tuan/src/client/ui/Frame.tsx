@@ -3,12 +3,12 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-/** A screen wide enough for the places to stand at the side, and a page's parts beside each other (styles.css has the same width). */
-const WIDE = "(min-width: 900px)";
-export function useWide(): boolean {
-  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+/** A screen wide enough for the places to stand at the side, and a page's parts beside each other (styles.css has the same widths). */
+export function useWide(from: 900 | 1200 = 900): boolean {
+  const wanted = `(min-width: ${from}px)`;
+  const [wide, setWide] = useState(() => matchMedia(wanted).matches);
   useEffect(() => {
-    const query = matchMedia(WIDE);
+    const query = matchMedia(wanted);
     const again = () => setWide(query.matches);
     query.addEventListener("change", again);
     return () => query.removeEventListener("change", again);
