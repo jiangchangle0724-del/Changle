@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { gsap, reduced } from "../../../lib/anim";
 import { sfx } from "../../../lib/sfx";
 import { cue, countUp, usePassed, usePhaseTimeline } from "./clock";
-import { hemOf, type Box } from "./fit";
+import { hemOf, roomy, type Box } from "./fit";
 import { pic, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
@@ -34,7 +34,7 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
         const to = v.scores[pid] ?? 0;
         tl.fromTo(lane, { xPercent: -30, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.4, ease: "power3.out" }, 0.2 + i * 0.06);
         const bar = lane.querySelector<HTMLElement>(".pn-lane-bar")!;
-        tl.fromTo(bar, { width: `${wide(from, max)}%` }, { width: `${wide(to, max)}%`, duration: 1.7, ease: "power2.inOut" }, 0.9);
+        tl.fromTo(bar, { width: `${wide(from, max, tv)}%` }, { width: `${wide(to, max, tv)}%`, duration: 1.7, ease: "power2.inOut" }, 0.9);
         countUp(tl, lane.querySelector(".pn-lane-n"), from, to, 0.9, 1.7);
       });
       for (let i = 0; i < 11; i++) cue(tl, sound, 0.95 + i * 0.15, () => sfx.count());
@@ -67,7 +67,7 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
   const top = box.top + hemOf(box);
   const room = box.bottom - top;
   const bare = !tv && room < 320;
-  const lane = tv ? Math.min(100, Math.floor(546 / n - 12)) : Math.round(Math.min(60, Math.max(19, (room - (bare ? 12 : 116)) / n - 8)));
+  const lane = tv ? Math.min(100, Math.floor(546 / n - 12)) : Math.round(Math.min(roomy(box) ? 84 : 60, Math.max(19, (room - (bare ? 12 : 116)) / n - 8)));
   const face = tv ? lane - 4 : lane - 3;
   return (
     <div className={`pn-race ${bare ? "is-bare" : ""}`} ref={root} style={{ paddingTop: tv ? 172 : top, paddingBottom: tv ? 24 : box.h - box.bottom, ["--lane" as string]: `${lane}px` } as React.CSSProperties}>
@@ -77,7 +77,7 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
           const lead = moved && (v.scores[pid] ?? 0) > 0 && (v.scores[pid] ?? 0) === (v.scores[after[0]] ?? 0);
           return (
             <li key={pid} className={`pn-lane ${pid === me ? "is-me" : ""} ${lead ? "is-lead" : ""}`} data-pid={pid} style={{ ["--c" as string]: who(pid).color } as React.CSSProperties}>
-              <span className="pn-lane-bar" style={{ width: `${wide(v.scores[pid] ?? 0, max)}%` }}>
+              <span className="pn-lane-bar" style={{ width: `${wide(v.scores[pid] ?? 0, max, tv)}%` }}>
                 <b className="pn-lane-n tabular">{v.scores[pid] ?? 0}</b>
                 <span className="pn-lane-face">
                   {who(pid).face(face)}
@@ -94,5 +94,5 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
   );
 }
 
-/** How long a bar is, in % of its lane: the last place still has a stump to stand on. */
-const wide = (n: number, max: number) => 24 + (n / max) * 52;
+/** How long a bar is, in % of its lane: the last place still has a stump to stand on, and the first leaves room for its name. */
+const wide = (n: number, max: number, tv: boolean) => (tv ? 24 + (n / max) * 52 : 26 + (n / max) * 38);

@@ -166,10 +166,7 @@
     margin: 0;
   }
   .pn .pn-front-name {
-    font-size: 34px;
-  }
-  .pn .pn-ask-hands {
-    left: 116px;
+    font-size: var(--text-3xl);
   }
   .pn .pn-pad {
     gap: 4px;

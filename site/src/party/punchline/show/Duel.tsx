@@ -1,5 +1,5 @@
 import { Check, MoveVertical } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { confetti } from "../../../lib/confetti";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic, sfx } from "../../../lib/sfx";
@@ -7,7 +7,7 @@ import type { PunchMatch } from "../../../shared/protocol";
 import { forfeitBeats, HANDS_BEATS, presentBeats, readMs, RESULT_BEATS, voteAt } from "../../../shared/punchline";
 import { art } from "../../../lib/art";
 import { countUp, cue, dial, useCountdown, usePhaseTimeline, type Dial, type Timeline } from "./clock";
-import { fit, type Box } from "./fit";
+import { fit, roomy, type Box } from "./fit";
 import { handsAt, raise, shareOf } from "./hands";
 import { Bubble, Comedian, Glove, Letters, pic, SIDES, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
@@ -103,7 +103,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       const roomH = Math.max(1, rh - foot - word - p.pad * 0.6);
       if (p.sweep === slot) {
         if (wide) move(".pn-sweep", (x0 + x1) / 2 + rw * 0.25, y1 - foot * 0.56);
-        else move(".pn-sweep", w / 2, y1 - foot - word / 2);
+        else move(".pn-sweep", w / 2, y1 - foot - word / 2 - 4);
       }
       const act = p.act * kf;
       let kt = Math.min(1, roomW / t.w, roomH / t.h);
@@ -132,7 +132,9 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         const slope = wide ? 0 : (slot ? 0 : lean * 0.62);
         const ax = slot ? x1 - p.pad * 0.6 - act : x0 + p.pad * 0.6;
         move(`.pn-act[data-slot="${slot}"]`, ax, y1 - act + slope - (slot || wide ? 2 : 4), kf);
-        move(`.pn-votes[data-slot="${slot}"]`, slot ? x0 + p.pad : x1 - p.pad, y1 - foot / 2 - (slot || wide ? 0 : lean * 0.5), kf);
+        // (side by side, the handle on the line stands between the two counts)
+        const clear = p.pad + (wide ? 44 : 0);
+        move(`.pn-votes[data-slot="${slot}"]`, slot ? x0 + clear : x1 - clear, y1 - foot / 2 - (slot || wide ? 0 : lean * 0.5), kf);
       }
     }
   }, []);
@@ -151,7 +153,8 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     // the prompt: as large as it can be in the top fifth
     if (ask && bubble) {
       const inner = Math.min(w - (tv ? 520 : 2 * 14 + 2 * 18), tv ? 1080 : wide ? w * 0.62 : 620);
-      fit(ask, inner, tv ? 150 : wide ? 46 : Math.max(50, box.h * 0.115), tv ? 34 : 15, tv ? 68 : wide ? 26 : 30, 0.8);
+      const desk = !tv && roomy(box);
+      fit(ask, inner, tv ? 150 : desk ? 90 : wide ? 46 : Math.max(50, box.h * 0.115), tv ? 34 : 15, tv ? 68 : desk ? 40 : wide ? 26 : 30, 0.8);
     }
     const bh = bubble?.offsetHeight ?? 0;
     const bubbleTop = tv ? 26 : box.top + (wide ? 0 : 4);
@@ -160,18 +163,19 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const top = bubbleTop + bh + (tv ? 18 : wide ? 8 : 15);
     const bottom = tv ? h : box.bottom - 6;
     const half = wide ? bottom - top : (bottom - top) / 2;
-    const act = tv ? 226 : Math.min(wide ? 74 : 104, Math.max(50, half * 0.44));
+    const desk = !tv && roomy(box);
+    const act = tv ? 226 : desk ? Math.min(176, half * 0.32) : Math.min(wide ? 74 : 104, Math.max(50, half * 0.44));
     const foot = tv ? 344 : act * (wide ? 1 : 0.86);
     const lean = wide ? (tv ? 46 : 14) : Math.min(22, w * 0.045);
     const boxW = (wide ? w / 2 - lean : w) - 2 * pad;
     const boxH = half - foot - pad * 0.6;
     const text = [0, 1].map((slot) => {
       const t = el.querySelector<HTMLElement>(`.pn-say[data-slot="${slot}"] .pn-say-text`);
-      return t ? grown(t, fit(t, boxW, boxH, tv ? 26 : 14, tv ? 124 : 72, 0.76)) : { w: 1, h: 1 };
+      return t ? grown(t, fit(t, boxW, boxH, tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76)) : { w: 1, h: 1 };
     });
     plan.current = { wide, w, h, top, bottom, lean, foot, act, pad, tv, text, sweep: m.sweep ?? -1, word: { w: word?.offsetWidth ?? 0, h: word?.offsetHeight ?? 0 }, votes: [0, 1].map((slot) => (tally && !shown ? tally.counts[slot] : counts[slot]) > 0), names: [0, 1].map((slot) => el.querySelector<HTMLElement>(`.pn-act[data-slot="${slot}"] .pn-name`)?.offsetWidth ?? 0) };
     el.style.setProperty("--act", `${act}px`);
-    el.style.setProperty("--face", tv ? "1" : String(Math.min(1, act / 100)));
+    el.style.setProperty("--face", tv ? "1" : String(Math.min(desk ? 1.7 : 1, act / 100)));
     el.style.setProperty("--lean", `${lean}px`);
     el.style.setProperty("--floor", `${h - (tv ? h : box.bottom)}px`);
     place(split.current!.v);
@@ -268,7 +272,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       {band(1)}
 
       {m.answers.map((a, slot) => (
-        <Fragments key={slot}>
+        <Fragment key={slot}>
           <div className="pn-say" data-slot={slot} aria-hidden={voting || !!tally ? true : undefined}>
             <span className={`pn-say-text ${a.text ? "" : "is-blank"}`} lang={/[\u4e00-\u9fff]/.test(a.text) ? "zh-CN" : "en"}>
               {a.text ? <Letters text={a.text} /> : tx("（交了白卷）", "(left it blank)")}
@@ -317,7 +321,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
               </span>
             )}
           </div>
-        </Fragments>
+        </Fragment>
       ))}
 
       <div className="pn-line">
@@ -328,6 +332,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       {v.phase === "present" && <img className="pn-host" src={art("mascot", "point")} alt="" draggable={false} />}
       <Bubble t={m.prompt} lang={lang} at={m.of > 1 ? `${m.n}/${m.of}` : undefined}>
         {v.phase === "vote" && !tally && !tv && <Call v={v} m={m} tx={tx} now={now} wide={wide} />}
+        {v.phase === "vote" && tally && !tally.counts.some(Boolean) && <span className="pn-call is-how">{tx("没写的举手！点哪边，哪边加一只", "Hands up! Tap a side for each hand")}</span>}
       </Bubble>
       {shown && m.sweep !== null && (
         <div className="pn-sweep">
@@ -346,10 +351,6 @@ function grown(el: HTMLElement, at: { size: number; w: number; h: number }) {
   if (el.style.width !== "max-content") el.style.width = `${Math.ceil((parseFloat(el.style.width) || at.w) * GROW)}px`;
   el.style.fontSize = `${at.size * GROW}px`;
   return { w: at.w * GROW, h: at.h * GROW };
-}
-
-function Fragments({ children }: { children: ReactNode }) {
-  return <>{children}</>;
 }
 
 /** The glove hands raised for one answer, and how many. */
@@ -661,16 +662,15 @@ function reveal(tl: Timeline, q: Q, s: Dial, o: Reveal) {
   if (tally || m.forfeit) tl.set(q(".pn-vs"), { scale: 0 }, 0);
   else tl.to(q(".pn-vs"), { scale: 0, rotate: 30, duration: 0.25, ease: "back.in(2)" }, tv ? decide - 0.1 : RESULT_BEATS.votes / 1000 - 0.3);
   if (swept) {
-    const by = winner;
     tl.set(q(".pn-sweep"), { autoAlpha: 1 }, decide);
     const big = tv ? 1.5 : 1.12;
     const up = tv ? -150 : -o.box.h * 0.12;
-    tl.fromTo(q(".pn-word"), { scale: 3.4, rotate: -22, opacity: 0, x: tv ? (by ? -160 : 160) * 0 : 0, y: up }, { scale: big, rotate: -6, opacity: 1, duration: 0.42, ease: "back.out(2)" }, decide);
+    tl.fromTo(q(".pn-word"), { scale: 3.4, rotate: -22, opacity: 0, y: up }, { scale: big, rotate: -6, opacity: 1, duration: 0.42, ease: "back.out(2)" }, decide);
     tl.to(q(".pn-word"), { scale: 1, y: 0, rotate: -4, duration: 0.5, ease: "power4.inOut" }, decide + 1.05);
     tl.fromTo(q(".pn-flash"), { opacity: 0.9 }, { opacity: 0, duration: 0.7, ease: "power2.out", immediateRender: false }, decide + 0.08);
     const shake = q(".pn-band")[0]?.closest(".pn-duel");
     if (shake) tl.fromTo(shake, { x: tv ? -18 : -9 }, { x: 0, duration: 0.7, ease: "elastic.out(1.6, 0.15)", immediateRender: false }, decide + 0.08);
-    tl.call(() => confetti(o.canvas.current, { x: tv ? (by ? 0.72 : 0.28) : 0.5, y: tv ? 0.7 : by ? 0.75 : 0.45, count: tv ? 260 : 150, power: tv ? 28 : 18, spread: 110 }), [], decide + 0.12);
+    tl.call(() => confetti(o.canvas.current, { x: tv ? (winner ? 0.72 : 0.28) : 0.5, y: tv ? 0.7 : winner ? 0.75 : 0.45, count: tv ? 260 : 150, power: tv ? 28 : 18, spread: 110 }), [], decide + 0.12);
     cue(tl, sound, decide, () => sfx.stamp(0.9));
     cue(tl, sound, decide + 0.25, () => sfx.cheer(2.6));
     cue(tl, o.voice, decide + 0.2, () => say(o.lang === "zh" ? "神回复！" : "Punchline!", o.lang));

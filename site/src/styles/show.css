@@ -269,6 +269,10 @@ button.pn-band:focus-visible {
   white-space: pre-wrap;
 }
 
+/* (who wrote it is read over the sticker) */
+.pn-duel[data-phase="result"] > .pn-act {
+  z-index: 9;
+}
 /* the comedian who says it, and under the mask whoever wrote it */
 .pn-act {
   z-index: 5;
@@ -553,7 +557,7 @@ button.pn-band:focus-visible {
   pointer-events: none;
 }
 .pn-word {
-  width: min(74cqw, 320px);
+  width: min(74cqw, 320px, 44cqh);
   max-width: none;
   height: auto;
   filter: drop-shadow(0 14px 22px color-mix(in oklab, var(--night) 50%, transparent));
@@ -868,6 +872,10 @@ button.pn-row:active .pn-row-fill::after {
   height: 58px;
   font-size: 28px;
   translate: none;
+}
+/* (on the bubble's edge, and over its tail) */
+.pn-bubble > .pn-call {
+  z-index: 1;
 }
 .pn-bubble > .pn-call.is-left {
   right: auto;
@@ -1997,6 +2005,24 @@ button.pn-row:active .pn-row-fill::after {
   font-weight: 800;
 }
 
+/* (a small phone: the third stock answer still fits) */
+@media (max-width: 500px) and (max-height: 600px) {
+  .pn-chat {
+    gap: 9px;
+    padding-top: 14px;
+  }
+  .pn-out {
+    padding: 10px 12px 8px 16px;
+  }
+  .pn-ideas {
+    gap: 6px;
+  }
+  .pn-idea {
+    min-height: var(--tap);
+    padding-block: 7px;
+  }
+}
+
 /* what you sent */
 .pn-sent {
   display: grid;
@@ -2099,6 +2125,7 @@ button.pn-row:active .pn-row-fill::after {
 }
 .pn-front-note {
   margin: 0;
+  text-wrap: balance;
   font-size: var(--text-md);
   font-weight: 700;
 }
@@ -2183,25 +2210,6 @@ button.pn-row:active .pn-row-fill::after {
   background: color-mix(in oklab, var(--night) 24%, transparent);
   color: var(--night);
 }
-/* what to do with the hands, until the first one is counted: beside the comedian, clear of the words */
-.pn-ask-hands {
-  position: fixed;
-  bottom: calc(var(--safe-bottom) + 88px);
-  left: 16px;
-  z-index: 8;
-  max-width: calc(100vw - 140px);
-  margin: 0;
-  padding: 10px 16px;
-  border-radius: 18px;
-  background: var(--night);
-  color: #f5f4fd;
-  font-size: var(--text-sm);
-  font-weight: 800;
-  line-height: 1.4;
-  white-space: pre-line;
-  pointer-events: none;
-}
-
 /* ---------- an online phone ---------- */
 .pn.is-net {
   justify-content: flex-end;

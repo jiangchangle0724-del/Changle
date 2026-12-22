@@ -112,6 +112,8 @@ export function Chat({
   };
   const throwDie = () => {
     if (rolling) return;
+    // (the keyboard makes room for the three)
+    field.current?.blur();
     sfx.dice(0.5, 0.8);
     haptic(12);
     setRolling(true);

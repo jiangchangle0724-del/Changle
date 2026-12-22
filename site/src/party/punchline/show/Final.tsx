@@ -8,7 +8,7 @@ import type { PunchMatch } from "../../../shared/protocol";
 import { FINAL_BEATS, finalSortAt, presentBeats, readMs } from "../../../shared/punchline";
 import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
 import { Call, PopIn } from "./Duel";
-import { fit, type Box } from "./fit";
+import { fit, roomy, type Box } from "./fit";
 import { lower, raise } from "./hands";
 import { Bubble, Glove, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
@@ -44,7 +44,8 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
   const tv = mode === "tv";
   const beside = tv ? BESIDE.tv : BESIDE.phone;
   /** a phone on its side: every stripe is a line, the best one too */
-  const low = !tv && box.w > box.h * 1.15;
+  const desk = !tv && roomy(box);
+  const low = !tv && !desk && box.w > box.h * 1.15;
   /** how many of the best show their writer's face; the rest are a line each */
   const named = low ? 1 : 3;
   const n = m.answers.length;
@@ -133,7 +134,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       ask.style.whiteSpace = "";
       ask.style.maxWidth = `${tv ? 1080 : w - 64}px`;
       const main = ask.textContent ?? "";
-      ask.style.fontSize = `${tv ? (main.length > 40 ? 40 : 54) : wide ? 20 : main.length > 34 ? 17 : 21}px`;
+      ask.style.fontSize = `${tv ? (main.length > 40 ? 40 : 54) : desk ? 34 : wide ? 20 : main.length > 34 ? 17 : 21}px`;
     }
     const bubbleTop = tv ? 22 : box.top + (wide ? 0 : 2);
     if (bubble) bubble.style.top = `${bubbleTop}px`;
@@ -162,7 +163,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     // the same size of type for everybody: as large as lets them all in
     const min = tv ? 26 : 14;
     let lo = min;
-    let hi = tv ? 92 : 44;
+    let hi = tv ? 92 : desk ? 72 : 44;
     for (let i = 0; i < 9 && hi - lo > 0.5; i++) {
       const mid = (lo + hi) / 2;
       if (measure(mid) <= area) lo = mid;
@@ -184,7 +185,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const placed = texts.map((t, i): Block | null => {
       if (!shown || rank.indexOf(i) >= named) return null;
       Object.assign(t.style, { maxWidth: "none", display: "", webkitLineClamp: "" });
-      const b = fit(t, w - left - pad - votes - (besideWords(i) ? beside : 0), Math.max(12, tall[i] - underWords(i, byH) - pad * 0.3 - (tv ? 12 : 6)), tv ? 22 : 11, tv ? 132 : 64, 0.7);
+      const b = fit(t, w - left - pad - votes - (besideWords(i) ? beside : 0), Math.max(12, tall[i] - underWords(i, byH) - pad * 0.3 - (tv ? 12 : 6)), tv ? 22 : 11, tv ? 132 : desk ? 100 : 64, 0.7);
       const { width, fontSize, whiteSpace, overflowWrap } = t.style;
       return { w: b.w, h: b.h, lines: linesOf(b.h, b.size), css: { maxWidth: "none", width, fontSize, whiteSpace, overflowWrap, display: "", webkitLineClamp: "" } };
     });

@@ -565,11 +565,6 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             tally={phase.k === "show" ? { counts: tally, of: final ? players.length - 1 : voters, set: setTally } : undefined}
           />
         )}
-        {phase.k === "show" && phase.step === "vote" && !counted && !final && (
-          <p className="pn-ask-hands" role="status">
-            {zh ? "没写这题的，举手！\n点哪边，哪边多一只手" : "Didn't write it? Hands up!\nTap a side for each hand"}
-          </p>
-        )}
       </div>
     </GameShell>
   );
