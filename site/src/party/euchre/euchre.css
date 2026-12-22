@@ -1820,6 +1820,11 @@
 .eu-front.is-wide .eu-score {
   top: calc(var(--eu-top) + 6px);
 }
+/* (what can be called out goes along, not up: there is no height for it) */
+.eu-front.is-wide .eu-react {
+  grid-auto-flow: column;
+  align-items: center;
+}
 .eu-dock.is-wide {
   flex-wrap: wrap;
   align-content: flex-end;

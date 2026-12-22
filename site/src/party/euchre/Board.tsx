@@ -624,8 +624,9 @@ export function Table({
               </Row>
             )}
             {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} who={who} us={us} />}
+            {/* (held sideways a bid's buttons stand in two rows: over both) */}
             {corner && (
-              <div className="eu-corner" style={L.wide ? { right: L.side, bottom: L.h - L.dock.top + 10 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
+              <div className="eu-corner" style={L.wide ? { right: L.side, bottom: L.h - L.dock.top + 66 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
                 {corner}
               </div>
             )}
