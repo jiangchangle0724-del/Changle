@@ -19,7 +19,7 @@
   骰子团子换十五种颜色（`shared/looks.ts` 的 `SEAT_COLORS`，桌上没有两个人同色），头上戴一样东西。一层一张，都在同一个位置画的，叠起来就是一个人：
   `body-0`…`body-14`、`arm-0`…`arm-14`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
   `hat-*`（`HATS` 十六样加主人的 `crown`）。360 见方，脚在 86.7% 高的地方。加一顶帽子：`guests.py` 里画，`HATS` 末尾加名字，
-  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。有季节的（圣诞帽、羊角帽）在 `online/table/look.ts` 的 `inSeason`。
+  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
   联机桌中间的桌号牌是 `table/sign`。分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
@@ -29,17 +29,29 @@
 - `postit/`：额头便利贴自己的（`site/scripts/art/postit.py`，网页里从 `site/src/party/postit/art.ts` 拿）：每本词一个小玩具
   `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
   `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
-- `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
+- `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`、联机桌的桌号牌 `sign`。
+- `tv/`：大屏的包厢（`site/scripts/art/tv.py`，网页里 `site/src/tv/Room.tsx`）：`city`（窗外的温哥华夜景：狮门桥、加拿大广场、
+  Harbour Centre、BC Place、科学世界、北岸的山和松鸡山的滑雪道灯，`tv_city.py`）、`room`（卡座、落地窗、地板、窗帘，窗户是透的，
+  `tv_room.py`）、`gel`（灯带照亮的地方，一张模子，网页灌上这个游戏的颜色）、`soft`（整间房虚化，垫在游戏画面后面）、`lantern` 加
+  `lantern-glow`（灯笼和它的光）、`step-gold` `step-silver` `step-bronze` 加 `step-light`（领奖台，`tv_props.py`）。房间是照着网页那张桌子
+  画的：`tv_room.py` 的 `HUB`、`U` 和 `tv/tv-lobby.css` 里桌子的位置是同一组数，动一边另一边要重画。
 - `euchre/`：尤克牌的牌桌（`site/scripts/art/euchre.py`）：桌子 `table`，四个电脑玩家 `bot/mochi-front-happy` 这样的名字（麻薯、芝麻、芒果、
   芋圆，正面和侧面，8 种表情），人头牌 `court/JH`，花色 `suit/H`，主牌硬币 `coin/H`（`P` 是庄家的），牌背 `back.svg`。
 - `truth/`：没有脸的骰子团子（`site/scripts/art/truth.py`，真心话大冒险用）：每个人的颜色（0 到 14，和 `personColor` 一样的顺序）加白色 `m`，
-  三个姿势 `rest` `wow` `up`。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
+  三个姿势 `rest` `wow` `up`，还有一张有脸的 `sip`（端着啤酒喝，题卡图片上认罚的人）。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
+  `shot-truth` `shot-dare` 是题卡存成图片时的舞台（1080 × 1440，`site/scripts/art/truth_shot.py`）：转桌、灯泡、躺在卡片上的玻璃瓶，卡片空着，手机把题画上去。
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
+- 分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
   打碟的三张是把游戏自己的页面放进 3D 的电视和手机里拍的（`scripts/art/how_dj.py`，2026-12-22），电视、手机、飞出去的光都能拿去用。
   木头人蹦迪的三张和它的分享图（`public/og/freeze-dance.png`）是在它自己的 3D 舞厅里拍的（`scripts/art/how_freeze.py`，2026-12-22）。
+  命运转盘的三张和它的分享图（`public/og/wheel-of-fate.png`）是游戏自己的 3D 转盘、小玩具和人摆好了拍的（`scripts/art/wheel_how.py`，舞台在 `wheel_stage.tsx`，没有显卡也能跑，半分钟）。
+  你画我猜的三张和它的分享图（`public/og/draw-and-guess.png`）是游戏自己的霓虹墙和霓虹街拍的（`scripts/art/draw_how.py`，没有显卡也能跑，一分钟）。
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
+  一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
+- `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
+  戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
   `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
 - 看新图上线没有，在地址后面加 `?z=随机数`，别直接打开它的地址：没上线时网站拿首页顶替，Cloudflare 会把首页当成这张图存一年，
@@ -57,6 +69,18 @@
 
 环境：Python 3.11，`pip install -r requirements.txt`（bpy 就是 Blender 本体），加系统里的 Noto 中文字体。没有显卡也能跑，一张大约一分钟。
 
+## 许愿罐
+
+`site/scripts/art/wishjar.py` 画许愿罐（/wish）的静的部分，星星是网页现场画的（`src/home/wish/jar/`），夹在两张图中间。图在 `public/art/v1/jar/`：
+`scene`（转桌、罐子的背面、盖子）、`front`（罐子的正面，盖在星星上面）、`pile`（没有 WebGL 的手机看的一罐星星，摆法由 `wishpile.ts` 用同一套物理算好）、
+`stars`（七种颜色的折纸星，列表和按钮上用）。罐子的尺寸、镜头跟 `src/home/wish/jar/shape.ts` 是同一套数，七种纸的颜色跟 `papers.ts` 是同一套，改一边要改另一边，不然星星会从玻璃里掉出去。
+画：`python draw.py jar`。
+
+## 神回复的舞台
+`site/scripts/art/show.py` 画神回复演出用的那一套，图在 `site/public/art/v1/show/`：两个对话气泡演员 `a-`、`b-`（idle、talk、wow、win、lose
+五个表情，同一个位置，网页换图就换表情）、金话筒 `mic`、王冠 `crown`、钩人下台的拐杖 `hook`、幕布 `curtain`（左右接得上，平铺用）、
+`vs`，还有立体字 `word-zh/en`（神回复！）和 `round-1/2/3-zh/en`。画一样：`python draw.py show:mic`，全部：`python draw.py show`。
+
 ## 谁是卧底的舞台
 
 `site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、15 种颜色的团子、手、帽子、笼子、词卡），图在
@@ -64,7 +88,7 @@
 说好的镜头（桌子往下看 30 度、离它 3.2 圈远；团子往下看 24 度），图的大小和网页里的算式（`src/party/undercover/layout.ts`、`stage.css`
 开头那段）对得上，改一边要改另一边。
 
-- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`）；
+- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`，法官的假发是 `wig`）；
   `--draft` 出小样，在 `scripts/art/out/uc/`。要画的有：`skins` `arms` `wear` `table` `lamp` `room` `cards` `cage`。
 - 每种颜色两张：`skin/0-lit`（灯下）和 `skin/0-dim`（灯外），网页让它们一张叠一张地淡进淡出，不用现算光。
 - 加一顶帽子：写一个 `w_名字()`，登记进 `WEAR`，画出来，再在 `cast.ts` 里用上。

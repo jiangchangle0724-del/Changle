@@ -12,7 +12,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 平台 · 首页与上线 | [home.md](home.md) | 首页、网址、设置、共用部件、CI 和上线、回归测试 |
 | 平台 · 房间与联机 | [rooms.md](rooms.md) | 房间服务器、规则引擎、协议、桌子和入座 |
 | 平台 · 账号与头像 | [accounts.md](accounts.md) | 登录、换邮箱、个人页、AI 头像、3D 小人、好友、聊天、后台、给 MoneyLens 的交接码 |
-| 平台 · 大屏 | [tv.md](tv.md) | changle.ca/tv |
+| 平台 · 大屏 | [tv.md](tv.md) | changle.ca/tv（简短状态在 `docs/status/tv.md`） |
 
 ## 小游戏（18 个）
 
@@ -34,7 +34,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 游戏 · 猜歌名 | [tune.md](tune.md) | changle.ca/g/name-that-tune |
 | 游戏 · 神回复 | [punchline.md](punchline.md) | changle.ca/g/punchline |
 | 游戏 · 你画我猜 | [draw.md](draw.md) | changle.ca/g/draw-and-guess |
-| 游戏 · 一本正经 | [straightface.md](straightface.md) | changle.ca/g/in-all-seriousness |
+| 游戏 · 一本正经 | [straightface.md](straightface.md) | changle.ca/g/in-all-seriousness（简短状态在 `docs/status/straightface.md`） |
 | 游戏 · 最后一张 | [lastcard.md](lastcard.md) | changle.ca/g/last-card（先藏着，`/play` 开一桌，只能联机） |
 
 ## 大游戏和工具（8 个）
@@ -50,7 +50,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 工具 · 玩什么 | [events.md](events.md) | changle.ca/go |
 | 工具 · 生活小工具 | [tools.md](tools.md) | changle.ca/tools |
 | 工具 · 单位换算 | [price.md](price.md) | changle.ca/tools/price（哪个更划算 · Better Buy；2026-12-22 整个重做成货架，简短状态在 `docs/status/price.md`） |
-| 工具 · 心愿单与打赏 | [wishlist.md](wishlist.md) | changle.ca/wish |
+| 工具 · 心愿单与打赏 | [wishlist.md](wishlist.md) | changle.ca/wish（2026-12-22 起是「许愿罐」。简短状态在 `docs/status/wishlist.md`） |
 | 工具 · 跟一单 | [tuan.md](tuan.md) | changle.ca/tuan（上线了，主站工具页有卡片；买家的页面、店铺主页、商家的 `/tuan/my`：开团改团、订单、导出表格、申请开店；11-19 加了商品照片；线上有一家测试店和一个测试团，还差三个朋友各下一单。简短状态在 `docs/status/tuan.md`） |
 | 工具 · 约时间 | [when.md](when.md) | changle.ca/when（上线了，工具页的第一张卡片；2026-12-21 整个前端重做成圆桌） |
 | 工具 · 两清 | [split.md](split.md) | changle.ca/split（2026-11-15 上了工具页；账本存在服务器上，发邀请链接或二维码、邀请网站好友就能加入，开账本的人能锁账本、换链接，记一笔能用别的货币，拍小票自动填金额、小费、税和日期） |
@@ -74,7 +74,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 
 ## 规矩
 
-1. **一块地盘只归一个对话。** 档案里「文件」一节就是它的地盘。共用文件（`protocol.ts`、规则引擎、`registry.ts`、`App.tsx`、设计 token、CI）归平台对话，别的对话只在里面加自己那一行。
+1. **一块地盘只归一个对话。** 档案里「文件」一节就是它的地盘。共用文件（`protocol.ts`、规则引擎、`registry.ts`、`App.tsx`、`screens.tsx`、设计 token、CI）归平台对话，别的对话只在里面加自己那一行。
 2. **开工前先看开着的 PR**，别和别的对话做重了。
 3. **收尾时更新档案**：做了什么、定了什么、还剩什么。「最近的改动」可以重新从 git 提交记录里取。
 4. **跨对话的事写进档案的「交给别的对话」一栏。** 对话之间不能直接说话，由 Steve 转过去。

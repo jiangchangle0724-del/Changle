@@ -211,8 +211,8 @@ export function makeDeal(
     get slot() {
       return held;
     },
-    /** `total` slips in the cup, some already gone. `fresh`: they drop in one after another. */
-    fill(total: number, taken: number[], fresh: boolean) {
+    /** `total` slips in the cup, some already gone. `fresh`: they drop in one after another (`from` this one on: the ones before are in already). */
+    fill(total: number, taken: number[], fresh: boolean, from = 0) {
       const same = sticks.length === total;
       if (!same) {
         for (const s of sticks) group.remove(s.slip.root);
@@ -243,10 +243,10 @@ export function makeDeal(
         s.slip.root.visible = !s.out;
         s.lift.set(0);
         s.part.set(0);
-        if (fresh && !o.calm && !s.out) {
+        if (fresh && !o.calm && !s.out && i >= from) {
           s.down.set(3.4);
           s.down.to = 3.4;
-          s.wait = 0.25 + i * Math.min(0.085, 0.9 / total);
+          s.wait = (from ? 0.05 : 0.25) + (i - from) * Math.min(0.085, 0.9 / total);
           s.slip.root.visible = false;
         } else {
           s.down.set(0);

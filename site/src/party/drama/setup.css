@@ -5,7 +5,7 @@
 
 .dm.is-setup {
   /* how tall a poster is, and the people on it */
-  --bill-h: clamp(236px, 42svh, 400px);
+  --bill-h: clamp(236px, 52svh - 92px, 400px);
   --bill-fig: clamp(104px, 19svh, 178px);
   flex: 1;
   gap: var(--space-3);
@@ -24,6 +24,13 @@
 .dm.is-setup.is-own:has(.dm-own) {
   --bill-h: clamp(168px, 40svh - 84px, 320px);
   --bill-fig: clamp(78px, 21svh - 54px, 150px);
+}
+
+/* (a tall phone: the room under the names goes to the poster) */
+@media (orientation: portrait) and (min-height: 800px) {
+  .dm.is-setup:not(.is-own, :has(.dm-who-me)) {
+    --bill-h: clamp(340px, 100svh - 470px, 480px);
+  }
 }
 
 /* ---------- the posters ---------- */
@@ -202,6 +209,14 @@
   font-weight: 800;
   white-space: nowrap;
   translate: -50% 0;
+  /* (once the poster has grown to its size: it had them over its title) */
+  animation: dm-bill-say 0.3s var(--ease-pop) 0.35s both;
+}
+@keyframes dm-bill-say {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
 }
 .dm-bill-bubble::after {
   content: "";
@@ -558,6 +573,9 @@ button.dm-who-one {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .dm-bill-bubble {
+    animation: none;
+  }
   .dm-bill.is-on::after {
     animation: none;
   }

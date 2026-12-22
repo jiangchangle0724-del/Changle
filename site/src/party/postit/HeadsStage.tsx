@@ -16,6 +16,8 @@ export type StageHandle = {
   tear: (way: Way, mark?: "ok") => void;
   /** stamp the sheet on top */
   stamp: (text: string) => void;
+  /** how the words are turned: how the phone is held, on a page that isn't */
+  turn: () => Turn;
 };
 
 export type StageStep = "raise" | "count" | "play" | "time";
@@ -50,6 +52,7 @@ export function HeadsStage({
   total,
   feels,
   paused,
+  filming = false,
   onRaised,
   onAnswer,
   onPause,
@@ -76,6 +79,8 @@ export function HeadsStage({
   /** the phone feels itself move */
   feels: boolean;
   paused: boolean;
+  /** the front camera is on: whoever is in its picture is told so */
+  filming?: boolean;
   onRaised: () => void;
   onAnswer: (ok: boolean) => void;
   onPause: () => void;
@@ -127,7 +132,7 @@ export function HeadsStage({
     };
   }, [paper]);
 
-  useImperativeHandle(ref, () => ({ tear: (way, mark) => pad.current?.tear(way, mark), stamp: (text) => pad.current?.stamp(text) }), []);
+  useImperativeHandle(ref, () => ({ tear: (way, mark) => pad.current?.tear(way, mark), stamp: (text) => pad.current?.stamp(text), turn: () => now.current.turn }), []);
 
   useLayoutEffect(() => {
     if (w && band.current) pad.current?.size(w, h, band.current.offsetHeight, zh);
@@ -292,8 +297,16 @@ export function HeadsStage({
         <div className="heads-band" ref={band}>
           {step === "play" || step === "time" ? (
             <>
-              <span className="heads-time tabular" aria-label={zh ? `还剩 ${left} 秒` : `${left} seconds left`}>
-                {left}
+              <span className="heads-left">
+                <span className="heads-time tabular" aria-label={zh ? `还剩 ${left} 秒` : `${left} seconds left`}>
+                  {left}
+                </span>
+                {filming && (
+                  <span className="heads-rec">
+                    <i aria-hidden="true" />
+                    <span>{zh ? "录像中" : "Filming"}</span>
+                  </span>
+                )}
               </span>
               {step === "play" && (
                 <button type="button" className="heads-icon" aria-label={zh ? "暂停" : "Pause"} onClick={onPause}>

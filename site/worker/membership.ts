@@ -1,7 +1,7 @@
 /**
  * Membership on the hub (docs/membership.md): who is a member until when, and how many free AI
- * uses each account has had today (src/shared/member.ts). The hub runs one request at a time, so a
- * use is checked and counted in one step: a fourth use in a day can't slip past.
+ * uses each account has had today, when there are any (src/shared/member.ts). The hub runs one
+ * request at a time, so a use is checked and counted in one step: one too many can't slip past.
  */
 import { COUNTED, FREE_AI_A_DAY, LIFE_SLOTS, type Counted, type Membership, type Standing, type Tier, type UseResult } from "../src/shared/member";
 
@@ -29,6 +29,9 @@ export function memberOf(sql: SqlStorage, uid: string, now: number): Membership 
   return { tier: String(r.tier) as Tier, until: life ? null : until, since: Number(r.since) };
 }
 
+/** Free AI uses a day for anyone who isn't a member. (An object, so that a test can give some and see them counted.) */
+export const allowance = { free: FREE_AI_A_DAY };
+
 const vancouverDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver", year: "numeric", month: "2-digit", day: "2-digit" });
 /** the `uses` row of a counted feature on the Vancouver day `now` falls in: "ai@2026-12-19" */
 export const dayKey = (tool: Counted, now: number) => `${tool}@${vancouverDay.format(now)}`;
@@ -37,17 +40,17 @@ const usedOf = (sql: SqlStorage, uid: string, tool: Counted, now: number) =>
   Number(sql.exec(`SELECT n FROM uses WHERE uid = ? AND tool = ?`, uid, dayKey(tool, now)).toArray()[0]?.n ?? 0);
 
 export function standingOf(sql: SqlStorage, uid: string, now: number, master: boolean): Standing {
-  const left = Object.fromEntries(COUNTED.map((t) => [t, Math.max(0, FREE_AI_A_DAY - usedOf(sql, uid, t, now))])) as Record<Counted, number>;
+  const left = Object.fromEntries(COUNTED.map((t) => [t, Math.max(0, allowance.free - usedOf(sql, uid, t, now))])) as Record<Counted, number>;
   return { member: memberOf(sql, uid, now), master, left };
 }
 
-/** One use of a counted feature: always for a member or the owner; for anyone else while today's free uses last, and then it's counted. */
+/** One use of a counted feature: always for a member or the owner; for anyone else only while today's free uses last (none since 2026-12-22), and then it's counted. */
 export function useTool(sql: SqlStorage, uid: string, tool: Counted, now: number, master: boolean): UseResult {
   if (master || memberOf(sql, uid, now)) return { ok: true, member: true, left: null };
   const n = usedOf(sql, uid, tool, now);
-  if (n >= FREE_AI_A_DAY) return { ok: false, member: false, left: 0 };
+  if (n >= allowance.free) return { ok: false, member: false, left: 0 };
   sql.exec(`INSERT INTO uses (uid, tool, n) VALUES (?, ?, 1) ON CONFLICT (uid, tool) DO UPDATE SET n = n + 1`, uid, dayKey(tool, now));
-  return { ok: true, member: false, left: FREE_AI_A_DAY - n - 1 };
+  return { ok: true, member: false, left: allowance.free - n - 1 };
 }
 
 /**

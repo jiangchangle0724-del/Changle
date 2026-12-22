@@ -110,7 +110,7 @@ export function jumpAt(t: number): Pose | null {
 /* ------------------------------------------------------------------ what each wears */
 
 export type Prop = "crown" | "phones" | "shades" | "hat" | "bow" | "cat" | "bunny" | "cap" | "sprout" | "star" | "santa";
-const PROPS: Prop[] = ["phones", "shades", "bow", "cat", "bunny", "cap", "sprout", "star", "hat"];
+export const PROPS: readonly Prop[] = ["phones", "shades", "bow", "cat", "bunny", "cap", "sprout", "star", "hat"];
 
 /** Whether it's Christmas: red hats for a few of them (Dec 1 to 26). */
 export const isXmas = (d: Date) => d.getMonth() === 11 && d.getDate() <= 26;

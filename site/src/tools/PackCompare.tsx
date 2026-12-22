@@ -1,5 +1,5 @@
-import { BookmarkPlus, Camera, Check, Eraser, Plus, Share2, Undo2, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentType, type CSSProperties, type MutableRefObject, type PointerEvent } from "react";
+import { BookmarkPlus, Camera, Check, Crown, Eraser, Plus, Share2, Undo2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentType, type CSSProperties, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
 import { afterTap, Tick } from "../lib/tick";
 import { onShelf } from "../shared/priceBook";
 import { CURRENCIES, CURRENCY_BY_CODE, isCode, type Code, type Rates } from "./money";
@@ -28,8 +28,8 @@ const WIDE = "(min-width: 760px)";
 export type PastProps = { lang: Lang; open: boolean; list: Past[]; onClose: () => void; onPick: (e: Past) => void; onClear: () => void };
 /** What reading a photo came to: the tags on it, or why there are none. */
 export type Read = { packs: Pack[] } | { off: "none" | "limit" | "off" | "slow" };
-/** Reading photos, and how many are left today (undefined: not known; null: no limit). */
-export type Scan = { read: (photo: File) => Promise<Read>; left?: number | null };
+/** Reading photos, which is the members' (docs/membership.md): how many are left today (undefined: not known; null: no limit), and what somebody who has none is shown (the way to membership). */
+export type Scan = { read: (photo: File) => Promise<Read>; left?: number | null; members?: ReactNode };
 /** The comparison as it goes on a picture to send. `about`: it is of one thing out of the price book, by its name, today's price seen in this shop. */
 export type Picture = { lang: Lang; packs: Pack[]; look: Look; basis: string | undefined; about?: { name: string; shop?: string } };
 export type ShareProps = { lang: Lang; open: boolean; picture: Picture; onClose: () => void };
@@ -390,8 +390,10 @@ export function PackCompare({
   };
 
   const photo = useRef<HTMLInputElement>(null);
+  /** reading photos is the members', and this isn't one */
+  const notMine = scan?.left === 0;
   const camera = () => {
-    if (scan?.left === 0) return setNote(say(lang, "readLimit"));
+    if (notMine) return setNote(say(lang, "readLimit"));
     photo.current?.click();
   };
   const snap = async (file: File | undefined) => {
@@ -509,6 +511,7 @@ export function PackCompare({
             )}
           </p>
           {note === checkIt && <p className="shop-check">{note}</p>}
+          {note === say(lang, "readLimit") && scan?.members}
         </div>
 
         <div className="shop-counter" ref={counter}>
@@ -624,6 +627,7 @@ export function PackCompare({
                 <button type="button" className="shop-move" onClick={camera}>
                   <Camera aria-hidden="true" />
                   {say(lang, "snap")}
+                  {notMine && <Crown className="snap-crown" aria-hidden="true" />}
                   <Tick />
                 </button>
               )}
@@ -726,13 +730,16 @@ export function PackCompare({
             onGo={go}
             side={
               scan ? (
-                <button type="button" className="pad-key pad-snap" style={{ gridArea: "side" }} onClick={camera}>
+                <button type="button" className="pad-key pad-snap" data-members={notMine || undefined} style={{ gridArea: "side" }} onClick={camera}>
                   <Camera aria-hidden="true" />
                   <span>{say(lang, "snap")}</span>
+                  {notMine && <Crown className="snap-crown" aria-hidden="true" />}
+                  <Tick />
                 </button>
               ) : (
                 <button type="button" className="pad-key is-small" style={{ gridArea: "side" }} onClick={again}>
                   C
+                  <Tick />
                 </button>
               )
             }

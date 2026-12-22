@@ -38,8 +38,8 @@ def start(host, title):
 
 def to_lobby(host, others):
     host.click(".topbar .topbar-side .icon-btn")
-    host.wait_for_selector(".sheet button:has-text('回大厅')", timeout=5000)
-    host.click(".sheet button:has-text('回大厅')")
+    host.wait_for_selector(".sheet button:has-text('回到桌上')", timeout=5000)
+    host.click(".sheet button:has-text('回到桌上')")
     host.wait_for_selector(".lobby", timeout=8000)
     for p in others:
         p.wait_for_selector(".lobby", timeout=8000)

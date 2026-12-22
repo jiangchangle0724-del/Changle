@@ -215,7 +215,7 @@ export const W = {
   readDone: { zh: "数字是照片里读的，看一眼对不对。", en: "Read off your photo. Check the numbers." },
   readOne: { zh: "读到一个，再拍另一个，或者直接打。", en: "Got one. Snap the other, or type it." },
   readNone: { zh: "没看清价签。凑近一点再拍，或者直接打数字。", en: "Couldn't read a tag. Get closer, or type the numbers." },
-  readLimit: { zh: "今天拍照读价签的次数用完了，打数字也很快。", en: "That's today's photo reads used up. Typing works just as well." },
+  readLimit: { zh: "拍照读价签是会员专用，打数字也很快。", en: "Reading tags from a photo is for members. Typing works just as well." },
   readOff: { zh: "现在读不了照片，先打数字吧。", en: "Photos can't be read right now. Type the numbers instead." },
   readSlow: { zh: "网有点慢，没读成。再拍一次，或者直接打。", en: "Slow connection, it didn't go through. Try again, or type them." },
   weight: { zh: "重量", en: "Weight" },

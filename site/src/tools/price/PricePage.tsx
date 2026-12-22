@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { art } from "../../lib/art";
 import { track } from "../../lib/track";
+import { MembersAiLine } from "../../member/MembersAi";
 import { useStore } from "../../store";
 import { useRates } from "../fx";
 import type { ShareProps } from "../PackCompare";
@@ -46,7 +47,7 @@ export default function PricePage({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       fx={useRates()}
       faces={FACES}
-      scan={photos === false ? undefined : { read, left: photos }}
+      scan={photos === false ? undefined : { read, left: photos, members: <MembersAiLine>{lang === "zh" ? "看看会员" : "See membership"}</MembersAiLine> }}
       Past={PastSheet}
       Share={Share}
       onDone={done}

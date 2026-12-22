@@ -1,0 +1,117 @@
+/* 一本正经's end (Night.tsx): the first one's cap, and tonight's dictionary, a slip at a time. */
+.night {
+  display: grid;
+  gap: var(--space-4);
+}
+.night-top {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  /* (room for the cap) */
+  padding-top: var(--space-12);
+  text-align: center;
+}
+.night-faces {
+  display: flex;
+  gap: var(--space-4);
+}
+.night-top h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+.night-tabs {
+  justify-self: center;
+}
+.night-tabs button {
+  padding-inline: var(--space-6);
+  white-space: nowrap;
+}
+.night-deck {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) 9% var(--space-6);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.night-deck::-webkit-scrollbar {
+  display: none;
+}
+.night-deck > li {
+  display: grid;
+  flex: 0 0 min(88%, 360px);
+  scroll-snap-align: center;
+}
+.slip {
+  align-content: start;
+  min-height: 252px;
+}
+.slip-score {
+  color: var(--entry-red);
+  font-size: var(--text-sm);
+}
+.slip-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+.slip-who > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+.slip .slip-who .entry-word {
+  margin: 0;
+  /* (a long name is set smaller, not broken in two) */
+  font-size: clamp(20px, calc(168px / var(--ems, 4)), var(--text-3xl));
+}
+.slip-who i {
+  color: var(--entry-ink-2);
+  font-family: var(--entry-serif);
+  font-size: var(--text-md);
+}
+.slip-who i::before {
+  content: "〔";
+}
+.slip-who i::after {
+  content: "〕";
+}
+:lang(en) .slip-who i::before,
+:lang(en) .slip-who i::after {
+  content: "";
+}
+.slip-use {
+  color: var(--entry-ink-2);
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+.slip-use b {
+  margin-inline-end: var(--space-2);
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--entry-red);
+  font-size: var(--text-xs);
+}
+.slip-did {
+  align-self: end;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--entry-rule);
+  color: var(--entry-ink-2);
+  font-size: var(--text-sm);
+}
+.night-at {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}

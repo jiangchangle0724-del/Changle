@@ -209,6 +209,11 @@
 .shop-say[data-corner] h2 {
   padding-right: 3.4rem;
 }
+/* (the words let a finger through to the jars, but not the way to membership) */
+.shop-say .members-ai-line {
+  color: inherit;
+  pointer-events: auto;
+}
 .shop-say h2 {
   max-width: 14em;
   font-family: var(--font-display);
@@ -823,6 +828,20 @@ button.tag-per::after {
 .pad-snap svg {
   width: 22px;
   height: 22px;
+}
+/* somebody who isn't a member sees that it is the members', on a key no louder than the others */
+.pad-key.pad-snap[data-members] {
+  background: var(--shelf-key);
+}
+.snap-crown {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 15px !important;
+  height: 15px !important;
+}
+.shop-move .snap-crown {
+  position: static;
 }
 .pad-key.pad-go {
   background: var(--night);

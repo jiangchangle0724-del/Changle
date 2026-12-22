@@ -42,13 +42,26 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx tsx tests/engine.test.ts
+      # the slow ones side by side, longest first (a runner has four cores): one after another they were
+      # four of this job's five minutes, and every change waits for it. A quick new test goes below on a
+      # line of its own; one that takes more than five seconds goes in here
+      - run: >-
+          node scripts/together.mjs
+          "tsx tests/limbo-figure.test.ts"
+          "tsx tests/dj.test.ts"
+          "tsc --noEmit"
+          "tsx tests/split-sync.test.ts"
+          "tsx tests/figure.test.ts"
+          "tsx tests/engine.test.ts"
+          "tsx tests/split.test.ts"
+          "tsx tests/performer.test.ts"
+          "tsx tests/split-second.test.ts"
+          "tsx tests/wheel.test.ts"
+          "tsx tests/dancer.test.ts"
       - run: npx tsx tests/dice.test.ts
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
-      - run: npx tsx tests/dj.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-sound.test.ts
@@ -57,12 +70,13 @@ jobs:
       - run: npx tsx tests/stage.test.ts
       - run: npx tsx tests/draw.test.ts
       - run: npx tsx tests/drawboard.test.ts
+      - run: npx tsx tests/drawstreet.test.ts
+      - run: npx tsx tests/draweye.test.ts
       - run: npx tsx tests/rules.test.ts
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/tv-room.test.ts
-      - run: npx tsx tests/performer.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
@@ -70,10 +84,11 @@ jobs:
       - run: npx tsx tests/cny-dates.test.ts
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
       - run: npx tsx tests/truth.test.ts
       - run: npx tsx tests/king.test.ts
-      - run: npx tsx tests/wheel.test.ts
       - run: npx tsx tests/store.test.ts
+      - run: npx tsx tests/crowd.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/clock.test.ts
       - run: npx tsx tests/money.test.ts
@@ -81,13 +96,10 @@ jobs:
       - run: npx tsx tests/price-book.test.ts
       - run: npx tsx tests/launch.test.ts
       - run: npx tsx tests/scan.test.ts
-      - run: npx tsx tests/split.test.ts
-      - run: npx tsx tests/split-second.test.ts
       - run: npx tsx tests/split-glance.test.ts
       - run: npx tsx tests/split-smart.test.ts
       - run: npx tsx tests/split-screens.test.ts
       - run: npx tsx tests/split-changes.test.ts
-      - run: npx tsx tests/split-sync.test.ts
       - run: npx tsx tests/split-phone.test.ts
       - run: npx tsx tests/split-sentence.test.ts
       - run: npx tsx tests/split-gesture.test.ts
@@ -96,10 +108,8 @@ jobs:
       - run: npx tsx tests/split-keys.test.ts
       - run: npx tsx tests/split-kept.test.ts
       - run: npx tsx tests/split-worlds.test.ts
-      - run: npx tsx tests/figure.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
-      - run: npx tsx tests/limbo-figure.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
@@ -114,10 +124,12 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-songs.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts
-      - run: npx tsx tests/dancer.test.ts
+      - run: npx tsx tests/wish-desk.test.ts
+      - run: npx tsx tests/wish-jar.test.ts
       - run: npm run build
       - run: npx tsx scripts/budget.ts
 

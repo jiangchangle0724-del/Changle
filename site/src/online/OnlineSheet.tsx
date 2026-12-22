@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { Sheet } from "../components/Sheet";
 import { GAME_BY_ID, type GameId } from "../games/registry";
+import { afterTap, Tick } from "../lib/tick";
 import { setJoinVia } from "../lib/track";
 import { navigate } from "../router";
 import { useStore } from "../store";
@@ -36,8 +37,10 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
   const go = async (code: string, how: "code" | "back" | "new") => {
     setGoing(how);
     await tableReady();
-    onClose();
-    navigate(`/t/${code}`);
+    afterTap(() => {
+      onClose();
+      navigate(`/t/${code}`);
+    });
   };
 
   const sit = (code: string, how: "code" | "back" = "code") => {
@@ -87,6 +90,7 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
               <small>{seatedLine(last.info, lang)}</small>
             </span>
             <ChevronRight size={20} aria-hidden="true" />
+            <Tick />
           </button>
         )}
         {join && enter}
@@ -97,12 +101,14 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
               <strong>{ui("openTable")}</strong>
               <small>{zh ? "朋友扫码就能坐下，各用各的手机" : "Friends scan the code and sit down, each on their own phone"}</small>
             </span>
+            <Tick />
           </button>
         ) : (
           <>
             <p className="hint">{zh ? "朋友扫码就能坐下，各用各的手机。不在一起，开着微信语音也能玩。" : "Friends scan the code and sit down, each on their own phone. Playing apart? Keep a call open."}</p>
             <button type="button" className="btn btn-primary btn-lg btn-block join-open" onClick={start}>
               {ui("openTable")}
+              <Tick />
             </button>
           </>
         )}

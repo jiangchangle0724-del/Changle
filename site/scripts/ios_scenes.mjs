@@ -23,6 +23,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CODE, PID, player } from "./ios_look/table.mjs";
 
 const dist = process.argv[2] ?? "dist";
 const NAMES = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
@@ -35,6 +36,41 @@ function kept(phase, more = {}) {
   const data = { undercovers: null, withBlank: false, adult: false, phase, pair: { a: { zh: "珍珠奶茶", en: "Bubble tea" }, b: { zh: "杨枝甘露", en: "Mango pomelo sago" } }, flip: false, seats, dealIndex: 0, round: 2, order: seats.filter((s) => s.alive).map((s) => s.player.id), turn: 1, tied: [], eliminated: eliminated === undefined ? null : seats[eliminated], winner: null, guessed: null, redeals: 0, ...rest };
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
 }
+
+/** 神回复 between four people, every answer in (party/punchline/Punchline.tsx `Kept`, version 2): the first round's four prompts, or `last`, the one they all answered */
+function punch(phase, tally = [], last = false) {
+  const four = people(4);
+  const ask = (zh, en, by, answers, counts) => ({ prompt: { zh, en }, authors: by.map((i) => `p${i}`), answers, counts });
+  const first = [
+    ask("老板凌晨两点发来的消息", "A message from your boss at 2 a.m.", [0, 1], ["在吗", "我也想辞职"], [0, 2]),
+    ask("老王的衣柜里藏着什么", "What 老王 keeps hidden in the closet", [1, 3], ["另一个老王", "我丢的那把伞"], [1, 1]),
+    ask("史上最敷衍的拜年短信", "The laziest New Year's text ever sent", [3, 2], ["同上", "收到请回复"], [2, 0]),
+    ask("给月亮写一句差评", "A one-star review of the moon", [2, 0], ["晚上太亮，白天又不来", "图片仅供参考"], [1, 1]),
+  ];
+  const all = [ask("给今晚的合照配一句文案", "A caption for tonight's group photo", [0, 1, 2, 3], ["谁眨眼了谁请客", "全员恶人", "拍照的人没入镜，因为他买单去了", "散会"], [5, 2, 4, 1])];
+  const none = (m) => m.answers.map(() => 0);
+  const data = {
+    round: last ? 2 : 1,
+    rounds: 2,
+    order: four,
+    matches: (last ? all : first).map((m) => ({ ...m, safety: m.answers.map(() => false), order: m.answers.map((_, i) => i), counts: none(m), points: none(m), sweep: null })),
+    phase: { at: 0, ...phase },
+    scores: last ? { p0: 500, p1: 1850, p2: 500, p3: 1850 } : {},
+    before: {},
+    tally,
+    drafts: {},
+    ideas: [],
+    about: [],
+    log: last ? first.map((m) => ({ ...m, round: 1, final: false, safety: [false, false], voters: 2, forfeit: false })) : [],
+    pending: null,
+    advancing: false,
+    writers: four.map((p) => p.id),
+    written: {},
+  };
+  return { "changle.game.punchline": { v: 2, at: "now", table: four.map((p) => `${p.id}:${p.name}`).join("|"), data } };
+}
+const go = ["click", ".pn-go:last-of-type"];
+const punchline = { path: "/g/punchline/play", players: 4 };
 
 /** 尤克牌 in the middle of a hand: me and 芒果 against 芝麻 and 芋圆 (party/euchre/Euchre.tsx `Kept`, version 2) */
 function euchre(more = {}) {
@@ -71,9 +107,18 @@ const TRUTH = "/g/truth-or-dare/play";
 const spun = [["wait", 2600], ["click", ".td-dock button"], ["click", "button.td-pick:not(:empty)", 0, "look"], ["wait", 900]];
 const pay = ".td-dock .ui-button-danger";
 
+/** 一本正经: the word goes up, and three books go round, each held open for a while; the phone comes back to the judge */
+const SERIOUS = "/g/in-all-seriousness/play";
+const wordUp = [["wait", 2600], ["click", main]];
+const readers = [["wait", 2400], ["click", main], ...Array.from({ length: 3 }, () => [["wait", 1000], ["hold", ".peek-grip", 2400], ["wait", 800], ["click", main]]).flat()];
+// whatever comes after the books are open: a drink, whom the best liar picks, or a tap on the results
+const afterwards = Array.from({ length: 3 }, () => [["click", ".stamp-layer button, .sf-master .who:not([disabled]), .sf-result .standings button", 0], ["wait", 1600]]).flat();
+
 const scenes = [
+  // an online table, from its link: the door, everyone round it, the host's hand, 随便转, 上菜, shouts (ios_look/table.mjs plays the others)
+  { name: "table-film", path: `/t/${CODE}`, players: 0, raw: { "lazysusan.pid": PID, "changle.dressed": "1" }, steps: [["wait", 3500], ["click", ".join-card button[type=submit]"], ["wait", 23500], ["report"]], seconds: 31, film: true },
   { name: "dice-table", ...dice, steps: [live], seconds: 9 },
-  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "table"], ["report"]], seconds: 15 },
+  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "at rest"], ["flick", ".dc-grip", [30, -150], 900], ["fps", "thrown"], ["report"]], seconds: 18 },
   { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
   { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
   { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
@@ -92,6 +137,9 @@ const scenes = [
   { name: "truth-card", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 0]], seconds: 14 },
   { name: "truth-whisper", path: TRUTH, players: 5, steps: [...spun, ["click", ".td-dock button", 0], ["wait", 1200], ["hold", ".td-hold", 0]], seconds: 15 },
   { name: "truth-pay", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 1], ["wait", 1500], ["click", pay]], seconds: 17 },
+  // the card kept as a picture, and the card left lying after its round
+  { name: "truth-picture", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 0], ["wait", 1800], ["click", ".td-keep", 0]], seconds: 18 },
+  { name: "truth-lying", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 1], ["wait", 1800], ["click", ".td-dock button", 1]], seconds: 18 },
   { name: "truth-seats", path: TRUTH, players: 6, steps: [["wait", 2600], ["hold", ".td-seat-face", 0]], seconds: 8 },
   { name: "truth-extreme", path: TRUTH, players: 4, steps: [["wait", 2600], ["click", ".td-setup"], ["wait", 700], ["click", ".td-heat button", 2], ["wait", 500], ["click", ".game-setup-done button"]], seconds: 9 },
   // two rounds: a truth answered, then a dare refused
@@ -102,7 +150,27 @@ const scenes = [
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
   { name: "undercover-vote", path: "/g/undercover/play", players: 7, store: kept("vote"), steps: [goOn, ["wait", 1200], ["click", ".uc-p-hit", 1]], seconds: 8 },
+  // the front door's own: who is here (somebody chosen), what's next after a game, the settings
+  { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".crew-who"], ["wait", 1300], ["click", ".who-seat", 1]], seconds: 9 },
+  { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
+  { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
+  { name: "punchline-setup", ...punchline, seconds: 7 },
+  { name: "punchline-pass", ...punchline, store: punch({ k: "pass", i: 0 }), steps: [goOn], seconds: 7 },
+  { name: "punchline-write", ...punchline, store: punch({ k: "pass", i: 1 }), steps: [goOn, ["wait", 1200], go], seconds: 9 },
+  { name: "punchline-vote", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [0, 0]), steps: [goOn], seconds: 8 },
+  { name: "punchline-sweep", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [0, 2]), steps: [goOn, ["wait", 1200], go], seconds: 8 },
+  { name: "punchline-last", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [5, 2, 4, 1], true), steps: [goOn, ["wait", 1200], go], seconds: 14 },
+  { name: "punchline-end", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [5, 2, 4, 1], true), steps: [goOn, ["wait", 1200], go, ["wait", 900], go], seconds: 16 },
+  {
+    // the first prompt, from the curtain to the stamp, and into the second
+    name: "punchline-film",
+    ...punchline,
+    store: punch({ k: "ready" }),
+    steps: [goOn, ["wait", 1200], go, ["wait", 8600], ["click", '.pn-band[data-slot="1"]'], ["wait", 600], ["click", '.pn-band[data-slot="1"]'], ["wait", 1100], go, ["wait", 6800], ["click", ".stamp-done"], ["wait", 700], go],
+    seconds: 32,
+    film: true,
+  },
   { name: "euchre-first", path: "/g/euchre/play", players: 0, seconds: 7 },
   { name: "euchre-bid", path: "/g/euchre/play", players: 0, store: euchre(), steps: [goOn], seconds: 8 },
   { name: "euchre-play", path: "/g/euchre/play", players: 0, store: euchre({ ...hearts, hands: [["9S", "QD", "KC", "9H"], ["9D", "10D", "QS", "KH"], ["10C", "9C", "QC", "KS"], ["10S", "JS", "JC", "KD"]], trick: [{ seat: 1, card: "AD" }, { seat: 2, card: "JD" }, { seat: 3, card: "AC" }] }), steps: [goOn], seconds: 8 },
@@ -125,6 +193,19 @@ const scenes = [
     players: 4,
     steps: [["wait", 2600], ["click", main], ...Array.from({ length: 4 }, () => [["wait", 700], ["hold", ".uc-card", 800], ["wait", 300], ["click", main]]).flat(), ["wait", 4200], ["click", ".game-actions .btn-ghost"], ["wait", 900], ["click", main], ["wait", 3700], ["click", ".uc-p-hit", 1], ["wait", 1100], ["hold", ".uc-hold", 1000]],
     seconds: 32,
+    film: true,
+  },
+  // 一本正经: its settings, the word, a book held open, then a whole round to the evening's own dictionary and its picture
+  { name: "serious-set", path: SERIOUS, players: 5, steps: [["wait", 2600], ["click", ".game-setup"]], seconds: 8 },
+  { name: "serious-word", path: SERIOUS, players: 5, steps: wordUp, seconds: 9 },
+  { name: "serious-word-en", path: SERIOUS, players: 5, lang: "en", steps: wordUp, seconds: 9 },
+  { name: "serious-peek", path: SERIOUS, players: 5, steps: [...wordUp, ["wait", 2400], ["click", main], ["wait", 1000], ["hold", ".peek-grip", 0]], seconds: 13 },
+  {
+    name: "serious-film",
+    path: SERIOUS,
+    players: 4,
+    steps: [...wordUp, ...readers, ["wait", 1400], ["click", main], ["wait", 1600], ["click", ".tag-tool"], ["wait", 700], ["click", ".speakers [data-who] button", 1], ["fps", "talk"], ...Array.from({ length: 3 }, () => [["click", main], ["wait", 1200]]).flat(), ["click", ".who:not([disabled])", 0], ["wait", 900], ["click", main], ["wait", 1500], ["fps", "show"], ["wait", 7000], ...afterwards, ["wait", 1500], ["click", ".game-actions .btn", 0], ["wait", 3500], ["click", ".night-tabs button", 1], ["wait", 2000], ["click", ".game-actions .btn", 0], ["see", ".sf-share-img", ""], ["wait", 4000], ["report"]],
+    seconds: 95,
     film: true,
   },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
@@ -175,6 +256,8 @@ const scenes = [
   { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
+  // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
+  { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
@@ -275,7 +358,7 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
-const DRIVES = ["king", "drama"];
+const DRIVES = ["king", "drama", "postit"];
 for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {
@@ -286,6 +369,9 @@ const listen = () => {
   const real = console.error;
   console.error = (...x) => (keep(x.join(" ")), real(...x));
 };
+// a table's own first picture (openings.ts) stands in t.html: this one has the tape of the others in it
+mkdirSync(join(dist, "t"), { recursive: true });
+writeFileSync(join(dist, "t", `${CODE}.html`), readFileSync(join(dist, "t.html"), "utf8").replace("<head>", () => `<head><script>${player()}</script>`));
 // (a page with a file of its own opens from that file, not from index.html)
 for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
   const at = join(dist, file);
@@ -310,12 +396,13 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));
     for (const [k, v] of Object.entries(SCENE.store ?? {})) localStorage.setItem(k, JSON.stringify({ ...v, at: Date.now() }));
+    for (const [k, v] of Object.entries(SCENE.raw ?? {})) localStorage.setItem(k, v);
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, camera: s.camera, drive: s.drive, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { eventReport } from "../worker/events";
 import { Hub } from "../worker/hub";
+import { allowance } from "../worker/membership";
 import { Tool } from "../worker/tool";
 
 const db = new DatabaseSync(":memory:");
@@ -48,6 +49,26 @@ const schema = { type: "object", properties: { line: { type: "string" } }, requi
 const ask = { system: "Write a line.", content: "tea", schema, maxTokens: 9000 };
 
 try {
+  // ---------- whose AI it is: the members' ----------
+  {
+    const req = async (path: string, body: unknown, token = "") => (await hub.call({ method: "POST", path, body, token, device: "phone-0001", ip: "192.0.2.9" })).json as Record<string, string>;
+    const email = "ann@example.test";
+    const { dev } = await req("/auth/code", { email, lang: "en" });
+    const { ticket } = await req("/auth/verify", { email, code: dev });
+    const { token } = await req("/auth/signup", { ticket, name: "Ann", phone: "+1 604 555 0199", city: "Vancouver", gender: "private", bio: "", agree: true, adult: true });
+    assert.ok(token);
+    assert.deepEqual(await door.aiOpen("phone-0"), { off: "limit" });
+    assert.deepEqual(await door.aiOpen("phone-0", "not-a-session"), { off: "limit" });
+    assert.deepEqual(await door.aiOpen("phone-0", token), { off: "limit" });
+    db.prepare("INSERT INTO members (uid, tier, until, since, source, note, by) SELECT id, 'life', NULL, 0, 'admin', '', '' FROM users WHERE email = ?").run(email);
+    const hers = await door.aiOpen("phone-0", token);
+    assert.ok("turn" in hers);
+    assert.deepEqual(await door.aiClose(hers.turn, [], true), { left: null });
+    console.log("ok   Only a member's sign-in opens it: a phone alone, or an account that isn't a member's, gets the way to membership.");
+  }
+
+  // (from here on three free ones a day, to see them counted)
+  allowance.free = 3;
   const open = await door.aiOpen("phone-1");
   assert.ok("turn" in open);
   // (one at a time for a phone)
