@@ -11,7 +11,8 @@
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/king.ts`（状态 `v: 2`，旧的牌局用 `mend()` 补上）；协议 `site/src/shared/protocol.ts` 的 `KingView`、`KingOffer`
 - 圣旨：`site/src/data/king.ts`（150 道：温和 62、辣 52、特辣 36；`offerThree` 三选一）
 - 画面都在 `site/src/party/king/`：单机 `KingsGame.tsx`，联机手机 `NetKing.tsx`，大屏 `TvKing.tsx`，几台设备怎么对齐时间 `useKingShow.ts`，国王挑旨 `Choose.tsx`，圣旨、印章、倒计时 `Edict.tsx`，声音 `sound.ts`，样式 `king.css`（大屏的在 `site/src/styles/tv-king.css`）
-- 大殿：`Court.tsx` 把它放在页面后面，`.kg-window` 是页面空出来的那一块（手指在那里拔签，镜头照着它取景）。3D 在 `stage/`（`stage.ts` 是导演，`deal.ts` 是手指拔签，`people.ts` 是小人，`props.ts` 是签、皇冠、宝座，`court.ts` 是房间，`boot.ts` 管清晰度：画不动就降，再不行换图片版）；图片版 `Flat.tsx`，图在 `art/`，从 3D 截的
+- 大殿：`Court.tsx` 把它放在页面后面，`.kg-window` 是页面空出来的那一块（手指在那里拔签，镜头照着它取景）。3D 在 `stage/`（`stage.ts` 是导演，`deal.ts` 是手指拔签，`people.ts` 是小人，`props.ts` 是签、皇冠、宝座，`court.ts` 是房间，`boot.ts` 管清晰度：画不动就降，再不行换图片版）；图片版 `Flat.tsx`，图在 `art/`，从 3D 截的。每次都先用图片版开玩，3D 准备好了，在没人拿着签的时候换上来
+- 人的颜色和帽子：`who.ts`、`colors.ts`。联机时是座位自己的颜色和帽子（`site/src/shared/looks.ts`），没选帽子的给一顶别人没有的
 - `site/src/games/KingsGame.tsx`、`site/src/online/games/NetKing.tsx`、`TvKing.tsx` 只剩一行转出去
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `king` 的那一项（共用文件，只改这一项）；玩法文字 `site/src/games/how.ts`，三格图 `site/src/games/rules/frames.ts`
 
@@ -19,6 +20,7 @@
 
 - `site/tests/king.test.ts`（圣旨、发签、三选一），`site/tests/engine.test.ts` 里名字以 `king` 开头的四个（服务器规则、谁看得到什么、造反、旧牌局）
 - `site/scripts/king_check.py`：浏览器里从头玩到下一轮，单机、小手机、横屏、联机加电视。`king_moves.py` 是拔签、下旨的几个动作，别的检查也用它
+- 真 iPhone 的 Safari：PR 上贴 `ios-look` 标签，模拟器里会自己玩一轮国王游戏并录像（`site/scripts/ios_look/drive.js`，左下角写着是 3D 还是图片版、一秒几帧）
 - 没有图形芯片的机器（CI）画的是图片版；想看 3D 加 `3d`，或者在页面里先设 `window.__kingAnyGl = true`（只在本地有）
 
 ## 定过的事
@@ -38,7 +40,7 @@
 
 ## 交给别的对话
 
-- （暂无）
+- 设计：`site/src/games/StickCup.tsx`（12-22 上线的 3D 签筒）只有老的国王游戏在用，现在没人用了，要不要留由设计对话定。
 
 ## 记录
 
