@@ -38,6 +38,8 @@
 - 状态：`docs/status/moneylens.md`（十行以内，每次收尾更新）
 - Codex 的任务卡：`docs/codex-tasks/moneylens/`（C1：另一家的模型给保险库的加密出第二意见，#692 合并，报告在 `docs/moneylens/reviews/vault-second-opinion.md`；C2：按 C1 的发现改一处，Codex 写、Claude 逐行审，#727 合并；C3：存和同步这一层的第二意见，#736，结论是要改，七条发现，都改了；C4：第二轮，看改得对不对，顺带审浏览器缓存，2026-11-25 发出，分支 `codex/moneylens-c4-sync-second-round`，PR 开到 `claude/moneylens-vault-records` 上）
 
+主站那一页（changle.ca/tools/finance，`site/src/tools/FinanceIntro.tsx`，样式在 `site/src/styles/tools.css` 的 `.finance-…`）：说现在能做什么、账怎么保管、什么时候能用，中间一张演示首页的图。图是 `site/src/tools/finance-home-zh.webp` 和 `-en.webp`：`money.changle.ca/demo` 在 390px 宽、两倍像素下从问候那一行截 620px 高，藏掉顶栏、演示提示和底栏；首页大改以后重新截一次。这一页自己不许加载或运行任何东西（`site/tests/finance.test.ts` 逐个名字、标签、属性地管着，图由样式表画），故意改了它就把那几张清单一起改。
+
 共用文件里加了自己那一行：
 
 - `docs/briefs/README.md`：表里一行
