@@ -18,6 +18,8 @@ export interface Api {
   isHost(pid: string): boolean;
   /** Signed in with one of the site owner's accounts (only the rooms server knows; false elsewhere). */
   isOwner(pid: string): boolean;
+  /** local runs only: a new year's midnight on any day (Host.anyDay) */
+  anyDay?: boolean;
   /** The id after `after` in seat order (restricted to `among` when given). */
   next(after: string | null, among?: string[]): string;
   /** The id before `before` in seat order. */
