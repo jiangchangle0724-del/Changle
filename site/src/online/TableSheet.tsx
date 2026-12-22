@@ -81,7 +81,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </button>
           <button type="button" className="ts-toggle" aria-pressed={music && sound} disabled={!sound} onClick={() => setMusic(!music)}>
             <Music aria-hidden="true" />
-            {ui("music")}
+            {zh ? ui("music") : "Music"}
           </button>
           <span className="ts-lang">
             <LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />
@@ -258,8 +258,8 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
           {zh ? "回到桌上" : "To the table"}
         </button>
       </div>
-      <button type="button" className="link-btn" style={{ marginTop: 16, alignSelf: "center" }} onClick={onLeave}>
-        <LogOut size={14} /> {zh ? "我要离开这桌" : "I'm leaving the table"}
+      <button type="button" className="link-btn exit-leave" onClick={onLeave}>
+        <LogOut size={14} aria-hidden="true" /> {zh ? "我要离开这桌" : "I'm leaving the table"}
       </button>
     </Sheet>
   );

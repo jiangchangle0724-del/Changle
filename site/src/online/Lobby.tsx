@@ -246,7 +246,7 @@ function LobbyTable() {
       {calling ? (
         <div className="pick lobby-pick">
           <h2 className="pick-name">{zh ? "叫朋友来坐" : "Call your friends over"}</h2>
-          <p className="pick-line">{zh ? "扫桌上的码就能坐下，不用注册，不用下载" : "They scan the code and sit down. Nothing to install, no sign-up"}</p>
+          <p className="pick-line">{zh ? "扫桌上的码就能坐下，不用注册，不用下载" : "Scan to sit down. No app, no sign-up"}</p>
         </div>
       ) : (
         <div className={still ? "pick lobby-pick" : "pick lobby-pick is-turning"}>

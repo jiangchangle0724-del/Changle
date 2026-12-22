@@ -8,12 +8,15 @@
   box-shadow: var(--shadow-float);
   text-align: center;
 }
+/* (it grows and shrinks with the table: a short phone has its title and the button under it as well) */
 .round-table .call-card {
+  --wide: min(212px, calc(var(--u) * 282));
   position: absolute;
   left: 50%;
   top: calc(var(--u) * var(--hub));
   z-index: 95;
-  margin: calc(var(--u) * -100) 0 0 -106px;
+  width: var(--wide);
+  margin: calc(var(--u) * -100) 0 0 calc(var(--wide) / -2);
   cursor: default;
 }
 /* 叫人 */

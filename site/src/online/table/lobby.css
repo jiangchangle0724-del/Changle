@@ -12,6 +12,16 @@
   position: relative;
   margin-top: calc(-1 * var(--space-8));
 }
+/* what stands under the table (round-table.css): the place card at the door; a line under the button; two lines and the link when it's the code */
+.door {
+  --rest: 262px;
+}
+.lobby:has(.lobby-wait) {
+  --rest: 234px;
+}
+.round-table.is-calling {
+  --rest: 236px;
+}
 .lobby-light {
   position: absolute;
   inset: calc(-1 * var(--bar-h)) calc(-1 * var(--gutter)) 0;
