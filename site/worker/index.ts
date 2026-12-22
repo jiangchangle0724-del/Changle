@@ -12,6 +12,7 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodePiece, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { ANSWER_HEADERS, isLocal, keyPrint, mayPass, networkOf, strangerId, type Limiter } from "./guard";
 
 export { Hub };
 // the door other changle.ca Workers send mail through (a named entrypoint: service bindings only)
@@ -42,6 +43,10 @@ export interface Env extends LyriaEnv, SceneEnv {
   /** the DJ booth's Lyria test: hours a month, all tables together (default 20) */
   DJ_LYRIA_HOURS?: string;
   DEV_COUNT_WRITES?: string;
+  /** how fast one network may ask (guard.ts): the API, signing in, a table's door */
+  ASKS?: Limiter;
+  SIGNS?: Limiter;
+  DOORS?: Limiter;
 }
 
 /** `screen`: a TV or computer showing the table, with no seat at it */
@@ -54,16 +59,19 @@ const ALARM_SLACK_MS = 60_000; // an alarm wanted this little later than the one
 // what one phone may send: a finger drawing or turning the table sends 10 to 25 messages a second
 const BURST = 160;
 const PER_SECOND = 45;
-const ORIGINS = [
-  /^https:\/\/(www\.)?changle\.ca$/,
-  /^https:\/\/([a-z0-9-]+\.)?changle-ets\.pages\.dev$/,
-  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
-];
+/** Sitting down asks the hub who this is: it counts as this many messages, so nobody does it all day. */
+const HELLO_COST = 12;
+/** The lines one table takes: fifteen phones and their big screens, with room for the ones coming back. */
+const LINES_MAX = 80;
+const ORIGINS = [/^https:\/\/(www\.)?changle\.ca$/, /^https:\/\/([a-z0-9-]+\.)?changle-ets\.pages\.dev$/];
+/** The site running on a computer by itself: only a server running there too answers it. */
+const LOCAL_PAGE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+const ours = (origin: string, req: Request) => ORIGINS.some((r) => r.test(origin)) || (LOCAL_PAGE.test(origin) && isLocal(req));
 
 function originOk(req: Request) {
   const o = req.headers.get("Origin");
-  if (!o) return true; // non-browser health checks
-  return ORIGINS.some((r) => r.test(o));
+  return !o || ours(o, req); // (none: non-browser health checks)
 }
 
 /**
@@ -77,14 +85,22 @@ function cors(res: Response, req: Request, cache = "no-store", open = false) {
   if (open) h.set("Access-Control-Allow-Origin", "*");
   else {
     h.set("Vary", "Origin");
-    if (o && ORIGINS.some((r) => r.test(o))) {
+    if (o && ours(o, req)) {
       h.set("Access-Control-Allow-Origin", o);
       h.set("Access-Control-Allow-Credentials", "true");
     }
   }
   h.set("Cache-Control", cache);
+  for (const [k, v] of Object.entries(ANSWER_HEADERS)) h.set(k, v);
   return new Response(res.body, { status: res.status, headers: h });
 }
+
+/** Asked too fast from one network: come back in a minute. */
+const slowDown = (req: Request) => {
+  const res = cors(json({ error: "slow-down" }, 429), req);
+  res.headers.set("Retry-After", "60");
+  return res;
+};
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 
@@ -94,17 +110,34 @@ const json = (data: unknown, status = 200) => Response.json(data, { status });
 // session also rides in a cookie only this server can read (HttpOnly, sent only to /api/auth), so
 // a wiped phone gets its sign-in back without a new code.
 const SESSION_COOKIE = "cs";
+// And a phone that has signed in to an account keeps a second one, for 400 days, signed out or not:
+// the account knows its own phones by it (signGates.ts), so a stranger trying codes all day shuts
+// only strangers out. It opens nothing by itself.
+const PHONE_COOKIE = "kp";
 
 function cookieOf(req: Request, name: string) {
   const m = new RegExp(`(?:^|;\\s*)${name}=([A-Za-z0-9_-]{20,80})`).exec(req.headers.get("Cookie") ?? "");
   return m ? m[1] : "";
 }
 
-function withSessionCookie(res: Response, req: Request, token: string | null) {
+function withCookie(res: Response, req: Request, name: string, value: string | null) {
   const secure = new URL(req.url).protocol === "https:" ? "; Secure" : "";
   const h = new Headers(res.headers);
-  h.append("Set-Cookie", `${SESSION_COOKIE}=${token ?? ""}; Max-Age=${token ? 400 * 86400 : 0}; Path=/api/auth; HttpOnly; SameSite=Lax${secure}`);
+  h.append("Set-Cookie", `${name}=${value ?? ""}; Max-Age=${value ? 400 * 86400 : 0}; Path=/api/auth; HttpOnly; SameSite=Lax${secure}`);
   return new Response(res.body, { status: res.status, headers: h });
+}
+const withSessionCookie = (res: Response, req: Request, token: string | null) => withCookie(res, req, SESSION_COOKIE, token);
+
+/** the phone's own cookie, or a new one for it (given once it has signed in) */
+const phoneOf = (req: Request) => cookieOf(req, PHONE_COOKIE) || btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_");
+
+/** Where a request comes from, as the owner's alarm says it: "Vancouver, CA · iPhone Safari". */
+function placeOf(req: Request): string {
+  const cf = req.cf as { city?: string; country?: string } | undefined;
+  const ua = req.headers.get("User-Agent") ?? "";
+  const on = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "";
+  const by = /MicroMessenger/.test(ua) ? "微信" : /Edg\//.test(ua) ? "Edge" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari" : "";
+  return [[cf?.city, cf?.country].filter(Boolean).join(", "), [on, by].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 }
 
 /* ---------------- exchange rates ---------------- */
@@ -164,6 +197,12 @@ async function fx(req: Request, ctx: ExecutionContext) {
 
 async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, "");
+  // (Stripe's events aren't a phone's: they come from its own machines, signed)
+  const net = networkOf(req.headers.get("CF-Connecting-IP"));
+  if (path !== "/stripe/webhook") {
+    if (!(await mayPass(env.ASKS, net))) return slowDown(req);
+    if (/^\/auth\/(code|verify|signup)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
+  }
   if (path === "/fx" && req.method === "GET") return fx(req, ctx);
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
   if (path === "/time" && req.method === "GET") return cors(json({ now: Date.now() }), req);
@@ -218,13 +257,16 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     // (nothing kept is the usual answer for a visitor: 204, not an error)
     const kept = cookieOf(req, SESSION_COOKIE);
     if (!kept) return cors(new Response(null, { status: 204 }), req);
-    const r = await hub.restore(kept);
-    return cors(withSessionCookie(r ? json(r) : new Response(null, { status: 204 }), req, r ? kept : null), req);
+    const phone = phoneOf(req);
+    const r = await hub.restore(kept, phone);
+    const res = withSessionCookie(r ? json(r) : new Response(null, { status: 204 }), req, r ? kept : null);
+    return cors(r ? withCookie(res, req, PHONE_COOKIE, phone) : res, req);
   }
   // a phone signed in from before the cookie (or whose cookie is getting old) asks for a fresh one
   if (path === "/auth/keep" && req.method === "POST") {
-    const r = token ? await hub.restore(token) : null;
-    return cors(r ? withSessionCookie(json({ ok: true }), req, token) : json({ error: "signin" }, 401), req);
+    const phone = phoneOf(req);
+    const r = token ? await hub.restore(token, phone) : null;
+    return cors(r ? withCookie(withSessionCookie(json({ ok: true }), req, token), req, PHONE_COOKIE, phone) : json({ error: "signin" }, 401), req);
   }
   if (path === "/avatar/allowance" && req.method === "POST") {
     let b: Record<string, unknown> = {};
@@ -256,15 +298,18 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   // signing out ends the session in the cookie too, even when the phone had lost its own copy
   const kept = path === "/auth/logout" ? cookieOf(req, SESSION_COOKIE) : "";
+  const signing = /^\/auth\/(code|verify|signup)$/.test(path);
+  const phone = signing ? phoneOf(req) : "";
   const r = (await hub.call({
     method: req.method,
     path,
     token: token || kept,
     device: (req.headers.get("X-Device") ?? "").slice(0, 48),
-    ip: req.headers.get("CF-Connecting-IP") ?? "",
+    ip: net,
     body,
     bytes,
     type,
+    ...(signing ? { phone, place: placeOf(req) } : {}),
   })) as unknown as Reply;
   if (r.bytes)
     return cors(
@@ -277,7 +322,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   let res = json(r.json ?? {}, r.status);
   // a new session (signed in, or signed up) goes into the cookie as well; signing out clears it
   const fresh = (r.json as { token?: unknown } | undefined)?.token;
-  if ((path === "/auth/verify" || path === "/auth/signup") && typeof fresh === "string") res = withSessionCookie(res, req, fresh);
+  if ((path === "/auth/verify" || path === "/auth/signup") && typeof fresh === "string") res = withCookie(withSessionCookie(res, req, fresh), req, PHONE_COOKIE, phone);
   if (path === "/auth/logout") res = withSessionCookie(res, req, null);
   return cors(res, req);
 }
@@ -309,7 +354,7 @@ async function drawAvatar(req: Request, env: Env, hub: DurableObjectStub<Hub>, t
     if (!image || !mime || image.length > 1_400_000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) return json({ error: "size" }, 400);
     pic = { mime, b64: image };
   }
-  const ip = req.headers.get("CF-Connecting-IP") ?? "";
+  const ip = networkOf(req.headers.get("CF-Connecting-IP"));
   const choices = cleanChoices(b.choices);
   const gate = await hub.drawGate({ token, ticket: typeof b.ticket === "string" ? b.ticket : "", ip, limited: LIMITED.includes(choices.outfit) });
   if ("error" in gate) {
@@ -348,6 +393,7 @@ export default {
     const m = /^\/room\/([A-Za-z0-9]{4})\/(ws|info|lyria|data)$/.exec(url.pathname);
     if (!m) return cors(new Response("not found", { status: 404 }), req);
     if (!originOk(req)) return new Response("forbidden", { status: 403 });
+    if (!(await mayPass(env.DOORS, networkOf(req.headers.get("CF-Connecting-IP"))))) return slowDown(req);
     const code = m[1].toUpperCase();
     if (!CODE_RE.test(code)) return cors(new Response("bad code", { status: 400 }), req);
     const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -370,6 +416,12 @@ export class Room extends DurableObject<Env> {
   private songBytes = new Map<string, { at: number; bytes: number }>();
   /** how many messages each line may still send now (see PER_SECOND) */
   private allowance = new WeakMap<WebSocket, { left: number; at: number }>();
+  /**
+   * Each seat's key, as a fingerprint. A seat's id is no secret (everyone at the table is sent it, to
+   * say whose turn it is), so the id alone doesn't open the seat: the phone that sat down there shows
+   * its key every time it comes back. Kept beside the table's own data, and never sent to anyone.
+   */
+  private keys: Record<string, string> = {};
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -379,10 +431,10 @@ export class Room extends DurableObject<Env> {
   }
 
   /** False once a line has sent far more than any finger can: the rest is dropped until it calms down. */
-  private mayTalk(ws: WebSocket) {
+  private mayTalk(ws: WebSocket, cost = 1) {
     const now = Date.now();
     const a = this.allowance.get(ws) ?? { left: BURST, at: now };
-    a.left = Math.min(BURST, a.left + ((now - a.at) / 1000) * PER_SECOND) - 1;
+    a.left = Math.min(BURST, a.left + ((now - a.at) / 1000) * PER_SECOND) - cost;
     a.at = now;
     this.allowance.set(ws, a);
     return a.left > 0;
@@ -391,6 +443,7 @@ export class Room extends DurableObject<Env> {
   private async load(code?: string): Promise<RoomEngine> {
     if (this.engine) return this.engine;
     const data = (await this.ctx.storage.get<RoomData>("room")) ?? freshRoom(code ?? "", Date.now());
+    this.keys = (await this.ctx.storage.get<Record<string, string>>("keys")) ?? {};
     if (!data.code && code) data.code = code;
     if (!data.strokes) data.strokes = (await this.ctx.storage.get("strokes")) ?? [];
     // after a cold start, presence comes from the sockets that are actually still open
@@ -431,11 +484,22 @@ export class Room extends DurableObject<Env> {
     // a game's big data (the DJ booth's song list): fetched once, not sent with every view
     if (url.pathname.endsWith("/data")) return Response.json(engine.gameData(), { headers: { "Cache-Control": "no-store" } });
     if (req.headers.get("Upgrade") !== "websocket") return Response.json(engine.info());
+    if (this.ctx.getWebSockets().length >= LINES_MAX) return new Response("full", { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ pid: "" } satisfies Attachment);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** The key that opens a seat from now on; the seats that are gone take theirs with them. */
+  private async keepKey(pid: string, print: string) {
+    const seats = new Set((this.engine?.d.seats ?? []).map((s) => s.id));
+    const keys = Object.fromEntries(Object.entries(this.keys).filter(([id]) => id !== pid && seats.has(id)));
+    if (print && seats.has(pid)) keys[pid] = print;
+    if (keys[pid] === this.keys[pid] && Object.keys(keys).length === Object.keys(this.keys).length) return;
+    this.keys = keys;
+    await this.ctx.storage.put("keys", keys);
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
@@ -456,7 +520,9 @@ export class Room extends DurableObject<Env> {
     }
 
     if (msg.t === "hello") {
+      if (!this.mayTalk(ws, HELLO_COST)) return;
       const pid = String(msg.pid ?? "").slice(0, 48);
+      const print = await keyPrint(msg.key);
       let who: Profile | null = null;
       let block: ErrorCode | undefined;
       let owner = false;
@@ -473,7 +539,15 @@ export class Room extends DurableObject<Env> {
       // someone back on a phone the table doesn't know, as the seat that dropped: that seat is theirs
       const mine = !block && !screen ? engine.claim(pid, String(msg.name ?? ""), !!msg.create, who) : null;
       if (mine) {
+        await this.keepKey(mine, print);
         this.send(ws, { t: "adopt", pid: mine });
+        return;
+      }
+      // someone else's seat, by its id but without its key: theirs only if they are plainly the same
+      // person on another browser (the rule above); anybody else sits down as somebody new
+      const held = this.keys[pid];
+      if (!block && !screen && held && held !== print && engine.d.seats.some((s) => s.id === pid) && !engine.sameSitter(pid, String(msg.name ?? ""), who)) {
+        this.send(ws, { t: "adopt", pid: strangerId() });
         return;
       }
       const look = msg.look && typeof msg.look === "object" ? msg.look : null;
@@ -489,6 +563,7 @@ export class Room extends DurableObject<Env> {
         return;
       }
       ws.serializeAttachment({ pid, screen } satisfies Attachment);
+      if (!screen) await this.keepKey(pid, print || (this.keys[pid] ?? ""));
       // one of the site owner's accounts (the DJ booth's private Lyria test listens to it)
       if (!screen) engine.setOwner(pid, owner || this.env.DEV_LYRIA_ANYONE === "1");
       // one socket per phone (or screen): an older one for the same id is retired
@@ -593,6 +668,7 @@ export class Room extends DurableObject<Env> {
       const code = engine.d.code;
       await this.ctx.storage.deleteAll();
       this.engine = null;
+      this.keys = {};
       if (code) await this.hub().roomReport({ code, game: "", screens: 0, seats: [] }).catch(() => {});
       return;
     }

@@ -273,6 +273,19 @@ export class RoomEngine {
   }
 
   /**
+   * Whether a phone that knows a seat's id but not its key (worker/index.ts) is still plainly the
+   * person who sat there, by `claim`'s own rule: the seat's phone has dropped, and it's the same
+   * account, or (a seat without one) the same name.
+   */
+  sameSitter(pid: string, rawName: string, who?: Profile | null): boolean {
+    const s = this.d.seats.find((x) => x.id === pid);
+    if (!s || s.on) return false;
+    if (s.uid) return s.uid === who?.uid;
+    const k = nameKey(clean(rawName, 14));
+    return !!k && nameKey(s.name) === k;
+  }
+
+  /**
    * The host's phone is away (locked, or off at another game's page): if it stays away for a while,
    * the table passes to a player who is here. Started when the host drops, and again whenever
    * someone arrives or comes back while the host is still away (the clock may have run out with

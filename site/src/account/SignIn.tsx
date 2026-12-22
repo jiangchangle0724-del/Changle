@@ -64,6 +64,7 @@ function SignIn() {
       email: ["邮箱格式不对", "That email doesn't look right"],
       wait: ["刚发过，稍等一下再试", "Just sent one. Give it a moment"],
       "slow-down": ["试得太频繁了，过一会儿再来", "Too many tries. Come back in a bit"],
+      today: ["今天的验证码发完了，明天再来注册", "Today's codes have run out. Sign up tomorrow"],
       "no-mail": ["发邮件的服务还没设置好，过几天再来", "Email sign-in isn't set up yet. Check back soon"],
       "mail-failed": ["邮件没发出去，再试一次", "The email didn't go out. Try again"],
       wrong: ["验证码不对", "That code isn't right"],
