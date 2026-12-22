@@ -15,7 +15,7 @@
 - `site/src/tv/TvApp.tsx`：大屏页面（开桌、暂停、换过去的游戏；右上角的语言、声音、全屏按钮 `TvControls`；第一下点击 `FirstClick`）。`Frame.tsx`、`stageOf.ts`：舞台按屏幕缩放，一局里长成屏幕的形状（`grow`），`outside` 放舞台外面的东西，`behind` 放舞台后面的（包厢）；里面的组件用 `useBigScreen()`（`components/bigScreen.ts`）知道自己在大屏上
 - 包厢：`Room.tsx`、`room.css`（夜景、墙和沙发、灯带、灯笼、虚焦的那一层），`roomArt.ts`（图片名、灯笼的位置），`sky.ts`（窗外会动的：楼里的灯、车、飞机，12-01 到 01-05 下雪，跨年夜、元旦晚上、春节、元宵、国庆日放烟花）。图是 Blender 画的：`site/scripts/art/tv.py`（说明在 `docs/ART.md` 的 tv），成品在 `site/public/art/v1/tv/`，缓存一年，改图要换名字
 - 大厅：`TvLobby.tsx`、`tv-lobby.css`、`NeonSign.tsx`；桌子、人、喊话、上菜都是房间对话的 `site/src/online/table/`。等桌子回话的时候是 `TvLoading.tsx`；程序没到之前的第一张画面写在页面里（`site/scripts/openings.ts` 的 tv 那段），三处的布局要一致，`tests/visual/openings.spec.ts` 看着
-- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`moments.tsx`（惩罚：盖章和左下角的小票；右下角的网址和桌号；大屏上的游戏音效）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
+- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`penalty.tsx`（惩罚：盖章和左下角的小票）、`corner.tsx`（右下角的网址和桌号，点开是二维码）、`moments.tsx`（大屏上的游戏音效；里面旧的 `TvPenalties` 和 `TvCorner` 已经没人用，等七八九和最佳称号的 PR 合并后删掉，它们改的惩罚要搬到 `penalty.tsx`）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
 - 投屏的手机：`Watch.tsx`，大厅里从 `online/OnlineRoom.tsx`（`mirrored`）进，游戏里从 `online/games/NetGame.tsx` 进；怎么投屏那几句话在 `online/mirror.ts`（大厅的投屏面板也用它）
 - 人：`components/Figure.tsx`（站着的，`mood`、`crown`）和 `online/People.tsx` 的 `SeatFace`（脸），在大屏上自己变成 3D 团子；开了 AI 人像的人照旧是他的人像
 - 每个游戏的大屏画面放在游戏旁边：`Tv<游戏>.tsx`，样式 `styles/tv-<游戏>.css`。别的对话在 `TvApp.tsx` 和 `views.tsx` 里各有一行，那一行归他们
