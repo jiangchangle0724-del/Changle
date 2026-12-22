@@ -36,7 +36,8 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-export function openInvite(o: { code: string; origin: string; seats: () => string; where: Where; tv: boolean; onClose: () => void }): Sheet {
+/** picture：画一张邀请图（电视上没有这个键：图在电视上发不出去）。 */
+export function openInvite(o: { code: string; origin: string; seats: () => string; where: Where; tv: boolean; picture?: (url: string) => void; onClose: () => void }): Sheet {
   const url = (from: string): string => `${o.origin}/hang-on/r/${o.code}?from=${from}`;
   const watch = `${o.origin}/hang-on/watch/?code=${o.code}`;
   const note = h('p', { class: 'inv-note', role: 'status' });
@@ -62,6 +63,10 @@ export function openInvite(o: { code: string; origin: string; seats: () => strin
     body: () => {
       const qr = h('div', { class: 'qr', role: 'img', label: tr('加入二维码', 'Join QR code') });
       qr.innerHTML = qrSvg(url('qr'));
+      // 微信里网页发不出链接（只能复制），发图最顺手：图放前面
+      const wechat = !!o.picture && /MicroMessenger/i.test(navigator.userAgent);
+      const link = h('button', { class: wechat ? 'key' : 'key sun', id: 'shareBtn', click: () => void share() }, icon('share'), tr('把链接发给朋友', 'Send the link'));
+      const pic = o.picture ? h('button', { class: wechat ? 'key sun' : 'key', id: 'invitePic', click: () => (sfx.tick(), o.picture?.(url('friend'))) }, icon('camera'), tr('来一张邀请图，发到群里', 'Make an invitation picture')) : null;
       return h(
         'div',
         { class: 'inv' },
@@ -71,7 +76,7 @@ export function openInvite(o: { code: string; origin: string; seats: () => strin
           { class: 'inv-side' },
           h('p', { class: 'inv-how' }, tr('朋友用手机相机扫一下，起个名字就进来了。', 'Friends point their phone camera at this, pick a name, and they are in.'), h('b', { text: o.seats() })),
           h('p', { class: 'inv-code' }, h('span', { text: tr('房间码', 'Room code') }), h('span', { class: 'code-tiles', id: 'inviteCode' }, ...[...o.code].map((c) => h('i', { text: c })))),
-          h('button', { class: 'key sun', id: 'shareBtn', click: () => void share() }, icon('share'), tr('把链接发给朋友', 'Send the link')),
+          ...(wechat ? [pic, link] : [link, pic]),
           note,
           o.tv ? null : h('p', { class: 'inv-tv' }, icon('tv'), h('span', { text: tr('想放在电视上玩？电视或电脑打开 changle.ca/hang-on，手机就是手柄。', 'Want it on the TV? Open changle.ca/hang-on on the TV or a computer, and phones become the controllers.') })),
           h(

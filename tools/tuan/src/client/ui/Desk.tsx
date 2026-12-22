@@ -7,6 +7,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyHome, MyShop } from "../../api";
 import { BASE } from "../../base";
+import type { BookingUnit } from "../../engine/booking";
+import type { FloorNow } from "../../engine/floor";
 import { can } from "../../engine/helpers";
 import { dingOn, getMy, keepMyShop, photoUrl, savePlaces, savedPlaces, shopShown } from "../api";
 import { t, type Key } from "../i18n";
@@ -133,6 +135,30 @@ export const Columns = ({ main, side }: { main: ComponentChildren; side: Compone
   </div>
 );
 
+/** What a shop's places are, by what one of them is: 台面, 房间, 场地, 服务. */
+export const floorWord = (unit: BookingUnit): string => t(unit === "room" ? "floorRoom" : unit === "court" ? "floorCourt" : unit === "seat" ? "floorSeat" : "floorTable");
+/** "14 台次" */
+export const timesText = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "timesDesk" : unit === "room" ? "timesRoom" : unit === "court" ? "timesCourt" : unit === "seat" ? "timesSeat" : "timesTable", { n });
+/** …and the word alone, for that many: "台次" */
+export const timesWord = (unit: BookingUnit, n: number): string => timesText(unit, n).replace(String(n), "").trim();
+/** How a floor stands: free, expected, in use, as one bar and in words (the board, and 今天). */
+export function FloorBar({ now: { free, soon, busy } }: { now: FloorNow }) {
+  return (
+    <>
+      <span class="board-mix" aria-hidden="true">
+        <i data-state="free" data-none={free ? undefined : ""} style={{ flexGrow: free }} />
+        <i data-state="soon" data-none={soon ? undefined : ""} style={{ flexGrow: soon }} />
+        <i data-state="busy" data-none={busy ? undefined : ""} style={{ flexGrow: busy }} />
+      </span>
+      <span class="board-key">
+        <span data-state="free">{t("bdKeyFree", { n: free })}</span>
+        {soon > 0 && <span data-state="soon">{t("bdKeyDue", { n: soon })}</span>}
+        <span data-state="busy">{t("bdKeyBusy", { n: busy })}</span>
+      </span>
+    </>
+  );
+}
+
 /** A shop's face: its logo, or its name's first letter on its color. */
 export const Face = ({ shop }: { shop: Pick<MyShop, "name" | "look"> }) => (
   <span class="wb-face" style={brandStyle(shop.look.color)} aria-hidden="true">
@@ -151,6 +177,7 @@ function shopLine(shop: MyShop): string {
   const shut = shutWord(shop);
   if (shut) return t(shut);
   if (fresh) return t("offerFresh", { n: fresh });
+  if (shop.booking?.wants) return t("doorWants", { n: shop.booking.wants });
   if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
   if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });
   return t("wbNoneWaiting");
@@ -325,7 +352,14 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
           {home?.me.locked && (at === "today" || at === "site") && <OwnerLocked />}
         </section>
         {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home={at === "today"} /> : !home && <Skeleton />}
-        {shut ? (
+        {shut && at === "orders" && shop && booksOnly(shop) && can(shop.rights, "handle") ? (
+          <div class="empty">
+            <p>{t("ordersOnBoard")}</p>
+            <a class="btn btn-primary" href={`${BASE}/my/s/${shop.slug}/bookings`}>
+              {t("doorTitle")}
+            </a>
+          </div>
+        ) : shut ? (
           <div class="empty">
             {!(home.me.locked && at === "site") && <p>{t("troubleForbidden")}</p>}
             <a class="btn btn-quiet" href={AT.today.href}>

@@ -11,15 +11,18 @@
  * Signed in to changle.ca, the phone's ledgers and the account's "my ledgers" on the server are
  * kept as one (syncMine): what the account has comes to the phone, and what the phone has goes to
  * the account. So a new phone signed in has every ledger, and is still the owner where it was.
+ *
+ * With nobody signed in, the ledgers are this phone's own, and the server keeps a spare of the list
+ * (spare): a phone that has lost everything it kept gets them back.
  */
 import { useSyncExternalStore } from "react";
 import type { Change } from "./changes";
 import type { Ledger } from "./core";
 import type { Logged } from "./history";
-import { deleteLedger, fileNet, itemsNet, mineNet, net, readNet, recordNet } from "./net";
+import { deleteLedger, fileNet, itemsNet, mineNet, net, phoneNet, readNet, recordNet } from "./net";
 import { shrink, troubleOf, type PhotoTrouble } from "./photos";
-import type { Items, Mine, Reading } from "./shape";
-import { dropHeld, everyHeld, heldOf, keepHeld, meOf, newId, newKey, setMe, write } from "./store";
+import { isRecord, isText, type Items, type Mine, type Reading } from "./shape";
+import { begin, blank, dropHeld, everyHeld, heldOf, keepHeld, meOf, newId, newKey, setMe, write } from "./store";
 import { hold, holds, join, notOwner, opened, shown, type Held } from "./sync";
 import { syncer, type Syncer, type SyncState } from "./syncer";
 
@@ -41,11 +44,16 @@ function run(id: string): Running | null {
     syncer: syncer({
       read: () => heldOf(id),
       write: (how) => {
-        const was = heldOf(id)?.made;
+        const was = heldOf(id);
         write(id, how);
-        // (made while signed in: the server put it in the account's ledgers as it made it, and the
-        // phone hears so from the account's list, so it is the account's on this phone at once)
-        if (was === false && heldOf(id)?.made && account) void syncMine();
+        const now = heldOf(id);
+        if (!was || !now?.made || (was.made && was.key === now.key)) return;
+        // Just made, or its key changed by its owner here. Signed in, the server put it in the
+        // account's ledgers as it made it, and the phone hears so from the account's list, so it is
+        // the account's on this phone at once (and the account hears of a new key). Nobody signed
+        // in: it goes in this phone's spare.
+        if (account) void syncMine();
+        else void toSpare(id);
       },
       net,
       watching: false,
@@ -147,8 +155,11 @@ export type Joined = "in" | "key" | "gone" | "away";
  */
 export async function joinLedger(id: string, key: string): Promise<Joined> {
   const joined = await join1(id, key);
-  // (signed in, a ledger joined goes to the account's ledgers)
-  if (joined === "in" && account) void syncMine();
+  // (signed in, a ledger joined goes to the account's ledgers; nobody signed in, to this phone's spare)
+  if (joined === "in") {
+    if (account) void syncMine();
+    else void toSpare(id);
+  }
   return joined;
 }
 
@@ -246,13 +257,15 @@ export const readingOn = (id: string) => !readingOff && !!heldOf(id)?.made;
 /**
  * A receipt just sent, read by the server: what it says was paid (null: nothing could be read, or
  * nothing answered). "off": reading isn't to be had now (no key, the month spent, today's used up),
- * and isn't asked for again on this page.
+ * and isn't asked for again on this page. "member": it is a member's to ask (docs/membership.md), and
+ * who is signed in isn't one, or isn't any more.
  */
-export async function readPhoto(id: string, file: string): Promise<Reading | null | "off"> {
+export async function readPhoto(id: string, file: string): Promise<Reading | null | "off" | "member"> {
   const h = heldOf(id);
   if (readingOff || !h?.made) return "off";
   const got = await readNet(id, h.key, file);
   if (got.data) return got.data.read;
+  if (got.error === "member") return "member";
   if (got.error === "off" || got.error === "budget" || got.error === "limit") {
     readingOff = true;
     return "off";
@@ -261,11 +274,12 @@ export async function readPhoto(id: string, file: string): Promise<Reading | nul
 }
 
 /** 小票逐项分: a receipt photo's lines, as readPhoto reads its total ("off" the same way: no more reading here today). */
-export async function readItems(id: string, file: string): Promise<Items | null | "off"> {
+export async function readItems(id: string, file: string): Promise<Items | null | "off" | "member"> {
   const h = heldOf(id);
   if (readingOff || !h?.made) return "off";
   const got = await itemsNet(id, h.key, file);
   if (got.data) return got.data.items;
+  if (got.error === "member") return "member";
   if (got.error === "off" || got.error === "budget" || got.error === "limit") {
     readingOff = true;
     return "off";
@@ -318,6 +332,8 @@ export async function removeLedger(id: string): Promise<boolean> {
   const h = heldOf(id);
   if (!h) return true;
   if (account && h.acct === account && (await mineNet.drop(id)).status !== 200) return false;
+  // (off this phone's spare too, if it can be reached: it is only ever read by a phone with nothing left)
+  if (nobody && !h.acct) void inTurn(() => phoneNet.drop(id));
   forgetHere(id);
   return true;
 }
@@ -366,11 +382,12 @@ export async function eraseLedger(id: string): Promise<boolean> {
   return false;
 }
 
-/** Which person in a ledger this phone's owner is. Signed in, the account keeps it too. */
+/** Which person in a ledger this phone's owner is. Signed in, the account keeps it too; nobody signed in, this phone's spare does. */
 export function iAm(id: string, member: string) {
   setMe(id, member);
   const h = heldOf(id);
   if (account && h?.acct === account) void mineNet.put(id, h.key, h.owner, member);
+  else void toSpare(id);
 }
 
 // ---------- the account's ledgers ----------
@@ -379,15 +396,103 @@ export function iAm(id: string, member: string) {
 let account: string | null = null;
 
 /**
- * Who is signed in, as the page knows it. Signing in brings the account's ledgers and sends this
- * phone's; and a ledger that couldn't be made because the sign-in had run out is tried again.
+ * Who is signed in, as the page knows it (`out`: nobody, for sure, not only not known yet). Signing
+ * in brings the account's ledgers and sends this phone's. Nobody signed in, this phone's own are
+ * gone over with their spare.
  */
-export function setAccount(id: string | null) {
-  if (id === account) return;
-  account = id;
-  if (!id) return tellMine({ account: null, state: "idle" });
-  void syncMine();
-  wakeAll();
+export function setAccount(id: string | null, out = false) {
+  const before = nobody;
+  nobody = out && !id;
+  if (id !== account) {
+    account = id;
+    if (id) {
+      void syncMine();
+      wakeAll();
+    } else tellMine({ account: null, state: "idle" });
+  }
+  if (nobody && !before) void spare();
+}
+
+// ---------- nobody signed in: the phone's spare at the server ----------
+
+/** Nobody is signed in on this page, for sure (not while the page is finding out). */
+let nobody = false;
+
+/** What is asked about the spare is asked one at a time: the first answer gives the phone its cookie, and the next request has to carry it. */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(ask: () => Promise<T>): Promise<T> {
+  const mine = turn.then(ask);
+  turn = mine.catch(() => undefined);
+  return mine;
+}
+
+/** A ledger of this phone's own (no account's), kept in its spare: its keys, and who they are in it. What the server said, 0 for nothing: one that didn't get there does the next day (spare). */
+function toSpare(id: string): Promise<number> {
+  return inTurn(async () => {
+    const h = heldOf(id);
+    return nobody && h?.made && !h.acct ? (await phoneNet.put(id, h.key, h.owner, meOf(id) ?? null)).status : 0;
+  });
+}
+
+/** The day this phone's own ledgers were last gone over with the spare, and any that should have come back from it and couldn't be read. */
+const SPARE = "changle.split.spare";
+type Spare = { day: string; missing: string[] };
+function lastSpare(): Spare {
+  try {
+    const p: unknown = JSON.parse(localStorage.getItem(SPARE) ?? "null");
+    if (isRecord(p) && isText(p.day) && Array.isArray(p.missing)) return { day: p.day, missing: p.missing.filter(isText) };
+  } catch {
+    // never gone over, as far as anyone knows
+  }
+  return { day: "", missing: [] };
+}
+function keepSpare(now: Spare) {
+  try {
+    localStorage.setItem(SPARE, JSON.stringify(now));
+  } catch {
+    // gone over again next time
+  }
+}
+const today = () => new Date(Date.now()).toISOString().slice(0, 10);
+
+/**
+ * This phone's own ledgers and the spare of them. A phone that keeps nothing of 两清's at all asks
+ * for its ledgers, and has them back, keys and all: that is what the spare is for. (So does one that
+ * has never gone over them: it may have been cleared, had no signal, and started something new since.)
+ * Any other makes sure, once a day, that the spare has what it has. It never works the other way: the
+ * spare takes no ledger off a phone.
+ */
+async function spare(): Promise<void> {
+  const was = lastSpare();
+  const lost = blank() || !was.day;
+  const own = () => everyHeld().filter((h) => h.made && !h.acct);
+  if (!lost && !was.missing.length && (!own().length || was.day === today())) return;
+  const got = await inTurn(() => phoneNet.list());
+  if (got.status !== 200 || !got.data) return;
+
+  // (the oldest first, so the newest ends up on top of the list. Someone signing in meanwhile stops
+  // nothing: what comes back is this phone's own, and goes to their account like the rest of it)
+  const missing: string[] = [];
+  for (const m of [...got.data].reverse()) {
+    if (heldOf(m.id) || !(lost || was.missing.includes(m.id))) continue;
+    const read = await net.read(m.id, m.key);
+    if (read.status === 200 && read.data?.ledger.id === m.id) keepHeld({ ...join(read.data, m.key), ...(m.owner ? { owner: m.owner } : {}) }, m.me);
+    else if (read.status === 404) void inTurn(() => phoneNet.drop(m.id));
+    // (403: its key was changed since; a new invitation puts it right)
+    else if (read.status !== 403) missing.push(m.id);
+  }
+  begin();
+  keepSpare({ day: was.day, missing });
+  if (account) return void syncMine();
+
+  const kept = new Map(got.data.map((m) => [m.id, m]));
+  for (const { key, owner, server } of own()) {
+    const m = kept.get(server.id);
+    if (m && m.key === key && (m.owner ?? "") === (owner ?? "") && (m.me ?? "") === (meOf(server.id) ?? "")) continue;
+    // (no answer: gone over again next time. A ledger it refuses, deleted or with its key changed, is let be)
+    if (!(await toSpare(server.id))) return;
+  }
+  keepSpare({ day: today(), missing });
 }
 
 /** Is this ledger shown in the list for whoever is signed in? (Another account's stay on the phone, out of sight, and still send what they have.) */

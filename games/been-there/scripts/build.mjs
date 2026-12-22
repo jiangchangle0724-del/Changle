@@ -6,6 +6,7 @@ import * as esbuild from "esbuild";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile, copyFile, rm } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
 // The commit the pages are built from, for their error reports (src/client/report.ts): Cloudflare's
@@ -68,15 +69,6 @@ for (const kind of ["photos", "sounds", "map", "music", "3d"]) {
   for (const f of names) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
   marks[kind] = markOf(...(await Promise.all(names.map((f) => readFile(`src/client/media/${kind}/${f}`)))));
 }
-// What a browser may keep, and how long. A file's address changes when what's in it does, so none of
-// these is ever out of date for longer than it takes to open the page (which is always asked for anew).
-await writeFile(
-  "dist/client/_headers",
-  [
-    ...["3d", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
-    ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
-  ].join("\n"),
-);
 /** The same stylesheet with the fonts inside it, for the single-file pages. */
 async function inlineCss() {
   let css = await appCss();
@@ -144,6 +136,27 @@ await writeFile(`${out}/licences.txt`, LICENCES);
 /** The licences inside a single-file page, for the credits page to show. */
 const licenceBlock = () => `<script type="text/plain" id="licences">${LICENCES.replace(/<\//g, "<\\/")}</script>`;
 
+/**
+ * The `_headers` file. How long a browser may keep each file: its address changes when what's in it
+ * does, so none of these is ever out of date for longer than it takes to open the page (which is always
+ * asked for anew). And what the pages say of themselves (site/scripts/headers.mjs): their own scripts
+ * only, and no other site may show them. From elsewhere: Apple's half-minute song previews; and
+ * WebAssembly, for the 3D models' decoder.
+ */
+async function headers() {
+  const songs = ["https://itunes.apple.com", "https://audio-ssl.itunes.apple.com"];
+  const more = { "script-src": ["'wasm-unsafe-eval'"], "connect-src": songs, "media-src": songs, "img-src": ["https://rooms.changle.ca"] };
+  const pages = await Promise.all(["app.html", "demo.html"].map((f) => readFile(`${out}/${f}`, "utf8")));
+  await writeFile(
+    "dist/client/_headers",
+    [
+      ...["3d", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
+      ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
+      pageHeaders("/trip/*", { pages, more, may: ["gyroscope", "accelerometer"] }),
+    ].join("\n"),
+  );
+}
+
 // Inside a claude.ai artifact the page is wrapped for us and :root already clears the phone's
 // notch and home bar, so the screens drop their own top inset there.
 const ARTIFACT_CSS = `
@@ -203,6 +216,7 @@ const pages = () => ({ ...common, define: defines(), entryPoints: { app: "src/cl
 const writePages = async () => {
   await page("app.html", "app.js");
   await page("demo.html", "demo.js");
+  await headers();
 };
 if (watch) {
   await writePages();

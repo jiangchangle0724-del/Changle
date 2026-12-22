@@ -38,6 +38,8 @@ export interface HomeModel {
   keyboard?: boolean;
   /** 这是一台有鼠标、多半也有键盘的电脑：还没人来的时候，大键就是「用键盘玩」。 */
   keys?: boolean;
+  /** 平板这样的触屏大屏：还没人来的时候，大键就是「就在这台上玩」（换成手机那种玩法，摇杆在屏幕上）。 */
+  here?: boolean;
   /** 手机锁着竖屏、画面自己转过来了（rotate.ts）：给一个转回去的键。 */
   turned?: boolean;
 }
@@ -54,6 +56,7 @@ export interface HomeActions {
   /** 手指在场景上：往那儿伸手；null 是放开了。 */
   reach(at: { x: number; y: number } | null): void;
   keyboard?(): void;
+  here?(): void;
   turn?(): void;
   /** 联机桌：回到桌上。ends：这一按会结束大家的这局（主机），要按两下。 */
   table?: { go(): void; ends: boolean };
@@ -68,11 +71,12 @@ export interface Home {
 }
 
 /** 开始键上写什么、按了做什么。人数不对的时候不是一个灰键，而是告诉人差什么、一按就去办。 */
-export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean; tv?: boolean; keys?: boolean } = {}): { text: string; act: 'start' | 'invite' | 'multi' | 'keys' | null; ic: IconName | null } {
+export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean; tv?: boolean; keys?: boolean; here?: boolean } = {}): { text: string; act: 'start' | 'invite' | 'multi' | 'keys' | 'here' | null; ic: IconName | null } {
   if (o.offline) return { text: o.offline === 'host' ? tr('等房主回来…', 'Waiting for the host…') : tr('正在重连…', 'Reconnecting…'), act: null, ic: null };
   if (m.side === 'solo' && m.players > 1) return { text: tr('人多了，换成多人', 'Switch to Multiplayer'), act: 'multi', ic: 'users' };
   if (m.players < m.min) {
     if (o.keys && !m.players) return { text: tr('用键盘玩', 'Play with the keyboard'), act: 'keys', ic: 'keyboard' };
+    if (o.here && !m.players) return { text: tr('就在这台上玩', 'Play on this screen'), act: 'here', ic: 'play' };
     if (o.tv && !m.players) return { text: tr('等人扫码进来', 'Waiting for players'), act: null, ic: null };
     const k = m.min - m.players;
     return { text: tr(`还差 ${k} 个人`, `${k} more to start`), act: 'invite', ic: 'invite' };
@@ -174,6 +178,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     else if (startAct === 'invite') act.invite();
     else if (startAct === 'multi') act.cmd({ do: 'side', side: 'multi' });
     else if (startAct === 'keys') act.keyboard?.();
+    else if (startAct === 'here') act.here?.();
   });
   const why = h('p', { class: 'why', id: 'lobbyLine' });
   const deck = h('div', { class: 'deck' }, h('div', { class: 'level-row' }, prev, card, next), h('div', { class: 'go' }, start), why, ...(kind === 'tv' ? [kb] : []));
@@ -277,7 +282,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     // 手机上点卡片进地图就行，左右两个键只会把关名挤断
     prev.hidden = next.hidden = alone || kind !== 'tv';
 
-    const s = startOf(menu, { ...(m.offline ? { offline: m.offline } : {}), ...(m.busy ? { busy: true } : {}), tv: kind === 'tv', keys: !!m.keys && m.keyboard === false });
+    const s = startOf(menu, { ...(m.offline ? { offline: m.offline } : {}), ...(m.busy ? { busy: true } : {}), tv: kind === 'tv', keys: !!m.keys && m.keyboard === false, here: !!m.here });
     startAct = s.act;
     start.disabled = !s.act;
     when('start', s, () => {
@@ -288,8 +293,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const line =
       kind === 'tv' && lost.length
         ? tr(`${lost.join('、')} 掉线了，等他回来`, `${lost.join(', ')} dropped out. Waiting for them`)
-        : s.act === 'keys'
-        ? tr('或者用手机扫左边的码，几个人一起玩', 'Or scan the code with your phones to play together')
+        : s.act === 'keys' || s.act === 'here'
+        ? tr('或者用手机扫码，几个人一起玩', 'Or scan the code with your phones to play together')
         : kind === 'tv' && m.keyboard && menu.players === 1
         ? tr('按回车也能开始', 'Or press Enter')
         : kind === 'tv' && menu.players

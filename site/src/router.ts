@@ -114,6 +114,8 @@ export function homeSeason(now: Date) {
   if (date >= 1220 || date === 101) return "nye";
   if (now.getFullYear() === 2027 && date >= 120 && date <= 220) return "cny";
 }
+/** Days from today to New Year's Eve: 0 on the 31st itself. */
+export const daysToEve = (now: Date) => Math.round((Date.UTC(now.getFullYear(), 11, 31) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
 
