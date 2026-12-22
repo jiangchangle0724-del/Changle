@@ -62,7 +62,7 @@ const S = {
   holidayHours: ["{day}很多店会改营业时间，先打电话问问", "Hours often change on {day}: call first"],
   usualHours: ["这天还早，先按平常的营业时间算", "That's a while away: these are the usual hours"],
   whenDay: ["哪天", "Day"],
-  nextDay: ["次日 {time}", "{time} next day"],
+  nextDay: ["次日 {time}", "{time}"],
   whenTime: ["几点", "Time"],
   today: ["今天", "Today"],
   tomorrow: ["明天", "Tomorrow"],

@@ -21,7 +21,7 @@ for (const fixture of fixtures.filter((f) => f.local !== false)) {
   });
 }
 
-// Five hundred things people say here, read on Tuesday 22 December 2026 at 14:10 and each looked over by eye that
+// Nine hundred things people say here, read on Tuesday 22 December 2026 at 14:10 and each looked over by eye that
 // day: dates and holidays, prices, what someone can't eat (never to be looked for), traditional characters and
 // Cantonese, places we don't know, what people say about a place that is no food (有面子, "quiet place to talk"). The whole answer is compared, so nothing may creep in either.
 const TUESDAY = vancouverMs({ y: 2026, m: 12, d: 22 }, 14 * 60 + 10);

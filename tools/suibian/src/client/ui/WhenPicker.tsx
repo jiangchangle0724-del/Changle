@@ -72,7 +72,7 @@ export function WhenPicker({ value, onChange, onPick }: { value: number | null; 
             <select value={value ?? ""} onChange={(e) => onChange(Number((e.target as HTMLSelectElement).value))}>
               {times(day).map((at) => (
                 <option key={at} value={at}>
-                  {same(vancouverDay(at), days[day]) ? timeLabel(at) : t("nextDay", { time: timeLabel(at) })}
+                  {same(vancouverDay(at), days[day]) ? timeLabel(at) : t("nextDay", { time: timeLabel(at, true) })}
                 </option>
               ))}
             </select>

@@ -17,8 +17,8 @@ function format(kind: string, options: Intl.DateTimeFormatOptions): Intl.DateTim
 }
 const clock = () => format("clock", { hour: "numeric", minute: "2-digit", hourCycle: getLang() === "zh" ? "h23" : "h12" });
 
-/** "18:30", "6:30 p.m.". */
-export const timeLabel = (ms: number): string => clock().format(vancouverWall(ms));
+/** "18:30", "6:30 p.m."; in Chinese the small hours say so, or 1:00 reads as the afternoon: "凌晨1:00". `plain`: where something else says it. */
+export const timeLabel = (ms: number, plain = false): string => (getLang() === "zh" && !plain && vancouverWall(ms).getUTCHours() < 5 ? "凌晨" : "") + clock().format(vancouverWall(ms));
 
 /** The same without a.m. and p.m., for where they can't be mixed up (last orders today): "21:45", "9:45". */
 export function clockLabel(ms: number): string {

@@ -1089,6 +1089,20 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await page.context().close();
 });
 
+test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {
+  const page = await signedIn(browser, "line-late", HERE);
+  await say(page, "凌晨一点还能吃的烧烤");
+  await expect(page.locator(".change-when")).toContainText("凌晨1:00");
+  await page.locator(".change-when").click();
+  await expect(page.locator(".whenother select").first()).toHaveValue("0");
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(/^(次日 |凌晨)1:00$/);
+  // Another day keeps the time of day; from now, it starts at dinner.
+  await page.locator(".whenother select").first().selectOption("3");
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText("次日 1:00");
+  await page.locator(".sheet-close").click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+});
+
 test("one line goes straight to the places: 附近的川菜 is Sichuan, the closed one too, saying so, with a switch for the open ones (Steve, 2026-12-21)", async ({ browser, request }) => {
   // Without a Claude key the server says it's off, but the line is read on the phone.
   const off = await request.post("/eat/api/intent", { data: { text: "周六晚上火锅" } });
