@@ -4,6 +4,7 @@ import { confetti } from "../../../lib/confetti";
 import { gsap } from "../../../lib/anim";
 import { art } from "../../../lib/art";
 import { haptic, sfx } from "../../../lib/sfx";
+import { afterTap, Tick } from "../../../lib/tick";
 import type { PunchMatch } from "../../../shared/protocol";
 import { FINAL_BEATS, finalSortAt, presentBeats, readMs } from "../../../shared/punchline";
 import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
@@ -489,6 +490,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
             onClick={() => press(slot)}
           >
             {inside}
+            <Tick />
           </button>
         ) : (
           <div key={slot} className={cls} data-slot={slot} style={style}>
@@ -532,10 +534,11 @@ function Fewer({ slot, root, label, onClick }: { slot: number; root: RefObject<H
     me.style.transform = `translate3d(0, ${y - me.offsetHeight / 2}px, 0)`;
   });
   return (
-    <button ref={ref} type="button" className="pn-fewer-btn" aria-label={label} onClick={onClick}>
+    <button ref={ref} type="button" className="pn-fewer-btn" aria-label={label} onClick={() => afterTap(onClick)}>
       <span>
         <Minus size={16} strokeWidth={3.2} aria-hidden="true" />
       </span>
+      <Tick />
     </button>
   );
 }

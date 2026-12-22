@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, type Pointer
 import { confetti } from "../../../lib/confetti";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic, sfx } from "../../../lib/sfx";
+import { feelOn, Tick, type Feel } from "../../../lib/tick";
 import type { PunchMatch } from "../../../shared/protocol";
 import { forfeitBeats, HANDS_BEATS, presentBeats, readMs, RESULT_BEATS, voteAt } from "../../../shared/punchline";
 import { art } from "../../../lib/art";
@@ -271,7 +272,9 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         aria-label={tally ? tx(`${a.text}：${tally.counts[slot]} 只手，点一下多一只`, `${a.text}: ${tally.counts[slot]} hands. Tap for one more`) : a.text}
         onPointerDown={tally ? drag.down : undefined}
         onClick={() => press(slot)}
-      />
+      >
+        <Tick />
+      </button>
     );
   };
 
@@ -339,7 +342,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
 
       <div className="pn-line">
         <img className="pn-vs" src={pic("vs")} alt="" width={320} height={186} draggable={false} />
-        {v.phase === "vote" && (tally || tv) && <Call v={v} m={m} tx={tx} tally={tally} now={now} wide={wide} grip={drag.down} />}
+        {v.phase === "vote" && (tally || tv) && <Call v={v} m={m} tx={tx} tally={tally} now={now} wide={wide} pull={drag} />}
       </div>
 
       {v.phase === "present" && <img className="pn-host" src={art("mascot", "point")} alt="" draggable={false} />}
@@ -403,13 +406,26 @@ export function PopIn({ children, sound = false }: { children: ReactNode; sound?
 }
 
 /** What the table should do now, on the line between the two: vote, with the time left and who has. */
-export function Call({ v, m, tx, tally, now, wide, grip }: { v: StageProps["v"]; m: PunchMatch; tx: Tx; tally?: StageProps["tally"]; now: () => number; wide: boolean; grip?: (e: PointerEvent<HTMLElement>) => void }) {
+export function Call({ v, m, tx, tally, now, wide, pull }: { v: StageProps["v"]; m: PunchMatch; tx: Tx; tally?: StageProps["tally"]; now: () => number; wide: boolean; pull?: ReturnType<typeof usePull> }) {
   const left = useCountdown(tally ? 0 : v.endsAt, now);
+  // an iPhone ticks at every hand the line passes (other phones buzz through haptic())
+  const handle = useRef<HTMLButtonElement>(null);
+  const feel = pull?.feel;
+  useEffect(() => {
+    if (!feel || !handle.current) return;
+    const it = feelOn(handle.current);
+    it?.mode("drag");
+    feel.current = it;
+    return () => {
+      it?.stop();
+      feel.current = null;
+    };
+  }, [feel]);
   if (tally) {
     const n = tally.counts[0] + tally.counts[1];
     const at = n < tally.of ? `${n}/${tally.of}` : tx("数完了", "All in");
     return (
-      <button type="button" className={`pn-call is-grip ${wide ? "is-side" : ""}`} onPointerDown={grip} aria-label={tx(`${at}，拖着它数手`, `${at}. Pull it to where the hands are`)}>
+      <button ref={handle} type="button" className={`pn-call is-grip ${wide ? "is-side" : ""}`} onPointerDown={pull?.down} aria-label={tx(`${at}，拖着它数手`, `${at}. Pull it to where the hands are`)}>
         <MoveVertical size={18} strokeWidth={2.8} aria-hidden="true" />
         <span className="tabular">{at}</span>
       </button>
@@ -431,6 +447,7 @@ export function Call({ v, m, tx, tally, now, wide, grip }: { v: StageProps["v"];
  */
 function usePull(root: RefObject<HTMLDivElement | null>, split: RefObject<Dial | null>, plan: RefObject<Plan | null>, tally: StageProps["tally"], on: boolean) {
   const held = useRef(false);
+  const feel = useRef<Feel | null>(null);
   const live = useRef(tally);
   live.current = tally;
   const down = (e: PointerEvent<HTMLElement>) => {
@@ -467,6 +484,7 @@ function usePull(root: RefObject<HTMLDivElement | null>, split: RefObject<Dial |
         if (last >= 0) {
           sfx.vote(a % 6);
           haptic(8);
+          feel.current?.tick();
         }
         last = a;
         t.set([a, t.of - a]);
@@ -495,7 +513,7 @@ function usePull(root: RefObject<HTMLDivElement | null>, split: RefObject<Dial |
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
   };
-  return { down, held };
+  return { down, held, feel };
 }
 
 /** The answer jumps a little when it gets a hand. */

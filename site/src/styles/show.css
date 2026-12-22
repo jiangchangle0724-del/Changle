@@ -244,6 +244,8 @@
   inset: 0;
   background: var(--pn-ink);
   opacity: 0;
+  /* (the finger goes through to the button's tick: lib/tick.tsx) */
+  pointer-events: none;
   transition: opacity var(--dur-enter);
 }
 button.pn-band {
