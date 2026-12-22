@@ -227,7 +227,8 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
 
   /* ================================================================ the words and the buttons */
   const big = "btn btn-primary btn-lg";
-  const hostName = nameOf(room?.host);
+  // (the host may be only watching, and so not at the table here)
+  const hostName = room?.seats.find((s) => s.id === room.host)?.name ?? "";
   const past = roundsOf(v.said).length > 0;
   const records = past && (v.phase === "talk" || v.phase === "vote" || showing) && (
     <button type="button" className="uc-quiet" onClick={() => setLog(true)}>
