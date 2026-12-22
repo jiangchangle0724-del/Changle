@@ -227,6 +227,16 @@ function Modes({
           </span>
         </button>
       )}
+      {/* already at a big screen: it can be the table's, for any game played online (Punchline and Drama say it their own way above) */}
+      {!phoneHere && g.id !== "punchline" && g.id !== "drama" && (ONLINE_GAMES as readonly string[]).includes(g.id) && (
+        <button type="button" className="mode-btn" onClick={bigScreen}>
+          <Tv size={22} />
+          <span>
+            <strong>{zh ? "这块屏幕当大屏" : "Use this as the big screen"}</strong>
+            <small>{zh ? "接上电视更好，大家扫码入座，用手机玩" : "Better on a TV. Everyone scans to sit down and plays on their phone"}</small>
+          </span>
+        </button>
+      )}
       {tvHelp && (
         <p className="mode-help">
           {zh ? `在电视或电脑的浏览器里打开 ${where}，屏幕上会出现二维码，大家扫码入座。` : `On the TV or computer, open ${where} in the browser. A QR code comes up; everyone scans it to sit down.`}

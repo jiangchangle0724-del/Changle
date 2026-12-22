@@ -1,11 +1,19 @@
 /*
  * 猜歌名 on the big screen (party/tune/TvTune.tsx): the record player big on the left, what the room
- * needs to know beside it, everyone at the table along the front. On the 1600x900 stage of
- * tv-show.css, in its own pixels; nothing smaller than 22 of them.
+ * needs to know beside it, everyone at the table along the front. On the stage of tv-show.css, in its
+ * own pixels (1600x900, taller on an iPad, wider on a phone held sideways: tv/stageOf.ts); nothing
+ * smaller than 22 of them.
  */
 .tvt {
+  container-type: size;
   /* paper and ink of the props, as on the phones */
   --tvt-ink: var(--color-bg);
+}
+.tvt > * {
+  /* how much taller than 900 the stage is: the player and the titles grow into some of it, and move down */
+  --tall: calc(100cqh - 900px);
+  --down: calc(var(--tall) * 0.34);
+  --more: calc(var(--tall) * 0.3);
 }
 .tvt-line {
   display: flex;
@@ -44,9 +52,9 @@
 .tvt-deck {
   position: absolute;
   left: 72px;
-  top: 104px;
+  top: calc(104px + var(--down));
   z-index: 1;
-  width: 600px;
+  width: calc(600px + var(--more));
   animation: tvt-deck 620ms var(--ease-out) both;
 }
 @keyframes tvt-deck {
@@ -72,11 +80,11 @@
 /* ---------- beside it ---------- */
 .tvt-side {
   position: absolute;
-  left: 744px;
+  left: calc(744px + var(--more));
   right: 64px;
-  top: 122px;
+  top: calc(122px + var(--down));
   z-index: 2;
-  height: 540px;
+  height: calc(540px + var(--more));
   animation: tvt-side 460ms var(--ease-out) both;
 }
 @keyframes tvt-side {
@@ -87,7 +95,7 @@
 }
 .tvt .fo {
   gap: 14px;
-  height: 434px;
+  height: calc(434px + var(--more));
   max-height: none;
   margin-top: 10px;
 }
@@ -301,9 +309,9 @@
 /* ---------- before the first song: the host's crate, going by ---------- */
 .tvt-ready {
   position: absolute;
-  left: 700px;
+  left: calc(700px + var(--more));
   right: 0;
-  top: 104px;
+  top: calc(104px + var(--down));
   z-index: 2;
   display: grid;
   justify-items: center;
@@ -318,7 +326,7 @@
   mask-image: linear-gradient(90deg, transparent 2%, #000 16%);
 }
 .tvt-ready .crate-row {
-  --slot: 296px;
+  --slot: calc(296px + var(--more) * 0.7);
   padding-block: 20px 28px;
 }
 .tvt-ready .sl-card {
@@ -340,8 +348,8 @@
 }
 .tvt-note {
   position: absolute;
-  left: 744px;
-  top: 80px;
+  left: calc(744px + var(--more));
+  top: calc(80px + var(--down));
   margin: 0;
   color: var(--color-warning);
   font-size: 28px;
@@ -353,9 +361,10 @@
 .tvt .dj-floor3d {
   position: absolute;
   left: 24px;
+  /* (the table's number has the corner) */
+  right: 314px;
   bottom: 10px;
   z-index: 4;
-  width: 1262px;
   height: 330px;
   pointer-events: none;
 }
@@ -456,10 +465,10 @@
 /* (two rows of them, the back one's names over their heads: a little less room for the rest, and what
    they got goes over the name, not over the board) */
 .tvt.is-crowded .tvt-side {
-  top: 106px;
+  top: calc(106px + var(--down));
 }
 .tvt.is-crowded .fo {
-  height: 408px;
+  height: calc(408px + var(--more));
 }
 .tvt .dj-f3-tag.is-back .tvx-say {
   bottom: -40px;
@@ -468,12 +477,12 @@
 .tvt-row {
   position: absolute;
   left: 24px;
+  right: 314px;
   bottom: 18px;
   z-index: 4;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: 1262px;
 }
 .tvt-one {
   position: relative;
@@ -505,11 +514,13 @@
 }
 
 /* ---------- the end ---------- */
+/* (the steps stand on the bottom edge, and who still owes a drink waits in that corner, over the blank
+   part of them: tv/penalty.tsx) */
 .tvt-end {
   position: absolute;
-  inset: 104px 64px 24px;
+  inset: 104px 64px 0;
   display: grid;
-  grid-template-columns: 820px 1fr;
+  grid-template-columns: 720px 1fr;
   gap: 60px;
 }
 .tvt-end.is-alone {
@@ -518,11 +529,12 @@
 }
 .tvt-stand {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: 1fr auto;
   min-width: 0;
 }
 .tvt-stand h1 {
-  margin: 44px 0 0;
+  align-self: center;
+  margin: 0;
   font: 800 64px / 1.1 var(--font-display);
   text-align: center;
   text-wrap: balance;
@@ -530,7 +542,7 @@
 .tvt .fin-podium {
   align-self: end;
   gap: 16px;
-  height: 540px;
+  height: 650px;
 }
 .tvt .fin-who {
   height: 214px;
@@ -547,19 +559,19 @@
 }
 .tvt .fin-step {
   gap: 6px;
-  height: 136px;
+  height: 246px;
   padding: 22px 10px 0;
   border-radius: 22px 22px 0 0;
   box-shadow: inset 0 12px 0 rgb(255 255 255 / 0.32);
 }
 .tvt .fin-podium .is-1 .fin-step {
-  height: 270px;
+  height: 380px;
 }
 .tvt .fin-podium .is-2 .fin-step {
-  height: 196px;
+  height: 306px;
 }
 .tvt .fin-podium .is-4 .fin-step {
-  height: 112px;
+  height: 222px;
 }
 .tvt .fin-step strong {
   font-size: 58px;
@@ -570,16 +582,53 @@
 .tvt .fin-step > span {
   font-size: 32px;
 }
+/* (whoever didn't make the podium: along the bottom beside it, between the drinks and the table's number) */
 .tvt-rest {
+  position: absolute;
+  left: 780px;
+  right: 250px;
+  bottom: 26px;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
   max-height: 122px;
-  margin: 16px 0 0;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   list-style: none;
+}
+.is-alone > .tvt-stand {
+  padding-bottom: 132px;
+}
+.is-alone .tvt-rest {
+  left: 640px;
+}
+.tvt-rest.is-many {
+  bottom: 18px;
+  gap: 6px;
+  max-height: 144px;
+}
+.tvt-rest.is-many li {
+  gap: 6px;
+  max-width: 158px;
+  padding: 3px 12px 3px 5px;
+  font-size: 22px;
+}
+.tvt-rest.is-many li span:not(.bd, .bd *) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvt-rest.is-many .bd {
+  width: 28px;
+  height: 34px;
+}
+/* (ten and more, or less room over them: by their colour and what they wear) */
+.tvt-rest.is-faces li > span:not(.bd) {
+  display: none;
+}
+.tvt-rest.is-many b {
+  font-size: 24px;
 }
 .tvt-rest li {
   display: inline-flex;

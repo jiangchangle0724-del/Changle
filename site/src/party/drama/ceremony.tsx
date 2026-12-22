@@ -5,6 +5,7 @@ import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { useRoomIfAny } from "../../online/RoomContext";
+import { GALA_AFTER_PAY, GALA_NOW } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
@@ -36,7 +37,10 @@ const tr = (x: T, zh: boolean) => (zh ? x.zh : x.en);
 export function useCeremony(v: DramaView, awards: number, montage = 0, startAt?: number | null) {
   const now = useRoomIfAny()?.now ?? Date.now;
   const acts = v.acts?.length ?? 0;
-  const steps = useMemo(() => ceremonySteps(awards, acts, montage), [awards, acts, montage]);
+  // how long the goodbye stays: the room says when the awards open (last place may have to pay first);
+  // on one phone they wait for that stamp to be tapped away instead
+  const pre = startAt !== undefined ? GALA_NOW : v.galaAt ? v.galaAt - v.endsAt : GALA_AFTER_PAY;
+  const steps = useMemo(() => ceremonySteps(awards, acts, montage, pre), [awards, acts, montage, pre]);
   // `startAt` (one phone): when it starts instead of the curtain call; null holds it on its first moment
   const start = useRef(startAt ?? (v.endsAt || now()));
   start.current = startAt ?? (v.endsAt || start.current);
@@ -378,9 +382,11 @@ export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold, onLive, chi
   const awards = useMemo(() => nightAwards(v, ids), [v.acts, v.night, ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   // `hold` (one phone): the night's last stamp is still on its way or on screen; the ceremony starts
   // once it's been tapped away, so nobody misses an award behind it
+  const came = useRef(Date.now());
   const [from, setFrom] = useState<number | null>(null);
   useEffect(() => {
-    if (hold === false && from === null) setFrom(Date.now());
+    // (the goodbye has had its time behind the stamp: the awards open as soon as that's gone)
+    if (hold === false && from === null) setFrom(Math.max(came.current, Date.now() - GALA_NOW + 300));
   }, [hold, from]);
   const { step, index } = useCeremony(v, awards.length, 0, hold === undefined ? undefined : from);
   // with no big screen, the host's phone reads it out

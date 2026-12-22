@@ -12,6 +12,7 @@ import { Dango, seatStyle } from "./Dango";
 import { FlatLean, FlatMark, FlatStatues, useFlatMarks } from "./ModeFlat";
 import type { ModeShow } from "./modeFx";
 import { Flame } from "./modes";
+import { wallNow } from "../now";
 import { reducedNow } from "../prefs";
 import { carried, drawn } from "../predict";
 
@@ -47,6 +48,8 @@ export function ArenaFallback(props: {
   you?: { seat: number; mood: DangoMood } | null;
   /** the other ways to play: what they have to show on the floor (modeFx.ts) */
   show?: ModeShow | null;
+  /** a level where everyone wears the same: which of the crowd's looks */
+  alike?: number | null;
 }) {
   const arenaRef = useRef<HTMLDivElement>(null);
   const avatarNodes = useRef<Array<HTMLDivElement | null>>([]);
@@ -95,7 +98,7 @@ export function ArenaFallback(props: {
       const carry = reduced ? 0 : delta / 1000;
       const snapshot = avatarTargets.current;
       // the crowd on from the latest frame at the speed it had, this phone's body by its stick (predict.ts)
-      const now = Date.now();
+      const now = wallNow();
       const over = snapshot.some((avatar) => avatar.n !== undefined && !avatar.live);
       const replay = !!replayRef.current;
       for (let index = 0; index < snapshot.length; index++) {
@@ -179,13 +182,13 @@ export function ArenaFallback(props: {
       {/* the theatre's follow spot: its pool of light (where the room last said) */}
       {props.moment?.spot && (() => {
         const sweep = props.moment.spot;
-        const at = spotAt({ startsAt: 0, dir: sweep.dir, y: sweep.y, wave: sweep.wave, phase: sweep.phase }, sweep.sinceMs + Math.max(0, Date.now() - props.receivedAt));
+        const at = spotAt({ startsAt: 0, dir: sweep.dir, y: sweep.y, wave: sweep.wave, phase: sweep.phase }, sweep.sinceMs + Math.max(0, wallNow() - props.receivedAt));
         return <span class="flat-spot" style={{ left: `${at.x}%`, top: `${(at.y / ARENA.height) * 100}%`, width: `${SPOT_RADIUS * 2}%`, height: `${((SPOT_RADIUS * 2) / ARENA.height) * 100}%` }} aria-hidden="true" />;
       })()}
       {/* the seawall's bike: its line across the floor, and the bike on it (where the room last said) */}
       {props.moment?.bike && (() => {
         const bike = props.moment.bike;
-        const front = bikeX({ y: bike.y, dir: bike.dir, startsAt: 0 }, bike.sinceMs + Math.max(0, Date.now() - props.receivedAt));
+        const front = bikeX({ y: bike.y, dir: bike.dir, startsAt: 0 }, bike.sinceMs + Math.max(0, wallNow() - props.receivedAt));
         const top = ((bike.y - BIKE_REACH) / ARENA.height) * 100;
         return (
           <>
@@ -209,7 +212,7 @@ export function ArenaFallback(props: {
         <div
           key={index}
           class={`flat-avatar pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}${marks.has(index) || show?.glow?.body === index ? " is-marked" : ""}`}
-          style={{ "--look": `var(--look-${index % LOOK_COUNT})` }}
+          style={{ "--look": `var(--look-${(props.alike ?? index) % LOOK_COUNT})` }}
           ref={(node) => {
             avatarNodes.current[index] = node;
           }}

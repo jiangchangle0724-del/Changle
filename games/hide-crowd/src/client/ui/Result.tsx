@@ -10,10 +10,12 @@
 import { useEffect, useState } from "preact/hooks";
 import { SCORE_TO_WIN, type Mode } from "../../engine";
 import type { ClientMsg, PlaceView, PlayerView, RoomView, TallyView } from "../../room/protocol";
+import { wallNow } from "../now";
 import { reducedNow } from "../prefs";
 import { t, type Key } from "../i18n";
 import { Icon } from "./chrome";
 import { Dango, seatStyle } from "./Dango";
+import { levelTitle } from "./Levels";
 import { Road } from "./ModeCard";
 import { PLAY_NAME } from "./modes";
 import { awardName, useLotCall } from "./roundFx";
@@ -31,6 +33,8 @@ const ROWS_FROM_MS = 200;
 export function resultTitle(view: RoomView): string {
   const result = view.result;
   if (!result) return "";
+  // (闯关: cleared, or not)
+  if (view.level?.end) return levelTitle(view.level);
   // a knockout: this phone's lot (through, out, champion), or on the big screen what the stage did
   const knockout = result.knockout;
   if (knockout?.table) {
@@ -61,7 +65,7 @@ export function resultTitle(view: RoomView): string {
 }
 
 /** A title that needs smaller letters on a phone (a Chinese one is as wide as twice its letters). */
-const isLong = (title: string) => [...title].reduce((wide, letter) => wide + (letter > "\u2e7f" ? 2 : 1), 0) > 24;
+export const isLong = (title: string) => [...title].reduce((wide, letter) => wide + (letter > "\u2e7f" ? 2 : 1), 0) > 24;
 
 /** The colours of everyone in the round, as they sit. */
 export const inRound = (view: RoomView): number[] => view.players.filter((player) => player.inRound).map((player) => player.seat);
@@ -323,17 +327,17 @@ export function NextLine(props: { view: RoomView }) {
 /** 淘汰挑战赛: how long until the next stage starts by itself. */
 function Countdown(props: { view: RoomView }) {
   const left = props.view.result?.knockout?.nextInMs;
-  const [ends, setEnds] = useState(() => Date.now() + (left ?? 0));
+  const [ends, setEnds] = useState(() => wallNow() + (left ?? 0));
   const [, tick] = useState(0);
   // (no frames come between two stages: this screen counts on by itself from what it was last told)
-  useEffect(() => setEnds(Date.now() + (left ?? 0)), [left]);
+  useEffect(() => setEnds(wallNow() + (left ?? 0)), [left]);
   useEffect(() => {
     if (left === undefined) return;
     const timer = window.setInterval(() => tick((n) => n + 1), 250);
     return () => window.clearInterval(timer);
   }, [left === undefined]);
   if (left === undefined) return null;
-  return <span class="result-countdown tabular">{t("gauntletIn", { n: Math.max(0, Math.ceil((ends - Date.now()) / 1_000)) })}</span>;
+  return <span class="result-countdown tabular">{t("gauntletIn", { n: Math.max(0, Math.ceil((ends - wallNow()) / 1_000)) })}</span>;
 }
 
 /**
@@ -358,7 +362,7 @@ export function TricksterResult(props: { view: RoomView }) {
 }
 
 /** A phone's own round in tags: who spotted them and whom they spotted (names, and how often when more than once). */
-function Mine(props: { mine: { by: TallyView[]; got: TallyView[] } }) {
+export function Mine(props: { mine: { by: TallyView[]; got: TallyView[] } }) {
   const lines = [
     { label: t("mineBy"), list: props.mine.by, bad: true },
     { label: t("mineGot"), list: props.mine.got, bad: false }

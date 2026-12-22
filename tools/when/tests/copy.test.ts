@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inviteText, nudgeText, resultText, type InviteWords, type NudgeWords, type ResultWords, type Tone } from "../src/engine/copy";
-import { reason, type Tally } from "../src/engine/rank";
+import { inviteText, nudgeText, resultText, rollText, type InviteWords, type NudgeWords, type ResultWords, type RollWords, type Tone } from "../src/engine/copy";
+import { best, reason, tally, type Tally } from "../src/engine/rank";
 import type { Weather } from "../src/engine/weather";
 import { dateLabel, daysRange, slotLabel } from "../src/engine/slots";
 import type { Lang, Part, Person } from "../src/engine/types";
@@ -101,9 +101,23 @@ test("deadlines are optional and used literally in every invitation and nudge", 
       for (const deadline of [deadlines[lang], '周四，"🙂 8 点', "Thursday 8 p.m."]) {
         const withDeadline = call(deadline);
         assert.equal(withDeadline.split(deadline).length, 2);
-        assert.ok(withDeadline.includes(lang === "zh" ? `${deadline}前` : `by ${deadline}`));
+        assert.ok(withDeadline.includes(lang === "zh" ? `${deadline} 前` : `by ${deadline}`));
       }
     }
+  }
+});
+
+test("where the time sets itself at the deadline, the words for the group say so", () => {
+  const at: Record<Lang, string> = { zh: "11月19日 周四 20:00", en: "Thu, Nov 19, 8 pm" };
+  const says: Record<Lang, RegExp> = { zh: /最晚 11月19日 周四 20:00 自动定时间，在那之前填好。\n/, en: / The time gets set Thu, Nov 19, 8 pm, so please reply before then\.\n/ };
+  for (const lang of languages) for (const tone of tones) for (const pick of picks) {
+    const auto = { deadline: at[lang], auto: true };
+    for (const text of [inviteText({ ...invite, ...auto }, tone, lang, pick), nudgeText({ ...nudge, ...auto }, tone, lang, pick), rollText({ ...roll, ...auto }, tone, lang, pick)]) {
+      assert.match(text, says[lang]);
+      assert.equal(text.split("\n").at(-1), url);
+    }
+    // on, with no deadline: nothing is said of one
+    for (const text of [inviteText({ ...invite, auto: true }, tone, lang, pick), nudgeText({ ...nudge, auto: true }, tone, lang, pick)]) assert.doesNotMatch(text, /自动|gets set/);
   }
 });
 
@@ -224,4 +238,66 @@ test("result: the forecast for the time that was set is a line of its own, over 
       }
     }
   }
+});
+
+// ---------- how far it has got: who has filled in, the best time so far, whom it asks for what ----------
+const sat = "2026-11-21";
+const guest = (name: string, answer: 1 | 2 = 2): Person => ({ id: name, name, must: false, proxy: false, answers: { [`${sat}:eve`]: answer }, times: {}, at: 0 });
+const three = ["佳佳", "老王", "Steve"].map((name) => guest(name));
+const bestOf = (people: Person[]) => best(tally({ days: [sat], grain: "periods", people, minPeople: 2 }))[0];
+const none = { names: [], n: 0 };
+const roll: RollWords = { title: "吃火锅", url, people: three, left: none, best: bestOf(three), ask: "rest" };
+
+test("the roll reads as a group counts itself in: names one to a line, the best time, what's left to do, the link", () => {
+  assert.equal(rollText(roll, "easy", "zh"), `「吃火锅」\n3 个人填好了：\n1. 佳佳\n2. 老王\n3. Steve\n现在最合适：11月21日 周六 晚上，3 个人都能来。\n还没填的点一下链接，十来秒就好。\n${url}`);
+  assert.equal(rollText({ ...roll, ask: "host" }, "easy", "zh"), `「吃火锅」\n大家都填好了：\n1. 佳佳\n2. 老王\n3. Steve\n最合适：11月21日 周六 晚上，3 个人都能来。\n发起人来定一下吧，点链接就行。\n${url}`);
+  assert.equal(rollText(roll, "plain", "en"), `"吃火锅"\n3 have answered so far:\n1. 佳佳\n2. 老王\n3. Steve\nBest so far: Sat, Nov 21, evening. All 3 can come.\nIf you haven't yet, please add your free times at the link.\n${url}`);
+  // the host passes it on once everyone is in: nobody has to be asked for anything
+  const own = rollText({ ...roll, ask: null }, "easy", "zh");
+  assert.equal(own.split("\n").at(-2), "最合适：11月21日 周六 晚上，3 个人都能来。");
+});
+
+test("the roll says who is still to answer and by when, and never ends without its link", () => {
+  for (const lang of languages) for (const tone of tones) for (const pick of picks) for (const ask of ["rest", "host", null] as const) {
+    const text = rollText({ ...roll, title, ask, left: ask === "rest" ? { names, n: names.length } : none, deadline: deadlines[lang] }, tone, lang, pick);
+    assert.ok(text.includes(title));
+    assert.equal(text.split("\n").at(-1), url);
+    assert.equal(text.split(url).length, 2);
+    for (const { name } of three) assert.ok(text.includes(name));
+    assert.equal(text.includes(deadlines[lang]), ask === "rest", "only those still to answer have a deadline");
+    if (ask === "rest") for (const name of names) assert.ok(text.includes(name));
+    assert.ok(text.includes(reason(roll.best!, three, lang)), "the best time says who as the page does");
+    // WeChat turns a message that starts with #接龙 into a list of its own, where nobody would open the link
+    assert.doesNotMatch(text, /^#|接龙/);
+  }
+  const six = [...names, "小陈", "Alex", "Sam"];
+  assert.match(rollText({ ...roll, left: { names: six, n: 6 } }, "easy", "zh"), /\n还差 6 个\n/);
+  assert.match(rollText({ ...roll, left: { names: six, n: 6 } }, "easy", "en"), /\n6 still to answer\n/);
+  // chairs nobody has taken have no names
+  assert.match(rollText({ ...roll, left: { names: [], n: 2 } }, "easy", "zh"), /\n还差 2 个\n/);
+  assert.match(rollText({ ...roll, left: { names: [], n: 2 } }, "easy", "en"), /\n2 still to answer\n/);
+});
+
+test("the roll has three variants for each tone and language, whomever it asks", () => {
+  for (const lang of languages) for (const tone of tones) for (const ask of ["rest", "host"] as const) {
+    const texts = picks.map((pick) => rollText({ ...roll, ask }, tone, lang, pick));
+    assert.equal(new Set(texts).size, 3);
+    assert.equal(rollText({ ...roll, ask }, tone, lang, 3), texts[0]);
+  }
+});
+
+test("a long roll runs on in one line, and past thirty the rest are counted", () => {
+  const crowd = (n: number) => Array.from({ length: n }, (_, i) => guest(`客${i + 1}`));
+  const lines = (n: number, lang: Lang) => rollText({ ...roll, people: crowd(n), best: null }, "easy", lang).split("\n");
+  assert.equal(lines(8, "zh")[9], "8. 客8");
+  assert.equal(lines(9, "zh")[2], "客1、客2、客3、客4、客5、客6、客7、客8、客9");
+  assert.ok(lines(40, "zh")[2].endsWith("客30，还有 10 个"));
+  assert.ok(lines(40, "en")[2].endsWith("客30 and 10 more"));
+});
+
+test("with no time that suits enough of them, the roll says nothing of one, and never asks the host to set it", () => {
+  assert.doesNotMatch(rollText({ ...roll, best: null }, "easy", "zh"), /最合适/);
+  const done = rollText({ ...roll, best: null, ask: "host" }, "easy", "zh");
+  assert.match(done, /\n这几天还没凑上，得换几天。\nhttps/);
+  assert.doesNotMatch(done, /发起人/);
 });

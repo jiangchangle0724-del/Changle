@@ -25,7 +25,7 @@ export interface Api {
   /** The id before `before` in seat order. */
   prev(before: string, among?: string[]): string;
   /** `say`: what to do instead of drinking, when the game names it (push-ups, a dare). */
-  penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; quiet?: boolean }): void;
+  penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }): void;
   fx(fx: Fx, pid?: string, data?: number[]): void;
   /** These players have just won a match of this game (a team, a side, a tie: all of them): tonight's record at the table counts it. */
   won(pids: string[]): void;

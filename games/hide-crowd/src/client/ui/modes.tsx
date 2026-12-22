@@ -9,6 +9,7 @@ import { callQueue } from "../callQueue";
 import type { DangoMood } from "../dango";
 import { freshEvents } from "../fresh";
 import { other, t, type Key } from "../i18n";
+import { wallNow } from "../now";
 import { buzz, hushMusic, sfx } from "../sound";
 import { Icon, type IconName } from "./chrome";
 import { Dango, seatStyle } from "./Dango";
@@ -144,7 +145,7 @@ export function ModeCallBanner(props: { call: ModeCall | null; tv?: boolean }) {
 // ---------- 木头人: its knocks, 停！ and 走！ ----------
 
 /** How far into what the big dumpling is doing this screen is (ms). */
-const beatInto = (game: GameView, receivedAt: number) => (game.beat ? game.beat.sinceMs + Math.max(0, Date.now() - receivedAt) : 0);
+const beatInto = (game: GameView, receivedAt: number) => (game.beat ? game.beat.sinceMs + Math.max(0, wallNow() - receivedAt) : 0);
 
 /** Everyone must stand still now: the edges of the screen glow. */
 export const staring = (game: GameView) => game.phase === "playing" && game.readyMs <= 0 && game.beat?.phase === "stop";
@@ -200,7 +201,7 @@ export function useModeLine(game: GameView): Line | null {
   const you = !!(hot?.you || crown?.you);
   const state = game.phase !== "playing" || game.readyMs > 0 ? "" : hot ? `hot-${hot.name === null ? "none" : hot.seat}` : crown ? `crown-${crown.name === null ? "none" : crown.seat}` : "";
   const [since, setSince] = useState({ state: "", at: 0 });
-  useEffect(() => setSince({ state, at: Date.now() }), [state]);
+  useEffect(() => setSince({ state, at: wallNow() }), [state]);
   // (your crown has just glinted: move)
   const glint = [...game.events].reverse().find((event) => event.t === "glint");
   const glinted = useRef(glint?.id ?? 0);
@@ -208,10 +209,10 @@ export function useModeLine(game: GameView): Line | null {
   useEffect(() => {
     if (!glint || glint.id <= glinted.current) return;
     glinted.current = glint.id;
-    if (crown?.you) setFlashed(Date.now());
+    if (crown?.you) setFlashed(wallNow());
   }, [glint?.id]);
   if (!state || !game.me || game.me.trickster) return null;
-  const fresh = since.state !== state || Date.now() - since.at < LINE_MS;
+  const fresh = since.state !== state || wallNow() - since.at < LINE_MS;
   if (hot) {
     if (you && fresh) return { key: `mine-${state}`, icon: "flame", what: t("hotYou"), why: t("hotYouWhy"), tone: "hot" };
     if (you && game.me.lean === null && (game.me.heat ?? 0) > 0) return { key: "close", icon: "flame", what: t("hotClose"), tone: "hot" };
@@ -219,7 +220,7 @@ export function useModeLine(game: GameView): Line | null {
     return hot.name === null ? { key: state, icon: "flame", what: t("hotNobody"), why: t("hotNobodyWhy") } : { key: state, icon: "flame", what: t("hotThem", { name: hot.name }), why: t("hotThemWhy") };
   }
   if (crown) {
-    if (you && Date.now() - flashed < 1_600) return { key: `glint-${flashed}`, icon: "burst", what: t("crownYouWhy"), tone: "danger" };
+    if (you && wallNow() - flashed < 1_600) return { key: `glint-${flashed}`, icon: "burst", what: t("crownYouWhy"), tone: "danger" };
     if (!fresh) return null;
     if (you) return { key: `mine-${state}`, icon: "crown", what: t("crownYou"), tone: "good" };
     return crown.name === null ? { key: state, icon: "crown", what: t("crownNobody"), why: t("crownNobodyWhy") } : { key: state, icon: "crown", what: t("crownThem", { name: crown.name }), why: t("crownThemWhy") };
@@ -352,7 +353,7 @@ export function useModeSounds(view: RoomView, game: GameView, receivedAt: number
     if (!burning || (!all && !near)) return;
     let timer = 0;
     const tick = () => {
-      const left = fuseEnds.current - Date.now();
+      const left = fuseEnds.current - wallNow();
       if (left > 60) {
         sfx.fuse(Math.max(0, Math.min(1, 1 - left / HASTE_MS)), near);
         if (near && left < 5_000) buzz(14);

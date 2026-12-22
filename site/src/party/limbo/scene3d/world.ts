@@ -723,8 +723,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     if (!fallen && stands.group.position.y > -0.05) shades.setMatrixAt(shade++, m4.makeScale(BAR_LEN + 0.2, 1, 0.24 + 0.18 * (y / 2)).setPosition(0, 0.004, 0));
     shades.count = shade;
     shades.instanceMatrix.needsUpdate = true;
-    if (opts.festive && !painter && float.group.visible && figures.length) crew.hat(float.brow(m4, opts.festive), figures[0].row);
-    crew.end();
 
     // the plinth comes up out of the water for a champion, and goes down again
     const top = figures.some((f) => f.spec.at === "top" && !f.leaving);
@@ -798,6 +796,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       if (f0.state.pose === "lean" && f0.state.lean > 32) float.feel("wow", now, 0.4);
     } else float.watch(0);
     float.step(now, dt, director.yaw() * RAD, reduced);
+    // (its hat goes where it is now: a frame late, and a wave throws it clear of the hat)
+    if (opts.festive && !painter && float.group.visible && figures.length) crew.hat(float.brow(m4, opts.festive), figures[0].row);
+    crew.end();
     bits.step(now, dt);
     fire.step(now, dt, camera, director.horizon() / size.h, (color) => {
       popAt = now;

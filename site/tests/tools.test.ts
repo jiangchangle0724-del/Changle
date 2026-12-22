@@ -192,6 +192,8 @@ eq(van.from, Date.UTC(2026, 10, 1, 9), "old tables fall back in Vancouver at 02:
 eq(edm.from, Date.UTC(2026, 10, 1, 8), "old tables fall back in Calgary at 02:00 MDT on 2026-11-01");
 eq(permanentOffset("America/Vancouver", Date.UTC(2026, 11, 1), -480), -420, "an old table's −8 for Vancouver in December becomes −7");
 eq(permanentOffset("America/Edmonton", Date.UTC(2027, 0, 20), -420), -360, "an old table's −7 for Calgary in January becomes −6");
+eq(PERMANENT_TIME["America/Winnipeg"].from, Date.UTC(2026, 10, 1, 7), "old tables fall back in Winnipeg at 02:00 CDT on 2026-11-01");
+eq(permanentOffset("America/Winnipeg", Date.UTC(2026, 11, 22), -360), -300, "an old table's −6 for Winnipeg in December becomes −5");
 eq(permanentOffset("America/Vancouver", Date.UTC(2026, 11, 1), -420), null, "a table that already knows is left alone");
 eq(permanentOffset("America/Vancouver", Date.UTC(2026, 6, 1), -420), null, "nothing changes before 2026-11-01");
 eq(permanentOffset("America/Vancouver", van.from - 1, -480), null, "nor a millisecond before the old fall-back");

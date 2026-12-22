@@ -13,10 +13,13 @@ import { Serve } from "./table/Serve";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
+import { PageLoading } from "../games/GameLoading";
 import { siteNotice } from "../lib/api";
 import { takeJoinVia, track } from "../lib/track";
 import { navigate } from "../router";
 
+// a phone that is mirrored to a TV shows the big screen's lobby between games (NetGame has it for the games)
+const Watch = lazy(() => import("../tv/Watch"));
 // a penalty only ever comes out of a game
 const NetPenaltyLayer = lazy(() => import("./Overlays").then((m) => ({ default: m.NetPenaltyLayer })));
 
@@ -64,9 +67,11 @@ function Notice({ code, title, line, onBack, waiting, children }: { code: string
 }
 
 function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: () => void; create: boolean; name: string; onExit: () => void; onRejoin: () => void; onForget: () => void }) {
-  const { room, stopped, status, code, leave } = useRoom();
+  const { room, stopped, status, code, leave, me } = useRoom();
   const { ui, lang } = useStore();
   const zh = lang === "zh";
+  // (not the host's phone: the table is turned on it)
+  const mirrored = !!room && room.host !== me && room.seats.some((s) => s.id === me && s.watch);
   // (kept once a game has been on: the last stamp may still be up when the lobby comes back)
   const played = useRef(false);
   if (room?.playing) played.current = true;
@@ -153,7 +158,15 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
       {/* every phone at the table plays for the host's penalty, whatever its own settings say */}
       <TablePenalty value={room.penalty ?? ""}>
         <ScreenGuard key={room.game?.id ?? "lobby"} compact>
-          {room.game ? <NetGame view={room.game} onLeave={leave} /> : <Lobby onLeave={leave} />}
+          {room.game ? (
+            <NetGame view={room.game} onLeave={leave} />
+          ) : mirrored ? (
+            <Suspense fallback={<PageLoading lang={lang} />}>
+              <Watch />
+            </Suspense>
+          ) : (
+            <Lobby onLeave={leave} />
+          )}
         </ScreenGuard>
         <Serve room={room} />
         <Shouts />

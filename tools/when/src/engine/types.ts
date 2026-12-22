@@ -68,6 +68,10 @@ export type EventState = {
   deadline: number | null;
   /** who the host means to ask, by name (还差谁 goes by it); empty when the host wrote none */
   invited: string[];
+  /** how many there will be, the host too (连你一共几个人); 0 when the host hasn't said. A list of names says it better, and goes before it */
+  seats: number;
+  /** 坐满就自动定: once everyone's in, a time all of them are free is set without the host */
+  auto: boolean;
   /** fewer than this many able to come, and a slot isn't offered */
   minPeople: number;
   settled: Settled | null;

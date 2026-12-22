@@ -398,7 +398,7 @@ function End({ r, zh, sound, burst }: { r: Result; zh: boolean; sound: boolean; 
         <h1>{headline(r, zh)}</h1>
         <Podium ranked={r.people} />
         {rest.length > 0 && (
-          <ul className="tvt-rest">
+          <ul className={`tvt-rest ${rest.length > 6 ? "is-many" : ""} ${rest.length > (songs.length > 6 ? 6 : 9) ? "is-faces" : ""}`}>
             {rest.map((p) => (
               <li key={p.id} style={{ ["--tc" as string]: p.look.color } as CSSProperties}>
                 <Buddy look={p.look} mood={takes(r.people, p)} />

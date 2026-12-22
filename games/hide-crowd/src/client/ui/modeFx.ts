@@ -14,6 +14,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { ARENA, FINISH_X, START_X, STATUES_TOP, STOP_GRACE_MS, type Mode } from "../../engine";
 import type { BeatView } from "../../room/protocol";
 import { dangoPaint, paintDango, type DangoMood } from "../dango";
+import { wallNow } from "../now";
 import { SCENE_PER_WORLD } from "../people";
 import { easeOut, easeOutBack } from "./effects";
 import { MARKER_Y } from "./marker";
@@ -591,7 +592,7 @@ export function addModeFx(scene: THREE.Object3D, mode: Mode, colors: ModeColors,
       // ---- the big dumpling ----
       const beat = show?.beat;
       if (giant && look) {
-        const into = beat ? beat.sinceMs + Math.max(0, Date.now() - receivedAt) : 0;
+        const into = beat ? beat.sinceMs + Math.max(0, wallNow() - receivedAt) : 0;
         const want = beat?.phase === "stop" ? 0 : Math.PI;
         if (want !== turned.to) turned = { to: want, from: turned.to, since: time - Math.min(into, TURN_MS) };
         const k = reduced ? 1 : Math.min(1, (time - turned.since) / (want === 0 ? TURN_MS : TURN_MS * 1.8));

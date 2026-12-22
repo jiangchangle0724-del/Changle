@@ -8,6 +8,7 @@ import { confetti, type ConfettiOpts } from "../lib/confetti";
 import { sfx } from "../lib/sfx";
 import { SeatFace } from "../online/People";
 import { useRoom } from "../online/RoomContext";
+import type { Mood } from "../online/table/Guest";
 import type { GameId, SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import "../styles/tv-show.css";
@@ -256,26 +257,50 @@ export function figureHeight(n: number, big = 250) {
   return n <= 4 ? big : n <= 6 ? Math.round(big * 0.86) : n <= 8 ? Math.round(big * 0.74) : n <= 11 ? Math.round(big * 0.6) : Math.round(big * 0.5);
 }
 
+/** What someone's face and arms say about where they are in the game. */
+const MOODS: Record<PersonState, Mood> = { idle: "idle", dim: "idle", voted: "happy", ready: "happy", done: "happy", speaking: "wave", spot: "wow", win: "cheer", lose: "dizzy", out: "sleep" };
+
+/** Now and then someone in the row looks along it, to one side or the other. */
+function useGlance(n: number) {
+  const [look, setLook] = useState<{ i: number; mood: Mood } | null>(null);
+  useEffect(() => {
+    if (reduced() || n < 2) return;
+    let away = 0;
+    const id = window.setInterval(() => {
+      const i = Math.floor(Math.random() * n);
+      setLook({ i, mood: i === 0 ? "right" : i === n - 1 ? "left" : Math.random() < 0.5 ? "left" : "right" });
+      away = window.setTimeout(() => setLook(null), 1300);
+    }, 2700);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(away);
+    };
+  }, [n]);
+  return look;
+}
+
 /** Everyone in a row on the floor, their names on plates under their feet. */
 export function TvLineup({ people, big = 250, className = "" }: { people: Person[]; big?: number; className?: string }) {
   const h = figureHeight(people.length, big);
+  const look = useGlance(people.length);
   return (
-    <div className={`tvx-line ${people.length > 8 ? "is-crowded" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px` } as CSSProperties}>
+    <div className={`tvx-line ${people.length > 8 ? "is-crowded" : people.length === 1 ? "is-solo" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px` } as CSSProperties}>
       {people.map((p, i) => (
-        <TvPerson key={p.seat.id} p={p} i={i} />
+        <TvPerson key={p.seat.id} p={p} i={i} look={look?.i === i ? look.mood : undefined} />
       ))}
     </div>
   );
 }
 
-export function TvPerson({ p, i = 0 }: { p: Person; i?: number }) {
+export function TvPerson({ p, i = 0, look }: { p: Person; i?: number; look?: Mood }) {
+  const mood = MOODS[p.state ?? "idle"];
   return (
     <div className={`tvx-person ${p.seat.on ? "" : "is-away"}`} data-state={p.state ?? "idle"} style={{ ["--i" as string]: i } as CSSProperties}>
       <span className="tvx-person-spot" aria-hidden="true" />
       {p.badge && <span className="tvx-badge">{p.badge}</span>}
       {p.tag && <span className="tvx-tag">{p.tag}</span>}
       <span className="tvx-fig">
-        <Figure seat={p.seat} />
+        <Figure seat={p.seat} mood={(mood === "idle" && look) || mood} />
       </span>
       <span className="tvx-plate">{p.seat.name}</span>
       {p.under}
@@ -335,13 +360,14 @@ export function TvPodium({ rows, unit, sound, className = "", burstX = 0.5 }: { 
   const key = ranked.map((r) => `${r.seat.id}:${r.score}`).join(",");
   useBeat(
     (tl, q) => {
-      tl.fromTo(q(".tvx-step"), { scaleY: 0 }, { scaleY: 1, duration: 0.6, ease: "power3.out", stagger: 0.12, transformOrigin: "50% 100%" }, 0.3);
+      tl.fromTo(q(".tvx-step"), { yPercent: 112 }, { yPercent: 0, duration: 0.65, ease: "power3.out", stagger: 0.12 }, 0.3);
       const drops: [string, number][] = [
         ['[data-slot="3"] .tvx-step-top', 1.0],
         ['[data-slot="2"] .tvx-step-top', 1.3],
         ['[data-slot="1"] .tvx-step-top', 1.7],
       ];
       for (const [sel, at] of drops) tl.fromTo(q(sel), { y: -420, opacity: 0 }, { y: 0, opacity: 1, duration: 0.65, ease: "bounce.out" }, at);
+      tl.fromTo(q(".tvx-step-words"), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.12 }, 1.2);
       tl.fromTo(q(".tvx-rest li"), { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06 }, 2.3);
       if (sound) {
         tl.call(() => sfx.drumroll(1.6), [], 0.1);
@@ -353,32 +379,35 @@ export function TvPodium({ rows, unit, sound, className = "", burstX = 0.5 }: { 
     [key],
   );
   return (
-    <div className={`tvx-podium ${className}`} ref={root}>
+    <div className={`tvx-podium ${rest.length > 4 ? "is-packed" : ""} ${className}`} ref={root}>
       <div className="tvx-steps">
         {top.map((r) => {
           const rank = place(r);
           const slot = r === ranked[0] ? 1 : r === ranked[1] ? 2 : 3;
           return (
             <div key={r.seat.id} className="tvx-place" data-slot={slot} data-rank={Math.min(3, rank)}>
-              <div className="tvx-step-top">
-                {rank === 1 && (
+              <span className="tvx-fig tvx-step-top">
+                {/* (骰子团子 wears it; a drawn figure has it over its head) */}
+                {rank === 1 && r.seat.fg ? (
                   <span className="tvx-crown" aria-hidden="true">
                     <Crown size={46} strokeWidth={2.2} />
                   </span>
-                )}
-                <span className="tvx-fig">
-                  <Figure seat={r.seat} />
-                </span>
+                ) : null}
+                <Figure seat={r.seat} mood={rank === 1 ? "cheer" : "happy"} crown={rank === 1} />
+              </span>
+              <div className="tvx-well">
+                <div className="tvx-step">
+                  <b className="tabular">{rank}</b>
+                </div>
+              </div>
+              <span className="tvx-step-words">
                 <span className="tvx-step-name">{r.seat.name}</span>
                 <span className="tvx-step-score tabular">
                   {r.score}
                   {unit && <small>{unit}</small>}
                 </span>
                 {r.note && <span className="tvx-step-note">{r.note}</span>}
-              </div>
-              <div className="tvx-step">
-                <b className="tabular">{rank}</b>
-              </div>
+              </span>
             </div>
           );
         })}
@@ -388,7 +417,7 @@ export function TvPodium({ rows, unit, sound, className = "", burstX = 0.5 }: { 
           {rest.map((r) => (
             <li key={r.seat.id}>
               <span className="tvx-rest-rank tabular">{place(r)}</span>
-              <SeatFace seat={r.seat} size={44} />
+              <SeatFace seat={r.seat} size={rest.length > 4 ? 36 : 44} />
               <span className="tvx-rest-name">{r.seat.name}</span>
               <span className="tvx-rest-score tabular">{r.score}</span>
             </li>
@@ -408,13 +437,13 @@ export function TvBoard({ rows, unit, title, max = 8, className = "" }: { rows: 
   const sorted = rows.slice().sort((a, b) => b.score - a.score);
   const top = Math.max(1, ...sorted.map((r) => r.score));
   return (
-    <div className={`tvx-board ${className}`}>
+    <div className={`tvx-board ${Math.min(max, sorted.length) > 6 ? "is-long" : ""} ${className}`}>
       {title && <h2>{title}</h2>}
       <ol>
         {sorted.slice(0, max).map((r, i) => (
           <li key={r.seat.id} className={r.hot ? "is-hot" : ""} style={{ ["--i" as string]: i } as CSSProperties}>
             <span className="tvx-board-face">
-              <SeatFace seat={r.seat} size={50} />
+              <SeatFace seat={r.seat} size={sorted.length > 6 ? 42 : 50} />
               {i === 0 && r.score > 0 && (
                 <span className="tvx-board-crown" aria-hidden="true">
                   <Crown size={18} strokeWidth={2.6} />
