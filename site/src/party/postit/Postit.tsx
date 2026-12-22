@@ -17,7 +17,9 @@ import { useFilm } from "./film";
 import { Haul, type Answer } from "./Haul";
 import { NoteSays, Who } from "./notes";
 import type { Face } from "./paper/faces";
-import { markerReady } from "./paper/marker";
+import { asDeck, blank, giftIn, hasIt, NEW, OWN, useOwn, type Gift, type OwnDeck } from "./own";
+import { GiftSheet, OwnRow, OwnSheet } from "./OwnSheet";
+import { marker, markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
 import { PosterSheet } from "./PosterSheet";
 import { FilmCard, FilmsButton, FilmSwitch, Replay } from "./Replay";
@@ -77,11 +79,16 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     const d = new Date();
     return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }, []);
-  const decks = useMemo(() => decksFor(family, day), [family, day]);
+  const own = useOwn();
+  const decks = useMemo(() => [...decksFor(family, day), ...own.decks.map(asDeck), ...(own.decks.length < OWN.decks ? [NEW] : [])], [family, day, own.decks]);
   const [deckId, setDeckId] = useState(() => saved?.deck ?? (decks[0].season ? decks[0].id : (lastDeck() ?? decks[0].id)));
   // (family mode switched on mid-game: a deck that isn't for it goes back to the first)
   const deck: HeadsDeck = decks.find((d) => d.id === deckId) ?? decks[0];
   const color = padOf(deck.id);
+  /** the one being written: on the shelf already, or a blank one until there is something on it */
+  const [draft, setDraft] = useState<OwnDeck | null>(null);
+  const writing = draft && (own.decks.find((d) => d.id === draft.id) ?? draft);
+  const [gift, setGift] = useState<Gift | null>(null);
   const [seconds, setSeconds] = useState(saved?.seconds ?? 60);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
   const [turns, setTurns] = useState<Record<string, Answer[]>>(saved?.turns ?? {});
@@ -140,12 +147,42 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const pickDeck = (id: string) => {
     setDeckId(id);
     pile.current = [];
+    if (id === NEW.id) return;
     try {
       localStorage.setItem(LAST_DECK, id);
     } catch {
       // private browsing: it opens on the first deck next time
     }
   };
+  const write = (id: string) => setDraft(own.decks.find((d) => d.id === id) ?? blank(own.decks));
+  const written = (d: OwnDeck) => {
+    own.put(d);
+    // (the pad it is on is in the middle once the sheet is gone; one thrown away leaves the blank one there)
+    pickDeck(d.words.length || d.name ? d.id : NEW.id);
+  };
+  // a pad came with the link: said once. The address is this game's own again before the sheet opens (which
+  // leaves this one behind it in the history, to come back to)
+  useEffect(() => {
+    const look = () => {
+      const g = giftIn(location.hash);
+      if (!g) return;
+      window.history.replaceState(window.history.state, "", location.pathname + location.search);
+      setGift(g);
+    };
+    look();
+    window.addEventListener("hashchange", look);
+    return () => window.removeEventListener("hashchange", look);
+  }, []);
+  const take = (g: Exclude<Gift, "broken">) => {
+    const d = hasIt(own.decks, g) ?? { ...blank(own.decks), ...g };
+    own.put(d);
+    if (phase.k === "setup") pickDeck(d.id);
+    setGift(null);
+  };
+  // (what people write may need characters the pen only fetches when they are asked for)
+  useEffect(() => {
+    if (deck.group === "own" && deck.words.length) void document.fonts?.load(marker(40), deck.name.zh + deck.words.map((w) => w.zh).join("")).catch(() => {});
+  }, [deck]);
 
   const begin = async () => {
     tick();
@@ -318,10 +355,12 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   );
 
   const next = phase.k === "done" && i + 1 < people.length ? people[i + 1] : null;
+  /** enough on it to play */
+  const enough = deck.group !== "own" || deck.words.length >= OWN.least;
   const actions =
     phase.k === "setup" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: 0 })}>
-        {zh ? "开始" : "Start"}
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => (enough ? setPhase({ k: "ready", i: 0 }) : (tick(), write(deck.id)))}>
+        {enough ? (zh ? "开始" : "Start") : deck.words.length ? (zh ? `接着写，还差 ${OWN.least - deck.words.length} 个` : `Keep writing, ${OWN.least - deck.words.length} to go`) : zh ? "写一本" : "Write one"}
       </button>
     ) : phase.k === "ready" ? (
       <button type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
@@ -346,6 +385,13 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       </>
     ) : undefined;
 
+  const mine = {
+    open: write,
+    says: (id: string) => {
+      const d = own.decks.find((x) => x.id === id);
+      return d ? <OwnRow deck={d} zh={zh} onEdit={() => write(id)} /> : <span>{zh ? "朋友的名字、公司的人、只有你们懂的梗" : "Friends, people at work, jokes only you get"}</span>;
+    },
+  };
   const setup =
     phase.k === "setup"
       ? {
@@ -376,7 +422,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         {phase.k === "setup" && (
           <>
             <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to your forehead. They give clues, you guess"}</p>
-            <Shelf decks={decks} value={deck.id} onPick={pickDeck} zh={zh} family={family} day={day} />
+            <Shelf decks={decks} value={deck.id} onPick={pickDeck} zh={zh} family={family} day={day} mine={mine} />
           </>
         )}
 
@@ -470,6 +516,8 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </>
         )}
       </div>
+      <OwnSheet deck={writing} people={players.map((p) => p.name)} zh={zh} onChange={written} onClose={() => setDraft(null)} />
+      <GiftSheet gift={gift} room={own.decks.length < OWN.decks || (!!gift && gift !== "broken" && !!hasIt(own.decks, gift))} zh={zh} onTake={take} onClose={() => setGift(null)} />
       {watch && playable.length > 0 && (
         <Replay
           films={playable}
