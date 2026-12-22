@@ -1,0 +1,93 @@
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { gsap, reduced } from "../../../lib/anim";
+import { piece } from "../art";
+import "./night.css";
+
+/** the largest the words on the panel are set, and the smallest, in hundredths of the sign's width */
+const MOST = 14.5;
+const LEAST = 4.6;
+
+/** Words as large as their box takes: set at the top size, then taken down a step at a time until nothing sticks out. */
+function useFit(ref: RefObject<HTMLElement | null>, words: string) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      let size = MOST;
+      el.style.setProperty("--fs", `${size}cqw`);
+      while (size > LEAST && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+        size *= 0.95;
+        el.style.setProperty("--fs", `${size.toFixed(2)}cqw`);
+      }
+    };
+    fit();
+    let gone = false;
+    // the first sign of a visit is measured before its font is in
+    void document.fonts?.ready.then(() => !gone && fit());
+    window.addEventListener("resize", fit);
+    return () => {
+      gone = true;
+      window.removeEventListener("resize", fit);
+    };
+  }, [ref, words]);
+}
+
+type Words = { main: string; second?: string };
+
+/**
+ * The lightbox over the stage, with the title on it: it comes down on its ropes, stops short and sways;
+ * another title pulls it up and lets down the next. `under` hangs from its lower edge.
+ */
+export function Sign({ main, second, under, className = "", onDown }: Words & { under?: ReactNode; className?: string; onDown?: () => void }) {
+  const [shown, setShown] = useState<Words>({ main, second });
+  const board = useRef<HTMLDivElement>(null);
+  const face = useRef<HTMLDivElement>(null);
+  const run = useRef<gsap.core.Timeline | null>(null);
+  const down = useRef(onDown);
+  down.current = onDown;
+  useFit(face, `${shown.main}|${shown.second ?? ""}`);
+
+  // another title: up with this one first
+  useLayoutEffect(() => {
+    if (shown.main === main && shown.second === second) return;
+    const el = board.current;
+    run.current?.kill();
+    if (!el || reduced()) {
+      setShown({ main, second });
+      return;
+    }
+    run.current = gsap.timeline({ onComplete: () => setShown({ main, second }) }).to(el, { yPercent: -150, rotate: 0, duration: 0.2, ease: "power2.in" });
+  }, [main, second, shown]);
+
+  // and down with the new one (the first one too)
+  useLayoutEffect(() => {
+    const el = board.current;
+    if (!el || reduced()) return;
+    down.current?.();
+    run.current?.kill();
+    run.current = gsap
+      .timeline()
+      .fromTo(el, { yPercent: -150, rotate: 0 }, { yPercent: 0, duration: 0.46, ease: "back.out(1.35)" })
+      .fromTo(el, { rotate: 2.4 }, { rotate: 0, duration: 1.5, ease: "elastic.out(1.1, 0.32)", clearProps: "transform" }, 0.16);
+    return () => {
+      run.current?.kill();
+    };
+  }, [shown]);
+
+  return (
+    <div className={`aw-sign ${className}`}>
+      <div className="aw-sign-board" ref={board}>
+        <i className="aw-rope is-l" aria-hidden="true" />
+        <i className="aw-rope is-r" aria-hidden="true" />
+        <img src={piece("sign")} alt="" width={1200} height={826} decoding="sync" draggable={false} />
+        <i className="aw-sign-lit" aria-hidden="true" />
+        <i className="aw-sign-lit is-odd" aria-hidden="true" />
+        <div className="aw-sign-face award-title" ref={face}>
+          <span className="aw-sign-main">{shown.main}</span>
+          {shown.second && shown.second !== shown.main && <span className="aw-sign-second">{shown.second}</span>}
+        </div>
+      </div>
+      {under}
+    </div>
+  );
+}

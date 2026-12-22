@@ -1,0 +1,171 @@
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { AV_COLORS } from "../../../account/Avatar";
+import { gsap, reduced } from "../../../lib/anim";
+import { haptic } from "../../../lib/sfx";
+import { art } from "../../../lib/art";
+import { backArt, piece } from "../art";
+import { play, type Thrown } from "../sounds";
+import type { Star } from "./Cast";
+import type { WinnerHandle } from "./Winner";
+import "./night.css";
+
+const PICTURE: Record<Thrown, string> = { rose: art("thumb", "rose"), heart: art("thumb", "heart"), clap: art("thumb", "clap"), tomato: piece("tomato"), slipper: piece("slipper") };
+/** the order the wire says them in (a number each) */
+export const KINDS: Thrown[] = ["rose", "heart", "clap", "tomato", "slipper"];
+/** mostly flowers; now and then a tomato, or somebody's slipper */
+export const pickThrown = (r = Math.random()): Thrown => (r < 0.44 ? "rose" : r < 0.6 ? "heart" : r < 0.74 ? "clap" : r < 0.88 ? "tomato" : "slipper");
+
+/** things in the air at once; more and the oldest is let go */
+const MOST = 26;
+/** roses left lying round the podium */
+const LYING = 12;
+
+export type HouseHandle = {
+  /** someone threw something (this phone's finger, or another phone's) */
+  toss: (from: string, kind: Thrown) => void;
+};
+
+/**
+ * The house: everyone who didn't win, seen from behind in the front row, their names on their backs. Tap
+ * one and they throw something at the stage: a rose, a kiss, a hand, a tomato, a slipper. The things fly in
+ * a layer over the page and land on whoever `target` says; roses stay lying round the podium.
+ */
+export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; only?: string; label: string; quiet?: boolean; hint?: string }>(function House({ people, target, onToss, only, label, quiet, hint }, handle) {
+  const row = useRef<HTMLDivElement>(null);
+  const air = useRef<HTMLDivElement>(null);
+  const flying = useRef<HTMLElement[]>([]);
+  const lying = useRef<HTMLElement[]>([]);
+  const [count, setCount] = useState<Record<string, number>>({});
+  const [used, setUsed] = useState(false);
+
+  const toss = useCallback(
+    (from: string, kind: Thrown) => {
+      const layer = air.current;
+      const seat = row.current?.querySelector<HTMLElement>(`[data-who="${CSS.escape(from)}"]`) ?? row.current;
+      const to = target.current?.at();
+      setUsed(true);
+      setCount((c) => ({ ...c, [from]: (c[from] ?? 0) + 1 }));
+      if (!layer || !seat || !to || document.visibilityState !== "visible") return;
+      if (!quiet) play("toss");
+      const doll = seat.querySelector(".aw-back");
+      if (doll && !reduced()) gsap.fromTo(doll, { y: 0 }, { keyframes: { y: [0, -16, 0] }, duration: 0.34, ease: "power1.inOut", overwrite: true });
+      if (reduced()) {
+        if (!quiet) play(kind);
+        return;
+      }
+      const a = seat.getBoundingClientRect();
+      const x0 = a.left + a.width / 2;
+      const y0 = a.top + a.height * 0.2;
+      const x1 = to.left + to.width * (0.15 + Math.random() * 0.7);
+      const y1 = to.top + to.height * (0.15 + Math.random() * 0.6);
+      const el = document.createElement("img");
+      el.src = PICTURE[kind];
+      el.alt = "";
+      el.className = "aw-thrown";
+      // (as big as the hand that throws it: the big screen's canvas is scaled, this layer isn't)
+      el.style.width = `${Math.max(34, Math.min(130, a.width * 0.6))}px`;
+      layer.appendChild(el);
+      flying.current.push(el);
+      while (flying.current.length > MOST) {
+        const old = flying.current.shift();
+        gsap.killTweensOf(old ?? null);
+        old?.remove();
+      }
+      const t = 0.56 + Math.random() * 0.2;
+      const high = Math.min(y0, y1) - 60 - Math.random() * 70;
+      const drop = () => {
+        flying.current = flying.current.filter((x) => x !== el);
+      };
+      gsap.set(el, { x: x0, y: y0, scale: 1.15, rotate: Math.random() * 60 - 30 });
+      gsap.to(el, { x: x1, duration: t, ease: "none" });
+      gsap.to(el, { rotate: `+=${(Math.random() < 0.5 ? -1 : 1) * (kind === "slipper" ? 720 : 260)}`, scale: 0.62, duration: t, ease: "none" });
+      gsap
+        .timeline()
+        .to(el, { y: high, duration: t * 0.5, ease: "power2.out" })
+        .to(el, { y: y1, duration: t * 0.5, ease: "power2.in" })
+        .add(() => {
+          target.current?.hit(kind);
+          if (!quiet) play(kind);
+          if (kind === "rose") {
+            // it falls at their feet, and stays there
+            const at = target.current?.at() ?? to;
+            const floor = at.bottom + 6 + Math.random() * at.height * 0.32;
+            gsap.to(el, { x: at.left + at.width * (Math.random() * 1.9 - 0.45), y: floor, rotate: Math.random() * 180 - 90, scale: 0.5, duration: 0.42, ease: "bounce.out" });
+            lying.current.push(el);
+            drop();
+            while (lying.current.length > LYING) {
+              const old = lying.current.shift();
+              if (old) gsap.to(old, { opacity: 0, duration: 0.3, onComplete: () => old.remove() });
+            }
+          } else if (kind === "tomato") {
+            const splat = document.createElement("i");
+            splat.className = "aw-splat";
+            splat.style.width = `${Math.max(46, Math.min(170, a.width * 0.8))}px`;
+            layer.appendChild(splat);
+            gsap.set(splat, { x: x1, y: y1, rotate: Math.random() * 360 });
+            gsap.timeline({ onComplete: () => splat.remove() }).fromTo(splat, { scale: 0.2 }, { scale: 1, duration: 0.16, ease: "back.out(2.5)" }).to(splat, { y: y1 + 46, opacity: 0, duration: 1.1, ease: "power1.in" }, 0.7);
+            el.remove();
+            drop();
+          } else if (kind === "slipper") {
+            gsap.to(el, { x: x1 + (Math.random() < 0.5 ? -90 : 90), y: y1 + 210, rotate: "+=300", opacity: 0, duration: 0.6, ease: "power2.in", onComplete: () => el.remove() });
+            drop();
+          } else {
+            gsap.to(el, { scale: 1.1, opacity: 0, y: y1 - 26, duration: 0.42, onComplete: () => el.remove() });
+            drop();
+          }
+        });
+    },
+    [target, quiet],
+  );
+  useImperativeHandle(handle, () => ({ toss }), [toss]);
+  useEffect(() => {
+    const layer = air.current;
+    return () => layer?.replaceChildren();
+  }, []);
+
+  const throwOne = (id: string) => {
+    const kind = pickThrown();
+    haptic(9);
+    toss(id, kind);
+    onToss?.(id, kind);
+  };
+  const rows = people.length > 8 ? 2 : 1;
+  return (
+    <div className="aw-house" data-rows={rows} style={{ "--n": Math.ceil(people.length / rows) } as CSSProperties}>
+      {hint && (
+        <p className="aw-house-hint" data-used={used || undefined}>
+          {hint}
+        </p>
+      )}
+      <div className="aw-house-row" role="group" aria-label={label} ref={row}>
+        {people.map((p, i) => {
+          const mine = !only || only === p.id;
+          const inside = (
+            <>
+              <img className="aw-back" src={backArt(p.color)} alt="" width={240} height={240} draggable={false} />
+              <span className="aw-back-name">{p.name}</span>
+              {!!count[p.id] && (
+                <span key={count[p.id]} className="aw-back-n tabular" aria-hidden="true">
+                  {count[p.id]}
+                </span>
+              )}
+            </>
+          );
+          const style = { "--tc": AV_COLORS[p.color], "--i": i } as CSSProperties;
+          return mine ? (
+            // (the finger going down is the throw: a table mashing its own 团子 shouldn't wait for each lift)
+            <button key={p.id} type="button" data-who={p.id} className="aw-fan" style={style} aria-label={p.name} onPointerDown={() => throwOne(p.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(p.id)}>
+              {inside}
+            </button>
+          ) : (
+            <span key={p.id} data-who={p.id} className="aw-fan" style={style}>
+              {inside}
+            </span>
+          );
+        })}
+      </div>
+      {createPortal(<div className="aw-air" ref={air} aria-hidden="true" />, document.body)}
+    </div>
+  );
+});
