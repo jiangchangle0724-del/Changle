@@ -340,7 +340,7 @@
 }
 @container (min-aspect-ratio: 1/3) and (max-aspect-ratio: 1.08) {
   .pd-card.is-cover .pd-toy {
-    width: min(84cqw, 62cqh);
+    width: min(66cqw, 66cqh);
   }
 }
 .pd-card.is-cover:has(.is-likely) .pd-toy {
