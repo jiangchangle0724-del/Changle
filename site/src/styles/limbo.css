@@ -244,6 +244,46 @@ html[data-turned="cw"] .ui-game-menu {
     opacity: 0.45;
   }
 }
+/* a word in colour (a new bar, a pass, a miss) and the lights go down behind it, the sun to an ember:
+   lime or coral on an orange sun is hard to tell from across a room, for some eyes from anywhere */
+.lbs-dusk {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--sky-top) 46%, var(--night));
+}
+.lbs-sun::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--sky-mid) 72%, var(--stop)), color-mix(in oklab, var(--sky-low) 52%, var(--sky-top)));
+}
+.lbs-dusk,
+.lbs-sun::after {
+  opacity: 0;
+}
+.lbs-dusk,
+.lbs-sun::after,
+.lbs-haze {
+  transition: opacity 0.3s var(--ease-out);
+}
+.lbs-back.is-gel .lbs-dusk {
+  opacity: 0.56;
+}
+.lbs-back.is-gel .lbs-sun::after {
+  opacity: 0.8;
+}
+/* (a miss: further down still) */
+.lbs-back.is-stop .lbs-dusk {
+  opacity: 0.76;
+}
+.lbs-back.is-stop .lbs-sun::after {
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--sky-mid) 58%, var(--sky-top)), color-mix(in oklab, var(--stop) 30%, var(--sky-top)));
+  opacity: 0.96;
+}
+.lbs-back.is-stop .lbs-haze {
+  opacity: 0.4;
+}
 /* the last bars: a green light standing over the sea */
 .lbs-aurora {
   position: absolute;

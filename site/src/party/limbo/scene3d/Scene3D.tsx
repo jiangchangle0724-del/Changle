@@ -47,7 +47,7 @@ export type Scene = {
   cut: number;
 };
 
-export type SceneHandle = Pick<World, "drag" | "release" | "pick" | "hop" | "still">;
+export type SceneHandle = Pick<World, "drag" | "release" | "tip" | "pick" | "hop" | "still">;
 
 /** The free part of the stage in its own pixels: whatever `el` covers. */
 export function freeOf(el: HTMLElement | null, stage: HTMLElement) {
@@ -115,7 +115,7 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
         const stop = stopNow();
         const w = createWorld(cv, { gel, hour: latest.current.hour, reduced: reduced(), drawn, festive: isXmas(new Date()), heard: (what) => (what === "splash" ? splash : plop)(latest.current.loud) });
         world = w;
-        handle.current = { drag: w.drag, release: w.release, pick: w.pick, hop: w.hop, still: w.still };
+        handle.current = { drag: w.drag, release: w.release, tip: w.tip, pick: w.pick, hop: w.hop, still: w.still };
 
         // how much of it this phone can draw: how sharp, and whether the water mirrors
         let tier = 0;

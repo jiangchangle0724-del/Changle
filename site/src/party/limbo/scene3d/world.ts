@@ -42,9 +42,12 @@ export type Stats = {
   fps: number;
   shot: string;
   mirror: boolean;
+  /** which way the camera looks (degrees) */
+  yaw: number;
   /** the mascot: how it feels, and where it is on the canvas (null until its picture is here) */
   mascot: { mood: string; x: number; y: number } | null;
-  people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number; at: string; face: string }[];
+  /** (`px`, `py`: where their face is on the canvas) */
+  people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number; at: string; face: string; px: number; py: number }[];
 };
 
 export type World = {
@@ -70,7 +73,9 @@ export type World = {
   drag(deg: number): void;
   release(speed: number): void;
   pick(x: number, y: number): string | null;
-  /** Someone jumps for joy where they are (their look was just changed). */
+  /** The phone tipped to one side in somebody's hand (degrees): the picture leans round with it. */
+  tip(deg: number): void;
+  /** Someone jumps for joy where they are (their look was just changed, or a finger poked them); not in the middle of a lean. */
   hop(id: string): void;
   /** Paper and lanterns, for the champion. */
   celebrate(on: boolean): void;
@@ -411,7 +416,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
 
   const tmp = new THREE.Vector3();
   const m4 = new THREE.Matrix4();
-  const stats: Stats = { calls: 0, tris: 0, figures: 0, crowd: 0, bar: barAngle, fps: 60, shot: shotName, mirror: true, mascot: null, people: [] };
+  const stats: Stats = { calls: 0, tris: 0, figures: 0, crowd: 0, bar: barAngle, fps: 60, shot: shotName, mirror: true, yaw: 0, mascot: null, people: [] };
   let fps = 60;
   let mirrored = true;
   let ringAt = 0;
@@ -781,12 +786,17 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     stats.fps = Math.round(fps);
     stats.shot = shotName;
     stats.mirror = mirrored;
+    stats.yaw = Math.round(director.yaw() * 10) / 10;
     stats.mascot = null;
     if (float.group.visible) {
       tmp.set(float.group.position.x, 0.22, float.group.position.z).project(camera);
       stats.mascot = { mood: float.mood(), x: Math.round(((tmp.x + 1) / 2) * size.w), y: Math.round(((1 - tmp.y) / 2) * size.h) };
     }
-    stats.people = figures.map((f) => ({ id: f.spec.id, pose: f.state.pose, since: Math.round((now - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100, at: f.spec.at, face: faceOf(f, now - f.since) }));
+    stats.people = figures.map((f) => {
+      const e = f.rig.head.matrixWorld.elements;
+      tmp.set(e[12], e[13] + HEAD_Y, e[14]).project(camera);
+      return { id: f.spec.id, pose: f.state.pose, since: Math.round((now - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100, at: f.spec.at, face: faceOf(f, now - f.since), px: Math.round(((tmp.x + 1) / 2) * size.w), py: Math.round(((1 - tmp.y) / 2) * size.h) };
+    });
     return stats;
   };
 
@@ -984,6 +994,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     },
     drag: director.drag,
     release: director.release,
+    tip: director.tip,
     pick(px, py) {
       let best: string | null = null;
       let near = Infinity;
@@ -1027,7 +1038,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         return;
       }
       const f = figureOf(id);
-      if (!f) return;
+      if (!f || f.state.pose === "lean" || f.state.pose === "pass" || f.state.pose === "fail" || f.state.pose === "fall") return;
       f.hop = now;
       water.ring(f.x, f.z, now, 0.6);
       if (!reduced) bits.burst("spark", { x: f.x, y: 1.5, z: f.z + 0.1 }, [f.spec.color, "#ffffff"], 12, { up: 1.3, out: 0.9, spread: 0.5 });

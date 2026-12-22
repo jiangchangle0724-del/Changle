@@ -979,6 +979,11 @@ def poses(pg):
     return {p["id"]: p["pose"] for p in (pg.evaluate("() => (window.__limbo3d || {}).poses || []"))}
 
 
+def on_stage(pg, who):
+    """Where somebody's face is on the page, and the look on it."""
+    return pg.evaluate("(id) => { const r = document.querySelector('.lbs').getBoundingClientRect(); const p = window.__limbo3d.people.find((x) => x.id === id); return { x: r.left + p.px, y: r.top + p.py, face: p.face }; }", who)
+
+
 def limbo_poster(pg, tag):
     """The end as a picture to keep: drawn on this phone, the right shape, with a way to hand it over; and the stage is as it was after."""
     before = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
@@ -1022,6 +1027,17 @@ def t_limbo_single(browser):
     ok("胸口" in pg.locator(".lb-do").inner_text() and "20°" in pg.locator(".lb-ask").inner_text(), "and what to do")
     pg.wait_for_timeout(700)
     shot(pg, "lb-turn")
+    # while they wait: anybody on the stage can be poked, and the picture leans with the phone in the hand
+    mia = on_stage(pg, "p1")
+    pg.touchscreen.tap(mia["x"], mia["y"])
+    ok(until(lambda: on_stage(pg, "p1")["face"] == "joy", 1500), "Mia, watching, is poked: she jumps for it")
+    tilt_to(pg, 35, 0)
+    pg.wait_for_timeout(500)
+    straight = pg.evaluate("() => window.__limbo3d.yaw")
+    tilt_to(pg, 35, 20)
+    ok(until(lambda: pg.evaluate("() => window.__limbo3d.yaw") < straight - 4, 1500), "the phone's right side dips: the picture turns with it")
+    ok(until(lambda: abs(pg.evaluate("() => window.__limbo3d.yaw") - straight) < 2, 9000), "held like that a while, that's the way it's held: straight again")
+    tilt_to(pg, 0, 0)
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb-count")
     shot(pg, "lb-count")
@@ -1082,13 +1098,26 @@ def t_limbo_handsfree(browser):
     held(pg, 182, 90 - 25)
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "Steve leans back: through")
     held(pg, 182, 88)
-    ok(until(lambda: pg.locator(".lb-turn-name").count() == 1 and "Mia" in pg.locator(".lb-turn-name").inner_text(), 8000), "nobody presses anything: it's Mia's turn")
+    pg.wait_for_timeout(4400)
+    ok(pg.locator(".lb-verdict").count() == 1 and pg.locator(".lb-soon").count() == 0, "still on his chest, where he can't see it: how it went stays up")
+    held(pg, 2, 50)
+    ok(until(lambda: pg.locator(".lb-soon").count() == 1, 1500), "he takes it off to look: the button fills up to the next turn")
     pg.wait_for_timeout(1500)
-    ok(pg.locator(".lb-count").count() == 0, "still on Steve's chest: it waits")
+    ok(pg.locator(".lb-verdict").count() == 1, "with time to see it")
+    ok(until(lambda: pg.locator(".lb-turn-name").count() == 1 and "Mia" in pg.locator(".lb-turn-name").inner_text(), 3000), "nobody presses anything: it's Mia's turn")
     held(pg, 20, 55)
     pg.wait_for_timeout(700)
     held(pg, 205, 87)
     ok(until(lambda: pg.locator(".lb-count").count() == 1, 2500), "Mia reads it and puts it on hers: it counts her in")
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    held(pg, 205, 90 - 25)
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "Mia's through too")
+    t0 = time.time()
+    held(pg, 205, 88)
+    ok(until(lambda: "38°" in said(pg) and "全过了，降两格" in said(pg), 12000, 60) and 6 < time.time() - t0 < 10.5, f"she keeps it on: after a while it goes on anyway ({time.time() - t0:.1f}s), and as they both made it, two notches down")
+    ok(their_turn(pg, "Steve"), "Steve's turn again")
+    pg.wait_for_timeout(1500)
+    ok(pg.locator(".lb-count").count() == 0, "still on Mia's chest: it waits")
     errors([pg])
     pg.context.close()
 
@@ -1414,7 +1443,7 @@ def t_limbo_steady_single(browser):
     pg.get_by_role("button", name="准备好了").click()
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 9000), "Mia holds still: through")
     pg.get_by_role("button", name="这一杆结束").click()
-    ok(until(lambda: "稳住 2.5 秒" in said(pg), 4000), "both through, bar 2: a longer hold")
+    ok(until(lambda: "稳住 3 秒" in said(pg) and "降两格" in said(pg), 4000), "both through, two notches down: a longer hold")
     errors([pg])
     pg.context.close()
 
@@ -1445,15 +1474,16 @@ def t_limbo_moving_single(browser):
     pg.get_by_role("button", name="这一杆结束").click()
     pg.wait_for_timeout(600)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".lb-ask").count() == 1 and "10° 到 30°" in pg.locator(".lb-ask").inner_text(), 4000), "bar 2 floats between 10 and 30 degrees")
+    ok(until(lambda: pg.locator(".lb-ask").count() == 1 and "18° 到 38°" in pg.locator(".lb-ask").inner_text(), 5000), "both kept up, two notches down: it floats between 18 and 38 degrees")
     pg.get_by_role("button", name="准备好了").click()
-    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 16000) and "跟住了" in pg.locator(".lb-verdict").inner_text(), "Steve keeps up with bar 2")
-    pg.evaluate("() => { window.__auto = false; }")
+    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 16000) and "跟住了" in pg.locator(".lb-verdict").inner_text(), "Steve keeps up with that one")
+    # (near enough to its top to catch it, and there she stays)
+    tilt_to(pg, 8, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge[data-band]", timeout=6000)
     t0 = time.time()
-    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 12000), "Mia stands still: she loses it")
+    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 12000), "Mia hardly leans: she loses it")
     took = time.time() - t0
     ok("跟丢了" in pg.locator(".lb-verdict").inner_text() and 4.0 < took < 8.0, f"caught it at its top, then three seconds after it left her, out ({took:.1f}s in)")
     pg.get_by_role("button", name="这一杆结束").click()

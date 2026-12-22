@@ -1,5 +1,5 @@
 /** 林波舞's replays (party/limbo/replay.ts): what is kept of a lean, and which turns are played again. Run: npx tsx tests/limbo-replay.test.ts */
-import { beatAt, highlights, makeTape, shake, type Clip } from "../src/party/limbo/replay";
+import { beatAt, highlights, makeTape, shake, takeWord, type Clip } from "../src/party/limbo/replay";
 
 let failed = 0;
 const ok = (cond: unknown, msg: string) => {
@@ -49,9 +49,18 @@ function turn(tape: ReturnType<typeof makeTape>, who: string, how: How, angle: n
   ok(tape.clips().length === 2, "stood there till the time ran out: nothing to show");
   turn(tape, "d", "pass", 30, 33, { kind: "moving" });
   ok(tape.clips().length === 2, "a moving bar's are left out");
+  // heard of only once she was well on her way (another phone's reading): from standing all the same
+  tape.beat("f", 20_000, 19);
+  tape.beat("f", 20_350, 26);
+  tape.done("f", { angle: 30, kind: "classic", side: 0, how: "fail" }, 21_000);
+  const late = tape.clips()[2];
+  ok(late.path[0][1] < 1 && late.top === 26 && late.path[late.path.length - 1][0] < 1500, `first heard of at 19°: it begins from standing (${late.path.map((b) => Math.round(b[1]))})`);
+  const word = (zh: boolean, c: Clip) => takeWord({ clip: { ...c, title: ["就差一点", "So close"] }, stage: "how", lean: 0, side: 0 }, "Mia", zh).text;
+  ok(word(true, late) === "差 4°" && word(false, late) === "4° short", "a near miss says by how much");
+  ok(word(true, { ...late, top: 31 }) === "没过", "deep enough and still missed (shook, tilted wrong): just that");
   // four readings a second, as the others' phones send them
   turn(tape, "e", "pass", 45, 47, { hz: 2.8 });
-  ok(tape.clips().length === 3 && tape.clips()[2].path.length >= 5, `a few readings a second will do (${tape.clips()[2]?.path.length})`);
+  ok(tape.clips().length === 4 && tape.clips()[3].path.length >= 5, `a few readings a second will do (${tape.clips()[3]?.path.length})`);
 }
 {
   const path: Clip["path"] = [

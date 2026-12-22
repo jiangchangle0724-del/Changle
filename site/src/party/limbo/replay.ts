@@ -16,9 +16,13 @@ export type Highlight = Clip & { title: [zh: string, en: string] };
 /** As much of the end of a lean as is kept, and how far apart its moments are. */
 const KEEP_MS = 3000;
 const STEP_MS = 40;
+/** Somebody first heard of halfway back (another phone's reading, a few times a second) got there from standing in about this long. */
+const IN_MS = 380;
 
 export function makeTape() {
   const running = new Map<string, Beat[]>();
+  /** whose first moments are gone already (a long lean: it's the end of it that is played) */
+  const long = new Set<string>();
   let clips: Clip[] = [];
   return {
     /** Where somebody is just now. */
@@ -28,13 +32,18 @@ export function makeTape() {
       const last = p[p.length - 1];
       if (last && t - last[0] < STEP_MS) return;
       p.push([t, lean, side]);
-      while (p.length > 2 && t - p[1][0] > KEEP_MS) p.shift();
+      while (p.length > 2 && t - p[1][0] > KEEP_MS) {
+        p.shift();
+        long.add(who);
+      }
     },
     /** That's their turn over, and how it went. (A moving bar is left out: without it moving along, its replay would make no sense.) */
     done(who: string, at: Pick<Clip, "angle" | "kind" | "side" | "how">, t: number) {
       const p = running.get(who);
+      const cut = long.delete(who);
       running.delete(who);
       if (!p?.length || at.kind === "moving") return;
+      if (!cut && p[0][1] > 4) p.unshift([p[0][0] - IN_MS, 0, 0]);
       const top = Math.max(...p.map((b) => b[1]));
       // (stood there all the while: nothing to see)
       if (top < 6) return;
@@ -51,6 +60,7 @@ export function makeTape() {
     },
     clear() {
       running.clear();
+      long.clear();
       clips = [];
     },
     clips: () => clips,
@@ -222,7 +232,9 @@ export function useReplay(on: boolean, list: () => Highlight[]) {
 export function takeWord({ clip, stage, lean }: Take, name: string, zh: boolean): Word {
   const over = `${zh ? "回放" : "Replay"} · ${clip.title[zh ? 0 : 1]} · ${name}`;
   if (stage === "lean") return { text: `${Math.round(lean)}°`, id: `re-${clip.title[1]}`, fit: "88°", tone: takeLight({ clip, stage, lean, side: 0 }).flood ? "night" : "moon", className: "tabular", over };
-  const text = clip.how === "pass" ? (zh ? "过了" : "Under!") : clip.how === "fall" ? (zh ? "摔了" : "Splash!") : zh ? "没过" : "Missed";
+  // (a near miss: by how much; one who was deep enough shook or tilted wrong)
+  const short = Math.round(clip.angle - clip.top);
+  const text = clip.how === "pass" ? (zh ? "过了" : "Under!") : clip.how === "fall" ? (zh ? "摔了" : "Splash!") : short > 0 ? (zh ? `差 ${short}°` : `${short}° short`) : zh ? "没过" : "Missed";
   return { text, id: `re-${clip.title[1]}-how`, tone: clip.how === "pass" ? "gel" : "stop", enter: "slam", over };
 }
 /** And the light it is in: up with the lean, all lit at the bar, red once it's much too far. */

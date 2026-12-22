@@ -136,7 +136,9 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const line = lobby
     ? holdLine(zh).trim() + (zh ? "" : " ") + (blind ? tx("凭感觉仰到目标角度，离得最远的出局。", "Lean to the target by feel; furthest off is out.") : variantLine(v.mode as LimboKind | "party", zh))
     : ended
-      ? how1
+      ? take
+        ? tx(`这一杆 ${take.clip.angle}°`, `The bar: ${take.clip.angle}°`)
+        : how1
       : live
         ? blind
           ? tx(`凭感觉往后仰 ${v.angle}°，停住就锁定`, `Lean back ${v.angle}° by feel, and hold still`)
