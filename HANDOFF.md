@@ -112,7 +112,8 @@ npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses to
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
 npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
 npx tsx tests/price-book.test.ts    # 哪个更划算's 记价本: what is kept, two phones put together, the lowest price, what it says
-npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
+npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 77 cities, words that read on every sky, a time for everyone, the drag
+npx tsx tests/sky.test.ts       # 世界时间's weather: MET Norway's forecast cut down, any moment of it, and how the rooms server keeps it (worker/sky.ts)
 npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts    # 命运转盘's wheel from one line, for members
@@ -192,7 +193,9 @@ every round ends in a penalty moment, made with `api.penalty(...)`, which the pe
 in the host's chosen penalty (drinking unless changed in settings), and with a custom penalty no
 line or button says drink (on the phone `usePenaltyText().isCustom` or `.line(drink, custom)`, on
 the rooms server `byPenalty(api, drink, custom)`); reduced motion respected;
-playable without sound and without motion sensors; nothing needs a sign-in.
+playable without sound and without motion sensors; nothing needs a sign-in; a picture people take away goes
+out through `handOut()` (`site/src/lib/handOut.ts`), because in WeChat's own browser a download or a share
+sheet does nothing at all (`tests/handout.test.ts` keeps it so).
 
 ## A bigger game with its own Worker (the 到此一游 pattern)
 
@@ -227,7 +230,8 @@ file of its own that loads when its page opens). A new one: its id and names in 
 line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description in
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
 with open.er-api.com as the browser's fallback; the year behind a rate comes from the Bank of Canada, straight
-to the browser, when 走势 is shown. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+to the browser, when 走势 is shown. The weather outside 世界时间's windows is the rooms server's `/api/sky?c=<city ids>`
+(`site/worker/sky.ts`): MET Norway's forecast, asked for by its rules and kept at the edge, named wherever it shows. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 

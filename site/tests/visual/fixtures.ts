@@ -17,6 +17,13 @@ const wishes = [
   wish(8, '测试愿望八', { en: 'Test wish eight', votes: 2 }),
   wish(9, '测试愿望九，已经成真', { en: 'Test wish nine, come true', status: 'done', made: '/g/limbo' }),
 ];
+/** The same weather all along for these cities (made up): °C, clouds in tenths, what falls (shared/sky.ts). */
+const skies = Object.fromEntries(
+  Object.entries({ vancouver: [9, 10, 'r'], toronto: [-2, 9, 's'], paris: [7, 9, 'f'], london: [8, 7, 'd'], tokyo: [12, 1, '-'], sydney: [21, 10, 't'], harbin: [-14, 9, 's'], chengdu: [11, 10, 'f'], hangzhou: [13, 3, '-'], xian: [6, 6, '-'], hongkong: [24, 10, 'p'] } as Record<string, [number, number, string]>).map(([id, [t, c, w]]) => {
+    const h = Array.from({ length: 60 }, (_, i) => i);
+    return [id, { from: 498210, h, t: h.map(() => t), c: c.toString(11).repeat(60), w: w.repeat(60) }];
+  }),
+);
 export const test = base.extend<{ isolatedNetwork: void }>({
   isolatedNetwork: [async ({ context, page, baseURL }, use) => {
     const unexpected: string[] = [];
@@ -28,6 +35,7 @@ export const test = base.extend<{ isolatedNetwork: void }>({
       '/wishes': { wishes },
       '/scenes': { scenes: [] },
       '/fx': { rates: { USD: 1, CAD: 1.4, CNY: 7.2, HKD: 7.8 }, at: 1793491200000, source: 'Visual fixture' },
+      '/sky': { at: 1793559600000, cities: skies },
       // the owner's edits to the site's words (lib/copy.ts): none, so every screen shows the code's own
       '/copy': { zh: {}, en: {} },
     };

@@ -15,9 +15,10 @@ import { burstsAt, stillBeat } from "../src/tools/clock/fireworks";
 import { clockLink, readLink, readStamp, stamp } from "../src/tools/clock/link";
 import { ease, slots } from "../src/tools/clock/meet";
 import { PER_PIXEL, QUARTER, REACH, Reel } from "../src/tools/clock/reel";
-import { doingAt, litShare, moonPhase, palette, sunAltitude, watchAt, type Rgb } from "../src/tools/clock/sky";
+import { SCENES } from "../src/tools/clock/scenes";
+import { doingAt, dull, litShare, moonPhase, palette, sunAltitude, watchAt, type Rgb } from "../src/tools/clock/sky";
 import { aheadText, clockLine, dateText, dayText, doingText, fromNowText, stretchText, wallAt } from "../src/tools/clock/words";
-import { CITIES, CITY_BY_ID, offsetMin, partsIn } from "../src/tools/tz";
+import { CITIES, CITY_BY_ID, offsetMin, partsIn, zonedToUtc } from "../src/tools/tz";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -89,15 +90,18 @@ phaseNear(Date.UTC(2026, 2, 3, 11, 38), 0.5, "full on 2026-03-03 (the lunar ecli
   let worst = 99;
   let where = "";
   for (let alt = -60; alt <= 90; alt += 0.5)
-    for (const morning of [true, false]) {
-      const p = palette(alt, morning);
-      if (Object.values(p).some((c) => c.some((v) => !(v >= 0 && v <= 255)))) failed++;
-      for (const k of ["top", "middle"] as const) {
-        const r = 1.05 / (lum(p[k]) + 0.05);
-        if (r < worst) [worst, where] = [r, `${k} at ${alt}° ${morning ? "going up" : "going down"}`];
+    for (const morning of [true, false])
+      for (const grey of [0, 0.25, 0.5, 0.75, 0.94]) {
+        const p = dull(palette(alt, morning), grey);
+        if (Object.values(p).some((c) => c.some((v) => !(v >= 0 && v <= 255)))) failed++;
+        for (const k of ["top", "middle"] as const) {
+          const r = 1.05 / (lum(p[k]) + 0.05);
+          if (r < worst) [worst, where] = [r, `${k} at ${alt}° ${morning ? "going up" : "going down"}, ${grey} grey`];
+        }
       }
-    }
-  ok(worst >= 4.3, `white words on the sky never fall under 4.3:1 → ${worst.toFixed(2)} (${where})`);
+  ok(worst >= 4.3, `white words on the sky never fall under 4.3:1, clear or clouded → ${worst.toFixed(2)} (${where})`);
+  eq(CITIES.filter((c) => !SCENES[c.scene ?? c.id]).map((c) => c.id).join(), "", "every city has its own picture");
+  ok(Object.values(SCENES).every((s) => [...s.parts, ...(s.front ?? [])].every(([color, d]) => /^#[0-9a-f]{6}$/.test(color) && d.length > 0 && !/NaN|undefined|Infinity/.test(d))), "and every line of it is drawn");
 }
 ok(litShare(20) > 0.8 && litShare(3) < 0.1 && Math.abs(litShare(23.999) - litShare(0)) < 0.02 && Math.abs(litShare(21.499) - litShare(21.5)) < 0.01, "windows are lit in the evening, dark in the small hours, and never jump");
 eq([2, 6.5, 8, 14, 22.5, 23].map(doingAt).join(), "asleep,up,day,day,late,asleep", "what people are doing");
@@ -295,6 +299,7 @@ eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [] }), "no link
   const cn = CITY_BY_ID.china;
   const mid = Date.UTC(2026, 11, 31, 16);
   eq([-1, 0, PARTY - 1, PARTY].map((m) => feastAt(cn, mid + m * 60_000)?.kind ?? "-").join(), "-,year,year,-", "fireworks from midnight on, for three quarters of an hour");
+  eq(CITIES.filter((c) => feastAt(c, zonedToUtc(c.tz, 2027, 2, 6, 0, 0))).map((c) => c.id).filter((id) => ["harbin", "macau", "kaohsiung", "lhasa", "seoul", "seattle", "chicago", "tokyo", "calgary"].includes(id)).join(), "calgary,harbin,lhasa,macau,kaohsiung", "除夕 is kept in every home town, and across Canada");
   eq([feastAt(cn, Date.UTC(2027, 1, 5, 16))?.kind, feastAt(CITY_BY_ID.seoul, Date.UTC(2027, 1, 5, 15))?.kind, feastAt(CITY_BY_ID.paris, Date.UTC(2027, 1, 5, 23))?.kind].join(), "lunar,,", "on 除夕 over China, not over Seoul or Paris");
 
   eq([9, 0, -1].map((days) => untilText({ kind: "year", days }, "zh")).join("|") + "|" + [5, 0, -1].map((days) => untilText({ kind: "lunar", days }, "zh")).join("|"), "跨年还有 9 天|今天跨年|正在跨年|除夕还有 5 天|今天除夕|正在过年", "the words on the button");

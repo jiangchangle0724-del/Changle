@@ -1,4 +1,6 @@
-export const heading = { zh: "开席 · 今晚战报", en: "Lazy Susan · Tonight's recap" };
+export const heading = { zh: "今晚战报", en: "Tonight's recap" };
+/** the picture's title when nobody has paid for anything yet */
+export const played = { zh: "今晚玩了", en: "Tonight's game" };
 export const scan = { zh: "扫码开下一局", en: "Scan to start the next one" };
 export const others = { zh: "气氛担当", en: "Good vibes" };
 

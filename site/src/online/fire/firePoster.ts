@@ -6,7 +6,8 @@ import { SEAT_COLORS } from "../../shared/looks";
 import type { FireSay, SeatView } from "../../shared/protocol";
 import { seatColor } from "../../account/Avatar";
 import { TUCKED } from "../table/Guest";
-import { load, person, sharePicture } from "../table/nightPoster";
+import { load, person } from "../../games/posterKit";
+import { sharePicture } from "../table/nightPoster";
 import { SAYS } from "./says";
 
 /** Whoever scans it opens a table of their own. */
@@ -165,4 +166,4 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), SAYS[o.say].say[o.lang], "fire");
+export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), SAYS[o.say].say[o.lang], "fire", o.lang);
