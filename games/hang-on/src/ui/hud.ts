@@ -23,7 +23,7 @@ export interface HudState {
   falls?: number;
   alive?: number;
   /** 走到哪儿了；没有（场地类玩法）就不画绳子。 */
-  trail?: { knots: readonly number[]; heads: readonly { at: number; color: string; me: boolean; dead: boolean }[] };
+  trail?: { knots: readonly number[]; heads: readonly { at: number; color: string; me: boolean; dead: boolean }[]; ghost?: number };
   /** 中间写比分（抢元宝、红包雨）：把字画进去。 */
   score?: ((el: HTMLElement) => void) | undefined;
   /** 电视上：房间码、观众几个。 */
@@ -51,7 +51,8 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
   const falls = h('span', { class: 'pill falls', hidden: true }, icon('skull'), h('b', { id: 'deaths', text: '0' }));
   const alive = h('span', { class: 'pill', hidden: true }, icon('hand'), h('b', { id: 'alive', text: '0' }));
   const done = h('i', { class: 'done' });
-  const trail = h('div', { class: 'trail', aria: { hidden: 'true' }, hidden: true }, done, icon('flag', 'flag'));
+  const ghost = h('i', { class: 'ghost', hidden: true });
+  const trail = h('div', { class: 'trail', aria: { hidden: 'true' }, hidden: true }, done, icon('flag', 'flag'), ghost);
   const score = h('span', { class: 'pill score', id: 'goldScore', hidden: true });
   const code = h('span', { class: 'pill code', hidden: true });
   const who = h('span', { class: 'pill who', hidden: true }, h('i', { class: 'dot' }), h('b'));
@@ -142,6 +143,9 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
     const far = Math.max(0, ...t.heads.map((p) => p.at));
     done.style.width = `${(far * 100).toFixed(1)}%`;
     trail.querySelectorAll('.cp').forEach((c, i) => c.classList.toggle('on', (t.knots[i] ?? 1) <= far + 1e-3));
+    // 影子走到哪儿了：绳子上一个空心圈
+    vis(ghost, t.ghost !== undefined);
+    if (t.ghost !== undefined) ghost.style.left = `${(t.ghost * 100).toFixed(1)}%`;
     trail.querySelectorAll<HTMLElement>('.head').forEach((e, i) => {
       const p = t.heads[i];
       if (!p) return;

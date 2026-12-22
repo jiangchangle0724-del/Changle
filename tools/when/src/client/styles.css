@@ -62,11 +62,64 @@
   }
 }
 
-@view-transition { navigation: auto; }
-::view-transition-old(root) { animation: var(--dur-exit) var(--ease-out) both fade-out; }
-::view-transition-new(root) { animation: var(--dur-enter) var(--ease-out) both rise-in; }
-@keyframes fade-out { to { opacity: 0; } }
-@keyframes rise-in { from { opacity: 0; transform: translateY(var(--motion-shift)); } }
+/* ---------- from one page to the next (carry.ts) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+:root { --crossing: calc(var(--dur-emphasis) * 1.15); }
+::view-transition { background: var(--cream); }
+/* what doesn't come along is gone at once; the page itself changes quickly, under what flies over it */
+::view-transition-old(*) { animation-duration: calc(var(--dur-exit) * 0.7); }
+::view-transition-new(root) { animation-duration: var(--dur-enter); animation-delay: calc(var(--dur-exit) / 3); }
+::view-transition-group(dish),
+::view-transition-group(title),
+::view-transition-group(disc) {
+  animation-duration: var(--crossing);
+  animation-timing-function: var(--ease-glide);
+}
+/* the dishes on the disc, and over it all what flies and what stays */
+::view-transition-group(dishes) { z-index: 1; }
+::view-transition-group(back),
+::view-transition-group(lang),
+::view-transition-group(dish),
+::view-transition-group(title) { z-index: 2; }
+::view-transition-old(dish),
+::view-transition-new(dish) { animation-duration: var(--crossing); }
+/* the same words in two sizes, one in the middle of the other */
+::view-transition-old(title),
+::view-transition-new(title) { height: 100%; object-fit: contain; animation-duration: calc(var(--crossing) / 2); }
+/* the same buttons on both pages: they don't so much as flicker */
+::view-transition-old(back),
+::view-transition-new(back),
+::view-transition-old(lang),
+::view-transition-new(lang) { animation-duration: var(--dur-enter); animation-timing-function: linear; }
+/* the words come a moment after the dish, so they go round it and not over it */
+html[data-carry="to-gathering"]:not([data-drawn])::view-transition-group(title) { animation-delay: calc(var(--dur-exit) / 2); }
+/* the amber, there until it is where it's going, then gone for what lies there; and the dish with it, where it has no picture of its own to turn into */
+html:not([data-carry="to-home"])::view-transition-old(disc),
+html[data-carry="to-gathering"][data-drawn]::view-transition-old(dish) { animation: var(--crossing) both drawn-in; }
+@keyframes drawn-in { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+html[data-carry="to-home"]::view-transition-new(disc) { animation: var(--crossing) both drawn-out; }
+@keyframes drawn-out { 0% { opacity: 0; } 20%, 100% { opacity: 1; } }
+/* the ticket is laid on it, and taken off it */
+::view-transition-new(ticket) { animation: calc(var(--crossing) * 0.85) var(--ease-glide) calc(var(--crossing) * 0.15) both laid; }
+::view-transition-old(ticket) { animation: calc(var(--dur-exit) * 0.7) both laid reverse; }
+@keyframes laid { from { opacity: 0; transform: translateY(calc(var(--space-12) * 2)); } to { opacity: 1; transform: none; } }
+/* back at the turntable: it grows out of the gathering's table with its dishes round the edge, then the days come up */
+::view-transition-new(dishes) { transform-origin: var(--table-at, center); animation: var(--crossing) var(--ease-glide) both grown; }
+@keyframes grown { 0% { opacity: 0; transform: var(--from-table, scale(0.5)); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+::view-transition-new(words),
+::view-transition-new(days),
+::view-transition-new(go) { animation: calc(var(--crossing) * 0.5) calc(var(--crossing) * 0.5) both lies; }
+@keyframes lies { from { opacity: 0; } to { opacity: 1; } }
+.carry-ghost { position: fixed; border-radius: 50%; pointer-events: none; }
+/* (while it is small, the ones past the edges of the screen are seen too) */
+html[data-carry="to-home"] .wheel { overflow: visible; }
+/* the dish on its way to the front brings its shadow when it lands */
+html[data-carry="to-home"] .wheel-dish:has(> .plate[style*="view-transition-name"])::before { opacity: 0; }
+/* meanwhile Safari shows the page's own color behind its toolbar and the clock: off the ticket's amber it stays amber */
+html[data-amber] { background: var(--table); }
+html[data-amber] body { background: var(--color-bg); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

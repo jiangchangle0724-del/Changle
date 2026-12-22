@@ -4,6 +4,7 @@ import { render } from "preact";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/ids";
 import { takeMoveKey } from "./api";
+import { carry } from "./carry";
 import { watchRoom } from "./room";
 import { visit } from "./track";
 import { EventPage } from "./ui/Event";
@@ -18,6 +19,7 @@ document.documentElement.addEventListener("click", () => {});
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 watchRoom();
+carry();
 const path = location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, "");
 // a key brought by someone's own "edit on another phone" link: off the address before anything else.
 // The link pasted into a tab already on the gathering only changes what follows "#": start again then.

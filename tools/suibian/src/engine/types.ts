@@ -158,6 +158,13 @@ export interface Traits {
   dessert?: boolean;
   music?: boolean;
   outdoor?: boolean;
+  /** Where to leave the car, as Google has it; empty when it says there is nowhere. */
+  parking?: ParkingId[];
+  dogs?: boolean;
+  /** Good for watching a game. */
+  sports?: boolean;
+  /** A wheelchair gets in. */
+  access?: boolean;
   /** Google calls it fast food, a bar or pub, or fine dining (any of its types). */
   fastFood?: boolean;
   bar?: boolean;
@@ -182,6 +189,9 @@ export interface Traits {
  * food, or a bar.
  */
 export type PlaceKind = "cafe" | "sweets" | "breakfast" | "counter" | "fastFood" | "bar";
+
+/** A kind of parking Google knows (has.ts). */
+export type ParkingId = "freeLot" | "freeGarage" | "freeStreet" | "paidLot" | "paidGarage" | "paidStreet" | "valet";
 
 export interface PlaceStats {
   up: number;

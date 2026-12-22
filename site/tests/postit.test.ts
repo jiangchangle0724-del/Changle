@@ -11,19 +11,21 @@
  *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
  *     few enough characters.
  *  5. A turn's film (film.ts): its own time stops while the turn is paused, every word is on it from
- *     when it came up to when it went, and the picture is turned once, not twice. The microphone
- *     stays open while it films (lib/audio/core.ts).
+ *     when it came up to when it went, and the picture is turned once, not twice. A phone that says it
+ *     can record and gives nothing is found out before the turn. The microphone stays open while it
+ *     films (lib/audio/core.ts).
  *  6. A pad people write themselves (own.ts): a pasted list comes apart, a deck comes out of its link as
- *     it went in and nothing else does, and a long phrase breaks between its words (paper/pieces.ts).
+ *     it went in and nothing else does, a friend's stays face down until it is read, and a long phrase
+ *     breaks between its words (paper/pieces.ts).
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
 import { QUESTIONS } from "../src/data/postitQuestions";
 import { setRecording, unlockAudio } from "../src/lib/audio/core";
-import { FilmClock, Script, turnOf } from "../src/party/postit/film";
+import { FilmClock, filmTypes, Script, turnOf, whatRecords } from "../src/party/postit/film";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
-import { asDeck, blank, giftIn, hasIt, OWN, packDeck, unpackDeck, wordsIn, type OwnDeck } from "../src/party/postit/own";
+import { asDeck, blank, giftIn, hasIt, OWN, packDeck, read, unpackDeck, withWords, wordsIn, type OwnDeck } from "../src/party/postit/own";
 import { pieces } from "../src/party/postit/paper/pieces";
 import { freshIn, pileOf } from "../src/party/postit/words";
 import { hasMark, pack, PACK_MAX, path, unpack, type Stroke } from "../src/party/postit/scribble";
@@ -203,6 +205,38 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   ok(turnOf(90, { w: 1280, h: 720 }) === 0, "stood up by the browser already: left alone");
   ok(turnOf(0, { w: 1280, h: 720 }) === 0 && turnOf(180, { w: 720, h: 1280 }) === 180, "a laptop's, and one held upside down");
 
+  // a recorder that takes every kind of film, and has pictures only for the ones in `real`
+  let real: string[] = [];
+  const asked: string[] = [];
+  class Recorder {
+    static isTypeSupported = (t: string) => t.startsWith("video/mp4");
+    state = "inactive";
+    ondataavailable = (_: { data: { size: number } }) => {};
+    onstop = () => {};
+    constructor(_: unknown, private readonly o: { mimeType: string }) {
+      asked.push(o.mimeType);
+    }
+    start() {
+      this.state = "recording";
+      this.ondataavailable({ data: { size: 1219 } });
+      if (real.includes(this.o.mimeType)) setTimeout(() => this.ondataavailable({ data: { size: 60_000 } }), 5);
+    }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable({ data: { size: 0 } });
+      this.onstop();
+    }
+  }
+  Object.assign(globalThis, { MediaRecorder: Recorder });
+  const [best, next] = filmTypes();
+  ok(/avc1\.42E028/.test(best) && filmTypes().every((t) => !/42E01E/.test(t)), "720p is asked for in a level that holds it");
+  real = [best, next];
+  ok((await whatRecords({} as MediaStream, 60)) === best && asked.length === 1, "what works is kept, and nothing else is tried");
+  real = [next];
+  ok((await whatRecords({} as MediaStream, 60)) === next, "one that gives nothing but a header is passed over");
+  real = [];
+  ok((await whatRecords({} as MediaStream, 60)) === best, "and if none does, the best may yet");
+
   const audioSession = { type: "auto" };
   Object.defineProperty(navigator, "audioSession", { value: audioSession, configurable: true });
   setRecording(true);
@@ -236,6 +270,16 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   ok(new Set(mine.slice(0, 6).map((d) => padOf(d.id))).size === 6 && new Set(mine.map((d) => d.id)).size === 8, "each new pad is another colour until they run out");
   ok(asDeck(mine[0]).group === "own" && wordsOf(asDeck({ ...mine[0], words: ["啤酒"] }), true).length === 1, "and family mode leaves what they wrote themselves alone");
   ok(hasIt(mine, { words: ["w3"] }) === mine[3] && !hasIt(mine, { words: ["w3", "w4"] }), "the same pad sent twice is known");
+
+  const both = wordsIn("Bubble tea = 奶茶\n老王的假发＝Dave's wig\n奶茶\n1+1=2\nNew York=纽约=NYC");
+  ok(both.join("|") === "奶茶=Bubble tea|老王的假发=Dave's wig|1+1=2|New York=纽约=NYC", `a word in both languages is one word (${both.join("|")})`);
+  const two = asDeck({ ...mine[0], words: both }).words;
+  ok(two[0].zh === "奶茶" && two[0].en === "Bubble tea" && two[2].zh === "1+1=2" && two[2].en === "1+1=2" && JSON.stringify(unpackDeck(packDeck({ name: "", words: both }))?.words) === JSON.stringify(both), "and says each in its own, through a link too");
+
+  const gift: OwnDeck = { ...mine[0], words: both, shut: both };
+  const once = read(gift, ["奶茶", "别的"]);
+  ok(once.shut?.length === 3 && !once.shut.includes(both[0]) && once.words.length === 4 && withWords(once, both.slice(1)).shut?.length === 3 && withWords(once, [both[1]]).shut?.length === 1, "a friend's words lie face down until they are read");
+  ok(!("shut" in read(gift, both)) && !("shut" in withWords(gift, ["新的"])), "and a pad with none left is like any other");
 
   const cut = (t: string) => pieces(t).map((p) => p.text).join("/");
   ok(cut("公司年会抽奖") === "公司年会/抽奖" && cut("永远修不好的打印机") === "永远修/不好的/打印机" && cut("《泰坦尼克号》的结尾") === "《泰坦尼克号》的/结尾", `a long one breaks between its words (${cut("公司年会抽奖")}, ${cut("永远修不好的打印机")}, ${cut("《泰坦尼克号》的结尾")})`);

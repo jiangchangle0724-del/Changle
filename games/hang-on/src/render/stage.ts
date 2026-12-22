@@ -5,12 +5,12 @@
  * 镜头：跟着活着的人的中心走，把所有人框进来就缩，到关卡边缘就停；摔死时抖一下、慢 0.3 秒。
  * 所有动效读 docs/hang-on.md 的「动效清单」，减弱动效模式下不抖不闪不拉伸。
  */
-import { Application, Container, FillGradient, Graphics } from 'pixi.js';
+import { AlphaFilter, Application, Container, FillGradient, Graphics } from 'pixi.js';
 import { CFG } from '../physics/config';
 import type { Level, Pt } from '../physics/level';
 import type { SimEvent } from '../physics/world';
 import { moverAt, scrollFrame } from '../physics/motion';
-import type { SimView } from './view';
+import type { PlayerView, SimView } from './view';
 import { DEFAULT_LOOK, type Look } from '../look';
 import { EMOTE_SHOW_S, emoteWords, FART_REACH, FART_STINK_S } from '../emotes';
 import { tr } from '../i18n';
@@ -85,6 +85,9 @@ function boxOf(canvas: HTMLCanvasElement): [number, number] {
   const most = Math.max(innerWidth, innerHeight) + 2;
   return w >= 1 && h >= 1 && w <= most && h <= most ? [w, h] : [innerWidth, innerHeight];
 }
+/** 影子的颜色：月光一样的淡蓝，和谁的颜色都不像。 */
+const GHOST = '#cfe3ff';
+
 /** 台子塌了掉下来的碎块，按世界（A14）：桌布和木头、码头的木板、后厨的瓷盘和蒸笼、雪块、老宅的朽木和瓦、太空站的面板。 */
 const CRUMBS: Record<WorldId, number[]> = {
   table: [0xe8d5b0, 0xb08050, 0xfff6e9],
@@ -389,6 +392,39 @@ export class Stage {
       d?.view.destroy({ children: true });
       this.trails.pop();
     }
+  }
+
+  /** 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。 */
+  ghost: { p: PlayerView; name: string; look: Look } | null = null;
+  private ghostD: Dumpling | null = null;
+  private ghostKey = '';
+  /** 整个人一起淡：胳膊、身子、描边叠着的地方才不会一块深一块浅。 */
+  private readonly ghostA = new AlphaFilter({ alpha: 0 });
+  private drawGhost(sim: SimView, dt: number): void {
+    const g = this.ghost;
+    const me = sim.players[0];
+    if (!g || !me || this.home) {
+      this.ghostA.alpha = 0;
+      if (this.ghostD) this.ghostD.view.visible = false;
+      return;
+    }
+    const d = (this.ghostD ??= new Dumpling(g.name, GHOST, g.look, this.reduced));
+    const key = `${g.name}|${JSON.stringify(g.look)}`;
+    if (key !== this.ghostKey) {
+      this.ghostKey = key;
+      d.setName(g.name);
+      d.setLook(g.look);
+    }
+    if (d.view.parent !== this.playersC) {
+      this.playersC.addChildAt(d.view, 0);
+      d.view.filters = [this.ghostA];
+    }
+    d.update(g.p, dt, null, this.t);
+    // 贴着自己的时候几乎看不见，离开了才看得清；摔死的那一会儿、到顶以后收掉
+    const far = Math.hypot(g.p.body.x - me.body.x, g.p.body.y - me.body.y);
+    const want = sim.won || g.p.dead ? 0 : Math.max(0.05, Math.min(0.5, (far - 34) / 190));
+    this.ghostA.alpha += (want - this.ghostA.alpha) * Math.min(1, dt * 7);
+    d.view.visible = this.ghostA.alpha > 0.02;
   }
 
   setPlayerStyle(i: number, st: PlayerStyle): void {
@@ -980,6 +1016,7 @@ export class Stage {
     sim.players.forEach((p, i) => {
       this.dumplings[i]?.update(p, dt, row?.get(i) ?? null, this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead));
     });
+    this.drawGhost(sim, dt);
     if (sim.sneezes?.length) drawSneezeMeters(this.holdG, sim, this.reduced);
     this.abyssBody.y = (sim.tideY ?? sim.level.deathY) - sim.level.deathY;
     this.drawAbyss(sim, dt);

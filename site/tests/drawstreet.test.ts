@@ -31,6 +31,7 @@ test("the street, on every screen and for every number of drawings", () => {
     { name: "phone online", w: 390, h: 844, top: 62, foot: 620 },
     { name: "short phone", w: 375, h: 553, top: 60, foot: 395 },
     { name: "short phone online", w: 360, h: 640, top: 60, foot: 420 },
+    { name: "narrow phone", w: 320, h: 568, top: 60, foot: 410 },
     { name: "phone sideways", w: 844, h: 390, top: 48, foot: 332 },
     { name: "tablet", w: 820, h: 1180, top: 74, foot: 1010 },
     { name: "computer", w: 1600, h: 900, top: 74, foot: 740 },
@@ -38,9 +39,9 @@ test("the street, on every screen and for every number of drawings", () => {
   ];
   for (const v of screens)
     for (let n = 0; n <= 15; n++)
-      for (const rows of [0, 4, 5]) {
-        const at = `${v.name}, ${n} drawings, ${rows} awards`;
-        const p = streetPlan(n, { ...v, rows });
+      for (const [rows, wordy] of [[0, false], [4, false], [5, false], [4, true]] as const) {
+        const at = `${v.name}, ${n} drawings, ${rows} awards${wordy ? " in English" : ""}`;
+        const p = streetPlan(n, { ...v, rows, wordy });
         ok(p.signs.length === n && p.stops.length === n + 1, `${at}: a sign and a place to stand for each`);
         ok(p.long >= v.w && p.stops.every((s) => s >= 0 && s <= p.long - v.w + 0.5), `${at}: every place to stand is on the street`);
         ok(p.stops.every((s, i) => !i || s >= p.stops[i - 1]), `${at}: in order`);

@@ -17,6 +17,9 @@
   font-display: swap;
   unicode-range: U+4E00-9FFF;
 }
+/* 中文一行放不下，在逗号、空格那儿断，不把一个词拆成两半（「终 / 点」「小 / 孩」）；一句里没有标点又放不下，才随处断 */
+body:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+.nb { white-space: nowrap; }
 :root {
   --line: #2a1f3a;
   --paper: #fff6e6;
