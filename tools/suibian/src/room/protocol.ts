@@ -1,6 +1,6 @@
 // What phones and the server say to each other.
-import { PLANNED_FROM, RANGES, check, closingTime, bearingDegrees, cuisinesOf, distanceMeters, estimateWait, fitFor, isOpen, lastOrderAt, reasonsFor, travelMinutes, vancouverClock } from "../engine";
-import type { Ballot, Center, Concern, CuisineId, FitWhy, Lang, Limits, MoodPick, OccasionId, Off, Place, RangeId, Rating, Reason, WaitEstimate, Warning } from "../engine";
+import { PLANNED_FROM, canGo, check, closingTime, bearingDegrees, cuisinesOf, distanceMeters, doorOf, estimateWait, fitFor, lastOrderAt, openingTime, reachOf, reasonsFor, travelMinutes, vancouverClock } from "../engine";
+import type { Ballot, Center, Concern, CuisineId, Door, FitWhy, Lang, Limits, Mood, MoodPick, OccasionId, Off, Place, RangeId, Rating, Reason, WaitEstimate, Warning } from "../engine";
 
 export type { Lang };
 
@@ -87,7 +87,10 @@ export type ClientMsg =
   | { t: "duel" }
   /** Anyone, in the duel: their pick in match number `match` (DuelView.match): a late one is dropped. */
   | { t: "pick"; match: number; id: string }
-  /** Host, in the lobby: when the table eats (ms since epoch), or null for now. */
+  /**
+   * Host, in the lobby or with the places up: when the table eats (ms since epoch), or null for now. With
+   * the places up they are only put in a new order: their hours for the week are already here.
+   */
   | { t: "when"; at: number | null }
   /** Host, in the lobby: what the meal is for. */
   | { t: "occasion"; occasion: OccasionId }
@@ -165,11 +168,15 @@ export interface CardView {
   wait: WaitEstimate;
   /** A planned meal (ms since epoch): the card is about then. Absent for now. */
   at?: number;
-  /** Open then: false never reaches a card; undefined when Google has no hours for it. */
-  open?: boolean;
+  /** Open then, closing soon after, closed, or unknown when Google has no hours for it. */
+  door: Door;
+  /** Closed then: when it opens next (ms since epoch), if its hours say. */
+  opensAt?: number;
   /** When it closes after then, and when the kitchen likely stops taking orders (ms since epoch). */
   closesAt?: number;
   lastOrderAt?: number;
+  /** It's what the table asked for: the list's first part. The others are "other places". */
+  wanted?: boolean;
   warnings: Warning[];
   /** Why it is further down the list for this table; each comes with a note (tips.ts). */
   concerns: Concern[];
@@ -202,14 +209,16 @@ export interface CardContext {
 }
 
 /** A place as a card at `rank` on the list, seen from the starting point, for the people whose limits are `limits`. */
-export function cardView(p: Place, rank: number, ctx: CardContext, extra: { likes?: number; bans?: number; liked?: CuisineId[]; reasons?: Reason[] } = {}): CardView {
+export function cardView(p: Place, rank: number, ctx: CardContext, extra: Partial<Mood> & { reasons?: Reason[] } = {}): CardView {
   const meters = distanceMeters(ctx.center, p);
   const v = check(p, ctx.limits);
   const likes = extra.likes ?? 0;
   const liked = extra.liked ?? [];
   const at = ctx.at !== undefined && ctx.at - ctx.now >= PLANNED_FROM ? ctx.at : undefined;
   // The week's opening hours stay on the server: the card says what they mean for this meal.
-  const { hours: _hours, ...place } = p;
+  const { hours: _hours, opensNext: _next, asked: _asked, ...place } = p;
+  const reach = reachOf(ctx.center, ctx.range);
+  const door = doorOf(p, ctx.now, at);
   return {
     place,
     rank,
@@ -217,16 +226,18 @@ export function cardView(p: Place, rank: number, ctx: CardContext, extra: { like
     bearing: (Math.round(bearingDegrees(ctx.center, p) / 10) * 10) % 360,
     walkMin: travelMinutes(meters, false),
     driveMin: travelMinutes(meters, true),
-    drive: RANGES[ctx.range].drive,
+    drive: reach.drive,
     wait: estimateWait(p, vancouverClock(at ?? ctx.now)),
     at,
-    open: isOpen(p, ctx.now, at),
+    door,
+    ...(canGo(door) || door === "closing" ? {} : { opensAt: openingTime(p, ctx.now, at) }),
     // A closing time a day or more away means open around the clock: nothing to say.
     closesAt: soon(closingTime(p, ctx.now, at), at ?? ctx.now),
     lastOrderAt: soon(lastOrderAt(p, ctx.now, at), at ?? ctx.now),
     warnings: v.warnings,
     concerns: v.concerns,
     likes,
+    ...(extra.wanted ? { wanted: true } : {}),
     bans: extra.bans ?? 0,
     cuisines: [...liked, ...cuisinesOf(p).filter((c) => !liked.includes(c))].slice(0, 2),
     reasons: extra.reasons ?? reasonsFor(p, { limits: ctx.limits, center: ctx.center, range: ctx.range, liked: likes > 0, occasion: ctx.occasion, now: ctx.now, at }),
@@ -259,6 +270,14 @@ export interface RoomView {
   };
   members: MemberView[];
   range: RangeId;
+  /** The area the table eats in or starts from (areas.ts, its English name); null for a phone's own position. */
+  area: string | null;
+  /** The food in the line that opened the table, in its own words ("酸菜鱼"). */
+  words: string | null;
+  /** Opened by a line, straight to the places: there was no round 1 to go back to. */
+  direct: boolean;
+  /** Round 2, when everything they want is closed at the meal's time: the next lunch or dinner most of it is open. */
+  better: number | null;
   /** Google searches this table can still run (see MAX_SEARCHES). */
   searchesLeft: number;
   /** Round 2: places everyone at the table ticked and nobody vetoed, best first (two phones or more). */

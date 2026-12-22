@@ -7,6 +7,9 @@
 //   DELETE /api/me               → 204              forget everything about me
 //   GET  /auth/google, /auth/callback, POST /auth/logout
 //   POST /api/rooms              ← { cid, center, range, at, occasion } → { code }   (signed in: 10 a day; not: a few a day for the whole site, guests.ts; `at`: a planned meal, or none for now)
+//                                  with { key, name, likes, bans, words, limits } too (`go`: said in a line): the
+//                                  table opens with its search already running
+//   POST /api/rooms/:code/ask    ← the same: another line at a table I still have to myself → { ok }, or 409
 //   GET  /api/rooms/:code        → { exists, phase }
 //   GET  /api/rooms/:code/ws     → WebSocket (cid, key, name, lang in the query)
 //   POST /api/rooms/:code/rate   ← { cid, overall, liked, wait }
@@ -20,9 +23,9 @@
 // counted). Without them the server runs on made-up demo restaurants.
 import { DurableObject } from "cloudflare:workers";
 import { BASE } from "../base";
-import { NEIGHBOURHOODS, cleanAt, cleanLimits, distanceMeters, isOccasion, isRange, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
+import { NEIGHBOURHOODS, areaOf, cleanAt, cleanIntent, cleanLimits, distanceMeters, isOccasion, isRange, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
 import { type ClientMsg, type WireView } from "../room/protocol";
-import { Room, cleanRating, type RoomEnv, type RoomState, type Want } from "../room/room";
+import { Room, cleanRating, type Ask, type RoomEnv, type RoomState, type Want } from "../room/room";
 import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession } from "./auth";
 import { oneMore, type GuestDay } from "./guests";
 import { sessionOf, whoIs } from "./who";
@@ -85,8 +88,30 @@ function cleanCenter(x: unknown): Center | null {
   const lng = Number(o.lng);
   // Greater Vancouver and a generous margin around it.
   if (!(lat > 48.9 && lat < 49.6 && lng > -123.6 && lng < -122.2)) return null;
-  const label = typeof o.label === "string" && NEIGHBOURHOODS.some((n) => n.en === o.label) ? o.label : undefined;
-  return { lat, lng, label };
+  // An area is where it is, whatever point a phone sends with its name.
+  const area = areaOf(o.label);
+  return area ? { lat: area.lat, lng: area.lng, label: area.en } : { lat, lng };
+}
+
+const CID = /^[a-f0-9]{8,64}$/;
+
+/** A line said on the home page, as the phone understood it: only what the room knows, nothing else. */
+function cleanAsk(body: Record<string, unknown>): Ask | null {
+  const center = cleanCenter(body.center);
+  if (!center) return null;
+  const { likes = [], bans = [], words } = cleanIntent(body);
+  return {
+    center,
+    range: isRange(body.range) ? body.range : "drive10",
+    at: cleanAt(body.at, Date.now()),
+    occasion: isOccasion(body.occasion) ? body.occasion : "casual",
+    likes,
+    bans,
+    words,
+    limits: body.limits,
+    lang: body.lang === "en" ? "en" : "zh",
+    name: typeof body.name === "string" ? body.name : undefined,
+  };
 }
 
 export default {
@@ -178,16 +203,17 @@ export default {
     }
 
     if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
-      const body = (await req.json().catch(() => ({}))) as { cid?: string; center?: unknown; range?: string; lang?: string; at?: unknown; occasion?: unknown };
-      const center = cleanCenter(body.center);
-      const range: RangeId = isRange(body.range) ? body.range : "walk20";
-      if (!center) return json({ error: "badPlace" }, 400);
-      if (!/^[a-f0-9]{8,64}$/.test(body.cid ?? "")) return json({ error: "bad" }, 400);
+      const body = (await req.json().catch(() => ({}))) as { cid?: string; key?: unknown; go?: unknown } & Record<string, unknown>;
+      const ask = cleanAsk(body);
+      if (!ask) return json({ error: "badPlace" }, 400);
+      if (!CID.test(body.cid ?? "")) return json({ error: "bad" }, 400);
       const denied = await takeUse(env, me, req, body.cid!);
       if (denied) return denied;
+      const range: RangeId = isRange(body.range) ? body.range : "walk20";
+      const go = body.go === true && typeof body.key === "string" ? { key: body.key, ask } : undefined;
       for (let i = 0; i < 40; i++) {
         const code = roomCode();
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, { host: body.cid!, center, range, demo: !usesGoogle(env), lang: body.lang === "en" ? "en" : "zh", at: cleanAt(body.at, Date.now()), occasion: isOccasion(body.occasion) ? body.occasion : "casual" })) return json({ code });
+        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, { host: body.cid!, center: ask.center, range, demo: !usesGoogle(env), lang: ask.lang, at: ask.at, occasion: ask.occasion }, go)) return json({ code });
       }
       return json({ error: "busy" }, 503);
     }
@@ -196,6 +222,13 @@ export default {
     if (parts[1] === "rooms" && code && /^\d{4}$/.test(code)) {
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       if (parts.length === 3 && req.method === "GET") return json(await stub.info());
+      if (parts[3] === "ask" && req.method === "POST") {
+        const body = (await req.json().catch(() => ({}))) as { cid?: string; key?: unknown } & Record<string, unknown>;
+        const ask = cleanAsk(body);
+        if (!ask || !CID.test(body.cid ?? "") || typeof body.key !== "string") return json({ error: "bad" }, 400);
+        // 409: the table is gone, isn't theirs alone any more, or has run its searches: open another.
+        return (await stub.ask(body.cid!, body.key, ask)) ? json({ ok: true }) : json({ error: "new" }, 409);
+      }
       if (parts[3] === "rate" && req.method === "POST") {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const r = cleanRating(body);
@@ -222,7 +255,8 @@ function nearest(req: Request): string | undefined {
   const cf = (req as Request & { cf?: { latitude?: string; longitude?: string } }).cf;
   const at = { lat: Number(cf?.latitude), lng: Number(cf?.longitude) };
   if (!cf?.latitude || !Number.isFinite(at.lat) || !Number.isFinite(at.lng)) return undefined;
-  const best = NEIGHBOURHOODS.map((n) => ({ n, m: distanceMeters(at, n) })).sort((a, b) => a.m - b.m)[0];
+  // A network is placed in a city at best, so it's a city's whole area, not one of its corners.
+  const best = NEIGHBOURHOODS.filter((n) => n.cities).map((n) => ({ n, m: distanceMeters(at, n) })).sort((a, b) => a.m - b.m)[0];
   return best.m < 15_000 ? best.n.en : undefined;
 }
 
@@ -293,11 +327,21 @@ export class RoomDO extends DurableObject<Env> {
     });
   }
 
-  async init(code: string, o: Parameters<typeof Room.create>[2]): Promise<boolean> {
+  /** `go`: opened by a line, so its search starts now. */
+  async init(code: string, o: Parameters<typeof Room.create>[2], go?: { key: string; ask: Ask }): Promise<boolean> {
     if (this.room && !this.room.expired()) return false;
     this.room = Room.create(code, this.roomEnv, o);
+    if (go) this.room.ask(o.host, go.key, go.ask);
     await this.commit();
     return true;
+  }
+
+  /** Another line at a table someone still has to themselves (Room.ask). */
+  async ask(cid: string, key: string, ask: Ask): Promise<boolean> {
+    if (!this.room || this.room.expired()) return false;
+    const ok = this.room.ask(cid, key, ask);
+    await this.commit();
+    return ok;
   }
 
   async info() {
@@ -391,10 +435,10 @@ export class RoomDO extends DurableObject<Env> {
     const key = room.st.demo ? undefined : this.env.GOOGLE_PLACES_KEY;
     try {
       if (want.k === "search") {
-        const places = key ? await searchGoogle(key, want.center, want.range, want.lang, { liked: want.liked, occasion: want.occasion, at: want.at, halal: want.halal, random: randomUnit }) : demoPlaces(want.center, want.range, Date.now(), want.lang);
+        const places = key ? await searchGoogle(key, want.center, want.range, want.lang, { liked: want.liked, words: want.words, occasion: want.occasion, at: want.at, now: want.now, halal: want.halal, random: randomUnit }) : demoPlaces(want.center, want.range, Date.now(), want.lang);
         // Our own numbers, for real places only (demo ones are made up).
         if (key) await Promise.all(places.map(async (p: Place) => (p.ours = (await this.env.PLACES.get(this.env.PLACES.idFromName(p.id)).get()) ?? undefined)));
-        if (this.room === room) room.found(places);
+        if (this.room === room) room.found(places, want.run);
       } else if (key) {
         const got = await Promise.allSettled(want.ids.map(async (id) => [id, await detailsGoogle(key, id)] as const));
         const details: Record<string, Partial<Place>> = {};
@@ -403,7 +447,7 @@ export class RoomDO extends DurableObject<Env> {
       }
     } catch (e) {
       console.error("places", String(e));
-      if (want.k === "search" && this.room === room) room.fail("searchFailed");
+      if (want.k === "search" && this.room === room) room.fail("searchFailed", want.run);
     }
     await this.commit();
   }
