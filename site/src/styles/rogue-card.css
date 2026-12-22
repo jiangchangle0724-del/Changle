@@ -148,6 +148,9 @@
 .rgc-line strong {
   font-weight: 900;
 }
+.rgc-line > span {
+  display: inline-block;
+}
 /* small: the picture fills the card, the rank stays in its corner */
 .rgc.is-small .rgc-in {
   border-radius: 10cqw;
@@ -185,7 +188,8 @@
 .rgb {
   position: absolute;
   z-index: 100;
-  inset: 0;
+  /* (the line that says who drew it stays in sight) */
+  inset: 40px 0 0;
   pointer-events: none;
   perspective: 1100px;
 }
@@ -231,6 +235,7 @@
   inset: -34% -40%;
   background: radial-gradient(closest-side, color-mix(in oklab, var(--rc) 62%, transparent), transparent);
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.5s;
 }
 .rgb-card.is-down .rgb-glow {

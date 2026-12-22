@@ -1,11 +1,12 @@
 import { Camera, ChevronDown, DoorOpen, Hand, MessageCircle, Wine, type LucideIcon } from "lucide-react";
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo, type Variants } from "motion/react";
-import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { haptic } from "../lib/sfx";
 import { useWakeLock } from "../party/sensors";
-import { ruleFor, ruleWords, SUIT_GLYPH, SUIT_RED, type Card, type House, type Power, type Rank, type Suit } from "../data/rogue13";
+import { ruleFor, ruleWords, SUIT_GLYPH, SUIT_RED, type Card, type Power, type Rank, type Suit } from "../data/rogue13";
 import type { Lang } from "../i18n";
 import { usePenaltyText, useStore } from "../store";
+import { HouseContext, useHouse, useRule } from "./rogueFace";
 import { stingOf, warmHi } from "./rogueSounds";
 import "../styles/rogue.css";
 
@@ -18,11 +19,7 @@ import "../styles/rogue.css";
 
 export const POWER_ICON: Record<Power, LucideIcon> = { buddy: Wine, camera: Camera, nose: Hand, wc: DoorOpen, trouble: MessageCircle };
 
-/** 每张牌可换玩法: the table's house rules, for every card drawn under it (the screen provides them; none means the classic deck). */
-export const HouseContext = createContext<House>({});
-export const useHouse = () => useContext(HouseContext);
-/** The rule a rank plays by at this table. */
-export const useRule = (rank: Rank) => ruleFor(rank, useHouse());
+export { HouseContext, useHouse, useRule };
 /*
  * The court cards (J, Q, K) wear emblems of their own instead of faces, drawn once in the top half
  * and turned over for the bottom half, as on a real deck: the knave's cap and bells and his

@@ -9,7 +9,7 @@
  * the people stand round it as upright pictures, placed with the same arithmetic. While it turns, every
  * place is written straight to the elements: a frame never waits for React.
  */
-import { Beer, Camera, DoorOpen, Hand, MessageCircle, Wine, type LucideIcon } from "lucide-react";
+import { Camera, DoorOpen, Hand, MessageCircle, Wine, type LucideIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { RANKS, type Power, type Rank } from "../data/rogue13";
 import { haptic } from "../lib/sfx";
@@ -33,6 +33,8 @@ export type TableSeat = {
   away?: boolean;
   /** this phone's own seat */
   me?: boolean;
+  /** last deck's king: the one it landed on most wears the crown for this one */
+  crown?: boolean;
 };
 
 const EYE = 4.2;
@@ -42,10 +44,12 @@ const COS = Math.cos(LIFT);
 /** the ring the people stand on, in rims, and how far under the table's top their feet are */
 const RING = 1.21;
 const FEET = 0.3;
+/** from a 团子's feet to the top of its head, as a share of its picture */
+const HEAD = 0.57;
 /** the scene, in rims: how wide it is, how tall, and where in it the table's middle is */
 const WIDE = 3.04;
-const TALL = 2.92;
-const MIDDLE = 1.47;
+const TALL = 2.86;
+const MIDDLE = 1.3;
 
 /** A point round the table (`a`: 0 at the front, a quarter turn to the right), `r` rims out and `z` up: where it is drawn, and how big. */
 export function placeOf(a: number, r = RING, z = -FEET) {
@@ -86,6 +90,9 @@ export type TableProps = {
   lit?: Rank | null;
   /** the table is for something other than drinks: nobody gets drunk */
   sober?: boolean;
+  /** people are swapping seats before the first card: whoever is chosen, and everyone walks to their new place */
+  chosen?: string | null;
+  seating?: boolean;
   /** a card is up in front of the table: the room goes dim */
   dim?: boolean;
   /** the middle of the table (the deck and the pile, or a round's clock) */
@@ -93,18 +100,20 @@ export type TableProps = {
   className?: string;
 };
 
-export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, lit, sober = false, dim = false, children, className = "" }: TableProps) {
+export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, lit, sober = false, chosen = null, seating = false, dim = false, children, className = "" }: TableProps) {
   const { lang } = useStore();
   const box = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
-  const bodies = useRef<(HTMLDivElement | null)[]>([]);
-  const plates = useRef<(HTMLDivElement | null)[]>([]);
+  // (by person, not by place: people swap seats, and online they come and go)
+  const bodies = useRef(new Map<string, HTMLDivElement | null>()).current;
+  const plates = useRef(new Map<string, HTMLDivElement | null>()).current;
   const n = Math.max(1, seats.length);
   const body = bodyOf(n);
   const [rim, setRim] = useState(0);
-  const m = useRef({ pos: front, to: front, v: 0, at: 0, raf: 0, n, rim: 0, body }).current;
+  const m = useRef({ pos: front, to: front, v: 0, at: 0, raf: 0, n, rim: 0, body, ids: [] as string[], wide: 0, half: new Map<string, number>() }).current;
   m.n = n;
   m.body = body;
+  m.ids = seats.map((s) => s.id);
 
   /** Everyone's place at `pos`, written straight to the elements. */
   const draw = useCallback(() => {
@@ -112,33 +121,38 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
     if (!R) return;
     if (ring.current) ring.current.style.transform = `rotateX(43deg) rotateZ(${((m.pos * 360) / m.n).toFixed(2)}deg)`;
     const lean = Math.max(-10, Math.min(10, m.v * -2.2));
-    for (let i = 0; i < m.n; i++) {
+    for (let i = 0; i < m.ids.length; i++) {
       const a = ((i - m.pos) * 2 * Math.PI) / m.n;
       const { x, y, k } = placeOf(a);
       const c = Math.cos(a);
-      const b = bodies.current[i];
+      /** on the far side the name stands over the head, since the table hides the feet */
+      const far = c < -0.12;
+      const b = bodies.get(m.ids[i]);
       if (b) {
+        b.toggleAttribute("data-over", far);
         b.style.transform = `translate3d(${(x * R).toFixed(1)}px, ${(y * R).toFixed(1)}px, 0) scale(${k.toFixed(4)}) rotate(${lean.toFixed(2)}deg)`;
         // the far side sits behind the table, the near side in front of it
-        b.style.zIndex = String(c < -0.12 ? 10 + Math.round((c + 1) * 8) : 40 + Math.round(c * 8));
+        b.style.zIndex = String(far ? 10 + Math.round((c + 1) * 8) : 40 + Math.round(c * 8));
         b.style.setProperty("--far", (0.5 - c / 2).toFixed(3));
       }
-      const p = plates.current[i];
+      const p = plates.get(m.ids[i]);
       if (p) {
-        // a name lies on the table's edge in front of the far side, and under the feet of the near side
-        const q = c < -0.12 ? placeOf(a, 0.985, 0.0) : { x, y: y + 0.03, k };
-        p.style.transform = `translate3d(${(q.x * R).toFixed(1)}px, ${(q.y * R).toFixed(1)}px, 0)`;
+        // (nor off the side of the screen)
+        const room = Math.max(0, m.wide / 2 - (m.half.get(m.ids[i]) ?? 0) - 4);
+        p.style.transform = `translate3d(${Math.max(-room, Math.min(room, x * R)).toFixed(1)}px, ${((far ? y - HEAD * m.body * k : y + 0.05) * R).toFixed(1)}px, 0)`;
+        p.toggleAttribute("data-over", far);
         p.style.zIndex = String(60 + Math.round(c * 8));
       }
     }
-  }, [m]);
+  }, [m, bodies, plates]);
 
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const size = () => {
-      const r = el.getBoundingClientRect();
-      m.rim = Math.max(60, Math.min(r.width / WIDE, r.height / TALL, 250));
+      // (its own size, not how it is drawn: the page may still be growing into place)
+      m.wide = el.offsetWidth;
+      m.rim = Math.max(60, Math.min(el.offsetWidth / WIDE, el.offsetHeight / TALL, 250));
       setRim(m.rim);
       draw();
     };
@@ -186,12 +200,16 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
     };
     m.raf = requestAnimationFrame(step);
   }, [front, n, draw, m]);
-  // (new people at the table, or a new size: everyone to their place)
-  useLayoutEffect(draw, [draw, seats, rim]);
+  // (new people at the table, or a new size: everyone to their place, and how wide each name is now)
+  useLayoutEffect(() => {
+    m.half.clear();
+    plates.forEach((el, id) => el && m.half.set(id, ((el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0) / 2));
+    draw();
+  }, [draw, m, plates, seats, rim]);
 
   const px = Math.round(rim);
   return (
-    <div ref={box} className={`rgt ${dim ? "is-dim" : ""} ${pick ? "is-picking" : ""} ${className}`} style={{ "--rim": `${px}px`, "--body": body } as CSSProperties}>
+    <div ref={box} className={`rgt ${dim ? "is-dim" : ""} ${pick ? "is-picking" : ""} ${n > 9 ? "is-many" : ""} ${seating ? "is-seating" : ""} ${className}`} style={{ "--rim": `${px}px`, "--body": body } as CSSProperties}>
       <div className="rgt-hub" style={{ top: `calc(50% + ${((MIDDLE - TALL / 2) * rim).toFixed(1)}px)` }}>
         <i className="rgt-pool" aria-hidden="true" />
         <img className="rgt-top" src={`${ROGUE_ART}/table.webp`} alt="" draggable={false} />
@@ -201,17 +219,18 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
           </div>
         </div>
         <div className="rgt-middle">{children}</div>
-        {seats.map((s, i) => {
+        {seats.map((s) => {
           const can = !!pick && pick.includes(s.id);
           return (
             <Body
               key={s.id}
-              refTo={(el) => (bodies.current[i] = el)}
+              refTo={(el) => void (el ? bodies.set(s.id, el) : bodies.delete(s.id))}
               seat={s}
               mood={moods?.[s.id] ?? moodOf(s, sober)}
               mark={marks?.[s.id]}
               turn={turn === s.id}
-              can={can}
+              can={can && !seating}
+              chosen={chosen === s.id}
               off={!!pick && !can}
               onPick={can && onPick ? () => onPick(s.id) : undefined}
               quick={quick}
@@ -219,13 +238,21 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
             />
           );
         })}
-        {seats.map((s, i) => (
-          <div key={s.id} ref={(el) => void (plates.current[i] = el)} className={`rgt-plate ${turn === s.id ? "is-turn" : ""} ${pick && !pick.includes(s.id) ? "is-off" : ""}`} style={{ "--tc": AV_COLORS[s.color] } as CSSProperties}>
+        {seats.map((s) => (
+          <div key={s.id} ref={(el) => void (el ? plates.set(s.id, el) : plates.delete(s.id))} className={`rgt-plate ${turn === s.id ? "is-turn" : ""} ${pick && !pick.includes(s.id) ? "is-off" : ""}`} style={{ "--tc": AV_COLORS[s.color] } as CSSProperties}>
             <span className="rgt-name">
+              {s.powers?.map((p) => {
+                const Icon = POWER_ICON[p.power];
+                return (
+                  <i key={p.power} className={p.used ? "is-used" : ""} style={{ "--rc": RANK_COLOR[p.rank] } as CSSProperties}>
+                    <Icon size={11} strokeWidth={2.8} aria-hidden="true" />
+                  </i>
+                );
+              })}
               <b>{s.name}</b>
               {(s.drinks ?? 0) > 0 && (
                 <em className="tabular" aria-label={lang === "zh" ? `${s.drinks} 次` : `${s.drinks} times`}>
-                  <Beer size={11} strokeWidth={2.6} aria-hidden="true" />
+                  <Mug />
                   {s.drinks}
                 </em>
               )}
@@ -237,9 +264,18 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
   );
 }
 
+/** How many times it has landed on them: a small full glass, drawn to be read at 12px. */
+export const Mug = () => (
+  <svg className="rgt-mug" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+    <path d="M10 5.6h1.300a1.700 1.700 0 0 1 1.700 1.700v2a1.700 1.700 0 0 1-1.700 1.700H10" fill="none" stroke="currentColor" strokeWidth="1.500" />
+    <path d="M2 4.500h8.200v7.300c0 .8-.6 1.400-1.400 1.400H3.400c-.8 0-1.400-.6-1.400-1.400z" fill="currentColor" />
+    <path d="M3.200 5.400a1.900 1.900 0 0 1-.5-3.700A2.300 2.300 0 0 1 6.600 1a1.900 1.900 0 0 1 3 1.200 1.700 1.700 0 0 1-.2 3.200z" fill="#fff" />
+  </svg>
+);
+
 /** One of the people: their picture, which breathes and blinks, what they hold, and, when they may be picked, the button that is them. */
 const Body = memo(
-  function Body({ refTo, seat, mood, mark, turn, can, off, onPick, quick, label }: { refTo: (el: HTMLDivElement | null) => void; seat: TableSeat; mood: Mood; mark?: ReactNode; turn: boolean; can: boolean; off: boolean; onPick?: () => void; quick?: boolean; label?: string }) {
+  function Body({ refTo, seat, mood, mark, turn, can, chosen, off, onPick, quick, label }: { refTo: (el: HTMLDivElement | null) => void; seat: TableSeat; mood: Mood; mark?: ReactNode; turn: boolean; can: boolean; chosen: boolean; off: boolean; onPick?: () => void; quick?: boolean; label?: string }) {
     const [shut, setShut] = useState(false);
     // everyone blinks in their own time
     useEffect(() => {
@@ -265,23 +301,12 @@ const Body = memo(
       <>
         <i className="rgt-foot" />
         <img key={mood} className="rgt-pic" src={seatArt(seat.color, face)} alt="" draggable={false} />
-        {!!seat.powers?.length && (
-          <span className="rgt-held">
-            {seat.powers.map((p) => {
-              const Icon = POWER_ICON[p.power];
-              return (
-                <i key={p.power} className={p.used ? "is-used" : ""} style={{ "--rc": RANK_COLOR[p.rank] } as CSSProperties}>
-                  <Icon size={12} strokeWidth={2.6} aria-hidden="true" />
-                </i>
-              );
-            })}
-          </span>
-        )}
+        {seat.crown && <img className="rgt-crown" src={`${ROGUE_ART}/crown.webp`} alt="" draggable={false} />}
         {mark !== undefined && <span className="rgt-mark">{mark}</span>}
       </>
     );
     return (
-      <div ref={refTo} className={`rgt-body is-${mood} ${turn ? "is-turn" : ""} ${can ? "is-can" : ""} ${off ? "is-off" : ""} ${seat.away ? "is-away" : ""}`} style={style}>
+      <div ref={refTo} className={`rgt-body is-${mood} ${turn ? "is-turn" : ""} ${can ? "is-can" : ""} ${chosen ? "is-chosen" : ""} ${off ? "is-off" : ""} ${seat.away ? "is-away" : ""}`} style={style}>
         {onPick ? (
           <button
             type="button"
@@ -308,11 +333,12 @@ const Body = memo(
     a.seat.name === b.seat.name &&
     a.seat.color === b.seat.color &&
     a.seat.away === b.seat.away &&
-    a.seat.powers === b.seat.powers &&
+    a.seat.crown === b.seat.crown &&
     a.mood === b.mood &&
     a.mark === b.mark &&
     a.turn === b.turn &&
     a.can === b.can &&
+    a.chosen === b.chosen &&
     a.off === b.off &&
     a.label === b.label &&
     a.quick === b.quick &&

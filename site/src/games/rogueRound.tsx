@@ -16,7 +16,7 @@ import { ROGUE_NOTES } from "../data/rogue13";
 import type { T } from "../i18n";
 import { haptic, sfx } from "../lib/sfx";
 import { useStore, type Player } from "../store";
-import { ROGUE_ART } from "./rogueArt";
+import { ROGUE_ART, type Mood } from "./rogueArt";
 
 export const GARDENS: { name: T; one: T; art: string }[] = [
   { name: { zh: "蔬菜园", en: "Vegetables" }, one: { zh: "一种蔬菜", en: "a vegetable" }, art: "veg" },
@@ -48,6 +48,8 @@ export type RoundView = {
   /** whom the light is on */
   turn: string | null;
   marks: Record<string, ReactNode>;
+  /** faces for as long as the round has a reason for them */
+  moods: Record<string, Mood>;
   pick: string[] | null;
   onPick: (id: string) => void;
   say: ReactNode;
@@ -58,10 +60,13 @@ export type RoundView = {
 /** The words for a loser: the note under the stamp. */
 type Lose = (who: Player[], note: T) => void;
 
-export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
+/** `name`: someone's name in their own colour. */
+export function useSoloRound(players: Player[], drawer: number, name: (p: Player) => ReactNode, lose: Lose) {
   const { lang, sound } = useStore();
   const zh = lang === "zh";
   const [round, setRound] = useState<Round | null>(null);
+  /** it has just landed on them: their faces, before the stamp */
+  const [caught, setCaught] = useState<string[]>([]);
   const over = useRef(false);
   const n = players.length;
   const next = (i: number) => (i + 1) % n;
@@ -73,17 +78,19 @@ export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
     (who: Player[], note: T, bang = true) => {
       if (over.current) return;
       over.current = true;
+      setCaught(who.map((p) => p.id));
       if (bang && sound) sfx.timeUp();
       haptic([30, 40, 60]);
       window.setTimeout(() => {
         setRound(null);
         loseRef.current(who, note);
-      }, 650);
+      }, 800);
     },
     [sound],
   );
   const begin = (r: Round) => {
     over.current = false;
+    setCaught([]);
     setRound(r);
     haptic(12);
   };
@@ -170,6 +177,7 @@ export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
   };
 
   let view: RoundView | null = null;
+  const shocked = Object.fromEntries(caught.map((id) => [id, "wow" as Mood]));
   if (round?.play === "garden") {
     const g = GARDENS[round.kind];
     const now = players[round.at];
@@ -177,15 +185,16 @@ export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
     view = {
       turn: now.id,
       marks: {},
+      moods: shocked,
       pick: null,
       onPick: () => {},
       say: zh ? (
         <>
-          <b>{now.name}</b> 说{g.one.zh}
+          {name(now)} 说{g.one.zh}
         </>
       ) : (
         <>
-          <b>{now.name}</b>, name {g.one.en}
+          {name(now)}, name {g.one.en}
         </>
       ),
       middle: (
@@ -202,7 +211,7 @@ export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
               {zh ? `${last.name} 重复了` : `${last.name} repeated`}
             </button>
           )}
-          <button type="button" className="btn btn-lg btn-penalty rg-fault" onClick={() => end([now], ROGUE_NOTES.garden)}>
+          <button type="button" className="btn btn-lg btn-ghost rg-fault is-now" onClick={() => end([now], ROGUE_NOTES.garden)}>
             {zh ? `${now.name} 说错了` : `${now.name} fumbled`}
           </button>
         </>
@@ -214,15 +223,16 @@ export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
     view = {
       turn: now.id,
       marks: c ? { [players[c.who].id]: c.pass ? (zh ? "过" : "pass") : c.n } : {},
+      moods: shocked,
       pick: null,
       onPick: () => {},
       say: zh ? (
         <>
-          到 <b>{now.name}</b>，报数还是过？
+          到 {name(now)}，报数还是过？
         </>
       ) : (
         <>
-          <b>{now.name}</b>: the number, or pass?
+          {name(now)}: the number, or pass?
         </>
       ),
       middle: (
@@ -247,6 +257,7 @@ export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
     view = {
       turn: null,
       marks: Object.fromEntries(round.got.map((id, i) => [id, i + 1])),
+      moods: { ...Object.fromEntries(round.got.map((id) => [id, "cheer" as Mood])), ...shocked },
       pick: players.filter((p) => !round.got.includes(p.id)).map((p) => p.id),
       onPick: slap,
       say: go ? (zh ? "拍自己的团子！" : "Slap your own!") : zh ? "手放好，喊抢再拍" : "Hands ready. Wait for it",
@@ -255,7 +266,7 @@ export function useSoloRound(players: Player[], drawer: number, lose: Lose) {
           <strong className={go ? "is-go" : "is-wait"}>{go ? (zh ? "抢" : "GO") : zh ? "等" : "wait"}</strong>
         </Dial>
       ),
-      actions: null,
+      actions: <p className="rg-tip">{go ? (zh ? "最后一个喝" : "Last one drinks") : zh ? "没喊就拍的也喝" : "Too early and you drink"}</p>,
     };
   }
   return { round, view, startGarden, startSevens, startGrab, cancel };

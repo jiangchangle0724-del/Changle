@@ -5,7 +5,7 @@
  * the pile, or down to the hand of whoever keeps it.
  */
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, type Transition } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { ruleFor, type Card } from "../data/rogue13";
 import { usePenaltyText, useStore } from "../store";
 import { RANK_COLOR } from "./rogueArt";
@@ -17,25 +17,6 @@ import { stingOf, type Sting } from "./rogueSounds";
 export const TURN_MS = 430;
 export const LANDED_MS = 760;
 
-/** The room there is for a big card in `box`: its width, with space above for whatever leans out of it. */
-export function useBigWidth(box: RefObject<HTMLElement | null>) {
-  const [w, setW] = useState(280);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const size = () => {
-      const r = el.getBoundingClientRect();
-      // (the picture leans out by a tenth of the width at the top)
-      setW(Math.round(Math.max(120, Math.min(r.width * 0.78, (r.height - 14) / 1.52, 380))));
-    };
-    size();
-    const ro = new ResizeObserver(size);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [box]);
-  return w;
-}
-
 type Flight = { from: Spot | null; to: Spot | null; mid: { x: number; y: number }; w: number };
 
 /** From a spot on the page to an offset from the big card's own place. */
@@ -43,8 +24,20 @@ const offset = (s: Spot, f: Flight) => ({ x: s.x - f.mid.x, y: s.y - f.mid.y, sc
 
 const FLY: Transition = { type: "spring", stiffness: 190, damping: 21, mass: 0.9 };
 
-export function BigCard({ card, from, to, width, say, below, onTap }: { card: (Card & { key: string }) | null; /** where the finger let go of it */ from: Spot | null; /** where it goes when it leaves */ to: () => Spot | null; width: number; say?: ReactNode; /** what stands under it (a clock running down) */ below?: ReactNode; onTap?: () => void }) {
+export function BigCard({ card, from, to, say, below, onTap }: { card: (Card & { key: string }) | null; /** where the finger let go of it */ from: Spot | null; /** where it goes when it leaves */ to: () => Spot | null; say?: ReactNode; /** what stands under it (a clock running down) */ below?: ReactNode; onTap?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(280);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // as big as there is room for (its own size, not how it is drawn: the page may still be growing into
+    // place), with a tenth of its width to spare at the top, where the picture leans out
+    const size = () => setWidth(Math.round(Math.max(120, Math.min(el.offsetWidth * 0.78, (el.offsetHeight - 14) / 1.5, 380))));
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [mid, setMid] = useState({ x: 0, y: 0 });
   const calm = useReducedMotion();
   useLayoutEffect(() => {

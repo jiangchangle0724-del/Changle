@@ -4,8 +4,8 @@
  * across the table. The whole rule is on the rules sheet. Every size in here is a share of the card's
  * width (cqw), so the same card is the big one in front, the small ones in hand and the one on the TV.
  */
-import { createContext, memo, useContext, type CSSProperties, type ReactNode } from "react";
-import { ruleFor, ruleWords, SUIT_GLYPH, SUIT_RED, type House, type Rank, type Suit } from "../data/rogue13";
+import { createContext, Fragment, memo, useContext, type CSSProperties, type ReactNode } from "react";
+import { ruleFor, ruleWords, SUIT_GLYPH, SUIT_RED, type House, type Rank, type Rule, type Suit } from "../data/rogue13";
 import type { Lang, T } from "../i18n";
 import { RANK_COLOR, sceneOf, type Place } from "./rogueArt";
 import "../styles/rogue-card.css";
@@ -17,6 +17,14 @@ export const useHouse = () => useContext(HouseContext);
 export const useRule = (rank: Rank) => ruleFor(rank, useHouse());
 
 const KEEP: T = { zh: "留着用", en: "Keep" };
+/** A line breaks between its halves, never inside a word. */
+const clauses = (line: string) =>
+  (line.match(/[^，。；,;.]+[，。；,;.]*/g) ?? [line]).map((c, i) => (
+    <Fragment key={i}>
+      {i > 0 && c.startsWith(" ") && " "}
+      <span>{c.trim()}</span>
+    </Fragment>
+  ));
 const placed = (p: Place): CSSProperties => ({ left: `${p.x.toFixed(2)}cqw`, top: `${p.y.toFixed(2)}cqw`, width: `${p.w.toFixed(2)}cqw` });
 
 /**
@@ -24,8 +32,9 @@ const placed = (p: Place): CSSProperties => ({ left: `${p.x.toFixed(2)}cqw`, top
  * `pop`: the picture leans out over the card's edge (the big card in front). `small`: only the picture
  * and the rank, to be recognized rather than read.
  */
-export const CardFace = memo(function CardFace({ rank, suit, lang, custom, say, pop = false, small = false }: { rank: Rank; suit?: Suit; lang: Lang; custom: boolean; say?: ReactNode; pop?: boolean; small?: boolean }) {
-  const rule = useRule(rank);
+export const CardFace = memo(function CardFace({ rank, suit, lang, custom, say, way, pop = false, small = false }: { rank: Rank; suit?: Suit; lang: Lang; custom: boolean; say?: ReactNode; /** this way of playing it, whatever the table plays (the rules sheet, where one is chosen) */ way?: Rule; pop?: boolean; small?: boolean }) {
+  const played = useRule(rank);
+  const rule = way ?? played;
   const words = ruleWords(rule, custom);
   const scene = sceneOf(rule, small);
   const main = words.title[lang];
@@ -54,7 +63,7 @@ export const CardFace = memo(function CardFace({ rank, suit, lang, custom, say, 
                 {other}
               </p>
             )}
-            <p className="rgc-line">{say ?? words.line[lang]}</p>
+            <p className="rgc-line">{say ?? clauses(words.line[lang])}</p>
           </div>
         )}
       </div>

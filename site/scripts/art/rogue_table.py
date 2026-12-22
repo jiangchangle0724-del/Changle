@@ -18,10 +18,10 @@ DROP = 0.10          # how far under the table's middle the picture's own middle
 def table(path, px, samples):
     s = reset(); s.cycles.max_bounces = 6
     studio(rimA="coral", rimB="violet", key=70, rim=150)
-    light("AREA", (0, 3.0, 4.4), (0, 0.2, 0), 46, "#ffd9c4", 4.0, 2.0)          # a long soft lamp behind: the sheen across the top
-    light("AREA", (0, -0.3, 3.2), (0, 0, 0), 60, "#ffe6cf", 0.7)                 # the lamp over the table: a pool on the velvet
+    light("AREA", (0, 3.0, 4.4), (0, 0.2, 0), 40, "#ff6fa8", 4.0, 2.0)          # a long soft lamp behind: the sheen across the top
+    lamp = light("SPOT", (0.05, 0.15, 3.4), (0, 0.02, 0), 900, "#ffcfae", 0.35); lamp.data.spot_size = math.radians(21); lamp.data.spot_blend = 1.0   # the lamp over the table: a pool on the velvet
     lac = mat("lacquer", "#3d0f33", rough=0.40, coat=1.0, sss=0, spec=0.35); lac.node_tree.nodes["Principled BSDF"].inputs["Coat Roughness"].default_value = 0.30
-    felt = mat("felt", "#8c1540", rough=1.0, coat=0, sss=0, spec=0.1); b = felt.node_tree.nodes["Principled BSDF"]; b.inputs["Sheen Weight"].default_value = 0.7; b.inputs["Sheen Roughness"].default_value = 0.4; b.inputs["Sheen Tint"].default_value = srgb("#ff9a8a")
+    felt = mat("felt", "#5e0f34", rough=1.0, coat=0, sss=0, spec=0.1); b = felt.node_tree.nodes["Principled BSDF"]; b.inputs["Sheen Weight"].default_value = 0.7; b.inputs["Sheen Roughness"].default_value = 0.4; b.inputs["Sheen Tint"].default_value = srgb("#ff9a8a")
     gold = mat("lip", "gold", rough=0.22, metal=0.9, coat=0.5, sss=0); side = mat("side", "#2a0c2e", rough=0.3, coat=1.0, sss=0)
     lathe(round_profile([(0.60, 0.0), (0.945, 0.0), (0.945, -0.02), (0.60, -0.02)], 0.004), lac, 256)
     lathe(round_profile([(0, -0.012), (0.605, -0.012), (0.605, -0.03), (0, -0.03)], 0.003), felt, 256)

@@ -28,6 +28,8 @@ export const RANK_COLOR: Record<Rank, string> = {
 /** Where the floor is on a card, and how big the actor stands, in shares of the card's width (cqw). */
 const FLOOR = 84;
 const TALL = 46;
+/** how far down a picture may reach before it stands on the rule's name */
+const WORDS = 96;
 
 /** A picture's place on its card: left and top of it and its width, in cqw. */
 export type Place = { x: number; y: number; w: number };
@@ -45,7 +47,9 @@ export function sceneOf(rule: Pick<Rule, "id">, small = false): Scene {
   const side = Math.max(-a[0], a[0] + a[2]);
   const u = small ? Math.min(74, 118 / a[1], 62 / Math.min(side, 1.05)) : Math.min(TALL, (FLOOR + 11) / a[1], 60 / side);
   const floor = small ? 114 : FLOOR;
-  const put = ([l, t, w]: readonly number[]): Place => ({ x: 50 + l * u, y: floor - t * u, w: w * u });
+  // (whatever stands in front of the floor's line stays clear of the words)
+  const lift = small ? 0 : Math.max(0, floor + (a[3] - a[1]) * u - WORDS);
+  const put = ([l, t, w]: readonly number[]): Place => ({ x: 50 + l * u, y: floor - t * u - lift, w: w * u });
   return { actor: `${ROGUE_ART}/card/${id}.webp`, shade: `${ROGUE_ART}/shade/${id}.webp`, at: put(a), under: put(s) };
 }
 

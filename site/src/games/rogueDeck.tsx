@@ -95,6 +95,7 @@ export const Deck = forwardRef<
     window.clearTimeout(waiting.current);
     reset();
     setArmed(false);
+    setHeld(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remaining]);
   useEffect(() => {
@@ -114,7 +115,10 @@ export const Deck = forwardRef<
     onDraw(spot());
     // nothing came of it (not this phone's turn after all, or no answer): it goes back
     window.clearTimeout(waiting.current);
-    waiting.current = window.setTimeout(() => rest(true), 900);
+    waiting.current = window.setTimeout(() => {
+      setHeld(false);
+      rest(true);
+    }, 900);
   };
   const take = () => {
     if (!canDraw || drag.current) return;
@@ -122,6 +126,7 @@ export const Deck = forwardRef<
     stop();
     sfx.cardSlide();
     haptic(10);
+    setHeld(true);
     runs.current = [run(y, 46, { duration: 0.2, ease: [0.3, 0, 0.3, 1] }), run(up, 0.8, { duration: 0.2, ease: [0.3, 0, 0.3, 1], onComplete: let_ })];
   };
   useImperativeHandle(handle, () => ({
@@ -257,7 +262,7 @@ export const Deck = forwardRef<
         </div>
       )}
       {canDraw && !shuffling && (
-        <span className={`rgd-say ${armed ? "is-armed" : ""} ${held && !armed ? "is-held" : ""}`} aria-hidden="true">
+        <span className={`rgd-say ${armed ? "is-armed" : ""} ${held && !armed ? "is-hushed" : ""}`} aria-hidden="true">
           {armed ? (zh ? "松手翻开" : "Let go") : empty ? (zh ? "洗牌" : "Shuffle") : zh ? "往下拉" : "Pull down"}
         </span>
       )}

@@ -93,7 +93,7 @@ export function useTable(v: RogueView, cardKey: string, openedOn: string) {
 }
 
 export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf } = useRoom();
+  const { me, isHost, g } = useRoom();
   const { ui, tr, lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const house = v.house ?? NO_HOUSE;
@@ -131,7 +131,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const out = v.left === 0 && !v.card && v.phase === "draw" && !table.holding;
   useEffect(() => setLogOpen(out), [out]);
   const seats = usePlayers();
-  const recap = useMemo(() => (out ? seats.map((p) => ({ name: p.name, n: v.tally?.[p.id] ?? 0 })) : null), [out, seats, v.tally]);
+  const people = useMemo(() => seats.map((p, i) => ({ id: p.id, name: p.name, color: i % 15, n: v.tally?.[p.id] ?? 0 })), [seats, v.tally]);
   const canDeal = out && (myTurn || isHost) && !v.interrupt;
   const deal = () => {
     g("draw");
@@ -182,8 +182,8 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
           onClose={() => setLogOpen(false)}
           stock={v.stock ?? []}
           log={v.log ?? []}
-          nameOf={nameOf}
-          recap={recap}
+          people={people}
+          recap={out}
           onShuffle={canDeal ? deal : undefined}
           recapExtra={<ShakeHint shake={shake} />}
           deck={v.deck ?? 1}

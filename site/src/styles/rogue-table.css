@@ -90,6 +90,10 @@
   width: 0;
   height: 0;
 }
+/* a card in the hand passes in front of everyone */
+.rgt-middle:has(.is-held) {
+  z-index: 80;
+}
 
 /* ---------- the people ---------- */
 .rgt-body,
@@ -114,7 +118,11 @@
   font: inherit;
   -webkit-tap-highlight-color: transparent;
 }
+.rgt-body {
+  pointer-events: none;
+}
 button.rgt-touch {
+  pointer-events: auto;
   cursor: pointer;
 }
 button.rgt-touch:focus-visible {
@@ -141,41 +149,20 @@ button.rgt-touch:focus-visible {
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
 }
-/* the light is on whoever's turn it is */
+/* the light is on whoever's turn it is: a lamp from above and a pool round the feet, both soft at the edges */
 .rgt-body.is-turn .rgt-touch::before {
   content: "";
   position: absolute;
-  left: -12%;
-  right: -12%;
-  bottom: 0;
-  height: 128%;
+  left: -34%;
+  right: -34%;
+  bottom: -9%;
+  height: 190%;
   background:
-    radial-gradient(48% 11% at 50% 85%, color-mix(in oklab, white 55%, var(--tc)), transparent),
-    linear-gradient(to top, color-mix(in oklab, var(--tc) 62%, transparent), transparent 88%);
-  clip-path: polygon(38% 0, 62% 0, 92% 88%, 78% 97%, 50% 100%, 22% 97%, 8% 88%);
-  opacity: 0.55;
-}
-.rgt-held {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 8%;
-  display: flex;
-  justify-content: center;
-  gap: 2px;
-}
-.rgt-held i {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 7px;
-  background: var(--rc);
-  color: var(--night);
-  box-shadow: 0 0 0 2px var(--night);
-}
-.rgt-held i.is-used {
-  background: var(--fog);
+    radial-gradient(36% 9% at 50% 88%, color-mix(in oklab, white 62%, var(--tc)) 0%, color-mix(in oklab, var(--tc) 60%, transparent) 55%, transparent 100%),
+    conic-gradient(from 160deg at 50% -16%, transparent, color-mix(in oklab, var(--tc) 64%, transparent) 15deg 25deg, transparent 40deg);
+  mask-image: linear-gradient(to top, transparent 2%, black 14% 30%, transparent 96%);
+  opacity: 0.72;
+  pointer-events: none;
 }
 .rgt-mark {
   position: absolute;
@@ -193,21 +180,24 @@ button.rgt-touch:focus-visible {
   font: 800 var(--text-lg) / 1 var(--font-display);
   box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.6);
 }
+.rgt-body[data-over] .rgt-mark {
+  top: -34%;
+}
 .rgt-body.is-away .rgt-pic {
   opacity: 0.45;
 }
 .rgt-plate {
-  display: grid;
-  justify-items: center;
   pointer-events: none;
 }
 .rgt-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% 0;
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: 88px;
   height: 21px;
-  margin-top: 3px;
   padding: 0 8px;
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--night) 82%, transparent);
@@ -221,7 +211,26 @@ button.rgt-touch:focus-visible {
     color var(--dur-enter),
     opacity var(--dur-enter);
 }
+/* what they are keeping */
+.rgt-name i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--rc);
+  color: var(--night);
+}
+.rgt-name i + i {
+  margin-left: -2px;
+}
+.rgt-name i.is-used {
+  background: var(--fog);
+}
 .rgt-name b {
+  max-width: 74px;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: inherit;
@@ -234,9 +243,34 @@ button.rgt-touch:focus-visible {
   color: var(--gel-amber);
   font-style: normal;
 }
+.rgt-plate[data-over] .rgt-name {
+  top: auto;
+  bottom: 0;
+}
+.rgt-mug {
+  flex: none;
+}
 .rgt-plate.is-turn .rgt-name {
   background: var(--tc);
   color: var(--night);
+}
+/* a crowd: names no wider than the people under them */
+.rgt.is-many .rgt-name {
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+.rgt.is-many .rgt-name b {
+  max-width: 44px;
+  line-height: 18px;
+}
+.rgt.is-many .rgt-name i {
+  width: 14px;
+  height: 14px;
+}
+.rgt.is-many .rgt-plate[data-over] .rgt-name em {
+  display: none;
 }
 .rgt-plate.is-turn .rgt-name em {
   color: var(--night);
@@ -244,21 +278,28 @@ button.rgt-touch:focus-visible {
 
 /* picking someone: those who can be picked come forward, the rest step back */
 .rgt-body.is-off .rgt-pic {
-  opacity: 0.32;
+  filter: brightness(0.36) saturate(0.7);
 }
 .rgt-plate.is-off .rgt-name {
   opacity: 0.4;
 }
+/* (done, and glad of it: out of the race, not out of the light) */
+.rgt-body.is-off.is-cheer .rgt-pic,
+.rgt-body.is-off.is-wow .rgt-pic {
+  filter: none;
+}
 .rgt-body.is-can .rgt-touch::after {
   content: "";
   position: absolute;
-  left: 9%;
-  right: 9%;
-  bottom: 8%;
-  height: 22%;
+  left: 3%;
+  right: 3%;
+  bottom: 4%;
+  height: 28%;
   border-radius: 50%;
-  border: 3px solid color-mix(in oklab, white 30%, var(--tc));
-  box-shadow: 0 0 14px 1px var(--tc);
+  border: 3px solid color-mix(in oklab, white 55%, var(--tc));
+  box-shadow:
+    0 0 16px 2px var(--tc),
+    inset 0 0 12px 1px var(--tc);
 }
 button.rgt-touch:active .rgt-pic {
   scale: 0.9;
@@ -267,13 +308,44 @@ button.rgt-touch:focus-visible .rgt-pic {
   filter: drop-shadow(0 0 3px var(--moon)) drop-shadow(0 0 3px var(--moon));
 }
 
+/* last deck's king keeps the crown on */
+.rgt-crown {
+  position: absolute;
+  left: 0;
+  /* (its picture starts that much higher than the people's: scripts/art/rogue.py) */
+  top: -25.6%;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+}
+/* before the first card people may swap seats: tap one, tap the other */
+.rgt.is-seating .rgt-body,
+.rgt.is-seating .rgt-plate {
+  transition: transform 0.42s var(--ease-pop);
+}
+.rgt-body.is-chosen .rgt-pic {
+  animation: rgt-hop 0.52s var(--ease-out) infinite;
+}
+.rgt-body.is-chosen .rgt-touch::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: 4%;
+  height: 28%;
+  border-radius: 50%;
+  border: 3px solid var(--moon);
+}
+
 /* a card is up in front: the room dims behind it */
 .rgt::after {
   content: "";
   position: absolute;
   z-index: 90;
-  inset: -80px -40px -60px;
-  background: radial-gradient(70% 60% at 50% 44%, color-mix(in oklab, var(--night) 86%, transparent) 30%, color-mix(in oklab, var(--night) 55%, transparent));
+  inset: -48px 0 calc(-1 * var(--hand, 0px));
+  background: color-mix(in oklab, var(--night) 78%, transparent);
+  mask-image: linear-gradient(transparent, black 90px calc(100% - 90px), transparent);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-emphasis) var(--ease-out);
@@ -302,7 +374,7 @@ button.rgt-touch:focus-visible .rgt-pic {
     animation: rgt-hop 0.9s var(--ease-out) var(--wait, 0s) infinite;
   }
   .rgt-body.is-can .rgt-touch::after {
-    animation: rgt-ring 1.4s ease-out infinite;
+    animation: rgt-ring 0.7s ease-in-out var(--wait, 0s) infinite alternate;
   }
   .rgt-mark {
     animation: rgt-pop 0.34s var(--ease-pop) both;
@@ -351,12 +423,10 @@ button.rgt-touch:focus-visible .rgt-pic {
 }
 @keyframes rgt-ring {
   from {
-    transform: scale(0.8);
-    opacity: 1;
+    transform: scale(0.9);
   }
   to {
-    transform: scale(1.18);
-    opacity: 0;
+    transform: scale(1.06);
   }
 }
 @keyframes rgt-pop {
@@ -472,7 +542,7 @@ button.rgd-pile:focus-visible {
   pointer-events: none;
   transition: opacity var(--dur-exit);
 }
-.rgd-say.is-held {
+.rgd-say.is-hushed {
   opacity: 0;
 }
 .rgd-say.is-armed {
@@ -545,5 +615,12 @@ button.rgd-pile:focus-visible {
 @keyframes rgd-land {
   from {
     transform: perspective(760px) rotateX(43deg) rotateZ(var(--jr, 0deg)) scale(1.25);
+  }
+}
+
+/* a wide window: the dimming fades out at its sides too */
+@media (min-width: 620px) {
+  .rgt::after {
+    mask-image: radial-gradient(closest-side, black 60%, transparent);
   }
 }

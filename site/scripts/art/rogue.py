@@ -5,6 +5,7 @@ table is a 团子 in their own colour, in a few moods.
     python rogue.py cards             all of them
     python rogue.py seats             everyone's 团子, 15 colours, every mood
     python rogue.py garden            the three gardens' own pictures
+    python rogue.py crown             last deck's king's crown
     python rogue.py --draft K         small and quick, into scripts/art/out only
 
 They go to site/public/art/v1/rogue/. A picture already live never changes in place (phones keep it a year):
@@ -301,12 +302,6 @@ def trouble():
     for a in (-24, 0, 24): d = Vector((-math.cos(R(a)), 0, math.sin(R(a)))); q = Vector((-0.98, -0.40, 0.72)); capsule(q + d * 0.05, q + d * 0.21, 0.026, mat("zap", "#fff3b0", rough=0.2, emit=1.4))
 
 
-def shove(side, k=1.0):
-    """a glass sent sliding to one side: its two arms after it, and the wind of it"""
-    stein(0.66 * k, (side * 0.98, -0.42, 0.0), (0, side * -11, 0), side=-side)
-    for z, a, l in ((0.10, 0.50, 0.44), (0.23, 0.44, 0.62), (0.02, 0.30, 0.30)): capsule((side * a, -0.66, z), (side * (a - l), -0.66, z), 0.024, mat("wind", "#ffffff", rough=0.4, emit=0.5))
-
-
 @scene("left", pitch=9, lens=44, width=2.95, target=(-0.14, 0, 0.78))
 def left():
     """J 左边: the knave in cap and bells, sending a beer to the left"""
@@ -317,7 +312,6 @@ def left():
             e = (x0 + dx, -0.02, -0.06 + dz * 0.5) if dx else (0.28, 0, 0.45); ball(0.085, e, m=GOLD())
         torus(0.46, 0.09, (0, 0, 0.0), m=mat("capr", "#fff4d8", rough=0.5, coat=0.4))
     doll((0.30, 0.16, 0), 0.98, arms=[[(-0.50, -0.14, 0.54), (-0.72, -0.42, 0.50), (-1.00, -0.56, 0.46)], [(0.46, -0.30, 0.26), (-0.05, -0.80, 0.12), (-0.86, -0.74, 0.24)]], rot=(0, -7, -10), mood="happy", look=(-1, 0), extra=lambda: put(cap, (0, 0.0, 1.08), (0, 0, 0), 0.92))
-    shove(-1)
 
 
 @scene("right", pitch=9, lens=44, width=2.95, target=(0.14, 0, 0.78))
@@ -334,7 +328,6 @@ def right():
         put(tiara, (0, -0.02, 1.10), (-8, 0, 0), 0.98)
         for s in (-1, 1): ball(0.055, (s * 0.60, -0.16, 0.46), m=mat("ear", "#ffe9f2", rough=0.1, coat=1, sss=0.2))
     doll((-0.30, 0.16, 0), 0.98, arms=[[(0.50, -0.14, 0.54), (0.74, -0.44, 0.52), (1.02, -0.56, 0.46)], [(-0.55, -0.02, 0.56), (-0.86, -0.10, 0.62), (-0.74, -0.24, 0.92)]], rot=(0, 6, 10), mood="smile+smile", look=(1.0, 0), extra=lashes)
-    shove(1)
 
 
 @scene("king", pitch=9, lens=44, width=3.1, target=(0.18, 0, 1.00))
@@ -497,7 +490,7 @@ SEATS = {
     "wow": dict(arms=[[(-0.55, -0.04, 0.52), (-0.84, -0.18, 0.50), (-0.92, -0.24, 0.78)], [(0.55, -0.04, 0.52), (0.84, -0.18, 0.50), (0.92, -0.24, 0.78)]], mood="wow+o"),
     "cheer": dict(arms=UP, mood="happy"),
     "tipsy": dict(arms=DOWN, mood="tipsy+smirk", rot=(0, 4, 0)),
-    "drunk": dict(arms=[[(-0.55, -0.02, 0.56), (-0.86, -0.06, 0.62), (-1.00, -0.08, 0.84)], [(0.55, -0.02, 0.50), (0.78, -0.12, 0.34), (0.86, -0.20, 0.12)]], mood="dizzy+wavy", rot=(0, -7, 0)),
+    "drunk": dict(arms=[[(-0.55, -0.02, 0.56), (-0.80, -0.06, 0.60), (-0.86, -0.08, 0.86)], [(0.55, -0.02, 0.50), (0.78, -0.12, 0.34), (0.86, -0.20, 0.12)]], mood="dizzy+wavy", rot=(0, -7, 0)),
     "drink": dict(arms=[[(-0.55, -0.10, 0.48), (-0.70, -0.52, 0.40), (-0.30, -0.80, 0.40)], [(0.55, -0.10, 0.48), (0.70, -0.52, 0.40), (0.30, -0.80, 0.40)]], mood="blink+none", glass=True),
     "nose": dict(arms=[[(0.55, -0.06, 0.48), (0.74, -0.56, 0.40), (0.10, -0.70, 0.44)], DOWN[0]], mood="googly+none", look=((1.0, -0.9), (-1.0, -0.9)), pip="white"),
 }
@@ -582,6 +575,14 @@ def draw_seat(i, mood, draft):
     im = clear(Image.open(png).convert("RGBA")).resize((280, 280), Image.LANCZOS); webp(im, os.path.join(ART, "seat", f"{i}-{mood}.webp"), 60 if draft else 80)
 
 
+def draw_crown(draft):
+    """last deck's king wears it at the table: the crown alone, at the people's own size, its frame .256 of theirs higher up (.rgt-crown)"""
+    reset(); studio(key=430, rim=430); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 30, "#ffffff", 4.0)
+    put(crown, (0.06, 0.02, 1.07), (-4, 9, 0), 0.56)
+    camera(24, 2.14, (0, 0, 1.24)); png = f"{OUT}/crown.png"; quick(12 if draft else 40, 160 if draft else 400, png)
+    webp(Image.open(png).convert("RGBA").resize((280, 280), Image.LANCZOS), os.path.join(ART, "crown.webp"), 84)
+
+
 def draw_garden(draft):
     """the three gardens, for the buttons that choose one"""
     for name, fn, w, up in (("fruit", lambda: put(berry, (0, 0, 0.36), (-12, 10, 0), 1.0), 1.15, 0.36), ("veg", lambda: put(carrot, (-0.02, 0, 0), (2, 14, 0), 1.0), 1.55, 0.64), ("zoo", lambda: put(elephant, (0, 0.1, 0), (0, 0, -20), 1.0), 1.25, 0.42)):
@@ -603,5 +604,6 @@ if __name__ == "__main__":
             for q in cs:
                 for m in ms: draw_seat(q, m, draft)
         elif n == "garden": draw_garden(draft)
+        elif n == "crown" and len(names) == 1: draw_crown(draft)
         else: draw_card(n, draft)
         print("drew", n, round(time.time() - t), "s", flush=True)

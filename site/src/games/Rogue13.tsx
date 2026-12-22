@@ -9,13 +9,13 @@ import { AV_COLORS } from "../account/Avatar";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { seatArt, SOLO_COLORS, warm, type Mood } from "./rogueArt";
-import { BigCard, LANDED_MS, TURN_MS, useBigWidth } from "./rogueBig";
+import { BigCard, LANDED_MS, TURN_MS } from "./rogueBig";
 import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "./rogueDeck";
 import { HouseContext } from "./rogueFace";
 import { Hand, type Held } from "./rogueHand";
 import { RogueRules, useHouseStorage } from "./rogueHouse";
-import { RogueLog, stockOf, type LogLine } from "./rogueLog";
+import { RogueLog, stockOf, type LogLine, type Person } from "./rogueLog";
 import { gardenArt, GARDENS, sevensStart, useSoloRound } from "./rogueRound";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
 import { playPower, playSting, stingOf, warmHi } from "./rogueSounds";
@@ -65,6 +65,10 @@ type Kept = {
   tally?: Record<string, number>;
   /** which deck of the night this is, from 1 */
   decks?: number;
+  /** last deck's kings, by name: they wear the crown for this one */
+  kings?: string[];
+  /** everyone's colour, by id: it stays theirs when people swap seats */
+  colors?: Record<string, number>;
 };
 
 /** The cards, in the order a deck keeps them by (its kept places point into this). */
@@ -81,12 +85,14 @@ export function Rogue13({ onBack }: { onBack: () => void }) {
 }
 
 function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, ui, tr, lang, sound } = useStore();
+  const { players, swapPlayers, ui, tr, lang, sound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const [firstDeck] = useState(() => {
     const deck = new CardDeck<Card>(CARDS);
     if (saved) deck.restore(saved.cards);
+    // (left at the very end of a deck: it comes back there, at its recap, not to a fresh one)
+    if (saved && !saved.cards.length) while (deck.remaining) deck.draw();
     return deck;
   });
   const deck = useRef(firstDeck);
@@ -99,6 +105,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [log, setLog] = useState<LogLine[]>(saved?.log ?? []);
   const [tally, setTally] = useState<Record<string, number>>(saved?.tally ?? {});
   const [decks, setDecks] = useState(saved?.decks ?? 1);
+  const [kings, setKings] = useState<string[]>(saved?.kings ?? []);
+  const [colors] = useState<Record<string, number>>(() => saved?.colors ?? Object.fromEntries(players.map((p, i) => [p.id, SOLO_COLORS[i % 15]])));
   const [logOpen, setLogOpen] = useState(false);
   // (the kept places change exactly when the count does)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,7 +119,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // A stamp that ends the turn has already counted: pick up at the next draw without paying twice.
   const ending = !!penalty.call && turnStamp;
   useKeepProgress<Kept>(
-    { cards: deck.current.keep(), card: ending ? null : card, phase: ending ? "idle" : phase, holders, wcUsed, used, turn: ending ? (turn.index + 1) % Math.max(1, players.length) : turn.index, log, tally, decks },
+    { cards: deck.current.keep(), card: ending ? null : card, phase: ending ? "idle" : phase, holders, wcUsed, used, turn: ending ? (turn.index + 1) % Math.max(1, players.length) : turn.index, log, tally, decks, kings, colors },
     played,
   );
 
@@ -127,7 +135,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     warmHi();
     warmCards(house);
   }, [house]);
-  useEffect(() => players.forEach((_, i) => (["idle", "wow", "drink"] as Mood[]).forEach((m) => warm(seatArt(SOLO_COLORS[i % 15], m)))), [players]);
+  useEffect(() => Object.values(colors).forEach((c) => (["idle", "wow", "drink"] as Mood[]).forEach((m) => warm(seatArt(c, m)))), [colors]);
 
   // The bottom button changes what it does as the screen moves on without moving from under the thumb,
   // so the second half of a quick double tap lands on the new button. That tap is the same tap.
@@ -154,7 +162,6 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const root = useRef<HTMLDivElement>(null);
   const hand = useRef<HTMLDivElement>(null);
   const top = useRef<DeckHandle>(null);
-  const big = useBigWidth(root);
   const [from, setFrom] = useState<Spot | null>(null);
   const [goesTo, setGoesTo] = useState<"pile" | "hand">("pile");
   const [shuffling, setShuffling] = useState(false);
@@ -170,6 +177,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const turnOver = (fresh: boolean) => {
     const { card: c } = deck.current.draw();
     if (fresh) {
+      const most = Math.max(0, ...players.map((p) => tally[p.name] ?? 0));
+      setKings(most ? players.filter((p) => tally[p.name] === most).map((p) => p.name) : []);
       setHolders({});
       setWcUsed(false);
       setUsed({});
@@ -229,6 +238,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPhase("idle");
     turn.next();
   };
+
+  const byId = (id: string) => players.find((p) => p.id === id);
+  const colorOf = (id: string) => colors[id] ?? SOLO_COLORS[Math.max(0, players.findIndex((p) => p.id === id)) % 15];
+  /** Someone's name in their 团子's colour. */
+  const name = (p?: Player | null) => (p ? <b style={{ color: AV_COLORS[colorOf(p.id)] }}>{p.name}</b> : null);
 
   /* ---------------- the powers out on the table ---------------- */
   /** The card's rank, its keeper, the power. */
@@ -305,7 +319,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
   const told = answer(rule);
 
-  const round = useSoloRound(players, turn.index, (who, note) => punish({ who: who.map((p) => p.name), kind: "sip", note: tr(note) }, true));
+  const round = useSoloRound(players, turn.index, name, (who, note) => punish({ who: who.map((p) => p.name), kind: "sip", note: tr(note) }, true));
 
   /** The card's button (or its clock): what comes next. */
   const go = () => {
@@ -337,6 +351,37 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     moveOn();
     setCard(null);
     start();
+  };
+
+  /** 随便点一个: the light runs round the table and stops on somebody. */
+  const [lot, setLot] = useState<string | null>(null);
+  const anyone = () => {
+    if (lot || !me) return;
+    const others = players.filter((p) => p.id !== me.id);
+    const at = Math.floor(Math.random() * others.length);
+    const steps = others.length * (others.length > 5 ? 1 : 2) + at + 1;
+    moveOn();
+    let t = 0;
+    for (let i = 0; i < steps; i++) {
+      // it slows down as it comes to a stop
+      const left = steps - i;
+      later(t, () => {
+        setLot(others[i % others.length].id);
+        haptic(6);
+        if (sound) sfx.woodblock(left < 3 ? 1.35 : 1, 0.7);
+      });
+      t += left > 6 ? 70 : 70 + (7 - left) * 42;
+    }
+    later(t + 420, () => {
+      setLot(null);
+      picked(others[at].id);
+    });
+  };
+  /** Somebody was touched (or the light stopped on them): the card's own penalty lands. */
+  const picked = (id: string) => {
+    const p = byId(id);
+    const last = log[log.length - 1];
+    if (p && last) punish({ who: [p.name], kind: "sip", note: tr(ruleWords(ruleFor(last.rank, house), custom).title) }, true);
   };
 
   // a card with one answer gives it, and one that asks for somebody asks, by themselves; a tap is sooner. Not while a sheet covers it.
@@ -418,21 +463,33 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   /* ---------------- what the table shows ---------------- */
-  const colorOf = (id: string) => SOLO_COLORS[Math.max(0, players.findIndex((p) => p.id === id)) % 15];
   const powersKey = held.map(([r, p]) => `${r}${p.id}`).join() + wcUsed + used.camera + used.nose;
   const seats: TableSeat[] = useMemo(
     () =>
       players.map((p, i) => ({
         id: p.id,
         name: p.name,
-        color: SOLO_COLORS[i % 15],
+        color: colors[p.id] ?? SOLO_COLORS[i % 15],
+        crown: kings.includes(p.name),
         drinks: tally[p.name] ?? 0,
         powers: held.filter(([, h]) => h.id === p.id).map(([rank, , power]) => ({ rank, power, used: power === "wc" ? wcUsed : power === "camera" || power === "nose" ? !!used[power] : false })),
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [players, tally, powersKey],
+    [players, tally, powersKey, kings],
   );
-  const byId = (id: string) => players.find((p) => p.id === id);
+
+  /* ---------------- before the first card: who sits where ---------------- */
+  // left and right are who sits there, so the order they were typed in gives way to the room's: tap one, tap the other
+  const seating = !played && !card && players.length > 2 && !shuffling;
+  const [chosen, setChosen] = useState<string | null>(null);
+  const seat = (id: string) => {
+    if (!chosen) return setChosen(id);
+    if (chosen !== id) {
+      swapPlayers(chosen, id);
+      if (sound) sfx.whoosh();
+    }
+    setChosen(null);
+  };
   const everyone = players.map((p) => p.id);
 
   let pick: string[] | null = null;
@@ -440,7 +497,6 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   let pickWord: string | undefined;
   let say: ReactNode;
   let actions: ReactNode = undefined;
-  const name = (p?: Player | null) => (p ? <b style={{ color: AV_COLORS[colorOf(p.id)] }}>{p.name}</b> : null);
   const pay = custom ? (zh ? "受罚" : "pays") : zh ? "喝" : "drinks";
 
   if (round.view) {
@@ -454,7 +510,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       if (using.step === "ask") {
         pick = everyone.filter((id) => id !== nose.id);
         actions = quiet(zh ? "都挺快，算了" : "All quick enough", () => setUsing(null));
-      }
+      } else actions = <p className="rg-tip">{zh ? `最后一个摸到的${pay}` : `The last one ${pay}`}</p>;
     } else if (using.power === "wc") {
       say = zh ? <>谁要上厕所？</> : <>Who needs the bathroom?</>;
       pick = everyone;
@@ -472,14 +528,14 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     pickWord = zh ? `他${pay}` : pay;
   } else if (phase === "pick" || phase === "loser") {
     pick = phase === "pick" ? everyone.filter((id) => id !== me?.id) : everyone;
-    onPick = (id) => {
-      const p = byId(id);
-      const last = log[log.length - 1];
-      if (p && last) punish({ who: [p.name], kind: "sip", note: tr(ruleWords(ruleFor(last.rank, house), custom).title) }, true);
-    };
+    if (lot) pick = [lot];
+    else onPick = picked;
     pickWord = zh ? `他${pay}` : pay;
     say = phase === "pick" ? zh ? <>{name(me)}，点谁{pay}？</> : <>{name(me)}, who {pay}?</> : zh ? <>点一下输的人</> : <>Tap whoever lost</>;
-    if (phase === "loser") actions = quiet(zh ? "没人输，下一位" : "Nobody lost. Next", () => !tooSoon() && endTurn());
+    actions =
+      phase === "loser"
+        ? quiet(zh ? "没人输，下一位" : "Nobody lost. Next", () => !tooSoon() && endTurn())
+        : quiet(zh ? "拿不定？随便点一个" : "Can't decide? Pick for me", () => !tooSoon() && anyone());
   } else if (phase === "up" && card && rule) {
     say = zh ? <>{name(me)} 抽到</> : <>{name(me)} drew</>;
     if (rule.kind === "group" && rule.play === "garden")
@@ -523,7 +579,12 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         </button>
       );
   } else {
-    say = gone ? zh ? <>{gone} 用掉了 WC 票，去吧</> : <>{gone} used the pass. Go ahead</> : zh ? <>轮到 {name(me)}</> : <>{name(me)}&rsquo;s turn</>;
+    if (seating) {
+      pick = everyone;
+      onPick = seat;
+      pickWord = zh ? "换位置" : "swap seats";
+    }
+    say = chosen ? zh ? <>{name(byId(chosen))} 和谁换位置？</> : <>Swap {name(byId(chosen))} with?</> : gone ? zh ? <>{gone} 用掉了 WC 票，去吧</> : <>{gone} used the pass. Go ahead</> : zh ? <>轮到 {name(me)}</> : <>{name(me)}&rsquo;s turn</>;
     actions = (
       <button type="button" className="btn btn-primary btn-lg" onClick={() => !tooSoon() && top.current?.take()} disabled={shuffling}>
         {shuffling ? (zh ? "洗牌中" : "Shuffling") : remaining === 0 ? (zh ? "洗牌，下一副" : "Shuffle, next deck") : zh ? "抽牌" : "Draw"}
@@ -569,12 +630,14 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
   const rules = <RogueRules house={house} onPick={pickWay} onWrite={writeWay} locked={card?.rank ?? null} how={howOnOnePhone} />;
 
-  // the cards lying on the pile: every one dealt from this deck but the one that is up
-  const pile = shuffling ? [] : card ? log.slice(0, -1) : log;
+  // the cards lying on the pile: every one dealt from this deck but the one that is up and those being kept
+  const keptAt = new Set(held.map(([rank]) => log.map((l) => l.rank).lastIndexOf(rank)));
+  const pile = shuffling ? [] : (card ? log.slice(0, -1) : log).filter((_, i) => !keptAt.has(i));
   // the deck has run out: the sheet opens by itself as this deck's recap, and can deal the next
   const out = remaining === 0 && !card && phase === "idle" && !shuffling && !penalty.call && !round.round;
   useEffect(() => setLogOpen(out), [out]);
-  const recap = useMemo(() => (out ? players.map((p) => ({ name: p.name, n: tally[p.name] ?? 0 })) : null), [out, players, tally]);
+  // (the log's lines carry names)
+  const people: Person[] = useMemo(() => players.map((p) => ({ id: p.name, name: p.name, color: colors[p.id] ?? 0, n: tally[p.name] ?? 0 })), [players, tally, colors]);
   const shake = useShakeToShuffle(out, () => draw(null));
 
   const cards: Held[] = held.map(([rank, p, power]) => {
@@ -620,16 +683,18 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           <RoundTable
             seats={seats}
             front={turn.index}
-            turn={round.view ? round.view.turn : me?.id}
+            turn={round.view ? round.view.turn : (lot ?? me?.id)}
             pick={pick}
             onPick={onPick}
             pickWord={pickWord}
             quick={round.round?.play === "grab"}
-            moods={moods}
+            moods={round.view ? { ...moods, ...round.view.moods } : moods}
             marks={round.view?.marks}
             stock={stock}
             lit={big_?.rank ?? null}
             sober={custom}
+            seating={seating}
+            chosen={chosen}
             dim={!!big_}
           >
             {round.view ? (
@@ -639,18 +704,23 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             )}
           </RoundTable>
           <div ref={hand} className="rgp-hand">
-            {out ? <ShakeHint shake={shake} /> : <Hand cards={cards} />}
+            {out ? (
+              <ShakeHint shake={shake} />
+            ) : seating ? (
+              <p className="rgp-seats">{zh ? "坐的顺序不对？点两个人换位置" : "Sitting in another order? Tap two people to swap"}</p>
+            ) : (
+              <Hand cards={cards} />
+            )}
           </div>
           <BigCard
             card={big_}
             from={from}
             to={() => (goesTo === "hand" ? handSpot(hand.current) : (top.current?.pileSpot() ?? pileOf(root.current)))}
-            width={big}
             say={line}
             onTap={() => told || rule?.kind === "pick" ? !tooSoon() && go() : undefined}
           />
         </div>
-        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={stock} log={log} recap={recap} onShuffle={out ? () => draw(null) : undefined} recapExtra={<ShakeHint shake={shake} />} deck={decks} />
+        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={stock} log={log} people={people} recap={out} onShuffle={out ? () => draw(null) : undefined} recapExtra={<ShakeHint shake={shake} />} deck={decks} />
 
         <AnimatePresence>
           {flash > 0 && <motion.div key={flash} className="camera-flash" initial={{ opacity: 0.95 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: "easeOut" }} onAnimationComplete={() => setFlash(0)} />}
