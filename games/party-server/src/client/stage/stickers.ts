@@ -54,17 +54,35 @@ export class Stickers {
     if (song !== this.song) {
       this.song = song;
       this.queue = [];
-      this.dancer ??= new Dancer(this.pack);
-      this.dancer.mesh.castShadow = this.dancer.mesh.receiveShadow = false;
-      const d = costumeOf(song);
-      this.dancer.wear({ ...d, print: printOf(d.marked) });
-      this.scene.add(this.dancer.mesh);
+      this.dress(song);
     }
     for (const move of moves)
       for (const at of STICKER_BEATS) {
         const key = this.key(move, at);
         if (!this.made.has(key) && !this.queue.some((q) => q.key === key)) this.queue.push({ key, move, at });
       }
+  }
+
+  private dress(song: string | null) {
+    if (!this.dancer) {
+      this.dancer = new Dancer(this.pack);
+      this.dancer.mesh.castShadow = this.dancer.mesh.receiveShadow = false;
+      this.scene.add(this.dancer.mesh);
+    }
+    const d = costumeOf(song);
+    this.dancer.wear({ ...d, print: printOf(d.marked) });
+  }
+
+  /** Start on the shader the pictures want (World.prime says why). */
+  prime() {
+    this.dress(null);
+    const { r } = this;
+    const tone = r.toneMapping;
+    r.toneMapping = NoToneMapping;
+    r.setRenderTarget(this.target);
+    r.compile(this.scene, this.cam);
+    r.setRenderTarget(null);
+    r.toneMapping = tone;
   }
 
   /** A pose's sticker, or null while it's still to be drawn. */

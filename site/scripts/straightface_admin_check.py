@@ -102,7 +102,7 @@ def shot(pg, name: str):
 
 def desk(pg):
     """The 一本正经 section of the back office, once it has loaded."""
-    pg.goto(BASE + "#/admin")
+    pg.goto(BASE.rstrip("/") + "/admin?desk=content")
     pg.wait_for_selector(".sfa", timeout=15000)
     pg.wait_for_selector(".sfa .sfa-table", timeout=15000)
     pg.wait_for_timeout(300)

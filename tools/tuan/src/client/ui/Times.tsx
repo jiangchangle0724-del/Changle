@@ -3,10 +3,11 @@
 // puts them on its own board (Board.tsx).
 import "../i18n-book";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { hoursOn, lengthsOf, momentOf, startTimes, type BookingKind, type BookingPlan, type Held, type StartTime } from "../../engine/booking";
+import { hoursOn, lengthsOf, momentOf, piecesOf, startTimes, type BookingKind, type BookingPlan, type Held, type StartTime } from "../../engine/booking";
+import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
-import { slotDayWords, t, type Key } from "../i18n";
-import { longText } from "./BookCard";
+import { getLang, slotDayWords, t, type Key } from "../i18n";
+import { Facts, longText, priceLine } from "./BookCard";
 import { Stepper } from "./common";
 
 const DAY_MINUTES = 24 * 60;
@@ -27,6 +28,25 @@ function partsOf(times: readonly StartTime[], day: string): { key: Key; times: S
       return minute >= from && minute < (PARTS[at + 1]?.from ?? Infinity);
     }),
   })).filter((part) => part.times.length > 0);
+}
+
+/** 计费规则 (T89), in words: "不满 30 分钟按 30 分钟算，最少算 1 小时"; "" where time is charged by the minute. */
+export const billText = ({ billStep = 1, billLeast = 0 }: Pick<BookingPlan, "billStep" | "billLeast">): string =>
+  [billStep > 1 && t("billBy", { time: longText(billStep) }), billLeast > 0 && t("billLeast", { time: longText(billLeast) })].filter(Boolean).join(getLang() === "zh" ? "，" : ", ");
+/** 分时段价格 (T90): what the hours of a day cost, where that isn't always the same: "18:00 前 $12 / 小时 · 18:00 后 $18 / 小时"; "$22 / 小时" where all of that day is one price. */
+export function DayPrices({ plan, kind, day }: { plan: BookingPlan; kind: BookingKind; day: string }) {
+  const hours = hoursOn(plan, day);
+  if (!kind.rates || !hours) return null;
+  const pieces = piecesOf(kind, momentOf(day, hours.from), hours.to - hours.from, plan);
+  const m = (price: number) => priceLine({ price, minutes: kind.minutes });
+  return (
+    <Facts
+      class="book-rates"
+      parts={pieces.map(({ at, minutes, price }, n) =>
+        pieces.length === 1 ? m(price) : n === 0 ? t("rateBefore", { time: clockOf(pieces[1].at), m: m(price) }) : n === pieces.length - 1 ? t("rateFrom", { time: clockOf(at), m: m(price) }) : t("rateBetween", { from: clockOf(at), to: clockOf(at + minutes * 60_000), m: m(price) }),
+      )}
+    />
+  );
 }
 
 /** The day a time is said with: 周六, or 周六夜里 for one after its midnight. */
@@ -67,20 +87,23 @@ export function DayStrip({ days, day, today, stateOf, onPick }: { days: readonly
   );
 }
 
-/** One time to start at: how much of the kind is free, as a line under it; struck through once none is. */
-function TimeChoice({ time, count, on, onPick }: { time: StartTime; count: number; on: boolean; onPick: () => void }) {
+/** One time to start at: how much of the kind is free, as a line under it; struck through once none is. `cost`: what it comes to from then, where that depends on when (分时段价格), the least of the day lit. */
+function TimeChoice({ time, count, cost, low, on, onPick }: { time: StartTime; count: number; cost: string; low: boolean; on: boolean; onPick: () => void }) {
   const full = time.free === 0;
   const few = !full && count > 2 && time.free <= 2;
   return (
-    <button type="button" class="slot book-slot" aria-pressed={on} disabled={full} aria-label={`${clockOf(time.at)} ${full ? t("bookFull") : t("bookLeft", { n: time.free })}`} onClick={onPick}>
+    <button type="button" class="slot book-slot" aria-pressed={on} disabled={full} aria-label={[clockOf(time.at), full ? t("bookFull") : t("bookLeft", { n: time.free }), !full && cost].filter(Boolean).join(" ")} onClick={onPick}>
       <span class="slot-time">{clockOf(time.at)}</span>
-      {full ? <span class="slot-full">{t("bookFull")}</span> : few ? <span class="book-few">{t("bookLeft", { n: time.free })}</span> : count > 1 && <span class="book-room" style={{ "--room": time.free / count }} aria-hidden="true" />}
+      {full ? <span class="slot-full">{t("bookFull")}</span> : few ? <span class="book-few">{t("bookLeft", { n: time.free })}</span> : cost ? <span class="book-cost" data-low={low ? "" : undefined}>{cost}</span> : count > 1 && <span class="book-room" style={{ "--room": time.free / count }} aria-hidden="true" />}
     </button>
   );
 }
 
-/** A day's times to start at, by the part of the day. `count`: how many of the kind there are. */
-export function Times({ times, day, count, at, onPick }: { times: readonly StartTime[]; day: string; count: number; at: number | null; onPick: (at: number) => void }) {
+/** A day's times to start at, by the part of the day. `count`: how many of the kind there are; `priceOf`: what it comes to from a time. */
+export function Times({ times, day, count, at, priceOf, onPick }: { times: readonly StartTime[]; day: string; count: number; at: number | null; priceOf?: (at: number) => number | null; onPick: (at: number) => void }) {
+  const costs = new Map(priceOf ? times.map((one) => [one.at, priceOf(one.at)]) : []);
+  const [least, most] = [Math.min(...[...costs.values()].map((cost) => cost ?? 0)), Math.max(...[...costs.values()].map((cost) => cost ?? 0))];
+  const cost = (one: StartTime) => (least < most ? (costs.get(one.at) ?? 0) : null);
   return (
     <>
       {partsOf(times, day).map((part) => (
@@ -88,7 +111,7 @@ export function Times({ times, day, count, at, onPick }: { times: readonly Start
           <h3 class="field-label">{t(part.key)}</h3>
           <div class="book-times">
             {part.times.map((one) => (
-              <TimeChoice key={one.at} time={one} count={count} on={one.at === at && one.free > 0} onPick={() => onPick(one.at)} />
+              <TimeChoice key={one.at} time={one} count={count} cost={cost(one) === null ? "" : plainDollars(cost(one)!)} low={cost(one) === least} on={one.at === at && one.free > 0} onPick={() => onPick(one.at)} />
             ))}
           </div>
         </div>

@@ -76,7 +76,7 @@ export function Dock({ at }: { at: Place }) {
         {place(
           "me",
           zh ? "我的" : "Me",
-          me ? <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={28} /> : <UserRound aria-hidden="true" />,
+          me ? <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={28} frame={me.frame} /> : <UserRound aria-hidden="true" />,
           me?.deletePending ? <span className="badge dock-badge">!</span> : waiting > 0 ? <span className="badge dock-badge tabular">{waiting > 99 ? "99+" : waiting}</span> : null,
         )}
       </nav>

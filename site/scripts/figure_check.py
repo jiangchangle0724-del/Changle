@@ -366,17 +366,10 @@ def main():
             code_in(pg, BASE, "master@example.test")
             if pg.locator(".signup").count():
                 who(pg, "Master", 3)
-            pg.goto(BASE + "me", wait_until="load")
-            pg.wait_for_selector(".me-head", timeout=10000)
-            link = pg.locator("a.me-3d")
-            check(link.count() == 1 and link.get_attribute("href") == "/me/figure", "the owner's /me has the 3D 小人 link")
-            box = link.bounding_box()
-            check(box and box["y"] + box["height"] <= 844 and box["height"] >= 48, f"near the top, seen without scrolling ({box and round(box['y'])} px down, {box and round(box['height'])} px tall)")
-            pg.screenshot(path=f"{OUT}/me-owner.png")
-            link.click()
-            pg.wait_for_function("location.pathname === '/me/figure'", timeout=5000)
+            # (the toys took its place on /me on Dec 22, 2026: only its own address opens it)
+            pg.goto(BASE + "me/figure", wait_until="load")
             pg.wait_for_function("window.__figIs === 'on'", timeout=60000)
-            check(True, "the link opens the figure")
+            check(True, "signed in, its address opens the figure")
             pg.screenshot(path=f"{OUT}/figure-from-me.png")
 
             # signed in, the look goes on the account

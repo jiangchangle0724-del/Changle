@@ -1,6 +1,6 @@
 // What this phone keeps between the home page and its table, for this visit only (half an hour, in
 // sessionStorage): the line and what it set, the table it opened, the dishes picked at home.
-import type { CuisineId, OccasionId } from "../engine";
+import type { CantId, CuisineId, OccasionId } from "../engine";
 
 const KEPT = 30 * 60_000;
 
@@ -48,5 +48,11 @@ export function takeLikes(): string[] {
   return Array.isArray(mine) ? mine.filter((x): x is string => typeof x === "string") : [];
 }
 
-/** The table a line just opened, until it says something itself: its page goes on showing the search. */
-export const opening = { code: "" };
+/** The table a line just opened, until it says something itself: its page goes on showing the search. `openOnly`: the line asked for what is open ("还开着的"), so its list starts without the closed ones. `cant`: it asked for something nobody can tell us about a place (安静), and the list says so. */
+export const opening: { code: string; openOnly: boolean; cant: CantId | "" } = { code: "", openOnly: false, cant: "" };
+/** Asked once, by the list. */
+export function take(): { openOnly: boolean; cant: CantId | "" } {
+  const { openOnly, cant } = opening;
+  Object.assign(opening, { openOnly: false, cant: "" });
+  return { openOnly, cant };
+}

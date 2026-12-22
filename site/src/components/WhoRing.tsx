@@ -245,15 +245,15 @@ export function WhoRing({ people, chosen, onChoose, onMove, hub }: { people: Per
   }, [people, stood]);
 
   return (
-    <div className="who" ref={box} style={{ ["--low" as string]: LOW, ["--name" as string]: nameRoom(people.length) }} onClick={(e) => e.target === e.currentTarget && onChoose(undefined)}>
-      <img className="who-table" src="/art/v1/table/base.webp" alt="" width={648} height={492} draggable={false} />
-      <div className="who-hub">{hub}</div>
+    <div className="wr" ref={box} style={{ ["--low" as string]: LOW, ["--name" as string]: nameRoom(people.length) }} onClick={(e) => e.target === e.currentTarget && onChoose(undefined)}>
+      <img className="wr-table" src="/art/v1/table/base.webp" alt="" width={648} height={492} draggable={false} />
+      <div className="wr-hub">{hub}</div>
       {people.map((p, i) => (
         <button
           key={p.id}
           type="button"
           ref={(el) => void (el ? seats.set(p.id, el) : seats.delete(p.id))}
-          className={`who-seat${p.id === chosen ? " is-on" : ""}${p.id === held ? " is-held" : ""}`}
+          className={`wr-seat${p.id === chosen ? " is-on" : ""}${p.id === held ? " is-held" : ""}`}
           style={{ ["--wait" as string]: i }}
           onPointerDown={onDown(p)}
           onPointerMove={onDrag}
@@ -264,17 +264,17 @@ export function WhoRing({ people, chosen, onChoose, onMove, hub }: { people: Per
           aria-pressed={p.id === chosen}
           aria-label={zh ? `${p.name}，第 ${i + 1} 个。点一下改名字，左右键换座位` : `${p.name}, number ${i + 1}. Press to rename, arrow keys to change places`}
         >
-          <i className="who-shade" />
+          <i className="wr-shade" />
           <Guest c={p.c ?? i} hat={p.h} mood={p.id === held ? "wow" : p.id === glad ? "happy" : "idle"} />
         </button>
       ))}
       {people.map((p) => (
-        <b key={p.id} ref={(el) => void (el ? names.set(p.id, el) : names.delete(p.id))} className={`who-name${seatNumber(p.name) ? " is-number" : ""}${p.id === chosen ? " is-on" : ""}`} aria-hidden="true">
+        <b key={p.id} ref={(el) => void (el ? names.set(p.id, el) : names.delete(p.id))} className={`wr-name${seatNumber(p.name) ? " is-number" : ""}${p.id === chosen ? " is-on" : ""}`} aria-hidden="true">
           {p.name}
         </b>
       ))}
       {leaving.map(({ p, b }) => (
-        <span key={`${p.id}-gone`} className="who-seat is-gone" style={{ transform: `translate(${b.x}px, ${b.y}px) scale(${b.k * spot(b.u).k * m.unit})`, zIndex: 90 }} aria-hidden="true">
+        <span key={`${p.id}-gone`} className="wr-seat is-gone" style={{ transform: `translate(${b.x}px, ${b.y}px) scale(${b.k * spot(b.u).k * m.unit})`, zIndex: 90 }} aria-hidden="true">
           <Guest c={p.c ?? 0} hat={p.h} mood="happy" later />
         </span>
       ))}

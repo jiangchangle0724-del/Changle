@@ -17,6 +17,8 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { Hub } = await import("../worker/hub");
+// (what an AI does is the members' since 2026-12-22; a few free ones a day here, to see them counted)
+(await import("../worker/membership")).allowance.free = 3;
 const { checkedPrompts } = await import("../worker/aiPrompts");
 // (what an AI does is the members' since 2026-12-22; three free ones a day here, to see them counted)
 (await import("../worker/membership")).allowance.free = 3;
@@ -76,7 +78,10 @@ const five = ten.slice(0, 5);
 const lead = of([{ zh: "我曾经……在飞机上哭过。", en: "Never have I ever cried on a plane." }, ...five])!;
 assert.deepEqual(lead[0], { zh: "在飞机上哭过", en: "cried on a plane" });
 assert.deepEqual(of([{ zh: "在座谁最有可能忘记自己的生日", en: "Who's most likely to forget their own birthday" }, ...five])![0], { zh: "忘记自己的生日", en: "forget their own birthday" });
+assert.equal(of([{ zh: "用AI写过3封情书", en: "had AI write three love letters" }, ...five])![0].zh, "用 AI 写过 3 封情书", "a space around a Latin word, as in the deck");
 assert.equal(of([{ zh: "Cried on a plane", en: "cried on a plane" }, ...five])!.length, 5, "Chinese in Chinese");
+const shown = sent.system[0].text.match(/^- never, a choir: (\S+)/m)![1];
+assert.equal(of([{ zh: shown, en: "copied" }, ...five])!.length, 5, "an example from the instructions isn't a card");
 assert.equal(of([{ zh: "把".repeat(31), en: "too long" }, ten[0], ...five])!.length, 5, "too long, and one twice");
 assert.equal(of([{ zh: "偷过一把手枪", en: "stolen a gun" }, ...five])!.length, 5, "blocked words");
 assert.equal(of([{ zh: "偷偷喝过爸爸的酒", en: "sneaked a sip" }, ...five], true)!.length, 5, "nothing about alcohol with children there");

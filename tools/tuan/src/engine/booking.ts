@@ -22,6 +22,16 @@ const DAY = 24 * 60;
 export const BOOKING_UNITS = ["table", "desk", "room", "court", "seat"] as const;
 export type BookingUnit = (typeof BOOKING_UNITS)[number];
 
+/** 分时段价格 (T90): what it costs on some days between two times, where that isn't its usual price. */
+export interface BookingRate {
+  /** the days of the week, Sunday 0 */
+  days: number[];
+  /** minutes from the day's start, as its hours are; from 0: since it opens; to BOOKING_CLOSE_MAX: till it closes */
+  from: number;
+  to: number;
+  price: number;
+}
+
 /** One kind of what can be booked: 中式八球, 斯诺克; 小包, 大包; 美甲. */
 export interface BookingKind {
   id: string;
@@ -32,10 +42,14 @@ export interface BookingKind {
   count: number;
   /** cents: an hour of it, or, where it takes a set time, the whole of it; null: not said */
   price: number | null;
+  /** its other prices, the first that fits counting; absent: always the same */
+  rates?: BookingRate[];
   /** the most people one takes; 0: not asked */
   seats: number;
   /** how long it takes, in minutes (a manicure, a dinner); null: as long as they like, between the plan's least and most */
   minutes: number | null;
+  /** 编号 (T88): what the shop calls each of them, in order, as it's painted on the table or the door ("7", "A3", "301"); absent: they're counted from 1 */
+  labels?: string[];
 }
 
 /** A day's hours, in minutes from its start; `to` past 1440 is after midnight. */
@@ -69,10 +83,15 @@ export interface BookingPlan {
   gap: number;
   /** true: a booking waits for the shop to confirm it; false: it's theirs at once */
   ask: boolean;
+  /** 放过鸽子的先问我 (T92), where the rest are theirs at once: whoever booked lately and didn't come waits for the shop's word */
+  wary?: true;
   /** true: its page says how many are free right now (true only where the shop also puts walk-ins on the board) */
   live: boolean;
   /** 排队等位 (T85, src/engine/line.ts): with every one of them taken, whoever is there may take a number and wait */
   line: boolean;
+  /** 计费规则 (T89), where the price is an hour's: time is charged in whole steps of so many minutes, a step begun being a whole one, and at least so many; absent: by the minute, and no least */
+  billStep?: number;
+  billLeast?: number;
   /** where to come: a street address, or "" */
   address: string;
   /** what people should know before they come */
@@ -80,6 +99,12 @@ export interface BookingPlan {
 }
 
 export const BOOKING_STEPS = [15, 30, 60] as const;
+/** How a shop may charge for time: by the minute, or by steps of these; and the least it charges for (0: none). */
+export const BILL_STEPS = [1, 5, 15, 30, 60] as const;
+export const BILL_LEASTS = [0, 30, 60, 90, 120, 180] as const;
+/** What of a plan says how time is charged: its rule, and its hours (a time after midnight has the evening's prices). A shop with no plan any more: by the minute. */
+export type BillRule = Partial<Pick<BookingPlan, "billStep" | "billLeast" | "week" | "shut">>;
+export const RATES_MAX = 6;
 export const BOOKING_KINDS_MAX = 12;
 export const BOOKING_COUNT_MAX = 60;
 export const BOOKING_SEATS_MAX = 60;
@@ -120,8 +145,14 @@ export function readBookingPlan(input: unknown): BookingPlan | PlanError {
     if (!whole(kind.count, 1, BOOKING_COUNT_MAX)) return "count";
     if (!whole(kind.seats, 0, BOOKING_SEATS_MAX)) return "bad";
     if (kind.price !== null && !whole(kind.price, 0, BOOKING_PRICE_MAX)) return "bad";
+    const rates = kind.rates === undefined ? [] : readRates(kind.rates);
+    if (!rates) return "bad";
     if (kind.minutes !== null && (!whole(kind.minutes, 5, BOOKING_LENGTH_MAX) || kind.minutes % 5)) return "length";
-    kinds.push({ id: kind.id, name, note: cleanLine(kind.note, 60) ?? "", count: kind.count, price: kind.price as number | null, seats: kind.seats, minutes: kind.minutes as number | null });
+    const typed = kind.labels === undefined ? [] : kind.labels;
+    if (!Array.isArray(typed) || typed.length > BOOKING_COUNT_MAX) return "bad";
+    const labels = fitLabels(typed.map((label) => cleanLine(label, LABEL_MAX) ?? ""), kind.count);
+    if (labels.some((label) => !label) || new Set(labels).size < labels.length) return "bad";
+    kinds.push({ id: kind.id, name, note: cleanLine(kind.note, 60) ?? "", count: kind.count, price: kind.price as number | null, ...(kind.price !== null && rates.length ? { rates } : {}), seats: kind.seats, minutes: kind.minutes as number | null, ...(labels.some((label, at) => label !== String(at + 1)) ? { labels } : {}) });
   }
   if (!Array.isArray(raw.week) || raw.week.length !== 7) return "hours";
   const week: (BookingHours | null)[] = [];
@@ -145,7 +176,31 @@ export function readBookingPlan(input: unknown): BookingPlan | PlanError {
   if (!whole(shared, 0, BOOKING_COUNT_MAX)) return "count";
   // (a plan from before there were lines has none)
   if (raw.line !== undefined && typeof raw.line !== "boolean") return "bad";
-  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, live: raw.live, line: raw.line === true, address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
+  const [billStep, billLeast] = [raw.billStep ?? 1, raw.billLeast ?? 0];
+  if (!(BILL_STEPS as readonly unknown[]).includes(billStep) || !(BILL_LEASTS as readonly unknown[]).includes(billLeast)) return "bad";
+  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, ...(raw.wary === true && !raw.ask ? { wary: true as const } : {}), live: raw.live, line: raw.line === true, ...(billStep !== 1 ? { billStep: billStep as number } : {}), ...(billLeast !== 0 ? { billLeast: billLeast as number } : {}), address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
+}
+
+/** 分时段价格 (T90) as they're sent, or kept; null where they don't hold. */
+function readRates(input: unknown): BookingRate[] | null {
+  if (!Array.isArray(input) || input.length > RATES_MAX) return null;
+  const out: BookingRate[] = [];
+  for (const one of input as unknown[]) {
+    const { days, from, to, price } = (one ?? {}) as Record<string, unknown>;
+    if (!Array.isArray(days) || !days.length || !days.every((day): day is number => whole(day, 0, 6))) return null;
+    if (!whole(from, 0, BOOKING_CLOSE_MAX) || !whole(to, 0, BOOKING_CLOSE_MAX) || to <= from || from % 15 || to % 15 || !whole(price, 0, BOOKING_PRICE_MAX)) return null;
+    out.push({ days: [...new Set(days)].sort(), from, to, price });
+  }
+  return out;
+}
+/** …as a booking keeps the ones it was made with (JSON, "" for none). */
+export function ratesIn(kept: unknown): BookingRate[] | undefined {
+  if (typeof kept !== "string" || !kept) return undefined;
+  try {
+    return readRates(JSON.parse(kept)) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A plan as the database keeps it (JSON, "" for none): the same rules, and none for one that doesn't hold. */
@@ -158,6 +213,38 @@ export function bookingPlanIn(kept: unknown): BookingPlan | null {
     return null;
   }
 }
+
+// ---------- 编号 (T88): the shop's own numbers for its tables ----------
+
+const LABEL_MAX = 6;
+/** The numbers on the tables as somebody types them: "7 8 9", "7-12", "A1-A6", "301、302". Each once, in the order typed. */
+export function readLabels(text: string): string[] {
+  const out: string[] = [];
+  const add = (label: string) => void (label && label.length <= LABEL_MAX && out.length < BOOKING_COUNT_MAX && !out.includes(label) && out.push(label));
+  const words = text.normalize("NFKC").replace(/\s*[-~\u2013\u2014\u301c至到]\s*/g, "-").split(/[\s,;、。.]+/);
+  for (const word of words) {
+    // ("A1-A6", "A1-6"; "B-1" is a name like any other)
+    const [, head, from, again, to] = /^(\D*)(\d{1,4})-(\D*)(\d{1,4})$/.exec(word) ?? [];
+    if (from === undefined || (again && again !== head) || Number(to) < Number(from)) add(word);
+    else for (let n = Number(from); n <= Number(to) && out.length < BOOKING_COUNT_MAX; n++) add(`${head}${String(n).padStart(from.length, "0")}`);
+  }
+  return out;
+}
+/** …made to go with as many as there are: past the last one it counts on from it (9: 10; A3: A4). */
+export function fitLabels(labels: readonly string[], count: number): string[] {
+  const out = labels.slice(0, count);
+  while (out.length && out.length < count) {
+    const [, head, last] = /^(.*?)(\d+)$/.exec(out[out.length - 1]) ?? ["", "", String(out.length)];
+    let n = Number(last) + 1;
+    const name = () => `${head}${String(n).padStart(last.length, "0")}`;
+    while (out.includes(name())) n++;
+    out.push(name());
+  }
+  return out;
+}
+/** What the shop calls one of its places. */
+export const labelOf = (plan: Pick<BookingPlan, "shared" | "kinds">, kind: string | null, place: number): string =>
+  (!plan.shared && plan.kinds.find((one) => one.id === kind)?.labels?.[place - 1]) || String(place);
 
 // ---------- a plan to start from ----------
 
@@ -242,13 +329,21 @@ export type BookingStatus = (typeof BOOKING_STATES)[number];
 /** Who put it on the board: the one who came, on the site; the shop, for someone who called; the shop, for someone who walked in. */
 export type BookingSource = "online" | "shop" | "walkin";
 
+/** Something brought to a table and on its bill (桌码, T91): its name and price as they were. */
+export interface Extra {
+  name: string;
+  price: number;
+  n: number;
+}
+
 export interface Booking {
   code: string;
   shopId: string;
   kind: string;
-  /** the kind's name and price as it was booked */
+  /** the kind's name and prices as it was booked */
   what: string;
   price: number | null;
+  rates?: BookingRate[];
   /** its price is for the whole of it, not an hour */
   whole: boolean;
   /** which one of the kind, from 1 */
@@ -266,6 +361,11 @@ export interface Booking {
   source: BookingSource;
   hereAt: number | null;
   doneAt: number | null;
+  /** 计费 (T89), settled when it's closed: the minutes charged for by the shop's rule then, and what it came to (or what the shop wrote there); null: not closed, or closed before there were rules */
+  billed?: number | null;
+  amount?: number | null;
+  /** what else is on its bill */
+  extras?: Extra[];
   /** a cancelled one: the shop did it, not the one who booked */
   byShop: boolean;
   rev: number;
@@ -343,9 +443,11 @@ export function freeNow(plan: BookingPlan, held: readonly Held[], now: number): 
   const open = openAt(plan, now).open;
   return plan.kinds.map((kind) => {
     const room = roomOf(plan, kind);
-    return { kind: kind.id, count: room.count, free: open ? freePlaces(room, now, now + OVER, held).length : 0 };
+    return { kind: kind.id, count: room.count, free: open ? sparePlaces(room, held, now).length : 0 };
   });
 }
+/** The places free now for half an hour or more: which ones, from 1. */
+export const sparePlaces = (room: Room, held: readonly Held[], now: number): number[] => freePlaces(room, now, now + OVER, held);
 /** …and how many in all: a chair every kind shares is one chair. */
 export function spareNow(plan: BookingPlan, held: readonly Held[], now: number): { free: number; count: number } {
   const each = freeNow(plan, held, now);
@@ -372,16 +474,104 @@ export function usualLength(plan: Pick<BookingPlan, "least" | "most" | "step">, 
   return plan.least + steps * plan.step;
 }
 
-/** What a booking of so many minutes comes to, in cents, or null where no price is said. */
-export function bookingPrice(kind: { price: number | null; minutes?: number | null; whole?: boolean }, minutes: number): number | null {
+// ---------- what it costs ----------
+
+/** 计费规则 (T89): the minutes charged for so many: a step begun is a whole one, and at least the least. Nobody there for a minute yet: nothing. */
+export const charged = (minutes: number, { billStep = 1, billLeast = 0 }: BillRule): number => (minutes <= 0 ? 0 : Math.max(billLeast, Math.ceil(minutes / billStep) * billStep));
+
+type Priced = Pick<BookingKind, "price" | "rates">;
+/** So much of a stay at one price. */
+export interface Piece {
+  at: number;
+  minutes: number;
+  price: number;
+}
+/** A stay's minutes in pieces, a price each (分时段价格, T90): by the prices of the day it began, however late it goes on. */
+export function piecesOf({ price: usual, rates = [] }: Priced, at: number, minutes: number, { week = [], shut = [] }: BillRule): Piece[] {
+  if (usual === null || minutes <= 0) return [];
+  if (!rates.length) return [{ at, minutes, price: usual }];
+  const day = dayOf({ week, shut }, at);
+  const start = momentOf(day, 0);
+  const theirs = rates.filter((one) => one.days.includes(weekdayOf(day)));
+  const edges = theirs.flatMap((one) => [one.from, one.to]);
+  const out: Piece[] = [];
+  let from = Math.floor((at - start) / MINUTE);
+  for (const end = from + minutes; from < end; ) {
+    const price = theirs.find((one) => one.from <= from && from < one.to)?.price ?? usual;
+    const until = Math.min(end, ...edges.filter((edge) => edge > from));
+    const last = out[out.length - 1];
+    if (last?.price === price) last.minutes += until - from;
+    else out.push({ at: out.length ? start + from * MINUTE : at, minutes: until - from, price });
+    from = until;
+  }
+  return out;
+}
+const sumOf = (pieces: readonly Piece[]): number => Math.round(pieces.reduce((sum, one) => sum + one.price * one.minutes, 0) / 60);
+
+/** What it costs at a moment: an hour of it, or the whole of one that starts then; null where no price is said. */
+export const priceAt = (kind: Priced, at: number, rule: BillRule): number | null => piecesOf(kind, at, 1, rule)[0]?.price ?? null;
+
+/** What a booking from a moment, for so many minutes, comes to, in cents, by the shop's prices and its rule for time; null where no price is said. */
+export function bookingPrice(kind: Priced & { minutes?: number | null; whole?: boolean }, at: number, minutes: number, rule: BillRule): number | null {
   if (kind.price === null) return null;
-  return kind.whole || (kind.minutes !== null && kind.minutes !== undefined) ? kind.price : Math.round((kind.price * minutes) / 60);
+  return kind.whole || (kind.minutes !== null && kind.minutes !== undefined) ? priceAt(kind, at, rule) : sumOf(piecesOf(kind, at, charged(minutes, rule), rule));
 }
 
-/** 结台: how long they were there, in whole minutes, and what that comes to. */
-export function billOf(one: Pick<Booking, "price" | "whole" | "at" | "hereAt" | "doneAt">, now: number): { minutes: number; amount: number | null } {
-  const minutes = Math.max(0, Math.round(((one.doneAt ?? now) - (one.hereAt ?? one.at)) / MINUTE));
-  return { minutes, amount: bookingPrice(one, minutes) };
+// ---------- what else is on the bill (桌码, T91) ----------
+
+/** The most different things on one bill, and the most of each. */
+const EXTRAS_MAX = 60;
+export const EXTRA_MAX = 99;
+export const extrasSum = (extras: readonly Extra[] = []): number => extras.reduce((sum, one) => sum + one.price * one.n, 0);
+/** …as they're sent, or kept; null where they don't hold. */
+export function readExtras(input: unknown): Extra[] | null {
+  if (!Array.isArray(input) || input.length > EXTRAS_MAX) return null;
+  const out: Extra[] = [];
+  for (const one of input as unknown[]) {
+    const { name, price, n } = (one ?? {}) as Record<string, unknown>;
+    const said = cleanLine(name, MENU_NAME_MAX);
+    if (!said || !whole(price, 0, BOOKING_PRICE_MAX) || !whole(n, 1, EXTRA_MAX)) return null;
+    out.push({ name: said, price, n });
+  }
+  return out;
+}
+export const MENU_NAME_MAX = 30;
+/** …with some more of them, or some taken off again: the same thing at the same price is one line. */
+export function withExtras(had: readonly Extra[] = [], more: readonly Extra[], by: 1 | -1 = 1): Extra[] {
+  const out = had.map((one) => ({ ...one }));
+  for (const one of more) {
+    const same = out.find((other) => other.name === one.name && other.price === one.price);
+    if (same) same.n = Math.min(EXTRA_MAX, same.n + by * one.n);
+    else if (by > 0 && out.length < EXTRAS_MAX) out.push({ ...one });
+  }
+  return out.filter((one) => one.n > 0);
+}
+
+/** What one's bill says. */
+export interface Bill {
+  /** how long they were there, in whole minutes, and how many of them are charged for, in what pieces (none where the price is for the whole of it) */
+  minutes: number;
+  billed: number;
+  pieces: Piece[];
+  /** what the time comes to; null: no price is said */
+  time: number | null;
+  extras: number;
+  /** both together; null where there's nothing to add up */
+  worked: number | null;
+  /** …or what was really taken, as the shop wrote it when it was closed */
+  amount: number | null;
+}
+/** 结台: as it was settled when it was closed, else by the rule and the clock now. */
+export function billOf(one: Pick<Booking, "price" | "rates" | "whole" | "at" | "hereAt" | "doneAt" | "billed" | "amount" | "extras">, now: number, rule: BillRule): Bill {
+  const from = one.hereAt ?? one.at;
+  const minutes = Math.max(0, Math.round(((one.doneAt ?? now) - from) / MINUTE));
+  // (closed before there were rules: to the minute)
+  const billed = one.whole ? minutes : one.doneAt === null ? charged(minutes, rule) : (one.billed ?? minutes);
+  const pieces = one.whole ? [] : piecesOf(one, from, billed, rule);
+  const time = one.whole ? priceAt(one, one.at, rule) : one.price === null ? null : sumOf(pieces);
+  const extras = extrasSum(one.extras);
+  const worked = time === null && !one.extras?.length ? null : (time ?? 0) + extras;
+  return { minutes, billed, pieces, time, extras, worked, amount: one.amount ?? worked };
 }
 
 // ---------- a booking as it's sent ----------
@@ -480,11 +670,13 @@ export type BookingMove =
   | { do: "back" } // the last of those, taken back
   | { do: "place"; place: number } // 换台
   | { do: "until"; end: number } // 加时
+  | { do: "charge"; amount: number } // 改金额: what was taken for one that's closed, where that isn't what it comes to
+  | { do: "extras"; extras: Extra[] } // 加东西: what else is on its bill, all of it
   | { do: "time"; at: number; minutes: number }; // 改时间, for someone who called
 
 export type MoveError = "bad" | "state" | "full" | "time";
 /** What a move changes. */
-export type BookingChange = Partial<Pick<Booking, "status" | "place" | "at" | "end" | "loose" | "hereAt" | "doneAt" | "byShop">>;
+export type BookingChange = Partial<Pick<Booking, "status" | "place" | "at" | "end" | "loose" | "hereAt" | "doneAt" | "billed" | "amount" | "extras" | "byShop">>;
 
 export function readMove(input: unknown): BookingMove | null {
   if (!input || typeof input !== "object") return null;
@@ -502,6 +694,12 @@ export function readMove(input: unknown): BookingMove | null {
       return whole(raw.place, 1, BOOKING_COUNT_MAX) ? { do: "place", place: raw.place } : null;
     case "until":
       return typeof raw.end === "number" && Number.isSafeInteger(raw.end) ? { do: "until", end: raw.end } : null;
+    case "charge":
+      return whole(raw.amount, 0, BOOKING_PRICE_MAX) ? { do: "charge", amount: raw.amount } : null;
+    case "extras": {
+      const extras = readExtras(raw.extras);
+      return extras && { do: "extras", extras };
+    }
     case "time":
       return typeof raw.at === "number" && Number.isSafeInteger(raw.at) && whole(raw.minutes, 5, BOOKING_LENGTH_MAX) ? { do: "time", at: raw.at, minutes: raw.minutes } : null;
     default:
@@ -509,8 +707,8 @@ export function readMove(input: unknown): BookingMove | null {
   }
 }
 
-/** A booking moved by its shop: what changes, or why it can't. `room`: the places it may be on; `held`: the others' places, without this one's. */
-export function moveBooking(one: Booking, move: BookingMove, room: Room, held: readonly Held[], now: number): BookingChange | MoveError {
+/** A booking moved by its shop: what changes, or why it can't. `room`: the places it may be on; `held`: the others' places, without this one's; `rule`: how the shop charges for time. */
+export function moveBooking(one: Booking, move: BookingMove, room: Room, held: readonly Held[], now: number, rule: BillRule): BookingChange | MoveError {
   const waiting = one.status === "new" || one.status === "confirmed";
   const walkin = one.source === "walkin";
   switch (move.do) {
@@ -524,8 +722,17 @@ export function moveBooking(one: Booking, move: BookingMove, room: Room, held: r
       if (!freePlaces(room, now, now + MINUTE, held).includes(place)) return "full";
       return { status: "here", hereAt: now, ...(place === one.place ? {} : { place }) };
     }
-    case "done":
-      return one.status === "here" ? { status: "done", doneAt: now } : "state";
+    case "done": {
+      if (one.status !== "here") return "state";
+      // (what it comes to is settled as it's closed: a rule or a price changed tomorrow changes tomorrow's)
+      const { billed, worked } = billOf(one, now, rule);
+      return { status: "done", doneAt: now, billed, amount: worked };
+    }
+    case "charge":
+      return one.status === "done" ? { amount: move.amount } : "state";
+    case "extras":
+      // (one closed already comes to something else with it)
+      return one.status === "here" ? { extras: move.extras } : one.status === "done" ? { extras: move.extras, amount: billOf({ ...one, extras: move.extras, amount: null }, now, rule).worked } : "state";
     case "noshow":
       return waiting ? { status: "noshow" } : "state";
     case "cancel":
@@ -538,7 +745,7 @@ export function moveBooking(one: Booking, move: BookingMove, room: Room, held: r
       const status = one.status === "done" || walkin ? "here" : "confirmed";
       const at = status === "here" ? now : one.at;
       if (!freePlaces(room, at, status === "here" ? now + MINUTE : Math.max(one.end, at + MINUTE), held).includes(one.place)) return "full";
-      return status === "here" ? { status, doneAt: null, byShop: false } : { status, byShop: false };
+      return status === "here" ? { status, doneAt: null, billed: null, amount: null, byShop: false } : { status, byShop: false };
     }
     case "place": {
       if (!standing(one)) return "state";
@@ -632,6 +839,19 @@ export function boardDays(plan: Pick<BookingPlan, "week" | "shut" | "ahead">, no
   return Array.from({ length: 7 + plan.ahead }, (_, n) => dayAfter(today, n - 7));
 }
 
+// ---------- who has been before (T92) ----------
+
+/** Someone's past at a shop, by the number they book with: how often they came in the last year and when they were last there, and how often they booked in the last half year and didn't come (放鸽子). */
+export interface Past {
+  came: number;
+  last: number | null;
+  missed: number;
+}
+export const PAST_MS = 365 * DAY * MINUTE;
+export const MISSED_MS = 183 * DAY * MINUTE;
+/** A booking that waits for the shop's word: every one, or theirs who didn't come before. */
+export const waitsFor = (plan: Pick<BookingPlan, "ask" | "wary">, past: Pick<Past, "missed"> | undefined): boolean => plan.ask || (plan.wary === true && (past?.missed ?? 0) > 0);
+
 // ---------- an example shop's board ----------
 
 /** Small steady numbers from words: the same words, the same numbers. */
@@ -650,6 +870,13 @@ const SAMPLE_NAMES = ["王小明", "李阿姨", "Kevin", "陈太", "阿杰", "Sa
 /** Made-up ones that don't sit on a real one's place and time (a visitor may book at an example shop too). */
 export const besides = (samples: readonly Booking[], real: readonly Pick<Booking, "status" | "kind" | "place" | "at" | "end">[], shared = false): Booking[] =>
   samples.filter((one) => !real.some((other) => (standing(other) || other.status === "done") && (shared || other.kind === one.kind) && other.place === one.place && other.at < one.end && other.end > one.at));
+
+/** …and how often the made-up ones have been there, the same for a number every time: most come back, one in eight once didn't. */
+export function samplePast(shopId: string, phone: string, now: number): Past {
+  const roll = dice(`${shopId}/${phone}`);
+  const came = Math.floor(roll() * 9);
+  return { came, last: came ? now - Math.floor(3 + roll() * 40) * DAY * MINUTE : null, missed: roll() < 0.125 ? 1 : 0 };
+}
 
 /** Where an example shop has a line (排队等位, T85), what people wait for there: the kind it has the fewest of, its tables always taken while it's open. */
 export function fullKind(plan: Pick<BookingPlan, "kinds" | "shared" | "line">): BookingKind | null {
@@ -676,7 +903,7 @@ export function sampleBookings(plan: BookingPlan, shopId: string, day: string, n
     const at = Math.max(opened, opened + turn * FULL_TURN - shift);
     const end = Math.min(open.until, opened + (turn + 1) * FULL_TURN - shift);
     const sat: Booking = {
-      code: `F${day.slice(8)}${place}`, shopId, kind: kind.id, what: kind.name, price: kind.price, whole: kind.minutes !== null, place, at, end, loose: false, people: 2, name: "", phone: "", note: "",
+      code: `F${day.slice(8)}${place}`, shopId, kind: kind.id, what: kind.name, price: kind.price, rates: kind.rates, whole: kind.minutes !== null, place, at, end, loose: false, people: 2, name: "", phone: "", note: "",
       status: "here", source: "walkin", hereAt: at, doneAt: null, byShop: false, rev: 0, createdAt: at, updatedAt: at,
     };
     return [...all.filter((one) => one.kind !== kind.id || one.place !== place || one.end <= at || one.at >= end), sat];
@@ -714,6 +941,7 @@ function sampleDay(plan: BookingPlan, shopId: string, day: string, now: number):
               kind: kind.id,
               what: kind.name,
               price: kind.price,
+              rates: kind.rates,
               whole: kind.minutes !== null,
               place,
               at,
@@ -727,6 +955,8 @@ function sampleDay(plan: BookingPlan, shopId: string, day: string, now: number):
               source: walkin ? "walkin" : roll() < 0.8 ? "online" : "shop",
               hereAt: status === "confirmed" ? null : at,
               doneAt: status === "done" ? end : null,
+              billed: status === "done" ? (kind.minutes === null ? charged(minutes, plan) : minutes) : null,
+              amount: status === "done" ? bookingPrice(kind, at, minutes, plan) : null,
               byShop: false,
               rev: 0,
               createdAt: at - 86_400_000,

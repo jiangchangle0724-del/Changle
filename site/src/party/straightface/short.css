@@ -468,7 +468,9 @@
   .night-deck .slip-did {
     display: none;
   }
+  /* (how the word is read was up with the word itself) */
   .sf-net .wordline span,
+  .sf-talk .wordline span,
   /* (the judge's: who is up is written under the lectern, and the button needs the room) */
   .sf-net .sf-talk:not(.is-plain) .speakers-name {
     display: none;

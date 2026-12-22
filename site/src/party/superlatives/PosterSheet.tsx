@@ -1,20 +1,20 @@
 /**
- * 颁奖海报: the night's awards as one picture, from the ceremony's button (poster.ts draws it). Made
- * afresh each time the sheet opens. Handing it over works as the 两清 settle picture does: the phone's
- * own share sheet where it takes a picture (iPhone's Safari, Android's Chrome), a download on a
- * computer, and in WeChat's own browser, which does neither, a long press on the picture.
+ * The night's pictures, from the group photo's button: everyone together, or one person's own card (the
+ * faces over it switch). Made on the phone when the sheet opens. Handing one over works as the 两清 settle
+ * picture does: the phone's own share sheet where it takes a picture (iPhone's Safari, Android's Chrome), a
+ * download on a computer, and in WeChat's own browser, which does neither, a long press on the picture.
  */
 import { Download, Share } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { track } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
-import { Skeleton } from "../../ui/Skeleton";
-import { paintPoster, pngOf, posterName, type Poster } from "./poster";
+import type { NightPoster } from "./poster";
 
-type Made = { file: File; url: string; width: number; height: number };
+type Made = { file: File; url: string };
 
 /** The picture as a data: address: what WeChat's long press saves and sends (it doesn't take a blob: one). */
 const dataUrlOf = (blob: Blob): Promise<string> =>
@@ -25,42 +25,56 @@ const dataUrlOf = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob);
   });
 
-export function PosterSheet({ open, onClose, poster }: { open: boolean; onClose: () => void; poster: () => Poster }) {
+export function PosterSheet({ open, who, onWho, onClose, night, mode }: { open: boolean; /** whose card; null is everyone's photo */ who: string | null; onWho: (id: string | null) => void; onClose: () => void; night: NightPoster; mode: "one" | "net" }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  /** being made (undefined), couldn't be (null), or made */
-  const [made, setMade] = useState<Made | null | undefined>(undefined);
+  /** each picture once made, by whose it is ("" everyone's); null: this phone couldn't */
+  const [made, setMade] = useState<Record<string, Made | null>>({});
   /** the phone said it could share the picture, then didn't */
   const [unshared, setUnshared] = useState(false);
+  const key = `${lang}:${who ?? ""}`;
+  const now = made[key];
 
+  // (the night is over: what it was doesn't change while the sheet is open, so each picture is made once)
   useEffect(() => {
-    if (!open) return;
+    if (open) setMade({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  useEffect(() => {
+    if (!open || key in made) return;
     let gone = false;
-    setMade(undefined);
-    setUnshared(false);
     void (async () => {
       try {
-        const canvas = await paintPoster(poster());
-        const png = await pngOf(canvas);
+        const { paintNight, pngOf, posterName } = await import("./poster");
+        const png = await pngOf(await paintNight(night, who));
         const url = await dataUrlOf(png);
-        if (gone) return;
-        setMade({ file: new File([png], posterName(Date.now()), { type: "image/png" }), url, width: canvas.width, height: canvas.height });
+        if (!gone) setMade((m) => ({ ...m, [key]: { file: new File([png], posterName(Date.now()), { type: "image/png" }), url } }));
       } catch {
-        if (!gone) setMade(null);
+        if (!gone) setMade((m) => ({ ...m, [key]: null }));
       }
     })();
     return () => {
       gone = true;
     };
-    // (the poster is what the ceremony shows when the sheet opens; it doesn't change while it is open)
-  }, [open]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, key, made]);
 
-  const shareable = !!made && !unshared && canShareFile(made.file);
+  const shareable = !!now && !unshared && canShareFile(now.file);
   const weChat = inWeChat();
-  const share = async () => made && (await shareFile(made.file)) === "refused" && setUnshared(true);
+  const share = async () => {
+    if (!now) return;
+    const how = await shareFile(now.file);
+    if (how === "sent") track("share", "superlatives", mode);
+    if (how === "refused") setUnshared(true);
+  };
+  const save = () => {
+    if (!now) return;
+    saveFile(now.file);
+    track("share", "superlatives", mode);
+  };
   const hold = zh ? "长按图片保存，或者发给朋友" : "Press and hold the picture to save it or send it";
   const holdToo = zh ? "也可以长按图片保存" : "You can also press and hold the picture to save it";
-  const hint = !made ? null : weChat || unshared ? hold : shareable || byFinger() ? holdToo : null;
+  const hint = weChat || unshared ? hold : shareable || byFinger() ? holdToo : null;
 
   return (
     <Sheet
@@ -69,34 +83,39 @@ export function PosterSheet({ open, onClose, poster }: { open: boolean; onClose:
       lang={lang}
       category="brain"
       gel={GAME_BY_ID.superlatives.gel}
-      title={zh ? "颁奖海报" : "The awards poster"}
+      title={zh ? "今晚的合照" : "Tonight's photo"}
       footer={
-        made ? (
-          <div className="sup-poster-actions">
-            {shareable && (
-              <Button size="lg" block icon={Share} onClick={() => void share()}>
-                {zh ? "发给朋友" : "Send it"}
-              </Button>
-            )}
-            {!shareable && !weChat && (
-              <Button size="lg" block icon={Download} onClick={() => saveFile(made.file)}>
-                {zh ? "保存图片" : "Save the picture"}
-              </Button>
-            )}
-          </div>
-        ) : undefined
+        weChat ? undefined : shareable ? (
+          <Button size="lg" block icon={Share} onClick={() => void share()}>
+            {zh ? "发给朋友" : "Send it"}
+          </Button>
+        ) : (
+          <Button size="lg" block icon={Download} disabled={!now} onClick={save}>
+            {zh ? "保存图片" : "Save the picture"}
+          </Button>
+        )
       }
     >
-      {made === undefined ? (
-        <Skeleton lang={lang} lines={6} />
-      ) : made === null ? (
-        <p className="hint">{zh ? "这台手机画不出海报。截个屏也行。" : "This phone couldn't draw the poster. A screenshot works too."}</p>
-      ) : (
-        <div className="sup-poster">
-          {hint && <p className={`sup-poster-hint ${weChat || unshared ? "is-loud" : ""}`}>{hint}</p>}
-          <img src={made.url} alt={zh ? "颁奖海报" : "The awards poster"} width={made.width} height={made.height} />
+      <div className="sup-poster">
+        <div className="sup-poster-who" role="group" aria-label={zh ? "谁的" : "Whose"}>
+          <button type="button" className="chip" aria-pressed={who === null} onClick={() => onWho(null)}>
+            {zh ? "大合照" : "Everyone"}
+          </button>
+          {night.people.map((p) => (
+            <button key={p.id} type="button" className="chip" aria-pressed={who === p.id} onClick={() => onWho(p.id)}>
+              {p.name}
+            </button>
+          ))}
         </div>
-      )}
+        {now === null ? (
+          <p className="hint">{zh ? "这台手机画不出图。截个屏也行。" : "This phone couldn't draw the picture. A screenshot works too."}</p>
+        ) : (
+          <div className="sup-poster-frame" aria-busy={!now || undefined}>
+            {now && <img src={now.url} alt={who ? night.people.find((p) => p.id === who)?.name ?? "" : zh ? "今晚的合照，每个人和他们的称号" : "Tonight's photo: everyone with their title"} width={1080} height={1440} />}
+          </div>
+        )}
+        {now && hint && <p className={`sup-poster-hint ${weChat || unshared ? "is-loud" : ""}`}>{hint}</p>}
+      </div>
     </Sheet>
   );
 }

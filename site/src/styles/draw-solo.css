@@ -22,6 +22,7 @@
 .so-hello h2 {
   margin: 0;
   color: color-mix(in oklab, var(--gel) 16%, white);
+  font-size: var(--text-xl);
   font-size: min(var(--text-2xl), 8.4cqw);
   text-align: center;
   text-shadow:
@@ -66,7 +67,8 @@
 }
 .so-word b {
   color: color-mix(in oklab, var(--gel) 16%, white);
-  /* (a letter of the English face is about as wide as it is tall) */
+  /* (a letter of the English face is about as wide as it is tall; an old browser without container units: the size of a heading) */
+  font-size: var(--text-3xl);
   font-size: min(15cqw, 84cqw / var(--n, 6));
   line-height: 1.12;
   text-shadow:

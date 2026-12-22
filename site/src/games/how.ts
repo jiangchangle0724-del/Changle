@@ -25,8 +25,14 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     ),
   },
   superlatives: {
-    how: t("每轮一个称号，大家投票选人，票最多的拿奖也喝。也能玩偷偷问：一个人看题当众点名，被点名的喝一口才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the drink. Or play paranoia: one person reads the title and names someone, who drinks to see it. Awards ceremony at the end."),
-    custom: t("每轮一个称号，大家投票选人，票最多的拿奖也受罚。也能玩偷偷问：一个人看题当众点名，被点名的受罚才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the penalty. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. Awards ceremony at the end."),
+    how: t(
+      "每轮一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台，喝一口，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的喝一口才能看题。最后拍大合照，每个人都有一个称号。",
+      "One title a round. Point together on three, or vote in secret and open the envelope. The winner takes the stage and a drink while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who drinks to see it. It ends with a group photo and a title for everyone.",
+    ),
+    custom: t(
+      "每轮一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台受罚，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的受罚才能看题。最后拍大合照，每个人都有一个称号。",
+      "One title a round. Point together on three, or vote in secret and open the envelope. The winner takes the stage and the penalty while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. It ends with a group photo and a title for everyone.",
+    ),
   },
   king: {
     how: t(
@@ -40,8 +46,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   drama: {
     how: t(
-      "每轮几个人上台演一段狗血剧情，其中一个人偷偷是小三或凶手。观众猜是谁，再给每个人的演技打星。被识破的、演得最差的受罚。",
-      "Each round a few players act out a soap-opera scene, and one of them is secretly the culprit. The audience guesses who, then gives every actor stars. Get caught, or act worst, and you pay.",
+      "每一幕几个人上台，照着手机念台词，演一出狗血剧，其中一个人偷偷是坏人。台下猜是谁，再给演技打星。坏人被揪出来就受罚，没揪出来就罚猜错的。",
+      "Each act, a few players go on stage and read their lines off the phone. It's a soap opera, and one of them is secretly the culprit. Everyone else guesses who, and gives the acting stars. Get caught and you pay; get away with it, and whoever guessed wrong does.",
     ),
   },
   postit: {

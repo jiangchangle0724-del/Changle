@@ -74,10 +74,10 @@ export const prefs = {
     set("sb.start", JSON.stringify(v && { ...v, v: 2 }));
   },
   /** The last table this phone ate with, to ask how it was (a signed-in phone's is kept with the account). */
-  get last(): { code: string; name: string; at: number } | null {
+  get last(): { code: string; name: string; at: number; meal?: number } | null {
     return json("sb.last");
   },
-  set last(v: { code: string; name: string; at: number } | null) {
+  set last(v: { code: string; name: string; at: number; meal?: number } | null) {
     set("sb.last", JSON.stringify(v));
   },
   /**

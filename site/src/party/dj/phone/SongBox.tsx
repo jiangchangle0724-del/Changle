@@ -1,14 +1,15 @@
 /**
- * 打碟 · 点歌台 on a phone (Dec 21): party songs by mood, one tap each; a search that finds as it's
- * typed or said; a link or a playlist pasted in the same box; a song file from this phone. A song's
+ * 打碟 · 点歌台 on a phone (Dec 21): party songs by mood or by singer, one tap each; a search that finds
+ * as it's typed (a name, a singer, pinyin or its first letters) or said; a link or a playlist pasted in
+ * the same box; a song file from this phone. A song's
  * + turns to ✓ and its place in the line, and what else to do with it comes after (AskedCard.tsx).
  * Also on the shared phone's sheet (`me`: the table's own, SHARED_BY).
  */
-import { Check, ChevronRight, ListPlus, Loader2, Mic, Plus, RotateCw, Search, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ListPlus, Loader2, Mic, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
-import { hasSongs, moodsOn, songsOf, type MoodKey } from "../../../shared/dj/moods";
+import { hasSongs, moodsOn, singersOf, songsOf, type MoodKey } from "../../../shared/dj/moods";
 import { listLinkOf } from "../../../shared/dj/playlists";
 import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
 import type { DjView } from "../../../shared/protocol";
@@ -23,12 +24,15 @@ import { FirstCard } from "../midnight/PhoneMidnight";
 import { loadBook, loadCrate, look, pickId, pickOf, searchBook, tidy, type Ask, type Book, type G, type Pick } from "./ask";
 import { ImportList, type ListSource } from "./ImportList";
 import { SendSongs } from "./SendSongs";
+import { FACES, SingerHead, Singers } from "./Singers";
+import { singerTyped, wordsFor } from "./songs";
 import { useSpeech } from "./speech";
 import { ytInfo, ytSearch } from "./youtube";
 
 /** a mood's toy (docs/ART.md) and its light */
-const MOOD_LOOK: Record<MoodKey, { toy: string; gel: string }> = {
+const MOOD_LOOK: Record<MoodKey | "singers", { toy: string; gel: string }> = {
   hot: { toy: "fire", gel: "--gel-coral" },
+  singers: { toy: "star", gel: "--gel-periwinkle" },
   xmas: { toy: "xmas", gel: "--gel-mint" },
   nye: { toy: "nye", gel: "--gel-lemon" },
   cny: { toy: "cny", gel: "--gel-vermilion" },
@@ -42,7 +46,7 @@ const MOOD_LOOK: Record<MoodKey, { toy: string; gel: string }> = {
   old: { toy: "tape", gel: "--gel-honey" },
   kids: { toy: "family", gel: "--gel-lime" },
 };
-/** songs a mood shows at once */
+/** songs a mood shows, and how many more each time (its list goes on where it was: nothing already seen moves) */
 const SHELF = 12;
 
 /** 跨年: a tap puts the song forward as the new year's first instead (midnight/PhoneMidnight.tsx); `finding`, the one whose video is being looked for. */
@@ -124,8 +128,11 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   const typed = q.trim();
   const box = useRef<HTMLInputElement>(null);
   const [date] = useState(() => new Date());
-  const [mood, setMood] = useState<MoodKey>("hot");
-  const [turn, setTurn] = useState(0);
+  const [mood, setMood] = useState<MoodKey | "singers">("hot");
+  const [pages, setPages] = useState(1);
+  // 歌手: whose songs are listed (none: their faces)
+  const [star, setStar] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const [songs, setSongs] = useState<DjSong[] | null>(null);
   useEffect(() => {
     let gone = false;
@@ -138,7 +145,10 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
     };
   }, []);
   const moods = useMemo(() => moodsOn(date.getMonth() + 1, date.getDate(), zh).filter((m) => !songs || hasSongs(songs, m.key)), [date, zh, songs]);
-  const shelf = useMemo(() => (songs ? songsOf(songs, mood, zh, turn, SHELF) : []), [songs, mood, zh, turn]);
+  const all = useMemo(() => (!songs ? [] : mood !== "singers" ? songsOf(songs, mood, zh) : star ? songs.filter((s) => s[2] === star) : []), [songs, mood, zh, star]);
+  const shelf = star ? all : all.slice(0, SHELF * pages);
+  const faces = useMemo(() => (songs && mood === "singers" ? singersOf(songs, zh).length : 0), [songs, mood, zh]);
+  const left = star ? 0 : mood === "singers" ? faces - FACES * pages : all.length - shelf.length;
 
   // the site's own list, or on a night of the big screen's own files, those
   const [book, setBook] = useState<Book | null>(null);
@@ -154,7 +164,10 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.local, v.crateV]);
   const using = d.local ? (crate?.book ?? null) : book;
-  const hits = useMemo(() => (using && typed ? searchBook(using, typed) : []), [using, typed]);
+  // (a singer's name typed and nothing else: all of theirs we have first, free and at once)
+  const whose = useMemo(() => (songs && typed && !d.local ? singerTyped(songs, typed, book) : null), [songs, typed, d.local, book]);
+  const theirs = useMemo(() => (whose && songs ? songs.filter((s) => s[2] === whose) : []), [songs, whose]);
+  const hits = useMemo(() => (using && typed ? searchBook(using, typed).filter((e) => !theirs.some((s) => s[0] === e.yt)) : []), [using, typed, theirs]);
 
   // 跨年: a song put forward as the new year's first
   const [picking, setPicking] = useState(false);
@@ -210,7 +223,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
       .then((r) => {
         if (n !== seq.current) return;
         if (typeof r === "string") setTrouble(r);
-        else setTube({ q: isLink ? typed : words, hits: r });
+        else setTube({ q: typed, hits: r });
       })
       .catch(() => n === seq.current && setTrouble("network"))
       .finally(() => n === seq.current && setLooking(false));
@@ -224,12 +237,13 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
       searchTube(link, true);
       return;
     }
-    if (!book || hits.length || Array.from(typed).length < 2) return;
+    if (!book || hits.length || theirs.length || Array.from(typed).length < 2) return;
     const id = window.setTimeout(() => searchTube(typed), 900);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typed, link, !!list, d.local, !!book, hits.length > 0]);
+  }, [typed, link, !!list, d.local, !!book, hits.length > 0 || theirs.length > 0]);
   const tubeRows = tube && tube.q === typed ? tube.hits.map((h) => ({ h, ...tidy(h) })) : [];
+  const words = wordsFor(typed, hits[0], whose, using);
 
   const speech = useSpeech(zh, (words) => {
     open();
@@ -262,7 +276,9 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
         onSubmit={(e) => {
           e.preventDefault();
           box.current?.blur();
-          if (typed && !d.local && !list && !link && !tubeRows.length && !looking) searchTube(typed);
+          // (songs of ours under it: the key only puts the keyboard away. A search of YouTube is one of the
+          // site's hundred a day, and has its own button there)
+          if (typed && !d.local && !list && !link && !tubeRows.length && !looking && !hits.length && !theirs.length) searchTube(typed);
         }}
       >
         <Search size={22} aria-hidden="true" />
@@ -276,7 +292,11 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
           enterKeyHint="search"
           autoComplete="off"
           autoCorrect="off"
-          onFocus={open}
+          onFocus={() => {
+            open();
+            setFocused(true);
+          }}
+          onBlur={() => setFocused(false)}
           onChange={(e) => {
             open();
             setQ(e.target.value);
@@ -295,6 +315,19 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
           )
         )}
       </form>
+      {focused && !typed && !d.local && !speech.on && (
+        <p className="djr-tip">
+          {zh ? (
+            <>
+              拼音首字母也行：<b>gbqq</b> 就是告白气球
+            </>
+          ) : (
+            <>
+              Pinyin works too, or its first letters: <b>gbqq</b> is 告白气球
+            </>
+          )}
+        </p>
+      )}
       {speech.on && (
         <p className="djr-hear" role="status">
           <i aria-hidden="true" />
@@ -325,8 +358,9 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
             />
           ) : (
             <>
-              {hits.length + tubeRows.length > 0 && (
+              {theirs.length + hits.length + tubeRows.length > 0 && (
                 <ul className="djr-songs">
+                  {!link && theirs.map(([yt, t, a]) => <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} wish={wish} />)}
                   {!link && hits.map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} wish={wish} />)}
                   {tubeRows.map(({ h, t, a }) => (
                     <SongRow key={h.id} p={{ t, a, yt: h.id }} s={h.s} ask={ask} zh={zh} wish={wish} />
@@ -334,10 +368,10 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                 </ul>
               )}
               {looking && <Skeleton lang={zh ? "zh" : "en"} lines={3} height="64px" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />}
-              {!looking && !link && !d.local && !tubeRows.length && hits.length > 0 && !trouble && (
-                <button type="button" className="djr-more" onClick={() => searchTube(typed)}>
+              {!looking && !link && !d.local && !tubeRows.length && hits.length + theirs.length > 0 && !trouble && (
+                <button type="button" className="djr-more" onClick={() => searchTube(words)}>
                   <Search size={20} aria-hidden="true" />
-                  <span>{zh ? `不是这些？去 YouTube 搜「${typed}」` : `Not these? Search YouTube for "${typed}"`}</span>
+                  <span>{zh ? `不是这些？去 YouTube 搜「${words}」` : `Not these? Search YouTube for "${words}"`}</span>
                   <ChevronRight size={18} aria-hidden="true" />
                 </button>
               )}
@@ -377,7 +411,8 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                 <span>{zh ? "DJ 配歌" : "DJ picks"}</span>
               </button>
             )}
-            {moods.map((m) => {
+            {/* (歌手 right after what's popular: the two ways people look first) */}
+            {[...moods.slice(0, 1), { key: "singers" as const, zh: "歌手", en: "Artists" }, ...moods.slice(1)].map((m) => {
               const { toy, gel } = MOOD_LOOK[m.key];
               return (
                 <button
@@ -389,7 +424,8 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                   onClick={(e) => {
                     haptic(8);
                     setMood(m.key);
-                    setTurn(0);
+                    setPages(1);
+                    setStar(null);
                     e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
                   }}
                 >
@@ -399,26 +435,29 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
               );
             })}
           </div>
+          {star && <SingerHead a={star} songs={shelf} zh={zh} back={() => setStar(null)} />}
           {songs === null ? (
             <Skeleton lang={zh ? "zh" : "en"} lines={6} height="64px" />
+          ) : mood === "singers" && !star ? (
+            <Singers songs={songs} zh={zh} n={FACES * pages} pick={setStar} />
           ) : (
-            <ul key={`${mood}:${turn}`} className="djr-songs is-shelf">
+            <ul key={`${mood}:${star ?? ""}`} className="djr-songs is-shelf">
               {shelf.map(([yt, t, a]) => (
                 <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} wish={wish} />
               ))}
             </ul>
           )}
-          {songs && songs.filter((s) => s[3].split(" ").includes(mood)).length > SHELF && (
+          {left > 0 && (
             <button
               type="button"
               className="djr-turn"
               onClick={() => {
                 haptic(8);
-                setTurn((n) => n + 1);
+                setPages((n) => n + 1);
               }}
             >
-              <RotateCw size={18} aria-hidden="true" />
-              {zh ? "换一批" : "Show others"}
+              <ChevronDown size={20} aria-hidden="true" />
+              {mood === "singers" ? (zh ? "更多歌手" : "More artists") : zh ? `再看 ${Math.min(SHELF, left)} 首` : `${Math.min(SHELF, left)} more`}
             </button>
           )}
           <div className="djr-ways">

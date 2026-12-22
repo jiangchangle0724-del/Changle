@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- To look at the toy's parts while making them: `npm run dev`, then /scripts/toy/look.html (what it takes: look.ts). Not part of the site. -->
+<html lang="zh">
+  <meta charset="utf-8" />
+  <title>toy</title>
+  <style>
+    body { margin: 0; background: #0e0c22; color: #f5f4fd; font: 14px system-ui }
+    #sheet { display: grid; gap: 0 }
+    figure { margin: 0; position: relative; background: radial-gradient(circle at 50% 42%, #4a3f8a, #1f1a44 60%, #0e0c22) }
+    figure img { display: block; width: 100% }
+    figcaption { position: absolute; left: 8px; bottom: 4px; opacity: .7 }
+    canvas { display: block }
+  </style>
+  <canvas id="c" style="width: 480px; height: 600px"></canvas>
+  <div id="sheet"></div>
+  <script type="module" src="./look.ts"></script>
+</html>
