@@ -733,7 +733,11 @@ test("round 2: 换一批 brings the next places to the top, the votes kept; ever
   await page.locator(".place").first().locator(".approve").click();
   await expect(friend.locator(".place").first()).toBeVisible();
   await expect(friend.getByRole("button", { name: "这几家都不想去？换一批" })).toHaveCount(0);
-  await page.getByRole("button", { name: "这几家都不想去？换一批" }).click();
+  // (a jump down a long list: Safari's engine draws the cards on the way only then, and the button moves until it has)
+  const next = page.getByRole("button", { name: "这几家都不想去？换一批" });
+  await next.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await next.click();
   await expect(page.locator(".place h3").first()).not.toHaveText(first);
   await expect(card(page, first).locator(".approve")).toHaveAttribute("aria-pressed", "true");
   // Both tick the new first place: a match on both phones, and the friend takes it.
