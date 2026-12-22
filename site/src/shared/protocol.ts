@@ -11,6 +11,7 @@ import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
+import type { BestLine, TitleId } from "./punchline";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 
@@ -564,6 +565,8 @@ export type PunchMatch = {
   sweep: number | null;
   /** one writer left it blank: the other took it without a vote */
   forfeit: boolean;
+  /** 开口说, on one phone: nobody writes, they say it. How many have had the stage before the one on it now (all of them from the vote on); an answer's text is then whose it is, or the stock line they read out */
+  turn?: number;
 };
 export type PunchView = {
   id: "punchline";
@@ -587,6 +590,9 @@ export type PunchView = {
   before: Record<string, number>;
   winners: string[] | null;
   last: string[] | null;
+  /** at the end: the night's best lines, best first, and what every writer goes home with (absent from a server not yet updated) */
+  best?: BestLine[];
+  titles?: Record<string, TitleId>;
 };
 
 export type PostitReply = "yes" | "no" | "maybe";

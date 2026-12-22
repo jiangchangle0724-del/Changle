@@ -75,6 +75,11 @@
 `stars`（七种颜色的折纸星，列表和按钮上用）。罐子的尺寸、镜头跟 `src/home/wish/jar/shape.ts` 是同一套数，七种纸的颜色跟 `papers.ts` 是同一套，改一边要改另一边，不然星星会从玻璃里掉出去。
 画：`python draw.py jar`。
 
+## 神回复的舞台
+`site/scripts/art/show.py` 画神回复演出用的那一套，图在 `site/public/art/v1/show/`：两个对话气泡演员 `a-`、`b-`（idle、talk、wow、win、lose
+五个表情，同一个位置，网页换图就换表情）、金话筒 `mic`、王冠 `crown`、钩人下台的拐杖 `hook`、幕布 `curtain`（左右接得上，平铺用）、
+`vs`，还有立体字 `word-zh/en`（神回复！）和 `round-1/2/3-zh/en`。画一样：`python draw.py show:mic`，全部：`python draw.py show`。
+
 ## 谁是卧底的舞台
 
 `site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、15 种颜色的团子、手、帽子、笼子、词卡），图在
