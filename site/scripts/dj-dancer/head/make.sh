@@ -18,18 +18,22 @@ P
 [ -f "$HEAD_WORK/face_landmarker.task" ] || curl -sfL -o "$HEAD_WORK/face_landmarker.task" https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 run() { echo "== $1"; python3 "py/$1.py"; }
 [ -f "$HEAD_WORK/ict.npz" ] || run load_ict
-run corr2      # where each of MediaPipe's 478 points sits on the model
-run run2       # the points on the photos; a first fit
-run run3       # shape and cameras: points and outlines of the front and the side together
-run pull2      # the last millimetres
-run eyes3d     # eyeballs, lids, a blink that shuts
+if [ -n "$FRESH" ]; then
+  run corr2      # where each of MediaPipe's 478 points sits on the model
+  run run2       # the points on the photos; a first fit
+  run run3       # shape and cameras: points and outlines of the front and the side together
+  run pull2      # the last millimetres
+  run eyes3d     # eyeballs, lids, a blink that shuts
+else
+  run keep     # her shape as Steve was shown it (photo/shape.npz); FRESH=1 finds it again from the photos
+fi
 run skin       # front and side photo onto one map
 run lids       # the lids' own skin, from the photo with her eyes shut
 run ao         # shade in the creases
 run albedo     # the skin's own colour
 run back       # the back of her head, her neck
 run maps       # shine, thin places, grain
-run smile      # her smile, from the photo of it
+[ -z "$FRESH" ] || run smile      # her smile, from the photo of it
 run smilemap   # what a smile does to her skin's colour
 run teeth
 run paint      # lashes, eyes

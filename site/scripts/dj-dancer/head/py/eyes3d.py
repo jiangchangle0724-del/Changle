@@ -6,7 +6,7 @@ from kit import *; import loops, cv2, pickle
 from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 import scipy.sparse as sp
-d=ict(); b=d['v'].astype(float); v=np.load(R/'v4.npy'); K=pickle.load(open(R/'cams.pkl','rb')); C=[Cam(x['R'],x['T'],x['f'],x['c']) for x in K['views']]
+d=ict(); b=d['v'].astype(float); v=np.load(R/('v4.npy' if (R/'v4.npy').exists() else 'v5.npy')); K=pickle.load(open(R/'cams.pkl','rb')); C=[Cam(x['R'],x['T'],x['f'],x['c']) for x in K['views']]
 L=np.load(R/'pts.npz')['front']; f=d['f']; t,ft,src=tris(d['f'],d['ft'])
 n=len(b); q=f[:14034]; e=np.concatenate([np.column_stack([q[:,i],q[:,(i+1)%4]]) for i in range(4)]); e=e[(e>=0).all(1)]
 # (the seams between parts: the same places, joined)
