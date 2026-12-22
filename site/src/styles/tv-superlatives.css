@@ -17,9 +17,16 @@
   --wood-dark: #1a1022;
 }
 
-/* gold dust on the back wall */
+/* gold dust on the back wall (a layer that slides, not a background that is drawn again every frame) */
 .tvx-room > .tvs-glitter {
   inset: 0 0 30% 0;
+  overflow: hidden;
+  opacity: 0.7;
+}
+.tvs-glitter::before {
+  content: "";
+  position: absolute;
+  inset: -300px 0 0;
   background-image:
     radial-gradient(2px 2px at 12% 18%, color-mix(in oklab, var(--gold) 80%, transparent), transparent),
     radial-gradient(1.5px 1.5px at 27% 42%, color-mix(in oklab, var(--gold-hi) 70%, transparent), transparent),
@@ -28,12 +35,11 @@
     radial-gradient(2px 2px at 78% 16%, color-mix(in oklab, var(--gold) 80%, transparent), transparent),
     radial-gradient(1.5px 1.5px at 90% 46%, color-mix(in oklab, var(--gold-hi) 60%, transparent), transparent);
   background-size: 420px 300px;
-  opacity: 0.7;
   animation: tvs-dust 18s linear infinite;
 }
 @keyframes tvs-dust {
   to {
-    background-position: 0 300px;
+    transform: translateY(300px);
   }
 }
 
@@ -452,7 +458,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tvx-room > .tvs-glitter {
+  .tvs-glitter::before {
     animation: none;
   }
 }
