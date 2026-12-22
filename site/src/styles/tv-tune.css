@@ -86,6 +86,16 @@
   font-size: 24px;
   padding-top: 6px;
 }
+/* (greyed out: themselves, not the box they stand in: tv-show.css, --grey) */
+.tvt .tn-mate:has(.fig-guest) {
+  filter: none;
+}
+.tvt .tn-mate[data-state="dim"] .guest {
+  filter: saturate(0.5);
+}
+.tvt .tn-mate[data-state="miss"] .guest {
+  filter: grayscale(0.65) brightness(0.85);
+}
 /* everyone's name under their feet */
 .tvt-names {
   position: absolute;
@@ -117,6 +127,9 @@
 .tvt-names span[data-state="dim"],
 .tvt-names span[data-state="miss"] {
   opacity: 0.45;
+}
+.tvt-names span[data-state="behind"] {
+  opacity: 0;
 }
 
 /* the end: the podium */

@@ -1,0 +1,27 @@
+/** 编辑器工具的小图：和画面、成就一个画法（src/ui/pics.ts），64 的格子。 */
+import { ball, eye, ln, PICS, picOf } from '../ui/pics';
+
+const FLAG = 'M17 9c10-6 18 5 32-1v24c-14 6-22-5-32 1z';
+
+export const TOOL_ART = {
+  select: `<path d="M14 7 51 27 34 33 27 51z" fill="#fff6e6" ${ln(4.4)}/><path d="M34 33l12 14" ${ln(12)}/><path d="M34 33l12 14" stroke="#fff6e6" stroke-width="4.500" stroke-linecap="round"/><path d="M14 7 51 27 34 33 27 51z" fill="#fff6e6"/><path d="M18 12 28 43" stroke="#fff" stroke-width="3"/>`,
+  erase: `<path d="M22 56h34" ${ln(4)}/><path d="M9 40 34 12a5 5 0 0 1 7 0l14 13a5 5 0 0 1 0 7L34 55H22L9 47a5 5 0 0 1 0-7z" fill="#ff8fa3" ${ln(4)}/><path d="M9 40 20 27l21 21-7 7H22L9 47a5 5 0 0 1 0-7z" fill="#fff6e6" ${ln(4)}/><path d="M36 19l10 9" stroke="#ffd0d8" stroke-width="4" stroke-linecap="round"/>`,
+  rect: `<path d="M9 24 17 15h43l-5 9z" fill="#f1c58d" ${ln(3.6)}/><path d="M55 24l5-9v18l-5 11z" fill="#8a5a2b" ${ln(3.6)}/><rect x="4" y="24" width="51" height="21" rx="4" fill="#c98a4b" ${ln(4)}/><path d="M8 28h43" stroke="#f1c58d" stroke-width="3.400" stroke-linecap="round"/><path d="M27 26v18" ${ln(2.6)}/><path d="M11 37c4-3 8-3 11 0M34 38c5-4 10-4 16-1" fill="none" stroke="#8a5a2b" stroke-width="2.600" stroke-linecap="round"/>`,
+  peg: `<path d="M16 12v18M48 12v18" ${ln(11)}/><path d="M16 12v18M48 12v18" stroke="#93a1b8" stroke-width="4.500" stroke-linecap="round"/><path d="M8 34h48" ${ln(16)}/><path d="M8 34h48" stroke="#ffa53c" stroke-width="9" stroke-linecap="round"/><path d="M10 32h40" stroke="#ffdca0" stroke-width="3" stroke-linecap="round"/>`,
+  spawn: `<ellipse cx="32" cy="57" rx="20" ry="4.500" fill="#2a1f3a" opacity=".28"/>${ball(32, 30, 23)}${eye(25, 27)}${eye(40, 27)}<path d="M25 39c5 5 10 5 15 0" fill="none" ${ln(3.4)}/>`,
+  checkpoint: `<path d="M19 58V9" ${ln(9)}/><path d="M19 58V9" stroke="#fff6e6" stroke-width="3" stroke-linecap="round"/><path d="M21 10c9-5 15 4 27-1l-6 11 6 11c-12 5-18-4-27 1z" fill="#ffd23f" ${ln(4)}/><path d="M23 27c8-3 13 4 21 2l3 2c-11 5-17-4-26 1z" fill="#e8a01f"/><path d="M9 58h20" ${ln(5)}/>`,
+  goal: `<path d="M13 60V7" ${ln(10)}/><path d="M13 60V7" stroke="#fff6e6" stroke-width="3.600" stroke-linecap="round"/><g transform="translate(-1 -1) scale(1.180 1.120)"><path d="${FLAG}" fill="#e23b3b" ${ln(3.4)}/><path d="M17 27c10-6 18 5 32-1v6c-14 6-22-5-32 1z" fill="#a8232c"/><circle cx="33" cy="20" r="6" fill="#ffd23f" ${ln(2.4)}/></g><path d="M4 60h20" ${ln(5)}/>`,
+  rope: `<path d="M32 9c0 9-5 10-5 18s6 9 6 16" fill="none" ${ln(11)}/><path d="M32 9c0 9-5 10-5 18s6 9 6 16" fill="none" stroke="#e9c98a" stroke-width="5.500" stroke-linecap="round"/><path d="M28.500 17l5 3M25 26l5 1M27.500 35l5-1" stroke="#a97c3e" stroke-width="2.600" stroke-linecap="round"/><circle cx="33" cy="51" r="8" fill="none" ${ln(9)}/><circle cx="33" cy="51" r="8" fill="none" stroke="#e9c98a" stroke-width="3.600"/><path d="M18 7h28" ${ln(9)}/><path d="M18 7h28" stroke="#93a1b8" stroke-width="3.400" stroke-linecap="round"/>`,
+  spring: `<path d="M17 57h30M20 50l24-6M20 43l24-6M20 36l24-6" ${ln(9)}/><path d="M20 50l24-6M20 43l24-6M20 36l24-6" stroke="#d3dbe6" stroke-width="3.400" stroke-linecap="round"/><path d="M17 57h30" stroke="#93a1b8" stroke-width="3.400" stroke-linecap="round"/><rect x="11" y="21" width="42" height="11" rx="5.500" fill="#e23b3b" ${ln(4)}/><path d="M17 25h22" stroke="#ff9c90" stroke-width="3" stroke-linecap="round"/><path d="M32 14V4M25 9l7-7 7 7" fill="none" ${ln(4)}/>`,
+  cookie: `<path d="M51 27a8 8 0 0 1-9-9 8 8 0 0 1-9-9c0-1 .200-2 .500-3A26 26 0 1 0 58 31c-2 .200-5-1.500-7-4z" fill="#e0a25a" ${ln(4)}/><path d="M7 37c4 9 13 14 24 14s20-5 25-14a26 26 0 0 1-49 0z" fill="#b8762f"/><circle cx="21" cy="24" r="4.200" fill="#6b3a1a"/><circle cx="37" cy="33" r="4.200" fill="#6b3a1a"/><circle cx="21" cy="41" r="4.200" fill="#6b3a1a"/><circle cx="38" cy="47" r="3.200" fill="#6b3a1a"/><circle cx="50" cy="9" r="2.600" fill="#e0a25a" ${ln(2.4)}/>`,
+  crate: `<rect x="7" y="11" width="50" height="46" rx="4" fill="#c98a4b" ${ln(4)}/><path d="M16 20 48 48M48 20 16 48" ${ln(9)}/><path d="M16 20 48 48M48 20 16 48" stroke="#f1c58d" stroke-width="3.800" stroke-linecap="round"/><path d="M7 20h50M7 48h50" ${ln(3)}/><path d="M9.500 13.500h45v4.500h-45z" fill="#f1c58d"/><circle cx="13" cy="15.800" r="1.700" fill="#2a1f3a"/><circle cx="51" cy="15.800" r="1.700" fill="#2a1f3a"/>`,
+  boulder: PICS['🪨'] as string,
+  spike: `<path d="M4 50 13 17l9 33 10-39 10 39 9-33 9 33z" fill="#d3dbe6" ${ln(4)}/><path d="M13 17l9 33h-7zM32 11l10 39h-8zM51 17l9 33h-7z" fill="#93a1b8"/><path d="M3 49h58v8H3z" fill="#6f7d8f" ${ln(4)}/>`,
+  hot: PICS['🔥'] as string,
+  zap: `<path d="M36 4 12 35h16l-5 25 28-34H34z" fill="#ffd23f" ${ln(4.4)}/><path d="M34 26h17L23 60l4-19z" fill="#e8a01f"/><path d="M33 13 21 29" stroke="#fff3b8" stroke-width="4" stroke-linecap="round"/><path d="M36 4 12 35h16l-5 25 28-34H34z" fill="none" ${ln(4.4)}/>`,
+  copy: `<rect x="20" y="6" width="36" height="36" rx="7" fill="#7fd0f7" ${ln(4)}/><rect x="8" y="20" width="36" height="38" rx="7" fill="#fff6e6" ${ln(4)}/><path d="M26 30v18M17 39h18" ${ln(4.6)}/>`,
+  bin: `<path d="M13 18h38l-4 38a4 4 0 0 1-4 4H21a4 4 0 0 1-4-4z" fill="#ff6f61" ${ln(4)}/><path d="M9 17h46M24 16v-5a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v5" fill="none" ${ln(4.6)}/><path d="M26 28l1 22M38 28l-1 22" ${ln(4)}/>`,
+} as const;
+
+export type ArtName = keyof typeof TOOL_ART;
+export const toolArt = (name: ArtName, cls = ''): SVGSVGElement => picOf(TOOL_ART[name], cls);

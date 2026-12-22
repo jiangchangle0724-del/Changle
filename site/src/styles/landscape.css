@@ -6,11 +6,12 @@
  * portrait, or a computer window.
  *
  * Nor 林波舞 while it has turned the page back upright (`html[data-turned]`, party/limbo/portrait.ts:
- * the phone is on the chest and tilts with the body, so the game stays portrait): everything below
+ * the phone is on the chest and tilts with the body, so the game stays portrait), nor the big screen's
+ * stage on a phone (`html[data-stage]`, tv/Frame.tsx: its sizes are the stage's own): everything below
  * is nested in that `:where()`, which adds nothing to any selector's specificity.
  */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  :where(html:not([data-turned])) {
+  :where(html:not([data-turned]):not([data-stage])) {
   .topbar {
     min-height: 40px;
     margin-bottom: 2px;

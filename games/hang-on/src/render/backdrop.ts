@@ -82,7 +82,18 @@ export class Backdrop {
     }
     this.rays.blendMode = 'add';
     this.view.addChild(this.rays);
-    if (plate) void this.loadPlate(plate);
+    if (plate) {
+      // 有画的世界，剪影只是画下不来时的替补：先藏着，不然一打开先闪一下剪影再换成画
+      this.standIn(false);
+      const late = setTimeout(() => !this.plate && this.standIn(true), 2500);
+      this.ready = this.loadPlate(plate).finally(() => clearTimeout(late));
+    }
+  }
+
+  /** 画好没有（或者下不来，剪影顶上）：开页面时等它一下再揭开。 */
+  ready: Promise<void> = Promise.resolve();
+  private standIn(on: boolean): void {
+    for (const l of this.layers) l.c.visible = on;
   }
 
   /** 手机上省掉斜光（满屏的半透明很费）。 */
@@ -91,7 +102,7 @@ export class Backdrop {
     this.rays.visible = on;
   }
 
-  /** 远景画：加载好了就盖在天空上，慢慢显出来，剪影藏起来。加载失败就当没有。 */
+  /** 远景画：加载好了就盖在天空上，慢慢显出来。加载失败就露出剪影。 */
   private async loadPlate(url: string): Promise<void> {
     try {
       const tex = await Assets.load<Texture>(url);
@@ -106,6 +117,7 @@ export class Backdrop {
       this.layoutPlate();
     } catch {
       // 没有图就全用程序画的
+      if (!this.dead) this.standIn(true);
     }
   }
 
@@ -189,10 +201,10 @@ export class Backdrop {
     const plate = this.plate;
     if (plate) {
       // 慢慢显出来；显出来之后剪影就不画了
-      this.plateA = Math.min(1, this.plateA + dt / 0.5);
+      this.plateA = Math.min(1, this.plateA + dt / 0.35);
       plate.alpha = this.plateA;
       this.shade.alpha = this.plateA;
-      for (const l of this.layers) l.c.visible = this.plateA < 1;
+      if (this.plateA === 1) this.standIn(false);
       // 走过整关，横着从左挪到右；竖着：画的好看的地方在上面三分之二，所以在下面时也只露到七成
       const tx = Math.max(0, Math.min(1, camX / Math.max(1, levelW)));
       const ty = Math.max(0, Math.min(1, camY / Math.max(1, levelH)));

@@ -12,10 +12,11 @@ import random
 import re
 import string
 import sys
-import time
 
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
+
+from sign_up import fill_in, online_sheet, sign_up
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "http://127.0.0.1:5173/").rstrip("/") + "/"
 OUT = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else "/tmp/account-shots"
@@ -72,33 +73,9 @@ def make_anime(page, pic):
 
 
 def signup(page, email, name, city, gender, bio, pic=None, anime=None):
-    page.goto(BASE)
-    page.wait_for_selector(".acct-signin", timeout=15000)
-    page.click(".acct-signin")
-    page.wait_for_selector("#si-email")
-    page.fill("#si-email", email)
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".otp-input")
-    page.wait_for_function("document.querySelector('.otp-input').value.length === 6")
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".profile-form", timeout=10000)
-    if pic:
-        page.set_input_files(".profile-form input[type=file]", files=[{"name": "me.png", "mimeType": "image/png", "buffer": pic}])
-        page.wait_for_selector(".pf-photo img", timeout=5000)
-    if anime:
-        page.click(".pf-kind button:has-text('动漫头像')")
-        make_anime(page, anime)
-        page.wait_for_selector(".pf-photo img.avatar", timeout=5000)
-    page.fill("#pf-name", name)
-    page.fill("#pf-phone", "+1 604 555 01" + str(random.randint(10, 99)))
-    page.fill("#pf-city", city)
-    page.click(f".pf-genders .chip:text-is('{gender}')")
-    page.fill("#pf-bio", bio)
-    page.check(".pf-check input")
-    page.wait_for_timeout(200)
+    sign_up(page, BASE, email, name, gender)
     shot(page, f"signup-{name}")
-    page.click(".profile-form button[type=submit]")
-    page.wait_for_selector(".acct-me", timeout=10000)
+    fill_in(page, BASE, city, bio, pic, (lambda: make_anime(page, anime)) if anime else None)
 
 
 def main():
@@ -108,22 +85,24 @@ def main():
         actx, a = phone(browser)
         bctx, b = phone(browser)
 
-        signup(a, f"steve.{tag}@example.com", "Steve", "Vancouver", "男", "周末组局的人。拿手游戏：流氓十三章。", photo((176, 114, 255), (255, 95, 162)))
+        signup(a, f"steve.{tag}@example.com", "Steve", "Vancouver", 1, "周末组局的人。拿手游戏：流氓十三章。", photo((176, 114, 255), (255, 95, 162)))
         try:
-            a.wait_for_selector(".acct-me .avatar img", timeout=6000)
-            check(True, "A: header shows the uploaded photo")
+            a.goto(BASE)
+            a.wait_for_selector(".dock .avatar img", timeout=8000)
+            check(True, "A: the bar shows the uploaded photo")
         except Exception:
-            check(False, "A: header shows the uploaded photo")
+            check(False, "A: the bar shows the uploaded photo")
         shot(a, "home-signed-in")
 
-        signup(b, f"mia.{tag}@example.com", "Mia", "Toronto", "女", "酒量一般，气氛担当。", None, anime=photo((255, 156, 197), (140, 134, 255)))
+        signup(b, f"mia.{tag}@example.com", "Mia", "Toronto", 0, "酒量一般，气氛担当。", None, anime=photo((255, 156, 197), (140, 134, 255)))
         try:
-            b.wait_for_selector(".acct-me .avatar img", timeout=6000)
-            src = b.get_attribute(".acct-me .avatar img", "src")
+            b.goto(BASE)
+            b.wait_for_selector(".dock .avatar img", timeout=8000)
+            src = b.get_attribute(".dock .avatar img", "src")
             r = b.request.get(src)
-            check(r.ok and r.headers.get("content-type") == "image/jpeg" and len(r.body()) > 2000, f"B: header shows the anime face's round crop ({r.headers.get('content-type')}, {len(r.body())} bytes)")
+            check(r.ok and r.headers.get("content-type") == "image/jpeg" and len(r.body()) > 2000, f"B: the bar shows the anime face's round crop ({r.headers.get('content-type')}, {len(r.body())} bytes)")
         except Exception as e:
-            check(False, f"B: header shows the anime face ({e})")
+            check(False, f"B: the bar shows the anime face ({e})")
         b.goto(BASE + "#/me")
         b.wait_for_selector(".me-head")
         b.wait_for_timeout(500)
@@ -155,12 +134,12 @@ def main():
         # A hears about it live: a badge on the header, then accepts
         a.goto(BASE)
         try:
-            a.wait_for_selector(".acct-badge", timeout=8000)
-            check(a.locator(".acct-badge").inner_text().strip() == "1", "A: header badge counts the request")
+            a.wait_for_selector(".dock-badge", timeout=8000)
+            check(a.locator(".dock-badge").inner_text().strip() == "1", "A: badge counts the request")
         except Exception:
-            check(False, "A: header badge counts the request")
+            check(False, "A: badge counts the request")
         shot(a, "home-badge")
-        a.click(".acct-me")
+        a.click(".dock a[href='/me']")
         a.wait_for_selector(".me-tabs")
         a.click(".me-tabs button:nth-child(2)")
         a.wait_for_selector(".list-title:text-is('好友请求')", timeout=5000)
@@ -220,10 +199,7 @@ def main():
         shot(a, "user-B-from-A")
 
         # one online table, both faces
-        a.goto(BASE)
-        a.wait_for_selector(".online-btn")
-        a.click(".online-btn")
-        a.wait_for_selector("#online-name")
+        online_sheet(a, BASE)
         check(a.input_value("#online-name") in ("Steve",), f"A: table name defaults to profile ({a.input_value('#online-name')})")
         shot(a, "online-sheet")
         a.get_by_role("button", name="开一桌", exact=True).click()
@@ -252,7 +228,7 @@ def main():
         a.goto(BASE + "#/me")
         a.wait_for_selector(".me-head")
         before = a.evaluate(me_now, api)
-        a.click(".topbar-right .icon-btn")
+        a.click(".home-head-right .icon-btn")
         a.wait_for_selector(".profile-form .pf-kind")
         a.click(".pf-kind button:has-text('动漫头像')")
         make_anime(a, photo((49, 185, 255), (255, 184, 46)))
@@ -276,7 +252,7 @@ def main():
         a.wait_for_function("u => fetch(u + '/me', {headers: {Authorization: 'Bearer ' + localStorage.getItem('changle.session')}}).then(r => r.json()).then(d => d.user.figure)", arg=api, timeout=8000)
         check(a.locator(".mk").count() == 0, "A: switching back to the figure is one tap (no maker)")
 
-        # a thread that ends: B writes once more, A hasn't read it (the header badge says 1), then A
+        # a thread that ends: B writes once more, A hasn't read it (the badge says 1), then A
         # blocks B. The badge goes at once, live, since that thread can't be opened any more.
         b.goto(BASE + f"#/chat/{aid}")
         b.wait_for_selector(".chat-field textarea", timeout=8000)
@@ -284,24 +260,24 @@ def main():
         b.click(".chat-send")
         a.goto(BASE)
         try:
-            a.wait_for_function("document.querySelector('.acct-badge')?.textContent.trim() === '1'", timeout=8000)
-            check(True, "A: B's unread message shows on the header badge")
+            a.wait_for_function("document.querySelector('.dock-badge')?.textContent.trim() === '1'", timeout=8000)
+            check(True, "A: B's unread message shows on the badge")
         except Exception:
-            check(False, f"A: B's unread message shows on the header badge ({a.locator('.acct-badge').all_inner_texts()})")
+            check(False, f"A: B's unread message shows on the badge ({a.locator('.dock-badge').all_inner_texts()})")
         a.goto(BASE + f"#/u/{bid}")
         a.wait_for_selector(".user-block", timeout=8000)
         a.once("dialog", lambda d: d.accept())
         a.click(".user-block")
-        a.wait_for_selector(".acct-me", timeout=8000)
+        a.wait_for_selector(".dock", timeout=8000)
         try:
-            a.wait_for_function("!document.querySelector('.acct-badge')", timeout=8000)
+            a.wait_for_function("!document.querySelector('.dock-badge')", timeout=8000)
             check(True, "A: blocking B takes B's unread message off the badge, live")
         except Exception:
-            check(False, f"A: blocking B takes B's unread message off the badge, live ({a.locator('.acct-badge').all_inner_texts()})")
+            check(False, f"A: blocking B takes B's unread message off the badge, live ({a.locator('.dock-badge').all_inner_texts()})")
         a.reload()
-        a.wait_for_selector(".acct-me", timeout=10000)
+        a.wait_for_selector(".dock", timeout=10000)
         a.wait_for_timeout(1500)
-        check(a.locator(".acct-badge").count() == 0, "A: and it stays off after a reload")
+        check(a.locator(".dock-badge").count() == 0, "A: and it stays off after a reload")
         shot(a, "home-after-block")
 
         # undoing it: B's page tells A it's A's own block and offers to undo; the friends page lists B

@@ -9,6 +9,7 @@ import { GACHA, LOOK_NAMES, type GachaId } from '../look';
 import { h, reducedMotion } from './dom';
 import { envelope } from './glyphs';
 import { icon } from './icons';
+import { pic } from './pics';
 import { openSheet, type Sheet } from './sheet';
 
 /** 「帽子 · 财神帽」。 */
@@ -138,7 +139,7 @@ export function openTrophies(have: () => ReadonlySet<AchvId>, onClose: () => voi
           return h(
             'li',
             { class: on ? 'achv got' : 'achv' },
-            h('span', { class: 'medal', aria: { hidden: 'true' }, text: a.icon }),
+            h('span', { class: 'medal', aria: { hidden: 'true' } }, pic(a.icon)),
             h('span', { class: 'tx' }, h('b', { text: tr(a.zh, a.en) }), h('small', { text: tr(a.howZh, a.howEn) })),
             on ? h('span', { class: 'ok', role: 'img', label: tr('拿到了', 'Unlocked') }, icon('check')) : null,
           );

@@ -13,13 +13,11 @@ export const personColor = (i: number) => AV_COLORS[((i % AV_COLORS.length) + AV
 /** The number of a seat nobody has put a name to ("3号", "Seat 3"), or undefined. */
 export const seatNumber = (name: string) => /^(?:Seat )?(\d{1,2})号?$/.exec(name.trim())?.[1];
 
-/** What stands for a name on a round face: its first character, or its first letter; for a numbered seat, its number. */
+/** What stands for a name on a round face: its first character (a whole emoji, not half of one), or its first letter; for a numbered seat, its number. */
 export function initialOf(name: string) {
-  const s = name.trim();
-  if (!s) return "?";
-  const n = seatNumber(s);
+  const n = seatNumber(name);
   if (n) return n;
-  // (a whole character: half of an emoji is a broken one)
-  const [first] = s;
+  const first = [...name.trim()][0];
+  if (!first) return "?";
   return /[㐀-鿿]/.test(first) ? first : first.toUpperCase();
 }

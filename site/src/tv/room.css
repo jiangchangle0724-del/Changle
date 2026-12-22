@@ -1,0 +1,125 @@
+/*
+ * The big screen's private room (Room.tsx), in the 1600x900 stage's own pixels, reaching past every edge
+ * of it: 280 to the sides, 160 above and below. The pictures are public/art/v1/tv (docs/ART.md).
+ */
+.room {
+  position: absolute;
+  left: -280px;
+  top: -160px;
+  width: 2160px;
+  height: 1220px;
+  overflow: hidden;
+  background: var(--color-bg);
+  pointer-events: none;
+  /* the page's own black, round the stage (styles/tv.css) */
+  --dark: #07040a;
+}
+/* on an upright phone there is screen left over past the room: it goes dark there rather than ending */
+.room::before,
+.room::after {
+  content: "";
+  position: absolute;
+  /* (a little past the pictures: scaled, their last line of pixels would be left showing) */
+  inset: -4px -4px auto;
+  z-index: 1;
+  height: 114px;
+  background: linear-gradient(var(--dark) 4%, transparent);
+}
+.room::after {
+  top: auto;
+  bottom: -4px;
+  transform: scaleY(-1);
+}
+.room > div,
+.room-walls,
+.room-gel,
+.room-soft > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.room-city,
+.room-sky {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2160px;
+  height: 640px;
+}
+/* the strips under the seat, behind the back and along the window, in the game's colour */
+.room-gel {
+  background: var(--gel);
+  opacity: 0.86;
+  -webkit-mask: url("/art/v1/tv/gel.webp") 0 0 / 100% 100%;
+  mask: url("/art/v1/tv/gel.webp") 0 0 / 100% 100%;
+}
+/* placed by the middle of its paper (47% down its picture), on the stage's own numbers */
+.room-lantern {
+  position: absolute;
+  aspect-ratio: 420 / 735;
+  margin: 160px 0 0 280px;
+  transform: translate(-49%, -47%);
+}
+.room-lantern::before {
+  content: "";
+  position: absolute;
+  inset: 4% -45% 8%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 38%, transparent), transparent);
+}
+.room-lantern > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.room-lantern > i {
+  background: color-mix(in oklab, var(--gel) 82%, var(--color-text));
+  opacity: 0.9;
+  -webkit-mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
+  mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
+}
+/* out of focus: behind a game, and until the sharp pictures are here (under it, so it is only this that fades) */
+.room[data-here]:not([data-soft]) .room-soft {
+  opacity: 0;
+}
+.room-soft > i {
+  background:
+    radial-gradient(60% 70% at 50% 0%, color-mix(in oklab, var(--gel) 26%, transparent), transparent 76%),
+    linear-gradient(180deg, color-mix(in oklab, var(--color-bg) 58%, transparent), color-mix(in oklab, var(--color-bg) 82%, transparent));
+}
+.room:not([data-soft]) .room-soft > i {
+  opacity: 0.4;
+}
+.room:not([data-here]) .room-sharp {
+  opacity: 0;
+}
+
+/* a game's stage stands in it: its own background goes (styles/tv-show.css) */
+:is(.tv-canvas.has-room, .watch-canvas) .tvx {
+  background: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-soft,
+  .room-soft > i {
+    transition: opacity calc(2 * var(--dur-emphasis)) var(--ease-out);
+  }
+  .room-gel,
+  .room-lantern > i {
+    transition: background-color calc(1.8 * var(--dur-emphasis));
+  }
+  /* a draught from somewhere */
+  .room-lantern {
+    transform-origin: 49% -160%;
+    animation: room-sway calc(6s + var(--i) * 0.9s) ease-in-out calc(var(--i) * -2.3s) infinite alternate;
+  }
+}
+@keyframes room-sway {
+  from {
+    transform: translate(-49%, -47%) rotate(-0.9deg);
+  }
+  to {
+    transform: translate(-49%, -47%) rotate(0.9deg);
+  }
+}
