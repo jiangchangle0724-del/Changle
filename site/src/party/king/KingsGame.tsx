@@ -2,20 +2,22 @@ import { ArrowRight, Drum, Eye, Flag, GlassWater, RefreshCw, ThumbsDown } from "
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { COMMANDS, commandText, offerThree, type Heat } from "../../data/king";
+import { COMMANDS, commandText, offerThree, ownText, type Heat } from "../../data/king";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { UI, type T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
 import { usePenaltyText, useStore } from "../../store";
-import { Choose, ownText, type Given } from "./Choose";
+import { Choose, type Given } from "./Choose";
 import { Court, type CourtRef, type Show } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
+import { HoldButton } from "./HoldButton";
 import { Rules } from "./Rules";
-import { colorAt } from "./who";
+import { colorsOf } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
+import { useWakeLock } from "../sensors";
 import "./king.css";
 
 type Phase = "draw" | "drum" | "crown" | "order" | "call" | "judge" | "toss" | "cheer";
@@ -61,10 +63,13 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const pen = usePenaltyText();
   const penalty = usePenalty();
   const zh = lang === "zh";
+  // it lies on the table while they drum and while an order's carried out: it stays lit
+  useWakeLock(true);
   const ids = useMemo(() => players.map((p) => p.id), [players]);
   const n = ids.length;
   const nameOf = (id: string | null | undefined) => players.find((p) => p.id === id)?.name ?? "";
-  const guests = useMemo(() => players.map((p, i) => ({ id: p.id, name: p.name, color: colorAt(i) })), [players]);
+  const colors = useMemo(() => colorsOf(players), [players]);
+  const guests = useMemo(() => players.map((p) => ({ id: p.id, name: p.name, color: colors[p.id] })), [players, colors]);
 
   const [g, setG] = useState<Kept>(() => {
     if (saved) {
@@ -159,7 +164,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const words: T | null = g.order ? (cmd ? commandText(cmd, pen.isCustom) : ownText(g.order.own ?? "", g.order.nums.length)) : null;
   const seconds = words ? durationOf(words) : null;
   const called = (g.order?.nums ?? []).map((x) => ({ n: x, id: holderOf(g.hand, x)! })).filter((c) => c.id);
-  const people: Named[] = called.map((c) => ({ n: c.n, name: nameOf(c.id), color: colorAt(ids.indexOf(c.id)) }));
+  const people: Named[] = called.map((c) => ({ n: c.n, name: nameOf(c.id), color: colors[c.id] }));
   const [found, setFound] = useState(false);
   useEffect(() => {
     if (g.phase === "order" || g.phase === "draw") setFound(false);
@@ -220,7 +225,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   };
 
   /* ——— what's said at the top ——— */
-  const Name = ({ id }: { id: string | null | undefined }) => <b style={{ color: colorAt(ids.indexOf(id ?? "")) }}>{nameOf(id)}</b>;
+  const Name = ({ id }: { id: string | null | undefined }) => <b style={{ color: colors[id ?? ""] }}>{nameOf(id)}</b>;
   const self = !!king && called.some((c) => c.id === king);
   // the words wait for the crown: it says when it has come down, on whom or for whom
   const [landed, setLanded] = useState(false);
@@ -250,7 +255,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   } else if (g.phase === "call") {
     sayKey = found ? "found" : "hunt";
     if (!found) say = zh ? `谁是 ${called.map((c) => c.n).join("、")} 号？` : called.length > 1 ? `Who are ${called.map((c) => c.n).join(" and ")}?` : `Who's No. ${called[0]?.n}?`;
-    else if (self) say = zh ? "国王点到了自己！" : "The king called himself!";
+    else if (self) say = zh ? "国王点到了自己！" : "The king's own number!";
     else say = <>{[...new Set(called.map((c) => c.id))].map((id, i) => <span key={id}>{i > 0 && (zh ? "、" : " & ")}<Name id={id} /></span>)}{zh ? "，接旨！" : ", you're up!"}</>;
   } else if (g.phase === "judge") {
     say = zh ? "谁不做？" : "Who won't?";
@@ -262,6 +267,13 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     say = zh ? <><Name id={g.revolt?.id} /> 造反！</> : <><Name id={g.revolt?.id} /> revolts!</>;
     hint = zh ? "皇冠落在谁头上，谁就赢" : "Whoever the crown lands on wins";
   } else say = zh ? "遵旨！" : "As you wish!";
+
+  // each moment starts at its top (a small phone may have scrolled down to the last one's buttons)
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    page.current?.closest(".game-body")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }, [g.phase]);
 
   const calm = reduced();
   const top = most(g.crowns);
@@ -288,7 +300,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       }
       actions={<div className="kg-dock" ref={setDock} />}
     >
-      <div className={`kg is-${g.phase}`} style={{ "--n": n } as CSSProperties}>
+      <div className={`kg is-${g.phase}`} ref={page}>
         <div className="kg-says" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: sayKey === "king" ? 0.42 : 0.12 }}>
@@ -299,7 +311,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           {g.phase === "draw" && out === null && (
             <p className="kg-count tabular" aria-label={zh ? `第 ${turn + 1} 个，共 ${n} 个人` : `${turn + 1} of ${n}`}>
               {g.queue.map((id, i) => (
-                <i key={id} className={i < turn ? "is-done" : i === turn ? "is-now" : ""} style={{ "--who": colorAt(ids.indexOf(id)) } as CSSProperties} />
+                <i key={id} className={i < turn ? "is-done" : i === turn ? "is-now" : ""} style={{ "--who": colors[id] } as CSSProperties} />
               ))}
             </p>
           )}
@@ -401,7 +413,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             {left.length > 0 && (
               <button key="no" type="button" className="btn btn-quiet btn-lg" onClick={() => patch({ phase: "judge" })} disabled={!found || g.phase === "cheer"}>
                 <ThumbsDown size={19} aria-hidden="true" />
-                {zh ? "有人不做" : "Someone won't"}
+                {zh ? "有人不做" : "Refused"}
               </button>
             )}
             <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => (left.length ? patch({ phase: "cheer" }) : nextRound())} disabled={!found || g.phase === "cheer"}>
@@ -423,40 +435,4 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
 function offers(g: Pick<Kept, "heat" | "used" | "seen">, n: number) {
   const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random).map((c) => c.id);
   return { offer, seen: [...g.seen, ...offer].slice(-9) };
-}
-
-/** Held down it shows, let go it hides: a finger, a mouse, or the space bar. */
-export function HoldButton({ children, onHold, primary = false, label }: { children: ReactNode; onHold: (on: boolean) => void; primary?: boolean; label?: string }) {
-  const on = useRef(false);
-  const set = (x: boolean) => {
-    if (on.current === x) return;
-    on.current = x;
-    onHold(x);
-  };
-  useEffect(() => () => { if (on.current) onHold(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <button
-      type="button"
-      className={`btn btn-lg ${primary ? "btn-primary kg-wide" : "btn-quiet kg-tight"}`}
-      aria-label={label}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        set(true);
-      }}
-      onPointerUp={() => set(false)}
-      onPointerCancel={() => set(false)}
-      onLostPointerCapture={() => set(false)}
-      onKeyDown={(e) => {
-        if (e.key === " " || e.key === "Enter") {
-          e.preventDefault();
-          set(true);
-        }
-      }}
-      onKeyUp={() => set(false)}
-      onBlur={() => set(false)}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {children}
-    </button>
-  );
 }

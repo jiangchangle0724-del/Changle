@@ -19,7 +19,7 @@ const TruthDare = lazy(() => import("./games/TruthDare").then((m) => ({ default:
 const Undercover = lazy(() => import("./games/Undercover").then((m) => ({ default: m.Undercover })));
 const StraightFace = lazy(() => import("./party/straightface/StraightFace").then((m) => ({ default: m.StraightFace })));
 const DrawGuess = lazy(() => import("./games/DrawGuess").then((m) => ({ default: m.DrawGuess })));
-const KingsGame = lazy(() => import("./party/king/KingsGame").then((m) => ({ default: m.KingsGame })));
+const KingsGame = lazy(() => import("./games/KingsGame").then((m) => ({ default: m.KingsGame })));
 const PromptDecks = lazy(() => import("./games/PromptDecks").then((m) => ({ default: m.PromptDecks })));
 const Dice789 = lazy(() => import("./games/Dice789").then((m) => ({ default: m.Dice789 })));
 const WheelOfFate = lazy(() => import("./games/WheelOfFate").then((m) => ({ default: m.WheelOfFate })));

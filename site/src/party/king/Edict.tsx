@@ -1,55 +1,73 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Lang, T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
 import { useWakeLock } from "../sensors";
 import { CROWN_LINE } from "./slipArt";
 import { playUnroll } from "./sound";
+import { wordsOf, type Named } from "./words";
 
-export type Named = { n: number; name: string; color: string };
+export { plainWords, type Named } from "./words";
+
+/** Chinese has no spaces to break at: where a word ends, a line may (where the browser knows words; elsewhere only after a comma). */
+type Cutter = { segment(s: string): Iterable<{ segment: string }> };
+let cutter: Cutter | null | undefined;
+function pieces(s: string): string[] {
+  if (cutter === undefined) {
+    const S = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: "word" }) => Cutter }).Segmenter;
+    cutter = S ? new S("zh", { granularity: "word" }) : null;
+  }
+  return cutter ? [...cutter.segment(s)].map((x) => x.segment) : [s];
+}
+const flow = (s: string, lang: Lang, key: number) =>
+  lang === "zh" ? (
+    <Fragment key={key}>
+      {pieces(s).map((w, i, all) => (
+        <Fragment key={i}>
+          {i > 0 && !/^[，。！？、：；”》）]/.test(w) && !/[“《（]$/.test(all[i - 1]) && <wbr />}
+          {w}
+        </Fragment>
+      ))}
+    </Fragment>
+  ) : (
+    <Fragment key={key}>{s}</Fragment>
+  );
 
 /**
  * An order's words with its numbers standing in them as coins: empty ones while the king is choosing,
  * numbers once they're called, and names once the lamps have found who holds them.
  */
 export function OrderWords({ text, lang, nums = [], who = [], at }: { text: T; lang: Lang; nums?: (number | undefined)[]; who?: (Named | undefined)[]; /** the blank being filled now */ at?: number }) {
-  const named = who.some(Boolean);
-  // with names in them the words lose their 号 and No.: "Ben 给 Cathy 捶背", "Ben gives Cathy a massage"
-  const said = named ? (lang === "zh" ? text.zh.replace(/(\{[abc]\})号/g, "$1") : text.en.replace(/\bNos?\. (?=\{)/g, "")) : text[lang];
-  const parts = said.split(/(\{[abc]\})/);
+  // (a coin keeps what belongs to it: 3号, No. 3)
+  const parts = wordsOf(text, lang, who.some(Boolean)).split(/((?:No\. )?\{[abc]\}(?:号|'s)?)/);
   return (
     <>
       {parts.map((p, i) => {
-        const m = /^\{([abc])\}$/.exec(p);
-        if (!m) return <span key={i}>{p}</span>;
-        const k = "abc".indexOf(m[1]);
+        const m = /^(No\. )?\{([abc])\}(号|'s)?$/.exec(p);
+        if (!m) return p ? flow(p, lang, i) : null;
+        const k = "abc".indexOf(m[2]);
         const w = who[k];
         if (w)
           return (
-            <span key={i} className="kg-who" style={{ "--who": w.color } as CSSProperties}>
-              <b className="kg-coin is-tiny">{w.n}</b>
-              {w.name}
+            <span key={i} className="kg-nb">
+              <span className="kg-who" style={{ "--who": w.color } as CSSProperties}>
+                <b className="kg-coin is-tiny">{w.n}</b>
+                {w.name}
+              </span>
+              {m[3]}
             </span>
           );
         const n = nums[k];
         return (
-          <b key={i} className={`kg-coin${n === undefined ? " is-blank" : ""}${at === k ? " is-next" : ""}`}>
-            {n ?? "?"}
-          </b>
+          <span key={i} className="kg-nb">
+            {m[1]}
+            <b className={`kg-coin${n === undefined ? " is-blank" : ""}${at === k ? " is-next" : ""}`}>{n ?? "?"}</b>
+            {m[3]}
+          </span>
         );
       })}
     </>
   );
-}
-
-/** What's said out loud by a screen reader: the plain sentence. */
-export function plainWords(text: T, lang: Lang, nums: (number | undefined)[], who: (Named | undefined)[] = []) {
-  const named = who.some(Boolean);
-  const said = named ? (lang === "zh" ? text.zh.replace(/(\{[abc]\})号/g, "$1") : text.en.replace(/\bNos?\. (?=\{)/g, "")) : text[lang];
-  return said.replace(/\{([abc])\}/g, (_, x: string) => {
-    const k = "abc".indexOf(x);
-    return who[k] ? who[k]!.name : nums[k] !== undefined ? String(nums[k]) : lang === "zh" ? "几" : "blank";
-  });
 }
 
 /**

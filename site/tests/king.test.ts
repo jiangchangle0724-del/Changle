@@ -1,0 +1,110 @@
+/*
+ * 国王游戏 on one phone (src/party/king/) and its orders (src/data/king.ts). Online it's the rooms
+ * server's rules (tests/engine.test.ts). Run with `npx tsx tests/king.test.ts`
+ *  1. A hand: one crown, a number each for the rest, one number over, and that one is the king's own.
+ *  2. The crown goes round: whoever has worn it less is likelier, nobody is ever certain.
+ *  3. The orders: enough of each heat, their blanks and pictures right, nothing unsafe.
+ *  4. Three to choose from: never two alike, at the table's own heat, none again too soon.
+ *  5. An order's words with numbers and with names in them, in both languages.
+ *  6. Fifteen people, fifteen colours.
+ */
+import { existsSync } from "node:fs";
+import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor } from "../src/data/king";
+import { plainWords } from "../src/party/king/words";
+import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
+import { PEOPLE, spread } from "../src/party/king/who";
+
+let failed = 0;
+function ok(cond: unknown, msg: string) {
+  if (cond) console.log("ok  ", msg);
+  else {
+    failed++;
+    console.log("FAIL", msg);
+  }
+}
+let seed = 11;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const people = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
+
+// 1. a hand
+let good = true;
+for (let k = 0; k < 400; k++) {
+  const n = 3 + (k % 13);
+  const h = dealHand(people(n), {}, rand);
+  const held = Object.values(h.holds);
+  const nums = [...held.filter((x): x is number => x !== "king"), h.spare].sort((a, b) => a - b);
+  if (held.filter((x) => x === "king").length !== 1 || nums.join() !== people(n).map((_, i) => i + 1).join()) good = false;
+  if (holderOf(h, h.spare) !== kingOf(h)) good = false;
+  if (nums.some((x) => !holderOf(h, x))) good = false;
+}
+ok(good, "3 to 15 people: one crown, numbers 1 to n, each with someone, and the one left over is the king's");
+ok(holderOf(dealHand(people(4), {}, rand), 9) === null, "a number that isn't there is nobody's");
+
+// 2. the crown goes round
+const worn: Record<string, number> = {};
+for (let k = 0; k < 300; k++) {
+  const id = kingOf(dealHand(people(5), worn, rand))!;
+  worn[id] = (worn[id] ?? 0) + 1;
+}
+const each = people(5).map((id) => worn[id] ?? 0);
+ok(Math.max(...each) - Math.min(...each) <= 8, `300 rounds of five: ${each.join(" ")}`);
+let again = 0;
+for (let k = 0; k < 400; k++) if (kingOf(dealHand(people(4), { p0: 1 }, rand)) === "p0") again++;
+ok(again > 20 && again < 110, `the king of a moment ago can be king again, seldom (${again} of 400)`);
+ok(most({ a: 2, b: 3, c: 3 }).ids.join() === "b,c" && most({}).n === 0, "most of something, ties and all");
+
+// 3. the orders
+ok(COMMANDS.length >= 150 && new Set(COMMANDS.map((c) => c.id)).size === COMMANDS.length, `${COMMANDS.length} orders, each with an id of its own`);
+ok(new Set(COMMANDS.map((c) => c.zh)).size === COMMANDS.length && new Set(COMMANDS.map((c) => c.en)).size === COMMANDS.length, "no order twice");
+for (const h of HEATS) ok(poolFor(h, 3).length >= 60, `heat ${h}: ${poolFor(h, 3).length} to draw from`);
+const blanks = (s: string) => ["{a}", "{b}", "{c}"].filter((x) => s.includes(x)).length;
+const words = COMMANDS.flatMap((c) => [c, ...(c.custom ? [c.custom] : [])].map((t) => ({ c, t })));
+ok(words.every(({ c, t }) => blanks(t.zh) === c.people && blanks(t.en) === c.people), "every order has the blanks it says, in both languages");
+ok(words.every(({ t }) => t.zh.length <= 52 && t.en.length <= 125), "short enough to read out");
+ok(COMMANDS.filter((c) => c.heat === 1).every((c) => !c.custom && !/喝|酒|杯|抱|牵手|按摩|捏肩/.test(c.zh)), "a mild order has nobody drink or hold anybody");
+ok(COMMANDS.every((c) => !/憋气|一口干|干杯|蒙眼|背着|公主抱|脱/.test(c.zh) && !/hold (their|your) breath|down(s|ed)? (it|the)|blindfold|piggyback|strip/i.test(c.en)), "nothing with held breath, a downed glass, a blindfold, lifting or undressing");
+ok(COMMANDS.every((c) => existsSync(new URL(`../public/art/v1/thumb/${c.toy}.webp`, import.meta.url))), "every order's picture is there");
+
+// 4. three to choose from
+let fine = true;
+let hot = 0;
+const used: string[] = [];
+for (let k = 0; k < 240; k++) {
+  const heat = HEATS[k % 3];
+  const three = offerThree(heat, 3, used, rand);
+  if (three.length !== 3 || new Set(three.map((c) => c.id)).size !== 3) fine = false;
+  if (!three.some((c) => c.people === 1) || !three.some((c) => c.people > 1)) fine = false;
+  if (three.filter((c) => c.heat === heat).length < 2) fine = false;
+  if (heat === 1 && three.some((c) => c.heat !== 1)) fine = false;
+  hot += three.filter((c) => c.heat === heat).length;
+  used.push(three[0].id);
+  used.splice(0, Math.max(0, used.length - 60));
+}
+ok(fine, `always three, no two alike, one for a single number, at least two at the table's heat (${Math.round((hot / 720) * 100)}% of them)`);
+const small = offerThree(3, 1, [], rand);
+ok(small.length === 3 && small.every((c) => c.people === 1), "a table with one number to call gets orders for one");
+
+// 5. the words
+const massage = COMMANDS.find((c) => c.id === "s-back")!;
+const [ann, ben] = [
+  { n: 3, name: "Ann", color: "#fff" },
+  { n: 5, name: "小明", color: "#fff" },
+];
+ok(plainWords(massage, "zh", [3, 5]) === "3号给5号捶背一分钟", `numbers in: ${plainWords(massage, "zh", [3, 5])}`);
+ok(plainWords(massage, "en", [3, 5]) === "No. 3 gives No. 5 a one-minute back massage", `numbers in: ${plainWords(massage, "en", [3, 5])}`);
+ok(plainWords(massage, "zh", [3, 5], [ann, ben]) === "Ann给小明捶背一分钟", `names in: ${plainWords(massage, "zh", [3, 5], [ann, ben])}`);
+ok(plainWords(massage, "en", [3, 5], [ann, ben]) === "Ann gives 小明 a one-minute back massage", `names in: ${plainWords(massage, "en", [3, 5], [ann, ben])}`);
+ok(plainWords(massage, "zh", []) === "几号给几号捶背一分钟", "blanks said as blanks");
+const own = ownText("站起来转一圈", 2);
+ok(plainWords(own, "zh", [1, 2]) === "1号、2号：站起来转一圈" && plainWords(own, "en", [1, 2]) === "Nos. 1 and 2: 站起来转一圈", "the king's own words after the numbers");
+ok(plainWords(ownText("", 1), "en", [4]) === "No. 4, do as the king says", "nothing typed: he says it");
+ok(commandText(COMMANDS.find((c) => c.id === "s-one-two")!, true).zh === "{a}号受罚一次，{b}号受罚两次。", "a table with its own penalty reads its own words");
+
+// 6. colours
+const crowd = people(15).map((id) => ({ id }));
+ok(new Set(PEOPLE).size === 15 && new Set(Object.values(spread(crowd, () => PEOPLE[3]))).size === 15, "fifteen people who'd all be one colour: fifteen colours");
+const two = spread([{ id: "x", c: PEOPLE[4] }, { id: "y", c: PEOPLE[7] }, { id: "z", c: PEOPLE[4] }], (p) => p.c);
+ok(two.x === PEOPLE[4] && two.y === PEOPLE[7] && two.z !== PEOPLE[4] && two.z !== PEOPLE[7], "someone keeps the colour their face has on the site; whoever would look like them gets another");
+
+console.log(failed ? `\n${failed} failed` : "\nall passed");
+process.exit(failed ? 1 : 0);

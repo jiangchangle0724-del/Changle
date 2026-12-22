@@ -1,7 +1,7 @@
 import { ChevronLeft, Dices, PenLine, RefreshCw, Stamp } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
-import { HEAT_NAMES, HEATS, type Heat } from "../../data/king";
+import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/king";
 import type { Lang, T } from "../../i18n";
 import { Art } from "../../ui/Art";
 import { reduced } from "../../lib/anim";
@@ -10,19 +10,6 @@ import { playCoin } from "./sound";
 
 export type Offer = { id: string; text: T; people: number; heat: number; toy: string };
 export type Given = { id: string; nums: number[] } | { own: string; nums: number[] };
-/** The king's own words, as the page types them: none means he'll say it out loud. */
-export const OWN_MAX = 60;
-
-const OWN: T = { zh: "{a}号，听国王的。", en: "No. {a}, do as the king says." };
-const ownWords = (n: number): T =>
-  n <= 1 ? OWN : n === 2 ? { zh: "{a}号和{b}号，听国王的。", en: "Nos. {a} and {b}, do as the king says." } : { zh: "{a}号、{b}号、{c}号，听国王的。", en: "Nos. {a}, {b} and {c}, do as the king says." };
-/** The king's own order in words: what he typed after the numbers, or just that he'll say it. */
-export const ownText = (own: string, n: number): T => {
-  if (!own) return ownWords(n);
-  const who = ["{a}", "{b}", "{c}"].slice(0, Math.max(1, n));
-  return { zh: `${who.map((x) => `${x}号`).join("、")}：${own}`, en: `${who.length > 1 ? "Nos." : "No."} ${who.join(", ")}: ${own}` };
-};
-
 /**
  * What a king does with a crown: picks one of three orders (or gives his own), calls the numbers, and
  * brings the seal down. The panel is the page's; its buttons go in the dock through `dock`.
@@ -122,6 +109,7 @@ export function Choose({
                   <button
                     type="button"
                     className="kg-offer"
+                    lang={zh ? "zh-CN" : "en"}
                     onClick={() => {
                       setPick(o);
                       setNums([]);

@@ -52,7 +52,8 @@ export function makeStage(o: {
   const { renderer, calm } = o;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HUE.night);
-  scene.fog = new THREE.Fog(0x1b1142, 13, 31);
+  const fog = new THREE.Fog(0x1b1142, 13, 31);
+  scene.fog = fog;
   const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 60);
   const kit = makeKit(renderer);
   scene.environment = kit.env.texture;
@@ -121,7 +122,9 @@ export function makeStage(o: {
     if (now || calm) keyAt.set(s.x, s.y - 0.4, s.z);
     else keyAt.to(s.x, s.y - 0.4, s.z);
     const f = focal();
-    const { x, y, w, h } = safe();
+    const { x, y, w, h: free } = safe();
+    // (a sliver between the words and a tall panel: what matters may run on under the panel)
+    const h = Math.max(free, H * 0.34);
     const d = Math.max((s.w * f) / w, (s.h * f) / h);
     const to = [s.x, s.y, s.z, s.yaw, s.pitch, d, x + w / 2 - W / 2, y + h / 2 - H / 2];
     const all = [eye.look.x, eye.look.y, eye.look.z, eye.yaw, eye.pitch, eye.dist, eye.sx, eye.sy];
@@ -138,6 +141,9 @@ export function makeStage(o: {
     const yaw = eye.yaw.x + sway * Math.sin(t * 0.21) * 0.028;
     const pitch = eye.pitch.x + sway * Math.sin(t * 0.17 + 1) * 0.01;
     const d = eye.dist.x;
+    // the dark begins behind what's looked at, however far off that is
+    fog.near = d + 1;
+    fog.far = d + 19;
     const c = Math.cos(pitch);
     camera.position.set(eye.look.x.x + Math.sin(yaw) * c * d, eye.look.y.x + Math.sin(pitch) * d + shake.x * 0.05, eye.look.z.x + Math.cos(yaw) * c * d);
     camera.lookAt(eye.look.x.x, eye.look.y.x + shake.x * 0.03, eye.look.z.x);
@@ -433,7 +439,7 @@ export function makeStage(o: {
     frame(throneShot(), 0.6, settle);
   };
 
-  const callShot = (n: number): Shot => (wide > 0.55 ? { x: 0, y: 1.62, z: 1.7, yaw: 0, pitch: 0.12, w: 5.6, h: 3.4 } : { x: 0, y: 1.32, z: 2.3, yaw: 0, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: 3.05 });
+  const callShot = (n: number): Shot => (wide > 0.55 ? { x: 0, y: 1.42, z: 1.9, yaw: 0, pitch: 0.11, w: 5.6, h: 3.1 } : { x: 0, y: 1.32, z: 2.3, yaw: 0, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: 3.05 });
 
   function* calling(king: Person, s: Extract<Show, { at: "call" }>, settle: boolean): Script {
     const called = s.called.map((c) => ({ ...c, p: people.get(c.id) })).filter((c): c is Summoned & { p: Person } => !!c.p);
@@ -462,7 +468,7 @@ export function makeStage(o: {
     o.cue("seal");
     shake.v += 14;
     for (const p of other(king)) p.act("scared", "worried");
-    frame({ x: 0, y: 1.9, z: 0.2, yaw: 0, pitch: 0.13, w: wide > 0.55 ? 8 : 4.6, h: 4.6 }, 0.75);
+    frame(wide > 0.55 ? { x: 0, y: 1.75, z: 0.2, yaw: 0, pitch: 0.12, w: 7.4, h: 3.9 } : { x: 0, y: 1.9, z: 0.2, yaw: 0, pitch: 0.13, w: 4.6, h: 4.6 }, 0.75);
     yield 0.5;
     // the lamps go looking
     const line = other(king);

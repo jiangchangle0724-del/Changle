@@ -51,6 +51,17 @@ export function commandText(c: Pick<Command, "zh" | "en" | "custom">, custom: bo
   return custom && c.custom ? c.custom : { zh: c.zh, en: c.en };
 }
 
+/** The king's own words, at most (nothing typed: he says it out loud). */
+export const OWN_MAX = 60;
+const BLANKS = ["{a}", "{b}", "{c}"];
+/** The king's own order: what he typed after the numbers, or just whose ears should prick up. */
+export function ownText(own: string, n: number): T {
+  const who = BLANKS.slice(0, Math.max(1, Math.min(3, n)));
+  const zh = who.map((x) => `${x}号`).join("、");
+  const en = who.length === 1 ? `No. ${who[0]}` : `Nos. ${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`;
+  return own ? { zh: `${zh}：${own}`, en: `${en}: ${own}` } : { zh: `${zh}，听国王的。`, en: `${en}, do as the king says.` };
+}
+
 /** What a table at this heat may be given: a mild table only mild ones, a hotter one mostly its own. */
 export function poolFor(heat: Heat, most: number): Command[] {
   return COMMANDS.filter((c) => c.people <= most && (heat === 1 ? c.heat === 1 : heat === 2 ? c.heat <= 2 : c.heat >= 2));

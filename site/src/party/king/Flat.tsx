@@ -444,7 +444,7 @@ export function Flat({
         return (
           <div key={c.id + c.n} className="kf-called" style={{ "--i": i } as CSSProperties}>
             <Person g={g} size={calledSize} x={x} y={frontY} mood={c.id === king ? "dizzy" : i ? "sad" : "worried"} crowned={c.id === king} name />
-            <span className="kf-plate" style={{ transform: `translate(${x}px, ${frontY - calledSize * (c.id === king ? 1.75 : 1.3)}px) translate(-50%, -100%)`, fontFamily: SLIP_FACE }}>
+            <span className="kf-plate" style={{ transform: `translate(${x}px, ${frontY - calledSize * (c.id === king ? 1.75 : 1.3)}px) translate(-50%, -100%)`, fontFamily: SLIP_FACE, fontSize: Math.max(18, calledSize * 0.27) }}>
               {c.n}
             </span>
           </div>

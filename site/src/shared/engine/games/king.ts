@@ -1,10 +1,8 @@
-import { COMMANDS, commandText, offerThree, type Command, type Heat } from "../../../data/king";
+import { COMMANDS, commandText, offerThree, OWN_MAX, ownText, type Command, type Heat } from "../../../data/king";
 import { fill, type T } from "../../../i18n";
 import type { KingOffer, KingView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
 
-/** The king's own words, at most. */
-export const KING_OWN_MAX = 60;
 /** The crown is in the air this long after a revolt before anyone's told to drink. */
 export const KING_TOSS_MS = 3400;
 
@@ -154,10 +152,7 @@ function numbers(s: S, raw: unknown, want: number | null): number[] | null {
 /** The order's words with their blanks, as this table says them (its own penalty can change mid-round). */
 function words(s: S, custom: boolean): T | null {
   if (!s.cmd) return null;
-  if (s.cmd.own !== undefined) {
-    const who = ["{a}", "{b}", "{c}"].slice(0, s.cmd.nums.length);
-    return { zh: `${who.map((x) => `${x}号`).join("、")}：${s.cmd.own}`, en: `${who.length > 1 ? "Nos." : "No."} ${who.join(", ")}: ${s.cmd.own}` };
-  }
+  if (s.cmd.own !== undefined) return ownText(s.cmd.own, s.cmd.nums.length);
   return commandText(orderOf(s.cmd.c), custom);
 }
 
@@ -235,10 +230,10 @@ export const king: GameDef<S> = {
       }
       case "issue": {
         if (s.phase !== "crown" || !rules) return;
-        const own = clean(g.own, KING_OWN_MAX);
-        if (own) {
+        // his own words (or none: he says it out loud)
+        if (typeof g.own === "string") {
           const nums = numbers(s, g.nums, null);
-          if (nums) issue(s, { own, nums }, api);
+          if (nums) issue(s, { own: clean(g.own, OWN_MAX), nums }, api);
           return;
         }
         const c = typeof g.id === "string" && s.offer.includes(g.id) ? byId.get(g.id) : undefined;

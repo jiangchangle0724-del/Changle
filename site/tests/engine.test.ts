@@ -1806,6 +1806,14 @@ test("king: whoever's called may refuse, or toss the crown for it", () => {
     ok(v().cmd?.own === true && v().cmd!.text.zh === `${nums[0]}号、${nums[1]}号：站起来 转一圈`, `the king's own words (${v().cmd?.text.zh})`);
     const [a, b] = v().called!.map((c) => c.id);
     ok(a !== king && b !== king, "both called are subjects");
+    if (k === 0) {
+      const mute = setup(3);
+      mute.act("p0", { a: "start", game: "king" });
+      mute.g("p0", "force");
+      const m = () => mute.view<V>("p0");
+      mute.g(m().king!, "issue", { own: "", nums: [2] });
+      ok(m().phase === "command" && m().cmd!.text.zh === "2号，听国王的。" && m().cmd!.text.en === "No. 2, do as the king says.", "nothing typed: he says it out loud");
+    }
     t.g(b, "refuse");
     ok(t.pens().length === 1 && t.pens()[0].who.join() === b && t.pens()[0].kind === "sip", "one takes the penalty herself");
     t.g(b, "revolt");

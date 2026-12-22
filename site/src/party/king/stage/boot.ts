@@ -55,7 +55,8 @@ export async function boot(o: Omit<Parameters<typeof makeStage>[0], "renderer"> 
     last = now;
     // (with nothing moving, a still court is drawn only while something has just changed)
     if (o.calm && now > until) return;
-    stage.step(Math.min(ms, 60) / 1000);
+    // a slow phone draws fewer pictures of the same show, not a slower one
+    for (let rest = Math.min(ms, 700); rest > 0; rest -= 34) stage.step(Math.min(rest, 34) / 1000);
     stage.render();
     // a hidden page or a sheet opening isn't a slow phone
     if (ms > 400 || document.hidden) {
