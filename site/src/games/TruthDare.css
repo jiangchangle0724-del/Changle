@@ -851,6 +851,7 @@
   gap: var(--space-2);
   min-height: var(--tap);
   padding-left: var(--space-1);
+  white-space: nowrap;
 }
 .td-corner {
   display: flex;
@@ -1075,6 +1076,25 @@
   .td-note {
     padding: 0;
     background: none;
+  }
+}
+/* a narrow card (a small phone on its side): its kind in words, without the picture of it */
+@container td-card (max-width: 290px) {
+  .td-face .kind-tag > svg {
+    display: none;
+  }
+}
+/* a low one: the two lines under its name stay inside the printed edge */
+@container td-art (max-height: 200px) {
+  .td-art-pic {
+    top: 7cqh;
+    height: 46cqh;
+  }
+  .td-art-name {
+    inset: 56cqh 0 auto;
+  }
+  .td-art-ask {
+    inset: 71cqh 8cqw auto;
   }
 }
 /* a choice too small for its line of explanation */

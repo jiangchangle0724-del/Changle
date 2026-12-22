@@ -611,7 +611,7 @@ def online(browser):
         v = T.view(host)
         spinner = by[v["spinner"]]
         T.until(lambda: dock(spinner).last.is_enabled(), 9000)
-        dock(spinner).last.click()
+        TD.spin(spinner)
         ok(T.until(lambda: (T.view(host) or {}).get("phase") == "choose"), f"round {rnd + 1}: spun")
         v = T.view(host)
         chosen = v["chosen"]
@@ -634,7 +634,7 @@ def online(browser):
             continue
         else:
             pg.locator("button.td-pick[data-kind=dare]").click()
-        ok(T.until(lambda: (T.view(host) or {}).get("phase") == "card"), f"round {rnd + 1}: a card")
+        ok(T.until(lambda: all((T.view(g) or {}).get("phase") == "card" for g in everyone)), f"round {rnd + 1}: a card")
         v = T.view(pg)
         if rnd == 0:
             ok(v.get("rand") is True, "听天由命 reaches every phone")
