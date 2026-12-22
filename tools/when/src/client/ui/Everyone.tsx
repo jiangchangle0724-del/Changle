@@ -9,7 +9,7 @@ import type { Day, Person, SlotKey, Tally } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
 import { HoverCard } from "./Answers";
-import { Foot, Keep, still, useLang, useMedia } from "./common";
+import { Foot, glued, Keep, still, useLang, useMedia } from "./common";
 import { Face } from "./Faces";
 import { Glance, GLANCE_FROM } from "./Glance";
 import { HeatGrid } from "./Grid";
@@ -74,7 +74,7 @@ export function Everyone({
         <p class="hero-date">
           <Keep text={dateAndHours(view, x.day, x.part, lang, x.meet?.from, x.meet?.to)} />
         </p>
-        <p class="hero-who">{reason(x, view.people, lang)}</p>
+        <p class="hero-who">{glued(reason(x, view.people, lang))}</p>
         <WeatherLine as="p" weather={weather[i]} soon={view.weatherSoon(x.day)} />
       </>
     ),
