@@ -21,6 +21,7 @@ export function useNetSpin({
   tick = 0.6,
   allow,
   still = false,
+  pointer = false,
 }: {
   scope: SpinScope;
   count: number;
@@ -33,6 +34,8 @@ export function useNetSpin({
   allow?: (index: number) => boolean;
   /** Reduced motion: once a spin is planned (here or on another phone), go straight to its slot instead of running for seconds. */
   still?: boolean;
+  /** The thing that spins points at the slots (the bottle): useTurntable's `pointer`. */
+  pointer?: boolean;
 }) {
   const { me, act } = useRoom();
   const [weak, setWeak] = useState(0);
@@ -40,6 +43,7 @@ export function useNetSpin({
     count: Math.max(1, count),
     friction,
     allow,
+    pointer,
     disabled: !canSpin,
     onTick: () => {
       sfx.tick(tick);

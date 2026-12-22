@@ -1,41 +1,48 @@
-import { AnimatePresence, motion } from "motion/react";
-import { Dices, Ear, Flame, MessageCircleQuestionMark, PenLine, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import { Dices, Ear, Flame, Plus, RefreshCw, ShieldCheck, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { pick } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
+import { useWakeLock } from "../party/sensors";
 import { DARES, heatFor, limitsOf, promptText, SAY_NO, saysNo, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
-import { Cloche } from "../components/Cloche";
-import { DareTimer } from "../components/DareTimer";
 import { durationOf } from "../lib/duration";
 import { reduced } from "../lib/motion";
 import { UI } from "../i18n";
 import { Button, Pill } from "../ui";
 import { useTruthAi, type AiCard } from "./truthAi";
-import { TruthAiSheet } from "./TruthAiSheet";
-import { TruthBottle } from "./TruthBottle";
+import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "./TruthCard";
+import { Dumpling, seatColor, type Face } from "./TruthDumpling";
 import { TruthLimits, readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
 import { TruthRecap } from "./TruthRecap";
-import { WhisperCoin, WhisperNames } from "./TruthWhisper";
+import { carryFrom, useCarry, useKeyFocus, WhoUp } from "./TruthReveal";
+import { TruthRules } from "./TruthRules";
+import { TruthTable } from "./TruthTable";
+import { WhisperCoin, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
-import { FateTag, TruthReveal } from "./TruthReveal";
 import { truthSfx } from "./truthSound";
 import { fairSeats, freshFirst, markSeen, readOwn, writeOwn, type OwnCard } from "./truthRules";
 import "./TruthDare.css";
 
 type Phase = "spin" | "choose" | "card";
 /** secret: 悄悄话, a question only the one picked reads, answered out loud with a name */
-type Kind = "truth" | "dare" | "secret";
+type Kind = CardKind;
 
 /** Less than this and it was a nudge, not a spin: nobody gets picked by a nudge (as online). */
 const MIN_TRAVEL = 270;
 const LISTS: Record<Kind, Prompt[]> = { truth: TRUTHS, dare: DARES, secret: SECRETS };
+/** The cork's way up and down (TruthTable), after which the two cards come up. */
+const CORK_MS = 430;
+/** this phone has spun the bottle before: no more finger showing how */
+const SPUN_KEY = "changle.truth.spun.v1";
+/** after this many rounds at one heat, a word about the next one up, for two rounds */
+const WARM = 6;
 
 /**
  * What a game under way keeps on the phone, to pick up after a reload: the heat, the card on the
@@ -107,9 +114,15 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const { players, ui, tr, lang, sound, music, family } = useStore();
   const zh = lang === "zh";
   // family mode keeps it mild, a game picked up from before included (its buttons for 辣 and 特辣 are hidden)
-  const [heat, setHeat] = useState<Heat>(family ? 1 : (saved?.heat ?? 1));
+  const [heat, setHeatTo] = useState<Heat>(family ? 1 : (saved?.heat ?? 1));
+  /** rounds played at this heat */
+  const [warm, setWarm] = useState(0);
+  const setHeat = (h: Heat) => {
+    setHeatTo(h);
+    setWarm(0);
+  };
   useEffect(() => {
-    if (family) setHeat(1);
+    if (family) setHeatTo(1);
   }, [family]);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "spin");
   const [kind, setKind] = useState<Kind>(saved?.kind ?? "truth");
@@ -118,28 +131,43 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const aiCard = prompt && "kind" in prompt ? prompt : null;
   const [own, setOwn] = useState<OwnCard | null>(saved?.own ?? null);
   const [rand, setRand] = useState(saved?.rand ?? false);
-  const [lidOpen, setLidOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(saved?.chosen ?? null);
   const [picked, setPicked] = useState<Record<string, number>>(saved?.picked ?? {});
   const [last, setLast] = useState<string | null>(saved?.last ?? null);
   const [swapped, setSwapped] = useState<string[]>(saved?.swapped ?? []);
   const [ownList, setOwnList] = useState<OwnCard[]>(readOwn);
   const [ownLeft, setOwnLeft] = useState<string[]>(() => saved?.ownLeft ?? ownList.map((c) => c.id));
-  const [ownOpen, setOwnOpen] = useState(false);
   const [limits, setLimits] = useState<Record<string, Limit[]>>(readLimits);
   const [limitsOpen, setLimitsOpen] = useState(false);
+  /** 悄悄话: they've had a look at it, then covered it and said a name */
+  const [seen, setSeen] = useState(false);
   const [asked, setAsked] = useState(saved?.asked ?? false);
   const [named, setNamed] = useState<string | null>(saved?.named ?? null);
   const [coin, setCoin] = useState<"open" | "hidden" | null>(saved?.coin ?? null);
   const [flipping, setFlipping] = useState(false);
   const [tally, setTally] = useState<Record<string, TruthTally>>(saved?.tally ?? {});
   const [nudged, setNudged] = useState(0);
-  /** the room flashes each time the bottle lands on someone */
-  const [flash, setFlash] = useState(0);
-  /** each card drawn gets a fresh countdown and a fresh lid */
+  /** the bottle's landings this sitting: each pops the cork and lights the room */
+  const [pop, setPop] = useState(0);
+  /** the cork has come down and the two cards are up */
+  const [up, setUp] = useState(phase !== "spin");
+  /** 听天由命: which it will be, while the light still jumps between the two */
+  const [fate, setFate] = useState<"truth" | "dare" | null>(null);
+  /** each card drawn is a fresh one: it flies in and starts its own countdown */
   const [drawn, setDrawn] = useState(0);
+  const [novice, setNovice] = useState(() => {
+    try {
+      return !localStorage.getItem(SPUN_KEY);
+    } catch {
+      return false;
+    }
+  });
+  /** whoever just answered or did it */
+  const [cheer, setCheer] = useState<{ id: string; n: number } | null>(null);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
+  // the phone lies on the table through a whole evening of this: it mustn't go dark between spins
+  useWakeLock(true);
 
   const [firstPiles] = useState(() => pilesFrom(saved));
   const piles = useRef(firstPiles);
@@ -161,23 +189,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     return () => window.clearTimeout(id);
   }, [nudged]);
 
-  // where the bottle landed: the name and the other choices come into sight above the buttons on a short phone
-  const chooseBox = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (phase !== "choose") return;
-    const id = window.setTimeout(() => chooseBox.current?.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }), 300);
-    return () => window.clearTimeout(id);
-  }, [phase]);
-
-  // once the lid is off (or a whisper moves on), what comes next comes into sight above the buttons
-  const side = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!lidOpen && !asked) return;
-    const id = window.setTimeout(() => side.current?.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }), 450);
-    return () => window.clearTimeout(id);
-  }, [lidOpen, asked, named, flipping, drawn]);
-
-  // the coin in the air, then how it landed; heads opens the lid for everyone
+  // the coin in the air, then how it landed
   useEffect(() => {
     if (!flipping) return;
     if (sound) truthSfx.coinUp();
@@ -191,9 +203,6 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flipping]);
-  useEffect(() => {
-    if (kind === "secret" && coin === "open" && !flipping) setLidOpen(true);
-  }, [kind, coin, flipping]);
 
   // a fair bottle: never back to whoever spins, and nobody picked far more often than the rest
   const fair = useMemo(
@@ -206,15 +215,52 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       ),
     [players, last, picked],
   );
-  /** how far this phone's last push sent the bottle (a tap or a nudge doesn't pick anyone) */
+
+  /* ---------- the bottle ---------- */
+  const land = (i: number) => {
+    const id = players[i]?.id;
+    setPlayed(true);
+    setChosen(i);
+    setPhase("choose");
+    setUp(false);
+    if (id) {
+      setPicked((p) => ({ ...p, [id]: (p[id] ?? 0) + 1 }));
+      setLast(id);
+    }
+    if (sound) {
+      truthSfx.landed(heat);
+      truthSfx.cork();
+    }
+    haptic(heat === 3 ? [24, 50, 40] : [12, 40, 18]);
+    setPop((n) => n + 1);
+    if (novice) {
+      setNovice(false);
+      try {
+        localStorage.setItem(SPUN_KEY, "1");
+      } catch {
+        /* private mode: the finger shows again next time */
+      }
+    }
+  };
+  /** how far this phone's last push sent the bottle (a nudge doesn't pick anyone) */
   const travel = useRef(0);
+  /** a tap, not a push: it neither picks nor complains */
+  const tapped = useRef(false);
   const table = useTurntable({
     count: players.length,
     friction: 1.1,
+    pointer: true,
     disabled: phase !== "spin",
     allow: (i) => fair.has(players[i]?.id ?? ""),
     onPlan: (p) => {
       travel.current = Math.abs(p.delta);
+      // with less motion asked for, it is simply there
+      if (reduced() && travel.current >= MIN_TRAVEL)
+        window.setTimeout(() => {
+          travel.current = 0;
+          table.jump(p.index);
+          land(p.index);
+        }, 0);
     },
     onTick: () => {
       if (sound) sfx.tick(0.55);
@@ -224,44 +270,100 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       const travelled = travel.current;
       travel.current = 0;
       if (travelled < MIN_TRAVEL) {
-        setNudged(Date.now());
+        if (!tapped.current) setNudged(Date.now());
         return;
       }
-      const id = players[i]?.id;
-      setPlayed(true);
-      setChosen(i);
-      setPhase("choose");
-      if (id) {
-        setPicked((p) => ({ ...p, [id]: (p[id] ?? 0) + 1 }));
-        setLast(id);
-      }
-      if (sound) truthSfx.landed(heat);
-      haptic(heat === 3 ? [24, 50, 40] : [12, 40, 18]);
-      setFlash((n) => n + 1);
+      land(i);
     },
   });
   useSpinSound(table.rotation);
   // while it crawls toward its last seat, a heartbeat; the soundtrack sits back while it spins
   const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(heat));
   useTruthBed(music && sound, heat, phase === "spin" && spinMood !== "still");
+  const canSpin = phase === "spin" && !table.spinning && players.length > 1;
+
+  const stage = useRef<HTMLDivElement>(null);
+  const seatEl = (id: string) => stage.current?.querySelectorAll<HTMLElement>(".td-seat")[players.findIndex((p) => p.id === id)];
+  // a tap on the bottle spins it, a tap on someone pokes them
+  const start = useRef({ x: 0, y: 0 });
+  const hands = {
+    ...table.handlers,
+    onPointerDown: (e: ReactPointerEvent<Element>) => {
+      start.current = { x: e.clientX, y: e.clientY };
+      table.handlers.onPointerDown(e);
+    },
+    onPointerUp: (e: ReactPointerEvent<Element>) => {
+      const still = Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) < 8 && !table.wasDragged();
+      tapped.current = still;
+      table.handlers.onPointerUp(e);
+      tapped.current = false;
+      if (!still || !canSpin) return;
+      const hit = [...(stage.current?.querySelectorAll<HTMLElement>(".td-seat-face") ?? [])].findIndex((el) => {
+        const r = el.getBoundingClientRect();
+        return e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 6 && e.clientY < r.bottom + 6;
+      });
+      if (hit < 0) return table.flick();
+      if (sound) truthSfx.poke(hit);
+      haptic(8);
+      hop(hit, "phew");
+    },
+  };
+  /** someone at the table jumps, with a face for it */
+  const hop = (i: number, face: Face) => {
+    const el = stage.current?.querySelectorAll<HTMLElement>(".td-seat")[i];
+    if (!el) return;
+    el.dataset.face = face;
+    el.classList.remove("is-hop");
+    void el.offsetWidth;
+    el.classList.add("is-hop");
+    window.setTimeout(() => {
+      el.classList.remove("is-hop");
+      if (el.dataset.face === face) el.dataset.face = "idle";
+    }, 900);
+  };
+
+  // the cork lands on their head, and the cards come up (or at once: a game picked up again, less motion)
+  const rise = useCallback(() => {
+    setUp((was) => {
+      if (!was) truthSfx.dealt();
+      return true;
+    });
+  }, []);
+  useEffect(() => {
+    if (phase !== "choose" || up) return;
+    const id = window.setTimeout(rise, reduced() ? 0 : CORK_MS + 80);
+    return () => window.clearTimeout(id);
+  }, [phase, up, rise]);
 
   const who = chosen !== null ? players[chosen] : null;
+
+  /* ---------- the card ---------- */
+  /** where the next card flies from: the one they tapped, or the pile under the table */
+  const from = useRef<DOMRect | null>(null);
+  const slots = useRef<Slots>({});
+  const scene = useRef<HTMLDivElement>(null);
+  const card = useRef<CardHandle>(null);
+  const pileRect = () => {
+    const r = scene.current?.getBoundingClientRect();
+    return r ? new DOMRect(r.left + r.width / 2 - 45, r.bottom - 20, 90, 120) : null;
+  };
 
   /**
    * The next card for whoever the bottle picked: the table's own, then fresh AI cards, then the deck. Their
    * limits skip what they'd rather not get, and 只要温和 deals them mild cards at a spicy table; when
    * nothing at all fits, the limits give way rather than the game stopping.
    */
-  const deal = (k: Kind) => {
+  const deal = (k: Kind, at: DOMRect | null) => {
+    from.current = at;
     const mine = (who && limits[who.id]) || [];
     const clear = (text: string) => !limitsOf(text, k).some((l) => mine.includes(l));
     const owned = k === "secret" ? [] : ownList.filter((c) => c.k === k && ownLeft.includes(c.id) && clear(c.text));
     const h = heatFor(heat, mine);
     const fresh = owned.length || k === "secret" ? null : ai.take(k, h, clear);
     if (owned.length) {
-      const card = pick(owned);
-      setOwnLeft((left) => left.filter((id) => id !== card.id));
-      setOwn(card);
+      const next = pick(owned);
+      setOwnLeft((left) => left.filter((id) => id !== next.id));
+      setOwn(next);
       setPrompt(null);
     } else if (fresh) {
       setOwn(null);
@@ -285,45 +387,59 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     }
     setKind(k);
     setDrawn((n) => n + 1);
-    setLidOpen(false);
+    setSeen(false);
     setAsked(false);
     setNamed(null);
     setCoin(null);
     setPhase("card");
   };
 
-  const choose = (choice: Kind | "random") => {
-    setRand(choice === "random");
-    if (sound) {
-      if (choice === "random") sfx.dice(0.6, 0.7);
-      else truthSfx.picked(choice);
-    }
-    deal(choice === "random" ? (Math.random() < 0.5 ? "truth" : "dare") : choice);
+  const choose = (k: Kind, at?: DOMRect | null) => {
+    if (fate) return;
+    setRand(false);
+    if (sound) truthSfx.picked(k);
+    deal(k, at ?? slots.current[k] ?? null);
+  };
+  const leaveToChance = () => {
+    setUp(true);
+    setFate(Math.random() < 0.5 ? "truth" : "dare");
+  };
+  const fated = () => {
+    if (!fate) return;
+    setFate(null);
+    setRand(true);
+    deal(fate, slots.current[fate] ?? null);
   };
 
-  const nextRound = () => {
+  /** how the one who was up feels about it, back in their seat */
+  const mood = useRef<Face>("phew");
+  const nextRound = (face: Face = "phew") => {
+    mood.current = face;
     setPhase("spin");
+    setUp(false);
     setPrompt(null);
     setOwn(null);
     setRand(false);
     setChosen(null);
+    setSeen(false);
     setAsked(false);
     setNamed(null);
     setCoin(null);
+    setWarm((n) => n + 1);
   };
 
   const addOwn = (k: "truth" | "dare", text: string) => {
     if (ownList.some((c) => c.k === k && c.text === text)) return;
-    const card: OwnCard = { id: Math.random().toString(36).slice(2, 9), k, text };
-    const next = [...ownList, card];
-    setOwnList(next);
-    writeOwn(next);
-    setOwnLeft((left) => [...left, card.id]);
+    const next: OwnCard = { id: Math.random().toString(36).slice(2, 9), k, text };
+    const list = [...ownList, next];
+    setOwnList(list);
+    writeOwn(list);
+    setOwnLeft((left) => [...left, next.id]);
   };
   const removeOwn = (id: string) => {
-    const next = ownList.filter((c) => c.id !== id);
-    setOwnList(next);
-    writeOwn(next);
+    const list = ownList.filter((c) => c.id !== id);
+    setOwnList(list);
+    writeOwn(list);
     setOwnLeft((left) => left.filter((x) => x !== id));
   };
   const setLimitsOf = (id: string, list: Limit[]) => {
@@ -333,325 +449,312 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   };
 
   const canSwap = !!who && !swapped.includes(who.id) && !asked;
-  const card = own ? { zh: own.text, en: own.text } : prompt ? promptText(prompt, custom) : null;
-  // a dare that names a time ("对视 20 秒") gets a countdown once the lid is off
-  const seconds = card && kind !== "secret" ? durationOf(card) : null;
-  const kindName = (k: Kind) => (k === "truth" ? (zh ? "真心话" : "Truth") : k === "dare" ? (zh ? "大冒险" : "Dare") : zh ? "悄悄话" : "Whisper");
-  const namedName = named ? (players.find((p) => p.id === named)?.name ?? "") : "";
+  const words = own ? { zh: own.text, en: own.text } : prompt ? promptText(prompt, custom) : null;
+  // a dare that names a time ("对视 20 秒") gets a countdown on the card
+  const seconds = words && kind !== "secret" ? durationOf(words) : null;
+  const namedAt = named ? players.findIndex((p) => p.id === named) : -1;
+  const namedName = players[namedAt]?.name ?? "";
   const swap = () => {
     if (!who) return;
     if (sound) sfx.shuffle();
     setSwapped((s) => [...s, who.id]);
-    deal(kind);
+    deal(kind, pileRect());
   };
   const pass = () => {
     if (!who) return;
     count(who.id, "p");
-    penalty.show({ who: [who.name], kind: "sip" }, nextRound);
+    penalty.show({ who: [who.name], kind: "sip" }, () => nextRound("hit"));
+  };
+  const done = () => {
+    if (!who) return;
+    count(who.id, kind === "truth" ? "t" : "d");
+    if (sound) truthSfx.done();
+    setCheer((c) => ({ id: who.id, n: (c?.n ?? 0) + 1 }));
+    nextRound();
   };
 
   // the room: dark at the edges while the bottle spins, a flash when it lands, dimmer for a whisper
   const roomMood: RoomMood = phase === "spin" ? spinMood : phase === "choose" ? "picked" : kind === "secret" && !named ? "secret" : "card";
+  const landings = Object.values(picked).reduce((n, x) => n + x, 0);
+  const spinner = players.find((p) => p.id === last);
+  const extra = ownLeft.length + ai.waiting;
+  const hotter = phase === "spin" && !table.spinning && !family && heat < 3 && warm >= WARM && warm < WARM + 2 ? ((heat + 1) as Heat) : null;
+  const seats = useMemo(() => players.map((p, i) => ({ id: p.id, name: p.name, color: seatColor(i), dots: tally[p.id]?.p })), [players, tally]);
+  const showing = phase !== "spin" && up && !!who;
+  const faceOf = (id: string | null | undefined) => (id ? seatEl(id)?.querySelector<HTMLElement>(".td-seat-face") : null);
+  const carry = useCarry(
+    showing ? `${phase}-${chosen}` : "",
+    () => faceOf(who?.id)?.getBoundingClientRect(),
+    (from) => {
+      carryFrom(faceOf(last), from);
+      hop(
+        players.findIndex((p) => p.id === last),
+        mood.current,
+      );
+    },
+  );
+  const whole = useRef<HTMLDivElement>(null);
+  useKeyFocus(whole, `${phase}-${showing}-${drawn}-${asked}-${flipping}-${table.spinning}`);
+  const doneWord = kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
 
-  // each moment's buttons, at the bottom by the thumb (the main one on the right)
-  const actions =
+  // each moment's buttons, always at the bottom by the thumb (the main one on the right)
+  const buttons =
     phase === "spin" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => table.flick()} disabled={table.spinning || players.length < 2}>
-        {table.spinning ? ui("spinning") : zh ? "转瓶子" : "Spin the bottle"}
-      </button>
-    ) : phase === "choose" && who ? (
+      <Button size="lg" onClick={() => table.flick()} disabled={!canSpin}>
+        {table.spinning ? ui("spinning") : spinner ? (zh ? `${spinner.name} 来转` : `${spinner.name} spins`) : zh ? "转瓶子" : "Spin the bottle"}
+      </Button>
+    ) : phase === "choose" ? (
       <>
-        <button type="button" className="btn btn-porcelain btn-lg truth-pick-btn" onClick={() => choose("truth")}>
-          <MessageCircleQuestionMark aria-hidden="true" />
-          {kindName("truth")}
-        </button>
-        <button type="button" className="btn btn-gold btn-lg truth-pick-btn" onClick={() => choose("dare")}>
-          <Zap aria-hidden="true" />
-          {kindName("dare")}
-        </button>
+        <Button tone="quiet" size="lg" icon={Ear} disabled={!!fate} onClick={() => choose("secret", pileRect())}>
+          {kindName("secret", lang)}
+        </Button>
+        <Button tone="quiet" size="lg" icon={Dices} disabled={!!fate} onClick={leaveToChance}>
+          {zh ? "听天由命" : "Surprise me"}
+        </Button>
       </>
-    ) : phase === "card" && who && kind === "secret" ? (
+    ) : kind === "secret" ? (
       named ? (
-        flipping ? undefined : (
+        flipping ? (
+          <p className="td-says">{zh ? "看好了……" : "Here it goes…"}</p>
+        ) : (
           <>
             {coin === "hidden" && (
-              <button
-                type="button"
-                className="btn btn-penalty btn-lg"
+              <Button
+                tone="danger"
+                size="lg"
                 onClick={() => {
                   count(named, "p");
                   penalty.show({ who: [namedName], kind: "sip" }, () => setCoin("open"));
                 }}
               >
                 {zh ? `${namedName} 认罚看题` : `${namedName} pays to see it`}
-              </button>
+              </Button>
             )}
-            <button type="button" className="btn btn-jade btn-lg" onClick={nextRound}>
+            <Button tone={coin === "hidden" ? "quiet" : "primary"} size="lg" onClick={() => nextRound()}>
               {zh ? "下一轮" : "Next round"}
-            </button>
+            </Button>
           </>
         )
-      ) : lidOpen && !asked ? (
+      ) : asked ? (
+        <p className="td-says">{zh ? `${who?.name} 大声说出一个名字，再点一下是谁` : `${who?.name} says a name out loud, then tap who`}</p>
+      ) : (
         <>
-          <button type="button" className="btn btn-penalty btn-lg" onClick={pass}>
+          <Button tone="danger" size="lg" onClick={pass}>
             {ui("pass")}
-          </button>
-          <button
-            type="button"
-            className="btn btn-jade btn-lg"
-            onClick={() => {
-              setAsked(true);
-              setLidOpen(false);
-            }}
-          >
-            {zh ? "盖上，说名字" : "Cover it, say a name"}
-          </button>
+          </Button>
+          <Button size="lg" disabled={!seen} onClick={() => setAsked(true)}>
+            {zh ? "看完了" : "Got it"}
+          </Button>
         </>
-      ) : undefined
-    ) : phase === "card" && lidOpen && who ? (
+      )
+    ) : (
       <>
-        <button type="button" className="btn btn-penalty btn-lg" onClick={pass}>
-          {ui("pass")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-jade btn-lg"
+        <Button
+          tone="danger"
+          size="lg"
           onClick={() => {
-            count(who.id, kind === "truth" ? "t" : "d");
-            if (sound) truthSfx.done();
-            nextRound();
+            card.current?.fling(-1);
+            pass();
           }}
         >
-          {kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做完了" : "Done it"}
-        </button>
+          {ui("pass")}
+        </Button>
+        <Button
+          size="lg"
+          onClick={() => {
+            card.current?.fling(1);
+            done();
+          }}
+        >
+          {doneWord}
+        </Button>
       </>
-    ) : undefined;
+    );
 
-  const ownButton = (
-    <button
-      type="button"
-      className="btn btn-quiet btn-sm own-open"
-      onClick={() => setOwnOpen(true)}
-      aria-label={(zh ? "自己出题" : "Your cards") + (ownList.length > 0 ? ` (${ownList.length})` : "")}
-    >
-      <PenLine aria-hidden="true" />
-      <span className={ai.status?.on ? undefined : "own-open-label"}>{zh ? "自己出题" : "Your cards"}</span>
-      {ownList.length > 0 && <span className="own-badge">{ownList.length}</span>}
-    </button>
-  );
-
-  const rules = (
-    <>
-      <p>
-        {zh
-          ? "把手机放桌子中间，拨一下瓶子。瓶口指到谁，谁选真心话或大冒险，也可以听天由命，让手机替你选。揭开盖子念出来，不做就认罚。每人每局可以换一次题。瓶子不会连着两次指同一个人，也不会老指着那几个人。可以自己出题，自己出的先抽。"
-          : "Put the phone in the middle of the table and flick the bottle. Whoever it points at picks truth or dare, or leaves it to chance, then lifts the lid and reads it out. Refuse and take the penalty. Everyone can swap one card a game. The bottle never picks the same person twice in a row, and won't keep picking the same few. Cards you write yourselves come up first."}
-      </p>
-      <p>
-        {zh
-          ? "尺度：温和、辣、特辣，每档只抽自己这档的题，特辣更狠。要碰到别人的大冒险会点明是对面、左边还是旁边的人；TA 不想，就问左边下一个，都不想你认罚。"
-          : "Heat: mild, spicy or extreme, and each deals only its own cards; extreme goes further. A dare that touches someone names them by seat: across from you, on your left or next to you. If they say no, ask the next person on your left; if nobody's in, you take the penalty."}
-      </p>
-      <p>
-        {zh
-          ? "悄悄话：被指到的人拿起手机，自己看一个关于在座的人的问题，盖上，然后大声说出一个名字。再抛硬币：正面，问题公开；反面，问题保密，被点名的人认罚就能看。"
-          : "Whisper: whoever's picked takes the phone, reads a question about the people here to themselves, covers it and says one name out loud. Then a coin: heads, everyone hears the question; tails, it stays secret unless the one named takes a penalty to see it."}
-      </p>
-      <p>
-        {zh
-          ? "每人底线（右上角菜单里）：谁不想被碰、不想动手机、不想聊感情、不要特辣，或者只要温和的题，替 TA 选上，抽到 TA 时就跳过这些题。离开时的这局小结里，能看到谁被瓶子指到最多、谁答的真心话最多。"
-          : "Limits (in the menu at the top right): if someone would rather skip touching, their phone, their love life, the extreme cards or anything spicy, switch it on for them and their cards will steer clear. When you leave, the recap shows who the bottle picked most, who answered the most truths and more."}
-      </p>
-    </>
-  );
+  const heats: { h: Heat; name: string; className?: string }[] = [
+    { h: 1, name: ui("mild") },
+    ...(family ? [] : [{ h: 2 as Heat, name: ui("spicy"), className: "heat-spicy" }, { h: 3 as Heat, name: zh ? "特辣" : "Extreme", className: "heat-extreme" }]),
+  ];
 
   return (
     <GameShell
       title={UI.gameTruth}
-      rules={rules}
+      rules={<TruthRules lang={lang} />}
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
-      roster={{ turn: phase !== "spin" ? who?.id : undefined }}
-      actions={actions}
+      status={landings > 0 ? { kind: "round", current: phase === "spin" ? landings + 1 : landings } : undefined}
       right={{ icon: ShieldCheck, label: zh ? "每人底线" : "Limits", onClick: () => setLimitsOpen(true) }}
-      recap={<TruthRecap lang={lang} people={players} picked={picked} tally={tally} />}
+      recap={<TruthRecap lang={lang} people={players.map((p, i) => ({ ...p, face: <Dumpling color={seatColor(i)} face="phew" /> }))} picked={picked} tally={tally} />}
     >
-      <TruthRoom heat={heat} mood={roomMood} flash={flash} />
-      <AnimatePresence mode="wait">
-        {phase !== "card" && (
-          <motion.div key="bottle" className="bottle-stage" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-            <div className="segmented-row truth-top">
-              <span className="heat-group">
-                <span className="hint">{ui("heat")}</span>
-                <span className="lang-tab heat-tab" role="group" aria-label={ui("heat")}>
-                  <button aria-pressed={heat === 1} onClick={() => setHeat(1)}>
-                    {ui("mild")}
-                  </button>
-                  {!family && (
-                    <>
-                      <button aria-pressed={heat === 2} onClick={() => setHeat(2)} className="heat-spicy">
-                        {ui("spicy")}
-                      </button>
-                      <button aria-pressed={heat === 3} onClick={() => setHeat(3)} className="heat-extreme">
-                        <Flame aria-hidden="true" />
-                        {zh ? "特辣" : "Extreme"}
-                      </button>
-                    </>
-                  )}
-                </span>
+      <TruthRoom heat={heat} mood={roomMood} flash={pop} />
+      <div ref={whole} className="td" data-phase={phase} data-up={showing ? "" : undefined} data-heat={heat}>
+        <div className="td-top" inert={phase !== "spin" || undefined}>
+          <span className="lang-tab heat-tab" role="group" aria-label={ui("heat")}>
+            {heats.map(({ h, name, className }) => (
+              <button key={h} type="button" aria-pressed={heat === h} onClick={() => setHeat(h)} className={className}>
+                {h === 3 && <Flame aria-hidden="true" />}
+                {name}
+              </button>
+            ))}
+          </span>
+          <button type="button" className="btn btn-quiet btn-sm own-open" onClick={ai.show} aria-label={(zh ? "加题" : "Add cards") + (extra > 0 ? ` (${extra})` : "")}>
+            <Plus aria-hidden="true" />
+            <span>{zh ? "加题" : "Cards"}</span>
+            {extra > 0 && (
+              <span key={extra} className="own-badge">
+                {extra}
               </span>
-              {ai.status?.on ? (
-                <span className="heat-group">
-                  <button type="button" className="btn btn-quiet btn-sm own-open" onClick={ai.show}>
-                    <Sparkles aria-hidden="true" />
-                    {zh ? "AI 出题" : "AI cards"}
-                  </button>
-                  {ownButton}
-                </span>
-              ) : ownButton}
-            </div>
-            <TruthBottle
-              seats={players}
-              count={players.length}
-              rotation={table.rotation}
-              lit={(id) => phase === "choose" && who?.id === id}
-              grab={phase === "spin"}
-              heat={heat}
-              mood={spinMood}
-              handlers={table.handlers}
-            />
+            )}
+          </button>
+        </div>
 
-            <div className="bottle-actions">
-              {phase === "spin" && (
-                <p className="hint" aria-live="polite">
-                  {nudged ? (zh ? "再用力一点" : "Harder than that") : zh ? "也可以直接用手拨" : "Or flick it with a finger"}
-                </p>
-              )}
-              {phase === "choose" && who && (
-                <motion.div ref={chooseBox} className="choose-box" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-                  <p className="choose-who">
-                    <span className="turn-name truth-callout">{who.name}</span>
-                  </p>
-                  <div className="choose-more">
-                    <Button tone="quiet" size="sm" icon={Ear} onClick={() => choose("secret")}>
-                      {zh ? "悄悄话" : "Whisper"}
-                    </Button>
-                    <Button tone="quiet" size="sm" icon={Dices} onClick={() => choose("random")}>
-                      {zh ? "听天由命" : "Surprise me"}
-                    </Button>
-                  </div>
-                </motion.div>
-              )}
-            </div>
-          </motion.div>
-        )}
+        <div ref={stage} className="td-stage" inert={phase !== "spin" || undefined}>
+          <TruthTable
+            seats={seats}
+            slots={players.length}
+            rotation={table.rotation}
+            heat={heat}
+            dry={family || custom}
+            lang={lang}
+            picked={phase !== "spin" ? (who?.id ?? null) : null}
+            pop={pop}
+            onBonk={() => {
+              if (sound) truthSfx.bonk();
+              haptic(18);
+              rise();
+            }}
+            behind={showing}
+            grab={canSpin}
+            handlers={hands}
+            finger={novice && canSpin}
+            cheer={cheer}
+          />
+        </div>
+        <div className="td-hint" aria-live="polite">
+          {phase !== "spin" ? null : hotter ? (
+            <button type="button" className="td-hotter" onClick={() => setHeat(hotter)}>
+              <Flame aria-hidden="true" />
+              {hotter === 2 ? (zh ? "热身够了？升到辣" : "Warmed up? Go spicy") : zh ? "还不过瘾？升到特辣" : "Want more? Go extreme"}
+            </button>
+          ) : nudged ? (
+            zh ? "再用力一点" : "Harder than that"
+          ) : landings < 3 && !table.spinning ? (
+            zh ? "拨一下瓶子，或点一下" : "Flick the bottle, or tap it"
+          ) : null}
+        </div>
 
-        {phase === "card" && card && who && (
-          <motion.div key={`card-${drawn}`} className="card-flow truth-flow" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <p className="turn-line">
-              <span className="turn-name">{who.name}</span>
-              <FateTag kind={kind} spin={rand} name={kindName} />
+        <div ref={scene} className="td-scene" aria-live="polite" data-kind={phase === "card" ? kind : undefined}>
+          {showing && who && (
+            <WhoUp
+              ref={carry}
+              place={phase}
+              name={who.name}
+              face={<Dumpling color={seatColor(chosen ?? 0)} face={fate ? "near" : phase === "choose" || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} />}
+            >
               {rand && (
                 <Pill icon={Dices} tone="neutral">
                   {zh ? "听天由命" : "Left to chance"}
                 </Pill>
               )}
               {own && <Pill tone="warning">{zh ? "你们出的" : "Your own"}</Pill>}
-              {aiCard && <Pill tone="accent" icon={Sparkles}>AI</Pill>}
-            </p>
-            {kind === "secret" && !named && (
-              <p className="whisper-hint">
-                {asked
-                  ? zh
-                    ? `${who.name} 大声说出了一个名字？点一下是谁。`
-                    : `Did ${who.name} say a name out loud? Tap who.`
-                  : lidOpen
-                    ? zh
-                      ? "只有你看。记住问题，盖上，然后大声说出一个在座的名字。"
-                      : "Just you. Remember it, cover it, then say one name out loud."
-                    : zh
-                      ? `把手机给 ${who.name}，只让 TA 看。`
-                      : `Hand the phone to ${who.name}. Eyes only for them.`}
-              </p>
-            )}
-            {/* a whisper, once covered, opens again only by the coin or by paying to see it (a fresh
-                lid then, so the cover drops back on however fast it was closed) */}
-            <TruthReveal open={lidOpen} kind={kind} heat={heat}>
-              <Cloche
-                key={kind === "secret" && asked ? "covered" : "reading"}
-                open={lidOpen}
-                onOpen={() => (kind !== "secret" || !asked) && setLidOpen(true)}
-                label={kind !== "secret" ? undefined : asked ? (zh ? "问题保密中" : "Kept secret") : zh ? `只给 ${who.name} 看` : `Eyes only: ${who.name}`}
+              {aiCard && (
+                <Pill tone="accent" icon={Sparkles}>
+                  AI
+                </Pill>
+              )}
+            </WhoUp>
+          )}
+          {showing && phase === "choose" && <TruthPicks lang={lang} slots={slots} onPick={(k) => choose(k)} fate={fate} onFate={fated} />}
+          <AnimatePresence>
+            {phase === "card" && words && who && (
+              <TruthCard
+                key={`card-${drawn}`}
+                ref={card}
+                kind={kind}
+                heat={heat}
+                lang={lang}
+                from={from.current}
+                text={own ? own.text : tr(words)}
+                yes={doneWord}
+                no={zh ? "认罚" : "I'll pay"}
+                onSwipe={kind === "secret" ? undefined : (dir) => (dir > 0 ? done() : pass())}
+                corner={
+                  <span className="td-corner">
+                    {aiCard && (
+                      <button
+                        type="button"
+                        className="td-swap"
+                        onClick={() => {
+                          ai.report(aiCard);
+                          deal(kind, pileRect());
+                        }}
+                      >
+                        <X aria-hidden="true" />
+                        {zh ? "举报" : "Report"}
+                      </button>
+                    )}
+                    {canSwap && (
+                      <button type="button" className="td-swap" onClick={swap} aria-label={zh ? "换一张（每局一次）" : "Swap it (once a game)"}>
+                        <RefreshCw aria-hidden="true" />
+                        {zh ? "换一张" : "Swap"}
+                      </button>
+                    )}
+                  </span>
+                }
+                note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(SAY_NO) : undefined}
+                foot={seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >
-                <div className="prompt-card">
-                  <p className="prompt-text">{own ? own.text : tr(card)}</p>
-                  {kind === "dare" && saysNo(own ? own.text : (card?.zh ?? "")) && <p className="prompt-note">{tr(SAY_NO)}</p>}
-                </div>
-              </Cloche>
-            </TruthReveal>
-            <div className="truth-side" ref={side}>
-              {aiCard && lidOpen && (
-                <div className="swap-row">
-                  <button type="button" className="link-btn" onClick={() => {
-                    ai.report(aiCard);
-                    deal(kind);
-                  }}>
-                    {zh ? "举报" : "Report"}
-                  </button>
-                </div>
-              )}
-              {kind === "secret" && asked && !named && (
-                <WhisperNames
-                  people={players}
-                  lang={lang}
-                  ask={zh ? `${who.name} 说的是谁？` : `Whom did ${who.name} name?`}
-                  onPick={(id) => {
-                    setNamed(id);
-                    setCoin(Math.random() < 0.5 ? "open" : "hidden");
-                    setFlipping(true);
-                    count(who.id, "s");
-                    count(id, "n");
-                  }}
-                />
-              )}
-              {kind === "secret" && named && (
-                <>
-                  <p className="whisper-named">{zh ? `${who.name} 说的是 ${namedName}` : `${who.name} named ${namedName}`}</p>
-                  <WhisperCoin landed={flipping ? null : coin} lang={lang} />
-                </>
-              )}
-              <AnimatePresence>
-                {lidOpen && seconds !== null && (
-                  <motion.div key="timer" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-                    <DareTimer seconds={seconds} lang={lang} resetKey={drawn} />
-                  </motion.div>
-                )}
-                {lidOpen && canSwap && (
-                  <motion.div key="swap" className="swap-row" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
-                    <Button tone="quiet" size="sm" icon={RefreshCw} onClick={swap}>
-                      {zh ? "换一张（每局一次）" : "Swap it (once a game)"}
-                    </Button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                {kind === "secret" ? (
+                  named ? (
+                    <div className="td-coin">
+                      <p className="whisper-named">
+                        {zh ? `${who.name} 说的是` : `${who.name} named`} <Dumpling color={seatColor(namedAt)} face={flipping ? "near" : "picked"} /> <strong>{namedName}</strong>
+                      </p>
+                      {coin === "open" && !flipping ? <CardWords text={tr(words)} /> : <WhisperCoin landed={flipping ? null : coin} lang={lang} />}
+                      {coin === "open" && !flipping && <p className="td-note">{zh ? "正面：问题公开" : "Heads: here's the question"}</p>}
+                    </div>
+                  ) : asked ? (
+                    <WhisperNames
+                      people={players.map((p, i) => ({ id: p.id, name: p.name, face: <Dumpling color={seatColor(i)} /> }))}
+                      lang={lang}
+                      ask={zh ? `${who.name} 说的是谁？` : `Whom did ${who.name} name?`}
+                      onPick={(id) => {
+                        setNamed(id);
+                        setCoin(Math.random() < 0.5 ? "open" : "hidden");
+                        setFlipping(true);
+                        count(who.id, "s");
+                        count(id, "n");
+                      }}
+                    />
+                  ) : (
+                    <WhisperRead text={tr(words)} says={zh ? `把手机给 ${who.name}，只让 TA 看` : `Hand the phone to ${who.name}. Eyes only for them.`} lang={lang} onRead={() => setSeen(true)} />
+                  )
+                ) : undefined}
+              </TruthCard>
+            )}
+          </AnimatePresence>
+        </div>
 
-      {ai.status && (ai.status.on || ai.open) && (
-        <TruthAiSheet
-          open={ai.open}
-          onClose={ai.close}
-          lang={lang}
-          left={ai.status.left}
-          off={ai.off ?? (ai.status.on ? null : "key")}
-          busy={ai.busy}
-          onDeal={(theme) => ai.deal(heat, theme, players.length)}
-        />
-      )}
-      <TruthOwn open={ownOpen} onClose={() => setOwnOpen(false)} lang={lang} list={ownList} onAdd={addOwn} onRemove={removeOwn} />
+        {/* (on a card, the main button takes the card's color) */}
+        <div className="td-dock" data-kind={phase === "card" ? kind : undefined}>
+          {buttons}
+        </div>
+      </div>
+
+      <TruthOwn
+        open={ai.open}
+        onClose={ai.close}
+        lang={lang}
+        list={ownList}
+        onAdd={addOwn}
+        onRemove={removeOwn}
+        ai={
+          ai.status && (ai.status.on || ai.off)
+            ? { left: ai.status.left, off: ai.off ?? (ai.status.on ? null : "key"), busy: ai.busy, onDeal: (theme) => void ai.deal(heat, theme, players.length) }
+            : undefined
+        }
+      />
       <TruthLimits open={limitsOpen} onClose={() => setLimitsOpen(false)} lang={lang} people={players} limits={limits} onChange={setLimitsOf} />
     </GameShell>
   );

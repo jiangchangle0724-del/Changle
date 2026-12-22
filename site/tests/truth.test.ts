@@ -13,7 +13,7 @@ const store = new Map<string, string>();
   removeItem: (k: string) => void store.delete(k),
 };
 
-const { fairSeats, fitName, freshFirst, markSeen, OWN_MAX, readOwn, writeOwn } = await import("../src/games/truthRules");
+const { fairSeats, freshFirst, fitLines, layLines, markSeen, OWN_MAX, phrasesOf, readOwn, writeOwn } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
@@ -65,15 +65,34 @@ for (let i = 0; i < 300; i++) {
 ok(twice === 0, "300 spins round 7 people: never the same person twice running");
 ok(spread <= 3, `and nobody ever more than ${spread} turns ahead of anyone else`);
 
-// 2. names on the ring
-ok(fitName("Steve", 10.5).text === "Steve" && fitName("Steve", 10.5).size === 10.5, "a short name as it is");
-ok(fitName("欧阳娜娜", 10.5).text === "欧阳娜娜" && fitName("欧阳娜娜", 10.5).size <= 10.5, "four Chinese characters fit");
-const longer = fitName("Christopher", 10.5);
-ok(longer.size < 10.5, `a long name gets smaller first (${longer.text} at ${longer.size})`);
-const long = fitName("Bartholomew Fitzgerald", 10.5);
-ok(long.text.endsWith("…") && long.text.length < 22 && long.size >= 8.5, `a very long name is cut short (${long.text} at ${long.size})`);
-ok(fitName("司马相如先生", 9).text === "司马相如…", "six Chinese characters keep four");
-ok(fitName("  Ann  ", 9).text === "Ann", "spaces round a name don't count");
+// 2. where a card's words may break
+ok(phrasesOf("Who here would you call at 3 a.m.?") === null, "English breaks at its spaces");
+const asked = phrasesOf("认识在座的人之前，你有没有偷偷上网搜过谁？")!;
+ok(asked.length === 2 && asked[0].join("") === "认识在座的人之前，", `a phrase to a comma (${JSON.stringify(asked)})`);
+ok(asked[0][0] === "认识" && asked[0].includes("在座的"), "words stay whole, and 的 stays with its word");
+const timed = phrasesOf("和对面的人对视 20 秒，坚持十秒。")!;
+ok(timed.flat().some((w) => /20 ?秒/.test(w)) && timed.flat().some((w) => w.includes("十秒")), `a number keeps its unit (${JSON.stringify(timed)})`);
+const every = [...TRUTHS, ...DARES, ...SECRETS].map((c) => c.zh);
+ok(
+  every.every((t) => phrasesOf(t)!.flat().join("") === t),
+  `no card loses a character (${every.length})`,
+);
+const starts = every.flatMap((t) => phrasesOf(t)!.flat()).filter((w) => /^[，。！？；：”」）、]/.test(w));
+ok(starts.length === 0, `no word starts with a comma or a stop (${starts.slice(0, 3)})`);
+ok(layLines("你最近一次心软，答应了吗？", 8).lines === 2 && layLines("你最近一次心软，答应了吗？", 8).bad === 0, "a line ends at the comma when the phrase fits");
+ok(layLines("你最近一次心软，答应了吗？", 7).bad >= 1.5, "a comma alone on a line is the worst break of all");
+ok(layLines("坚持 20 秒", 4).bad >= 1, "a number parted from its unit counts against it");
+// every card, at an iPhone's card and at a small one's: big enough to read, and inside its box
+for (const [w, h] of [
+  [310, 330],
+  [280, 120],
+]) {
+  const set = every.map((t) => ({ t, ...fitLines(t, w, h, { max: Math.floor(w / 8), min: 14, leading: 1.36 }) }));
+  const over = set.filter((c) => c.size > 14 && layLines(c.t, c.wide).lines * c.size * 1.36 > h + 1);
+  ok(over.length === 0, `${w}x${h}: every card's lines fit its box (${over.length} over)`);
+  const middle = set.map((c) => c.size).sort((a, b) => a - b)[set.length >> 1];
+  ok(middle >= (h > 200 ? 34 : 26), `${w}x${h}: half the cards are set at ${middle}px or more`);
+}
 
 // 3a. the table's own cards, kept on this phone
 ok(readOwn().length === 0, "no cards of your own to start with");

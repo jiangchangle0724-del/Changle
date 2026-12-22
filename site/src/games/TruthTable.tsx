@@ -1,0 +1,504 @@
+import type { MotionValue } from "motion/react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import type { Heat } from "../data/truthDare";
+import type { Lang } from "../i18n";
+import { reduced } from "../lib/motion";
+import { BottleDefs, BottleGlass, useBottleIds } from "./TruthBottle";
+import { Dumpling, type Face } from "./TruthDumpling";
+import { Sparks } from "./TruthReveal";
+import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, TruthGlass, type GlassState } from "./truthGlass";
+import "./TruthDare.css";
+
+const RAD = Math.PI / 180;
+const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
+/** the finest the glass is drawn, in device pixels per CSS pixel, and what a phone that can't keep up drops to */
+const FINE = [2.5, 2, 1.5, 1];
+
+/**
+ * The bottle on its table: glass drawn with WebGL (truthGlass.ts), or the older drawn bottle where
+ * there is none. It turns with `rotation`, the wine and the air inside slosh with it, and it draws
+ * only while something moves. `picked`: it has landed on someone, so its light is on them and the cork
+ * is off; each new `pop` is the moment it lands (a game picked up again starts at 0 and doesn't pop).
+ */
+export function GlassTable({
+  rotation,
+  heat,
+  dry,
+  lang,
+  picked,
+  pop,
+  behind = false,
+}: {
+  rotation: MotionValue<number>;
+  heat: Heat;
+  /** nothing in it for a family table or one with its own penalty: 0% on the label */
+  dry: boolean;
+  lang: Lang;
+  picked: boolean;
+  pop: number;
+  /** someone's cards are over it: it comes to rest at once, so a phone has only the cards to move */
+  behind?: boolean;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const [by, setBy] = useState<"wait" | "gl" | "svg">("wait");
+  /** each time the browser takes the drawing away (a phone back from its pocket), a fresh one */
+  const [tries, setTries] = useState(0);
+  const glass = useRef<{ look: () => void; pick: (on: boolean) => void; pop: () => void } | null>(null);
+  const now = useRef({ heat, dry, lang, picked, behind });
+  now.current = { heat, dry, lang, picked, behind };
+
+  useLayoutEffect(() => {
+    const box = host.current;
+    if (!box) return;
+    const canvas = document.createElement("canvas");
+    const gl = TruthGlass.create(canvas);
+    if (!gl) {
+      setBy("svg");
+      return;
+    }
+    box.prepend(canvas);
+
+    const s: GlassState = { ...RESTING, ang: -rotation.get() * RAD, cork: now.current.picked ? 0 : 1, beam: now.current.picked ? 1 : 0 };
+    let sloshV = 0;
+    let liftV = 0;
+    let spin = 0; // radians a second
+    let at = 0;
+    let raf = 0;
+    let fine = 0;
+    let slow = 0;
+    let shown = false;
+    let gone = false;
+
+    const measure = () => {
+      // (the big screen's stage is scaled to fit: as fine as it is really shown)
+      const wide = Math.max(box.clientWidth, box.getBoundingClientRect().width);
+      const px = Math.round(wide * Math.min(window.devicePixelRatio || 1, FINE[fine]));
+      if (px > 0) gl.resize(Math.min(px, 1600));
+    };
+    const settled = () => {
+      box.dataset.angle = String(Math.round((((-rotation.get() % 360) + 360) % 360) * 10) / 10);
+    };
+    const frame = (t: number) => {
+      raf = 0;
+      if (gone) return;
+      const state = gl.state();
+      if (state === "failed") {
+        setBy("svg");
+        return;
+      }
+      if (state === "building") {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      const real = at ? (t - at) / 1000 : 1 / 60;
+      const dt = Math.min(0.05, Math.max(0.004, real));
+      at = t;
+      const calm = reduced() || now.current.behind;
+      const ang = -rotation.get() * RAD;
+      const turned = ang - s.ang;
+      // a jump (a screen catching up) isn't motion
+      const now2 = Math.abs(turned) > 1.7 ? 0 : turned / dt;
+      const push = now2 - spin;
+      spin = now2;
+      s.ang = ang;
+      s.vel = calm ? 0 : spin / 60;
+
+      // the wine: a spin throws it to both ends, so the air gathers in the middle; a stop rocks it
+      const fling = Math.min(1, (spin / 13) ** 2);
+      const rest = RESTING.slosh * (1 - fling);
+      sloshV += (-62 * (s.slosh - rest) - 3.1 * sloshV - push * 0.16) * dt;
+      s.slosh = Math.max(-0.34, Math.min(0.14, s.slosh + sloshV * dt));
+      s.gap += (RESTING.gap - 0.13 * fling - s.gap) * Math.min(1, dt * 7);
+      // it leaves the plate a little while it flies round, and drops back
+      const up = Math.min(1, Math.abs(spin) / 9);
+      liftV += (240 * (up - s.lift) - 22 * liftV) * dt;
+      s.lift = Math.max(0, s.lift + liftV * dt);
+
+      const on = now.current.picked;
+      s.beam += ((on ? 1 : 0) - s.beam) * Math.min(1, dt * (on ? 11 : 16));
+      s.cork += ((on ? 0 : 1) - s.cork) * Math.min(1, on ? 1 : dt * 10);
+      s.flash *= Math.exp(-dt * 5.5);
+      const moving =
+        Math.abs(spin) > 0.004 || Math.abs(sloshV) > 0.004 || Math.abs(s.slosh - rest) > 0.002 || Math.abs(s.lift - up) > 0.004 || Math.abs(s.beam - (on ? 1 : 0)) > 0.004 || Math.abs(s.cork - (on ? 0 : 1)) > 0.004 || s.flash > 0.01;
+      if (!moving || calm) Object.assign(s, { vel: 0, slosh: RESTING.slosh, gap: RESTING.gap, lift: 0, beam: on ? 1 : 0, cork: on ? 0 : 1, flash: 0 });
+
+      // a phone that can't keep up draws it a little coarser
+      if (moving && shown && real < 0.2) {
+        slow = real > 0.024 ? slow + 1 : Math.max(0, slow - 0.5);
+        if (slow > 14 && fine < FINE.length - 1) {
+          slow = 0;
+          fine++;
+          measure();
+        }
+      }
+      gl.draw(s, moving && !calm ? (t % 1000) / 1000 : 0);
+      if (!shown) {
+        shown = true;
+        setBy("gl");
+      }
+      if (moving && !calm) raf = requestAnimationFrame(frame);
+      else {
+        at = 0;
+        settled();
+      }
+    };
+    const wake = () => {
+      if (!raf && !gone) raf = requestAnimationFrame(frame);
+    };
+    const look = () => {
+      const { heat: h, dry: d, lang: l } = now.current;
+      const room = GLASS_ROOMS[h];
+      gl.room(token(room.gel), token(room.gel2), token(room.hot));
+      gl.paper(drawLabel({ heat: h, dry: d, lang: l, color: token }));
+      wake();
+    };
+    glass.current = {
+      look,
+      pick: wake,
+      pop: () => {
+        if (reduced()) return wake();
+        s.flash = 1;
+        sloshV += 2.6;
+        liftV -= 3;
+        wake();
+      },
+    };
+    measure();
+    look();
+    settled();
+    const sizes = new ResizeObserver(() => {
+      measure();
+      wake();
+    });
+    sizes.observe(box);
+    const turn = rotation.on("change", wake);
+    // the label is set in the site's own type, which may arrive after the first drawing
+    void document.fonts?.ready.then(() => !gone && look());
+    const lost = (e: Event) => {
+      e.preventDefault();
+      setBy("svg");
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    const back = () => {
+      if (document.visibilityState === "visible" && gl.state() === "failed") setTries((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      gone = true;
+      cancelAnimationFrame(raf);
+      sizes.disconnect();
+      turn();
+      canvas.removeEventListener("webglcontextlost", lost);
+      document.removeEventListener("visibilitychange", back);
+      glass.current = null;
+      gl.dispose();
+      canvas.remove();
+    };
+  }, [rotation, tries]);
+
+  useEffect(() => glass.current?.look(), [heat, dry, lang]);
+  useEffect(() => glass.current?.pick(picked), [picked]);
+  const popped = useRef(pop);
+  useEffect(() => {
+    if (pop === popped.current) return;
+    popped.current = pop;
+    glass.current?.pop();
+  }, [pop]);
+
+  return (
+    <div ref={host} className="td-glass" data-by={by} aria-hidden="true">
+      {by === "svg" && <DrawnBottle rotation={rotation} host={host} landed={picked} />}
+    </div>
+  );
+}
+
+/** Where there's no WebGL: the bottle as it was drawn before, on the same table. */
+function DrawnBottle({ rotation, host, landed }: { rotation: MotionValue<number>; host: { current: HTMLDivElement | null }; landed: boolean }) {
+  const id = useBottleIds();
+  const bottle = useRef<SVGGElement>(null);
+  useLayoutEffect(() => {
+    let idle = 0;
+    const turn = (r: number) => {
+      bottle.current?.setAttribute("transform", `rotate(${-r} 180 180)`);
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => {
+        if (host.current) host.current.dataset.angle = String(Math.round((((-r % 360) + 360) % 360) * 10) / 10);
+      }, 60);
+    };
+    turn(rotation.get());
+    const off = rotation.on("change", turn);
+    return () => {
+      off();
+      window.clearTimeout(idle);
+    };
+  }, [rotation, host]);
+  return (
+    <svg viewBox="50 50 260 260" className="td-drawn">
+      <BottleDefs id={id} />
+      <g ref={bottle}>
+        <BottleGlass id={id} landed={landed} />
+      </g>
+    </svg>
+  );
+}
+
+export type TableSeat = {
+  id: string;
+  name: string;
+  /** this player's color (TruthDumpling's seatColor) */
+  color: string;
+  /** online: their own face instead of a dumpling */
+  avatar?: ReactNode;
+  /** penalties so far */
+  dots?: number;
+  away?: boolean;
+  /** this phone's own player */
+  me?: boolean;
+};
+
+/** Below this (degrees a second) a face has time to change as the bottle goes by. */
+const SEE = 760;
+
+/**
+ * Everyone round the table with the bottle in the middle, filling whatever room it is given. As the
+ * bottle turns, every pair of eyes follows it, whoever it points at jumps, and breathes out when it
+ * has gone past. When it stops on someone (`picked`) the cork pops, goes up and lands on their head,
+ * and the rest laugh.
+ */
+export function TruthTable({
+  seats,
+  slots,
+  rotation,
+  heat,
+  dry,
+  lang,
+  picked,
+  pop,
+  onBonk,
+  behind,
+  grab,
+  handlers,
+  finger = false,
+  cheer,
+}: {
+  seats: TableSeat[];
+  /** places round the table (online: never fewer than 2) */
+  slots: number;
+  rotation: MotionValue<number>;
+  heat: Heat;
+  dry: boolean;
+  lang: Lang;
+  /** whoever the bottle has landed on */
+  picked: string | null;
+  /** counts the landings: a new number pops the cork */
+  pop: number;
+  /** the cork lands on their head */
+  onBonk?: () => void;
+  /** the scene of whoever is up covers it */
+  behind?: boolean;
+  /** this phone may spin it now */
+  grab: boolean;
+  handlers: {
+    onPointerDown: (e: ReactPointerEvent<Element>) => void;
+    onPointerMove: (e: ReactPointerEvent<Element>) => void;
+    onPointerUp: (e: ReactPointerEvent<Element>) => void;
+    onPointerCancel: (e: ReactPointerEvent<Element>) => void;
+  };
+  /** a finger showing how to spin it (someone's first game) */
+  finger?: boolean;
+  /** whoever just did it: sparks round them, once for each `n` */
+  cheer?: { id: string; n: number } | null;
+}) {
+  const n = Math.max(1, slots);
+  const box = useRef<HTMLDivElement>(null);
+  const els = useRef<(HTMLLIElement | null)[]>([]);
+  const cork = useRef<HTMLElement>(null);
+  const bonk = useRef(onBonk);
+  bonk.current = onBonk;
+  const spots = useMemo(
+    () =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * 2 * Math.PI;
+        return { x: Math.sin(a), y: -Math.cos(a) };
+      }),
+    [n],
+  );
+  const pickedAt = picked ? seats.findIndex((p) => p.id === picked) : -1;
+
+  // the faces: written straight onto the page, a spin changes them many times a second
+  const live = useRef({ pickedAt, pop });
+  live.current = { pickedAt, pop };
+  useEffect(() => {
+    const timers = new Map<number, number>();
+    const face = (i: number, f: Face, then?: Face) => {
+      const el = els.current[i];
+      if (!el || el.dataset.face === "away") return;
+      window.clearTimeout(timers.get(i));
+      if (el.dataset.face !== f) el.dataset.face = f;
+      if (then) timers.set(i, window.setTimeout(() => (el.dataset.face = then), 420));
+    };
+    let front = -1;
+    let last = rotation.get();
+    let lastT = performance.now();
+    let looked = 0;
+    let idle = 0;
+    const mark = (i: number) => {
+      els.current[front]?.classList.remove("is-front");
+      front = i;
+      els.current[i]?.classList.add("is-front");
+    };
+    const look = (r: number) => {
+      const a = -r * RAD;
+      const mx = Math.sin(a) * GLASS_MOUTH;
+      const my = -Math.cos(a) * GLASS_MOUTH;
+      spots.forEach(({ x, y }, i) => {
+        const eyes = els.current[i]?.querySelector<SVGGElement>(".dp-look");
+        if (!eyes) return;
+        const dx = mx - x;
+        const dy = my - y;
+        const far = Math.hypot(dx, dy) || 1;
+        const reach = Math.min(1, far / 0.5) * 2.6;
+        eyes.style.transform = `translate(${((dx / far) * reach).toFixed(1)}px, ${((dy / far) * reach).toFixed(1)}px)`;
+      });
+    };
+    const calm = () => {
+      if (live.current.pickedAt >= 0) return;
+      els.current[front]?.classList.remove("is-front");
+      front = -1;
+      els.current.forEach((_, i) => face(i, "idle"));
+      look(rotation.get());
+    };
+    look(last);
+    const off = rotation.on("change", (r) => {
+      const t = performance.now();
+      const dt = Math.max(1, t - lastT);
+      const speed = Math.abs(r - last) > 90 && dt < 40 ? 0 : (Math.abs(r - last) / dt) * 1000;
+      last = r;
+      lastT = t;
+      if (t - looked > 90) {
+        looked = t;
+        look(r);
+      }
+      if (speed) {
+        const i = ((Math.round(-r / (360 / n)) % n) + n) % n;
+        if (i !== front) {
+          if (speed < SEE && front >= 0) face(front, "phew", "idle");
+          mark(i);
+          if (speed < SEE) face(i, "near");
+        }
+      }
+      window.clearTimeout(idle);
+      idle = window.setTimeout(calm, 170);
+    });
+    return () => {
+      off();
+      window.clearTimeout(idle);
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [rotation, n, spots]);
+
+  // who it landed on, and everyone else; a landing just now sends the cork at them first
+  const flown = useRef(pop);
+  useLayoutEffect(() => {
+    const fresh = pop !== flown.current;
+    flown.current = pop;
+    const set = (i: number, f: Face) => {
+      const el = els.current[i];
+      if (el && el.dataset.face !== "away") el.dataset.face = f;
+    };
+    els.current.forEach((el, i) => {
+      el?.classList.toggle("is-picked", i === pickedAt);
+      if (pickedAt < 0) set(i, "idle");
+    });
+    if (pickedAt < 0) return;
+    const others = () => els.current.forEach((_, i) => i !== pickedAt && set(i, "laugh"));
+    const spot = spots[pickedAt];
+    const c = cork.current;
+    const el = els.current[pickedAt];
+    const half = (box.current?.clientWidth ?? 0) / 2;
+    if (!fresh || reduced() || !c || !el || !half || typeof c.animate !== "function") {
+      set(pickedAt, "picked");
+      others();
+      return;
+    }
+    set(pickedAt, "near");
+    // up out of the neck, high over the table, and down on their head
+    const turn = Math.atan2(spot.x, -spot.y) / RAD;
+    const spotAt = (r: number, lift: number) => `translate(${(spot.x * r * half).toFixed(1)}px, ${(spot.y * r * half - lift).toFixed(1)}px)`;
+    const fly = c.animate(
+      [
+        { opacity: 1, transform: `${spotAt(0.83, 0)} rotate(${turn}deg) scale(1)`, easing: "cubic-bezier(0.1, 0.7, 0.3, 1)" },
+        { opacity: 1, transform: `${spotAt(0.78, half * 0.34)} rotate(${turn + 300}deg) scale(2.5)`, offset: 0.52, easing: "cubic-bezier(0.6, 0, 0.9, 0.5)" },
+        { opacity: 1, transform: `${spotAt(1, half * 0.1)} rotate(${turn + 560}deg) scale(1.25)` },
+      ],
+      { duration: 400 },
+    );
+    let off = false;
+    let sober = 0;
+    fly.onfinish = () => {
+      if (off) return;
+      bonk.current?.();
+      set(pickedAt, "hit");
+      sober = window.setTimeout(() => set(pickedAt, "picked"), 1100);
+      others();
+      el.classList.add("is-bonked");
+      // and off it, over the edge
+      c.animate(
+        [
+          { opacity: 1, transform: `${spotAt(1, half * 0.1)} rotate(${turn + 560}deg) scale(1.25)`, easing: "cubic-bezier(0.2, 0.6, 0.5, 1)" },
+          { opacity: 1, transform: `${spotAt(1.2, half * 0.32)} rotate(${turn + 760}deg) scale(1.3)`, offset: 0.4, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+          { opacity: 0, transform: `${spotAt(1.4, half * -0.3)} rotate(${turn + 1000}deg) scale(1)` },
+        ],
+        { duration: 460 },
+      );
+    };
+    return () => {
+      off = true;
+      window.clearTimeout(sober);
+      fly.cancel();
+      el.classList.remove("is-bonked");
+    };
+  }, [pickedAt, pop, spots]);
+
+  return (
+    <div ref={box} className="td-table" data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n } as CSSProperties} {...handlers}>
+      <GlassTable rotation={rotation} heat={heat} dry={dry} lang={lang} picked={pickedAt >= 0} pop={pop} behind={behind} />
+      <ul className="td-seats">
+        {seats.map((p, i) => (
+          <li
+            key={p.id}
+            ref={(el) => {
+              els.current[i] = el;
+              // (the face belongs to the table from here on; React never writes it again)
+              if (el && !el.dataset.face) el.dataset.face = p.away ? "away" : "idle";
+              else if (el && p.away) el.dataset.face = "away";
+              else if (el?.dataset.face === "away") el.dataset.face = "idle";
+            }}
+            className="td-seat"
+            data-up={spots[i] && spots[i].y < -0.4 ? "" : undefined}
+            data-me={p.me ? "" : undefined}
+            style={{ "--x": spots[i]?.x ?? 0, "--y": spots[i]?.y ?? 0, "--dp": p.color } as CSSProperties}
+          >
+            <span className="td-seat-face">
+              {p.avatar ?? <Dumpling />}
+              {!!p.dots && (
+                <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
+                  {p.dots}
+                </span>
+              )}
+              {cheer?.id === p.id && <Sparks key={cheer.n} />}
+            </span>
+            <span className="td-seat-name">{p.name}</span>
+          </li>
+        ))}
+      </ul>
+      <i ref={cork} className="td-cork" aria-hidden="true" />
+      {finger && (
+        <svg className="td-finger" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="17" cy="11" r="8.5" />
+          <path d="M13 27V11a4 4 0 0 1 8 0v11l10.5 2.2A6 6 0 0 1 36 30l-1.2 7.5A8 8 0 0 1 27 44h-4.500a9 9 0 0 1-7.400-3.900L8.300 30.200a3.300 3.300 0 0 1 4.700-4.500Z" />
+        </svg>
+      )}
+    </div>
+  );
+}

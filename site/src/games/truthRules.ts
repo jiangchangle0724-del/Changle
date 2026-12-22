@@ -27,22 +27,101 @@ export function fairSeats(
   return others.length ? others : [...ids];
 }
 
-// in ems, measured on the ring's bold type: a Chinese character is one, a Latin letter a little over half
-const wide = (c: string) => (c.codePointAt(0) ?? 0) >= 0x2e80;
-const widthOf = (chars: string[]) => chars.reduce((w, c) => w + (wide(c) ? 1 : 0.58), 0);
+/* ---------- where a card's words may break ---------- */
+
+/** what belongs to the word before it: a line never starts with these */
+const CLINGS = /^[的地得了着过们吗呢吧啊嘛呀个次秒分圈口下遍张句件杯]/;
+/** a bare number, an opening quote: a line never ends on these */
+const HANGS = /[\d〇一二两三四五六七八九十几半（“「《]$/;
+let segmenter: Intl.Segmenter | null = null;
 
 /**
- * A name in its circle on the ring: as big as fits, smaller for a long one, cut short with … only
- * when even the smallest size won't hold it. `room` and the sizes are in the ring's own units.
+ * Chinese runs on without spaces, so a browser breaks a line anywhere, mid-word too. This says where a
+ * card's words had better break: phrases (up to a comma or a stop), each a list of words to keep whole.
+ * Null for a text with no Chinese in it: spaces do that job.
  */
-export function fitName(name: string, base: number, room = 42, min = 8.5): { text: string; size: number } {
-  const chars = [...name.trim()];
-  const full = widthOf(chars);
-  if (full * base <= room) return { text: name.trim(), size: base };
-  if (full * min <= room) return { text: name.trim(), size: Math.floor((room / full) * 10) / 10 };
-  let cut = chars.length;
-  while (cut > 1 && (widthOf(chars.slice(0, cut)) + 0.8) * min > room) cut--;
-  return { text: chars.slice(0, cut).join("") + "…", size: min };
+export function phrasesOf(text: string): string[][] | null {
+  if (!/[\u4e00-\u9fff]/.test(text)) return null;
+  const phrases = text.match(/[，。！？；：]*[^，。！？；：]+[，。！？；：”」）]*/g) ?? [text];
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) segmenter ??= new Intl.Segmenter("zh", { granularity: "word" });
+  return phrases.map((phrase) => {
+    const words: string[] = [];
+    for (const { segment, isWordLike } of segmenter?.segment(phrase) ?? [{ segment: phrase, isWordLike: true }]) {
+      const last = words[words.length - 1];
+      if (last !== undefined && (!isWordLike || CLINGS.test(segment) || HANGS.test(last))) words[words.length - 1] = last + segment;
+      else words.push(segment);
+    }
+    return words;
+  });
+}
+
+const MARK = /[，。！？；：、”」）…]/;
+/** how wide a character sets, in ems of the card's type: Chinese and its marks one, a letter about half */
+const emOf = (ch: string) => (/[\u2e80-\uffef“”…]/.test(ch) ? 1 : /[A-ZMWm%@]/.test(ch) ? 0.74 : /[\sil.,'!|]/.test(ch) ? 0.3 : 0.6);
+
+/**
+ * How a Chinese text falls on lines `k` ems wide, as the browser lays it (word-break: keep-all: a line
+ * ends after a comma, a stop or a space; only a phrase too long for a whole line is cut inside):
+ * how many lines, and how badly they break (a word cut in two is 1, a number parted from its unit or
+ * one character left alone on the last line a bit less).
+ */
+export function layLines(text: string, k: number): { lines: number; bad: number } {
+  const phrases = phrasesOf(text) ?? [[text]];
+  let lines = 1;
+  let x = 0;
+  let bad = 0;
+  for (const words of phrases) {
+    const phrase = words.join("");
+    const ends = new Set<number>();
+    let n = 0;
+    for (const w of words) ends.add((n += [...w].length));
+    let at = 0;
+    phrase.split(/(?<=\s)/).forEach((piece, i, pieces) => {
+      const chars = [...piece];
+      const wide = chars.reduce((w, c) => w + emOf(c), 0) - (/\s$/.test(piece) ? 0.3 : 0);
+      if (x > 0 && x + wide > k) {
+        lines++;
+        x = 0;
+        if (i > 0) bad += /\d\s$/.test(pieces[i - 1]) ? 1 : 0.5;
+      }
+      if (wide <= k) {
+        x += chars.reduce((w, c) => w + emOf(c), 0);
+        at += chars.length;
+        return;
+      }
+      chars.forEach((c) => {
+        if (x > 0 && x + emOf(c) > k) {
+          lines++;
+          x = 0;
+          // (cut wherever it is full, even just before a comma: worse than any cut word)
+          if (MARK.test(c)) bad += 1.5;
+          else if (!ends.has(at)) bad += 1;
+        }
+        x += emOf(c);
+        at++;
+      });
+      if (x < 2.2) bad += 0.6;
+    });
+  }
+  return { lines, bad };
+}
+
+/**
+ * The type for a Chinese card with a box `w` by `h` to fill: the size (px) and how wide to set it (em),
+ * the largest that fits, giving up a little size where that saves a word from being cut in two.
+ */
+export function fitLines(text: string, w: number, h: number, o: { max: number; min: number; leading: number }): { size: number; wide: number } {
+  let best = { size: o.min, wide: w / o.min - 0.15, score: -Infinity };
+  for (let k = 6; k <= 20; k += 0.5) {
+    const { lines, bad } = layLines(text, k);
+    // (a hair of room at the end of a line: 0.15em, as CardWords sets it)
+    const size = Math.floor(Math.min(o.max, w / (k + 0.15), h / (lines * o.leading)));
+    if (size < o.min) continue;
+    // worth it: a clean break for a quarter less size; a seventh line isn't
+    const score = size * (1 - Math.min(0.8, bad * 0.27)) - Math.max(0, lines - 6) * 3;
+    if (score > best.score + 0.01) best = { size, wide: k, score };
+  }
+  return { size: best.size, wide: best.wide };
 }
 
 /* ---------- what one phone keeps between games ---------- */
