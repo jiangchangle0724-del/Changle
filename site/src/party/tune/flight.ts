@@ -16,7 +16,7 @@ export const boxOf = (el: Element | null | undefined): Box | null => {
 };
 
 /** how long the record is in the air, ms */
-export const FLIGHT = 640;
+export const FLIGHT = 760;
 
 /** The shelf on its way out: a picture of it, over the new screen, going up and away. */
 export function leaveBehind(el: HTMLElement | null) {
@@ -43,34 +43,58 @@ export function leaveBehind(el: HTMLElement | null) {
   a.oncancel = gone;
 }
 
+/** a CSS cubic-bezier, worked out here so the two parts of the flight stay in step */
+function bezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (a: number, b: number, t: number) => ((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t * t + 3 * a * t;
+  return (x: number) => {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 18; i++) {
+      const m = (lo + hi) / 2;
+      if (at(x1, x2, m) < x) lo = m;
+      else hi = m;
+    }
+    return at(y1, y2, (lo + hi) / 2);
+  };
+}
+const GLIDE = bezier(0.3, 0.7, 0.2, 1);
+const SWOOP = bezier(0.5, 0.05, 0.3, 1);
+const FRAMES = 26;
+
 export function useFlight(from: From | null, deck: RefObject<HTMLElement | null>, disc: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const d = deck.current;
     const r = disc.current;
     const to = boxOf(d);
     if (!from || !d || !r || !to || reduced() || typeof d.animate !== "function") return;
-    // the player moves up to where it plays
-    const s = from.deck ? from.deck.w / to.w : 1;
-    const dx = from.deck ? from.deck.x - to.x : 0;
-    const dy = from.deck ? from.deck.y - to.y : 0;
-    const glide = "cubic-bezier(0.22, 0.9, 0.28, 1)";
-    const all = [d.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s})` }, { transform: "none" }], { duration: FLIGHT, easing: glide })];
-    if (from.disc) {
-      // the record is drawn inside the player: where it starts, seen from there
-      const u = { x: (from.disc.x - to.x - dx) / s, y: (from.disc.y - to.y - dy) / s, k: from.disc.w / (to.w * s) };
-      all.push(
-        r.animate(
-          [
-            { transform: `translate(${u.x}px, ${u.y}px) scale(${u.k})`, easing: "cubic-bezier(0.3, 0, 0.5, 1)" },
-            { transform: `translate(${u.x + 26}px, ${u.y - 30}px) scale(${u.k * 1.08})`, offset: 0.26, easing: "cubic-bezier(0.5, 0, 0.3, 1)" },
-            { transform: "translate(0, -3%) scale(1.05)", offset: 0.84, easing: "cubic-bezier(0.4, 0, 1, 1)" },
-            { transform: "none" },
-          ],
-          { duration: FLIGHT, easing: "linear" },
-        ),
-      );
+    const a = from.deck ?? to;
+    const src = from.disc;
+    const player: Keyframe[] = [];
+    const record: Keyframe[] = [];
+    for (let i = 0; i <= FRAMES; i++) {
+      const p = i / FRAMES;
+      // the player glides up to where it plays, and gives a little as the record lands
+      const e = GLIDE(p);
+      const cx = a.x + (to.x - a.x) * e;
+      const cy = a.y + (to.y - a.y) * e;
+      const land = p > 0.86 ? Math.sin(((p - 0.86) / 0.14) * Math.PI) * 0.014 : 0;
+      const s = (a.w + (to.w - a.w) * e) / to.w - land;
+      player.push({ transform: `translate(${(cx - to.x).toFixed(2)}px, ${(cy - to.y).toFixed(2)}px) scale(${s.toFixed(4)})` });
+      if (!src) continue;
+      // the record slides out to the right, and comes round and down onto it: a curve on the screen,
+      // then seen from inside the player, which is moving too
+      const t = SWOOP(p);
+      const q = 1 - t;
+      const x = q * q * q * src.x + 3 * q * q * t * (src.x + src.w * 0.52) + 3 * q * t * t * (to.x + to.w * 0.34) + t * t * t * to.x;
+      const y = q * q * q * src.y + 3 * q * q * t * (src.y - src.w * 0.1) + 3 * q * t * t * (to.y - to.w * 0.2) + t * t * t * to.y;
+      const lift = Math.sin(Math.min(1, p * 1.06) * Math.PI) * 0.1;
+      const w = (src.w + (to.w - src.w) * t) * (1 + lift);
+      const deg = -18 * Math.sin(p * Math.PI);
+      record.push({ transform: `translate(${((x - cx) / s).toFixed(2)}px, ${((y - cy) / s).toFixed(2)}px) rotate(${deg.toFixed(2)}deg) scale(${(w / (to.w * s)).toFixed(4)})` });
     }
-    return () => all.forEach((a) => a.cancel());
+    const all = [d.animate(player, { duration: FLIGHT, easing: "linear" })];
+    if (src) all.push(r.animate(record, { duration: FLIGHT, easing: "linear" }));
+    return () => all.forEach((x) => x.cancel());
     // only as it arrives
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -1,0 +1,54 @@
+/* 猜歌名: how many are playing (Who.tsx). */
+.wh-say {
+  min-height: calc(1.5 * var(--text-md));
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.wh-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2) 0;
+}
+.wh-one {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.wh-one .bd {
+  width: 48px;
+  height: 58px;
+  transition: scale 260ms var(--ease-pop);
+}
+.wh-one:not(.is-in) .bd {
+  scale: 0.82;
+  opacity: 0.6;
+}
+.wh-one span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wh-one.is-in {
+  color: var(--color-text);
+}
+.wh-one[aria-checked="true"] {
+  background: var(--color-surface);
+}
+.wh-foot {
+  display: flex;
+  gap: var(--space-3);
+}
+.wh-foot > * {
+  flex: 1;
+}

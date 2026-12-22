@@ -54,7 +54,7 @@ function trackOf(s: Song, base: Song[], ids: Set<number>, d: Deal): Track {
  * record is still on its way to the player. Null: this pool has no songs (left).
  */
 export async function dealSongs(d: Deal, onFirst: (t: Track) => void): Promise<Track[] | null> {
-  const { all, base } = await loadFor(d.pool);
+  const { all, base } = await loadFor(d.pool, d.hard);
   const ids = new Set(base.map((s) => s.id));
   const picks: Song[] = [];
   if (d.fixed) picks.push(...d.fixed.map((id) => base.find((s) => s.id === id)).filter((s): s is Song => !!s));

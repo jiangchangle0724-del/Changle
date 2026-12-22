@@ -11,13 +11,16 @@
   margin: 0 calc(-1 * var(--gutter));
   padding-top: var(--space-6);
 }
+.shf-crate .crate-row {
+  --slot: clamp(150px, min(60vw, 30svh), 320px);
+}
 .shf-sub {
-  min-height: calc(2 * 1.5 * var(--text-md));
+  min-height: calc(2 * 1.45 * var(--text-md));
   margin: 0;
   padding: 0 var(--space-4);
   color: var(--color-text-2);
   font-size: var(--text-md);
-  line-height: 1.5;
+  line-height: 1.45;
   text-align: center;
   text-wrap: balance;
 }
@@ -38,7 +41,7 @@
 .shf-peek {
   position: relative;
   flex: 1;
-  min-height: 176px;
+  min-height: 132px;
   margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-4));
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 34px);
@@ -97,42 +100,88 @@
 .shf-crowd:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .shf-one small {
   display: none;
 }
-.shf-add {
-  align-self: center;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  margin-left: var(--space-2);
-  padding: 0 12px;
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  font-size: var(--text-sm);
-  font-weight: 700;
+@media (max-height: 700px) and (orientation: portrait) {
+  .shf-crate .crate-row {
+    padding-block: 8px 18px;
+  }
+  .shf-sub {
+    min-height: calc(2 * 1.45 * var(--text-sm));
+    font-size: var(--text-sm);
+  }
 }
+@media (max-height: 620px) and (orientation: portrait) {
+  .shf-crate {
+    padding-top: 14px;
+  }
+  .shf-crate .crate-all {
+    top: -38px;
+  }
+  .shf-sub {
+    min-height: calc(1.45 * var(--text-sm));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .shf-peek {
+    min-height: 112px;
+  }
+  .shf-crowd {
+    padding-top: 20px;
+  }
+}
+/* a phone on its side: the crate on the left, the rest beside it */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .shf {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     column-gap: var(--space-4);
   }
+  .screen.game-screen > .game-body > .shf {
+    max-width: none;
+  }
   .shf-crate {
     grid-row: 1 / 4;
+    align-self: center;
     margin: 0;
     padding-top: 0;
   }
   .shf-crate .crate-row {
-    --slot: min(58svh, 30vw);
+    --slot: min(54svh, 26vw);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
   }
   .shf-crate .crate-all {
     top: auto;
-    bottom: -6px;
+    bottom: -14px;
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+  .shf-sub {
+    min-height: 0;
+    font-size: var(--text-sm);
   }
   .shf-peek {
     min-height: 90px;
     margin: 0;
+  }
+}
+@media (min-width: 720px) and (min-height: 521px) {
+  .shf {
+    --tt-w: min(560px, 60svh);
+  }
+  .shf-crate .crate-row {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  }
+  .shf-sub {
+    min-height: calc(1.45 * var(--text-md));
+  }
+  .game-screen:has(.shf) > .game-actions {
+    width: min(100%, 520px);
+    margin-inline: auto;
   }
 }
 

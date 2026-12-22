@@ -73,8 +73,10 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
             if (e.detail === 0 && live && p.mood !== "out") onBuzz?.(p.id, i);
           }}
         >
-          <Buddy look={p.look} mood={p.mood} i={i} />
-          <span className="bz-name">{p.name}</span>
+          <span className="bz-in">
+            <Buddy look={p.look} mood={p.mood} i={i} />
+            <span className="bz-name">{p.name}</span>
+          </span>
           <span className="bz-score tabular" key={p.score}>
             {p.score}
           </span>

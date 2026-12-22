@@ -1,10 +1,11 @@
 /* 猜歌名 on one phone (Table.tsx): what the game says, the record player, everyone's pads. One screen,
    and nothing on it moves when the round moves on. */
 .tb {
-  /* what the hands need: four titles, or every pad at 80 and more. The player gets the rest, and
-     neither changes as pads turn into titles and back */
-  --tb-low: max(256px, var(--rows, 1) * 88px - 8px);
-  --tt-w: min(100vw - 2 * var(--gutter), var(--page-max) - 2 * var(--gutter), max(196px, 100svh - var(--bar-h) - var(--dock-h) - var(--tb-low) - 96px));
+  /* what the hands need: every pad at 76 and more; alone, four titles. The player gets the rest */
+  --tb-low: max(124px, var(--rows, 1) * 88px - 8px);
+  --tb-wide: min(100vw - 2 * var(--gutter), var(--page-max) - 2 * var(--gutter));
+  --tt-w: min(var(--tb-wide), max(150px, 100svh - var(--bar-h) - var(--dock-h) - var(--tb-low) - 96px));
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -14,6 +15,9 @@
   margin-inline: calc(-1 * var(--gutter));
   padding-inline: var(--gutter);
   overflow-x: clip;
+}
+.tb.is-solo {
+  --tb-low: 248px;
 }
 @supports not (overflow-x: clip) {
   .tb :is(.tt::before, .bl-rays, .bl::after) {
@@ -97,6 +101,8 @@
   position: relative;
   flex: 1;
   min-height: var(--tb-low);
+  /* two rows of hands are happy with less; past that the player may as well have it */
+  z-index: 1;
   animation: tb-below 420ms var(--ease-out) both;
 }
 @keyframes tb-below {
@@ -108,6 +114,22 @@
 .tb-below > * {
   position: absolute;
   inset: 0;
+}
+/* four titles need more room than two rows of pads: they rise over the foot of the player, which is
+   standing still anyway */
+.tb:not(.is-solo) .tb-below.has-titles {
+  z-index: 3;
+}
+.tb:not(.is-solo) .fo {
+  top: auto;
+  height: max(100%, 248px);
+}
+.tb:not(.is-solo) .fo::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -40px -50vw -20px;
+  background: linear-gradient(to bottom, transparent, var(--color-bg) 56px);
 }
 /* the next one on its way: the button fills as it comes */
 .tb-next {
@@ -136,26 +158,123 @@
   }
 }
 
-/* a phone on its side: the player on the left, the hands on the right */
+/* a short phone (or a browser with both its bars out): everything a little tighter */
+@media (max-height: 620px) and (orientation: portrait) {
+  .tb {
+    --tb-low: max(96px, var(--rows, 1) * 78px - 6px);
+    --tt-w: min(var(--tb-wide), max(132px, 100svh - var(--bar-h) - 64px - var(--tb-low) - 99px));
+    gap: 4px;
+  }
+  .tb.is-solo {
+    --tb-low: 214px;
+  }
+  .tb:not(.is-solo) .fo {
+    height: max(100%, 214px);
+  }
+  .tb-line {
+    min-height: 34px;
+    font-size: var(--text-md);
+  }
+}
+
+/* a phone on its side: the player on the left, the hands on the right, and the buttons under them */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .tb {
-    --tt-w: min(46vw, 100svh - 68px);
+    --tt-w: min(46vw, 100svh - 62px);
+    position: static;
+    padding-left: calc(var(--tt-w) + var(--space-4) + var(--gutter));
+    overflow: visible;
+  }
+  .screen.game-screen > .game-body > .tb {
+    max-width: none;
+    width: auto;
+    margin-inline: 0;
+    padding-right: 0;
+  }
+  .game-body:has(> .tb) {
+    overflow: visible;
+  }
+  .tb-deck {
+    position: absolute;
+    left: 0;
+    top: 52px;
+  }
+  .tb-line {
+    min-height: 36px;
+  }
+  .tb-below {
+    min-height: 0;
+    margin-bottom: 4px;
+  }
+  .game-screen:has(.tb) > .game-actions {
+    margin-left: calc(min(46vw, 100svh - 62px) + var(--space-4));
+  }
+  .tb:not(.is-solo) .fo::before {
+    display: none;
+  }
+  .tb .bl::after {
+    inset-inline: -4%;
+  }
+  .tb:not(.is-solo) .fo,
+  .tb .fo {
+    top: 0;
+    height: auto;
+    max-height: none;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+}
+
+/* a tablet, a computer: a wider table; and with the width for it, the player beside the hands */
+@media (min-width: 720px) and (min-height: 521px) {
+  .app:has(.tb, .shf) {
+    max-width: 760px;
+  }
+  .tb {
+    --tb-wide: min(100vw - 2 * var(--gutter), 640px);
+    --tb-low: calc(var(--rows, 1) * 120px - 8px);
+  }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  .app:has(.tb, .shf) {
+    max-width: 1120px;
+  }
+  .tb {
+    --tt-w: min(54vw, 620px, 100svh - var(--bar-h) - 60px);
     display: grid;
     grid-template-columns: var(--tt-w) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--space-2) var(--space-4);
+    column-gap: var(--space-8);
+    align-content: center;
   }
   .tb-deck {
     grid-row: 1 / 3;
     align-self: center;
+    margin-bottom: calc(-1 * var(--dock-h));
   }
   .tb-line {
     grid-column: 2;
-    grid-row: 1;
+    min-height: 64px;
+    font-size: var(--text-xl);
   }
   .tb-below {
     grid-column: 2;
     min-height: 0;
+  }
+  .tb:not(.is-solo) .fo::before {
+    display: none;
+  }
+  .tb .bl::after {
+    inset-inline: -4%;
+  }
+  .tb:not(.is-solo) .fo,
+  .tb .fo {
+    top: 0;
+    height: min(100%, 460px);
+    max-height: none;
+  }
+  .game-screen:has(.tb) > .game-actions {
+    margin-left: calc(min(54vw, 620px, 100svh - var(--bar-h) - 60px) + var(--space-8) - var(--gutter));
   }
 }
 

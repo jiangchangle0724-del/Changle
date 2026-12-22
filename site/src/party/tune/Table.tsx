@@ -563,7 +563,7 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
           gel={rec.gel}
           deep={rec.deep}
           prices={way === "whole" ? WHOLE : BITS}
-          stage={inside || step === "cue" ? Math.min(2, stage + (solo ? misses : 0)) : null}
+          stage={inside ? Math.min(2, stage + (solo ? misses : 0)) : null}
           hand={hand}
           label={<img className="is-toy" src={labelArt(rec)} alt="" draggable={false} />}
           onGrab={grab}

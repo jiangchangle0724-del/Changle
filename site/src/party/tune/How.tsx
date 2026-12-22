@@ -33,7 +33,7 @@ export function keepHow(h: How) {
 
 const LEVELS: { id: Level; zh: string; en: string; say: { zh: string; en: string } }[] = [
   { id: "easy", zh: "轻松", en: "Easy", say: { zh: "歌一直放，四个歌名都写着歌手", en: "The song plays on. Every title shows its singer." } },
-  { id: "hard", zh: "难", en: "Hard", say: { zh: "只写歌名，四首都是同一个歌手的", en: "Titles only, all four by the same singer." } },
+  { id: "hard", zh: "难", en: "Hard", say: { zh: "只写歌名，多半是同一个歌手的四首", en: "Titles only, mostly four by the same singer." } },
   { id: "snap", zh: "一秒猜歌", en: "One second", say: { zh: "先放一秒，猜不出再放三秒，再不行一直放", en: "One second first. Stuck? Three. Still stuck? The rest." } },
 ];
 export const levelName = (l: Level, zh: boolean) => {

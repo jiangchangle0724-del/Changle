@@ -388,6 +388,33 @@ const sharesSinger = (a: string, b: string) => {
   return singersIn(b).some((x) => mine.includes(x));
 };
 
+/** how many of a singer's other songs the hard level keeps for one song on a hand-picked record */
+const MATES = 6;
+/**
+ * The hard level on a hand-picked record: the singer's other songs, the best known first (on a record
+ * too, then on a chart, then close in time). The rooms server works them out from the whole list; a
+ * phone has them ready (scripts/records.ts writes them with this very function).
+ */
+export function matesOf(song: Song, all: Song[], known: (id: number) => boolean): Song[] {
+  const mine = titleKey(song.t);
+  const list = all
+    .filter((s) => s.id !== song.id && s.l === song.l && titleKey(s.t) !== mine && sharesSinger(s.a, song.a))
+    .map((s, i) => ({ s, i, far: (known(s.id) ? 0 : s.c ? 1 : 2) * 100 + Math.min(99, Math.abs(s.y - song.y)) }))
+    .sort((a, b) => a.far - b.far || a.i - b.i);
+  const out: Song[] = [];
+  const titles = new Set<string>();
+  for (const { s } of list) {
+    if (out.length >= MATES) break;
+    if (titles.has(titleKey(s.t))) continue;
+    titles.add(titleKey(s.t));
+    out.push(s);
+  }
+  return out;
+}
+let findMates: (song: Song) => Song[] = () => [];
+/** Where the hard level finds them, before anything asks for a hard record's titles. */
+export const knowMates = (f: (song: Song) => Song[]) => void (findMates = f);
+
 /**
  * Three wrong answers that look like they could be right: same language, other artists, close in
  * time, and sung by the same kind of voice when that is known (the singer on stage gives that away).
@@ -395,7 +422,7 @@ const sharesSinger = (a: string, b: string) => {
  * `hard`: the titles show without their singers, and the wrong ones are the same singer's other
  * songs as far as there are any (knowing the voice is no longer enough: you have to know the song).
  * A singer special's are always that singer's (in the song's language first). A hand-picked record's come
- * from the same record: songs the table knows too.
+ * from the same record, songs the table knows too; on the hard level, from the singer's others (matesOf).
  */
 export function decoysFor(song: Song, all: Song[], rand: () => number, hard = false, pool: SongPool = ""): Song[] {
   if (recordOf(pool)) all = all.filter((s) => inPool(s, pool));
@@ -419,7 +446,10 @@ export function decoysFor(song: Song, all: Song[], rand: () => number, hard = fa
     take(theirs, null);
     if (out.length >= 3) return out;
   }
-  if (hard) {
+  if (hard && recordOf(pool)) {
+    take(findMates(song), null);
+    if (out.length >= 3) return out;
+  } else if (hard) {
     take(all.filter((s) => s.l === song.l && s.id !== song.id && sharesSinger(s.a, song.a)), null);
     if (out.length >= 3) return out;
   }

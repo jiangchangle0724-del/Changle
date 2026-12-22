@@ -23,6 +23,17 @@ export function verdict(share: number, zh: boolean) {
   return zh ? "这张不熟，换一张试试" : "Not your record. Try another";
 }
 
+/** The one line at the end: who won, or what a score like that makes you. `ranked`: the best first. */
+export function headline(ranked: { name: string; score: number }[], songs: number, zh: boolean) {
+  const top = ranked[0]?.score ?? 0;
+  if (ranked.length < 2) return verdict(songs ? top / (songs * 3) : 0, zh);
+  const won = top > 0 ? ranked.filter((p) => p.score === top).map((p) => p.name) : [];
+  if (!won.length) return zh ? "一首都没猜到，再来一张" : "Not one! Another record?";
+  if (won.length > 2) return zh ? `${won.length} 个人打平` : `A ${won.length}-way tie`;
+  if (won.length === 2) return zh ? `${won[0]}和${won[1]}打平` : `${won[0]} and ${won[1]} tie`;
+  return zh ? `${won[0]}赢了` : `${won[0]} wins`;
+}
+
 /** The end of a record: who won, standing on it; alone, the score pressed into a disc of your own; then every song that played. */
 export function Finale({ rec, people, scores, log, tracks, note }: { rec: Rec; people: Person[]; scores: Record<string, number>; log: RoundLog[]; tracks: Track[]; /** a challenge's outcome, today's record's */ note?: React.ReactNode }) {
   const { lang } = useStore();
@@ -46,23 +57,7 @@ export function Finale({ rec, people, scores, log, tracks, note }: { rec: Rec; p
   }, []);
 
   const cuts: Cut[] = log.map((r) => ({ pts: r.pts, color: r.pts ? (solo ? PTS_COLOR[r.pts] : (looks.get(r.pid ?? "")?.color ?? null)) : null }));
-  const line = solo
-    ? verdict(most ? top / most : 0, zh)
-    : !winners.length
-      ? zh
-        ? "一首都没猜到，再来一张"
-        : "Not one! Another record?"
-      : winners.length > 2
-        ? zh
-          ? `${winners.length} 个人打平`
-          : `A ${winners.length}-way tie`
-        : winners.length === 2
-          ? zh
-            ? `${winners[0].name}和${winners[1].name}打平`
-            : `${winners[0].name} and ${winners[1].name} tie`
-          : zh
-            ? `${winners[0].name}赢了`
-            : `${winners[0].name} wins`;
+  const line = headline(ranked, log.length, zh);
 
   const steps = ranked.slice(0, 3);
   // the same score stands at the same height

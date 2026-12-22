@@ -42,6 +42,8 @@ type Game = {
   challenge: Challenge | null;
   /** today's record: the day it is ("" for any other) */
   day: string;
+  /** one person, whoever else is on this phone's list */
+  alone: boolean;
 };
 type Kept = { game: Game; tracks: Track[]; scores: Record<string, number>; table?: TableKept; own?: OwnKept };
 const VERSION = 2;
@@ -77,9 +79,10 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const { players, lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
-  const people = useMemo(() => (players.length ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, zh]);
+  const [alone, setAlone] = useState(saved?.game.alone ?? false);
+  const people = useMemo(() => (players.length && !alone ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, alone, zh]);
   const [today] = useState(() => new Date());
-  const recs = useMemo(() => shelf(zh, today).filter((r) => r.kind !== "own" || players.length > 1), [zh, today, players.length]);
+  const recs = useMemo(() => shelf(zh, today).filter((r) => r.kind !== "own" || people.length > 1), [zh, today, people.length]);
 
   const [asked, setAsked] = useState<Challenge | null>(() => (saved ? null : code ? readChallenge(code) : null));
   const [phase, setPhase] = useState<"ask" | "shelf" | "play" | "end">(saved ? "play" : asked ? "ask" : "shelf");
@@ -155,14 +158,14 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     const day = dayKey();
     if (r.kind === "singer" && !singer) return setSinging(true);
     if (r.kind === "daily" && daily?.day === day && daily.zh === zh) return setPhase("end"), setGame(null);
-    const base = { rec: at, seed: newSeed(), challenge: null, day: "", hard: how.level === "hard", total: how.total };
+    const base = { rec: at, seed: newSeed(), challenge: null, day: "", alone, hard: how.level === "hard", total: how.total };
     if (r.kind === "melody") return start({ ...base, pool: "", way: "tune", hard: false });
     if (r.kind === "own") return start({ ...base, pool: "", way: "whole" });
     if (r.kind === "daily") return start({ ...base, pool: dailyPool(zh), way: "whole", hard: false, total: DAILY_SONGS, day, seed: dailySeed(day) });
     const pool = r.kind === "singer" ? `@${singer}` : r.kind === "mix" ? mix : (r.pool ?? `#${r.id}`);
     start({ ...base, pool, way: how.level === "snap" ? "snap" : "whole" });
   };
-  const take = (c: Challenge) => start({ rec: recOf("songs", c.pool).id, pool: c.pool, way: c.snap ? "snap" : "whole", hard: c.hard, total: c.ids.length, seed: c.seed, challenge: c, day: "" });
+  const take = (c: Challenge) => start({ rec: recOf("songs", c.pool).id, pool: c.pool, way: c.snap ? "snap" : "whole", hard: c.hard, total: c.ids.length, seed: c.seed, challenge: c, day: "", alone });
 
   // a song that's gone from Apple's shelves: a spare in its place, or one fewer
   const rounds = game ? (dealt ? Math.min(game.total, tracks.length) : game.total) : 0;
@@ -251,7 +254,8 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
             say={daily?.day === dayKey() && daily.zh === zh ? { daily: zh ? `今天 ${sum(daily.pts)} 分，满分 ${daily.pts.length * 3}。明天有新的` : `${sum(daily.pts)} of ${daily.pts.length * 3} today. A new one tomorrow` } : undefined}
             refs={refs}
             people={people}
-            edit
+            alone={alone}
+            onAlone={setAlone}
           >
             <TuneAction>
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={open}>
@@ -289,7 +293,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
             onShelf={toShelf}
             onBox={() => {
               setProblem("");
-              start({ rec: "box", pool: "", way: "tune", hard: false, total: how.total, seed: newSeed(), challenge: null, day: "" });
+              start({ rec: "box", pool: "", way: "tune", hard: false, total: how.total, seed: newSeed(), challenge: null, day: "", alone });
             }}
           />
         )}
@@ -316,7 +320,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
               daily && <Finale rec={REC.daily} people={[{ id: "me", name: "" }]} scores={{ me: sum(daily.pts) }} log={daily.pts.map((pts, i) => ({ id: -1 - i, pid: "me", pts }))} tracks={[]} note={<DailyNote done={daily} zh={zh} />} />
             )}
             <TuneAction>
-              {game?.rec !== "own" && <ShareButton rec={game ? rec : REC.daily} recName={special ? specialName(special, zh) : undefined} people={game ? playing : [{ id: "me", name: "" }]} scores={game ? scores : { me: sum(daily?.pts ?? []) }} log={game ? log : (daily?.pts ?? []).map((pts, i) => ({ id: -1 - i, pid: "me", pts }))} tracks={tracks} day={game ? game.day : (daily?.day ?? "")} game={game} />}
+              {game?.rec !== "own" && <ShareButton rec={game ? rec : REC.daily} title={game && special ? specialName(special, zh) : zh ? (game ? rec : REC.daily).zh : (game ? rec : REC.daily).en} people={game ? playing : [{ id: "me", name: "" }]} scores={game ? scores : { me: sum(daily?.pts ?? []) }} log={game ? log : (daily?.pts ?? []).map((pts, i) => ({ id: -1 - i, pid: "me", pts }))} tracks={tracks} day={game ? game.day : (daily?.day ?? "")} game={game} />}
             </TuneAction>
             <TuneAction>
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={toShelf}>

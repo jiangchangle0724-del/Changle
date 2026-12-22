@@ -167,22 +167,16 @@
 .bz {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 260px);
+  align-content: stretch;
   gap: var(--space-2);
-  width: 100%;
-  height: 100%;
-  min-height: 0;
 }
 .bz-pad {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
+  container-type: size;
   min-width: 0;
   min-height: 0;
-  max-height: 260px;
-  padding: var(--space-1) var(--space-1) var(--space-3);
+  padding: 0;
   border: 0;
   border-radius: var(--r-tile);
   background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 16%, var(--color-surface)) 0%, color-mix(in srgb, var(--tc) 34%, var(--color-surface)) 100%);
@@ -195,6 +189,35 @@
 .bz.is-live .bz-pad:not(.is-out):active {
   transform: translateY(5px);
   box-shadow: inset 0 0 0 1.5px var(--tc), inset 0 -2px 0 color-mix(in srgb, var(--tc) 40%, transparent);
+}
+.bz-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-1) var(--space-1) var(--space-3);
+}
+/* a pad wider than it's tall: the name beside its 团子, so both can be big */
+@container (min-aspect-ratio: 5 / 3) and (max-height: 104px) {
+  .bz-in {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: 3px var(--space-3) 9px 34px;
+  }
+  .bz-pad .bz-in .bd {
+    flex: none;
+    width: auto;
+    height: 100%;
+    aspect-ratio: 120 / 152;
+    margin: 0;
+  }
+  .bz-in .bz-name {
+    max-width: 58%;
+    font-size: var(--text-lg);
+  }
 }
 .bz-pad .bd {
   flex: 1 1 0;
@@ -280,8 +303,10 @@
 }
 /* the more there are, the smaller each one's words */
 .bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-pad {
-  padding-bottom: 9px;
   border-radius: var(--r-field);
+}
+.bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-in {
+  padding-bottom: 9px;
 }
 .bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-name {
   font-size: var(--text-sm);
