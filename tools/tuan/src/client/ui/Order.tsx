@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { came } from "../came";
 import { track as trackEvent } from "../track";
 // An order's own page: where it is and what's next, its ticket (Ticket.tsx, T78: when, where, and the
 // code to show there), how to pay (with the order code to put in the payment note), what was ordered,
@@ -668,3 +669,5 @@ function track(confirmed: boolean, paid: boolean, arrived: boolean, picked: bool
     [last, picked],
   ];
 }
+
+came("order", { OrderView });

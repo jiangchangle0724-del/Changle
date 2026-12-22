@@ -86,13 +86,13 @@ export function NetHide({ v, onLeave }: { v: HideView; onLeave: () => void }) {
     <>
       <p>
         {zh
-          ? "每人用自己的手机控制人群里的一个人，人群里还有 18 个电脑带着走的路人。走得像路人，别人就认不出你；认出对手就出拳，打中得 1 分，打到路人你会愣一下。"
-          : "Everyone steers one person in the crowd from their own phone, among 18 passers-by the computer walks around. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you."}
+          ? "每人用自己的手机控制人群里的一个人，人群里还有 18 个电脑带着走的路人。走得像路人，别人就认不出你；认出对手就出拳，打到路人你会愣一下。"
+          : "Everyone steers one person in the crowd from their own phone, among 18 passers-by the computer walks around. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you."}
       </p>
       <p>
         {zh
-          ? "先拿到 5 分的赢，或者 3 分钟后分最多的赢。每局结束，被认出来次数最多的人受罚。大屏放在电视上看全场，但不会标出谁是真人。"
-          : "First to 5 tags wins, or the most tags after 3 minutes. At the end of each round, whoever got spotted most takes the penalty. The big screen shows the whole crowd on a TV and never marks who's human."}
+          ? "默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法、淘汰几个，人不够电脑来补，没过关能复活一次。也可以只玩一种，几分钟一局。没过关的人受罚。大屏放在电视上看全场，但不会标出谁是真人。"
+          : "It opens on the Gauntlet: eight go in, five stages, a different way to play in each and a few out, computers in the empty places, and you can come back once. Or pick just one way to play, a few minutes a round. Whoever doesn't get through takes the penalty. The big screen shows the whole crowd on a TV and never marks who's human."}
       </p>
     </>
   );

@@ -2,7 +2,9 @@
 import type { Lang } from "../../i18n";
 import { HATS, isHat, type Hat } from "../../shared/looks";
 import { read, write } from "../phone";
+import { inSeason } from "./season";
 
+export { inSeason };
 const KEY = "changle.look";
 export type Look = { c?: number; h?: Hat | null };
 
@@ -16,14 +18,6 @@ export function savedLook(): Look {
 }
 export const saveLook = (l: Look) => write(globalThis.localStorage, KEY, JSON.stringify({ ...savedLook(), ...l }));
 
-/** Hats with a season: they lead the wardrobe while it lasts, and nobody is dealt one outside it. */
-export function inSeason(h: Hat, now = new Date()) {
-  const day = (now.getMonth() + 1) * 100 + now.getDate();
-  if (h === "santa") return day >= 1201 && day <= 1226;
-  // 羊年 (New Year is 6 February 2027): from late January until the lanterns are down
-  if (h === "ram") return now.getFullYear() === 2027 && day >= 125 && day <= 307;
-  return null;
-}
 export const wardrobe = (now = new Date()): Hat[] => [...HATS.filter((h) => inSeason(h, now)), ...HATS.filter((h) => inSeason(h, now) === null), ...HATS.filter((h) => inSeason(h, now) === false)];
 
 /** What this phone says hello as: the first time, a hat picked for it, so nobody arrives bare-headed. */

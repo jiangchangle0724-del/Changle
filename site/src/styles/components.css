@@ -727,6 +727,20 @@
   text-decoration: none;
 }
 
+/* what a screen waits for (most often it's there before anyone could read it: then no words flash by) */
+.broken[role="status"] {
+  animation: broken-wait var(--dur-enter) var(--dur-emphasis) both;
+}
+@keyframes broken-wait {
+  from {
+    opacity: 0;
+  }
+}
+/* one of tonight's people, asleep until there's a signal (or dizzy) */
+.broken-one {
+  width: 104px;
+  height: 104px;
+}
 /* a screen that broke, shown inside the room instead of the whole page */
 .broken-compact {
   padding: 32px 4px;

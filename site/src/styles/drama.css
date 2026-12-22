@@ -75,28 +75,23 @@
   position: absolute;
   inset: -20% -10% 0;
   z-index: -1;
-  background: radial-gradient(38% 55% at var(--spot-x, 50%) 0%, color-mix(in oklab, #fff1c9 42%, transparent), transparent 70%);
-  mix-blend-mode: screen;
+  background: radial-gradient(38% 55% at 50% 0%, color-mix(in oklab, #fff1c9 42%, transparent), transparent 70%);
   opacity: 0.55;
   pointer-events: none;
 }
+/* (the light itself moves: a gradient whose middle moves is painted again, over the whole set, for every picture) */
 .dm-backdrop.is-live .dm-backdrop-light {
   animation: dm-sweep 9s ease-in-out infinite alternate;
 }
 @keyframes dm-sweep {
   from {
-    --spot-x: 30%;
+    transform: translate3d(-20%, 0, 0);
     opacity: 0.45;
   }
   to {
-    --spot-x: 70%;
+    transform: translate3d(20%, 0, 0);
     opacity: 0.7;
   }
-}
-@property --spot-x {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 50%;
 }
 .dm-backdrop-shade {
   position: absolute;
@@ -147,12 +142,13 @@
   overflow: hidden;
   will-change: transform;
 }
+/* (a hair past the frame: rounded to whole pixels, the set showed down one side) */
 .dm-curtain-l {
-  left: 0;
+  left: -1px;
   transform-origin: 0% 50%;
 }
 .dm-curtain-r {
-  right: 0;
+  right: -1px;
   transform-origin: 100% 50%;
 }
 .dm-curtain-l::before,
@@ -1323,18 +1319,6 @@ li.is-ready .dm-roster-state {
   text-align: center;
   color: var(--haze);
 }
-.dm-finale-trophy {
-  display: block;
-  width: 96px;
-  margin: -4px auto 0;
-  filter: drop-shadow(0 0 22px color-mix(in oklab, var(--gel) 75%, transparent));
-  animation: dm-trophy 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-.dm-finale-trophy img,
-.dm-finale-trophy svg {
-  width: 100%;
-  height: auto;
-}
 
 /* ---------- scenes players write ---------- */
 
@@ -1514,7 +1498,6 @@ li.is-ready .dm-roster-state {
 .dm-actor-mask,
 .dm-actor-trophy,
 .dm-card-tap,
-.dm-finale-trophy,
 .dm-drum,
 .dm-clock.is-late span {
     animation: none;
@@ -2362,9 +2345,6 @@ li.is-ready .dm-roster-state {
 .dm-cer {
   display: grid;
   gap: var(--space-3);
-}
-.dm-cer-intro {
-  text-align: center;
 }
 .dm-night-line {
   display: inline-flex;

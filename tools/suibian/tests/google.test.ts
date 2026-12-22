@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { finishLogin, sign, startLogin, verify } from "../src/server/auth";
-import { vancouverClock } from "../src/engine";
-import { detailsGoogle, fromGoogle, hoursFrom, keepAbout, searchGoogle } from "../src/server/places";
+import { closingTime, doorOf, openingTime, vancouverClock, vancouverMs } from "../src/engine";
+import { detailsGoogle, fromGoogle, hoursFrom, keepAbout, searchGoogle, weekFrom } from "../src/server/places";
 
 type Call = { url: string; init?: RequestInit };
 const realFetch = globalThis.fetch;
@@ -399,6 +399,55 @@ test("sign-in: 'back' can't send you to another site, or out of /eat", async () 
   }
 });
 
+/** The same trip for signing in to changle.ca itself: from its /signin page, and back there. */
+async function siteTrip(o: { claims?: object; tokenStatus?: number; echoState?: (s: string) => string; error?: string; says?: string | null | Error; nonce?: string; bound?: boolean }) {
+  const handed: unknown[] = [];
+  const SIGNIN = {
+    google: async (claims: unknown, nonce: string) => {
+      handed.push({ claims, nonce });
+      if (o.says instanceof Error) throw o.says;
+      return o.says === undefined ? "the-site-code" : o.says;
+    },
+  };
+  const e = o.bound === false ? env : { ...env, SIGNIN };
+  const start = startLogin(new Request(`https://changle.ca/eat/auth/google?for=site&n=${encodeURIComponent(o.nonce ?? "n".repeat(32))}`), e);
+  const go = new URL(start.headers.get("location")!, "https://changle.ca");
+  if (go.origin === "https://changle.ca") return { to: start.headers.get("location"), handed, session: undefined, res: start };
+  assert.equal(go.searchParams.get("scope"), "openid email profile");
+  assert.equal(go.searchParams.get("redirect_uri"), "https://changle.ca/eat/auth/callback");
+  mockFetch([[/oauth2\.googleapis\.com\/token/, () => json({ id_token: idToken(o.claims ?? {}) }, o.tokenStatus ?? 200)]]);
+  const state = (o.echoState ?? ((s) => s))(go.searchParams.get("state")!);
+  const cookie = start.headers.get("set-cookie")!.split(";")[0];
+  const { res, session } = await finishLogin(new Request(`https://changle.ca/eat/auth/callback?${o.error ? `error=${o.error}` : "code=the-code"}&state=${state}`, { headers: { cookie } }), e);
+  return { to: res.headers.get("location"), handed, session, res };
+}
+
+test("the site's sign-in: who Google says it is goes to the rooms server, and its code back to /signin", async () => {
+  const claims = { sub: "42", aud: env.GOOGLE_CLIENT_ID, email: "ann@gmail.com", email_verified: true, given_name: "Ann", name: "Ann Lee" };
+  const r = await siteTrip({ claims });
+  assert.equal(r.to, "/signin#g=the-site-code");
+  assert.deepEqual(r.handed, [{ claims: { sub: "42", email: "ann@gmail.com", verified: true, name: "Ann" }, nonce: "n".repeat(32) }]);
+  assert.equal(r.session, undefined, "随便's own session isn't made on the way");
+  assert.ok(!r.res.headers.get("set-cookie")!.includes("sb_session"));
+  const unsure = await siteTrip({ claims: { ...claims, email_verified: "true" } });
+  assert.equal((unsure.handed[0] as { claims: { verified: boolean } }).claims.verified, false, "only a plain true counts");
+});
+
+test("the site's sign-in: cancelled at Google, or anything that isn't right, says so on /signin", async () => {
+  const claims = { sub: "42", aud: env.GOOGLE_CLIENT_ID, email: "ann@gmail.com", email_verified: true };
+  assert.equal((await siteTrip({ error: "access_denied" })).to, "/signin#g=cancelled");
+  assert.equal((await siteTrip({ claims, echoState: () => "forged" })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims: { ...claims, aud: "someone-else" } })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims, tokenStatus: 400 })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims, says: null })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims, says: new Error("down") })).to, "/signin#g=failed");
+  for (const nonce of ["", "short", "x".repeat(65), "has a space in it, and more"]) assert.equal((await siteTrip({ claims, nonce })).to, "/signin#g=failed", nonce);
+  assert.equal((await siteTrip({ claims, bound: false })).to, "/signin#g=failed", "no rooms server to tell");
+  // a page to go back to that looks like the site's own mark is only a page
+  const { res } = await roundTrip({ claims: { sub: "g", aud: env.GOOGLE_CLIENT_ID }, back: `site.${"n".repeat(32)}` });
+  assert.equal(res.headers.get("location"), "/eat/");
+});
+
 test("opening hours: Google's dated periods for the coming week, past midnight and around the clock", () => {
   const d = (day: number) => ({ year: 2026, month: 11, day });
   const hours = hoursFrom([
@@ -422,6 +471,42 @@ test("opening hours: Google's dated periods for the coming week, past midnight a
   assert.equal(night[0][1] - night[0][0], 9 * 3600_000);
   const p = fromGoogle({ ...golden, currentOpeningHours: { openNow: true, periods: [{ open: { date: d(12), hour: 11, minute: 0 }, close: { date: d(12), hour: 22, minute: 0 } }] } })!;
   assert.equal(p.hours?.length, 1);
+});
+
+test("opening hours: the coming week by its dates, after that the usual week, and shut all week is shut", () => {
+  const now = vancouverMs({ y: 2026, m: 12, d: 22 }, 14 * 60);
+  const on = (day: number, minutes: number, month = 12, year = 2026) => vancouverMs({ y: year, m: month, d: day }, minutes);
+  const d = (day: number) => ({ year: 2026, month: 12, day });
+  /** Every day 11:00 to 22:00, Friday and Saturday to 1 am, closed on Mondays. */
+  const usual = [0, 2, 3, 4, 5, 6].map((day) => ({ open: { day, hour: 11 }, close: day >= 5 ? { day: (day + 1) % 7, hour: 1 } : { day, hour: 22 } }));
+  // This week the 25th, a Friday, is missing: shut for Christmas.
+  const dated = [22, 23, 24, 26, 27].map((x) => ({ open: { date: d(x), hour: 11 }, close: { date: d(x), hour: 22 } }));
+  const p = fromGoogle({ ...golden, currentOpeningHours: { openNow: true, periods: dated }, regularOpeningHours: { periods: usual } }, now)!;
+  const door = (at: number) => doorOf(p, now, at);
+  assert.equal(door(on(24, 18 * 60)), "open");
+  assert.equal(door(on(25, 18 * 60)), "closed", "Christmas, by its date");
+  assert.equal(openingTime(p, now, on(25, 18 * 60)), on(26, 11 * 60));
+  // From the 29th on nobody has dates yet: its usual week.
+  assert.equal(door(on(29, 18 * 60)), "open", "a Tuesday");
+  assert.equal(door(on(4, 18 * 60, 1, 2027)), "closed", "a Monday");
+  assert.equal(openingTime(p, now, on(4, 18 * 60, 1, 2027)), on(5, 11 * 60, 1, 2027));
+  assert.equal(door(on(2, 23 * 60, 1, 2027)), "open", "a Saturday, late");
+  assert.equal(closingTime(p, now, on(2, 23 * 60, 1, 2027)), on(3, 60, 1, 2027), "into Sunday");
+  assert.equal(door(on(3, 30, 1, 2027)), "closing", "still Saturday night");
+
+  assert.deepEqual(weekFrom([{ open: { day: 0, hour: 0, minute: 0 } }]), [[0, 7 * 24 * 60]]);
+  assert.equal(weekFrom([]), undefined);
+  const always = fromGoogle({ ...golden, currentOpeningHours: { openNow: true, periods: [{ open: { date: d(22), hour: 0, truncated: true }, close: { date: d(28), hour: 23, minute: 59, truncated: true } }] }, regularOpeningHours: { periods: [{ open: { day: 0, hour: 0 } }] } }, now)!;
+  assert.equal(doorOf(always, now, on(28, 23 * 60 + 30)), "open", "where Google's answer ends isn't where it closes");
+  assert.equal(doorOf(always, now, on(2, 23 * 60 + 30, 1, 2027)), "open");
+
+  // Google knows its hours, and there are none this week.
+  const away = fromGoogle({ ...golden, currentOpeningHours: { openNow: false }, regularOpeningHours: { periods: usual } }, now)!;
+  assert.equal(doorOf(away, now, on(24, 18 * 60)), "closed");
+  assert.equal(doorOf(away, now, on(30, 18 * 60)), "open", "after that, as usual for all we know");
+  // It says nothing at all about this one.
+  const quiet = fromGoogle({ ...golden, currentOpeningHours: undefined }, now)!;
+  assert.equal(doorOf(quiet, now, on(24, 18 * 60)), "unknown");
 });
 
 test("search: a halal table's search finds the place halal in its name; what it found that doesn't say so is likely halal (Steve, 2026-12-03)", async () => {

@@ -7,6 +7,7 @@ import { defaultUc, isPair, maxSide, maxUc } from "../shared/engine/games/underc
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
 import { reduced } from "../lib/motion";
+import { AnotherGame } from "../party/undercover/AnotherGame";
 import { castOf, type Member } from "../party/undercover/cast";
 import { Choices, saysOf, wordsFor, WordsRow } from "../party/undercover/Choices";
 import type { StageEngine, Shot } from "../party/undercover/engine";
@@ -199,9 +200,9 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
 
   const inGame = phase !== "setup" && phase !== "write" && seats.length > 0;
   const table = inGame ? seats.map((s) => s.player) : [...players];
-  // (the judge keeps their place in the row, and so everyone keeps their colour)
+  // (the judge keeps their place in the row)
   if (inGame && judge) table.splice(judge.at, 0, judge.player);
-  const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}:${p.c}:${p.h}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   // the judge has the phone, not a seat, till the photo at the end
   const away = inGame && phase !== "end" ? judge?.player.id : undefined;
   const onStage = useMemo(() => (away ? cast.filter((m) => m.id !== away) : cast), [cast, away]);
@@ -716,18 +717,21 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       return (
         <Say k="end" head={winner === "civilians" ? (zh ? "结案：平民赢了" : "Case closed: civilians win") : winner === "blank" ? (zh ? "结案：白板一个人赢了" : "Case closed: the blank wins alone") : zh ? "结案：卧底赢了" : "Case closed: undercovers win"}>
           <WordPairCards civ={civWord} uc={ucWord} lang={lang} delay={0.35} />
-          <ShareCase
-            make={() => ({
-              lang,
-              winner: winner === "civilians" ? "civ" : winner === "blank" ? "blank" : "uc",
-              civ: civWord,
-              uc: ucWord,
-              people: cast.map((x) => {
-                const s = seatOf(x.id);
-                return s ? { who: x, role: SIDE[s.role], lost: lost(s) } : { who: x, role: "judge", lost: false };
-              }),
-            })}
-          />
+          <div className="uc-links">
+            <ShareCase
+              make={() => ({
+                lang,
+                winner: winner === "civilians" ? "civ" : winner === "blank" ? "blank" : "uc",
+                civ: civWord,
+                uc: ucWord,
+                people: cast.map((x) => {
+                  const s = seatOf(x.id);
+                  return s ? { who: x, role: SIDE[s.role], lost: lost(s) } : { who: x, role: "judge", lost: false };
+                }),
+              })}
+            />
+            <AnotherGame lang={lang} onAll={onBack} />
+          </div>
         </Say>
       );
     return null;

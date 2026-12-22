@@ -12,11 +12,11 @@ import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, newKey } from "../api";
 import { sendShopCustomPhoto, writeDown, type WrittenInput } from "../api-custom";
+import { cents, centsText } from "../cents";
 import { getLang, t, type Key } from "../i18n";
 import { Calendar } from "./Calendar";
 import { IconClose, IconPhoto, Sheet } from "./common";
 import { PickPictures, readyAll, type Ready } from "./CustomTalk";
-import { cents, centsText } from "./Editor";
 import { tick as felt } from "./haptic";
 
 const GOT: Record<WrittenInput["got"], Key> = { none: "cwGotNone", deposit: "cwGotSome", all: "cwGotAll" };

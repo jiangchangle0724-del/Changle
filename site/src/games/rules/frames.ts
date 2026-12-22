@@ -82,17 +82,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   superlatives: [
-    f("每轮一个称号", "One title each round.", { players: 4, center: { prop: "trophy", motion: "pop" } }),
-    f("大家投票，选最像的人", "Everyone votes for who fits it best.", {
-      left: { prop: "hand" },
-      center: { mascot: "shy", mark: 3 },
-      right: { prop: "hand" },
-    }),
-    f(
-      "票最多的拿奖，也要喝",
-      "Most votes wins the award, and a drink.",
-      { left: { prop: "trophy" }, center: { mascot: "drink", mark: "star" } },
-      { say: t("票最多的拿奖，也受罚", "Most votes wins the award and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
+    real("superlatives-title", f("看称号，想好最像谁", "Read the title. Who fits it best?", { players: 4, center: { prop: "trophy", motion: "pop" } })),
+    real(
+      "superlatives-point",
+      f("数到三一起指，或者悄悄投票", "On three, everyone points. Or vote in secret.", {
+        left: { prop: "hand" },
+        center: { mascot: "shy", mark: 3 },
+        right: { prop: "hand" },
+      }),
+    ),
+    real(
+      "superlatives-win",
+      f(
+        "票最多的上台领奖，也要喝",
+        "Most votes takes the trophy, and a drink.",
+        { left: { prop: "trophy" }, center: { mascot: "drink", mark: "star" } },
+        { say: t("票最多的上台领奖，也受罚", "Most votes takes the trophy and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
+      ),
     ),
   ],
   // (the court itself: scripts/art/king_how.py)
@@ -172,30 +178,37 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (its own cards and gloves, and the people of the house: scripts/art/prompts_how.py)
   prompts: [
-    f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } }),
-    f(
-      "做过的人就喝",
-      "Anyone who has, drinks.",
-      {
-        left: { mascot: "drink", tint: 0 },
-        center: { mascot: "idle", tint: 1 },
-        right: { mascot: "drink", tint: 2, flip: true },
-      },
-      {
-        say: t("做过的人受罚", "Anyone who has takes the penalty."),
-        scene: {
-          left: { mascot: "shy", tint: 0, mark: "!" },
+    pages("prompts-cards", f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } })),
+    pages(
+      "prompts-who",
+      f(
+        "做过的人就喝",
+        "Anyone who has, drinks.",
+        {
+          left: { mascot: "drink", tint: 0 },
           center: { mascot: "idle", tint: 1 },
-          right: { mascot: "shy", tint: 2, mark: "!" },
+          right: { mascot: "drink", tint: 2, flip: true },
         },
-      },
+        {
+          say: t("做过的人受罚", "Anyone who has takes the penalty."),
+          scene: {
+            left: { mascot: "shy", tint: 0, mark: "!" },
+            center: { mascot: "idle", tint: 1 },
+            right: { mascot: "shy", tint: 2, mark: "!" },
+          },
+        },
+      ),
     ),
-    f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
-      left: { mascot: "point", tint: 0 },
-      center: { mascot: "shy", tint: 1, mark: "?" },
-      right: { mascot: "point", tint: 2, flip: true },
-    }),
+    real(
+      "prompts-point",
+      f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
+        left: { mascot: "point", tint: 0 },
+        center: { mascot: "shy", tint: 1, mark: "?" },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
   ],
   // (its own table: scripts/art/euchre_how.py)
   euchre: [
@@ -269,13 +282,17 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (the game's own 3D wheel and its people: scripts/art/wheel_how.py)
   wheel: [
-    f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
-    f("换一套，或者自己写", "Swap the wheel, or write your own.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
-    f("转到什么，就做什么", "Spin it. Do what it lands on.", {
-      left: { prop: "wheel", motion: "spin" },
-      center: { mascot: "point", flip: true, mark: "!" },
-    }),
+    pages("wheel-full", f("转盘上写满要做的事", "The wheel is full of things to do.", { players: 4, center: { prop: "wheel" } })),
+    pages("wheel-write", f("也能大家来写，每人塞一格", "Or fill it together: everyone puts a slice on.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } })),
+    pages(
+      "wheel-land",
+      f("转到什么，就做什么", "Spin it. Do what it lands on.", {
+        left: { prop: "wheel", motion: "spin" },
+        center: { mascot: "point", flip: true, mark: "!" },
+      }),
+    ),
   ],
   undercover: [
     f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
@@ -397,7 +414,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       players: 5,
       center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
     }),
-    f("认出对手就出拳，先到 5 分赢", "Spot a rival and punch. First to 5 wins.", {
+    f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
       left: { mascot: "point", tint: 1, mark: "!" },
       center: { prop: "dare", motion: "pop" },
       right: { mascot: "dizzy", tint: 2, flip: true },
@@ -420,18 +437,25 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "phone", mark: "check" },
     }),
   ],
+  // (the game itself: games/hang-on/scripts/pictures.mjs)
   hangon: [
-    f("电视当大屏，手机当手柄", "The TV is the screen, phones are controllers.", {
-      left: { prop: "tv" },
-      center: { prop: "gamepad" },
-      right: { prop: "phone" },
-    }),
-    f("按住就抓，松开就放", "Hold to grab, let go to drop.", { left: { prop: "grab", motion: "pulse" }, center: { mascot: "cheer", motion: "sway" } }),
-    f("全队都爬到顶才过关", "The whole team must reach the top.", {
-      players: 3,
-      left: { prop: "mountain" },
-      center: { mascot: "cheer" },
-      right: { prop: "flag", motion: "sway" },
-    }),
+    real(
+      "hangon-climb",
+      f("每人一个糯米团，手拉手往上爬", "You're each a dumpling. Climb hand in hand.", {
+        players: 3,
+        left: { prop: "mountain" },
+        center: { prop: "grab", motion: "pulse" },
+      }),
+    ),
+    real("hangon-grab", f("按住就抓，松开就放", "Hold to grab, let go to drop.", { left: { prop: "grab", motion: "pulse" }, center: { mascot: "cheer", motion: "sway" } })),
+    real(
+      "hangon-top",
+      f("全队都爬到顶才过关", "The whole team must reach the top.", {
+        players: 3,
+        left: { prop: "mountain" },
+        center: { mascot: "cheer" },
+        right: { prop: "flag", motion: "sway" },
+      }),
+    ),
   ],
 };

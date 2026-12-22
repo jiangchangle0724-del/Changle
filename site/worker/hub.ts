@@ -22,12 +22,16 @@ import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds,
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
+import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
+import { aiWheel } from "./aiWheel";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
+import { checkToy, type Toy } from "../src/shared/toy";
+import { hideToy, keepToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
 import { doorsFrom, isDoor, type Doors } from "../src/shared/doors";
 import { GIFT_AFTER, isAge, isBirthday, isBirthMonth, monthNow } from "../src/shared/profile";
 
@@ -84,11 +88,12 @@ const TICKET_TTL = 60 * 60_000;
 /** how far back the back office shows email changes, and may put an address back (`/admin/email/revert`) */
 const REVERT_WITHIN = 30 * 86_400_000;
 /**
- * AI avatars: one a month each. A month's go is a few drawings (the first, then changes to hair,
- * clothes and so on); choosing one ("use this one") ends the month's go. Per network and for
- * everyone together there is also a daily ceiling (the bill's). The owner and admins draw freely.
+ * AI avatars are a member's (Steve, Dec 22, 2026: 所有 AI 做的都是会员才有的功能; a toy everyone dresses
+ * for free). This many drawings a month: more than anyone wants, and a lid on what one account can
+ * cost. Per network and for everyone together there is a daily ceiling too (the bill's). The owner
+ * and admins draw freely.
  */
-export const DRAWS_PER_MONTH = 6;
+export const DRAWS_PER_MONTH = 20;
 const DRAWS_PER_IP = 40;
 const DRAWS_PER_DAY = 400;
 /** Signed in stays signed in: a session lasts five years past the last time it was used. */
@@ -115,7 +120,8 @@ function asUser(r: Row): U {
     city: String(r.city),
     gender: String(r.gender),
     bio: String(r.bio ?? ""),
-    av: Number(r.av),
+    // (a face taken off leaves its number behind, below zero: the next one never wears an old one's, which phones keep for good)
+    av: Math.max(0, Number(r.av)),
     ac: Number(r.ac),
     handle: String(r.handle),
     created_at: Number(r.created_at),
@@ -193,6 +199,8 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE TABLE IF NOT EXISTS looks (user_id TEXT PRIMARY KEY, look TEXT NOT NULL, updated_at INTEGER NOT NULL)`);
     // codes that take a signed-in account to an app on its own domain (handoffCodes.ts), and the
     // apps still to be told an account is gone (goneNotices.ts)
+    // everyone's 公仔: what it wears and its portraits (toys.ts)
+    toyTables(this.sql);
     handoffTables(this.sql);
     goneTables(this.sql);
     emailTables(this.sql);
@@ -227,6 +235,8 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE INDEX IF NOT EXISTS messages_pair ON messages (a, b, id)`);
     q(`CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, game TEXT NOT NULL, mode TEXT NOT NULL, room TEXT NOT NULL DEFAULT '', players TEXT NOT NULL, drinks INTEGER NOT NULL DEFAULT 0, minutes INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`);
     q(`CREATE INDEX IF NOT EXISTS history_user ON history (user_id, id)`);
+    // (who was at a table that finished a game: everyone's line about it has the same room and moment)
+    q(`CREATE INDEX IF NOT EXISTS history_table ON history (room, created_at)`);
     q(`CREATE TABLE IF NOT EXISTS blocks (user_id TEXT NOT NULL, blocked TEXT NOT NULL, PRIMARY KEY (user_id, blocked))`);
     // the owner's back office: who is banned (k: e:<email> or d:<phone id>), the phones each
     // account used, and every table with people at it right now
@@ -332,11 +342,13 @@ export class Hub extends DurableObject<HubEnv> {
       if (c.device && this.isBanned(`d:${c.device}`)) return err(403, "banned");
       if (this.paused) return err(503, "paused");
     }
+    if (path === "/ai/prompts" && m === "POST") return aiPrompts(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/flag" && m === "POST") return flagCard(this.sql, c.device, b, Date.now());
     if (path === "/ai/status" && m === "GET") return aiCards(this.sql, this.env, me?.id, owner, c.device, null, Date.now());
     if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
@@ -375,6 +387,8 @@ export class Hub extends DurableObject<HubEnv> {
     // ---- public ----
     let mm = /^\/avatar\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "round");
+      if (toy) return { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" };
       const r = this.one(`SELECT mime, data FROM avatars WHERE user_id = ?`, mm[1]);
       if (!r) return err(404, "none");
       const data = r.data as ArrayBuffer;
@@ -383,6 +397,8 @@ export class Hub extends DurableObject<HubEnv> {
 
     mm = /^\/figure\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "full");
+      if (toy) return { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" };
       const r = this.one(`SELECT mime, full FROM figures WHERE user_id = ? AND shown = 1`, mm[1]);
       if (!r) return err(404, "none");
       return { status: 200, bytes: r.full as ArrayBuffer, type: String(r.mime), cache: "public, max-age=31536000, immutable" };
@@ -390,9 +406,21 @@ export class Hub extends DurableObject<HubEnv> {
     // the figure alone, see-through around it: what the games put on their stages
     mm = /^\/figure\/(u[a-z0-9]{6,20})\/cut$/.exec(path);
     if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "cut");
+      if (toy) return { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" };
       const r = this.one(`SELECT cut, cut_mime FROM figures WHERE user_id = ? AND shown = 1 AND cut IS NOT NULL`, mm[1]);
       if (!r) return err(404, "none");
       return { status: 200, bytes: r.cut as ArrayBuffer, type: String(r.cut_mime) || "image/png", cache: "public, max-age=31536000, immutable" };
+    }
+
+    // who someone is, for whoever has their link (the friend code's QR): the name and face they'd see at
+    // a table anyway. An id is 12 random letters, so there's no walking through them
+    mm = /^\/hello\/(u[a-z0-9]{6,20})$/.exec(path);
+    if (mm && m === "GET") {
+      if (!this.allow(`hello:${c.ip}`, 240, 3600_000)) return err(429, "slow-down");
+      const u = this.userById(mm[1]);
+      if (!u) return err(404, "none");
+      return ok({ user: { id: u.id, name: u.name, av: u.av, ac: u.ac, ...this.faceOf(u.id) } });
     }
 
     // ---- 戏精大赏's public library: approved scenes, in the table's language ----
@@ -503,8 +531,30 @@ export class Hub extends DurableObject<HubEnv> {
       if (!["image/jpeg", "image/webp", "image/png"].includes(type)) return err(400, "type");
       if (!this.allow(`av:${me.id}`, 20, 3600_000)) return err(429, "slow-down");
       this.sql.exec(`INSERT INTO avatars (user_id, mime, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`, me.id, type, bytes, Date.now());
-      this.sql.exec(`UPDATE users SET av = av + 1 WHERE id = ?`, me.id);
+      this.sql.exec(`UPDATE users SET av = ABS(av) + 1 WHERE id = ?`, me.id);
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
+      hideToy(this.sql, me.id);
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
+    }
+    // your 公仔, dressed and photographed on the phone (src/account/toy/pictures.ts): the face you show from now on
+    if (path === "/me/toy" && m === "PUT") {
+      if (!b.toy || typeof b.toy !== "object" || JSON.stringify(b.toy).length > 2000) return err(400, "bad");
+      const full = fromB64(b.full, 450_000);
+      const round = fromB64(b.round, 120_000);
+      const mime = String(b.mime ?? "");
+      if (!full || !round || full.byteLength < 2000 || round.byteLength < 500) return err(400, "size");
+      if (!["image/jpeg", "image/webp", "image/png"].includes(mime) || !isImage(full) || !isImage(round)) return err(400, "type");
+      if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
+      keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b) }, Date.now());
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
+    }
+    // the faces you have and aren't showing, small, to pick from (nobody else can ask for these)
+    if (path === "/me/faces" && m === "GET") {
+      const small = (r: Row | null | undefined) => (r?.round ? `data:${String(r.mime)};base64,${toB64(r.round as ArrayBuffer)}` : null);
+      return ok({ toy: small(this.one(`SELECT mime, round FROM toys WHERE user_id = ?`, me.id)), anime: small(this.one(`SELECT mime, round FROM figures WHERE user_id = ?`, me.id)) });
+    }
+    if (path === "/me/toy/use" && m === "POST") {
+      if (!showToy(this.sql, me.id)) return err(404, "none");
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     if (path === "/me/figure" && m === "PUT") {
@@ -529,9 +579,8 @@ export class Hub extends DurableObject<HubEnv> {
         cut?.bytes ?? null,
         cut?.mime ?? "",
       );
+      hideToy(this.sql, me.id);
       this.showFigure(me.id);
-      // choosing a drawing is this month's AI avatar
-      if (!this.drawsFree(me)) this.monthDone(`e:${me.email}`);
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // a figure saved before figures were cut out: the phone cuts it out now (no drawing counted)
@@ -552,6 +601,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/me/figure/use" && m === "POST") {
       if (!this.one(`SELECT user_id FROM figures WHERE user_id = ?`, me.id)) return err(404, "none");
       this.sql.exec(`UPDATE figures SET shown = 1 WHERE user_id = ?`, me.id);
+      hideToy(this.sql, me.id);
       this.showFigure(me.id);
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
@@ -571,7 +621,8 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/me/avatar" && m === "DELETE") {
       this.sql.exec(`DELETE FROM avatars WHERE user_id = ?`, me.id);
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
-      this.sql.exec(`UPDATE users SET av = 0 WHERE id = ?`, me.id);
+      hideToy(this.sql, me.id);
+      this.sql.exec(`UPDATE users SET av = -ABS(av) WHERE id = ?`, me.id);
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // ---- 戏精大赏: a scene for everyone, which waits for the owner's yes ----
@@ -595,7 +646,10 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ ok: true });
     }
 
-    if (path === "/me/history" && m === "GET") return ok({ history: this.history(me.id), stats: this.stats(me.id) });
+    if (path === "/me/history" && m === "GET") {
+      const history = this.history(me.id, 120);
+      return ok({ history, stats: this.stats(me.id), games: this.shelf(me.id), ...this.company(me.id, history) });
+    }
     if (path === "/me/history" && m === "POST") {
       if (!this.allow(`h:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       const game = String(b.game ?? "").slice(0, 20);
@@ -614,7 +668,7 @@ export class Hub extends DurableObject<HubEnv> {
       const rel = this.relation(me.id, u.id);
       // (blockedByMe: the block is mine, so the page can offer to undo it; the person I blocked is told nothing)
       const mine = rel === "blocked" && !!this.one(`SELECT 1 AS x FROM blocks WHERE user_id = ? AND blocked = ?`, me.id, u.id);
-      return ok({ user: { ...this.publicView(u), figure: this.figure(u.id).shown }, relation: rel, stats: this.stats(u.id), recent: rel === "friends" || rel === "self" ? this.history(u.id, 8) : [], ...(mine ? { blockedByMe: true } : {}) });
+      return ok({ user: { ...this.publicView(u), ...this.faceOf(u.id) }, relation: rel, stats: this.stats(u.id), recent: rel === "friends" || rel === "self" ? this.history(u.id, 8) : [], ...(mine ? { blockedByMe: true } : {}) });
     }
     if (path === "/users" && m === "GET") {
       const q = clean((c.body as { q?: string } | undefined)?.q ?? "", 30);
@@ -623,6 +677,8 @@ export class Hub extends DurableObject<HubEnv> {
 
     // ---- friends ----
     if (path === "/friends" && m === "GET") return ok(this.friendList(me.id));
+    // who you've been at a table with lately and aren't friends with yet
+    if (path === "/friends/met" && m === "GET") return ok({ people: this.met(me.id) });
     mm = /^\/friends\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "POST") return this.befriend(me, mm[1]);
     if (mm && m === "DELETE") {
@@ -868,7 +924,7 @@ export class Hub extends DurableObject<HubEnv> {
   private keyNote(u: U, what: "add" | "remove", name: string, place: string) {
     note(this.sql, { what: `key-${what}`, detail: name, place });
     const did = what === "add" ? "加了一把新钥匙（面容、指纹）" : "拿掉了一把钥匙（面容、指纹）";
-    const lines = [`${when(Date.now(), "zh")}，站长账号 ${u.email} 的后台${did}${name ? `：${name}` : ""}${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」里点「退出其他手机」，再改掉这个邮箱的密码。"];
+    const lines = [`${when(Date.now(), "zh")}，站长账号 ${u.email} 的后台${did}${name ? `：${name}` : ""}${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」最下面的「账号与安全」里点「退出其他手机」，再改掉这个邮箱的密码。"];
     for (const to of this.ownerMail()) queueMail(this.sql, { to, subject: `[changle 安全] 后台${what === "add" ? "多了" : "少了"}一把钥匙`, html: this.frame(lines, "这封信是网站自己发的。"), text: lines.join("\n\n") });
     this.kickNotices();
   }
@@ -924,7 +980,20 @@ export class Hub extends DurableObject<HubEnv> {
   private selfView(u: U, open = !this.locks(u.id)) {
     const f = this.figure(u.id);
     const owner = this.isMaster(u);
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown, hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, wish: wishNews(this.sql, u.id), age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    const t = toyOf(this.sql, u.id);
+    const face = t?.shown ? "toy" : f.shown ? "anime" : u.av > 0 ? "photo" : "none";
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, wish: wishNews(this.sql, u.id), age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+  }
+
+  /** What someone's page stands on its stage: their 公仔 when it's the face they show, else whether there's a drawn figure. */
+  private faceOf(id: string) {
+    const t = toyOf(this.sql, id);
+    return t?.shown ? { figure: true, toy: t.toy } : { figure: this.figure(id).shown };
+  }
+
+  /** What the games put on their stages for them (at /figure/:id/cut), by version: their 公仔 or their drawn figure, 0 for neither. */
+  private stageOf(id: string) {
+    return toyOf(this.sql, id)?.fg || this.figure(id).fg;
   }
 
   /**
@@ -958,12 +1027,17 @@ export class Hub extends DurableObject<HubEnv> {
     const r = this.one(`SELECT round FROM figures WHERE user_id = ?`, id);
     if (!r) return;
     this.sql.exec(`INSERT INTO avatars (user_id, mime, data, updated_at) VALUES (?, 'image/jpeg', ?, ?) ON CONFLICT(user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`, id, r.round as ArrayBuffer, Date.now());
-    this.sql.exec(`UPDATE users SET av = av + 1 WHERE id = ?`, id);
+    this.sql.exec(`UPDATE users SET av = ABS(av) + 1 WHERE id = ?`, id);
   }
 
   /** Owner and admins draw without the monthly limit (they test it). */
   private drawsFree(u: U | null) {
     return !!u && this.isAdmin(u);
+  }
+
+  /** Members, whoever is let off the limit, and whoever's wish came true: the limited outfits they were promised are drawn. */
+  private mayDraw(u: U | null) {
+    return !!u && (this.drawsFree(u) || u.perks.includes("wish") || !!memberOf(this.sql, u.id, Date.now()));
   }
 
   /** Who is asking to draw: a session, or a sign-up in progress (a ticket, no account yet). */
@@ -981,27 +1055,17 @@ export class Hub extends DurableObject<HubEnv> {
 
   private month(who: string) {
     const month = new Date().toISOString().slice(0, 7);
-    const r = this.one(`SELECT month, n, done FROM months WHERE k = ?`, who);
-    if (!r || r.month !== month) return { month, n: 0, done: false };
-    return { month, n: Number(r.n), done: Number(r.done) === 1 };
+    const r = this.one(`SELECT month, n FROM months WHERE k = ?`, who);
+    return { month, n: r?.month === month ? Number(r.n) : 0 };
   }
 
-  private monthDone(who: string) {
-    const month = new Date().toISOString().slice(0, 7);
-    this.sql.exec(
-      `INSERT INTO months (k, month, n, done) VALUES (?, ?, 0, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN month = excluded.month THEN n ELSE 0 END, done = 1, month = excluded.month`,
-      who,
-      month,
-    );
-  }
-
-  /** How many drawings are left this month (null: no limit), before anyone takes a photo. */
-  async drawAllowance(g: { token: string; ticket: string }): Promise<{ left: number | null; done: boolean; per: number } | { error: string }> {
+  /** How many drawings are left this month (null: no limit), before anyone takes a photo. `members`: none, for they are a member's. */
+  async drawAllowance(g: { token: string; ticket: string }): Promise<{ left: number | null; per: number; members?: true } | { error: string }> {
     const p = await this.drawer(g);
     if (!p) return { error: "signin" };
-    if (this.drawsFree(p.u)) return { left: null, done: false, per: DRAWS_PER_MONTH };
-    const m = this.month(p.who);
-    return { left: m.done ? 0 : Math.max(0, DRAWS_PER_MONTH - m.n), done: m.done, per: DRAWS_PER_MONTH };
+    if (this.drawsFree(p.u)) return { left: null, per: DRAWS_PER_MONTH };
+    if (!this.mayDraw(p.u)) return { left: 0, per: DRAWS_PER_MONTH, members: true };
+    return { left: Math.max(0, DRAWS_PER_MONTH - this.month(p.who).n), per: DRAWS_PER_MONTH };
   }
 
   /**
@@ -1018,16 +1082,17 @@ export class Hub extends DurableObject<HubEnv> {
     if (this.isBanned(p.who)) return { error: "banned" };
     const day = new Date().toISOString().slice(0, 10);
     const used = (k: string) => Number(this.one(`SELECT n FROM draws WHERE k = ? AND day = ?`, k, day)?.n ?? 0);
+    if (!this.mayDraw(p.u)) return { error: "members" };
     if (used("all") >= DRAWS_PER_DAY) return { error: "closed" };
     const m = this.month(p.who);
     if (!free) {
-      if (m.done || m.n >= DRAWS_PER_MONTH) return { error: "month" };
+      if (m.n >= DRAWS_PER_MONTH) return { error: "month" };
       if (g.ip && used(`ip:${g.ip}`) >= DRAWS_PER_IP) return { error: "limit" };
     }
     for (const k of ["all", ...(g.ip && !free ? [`ip:${g.ip}`] : [])])
       this.sql.exec(`INSERT INTO draws (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN day = excluded.day THEN n + 1 ELSE 1 END, day = excluded.day`, k, day);
     this.sql.exec(
-      `INSERT INTO months (k, month, n, done) VALUES (?, ?, 1, 0) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN month = excluded.month THEN n + 1 ELSE 1 END, done = CASE WHEN month = excluded.month THEN done ELSE 0 END, month = excluded.month`,
+      `INSERT INTO months (k, month, n, done) VALUES (?, ?, 1, 0) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN month = excluded.month THEN n + 1 ELSE 1 END, done = 0, month = excluded.month`,
       p.who,
       m.month,
     );
@@ -1119,7 +1184,7 @@ export class Hub extends DurableObject<HubEnv> {
     }
     if (u) this.noteDevice(u.id, a.pid);
     return {
-      who: u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.figure(u.id).fg, ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null,
+      who: u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.stageOf(u.id), ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null,
       ...(u && this.isAdmin(u) ? { owner: true } : {}),
     };
   }
@@ -1191,7 +1256,7 @@ export class Hub extends DurableObject<HubEnv> {
   /** Who holds this session (for the table server). */
   async whoami(token: string): Promise<Who | null> {
     const u = await this.session(token);
-    return u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.figure(u.id).fg, ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null;
+    return u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.stageOf(u.id), ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null;
   }
 
   /**
@@ -1530,10 +1595,10 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const subject = `你的 changle 账号 7 天后删除 · Your changle account will be deleted in 7 days`;
     const zh = before
       ? `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号最近把登录邮箱从这个邮箱换走了，所以也告诉你。这个账号用过心里有数，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再回复这封邮件告诉我们。`
-      : `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号用过心里有数，所以删除要等 7 天，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再到「我的」里点「退出其他手机」。`;
+      : `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号用过心里有数，所以删除要等 7 天，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再到「我的」最下面的「账号与安全」里点「退出其他手机」。`;
     const en = before
       ? `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account moved off this address lately, so you're told too. It has used MoneyLens, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then reply to this email to tell us.`
-      : `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account has used MoneyLens, so deleting waits 7 days, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then tap "Sign out other phones" on your account page.`;
+      : `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account has used MoneyLens, so deleting waits 7 days, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then open Me, tap "Account and security" near the bottom, and sign out your other phones.`;
     const label = "取消删除 · Cancel the deletion";
     return { to, subject, html: this.frame([zh, en], "", { href, label }), text: `${zh}\n\n${en}\n\n${label}: ${href}`, ...this.replyTo() };
   }
@@ -1759,7 +1824,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   }
 
   private newPhoneNote(u: U, place: string) {
-    const lines = [`${when(Date.now(), "zh")}，有人登录了站长账号 ${u.email}，用的是一台没登录过的手机或电脑${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」里点「退出其他手机」，再改掉这个邮箱的密码。"];
+    const lines = [`${when(Date.now(), "zh")}，有人登录了站长账号 ${u.email}，用的是一台没登录过的手机或电脑${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」最下面的「账号与安全」里点「退出其他手机」，再改掉这个邮箱的密码。"];
     note(this.sql, { what: "new-phone", place });
     for (const to of this.ownerMail()) queueMail(this.sql, { to, subject: "[changle 安全] 站长账号在一台新设备上登录了", html: this.frame(lines, "这封信是网站自己发的。"), text: lines.join("\n\n") });
     this.kickNotices();
@@ -1829,6 +1894,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       `DELETE FROM avatars WHERE user_id = ?`,
       `DELETE FROM figures WHERE user_id = ?`,
       `DELETE FROM looks WHERE user_id = ?`,
+      `DELETE FROM toys WHERE user_id = ?`,
       `DELETE FROM history WHERE user_id = ?`,
       `DELETE FROM friends WHERE a = ? OR b = ?`,
       `DELETE FROM messages WHERE a = ? OR b = ?`,
@@ -2095,6 +2161,51 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     return rows.map((r) => ({ id: Number(r.id), game: String(r.game), mode: String(r.mode), room: String(r.room), players: safeJson(String(r.players)), drinks: Number(r.drinks), minutes: Number(r.minutes), at: Number(r.created_at) }));
   }
 
+  /**
+   * Who else was at the table when each online game ended, of those with an account: the names and faces
+   * that table showed (`toy`, or `fg` for a drawn figure: for the evening's group photo). `with` goes by
+   * the game's number.
+   */
+  private company(uid: string, rows: { id: number; mode: string; room: string; at: number }[]) {
+    const people: Record<string, { id: string; name: string; av: number; ac: number; fg: number; toy?: Toy } | null> = {};
+    const at: Record<number, string[]> = {};
+    for (const r of rows) {
+      if (r.mode !== "online" || !r.room) continue;
+      const ids = (this.sql.exec(`SELECT DISTINCT user_id FROM history WHERE room = ? AND created_at = ? AND user_id != ?`, r.room, r.at, uid).toArray() as Row[]).map((x) => String(x.user_id));
+      for (const id of ids)
+        if (!(id in people)) {
+          const u = this.userById(id);
+          const t = toyOf(this.sql, id);
+          people[id] = u && !u.banned && this.relation(uid, id) !== "blocked" ? { id, name: u.name, av: u.av, ac: u.ac, fg: this.stageOf(id), ...(t?.shown ? { toy: t.toy } : {}) } : null;
+        }
+      const seen = ids.filter((id) => people[id]);
+      if (seen.length) at[r.id] = seen;
+    }
+    return { with: at, people: Object.fromEntries(Object.entries(people).filter(([, p]) => p)) };
+  }
+
+  /** how often each game was played, for the toy shelf on /me */
+  private shelf(uid: string): Record<string, number> {
+    const rows = this.sql.exec(`SELECT game, COUNT(*) AS n FROM history WHERE user_id = ? GROUP BY game`, uid).toArray() as Row[];
+    return Object.fromEntries(rows.map((r) => [String(r.game), Number(r.n)]));
+  }
+
+  /** People who finished an online game at the same table in the last two months, the latest first: not friends yet, nobody blocked. */
+  private met(uid: string) {
+    const rows = this.sql
+      .exec(
+        `SELECT o.user_id AS uid, MAX(o.created_at) AS at, COUNT(*) AS n FROM history m JOIN history o ON o.room = m.room AND o.created_at = m.created_at AND o.user_id != m.user_id WHERE m.user_id = ? AND m.mode = 'online' AND m.room != '' AND m.created_at > ? GROUP BY o.user_id ORDER BY at DESC LIMIT 30`,
+        uid,
+        Date.now() - 60 * 86400_000,
+      )
+      .toArray() as Row[];
+    return rows
+      .map((r) => ({ r, relation: this.relation(uid, String(r.uid)), u: this.userById(String(r.uid)) }))
+      .filter((x) => x.u && !x.u.banned && (x.relation === "none" || x.relation === "received"))
+      .slice(0, 12)
+      .map(({ r, relation, u }) => ({ ...this.publicView(u!), relation, at: Number(r.at), n: Number(r.n) }));
+  }
+
   private stats(uid: string) {
     const total = Number(this.one(`SELECT COUNT(*) AS n FROM history WHERE user_id = ?`, uid)?.n ?? 0);
     const drinks = Number(this.one(`SELECT COALESCE(SUM(drinks), 0) AS n FROM history WHERE user_id = ?`, uid)?.n ?? 0);
@@ -2308,6 +2419,13 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
         banned: { users: banned, devices },
         waiting: { deleting, moving, moved },
         mails,
+        // what waits for the owner, on top of the back office
+        todo: {
+          scenes: Number(this.one(`SELECT COUNT(*) AS n FROM scenes WHERE status = 'new'`)?.n ?? 0),
+          cards: Number(this.one(`SELECT COUNT(DISTINCT card) AS n FROM sf_reports WHERE status = 'new'`)?.n ?? 0),
+          unlocked: !hasKeys(this.sql, me.id),
+          pay: modeOf(this.env.STRIPE_SECRET_KEY?.trim()) ?? "none",
+        },
       });
     }
 
@@ -2575,7 +2693,11 @@ export function clean(s: unknown, max: number) {
     .slice(0, max);
 }
 
-/** (a phone number and a city are up to them since Dec 22, 2026; `age` and `birthday` "" when not told) */
+/**
+ * What someone tells about themselves. Signing up asks a name, an age and a gender (Steve, Dec 21, 2026; the
+ * last two can be 不想说) and a birthday if they like; the rest is theirs to give or take back later. What is
+ * given has to look right. `age` and `birthday`: "" when not told.
+ */
 function profileFields(b: Record<string, unknown>): { name: string; phone: string; city: string; gender: string; bio: string; ac: number; age: string; birthday: string } | { error: string } {
   const name = clean(b.name, 20);
   const phone = clean(b.phone, 24);
@@ -2585,10 +2707,10 @@ function profileFields(b: Record<string, unknown>): { name: string; phone: strin
   const ac = Math.max(0, Math.min(14, Math.round(Number(b.ac) || 0)));
   if (!name) return { error: "name" };
   if (phone && (!/^[+()\d\s.-]{7,24}$/.test(phone) || (phone.match(/\d/g) ?? []).length < 7)) return { error: "phone" };
-  if (!GENDERS.includes(gender)) return { error: "gender" };
+  if (gender && !GENDERS.includes(gender)) return { error: "gender" };
   if (b.age && !isAge(b.age)) return { error: "age" };
   if (b.birthday && !isBirthday(b.birthday)) return { error: "birthday" };
-  return { name, phone, city, gender, bio, ac, age: isAge(b.age) ? b.age : "", birthday: isBirthday(b.birthday) ? b.birthday : "" };
+  return { name, phone, city, gender: gender || "private", bio, ac, age: isAge(b.age) ? b.age : "", birthday: isBirthday(b.birthday) ? b.birthday : "" };
 }
 
 function safeJson(s: string) {

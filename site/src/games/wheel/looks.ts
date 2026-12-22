@@ -1,4 +1,4 @@
-import type { Slice } from "../../data/wheel";
+import { OWN_TOYS, type OwnToy, type Slice } from "../../data/wheel";
 import { toyPic, type StageSlice } from "./pictures";
 
 /**
@@ -18,12 +18,11 @@ export function colorsFor(n: number): string[] {
 }
 
 /** The toy on a slice. A slice the table wrote itself picks one by what it says, or gets the star. */
-export type Toy = "me" | "crowd" | "gift" | "nye" | "cny" | "sip" | "two" | "full" | "pick" | "neighbors" | "all" | "safe" | "truth" | "dare" | "again" | "star" | "sing" | "animal" | "praise" | "squat" | "mimic" | "joke" | "dance" | "photo";
+export type Toy = OwnToy | "me" | "crowd" | "sip" | "two" | "full" | "pick" | "neighbors" | "all" | "safe" | "truth" | "dare" | "again";
+export { OWN_TOYS };
 const BUILT_IN = new Set<string>(["sip", "two", "full", "pick", "neighbors", "all", "safe", "truth", "dare", "again"]);
 const TASKS: Record<string, Toy> = { "task-sing": "sing", "task-animal": "animal", "task-compliment": "praise", "task-squats": "squat", "task-impersonate": "mimic", "task-joke": "joke" };
 const DRY: Record<string, Toy> = { sip: "me", two: "me", full: "me", all: "crowd" };
-/** the toys a thing to do can have */
-export const OWN_TOYS: readonly Toy[] = ["star", "sing", "dance", "joke", "mimic", "animal", "praise", "photo", "squat", "gift", "nye", "cny"];
 
 export function toyOf(s: Pick<Slice, "id" | "kind">, dry = false): Toy {
   // a table with a penalty of its own (a family's, say) gets no glasses
@@ -31,11 +30,25 @@ export function toyOf(s: Pick<Slice, "id" | "kind">, dry = false): Toy {
   if (BUILT_IN.has(s.id)) return s.id as Toy;
   if (TASKS[s.id]) return TASKS[s.id];
   // one the table made: its toy is in its id (own-sing-3)
-  const own = /^own-([a-z]+)/.exec(s.id)?.[1] as Toy | undefined;
+  const own = /^own-([a-z]+)/.exec(s.id)?.[1] as OwnToy | undefined;
   if (own && OWN_TOYS.includes(own)) return own;
   if (s.kind === "truth" || s.kind === "dare" || s.kind === "safe" || s.kind === "again") return s.kind;
   return "star";
 }
+
+/** The toy for a line somebody typed, by what it says: the first of these it has a word of, or the star. */
+const SAYS: [OwnToy, RegExp][] = [
+  ["animal", /猫|狗|动物|鸡|鸭|猪|羊|牛|喵|汪|\b(cat|dog|animal|meow|bark|moo|chicken|duck|pig|monkey)\b/i],
+  ["sing", /唱|歌|sing|song|karaoke/i],
+  ["dance", /跳|舞|扭|猫步|danc|wiggle|twerk|moonwalk/i],
+  ["photo", /拍|照|合影|自拍|朋友圈|photo|selfie|picture|\bpost\b/i],
+  ["squat", /蹲|俯卧撑|仰卧|平板|单脚|开合跳|push-?ups?|squats?|plank|jumping jack/i],
+  ["gift", /送|礼物|红包|请客|买单|gift|\bbuy\b|treat/i],
+  ["praise", /夸|谢|赞|抱|亲|爱|praise|compliment|thank|hug|love/i],
+  ["mimic", /学|模仿|装|扮|演|mimic|imitate|pretend|act like|impress/i],
+  ["joke", /笑|糗|秘密|段子|joke|laugh|secret|embarrass/i],
+];
+export const toyFor = (words: string): OwnToy => SAYS.find(([, r]) => r.test(words))?.[0] ?? "star";
 
 /** What the disc shows for these slices (Stage.tsx): their words, colours and toys. `dry`: the table plays for a penalty of its own. */
 export function slicesOf<S extends Pick<Slice, "id" | "kind">>(list: readonly S[], label: (s: S) => string, dry: boolean): StageSlice[] {
@@ -45,9 +58,9 @@ export function slicesOf<S extends Pick<Slice, "id" | "kind">>(list: readonly S[
 
 /** The disc's other side: everyone's name on the colour they have all night (lib/people.ts), each with 骰子团子 in a mood of its own. */
 const MOODS = ["idle", "wave", "wow", "cheer", "left", "dizzy", "right", "blink"];
-export function facesOf(people: readonly { name: string; color?: string }[]): StageSlice[] {
+export function facesOf(people: readonly { name: string; color?: string; mood?: "idle" | "cheer" }[]): StageSlice[] {
   const colors = colorsFor(people.length);
-  return people.map((p, i) => ({ label: p.name, color: p.color ?? colors[i], pic: `/art/v1/mascot/${MOODS[i % MOODS.length]}.webp` }));
+  return people.map((p, i) => ({ label: p.name, color: p.color ?? colors[i], pic: `/art/v1/mascot/${p.mood ?? MOODS[i % MOODS.length]}.webp` }));
 }
 
 /** Which landing sound a slice gets. */

@@ -1,5 +1,5 @@
 import { Users } from "lucide-react";
-import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, memo, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { fits, onTheTable } from "../games/menu";
 import { readPlayed, rememberPlayed } from "../games/played";
 import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
@@ -14,6 +14,7 @@ import { Switch } from "../ui/Switch";
 import { Tile } from "../ui/Tile";
 import "../ui/base.css";
 import { Hero } from "./Hero";
+import { LateSheet } from "../components/ScreenGuard";
 import { GameSheet, quickSeats } from "./GameSheet";
 import { placeLeft } from "./places";
 
@@ -42,11 +43,11 @@ export function PartyTab({
   onPlay: (id: GameId) => void;
   onWishlist: () => void;
 }) {
-  const { players, fillSeats, family } = useStore();
+  const { players, fillSeats, setCount, family } = useStore();
   // Shared tokens have exact copies in other apps. Only the Lunar New Year needs the lacquer palette.
   const cny = homeSeason(nyeNow()) === "cny";
   useEffect(() => {
-    if (cny) void import("../season/cny.css");
+    if (cny) import("../season/cny.css").catch(() => {});
   }, [cny]);
   // Load the roster editor on first use, then keep it for the closing slide and unfinished names.
   const [playersOpen, setPlayersOpen] = useState<boolean>();
@@ -55,8 +56,8 @@ export function PartyTab({
   // (fetched while the page is idle, so the first tap opens it at once)
   useEffect(() => {
     const id = setTimeout(() => {
-      void import("../components/PlayersSheet");
-      void import("../online/OnlineSheet");
+      import("../components/PlayersSheet").catch(() => {});
+      import("../online/OnlineSheet").catch(() => {});
     }, 2500);
     return () => clearTimeout(id);
   }, []);
@@ -104,19 +105,22 @@ export function PartyTab({
         onClose={() => onCard(null)}
         onPlay={play}
         onQuickStart={quickStart}
-        onAddPeople={() => setPlayersOpen(true)}
+        onAddPeople={() => {
+          if (!players.length) setCount(4);
+          setPlayersOpen(true);
+        }}
         onOnline={(id) => setOnline({ open: true, game: id })}
         onWishlist={onWishlist}
       />
       {playersOpen !== undefined && (
-        <Suspense fallback={null}>
+        <LateSheet open={playersOpen} onClose={() => setPlayersOpen(false)}>
           <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
-        </Suspense>
+        </LateSheet>
       )}
       {online && (
-        <Suspense fallback={null}>
+        <LateSheet open={online.open} onClose={() => setOnline({ open: false })}>
           <OnlineSheet open={online.open} game={online.game} onClose={() => setOnline({ open: false })} />
-        </Suspense>
+        </LateSheet>
       )}
     </div>
   );

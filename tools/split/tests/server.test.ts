@@ -702,9 +702,9 @@ const reading = (ledger: string, file: string, key: string | null, headers: Reco
 /** 小票逐项分: a receipt's lines (src/server/read.ts, fakeItems for the stand-in). */
 const lining = (ledger: string, file: string, key: string | null, headers: Record<string, string>) => call<ItemsReply>("POST", `/ledgers/${ledger}/files/${file}/items`, key, undefined, headers);
 
-test("reading a receipt: signed in, with the key, a file of the ledger's; so many a day, and not past the month's budget", async () => {
+test("reading a receipt: a member's, with the key, a file of the ledger's; so many a day, and not past the month's budget", async () => {
   const { id, key } = await make();
-  const [amy, ben, cal] = circle("Amy", "Ben", "Cal");
+  const [amy, ben, cal, free, unsure] = circle("Amy", "Ben", "Cal", "Dan_Free", "Eva_Unsure");
   const lunch = newId();
   assert.equal((await putFile(id, lunch, saying("receipt:42.50 CAD Tim Hortons"), key, amy.headers)).status, 201);
   assert.deepEqual(await reading(id, lunch, key, amy.headers), { status: 200, data: { read: { total: "42.50", currency: "CAD", merchant: "Tim Hortons", tip: null, tax: null, date: null, place: null, payment: null } } }, "read: the total, its currency, the shop (no tip, tax or day on it)");
@@ -722,6 +722,13 @@ test("reading a receipt: signed in, with the key, a file of the ledger's; so man
   assert.deepEqual(await lining(id, cafe, key, {}), { status: 401, data: { error: "signin" } }, "signed out, no lines either");
   assert.deepEqual(await call("GET", `/ledgers/${id}/files/${cafe}/items`, key, undefined, amy.headers), { status: 404, data: { error: "notfound" } }, "asked any other way, no such address");
 
+  // what an AI does is the members' (Steve, 2026-12-22): anyone else keeps the photo and types the amount. Asked as often as the day has room, and once more: "member" each time, so nothing was used up
+  const theirs = newId();
+  assert.equal((await putFile(id, theirs, saying("receipt:9.00 CAD Deli"), key, free.headers)).status, 201, "someone who isn't a member keeps a receipt's photo");
+  for (let i = 0; i <= 30; i++) assert.deepEqual(await reading(id, theirs, key, free.headers), { status: 403, data: { error: "member" } }, "and has it read only as a member");
+  assert.deepEqual(await lining(id, cafe, key, free.headers), { status: 403, data: { error: "member" } }, "its lines too");
+  assert.deepEqual(await reading(id, theirs, key, unsure.headers), { status: 503, data: { error: "down" } }, "the rooms server can't say who is one: not read, and not told they aren't");
+
   assert.deepEqual(await reading(id, lunch, key, {}), { status: 401, data: { error: "signin" } }, "signed out, no");
   assert.deepEqual(await reading(id, lunch, newKey(), amy.headers), { status: 403, data: { error: "key" } }, "without the key, no");
   assert.deepEqual(await reading(id, newId(), key, amy.headers), { status: 404, data: { error: "gone" } }, "a file the ledger doesn't have");
@@ -735,7 +742,7 @@ test("reading a receipt: signed in, with the key, a file of the ledger's; so man
   // and the month's budget for the whole site: 33 readings so far (all of Amy's 30, Ben's three), 13,200 of 20,000; seventeen more spend it
   for (let i = 0; i < 17; i++) assert.equal((await reading(id, lunch, key, i < 15 ? ben.headers : cal.headers)).status, 200, `the ${34 + i}th this month`);
   assert.deepEqual(await lining(id, cafe, key, cal.headers), { status: 429, data: { error: "budget" } }, "and no lines either");
-  assert.deepEqual(await reading(id, lunch, key, cal.headers), { status: 429, data: { error: "budget" } }, "the month's money spent: nothing more is read, for anyone");
+  assert.deepEqual(await reading(id, lunch, key, cal.headers), { status: 429, data: { error: "budget" } }, "the month's money spent: nothing more is read, for anyone (and those who aren't members spent none of it)");
 });
 
 test("an expense's tip and tax: kept, and what an edit does with them", async () => {

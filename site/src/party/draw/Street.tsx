@@ -4,6 +4,7 @@ import { reduced, setLight } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { Cinema } from "./Cinema";
 import type { LapProps } from "./LapEnd";
+import { holdStreet, streetWorks } from "./neon/ahead";
 import { streetPlan, type Street as Plan } from "./neon/plan";
 import { FULL_MS, lightsOn, ON_MS } from "./neon/show";
 import { DARK, Street } from "./neon/street";
@@ -68,18 +69,19 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   }, []);
 
   useLayoutEffect(() => {
-    const canvas = document.createElement("canvas");
-    canvas.className = "dg-wall st-street";
-    canvas.setAttribute("aria-hidden", "true");
-    document.body.append(canvas);
+    const letGo = holdStreet();
     let s: Street;
     try {
-      s = new Street(canvas);
+      s = new Street(streetWorks());
     } catch {
-      canvas.remove();
+      letGo();
       latest.current.onFlat();
       return;
     }
+    const canvas = s.canvas;
+    canvas.className = "dg-wall st-street";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.append(canvas);
     street.current = s;
     if (import.meta.env.DEV) (window as unknown as { __street?: Street }).__street = s;
     const still = reduced();
@@ -178,7 +180,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", back);
       s.destroy();
-      canvas.remove();
+      letGo();
       street.current = null;
     };
     // (the street is put up once; what hangs on it follows below)
@@ -211,7 +213,10 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     };
     fit();
     void document.fonts?.ready.then(() => street.current?.letters());
-    const ro = new ResizeObserver(fit);
+    const ro = new ResizeObserver(() => {
+      fit();
+      s.settle();
+    });
     ro.observe(s.canvas);
     ro.observe(foot.current);
     ro.observe(el);
@@ -219,8 +224,9 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   }, [signs, rows]);
 
   // the walk down the street, from its far end to the cinema
+  // (before anything is shown: the first picture is the far end already)
   const began = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = walk.current;
     const s = street.current;
     if (!plan || began.current || !el || !s) return;
@@ -240,6 +246,9 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     pan.current = { from, to: 0, t0: performance.now() + 420, ms: Math.min(6400, 1500 + n * 620), end: arrive };
     s.wake();
   }, [plan, arrive]);
+
+  // under the picture to keep, it stands still
+  useEffect(() => street.current?.stop(!!picture), [picture]);
 
   /** A finger on the street: it is theirs from here on. */
   const take = () => {

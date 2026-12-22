@@ -24,13 +24,14 @@ import { useLocalGame, type LocalEvent, type LocalKept } from "./local";
 import { useDramaMusic } from "./score";
 import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
 import { scriptFor } from "./script";
-import { Casting, castingWait, useCasting } from "./Casting";
+import { Casting, castingWait, LotsTitle, useCasting, useLanded } from "./Casting";
 import { extraAt } from "./cues";
 import { ActorFigure } from "./Puppet";
 import { NextButton, StageBill, StageCut, useActCue, useLate, useTalking, useTopOf, useTwistHold } from "./Act";
 import { BallotForm, Hands } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Press } from "./press";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
 import { PhoneFinale, SkipCeremony } from "./ceremony";
@@ -229,6 +230,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // 抽签: when nobody volunteered, the light goes round the names before the story
   const briefAt = v.endsAt - BRIEF_MS;
   const casting = useCasting(v, ids.length, briefAt, Date.now);
+  const landed = useLanded(v, briefAt, Date.now, casting.on);
   // 旁白: the phone reads the premise, the twist and the culprit to the room
   useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, ids.length));
 
@@ -251,9 +253,9 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const onStage = v.phase === "act";
   const late = useLate(onStage && clocked ? v.endsAt - 30_000 : null);
   const stage = (open: boolean, live: boolean, extra?: ReactNode) => (
-    <div className="dm-stagebox">
+    <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
       <Backdrop {...stageOf(v)} live={live} twist={onStage && !!v.twist} late={onStage && late}>
-        <Cast actors={actors} speaking={onStage && !hold.holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
+        <Cast actors={actors} speaking={onStage && !hold.holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} waiting={v.phase === "brief" && casting.on ? v.cast.map((c) => c.pid).filter((pid) => !landed.includes(pid)) : undefined} />
         <Curtain open={open} rise={onStage && Date.now() - (v.endsAt - v.actMs) < 4000} />
         {onStage && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} />}
         {extra}
@@ -300,12 +302,10 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   } else if (v.phase === "brief") {
     const readers = v.cast.map((c) => c.pid).filter((pid) => !v.ready.includes(pid));
     const reading = v.mode === "read";
-    if (step.k === "intro" && casting.on) {
-      // nobody volunteered: the light goes round the names (a tap has seen enough)
-      actions = null;
-      body = <Casting v={v} ids={ids} actors={actors} nameOf={nameOf} face={face} startedAt={briefAt} now={Date.now} sound={sound} onSkip={casting.skip} />;
-    } else if (step.k === "intro") {
-      actions = (
+    if (step.k === "intro") {
+      // nobody volunteered: the light goes round the names (a tap has seen enough), and whoever it stops on
+      // steps out on the stage the story is then told under
+      actions = casting.on ? null : (
         <>
           <button type="button" className="btn btn-ghost btn-lg" onClick={settle(() => act(host, "skip"))}>
             <SkipForward size={16} aria-hidden="true" />
@@ -318,8 +318,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       );
       body = (
         <>
-          {stage(false, false)}
-          <StoryCard v={v} credit={credit} />
+          {stage(false, false, casting.on && <LotsTitle n={v.cast.length} done={landed.length >= v.cast.length} />)}
+          {casting.on ? <Casting staged v={v} ids={ids} actors={actors} nameOf={nameOf} face={face} startedAt={briefAt} now={Date.now} sound={sound} onSkip={casting.skip} /> : <StoryCard v={v} credit={credit} />}
         </>
       );
     } else {
@@ -463,7 +463,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
     body = (
       <>
-        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round}>
+        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} table={ids} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} />}>
           {v.round < v.total && v.own && ideas(true)}
           {v.round < v.total && whosOn}
         </Reveal>

@@ -147,10 +147,11 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 15,
     gel: "#ff8c42",
     category: "brain",
-    minutes: 15,
+    family: true,
+    minutes: 10,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 3, hint: t("传手机偷偷投票、一起指，或者偷偷问", "Pass it round for secret votes, point together, or play paranoia") },
+    solo: { min: 3, hint: t("数到三一起指，或者传手机悄悄投票", "Point together on three, or pass it round for secret votes") },
   },
   {
     id: "king",
@@ -383,8 +384,9 @@ export const GAMES: GameMeta[] = [
     category: "online",
     minutes: 10,
     ready: true,
-    newUntil: "2026-12-03",
-    solo: { min: 0, hint: t("一台手机：和三个电脑对手练手", "One phone: practise against three computer rivals") },
+    // (made over on Dec 21 and 22: five ways to play, a gauntlet, levels for one)
+    newUntil: "2027-01-04",
+    solo: { min: 0, hint: t("一台手机：闯 32 关，越往后越难", "One phone: 32 levels, harder as you go") },
   },
   // 最后一张: new (2026-11-05), online only, hidden until Steve has played a round. Its name lives in
   // shared/lastcard/name.ts; /g/last-card/play opens a table for it (party/lastcard/Start.tsx)

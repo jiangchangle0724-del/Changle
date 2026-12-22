@@ -11,11 +11,13 @@ from playwright.sync_api import sync_playwright
 SITE = Path(__file__).resolve().parents[1]
 # these games take their own picture, in the game itself
 OWN = {
+    'superlatives',  # scripts/art/superlatives_how.py
     'hide-in-the-crowd',  # games/hide-crowd/tools/places/pictures.mjs
     'rogue-thirteen',  # scripts/art/rogue_how.py
     'freeze-dance',  # scripts/art/how_freeze.py
     'limbo',  # scripts/art/how_limbo.py
     'kings-game',  # scripts/art/king_how.py
+    'hang-on',  # games/hang-on/scripts/pictures.mjs
     'in-all-seriousness',  # scripts/art/serious_how.py
 }
 

@@ -1,9 +1,10 @@
 import { RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type PointerEvent, type ReactNode } from "react";
 import { GAMES } from "../games/registry";
 import type { Lang, T } from "../i18n";
 import { api } from "../lib/api";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
@@ -12,6 +13,8 @@ const metrics = {
   visit: { zh: "访问", en: "Visits" },
   start: { zh: "开局", en: "Starts" },
   again: { zh: "再来一局", en: "Replays" },
+  // (part of the line above: they went on to another game from 下一道, games/NextUp.tsx)
+  next: { zh: "其中点「下一道」", en: "of those, Next up" },
   join: { zh: "入桌", en: "Joins" },
   share: { zh: "分享", en: "Shares" },
   pay: { zh: "付款", en: "Payments" },
@@ -41,7 +44,8 @@ const steps = {
   set: { zh: "定了", en: "Settled" },
   share: { zh: "发出去", en: "Passed on" },
 };
-type EventName = keyof typeof metrics;
+type MetricName = keyof typeof metrics;
+type EventName = Exclude<MetricName, "next">;
 type StepName = keyof typeof steps;
 /** "step": how far people get inside a tool on its own address (worker/tool.ts); it has its own list below. */
 type Total = { day: string; e: EventName | StepName | "step"; n: number };
@@ -58,19 +62,26 @@ function summarize({ today, totals, rows, steps: inside = [] }: Report) {
   const first = new Date(today);
   first.setUTCDate(first.getUTCDate() - 6);
   const week = first.toISOString().slice(0, 10);
-  const counts = () => ({ visit: 0, start: 0, again: 0, join: 0, share: 0, pay: 0 });
+  const counts = () => ({ visit: 0, start: 0, again: 0, next: 0, join: 0, share: 0, pay: 0 });
   const now = counts(), recent = counts(), prior = counts();
   for (const { day, e, n } of totals) {
     if (e === "open" || e === "fill" || e === "set" || e === "step") continue; // a tool's own steps: their place is further down
     if (day === today) now[e] += n;
     (day >= week ? recent : prior)[e] += n;
   }
+  // the 14 days, oldest first, today last
+  const days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(today) - (13 - i) * 86_400_000).toISOString().slice(0, 10));
+  const daily = (e: EventName) => days.map((day) => totals.reduce((n, t) => (t.day === day && t.e === e ? n + t.n : n), 0));
   const starts = new Map<string, { total: number; one: number; net: number; tv: number }>();
   const visits = new Map<string, number>();
   const stepped = new Map<string, number>();
   const walks = new Map<string, Record<StepName, number>>();
   for (const { e, i } of rows) if (e === "open" || e === "fill" || e === "set") walks.set(i, { start: 0, open: 0, fill: 0, set: 0, share: 0 });
   for (const { day, e, i, m, s, n } of rows) {
+    if (e === "again" && i === "next") {
+      if (day === today) now.next += n;
+      (day >= week ? recent : prior).next += n;
+    }
     if (day < week) continue;
     const walk = walks.get(i);
     // made again with the same people is made, too
@@ -86,6 +97,8 @@ function summarize({ today, totals, rows, steps: inside = [] }: Report) {
     }
   }
   return {
+    days,
+    daily,
     periods: [now, recent, prior],
     games: [...starts].sort((a, b) => b[1].total - a[1].total).slice(0, 10),
     traffic: [...visits].sort((a, b) => b[1] - a[1]),
@@ -129,16 +142,61 @@ function Bars({ rows, of }: { rows: { key: string; name: string; n: number; note
   );
 }
 
+/** One thing counted: today's number, its fourteen days as bars, this week beside last. A finger along the bars reads each day. */
+function Daily({ name, lang, days, counts, week, before }: { name: string; lang: Lang; days: string[]; counts: number[]; week: number; before: number }) {
+  const zh = lang === "zh";
+  const last = days.length - 1;
+  const [at, setAt] = useState(last);
+  const most = Math.max(1, ...counts);
+  const pick = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setAt(Math.min(last, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * days.length))));
+  };
+  const num = new Intl.NumberFormat(zh ? "zh-CN" : "en-CA");
+  const day = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" });
+  const change = before ? Math.round(((week - before) / before) * 100) : null;
+  return (
+    <div className="num-tile">
+      <p className="num-name">
+        {name}
+        <span>{at === last ? (zh ? "今天" : "Today") : day.format(new Date(days[at]))}</span>
+      </p>
+      <strong className="num-big">{num.format(counts[at])}</strong>
+      <div
+        className="num-bars"
+        role="img"
+        aria-label={zh ? `${name}，近 14 天：${counts.join("、")}` : `${name}, last 14 days: ${counts.join(", ")}`}
+        onPointerDown={pick}
+        onPointerMove={pick}
+        onPointerLeave={() => setAt(last)}
+        onPointerUp={(e) => e.pointerType !== "mouse" && setAt(last)}
+        onPointerCancel={() => setAt(last)}
+      >
+        {counts.map((n, i) => (
+          <i key={days[i]} className={i === at ? "is-on" : undefined} style={{ height: `${n ? Math.max(6, (n / most) * 100) : 0}%` }} />
+        ))}
+      </div>
+      <p className="num-week">
+        {zh ? "近 7 天 " : "7 days "}
+        <b>{num.format(week)}</b>
+        <span>{change === null ? (zh ? "前 7 天没有" : "None the week before") : change === 0 ? (zh ? "和上周一样" : "Same as last week") : zh ? `比上周${change > 0 ? "多" : "少"} ${Math.abs(change)}%` : `${change > 0 ? "Up" : "Down"} ${Math.abs(change)}% on last week`}</span>
+      </p>
+    </div>
+  );
+}
+
 function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
   const zh = lang === "zh";
-  const { periods, games, traffic, walks, inside } = useMemo(() => summarize(report), [report]);
+  const { days, daily, periods, games, traffic, walks, inside } = useMemo(() => summarize(report), [report]);
+  const [allGames, setAllGames] = useState(false);
   const nameOf = (id: string) => GAMES.find((game) => game.id === id)?.name[lang] ?? tools[id]?.[lang] ?? (id === "other" ? sources.other[lang] : id);
   const percent = new Intl.NumberFormat(zh ? "zh-CN" : "en-CA", { style: "percent", maximumFractionDigits: 1 });
   const heading = { fontSize: "var(--text-md)", marginTop: "var(--space-4)", marginBottom: "var(--space-2)" };
-  return (
+  const shown = allGames ? games : games.slice(0, 5);
+  const every = (
     <>
       <NumbersTable headings={zh ? ["次数", "今天", "近 7 天", "前 7 天"] : ["Activity", "Today", "Last 7 days", "Prior 7 days"]} highlight={2}>
-        {(Object.keys(metrics) as EventName[]).map((e) => (
+        {(Object.keys(metrics) as MetricName[]).map((e) => (
           <tr key={e}>
             <th scope="row" style={label}>{metrics[e][lang]}</th>
             {periods.map((counts, i) => <td key={i} style={i === 1 ? accent : undefined}>{counts[e]}</td>)}
@@ -161,6 +219,38 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
           ))}
         </NumbersTable>
       ) : <p style={muted}>{zh ? "这 7 天还没有开局。" : "No games started in the last 7 days."}</p>}
+    </>
+  );
+  return (
+    <>
+      <div className="num-tiles">
+        {(["visit", "start", "join", "share"] as const).map((e) => (
+          <Daily key={e} name={metrics[e][lang]} lang={lang} days={days} counts={daily(e)} week={periods[1][e]} before={periods[2][e]} />
+        ))}
+      </div>
+
+      {games.length > 0 && (
+        <>
+          <h3 style={heading}>{zh ? "最近 7 天玩得最多的" : "Played most, last 7 days"}</h3>
+          <ol className="num-games">
+            {shown.map(([id, g]) => (
+              <li key={id}>
+                {GAMES.some((game) => game.id === id) || id in tools ? <Art name={id} /> : <span />}
+                <span className="num-game">{nameOf(id)}</span>
+                <span className="num-bar" aria-hidden="true">
+                  <i style={{ width: `${(g.total / games[0][1].total) * 100}%` }} />
+                </span>
+                <b>{g.total}</b>
+              </li>
+            ))}
+          </ol>
+          {games.length > 5 && (
+            <button type="button" className="link-btn" onClick={() => setAllGames((v) => !v)}>
+              {allGames ? (zh ? "收起" : "Fewer") : zh ? `再看 ${games.length - 5} 个` : `${games.length - 5} more`}
+            </button>
+          )}
+        </>
+      )}
 
       {walks.map(([id, walk]) => {
         // how many of those at the step it depends on got this far
@@ -193,6 +283,11 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
           </NumbersTable>
         </>
       )}
+
+      <details className="num-all">
+        <summary>{zh ? "全部数字" : "Every number"}</summary>
+        {every}
+      </details>
     </>
   );
 }
