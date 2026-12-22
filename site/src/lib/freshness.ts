@@ -50,7 +50,7 @@ export function fileMissing() {
 /**
  * Load the site afresh, as it is now. False when it already did in the last minute (or can't tell).
  * `broken`: a screen somebody is looking at can't open without it. For a minute after an update a data centre
- * can have the new page but not every file of it yet (seen on /wish, 2026-12-22: three opens in ten failed), so
+ * can have the new page but not every file of it yet (seen on /wish, 2026-12-22: 4 opens of 11 failed), so
  * then it tries up to four times in that minute, waiting a little longer each time. The files that did come are
  * kept, so every try needs fewer.
  */
