@@ -7,7 +7,7 @@ import '../ui/ui.css';
 import './watch.css';
 import { CHEER_GAP_MS, CHEERS, FX, type CrowdIn, type CrowdState } from '../crowd';
 import { applyStatic, langButton, onLang, pickLang, tr } from '../i18n';
-import { seatId } from '../net/pad-link';
+import { seatId, seatKey } from '../net/pad-link';
 import { CODE_RE, type FatalKey, type RoomView, type ServerMsg } from '../net/protocol';
 import { RoomSocket, wsUrl } from '../net/socket';
 
@@ -90,7 +90,7 @@ function watch(c: string, n: string): void {
   $<HTMLAnchorElement>('playLink').href = padHref(c);
   render();
   sock = new RoomSocket(
-    () => wsUrl(c, { role: 'watch', id: me, name: n }),
+    () => wsUrl(c, { role: 'watch', id: me, key: seatKey(), name: n }),
     onMsg,
     (open) => {
       socketOpen = open;
