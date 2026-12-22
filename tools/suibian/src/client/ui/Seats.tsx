@@ -22,6 +22,8 @@ export function Seats({ v, face = "hi", tick, onMe, onEmpty }: {
   const me = v.members.find((m) => m.id === v.you.id);
   const others = v.members.filter((m) => m.id !== v.you.id);
   const { taken, empty } = seating(others.length);
+  // Past ten or so the faces get smaller and stand closer, without their names.
+  const all = taken.length + empty.length + 2;
   const list = useRef<HTMLUListElement>(null);
   const seen = useRef<Map<string, boolean> | null>(null);
   useLayoutEffect(() => {
@@ -64,7 +66,7 @@ export function Seats({ v, face = "hi", tick, onMe, onEmpty }: {
     );
   };
   return (
-    <ul class="seats" ref={list} aria-label={t("people")}>
+    <ul class={`seats${all > 16 ? " crowd" : all > 10 ? " many" : ""}`} ref={list} aria-label={t("people")}>
       {me && seat(me, MINE, true)}
       {others.map((m, i) => seat(m, taken[i]))}
       <li class="seat" style={`--at:${HEAD}deg`} aria-hidden="true">

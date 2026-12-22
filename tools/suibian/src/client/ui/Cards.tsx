@@ -3,17 +3,17 @@
 // is on screen, its two answers included (2026-12-21; the rules, the range, the sorting and the duel
 // used to fill that screen before any place did). 想去 as many as you like, 否决 once.
 import { ArrowDownWideNarrow, Ban, Clock, Heart, PartyPopper, Swords, TrendingUp } from "lucide-preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RANGES, TOP_COUNT, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
 import { t, tx } from "../i18n";
-import { buzz, fillFrom, flyTo, play, reduced } from "../motion";
+import { buzz, fillFrom, flyTo, play } from "../motion";
 import { radarEdge } from "../radar";
 import { send } from "../store";
 import { whenLabel } from "../when";
 import { Btn, Dock, Faces, Segmented } from "./common";
 import { leads } from "./Lobby";
-import { PlaceCard, Rank, distance } from "./PlaceCard";
+import { PlaceCard, Rank } from "./PlaceCard";
 import { Radar } from "./Radar";
 import { RangePicker } from "./RangePicker";
 import { RankedList } from "./RankedList";
@@ -181,7 +181,7 @@ export function Cards({ v }: { v: RoomView }) {
           <button type="button" class="lead-chip press" onClick={() => show(top.c.place.id)}>
             <TrendingUp aria-hidden="true" /><span class="lead-name">{t("leadingIs", { name: top.c.place.name, n: top.n })}</span>
           </button>
-        ) : view === "list" && !approve.length && !veto ? <p class="hint">{t("round2Hint")}</p> : undefined)}
+        ) : view === "list" && !approve.length && !veto ? <p class="hint">{t(alone ? "round2HintAlone" : "round2Hint")}</p> : undefined)}
       >
         {match ? matchGo : (
           <Btn kind="primary" wide class="cards-done" onClick={() => push(approve, veto, true)}>

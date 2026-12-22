@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { NO_LIMITS, type Limits, type OccasionId, type RangeId } from "../../engine";
 import type { RoomView } from "../../room/protocol";
+import { Mascot } from "../art/mascot";
 import { copyText } from "../copy";
 import { t, type Key } from "../i18n";
 import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, toast, useApp } from "../store";
 import { track } from "../track";
-import { Btn, Dock, Message, Qr } from "./common";
+import { Btn, Dock, Qr } from "./common";
 import { dietWords } from "./DietCard";
 import { RangePicker } from "./RangePicker";
 import { Seats } from "./Seats";
@@ -62,7 +63,7 @@ export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
     prefs.name = n;
     send({ t: "name", name: n });
   }, [me?.user?.name]);
-  if (v.error) return <NoLuck v={v} />;
+  if (v.error) return <NoLuck v={v} ask={ask} />;
   return (
     <>
       <section class="stage lobby-stage">
@@ -235,21 +236,26 @@ function InviteSheet({ code, close }: { code: string; close: () => void }) {
 }
 
 /** The search came back with nothing: what happened, and a wider look. */
-function NoLuck({ v }: { v: RoomView }) {
+function NoLuck({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
   const [range, setRange] = useState<RangeId>(v.range);
   const lead = leads(v);
+  const again = lead && v.error !== "searchLimit";
   return (
     <>
-      <section class="ask">
-        <Message error>{t(v.error!)}</Message>
+      <section class="ask center no-luck" role="alert">
+        <Mascot face="oops" />
+        <h2>{t(v.error!)}</h2>
+        <p>{lead ? again && t(v.error === "nothingFits" ? "noLuckBudget" : "noLuckHint") : t("waitHost")}</p>
       </section>
-      {lead && v.error !== "searchLimit" && (
+      {again && (
         <>
           <RangePicker value={range} onChange={setRange} />
-          <Dock><Btn kind="primary" wide onClick={() => send({ t: "again", range })}>{t("wider")}</Btn></Dock>
+          <Wishes at={v.at} occasion={v.occasion} setAt={(at) => send({ t: "when", at })} setOccasion={(occasion) => send({ t: "occasion", occasion })}>
+            <Wish icon={Salad} say="diet" label={dietWords(v.you.limits)} full={t("editCard")} onClick={() => ask("diet")} />
+          </Wishes>
+          <Dock><Btn kind="primary" wide class="again" onClick={() => send({ t: "again", range })}>{t("wider")}</Btn></Dock>
         </>
       )}
-      {!lead && <p class="muted center">{t("waitHost")}</p>}
     </>
   );
 }

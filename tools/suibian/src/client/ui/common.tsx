@@ -242,7 +242,7 @@ export function LangToggle() {
     <button
       type="button"
       class="round press lang"
-      aria-label={t("lang")}
+      aria-label={`${t("langShort")} ${t("lang")}`}
       onClick={() => {
         const l = getLang() === "zh" ? "en" : "zh";
         setLang(l);

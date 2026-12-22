@@ -9,60 +9,59 @@ and settings: [HANDOFF.md](HANDOFF.md).
 This folder is **v1**: "now" tables (everyone together, deciding live). It is its own Cloudflare
 Worker (`suibian`), separate from 到此一游, and shares no code or storage with it.
 
-**How it looks.** Bright, unlike the rest of changle.ca (Steve's call on 2026-12-02: 「界面的设计和颜色风格我想要亮一点的」,
-white the way 跟一单 and 心里有数 are). `src/client/styles.css` maps the site's tokens on `:root`: a light grey page,
-white cards, greys mixed from paper and ink for chips, fields and quiet buttons, ink for words. The tools' amber
-stays for what to press (the main buttons, 想去), the rank numbers and what wants noticing; as words and rings it
-is mixed deeper so it reads on white (`--color-gel-ink` at 5:1 and more for words, `--color-gel-ring` at 3:1 and
-more for rings and focus), and green and the warnings have deep mixes too. The result's stamp is a red seal
-(`--color-seal`). Depth on white is a soft edge at rest and a soft ink shadow when lifted. The poster paints the
-same colors (`solid()` in `src/client/poster.ts` works the oklab mixes out for phones whose canvas can't). Since the same evening it is
-dressed the Apple way (Steve: 「我想要苹果的设计美感和风格」): the phone's own faces (SF and 苹方 on an iPhone,
-`-apple-system` first), SF Rounded for numbers (`--font-round`), white groups flat on the grey page with
-hairlines and no borders, choices as grey capsules with the one picked solid amber, a round's large
-title under a clear bar that turns to glass and takes the small title once the large one has scrolled
-under (`TopBar large`), and new phases pushed in from the right as an iPhone does (the View Transitions
-API, `push()` in `src/client/store.ts`; back slides out to the right; the bar and the dock stay). Little
-messages come out of the top as an ink capsule, the way the Dynamic Island grows; the poster comes up as
-an iOS sheet (rounded top, grabber, the page dimmed behind; a tap on the page closes it). Every
-color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied unchanged
-from `site/src/styles/tokens.css` and checked by `tests/design.test.ts`. Figtree and Unbounded (below)
-are no longer used by these pages, so phones don't download them. Both web fonts and
-their SIL Open Font License 1.1 texts live in `src/client/fonts/` (licences in `licences/`), copied
-from 约时间; the build serves the fonts under `/eat/fonts/` and both licences at `/eat/licences.txt`.
+**How it looks** (redrawn 2026-12-21, one idea from start to finish: a lazy Susan seen from above). The home page
+is a table with eight dishes and 开一桌 in the middle; at the table the QR code is in the middle and everyone sits
+around it; while it searches the table turns; a tie is decided by the table; the poster is the table with the place
+on the plate. The page is white with a warm light at the top (`--color-sun`), the food brings the colors, amber is
+only ever the button that goes on, green is 想去 / 想吃, red is no. 骰子团子, the site's own little character, sits at
+the head and says what's going on (`src/client/art/mascot.tsx`). Every dish is a drawing of ours
+(`src/client/art/dishes.tsx`: all 32 menu items and a few more, one SVG each), not an emoji, so every phone shows
+the same one. Every color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied
+unchanged from `site/src/styles/tokens.css`; `src/client/styles.css` maps them to roles for a bright page and holds
+what every screen shares, each screen's own styles are in `src/client/styles/*.css`, and `motion.css` is always the
+last one (`scripts/build.mjs`). `tests/design.test.ts` checks them all. The phone's own faces are used (SF and 苹方 on
+an iPhone), SF Rounded for numbers; the two web fonts in `src/client/fonts/` are still served but no page asks for
+them. The app's icon and the picture a link shows in a chat are drawn from the same art by
+`node scripts/pictures.mjs` (run it after changing the art, and commit `src/client/pictures/`).
 
-**Motion and feel.** Presses spring back, new people and ready marks arrive once, menu taps answer
-with a jump or a shake and a brief buzz where phones allow it.
-Cards enter in a short stagger; ticks fill from the touch point and vetoes dim and strike the name.
-A tie wheel slows to the server's winner on time, even after joining mid-spin, then the result dims
-the room, pops the card and lands its stamp with twelve sparks. CSS and the Web Animations API use
-the shared duration/easing tokens, and completed triggers are removed so state updates cannot replay
-them. With reduced motion, movement becomes a short fade: no press scaling, sliding, shaking, wheel
-or sparks. Nothing continues animating while the table is idle.
+**One question a screen.** Each screen asks one thing and has one button to go on, under the thumb; everything else is
+a capsule that says what's chosen and opens a sheet (`ui/Sheet.tsx`) with only that question. The first screen of
+every step fits an iPhone with Safari's bars on it (390×664): the first restaurant is there whole, its two answers
+included.
+
+**Motion and feel.** What a finger holds is the finger: the table, a card in the deck and a sheet are moved by one
+transform written straight on them, let go at the finger's speed, and can be caught again on the way
+(`src/client/physics.ts`: springs and glides worked out from where a thing is and how fast it goes; no CSS transition
+or keyframes on them, which a test checks). Everything else answers once: someone sits down, a tick lands, a heart
+flies from 想去 to the button that keeps it, the dome comes off the dish and the stamp falls on the place. Android
+phones buzz lightly with them. The tie's turn follows the server's clock, so every phone shows the same one. With
+reduced motion all of it becomes a short fade. Nothing moves while the table is idle.
 
 How a table goes:
 
-1. The host signs in with Google, says what the meal is for (随便吃吃, friends, a date, colleagues,
-   family, a birthday, business, just me, late night), when, where they are (GPS or an area) and
-   how far, and gets a QR code. Friends scan it; they don't need to sign in.
-2. Everyone fills in a **diet card**: allergies incl. chili (don't eat / severe), anything else
-   they type in (香菜, pork…; these only warn), halal, vegetarian, budget. Only the budget takes
-   places off the list (the owner's call, 2026-11-11): the rest move places down and say why.
-   The table's summary ("someone here doesn't eat peanuts", never who) comes only with the result
-   (shown live, a line popping up as one person saves their card would give them away); in round 2
-   a card that moved down says so the same way. Signed-in people's cards are saved. Someone who
-   joins after the start fills in their card first.
-3. **Round 1, what do you feel like**, before anything is searched: 👍 or 🚫 on the whole menu,
-   31 cuisines in three groups (`MENU` in `src/engine/cuisines.ts`: 中餐 from 粤菜 and 川菜 to 东北菜
+1. On the home page the host taps a dish or throws the table, and presses 开一桌. Nothing has to be filled in: now,
+   here, a 20-minute walk and just a meal are already chosen, as four capsules to change (when; where, by GPS or an
+   area, a first visit starting from the area its network seems to be in; how far; what it's for). Or they say it in a
+   line (「周六晚上和朋友吃火锅」). The dishes picked are liked already in their first round. Friends scan the code in
+   the middle of the table, or tap the link; they never sign in. The host doesn't have to either for a few tables a
+   day (`GUEST_TABLES_A_DAY` in `wrangler.jsonc`, for the whole site; `src/server/guests.ts`), and signs in after that.
+2. Whoever sits down is asked one thing: 有不能吃的吗？ 都能吃 is one tap; 有忌口 opens a sheet with allergies incl.
+   chili (don't eat / severe), anything else they type in (香菜, pork…; these only warn), halal, vegetarian, budget.
+   Only the budget takes places off the list (the owner's call, 2026-11-11): the rest move places down and say why.
+   The table's summary ("someone here doesn't eat peanuts", never who) comes only with the result (shown live, a line
+   popping up as one person saves theirs would give them away); in round 2 a card that moved down says so the same
+   way. Signed-in people's answers are saved. Someone who comes in after the start answers first.
+3. **Round 1, what do you feel like**, before anything is searched: yes (tap the dish) or no (its ✕) on the whole
+   menu, 31 cuisines in three groups (`MENU` in `src/engine/cuisines.ts`: 中餐 from 粤菜 and 川菜 to 东北菜
    and 中式烧烤, 亚洲菜 from 拉面 to 菲律宾菜, 西餐和其他 from 墨西哥菜 to 早午餐), and last 自助 · 放题
    (all you can eat, Steve 2026-11-18: a way of eating rather than a cuisine, so a place counts for it
    as well as for its cuisine). The search then spends its searches on the cuisines more people
    liked than refused (see "Where the places come from"). A 🚫 moves that cuisine down.
-   Since 2026-11-19 (Steve) the menu starts big: each person first picks a way in, **by cuisine**
+   Since 2026-11-19 (Steve) the menu starts big, with two ways in, one switch away: **by cuisine**
    (中餐, 日料, 韩餐, 东南亚, 意大利菜…) or **by what they feel like** (烧烤, 火锅, 面, 海鲜, 牛排, 炒菜,
-   咖喱…), and gets a row of big groups (`PATHS` in `src/client/paths.ts`). A tap likes or refuses a
-   whole group; 细分 opens it to pick inside (by dish, inside is where it's from: 面 → 日式拉面, 越南
-   河粉…). A group picked partly opens on a tap instead of being wiped. Both ways lead to the same 32
+   咖喱…), as a page of big groups (`PATHS` in `src/client/paths.ts`). The dish and its ✕ answer for the
+   whole group; its name opens it in a sheet to pick inside (by dish, inside is where it's from: 面 →
+   日式拉面, 越南河粉…). Done first, you wait at the table with your dishes on it, and see who isn't yet. Both ways lead to the same 32
    menu items, so the server still hears only which items each person likes or refuses. Between
    cuisines liked by as many people, what someone picked on its own is searched before a group
    someone liked whole, so one person's 韩国烤肉 isn't crowded out by another's whole 中餐.
@@ -80,17 +79,21 @@ How a table goes:
    nothing was liked, at most two per cuisine; only places nobody has a problem with); the rest are
    shorter cards that open, ten more at a time. Every card has its rank, a short intro (cuisine,
    what it mainly serves from its name and Google type, price range), distance and rough walking
-   and driving minutes, rating, last-order time, a 🟢/🟡/🔴 wait estimate, call and map buttons,
-   and Google's AI summary when it has one. Tick every place you'd go; one secret veto each.
-   Each phone can show the list **nearest first** instead (最相关 / 距离最近, Steve 2026-11-25): only
-   its own order, without the rank numbers; the ranking and the votes stay the table's.
-   The range shows above the list, and the host can **search again with another range** (换范围
-   重新搜, Steve 2026-11-25): one more Google search, counting toward the table's `MAX_SEARCHES`;
-   round 1's picks stay, everyone's ticks and vetoes start over.
-5. Most ticks wins; a tie spins (with no ticks at all, between the top six). The result card goes
-   to the group chat with a link to rate the meal afterwards (three taps). Those ratings feed back
-   into scores and wait estimates. Until someone has rated, the host can go **back to the cards**
-   (‹ 回到上一步，重新选, Steve 2026-11-25): the same list, everyone's ticks and vetoes cleared.
+   and driving minutes, rating, last-order time, a wait estimate (green, amber, red), call and map buttons,
+   and Google's AI summary when it has one. 想去 as many as you'd go to; one secret 否决 each.
+   Three ways to look at the same places and the same votes: the list (the default), **one by one** (滑一滑: a deck
+   to swipe, right 想去, left skip, up 否决, with 撤销 for the last one), and the **radar** (where each lies around the
+   start). Each phone can show the list **nearest first** instead (最相关 / 距离最近, Steve 2026-11-25): only
+   its own order, without the rank numbers; the ranking and the votes stay the table's. The range is a capsule above
+   the list, where the host can **search again with another range** (Steve 2026-11-25): one more Google search,
+   counting toward the table's `MAX_SEARCHES`; round 1's picks stay, everyone's votes start over. Two at the table can
+   have a **duel** instead (两人对决): the best places face off two at a time. A search that finds nothing asks how much
+   further to look, and searches again at once with round 1's picks as they are.
+5. Everyone wanting the same place is said at once, and anyone can take it. Otherwise most votes win; a tie turns the
+   table (with no votes at all, between the top six). The result has directions, call, map and calendar, and a poster
+   for the group chat with a code that opens 随便 (`?from=poster`). Rating the meal afterwards is three taps, one
+   question at a time; those ratings feed back into scores and wait estimates. Until someone has rated, the host can go
+   **back to the cards** (回去重选, Steve 2026-11-25): the same list, everyone's votes cleared.
 
 **No clock** (Steve, 2026-11-25): neither round counts down. A round ends when everyone at the
 table has tapped 好了, or when the host taps 不等了，下一步 (someone who dropped off counts as gone
@@ -243,7 +246,8 @@ street number ("150-8888 River Rd") still match.
   `wrangler.jsonc`); the rest of changle.ca is the site. Everything is under `/eat`: the home page
   (`/eat/`), a phone at a table (`/eat/r/1234`, which is also what the QR code and the invite link
   say), rating the meal afterwards (`/eat/r/1234/rate`), the API (`/eat/api/…`), sign-in (`/eat/auth/…`) and the
-  files (`/eat/app.js`, `/eat/app.css`, built into `dist/client/eat`).
+  files (`/eat/app.<hash>.js` and `.css`, named by their content so a phone keeps them until there are new ones,
+  icons, the manifest; `src/client/_headers` says how long each is kept), built into `dist/client/eat`.
   `BASE` in `src/base.ts` is the one place that says `/eat`; the server strips it off incoming
   paths and the pages put it in front of theirs. The session cookie's `Path` is `/eat` too, so
   the rest of the site never sees it.
@@ -261,8 +265,8 @@ street number ("150-8888 River Rd") still match.
 | `src/base.ts` | `BASE = "/eat"`: where the tool lives on changle.ca. |
 | `src/engine` | The rules: cuisines and round 1's menu (`cuisines.ts`), what the meal is for (`occasion.ts`), which searches to run (`search.ts`), diet limits (with the table of what each allergen is common in, `limits.ts`), what can still be ordered (`tips.ts`), what a place mainly serves (`dishes.ts`), wait estimates, the ranked list, counting votes. No network. |
 | `src/room` | One table from lobby to result. No network inside, so it's easy to test. |
-| `src/server` | The Cloudflare Worker: rooms (one Durable Object each), Google Places, Google sign-in, users' diet cards, our per-restaurant ratings. |
-| `src/client` | The phone pages (Preact), Chinese and English: home, a table, rating, and the privacy and terms pages (`privacy.html`, `terms.html`, plain HTML at `/eat/privacy` and `/eat/terms`). |
+| `src/server` | The Cloudflare Worker: rooms (one Durable Object each), Google Places, who is signed in (a changle.ca account through the `SITE` binding, `who.ts`; Google for a while longer, `auth.ts`), the few tables a day without signing in (`guests.ts`), what signed-in people don't eat, our per-restaurant ratings, and a table's own title and preview for its link. |
+| `src/client` | The phone pages (Preact), Chinese and English. One file a screen in `ui/`: `Home`, `Lobby`, `Mood` (round 1), `Waiting`, `Finding`, `Cards` (round 2, with `RankedList`, `SwipeDeck`, `Radar`, `Duel`), `Spin`, `Result`, `Rate`; `Table.tsx` only says which. Shared: `Susan` (the turning table), `Seats`, `Sheet`, `PlaceCard`. `art/` is the drawings, `physics.ts` what a finger can throw. Plus `privacy.html` and `terms.html`, plain HTML at `/eat/privacy` and `/eat/terms`. |
 | `src/data` | Kept by hand: `lists.json` (list badges) and `picks.json` (Steve's picks), matched to Google's places in `src/server/curated.ts`. |
 | `tests` | Rules and room tests (Node), and phones in a browser (`tests/e2e`, Playwright): a whole table, and the privacy and terms pages. |
 
@@ -325,11 +329,11 @@ project (e.g. "changle-ca"), then:
    (any long random text, e.g. from `openssl rand -base64 32`; changing it later signs everyone
    out). Cloudflare redeploys by itself.
 
-Check: open changle.ca/eat. The home page now says "用 Google 登录" under 开一桌; sign in and you land
+Check: open changle.ca/eat. The foot of the home page now says "登录，记住我的忌口"; sign in and you land
 back on the home page with "你好，<name>". Restaurants are still the demo ones (step 3 adds the
-real ones). From now on starting a table needs sign-in (10 tables per account per day); joining
-doesn't. In WeChat's built-in browser Google blocks sign-in, so the page tells people to open it
-in the browser; joining a table works in WeChat as before.
+real ones). From now on starting a table counts: 10 a day for an account, and a few a day for the whole
+site without one (`GUEST_TABLES_A_DAY`); joining never needs it. In WeChat's built-in browser Google blocks
+its sign-in, so there the page offers the changle.ca account's code by email only.
 
 **3. Real restaurants.** In the same Google Cloud project:
 1. Billing: link a billing account (Places needs one even inside the free allowance).
@@ -350,8 +354,8 @@ them), opening hours and phone numbers. If the table says "搜索出错了", ope
 `suibian` → Logs: a line `places Error: google 403 …` means the key is wrong, restricted to the
 wrong API, or Places API (New) isn't enabled; `google 429` means today's quota is used up.
 
-Real Google data is used only when both sign-in and the Places key are set, so strangers can't
-spend your API money. Each table makes up to 4 searches, plus details and one photo for each of
+Real Google data is used only when both sign-in and the Places key are set, so that what strangers can
+spend has a limit: three tables a day without signing in is about what Google gives free by itself. Each table makes up to 4 searches, plus details and one photo for each of
 the six full cards at the top of the list; the rest of the list comes from the searches alone.
 What the meal is for uses fields the searches already return at the same price (good for groups,
 wine, cocktails, kids' menu…). Google gives every kind of request a monthly free allowance; a group of friends eating
@@ -371,13 +375,17 @@ be sure.
 * What each occasion moves up or down, which kinds of place are plainly not for it, and when a card
   says it suits: `occasionFit()` in `src/engine/occasion.ts`; each occasion's own search and what
   the searches leave out: `OCCASION_TYPES` and `excludedFor()` in `src/engine/search.ts`; the
-  budget each occasion needs before the lobby says so: `OCCASION_BUDGET` in `src/client/ui/Table.tsx`.
+  budget each occasion needs before the lobby says so: `OCCASION_BUDGET` in `src/client/ui/Lobby.tsx`.
 * Which cuisines each allergen is common in: `COMMON_IN` in `src/engine/limits.ts` (reviewed with
   the owner on 2026-11-05, the reason beside each). The line about what can still be ordered there:
   `src/engine/tips.ts`.
 * Wait-estimate rules (peak hours, popularity): `src/engine/wait.ts`.
-* Tables per account per day: `ROOMS_PER_DAY` in `src/server/worker.ts`.
+* Tables per account per day: `ROOMS_PER_DAY` in `src/server/worker.ts`. Without signing in, for the whole site:
+  `GUEST_TABLES_A_DAY` in `wrangler.jsonc` (more can cost money: ask Steve), and for one phone and one network
+  `GUEST_PHONE` and `GUEST_NET` in `src/server/guests.ts`.
 * How far each range reaches: `RANGES` and the tabs' `RANGE_MODES` in `src/engine/clock.ts`.
 * Areas offered when GPS is off: `NEIGHBOURHOODS` in `src/engine/clock.ts`.
 
-Icons use `lucide-preact` 0.546.0; avatars use `AVATAR_GELS` in `src/client/ui/colors.ts`, in table member order.
+Icons use `lucide-preact` 0.546.0; avatars use `AVATAR_GELS` in `src/client/ui/colors.ts`, in table member order. Coming from elsewhere, `/eat/?date=2026-12-24&time=19:00&occasion=friends`
+(约时间's link) fills in the capsules, and `?from=` (xhs, wx, qr, poster, venue, friend) is counted and then taken off the
+address (`src/client/track.ts`; AGENTS.md, "Counting what people do").

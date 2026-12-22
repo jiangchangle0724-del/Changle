@@ -50,7 +50,7 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
   }, [win?.place.id, !!me?.user]);
   if (!r || !win) return <p class="muted center">{t("connecting")}</p>;
 
-  const s = r.scores.find((x) => x.id === r.winner);
+  const votes = v.members.length > 1 ? r.scores.find((x) => x.id === r.winner) : undefined;
   const p = win.place;
   const lead = leads(v);
   const meal: MealEvent | null = v.at
@@ -61,6 +61,8 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
       <section class="ask center" data-reveal-move="headline">
         <h2 class="won-title">{v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
       </section>
+      {/* What could hurt someone comes before anything nice about the place. */}
+      {v.winner?.unsafe === "severe" && <Message error>{t("winnerUnsafe")}</Message>}
       <div class="won" data-reveal-move="won">
         <PlaceCard c={win} occasion={v.occasion as OccasionId} win>
           <p class="quick">
@@ -89,17 +91,17 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
       </div>
       <Diners v={v} />
       <div class="won-tail" data-reveal-move="tail">
-      {v.winner?.unsafe && <Message>{t(v.winner.unsafe === "budget" ? "winnerOverBudget" : "winnerUnsafe")}</Message>}
+      {v.winner?.unsafe === "budget" && <Message>{t("winnerOverBudget")}</Message>}
       {needsServer(v) && (
         <div class="tell">
           <TableLimits l={v.table} />
           <p class="small">{t("tellServer")}</p>
         </div>
       )}
-      {(s || v.ratings.n > 0) && (
+      {(votes || v.ratings.n > 0) && (
         <p class="muted small center">
-          {s && t("votes", { yes: s.yes, veto: s.vetoes })}
-          {v.ratings.n > 0 && <>{s && " · "}{t("tableScore", { n: v.ratings.liked, m: v.ratings.n })}</>}
+          {votes && t("votes", { yes: votes.yes, veto: votes.vetoes })}
+          {v.ratings.n > 0 && <>{votes && " · "}{t("tableScore", { n: v.ratings.liked, m: v.ratings.n })}</>}
         </p>
       )}
       <div class="after">

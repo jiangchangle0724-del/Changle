@@ -161,28 +161,31 @@ export function Susan(p: {
     h.last = a;
     h.trail.add(deg.current, 0, e.timeStamp);
   };
-  const up = (e: PointerEvent) => {
+  /** Brought to rest with a dish in front, as if nothing had been asked. */
+  const settle = () => {
+    const to = landing(deg.current);
+    motion.current = reduced() ? (show(to, "set"), null) : spring({ from: deg.current, to, response: 420, near: 0.05 }, (a) => show(a, "held"), () => (motion.current = null));
+  };
+  const up = (e: PointerEvent, cancel = false) => {
     const h = hold.current;
     if (!h || h.id !== e.pointerId) return;
     hold.current = null;
     if (!h.turned) return;
+    // The page took the finger to scroll: that wasn't a throw, and picks nothing.
+    if (cancel) return settle();
     // (the click that follows a drag is not a pick)
     const swallow = (c: Event) => (c.stopPropagation(), c.preventDefault());
     disc.current!.addEventListener("click", swallow, { capture: true, once: true });
     setTimeout(() => disc.current?.removeEventListener("click", swallow, { capture: true }), 60);
     const v = h.trail.speed(e.timeStamp).x;
-    if (Math.abs(v) < 0.03) {
-      const to = landing(deg.current);
-      motion.current = reduced() ? (show(to, "set"), null) : spring({ from: deg.current, to, response: 420, near: 0.05 }, (a) => show(a, "held"), () => (motion.current = null));
-      return;
-    }
+    if (Math.abs(v) < 0.03) return settle();
     thrown(Math.max(-2.6, Math.min(2.6, v)));
   };
 
   return (
     <div class={`susan ${p.class ?? ""}`} ref={root} role="group" aria-label={p.label}>
       <div class="susan-table" aria-hidden="true" />
-      <div class={`susan-disc${p.loose ? " loose" : ""}`} ref={disc} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div class={`susan-disc${p.loose ? " loose" : ""}`} ref={disc} onPointerDown={down} onPointerMove={move} onPointerUp={(e) => up(e)} onPointerCancel={(e) => up(e, true)}>
         {p.plates.map((plate, i) => (
           <div key={plate.key} class={`susan-plate${plate.on ? " on" : ""}`} style={`--a:${step * i}deg`}>
             {p.onPlate ? (

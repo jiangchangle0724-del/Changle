@@ -35,7 +35,8 @@ type Open = "when" | "where" | "range" | "occasion" | null;
 
 export function Wishes(p: {
   at: number | null;
-  range: RangeId;
+  /** Missing: how far is asked somewhere else on the page. */
+  range?: RangeId;
   occasion: OccasionId;
   /** Where from: only the home page knows and asks. */
   where?: Where;
@@ -60,7 +61,7 @@ export function Wishes(p: {
     <div class="wishes">
       <Wish icon={Clock} say="when" label={whenLabel(p.at)} onClick={p.setAt && (() => setOpen("when"))} />
       {w && <Wish icon={MapPin} say="where" label={w.hood === "gps" ? t("nearMe") : hoodShort(w.hood)} onClick={() => setOpen("where")} />}
-      <Wish icon={rangeIcon(p.range)} say="range" label={rangeShort(p.range)} full={tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />
+      {p.range && <Wish icon={rangeIcon(p.range)} say="range" label={rangeShort(p.range)} full={tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />}
       <Wish icon={OCCASION_ICON[p.occasion][0]} say="occasion" label={p.occasion === "casual" ? t("occShort_casual") : tx(OCCASIONS[p.occasion])} full={tx(OCCASIONS[p.occasion])} onClick={p.setOccasion && (() => setOpen("occasion"))} />
       {p.children}
       {open === "when" && p.setAt && (
@@ -83,7 +84,7 @@ export function Wishes(p: {
           {p.note && (p.note.error ? <Message error>{p.note.text}</Message> : <p class="muted small center">{p.note.text}</p>)}
         </Sheet>
       )}
-      {open === "range" && p.setRange && (
+      {open === "range" && p.range && p.setRange && (
         <Sheet title={t("range")} {...sheet}>
           <RangePicker value={p.range} onChange={p.setRange} onPick={() => leave.current?.()} />
         </Sheet>

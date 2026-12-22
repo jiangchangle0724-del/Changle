@@ -342,7 +342,7 @@ test("planning ahead, and what it's for: chosen on the home page, changed in the
   await ready(page);
   await expect(page.locator(".filters")).toContainText("明天 18:30");
   // Each full card says until when it's open then (demo hours: most close at 22:00).
-  await expect(page.locator(".place").first()).toContainText("那时营业到");
+  await expect(page.locator(".place").first()).toContainText("开到");
   // A date: places booked ahead with wine and cocktails say they suit it.
   await expect(page.locator(".reason", { hasText: "适合约会" }).first()).toBeVisible();
   await page.locator(".place").first().locator(".approve").click();

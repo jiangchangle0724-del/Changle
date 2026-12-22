@@ -406,6 +406,7 @@ select {
 .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-line); }
 .bar a, .legal-links a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); padding-inline: var(--space-2); border-radius: var(--r-pill); }
 .brand { gap: var(--space-2); color: var(--color-text); font-weight: 700; text-decoration: none; }
+.page.legal { padding-top: calc(var(--safe-top) + var(--space-3)); }
 .legal article { display: flex; flex-direction: column; gap: var(--space-3); }
 .legal article + article { padding-top: var(--space-6); border-top: 1px solid var(--color-line); }
 .legal h1 { margin-top: var(--space-2); font-size: var(--text-2xl); }
