@@ -1,6 +1,6 @@
 import { Camera as CameraIcon, CameraOff, Circle } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { MOODS } from "../../data/drama";
+import { MOODS } from "../../data/dramaKit";
 import { useRoomEvent } from "../../online/RoomContext";
 import type { DramaView } from "../../shared/protocol";
 import { useLang } from "../../tv/show";

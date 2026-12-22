@@ -33,3 +33,7 @@
 .settings-hear > .picker {
   margin: var(--space-3) 0 var(--space-4);
 }
+/* (a line of explanation under a setting keeps clear of the lines above and below) */
+.settings-row:has(.settings-line) {
+  padding: var(--space-2) 0;
+}
