@@ -2,12 +2,15 @@
    what's typed, a song's colours, the crowd's steps, the night's poster. Run with
    `npx tsx tests/dj-party.test.ts`; the rules themselves are in engine.test.ts. */
 import { DJ_SONGS } from "../src/data/djSongs";
+import { albumOf } from "../src/party/dj/album";
 import { isXmas, JUMP_MS, jumpAt, moveAt, poseAt, propsOf, STEP_BEATS } from "../src/party/dj/crowd/moves";
 import { clockOf } from "../src/party/dj/now";
 import { pickOf, saidSong, searchBook, tidy, type Book, type Entry } from "../src/party/dj/phone/songs";
 import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
 import { BOIL, fillOf, meterAdd, meterAt, resting } from "../src/shared/dj/boil";
+import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, wants } from "../src/shared/dj/midnight";
+import type { ReqView } from "../src/shared/protocol";
 import { DJ_MOODS, hasSongs, inSeason, moodsOn, songsOf } from "../src/shared/dj/moods";
 
 let failures = 0;
@@ -162,6 +165,45 @@ test("the night in numbers, and who was what", () => {
   const h = honorsOf(p, true, (x) => x.toUpperCase());
   eq(h.map((x) => x.what), ["今晚麦霸", "生日快乐", "点歌王"], "three at most, the singer first");
   eq(honorsOf({ ...p, star: null, bdays: [], asker: null, spark: null }, true, String), [], "a quiet night: none");
+});
+
+test("跨年 and 春节: which midnight is near, on this device's own clock; how long is left", () => {
+  const near = (y: number, m: number, d: number, h = 0, min = 0, sec = 0) => midnightNear(new Date(y, m - 1, d, h, min, sec).getTime());
+  eq(near(2026, 12, 31, 16, 59), null, "ten to five on New Year's Eve: not yet");
+  const eve = near(2026, 12, 31, 20)!;
+  eq([eve.on.key, eve.left], ["nye2027", 4 * 3600], "eight in the evening: four hours to 2027");
+  eq([near(2026, 12, 31, 23, 59, 50)!.left, near(2027, 1, 1, 0, 0, 5)!.left], [10, -5], "ten seconds; five seconds in");
+  eq(near(2027, 1, 1, 1, 0, 1), null, "over an hour in: over");
+  eq([near(2027, 2, 5, 22)!.on.key, near(2027, 2, 5, 22)!.on.word.zh, near(2028, 1, 25, 23)!.on.key], ["cny2027", "羊年", "cny2028"], "春节, on its own day each year");
+  eq([near(2026, 12, 21, 20), near(2027, 2, 14, 23), near(2027, 7, 1, 23)], [null, null, null], "any other night: none");
+  const van = Date.UTC(2027, 0, 1, 8); // midnight in Vancouver
+  eq([midnightOk("nye2027", van), midnightOk("nye2027", van - 24 * 3600_000), midnightOk("nye2027", van + 24 * 3600_000), midnightOk("cny2027", van), midnightOk("cny2027", Date.UTC(2027, 1, 6, 8))], [true, false, false, false, true], "the room takes a midnight about when it is");
+  eq(["nye", "nyeNaN", "cny2031", "x", 5, null, undefined].map((k) => midnightOk(k, van)), Array(7).fill(false), "nonsense: no");
+  eq([firstName("nye2027", true), firstName("cny2027", true), firstName("nye2027", false), firstName("cny2027", false)], ["2027 第一首", "羊年第一首", "First of 2027", "New year's first"], "what its first song is called");
+  eq([leftText(11229), leftText(429.2), leftText(42), leftText(0), leftText(-3)], ["3:07:09", "7:10", "0:42", "0:00", "0:00"], "how long is left");
+});
+
+test("the new year's first song: one vote each, the most wanted, the first put forward of two the same", () => {
+  const one = (yt: string, at: number) => ({ yt, text: yt, at });
+  let l = wants([], "a", one("x", 1));
+  l = wants(l, "b", one("y", 2));
+  eq(ahead(l)?.yt, "x", "one each: the first put forward");
+  l = wants(l, "c", "y");
+  eq([ahead(l)?.yt, l.length], ["y", 2], "a vote more");
+  l = wants(l, "a", "y");
+  eq(l.map((x) => [x.yt, x.by, x.votes.length]), [["y", "b", 3]], "their vote moved: nobody left on the other, it goes; still whose it was");
+  eq(wants(l, "d", "nope"), l, "one that isn't there: nothing");
+  eq(wants(l, "c", one("y", 9))[0].votes.length, 3, "the same song put forward again: their vote, once");
+  let full = l;
+  for (let i = 0; i < 20; i++) full = wants(full, `p${i}`, one(`s${i}`, i));
+  eq(full.length, MIDNIGHT.most, "so many at most");
+  eq(ahead([]), null, "none: none");
+});
+
+test("the night's record: each song once, a new year's first still that when it played earlier too", () => {
+  const r = (id: string, yt: string, first?: string) => ({ id, yt, text: yt, by: "a", style: "house", track: 0, at: 0, ...(first ? { first } : {}) }) as ReqView;
+  const album = albumOf({ deck: { heard: [r("1", "x"), r("2", "y"), r("3", "x", "nye2027")] } } as Parameters<typeof albumOf>[0]);
+  eq(album.map((x) => [x.id, x.first ?? null]), [["1", "nye2027"], ["2", null]], "once, and marked");
 });
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
 import { NetFrame } from "../../online/NetFrame";
+import { track } from "../../lib/track";
 import { useRoom } from "../../online/RoomContext";
 import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -69,7 +70,16 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
         <div className="djr is-end">
           <PosterSave v={v} zh={zh} />
           {isHost && (
-            <Button tone="quiet" size="lg" block icon={Play} onClick={() => g("again")}>
+            <Button
+              tone="quiet"
+              size="lg"
+              block
+              icon={Play}
+              onClick={() => {
+                g("again");
+                track("again", "dj", "net");
+              }}
+            >
               {zh ? "再来一场" : "Another set"}
             </Button>
           )}

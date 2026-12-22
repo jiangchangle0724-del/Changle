@@ -351,7 +351,7 @@ with sync_playwright() as p:
     pic = os.path.join(OUT, "photo.jpg")
     Image.new("RGB", (1200, 900), (230, 120, 90)).save(pic)
     ben.locator(".djr-say-own input[type=file]").set_input_files(pic)
-    ok(until(lambda: tv.locator(".dj-photo-pop img").count() == 1, 15000), "a photo: up on the TV")
+    ok(until(lambda: tv.locator(".dj-photo-pop .dj-polaroid > img").count() == 1, 15000), "a photo: up on the TV")
 
     print("== everyone together: 全场沸腾")
     n = 0
