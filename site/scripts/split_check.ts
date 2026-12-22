@@ -16,9 +16,8 @@
  *                                           an invitation sent and opened (as a chat app hands it over, too),
  *                                           ones that don't get in, the list asking after its ledgers; an
  *                                           expense paid in another currency, changed, and with no rates to be had;
- *                                           signing in to start one, the account's ledgers on a second phone,
- *                                           taken off my ledgers, deleted for everyone, signed out, a sign-in
- *                                           that ran out; receipt photos
+ *                                           signing in, the account's ledgers on a second phone, taken off
+ *                                           my ledgers, deleted for everyone, signed out; receipt photos
  *   npx tsx scripts/split_check.ts photos   behave's receipt photos alone: made smaller and kept on the server,
  *                                           seen on a friend's phone, taken off and changed back, sent and not
  *                                           kept, what can't go and why, ten at most, the back button; 照片空间
@@ -51,6 +50,9 @@
  *   npx tsx scripts/split_check.ts enter    the keyboard's 下一项 and 完成 (keys.ts): starting a ledger, 详情, the tip and
  *                                           tax, a reminder's phone and email; not while words are put together. And
  *                                           a phone just signed in with nothing on it: looking, couldn't, 重试
+ *   npx tsx scripts/split_check.ts own      nobody signed in: a ledger started, shared, locked by its owner; everything
+ *                                           the phone kept wiped (as Safari does after a week away) and back again,
+ *                                           a friend's phone too; signed in at last, all of it the account's
  *   npx tsx scripts/split_check.ts begin    who is in a new ledger (Start.tsx): one name, then several at once by commas,
  *                                           each a face in sight; one taken; your own behind your face; the next ledger
  *                                           offers everyone from the last one in a tap, and each of them
@@ -75,9 +77,9 @@
  * Nothing leaves the machine: the ledgers go to the server running on it, every phone here starts
  * with none, and the names in them are made up. The site's rooms server is never asked either:
  * each phone has a stand-in for it (rooms), with made-up exchange rates (RATES) and made-up
- * accounts. Starting a ledger needs a changle.ca sign-in, so the phones that start ledgers are
- * signed in, each as an account of its own that the local 两清 server knows too (its stand-in for
- * the rooms server, tools/split/tests/rooms). Pointed anywhere else (--base a preview, or
+ * accounts. Most phones that start ledgers here are signed in, each as an account of its own that
+ * the local 两清 server knows too (its stand-in for the rooms server, tools/split/tests/rooms); the
+ * ones nobody is signed in on are `own`'s. Pointed anywhere else (--base a preview, or
  * changle.ca), the server is left alone: every phone here is given no way to reach it, so it shows
  * what a phone with no signal shows, and the checks that need a server are skipped. This never
  * makes a ledger on the real server: its keys aren't kept, so it couldn't be deleted.
@@ -100,7 +102,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -480,17 +482,21 @@ async function walk(lang: Lang, width: number, height: number) {
   };
 
   await page.goto(`${base}/split`);
-  await button("startSignIn").waitFor();
+  await button("start").waitFor();
   await shot("01-empty");
-  // starting one needs a sign-in: the button opens the site's own sheet, and signed in, the sheet it was pressed for opens
-  await button("startSignIn").click();
+  // nobody has to sign in to start one: the sheet opens, and asks for the name this phone has none of
+  await button("start").click();
+  await page.getByRole("dialog").locator("#split-who-me").waitFor();
+  await shot("01a-start-signed-out");
+  await page.keyboard.press("Escape");
+  await closed(page);
+  // whoever has ledgers in an account signs in from here, in the site's own sheet
+  await button("signInMine").click();
   await page.locator("#si-email").waitFor();
   await shot("01b-sign-in");
   await viaSheet(page, lang);
-  await page.getByRole("dialog").locator("#split-who-else").waitFor();
-  ok(!!(await signedAs(page)), `${lang} ${width}x${height}: signed in from 两清's list, 开一个账本 opens by itself`);
-  await page.keyboard.press("Escape");
-  await closed(page);
+  await button("signInMine").waitFor({ state: "detached" });
+  ok(!!(await signedAs(page)) && (await page.getByRole("dialog").count()) === 0, `${lang} ${width}x${height}: signed in from 两清's list, and nothing opens by itself`);
   await shot("01c-empty-signed-in");
   let sheet = await startSheet("惠斯勒周末", "Steve", ["小王", "阿美", "Jason", "小李"]);
   // a friend on changle.ca, picked: the name typed is them now, and they get an invitation as it starts
@@ -1064,24 +1070,6 @@ async function walk(lang: Lang, width: number, height: number) {
     await button("back").click();
     await button("start").waitFor();
 
-    // the sign-in ran out before the ledger could go up: said in the strong voice, with the sign-in one tap away
-    await ctx.route("**/split/api/ledgers", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "signin" }) }) : route.fallback()));
-    sheet = await startSheet("周三午饭", "Steve", ["小王"]);
-    await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
-    await page.getByRole("dialog").getByText(t("inviteNotYet")).waitFor();
-    await page.keyboard.press("Escape");
-    await closed(page);
-    await page.locator(".split-sync-act").waitFor();
-    await shot("28c-signin");
-    await button("more").click();
-    await page.getByRole("dialog").getByRole("button", { name: t("signIn"), exact: true }).waitFor();
-    await shot("28d-menu-signin");
-    await page.keyboard.press("Escape");
-    await closed(page);
-    await ctx.unroute("**/split/api/ledgers");
-    await button("back").click();
-    await button("start").waitFor();
-
     // someone else's phone, opening the invitation: asked which one they are, then in
     const guest = await phone(width, height, lang);
     await speak(guest, lang);
@@ -1111,6 +1099,12 @@ async function walk(lang: Lang, width: number, height: number) {
     await theirs.locator(".split-who").getByRole("button", { name: re("小王") }).click();
     await theirs.locator(".split-standing").waitFor();
     await shot("29f-joined", theirs);
+    // nobody signed in on it, and enough in its ledger: under the list, a line on having it on any phone
+    await theirs.getByRole("button", { name: t("back"), exact: true }).click();
+    await theirs.locator(".split-keep").waitFor();
+    await shot("29fa-list-signed-out", theirs);
+    await theirs.locator(".split-ledger").click();
+    await theirs.locator(".split-standing").waitFor();
     // (joined signed out: not the owner, and the ledger is that phone's alone)
     await theirs.getByRole("button", { name: t("more"), exact: true }).click();
     await theirs.getByRole("dialog").getByRole("button", { name: re(t("deleteLedger")) }).click();
@@ -1421,13 +1415,13 @@ const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"])
   await pastInvite(page);
   await button(page, "addExpense").waitFor();
 };
-/** 两清's list on a phone signed in (starting a ledger needs that); `signed` false: one that isn't */
+/** 两清's list, on a phone signed in; `signed` false: on one that isn't */
 const open = async (ctx: BrowserContext, signalMayGo?: boolean, signed = true) => {
   if (signed && !signedIn.has(ctx)) await signIn(ctx);
   const page = await ctx.newPage();
   watch(page, signalMayGo);
   await page.goto(`${base}/split`);
-  await button(page, signed ? "start" : "startSignIn").waitFor();
+  await button(page, "start").waitFor();
   return page;
 };
 const amountShown = (page: Page) => page.locator(".split-add-amount output").textContent();
@@ -2758,21 +2752,22 @@ async function behave() {
 
     // signed in: the account's ledgers
     {
-      // signed out, the list's one button signs in first, through the site's own sheet
+      // signing in from the list, through the site's own sheet
       const a = await phone(390, 664, "zh");
       const pa = await open(a, true, false);
-      ok((await button(pa, "start").count()) === 0, "signed out, the list's one button is 登录，开一个账本");
-      await button(pa, "startSignIn").click();
+      await button(pa, "signInMine").click();
       await pa.locator("#si-email").waitFor();
       await pa.keyboard.press("Escape");
       await closed(pa);
       ok(!(await signedAs(pa)) && (await pa.getByRole("dialog").count()) === 0, "the sign-in closed without signing in: nothing else opens");
-      await button(pa, "startSignIn").click();
+      await button(pa, "signInMine").click();
       await viaSheet(pa, "zh");
+      await button(pa, "signInMine").waitFor({ state: "detached" });
+      const account = (await signedAs(pa)) ?? "";
+      ok(!!account, "signed in through it, the list has nothing more to say about signing in");
+      await button(pa, "start").click();
       const sheet = pa.getByRole("dialog");
       await sheet.locator("#split-who-else").waitFor();
-      const account = (await signedAs(pa)) ?? "";
-      ok(!!account, "signed in through it, the sheet 开一个账本 was pressed for opens by itself");
       await sheet.locator("input").nth(0).fill("账号");
       await nameMe(sheet, "我");
       for (const n of ["阿甲", "阿乙"]) {
@@ -2869,7 +2864,7 @@ async function behave() {
       await button(pa, "back").click();
       await pa.locator(".split-ledger").waitFor();
       await signTo(pa, null);
-      await button(pa, "startSignIn").waitFor();
+      await button(pa, "signInMine").waitFor();
       ok((await pa.locator(".split-ledger").count()) === 0 && (await keptBy(pa)).held.length === 1, "signed out, the account's ledgers leave the list (they stay on the phone, out of sight)");
       await signTo(pa, anAccount());
       await button(pa, "start").waitFor();
@@ -2878,30 +2873,6 @@ async function behave() {
       await signTo(pa, account);
       await pa.locator(".split-ledger", { hasText: "留下" }).waitFor({ timeout: 8000 });
       ok((await pa.locator(".split-ledger").count()) === 1, "signed in again as the account, they are back");
-
-      // the sign-in ran out before a ledger could go up
-      await a.route("**/split/api/ledgers", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "signin" }) }) : route.fallback()));
-      await start(pa, "过期", ["阿甲"]);
-      await pa.locator(".split-sync-act").waitFor({ timeout: 8000 });
-      await spend(pa, "9");
-      const waiting = (await keptBy(pa)).held.find((h) => h.server.name === "过期")!;
-      ok((await syncSaid(pa)) === t("troubleSignin") && !waiting.made && waiting.waiting.length === 1, "the sign-in ran out before the ledger went up: the page says so with 登录 under it, and records all the same, on the phone");
-      await a.unroute("**/split/api/ledgers");
-      await pa.locator(".split-sync-act").getByRole("button", { name: t("signIn"), exact: true }).click();
-      await pa.locator("#si-email").waitFor();
-      await pa.keyboard.press("Escape");
-      await pa.locator("#si-email").waitFor({ state: "detached" });
-      // (the ⋯ sheet's 登录 too: the sheet gives way, since the site's sign-in is drawn under any sheet still open)
-      await button(pa, "more").click();
-      await pa.getByRole("dialog").getByRole("button", { name: t("signIn"), exact: true }).click();
-      await closed(pa);
-      await viaSheet(pa, "zh");
-      await pa.locator(".split-page > .split-sync").waitFor({ state: "detached", timeout: 15_000 });
-      await pa.waitForTimeout(800);
-      const after = (await keptBy(pa)).held.find((h) => h.server.name === "过期")!;
-      const now = await signedAs(pa);
-      ok(!!now && now !== account && after.made && after.waiting.length === 0 && after.acct === now && (await myLedgers(pa)).ledgers.some((m) => m.id === after.server.id) && (await onServer(pa, after.server.id, after.key)).ledger.entries.length === 1,
-        "signed in again (here as another account): the ledger goes up with what was recorded, into that account's ledgers");
       for (const ctx of [a, a2, g]) await ctx.close();
     }
 
@@ -4053,7 +4024,8 @@ async function viewing() {
   await pb.goto(link);
   await pb.locator(".split-viewing").waitFor({ timeout: 15_000 });
   ok((await amounts(pb)).includes("60") && (await pb.getByText(t("viewOnly")).count()) === 1, "on another phone it shows the ledger, and says it can only be looked at");
-  ok((await pb.evaluate(`localStorage.getItem(${JSON.stringify(KEPT)})`)) === null, "and that phone keeps nothing of it");
+  const onIt = String(await pb.evaluate("JSON.stringify({ ...localStorage })"));
+  ok(!onIt.includes(new URL(link).pathname.split("/")[2]) && !onIt.includes(link.split("v=")[1]), "and that phone keeps nothing of it, neither its address nor its key");
   await pb.getByRole("tab", { name: t("settle") }).click();
   await pb.locator("#split-settle .split-row").first().click();
   await pb.getByRole("dialog").getByText(t("viewOnlyPaid")).waitFor();
@@ -6817,6 +6789,143 @@ async function ticketing() {
   await w.close();
 }
 
+// Nobody signed in (Steve, 2026-12-22: starting a ledger needs no account). The phone's ledgers are
+// its own, and the server keeps a spare of them under a cookie the page never sees, for when the
+// phone loses everything it kept, as an iPhone does by itself after a week of Safari without a visit.
+async function owning() {
+  if (!local) {
+    console.log("own: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true, false);
+  const sheet = pa.locator("dialog[open]");
+  const spare = async (page: Page) =>
+    ((await page.evaluate(`fetch("/split/api/phone/ledgers").then((r) => r.json())`)) as { ledgers: { id: string; key: string; owner?: string; me?: string }[] }).ledgers;
+  /** Everything a page can keep, gone: what Safari does. (The cookies stay: only the server sets those.) */
+  const wipe = async (page: Page) => {
+    await page.evaluate("localStorage.clear(), sessionStorage.clear()");
+    await page.goto(`${base}/split`);
+  };
+  const made = (page: Page, n: number) => page.waitForFunction(`(JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)}) ?? "{}").held ?? []).filter((h) => h.made && !h.waiting.length).length === ${n}`, undefined, { timeout: 10_000 });
+
+  ok((await pa.locator(".split-first-actions .ui-button-primary").allInnerTexts()).join() === t("start") && (await button(pa, "trySample").count()) === 1 && (await button(pa, "signInMine").count()) === 1,
+    "a phone nobody is signed in on, with no ledgers: 开一个账本 is the one main button, with the example and the way back to an account's ledgers under it");
+  ok((await a.cookies()).length === 0, "and no cookie for only looking");
+  // the example's own button starts one just the same
+  await button(pa, "trySample").click();
+  await button(pa, "sampleStart").click();
+  await sheet.locator("#split-who-me").waitFor();
+  ok((await pa.locator("#si-email").count()) === 0, "照这样开一个, on the example: the sheet opens, and nobody is asked to sign in");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.goto(`${base}/split`);
+
+  await button(pa, "start").click();
+  await sheet.locator("input").nth(0).fill("惠斯勒周末");
+  ok((await sheet.locator("#split-who-me").count()) === 1 && (await sheet.getByRole("button", { name: t("startIt"), exact: true }).isDisabled()), "a phone the site has no name for: yours is asked for");
+  await sheet.locator("#split-who-me").fill("Steve");
+  await sheet.locator("#split-who-else").fill("小王、阿美");
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await sheet.locator(".split-qr").waitFor({ timeout: 15_000 });
+  await made(pa, 1);
+  const first = (await keptBy(pa)).held[0];
+  const id = first.server.id;
+  ok(first.made && !!first.owner && first.acct === undefined && !(await signedAs(pa)) && (await onServer(pa, id, first.key)).ledger.name === "惠斯勒周末", "started, nobody signed in: it is on the server, with its invitation up, and this phone is its owner");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.waitForTimeout(500);
+  const jar = (await a.cookies()).filter((c) => c.name === "split_phone");
+  const kept = await spare(pa);
+  ok(jar.length === 1 && jar[0].httpOnly && jar[0].path === "/split/api" && jar[0].expires * 1000 > Date.now() + 390 * 86_400_000 && !String(await pa.evaluate("document.cookie")).includes("split_phone"), "the phone has its cookie, good for over a year, and no script of the page can see it");
+  ok(kept.length === 1 && kept[0].id === id && kept[0].key === first.key && kept[0].owner === first.owner && kept[0].me === (await keptBy(pa)).me[id], "and the server has the spare: the key, the owner's key, and who they are");
+
+  // ⋯: signing in is offered where the account's photos would be; its owner locks it, with no account
+  await spend(pa, "30");
+  await spend(pa, "45");
+  await button(pa, "more").click();
+  ok((await sheet.getByRole("button", { name: re(t("signInHint")) }).count()) === 1 && (await sheet.getByRole("button", { name: re(t("storage")) }).count()) === 0, "⋯ offers signing in, in the place of an account's photo storage");
+  await pa.screenshot({ path: join(out, "own-menu.png") });
+  await sheet.getByRole("button", { name: re(t("lockIt")) }).click();
+  await sheet.getByRole("button", { name: re(t("unlockIt")) }).click({ timeout: 8000 });
+  await sheet.getByRole("button", { name: re(t("lockIt")) }).waitFor({ timeout: 8000 });
+  ok((await onServer(pa, id, first.key)).ledger.entries.length === 2, "its owner locks it and opens it again");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // the line under the list comes once there is something worth keeping
+  await button(pa, "back").click();
+  await pa.locator(".split-ledger").waitFor();
+  const early = await pa.locator(".split-keep").count();
+  await button(pa, "start").click();
+  await sheet.locator("#split-who-else").waitFor();
+  ok((await sheet.locator("#split-who-me").count()) === 0 && (await sheet.locator(".split-party .ui-roster-name").allTextContents()).join() === "Steve", "the next one doesn't ask for the name again");
+  await sheet.locator("input").nth(0).fill("周五火锅");
+  await sheet.locator(".split-known-one").first().click();
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await pastInvite(pa);
+  await spend(pa, "66");
+  await made(pa, 2);
+  await button(pa, "back").click();
+  await pa.locator(".split-keep").waitFor();
+  ok(early === 0 && (await pa.locator(".split-ledger").count()) === 2, "two things recorded: nothing said about signing in; three: one line under the ledgers");
+  await pa.waitForTimeout(500);
+  await pa.screenshot({ path: join(out, "own-list.png") });
+
+  // a friend's phone, by the invitation, nobody signed in there either
+  const b = await phone(390, 664, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(`${base}/split/${id}#k=${first.key}`);
+  await pb.locator(".split-who").getByRole("button", { name: re("小王") }).click();
+  await pb.locator(".split-standing").waitFor();
+  await pb.waitForTimeout(600);
+  const theirs = await spare(pb);
+  ok(theirs.length === 1 && theirs[0].owner === undefined && theirs[0].me === (await keptBy(pb)).me[id], "a friend who joined by the invitation has a spare too: the key and who they are, and no owner's key");
+  ok(JSON.stringify(await spare(pa)) !== JSON.stringify(theirs), "(each phone its own)");
+
+  // a week away: everything the pages kept is gone, on both
+  const before = await keptBy(pa);
+  await wipe(pa);
+  await pa.locator(".split-ledger").nth(1).waitFor({ timeout: 10_000 });
+  const after = await keptBy(pa);
+  ok(after.held.map((h) => h.server.name).join() === "周五火锅,惠斯勒周末" && after.held.every((h) => before.held.some((x) => x.server.id === h.server.id && x.key === h.key && x.owner === h.owner)) && JSON.stringify(Object.entries(after.me).sort()) === JSON.stringify(Object.entries(before.me).sort()),
+    "everything the phone kept is wiped, and 两清 opened again: both ledgers are back, in their order, still its owner's, and as the same person in each");
+  await pa.locator(".split-ledger", { hasText: "惠斯勒周末" }).click();
+  ok((await amounts(pa)) !== "", "with what was recorded in them");
+  await button(pa, "more").click();
+  ok((await sheet.getByRole("button", { name: re(t("lockIt")) }).count()) === 1, "and the owner's lines in ⋯");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await wipe(pb);
+  await pb.locator(".split-ledger").waitFor({ timeout: 10_000 });
+  ok((await keptBy(pb)).me[id] === theirs[0].me, "the friend's phone too");
+
+  // taken off this phone: off its spare, so a wiped phone doesn't bring it back
+  await pb.locator(".split-ledger").click();
+  await button(pb, "more").click();
+  await pb.getByRole("dialog").getByRole("button", { name: re(t("deleteLedger")) }).click();
+  await pb.getByRole("dialog").getByRole("button", { name: t("deleteYes"), exact: true }).click();
+  await button(pb, "start").waitFor();
+  await pb.waitForTimeout(500);
+  await wipe(pb);
+  await pb.getByText(t("noLedgers")).waitFor({ state: "attached" });
+  await pb.waitForTimeout(800);
+  ok((await pb.locator(".split-ledger").count()) === 0 && (await spare(pb)).length === 0, "taken off a phone, it stays off");
+
+  // signed in at last, from the line under the ledgers
+  await button(pa, "back").click();
+  await pa.locator(".split-keep").getByRole("button", { name: t("signIn"), exact: true }).click();
+  await viaSheet(pa, "zh");
+  await pa.locator(".ui-toast", { hasText: t("keptAll") }).waitFor({ timeout: 10_000 });
+  const account = await signedAs(pa);
+  const mine = (await myLedgers(pa)).ledgers;
+  ok(!!account && mine.length === 2 && mine.every((m) => m.owner === before.held.find((h) => h.server.id === m.id)?.owner && m.me === before.me[m.id]) && (await keptBy(pa)).held.every((h) => h.acct === account),
+    "signed in from the line under them: the page says they are in the account, and they are, owner's keys and all");
+  ok((await spare(pa)).length === 0 && (await pa.locator(".split-keep").count()) === 0, "the spare has let go of them, and the line is gone");
+  for (const ctx of [a, b]) await ctx.close();
+}
+
 async function beginning() {
   if (!local) {
     console.log("begin: skipped (it starts ledgers, so it needs the server on this machine)");
@@ -7687,6 +7796,7 @@ if (what === "all" || what === "keys") await keysing();
 if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
 if (what === "all" || what === "enter") await entering();
+if (what === "all" || what === "own") await owning();
 if (what === "all" || what === "begin") await beginning();
 if (what === "all" || what === "ticket") await ticketing();
 if (what === "all" || what === "place") await placing();
