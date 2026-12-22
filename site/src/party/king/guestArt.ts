@@ -11,7 +11,7 @@ import { WEARS } from "./who";
 /** The hats, cut from the 3D ones: a sheet of cells seven across, in the order of WEARS (people a unit tall, their heads' tops HAT.up from a cell's foot). */
 const HAT = { across: 7, down: 3, w: 1.5, h: 620 / 480, up: 320 / 480 };
 /** the ones worn low go on a little higher: seen flat from the front, they'd cover the letter on the forehead */
-const RAISED: Partial<Record<Guest["wear"], number>> = { beanie: 0.11, santa: 0.06, shades: 0.035, steamer: 0.025 };
+const RAISED: Partial<Record<Guest["wear"], number>> = { beanie: 0.11, santa: 0.06, steamer: 0.025 };
 let sheet: Promise<HTMLImageElement> | null = null;
 export const hatSheet = () =>
   (sheet ??= new Promise((ok) => {
@@ -20,8 +20,8 @@ export const hatSheet = () =>
     i.src = hatsPic;
   }));
 
-/** how much picture there is over someone's feet, hat and all */
-export const TALL = 1.7;
+/** how much picture there is over someone's feet, hat and all (nothing goes higher than the pompom of a raised Santa hat) */
+export const tallOf = (who: Guest) => (who.wear === "santa" ? 1.7 : 1.64);
 export function paintHat(g: CanvasRenderingContext2D, s: number, all: HTMLImageElement, who: Guest) {
   const i = WEARS.indexOf(who.wear);
   if (i < 0) return;
