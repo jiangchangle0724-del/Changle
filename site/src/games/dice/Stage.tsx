@@ -210,6 +210,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       last = now;
       dirty = settle(Math.min(0.05, gap / 1000));
       gl!.render(L, now);
+      if (gl!.broken()) return fail();
       const t = live.current.tag?.current;
       if (t) {
         const at = gl!.lip();

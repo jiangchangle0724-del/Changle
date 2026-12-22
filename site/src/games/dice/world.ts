@@ -36,7 +36,10 @@ export type World = {
   /** where the glass's lip is on the screen, for the tag beside it */
   lip(): { x: number; y: number };
   gel(color: string): void;
+  /** builds everything ahead; fails when something in it can't be drawn on this phone */
   warm(): Promise<unknown>;
+  /** the same, found out later */
+  broken(): boolean;
   info(): { calls: number; tris: number };
   /** (scripts/dice_still.py photographs the table without what stands on it) */
   scene: THREE.Scene;
@@ -359,6 +362,11 @@ const TONES: Record<Tone, string> = { calm: "#8a5cff", pour: "#ffab2e", drink: "
 
 export function createWorld(canvas: HTMLCanvasElement): World {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+  // (a shader this phone's chip won't take: the photograph is better than a table with holes in it)
+  let broken = false;
+  renderer.debug.onShaderError = () => {
+    broken = true;
+  };
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -1388,8 +1396,13 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       for (const m of hidden) m.visible = true;
       stand({ x: 0, y: 0, z: 0, up: 41, round: 0, wide: 7, tall: 7 }, 0, 0);
       await renderer.compileAsync(scene, eye);
+      // (and drawn once, unseen: what doesn't work on this phone shows now)
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, eye);
       hidden.forEach((m, i) => (m.visible = was[i]));
+      if (broken) throw new Error("七八九: a shader didn't compile");
     },
+    broken: () => broken,
     scene,
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     dispose() {
