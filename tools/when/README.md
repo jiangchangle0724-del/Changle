@@ -126,7 +126,8 @@ browser leaves: Safari with both its bars leaves an iPhone 664 of its 844 pixels
 - **Who you are is asked last**, with the names the host is waiting for to tap. Until then what was
   tapped is a draft kept on this phone, and survives the page being closed.
 
-**Everyone's** opens with the answer: the best time in large words over the table, and who can make it.
+**Everyone's** opens with the answer: the best time in large words over the table, and who can make it (from
+the second answer on; one person alone sits at a table that's waiting for the others).
 A swipe goes to the second and third best (dots under the words say they're there), the turntable turning
 with the finger and people getting up and sitting down. Whoever is still to answer has a stool with a dashed ring, and a line under the table
 with a button to nudge them. Under that, all the times: each cell fills like a cup with the share of
