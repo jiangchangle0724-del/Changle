@@ -9,6 +9,9 @@ import { Drinkers } from "../games/rogueDrinkers";
 import { tableColors } from "./games/rogueColors";
 import { playersOf } from "./players";
 
+// (the games ask for it here)
+export { useReactionLabel } from "./reactions";
+
 /* ---------------- the penalty, on every phone ---------------- */
 /* (a file of its own: the stamp and its glass come with the first game, not with the table: OnlineRoom.tsx) */
 
