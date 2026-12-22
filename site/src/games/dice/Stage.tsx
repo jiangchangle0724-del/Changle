@@ -4,6 +4,7 @@ import { Die } from "../../components/Dice";
 import { Glass } from "../../components/Glass";
 import { wants3d } from "../../party/limbo/scene3d/gl";
 import type { DiceFling } from "../../shared/protocol";
+import { prop } from "../../ui/props";
 import { HAND, type Happening, type Shot, type Table } from "./table";
 import type { World } from "./world";
 import "./stage.css";
@@ -27,7 +28,7 @@ const sharp = (w: number, h: number) => Math.min(Math.max(1, Math.min(2, window.
 /** The still picture: this many sides of a die across, and where the eye's middle is in it (scripts/dice_still.py makes it). */
 const STILL = { wide: 28, tall: 24 };
 /** the eye's own framing of the whole table (table.ts) */
-const FIT = { wide: 6.75, tall: 7.1 };
+const FIT = { wide: 6.75, tall: 7.7 };
 
 export type StageProps = {
   table: Table;
@@ -71,6 +72,8 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
 
   /* the still picture follows the table loosely: where the eye is, whether they roll, how full it is */
   const [deep, setDeep] = useState(false);
+  /** this phone will draw it live (until it turns out that it can't): the still picture is only up for a moment */
+  const [live3d, setLive3d] = useState(() => !failed && (asked() ? true : asked() === undefined && wants3d()));
   /** a phone that took the picture's memory back while it was away: a fresh canvas, a few times at most */
   const [canvasNo, setCanvasNo] = useState(0);
   const [settled, setSettled] = useState(false);
@@ -149,6 +152,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
       failed = true;
       up = false;
       setDeep(false);
+      setLive3d(false);
       gl?.dispose();
       gl = world.current = null;
       dirty = true;
@@ -223,7 +227,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
       setCanvasNo(canvasNo + 1);
     };
     canvas.addEventListener("webglcontextlost", lost);
-    if (!failed && (asked() ?? wants3d()))
+    if (live3d)
       void (async () => {
         try {
           const [{ createWorld }] = await Promise.all([import("./world"), document.fonts?.load(`800 40px "Unbounded Variable"`, "789").catch(() => null)]);
@@ -254,6 +258,8 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
       gl?.dispose();
       world.current = null;
     };
+    // (`live3d` only ever goes from yes to no, and then this has cleaned up after itself)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, still, tv, canvasNo]);
 
   /* ---------------- the finger ---------------- */
@@ -338,9 +344,16 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
                 )}
               </div>
             </div>
-            <div className={`dc-still-dice ${flat.held ? "is-held" : ""}`}>
-              <Die value={dice[0]} rolling={flat.rolling} size={1.35 * u} />
-              <Die value={dice[1]} rolling={flat.rolling} size={1.35 * u} delay={0.08} />
+            <div className={`dc-still-dice ${flat.held ? "is-held" : flat.rolling ? "is-rolling" : ""}`}>
+              {live3d ? (
+                // (the pictures of all six sides, and of a die in the air, are for a phone that stays with this)
+                dice.map((n, i) => <img key={i} className="dc-still-die" src={prop(`die-${n}`)} alt="" draggable={false} />)
+              ) : (
+                <>
+                  <Die value={dice[0]} rolling={flat.rolling} size={1.35 * u} />
+                  <Die value={dice[1]} rolling={flat.rolling} size={1.35 * u} delay={0.08} />
+                </>
+              )}
             </div>
           </div>
         )}

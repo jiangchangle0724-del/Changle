@@ -16,7 +16,7 @@ import { under, type Eye, type Look, type Tone } from "./table";
 const TABLE_Y = -0.46;
 const TABLE_R = 9.4;
 /** the glass: how far from the middle, how wide at the foot and at the lip, how tall, how thick */
-const G = { at: 4.62, foot: 1.06, lip: 1.34, tall: 3.7, wall: 0.075, base: 0.34 };
+const G = { at: 5.1, foot: 1.06, lip: 1.34, tall: 3.7, wall: 0.075, base: 0.34 };
 const INSIDE = G.tall - G.base;
 const RING = 3.42;
 const BULBS = 30;
@@ -287,21 +287,26 @@ function studio(renderer: THREE.WebGLRenderer) {
   }
   sky.setAttribute("color", new THREE.BufferAttribute(col, 3));
   s.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  const lamp = (color: string, power: number, w: number, h: number, at: [number, number, number]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+  /** `round`: a bulb, or a glow without an edge, instead of a panel (whose corners would show in the bowl) */
+  const lamp = (color: string, power: number, w: number, h: number, at: [number, number, number], round?: THREE.Texture) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide, ...(round && { map: round, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }) }));
     m.position.set(...at);
     m.lookAt(0, 0, 0);
     s.add(m);
   };
   lamp("#fff1dc", 9, 5.4, 1.5, [-2.6, 6.4, 1.2]);
-  lamp("#ffffff", 6, 1.3, 1.3, [2.6, 6.2, 2.4]);
+  const bulb = spot([[0, "#fff"], [0.62, "#fff"], [0.86, "#555"], [1, "#000"]]);
+  const glow = spot([[0, "#fff"], [0.35, "#999"], [0.7, "#2a2a2a"], [1, "#000"]]);
+  lamp("#ffffff", 6, 1.7, 1.7, [2.6, 6.2, 2.4], bulb);
   lamp("#ff8fc4", 5, 1.1, 5.4, [-6.2, 1.8, -1.6]);
   lamp("#6fd8ff", 5.5, 1.1, 5.4, [6.2, 1.8, -1.2]);
   lamp("#ffc36a", 4, 5, 1.0, [0, 1.5, -6.4]);
-  lamp("#fff4e6", 0.9, 4, 2.4, [0.4, 3.2, 7.6]);
+  lamp("#fff4e6", 1.1, 9, 5.6, [0.4, 3.2, 7.6], glow);
   const p = new THREE.PMREMGenerator(renderer);
   const t = p.fromScene(s, 0.015);
   p.dispose();
+  bulb.dispose();
+  glow.dispose();
   s.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.geometry.dispose();
@@ -775,7 +780,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float r = widthAt(uLevel * INSIDE + 0.1) * 0.985 * sin(flatQ * 1.5707963);
           vec2 xz = way * r;
           float y = topAt(xz, sin(flatQ * 1.5707963));
-          float under = surfaceAt(xz) - min(0.36, uLevel * INSIDE * 0.62);
+          float under = surfaceAt(xz) - min(0.34, uLevel * INSIDE * 0.24);
           y = mix(y, under, down);
           r = down > 0.0 ? widthAt(y) * 0.99 : r;
           vec3 p = vec3(way.x * r, BASE + y, way.y * r);
@@ -796,19 +801,33 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           if (uLevel < 0.012) discard;
           vec3 flat_ = normalize(cross(dFdx(vP), dFdy(vP)));
           if (flat_.z < 0.0) flat_ = -flat_;
-          vec3 n = normalize(mix(vN, flat_, 0.45 * vTop));
-          vec2 at = vTop > 0.5 ? vV.xz * 9.0 : vec2(atan(vV.x, vV.z) * 11.0, vV.y * 10.0);
+          float side = 1.0 - vTop;
+          bool onTop = side < 0.02;
+          vec3 n = normalize(mix(vN, flat_, onTop ? 0.22 : 0.0));
+          vec2 at = onTop ? vV.xz * 9.0 : vec2(atan(vV.x, vV.z) * 10.5, vV.y * 9.5);
           vec2 b = bubbles(at);
-          vec2 b2 = bubbles(at * 2.1 + 7.0);
-          // each bubble catches the light on one side
-          float relief = (bubbles(at + vec2(0.16, 0.18)).x - b.x) * 0.34 + (bubbles(at * 2.1 + 7.0 + vec2(0.2, 0.22)).x - b2.x) * 0.2;
-          float cell = 0.62 + 0.2 * smoothstep(1.0, 0.3, b.x) + 0.18 * smoothstep(0.95, 0.3, b2.x);
-          float light = 0.6 + 0.46 * dot(n, normalize(vec3(-0.35, 0.85, 0.45))) + relief;
-          vec3 cream = vec3(0.86, 0.75, 0.55), low = vec3(0.6, 0.3, 0.075);
-          vec3 c = mix(low, cream, clamp(0.12 + 0.95 * light * (0.55 + 0.45 * cell), 0.0, 1.0));
-          // down the side it thins into the beer
-          float thin = smoothstep(0.35, 1.0, 1.0 - vTop + 0.25 * vnoise(at * 0.7));
-          c = mix(c, vec3(0.92, 0.4, 0.05), thin * 0.75 * step(vTop, 0.999));
+          vec2 b2 = bubbles(at * 2.3 + 7.0);
+          // each bubble catches the light on one side; under them the whole head rises and falls a little
+          float relief = (bubbles(at + vec2(0.16, 0.18)).x - b.x) * 0.26 + (bubbles(at * 2.3 + 7.0 + vec2(0.2, 0.22)).x - b2.x) * 0.16;
+          vec2 w = vV.xz * 1.9 + vec2(0.0, uTime * 0.03);
+          float swell = onTop ? vnoise(w + vec2(0.34, 0.4)) - vnoise(w) : 0.0;
+          float light = 0.62 + 0.42 * dot(n, normalize(vec3(-0.35, 0.85, 0.45))) + relief + 0.42 * swell;
+          // lower in the glass less light gets down to it, and least where it meets the glass
+          light *= mix(0.84, 1.0, smoothstep(0.1, 0.9, uLevel));
+          if (onTop) light *= 1.0 - 0.2 * smoothstep(0.42, 0.78, vQ) + 0.14 * smoothstep(0.76, 0.8, vQ);
+          // a few that grew large: along the glass, and where the head thins into the beer
+          vec2 big = bubbles(at * 0.46 + 3.0);
+          float grown = step(0.6, big.y) * (onTop ? smoothstep(0.3, 0.6, vQ) * smoothstep(0.78, 0.68, vQ) : smoothstep(0.25, 0.6, side));
+          float skin = grown * smoothstep(0.9, 0.78, big.x);
+          float ring = skin * smoothstep(0.56, 0.74, big.x);
+          float glint = skin * smoothstep(0.03, 0.3, bubbles(at * 0.46 + 3.0 + vec2(0.13, 0.15)).x - big.x) * smoothstep(0.62, 0.3, big.x);
+          vec3 cream = vec3(0.9, 0.79, 0.58), low = vec3(0.52, 0.25, 0.06), gold = vec3(0.92, 0.42, 0.05);
+          vec3 c = mix(low, cream, clamp(light, 0.0, 1.0));
+          // down the side it thins into the beer, whose light comes up through it
+          float thin = smoothstep(0.3, 0.98, side + 0.4 * (vnoise(at * 0.8) - 0.5) + 0.12 * (b.x - 0.6));
+          c = mix(c, gold, onTop ? 0.0 : thin * 0.92);
+          c = mix(c, mix(c * 0.8, gold, 0.22), skin - ring);
+          c += vec3(1.0, 0.9, 0.7) * (ring * 0.1 + glint * 0.5);
           c *= uLit;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
@@ -912,9 +931,12 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float tip = smoothstep(0.4, 0.0, d);
           vec3 c = mix(vec3(0.78, 0.38, 0.07), vec3(0.88, 0.78, 0.6), clamp(0.66 + 0.2 * smoothstep(0.9, 0.3, b.x) + 0.3 * tip - 0.3 * smoothstep(1.2, 3.5, d), 0.0, 1.0));
           vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+          // (round the side of the glass it is seen edge on: needles, unless it fades there)
+          float turned = mix(1.0, smoothstep(0.12, 0.4, dot(n, normalize(-vV))), smoothstep(0.3, 0.55, far) * step(vP.y, ${(G.tall - 0.1).toFixed(3)}) * step(0.08, vP.y));
+          if (turned < 0.02) discard;
           float lit = 0.9 + 0.2 * dot(n, normalize(vec3(-0.4, 0.7, 0.6)));
           lit *= 1.0 - 0.28 * smoothstep(0.12, 0.0, d);
-          gl_FragColor = vec4(c * lit, smoothstep(0.0, 0.03, d) * mix(0.97, 0.82, smoothstep(0.4, 2.6, d)));
+          gl_FragColor = vec4(c * lit, turned * smoothstep(0.0, 0.03, d) * mix(0.97, 0.82, smoothstep(0.4, 2.6, d)));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -977,40 +999,56 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   bottle.visible = false;
   scene.add(bottle);
 
-  /* the beer on its way down: a thread that ends where the surface is */
-  const streamUniforms = { uTime: time, uFlow: { value: 0 }, uFromX: { value: 0.9 }, uFromY: { value: 4.8 }, uToY: { value: 1 } };
+  /* the beer on its way down: it leaves the mouth as a flat ribbon, twists once or twice and draws in, and
+     where it goes into the head it takes some of that with it */
+  const streamUniforms = { uTime: time, uFront: { value: 0 }, uTail: { value: 1 }, uFromX: { value: 0.9 }, uFromY: { value: 4.8 }, uToY: { value: 1 }, uTopY: { value: 1.2 } };
   const stream = new THREE.Mesh(
-    new THREE.CylinderGeometry(1, 1, 1, 18, 26, true),
+    new THREE.CylinderGeometry(1, 1, 1, 22, 40, true),
     new THREE.ShaderMaterial({
       uniforms: streamUniforms,
+      // (drawn with the glass and what is in it, front after back)
       transparent: true,
       vertexShader: /* glsl */ `
-        uniform float uTime, uFlow, uFromX, uFromY, uToY;
+        uniform float uTime, uFront, uTail, uFromX, uFromY, uToY, uTopY;
         varying vec3 vN, vV;
-        varying float vK;
+        varying float vFroth;
         void main(){
-          float k = 0.5 - position.y;                       // 0 at the mouth, 1 at the surface
-          float y = mix(uFromY, uToY, k);
+          float along = 0.5 - position.y;
+          float in_ = uTail > 0.0 ? 0.0 : max(0.0, 1.0 - along / 0.12);  // still in the neck: 1 at its start, 0 at the mouth
+          float k = mix(uTail, uFront, max(0.0, (along - 0.12) / 0.88)); // 0 at the mouth, 1 at the surface
+          float y = mix(uFromY, uToY, k) + 0.3 * in_;
           float drop = max(0.0, uFromY - y);
-          float x = uFromX - 0.52 * sqrt(drop / 4.0 + 0.0001);  // thrown out a little, then straight down
-          float w = (0.085 + 0.12 * uFlow) * mix(1.0, 0.62, smoothstep(0.0, 0.5, k)) * smoothstep(0.0, 0.1, uFlow);
-          w *= 1.0 + 0.1 * sin(k * 22.0 - uTime * 30.0) + 0.06 * sin(k * 47.0 - uTime * 41.0);
-          vec3 p = vec3(x + position.x * w, y, position.z * w);
+          float x = uFromX - 0.52 * sqrt(drop / 4.0 + 0.0001) + 0.3 * in_;  // thrown out a little, then straight down
+          float w = 0.195 * mix(1.06, 0.6, smoothstep(0.0, 0.62, k)) * (0.72 + 0.28 * uFront) * (1.0 - 0.5 * uTail);
+          // its first drop is round, and so is its last
+          if (uFront < 1.0) w *= sqrt(clamp((uFront - k) / 0.07, 0.0, 1.0));
+          if (uTail > 0.0) w *= sqrt(clamp((k - uTail) / 0.16, 0.0, 1.0));
+          float turn = drop * 2.5 - uTime * 2.2;
+          float flat_ = 0.34 * exp(-drop * 0.55) * sin(turn);
+          float run = 0.045 * sin(drop * 6.5 - uTime * 23.0) + 0.025 * sin(drop * 13.0 - uTime * 37.0);
+          float land = smoothstep(0.26, 0.0, y - uTopY) * step(1.0, uFront);
+          float wide = w * (1.0 + flat_ + run) * (1.0 + 0.75 * land * land);
+          float deep = w * (1.0 - flat_ + run) * (1.0 + 0.75 * land * land);
+          vec3 p = vec3(x + position.x * wide, y, position.z * deep);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          vN = normalize(normalMatrix * vec3(position.x, 0.0, position.z));
+          vN = normalize(normalMatrix * vec3(position.x * deep, -0.35 * land * w, position.z * wide));
           vV = -normalize(mv.xyz);
-          vK = k;
+          vFroth = land + 0.3 * sin(position.x * 7.0 + uTime * 19.0) * land;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vN, vV;
-        varying float vK;
-        uniform float uFlow;
+        varying float vFroth;
         void main(){
-          float f = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
-          vec3 c = mix(vec3(0.5, 0.1, 0.0), vec3(0.95, 0.46, 0.05), f);
-          c += vec3(1.0, 0.85, 0.6) * pow(f, 14.0) * 0.5;
-          gl_FragColor = vec4(c, 0.96 * smoothstep(0.02, 0.2, uFlow));
+          vec3 n = normalize(vN), v = normalize(vV);
+          float f = clamp(dot(n, v), 0.0, 1.0);
+          // dark along its sides, the light coming through the middle, a lamp down either flank
+          vec3 c = mix(vec3(0.24, 0.032, 0.0), vec3(0.74, 0.21, 0.004), smoothstep(0.0, 0.62, f * f));
+          c = mix(c, vec3(0.98, 0.44, 0.03), 0.75 * smoothstep(0.6, 1.0, f * f));
+          vec3 r = reflect(-v, n);
+          c += vec3(1.0, 0.9, 0.72) * (0.8 * smoothstep(0.93, 0.985, dot(r, normalize(vec3(-0.8, 0.06, 0.6)))) + 0.22 * smoothstep(0.95, 0.99, dot(r, normalize(vec3(0.9, 0.06, 0.42)))));
+          c = mix(c, vec3(0.9, 0.78, 0.56) * (0.72 + 0.28 * f), smoothstep(0.35, 0.95, vFroth));
+          gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -1020,6 +1058,13 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   stream.frustumCulled = false;
   stream.visible = false;
   glass.add(stream);
+  /* and what jumps up where it lands */
+  const DROPS = 9;
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshPhysicalMaterial({ color: "#e08a1c", roughness: 0.12, clearcoat: 1, envMapIntensity: 1.2, emissive: "#c86400", emissiveIntensity: 0.5 }), DROPS);
+  drops.renderOrder = 7;
+  drops.frustumCulled = false;
+  drops.visible = false;
+  glass.add(drops);
 
   /* ---------------- the table's own penalty: sweets in the glass ---------------- */
   const SWEETS = 7;
@@ -1224,16 +1269,34 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       // its foot points up and away: nearly level while it waits, steep while it runs
       bottle.rotation.set(0, 0, -(180 - 90 + (8 + 34 * tip) + 0) * DEG - Math.PI / 2 + Math.PI / 2);
       bottle.rotation.z = (90 + 8 + 34 * tip) * DEG;
-      streamUniforms.uFromX.value = mx - 0.06;
-      streamUniforms.uFromY.value = my - 0.12;
+      // (what has left it falls straight down, wherever the bottle goes)
+      if (!L.fall[1]) {
+        streamUniforms.uFromX.value = mx - 0.06;
+        streamUniforms.uFromY.value = my - 0.12;
+      }
     }
-    stream.visible = L.flow > 0.02 && !L.sweets;
+    stream.visible = L.fall[0] > 0 && L.fall[1] < 1 && !L.sweets;
     if (stream.visible) {
-      streamUniforms.uFlow.value = L.flow;
+      const top = G.base + (wet + L.head) * INSIDE + 0.06;
+      [streamUniforms.uFront.value, streamUniforms.uTail.value] = L.fall;
       streamUniforms.uToY.value = G.base + wet * INSIDE;
+      streamUniforms.uTopY.value = top;
       // (the glass is turned round when it is at the front: the bottle still stands on the right)
-      stream.rotation.y = -L.susan;
+      stream.rotation.y = drops.rotation.y = -L.susan;
+      const x = streamUniforms.uFromX.value - 0.52 * Math.sqrt(Math.max(0, streamUniforms.uFromY.value - top) / 4);
+      for (let i = 0; i < DROPS; i++) {
+        // (each its own little jump, over and over, never two alike)
+        const turn = t * (1.9 + 0.17 * (i % 4)) + i * 0.377;
+        const k = turn % 1;
+        const a = Math.floor(turn) * 2.4 + i * 1.9;
+        const far = 0.12 + (0.2 + 0.16 * ((i * 0.618) % 1)) * k;
+        const big = L.fall[0] >= 1 ? (0.45 + 0.55 * ((i * 0.77) % 1)) * (1 - k * k) : 0;
+        const high = (0.24 + 0.3 * ((i * 0.41) % 1)) * 4 * k * (1 - k);
+        drops.setMatrixAt(i, m4.makeScale(big, big, big).setPosition(x + Math.sin(a) * far, top + high, Math.cos(a) * far));
+      }
+      drops.instanceMatrix.needsUpdate = true;
     }
+    drops.visible = stream.visible;
 
     /* sweets */
     candy.visible = !!L.sweets;
@@ -1309,7 +1372,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     },
     async warm() {
       // everything that only comes up later is built now, so the first pour doesn't stop the picture
-      const hidden = [bottle, stream, runs, candy, dive, warn];
+      const hidden = [bottle, stream, drops, runs, candy, dive, warn];
       const was = hidden.map((m) => m.visible);
       for (const m of hidden) m.visible = true;
       stand({ x: 0, y: 0, z: 0, up: 41, round: 0, wide: 7, tall: 7 }, 0, 0);

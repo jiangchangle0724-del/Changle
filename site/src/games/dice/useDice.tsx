@@ -1,4 +1,4 @@
-import { ChevronRight, Crown, Smartphone } from "lucide-react";
+import { ChevronRight, Crown, Vibrate } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { haptic } from "../../lib/sfx";
 import { POT_MAX, sipsOf } from "../../shared/engine/games/dice";
@@ -81,7 +81,12 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
     if (!byHand && table.grab(0, 0.3, performance.now())) table.release(performance.now());
     send("roll", { x1: f.x, z1: f.z, seed: f.seed, ...(f.from ? { fx: f.from[0], fz: f.from[1] } : {}) });
   };
-  const shake = useShakeToShuffle(mine && (v.phase === "roll" || rolling), () => throwIt());
+  // (said once it can be done, until it has been)
+  const [shook, setShook] = useState(false);
+  const shake = useShakeToShuffle(mine && (v.phase === "roll" || rolling), () => {
+    if (mayThrow) setShook(true);
+    throwIt();
+  });
 
   // with the sensors on, the beer stays level however the phone is held
   const sensing = useSensorStatus() === "on";
@@ -200,12 +205,19 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
             </div>
           ) : (
             mayThrow &&
-            !taught && (
+            (shake.ready && !shook ? (
               <p className="dc-hint">
-                <i aria-hidden="true" />
-                {zh ? "按住骰子，往上一甩" : "Hold the dice and flick"}
+                <Vibrate size={20} aria-hidden="true" />
+                {zh ? "摇一摇手机，就掷出去" : "Shake the phone to throw"}
               </p>
-            )
+            ) : (
+              !taught && (
+                <p className="dc-hint">
+                  <i aria-hidden="true" />
+                  {zh ? "按住骰子，往上一甩" : "Hold the dice and flick"}
+                </p>
+              )
+            ))
           )}
         </div>
       </DiceStage>
@@ -263,7 +275,7 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
       <>
         {shake.ask && (
           <button type="button" className="btn btn-lg dc-shake" onClick={() => void shake.ask!()} disabled={shake.asking} aria-label={zh ? "开启摇一摇掷骰子" : "Turn on shake to throw"} title={zh ? "摇一摇掷骰子" : "Shake to throw"}>
-            <Smartphone size={22} aria-hidden="true" />
+            <Vibrate size={24} aria-hidden="true" />
           </button>
         )}
         {/* (it never leaves while the dice fly: the thumb stays where it is, turn after turn) */}

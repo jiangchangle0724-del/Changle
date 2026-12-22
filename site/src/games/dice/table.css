@@ -215,6 +215,8 @@
 
 /* the first time: a finger showing how */
 .dc-hint {
+  /* (as low as it goes: the bowl is over it) */
+  align-self: end;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -512,6 +514,9 @@
   }
   .net-body .dc-say {
     bottom: 112px;
+  }
+  .dc-hint {
+    align-self: center;
   }
   /* picking somebody takes the column: what for is said where the turn was */
   .dc:has(.dc-pick) .dc-turn {

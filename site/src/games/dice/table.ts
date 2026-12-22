@@ -30,9 +30,10 @@ export type Look = {
   leanX: number;
   leanZ: number;
   fizz: number;
-  /** the bottle: how far it has come in, how much runs out of it */
+  /** the bottle: how far it has come in, how far it is tipped; and the beer between its mouth and the glass: how far down it has come, how far down its end is (0 to 1) */
   bottle: number;
   flow: number;
+  fall: readonly [number, number];
   /** 0 to 1: running down the outside of the glass */
   spill: number;
   /** how close to the rim: 0 to 1, the ring round the glass goes from gold to red */
@@ -60,10 +61,10 @@ export type Tone = "calm" | "pour" | "drink" | "turn" | "fire";
 export type Happening = { kind: "rattle"; hard: number } | { kind: "brim" } | { kind: "gulp"; last: boolean } | { kind: "drunk" } | { kind: "sweet"; n: number };
 
 const EYES: Record<Shot, Eye> = {
-  table: { x: 0, y: 0.95, z: -1.35, up: 41, round: 0, wide: 6.75, tall: 7.1 },
+  table: { x: 0, y: 0.95, z: -1.8, up: 41, round: 0, wide: 6.75, tall: 7.7 },
   bowl: { x: 0, y: 0.5, z: 0.05, up: 63, round: 0, wide: 5.1, tall: 4.5 },
-  glass: { x: 0.15, y: 2.2, z: 4.62, up: 13, round: 0, wide: 4.5, tall: 6.3 },
-  drink: { x: 0, y: 1.8, z: 4.62, up: 5, round: 0, wide: 1.5, tall: 2.5 },
+  glass: { x: 0.15, y: 2.2, z: 5.1, up: 13, round: 0, wide: 4.5, tall: 6.3 },
+  drink: { x: 0, y: 1.8, z: 5.1, up: 5, round: 0, wide: 1.5, tall: 2.5 },
 };
 
 /** A value on its way somewhere: starts from where it is, at the speed it has, and never jumps. */
@@ -125,6 +126,8 @@ function blend(out: Pose, a: Pose, b: Pose, k: number) {
 /** How high over the bowl's floor the hand carries them, and how far out it may go. */
 export const HAND = 2.35;
 const REACH = 2.5;
+/** how long the beer takes from the bottle's mouth to the glass */
+const FALL = 190;
 
 export class Table {
   /** reduced motion: nothing flies, the eye cuts */
@@ -157,6 +160,8 @@ export class Table {
   private fizz = new Spring(0.25, 0.8);
   private bottle = new Spring(0, 0.5);
   private flow = new Spring(0, 0.16);
+  /** when it was tipped, and when it came up again */
+  private ran = [-1e9, -1e9];
   private pour: { from: number; at: number; brim: boolean } | null = null;
   private spilledAt = -1;
   private swellAt = -1;
@@ -193,6 +198,7 @@ export class Table {
       fizz: 0,
       bottle: 0,
       flow: 0,
+      fall: [0, 1],
       spill: 0,
       danger: 0,
       sweets: null,
@@ -314,6 +320,7 @@ export class Table {
   }
   startPour(from: number, at: number) {
     this.pour = { from, at, brim: false };
+    this.ran = [at, 0];
     this.swellAt = -1;
     this.spilledAt = -1;
     this.level.set(from);
@@ -327,6 +334,7 @@ export class Table {
   }
   /** The bottle is up. The head goes on rising a little: over the rim, or not quite. */
   endPour(level: number, over: boolean, now: number) {
+    if (this.pour) this.ran[1] = now;
     this.pour = null;
     this.level.to = Math.min(1, level);
     this.swellAt = now;
@@ -394,6 +402,8 @@ export class Table {
       this.dive.set(this.dive.to);
       this.room.set(this.room.to);
     }
+    // (the bottle waits for the next one who pours)
+    if (shot === "glass") this.swellAt = -1;
     // the beer feels the glass being picked up, and put down
     if (!this.still && (shot === "drink" || was === "drink")) this.slosh(1.6, -2.2);
   }
@@ -478,10 +488,16 @@ export class Table {
     }
     L.leanX = clamp(this.lean[0].x, -0.55, 0.55);
     L.leanZ = clamp(this.lean[1].x, -0.55, 0.55);
-    this.bottle.to = this.shot === "glass" && since < 0 && !this.sweetsAt ? 1 : 0;
+    // (it is held there until its last drop has left it)
+    this.bottle.to = this.shot === "glass" && since < 170 && !this.sweetsAt ? 1 : 0;
     L.bottle = this.bottle.step(dt);
     this.flow.to = this.pour ? 1 : 0;
     L.flow = clamp(this.flow.step(dt));
+    const down = (from: number) => {
+      const k = clamp((now - from) / FALL);
+      return k * (0.35 + 0.65 * k);
+    };
+    L.fall = this.still ? [this.pour ? 1 : 0, this.pour ? 0 : 1] : [down(this.ran[0] + 50), this.pour ? 0 : down(this.ran[1] + 70)];
     L.danger = (this.sweetsAt ? clamp((this.sweetsAt.length - 3) / 3) : clamp((L.level + SWELL - 0.8) / 0.2)) * (this.shot === "glass" ? 1 : 0);
     const run = this.spilledAt > 0 ? clamp((now - this.spilledAt) / 1250) : 0;
     this.spillGone.to = run;

@@ -8,6 +8,7 @@
 import { after, BASE, dropped, LOOK_MS, much, outcomeOf, POT_MAX, POUR_MIN, POUR_RATE, poured, ROLL_MS, SIPS, sipsOf, SPILL_MS, spills, SWELL, topped } from "../src/shared/engine/games/dice";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, DiceView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
+import { Table } from "../src/games/dice/table";
 import { bowlAt, DEEP, FACE, OPENING, poseAt, RIM, shows, throwOf } from "../src/games/dice/throw";
 import { LEGEND, rulesOf, saysOf } from "../src/games/dice/words";
 
@@ -297,6 +298,28 @@ test("the words", () => {
 });
 
 /* ---------------- the throw ---------------- */
+
+test("the bottle is out for every pour, and stays until its last drop has left it", () => {
+  const t = new Table();
+  let now = 1000;
+  let L = t.frame(now);
+  const run = (ms: number) => {
+    for (const end = now + ms; now < end; ) L = t.frame((now += 16));
+    return L;
+  };
+  for (const which of ["the first pour", "the second"]) {
+    t.go("glass");
+    ok(run(1500).bottle > 0.98 && L.fall[1] === 1, `${which}: it waits over the glass, and nothing runs`);
+    t.startPour(0.3, now);
+    ok(run(150).fall[0] > 0 && L.fall[0] < 1 && L.fall[1] === 0, `${which}: tipped, and the beer is on its way down`);
+    ok(run(300).fall[0] === 1, `${which}: it runs`);
+    t.endPour(0.5, false, now);
+    ok(run(150).fall[1] > 0 && L.fall[1] < 1 && L.bottle > 0.9, `${which}: let go, the last of it still falls`);
+    ok(run(900).fall[1] === 1 && L.bottle < 0.2, `${which}: and the bottle goes`);
+    t.go("table");
+    run(1500);
+  }
+});
 
 test("the dice land on what was decided, flat, inside the bowl, in good time", () => {
   let s = 12345;

@@ -78,8 +78,8 @@
   top: calc(var(--u) * -6);
   width: calc(var(--u) * 6.8);
   height: calc(var(--u) * 7);
-  -webkit-mask-image: radial-gradient(ellipse calc(var(--u) * 2.98) calc(var(--u) * 1.98) at 50% calc(var(--u) * 6.62), transparent 99.3%, var(--night) 100%);
-  mask-image: radial-gradient(ellipse calc(var(--u) * 2.98) calc(var(--u) * 1.98) at 50% calc(var(--u) * 6.62), transparent 99.3%, var(--night) 100%);
+  -webkit-mask-image: radial-gradient(ellipse calc(var(--u) * 3) calc(var(--u) * 2.01) at 50% calc(var(--u) * 6.93), transparent 99.3%, var(--night) 100%);
+  mask-image: radial-gradient(ellipse calc(var(--u) * 3) calc(var(--u) * 2.01) at 50% calc(var(--u) * 6.93), transparent 99.3%, var(--night) 100%);
 }
 .dc-still-glass {
   position: absolute;
@@ -91,7 +91,7 @@
 .dc-still-dice {
   position: absolute;
   left: 0;
-  top: calc(var(--u) * 0.42);
+  top: calc(var(--u) * 0.73);
   display: flex;
   gap: calc(var(--u) * 0.42);
   transform: translate(-50%, -50%);
@@ -100,10 +100,24 @@
     opacity var(--dur-enter);
 }
 .dc-still-dice > :first-child {
-  transform: translateY(-14%) rotate(-7deg);
+  transform: translateY(calc(var(--u) * -0.19)) rotate(-7deg);
 }
 .dc-still-dice > :last-child {
-  transform: translateY(16%) rotate(9deg);
+  transform: translateY(calc(var(--u) * 0.22)) rotate(9deg);
+}
+/* (the pictures have room round them: Dice.css) */
+.dc-still-die {
+  width: calc(var(--u) * 1.863);
+  height: calc(var(--u) * 1.863);
+  margin: calc(var(--u) * -0.2565);
+}
+.dc-still-dice.is-rolling .dc-still-die {
+  animation: dc-still-roll 0.36s linear infinite;
+}
+@keyframes dc-still-roll {
+  to {
+    rotate: 1turn;
+  }
 }
 .dc-still-dice.is-held {
   transform: translate(-50%, -110%) scale(1.12);
@@ -189,5 +203,8 @@
   .dc-still,
   .dc-still-dice {
     transition: none;
+  }
+  .dc-still-dice.is-rolling .dc-still-die {
+    animation: none;
   }
 }

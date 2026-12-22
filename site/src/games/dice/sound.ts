@@ -170,14 +170,20 @@ export const diceSfx = {
     splash.type = "bandpass";
     splash.frequency.value = 2600;
     splash.Q.value = 0.6;
+    // heard when it gets there, and for as long as the last of it is still on its way (table.ts, FALL)
+    const LAND = 0.19;
+    const from = c.currentTime + LAND;
     const g = c.createGain();
     g.gain.setValueAtTime(0, c.currentTime);
-    g.gain.linearRampToValueAtTime(vol, c.currentTime + 0.09);
+    g.gain.setValueAtTime(0, from);
+    g.gain.linearRampToValueAtTime(vol, from + 0.07);
+    const sway = c.createGain();
+    sway.connect(g);
     const mix = (n: AudioNode, k: number) => {
       const m = c.createGain();
       m.gain.value = k;
       src.connect(n);
-      n.connect(m).connect(g);
+      n.connect(m).connect(sway);
     };
     mix(ring, 0.62);
     mix(ring2, 0.32);
@@ -186,8 +192,8 @@ export const diceSfx = {
     const glug = c.createOscillator();
     glug.frequency.value = 7.2;
     const deep = c.createGain();
-    deep.gain.value = 0.24 * vol;
-    glug.connect(deep).connect(g.gain);
+    deep.gain.value = 0.24;
+    glug.connect(deep).connect(sway.gain);
     glug.start();
     g.connect(voice(b, 0.14));
     src.start();
@@ -201,10 +207,10 @@ export const diceSfx = {
       level: at,
       stop() {
         pouring = null;
-        g.gain.cancelScheduledValues(c.currentTime);
-        g.gain.setTargetAtTime(0, c.currentTime, 0.035);
-        src.stop(c.currentTime + 0.3);
-        glug.stop(c.currentTime + 0.3);
+        const end = Math.max(c.currentTime + LAND, from + 0.07);
+        g.gain.setTargetAtTime(0, end, 0.035);
+        src.stop(end + 0.3);
+        glug.stop(end + 0.3);
       },
     };
   },
