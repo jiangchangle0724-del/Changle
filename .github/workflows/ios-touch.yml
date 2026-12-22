@@ -56,7 +56,8 @@ jobs:
 
   touch:
     needs: build
-    runs-on: macos-latest
+    # (the Intel ones: every chat waits for the few newer Macs, and on a busy day GitHub gives up on a job there)
+    runs-on: macos-15-intel
     timeout-minutes: 30
     defaults:
       run:
