@@ -244,6 +244,7 @@ function endRound(s: S, api: Api) {
     const hi = Math.max(...vals);
     const lo = Math.min(...vals);
     s.winners = ids.filter((pid) => (s.scores[pid] ?? 0) === hi);
+    if (hi > 0) api.won(s.winners);
     s.last = lo < hi ? ids.filter((pid) => (s.scores[pid] ?? 0) === lo) : [];
     if (s.last.length) api.penalty(s.last, "full", t("神回复：最后一名", "Punchline: last place"), { delay: 6500 });
     return;

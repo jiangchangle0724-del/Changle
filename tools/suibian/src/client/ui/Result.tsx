@@ -18,7 +18,7 @@ import { prefs } from "../prefs";
 import { send, useApp } from "../store";
 import { track } from "../track";
 import { whenLabel } from "../when";
-import { Btn, Dock, Message, TableLimits, colorOf, memberName } from "./common";
+import { Btn, Dock, Message, TableLimits, atTable, colorOf, memberName } from "./common";
 import { leads } from "./Lobby";
 import { PlaceCard } from "./PlaceCard";
 import { PosterSheet } from "./PosterSheet";
@@ -50,7 +50,7 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
   }, [win?.place.id, !!me?.user]);
   if (!r || !win) return <p class="muted center">{t("connecting")}</p>;
 
-  const votes = v.members.length > 1 ? r.scores.find((x) => x.id === r.winner) : undefined;
+  const votes = atTable(v).length > 1 ? r.scores.find((x) => x.id === r.winner) : undefined;
   const p = win.place;
   const lead = leads(v);
   const meal: MealEvent | null = v.at
@@ -174,9 +174,10 @@ function Reveal({ children, show, dish }: { children: ComponentChildren; show: b
 
 /** Who's eating: the table's faces in a row, popping in once the stamp is down (Steve, 2026-12-02). */
 function Diners({ v }: { v: RoomView }) {
-  const names = v.members.map((m) => memberName(v, m));
+  const here = atTable(v);
+  const names = here.map((m) => memberName(v, m));
   if (names.length < 2) return null;
-  const shown = v.members.slice(0, 8);
+  const shown = here.slice(0, 8);
   return (
     <div class="diners" data-reveal-move="diners">
       <span class="diner-faces" aria-hidden="true">

@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { seatColor } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Backdrop, type BackdropHandle, type Word } from "./Backdrop";
@@ -17,7 +17,7 @@ export type { Word } from "./Backdrop";
 export type Still = SceneHandle["still"];
 
 /** Someone's colour, as their avatar and their drawn figure have it. */
-export const seatHue = (seat: SeatView) => (seat.uid ? (seat.ac ?? 0) : colorFor(seat.id)) % AV_COLORS.length;
+export const seatHue = (seat: SeatView) => seatColor(seat);
 
 /** Over the giant word: the little sign above it, and the air round both (pixels). */
 const SIGN = 50;

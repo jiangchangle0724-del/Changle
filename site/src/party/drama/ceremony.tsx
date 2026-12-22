@@ -4,7 +4,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
-import { AV_COLORS, colorFor, initialOf } from "../../account/Avatar";
+import { AV_COLORS, initialOf, seatColor } from "../../account/Avatar";
 import { useRoomIfAny } from "../../online/RoomContext";
 import type { DramaView, SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -223,10 +223,7 @@ export function posterOf(v: DramaView, awards: Award[], seatOf: (pid: string) =>
   const game = GAME_BY_ID.drama;
   const n = nightNumbers(v);
   const best = awards.find((a) => a.key === "best");
-  const colorOf = (pid: string) => {
-    const s = seatOf(pid);
-    return AV_COLORS[(s?.uid ? (s.ac ?? colorFor(s.uid)) : colorFor(pid)) % AV_COLORS.length];
-  };
+  const colorOf = (pid: string) => AV_COLORS[seatColor(seatOf(pid) ?? { id: pid })];
   const names = (pids: string[]) => pids.map(name).join(zh ? "、" : ", ");
   const icon = (k: AwardKey): Poster["awards"][number]["icon"] => (k === "fans" ? "rose" : k === "tomato" ? "tomato" : k === "liar" ? "culprit" : k === "eagle" || k === "detective" ? "innocent" : "trophy");
   const board = ids
