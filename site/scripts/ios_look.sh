@@ -43,7 +43,8 @@ for page in "${PAGES[@]}"; do
     for s in 1 2 3; do sleep 1.5; xcrun simctl io "$ID" screenshot "$OUT/00-arriving-$s.png" > /dev/null 2>&1; done
     sleep 4; kill -INT $FILM; wait $FILM 2>/dev/null
   else sleep 6; fi
-  xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "$page" | tr / -).png" > /dev/null 2>&1
+  # (named without what's after a ?: GitHub keeps no file with one in its name)
+  xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "${page%%\?*}" | tr / -).png" > /dev/null 2>&1
   i=$((i + 1))
 done
 ls -la "$OUT"
