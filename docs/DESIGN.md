@@ -227,6 +227,7 @@
 | Tabs | 同一页里切换视图，或者胶囊形的单选 | `site/src/ui/Tabs.tsx` |
 | Pill | 小标签（新、2 到 8 人），或能开关的筛选芯片 | `site/src/ui/Pill.tsx` |
 | RosterChip | 今晚在场的一个人：头像加名字 | `site/src/ui/RosterChip.tsx` |
+| Sitter | 联机桌上的一个人，在哪儿画都用它：有公仔就是他自己的公仔，没有就是他颜色的骰子团子，十二种表情一样写法。画布上用 `sitterPicture.ts` 的 `sitter()`；只要一个小头像用 `SeatFace` | `site/src/online/table/Sitter.tsx` |
 | OTPInput | 6 位邮箱验证码，或 4 位桌号 | `site/src/ui/OTPInput.tsx` |
 | Toast | 自己出现、自己消失的一句话 | `site/src/ui/Toast.tsx` |
 | EmptyState | 什么都还没有、或者没加载出来时说的话，带一个动作 | `site/src/ui/EmptyState.tsx` |

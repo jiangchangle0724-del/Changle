@@ -17,7 +17,8 @@
  * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
  * (ios_look/wishes.js).
  *
- * `member`: a member's account on the phone (made up: only this page thinks so).
+ * `member`: a member's account on the phone (made up: only this page thinks so). `api`: somebody signed in, with
+ * friends and an evening behind them, and `live`, what the live line tells them (all in ios_look/account.mjs).
  *
  * The simulator has no camera. A scene with `camera: ["friends.jpg", ...]` gets a made-up one that sees
  * these pictures (scripts/fixtures/freeze: computer-made people, nobody real).
@@ -27,6 +28,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ANSWERS, SCENES as ACCOUNT, stub, TOYS, toysTape } from "./ios_look/account.mjs";
 import { CODE, FIRE, fireTape, PID, player } from "./ios_look/table.mjs";
 
 const dist = process.argv[2] ?? "dist";
@@ -343,6 +345,8 @@ const scenes = [
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
   // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
   { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
+  // 公仔, 我的, a chat's stickers, a friend's call, a table of 公仔, signing in and up
+  ...ACCOUNT,
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
@@ -471,15 +475,18 @@ const listen = () => {
 };
 // a table's own first picture (openings.ts) stands in t.html: this one has the tape of the others in it
 mkdirSync(join(dist, "t"), { recursive: true });
-for (const [code, script] of [[CODE, player()], [FIRE, player(fireTape())]])
+for (const [code, script] of [[CODE, player()], [FIRE, player(fireTape())], [TOYS, player(toysTape())]])
   writeFileSync(join(dist, "t", `${code}.html`), readFileSync(join(dist, "t.html"), "utf8").replace("<head>", () => `<head><script>${script}</script>`));
 // (a page with a file of its own opens from that file, not from index.html)
 for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
   const at = join(dist, file);
   if (!existsSync(at)) continue;
   const html = readFileSync(at, "utf8");
-  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script><script src="/ios-wishes.js"></script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script><script src="/ios-wishes.js"></script><script src="/ios-account.js"></script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
 }
+
+writeFileSync(join(dist, "ios-account.js"), stub);
+cpSync(new URL("../tests/fixtures/seats", import.meta.url), join(dist, "ios-toys"), { recursive: true });
 
 // the made-up camera's pictures, and the outline model's engine, which changle.ca gets from another part of the site (/party)
 const here = dirname(fileURLToPath(import.meta.url));
@@ -505,6 +512,7 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
     if (SCENE.wishes) sessionStorage.setItem("ios.wishes", "1");
     else sessionStorage.removeItem("ios.wishes");
+    for (const [k, v] of [["ios.api", SCENE.api], ["ios.live", SCENE.live]]) v ? sessionStorage.setItem(k, JSON.stringify(v)) : sessionStorage.removeItem(k);
     if (SCENE.me) {
       localStorage.setItem("changle.session", "nobody");
       localStorage.setItem("changle.me", JSON.stringify(SCENE.me));
@@ -512,6 +520,6 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     }
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, wishes: s.wishes, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, wishes: s.wishes, api: s.api ? ANSWERS : undefined, live: s.live, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }
