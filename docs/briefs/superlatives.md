@@ -72,6 +72,7 @@
 
 - 跨年页 `/nye` 的「今晚玩这 5 个」（`site/src/season/nyeText.ts`）：最佳称号这几周默认开着年终盘点，就是一场年度颁奖夜，可以换一个进去。
 - 用 `games/rogueDrinkers.tsx` 的游戏（流氓十三张、真心话、国王）：传 `hats`，喝酒的团子就戴着自己的帽子，最佳称号已经这样。
+- 大屏：`tv/moments.tsx` 里旧的 `TvPenalties` 没人用了（现在是 `tv/penalty.tsx`），可以删。
 - 全站设计：惩罚印章 `.stamp-layer` 是对话框但没有名字，axe 报 `aria-dialog-name`（`components/PenaltyStamp`）。
 - 房间（联机框架）：
   - 顶栏「这桌」按钮的读屏名字不含上面显示的人数，axe 报 `label-content-name-mismatch`（`NetFrame.tsx` 的 `.table-btn`）。

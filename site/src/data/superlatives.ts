@@ -235,7 +235,7 @@ const ALL = [
   s("年初的 flag 全倒了", "Broke Every New Year's Resolution", "year"),
   s("健身卡只用了一月份", "Only Used the Gym in January", "year"),
   s("今年最拼", "Worked the Hardest This Year", "year"),
-  s("今年半年没露面", "Went Missing for Half the Year", "year"),
+  s("今年有半年找不到人", "Went Missing for Half the Year", "year"),
   s("今年追剧最多", "Watched the Most Shows This Year", "year"),
   s("今年请客次数最多", "Treated Everyone the Most This Year", "year"),
   s("今年笑得最大声", "Loudest Laugh of the Year", "year"),
