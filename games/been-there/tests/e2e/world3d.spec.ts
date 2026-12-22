@@ -514,7 +514,6 @@ test("两个手指：捏合放大缩小地图（停在最近的一档），转�
   await p.page.goto("/trip/demo");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 15_000 });
-  await p.page.locator(".playwin-x").click().catch(() => {});
   const wrap = p.page.locator(".boardwrap");
   await expect(wrap).toHaveAttribute("data-map", "m");
   const box = (await wrap.boundingBox())!;
