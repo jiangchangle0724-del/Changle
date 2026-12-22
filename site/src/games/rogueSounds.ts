@@ -361,6 +361,7 @@ export type Sting = "king" | "whip" | "roll" | "wave" | "tick";
 export function stingOf(rule: Rule): Sting | null {
   switch (rule.kind) {
     case "self-full":
+    case "cup":
       return "king";
     case "pick":
       return "whip";

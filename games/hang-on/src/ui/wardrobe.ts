@@ -65,7 +65,6 @@ export function openWardrobe(o: WardrobeOptions, first: Tab = 'hat'): Sheet {
               sfx.tick();
               tab = t;
               sheet.redraw();
-              sheet.el.querySelector(`[data-tab="${t}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             },
           },
           t === 'item' ? tr('道具', 'Item') : pickLang(LOOK_NAMES.label[t]),
@@ -119,6 +118,12 @@ export function openWardrobe(o: WardrobeOptions, first: Tab = 'hat'): Sheet {
           }),
         );
       };
+      // 整张纸重画以后，选着的那一格还在看得见的地方（一打开就是「道具」时它在最右边）
+      const row = h('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(tabBtn));
+      queueMicrotask(() => {
+        const on = row.querySelector<HTMLElement>('[aria-selected="true"]');
+        if (on) row.scrollLeft = Math.max(0, Math.min(on.offsetLeft - 8, on.offsetLeft + on.offsetWidth + 8 - row.clientWidth));
+      });
       return h(
         'div',
         { class: 'ward' },
@@ -129,7 +134,7 @@ export function openWardrobe(o: WardrobeOptions, first: Tab = 'hat'): Sheet {
           name,
           h('button', { class: 'key small', id: 'lookRandom', click: () => (sfx.tick(), wear(randomLook(Math.random, open))) }, icon('dice'), tr('随便来一个', 'Surprise me')),
         ),
-        h('div', { class: 'ward-side' }, h('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(tabBtn)), options()),
+        h('div', { class: 'ward-side' }, row, options()),
       );
     },
   });

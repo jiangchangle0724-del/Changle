@@ -53,7 +53,7 @@ export function GameLoading({ id, lang }: { id: GameId; lang: Lang }) {
 
 /**
  * Any other page while its file, or its first answer, is on the way (/me, a profile, a chat, the back
- * office, an online table): a way back and a few shimmering blocks instead of a blank screen, and the
+ * office): a way back and a few shimmering blocks instead of a blank screen, and the
  * same slow-network line after two seconds (UI plan C5). Shares the game shape's file and styles.
  */
 export function PageLoading({ lang }: { lang: Lang }) {

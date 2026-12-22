@@ -1,99 +1,124 @@
 /*
- * 七八九 on the big screen (online/games/TvDice.tsx): the shared glass, the two dice in the aqua
- * gel, what the roll means, and the rules along the bottom.
+ * 七八九 on the big screen (online/games/TvDice.tsx): the table fills the picture (games/dice/Stage.tsx),
+ * whose throw it is and what it said stand on the right, what each throw does runs along the bottom.
  */
 
-/* ---------- the glass ---------- */
-.tvdc-glass {
+/* ---------- the table: behind everything, framed on the left ---------- */
+.tvdc .tvx-room {
+  display: none;
+}
+.tvdc .tvdc-box {
   position: absolute;
-  left: 90px;
-  top: 200px;
-  width: 300px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
+  left: 40px;
+  top: 100px;
+  width: 960px;
+  height: 660px;
+  min-height: 0;
 }
-.tvdc-glass > svg,
-.tvdc-glass > div {
-  filter: drop-shadow(0 0 40px color-mix(in oklab, var(--gel) 35%, transparent));
+.tvdc .dc-sky {
+  z-index: 0;
 }
-.tvdc-glass-name {
-  margin: 0;
+.tvdc .dc-sky::before {
+  height: 240px;
 }
-.tvdc-glass-name .tvx-bi {
-  align-items: center;
-  font-size: 40px;
+.tvdc .dc-sky::after {
+  height: 38%;
 }
-
-/* ---------- the dice ---------- */
-.tvdc-bowl {
+.tvdc .dc-grip {
+  display: none;
+}
+.tvdc > :is(.tvx-top, .tvdc-side, .tvdc-rules) {
+  z-index: 1;
+}
+.tvdc-tag {
   position: absolute;
-  left: 420px;
-  top: 220px;
-  width: 520px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 26px;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  padding-left: 26px;
+  color: var(--gel-honey);
+  font-size: 46px;
+  white-space: nowrap;
+  opacity: 0;
+  text-shadow: 0 2px 18px var(--night), 0 0 4px var(--night);
+  transition: opacity 0.2s;
 }
-.tvdc-dice {
-  display: flex;
-  gap: 44px;
-  padding: 50px 56px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 22%, var(--dusk-2)), color-mix(in oklab, var(--gel) 6%, var(--dusk)) 80%, transparent);
+.tvdc-tag[data-on] {
+  opacity: 1;
 }
-.tvdc-sum {
-  margin: 0;
-  color: var(--moon);
+.tvdc-tag b {
   font-family: var(--font-display);
-  font-size: 120px;
-  font-weight: 900;
-  line-height: 1;
-  text-shadow: 0 0 40px color-mix(in oklab, var(--gel) 60%, transparent);
-  animation: tvx-pop 0.5s var(--ease-pop) both;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
-.tvdc-sum.is-hot {
-  color: var(--stop);
-  text-shadow: 0 0 40px color-mix(in oklab, var(--stop) 55%, transparent);
+.dc-box:not([data-deep]) .tvdc-tag {
+  left: 66%;
+  top: 16%;
 }
 
 /* ---------- the side ---------- */
 .tvdc-side {
+  --dc-tone: var(--gel);
   position: absolute;
-  left: 1000px;
-  right: 60px;
-  top: 140px;
+  left: 960px;
+  right: 50px;
+  top: 130px;
   bottom: 160px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 14px;
   text-align: center;
+  text-shadow: 0 2px 22px var(--night), 0 0 5px var(--night);
   animation: tvx-enter 0.45s var(--ease-out) both;
+}
+/* (not on whoever stands there: their letter has a ground of its own) */
+.tvdc-side .tvx-line,
+.tv-stamp.is-scene .avatar {
+  text-shadow: none;
+}
+.tvdc [data-tone="pour"] {
+  --dc-tone: var(--gel-amber);
+}
+.tvdc [data-tone="drink"] {
+  --dc-tone: var(--gel-coral);
+}
+.tvdc [data-tone="turn"] {
+  --dc-tone: var(--gel-aqua);
+}
+.tvdc [data-tone="fire"] {
+  --dc-tone: var(--gel-rose);
 }
 .tvdc-head {
   margin: 0;
 }
 .tvdc-head .tvx-bi {
   align-items: center;
-  font-size: 56px;
+  font-size: 58px;
+  text-wrap: balance;
 }
-.tvdc-head.is-eight .tvx-bi-main,
-.tvdc-head.is-nine .tvx-bi-main,
-.tvdc-head.is-ones .tvx-bi-main {
-  color: var(--stop);
+.tvdc-sum {
+  margin: 0;
+  color: var(--dc-tone);
+  font: 800 250px / 0.95 var(--font-display);
+  letter-spacing: -0.05em;
+  text-shadow:
+    0 0 70px color-mix(in oklab, currentColor 55%, transparent),
+    0 4px 30px var(--night);
+  animation: tvx-pop 0.5s var(--ease-pop) both;
 }
-.tvdc-head.is-seven .tvx-bi-main {
-  color: var(--gel);
+.tvdc-sum.is-long {
+  font-size: 170px;
 }
-.tvdc-head.is-safe .tvx-bi-main {
-  color: var(--go);
-}
-.tvdc-who {
-  margin-top: 40px;
+.tvdc-name {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font: 800 54px / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tvdc-line {
   margin: 0;
@@ -104,7 +129,7 @@
   text-wrap: balance;
 }
 
-/* ---------- the rules, along the bottom ---------- */
+/* ---------- what each throw does, along the bottom ---------- */
 .tvdc-rules {
   position: absolute;
   left: 90px;
@@ -121,13 +146,13 @@
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 14px;
   padding: 14px 18px;
   border-radius: 22px;
-  background: color-mix(in oklab, var(--dusk-2) 88%, transparent);
+  background: color-mix(in oklab, var(--night) 72%, transparent);
   box-shadow: inset 0 0 0 1px var(--line-soft);
-  color: var(--haze);
-  font-size: 26px;
+  color: var(--moon);
+  font-size: 28px;
   font-weight: 700;
   white-space: nowrap;
   transition:
@@ -136,29 +161,59 @@
     scale 0.3s var(--ease-pop);
 }
 .tvdc-rules b {
-  color: var(--moon);
+  color: var(--dc-tone);
   font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 900;
+  font-size: 36px;
+  font-weight: 800;
 }
 .tvdc-rules li.is-now {
-  background: var(--gel);
+  background: var(--dc-tone);
   color: var(--night);
   scale: 1.06;
 }
 .tvdc-rules li.is-now b {
   color: var(--night);
 }
-.tvdc.is-hot .tvdc-rules li.is-now {
-  background: var(--stop);
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .tvdc-sum,
-  .tvdc-side {
-    animation: none;
-  }
-  .tvdc-rules li {
-    transition: none;
-  }
+/* ---------- somebody drinks: only the beer and the stamp's words ---------- */
+.tvdc.is-sip > :is(.tvdc-side, .tvdc-rules) {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.2s;
+}
+.tv-stamp.is-scene {
+  background: none;
+}
+/* (the table's own penalty: its words on top, and under them, in the middle now, the glass the sweets jump out of) */
+.tvdc.is-sip.is-own .tvdc-box {
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 640px;
+}
+.tv-stamp.is-scene.is-custom {
+  justify-content: flex-start;
+  gap: 20px;
+  padding-top: 84px;
+}
+.tv-stamp.is-scene :is(.tv-stamp-names, .tv-stamp-second, .tv-stamp-note) {
+  color: var(--moon);
+  text-shadow:
+    0 0 4px var(--night),
+    0 2px 5px var(--night),
+    0 0 26px color-mix(in oklab, var(--night) 82%, transparent),
+    0 0 50px color-mix(in oklab, var(--night) 60%, transparent);
+}
+.tv-stamp.is-scene .tv-stamp-big {
+  color: var(--stop);
+  text-shadow:
+    -6px -6px 0 var(--moon),
+    6px -6px 0 var(--moon),
+    -6px 6px 0 var(--moon),
+    6px 6px 0 var(--moon),
+    0 -8px 0 var(--moon),
+    0 8px 0 var(--moon),
+    -8px 0 0 var(--moon),
+    8px 0 0 var(--moon),
+    0 18px 50px color-mix(in oklab, var(--night) 72%, transparent);
 }

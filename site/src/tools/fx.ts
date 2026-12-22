@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { API } from "../config";
 import type { Rates } from "./money";
 
@@ -10,7 +10,10 @@ const KEY = "changle.fx.v1";
 const SERVER_TIMEOUT = 7000;
 const PUBLIC_TIMEOUT = 8000;
 
-function cached(): { rates: Rates; at: number; source: string } | null {
+type Quote = { rates: Rates; at: number; source: string };
+
+/** The last rates this phone got. */
+export function cached(): Quote | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
@@ -54,6 +57,23 @@ async function fromPublic(signal: AbortSignal) {
   return { rates: d.rates as Rates, at: (d.time_last_update_unix ?? Date.now() / 1000) * 1000, source: "open.er-api.com" };
 }
 
+/** The rates as of now, from our server or, failing it, the public source; kept on the phone. */
+export async function latest(signal: AbortSignal): Promise<Quote> {
+  let d: Quote;
+  try {
+    d = await fromServer(signal);
+  } catch (e) {
+    if (signal.aborted) throw e;
+    d = await fromPublic(signal);
+  }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(d));
+  } catch {
+    /* fine */
+  }
+  return d;
+}
+
 export function useRates(): FxState & { refresh: () => void } {
   const [state, setState] = useState<FxState>(() => {
     const c = cached();
@@ -66,20 +86,8 @@ export function useRates(): FxState & { refresh: () => void } {
     setState((s) => ({ ...s, loading: true, error: false }));
     (async () => {
       try {
-        let d;
-        try {
-          d = await fromServer(ctl.signal);
-        } catch {
-          if (ctl.signal.aborted) return;
-          d = await fromPublic(ctl.signal);
-        }
-        if (ctl.signal.aborted) return;
-        try {
-          localStorage.setItem(KEY, JSON.stringify(d));
-        } catch {
-          /* fine */
-        }
-        setState({ rates: d.rates, at: d.at, source: d.source, loading: false, error: false });
+        const d = await latest(ctl.signal);
+        if (!ctl.signal.aborted) setState({ ...d, loading: false, error: false });
       } catch {
         if (!ctl.signal.aborted) setState((s) => ({ ...s, loading: false, error: true }));
       }
@@ -87,12 +95,24 @@ export function useRates(): FxState & { refresh: () => void } {
     return () => ctl.abort();
   }, [n]);
 
-  // stay fresh while the page is open and visible
+  // stay fresh while the page is open and in sight, on coming back to it, and once the network is back
+  const asked = useRef(Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") setN((x) => x + 1);
-    }, 60_000);
-    return () => window.clearInterval(id);
+    asked.current = Date.now();
+  }, [n]);
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === "visible" && Date.now() - asked.current > 55_000) setN((x) => x + 1);
+    };
+    const back = () => setN((x) => x + 1);
+    const id = window.setInterval(again, 60_000);
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("online", back);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("online", back);
+    };
   }, []);
 
   const refresh = useCallback(() => setN((x) => x + 1), []);

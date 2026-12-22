@@ -6,5 +6,4 @@ export const axeKnown: {
   target: string;
   reason: string;
 }[] = [
-  { screen: 'tv', rule: 'aria-prohibited-attr', target: JSON.stringify(['.tv-seat-crown']), reason: 'Host crown span has aria-label without an accessible role; fix belongs to src/tv/TvApp.' },
 ];

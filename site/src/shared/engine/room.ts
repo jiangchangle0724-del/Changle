@@ -1,5 +1,6 @@
 import type { T } from "../../i18n";
 import {
+  INK_BEFORE,
   INK_COLORS,
   INK_ERASER,
   MAX_SEATS,
@@ -654,7 +655,7 @@ export class RoomEngine {
     switch (op?.o) {
       case "b": {
         if (list.length >= 400 || full()) return;
-        const c = INK_COLORS.includes(op.c) || op.c === INK_ERASER ? op.c : INK_COLORS[0];
+        const c = INK_COLORS.includes(op.c) || INK_BEFORE.includes(op.c) || op.c === INK_ERASER ? op.c : INK_COLORS[0];
         const w = num(op.w, 0.003, 0.06) ?? 0.012;
         const p = points(op.p, 2);
         if (!p.length || typeof op.id !== "string") return;
@@ -720,8 +721,8 @@ export class RoomEngine {
         continue;
       }
       if (ready.key.startsWith("pen:")) {
-        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number };
-        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times });
+        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number] };
+        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass });
         continue;
       }
       if (ready.key.startsWith("g:")) {
@@ -872,14 +873,14 @@ export class RoomEngine {
     this.d.timers = this.d.timers.filter((x) => !x.key.startsWith("g:") && !x.key.startsWith("pen:"));
   }
 
-  private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number }) {
+  private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number] }) {
     const d = this.d;
     // (only players: someone just watching never drinks)
     const ids = new Set(this.players().map((s) => s.id));
     const list = [...new Set(who)].filter((id) => ids.has(id));
     if (!list.length) return;
     if (opts?.delay && opts.delay > 0) {
-      this.setTimer(`pen:${++d.seq}`, this.h.now() + opts.delay, { who: list, kind, note, buddy: opts.buddy, say: opts.say, times: opts.times });
+      this.setTimer(`pen:${++d.seq}`, this.h.now() + opts.delay, { who: list, kind, note, buddy: opts.buddy, say: opts.say, times: opts.times, much: opts.much, glass: opts.glass });
       this.out.changed = true;
       return;
     }
@@ -888,7 +889,7 @@ export class RoomEngine {
     const buddy = opts?.buddy && ids.has(opts.buddy) && !list.includes(opts.buddy) && kind !== "safe" ? opts.buddy : undefined;
     d.pens.push({ id, who: list, buddy, drank: [], at: this.h.now() });
     if (d.pens.length > 30) d.pens = d.pens.slice(-30);
-    this.event({ k: "penalty", id, who: list, kind, note, buddy, ...(opts?.say ? { say: opts.say } : {}), ...(opts?.times && opts.times >= 1 ? { times: Math.floor(opts.times) } : {}) });
+    this.event({ k: "penalty", id, who: list, kind, note, buddy, ...(opts?.say ? { say: opts.say } : {}), ...(opts?.times && opts.times >= 1 ? { times: Math.floor(opts.times) } : {}), ...(opts?.much ? { much: opts.much } : {}), ...(opts?.glass ? { glass: opts.glass } : {}) });
     this.out.persist = true;
   }
 
@@ -970,7 +971,7 @@ function points(raw: unknown, max: number): number[] {
     const x = Number(raw[i]);
     const y = Number(raw[i + 1]);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    out.push(Math.round(Math.min(1, Math.max(0, x)) * 1000) / 1000, Math.round(Math.min(1, Math.max(0, y)) * 1000) / 1000);
+    out.push(Math.round(Math.min(1, Math.max(0, x)) * 1e4) / 1e4, Math.round(Math.min(1, Math.max(0, y)) * 1e4) / 1e4);
   }
   return out;
 }

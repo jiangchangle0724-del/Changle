@@ -1,6 +1,7 @@
 // The phone's line to its room on the server (a WebSocket), reconnecting by itself.
 import type { ClientMsg, Lang, Role, RoomInfo, ServerMsg } from "../room/protocol";
 import { BASE } from "./base";
+import { seatKey } from "./prefs";
 
 export type ConnectionState = "connecting" | "online" | "offline";
 export type MessageHandler = (message: ServerMsg) => void;
@@ -107,7 +108,7 @@ export function openRoomClient(
     if (stopped || refused) return;
     onStatus("connecting");
     const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-    const query = new URLSearchParams({ cid: id, role, name, lang });
+    const query = new URLSearchParams({ cid: id, key: seatKey(), role, name, lang });
     const next = new WebSocket(`${scheme}//${location.host}${BASE}/api/rooms/${encodeURIComponent(code)}/ws?${query}`);
     socket = next;
     next.onopen = () => {

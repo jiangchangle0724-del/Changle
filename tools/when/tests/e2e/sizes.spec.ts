@@ -78,6 +78,13 @@ for (const viewport of [
         await expect(sheet(guest)).toBeVisible();
         await look(guest);
         await guest.context().close();
+        // a guest who's done: what happens next, and telling the group, its button in sight however long the words
+        const told = await phoneOf(browser, p, NAMES[1], { viewport, locale }, text);
+        await look(told);
+        await done(told).click();
+        await expect(sheet(told).locator(".sheet-foot .btn")).toBeInViewport({ ratio: 1 });
+        await look(told);
+        await told.context().close();
         // the host: everyone's table and times, the tools, passing it on, a time, the ticket
         const host = await phoneOf(browser, p, "host", { viewport, locale }, text);
         await look(host);
@@ -86,7 +93,7 @@ for (const viewport of [
         await done(host).click();
         for (const open of [
           () => host.getByRole("button", { name: zh ? "管理" : "Manage", exact: true }).click(),
-          () => host.getByRole("button", { name: zh ? "发给朋友" : "Send to friends" }).last().click(),
+          () => host.getByRole("button", { name: zh ? "发到群里" : "Tell the group" }).click(),
           () => host.locator(".person").nth(2).click(),
           () => host.locator(".grid-all .cell[data-best]").click(),
         ]) {
@@ -140,7 +147,7 @@ for (const manual of [false, true])
       if (forceManual) document.execCommand = () => false;
     }, manual);
     await page.reload();
-    await page.getByRole("button", { name: "发给朋友" }).last().click();
+    await page.getByRole("button", { name: "发到群里" }).click();
     await sheet(page).getByRole("button", { name: "复制，发到群里" }).click();
     const field = sheet(page).locator(".copy-manual textarea");
     const copied = sheet(page).getByRole("button", { name: "好了，去群里粘贴" });

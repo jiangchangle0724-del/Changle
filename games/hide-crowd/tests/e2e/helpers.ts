@@ -87,6 +87,8 @@ function watchErrors(page: Page, name: string) {
   const list: string[] = [];
   errors.set(page, list);
   page.on("pageerror", (error) => list.push(`${name}: ${error.message}`));
+  // (something of the page's own that its policy turns away: site/scripts/headers.mjs)
+  page.on("console", (m) => m.text().includes("Content Security Policy") && list.push(`${name}: ${m.text()}`));
 }
 /** Nothing went wrong on these pages. */
 export function noErrors(...pages: Page[]) {
