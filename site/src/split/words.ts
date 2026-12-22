@@ -4,6 +4,7 @@
  * by say().
  */
 import type { Category } from "./categories";
+import type { World } from "./worlds";
 import type { Lang, T } from "../i18n";
 import type { Code } from "../tools/money";
 
@@ -31,7 +32,6 @@ export const W = {
   start: { zh: "开一个账本", en: "Start a ledger" },
   // signed out, the same button signs in first: starting a ledger needs a changle.ca account
   startSignIn: { zh: "登录，开一个账本", en: "Sign in to start a ledger" },
-  keptOnline: { zh: "账本云端同步，点「邀请」一起记。", en: "Saved online. Tap Invite to share." },
   lastNow: { zh: "刚刚", en: "just now" },
   lastMinutes: { zh: "{n} 分钟前", en: "{n} min ago" },
   lastHours: { zh: "{n} 小时前", en: "{n} h ago" },
@@ -42,6 +42,12 @@ export const W = {
   },
   people: { zh: "{n} 个人", en: "{n} people" },
   spent: { zh: "共花 {amount}", en: "{amount} spent" },
+  aloneSub: { zh: "叫朋友进来，一起分。", en: "Invite friends to share it." },
+  soloOnly: { zh: "前面 {n} 笔只算了你自己，要和大家平分吗？", en: "The first {n} are only on you. Split them with everyone?" },
+  soloOnlyOne: { zh: "前面那笔只算了你自己，要和大家平分吗？", en: "The first one is only on you. Split it with everyone?" },
+  soloShare: { zh: "平分", en: "Split them" },
+  heroNew: { zh: "账本开好了", en: "Ready when you are" },
+  heroNewBody: { zh: "谁先付了什么，记下来就行。", en: "Whoever pays for something, write it down." },
   youGet: { zh: "你该收", en: "You're owed" },
   youOwe: { zh: "你该给", en: "You owe" },
   youSquare: { zh: "你两清了", en: "You're all square" },
@@ -62,7 +68,10 @@ export const W = {
   whoElse: { zh: "还有谁", en: "Who else" },
   whoElseHint: { zh: "一次加一个名字", en: "One name at a time" },
   add: { zh: "加上", en: "Add" },
-  moreLater: { zh: "以后还能再加人。", en: "You can add more people later." },
+  moreLater: { zh: "可以先不写，朋友点开链接自己进来。", en: "Optional. Friends can add themselves from the link." },
+  nameIdeas: { zh: "常用的名字", en: "Ready-made names" },
+  worldPick: { zh: "换小世界", en: "Change the little world" },
+  worldPickNote: { zh: "账本里每个人看到的都会换。", en: "It changes for everyone in the ledger." },
   settleIn: { zh: "用什么货币结算", en: "Settle in" },
   startIt: { zh: "开账本", en: "Start the ledger" },
   nameTaken: { zh: "已经有人叫这个名字了", en: "Someone already has that name" },
@@ -116,7 +125,6 @@ export const W = {
 
   // an invitation: sending one, and arriving by one
   invite: { zh: "邀请朋友", en: "Invite friends" },
-  inviteVia: { zh: "链接或二维码", en: "Link or QR code" },
   inviteTitle: { zh: "邀请朋友一起记", en: "Invite friends" },
   inviteHow: { zh: "扫这个码，或者把链接发到群里。\n点开就能加入，不用注册。", en: "Scan this code, or send the link.\nIt opens straight in, with no sign-up." },
   inviteWho: { zh: "有链接的人都能看这个账本，也能改。", en: "Anyone with the link can view and edit." },
@@ -164,7 +172,8 @@ export const W = {
   csvTip: { zh: "小费", en: "Tip" },
   csvTax: { zh: "税", en: "Tax" },
   changeDetails: { zh: "看详情", en: "see the details" },
-  receiptsButton: { zh: "几张小票", en: "Receipts" },
+  wayReceipt: { zh: "拍小票", en: "Receipt" },
+  waySentence: { zh: "一句话", en: "Say it" },
   receiptsTitle: { zh: "几张小票", en: "Several receipts" },
   receiptsLead: { zh: "每张小票记一笔：你付的，大家平分。金额不对就改，不记的那张把金额清空。", en: "One expense per receipt, paid by you and shared by everyone. Fix an amount, or clear it to leave that one out." },
   receiptsReading: { zh: "正在读小票…", en: "Reading the receipt…" },
@@ -199,6 +208,7 @@ export const W = {
   personReceived: { zh: "已收", en: "Received" },
   personGets: { zh: "该收", en: "Gets back" },
   personOwes: { zh: "该给", en: "Owes" },
+  personEdit: { zh: "改名字、收款方式", en: "Change name or how they're paid" },
   personSquare: { zh: "两清", en: "Square" },
   personNothing: { zh: "还没有账", en: "Nothing yet" },
   personCount: { zh: "{n} 笔", en: "{n} expenses" },
@@ -473,6 +483,23 @@ export const W = {
   historyTitle: { zh: "改了账本名：{name}", en: "Ledger renamed: {name}" },
   historyHub: { zh: "改成都转给{who}", en: "Set everyone to settle up with {who}" },
   historyHubOff: { zh: "改回最少几笔转账", en: "Back to the fewest transfers" },
+  historyWorld: { zh: "小世界换成了{world}", en: "Changed the little world to {world}" },
+  historyWorldOff: { zh: "小世界改回跟着名字走", en: "The little world follows the name again" },
+  worldTable: { zh: "团子", en: "Dumpling" },
+  worldDinner: { zh: "聚餐", en: "Dinner" },
+  worldSnow: { zh: "雪山", en: "Snow" },
+  worldHome: { zh: "合租", en: "Home" },
+  worldRoad: { zh: "公路", en: "Road trip" },
+  worldSea: { zh: "海边", en: "Seaside" },
+  worldCity: { zh: "城市", en: "City" },
+  worldParty: { zh: "派对", en: "Party" },
+  worldCamp: { zh: "露营", en: "Camping" },
+  worldFly: { zh: "旅行", en: "Travel" },
+  worldNewyear: { zh: "过年", en: "New Year" },
+  worldGames: { zh: "打牌", en: "Game night" },
+  worldShop: { zh: "买菜", en: "Groceries" },
+  worldSport: { zh: "运动", en: "Sport" },
+  worldMusic: { zh: "唱歌", en: "Music" },
   historyLock: { zh: "锁上了账本", en: "Locked the ledger" },
   historyUnlock: { zh: "打开了账本", en: "Unlocked the ledger" },
   historyAmount: { zh: "金额 {from} 改成 {to}", en: "amount {from} to {to}" },
@@ -580,7 +607,7 @@ export const W = {
   addPerson: { zh: "加一个人", en: "Add a person" },
   renamePerson: { zh: "改名", en: "Rename" },
   hasEntries: { zh: "记过账的人去不掉", en: "Someone with entries can't be removed" },
-  lastTwo: { zh: "至少要留两个人", en: "A ledger needs at least two people" },
+  lastOne: { zh: "至少要留一个人", en: "A ledger needs at least one person" },
 
   // 记一笔
   editExpense: { zh: "编辑", en: "Edit" },
@@ -729,7 +756,6 @@ export const W = {
   delete: { zh: "删除", en: "Delete" },
   reviewTitle: { zh: "账本回顾", en: "Recap" },
   reviewOpen: { zh: "看账本回顾", en: "See the recap" },
-  reviewHint: { zh: "花了多少、花在哪、谁付得最多", en: "What it came to, where it went, who paid" },
   reviewDays: { zh: "{from} 至 {to} · {n} 天", en: "{from} to {to} · {n} days" },
   reviewOneDay: { zh: "{day} · 1 天", en: "{day} · one day" },
   reviewPeople: { zh: "{n} 个人 · {count} 笔", en: "{n} people · {count} expenses" },
@@ -978,6 +1004,44 @@ export const CURRENCY_PLACES: { currency: Code | "MXN"; place: T; zones: string[
   { currency: "AUD", place: { zh: "基里巴斯", en: "Kiribati" }, zones: ["Pacific/Tarawa", "Pacific/Kanton", "Pacific/Enderbury", "Pacific/Kiritimati"] },
   { currency: "AUD", place: { zh: "瑙鲁", en: "Nauru" }, zones: ["Pacific/Nauru"] },
   { currency: "AUD", place: { zh: "图瓦卢", en: "Tuvalu" }, zones: ["Pacific/Funafuti"] },
+];
+
+/** The ledgers the first page shows one after another (FirstTime.tsx), each on its little world. */
+export const FIRST_WORLDS: readonly (readonly [World, T])[] = [
+  ["snow", { zh: "惠斯勒周末", en: "Whistler weekend" }],
+  ["dinner", { zh: "周五火锅", en: "Friday hotpot" }],
+  ["home", { zh: "合租 1205", en: "Apartment 1205" }],
+  ["sea", { zh: "Tofino 三天", en: "Three days in Tofino" }],
+  ["party", { zh: "生日派对", en: "Birthday party" }],
+  ["road", { zh: "落日自驾", en: "Road trip" }],
+];
+
+/** Names for a ledger that can be had in one tap (Start.tsx), each with a little world of its own. */
+export const NAME_IDEAS: Record<Lang, readonly string[]> = {
+  zh: ["聚餐", "周末出游", "合租", "生日", "自驾", "KTV", "麻将", "团购"],
+  en: ["Dinner", "Weekend trip", "Roommates", "Birthday", "Road trip", "Karaoke", "Game night", "Costco"],
+};
+
+/**
+ * The words that ask for a little world (worldname.ts), in a ledger's name, first match first. The order settles what could be two: a birthday is a party
+ * wherever it is, 海底捞 is dinner and 上海 a city before either is the sea.
+ */
+export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
+  ["party", /生日|庆生|派对|轰趴|毕业典礼|婚礼|结婚|订婚|单身夜|满月|百日宴|开业|庆功|圣诞|万圣|情人节|\b(birthday|b-?day|party|wedding|bachelor(ette)?|baby shower|graduation|halloween|christmas|x-?mas|valentine'?s?)\b/i],
+  ["newyear", /过年|年夜|除夕|春节|跨年|元旦|新年|新春|拜年|元宵|灯会|\b(new year'?s?|nye|cny|lunar)\b/i],
+  ["dinner", /火锅|海底捞|海鲜|聚餐|饭局|烧烤|烤肉|寿司|拉面|早茶|小龙虾|串串|麻辣|\b(hot ?pot|bbq|sushi|ramen|dim sum|potluck)\b/i],
+  ["snow", /滑雪|雪山|雪场|玩雪|单板|双板|惠斯勒|班夫|落基|二世谷|北海道|缆车|\b(ski(ing)?|snow(board(ing)?)?|whistler|blackcomb|banff|cypress|grouse|big white|sun peaks|revelstoke|niseko|hokkaido)\b/i],
+  ["music", /ktv|k ?歌|唱歌|唱 ?k|演唱会|音乐节|livehouse|酒吧|夜店|蹦迪|清吧|酒局|乐队|\b(karaoke|concert|bar|club(bing)?|gig|music|drinks|pub)\b/i],
+  ["games", /麻将|打牌|牌局|德州|扑克|桌游|狼人杀|剧本杀|密室|电竞|开黑|掼蛋|斗地主|游戏|\b(mah-?jong|poker|board ?games?|game night|games?|escape room|d&d|dnd)\b/i],
+  ["camp", /露营|营地|徒步|爬山|登山|野餐|钓鱼|帐篷|房车营|国家公园|\b(camp(ing)?|hik(e|ing)|picnic|fishing|glamping|trail)\b/i],
+  ["sport", /羽毛球|篮球|足球|网球|乒乓|排球|匹克球|高尔夫|保龄|健身|瑜伽|跑步|马拉松|游泳|攀岩|滑冰|冰球|骑行|球场|打球|球队|\b(badminton|basketball|soccer|football|tennis|volleyball|pickleball|golf|bowling|gym|yoga|run(ning)?|marathon|swim(ming)?|climbing|hockey|skating|cycling|sports?)\b/i],
+  ["city", /东京|大阪|京都|首尔|釜山|纽约|上海|北京|广州|深圳|珠海|成都|重庆|香港|澳门|台北|新加坡|曼谷|巴黎|伦敦|多伦多|蒙特利尔|西雅图|旧金山|洛杉矶|芝加哥|波士顿|拉斯维加斯|温哥华|迪士尼|出差|展会|城市|\b(tokyo|osaka|kyoto|seoul|new york|nyc|shanghai|beijing|hong ?kong|taipei|singapore|bangkok|paris|london|toronto|montreal|seattle|san francisco|sf|los angeles|la|chicago|boston|(las )?vegas|vancouver|downtown|disney(land)?|city)\b/i],
+  ["sea", /海|岛|沙滩|冲浪|潜水|游艇|观鲸|邮轮|托菲诺|夏威夷|三亚|冲绳|坎昆|普吉|巴厘|\b(beach|sea(side)?|ocean|island|surf(ing)?|tofino|ucluelet|victoria|hawaii|maui|honolulu|oahu|cancun|okinawa|phuket|bali|cruise|sail(ing)?|kayak(ing)?)\b/i],
+  ["road", /自驾|公路|房车|租车|拼车|加油|油费|油钱|开车|沙漠|环岛|\b(road ?trip|rv|driv(e|ing)|car ?pool|gas|desert|utah|arizona|yellowstone)\b/i],
+  ["shop", /超市|买菜|团购|拼单|拼团|代购|采购|购物|日用|水果|大统华|宜家|好市多|\b(costco|t&t|groceries|grocery|shopping|market|walmart|superstore|ikea|amazon|outlets?)\b/i],
+  ["home", /合租|室友|房租|租房|房东|水电|电费|网费|宿舍|公寓|搬家|家用|家里|我家|新家|家庭|日常|民宿|别墅|同居|\b(rent|room(ies?|mates?)|flat ?mates?|house(hold)?|apartment|condo|home|utilities|dorm|airbnb|bills)\b/i],
+  ["dinner", /吃|饭|餐|宴|宵夜|夜宵|奶茶|咖啡|下午茶|点心|酒席|聚会|团建|\b(dinner|lunch|brunch|breakfast|supper|food|eat(ing|s)?|restaurant|pizza|coffee|tea|boba)\b/i],
+  ["fly", /机票|飞|航班|旅行|旅游|出游|出国|度假|假期|蜜月|签证|行程|回国|日本|韩国|泰国|欧洲|冰岛|\b(trip|travel(l?ing)?|flights?|fly|vacation|holiday|honeymoon|getaway|japan|korea|thailand|europe|iceland|italy|spain)\b/i],
 ];
 
 /**

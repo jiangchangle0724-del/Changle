@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fromMinor, portions, type Entry, type Expense, type Ledger } from "../src/split/core";
 import { blankDraft, draftOf } from "../src/split/draft";
 import { money } from "../src/split/format";
-import { localCurrency, looksOff, preview, settleTime, suggestNames } from "../src/split/smart";
+import { localCurrency, looksOff, preview, settleTime, soloExpenses, suggestNames } from "../src/split/smart";
 import { CURRENCY_PLACES, say } from "../src/split/words";
 import { CURRENCIES, isCode } from "../src/tools/money";
 import { randomLedger } from "./split/ledgers";
@@ -162,3 +162,17 @@ const twice = ledger(tea, bill("old", { merchant: "Green tea", at: now - 120_000
 assert.deepEqual(looksOff(typed(100, "green TEA"), twice, now), { what: "sameAgo", minutes: 0, at: tea.at });
 assert.deepEqual(looksOff(typed(100, "green TEA"), twice, now, tea.id), { what: "sameAgo", minutes: 2, at: now - 120_000 });
 console.log("ok   duplicates: just now, 9:59 and 10:00, amount, payer, name and never the edit itself");
+
+// Recorded alone, then the others came in: offered to be shared, until one expense is anybody else's.
+const mine = (id: string, changes: Partial<Expense> = {}) => bill(id, { split: { how: "equal", among: ["a"] }, ...changes });
+const solo = (l: Ledger, me: string | undefined = "a") => soloExpenses(l, me).map((e) => e.id);
+assert.deepEqual(solo(ledger(mine("x"), mine("y"))), ["x", "y"]);
+assert.deepEqual(solo({ ...ledger(mine("x")), members: [{ id: "a", name: "a" }] }), [], "still alone");
+assert.deepEqual(solo(ledger()), [], "nothing recorded");
+assert.deepEqual(solo(ledger(mine("x"), bill("y"))), [], "one already shared: they know how");
+assert.deepEqual(solo(ledger(mine("x")), "b"), [], "not for the others to do");
+assert.deepEqual(soloExpenses(ledger(mine("x")), undefined), [], "nobody in particular");
+assert.deepEqual(solo({ ...ledger(mine("x")), locked: 1 }), []);
+assert.deepEqual(solo(ledger(mine("x"), mine("y", { gone: 1 }))), ["x"], "one taken out doesn't count");
+assert.deepEqual(solo(ledger(mine("x", { payers: { a: 60, b: 40 } }))), []);
+console.log("ok   what was recorded alone is offered to everyone, once others are in");

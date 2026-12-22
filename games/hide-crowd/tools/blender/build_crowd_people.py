@@ -12,6 +12,9 @@ game's folder:
 
 (or the same with `python` where Blender 5.2+ is installed as the `bpy` module).
 
+(Until 2026-12-21 the game drew these bodies; now it's tools/people, which reads the skeleton and the
+clips from this script's man, kept in tools/people/source/.)
+
 It writes src/client/art/crowd-people.glb (the man's body, the hair and bags, the ten clips) and
 crowd-people-f.glb (the woman's body, her hair and bags). What it does to the packs:
 
