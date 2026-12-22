@@ -1,11 +1,11 @@
 /**
- * What time it is where this device stands (Dec 22). Its own tables know, except that B.C. and Alberta
- * stopped changing their clocks in 2026 (tools/permanent.ts): an older phone, or a TV nobody updates, has them
+ * What time it is where this device stands (Dec 22). Its own tables know, except that B.C., Alberta and
+ * Manitoba stopped changing their clocks in 2026 (tools/permanent.ts): an older phone, or a TV nobody updates, has them
  * an hour behind all winter, and a countdown to midnight on it would end at one in the morning.
  */
 import { permanentOffset } from "../tools/permanent";
 
-const AKA: Record<string, string> = { "Canada/Pacific": "America/Vancouver", "Canada/Mountain": "America/Edmonton" };
+const AKA: Record<string, string> = { "Canada/Pacific": "America/Vancouver", "Canada/Mountain": "America/Edmonton", "Canada/Central": "America/Winnipeg" };
 const zone = () => {
   try {
     const z = Intl.DateTimeFormat().resolvedOptions().timeZone;
