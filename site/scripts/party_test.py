@@ -31,7 +31,8 @@ def phone(browser, name, lang="zh", players=None, w=390, h=844, sound=False):
     settings = {"lang": lang, "sound": sound, "music": sound, "customPenalty": "", "players": players or []}
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
+    # (not the browser's own note that two pages didn't fade into one another: here the styles that ask for it come late)
+    pg.on("pageerror", lambda e: errs.append(str(e)) if "ViewTransition" not in str(e) else None)
     # (the home page's table buzzes as it turns by itself, before anybody has tapped: the browser says it won't)
     pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" and "navigator.vibrate" not in m.text else None)
     pg._errs = errs
@@ -2620,10 +2621,8 @@ def t_trip_online(browser):
     tv.goto(BASE + f"tv/{code}", wait_until="networkidle")
     until(lambda: room(tv))
     everyone = [host] + guests
+    # nobody is asked anything more: everyone boards by themselves
     start_game(host, everyone, "trip")
-    ok(host.get_by_role("button", name="开一局").count() == 1, "the host can open the game")
-    ok(guests[0].get_by_text("等主人开局").count() == 1, "the others wait for the host")
-    host.get_by_role("button", name="开一局").click()
     trip = re.compile(r"/trip/r/(\d{4})\?table=" + code)
     for g in everyone:
         g.wait_for_url(trip, timeout=8000)
@@ -2631,11 +2630,11 @@ def t_trip_online(browser):
     num = trip.search(host.url).group(1)
     ok(all(num in g.url for g in everyone) and num in tv.url, f"every phone and the big screen went to room {num}")
     for g in everyone:
-        g.wait_for_selector(".lobby .roomcode", timeout=8000)
-    ok(all(g.locator(".roomcode .tablecode").inner_text() == code for g in everyone), "the game's lobby shows the table's code")
-    ok(host.locator(".lobby section.host").count() == 1, "the table's host is the game's host")
-    ok(guests[0].locator(".lobby section.host").count() == 0, "the guest isn't")
-    ok(until(lambda: guests[0].locator(".teams").count() == 1) and "Mia" in guests[0].inner_text(".lobby"), "names came along")
+        g.wait_for_selector(".lobby .lobby-invite", timeout=8000)
+    ok(all(code in g.locator(".lobby .lobby-invite").inner_text() for g in everyone), "the game's lobby shows the table's code")
+    ok(until(lambda: host.locator(".lobby-go").count() == 1), "the table's host is the game's host: the start button is on that phone")
+    ok(guests[0].locator(".lobby-go").count() == 0, "the guest's has none")
+    ok(until(lambda: "Mia" in guests[0].inner_text(".lobby .teams") and "Steve" in guests[0].inner_text(".lobby .teams")), "names came along")
     tv.wait_for_selector(".lobby-tv .tablecode", timeout=8000)
     ok(tv.locator(".lobby-tv .tablecode").inner_text() == code, "the big screen says to join the table")
     shot(host, "trip-lobby")
@@ -2649,6 +2648,17 @@ def t_trip_online(browser):
     host.wait_for_url(re.compile(r"/t/" + code), timeout=8000)
     ok(until(lambda: room(host) and room(host)["game"] is None), "the host's phone ended it: back in the table's lobby")
     ok(until(lambda: room(guests[0]) and room(guests[0])["game"] is None), "and so is everyone else")
+    # a saved game to carry on is said while everyone boards: nobody leaves without it
+    start_game(host, everyone, "trip")
+    host.get_by_role("button", name="等一下，接着玩上次的存档").click(timeout=1500)
+    ok(until(lambda: host.locator("#trip-save").count() == 1), "a saved game to carry on: the page asks for its code")
+    shot(host, "trip-saved")
+    host.wait_for_timeout(3500)
+    ok(all("/t/" + code in g.url for g in everyone) and (view(host) or {}).get("code") is None, "nobody has left without it")
+    host.get_by_role("button", name="开一局").click()
+    for g in everyone:
+        g.wait_for_url(trip, timeout=8000)
+    ok(num not in host.url and trip.search(host.url).group(1) in guests[0].url, "or a new one after all: everyone goes to it")
     errors(everyone)
     for g in everyone + [tv]:
         g.context.close()
@@ -2659,7 +2669,7 @@ def t_trip_single(browser):
     pg = phone(browser, "solo", players=PLAYERS[:1])
     pg.goto(BASE + "#/g/trip", wait_until="networkidle")
     pg.wait_for_url(re.compile(r"/trip/demo"), timeout=8000)
-    ok(pg.locator(".lobby .demohead").count() == 1 or until(lambda: pg.locator(".lobby .demohead").count() == 1), "one phone: the game's one-phone page")
+    ok(until(lambda: pg.locator(".lobby.solo").count() == 1), "one phone: the game's one-phone page")
     errors([pg])
     pg.context.close()
 

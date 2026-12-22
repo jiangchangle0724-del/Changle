@@ -1,0 +1,83 @@
+/*
+ * 白天的厨房: 汇率 and 世界时间 on their own pages here (/tools/currency, /tools/clock) are bright,
+ * like 约时间 (tools/when): warm cream, white plates, ink for words, and the tools' amber for the one way
+ * forward. The page carries data-page="day" while one is open (tools/ToolPage.tsx; scripts/postbuild.ts writes
+ * it into those pages' own HTML, so even the first paint is bright), and everything on it, sheets
+ * included, takes its colors from here. Every value is mixed from tokens.css.
+ */
+:root[data-page="day"] {
+  color-scheme: light;
+  --gel: var(--type-tool);
+  --cream: color-mix(in oklab, var(--gel-amber) 8%, var(--color-paper));
+  --cream-2: color-mix(in oklab, var(--gel-amber) 20%, var(--color-paper));
+  --color-bg: var(--cream);
+  --color-sheet: var(--cream);
+  --color-surface: var(--color-paper);
+  --color-raised: color-mix(in oklab, var(--night) 7%, var(--cream));
+  --color-text: var(--night);
+  --color-text-2: color-mix(in oklab, var(--night) 70%, var(--cream));
+  --color-text-3: color-mix(in oklab, var(--night) 56%, var(--cream));
+  --color-line: color-mix(in oklab, var(--night) 15%, var(--cream));
+  --color-line-soft: color-mix(in oklab, var(--night) 8%, var(--cream));
+  --color-scrim: color-mix(in oklab, var(--night) 46%, transparent);
+  --color-accent: var(--night);
+  /* the signals, deep enough to read on cream (4.5:1 and more) */
+  --ink-good: color-mix(in oklab, var(--gel-jade) 45%, var(--night));
+  --ink-bad: color-mix(in oklab, var(--stop) 72%, var(--night));
+  --shadow-flat: inset 0 0 0 1px var(--color-line);
+  --shadow-float: 0 1px 2px color-mix(in oklab, var(--night) 10%, transparent), 0 14px 30px -12px color-mix(in oklab, var(--night) 34%, transparent);
+  --shadow-sheet: 0 -12px 44px color-mix(in oklab, var(--night) 20%, transparent);
+  /* the older names the shared styles still use */
+  --dusk: var(--color-raised);
+  --dusk-2: var(--color-surface);
+  --dusk-3: var(--color-raised);
+  --moon: var(--night);
+  --haze: var(--color-text-2);
+  --fog: var(--color-text-3);
+  --line: var(--color-line);
+  --line-soft: var(--color-line-soft);
+}
+/* a browser too old to mix colors (before 2023): plain paper and ink */
+@supports not (color: color-mix(in oklab, red, blue)) {
+  :root[data-page="day"] {
+    --cream: var(--color-paper);
+    --cream-2: var(--color-paper);
+    --color-raised: var(--color-paper);
+    --color-text-2: var(--night);
+    --color-text-3: var(--night);
+    --color-line: var(--night);
+    --color-line-soft: var(--night);
+    --color-scrim: var(--night);
+    --ink-good: var(--night);
+    --ink-bad: var(--night);
+    --shadow-float: none;
+    --shadow-sheet: none;
+  }
+}
+:root[data-page="day"],
+:root[data-page="day"] body {
+  background: var(--color-bg);
+}
+/* morning light from the top of the page, in place of the room's */
+:root[data-page="day"] .room-light {
+  background: radial-gradient(90% 46% at 50% -6%, color-mix(in oklab, var(--gel-amber) 26%, transparent), transparent 72%), var(--color-bg);
+}
+:root[data-page="day"] .sheet {
+  background: var(--color-sheet);
+}
+:root[data-page="day"] .btn-quiet {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+/* (a sheet scrolls, and would cut the glow off square) */
+:root[data-page="day"] .sheet .btn-primary {
+  box-shadow: none;
+}
+:root[data-page="day"] :is(.seg > button, .lang-tab button)[aria-pressed="true"],
+:root[data-page="day"] .ui-lang .is-on {
+  background: var(--color-text);
+  color: var(--color-paper);
+}
+:root[data-page="day"] .ui-lang-pill {
+  background: var(--color-surface);
+}

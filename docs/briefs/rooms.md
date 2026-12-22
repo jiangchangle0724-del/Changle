@@ -12,6 +12,7 @@
 - 规则引擎：`site/src/shared/engine/`（`room.ts`、`api.ts`、`games/index.ts`）
 - 协议：`site/src/shared/protocol.ts`
 - 联机画面：`site/src/online/`（大厅、入座、邀请、桌子）
+- 给有自己网址的工具开的门（问 Claude、计数，只能用 service binding 进来）：`site/worker/tool.ts`，规矩在 `docs/membership.md` 的「已经有的（第 1 步，平台）」
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
 - 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投屏 `TvSheet.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
@@ -29,6 +30,7 @@
 ## 测试
 
 - `site/tests/engine.test.ts`（每个游戏的规则，按服务器的跑法；换主人的三条在「leave」后面）
+- `site/tests/tool-door.test.ts`（工具的门：真的 hub，假的 Claude；每天 3 次、每月上限、写坏了只算钱、什么能计数）
 - `site/tests/stage.test.ts`（一起跳、抓紧了的桌上版本：引擎、在桌单里的位置、每台手机和舞台的网址）
 - `site/tests/table.test.ts`（座位、今晚的称号、名字、回桌；CI）；`site/tests/visual` 里 `table-*` 十一张截图带无障碍检查（CI，桌子是 `tables.ts` 编的）
 - `site/tests/visual/openings.spec.ts`（第一张画面和程序接手后的画面逐个部件对位置，手机竖横、小手机、电视各一遍；CI）

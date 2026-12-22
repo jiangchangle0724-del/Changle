@@ -496,3 +496,17 @@ section:first-child > .rgs-h:first-child {
 .rg-shake-hint svg {
   flex: none;
 }
+
+/* (in that sheet's grid the row of ways would push the page wider than the phone) */
+.game-setup-body > .rgs {
+  min-width: 0;
+}
+/* the line above the first card opens this: the king's cup, full once it is chosen (games/rogueHouse.tsx) */
+.rgs-goblet {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  margin: -10px -6px -10px -12px;
+  /* (its picture has room for its shadow; the cup is in the middle of it) */
+  object-fit: cover;
+}

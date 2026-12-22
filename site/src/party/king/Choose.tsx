@@ -5,6 +5,8 @@ import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/king"
 import type { Lang, T } from "../../i18n";
 import { Art } from "../../ui/Art";
 import { reduced } from "../../lib/anim";
+import { haptic } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { Edict, Numbers, OrderWords, plainWords } from "./Edict";
 import { playCoin } from "./sound";
 
@@ -101,7 +103,7 @@ export function Choose({
   };
   const give = () => {
     if (!full) return;
-    onGive(isOwn ? { own: own.trim(), nums } : { id: (pick as Offer).id, nums });
+    afterTap(() => onGive(isOwn ? { own: own.trim(), nums } : { id: (pick as Offer).id, nums }));
   };
 
   const calm = reduced();
@@ -119,6 +121,7 @@ export function Choose({
                   <button key={h} type="button" role="radio" aria-checked={heat === h} className={heat === h ? "is-on" : ""} onClick={() => h !== heat && onHeat(h)}>
                     <Chilis n={h} />
                     {HEAT_NAMES[h][lang]}
+                    <Tick />
                   </button>
                 ))}
               </div>
@@ -132,6 +135,7 @@ export function Choose({
                     lang={zh ? "zh-CN" : "en"}
                     onClick={() => {
                       if (early()) return;
+                      haptic(6);
                       setPick(o);
                       setNums([]);
                     }}
@@ -140,6 +144,7 @@ export function Choose({
                     <span>
                       <OrderWords text={o.text} lang={lang} />
                     </span>
+                    <Tick />
                   </button>
                 </motion.li>
               ))}
@@ -191,10 +196,12 @@ export function Choose({
             <button key="any" type="button" className="btn btn-quiet btn-lg" onClick={any}>
               <Dices size={20} aria-hidden="true" />
               {zh ? "随便点" : "Any"}
+              <Tick />
             </button>
             <button key="seal" type="button" className="btn btn-primary btn-lg kg-wide" onClick={give} disabled={!full}>
               <Stamp size={20} aria-hidden="true" />
               {zh ? "盖章下旨" : "Seal it"}
+              <Tick />
             </button>
           </>
         ),

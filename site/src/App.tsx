@@ -208,7 +208,7 @@ function Shell() {
   else if (route.kind === "user") screen = <UserPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "chat") screen = <ChatPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
-  else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
+  else if (route.kind === "tool") screen = <ToolPage key={route.id} id={route.id} q={route.q} />;
   else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
   else if (route.kind === "cny") screen = <Cny tv={route.tv} />;
