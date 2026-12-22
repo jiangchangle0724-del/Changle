@@ -18,6 +18,7 @@
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
 - 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Guest.tsx` 一个团子，`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
+  桌上有哪些菜、下一道是什么 `menu.ts`，游戏最后一屏的「换个游戏」`NextDish.tsx`。
   转桌的算法在 `site/src/home/round.ts`，和首页共用；电视的大厅是 `site/src/tv/TvLobby.tsx`
 - 每个游戏的手机画面：`site/src/online/games/screens.ts` 登记，一个游戏一个文件，用到才下载；第一幕要的图写在旁边的 `ahead.ts`，还要别的（3D 舞台）就写 `NetXxx.ahead = () => …`，它的菜停在面前时就会跑。认罚盖章在 `online/Overlays.tsx`（第一局才下载），喊话、提示条、断线条在 `online/Edges.tsx`
 - 长什么样（颜色、帽子）：`site/src/shared/looks.ts`
@@ -33,7 +34,8 @@
 - `site/tests/stage.test.ts`（一起跳、抓紧了的桌上版本：引擎、在桌单里的位置、每台手机和舞台的网址）
 - `site/tests/table.test.ts`（座位、今晚的称号、名字、回桌；CI）；`site/tests/visual` 里 `table-*` 十一张截图带无障碍检查（CI，桌子是 `tables.ts` 编的）
 - `site/tests/visual/openings.spec.ts`（第一张画面和程序接手后的画面逐个部件对位置，手机竖横、小手机、电视各一遍；CI）
-- `site/scripts/net_test.py`（`lobby` `lifecycle` 两段 12-22 重写，全过；真心话、我从来没有、国王、卧底几段还在找这些游戏改版前的按钮，要各自更新。四部手机一桌，全部游戏；`ORDER` 要和 `ONLINE_GAMES` 一样，加游戏时两边都加）
+- 真 iPhone 的 Safari：PR 正文写一行 `ios-look: table`，再贴 `ios-look` 标签，录下从链接进门、坐下、跟着主人转、上菜、喊话的一分钟（`scripts/ios_look/table.mjs`：别人的动作是录好的，改了协议要重录，写在文件开头）
+- `site/scripts/net_test.py`（`lobby` `next` `lifecycle` 三段 12-22 写的，全过；真心话、我从来没有、国王、卧底几段还在找这些游戏改版前的按钮，要各自更新。四部手机一桌，全部游戏；`ORDER` 要和 `ONLINE_GAMES` 一样，加游戏时两边都加）
 - `site/scripts/watch_players_check.py`（三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人，只看的手机显示大屏画面）
 - `site/scripts/stale_tap_check.py`（锁屏回来那一下点的按钮：桌上翻了卡就丢掉，没翻就算）
 - `site/scripts/cast_check.py`（大厅里投屏：客人只能选自己的手机、主人能选别人的、回来玩、游戏里显示大屏画面）
@@ -50,10 +52,17 @@
   - 「想玩」是一个座位的事（`want`），那个游戏开始就清掉。
   - 桌号牌、二维码、空凳子都能叫人；主人一个人时二维码直接立在桌子中间。
   - 入座不问名字：没名字的手机在门口看见整桌人和自己的位置，名字可写可不写；有名字的直接坐下。桌号四个格子，第四个字母打完就坐下。
-  - 游戏开始时大厅的样子留半秒（复制一份），盘子飞起来、颜色盖上来、大家举手，一共 1.3 秒；游戏在第一刻就已经在下面了，什么都不等它。减少动态效果时没有。
+  - 游戏开始时大厅的样子留一下（复制一份），盘子飞起来、颜色盖上来、大家举手，一共 1.3 秒；游戏在下面装着，什么都不等它。减少动态效果时没有。
+  - 幕布先走两帧，再装游戏（`useCurtainFirst`）；升起来由程序来喊，所以游戏没装好就不升，最多等 2.2 秒（`Serve.tsx`）。原来慢四倍的手机点「开始」以后有 1.0 秒什么都不动（3D 舞台在抢处理器），现在 0.3 秒就动，也不会露出空台。量法：`Emulation.setCPUThrottlingRate` 4 加 `Page.startScreencast`。
   - 线断没断：手机每 4 秒问一次（`LINE_ASK`），服务器自动答，不叫醒桌子、不花钱；9.5 秒没答就算断。
   - 今晚的记录在服务器那张桌子里（`nightOf`），不到 20 秒的局不算；谁赢由游戏自己说：`api.won(pids)`，现在十一个游戏说了。战绩图在手机上画，不上传。
   - 人离开首页那么久还能回桌：`lastRoom()` 记桌号和时间，5 小时内、桌上有人才显示；自己离桌、被请出去就忘掉。
+- **手感**（12-22）：iPhone 网页不能震动，但手指拨一个开关会轻轻一震（国王游戏做的 `site/src/lib/tick.tsx`）。桌上要紧的按钮都放了 `<Tick />`：开一桌、坐下、回到那桌、随便转、开始、想玩这个、喊话、换个游戏、随便换、「我喝了」。点完自己就消失的按钮用 `afterTap`。电脑上能查到的都查了（开关正好盖住按钮、点一下只做一件事），震没震要真 iPhone 才知道。
+- **下一道**（12-22，近 7 天开局 31 次、再来一局 2 次）：玩完一局不冷场。
+  - 回到桌上 1.1 秒后，桌子自己转到下一道，每台手机和电视一起转，「开始」就在主人拇指下面。先端有人「想玩」的（想的人多的先），再按菜单顺序端今晚没玩过、人数合适、和上一局不同种类的；都玩过了端最久没玩的（`nextDish`，`tests/table.test.ts` 跑一整晚）。主人的手先碰了桌子就不转；不到 20 秒的局算点错，停在原地。
+  - 有「再来一局」的最后一屏，喊话条上面多一条「换个游戏：谁是卧底」，只有主人有，点了大家一起回桌、转到那一道。打碟、戏精大赏、你画我猜有自己的；尤克牌的最后一屏没有喊话条，要自己放（见「交给别的对话」）。真心话这类没有尽头的游戏还是点左上角，弹出来的那页现在就叫「换个游戏？」。
+  - 今晚玩过的：名字下面写着「今晚玩过」，按钮写「再来一局」；随便转先转没玩过的。
+  - 后台的「再来一局」以前只算单机，联机桌按了不算（打碟、戏精大赏除外）；现在在 `RoomContext.tsx` 的 `g()` 一处算全部。
 - **慢网和 iPhone**（12-22，看真 Safari 的录像查出来的）：
   - Safari 的规矩：页面正在等一份样式文件时，新加进页面的东西一律先不画。Vite 给每个晚加载的部分都加一份样式，所以弱网时首页的桌子是空的、转到新游戏时名字不见、按钮往上跳。`site/scripts/styles-ahead.ts` 改了 Vite 的加载：样式先下好再放进页面（#1894，全站都好了）。Vite 升级后写法变了，构建会停下来提醒。
   - 扫码进来、打开大屏，程序没到之前先画桌子（盖着罩子、写着桌号），程序到了原地接手。1.6 兆、往返 150 毫秒的网：看到桌子从 7.0 秒到 1.9 秒，能坐下从 7.2 秒到 2.8 秒。改 `TablePage.tsx`、`TvLoading.tsx` 的布局时 `openings.ts` 要一起改，测试会提醒。
@@ -99,12 +108,14 @@
 - 抓紧了（12-22）：`games/hang-on/vite.config.ts` 也是 Vite，有三处晚加载，同一个毛病。把 `site/scripts/styles-ahead.ts` 拿过去，`plugins` 里加 `stylesAhead()` 就好。
 - 戏精大赏（12-22）：在联机桌上开始时要下 786 KB 的代码，别的游戏是 38 到 110 KB。最大的一块是 `ceremony`（572 KB，最后颁奖才用），然后是 `drama`（146 KB）。让颁奖那块到时候再下（`lazy`，开演时预先取），弱网的手机就不会在开头等。
 - 真心话、我从来没有、国王游戏、谁是卧底（12-22）：`site/scripts/net_test.py` 里你们那几段还在找改版前的按钮（`.picker .chip`、「做完了」），跑起来会红，跟着新画面改一下。
+- 尤克牌（12-22）：最后一屏没有喊话条，所以没有「换个游戏」。在主人的「再来一局」下面放一个 `<NextDish />`（`online/table/NextDish.tsx`，自己知道下一道是什么、点了怎么走，只在 `isHost` 时放）。
 - 所有做游戏的对话（12-22，知会）：
   0. 开局那一刻不想空台：第一幕要的图（`public/art/v1/prop`）写进 `site/src/online/games/ahead.ts`，手机和电视一起用；还要 3D 舞台的代码，就在手机画面（和 `TvXxx`）后面写一行 `NetXxx.ahead = () => …`。它在大家还看着你那盘菜的时候跑，所以别放太大的。真心话、七八九、我从来没有已经写了；七八九换成 3D 桌子以后（#1914），把它那一行换掉。
   1. 新游戏的手机画面登记在 `site/src/online/games/screens.ts`（不再是 `NetGame.tsx` 的 `case`），电视画面登记在 `site/src/tv/views.tsx` 的 `FILES`。
   2. 有输赢的游戏在分出来的时候叫一次 `api.won([pid…])`，今晚战绩和战绩图就知道谁赢了。
   3. 桌上一个人的颜色只用 `seatColor(seat)`（`account/Avatar.tsx`）。
   4. 游戏里的喊话现在是本人从屏幕底边冒出来（`online/table/Shouts.tsx`），不挡点击。
+  5. 最后一屏的 `phase` 叫 `end`、`final` 或 `ceremony`，主人的手机上就自动有「换个游戏」；在那一屏发 `g("again")` 或 `g("next")` 就自动记一次「再来一局」，别再自己 `track`。自己藏了喊话条的，自己放 `<NextDish />`。
 - 大屏对话（11-19）：投屏的手机在大厅里显示大屏的大厅（桌号、二维码、谁进来了；`Lobby.tsx` 里 `casting` 为真那一段现在只是一条说明），`TvLobby` 要能从 `TvApp.tsx` 里拿出来用；#654 在 `TvApp.tsx`（import、两行 `else if`、两行开场说明）、`tv/views.tsx`（`watchable`）、`tv/Watch.tsx`（`StageAway`、角标例外）加了行，都照藏在人群里的样子。
 
 ## 最近的改动

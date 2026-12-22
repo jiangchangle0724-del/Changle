@@ -21,10 +21,12 @@ export function layOut(word: T, zh: boolean, box: { w: number; h: number; most?:
 /** Lines written in marker pen, sized by whatever they are on. */
 export function Written({ word, zh, box, className = "" }: { word: T; zh: boolean; box?: { w: number; h: number; most?: number }; className?: string }) {
   const { lines, size } = useMemo(() => layOut(word, zh, box), [word, zh, box]);
+  const text = zh ? word.zh : word.en;
   return (
     <span className={`pi-marker ${className}`} style={{ "--n": size } as CSSProperties} lang={zh ? "zh-CN" : "en"}>
+      {/* (the space a line was broken at stays at its end: read aloud, the words don't run together) */}
       {lines.map((l, i) => (
-        <span key={i}>{l}</span>
+        <span key={i}>{text.includes(`${l} ${lines[i + 1]}`) ? `${l} ` : l}</span>
       ))}
     </span>
   );

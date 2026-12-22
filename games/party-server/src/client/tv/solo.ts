@@ -10,8 +10,8 @@ export const SOLO = document.documentElement.classList.contains("solo");
 
 /** How much of the screen the phone's page takes: all of it (see-through where it shows nothing), what's under the song's video, or a bar along the bottom. */
 export type Cover = "full" | "under" | "bar";
-/** The video of the song about to be danced: held ready, on its way, waiting for the tap iPhones and Safari want, not to be had here, or none (a practice dance's own tune). */
-export type VideoIs = "none" | "loading" | "tap" | "ready" | "bad";
+/** The video of the song about to be danced: held ready, on its way, waiting for the tap iPhones and Safari want ("soon": on its way, and it'll want that tap), not to be had here ("offline": YouTube itself can't be reached), or none (a practice dance's own tune). */
+export type VideoIs = "none" | "loading" | "soon" | "tap" | "ready" | "bad" | "offline";
 
 /** What the stage does for the phone's page over it (join.ts calls these on its parent). */
 export interface SoloStage {
@@ -23,6 +23,8 @@ export interface SoloStage {
   /** The song the coach is showing between dances. */
   demo(): string | null;
   cover(how: Cover, px: number): void;
+  /** The phone's page is in its room and has drawn itself: what stood in for it can go. */
+  here(): void;
   /** A sound: the camera has seen the player's sign. */
   chime(): void;
 }
@@ -37,21 +39,46 @@ declare global {
 export const over = { how: "full" as Cover, bar: 0 };
 let frame: HTMLIFrameElement | null = null;
 
+/** The phone's page has drawn itself; how often it was asked for. */
+let there = false;
+let tries = 0;
+
 export function openPhone(code: string, stage: SoloStage) {
   window.partySolo = stage;
+  there = false;
+  tries = 0;
   const src = `/party/join?code=${code}&solo`;
   if (frame) {
     frame.src = src;
     return;
   }
-  frame = el("iframe", "solo-phone");
-  frame.allow = "camera; screen-wake-lock; web-share; clipboard-write";
-  frame.title = "一起跳 · Dance Along";
-  frame.src = src;
-  document.body.append(frame);
+  const f = (frame = el("iframe", "solo-phone"));
+  f.allow = "camera; screen-wake-lock; web-share; clipboard-write";
+  f.title = "一起跳 · Dance Along";
+  // (loaded, and yet it never drew itself: the line dropped just then. There's nothing to touch
+  // without it, so it's asked for again)
+  f.addEventListener("load", () => {
+    if (!there && ++tries <= 5) setTimeout(() => !there && (f.src = f.src), 1200 * tries);
+  });
+  f.src = src;
+  document.body.append(f);
+}
+
+/** The phone's page is in its room: it takes over from what solo.html drew before any script was there. */
+export function phoneHere() {
+  document.documentElement.classList.add("is-here");
+  bootOff();
+}
+/** What solo.html drew (the songs' sheet, waiting) fades out. */
+export function bootOff() {
+  const boot = document.querySelector(".boot:not(.is-off)");
+  if (!boot) return;
+  boot.classList.add("is-off");
+  setTimeout(() => boot.remove(), 400);
 }
 
 export function coverWith(how: Cover, px: number) {
+  there = true;
   if (how === over.how && Math.abs(px - over.bar) < 1) return;
   over.how = how;
   over.bar = px;

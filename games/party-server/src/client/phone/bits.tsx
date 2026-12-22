@@ -7,6 +7,7 @@ import { ROUTINES } from "../../shared/catalog";
 import { themeOf } from "../../shared/themes";
 import { tr } from "../common";
 import { danceName, songArtist } from "../words";
+import { bestStars } from "./best";
 import { cover, face } from "./pictures";
 import type { Mate } from "./view";
 
@@ -144,14 +145,16 @@ export const themeVars = (id: string | null): JSX.CSSProperties => {
   return { "--a": t.a, "--b": t.b, "--n": t.neon } as JSX.CSSProperties;
 };
 
-/** A song's cover: the coach in its costume, under its lights. */
+/** A song's cover: the coach in its costume, under its lights, and the stars it has had on this phone. */
 export function SongCard({ id, mine, who, onTap, wide }: { id: string; mine?: boolean; who?: Mate[]; onTap: () => void; wide?: boolean }) {
   const s = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
+  const stars = bestStars(id);
   return (
     <button type="button" class={`pick${mine ? " is-mine" : ""}${wide ? " is-wide" : ""}`} data-id={id} style={themeVars(id)} onClick={onTap} aria-pressed={mine}>
       <img class="pick-art" src={cover(id)} alt="" width="480" height="600" loading="lazy" decoding="async" />
       <span class="pick-text">
+        {stars > 0 && <span class="pick-best" role="img" aria-label={tr(`最好 ${stars} 颗星`, `Best: ${stars} of 5 stars`)}>{Array.from({ length: 5 }, (_, k) => <Star key={k} on={k < stars} />)}</span>}
         <span class="pick-name">{danceName(id)}</span>
         <span class="pick-meta">{s ? songArtist(s) : r ? (r.difficulty === "easy" ? tr("简单", "Easy") : r.difficulty === "medium" ? tr("普通", "Medium") : tr("难", "Hard")) : ""}</span>
       </span>
@@ -167,14 +170,17 @@ export function SongCard({ id, mine, who, onTap, wide }: { id: string; mine?: bo
 }
 
 const STAR = "M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3 1.7 9.3l7.2-.9z";
+export function Star({ on, k = 0 }: { on: boolean; k?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" class={on ? "is-on" : ""} style={{ "--k": k } as JSX.CSSProperties} aria-hidden="true">
+      <path d={STAR} />
+    </svg>
+  );
+}
 export function Stars({ n, fresh }: { n: number; fresh?: boolean }) {
   return (
     <span class={`my-stars${fresh ? " is-fresh" : ""}`} role="img" aria-label={tr(`${n} 颗星`, `${n} of 5 stars`)}>
-      {Array.from({ length: 5 }, (_, k) => (
-        <svg key={k} viewBox="0 0 24 24" class={k < n ? "is-on" : ""} style={{ "--k": k } as JSX.CSSProperties} aria-hidden="true">
-          <path d={STAR} />
-        </svg>
-      ))}
+      {Array.from({ length: 5 }, (_, k) => <Star key={k} k={k} on={k < n} />)}
     </span>
   );
 }
