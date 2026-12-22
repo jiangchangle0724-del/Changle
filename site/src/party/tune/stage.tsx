@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { gsap, reduced } from "../../lib/anim";
 import { beatIndexAt, curveAt, type BeatMap } from "../../lib/beats";
-import "../../styles/party.css";
+import "./old-stage.css";
 import { Crew, type Mate } from "./crew";
 import { Choreo, resolveMood, seedOf, type Cue, type Role } from "./moves";
 import { Performer } from "./performer";

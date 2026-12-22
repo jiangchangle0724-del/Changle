@@ -293,16 +293,16 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 40%, var(--color-surface)), color-mix(in srgb, var(--tc) 64%, var(--color-surface)));
 }
 /* the more there are, the smaller each one's words */
-.bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-pad {
+.bz.is-crowd .bz-pad {
   border-radius: var(--r-field);
 }
-.bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-in {
+.bz.is-crowd .bz-in {
   padding-bottom: 9px;
 }
-.bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-name {
+.bz.is-crowd .bz-name {
   font-size: var(--text-sm);
 }
-.bz:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .bz-score {
+.bz.is-crowd .bz-score {
   /* (on the pad's corner, clear of the hats) */
   top: -4px;
   left: -4px;

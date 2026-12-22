@@ -21,6 +21,7 @@
   - 一部手机：`Tune.tsx`（整局的流程）、`Shelf.tsx` 和 `Crate.tsx`（唱片架）、`Table.tsx`（一首歌从响到揭晓）、`Own.tsx`（放自己的歌）、`Who.tsx`（几个人）
   - 联机的手机：`NetTune.tsx`、`useNetSong.ts`；电视：`TvTune.tsx`，样式在 `site/src/styles/tv-tune.css`
   - 三边共用：`Deck.tsx`（唱片机）、`Buzzers.tsx`（团子和抢答器）、`looks.ts`（谁什么颜色、戴什么）、`Four.tsx`（四个歌名）、`Bloom.tsx`（揭晓）、`Finale.tsx`（颁奖台和歌单）、`How.tsx`（怎么玩：按钮上面那一行，和别的游戏同一个样子）、`Share.tsx` 和 `poster.ts`（海报）
+  - 选歌和朋友的挑战：`parts.tsx`（自己调一张）、`SingerSheet.tsx`、`ChallengeParts.tsx`，样式在 `parts.css`；分享是 `Share.tsx`（微信里不能存图也不能分享，只留「发挑战」，图长按就能存）
   - 不带画面的：`tracks.ts`（发歌）、`daily.ts`（今日唱片）、`challenge.ts`（挑战链接）、`result.ts`、`tint.ts`（封面的颜色）、`deckSound.ts`
 - 唱片：`site/src/data/records.ts`（23 张，名字、颜色、放什么）。16 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
 - 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
@@ -56,7 +57,7 @@
   - 颜色跟着唱片走：房间的灯、「第几轮」、按钮和按钮下面的光，都是眼前这张唱片的颜色（一部手机是 `GameShell` 的 `gel`，联机写在 `.shf`、`.tb`、`.nt-acts` 上）。
   - 团子就是首页上的那几个人：颜色和帽子用全站「谁来了」给的（`lib/crowd.ts` 的 `c` 和 `h`），从首页、唱片架、抢答器到颁奖台都一样。少几个人再加回来，还是原来的团子、原来的名字。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
-  - 老的舞台和两个会跳舞的小人（`stage.tsx` `performer.ts` `moves.ts` `crew.tsx`、`tests/performer.test.ts`、`scripts/stage_check.py`）没有地方用了，文件还留着，删不删等 Steve 说。
+  - 老的舞台和两个会跳舞的小人（`stage.tsx` `old-stage.css` `performer.ts` `moves.ts` `crew.tsx`、`tests/performer.test.ts`、`scripts/stage_check.py`）没有地方用了，文件还留着，删不删等 Steve 说。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
 - 歌手专场：至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 201 位，`scripts/song-pools.ts` 生成。
 - 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。
@@ -72,13 +73,13 @@
 
 ## 交给别的对话
 
+- 平台 · 房间与联机说的 `.stage` 撞名（12-22）：修了。大升级后没人用的旧零件（一步几分的小牌子、旧的抢答键、旧唱片、旧选择题）连样式一起拿掉了，`styles/party.css` 里不再有猜歌名的东西，少了一半；猜歌名自己的在 `party/tune/*.css`。
 - 挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`，`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。测试在 `site/tests/routes.test.ts`。
 - 平台（首页）：`site/src/games/ahead.ts` 让一个游戏在卡片打开时就先下载，别的游戏想要，加一行就行。
 - 打碟（dj）：`Floor3D.tsx` 多了两个可以不写的参数，`wear`（每人头上戴什么）和 `stagger`（两排错开站）；大屏的 `TvShow` 多了一个可以不写的 `gel`。
 - 共用的：`games/GameShell.tsx` 多了一个可以不写的 `gel`（游戏临时换一种颜色，按钮的光也跟着换）。
 - 共用的：两种弹层叠着开会出事。`ui/Sheet` 是系统的弹窗（最上层），`components/Sheet` 不是，从前者里直接打开后者（比如「谁来了」），它会藏在后面，看不见也点不到。先关自己，等 `--dur-exit` 过了再开下一个（见 `Who.tsx`）。
 - 共用的：罚酒事件多了 `quiet`（只记数，不盖章，`shared/protocol.ts`）；横过来的手机上，房间的灯光底下不再有一条硬边（`styles/landscape.css`）；`ui/Sheet` 打开时 iPhone 不再在最上面画一圈白线（焦点改成把小横条点亮，`ui/Sheet.css`）。
-- 来自 平台 · 房间与联机（12-22 下午）：一步几分那排小牌子的 `.stage`（`styles/party.css`，`party/tune/parts.tsx`）和舞台游戏的 `.stage`（`styles/stage.css`）同名。同一桌先玩抓紧了、木头人这类，再玩猜歌名，小牌子会变样。换个自己的名字就好。
 
 ## 最近的改动
 

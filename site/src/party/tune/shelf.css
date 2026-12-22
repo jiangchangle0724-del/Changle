@@ -8,8 +8,8 @@
   min-height: 0;
 }
 /* (the shell stands a game in the middle of its room, games/GameShell.css; this one fills all of it) */
-.screen.game-screen > .game-body:has(> :is(.shf, .shf-ask, .shf-stuck, .tb, .fin))::before,
-.screen.game-screen > .game-body:has(> :is(.shf, .shf-ask, .shf-stuck, .tb, .fin))::after {
+.screen.game-screen > .game-body:has(> .shf, > .shf-ask, > .shf-stuck, > .tb, > .fin)::before,
+.screen.game-screen > .game-body:has(> .shf, > .shf-ask, > .shf-stuck, > .tb, > .fin)::after {
   content: none;
 }
 .shf-crate {
@@ -123,7 +123,7 @@
 .is-many .shf-one small {
   font-size: var(--text-xs);
 }
-.shf-crowd:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) .shf-one small {
+.shf-crowd.is-crowd .shf-one small {
   display: none;
 }
 @media (max-height: 700px) and (orientation: portrait) {
