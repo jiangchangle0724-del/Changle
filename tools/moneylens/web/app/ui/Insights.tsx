@@ -3,20 +3,19 @@
 // that kind of finding, and the next one moves up. "All" shows the rest, and the kinds that were stopped.
 import { useId, useMemo, useRef, useState } from "preact/hooks";
 import { dismissInsight, insightsOf, restoreInsight, restoreKind, visibleInsights, type Insight } from "../../../src/app/insights";
-import { shownName } from "../../../src/app/names";
 import type { Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { amountText, IconCheck, joined, SyncLine, type Sync } from "./common";
 import { useFlip } from "./flip";
 import { MARK, Sign, SIGN, Swatch } from "./glyphs";
-import { heldName } from "./MerchantName";
+import { heldName, merchantText } from "./MerchantName";
 import { dayText } from "./meters";
 import { roomRemote } from "./room";
 
 export function insightText(i: Insight, categoryText: (id: string | null) => string, today: Day, own: Set<string>): string {
   const amount = (n: number): string => amountText(n, i.currency);
-  const merchant = "merchant" in i ? shownName(i.merchant, getLang(), own) : "";
+  const merchant = "merchant" in i ? merchantText(i.merchant, own) : "";
   switch (i.kind) {
     case "over": case "under": return t(i.kind === "over" ? "dashOver" : "dashUnder", { amount: amount(i.by) });
     case "rise": case "fall": return t(i.kind === "rise" ? "dashRise" : "dashFall", { category: categoryText(i.category), now: amount(i.now), by: amount(Math.abs(i.now - i.usual)) });
