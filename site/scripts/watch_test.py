@@ -200,8 +200,8 @@ def views_clean(t, label):
 
 
 def no_errors(t):
-    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours)
-    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
+    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours; nor that the stand-in pages don't fade in)
+    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e and "ViewTransition opt-in" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
@@ -779,9 +779,8 @@ def t_hide(browser):
 
 
 def t_trip_host(browser):
-    """到此一游 while everyone's in it: the table's host role passes to the seat still at the table (a
-    watcher), which stays a watcher (not sent into the game), and ends the game at the table when
-    the game is over, so the others coming back land in the lobby."""
+    """到此一游 while everyone's in it: the seat still at the table only watches, so it never gets the
+    table; the first player to come back does, and ends the game at the table when the game is over."""
     host, mia, w, code = small_table(browser, "trip-host")
     phase = {"p": "playing"}
     stand_in([host, mia, w], "trip", phase)
@@ -792,12 +791,10 @@ def t_trip_host(browser):
     for g in (host, mia):
         ok(at(g, r"/trip/r/4321\?table=" + code), f"trip-host: {g._name} goes into the game")
     ok(until(lambda: w.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen")).count() == 1, 6000), "trip-host: the watcher has the way to the game's big screen")
-    # 25 seconds after Steve left the table, the table makes the seat still there its host
-    ok(until(lambda: room(w)["host"] == me(w), 45000, 500), "trip-host: Lu, still at the table, is the table's host now")
-    w.wait_for_timeout(1500)
+    # 25 seconds after Steve left the table it goes to a player who is there; Lu isn't one
+    ok(not until(lambda: room(w)["host"] == me(w), 30000, 500), "trip-host: Lu only watches, so the table isn't handed to that phone")
     ok("/trip/" not in w.url and re.search(r"/t/" + code, w.url) is not None, "trip-host: Lu still watches at the table, not sent into the game")
     ok(w.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen")).count() == 1, "trip-host: ...with the way to the game's big screen")
-    ok(w.get_by_role("button", name=L("结束这局", "End the game")).count() == 1, "trip-host: ...and the host's button to end it")
     w.evaluate("() => window.scrollTo(0, 0)")
     w.wait_for_timeout(300)
     shot([w], "trip-host-01-watching-host")
@@ -805,12 +802,13 @@ def t_trip_host(browser):
     mia.goto(BASE + f"t/{code}", wait_until="networkidle")
     ok(until(lambda: room(mia) and (view(mia) or {}).get("id") == "trip", 8000), "trip-host: Mia is back at the table")
     ok(until(lambda: mia.get_by_role("button", name=L("回到这局", "Back to the game")).count() == 1, 6000), "trip-host: ...where the trip is still on")
+    ok(until(lambda: room(mia)["host"] == me(mia), 45000, 500), "trip-host: ...and Mia has the table while Steve is away")
     shot([mia], "trip-host-02-back")
     # the game ends (Steve, its host, never comes back to the table): the table's host now ends it
     # there. (The note the game's last screen leaves is read once, and a development build runs
     # each effect twice, so on this server only the phones' check of the game's phase tells.)
     phase["p"] = "over"
-    ok(until(lambda: room(mia) and room(mia)["game"] is None and room(w)["game"] is None, 20000, 300), "trip-host: Lu's phone, the table's host now, ended it: everyone's in the lobby")
+    ok(until(lambda: room(mia) and room(mia)["game"] is None and room(w)["game"] is None, 20000, 300), "trip-host: Mia's phone, the table's host now, ended it: everyone's in the lobby")
     w.wait_for_timeout(500)
     shot([w, mia], "trip-host-03-lobby")
     page_errors([w, mia], "trip-host")
