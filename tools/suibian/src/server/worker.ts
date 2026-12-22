@@ -26,7 +26,7 @@ import { BASE } from "../base";
 import { NEIGHBOURHOODS, areaOf, cleanAt, cleanIntent, cleanLimits, distanceMeters, isOccasion, isRange, vancouverWall, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
 import { type ClientMsg, type WireView } from "../room/protocol";
 import { Room, cleanRating, type Ask, type RoomEnv, type RoomState, type Want } from "../room/room";
-import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession } from "./auth";
+import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession, type AuthEnv } from "./auth";
 import { oneMore, type GuestDay } from "./guests";
 import { sessionOf, whoIs } from "./who";
 import { demoPlaces, detailsGoogle, keepAbout, searchGoogle } from "./places";
@@ -42,6 +42,8 @@ export interface Env {
   SITE?: Fetcher;
   /** Its door for AI features: three uses a day for each account, members without limit (docs/membership.md). */
   MEMBER?: { use(uid: string, tool: string): Promise<{ ok: boolean }> };
+  /** Its door for signing in to changle.ca itself with Google (auth.ts). */
+  SIGNIN?: AuthEnv["SIGNIN"];
   /** Tables a day without signing in, on the whole site (guests.ts). */
   GUEST_TABLES_A_DAY?: string;
   GOOGLE_PLACES_KEY?: string;

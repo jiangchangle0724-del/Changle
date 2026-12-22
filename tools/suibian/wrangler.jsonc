@@ -31,11 +31,13 @@
       { "name": "PLACES", "class_name": "PlaceDO" }
     ]
   },
-  // changle.ca's rooms server, Worker to Worker: whose site sign-in this is (src/server/who.ts), and
-  // the count of AI uses (docs/membership.md).
+  // changle.ca's rooms server, Worker to Worker: whose site sign-in this is (src/server/who.ts), the
+  // count of AI uses (docs/membership.md), and signing in to changle.ca itself with Google, whose key
+  // is here (src/server/auth.ts).
   "services": [
     { "binding": "SITE", "service": "changle-rooms" },
-    { "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }
+    { "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" },
+    { "binding": "SIGNIN", "service": "changle-rooms", "entrypoint": "SignIn" }
   ],
   "vars": {
     // Tables a day without signing in, on the whole site (src/server/guests.ts). Three a day keeps

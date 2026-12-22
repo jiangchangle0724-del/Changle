@@ -399,6 +399,57 @@ test("sign-in: 'back' can't send you to another site, or out of /eat", async () 
   }
 });
 
+/** The same trip for signing in to changle.ca itself: from its /signin page, and back there. */
+async function siteTrip(o: { claims?: object; tokenStatus?: number; echoState?: (s: string) => string; error?: string; says?: string | null | Error; nonce?: string; bound?: boolean }) {
+  const handed: unknown[] = [];
+  const SIGNIN = {
+    google: async (claims: unknown, nonce: string) => {
+      handed.push({ claims, nonce });
+      if (o.says instanceof Error) throw o.says;
+      return o.says === undefined ? "the-site-code" : o.says;
+    },
+  };
+  const e = o.bound === false ? env : { ...env, SIGNIN };
+  const start = startLogin(new Request(`https://changle.ca/eat/auth/google?for=site&n=${encodeURIComponent(o.nonce ?? "n".repeat(32))}`), e);
+  const go = new URL(start.headers.get("location")!, "https://changle.ca");
+  if (go.origin === "https://changle.ca") return { to: start.headers.get("location"), handed, session: undefined, res: start };
+  assert.equal(go.searchParams.get("scope"), "openid email profile");
+  assert.equal(go.searchParams.get("redirect_uri"), "https://changle.ca/eat/auth/callback");
+  mockFetch([[/oauth2\.googleapis\.com\/token/, () => json({ id_token: idToken(o.claims ?? {}) }, o.tokenStatus ?? 200)]]);
+  const state = (o.echoState ?? ((s) => s))(go.searchParams.get("state")!);
+  const cookie = start.headers.get("set-cookie")!.split(";")[0];
+  const { res, session } = await finishLogin(new Request(`https://changle.ca/eat/auth/callback?${o.error ? `error=${o.error}` : "code=the-code"}&state=${state}`, { headers: { cookie } }), e);
+  return { to: res.headers.get("location"), handed, session, res };
+}
+
+test("the site's sign-in: who Google says it is goes to the rooms server, and its code back to /signin", async () => {
+  const claims = { sub: "42", aud: env.GOOGLE_CLIENT_ID, email: "ann@gmail.com", email_verified: true, given_name: "Ann", name: "Ann Lee" };
+  const r = await siteTrip({ claims });
+  assert.equal(r.to, "/signin#g=the-site-code");
+  assert.deepEqual(r.handed, [{ claims: { sub: "42", email: "ann@gmail.com", verified: true, hd: undefined, name: "Ann" }, nonce: "n".repeat(32) }]);
+  assert.equal(r.session, undefined, "随便's own session isn't made on the way");
+  assert.ok(!r.res.headers.get("set-cookie")!.includes("sb_session"));
+  const work = await siteTrip({ claims: { ...claims, email: "ann@shop.ca", hd: "shop.ca" } });
+  assert.equal((work.handed[0] as { claims: { hd: string } }).claims.hd, "shop.ca");
+  const unsure = await siteTrip({ claims: { ...claims, email_verified: "true" } });
+  assert.equal((unsure.handed[0] as { claims: { verified: boolean } }).claims.verified, false, "only a plain true counts");
+});
+
+test("the site's sign-in: cancelled at Google, or anything that isn't right, says so on /signin", async () => {
+  const claims = { sub: "42", aud: env.GOOGLE_CLIENT_ID, email: "ann@gmail.com", email_verified: true };
+  assert.equal((await siteTrip({ error: "access_denied" })).to, "/signin#g=cancelled");
+  assert.equal((await siteTrip({ claims, echoState: () => "forged" })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims: { ...claims, aud: "someone-else" } })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims, tokenStatus: 400 })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims, says: null })).to, "/signin#g=failed");
+  assert.equal((await siteTrip({ claims, says: new Error("down") })).to, "/signin#g=failed");
+  for (const nonce of ["", "short", "x".repeat(65), "has a space in it, and more"]) assert.equal((await siteTrip({ claims, nonce })).to, "/signin#g=failed", nonce);
+  assert.equal((await siteTrip({ claims, bound: false })).to, "/signin#g=failed", "no rooms server to tell");
+  // a page to go back to that looks like the site's own mark is only a page
+  const { res } = await roundTrip({ claims: { sub: "g", aud: env.GOOGLE_CLIENT_ID }, back: `site.${"n".repeat(32)}` });
+  assert.equal(res.headers.get("location"), "/eat/");
+});
+
 test("opening hours: Google's dated periods for the coming week, past midnight and around the clock", () => {
   const d = (day: number) => ({ year: 2026, month: 11, day });
   const hours = hoursFrom([

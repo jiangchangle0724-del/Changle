@@ -2,6 +2,11 @@
 // No session table: the cookie carries the Google user id and name, signed with SESSION_SECRET.
 // Everything lives under /eat on changle.ca: Google sends people back to /eat/auth/callback (that
 // exact address is registered with Google), and the cookies are scoped to /eat.
+//
+// Signing in to changle.ca itself with Google comes through here too (`for=site`, from
+// site/src/account/google.ts): this Worker holds the key with Google, asks it who that is, and hands
+// the answer to the rooms server, Worker to Worker (site/worker/signIn.ts). What goes back to
+// changle.ca/signin is that server's code, good once, for the page that set out.
 import { BASE } from "../base";
 
 export interface Session {
@@ -69,7 +74,16 @@ export interface AuthEnv {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   SESSION_SECRET?: string;
+  /** changle.ca's own sign-in (the rooms server's `SignIn` entrypoint): a code for who Google says it is, or null. */
+  SIGNIN?: { google(claims: SiteClaims, nonce: string): Promise<string | null> };
 }
+export type SiteClaims = { sub: string; email: string; verified: boolean; hd?: string; name?: string };
+
+/** Where a sign-in to changle.ca itself ends, and how: a code, "failed" or "cancelled". */
+const site = (what: string) => `/signin#g=${what}`;
+const NONCE = /^[A-Za-z0-9_-]{20,64}$/;
+/** Kept in the state cookie instead of a page to go back to. */
+const FOR_SITE = /^site\.([A-Za-z0-9_-]{20,64})$/;
 
 export const loginEnabled = (env: AuthEnv) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.SESSION_SECRET);
 
@@ -78,9 +92,12 @@ export async function currentUser(req: Request, env: AuthEnv): Promise<Session |
   return verify(env.SESSION_SECRET, cookie(req, COOKIE));
 }
 
-/** GET /eat/auth/google → off to Google's consent screen. */
+/** GET /eat/auth/google → off to Google's consent screen. `for=site&n=<nonce>`: to sign in to changle.ca itself. */
 export function startLogin(req: Request, env: AuthEnv): Response {
   const url = new URL(req.url);
+  const forSite = url.searchParams.get("for") === "site";
+  const nonce = url.searchParams.get("n") ?? "";
+  if (forSite && (!env.SIGNIN || !NONCE.test(nonce))) return new Response(null, { status: 302, headers: { location: site("failed") } });
   const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
   const back = url.searchParams.get("back") ?? HOME;
   const go = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -88,11 +105,12 @@ export function startLogin(req: Request, env: AuthEnv): Response {
     client_id: env.GOOGLE_CLIENT_ID!,
     redirect_uri: callbackUrl(url),
     response_type: "code",
-    scope: "openid profile",
+    // (the site's accounts go by their address; 随便 by itself never needed one)
+    scope: forSite ? "openid email profile" : "openid profile",
     state,
     prompt: "select_account",
   }).toString();
-  const safeBack = insideApp(back) ? back : HOME;
+  const safeBack = forSite ? `site.${nonce}` : insideApp(back) ? back : HOME;
   return new Response(null, {
     status: 302,
     headers: { location: go.toString(), "set-cookie": setCookie(req, STATE_COOKIE, `${state}|${encodeURIComponent(safeBack)}`, 600) },
@@ -109,9 +127,11 @@ export async function finishLogin(req: Request, env: AuthEnv): Promise<{ res: Re
   } catch {
     // keep the home page
   }
+  const nonce = FOR_SITE.exec(back)?.[1];
   if (!insideApp(back)) back = HOME;
   const home = (path: string) => new Response(null, { status: 302, headers: { location: path } });
-  const failed = `${HOME}?login=failed`;
+  const failed = nonce ? site("failed") : `${HOME}?login=failed`;
+  if (nonce && state && url.searchParams.get("state") === state && url.searchParams.get("error") === "access_denied") return { res: home(site("cancelled")) };
   if (!state || url.searchParams.get("state") !== state || !url.searchParams.get("code")) return { res: home(failed) };
   const token = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -127,8 +147,15 @@ export async function finishLogin(req: Request, env: AuthEnv): Promise<{ res: Re
   if (!token.ok) return { res: home(failed) };
   const { id_token } = (await token.json()) as { id_token?: string };
   // Straight from Google's token endpoint over TLS, so the claims can be read without re-checking the signature.
-  const claims = id_token ? (JSON.parse(new TextDecoder().decode(fromB64url(id_token.split(".")[1] ?? ""))) as { sub?: string; name?: string; given_name?: string; aud?: string }) : {};
+  const claims = id_token ? (JSON.parse(new TextDecoder().decode(fromB64url(id_token.split(".")[1] ?? ""))) as { sub?: string; name?: string; given_name?: string; aud?: string; email?: string; email_verified?: boolean; hd?: string }) : {};
   if (!claims.sub || claims.aud !== env.GOOGLE_CLIENT_ID) return { res: home(failed) };
+  if (nonce) {
+    const who: SiteClaims = { sub: claims.sub, email: claims.email ?? "", verified: claims.email_verified === true, hd: claims.hd, name: claims.given_name ?? claims.name };
+    const code = await env.SIGNIN?.google(who, nonce).catch(() => null);
+    const res = home(code ? site(code) : failed);
+    res.headers.append("set-cookie", setCookie(req, STATE_COOKIE, "", 0));
+    return { res };
+  }
   const session: Session = { sub: claims.sub, name: (claims.given_name ?? claims.name ?? "").slice(0, 16), exp: Date.now() + SESSION_DAYS * 24 * 3600_000 };
   const res = home(back);
   res.headers.append("set-cookie", setCookie(req, COOKIE, await sign(env.SESSION_SECRET!, session), SESSION_DAYS * 24 * 3600));
