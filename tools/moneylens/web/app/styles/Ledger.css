@@ -1,5 +1,5 @@
-/* where a line's category came from (yours, your rule, a known merchant…), and a line entered by hand: small quiet
-   tags beside the category, so the category itself reads first */
+/* where an open line's category came from (yours, your rule, a known merchant…), and a line entered by hand: small quiet
+   tags after the category and the account */
 .facts .line-source {
   padding: 0 var(--space-2);
   border-radius: var(--r-pill);
@@ -11,11 +11,24 @@
   white-space: nowrap;
 }
 
-/* the transactions screen: a month's lines under its heading */
+/* (not filed yet: the one thing on a closed line that asks for something) */
+.line-unsorted {
+  color: var(--cobalt);
+  font-weight: 700;
+}
+
+/* the transactions screen: a month's lines in one sheet under its name and what went out in it */
 .month {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-2);
+}
+.month + .month {
+  margin-top: var(--space-2);
+}
+.month-lines {
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-sheet);
 }
 /* a line that opens: the whole line is the button. Its category's dot, what it is, and its amount at the end of the
    first line; under them the bank's own words, the facts and the note */
@@ -57,13 +70,10 @@
   }
 }
 
-/* a month's days: each day once, over its lines, staying in sight while they scroll by, and what went out on it */
-.day {
-  display: grid;
-  gap: var(--space-1);
-}
+/* a month's days: each day once, over its lines, staying in sight while they scroll by; with more than one line, what
+   they come to */
 .day + .day {
-  margin-top: var(--space-2);
+  border-top: 1px solid var(--color-line-soft);
 }
 .day :is(button, input, select, textarea) { scroll-margin-block-start: var(--tap-crowded); }
 .day-head {
@@ -75,70 +85,108 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 0 var(--space-3);
-  margin: 0 calc(var(--space-1) * -1);
-  padding: var(--space-2) var(--space-1);
-  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  background: color-mix(in oklab, var(--color-sheet) 92%, transparent);
   -webkit-backdrop-filter: var(--blur-glass);
   backdrop-filter: var(--blur-glass);
   color: var(--color-text-2);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--leading-tight);
 }
+/* (the first one has the sheet's own corners) */
+.day:first-child > .day-head { border-start-start-radius: var(--r-panel); border-start-end-radius: var(--r-panel); }
 .day-out {
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* C73: a day's lines read like a good statement. One panel per day, rows of 56px, the name on one line and the
-   category, where it came from and the account on a second; the bank's own words wait for the open line. A hairline
-   between rows starts after the category's sign. */
-.day > .lines {
+/* C73: a line reads like a good statement's: the name on one line and its amount at the end, the category and the account
+   on a second; the bank's own words wait for the open line. */
+.month-lines .list.lines {
   gap: 0;
-  padding-inline: var(--space-4);
-  border-radius: var(--r-field);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-flat);
+  padding: 0 var(--space-4) var(--space-1);
+  border-radius: var(--r-none);
+  background: none;
+  box-shadow: none;
 }
-.day > .lines > .line { padding-block: 0; }
-.day > .lines > .line + .line {
-  border-top: 0;
-  background: linear-gradient(var(--color-line-soft), var(--color-line-soft)) no-repeat var(--space-12) 0 / 100% 1px;
-}
-.day > .lines .line-head {
+.month-lines .list.lines > .line { padding-block: 0; border: 0; }
+.month-lines .line-head {
   min-height: calc(var(--space-12) + var(--space-2));
   padding-block: var(--space-2);
 }
-.day > .lines .line-head > .list-sub { margin-top: 0; font-size: var(--text-sm); line-height: var(--leading-tight); }
-.day > .lines .line-head[aria-expanded="false"] > .list-main { flex-wrap: nowrap; }
-.day > .lines .line-head[aria-expanded="false"] > .list-main > span,
-.day > .lines .line-head[aria-expanded="false"] > .list-sub:not(.facts) {
+.month-lines .line-head > .list-sub { margin-top: 0; font-size: var(--text-sm); line-height: var(--leading-tight); }
+.month-lines .line-head[aria-expanded="false"] > .list-main { flex-wrap: nowrap; }
+.month-lines .line-head[aria-expanded="false"] > .list-main > span,
+.month-lines .line-head[aria-expanded="false"] > .list-sub:not(.facts) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.day > .lines .line-head[aria-expanded="false"] > .facts { flex-wrap: nowrap; overflow: hidden; }
-.day > .lines .line-head[aria-expanded="false"] > .facts > span { flex: none; white-space: nowrap; }
-.day > .lines .line-head[aria-expanded="false"] > .facts > span:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.day > .lines .line-head[aria-expanded="false"] .line-words { display: none; }
+.month-lines .line-head[aria-expanded="false"] > .facts { flex-wrap: nowrap; overflow: hidden; }
+.month-lines .line-head[aria-expanded="false"] > .facts > span { flex: none; white-space: nowrap; }
+.month-lines .line-head[aria-expanded="false"] > .facts > span:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.month-lines .line-head[aria-expanded="false"] .line-words { display: none; }
+.month-lines .line-head[aria-expanded="true"] { row-gap: var(--space-1); }
 
-/* a month's lines: its name, and how many */
-.month-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.month-count { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
+/* a month's name, and what went out in it */
+.month-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-inline: var(--space-1); }
+.month-out { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* what can be done with a line, under it */
 .editor {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line-soft);
+  padding-block: var(--space-2) var(--space-3);
 }
-
-/* a button with a sign before its words */
-.btn-with-sign {
+/* (why it is filed there, and beside it, for one filed by hand, the way back to the rules) */
+.line-why { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.line-why > .hint { flex: 1; min-width: 0; font-size: var(--text-sm); }
+.line-note-row {
+  display: flex;
   gap: var(--space-2);
+}
+.line-note-row > input { flex: 1; min-width: 0; }
+.line-note-row > .btn { min-height: 50px; border-radius: var(--r-field); }
+/* (the other ways of changing it, or of seeing more of its kind: a row each, and what a row opens is under it) */
+.line-ways { display: grid; grid-template-columns: minmax(0, 1fr); }
+.way {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-crowded);
+  border-top: 1px solid var(--color-line-soft);
+  font-weight: 600;
+  text-align: start;
+}
+.way > span { min-width: 0; overflow-wrap: anywhere; }
+.way > .chevron { flex: none; transition: rotate var(--dur-enter) var(--ease-out); }
+.way[aria-expanded="false"] > .chevron { rotate: 90deg; }
+.way[aria-expanded="true"] > .chevron { rotate: -90deg; }
+.way.is-danger { color: var(--color-danger); }
+.line-ways > :is(.name-line, .split-editor) { padding-block: var(--space-1) var(--space-4); }
+
+/* entering a line by hand: a pill level with the title, dark while its form is open */
+.ledger-add {
+  display: inline-flex;
+  margin-inline-start: auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ledger-add[aria-expanded="true"] {
+  background: var(--press);
+  color: var(--on-press);
 }
 .btn-sign {
   flex: none;
@@ -149,10 +197,13 @@
   stroke-width: 2.4;
   stroke-linecap: round;
 }
-/* the transactions' account and search, side by side where there is room; the search with its sign inside */
-/* the account and the search in one toolbar row: their names are read out, not shown (the field says what it holds) */
-/* on a phone the account and the way to add a line share a row, and the search has the next to itself; from 640px
-   all three are one row */
+.entry-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.entry-fields > .field { margin: 0; min-width: 0; }
+.entry-wide { grid-column: 1 / -1; }
 /* renaming the account chosen in the transactions, or putting it into another (Ledger.tsx, AccountTools) */
 .account-tools {
   display: grid;
@@ -165,15 +216,8 @@
 }
 .ledger-recent { flex-wrap: nowrap; overflow-x: auto; }
 .ledger-recent .btn { flex: none; }
-.ledger-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
-}
-.ledger-filters > .ledger-find {
-  grid-column: 1 / -1;
-  grid-row: 2;
+/* the search with its sign inside, and asking beside it */
+.ledger-find {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
@@ -183,27 +227,48 @@
 @media (max-width: 719px) {
   .ledger-find .ask-entry .glyph { display: none; }
 }
-@media (min-width: 640px) {
-  .ledger-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: var(--space-3); }
-  .ledger-filters > .ledger-find { grid-column: auto; grid-row: auto; }
+/* which account's lines: one press each, in a row that runs past the edge when there are many */
+.account-pick {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
-/* entering a line by hand: at the end of the filters, white as the fields are and as tall; on a phone its sign alone,
-   and dark while its form is open */
-.ledger-add {
-  min-width: 50px;
-  min-height: 50px;
-  padding: 0 var(--space-4);
-  border-radius: var(--r-field);
+.account-pick::-webkit-scrollbar { display: none; }
+.account-pick > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 14rem;
+  min-height: var(--tap);
+  padding-inline: var(--space-4);
+  border-radius: var(--r-pill);
   background: var(--color-sheet);
   box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
 }
-.ledger-add[aria-expanded="true"] {
+.account-pick > button[aria-pressed="true"] {
   background: var(--press);
+  box-shadow: none;
   color: var(--on-press);
 }
-@media (max-width: 639px) {
-  .ledger-add { padding: 0; }
+.account-pick > button > span:not(.account-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.account-pick small { color: var(--color-text-2); font-size: var(--text-xs); }
+.account-pick [aria-pressed="true"] small { color: inherit; }
+.account-dot {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--card, var(--color-line));
 }
+.account-pick [aria-pressed="true"] > .account-dot { outline: 2px solid var(--on-press); }
 .search-box {
   position: relative;
   display: block;
@@ -237,9 +302,7 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.split-editor .panel {
-  margin-top: var(--space-3);
-}
+.split-editor > form { display: grid; gap: var(--space-3); }
 .split-part + .split-part {
   padding-top: var(--space-3);
 }
@@ -248,7 +311,8 @@
 .ledger-only { display: grid; gap: var(--space-2); justify-items: start; }
 .ledger-only-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); width: 100%; margin: 0; }
 .ledger-only-month { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
-.ledger-only-amount { margin: 0; font-size: var(--text-2xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
+.ledger-only-figures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: 0; }
+.ledger-only-amount { font-size: var(--text-2xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
 .ledger-only .hint { margin: 0; }
 
 /* lifted out of the wallet: the account's card at the head of its transactions */
@@ -266,3 +330,10 @@
 /* C61: a near-copy pair, its two wordings and its two answers. */
 .near-pair { display: grid; gap: var(--space-1); }
 .near-pair p { margin: 0; }
+
+/* the same line twice, or nearly: what was found and what to do about it, in one sheet */
+.copies > .note { padding: 0; border: 0; background: none; box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .way > .chevron { transition: none; }
+}

@@ -131,9 +131,9 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
   return (
     <div class="review" aria-label={many ? r.currency : undefined} role={many ? "group" : undefined}>
       {/* the cover: what was spent, against the month before; what came in and was left */}
-      <article class="wallet-front review-cover" aria-labelledby={id("cover")}>
+      <article class="wallet-front review-cover" aria-label={many ? `${monthText(month)} · ${r.currency}` : monthText(month)}>
         <Light shares={r.shares} />
-        <p class="month-name" id={id("cover")}>
+        <p class="month-name">
           {t("reviewSpentIn", { month: monthName(month) })}
           {many ? ` · ${r.currency}` : ""}
         </p>
@@ -209,9 +209,7 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
             {r.budgets.map((p) => (
               <li class={`budget-progress-row budget-${p.state}`} key={p.category}>
                 <Swatch category={p.category} />
-                <div class="overview-share-words">
-                  <span class="chart-category">{categoryText(p.category)}</span>
-                </div>
+                <span class="chart-category">{categoryText(p.category)}</span>
                 <p class="budget-spent">{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
                 <BudgetMeter p={p} />
               </li>

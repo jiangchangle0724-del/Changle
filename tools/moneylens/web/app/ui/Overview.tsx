@@ -13,10 +13,11 @@ import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { Bars, categoryClass, monthName, monthText } from "./charts";
+import { Bars, monthName, monthText, Spend } from "./charts";
 import { moneyFlow, MoneyFlow, Ring, type FlowBand } from "./overview-charts";
 import { dayText } from "./meters";
 import { byThen, differenceText, MonthLine, Rhythm } from "./pace";
+import { Chevron } from "./glyphs";
 import { Info } from "./Info";
 import { Story } from "./MonthCard";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
@@ -123,18 +124,18 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           open={(pick) => { pin(); spent?.(pick); }} />
         {c.merchants.length > 0 && <section class="panel overview-merchants" aria-labelledby={`merchants-${c.currency}`}>
           <h2 class="sub" id={`merchants-${c.currency}`}>{t("overviewMerchants")}</h2>
-          <ul class="list">{c.merchants.map((m) => {
-            const words = <span class="overview-share-words merchant-words"><span><MerchantName name={m.merchant} own={own} /></span><span>{amountText(m.amount, c.currency)} · {m.lines === 1 ? t("savedOneLine") : t("savedLines", { n: m.lines })}</span></span>;
-            return <li class="overview-share" key={m.merchant}>
-              {spent ? <button type="button" class="share-pick income-pick" aria-describedby={`merchants-open-${c.currency}`} onClick={() => (pin(), spent({ merchant: m.merchant, currency: c.currency, month: view.month! }))}>
-                <span class="income-words">{words}</span>
-                <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
-              </button> : words}
+          <ul class="spend-list">{c.merchants.map((m) => {
+            const words = <>
+              <span class="spend-name"><MerchantName name={m.merchant} own={own} /></span>
+              <span class="spend-amount">{amountText(m.amount, c.currency)}<small> · {m.lines === 1 ? t("savedOneLine") : t("savedLines", { n: m.lines })}</small></span>
+            </>;
+            return <li class="spend-item" key={m.merchant}>
+              {spent ? <button type="button" class="share-pick spend-row spend-pick merchant-pick" aria-describedby={`merchants-open-${c.currency}`} onClick={() => (pin(), spent({ merchant: m.merchant, currency: c.currency, month: view.month! }))}>{words}<Chevron /></button> : <div class="spend-row merchant-pick">{words}</div>}
             </li>;
           })}</ul>
           {spent && <span class="sr-only" id={`merchants-open-${c.currency}`}>{t("merchantsOpenHint")}</span>}
         </section>}
-        <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />
+        <Shares heading="overviewIncome" rows={c.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
         <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>
           <h2 class="sub" id={`flow-${c.currency}`}>{t("overviewFlow")}</h2>
@@ -155,7 +156,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
             return <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
               {spent ? <button type="button" class="share-pick income-pick recurring-pick" aria-describedby={"recurring-open-" + c.currency} onClick={() => (pin(), spent({ merchant: r.merchant, currency: c.currency }))}>
                 <span class="income-words">{words}</span>
-                <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+                <Chevron />
               </button> : words}
             </li>;
           })}</ul>}
@@ -253,28 +254,11 @@ function FlowLines({ band, store, categoryText, open, close }: Pick<FlowProps, "
   </div>;
 }
 
-function Shares({ heading, rows, currency, categoryText, open }: { heading: Key; rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
-  // (a share is of what went the usual way, so that the shares add up to a whole; a category where more went back than
-  // came, a refund of income say, is shown with its amount only: no share and no bar. It still opens its lines, as
-  // every line of the ring does: C47, finding 1)
-  const largest = Math.max(0, ...rows.map((r) => r.amount));
-  const total = rows.reduce((sum, r) => sum + Math.max(0, r.amount), 0);
+/** Where the month's money came from. A share is of what came in, so that the shares add up to a whole. */
+function Shares({ heading, rows, currency, categoryText, open }: { heading: Key; rows: Share[]; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
   return <section class="panel overview-shares">
     <h2 class="sub">{t(heading)}</h2>
-    {rows.length === 0 ? <p class="hint">{t("overviewNoShares")}</p> : <ul class="list">{rows.map((r) => {
-      const pct = total > 0 && r.amount > 0 ? r.amount / total * 100 : null;
-      const percent = pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
-      const words = <>
-        <div class="overview-share-words"><span>{categoryText(r.category)}</span><span>{r.amount > 0 ? `${amountText(r.amount, currency)} · ${percent}` : moneyText(r.amount, currency)}</span></div>
-        {r.amount > 0 && <svg class={`overview-bar ${categoryClass(r.category)}`} viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width={r.amount / largest * 100} height={1} /></svg>}
-      </>;
-      return <li class="overview-share" key={r.category ?? "unsorted"}>
-        {open ? <button type="button" class="share-pick income-pick" aria-describedby={"income-open-" + currency} onClick={() => open(r.category)}>
-          <div class="income-words">{words}</div>
-          <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
-        </button> : words}
-      </li>;
-    })}</ul>}
-    {open && <span class="sr-only" id={"income-open-" + currency}>{t("spendOpenHint")}</span>}
+    {rows.length === 0 ? <p class="hint">{t("overviewNoShares")}</p>
+      : <Spend rows={rows} total={rows.reduce((sum, r) => sum + Math.max(0, r.amount), 0)} currency={currency} categoryText={categoryText} most={Infinity} all open={open} />}
   </section>;
 }

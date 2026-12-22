@@ -11,15 +11,6 @@
   overflow-wrap: anywhere;
 }
 
-.overview-bar {
-  display: block;
-  width: 100%;
-  height: var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  fill: currentColor;
-}
-
 .chart-ring-shell { display: grid; place-items: center; min-width: 0; width: 100%; max-width: calc(var(--tap) * 6); justify-self: center; }
 .chart-ring-shell > .chart-ring, .chart-ring-shell > .chart-ring-total { grid-area: 1 / 1; }
 .chart-ring { max-width: calc(var(--tap) * 6); }
@@ -38,15 +29,10 @@
 .chart-segment.is-at { stroke-width: 26; }
 .chart-segment.is-dim { stroke-width: 16; opacity: 0.9; }
 
-.chart-list .overview-share-words { align-items: center; }
-.chart-list .overview-share.is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
-
-.chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
-
-.share-pick-go { display: flex; align-items: center; gap: var(--space-2); }
-.share-pick-go > .overview-share-words { flex: 1; min-width: 0; }
-
-.overview-share.is-at .share-go { opacity: 1; }
+/* the line whose part of the ring is forward */
+.chart-list .spend-item { transition: background-color var(--dur-enter) var(--ease-out); }
+.chart-list .is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
+.chart-list .is-at.is-at, .chart-list .is-at + .spend-item { border-top-color: transparent; }
 .chart-track { stroke: var(--color-raised); stroke-width: 20; }
 
 /* Monthly flows. Only the ribbons stretch horizontally. The two columns of labels stay at text size. */
@@ -149,15 +135,11 @@
   }
 }
 
-.chart-list .overview-share + .overview-share {
-  border-top: 1px solid var(--color-line-soft);
-}
-
 /* (C55: a merchant's name wraps in its own column and the amount keeps to the right, however long the name is) */
-.merchant-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); }
-.merchant-words > :last-child { white-space: nowrap; text-align: end; }
+.merchant-pick { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amount"; }
+.merchant-pick.spend-pick { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name amount go"; }
 
 @media (prefers-reduced-motion: reduce) {
   .flow-svg { animation: none; }
-  .chart-segment { transition: none; }
+  .chart-segment, .chart-list .spend-item { transition: none; }
 }
