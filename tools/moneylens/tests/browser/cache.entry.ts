@@ -5,6 +5,14 @@ import { Store } from "../../src/vault/sync";
 import { holdCache, openCache, type Held } from "../../src/web/idbcache";
 
 const NAME = "moneylens-test";
+/** Every connection to the storage this page has open, to be closed behind the cache's back (`cut`). */
+const connections: IDBDatabase[] = [];
+const realOpen = IDBFactory.prototype.open;
+IDBFactory.prototype.open = function (...args) {
+  const request = realOpen.apply(this, args);
+  request.addEventListener("success", () => connections.push(request.result));
+  return request;
+};
 const state: { held?: Held; store?: Store; remote?: MemoryRemote } = {};
 
 /** Everything a value holds that could be text: strings as they are, bytes read as text both ways. */
@@ -46,6 +54,12 @@ const api = {
   },
   flush() {
     return state.store!.flush();
+  },
+  /** Closes the storage under the cache, as a phone does to a page left in the background for long. */
+  cut(): number {
+    const open = connections.splice(0);
+    for (const db of open) db.close();
+    return open.length;
   },
   async sync() {
     const result = await state.store!.sync(state.remote!);

@@ -37,7 +37,16 @@ export type Room = { store: Store; cache: "ok" | "none"; release: () => void };
  * the last one was still sending (on a dead network that took ten seconds, and then called this very page "another
  * tab"). Nothing is held that the open vault does not hold already: its key is there for as long as it is open.
  */
-type Opening = { vault: OpenVault; got: Promise<Room | "taken">; screens: number; idle?: ReturnType<typeof setTimeout>; stale?: true };
+type Opening = {
+  vault: OpenVault;
+  got: Promise<Room | "taken">;
+  /** how many screens hold it now */
+  screens: number;
+  /** runs while none does (`LINGER_MS`) */
+  idle?: ReturnType<typeof setTimeout>;
+  /** it could not be written when the last screen let go of it */
+  stale?: true;
+};
 let open: Opening | null = null;
 /** How long the copy stays open once no screen holds it (a menu, a page of words): then another tab may take it. */
 export const LINGER_MS = 30_000;
