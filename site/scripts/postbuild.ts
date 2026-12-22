@@ -21,7 +21,7 @@ import { gameTitle, pathOf } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
-import { type Built, openings, withOpening } from "./openings";
+import { type Built, filesOf, openings, withOpening } from "./openings";
 
 const SITE = "https://changle.ca";
 const NAME = "开席 Lazy Susan";
@@ -99,7 +99,7 @@ for (const g of GAMES.filter((g) => !g.hidden)) {
 write("tools.html", page({ title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", path: "/tools", image: picture("default") }));
 const TOOL_WORDS: Record<ToolId, string> = {
   currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
-  clock: "世界时间：每个城市一扇窗，看得到那边的天和灯。拖一下全世界一起转，一键找出大家都醒着的时间。World clock: a window on every city's sky. Drag to turn the world, or find when everyone is awake.",
+  clock: "世界时间：每个城市一扇窗，看得到那边的天气和灯。拖一下全世界一起转，一键找出大家都醒着的时间。World clock: a window on every city's sky and weather. Drag to turn the world, or find when everyone is awake.",
   price: "两样东西哪个更划算：照着价签打数字，马上知道买哪个、省多少。常买的记一次价，下次看到特价就知道是不是真便宜。斤、磅、公斤、毫升的单价也能换。Type two price tags and see which is the better buy; note what you usually pay, and know a real sale when you see one. Any price per kg, lb, jin or litre too.",
 };
 const toolIds = Object.keys(TOOLS) as ToolId[];
@@ -124,8 +124,22 @@ for (const world of WORLDS.filter((w) => w !== "table"))
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const MANIFEST = join(dist, ".vite/manifest.json");
-const opening = openings(html, JSON.parse(readFileSync(MANIFEST, "utf8")) as Built);
+const built = JSON.parse(readFileSync(MANIFEST, "utf8")) as Built;
+const opening = openings(html, built);
 rmSync(dirname(MANIFEST), { recursive: true });
+// 猜歌名's challenge links open straight into the game (/g/name-that-tune/play?c=…): a page of its own for that
+// address, so a chat app's preview says what it is, and the game's own files come beside the first download
+const TUNE = GAMES.find((g) => g.id === "tune")!;
+write(
+  `g/${TUNE.slug}/play.html`,
+  page({
+    title: gameTitle("tune"),
+    description: `${HOW.tune.how.zh}${HOW.tune.how.en}`,
+    path: `/g/${TUNE.slug}`,
+    image: picture(TUNE.slug) ?? picture("default"),
+    head: [...filesOf(html, built, "Tune"), ...["base", "arm"].map((part) => `<link rel="preload" as="image" href="/art/v1/deck/${part}.webp" />`)],
+  }),
+);
 write(
   "t.html",
   withOpening(
@@ -158,9 +172,9 @@ write(
   "nye.html",
   page({
     title: `跨年夜 New Year's Eve · ${NAME}`,
-    description: "跨年夜一起玩五个聚会游戏，打开电视倒数迎新年。Play five party games on your phone and count down to midnight together on the big screen.",
+    description: "点一下天空，放一朵烟花。今晚玩什么已经挑好，零点在电视上一起倒数。Tap the sky for fireworks, pick tonight's games, and count down together on the TV.",
     path: "/nye",
-    image: picture("nye") ?? picture("default"),
+    image: `${picture("nye")}?v=2027`, // (scripts/nye_og.mjs)
   }),
 );
 write(

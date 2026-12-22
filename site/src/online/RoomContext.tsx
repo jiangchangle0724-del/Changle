@@ -133,7 +133,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
           return;
         case "event": {
           const e = m.e;
-          if (e.k === "penalty") setPens((q) => [...q, e].slice(-6));
+          if (e.k === "penalty" && !e.quiet) setPens((q) => [...q, e].slice(-6));
           if (e.k === "drank") setDrank((d) => ({ ...d, [e.pen]: [...(d[e.pen] ?? []), e.pid] }));
           for (const fn of listeners.current) fn(e);
           return;

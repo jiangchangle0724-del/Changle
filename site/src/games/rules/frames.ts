@@ -338,18 +338,22 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own screens and people in 3D: scripts/art/how_tune.py)
   tune: [
-    f("放一段 30 秒的真歌", "A real song plays for 30 seconds.", {
+    pages("tune-1", f("挑一张唱片，手机放中间", "Put a record on, phone in the middle.", {
       players: 4,
-      left: { prop: "disc", motion: "spin" },
-      center: { prop: "music", motion: "bounce" },
-    }),
-    f("抢答，说出歌名", "Buzz in and name it.", {
-      left: { mascot: "cheer", tint: 0, mark: "!" },
-      center: { prop: "hand", motion: "pop" },
-      right: { mascot: "think", tint: 1, flip: true },
-    }),
-    f("答对就得分", "Name it right to score.", { left: { mascot: "cheer", mark: "star" }, center: { prop: "trophy", motion: "pop" } }),
+      center: { prop: "disc", motion: "spin" },
+    })),
+    pages("tune-2", f("听出来了？拍自己的团子", "Know the song? Slap your own dumpling.", {
+      left: { mascot: "think", tint: 0 },
+      center: { mascot: "cheer", tint: 1, mark: "!", motion: "bounce" },
+      right: { prop: "hand", motion: "pop" },
+    })),
+    pages("tune-3", f("四个歌名点对，越早越值钱", "Pick the title. Sooner scores more.", {
+      left: { prop: "music", mark: "check" },
+      center: { mascot: "cheer", tint: 1, mark: 3 },
+      right: { prop: "trophy", motion: "pop" },
+    })),
   ],
   punchline: [
     f("每题两个人各写一个答案", "Two players each answer the prompt.", {

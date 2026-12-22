@@ -1,13 +1,14 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [screens] [small] [cards] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [chairs] [screens] [small] [cards] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
 phone; online: anonymous, never dealt to their writer); a whisper shows only while it's held; a card kept as a picture (its code read back
 when OpenCV is here); people put where they
-really sit, coming, leaving and renamed mid-game; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+really sit, coming, leaving and renamed mid-game; online, everyone at the bottom of their own phone in the hat they
+put on in the lobby, the host putting the whole table where it really sits, and a card saying who is on the left; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -20,7 +21,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "screens", "small", "cards", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "chairs", "screens", "small", "cards", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -688,6 +689,184 @@ def online(browser):
     ok(not errs, f"no page errors {errs[:3]}")
 
 
+WEAR = "() => Object.fromEntries([...document.querySelectorAll('.td-seat')].map((e) => [e.querySelector('.td-seat-name').textContent, [...e.querySelectorAll('.dp-hat')].map((h) => h.dataset.hat).join()]))"
+
+
+def chairs(browser):
+    """Online: everyone at the bottom of their own phone and dressed as in the lobby; the host puts the table where it really sits."""
+    looks = {"Steve": None, "Mia": "bunny", "Jay": "phones", "Kevin": "shades"}
+    plain = T.phone
+
+    def dressed(browser, name, *a, **k):
+        pg = plain(browser, name, *a, **k)
+        pg.add_init_script("localStorage.setItem('changle.look', %s)" % json.dumps(json.dumps({"h": looks.get(name)})))
+        return pg
+
+    T.phone = dressed
+    host, guests, code = T.seat_table(browser, list(looks))
+    mia, jay, kevin = guests
+    everyone = [host] + guests
+    tv = browser.new_context(viewport={"width": 1366, "height": 768}).new_page()
+    tv._errs, tv._name = [], "tv"
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
+    T.start_game(host, everyone, "truth")
+    for g in everyone + [tv]:
+        ready(g)
+    host.wait_for_timeout(700)
+    by = {T.me(g): g for g in everyone}
+    names = {T.me(g): g._name for g in everyone}
+
+    def at_the_bottom(when):
+        off = {g._name: round(TD.seat_angles(g)[TD.seats(g).index(g._name)]) for g in everyone}
+        ok(set(off.values()) == {180}, f"{when}: everyone is at the bottom of their own phone {off}")
+
+    def points(when):
+        """Every bottle, on the phones and the big screen, at whoever it last picked."""
+        who = names[(T.view(host) or {}).get("spinner")]
+        seen = T.until(lambda: (lambda x: x if set(x) == {who} else None)([TD.seats(g)[seat_at(g)] for g in everyone + [tv]]), 6000)
+        ok(bool(seen), f"{when}: every bottle points at {who} {seen or [TD.seats(g)[seat_at(g)] for g in everyone + [tv]]}")
+
+    def turn(kind, but=None):
+        """One spin, and the card of whoever it picks (`but`: not this phone's, the bottle is spun on)."""
+        while True:
+            spinner = by[T.view(host)["spinner"]]
+            T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+            TD.spin(spinner)
+            T.until(lambda: (T.view(host) or {}).get("phase") == "choose", 9000)
+            up = by[T.view(host)["chosen"]]
+            T.until(lambda: TD.may_pick(up), 20000)
+            up.wait_for_timeout(500)
+            pick(up, "truth" if up is but else kind)
+            if up is not but:
+                return up
+            over(up)
+
+    def over(up):
+        up.wait_for_timeout(450)
+        dock(up).last.click()
+        T.until(lambda: all((T.view(g) or {}).get("phase") == "spin" for g in everyone), 9000)
+        host.wait_for_timeout(500)
+
+    at_the_bottom("at the start")
+    worn = {"Steve": "crown", "Mia": "bunny", "Jay": "phones", "Kevin": "shades"}
+    ok(all(g.evaluate(WEAR) == worn for g in everyone + [tv]), f"in their hats, the host crowned, on every screen {host.evaluate(WEAR)}")
+    for g in everyone:
+        fits(g, f"in hats, {g._name}'s table")
+    T.shot(host, "chairs-start")
+    ok(host.locator(".td-ask-seats").count() == 0, "nobody is asked about seats before they know the game")
+    over(turn("truth"))
+    ok(host.locator(".td-ask-seats").count() == 1 and not any(g.locator(".td-ask-seats").count() for g in guests), "then the host is, once, and nobody else")
+
+    # a guest can't move anybody; the host can, even with someone else to spin
+    c = mia.evaluate(SEAT, "Jay")
+    drag(mia, c[:2], mia.evaluate(SEAT, "Kevin")[:2], wait=600)
+    mia.mouse.up()
+    ok(mia.locator(".td-table[data-seating]").count() == 0 and not T.room(host).get("placed"), "a guest's finger moves nobody")
+    jay_at, kevin_at, me_at = (host.evaluate(SEAT, n) for n in ("Jay", "Kevin", "Steve"))
+    drag(host, jay_at[:2], kevin_at[:2], wait=600)
+    ok(host.locator(".td-table[data-seating]").count() == 1 and host.locator(".td-seat[data-held]").count() == 1, "held for a moment, Jay comes off the host's table")
+    host.mouse.up()
+    host.wait_for_timeout(700)
+    want = ["Steve", "Mia", "Kevin", "Jay"]
+    ok(T.until(lambda: all(TD.seats(g) == want for g in everyone + [tv]), 5000), f"and changes places with Kevin on every screen {TD.seats(tv)}")
+    ok(T.room(mia).get("placed") is True, "the table knows they're real seats now")
+    ok(T.until(lambda: "座位对上了" in mia.locator(".td-hint").inner_text(), 3000), "and the others are told")
+    drag(host, host.evaluate(SEAT, "Mia")[:2], me_at[:2])
+    host.mouse.up()
+    host.wait_for_timeout(500)
+    ok(TD.seats(host) == want, "the host's own chair is nobody else's")
+    drag(host, me_at[:2], host.evaluate(SEAT, "Mia")[:2])
+    host.mouse.up()
+    host.wait_for_timeout(500)
+    ok(TD.seats(host) == want, "nor do they leave it")
+    fits(host, "the host arranging")
+    T.shot(host, "chairs-arranging")
+    dock(host).last.click()
+    host.wait_for_timeout(700)
+    at_the_bottom("in their real seats")
+    points("after changing seats")
+
+    # a card that names a seat says whose: here one of the table's own, so it comes up next
+    def left_card(says):
+        TD.more(mia, "加题")
+        mia.wait_for_selector(".own-form")
+        mia.get_by_role("radio", name="大冒险").click()
+        mia.locator(".own-form input").fill(says)
+        mia.locator(".own-form button[type=submit]").click()
+        T.until(lambda: (T.view(host) or {}).get("slips", {}).get("dare") == 1)
+        TD.back(mia)
+        return turn("dare", but=mia)
+
+    up = left_card("给左边的人倒一杯水")
+    ring = TD.seats(host)
+    left = ring[(ring.index(up._name) + 1) % 4]
+    for g in everyone:
+        landed(g)
+    said = {g._name: g.locator(".td-whom").inner_text().strip() for g in everyone}
+    ok(all(said[n] == (f"左边是 {left}" if n != left else "左边就是你") for n in said), f"{up._name}'s left is {left} {said}")
+    ok([g._name for g in everyone if g.locator(".td-whom[data-me]").count()] == [left], f"it stands out on {left}'s own phone")
+    seat = host.evaluate(SEAT, left)
+    mine = by[next(i for i, n in names.items() if n == up._name)].evaluate(SEAT, left)
+    ok(mine[0] < 195, f"and that is on the left of {up._name}'s own screen ({mine[0]:.0f}, on the host's {seat[0]:.0f})")
+    for g in everyone:
+        fits(g, f"a card with a name on it, {g._name}'s phone")
+    T.shot(up, "chairs-card")
+    T.shot(by[next(i for i, n in names.items() if n == left)], "chairs-card-you")
+    over(up)
+
+    # settings has it too, for the host; the phone's back button ends it
+    TD.setup(jay)
+    ok(jay.locator(".set-more", has_text="排座位").count() == 0, "a guest's settings have no seats to arrange")
+    TD.close(jay)
+    TD.more(host, "排座位")
+    ok(T.until(lambda: host.locator(".td-table[data-seating]").count() == 1, 3000), "排座位 in the host's settings starts it")
+    host.wait_for_timeout(500)
+    host.go_back()
+    ok(T.until(lambda: host.locator(".td-table[data-seating]").count() == 0 and host.locator(".td-table").count() == 1, 3000), "the phone's back button ends it, and the game is still there")
+    host.wait_for_timeout(500)  # (taps do nothing for 0.4 s after a change)
+
+    # somebody spins while the host is arranging: the game goes on
+    if by[T.view(host)["spinner"]] is host:
+        over(turn("truth"))
+    if by[T.view(host)["spinner"]] is not host:
+        TD.more(host, "排座位")
+        host.wait_for_timeout(500)
+        turn("truth")
+        ok(host.locator(".td-table[data-seating]").count() == 0, "somebody spun it: arranging is over")
+        over(by[T.view(host)["chosen"]])
+
+    # someone new: where they sit is anybody's guess, so no card names a seat until the host has put them there
+    new = T.phone(browser, "Zoe")
+    new.goto(BASE + f"/t/{code}", wait_until="networkidle")
+    new.wait_for_timeout(250)
+    new.locator(".join-card input").fill("Zoe")
+    new.locator(".join-card button[type=submit]").click()
+    everyone.append(new)
+    ok(T.until(lambda: all(len(TD.seats(g)) == 5 for g in everyone + [tv]), 9000), "Zoe sits down in the middle of it")
+    by[T.me(new)], names[T.me(new)] = new, "Zoe"
+    host.wait_for_timeout(800)
+    at_the_bottom("with one more")
+    ok(not T.room(host).get("placed") and T.until(lambda: host.locator(".td-ask-seats").count() == 1, 3000), "the host is asked where")
+    up = left_card("给左边的人扇扇风")
+    for g in everyone:
+        landed(g)
+    ok(not any(g.locator(".td-whom").count() for g in everyone), "until then no card says who is on the left")
+    over(up)
+    host.locator(".td-ask-seats").click()
+    host.wait_for_timeout(400)
+    dock(host).last.click()
+    ok(T.until(lambda: T.room(mia).get("placed") is True, 3000), "left as it is counts as an answer")
+    kevin.reload(wait_until="networkidle")
+    ready(kevin)
+    kevin.wait_for_timeout(700)
+    at_the_bottom("after a reload")
+    points("after a reload")
+    errs = [(g._name, e) for g in everyone + [tv] for e in g._errs if "favicon" not in e and "WebSocket" not in e and "vibrate" not in e]
+    ok(not errs, f"no page errors {errs[:3]}")
+    T.phone = plain
+
+
 def whisper_small(browser):
     """A whisper on a small phone and on its side: reading it, fifteen names and the coin, all in sight."""
     many = [{"id": f"p{i}", "name": n} for i, n in enumerate(NAMES + ["阿杰", "Mia", "小红", "Kevin", "大壮", "Lily", "佳佳", "Tom", "晓雯", "Zoe"])]
@@ -1045,6 +1224,8 @@ if __name__ == "__main__":
             pictures(browser)
         if "online" in ONLY:
             online(browser)
+        if "chairs" in ONLY:
+            chairs(browser)
         browser.close()
 
     print("\n" + (f"{len(fails)} FAILED:\n  " + "\n  ".join(fails) if fails else "all passed"))

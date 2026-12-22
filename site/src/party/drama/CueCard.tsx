@@ -11,6 +11,7 @@ import { ASK_GAP_MS, extraAt, nextTurn, opener, type LiveCue } from "./cues";
 import { Words } from "./Words";
 import { Ktv, ktvMs } from "./Ktv";
 import { canSpeak, speak, tongueOf } from "./narrator";
+import { useOneLook } from "./oneLook";
 import { clockText, dressOf, MiniMask, type Actor } from "./parts";
 import { colorOfSeat, Puppet } from "./Puppet";
 import { lookFor, type Mood } from "./puppetArt";
@@ -88,6 +89,9 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
   // how long the words had been going when this phone got them (less than nothing: they start in a
   // moment): a late phone joins in step, and one that cut the twist short starts there and then
   const since = useSince(`${key}|${c.at}`, () => now() - (hold?.skippedAt || c.starts));
+  const called = mood && mood.kind === "mood" ? MOODS[mood.mood] : null;
+  const look = useRef<HTMLElement>(null);
+  useOneLook(look, `${key}|${lang}|${c.free}|${called?.zh ?? ""}|${actors.length}`);
   // your turn: the phone says so, in your hand
   const said = useRef("");
   useEffect(() => {
@@ -111,7 +115,7 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
     const mineCast = acting ? v.cast.find((x) => x.pid === me) : null;
     const first = mineCast && c.i === 0 ? (mineCast.first ?? opener(v, mineCast.role)) : null;
     return (
-      <section className={`dm-cue ${mine ? "is-mine" : "is-listening"} is-beat`} key={key} aria-live="polite">
+      <section ref={look} className={`dm-cue ${mine ? "is-mine" : "is-listening"} is-beat`} key={key} aria-live="polite">
         <header className="dm-cue-top">
           <span className="dm-cue-tag">{zh ? `剧情第 ${c.i + 1} 步` : `Step ${c.i + 1} of the story`}</span>
           {progress}
@@ -145,7 +149,7 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
     const upNext = mineNext && c.next === me;
     // (the stage above shows who has the line, in the light: here only their name goes before it)
     return (
-      <section className={`dm-cue is-listening ${upNext ? "is-next" : ""}`}>
+      <section ref={look} className={`dm-cue is-listening ${upNext ? "is-next" : ""}`}>
         {progress}
         <p className="dm-cue-sub" key={key} aria-live="polite">
           {who && <span className="dm-cue-by">{who.name}</span>}
@@ -172,9 +176,8 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
 
   const st = c.kind === "turn" && who ? pkStyle(who.role) : undefined;
   const extra = !table && c.kind === "line" ? extraAt(v, c.step, culprit) : null;
-  const called = mood && mood.kind === "mood" ? MOODS[mood.mood] : null;
   return (
-    <section className="dm-cue is-mine" key={key} style={who ? ({ ["--who" as string]: colorOfSeat(who.seat) } as CSSProperties) : undefined} aria-live="polite">
+    <section ref={look} className="dm-cue is-mine" key={key} style={who ? ({ ["--who" as string]: colorOfSeat(who.seat) } as CSSProperties) : undefined} aria-live="polite">
       <header className="dm-cue-top">
         {table && who && <PuppetFace actor={who} palace={palace} dress={dress} size={44} talking />}
         <span className="dm-cue-tag">{table ? (who ? (zh ? `${who.name} 念` : `${who.name}'s line`) : "") : zh ? "轮到你！" : "Your line!"}</span>
@@ -346,14 +349,22 @@ export function CueButtons({ c, role, crowd, nextName, talking, onNext, onBack, 
   const last = c.i === c.n - 1;
   // (a long name would push the rest of the button off it)
   const name = nextName && Array.from(nextName).length <= (zh ? 6 : 10) ? nextName : "";
+  // (on a narrow phone it breaks between the two, never inside a name)
+  const both = (one: string, two: string) => (
+    <span className="dm-both">
+      <span>{one}</span>
+      {zh ? "" : " "}
+      <span>{two}</span>
+    </span>
+  );
   let label: ReactNode;
   if (c.kind === "read") label = last ? (zh ? "读完了" : "Done reading") : zh ? "下一句" : "Next line";
   else if (c.kind === "beat") label = zh ? (last ? "演完这一步了" : "下一步") : last ? "Done with this step" : "Next step";
-  else if (role === "next") label = zh ? (c.kind === "turn" ? "TA 演完了，轮到我" : "TA 说完了，轮到我") : "They're done. My turn";
-  else if (c.kind === "turn") label = last ? (zh ? "演完了，去打星" : "Done: on to the stars") : name ? (zh ? `演完了，轮到 ${name}` : `Done. ${name} next`) : zh ? "演完了，换下一个" : "Done. Next one";
+  else if (role === "next") label = zh ? both(c.kind === "turn" ? "TA 演完了，" : "TA 说完了，", "轮到我") : both("They're done.", "My turn");
+  else if (c.kind === "turn") label = last ? (zh ? both("演完了，", "去打星") : both("Done:", "on to the stars")) : name ? (zh ? both("演完了，", `轮到 ${name}`) : both("Done.", `${name} next`)) : zh ? both("演完了，", "换下一个") : both("Done.", "Next one");
   else if (last) label = zh ? "说完了" : "Said it";
   else if (c.next === c.who) label = zh ? "下一句" : "Next line";
-  else label = name ? (zh ? `说完了，轮到 ${name}` : `Done. ${name} next`) : zh ? "说完了，下一句" : "Said it. Next";
+  else label = name ? (zh ? both("说完了，", `轮到 ${name}`) : both("Done.", `${name} next`)) : zh ? both("说完了，", "下一句") : both("Said it.", "Next");
   return (
     <>
       {role !== "next" && c.i > 0 && (

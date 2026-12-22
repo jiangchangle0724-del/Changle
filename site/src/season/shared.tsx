@@ -2,6 +2,7 @@ import { Check, Copy, ImageDown, Maximize } from "lucide-react";
 import QRCode from "qrcode";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Lang, T } from "../i18n";
+import { handOut } from "../lib/handOut";
 import { askWhere, hereNow } from "../lib/here";
 import { reduced } from "../lib/motion";
 import { useStore } from "../store";
@@ -118,25 +119,6 @@ export async function posterFile(canvas: HTMLCanvasElement, name: string) {
 
 type MakePoster = (lang: Lang) => Promise<File>;
 
-async function sharePoster(lang: Lang, makePoster: MakePoster) {
-  const file = await makePoster(lang);
-  const data = { files: [file] };
-  if (navigator.share && navigator.canShare?.(data)) {
-    try {
-      await navigator.share(data);
-      return;
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      // A browser that declines the file can still save the picture.
-    }
-  }
-  const a = document.createElement("a");
-  a.download = file.name;
-  a.href = URL.createObjectURL(file);
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
 async function copyLink(url: string) {
   try {
     await navigator.clipboard.writeText(url);
@@ -182,7 +164,7 @@ export function Share({ season = "nye", link, label, makePoster }: Season & {
     setFailed(false);
     setBusy(true);
     try {
-      await sharePoster(lang, makePoster);
+      await handOut(await makePoster(lang), { lang });
     } catch {
       setFailed(true);
     } finally {

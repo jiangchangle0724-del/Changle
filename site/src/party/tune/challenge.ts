@@ -33,6 +33,20 @@ export type Challenge = {
 export const CHALLENGE_MAX = 20;
 const NAME_MAX = 20;
 
+/**
+ * A finished game as a challenge: its songs that every phone has, each once, and the points of whoever
+ * did best on them. `log`: each song, who got how much, and whether it's in the built-in list.
+ */
+export function challengeFrom(
+  how: Pick<Challenge, "pool" | "hard" | "snap" | "seed">,
+  best: { id: string; name: string } | undefined,
+  log: { id: number; pts: Record<string, number>; b: boolean }[],
+): Challenge | null {
+  const mine = log.filter((r, i) => r.b && log.findIndex((x) => x.id === r.id) === i).slice(0, CHALLENGE_MAX);
+  if (!best || !mine.length) return null;
+  return { ...how, quiz: true, name: best.name, pts: mine.map((r) => Math.min(3, r.pts[best.id] ?? 0)), ids: mine.map((r) => r.id) };
+}
+
 export const challengeScore = (c: Pick<Challenge, "pts">) => c.pts.reduce((a, b) => a + b, 0);
 
 const b64 = (s: string) => {

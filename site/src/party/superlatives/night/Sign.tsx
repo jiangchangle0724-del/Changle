@@ -94,7 +94,11 @@ export function Sign({ main, second, under, className = "", onDown, late = 0 }: 
           <span className="aw-sign-main">
             <Broken>{shown.main}</Broken>
           </span>
-          {shown.second && shown.second !== shown.main && <span className="aw-sign-second">{shown.second}</span>}
+          {shown.second && shown.second !== shown.main && (
+            <span className="aw-sign-second">
+              <Broken>{shown.second}</Broken>
+            </span>
+          )}
         </div>
       </div>
       {under}
