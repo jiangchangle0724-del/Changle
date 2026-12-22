@@ -14,7 +14,8 @@ import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
 import { sortHand } from "../src/shared/euchre";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
-import { nightAwards } from "../src/party/drama/awards";
+import { nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
@@ -39,7 +40,7 @@ import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NA
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
 import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
-import { READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
+import { READ_DRESS as DRAMA_READ_DRESS, READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
 import { actPiece as dramaActPiece, compose as dramaCompose, seedOf as dramaSeedOf, THEME as DRAMA_THEME } from "../src/party/drama/compose";
 import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
@@ -5517,6 +5518,27 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!nightAwards(v, t.ids.filter((id) => id !== one.target)).some((a) => a.key === "liar"), "only those still at the table win");
   const flat = nightAwards({ acts: [], night: { a: [1, 0], b: [1, 0], c: [1, 0], d: [1, 0] } }, ["a", "b", "c", "d"]);
   ok(!flat.length, "four level on roses: nobody stands out, no award");
+});
+
+test("drama: 谢幕 in costume: everyone comes as the part they were best in, or their last, in what they wore; level points share a place", () => {
+  type Act = NonNullable<V<"drama">["acts"]>[number];
+  const role = (zh: string, en: string) => ({ zh, en });
+  const act = (x: Partial<Act>): Act => ({ mode: "show", title: role("一幕", "An act"), cast: [], culprit: null, caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], cheer: {}, by: null, credit: null, ...x });
+  const parts = tonightsParts({
+    acts: [
+      act({ cast: [{ pid: "a", role: role("皇上", "The Emperor") }, { pid: "b", role: role("宫里的人", "Somebody at court") }], palace: true, best: ["a"] }),
+      act({ cast: [{ pid: "a", role: role("保安", "Security guard") }, { pid: "c", role: role("会说话的马桶", "The talking toilet"), dress: "chef" }], best: ["c"] }),
+      act({ mode: "read", cast: [{ pid: "d", role: DRAMA_READ_KINDS[0].name }] }),
+      act({ cast: [{ pid: "b", role: role("邻居", "Neighbour") }, { pid: "c", role: role("猫", "Cat"), dress: "spaceman" }] }),
+    ],
+  });
+  ok(parts.a.role.zh === "皇上" && parts.a.palace === true, "the best part, not the last one, and from the palace");
+  ok(parts.b.role.zh === "邻居" && parts.b.wears.zh === "邻居" && !parts.b.palace, "never best: the last one");
+  ok(parts.c.role.zh === "会说话的马桶" && costumeOf(parts.c.wears)?.outfit === "chef", "what the AI dressed them in, whatever the part is called");
+  ok(parts.d.wears === DRAMA_READ_DRESS[DRAMA_READ_KINDS[0].key], "a reader: dressed for how they read");
+  ok(!parts.e && partIn(act({ cast: [] }), { pid: "c", role: role("猫", "Cat"), dress: "spaceman" }).wears.zh === "猫", "never on stage: no part; a costume nobody has: by the part's name");
+  const { ranked, place, score } = ranking({ scores: { a: 3, b: 9, c: 9 } }, ["a", "b", "c", "d"]);
+  ok(ranked.join() === "b,c,a,d" && ranked.map(place).join() === "1,1,3,4" && score("d") === 0, "most points first, level ones share the place, nobody's left out");
 });
 
 test("drama: 新手 scripts: one per role, four steps each, both languages, short enough to read mid-scene, and never naming a role that may be off stage", () => {
