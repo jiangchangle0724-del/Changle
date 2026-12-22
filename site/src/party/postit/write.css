@@ -1,0 +1,126 @@
+/*
+ * 额头便利贴 online: writing somebody's note (WriteNote.tsx). Whoever it is for stands over the sheet of
+ * paper; the canvas the paper is drawn on lies over both, so the sheet can fly up to their forehead.
+ */
+.pi-write {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.pi-write-says {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.pi-write-says > strong {
+  color: var(--color-text);
+  font-size: var(--text-lg);
+}
+.pi-write-who {
+  width: min(42vw, 176px, 16dvh);
+  transform-origin: 50% 90%;
+  margin-bottom: calc(-1 * var(--space-1));
+}
+/* the note's own place on the page: what a finger writes on */
+.pi-write-face {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: min(76vw, 312px, 36dvh);
+  aspect-ratio: 1 / 0.88;
+  touch-action: none;
+  cursor: crosshair;
+}
+/* (the keyboard is up: the note makes room for it) */
+.pi-write-face.is-typing {
+  width: min(66vw, 264px, 28dvh);
+  cursor: auto;
+}
+.pi-write-hint {
+  color: color-mix(in srgb, var(--color-on-accent) 74%, var(--paper));
+  font-family: "Changle Marker", var(--font-zh);
+  font-size: var(--text-lg);
+  text-align: center;
+  rotate: -2deg;
+  pointer-events: none;
+}
+.pi-write-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.pi-write-sheet > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pi-write-field {
+  width: min(100%, 340px);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1.4 var(--font-text);
+  text-align: center;
+}
+.pi-write-tools {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.pi-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1.2 var(--font-text);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-tool:active {
+  scale: 0.96;
+}
+.pi-tool > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-2);
+}
+/* (a narrow phone: the wiping one is only its picture, so the three stay on one line) */
+@media (max-width: 360px) {
+  .pi-tool.is-wipe {
+    width: var(--tap);
+    padding: 0;
+    justify-content: center;
+  }
+  .pi-tool.is-wipe > span {
+    display: none;
+  }
+}
+.pi-write-go {
+  position: relative;
+  z-index: 3;
+  max-width: 420px;
+  touch-action: none;
+}
+.pi-write-worn {
+  width: min(64vw, 264px, 34dvh);
+  transform-origin: 50% 90%;
+}

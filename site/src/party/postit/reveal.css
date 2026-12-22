@@ -1,0 +1,120 @@
+/* 额头便利贴 online: taking your own note off your forehead (Reveal.tsx). */
+.pi-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: end;
+  padding: calc(var(--safe-top) + var(--space-8)) var(--gutter) calc(var(--safe-bottom) + var(--space-8));
+  overflow: hidden;
+  background: radial-gradient(120% 70% at 50% 40%, color-mix(in oklab, var(--gel-lemon) 20%, var(--color-bg)), var(--color-bg) 70%);
+  touch-action: none;
+  cursor: grab;
+  animation: pi-reveal-in var(--dur-enter) var(--ease-out);
+}
+.pi-reveal.is-open {
+  cursor: auto;
+}
+@keyframes pi-reveal-in {
+  from {
+    opacity: 0;
+  }
+}
+.pi-reveal-title {
+  position: relative;
+  z-index: 3;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-align: center;
+}
+.pi-reveal-who {
+  width: min(78vw, 330px, 46dvh);
+  align-self: center;
+}
+/* the note is up in front now, and whoever wore it holds it there */
+.pi-reveal.is-open .pi-reveal-who {
+  width: min(46vw, 200px, 27dvh);
+  align-self: end;
+  animation: pi-reveal-hold var(--dur-emphasis) var(--ease-pop);
+}
+.pi-reveal-who > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@keyframes pi-reveal-hold {
+  from {
+    opacity: 0;
+    translate: 0 30%;
+  }
+}
+.pi-reveal-sheet,
+.pi-reveal-bits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pi-reveal-sheet {
+  z-index: 2;
+}
+.pi-reveal-sheet > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pi-reveal-bits {
+  z-index: 3;
+}
+.pi-reveal-plain {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  z-index: 2;
+  width: min(78vw, 340px, 50dvh);
+  translate: -50% -50%;
+}
+.pi-reveal-foot {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  min-height: 92px;
+  align-content: end;
+}
+.pi-reveal-foot > p {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+}
+.pi-reveal-pull {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: 700 var(--text-lg) / 1.4 var(--font-text);
+  animation: pi-reveal-pull 1.8s var(--ease-out) infinite;
+}
+@keyframes pi-reveal-pull {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-reveal,
+  .pi-reveal.is-open .pi-reveal-who,
+  .pi-reveal-pull {
+    animation: none;
+  }
+}

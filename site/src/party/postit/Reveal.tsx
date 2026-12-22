@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { T } from "../../i18n";
+import { seatArt } from "../../games/rogueArt";
+import { confetti } from "../../lib/confetti";
+import { reduced } from "../../lib/motion";
+import { useBackCloses } from "../../router";
+import { Button } from "../../ui/Button";
+import { paperHex, paperRgb, warm, type PaperColor } from "./art";
+import { BUZZ, buzz, paper as sound } from "./feel";
+import { ASK, NoteCard, NoteSays, Who } from "./notes";
+import { Paper, type Ink, type Sheet } from "./paper/engine";
+import { line, sheetInk } from "./paper/ink";
+import { markerReady } from "./paper/marker";
+import { noteInk } from "./WriteNote";
+import "./reveal.css";
+
+const WORN = { x: 0.4975, y: 0.3975, w: 0.4 };
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/**
+ * They got it: their own note, on their own forehead, for them to take off. It comes with the finger,
+ * turning over on the way, and lands in front of them with the word on it.
+ */
+export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: number; paper: PaperColor; note: T | null | undefined; ink?: string; /** who wrote it */ by?: string; zh: boolean; onDone: () => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  const who = useRef<HTMLDivElement>(null);
+  const hold = useRef<HTMLDivElement>(null);
+  const bits = useRef<HTMLCanvasElement>(null);
+  const [open, setOpen] = useState(false);
+  /** no WebGL, or less motion: a plain note instead of the live one */
+  const [plain, setPlain] = useState(() => reduced() || /[?&]paper=flat\b/.test(location.href));
+  const gl = useRef<{ paper: Paper; front: Ink; back: Ink; w: number; h: number } | null>(null);
+  const p = useRef(0);
+  const raf = useRef(0);
+  const opened = useRef(false);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useBackCloses(true, () => done.current());
+  useEffect(() => warm(seatArt(color, "cheer")), [color]);
+
+  const draw = useCallback(() => {
+    const g = gl.current;
+    const box = who.current?.getBoundingClientRect();
+    if (!g || !box) return;
+    const { w, h } = g;
+    const t = Math.max(0, Math.min(1, p.current));
+    // it comes away from the bottom first, then turns over on its way to the middle
+    const off = Math.min(1, t / 0.28);
+    const go = ease(Math.max(0, (t - 0.12) / 0.88));
+    const big = Math.min(w * 0.84, 380, h * 0.56);
+    const from = { x: box.left + box.width * WORN.x - w / 2, y: h / 2 - (box.top + box.height * WORN.y), w: box.width * WORN.w };
+    const sw = mix(from.w, big, go);
+    const angle = Math.PI * go;
+    const face = angle < Math.PI / 2;
+    const loose = Math.sin(Math.PI * Math.min(1, t * 1.05));
+    const sh = sw * 0.8;
+    const sheet: Sheet = {
+      w: sw,
+      h: sh,
+      x: mix(from.x, 0, go),
+      y: mix(from.y, h * 0.07, go) + loose * 24,
+      z: loose * 90,
+      ry: face ? angle : angle - Math.PI,
+      rz: mix(0.02, -0.035, go) + loose * 0.08,
+      paper: paperRgb(paper),
+      lamp: 0.32,
+      ink: face ? g.front : g.back,
+      bow: { dx: 0, dy: -1, from: -sh * 0.3, k: ((0.0016 + 0.005 * loose * off) * 300) / sw },
+      ...(t >= 1 ? { curl: { dx: Math.SQRT1_2, dy: -Math.SQRT1_2, at: (sw + sh) * 0.5 * Math.SQRT1_2 - sh * 0.16, r: sh * 0.08, wrap: 1.6 } } : {}),
+    };
+    g.paper.draw([{ shade: { x: (sheet.x ?? 0) + 6 + loose * 10, y: (sheet.y ?? 0) - 10 - loose * 34, w: sw * Math.max(0.12, Math.abs(Math.cos(angle))), h: sh * 0.95, soft: 12 + loose * 30, dark: 0.34 * Math.min(1, t * 4) } }, { sheet }]);
+  }, [paper]);
+
+  const finish = useCallback(() => {
+    if (opened.current) return;
+    opened.current = true;
+    setOpen(true);
+    buzz(BUZZ.timeUp);
+    sound.stick();
+    if (!reduced()) confetti(bits.current, { x: 0.5, y: 0.42, count: 150, spread: 110, power: 15, colors: [paperHex(paper), "#f5f4fd", "#4be38f", "#ff5fa2", "#ffb82e"] });
+  }, [paper]);
+
+  /** The rest of the way by itself, or back. */
+  const run = useCallback(
+    (to: 0 | 1) => {
+      cancelAnimationFrame(raf.current);
+      if (plain || !gl.current) {
+        if (to) finish();
+        return;
+      }
+      if (to) sound.flip();
+      let was = performance.now();
+      const step = (now: number) => {
+        const dt = Math.min(48, now - was);
+        was = now;
+        p.current += to ? dt / 620 : -dt / 260;
+        const end = to ? p.current >= 1 : p.current <= 0;
+        if (end) p.current = to;
+        draw();
+        if (end && to) return finish();
+        if (!end) raf.current = requestAnimationFrame(step);
+      };
+      raf.current = requestAnimationFrame(step);
+    },
+    [draw, finish, plain],
+  );
+
+  useLayoutEffect(() => {
+    const at = hold.current;
+    if (!at || plain) return;
+    const canvas = document.createElement("canvas");
+    at.append(canvas);
+    const pg = Paper.on(canvas);
+    if (!pg) {
+      canvas.remove();
+      setPlain(true);
+      return;
+    }
+    const measure = () => {
+      const [w, h] = [at.clientWidth, at.clientHeight];
+      if (!w) return;
+      pg.resize(w, h);
+      const big = Math.min(w * 0.84, 380, h * 0.56);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      gl.current = { paper: pg, w, h, front: sheetInk(big, big * 0.8, dpr, (ctx) => line(ctx, ASK.en, big / 2, big * 0.42, big * 0.5)), back: noteInk(big, big * 0.8, note, ink, zh) };
+      draw();
+    };
+    measure();
+    pg.onRestore = measure;
+    const ro = new ResizeObserver(measure);
+    ro.observe(at);
+    let on = true;
+    void markerReady().then(() => on && measure());
+    // (the picture of them may still be on its way: where the forehead is, is known by then)
+    const id = window.setTimeout(measure, 350);
+    return () => {
+      on = false;
+      window.clearTimeout(id);
+      ro.disconnect();
+      cancelAnimationFrame(raf.current);
+      gl.current = null;
+      pg.end();
+      canvas.remove();
+    };
+  }, [plain, note, ink, zh, draw]);
+
+  // nobody is kept waiting for ever: it turns over by itself, and later puts itself away
+  useEffect(() => {
+    const id = window.setTimeout(() => (open ? done.current() : run(1)), open ? 9000 : 9000);
+    return () => window.clearTimeout(id);
+  }, [open, run]);
+
+  const grip = useRef<{ id: number; x: number; y: number; last: number; at: number; v: number; moved: boolean } | null>(null);
+  const far = (e: React.PointerEvent, g: { x: number; y: number }) => Math.hypot(e.clientX - g.x, e.clientY - g.y);
+  return (
+    <div
+      className={`pi-reveal ${open ? "is-open" : ""}`}
+      ref={root}
+      role="dialog"
+      aria-modal="true"
+      aria-label={zh ? "撕下来看看" : "Take it off and look"}
+      onPointerDown={(e) => {
+        if (open || !e.isPrimary || grip.current) return;
+        cancelAnimationFrame(raf.current);
+        grip.current = { id: e.pointerId, x: e.clientX, y: e.clientY, last: 0, at: e.timeStamp, v: 0, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const g = grip.current;
+        if (!g || g.id !== e.pointerId || open || plain) return;
+        const d = far(e, g);
+        if (!g.moved && d < 8) return;
+        if (!g.moved) sound.slide(1);
+        g.moved = true;
+        const dt = Math.max(1, e.timeStamp - g.at);
+        g.v += ((d - g.last) / dt - g.v) * Math.min(1, dt / 40);
+        g.last = d;
+        g.at = e.timeStamp;
+        p.current = Math.min(0.92, d / 300);
+        draw();
+      }}
+      onPointerUp={(e) => {
+        const g = grip.current;
+        if (!g || g.id !== e.pointerId || open) return;
+        grip.current = null;
+        run(!g.moved || p.current > 0.3 || g.v > 0.4 ? 1 : 0);
+      }}
+      onPointerCancel={() => {
+        grip.current = null;
+        if (!open) run(0);
+      }}
+    >
+      <p className="pi-reveal-title">{open ? (zh ? "你是……" : "You are…") : zh ? "猜对了！" : "You got it!"}</p>
+      <div className="pi-reveal-who" ref={who}>
+        {open ? (
+          <img src={seatArt(color, "cheer")} alt="" width={280} height={280} draggable={false} />
+        ) : (
+          <Who color={color} paper={paper} bare={!plain}>
+            <NoteSays note={null} zh={zh} />
+          </Who>
+        )}
+      </div>
+      <div className="pi-reveal-sheet" ref={hold} aria-hidden="true" />
+      {plain && open && (
+        <div className="pi-reveal-plain">
+          <NoteCard paper={paper}>
+            <NoteSays note={note} ink={ink} zh={zh} both />
+          </NoteCard>
+        </div>
+      )}
+      <canvas className="pi-reveal-bits" ref={bits} aria-hidden="true" />
+      <div className="pi-reveal-foot">
+        {open ? (
+          <>
+            {by && <p>{zh ? `${by} 写的` : `${by} wrote it`}</p>}
+            <Button tone="primary" size="lg" onClick={() => done.current()}>
+              {zh ? "好" : "Nice"}
+            </Button>
+          </>
+        ) : (
+          <button type="button" className="pi-reveal-pull" onClick={() => run(1)}>
+            {zh ? "把额头上的便利贴撕下来" : "Peel the note off your forehead"}
+          </button>
+        )}
+      </div>
+      <p className="ui-visually-hidden" role="status">
+        {open && note ? (zh ? note.zh : note.en) : ""}
+      </p>
+    </div>
+  );
+}

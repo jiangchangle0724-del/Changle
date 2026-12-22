@@ -8,12 +8,15 @@
  *     longest ago; family mode leaves out the grown-up decks and words; a holiday's deck comes
  *     first while it lasts.
  *  3. The marker pen (scripts/marker_font.py) has every character the decks write.
+ *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
+ *     few enough characters.
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
 import { freshIn, pileOf } from "../src/party/postit/words";
+import { hasMark, pack, PACK_MAX, path, unpack, type Stroke } from "../src/party/postit/scribble";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -132,6 +135,30 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t)];
   for (const w of words) for (const c of w.zh + w.en) if (!has.has(c.codePointAt(0)!)) missing.add(c);
   ok(missing.size === 0, `the marker pen has every character the decks write (run scripts/marker_font.py: ${[...missing].join("")})`);
+}
+
+{
+  // two loops and a dash, at a finger's pace
+  const loop = (cx: number, cy: number, r: number, turns: number): Stroke => Array.from({ length: 90 }, (_, i) => [cx + r * Math.cos((i / 89) * turns * 2 * Math.PI) + i, cy + r * Math.sin((i / 89) * turns * 2 * Math.PI)]);
+  const drawn: Stroke[] = [loop(300, 400, 180, 1), loop(650, 420, 120, 2), [[100, 800], [500, 803], [900, 800]], [[500, 100]]];
+  const line = pack(drawn);
+  const back = unpack(line);
+  ok(/^[\w~.-]+$/.test(line) && line.length < 700, `plain characters, and few of them (${line.length})`);
+  ok(back.length === 4 && back[3].length === 1, "every stroke, and a dot is a dot");
+  // every point drawn is close to the line that came out
+  const near = ([x, y]: [number, number], s: Stroke) => Math.min(...s.slice(1).map((b, i) => {
+    const a = s[i];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+  }), s.length === 1 ? Math.hypot(x - s[0][0], y - s[0][1]) : Infinity);
+  const worst = Math.max(...drawn.flatMap((s, i) => s.map((p) => near(p, back[i]))));
+  ok(worst < 4, `nowhere more than a hair off (${worst.toFixed(1)} of 1000)`);
+  const mess: Stroke[] = Array.from({ length: 60 }, (_, k) => Array.from({ length: 200 }, (_, i): [number, number] => [500 + 480 * Math.sin(i * 1.7 + k), 500 + 480 * Math.cos(i * 2.3 + k * 3)]));
+  ok(pack(mess).length <= PACK_MAX && pack(mess).length > 0, "a scribbled-over note still fits");
+  ok(unpack("").length === 0 && unpack("A.~~~.????").every((s) => s.every(([x, y]) => x >= 0 && x <= 1000 && y >= 0 && y <= 1000)), "nonsense is nothing, or stays on the note");
+  ok(hasMark(drawn) && !hasMark([[[5, 5]]]) && !hasMark([]), "a stray touch is not a drawing");
+  ok(path([[1, 1]]).startsWith("M1 1l") && !path(loop(5, 5, 3, 1)).includes("NaN"), "and it draws");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");
