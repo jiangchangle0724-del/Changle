@@ -323,6 +323,8 @@ export const DRAW_GUESS_MAX = 40;
 /** 你画我猜: one round's clock, online as on one phone (the game's card says a minute). */
 export const DRAW_ROUND_MS = 60_000;
 
+/** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -331,12 +333,30 @@ export type KingView = {
   ready: string[];
   pulledIds: string[];
   king: string | null;
-  cmd: { text: T; nums: number[] } | null;
+  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words */
+  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
   pulled: boolean;
   count: number;
+  // since King's Game 2.0 (a page that's newer than the server finds these missing)
+  /** which hand this is: every deal is a new one, a round dealt again too */
+  deal?: number;
+  /** when this phase began (the room's clock): every screen plays the same show from it */
+  at?: number;
+  /** which slip each one pulled; there's one more slip than players, and the last is the king's own number */
+  slots?: Record<string, number>;
+  slips?: number;
+  heat?: 1 | 2 | 3;
+  /** the three orders, on the king's phone only */
+  offer?: KingOffer[] | null;
+  /** who holds the numbers called, in the order they were called */
+  called?: { n: number; id: string }[];
+  /** the last revolt this round: the crown tossed between the king and one who won't */
+  revolt?: { who: string; wins: boolean; at: number } | null;
+  /** the king of the hand before */
+  last?: string | null;
 };
 
 /** 我从来没有 so far, per player, for the titles at the end: had done it, was the only one who had, the table's most-likely pick, ran out of fingers. */
@@ -962,7 +982,9 @@ export type DramaView = {
   acts?: {
     mode: "show" | "pk" | "classic" | "read";
     title: T;
-    cast: { pid: string; role: T }[];
+    cast: { pid: string; role: T; dress?: string }[];
+    /** a palace scene: whoever has no costume of their own wore the palace's */
+    palace?: boolean;
     culprit: string | null;
     caught: boolean;
     fooled: number;

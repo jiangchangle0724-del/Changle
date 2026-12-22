@@ -1,4 +1,4 @@
-// The merchant's pages' icons, for their tiles (MyOffer.tsx, My.tsx): line drawings on the shared 24
+// The merchant's pages' icons, for their tiles (MyOffer.tsx, Today.tsx, MyShopTab.tsx): line drawings on the shared 24
 // grid. Only the merchant's pages load this.
 import { svg } from "./common";
 
@@ -9,6 +9,8 @@ export const IconPoster = () => svg(22, <path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 
 export const IconEye = () => svg(22, <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />, 2);
 export const IconScan = () => svg(22, <path d="M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2M7.5 12h9" />, 2);
 export const IconBox = () => svg(22, <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />, 2);
+/** a group buy: the time it closes at */
+export const IconHourglass = () => svg(22, <path d="M6.500 3.500h11M6.500 20.500h11M8 3.500v3c0 2.500 4 3.500 4 5.500s-4 3-4 5.500v3M16 3.500v3c0 2.500-4 3.500-4 5.500s4 3 4 5.500v3" />, 2);
 export const IconLock = () => svg(22, <path d="M7.5 11h9a2.5 2.5 0 0 1 2.5 2.5v4.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18v-4.5A2.5 2.5 0 0 1 7.5 11zM8 11V8a4 4 0 0 1 8 0v3" />, 2);
 export const IconEdit = () => svg(22, <path d="M15 5l4 4L8.5 19.5h-4v-4zM13 7l4 4" />, 2);
 export const IconAgain = () => svg(22, <path d="M11 8.5h6.5A2.5 2.5 0 0 1 20 11v6.5a2.5 2.5 0 0 1-2.5 2.5H11a2.5 2.5 0 0 1-2.5-2.5V11A2.5 2.5 0 0 1 11 8.5zM5.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5M14.25 11.75v5M11.75 14.25h5" />, 2);

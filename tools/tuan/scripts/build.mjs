@@ -2,7 +2,7 @@
 //   index.html                  buyer and sell shell
 //   merchant.html               merchant shell, served by the Worker at /my and its subpages
 //   assets/app-<hash>.js        each shell's own startup (main.tsx or my.tsx)
-//   assets/my-<hash>.js         merchant home (ui/My.tsx), loaded only at /tuan/my…
+//   assets/my-<hash>.js         merchant home (ui/Today.tsx), loaded only at /tuan/my…
 //   assets/chunk-<hash>.js      what the two share (Preact, the words and parts both use)
 //   assets/app-<hash>.css       the styles (fonts, changle.ca's tokens, this tool's own): one file for the
 //                               merchant's pages, and a smaller one for a buyer's (scripts/styles.mjs)
@@ -67,10 +67,10 @@ async function page(js, cssName, preload = [], file = "index.html", asyncModule)
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "ShopEdit", "MyOffer", "Board", "BookSetup", "Words"].map(name => `src/client/ui/${name}.tsx`);
+const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "ShopEdit", "MyOffer", "Board", "BookSetup", "Words", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
-  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Editor.tsx",
-  "src/client/ui/Owner.tsx", "src/client/ui/Apply.tsx", "src/client/ui/Review.tsx", "src/client/ui/sheets.ts",
+  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Editor.tsx",
+  "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
   "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx",
   "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx", "src/client/ui/Gifts.tsx", "src/client/ui/MyBadges.tsx",
 ];
@@ -84,7 +84,7 @@ function closure(outputs, file, seen = new Set()) {
 }
 
 const options = {
-  entryPoints: { app: "src/client/main.tsx", "merchant/app": "src/client/my.tsx", my: "src/client/ui/My.tsx" },
+  entryPoints: { app: "src/client/main.tsx", "merchant/app": "src/client/my.tsx", my: "src/client/ui/Today.tsx" },
   outdir: `${out}/assets`,
   format: "esm",
   splitting: true,
@@ -125,7 +125,7 @@ if (watch) {
   // Preload the home and its static imports alongside the small merchant bootstrap.
   // Keep the dynamic boundary so a missing chunk can still show a retry action.
   const boot = entry("src/client/my.tsx");
-  const homeEntry = entry("src/client/ui/My.tsx");
+  const homeEntry = entry("src/client/ui/Today.tsx");
   const home = closure(outputs, homeEntry, closure(outputs, boot));
   closure(outputs, entry("src/client/i18n-my.ts", merchantFiles), home);
   const eager = [...home].flatMap(file => Object.keys(outputs[file].inputs)).filter(input => SIDE.includes(input));

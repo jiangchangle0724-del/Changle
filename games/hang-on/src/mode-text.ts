@@ -3,7 +3,7 @@
  */
 import { pickLang } from './i18n';
 import type { GameMode } from './physics/world';
-import { maxPlayers, minPlayers, type Side, type Tier } from './sides';
+import type { Side, Tier } from './sides';
 
 type Text = { zh: string; en: string };
 
@@ -43,16 +43,6 @@ export const tierName = (t: Tier): string => pickLang(TIER_NAMES[t]);
 
 /** 大厅玩法键上的字：多人里的闯关叫「一起闯关」。 */
 export const modeLabel = (m: GameMode, side: Side): string => (m === 'climb' && side === 'multi' ? pickLang({ zh: '一起闯关', en: 'Climb together' }) : modeName(m));
-
-/** 人数不对、开不了时大厅里写的话（主机页和手柄当遥控都用）；能开是 null。 */
-export function notReadyText(n: number, side: Side, mode: GameMode): Text | null {
-  const who = (k: number): string => `${k} ${k === 1 ? 'player' : 'players'}`;
-  if (n > maxPlayers(side)) return { zh: `${n} 个人。单人只能一个人玩，人多就选多人。`, en: `${who(n)}. Solo is for one player. Pick Multiplayer.` };
-  const min = minPlayers(side, mode);
-  if (n >= min) return null;
-  const label = side === 'multi' && mode === 'climb' ? { zh: '多人', en: 'Multiplayer' } : NAMES[mode];
-  return { zh: `${n} 个人。${label.zh}至少要 ${min} 个人。`, en: `${who(n)}. ${label.en} needs at least ${min}.` };
-}
 
 /** 老宅找钥匙（A10）的横幅：找到钥匙、门开了、钥匙掉了、门锁着（电视上和每部手机上一样）。 */
 /** 涨潮（A12）的横幅：开始涨、水退下去；按世界说是汤、海水、冰水、池水还是能量潮。 */

@@ -213,7 +213,7 @@ export class CameraJudge {
 
   /** Decide each scored beat of `run` (the beats as the room hears them) whose window the frames have passed. */
   decide(run: readonly RunBeat[], d: Difficulty): void {
-    const last = this.frames.at(-1)?.t;
+    const last = this.frames[this.frames.length - 1]?.t;
     if (last === undefined) return;
     const win = movedWindowMs(d);
     if (run !== this.run) {

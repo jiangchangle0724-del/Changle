@@ -28,7 +28,8 @@ function shopHow(badge: BadgeView): string {
   return t(SHOP_HOW[badge.id as Exclude<ShopBadgeId, "health">], { stars: STARS_AT });
 }
 
-export function ShopBadges({ shop, owner, quiet }: { shop: MyShop; owner: boolean; quiet: boolean }) {
+/** `row`: the way to them all (店铺); without it, only a new one is cheered (今天, T81). */
+export function ShopBadges({ shop, owner, quiet, row = true }: { shop: MyShop; owner: boolean; quiet: boolean; row?: boolean }) {
   const badges = shop.badges;
   const [wall, setWall] = useState(false);
   const [fresh, setFresh] = useState<BadgeView[] | null>(null);
@@ -48,7 +49,7 @@ export function ShopBadges({ shop, owner, quiet }: { shop: MyShop; owner: boolea
   const earned = badges.filter((badge) => badge.level > 0);
   return (
     <>
-      <button type="button" class="how-chip badge-chip" onClick={() => setWall(true)}>
+      {row && <button type="button" class="how-chip badge-chip" onClick={() => setWall(true)}>
         <span class="badge-chip-seals" aria-hidden="true">
           {(earned.length ? earned : badges).slice(0, 4).map((badge) => (
             <Medal key={badge.id} kind="shop" badge={badge} size="xs" />
@@ -57,7 +58,7 @@ export function ShopBadges({ shop, owner, quiet }: { shop: MyShop; owner: boolea
         <span>{t("badgesShop")}</span>
         <span class="badge-chip-count">{t("badgesCount", { n: earned.length, all: badges.length })}</span>
         <IconNext size={16} />
-      </button>
+      </button>}
       {wall &&
         createPortal(
           <Sheet title={t("badgesShop")} onClose={() => setWall(false)}>
