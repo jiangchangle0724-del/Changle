@@ -1,4 +1,5 @@
-import { applyMove, BOT_NAMES, botMove, collectTrick, newGame, nextHand, SUITS, team, viewOf, type EMove, type EState } from "../../euchre";
+import { applyMove, BOT_NAMES, collectTrick, newGame, nextHand, pauseFor, SUITS, team, viewOf, type EMove, type EState } from "../../euchre";
+import { botMove } from "../../euchreBrain";
 import type { ESuit, EuchreView } from "../../protocol";
 import { t, type Api, type GameDef } from "../api";
 
@@ -19,9 +20,6 @@ type S = {
   target: number;
 };
 
-const BOT_MS = 900;
-const TRICK_MS = 1400;
-const HAND_MS = 7000;
 const AWAY_MS = 15_000;
 const SLOW_MS = 75_000;
 
@@ -39,22 +37,19 @@ function schedule(s: S, api: Api) {
   api.clear("trick");
   api.clear("hand");
   if (!st) return;
-  if (st.phase === "trick") return api.timer("trick", api.now + TRICK_MS);
-  if (st.phase === "hand") return api.timer("hand", api.now + HAND_MS);
   if (st.phase === "end") return;
+  const wait = pauseFor(st, () => api.rand());
+  if (st.phase === "trick") return api.timer("trick", api.now + wait);
+  if (st.phase === "hand") return api.timer("hand", api.now + wait);
   const pid = s.seats[st.turn];
-  if (!pid || !api.has(pid)) return api.timer("bot", api.now + BOT_MS + api.int(500));
+  if (!pid || !api.has(pid)) return api.timer("bot", api.now + wait);
   // a person: give them time, more if their phone is open
   api.timer("bot", api.now + (api.online(pid) ? SLOW_MS : AWAY_MS));
 }
 
 function play(s: S, seat: number, mv: EMove, api: Api) {
   const st = s.st!;
-  const before = st.phase;
   if (!applyMove(st, seat, mv)) return false;
-  if (mv.t === "play") api.fx("play", s.seats[seat] ?? undefined);
-  if (mv.t === "order" || mv.t === "call") api.fx("called", s.seats[seat] ?? undefined);
-  if (before === "bid1" && st.phase === "bid2") api.fx("shuffle");
   schedule(s, api);
   return true;
 }
@@ -66,18 +61,16 @@ function humansOf(s: S, side: 0 | 1, api: Api) {
 function afterTrick(s: S, api: Api) {
   const st = s.st!;
   collectTrick(st);
-  if (st.lastTrick) api.fx("trick", s.seats[st.lastTrick.winner] ?? undefined, [st.lastTrick.winner]);
   if (st.phase === "hand" || st.phase === "end") {
     const r = st.result!;
     if (r.euchre) {
       const who = humansOf(s, r.makers, api);
-      if (who.length) api.penalty(who, "sip", t("尤克牌：被尤克了", "Euchre: you got euchred"), { delay: 1500 });
+      if (who.length) api.penalty(who, "sip", t("尤克牌：被尤克了", "Euchre: you got euchred"), { delay: 3000 });
     }
     if (st.phase === "end") {
-      api.fx("win");
       api.won(humansOf(s, st.winner!, api));
       const losers = humansOf(s, (1 - st.winner!) as 0 | 1, api);
-      if (losers.length) api.penalty(losers, "two", t("尤克牌：输了这局", "Euchre: lost the game"), { delay: 2600 });
+      if (losers.length) api.penalty(losers, "two", t("尤克牌：输了这局", "Euchre: lost the game"), { delay: 4200 });
     }
   }
   schedule(s, api);
@@ -132,7 +125,6 @@ export const euchre: GameDef<S> = {
         if (!host || s.phase !== "setup" || !s.seats.some((p) => p && api.has(p))) return;
         s.st = newGame(() => api.rand(), api.int(4), s.target);
         s.phase = "game";
-        api.fx("shuffle");
         schedule(s, api);
         return;
       }
@@ -146,7 +138,6 @@ export const euchre: GameDef<S> = {
       case "next": {
         if (!host || !s.st || s.st.phase !== "hand") return;
         nextHand(s.st, () => api.rand());
-        api.fx("shuffle");
         schedule(s, api);
         return;
       }
@@ -166,7 +157,6 @@ export const euchre: GameDef<S> = {
     if (key === "trick" && st.phase === "trick") afterTrick(s, api);
     else if (key === "hand" && st.phase === "hand") {
       nextHand(st, () => api.rand());
-      api.fx("shuffle");
       schedule(s, api);
     } else if (key === "bot" && st.phase !== "trick" && st.phase !== "hand" && st.phase !== "end") {
       play(s, st.turn, botMove(st, st.turn), api);
@@ -217,8 +207,12 @@ function parseMove(raw: unknown): EMove | null {
       return SUITS.includes(m.suit as ESuit) ? { t: "call", suit: m.suit as ESuit, alone: !!m.alone } : null;
     case "discard":
       return card ? { t: "discard", card } : null;
-    case "play":
-      return card ? { t: "play", card } : null;
+    case "play": {
+      if (!card) return null;
+      // how hard the finger threw it, in tenths: every phone and the TV feel the same slam
+      const hit = typeof m.hit === "number" && m.hit > 0 ? Math.min(1, Math.round(m.hit * 10) / 10) : 0;
+      return hit ? { t: "play", card, hit } : { t: "play", card };
+    }
     default:
       return null;
   }

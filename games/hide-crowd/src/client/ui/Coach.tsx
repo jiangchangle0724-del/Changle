@@ -3,7 +3,6 @@
 // says them. Learnt once, a tip never comes back (hc.tips on this phone), whether the round was practice
 // or a table's: nobody reads the rules at a party.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { MATCH_MS } from "../../engine";
 import type { GameView } from "../../room/protocol";
 import { t, type Key } from "../i18n";
 import { Dango } from "./Dango";
@@ -94,7 +93,7 @@ export function useCoach(game: GameView, situation: Situation, on: boolean): Tip
 }
 
 /** How far into the round a frame is (less than nothing while everyone gets ready). */
-export const intoRound = (game: GameView) => (game.readyMs > 0 ? -game.readyMs : MATCH_MS - game.remainingMs);
+export const intoRound = (game: GameView) => game.intoMs;
 
 export function Coach(props: { tip: TipName | null; seat: number }) {
   if (!props.tip) return null;

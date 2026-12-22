@@ -32,7 +32,7 @@ export function PenaltyStamp(props: { penalty: PenaltyView; table: number[]; cus
   const names = everyone ? t("everyone") : penalty.who.join(currentLang() === "zh" ? "、" : ", ");
   const word = custom || t("drink");
   const detail = custom ? null : everyone ? t("everyoneSip") : t("sip");
-  const note = everyone ? t("nobodySpotted") : t("spottedMost", { n: penalty.times });
+  const note = everyone ? t("nobodySpotted") : penalty.kind === "out" ? t("penaltyOut") : penalty.kind === "last" ? t("penaltyLast") : t("spottedMost", { n: penalty.times });
   const seats = everyone ? props.table : penalty.seats;
   const content = (
     <>

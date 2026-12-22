@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MOODS } from "../../data/drama";
+import { MOODS } from "../../data/dramaKit";
 import type { DramaView } from "../../shared/protocol";
 
 /*

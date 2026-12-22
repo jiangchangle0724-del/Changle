@@ -6,7 +6,8 @@ import qrcode from "qrcode-generator";
 import type { RoomView } from "../room/protocol";
 import { dangoPaint, paintDango } from "./dango";
 import { currentLang, other, t } from "./i18n";
-import { ranked, resultAwards } from "./ui/Result";
+import { boardValue, ranked, resultAwards } from "./ui/Result";
+import { PLAY_NAME } from "./ui/modes";
 import { awardName } from "./ui/roundFx";
 import { photo } from "./ui/snapshot";
 
@@ -21,10 +22,23 @@ export function posterTitle(view: RoomView): string {
   const result = view.result;
   if (!result) return "";
   const knockout = result.knockout;
+  const first = knockout?.table?.[0];
+  if (first?.bot && !knockout?.table?.some((place) => !place.bot && place.out === undefined)) return t("gauntletAllOut", { name: first.name });
+  if (knockout?.nextMode) return t("gauntletThroughN", { n: knockout.through });
   if (knockout) return knockout.done ? (knockout.champion ? t("koChampion", { name: knockout.champion }) : t("koNoChampion")) : t("koThrough", { n: knockout.through });
   if (result.match?.done && result.match.winner) return t("matchWins", { name: result.match.winner });
   if (result.winner) return t("wins", { name: result.winner });
   return t(view.players.some((player) => player.inRound && player.score > 0) ? "draw" : "noScore");
+}
+
+/** Everyone on the poster, best first: their colour, their name, and what it says beside them. */
+function everyone(view: RoomView): { seat: number; name: string; value: string }[] {
+  const result = view.result;
+  const table = result?.knockout?.table;
+  // (computers still in it when the last of the people went out: nothing beside them)
+  if (table) return table.map((place, index) => ({ seat: place.seat, name: place.name, value: place.out ? t("gauntletOutAt", { n: place.out }) : index === 0 ? t("koStampChampion") : "" }));
+  if (result?.board) return result.board.map((place) => ({ seat: place.seat, name: place.name, value: boardValue(place, result.mode) }));
+  return ranked(view.players, !!result?.match, !!result?.knockout).map((player) => ({ seat: player.seat, name: player.name, value: String(result?.match ? player.total ?? 0 : player.score) }));
 }
 
 /** Vancouver's date (the site's posters carry the same) */
@@ -62,7 +76,7 @@ export async function makePoster(view: RoomView): Promise<File> {
 
   context.fillStyle = night;
   context.fillRect(0, 0, W, H);
-  const players = ranked(view.players, !!view.result?.match, !!view.result?.knockout).slice(0, 8);
+  const players = everyone(view).slice(0, 8);
   const star = players[0];
   if (picture) {
     context.drawImage(picture, 0, 0, W, PHOTO);
@@ -87,11 +101,13 @@ export async function makePoster(view: RoomView): Promise<File> {
   const crowned = star && picture && (view.result?.winner || view.result?.knockout?.champion);
   if (crowned) paintDango(context, 64 + 52, PHOTO - 62, 104, "happy", dangoPaint(star.seat, night), true);
   text(posterTitle(view), crowned ? 192 : 64, PHOTO - 60, 92, moon, W - (crowned ? 256 : 128), display);
+  // (what was played, unless it's the game everyone knows)
+  const played = view.result?.knockout?.table || view.result?.knockout?.nextMode ? "gauntlet" : view.result?.mode ?? "classic";
+  if (played !== "classic") text(t(PLAY_NAME[played]), 64, PHOTO - 152, 46, gel, 700, display);
 
   // everyone: one column for a small table, two for a big one
   const awards = new Map(resultAwards(view).map((award) => [award.seat, award]));
   const quest = view.result?.knockout?.done || view.result?.match?.done ? null : view.game?.arena ?? null;
-  const total = view.result?.match;
   const columns = players.length > 4 ? 2 : 1;
   const rows = Math.ceil(players.length / columns);
   const top = PHOTO + 14;
@@ -108,10 +124,11 @@ export async function makePoster(view: RoomView): Promise<File> {
     }
     const ink = index === 0 ? night : moon;
     paintDango(context, x + 28, y + 2, Math.min(50, step - 10), index === 0 ? "happy" : "calm", dangoPaint(player.seat, index === 0 ? night : undefined));
-    const points = total ? player.total ?? 0 : player.score;
-    text(String(points), x + wide, y, 40, index === 0 ? night : gel, 90, display, "right");
+    // (a number is big; how far they got is said in smaller letters)
+    const long = [...player.value].length > 4;
+    text(player.value, x + wide, y, long ? 28 : 40, index === 0 ? night : gel, long ? 170 : 110, display, "right");
     const award = awards.get(player.seat);
-    const named = columns === 1 ? 360 : award ? 190 : 320;
+    const named = columns === 1 ? 360 : award ? 190 : long ? 200 : 300;
     text(player.name, x + 68, y, 36, ink, named);
     if (award) {
       context.font = `800 36px ${body}`;
