@@ -92,6 +92,8 @@
 - 共用部件（`site/src/components/Cloche.tsx`）：盖子掀到一半（约 0.7 秒的动画里）`open` 被改回 false，盖子动画做完就卸掉了，卡片也藏着，再也掀不开。谁是卧底已经不用盖子了；别的游戏如果会在掀开后马上盖回去，会遇到。
 - 首页与上线（共用部件）：「这一晚用过的题不重复」现在只在谁是卧底自己的文件里（`Undercover.tsx` 的 `dealtTonight` / `keepTonight`，十几行）。真心话、我从来没有、你画我猜也会遇到同样的事，值得搬进 `games/saved.ts` 做成共用的。
 - 想要「一群团子站在一个地方」的游戏，可以直接用 `party/undercover/` 的 `engine.ts` 和 `Puppet.tsx`。
+- 全站 / 安全：线上每个页面打开时控制台有一条「inline script 被页面策略拒绝」。那是 Cloudflare 自己塞进来的机器人检测（`/cdn-cgi/challenge-platform/scripts/jsd/main.js`），内容每次都不同，写不进策略的指纹。不影响页面，只是那个检测没在跑。要么在 Cloudflare 关掉 JavaScript Detections，要么放着不管；改 Cloudflare 设置要先问 Steve。
+- 每个游戏：玩到最后才用的东西（战报图之类）别写成点了才加载。网站一天更新很多次，玩到一半更新了，旧文件就没了，点下去整页刷新，刚玩完的一局也没了。谁是卧底 12-22 遇到并改了，`import()` 画图的别的游戏值得看一眼。
 
 ## 最近的改动
 
