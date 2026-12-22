@@ -13,25 +13,33 @@ import { DRAWN_ART } from "../src/data/dramaArt";
 import { ideasFor } from "../src/data/dramaIdeas";
 import { costumeOf } from "../src/party/drama/puppetArt";
 
+type Obj = Record<string, unknown>;
 /** A library scene on the writer's form. */
 function form(id: string) {
   const s = SCENES.find((x) => x.id === id)!;
   const b = SCRIPTS[id];
+  const n = s.roles.length;
+  const step = (k: number): Obj => ({
+    beat: sceneGuide(id)!.beats[k],
+    ...Object.fromEntries(s.roles.map((r, i) => [`role${i + 1}_to_${n > 1 && i < n - 1 ? `role${i + 2}` : n > 1 && k < 3 ? "role1" : "everyone"}`, { who: r.name.zh, say: b.roles[i].steps[k].say, ask: b.roles[i].steps[k].ask }])),
+  });
   return {
     plan: { story: "a story", clues: s.roles.map(() => "a clue"), gag: "a gag" },
     title: s.title,
-    roles: s.roles.map((r, i) => ({ name: r.name, dress: DRESSES[i], brief: r.brief, habit: b.roles[i].trait, ...(s.roles.length > 1 ? { secret: r.alibi } : {}) })),
-    kind: s.kind,
-    place: "ktv",
     setup: s.setup,
     culprit: s.culprit,
     ask: s.ask,
-    ...(s.secrets ? { secrets: s.secrets } : {}),
+    ...(s.secrets ? { secrets: { real: s.secrets[0], other1: s.secrets[1], other2: s.secrets[2] } as Obj } : {}),
     deed: s.culpritCard,
+    roles: Object.fromEntries(s.roles.map((r, i) => [`role${i + 1}`, { name: r.name, dress: DRESSES[i], brief: r.brief, ...(n > 1 ? { secret: r.alibi } : {}), habit: b.roles[i].trait }])) as Record<string, Obj>,
+    kind: s.kind,
+    place: "ktv",
     twist: s.twist,
-    beats: sceneGuide(id)!.beats,
-    script: [0, 1, 2, 3].map((k) => s.roles.map((r, i) => ({ who: r.name.zh, to: "大家", ...b.roles[i].steps[k] }))),
-    slips: b.culprit,
+    step1: step(0),
+    step2: step(1),
+    step3: step(2),
+    step4: step(3),
+    slips: { step2: b.culprit[0], step3: b.culprit[1] } as Obj,
   };
 }
 const good = form("office-party-speech");
@@ -62,7 +70,7 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { Hub } = await import("../worker/hub");
-const { aiScene, checkedScene, sceneAsk } = await import("../worker/aiScene");
+const { aiScene, checkedScene, readForm, sceneAsk } = await import("../worker/aiScene");
 const { BLOCK, FAMILY_BLOCK } = await import("../worker/ai");
 const { SAMPLE, SAMPLE_IDEAS } = await import("../worker/aiSceneSample");
 const db = new DatabaseSync(":memory:");
@@ -129,23 +137,28 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.equal(sent.stream, true);
   assert.deepEqual(sent.tool_choice, { type: "tool", name: "write_scene" });
   assert.equal(sent.tools[0].eager_input_streaming, true);
-  assert.equal(sent.tools[0].input_schema.properties.roles.minItems, 3);
+  // every line has a name of its own: who speaks, and whom they ask
+  assert.deepEqual(sent.tools[0].input_schema.properties.step1.required, ["beat", "role1_to_role2", "role2_to_role3", "role3_to_role1"]);
+  assert.deepEqual(sent.tools[0].input_schema.properties.step4.required, ["beat", "role1_to_role2", "role2_to_role3", "role3_to_everyone"]);
   assert.deepEqual(JSON.parse(sent.messages[0].content), { ideas: table.ideas, actors: 3, level: "all", family: false, table: "Chinese" });
   console.log("ok   The title, the roles, line by line, then the scene; one use, and what it cost.");
 }
 
 {
   // the first try has a hole in it: another go, both paid for, one use
-  const tries = [stream({ ...good, script: good.script.slice(0, 3) }), stream(good)];
+  const tries = [stream({ ...good, step4: {} }), stream(good)];
   respond = async () => tries.shift()!;
   const { lines } = await ask();
-  assert.equal(lines.filter((l) => l.again).length, 1);
+  const again = lines.filter((l) => l.again);
+  assert.equal(again.length, 1);
+  assert.equal(again[0].fault, "form");
+  assert.match(String(again[0].why), /^gaps: step4.beat step4.role1_to_role2/);
   assert.equal(lines[lines.length - 1].left, 1);
   assert.deepEqual(uses(), [2]);
   assert.equal(spent(), 6300);
   // both no good: no scene, no use
   respond = async () => stream(JSON.stringify(good).slice(0, 3000));
-  assert.deepEqual((await ask()).lines.at(-1), { off: "error" });
+  assert.deepEqual((await ask()).lines.at(-1), { off: "error", fault: "form", why: "unread" });
   respond = async () => new Response("no", { status: 529 });
   const before = requests.length;
   assert.deepEqual((await ask()).lines, [{ off: "error" }]);
@@ -171,40 +184,58 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
 {
   const three = sceneAsk(table)!;
   const check = (change: Record<string, unknown>, a = three) => checkedScene({ ...good, ...change }, a);
-  const bad = (fault: string, change: Record<string, unknown>, a = three) => assert.deepEqual(check(change, a), { fault }, JSON.stringify(change).slice(0, 120));
+  const bad = (fault: string, why: RegExp, change: Record<string, unknown>, a = three) => {
+    const r = check(change, a);
+    assert.ok("fault" in r && r.fault === fault && why.test(r.why), JSON.stringify([change, r]).slice(0, 300));
+  };
   const fine = (change: Record<string, unknown>, a = three) => {
     const r = check(change, a);
     assert.ok("scene" in r, JSON.stringify(r));
     return r.scene;
   };
-  assert.deepEqual(fine({}).lines!.roles.map((r) => r.steps), SCRIPTS["office-party-speech"].roles.map((r) => r.steps));
-  // whom each question is for, by their place; nobody in particular when it's for everyone
-  assert.deepEqual(fine({ script: good.script.map((x) => x.map((y, i) => ({ ...y, to: i ? good.roles[0].name.zh : "大家" }))) }).lines!.roles.map((r) => r.steps[2].to), [undefined, 0, 0]);
-  // the conversation written in another order: still each role's own lines
-  assert.deepEqual(fine({ script: good.script.map((x, k) => (k ? [...x].reverse() : x)) }).lines, fine({}).lines);
-  bad("form", { title: { zh: "", en: "" } });
-  bad("form", { roles: good.roles.slice(0, 2) });
-  bad("same", { roles: [good.roles[0], good.roles[0], good.roles[2]] });
-  bad("form", { roles: good.roles.map((r) => ({ ...r, secret: { zh: "", en: "" } })) });
-  bad("form", { beats: good.beats.slice(0, 3) });
-  bad("form", { slips: good.slips.slice(0, 1) });
-  bad("form", { script: good.script.map((x, k) => (k ? x : x.slice(0, 2))) });
-  bad("form", { script: good.script.map((x, k) => (k ? x : x.map((y, i) => (i ? y : { ...y, ask: { zh: "", en: "" } })))) });
-  bad("language", { setup: { zh: good.setup.zh, en: good.setup.zh } });
-  bad("words", { twist: { zh: "有人掏出一把手枪", en: "Somebody waves a banana" } });
+  const words = (r: { steps: { say: unknown; ask: unknown }[] }) => r.steps.map(({ say, ask: q }) => ({ say, ask: q }));
+  assert.deepEqual(fine({}).lines!.roles.map(words), SCRIPTS["office-party-speech"].roles.map(words));
+  // whom each question is for: the next to speak, and everybody at the very end…
+  const nobody = { zh: "你说呢？", en: "Well?" };
+  const plain = Object.fromEntries([1, 2, 3, 4].map((k) => [`step${k}`, Object.fromEntries(Object.entries(good[`step${k}` as "step1"]).map(([key, x]) => [key, key === "beat" ? x : { ...(x as Obj), ask: nobody }]))]));
+  assert.deepEqual(fine(plain).lines!.roles.map((r) => r.steps.map((x) => x.to)), [[1, 1, 1, 1], [2, 2, 2, 2], [0, 0, 0, undefined]]);
+  // …unless it calls somebody else by name
+  const third = String((good.roles.role3.name as { zh: string }).zh);
+  assert.equal(fine({ ...plain, step2: { ...(plain.step2 as Obj), role1_to_role2: { ...((plain.step2 as Obj).role1_to_role2 as Obj), ask: { zh: `${third}，你呢？`, en: "You?" } } } }).lines!.roles[0].steps[1].to, 2);
+  bad("form", /^title$/, { title: { zh: "", en: "" } });
+  bad("form", /^role3$/, { roles: { role1: good.roles.role1, role2: good.roles.role2 } });
+  bad("same", /,/, { roles: { ...good.roles, role2: good.roles.role1 } });
+  // a gap or two is filled; more, and it's written again
+  const without = (k: "step1" | "step2", ...keys: string[]) => ({ [k]: Object.fromEntries(Object.entries(good[k]).filter(([key]) => !keys.includes(key))) });
+  const filled = check({ ...without("step2", "role2_to_role3"), slips: { step2: good.slips.step2 } });
+  assert.ok("scene" in filled);
+  assert.deepEqual(filled.gaps, ["step2.role2_to_role3.ask", "step2.role2_to_role3.say", "slips.step3"]);
+  assert.ok(filled.scene.lines!.roles[1].steps[1].say.zh.length > 4 && filled.scene.lines!.culprit.length === 2);
+  bad("form", /^gaps: /, { ...without("step1", "beat", "role1_to_role2"), ...without("step2", "role2_to_role3") });
+  bad("form", /^gaps: /, { roles: Object.fromEntries(Object.entries(good.roles).map(([key, r]) => [key, { ...r, secret: null }])), slips: {} });
+  bad("language", /en 1/, { setup: { zh: good.setup.zh, en: good.setup.zh } });
+  bad("words", /^$/, { twist: { zh: "有人掏出一把手枪", en: "Somebody waves a banana" } });
   const wine = { twist: { zh: "有人端来一瓶红酒", en: "Somebody brings wine" } };
   fine(wine);
-  bad("words", wine, { ...three, family: true });
+  bad("words", /^$/, wine, { ...three, family: true });
   // a place or a costume it made up: the kind's own picture, and dressed by the role's name
-  const loose = fine({ place: "the moon", roles: good.roles.map((r) => ({ ...r, dress: "astronaut" })) });
+  const loose = fine({ place: "the moon", roles: Object.fromEntries(Object.entries(good.roles).map(([key, r]) => [key, { ...r, dress: "astronaut" }])) });
   assert.equal(loose.art, undefined);
   assert.equal(loose.roles[0].dress, undefined);
   // what we show it as an example is up to our own standard
   const shown = checkedScene(SAMPLE, three);
-  assert.ok("scene" in shown, JSON.stringify(shown));
+  assert.ok("scene" in shown && !shown.gaps.length, JSON.stringify(shown));
   for (const r of shown.scene.lines!.roles) for (const st of r.steps) assert.ok(Array.from(st.say.zh).length <= 34 && Array.from(st.ask.zh).length <= 22, st.say.zh + st.ask.zh);
   assert.ok(sceneAsk({ ...table, ideas: SAMPLE_IDEAS }));
   console.log("ok   A scene is whole, in both languages, and nothing in it is off limits.");
+}
+
+{
+  // straight quotes nobody escaped, and a line broken inside a text: read all the same
+  const raw = '{"habit": {"zh": "口头禅"成何体统！"，说两遍", "en": "Says "This is a museum!", twice"}, "say": {"zh": "他说"好"", "en": "a \\"proper\\" one\nand on"}, "n": [1, "x"]}';
+  assert.deepEqual(readForm(raw), { habit: { zh: '口头禅"成何体统！"，说两遍', en: 'Says "This is a museum!", twice' }, say: { zh: '他说"好"', en: 'a "proper" one\nand on' }, n: [1, "x"] });
+  assert.equal(readForm('{"title": {"zh": "没写'), null);
+  console.log("ok   Quotes inside a text don't lose the scene.");
 }
 
 {
@@ -215,7 +246,7 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   const s = r.scene;
   assert.equal(s.roles.length, 1);
   assert.equal(s.secrets!.length, 3);
-  assert.deepEqual(checkedScene({ ...solo, secrets: solo.secrets!.slice(0, 2) }, one), { fault: "form" });
+  assert.deepEqual(checkedScene({ ...solo, secrets: { real: solo.secrets!.real } }, one), { fault: "form", why: "roles" });
   respond = async () => stream(solo);
   const { lines } = await ask({ ...table, cast: 1 }, "a-third-test-phone");
   assert.equal(lines.at(-1)!.scene!.secrets!.length, 3);
