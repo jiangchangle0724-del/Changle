@@ -1,10 +1,10 @@
 import { DramaAction } from "./ShellActions";
 import { Clapperboard, Drama as DramaIcon, ExternalLink, Eye, Feather, Film, Mic, Sparkles, Star, VenetianMask } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, SCENES, type DramaKind, type PkStyle } from "../../data/drama";
+import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, type DramaKind, type PkStyle } from "../../data/dramaKit";
 import { DRAWN_ART } from "../../data/dramaArt";
-import { CLASSIC_TIPS, CSET_NAME } from "../../data/dramaClassics";
-import { READ_DRESS, READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadings";
+import { CLASSIC_TIPS, CSET_NAME } from "../../data/dramaClassicSets";
+import { READ_DRESS, READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadingKinds";
 import { FIRST_TIME_TIPS, STARTER_TIP } from "../../data/dramaTips";
 import type { RoleScript } from "../../data/dramaScripts";
 import { dressRole, isDress } from "../../data/dramaSets";
@@ -1162,9 +1162,6 @@ export function diffName(diff: DramaView["diff"], zh: boolean): string {
   return diff === "starter" ? (zh ? "新手" : "Beginner") : diff === "hard" ? (zh ? "高手" : "Expert") : zh ? "进阶" : "Regular";
 }
 
-/** The groups with scenes of their own, in the order the setup lists them. */
-const GROUPS_ON = GROUPS.filter((x) => SCENES.some((sc) => sc.group === x.key));
-
 /** 改今晚怎么演: everything that can be set, in the sheet behind tonight's line (Setup.tsx). The poster chooses the mode. */
 export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Partial<Config>) => void }) {
   const { lang, family } = useStore();
@@ -1237,7 +1234,7 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}
-      {cfg.mode === "show" && !cfg.own && GROUPS_ON.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
+      {cfg.mode === "show" && !cfg.own && GROUPS.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
       {cfg.mode === "read" && <KindPicker picked={cfg.rkinds ?? []} onChange={(rkinds) => onChange({ rkinds })} />}
     </div>
   );
@@ -1285,13 +1282,13 @@ function GroupPicker({ picked, onChange }: { picked: string[]; onChange: (groups
         {zh ? "剧本背景" : "Whose stories"}
       </span>
       <div className="dm-groups" role="group" aria-labelledby="dm-groups-label">
-        {GROUPS_ON.map((x) => (
+        {GROUPS.map((x) => (
           <Pill
             key={x.key}
             kind="toggle"
             tone="accent"
             selected={picked.includes(x.key)}
-            onToggle={(sel) => onChange(GROUPS_ON.map((y) => y.key).filter((k) => (k === x.key ? sel : picked.includes(k))))}
+            onToggle={(sel) => onChange(GROUPS.map((y) => y.key).filter((k) => (k === x.key ? sel : picked.includes(k))))}
           >
             {name(x)}
           </Pill>

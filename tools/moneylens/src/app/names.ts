@@ -13,8 +13,8 @@ import type { Store } from "../vault/sync";
 export const ownNames = (store: Store): ReadonlySet<string> => new Set(bookOf(store).aliases.map((a) => a.name));
 
 let known: ReadonlySet<string> | undefined;
-/** A name the statement itself gives in both languages, the Chinese first. */
-const BOTH = /^(\p{Script=Han}[^A-Za-z]*?)\s+([A-Z][\x20-\x7e]*)$/iu;
+/** A name the statement itself gives in both languages, the Chinese first, with or without a mark between the two. */
+const BOTH = /^(\p{Script=Han}[^A-Za-z]*?)(?:\s*[·|/–-]\s*|\s+)([A-Z][\x20-\x7e]*)$/iu;
 
 /**
  * The name, and on a Chinese page the English it was translated from (`english`), for showing the two apart. Words in

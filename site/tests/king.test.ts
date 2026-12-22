@@ -12,7 +12,7 @@ import { existsSync } from "node:fs";
 import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor } from "../src/data/king";
 import { bitsOf, linesOf, plainWords } from "../src/party/king/words";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
-import { dress, letters, PEOPLE, spread, WEARS } from "../src/party/king/who";
+import { byHat, dress, letters, PEOPLE, spread, WEARS } from "../src/party/king/who";
 import { HATS } from "../src/shared/looks";
 
 let failed = 0;
@@ -133,6 +133,14 @@ ok(hats.y === "bow" && hats.z === "santa" && new Set(Object.values(hats)).size =
 const marks = (...names: string[]) => Object.values(letters(names.map((name, i) => ({ id: `p${i}`, name })))).join("");
 ok(marks("小明", "Ann", "ben", "阿杰", "👑王") === "小AB阿👑", `a letter each: ${marks("小明", "Ann", "ben", "阿杰", "👑王")}`);
 ok(marks("小明", "小雨", "小雨儿", "老王", "Amy", "amy") === "明小儿老AA", `the character that tells them apart: ${marks("小明", "小雨", "小雨儿", "老王", "Amy", "amy")}`);
+
+// nobody's called by a number: those are for the slips
+const seated = byHat(["Steve", "2号", "3号", "Seat 4", "5号楼的老王"].map((name, i) => ({ id: `p${i}`, name })), "zh").map((p) => p.name);
+ok(seated.join() === "Steve,小猫,兔兔,豆苗,5号楼的老王", `seats without names go by their hats: ${seated.join()}`);
+for (const lang of ["zh", "en"] as const) {
+  const all = byHat(Array.from({ length: 15 }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), lang).map((p) => p.name);
+  ok(new Set(all).size === 15 && all.every((x) => !/\d/.test(x) && x.length <= 9), `${lang}: fifteen of them, all different: ${all.join()}`);
+}
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

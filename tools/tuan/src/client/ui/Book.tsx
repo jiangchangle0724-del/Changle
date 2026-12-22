@@ -16,11 +16,12 @@ import { bookingClock, bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, da
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, bookingIcsUrl, bookingTail, changeBooking, getBook, getBooking, newKey, placeBooking, rememberBooking, savedMe, saveMe } from "../api";
+import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
+import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking } from "../api-book";
 import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
-import { longText, priceLine, unitCount, useClock, whenIn } from "./BookCard";
+import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
 import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
@@ -157,6 +158,8 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   }, [free, picked.day, picked.minutes, kind, held]);
   const states = useMemo(() => new Map(days.map((one) => [one.day, dayState(plan, kind, one.day, picked.minutes, held, now)])), [days, kind, picked.minutes, held, now]);
   const price = bookingPrice(kind, picked.minutes);
+  /** 排队等位 (T85): how the line for this kind stands, where there's one to join. */
+  const waits = page.line?.find((one) => one.kind === kind.id && !one.free);
 
   const set = (next: Partial<Picked>) => {
     felt();
@@ -276,6 +279,8 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           ) : (
             <Times times={times} day={picked.day} count={roomOf(plan, kind).count} at={picked.at} onPick={(at) => set({ at })} />
           )}
+          {/* (at the door, or on the way: they needn't pick a time at all) */}
+          {!was && waits && picked.day === dayNow(plan, now) && <WaitHere slug={shop.slug} plan={plan} waits={[waits]} />}
           {atMost !== null && picked.at !== null && (
             <div class="book-atmost" role="status">
               <p>{t("bookAtMost", { time: clockOf(picked.at), long: longText(atMost) })}</p>

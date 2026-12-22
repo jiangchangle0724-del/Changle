@@ -1,5 +1,5 @@
 import type { T } from "../i18n";
-import type { DramaLevel } from "./drama";
+import type { DramaLevel } from "./dramaKit";
 
 /**
  * 戏精大赏 · 现编一出: ideas to throw in with one tap, for a table that can't think of any. Each is half a

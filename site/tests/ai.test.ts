@@ -295,16 +295,18 @@ if (process.argv.includes("--screenshots")) {
         sessionStorage.setItem("changle.hint.toolbar.seen", "1");
       }, lang);
       await page.goto(origin + play);
-      const name = zh ? "AI 出题" : "AI cards";
-      // (the line above the main button opens what this game can be set to: the AI's cards are in there)
-      const line = page.locator(".game-setup");
-      const open = page.getByRole("button", { name: new RegExp(`^${name}`) });
+      // (the line above the main button opens what this game can be set to: 加题 is in there, the AI's side of it first)
+      const name = zh ? "加题" : "Add cards";
       const sheet = page.getByRole("dialog", { name });
-      const show = async () => {
-        if (!(await open.isVisible())) await line.click();
-        await open.click();
-      };
+      // (a tap in the first moments of a new screen doesn't count, so a slow machine tries again)
+      const show = () => expect(async () => {
+        const way = page.locator(".set-more", { hasText: name });
+        if (!(await way.isVisible())) await page.locator(".td-setup").click({ timeout: 2000 });
+        await way.click({ timeout: 2000 });
+        await expect(sheet).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 30_000 });
       await show();
+      await expect(sheet.getByRole("tab", { name: zh ? "AI 出题" : "AI cards" })).toHaveAttribute("aria-selected", "true");
       await sheet.getByRole("textbox").fill(zh ? "同学聚会" : "Class reunion");
       await sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" }).click();
       await expect(sheet).toBeHidden();

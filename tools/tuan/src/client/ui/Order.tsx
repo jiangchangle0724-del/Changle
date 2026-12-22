@@ -17,7 +17,7 @@ import { ANSWER_MAX } from "../../engine/questions";
 import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
 import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, tailOf } from "../api";
-import { inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, unitName, whenText, type Key } from "../i18n";
+import { amountOf, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -501,8 +501,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
                 <span>
                   {line.name}{" "}
                   <span class="hint">
-                    × {qtyText(line.unit, line.qty)}
-                    {weighed(line.unit) ? "" : ` ${unitName(line.unit)}`}
+                    × {amountOf(line.unit, line.qty)}
                     {line.actual !== null && ` · ${t("weighed", { w: qtyText(line.unit, line.actual) })}`}
                   </span>
                   <MealNote meal={line.meal} />

@@ -5,7 +5,8 @@ import { addDays, type Day } from "../src/core/dates";
 import { findRecurring } from "../src/core/recurring";
 import { setGoal } from "../src/app/goals";
 import { monthPlan } from "../src/app/calendar";
-import { dayOfSlot, isLeft, leftData, leftToSpend, payDays, paysOf, type Left, type Line } from "../src/app/left";
+import { billDays, dayOfSlot, isLeft, leftData, leftToSpend, payDays, paysOf, type Left, type Line } from "../src/app/left";
+import { comingRound, seriesOf } from "../src/app/series";
 import { BOOK, groupOf } from "../src/app/ledger";
 import { MemoryCache } from "../src/vault/memory";
 import type { Value } from "../src/vault/records";
@@ -51,6 +52,22 @@ test("every two weeks, every week; and what is not pay: no rhythm, a few cents, 
   assert.deepEqual(paysOf(interest, "2026-12-10"), [], "a few cents of interest is not pay");
   const stopped = ["2026-06-01", "2026-06-15", "2026-07-01", "2026-07-15", "2026-08-01"].map((d) => pay(d));
   assert.deepEqual(paysOf(stopped, "2026-12-10"), [], "pay that stopped in August is not still coming");
+});
+
+test("what a charge is expected to take next: its new price, but not a one-off's, until that has come twice", () => {
+  const charge = (posted: Day, cents: number): Line => pay(posted, -cents, "Invented Cloud box");
+  const usual = [["2026-08-09", 1000], ["2026-09-09", 1000], ["2026-10-09", 1000]] as const;
+  const next = (...later: (readonly [Day, number])[]): [number, number, number] => {
+    const lines = [...usual, ...later].map(([day, cents]) => charge(day, cents)), today = addDays(later.at(-1)?.[0] ?? "2026-10-09", 5);
+    const [found] = comingRound(lines, today), [series] = seriesOf(lines, () => today);
+    const coming = billDays(found!, lines, today, addDays(today, 40), today).filter((d) => !d.landed);
+    return [coming[0]!.amount, series!.typical, series!.yearly];
+  };
+  assert.deepEqual(next(), [1000, 1000, 12000]);
+  assert.deepEqual(next(["2026-11-09", 1300]), [1300, 1300, 15600], "a dearer plan is the price from now on");
+  assert.deepEqual(next(["2026-11-09", 60000]), [1000, 1000, 12000], "sixty times as much, once, is not");
+  assert.deepEqual(next(["2026-11-09", 100]), [1000, 1000, 12000], "nor a tenth of it");
+  assert.deepEqual(next(["2026-11-09", 2600], ["2026-12-09", 2600]), [2600, 2600, 31200], "twice, it is");
 });
 
 /** Three months of an invented household: pay twice a month into chequing, rent from chequing, a phone bill and a
@@ -200,8 +217,8 @@ test("the calendar's balance: a card paid off every month and money put by leave
   for (const day of ["2026-09-16", "2026-10-16", "2026-11-16"]) moved(day, 25000, savings, "transfer");
   const [plan] = monthPlan(store, today, "2026-12"), [before] = monthPlan(plain.store, today, "2026-12");
   const on = (day: Day) => plan!.days.find((d) => d.day === day)!;
-  assert.deepEqual(on("2026-12-16").items, [{ day: "2026-12-16", name: "Invented savings", amount: 25000, account: chequing, kind: "move", landed: false }]);
-  assert.deepEqual(on("2026-12-25").items, [{ day: "2026-12-25", name: "Invented card", amount: 48000, account: chequing, kind: "card", landed: false }], "the usual of three payments");
+  assert.deepEqual(on("2026-12-16").items, [{ day: "2026-12-16", name: "Invented savings", amount: 25000, account: chequing, kind: "move", landed: false, to: savings }]);
+  assert.deepEqual(on("2026-12-25").items, [{ day: "2026-12-25", name: "Invented card", amount: 48000, account: chequing, kind: "card", landed: false, to: card }], "the usual of three payments");
   // the pay on the 15th first; then each of them takes the balance down by itself
   const was = (day: Day) => before!.days.find((d) => d.day === day)!.balance!;
   assert.deepEqual(["2026-12-15", "2026-12-16", "2026-12-24", "2026-12-25", "2026-12-31"].map((d) => on(d).balance! - was(d)), [0, -25000, -25000, -73000, -73000]);

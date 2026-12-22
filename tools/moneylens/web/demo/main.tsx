@@ -22,7 +22,7 @@ async function start(): Promise<void> {
   fillDemo(store, today);
   const remote = Object.assign(new MemoryRemote(vault.id), { signedOut: null, locked: false });
   setDemoRoom({ vault, store, remote, sample: () => new File([
-    `Date,Description,Debit,Credit\n${today},灯籽示例店 · Lanternseed sample,12.50,\n${today},灯籽示例退款 · Lanternseed sample refund,,2.00\n`,
+    `Date,Description,Debit,Credit\n${today},灯籽示例店 LANTERNSEED SAMPLE,12.50,\n${today},灯籽示例退款 LANTERNSEED SAMPLE REFUND,,2.00\n`,
   ], "demo-statement.csv", { type: "text/csv" }) });
   render(<Demo vault={vault} store={store} />, document.getElementById("app")!);
 }

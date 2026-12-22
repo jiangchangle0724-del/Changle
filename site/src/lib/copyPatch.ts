@@ -15,16 +15,19 @@ let langWatch: MutationObserver | null = null;
 /** the editor's own sheet, and whatever people type into, stay as they are */
 const SKIP = "script,style,textarea,[contenteditable],[data-copy-off]";
 
+/** a text without the marks that say where its lines may end (a card's words: games/truthRules.ts) */
+const bare = (s: string) => s.replace(/\u200b/g, "");
+
 export const pageLang = (): "zh" | "en" => (document.documentElement.lang.startsWith("zh") ? "zh" : "en");
 
 function swap(n: Text) {
   const v = n.nodeValue ?? "";
-  if (wrote.get(n) === v) return;
+  if (bare(wrote.get(n) ?? "\0") === bare(v)) return;
   // React wrote over a node we had changed: what it says now is the original
   was.delete(n);
   wrote.delete(n);
   const core = v.trim();
-  const to = core ? words[core] : undefined;
+  const to = core ? words[bare(core)] : undefined;
   if (to === undefined || to === core || n.parentElement?.closest(SKIP)) return;
   const next = v.replace(core, to);
   was.set(n, v);
@@ -35,7 +38,7 @@ function swap(n: Text) {
 function restore(n: Text) {
   const w = wrote.get(n);
   if (w === undefined) return;
-  if (n.nodeValue === w) n.nodeValue = was.get(n) ?? w;
+  if (bare(n.nodeValue ?? "") === bare(w)) n.nodeValue = was.get(n) ?? w;
   was.delete(n);
   wrote.delete(n);
 }
@@ -74,4 +77,4 @@ export function applyCopy(m: CopyMap) {
 }
 
 /** What a piece of text said before an edit, spaces aside (for the editor, account/CopyEditor.tsx). */
-export const originalOf = (n: Text) => (was.get(n) ?? n.nodeValue ?? "").trim();
+export const originalOf = (n: Text) => bare(was.get(n) ?? n.nodeValue ?? "").trim();

@@ -38,7 +38,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | Big screen, a round | The arena at the screen's own size, and over it: the clock in the middle of the top with what the round's played to, the players either side of it (their 团子, big, names, a pip a point); along the bottom the crowd's moment, or "nobody is marked" for a round's first eight seconds; in a knockout, the tricksters in the corner with the punches each has drawn. In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. The announcer's calls, big, high over the crowd (see "The announcer"). |
 | Big screen, end of a round | The last blow in slow motion, the ring round the winner with the word 胜利 / VICTORY over it, the crowd's cheer and a dance tune, the round's best moment again, the penalty stamp for seven seconds, then the results over the party the way a phone has them: who won on the left over the winner dancing, the card on the right, what's next under it (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
-| Practice (`/hide/practice`) | One phone against three computer rivals hidden in the crowd (`src/client/practice.ts`): the game card's one-phone button. It opens on the four places to pick from (`PracticePick` in `ui/Lobby.tsx`): "pick a place to practise", a line with the round's length and target, and the lobby's four picture cards, tall, in a row (held sideways), each with its name and one line about what happens there; a tap starts the round there. At the end, Play again keeps the place and Pick another arena comes back here, the place just played tagged 刚玩过 Just played. `?arena=market` on the address starts there at once (the tests and the capture scripts use it). No penalty. |
+| Practice (`/hide/practice`) | One phone against computers hidden in the crowd (`src/client/practice.ts`: a room of its own in the page): the game card's one-phone button. It opens on what to play, five cards in a row, and the four places as tall picture cards under them (`PracticePick` in `ui/Lobby.tsx`); a tap on a place starts there. At the end, Play again keeps both and 换个玩法 comes back here, the place just played tagged 刚玩过 Just played. `?arena=market` on the address starts 混战 there at once, `&play=statues` something else (the tests and the capture scripts use them). No penalty. |
 | Credits (`/hide/credits`, and the menu) | Where every picture and model comes from. |
 
 The big screen is laid out on a 1920 x 1080 stage scaled to the screen (`Stage` in `ui/Tv.tsx`),
@@ -803,6 +803,48 @@ wins. With the whole-match switch on and four or more players at the start, the 
   as a stage's results come up, each phone hears its own lot ("Qualified!", "Eliminated!",
   "Champion!") and after the final the big screen says "Champion!".
 
+## More to play: three other ways, and the gauntlet (2026-12-22)
+
+Steve, 2026-12-22: he likes how it handles, but the games are too short, there's too little to get through and
+not enough to play; perhaps a knockout challenge, or more ways to play. So a room now picks **what to play**
+(`settings.play`, the host's, five cards in the lobby and in practice: `PlayPick` in `ui/ModeCard.tsx`): 混战, which
+is everything above, three others, or 淘汰挑战赛, which goes through all of them. The rules are `engine/modes.ts`;
+a round of one opens on a card (`ModeCard`, `CARD_MS`, 4.6 s before the count): its little film, its name, what it
+is in two sentences, how it's won. A computer takes any empty place (`room/computers.ts`: three levels, named after
+the flavours), so all of it can be played alone, with a friend, or by eight.
+
+* **烫手团子 Hot Dumpling.** A burning 团子 lands on someone; its fuse (18 to 26 s) runs for everyone to see, whose
+  hands it's in is said by name, and which body that is only on their own phone. They feel where the nearest player
+  is: a ring of fire round their feet, its tongue pointing the way (one of eight), all round once somebody is right
+  beside them. A punch that lands hands it on and both slip into other bodies; it can't come straight back for 4.5 s,
+  and handed on late there's still 6.5 s. They run a little faster than anyone. In the last 3.5 s every screen shows
+  the body. 砰！ and a life is gone (three for two players, two up to four, one from five); out, they're a trickster.
+  The last one in wins.
+* **抢皇冠 Crown Grab.** A crown lands on someone, seen only by them; every second under it counts, and every 6.2 s it
+  glints for everyone. A punch takes it, and both slip away. First to 45 s wins.
+* **木头人 Statues.** Everyone starts on the left among passers-by and walks to the chequered line. The big dumpling
+  has its back to them, a die's five; it calls 一、二、三 with a hop each, now quick, now slow, and swings round. The
+  passers-by stop within half a second; a player who moves after 0.65 s is seen (its look goes out to them, 动了！)
+  and goes back to the start. Three times across, the first one home wins. A punch sends someone back too, but not
+  while it's looking. It stands on the floor's back edge, in front of everything at every place (`GIANT`,
+  `STATUES_TOP`): behind the back row the train and the stalls hid it.
+* **Standing about** in the first two for 6.5 s makes you sneeze, for all to see.
+* **淘汰挑战赛 The Gauntlet** (`room/gauntlet.ts`): eight in it, whoever is missing played by computers; five stages,
+  8 → 6 → 4 → 3 → 2 → 1, each another way to play in another place, all four coming up, never one twice running;
+  about ten minutes. The road is a row of marks on the card and the results (`Road`). The evening falls over the five
+  stages (`clockOf`). The next stage starts by itself 16 s after a stage ends, or when the host says.
+* **复活 A comeback** (`comebacks`): the first time one of the people doesn't make it through, they stay in, in the
+  place of the last computer that did. A first evening against computers used to be able to end in its first stage.
+  The card says whether yours is still there. Not in the final, and not once only people are left.
+* **When the last of the people goes out** the computers don't play on for nobody: 芒果 赢了，人类全军覆没.
+* **The penalty**: in a gauntlet, whoever didn't make it through a stage (a comeback costs a sip); in the others the
+  last of the people.
+* **What a phone may know** stays what it was: no view says which body anyone's in but your own, and the
+  dumpling's holder, the crown's wearer and the tricksters are told apart by name only (`tests/modes.test.ts`, and
+  the list of every field a view may have in `tests/stress/checks.ts`).
+* **On the floor** (`ui/modeFx.ts`): the ring of fire, the burning 团子, the burst, the crown and its glint, the big
+  dumpling, the two lines, the bubbles. Without WebGL, plain marks (`ui/ModeFlat.tsx`).
+
 ## The announcer
 
 By the rules of Honor of Kings and League of Legends (Steve, 2026-11-25; every tag since 2026-12-04:
@@ -954,7 +996,9 @@ anybody.
 | `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx` | The 团子: the drawing (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table. |
 | `src/client/ui/party.ts`, `ui/Result.tsx`, `src/client/poster.ts`, `ui/PosterSheet.tsx`, `ui/snapshot.ts`, `ui/InviteSheet.tsx`, `ui/Qr.tsx`, `src/client/track.ts` | The winner's ring and its light, the results, the match poster, asking someone in, the QR code, the counter. |
 | `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three little films. |
-| `src/client/ui/chrome.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet, the rules. |
+| `src/client/ui/chrome.tsx`, `ui/Rules.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet; the rules. |
+| `src/engine/modes.ts`, `src/room/gauntlet.ts`, `src/room/computers.ts` | The other ways to play, 淘汰挑战赛, and the computers in empty places. |
+| `src/client/ui/ModeCard.tsx`, `ui/modes.tsx`, `ui/modeFx.ts`, `ui/ModeFlat.tsx` | Picking what to play, the opening card and the road; the calls, the lines and the sounds; what's on the floor, in 3D and flat. |
 | `src/client/ui/Lobby.tsx`, `Play.tsx`, `Controls.tsx`, `Result.tsx`, `Penalty.tsx`, `Menu.tsx` | The phone's screens. |
 | `src/client/ui/Tv.tsx` | The big screen. |
 | `src/client/playground.ts`, `ui/WarmPad.tsx` | The lobby's warm-up: the crowd on the big screen's page, and the stick and the fist on the phone. |
@@ -964,7 +1008,7 @@ anybody.
 | `src/client/people.ts`, `camera.ts`, `renderQuality.ts` | The people (their looks, their clips and how they blend), the camera's framing (`frameFloor`, and `frameFloorIn` for a part of the screen), the frame-rate budget. |
 | `tools/people/` | The scripts that sculpt the people and their clothes, draw the prints and pack the clips (`build_people.py`, `sculpt.py`, `prints.py`, `pack.mjs`). |
 | `tools/places/` | The four places: a kit of toy shapes (`kit.py`, `things.py`), each place (`seawall.py`, `transit.py`, `courtyard.py`, `market.py`), the light worked out beforehand (`bake.c`, `place.py`), packing (`pack.mjs`), the lobby's pictures (`pictures.mjs`). |
-| `tools/studio/` | The studio the three how-to-play films are drawn in, by the game's own people. |
+| `tools/studio/` | The studio the how-to-play films are drawn in, by the game's own people: hiding, walking, punching, and one for each of the other ways to play. |
 | `tools/blender/`, `tools/moves/` | The scripts that trimmed Quaternius's clips, and the one that built the sets the game used until 2026-12-21 (kept, with its files, in `tools/blender/source/`). |
 | `tools/voice/make.py` | The announcer's calls: Kokoro speech, made big, over a stinger, to `art/voice/*.mp3` (model files downloaded beside it, never committed). |
 | `src/client/ui/Sideways.tsx`, `ui/HomeScreen.tsx`, `device.ts` | The turn-sideways screen, the iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
@@ -1026,6 +1070,12 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   (`dist/client/_headers`): each address carries a mark of what's in the file (`art()` in `base.ts`, written by
   `scripts/build.mjs`), so a release sends again only what it changed. Until 2026-12-21 every file was asked
   after again on every visit. `app.html`, `app.js` and `app.css` are still asked after each time.
+* **Every place has a canvas of its own, and leaves nothing behind** (2026-12-22): the people are kept from round to
+  round, and until then each change of place left their shapes and pictures on the graphics chip, about 150 buffers
+  and six textures a round, until the page was closed: a gauntlet's five places on an old iPhone is where that ends
+  in a reload. Now the old canvas gives the chip back everything at once (`forceContextLoss`). And when the browser
+  takes the chip away (short of memory, a computer waking up), the flat arena takes over and a fresh canvas is
+  tried 1.2 s later, up to four times a minute; it used to stay flat for the rest of the round.
 * **The frame-rate budget** (`renderQuality.ts`) measures every second and lowers the pixel density
   (2.25, 1.6, 1.15) when frames run slow, and with it the key light's shadow map; at the lowest the
   shadows are redrawn every other frame and the big screen's glow goes. Each quality also has a pixel
