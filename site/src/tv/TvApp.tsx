@@ -408,7 +408,7 @@ function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolean; onJo
           <span className="tv-front-need">{need > 0 ? (zh ? `还差 ${need} 人` : `${need} more to start`) : zh ? "人够了，等主持人开始" : "Ready when the host is"}</span>
         </div>
         {gid === "dj" ? (
-          <span className="tv-front-note">{zh ? "打碟的音乐从这块屏幕出来，手机按 🔥" : "The DJ booth's music comes out of this screen; the phones press 🔥"}</span>
+          <span className="tv-front-note">{zh ? "歌从这块屏幕放，大家用手机点歌" : "The songs play on this screen; everyone picks them from their phone"}</span>
         ) : gid === "punchline" ? null : hasTvView(gid) ? (
           <span className="tv-front-note">{zh ? "这个游戏在大屏幕上有自己的画面，大家用手机玩" : "This one has its own show on the big screen. Everyone plays on their phone."}</span>
         ) : gid === "trip" ? (

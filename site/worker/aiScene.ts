@@ -56,8 +56,8 @@ const said = (description: string) => ({ ...text, description });
 
 /**
  * The form the scene is handed in on, in the order it is thought through: what really happened, who is in
- * it, the story, and only then the lines, in the order they're spoken, so each can answer the one before.
- * (The title and the roles come early: the table sees them as they're written.)
+ * it and what else they have to hide, and only then the lines, in the order they're spoken, so each can
+ * answer the one before. (The title comes first, then the roles: the table sees them as they're written.)
  */
 function sceneTool(cast: number) {
   const solo = cast === 1;
@@ -69,7 +69,7 @@ function sceneTool(cast: number) {
       name: said("who they are, by job or relation, never a person's name: 老板 / Boss"),
       dress: { type: "string", enum: DRESSES, description: "the costume that fits them best" },
       brief: said("what everyone knows about them, a few words"),
-      ...(solo ? {} : { secret: said("their own embarrassing secret, told to the actor as 你 / you") }),
+      ...(solo ? {} : { secret: said("what they are really hiding, told to the actor as 你 / you. NOT the deed or any part of it: something else, embarrassing, that explains the same clue") }),
       habit: said("the one thing they keep doing: a catchphrase in quotes, or a small gesture"),
     },
   };
@@ -91,7 +91,7 @@ function sceneTool(cast: number) {
     eager_input_streaming: true,
     input_schema: {
       type: "object",
-      required: ["plan", "title", "roles", "kind", "place", "setup", "culprit", "ask", ...(solo ? ["secrets"] : []), "deed", "twist", "beats", "script", "slips"],
+      required: ["plan", "title", "setup", "culprit", "ask", ...(solo ? ["secrets"] : []), "deed", "roles", "kind", "place", "twist", "beats", "script", "slips"],
       additionalProperties: false,
       properties: {
         plan: {
@@ -101,19 +101,19 @@ function sceneTool(cast: number) {
           additionalProperties: false,
           properties: {
             story: { type: "string", description: "how the ideas become one situation, and what really happened" },
-            clues: some(solo ? 3 : cast, { type: "string" }, solo ? "for each of the three secrets, something about the actor that points to it" : "for each role in turn, something everyone can see that makes them look like the one who did it"),
+            clues: some(solo ? 3 : cast, { type: "string" }, solo ? "for each of the three secrets, something about the actor that points to it" : "for each role in turn: something everyone can see that makes them look guilty → the embarrassing thing that really explains it"),
             gag: { type: "string", description: "the running joke, and how it pays off in step 4" },
           },
         },
         title: said("the show's name, like a headline that makes people laugh: at most 12 characters in Chinese, 6 words in English"),
-        roles: some(cast, role, "in the order they speak"),
-        kind: { type: "string", enum: ["family", "love", "office", "crime", "palace", "show"] },
-        place: { type: "string", enum: PLACE_NAMES, description: "the backdrop nearest to where it happens" },
         setup: said("what everybody in the room hears first: where we are, what has just happened, what nobody can explain"),
         culprit: said(solo ? "what the audience is after: 家长的秘密 / The parent's secret" : "what to call whoever did it: 换致辞的人 / The speech switcher"),
         ask: said("the audience's question when they vote"),
         ...(solo ? { secrets: some(3, text, "three secrets the actor might be hiding; the FIRST is the real one") } : {}),
-        deed: said(solo ? "the real secret, told to the actor as 你 / you, and two small ways it shows" : "told to whoever did it as 你 / you: what you did and why, and how to cover it up"),
+        deed: said(solo ? "the real secret, told to the actor as 你 / you, and two small ways it shows" : "told to whoever did it as 你 / you: what you did and why, and how to cover it up. True of any of the roles"),
+        roles: some(cast, role, "in the order they speak"),
+        kind: { type: "string", enum: ["family", "love", "office", "crime", "palace", "show"] },
+        place: { type: "string", enum: PLACE_NAMES, description: "the backdrop nearest to where it happens" },
         twist: said("read out by a narrator as step 3 begins: somebody arrives, a message, a discovery"),
         beats: some(4, text, "what happens in each of the four steps, one sentence each"),
         script: some(4, some(cast, turn), `the four steps; in each, ${solo ? "the actor's turn" : "every role's turn, once, in the order of roles"}`),
@@ -188,16 +188,20 @@ How a scene works
 - Something small and ridiculous has been done, and one of the roles did it. The game draws which one AFTER you have
   finished, so it has to be possible for every one of them. Test it: read the deed as each role in turn. If it is
   absurd for one (robbing themselves, not knowing what only they know), change the crime.
-- clues: each role has one thing everybody can see that looks bad for them. Its innocent explanation is that role's
-  own secret, embarrassing and nothing to do with the crime. The others throw the clue at them; they explain it
-  badly. Nobody else ever knows or says what the secret is, and no role borrows another's.
-- Every line can be said by its role guilty or not. They all deny it. Nobody confesses, nobody is proved right.
+- clues: each role has one thing everybody can see that looks bad for them, and it has two explanations: they did it,
+  or it's their own secret, which has NOTHING to do with the crime. Say the crime is making the toilet talk. Wrong:
+  Dad has a screwdriver, and his secret is that he changed the toilet's voice (that IS the crime: he's given away,
+  and the vote is spoiled). Right: Dad has a screwdriver, and his secret is that he took the toilet apart to get his
+  wedding ring back. The others throw the clue at them; they explain it badly, and the real reason nearly slips
+  out. Nobody else ever knows what the secret is, and no role borrows another's.
+- Every line can be said by its role guilty or not. They all deny the deed, every part of it, to the end. Nobody
+  confesses, nobody is proved right.
 - Four steps. 1: it is discovered, and everyone is shocked. 2: the clues come out one by one. Then the twist lands: it
   makes everything worse, settles nothing, and turns the scene on its head. 3: they have to deal with the twist
   together, at once, and do it badly. 4: the last round: an oath, a dare, a pose, everyone's final word.
 - script is a conversation, written in the order it is spoken. In each step the roles speak once each, in the order
-  of roles. Each one first answers what they were just asked, then throws a question at the NEXT to speak, by
-  name: 安保员，…… / Guard, .... The last one's is for the first, who answers it at the start of the next step (in
+  of roles. Each one first answers what they were just asked, then throws a question at the NEXT to speak, whom they
+  call by the role's name and nothing else: 安保员，…… / Guard, .... The last one's is for the first, who answers it at the start of the next step (in
   step 3 the first role reacts to the twist instead); in step 4 it is for everybody (to: 大家).
 - slips work whichever role turns out to be the culprit.
 
@@ -229,7 +233,7 @@ ${VOICE}`;
 
 /* ------------------------------------------------------------------ checking it */
 
-type Turn = { who?: unknown; say?: unknown; ask?: unknown } | null;
+type Turn = { who?: unknown; to?: unknown; say?: unknown; ask?: unknown } | null;
 type Filled = Record<string, unknown> & { roles?: Record<string, unknown>[]; script?: Turn[][] };
 /** What was wrong with it: a part missing, two roles the same, half in one language, or something off limits. */
 export type Fault = "form" | "same" | "language" | "words";
@@ -246,9 +250,10 @@ export function checkedScene(input: unknown, ask: SceneAsk): { scene: DramaScene
   const solo = ask.cast === 1;
   const place = typeof o.place === "string" && Object.prototype.hasOwnProperty.call(PLACES, o.place) ? PLACES[o.place as Place] : undefined;
   // each role's own lines, out of the conversation: by who is speaking, or by their place in it
+  const seatOf = (name: unknown) => roles.findIndex((r) => typeof name === "string" && name.trim() === zhOf(r.name));
   const steps = o.script.slice(0, 4).map((turns) => {
     const list = Array.isArray(turns) ? turns : [];
-    const named = roles.map((r) => list.find((x) => typeof x?.who === "string" && x.who.trim() === zhOf(r.name)));
+    const named = roles.map((_, j) => list.find((x) => seatOf(x?.who) === j));
     return new Set(named.filter(Boolean)).size === ask.cast ? named : list;
   });
   const r = cleanScene({
@@ -264,7 +269,7 @@ export function checkedScene(input: unknown, ask: SceneAsk): { scene: DramaScene
     twist: o.twist,
     ...(solo ? { secrets: o.secrets } : {}),
     art: place,
-    lines: { beats: o.beats, roles: roles.map((x, j) => ({ trait: x.habit, steps: steps.map((k) => ({ say: k[j]?.say, ask: k[j]?.ask })) })), culprit: o.slips },
+    lines: { beats: o.beats, roles: roles.map((x, j) => ({ trait: x.habit, steps: steps.map((k) => ({ say: k[j]?.say, ask: k[j]?.ask, to: seatOf(k[j]?.to) })) })), culprit: o.slips },
   });
   if ("error" in r) return bad("form");
   const s = r.scene;
@@ -390,7 +395,7 @@ async function write(env: SceneEnv, ask: SceneAsk, tell: Tell, signal: AbortSign
 }
 
 export type SceneEnv = AiEnv & {
-  /** local runs without a key: "1" plays back a scene from the library, at about the pace of the real thing */
+  /** local runs only: "1" plays back a scene from the library, at about the pace of the real thing (any key will do) */
   DEV_FAKE_SCENE?: string;
 };
 
@@ -423,7 +428,7 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
   const tell: Tell = (line) => void out.write(enc.encode(`${JSON.stringify(line)}\n`)).catch(() => {});
   const run = async () => {
     try {
-      const fake = !env.ANTHROPIC_API_KEY?.trim() && env.DEV_FAKE_SCENE === "1";
+      const fake = env.DEV_FAKE_SCENE === "1";
       if (offLimits(ask.ideas.join("\n"), ask.family)) return tell({ off: "words" });
       if (fake) return tell({ scene: await pretend(ask, tell), left: 2 });
       const open = await hub.aiSceneOpen(who);

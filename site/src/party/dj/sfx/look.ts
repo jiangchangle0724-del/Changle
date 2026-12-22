@@ -13,3 +13,16 @@ export const SFX_ICON: Record<SfxCat, LucideIcon> = {
   songs: Music,
   rude: TriangleAlert,
 };
+
+/** and its toy (docs/ART.md), on the phones' sound board */
+export const SFX_TOY: Record<SfxCat, string> = {
+  dj: "dj",
+  mc: "megaphone",
+  hype: "rocket",
+  funny: "laugh",
+  shock: "shock",
+  fail: "fail",
+  taunt: "taunt",
+  songs: "tune",
+  rude: "rude",
+};

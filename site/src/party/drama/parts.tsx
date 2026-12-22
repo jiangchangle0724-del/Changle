@@ -154,6 +154,18 @@ export function Curtain({ open, sound = true, rise = false }: { open: boolean; s
 /** Someone on stage. `dress`: what they wear, as a role's name, when their own role's name doesn't say. */
 export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; seat: SeatView; dress?: T };
 
+/** Who wrote the scene on now: someone at the table, a name from the public library, or the AI and whose ideas it had (`everyone`: people with their own phones). */
+export function creditOf(v: Pick<DramaView, "credit">, nameOf: (pid: string) => string, zh: boolean, everyone: boolean): string | null {
+  const c = v.credit;
+  if (!c) return null;
+  if (c.pid) return nameOf(c.pid);
+  if (c.name !== "AI") return c.name;
+  // (whoever threw in an idea wrote it too)
+  const from = everyone ? (c.ideas ?? []).map(nameOf) : [];
+  if (!from.length) return zh ? "AI，刚写的" : "AI, just now";
+  return from.length > 3 ? (zh ? "AI 和大家" : "AI and all of you") : zh ? `AI 和${from.join("、")}` : `AI with ${from.join(", ")}`;
+}
+
 /** A role's costume, when its scene says (现编一出: the AI picks one for each). */
 export const dressIn = (c: DramaView["cast"][number]): { dress?: T } => (isDress(c.dress) ? { dress: dressRole(c.dress) } : {});
 
@@ -1149,7 +1161,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: Dr
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "own">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1186,7 +1198,8 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
   );
   return (
     <div className="dm-setup">
-      {cfg.mode === "show" && (
+      {/* (现编一出 always comes with its lines) */}
+      {cfg.mode === "show" && !cfg.own && (
         <>
           {seg("diff", zh ? "台词" : "The words", [
             { value: "starter", label: zh ? "照着念" : "Read them" },
@@ -1237,7 +1250,7 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}
-      {cfg.mode === "show" && GROUPS_ON.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
+      {cfg.mode === "show" && !cfg.own && GROUPS_ON.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
       {cfg.mode === "read" && <KindPicker picked={cfg.rkinds ?? []} onChange={(rkinds) => onChange({ rkinds })} />}
     </div>
   );
