@@ -1,7 +1,8 @@
 import { Check, Crown, Hand, LogOut, Tv, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, type PublicUser } from "../account/AccountContext";
-import { Avatar, seatColor } from "../account/Avatar";
+import { AV_COLORS, Avatar, seatColor } from "../account/Avatar";
+import { useBigScreen } from "../components/bigScreen";
 import { Sheet } from "../components/Sheet";
 import { api, ApiError } from "../lib/api";
 import { haptic, sfx } from "../lib/sfx";
@@ -13,8 +14,10 @@ import { Guest, type Mood } from "./table/Guest";
 import { ToastProvider, useToast } from "../ui/Toast";
 import "./table/sheets.css";
 
-/** A seat's face: the profile photo, or their letter on the seat's own colour (nobody else at the table has it). */
+/** A seat's face: the profile photo, or their letter on the seat's own colour (nobody else at the table has it); on a big screen, 骰子团子. */
 export function SeatFace({ seat, size = 40, className = "" }: { seat: SeatView | undefined; size?: number; className?: string }) {
+  const big = useBigScreen();
+  if (big && seat && !(seat.uid && seat.av)) return <span className={`avatar seat-guest ${className}`} style={{ width: size, height: size, ["--tc" as string]: AV_COLORS[seatColor(seat)] }} role="img" aria-label={seat.name}><Guest c={seatColor(seat)} hat={seat.h} mood={seat.on ? "idle" : "sleep"} later /></span>;
   if (!seat) return <Avatar name="?" size={size} className={className} />;
   return <Avatar uid={seat.uid} name={seat.name} av={seat.av ?? 0} ac={seatColor(seat)} size={size} className={className} frame={seat.fr} />;
 }

@@ -3,17 +3,32 @@
   inset: 0;
   display: grid;
   align-content: center;
-  gap: var(--space-8);
-  padding: calc(var(--space-8) * 3);
-  background: radial-gradient(ellipse at center, var(--color-surface), var(--night));
-}
-.tv-loading-panels {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
+  justify-items: center;
   gap: var(--space-8);
 }
-.tv-loading-stage .ui-skeleton-slow { font-size: var(--text-xl); }
-.tv-loading-stage > a { justify-self: center; }
+.tv-loading-stage .tv-wordmark {
+  font-size: 120px;
+}
+.tv-loading-stage .ui-skeleton {
+  width: 420px;
+}
+.tv-loading-stage .ui-skeleton-slow {
+  font-size: var(--text-xl);
+}
+/* the way back is only for someone who has waited: a TV that is quick never shows it */
+.tv-loading-stage > a {
+  visibility: hidden;
+  animation: tv-way-back 0s 4s forwards;
+}
+@keyframes tv-way-back {
+  to {
+    visibility: visible;
+  }
+}
+/* these stand in the room (Room.tsx), not on a wall of their own */
+.tv-canvas.has-room :is(.tv-notice, .tv-game, .tv-now) {
+  background: none;
+}
 .tv-reconnecting {
   position: absolute;
   z-index: 5;

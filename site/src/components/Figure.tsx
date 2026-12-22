@@ -1,18 +1,28 @@
 import { useMemo, useState } from "react";
 import { AV_COLORS, Avatar, seatColor } from "../account/Avatar";
 import { API } from "../config";
+import { Guest, type Mood } from "../online/table/Guest";
 import type { SeatView } from "../shared/protocol";
+import { useBigScreen } from "./bigScreen";
 // (with whoever draws a person, not with the home page)
 import "../styles/figures.css";
 
 /**
  * Someone at the table, standing: their AI-drawn figure (lifted off its backdrop), or, without
- * one, their round face on a little body in their colour. As tall as its box (`--fig-h`).
+ * one, their round face on a little body in their colour; on a big screen, 骰子团子 as they sit at
+ * the table (`mood`, `crown`: theirs). As tall as its box (`--fig-h`).
  */
-export function Figure({ seat, className = "" }: { seat: SeatView; className?: string }) {
+export function Figure({ seat, className = "", mood, crown }: { seat: SeatView; className?: string; mood?: Mood; crown?: boolean }) {
   const [broken, setBroken] = useState(false);
+  const big = useBigScreen();
   const color = AV_COLORS[seatColor(seat)];
   const src = seat.uid && seat.fg && !broken ? `${API}/figure/${seat.uid}/cut?v=${seat.fg}` : null;
+  if (big && !src)
+    return (
+      <span className={`fig fig-guest ${className}`}>
+        <Guest c={seatColor(seat)} hat={seat.h} crown={crown} mood={seat.on ? mood : "sleep"} />
+      </span>
+    );
   return (
     <span className={`fig ${className}`} style={{ ["--tc" as string]: color }}>
       {src ? (

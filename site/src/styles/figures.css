@@ -45,6 +45,33 @@
   overflow: visible;
 }
 
+/* on a big screen: 骰子团子 (online/table/Guest.tsx). Its picture has room above for a hat and beside for
+   arms: the body itself stands in the box, four fifths of its height, its feet on the box's floor */
+.fig-guest {
+  width: calc(var(--fig-h, 100px) * 0.86);
+}
+.fig-guest .guest {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--fig-h, 100px) * -0.2);
+  width: calc(var(--fig-h, 100px) * 1.5);
+  transform: translateX(-50%);
+}
+
+/* and small, for a face (SeatFace): standing in a round of their colour, hat and ears out over its edge */
+.avatar.seat-guest {
+  position: relative;
+  overflow: visible;
+  background: radial-gradient(circle at 50% 22%, color-mix(in oklab, var(--tc) 46%, var(--color-bg)), color-mix(in oklab, var(--tc) 16%, var(--color-bg)));
+}
+.seat-guest .guest {
+  position: absolute;
+  left: 50%;
+  bottom: -19%;
+  width: 164%;
+  transform: translateX(-50%);
+}
+
 /* a burst of confetti from a point */
 .confetti {
   position: absolute;

@@ -41,6 +41,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx tsx tests/engine.test.ts
       - run: npx tsx tests/table.test.ts
+      - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
       - run: npx tsx tests/dj.test.ts

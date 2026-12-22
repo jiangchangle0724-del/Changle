@@ -576,16 +576,13 @@
   --fig-h: 204px;
 }
 .tvsf-podium .tvx-place[data-rank="1"] .tvx-step {
-  height: 120px;
+  height: 146px;
 }
 .tvsf-podium .tvx-place[data-rank="2"] .tvx-step {
-  height: 88px;
+  height: 114px;
 }
 .tvsf-podium .tvx-place[data-rank="3"] .tvx-step {
-  height: 64px;
-}
-.tvsf-podium .tvx-step b {
-  font-size: 44px;
+  height: 88px;
 }
 .tvsf-learned {
   position: absolute;

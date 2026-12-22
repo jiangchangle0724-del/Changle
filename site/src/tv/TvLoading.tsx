@@ -1,16 +1,19 @@
 import { useStore } from "../store";
 import { Skeleton } from "../ui/Skeleton";
+import { Wordmark } from "./parts";
 import "./states.css";
 
-/** The TV's own stage, seats and code panel while the table's first answer arrives. */
+/** The site's name in lights while the table's first answer arrives; a word about it only when that takes long. */
 export function TvLoadingStage() {
   const { lang } = useStore();
-  return <div className="tv-loading-stage" aria-busy="true">
-    <span className="tv-wordmark">changle<span className="tv-wordmark-dot">.</span></span>
-    <div className="tv-loading-panels">
-      <Skeleton lang={lang} shape="block" height="calc(var(--tap) * 8)" slowText={lang === "zh" ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
-      <Skeleton lang={lang} lines={4} height="var(--tap)" />
+  const zh = lang === "zh";
+  return (
+    <div className="tv-loading-stage" aria-busy="true">
+      <Wordmark />
+      <Skeleton lang={lang} shape="block" height="var(--space-2)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
+      <a className="tv-btn" href="/">
+        {zh ? "返回" : "Back"}
+      </a>
     </div>
-    <a className="tv-btn" href="/">{lang === "zh" ? "返回" : "Back"}</a>
-  </div>;
+  );
 }
