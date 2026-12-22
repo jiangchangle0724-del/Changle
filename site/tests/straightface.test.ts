@@ -98,6 +98,7 @@ test("straightface: the card bank is valid, bilingual, sourced, has a fun fact e
   for (const c of cards) {
     ok(c.funFact.zh.length > 0 && c.funFact.en.length > 0, `${c.id} has a fun fact`);
     ok(c.source.length > 0, `${c.id} has a source`);
+    for (const l of ["zh", "en"] as const) ok(c.bluffSeeds[l].length === 4 && new Set(c.bluffSeeds[l]).size === 4, `${c.id}: four ideas to bluff with (${l})`);
     // the term is shown to the whole table: no gloss in brackets
     ok(!/[（(]/.test(c.term.zh) && !/[（(]/.test(c.term.en), `${c.id}: no brackets in the term`);
   }
@@ -380,8 +381,12 @@ test("straightface: each bluffer is shown the ideas in an order of their own, so
     const r = s.current!;
     const seeds = r.speakOrder.filter((id) => id !== r.honestId).map((id) => privateView(s, id, deps).bluffSeeds!);
     ok(seeds.length === 3 && seeds.every((x) => x.length === 2 && x[0].zh !== x[1].zh && !!x[0].en), "two ideas each, in both languages");
-    ok(seeds[0][0].zh !== seeds[1][0].zh, `the first two bluffers start from different ideas (${seeds.map((x) => x[0].en).join(" / ")})`);
+    ok(new Set([...seeds[0], ...seeds[1]].map((x) => x.zh)).size === 4, `the first two bluffers have none in common (${seeds.slice(0, 2).map((x) => x.map((y) => y.en).join(" + ")).join(" | ")})`);
   }
+  // a full table: no two of the first six are handed the same pair, and the next round starts from another idea
+  const full = toExplain(createGame(mk(9), { maxRounds: 0 }, 77));
+  const pairs = (s: GameState) => s.current!.speakOrder.filter((id) => id !== s.current!.honestId).map((id) => privateView(s, id, deps).bluffSeeds!.map((x) => x.zh).sort().join());
+  ok(pairs(full).length === 7 && new Set(pairs(full).slice(0, 6)).size === 6, "six bluffers, six pairs");
 });
 
 test("straightface: one phone, everyone points at once: whoever was right taps their face, +1, and can take it back", () => {

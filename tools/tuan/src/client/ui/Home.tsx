@@ -1,5 +1,6 @@
 import { looksPersonal } from "../../engine/personal";
 import { go, replaceAddress } from "../nav";
+import { came } from "../came";
 import { track } from "../track";
 // Home: what's open now, to browse and search (T77, 2026-12-21: shorter, and each thing once). What
 // it is and the search; the kinds of shop, and the days something can be picked up, a tap each; the
@@ -897,19 +898,4 @@ function FindOrder() {
   );
 }
 
-export function NotFound() {
-  useLang();
-  useTitle(t("notFoundTitle"));
-  return (
-    <div class="page">
-      <TopBar />
-      <div class="empty">
-        <h1>{t("notFoundTitle")}</h1>
-        <p>{t("notFoundBody")}</p>
-        <a class="btn btn-quiet" href={`${BASE}/`}>
-          {t("brand")}
-        </a>
-      </div>
-    </div>
-  );
-}
+came("home", { Home, homeKept, warmHome });

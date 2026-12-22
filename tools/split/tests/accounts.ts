@@ -26,6 +26,16 @@ export const ACCOUNTS: Record<string, { id: string; name: string; email: string 
 export const ANYONE = /^test-account-([A-Za-z0-9_-]{7,60})$/;
 
 /**
+ * Who is a member of changle.ca, as the stand-in says when 两清 asks before a receipt is read (the
+ * rooms server's `Member` entrypoint, site/worker/member.ts): everyone, but for an account whose name
+ * ends in "_Free"; and it can't say for one whose name ends in "_Unsure".
+ */
+export function memberOf(account: string): boolean {
+  if (account.endsWith("_Unsure")) throw new Error("the rooms server can't say");
+  return !account.endsWith("_Free");
+}
+
+/**
  * Who is a friend of whom on changle.ca, as the stand-in says when 两清 asks before an invitation
  * (GET /api/users/<id>, its `relation`): Steve and 小王 are friends. And two "test-account-"
  * accounts whose names start the same up to an "_" are friends ("tripA_steve" and "tripA_amy"),

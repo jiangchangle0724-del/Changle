@@ -104,16 +104,23 @@ export const copied = (page: Page) => page.evaluate(() => (window as unknown as 
  */
 export async function still(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    for (const motion of document.getAnimations()) {
-      // (motion in time only: what follows the scroll has no end to go to, nor what goes round for ever)
-      if (motion.timeline !== document.timeline) continue;
-      try {
-        if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish();
-      } catch {
-        // (no end after all)
+    // (what ends may set off something else, and a page may still be drawing: again, until two frames go by with nothing new)
+    for (let quiet = 0, tries = 0; quiet < 2 && tries < 40; tries++) {
+      let moved = false;
+      for (const motion of document.getAnimations()) {
+        // (motion in time only: what follows the scroll has no end to go to, nor what goes round for ever)
+        if (motion.timeline !== document.timeline || motion.playState === "finished") continue;
+        try {
+          if (motion.effect?.getComputedTiming().endTime === Infinity) continue;
+          motion.finish();
+          moved = true;
+        } catch {
+          // (no end after all)
+        }
       }
+      quiet = moved ? 0 : quiet + 1;
+      await new Promise((done) => requestAnimationFrame(() => done(undefined)));
     }
-    await new Promise((done) => requestAnimationFrame(() => done(undefined)));
   });
 }
 

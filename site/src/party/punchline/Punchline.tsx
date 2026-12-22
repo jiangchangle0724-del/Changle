@@ -1,11 +1,11 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName, type Pack } from "../../data/punchline";
+import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName } from "../../data/punchline";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Resume, useKeepProgress } from "../../games/Resume";
-import { Choice, Several, Toggle, Ways } from "../../games/Setup";
+import { Toggle } from "../../games/Setup";
 import type { PenaltyCall } from "../../components/PenaltyStamp";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
@@ -20,6 +20,7 @@ import { usePenaltyText, useStore, type Player } from "../../store";
 import { NameFace } from "../common";
 import { useWakeLock } from "../sensors";
 import { prop } from "../../ui/props";
+import { HowForm, saysHow } from "./HowForm";
 import { Keepsake } from "./Keepsake";
 import { Chat, Curtain, useIdeas, type Draft } from "./parts";
 import { pickCard, poolOf, readKept, writeKept, type Choices } from "./piles";
@@ -111,7 +112,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   }, [players, writerIds]);
   const audience = useMemo(() => players.filter((p) => !writers.includes(p)), [players, writers]);
   // five and more writers on one phone: one round fewer, or the phone goes round for half an hour
-  const wanted = choices.rounds ?? (writers.length >= 5 ? 2 : 3);
+  const wanted: 2 | 3 = choices.rounds ?? (writers.length >= 5 ? 2 : 3);
   /** this game is said, not written */
   const [say, setSay] = useState(saved?.say ?? false);
   const [rounds, setRounds] = useState(saved?.rounds ?? wanted);
@@ -498,7 +499,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   );
 
   const off = phase.k === "pass" || phase.k === "write" || phase.k === "ready";
-  const packNames = choices.packs.map((id) => PACKS.find((p) => p.id === id)!.name);
+  const how = { say: choices.say, packs: choices.packs, named: choices.named, rounds: wanted };
   return (
     <GameShell
       title={GAME_BY_ID.punchline.name}
@@ -512,36 +513,10 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setup={
         phase.k === "setup"
           ? {
-              says: [choices.say && (zh ? "开口说" : "Say it"), wanted === 2 ? (zh ? "两轮" : "2 rounds") : zh ? "三轮" : "3 rounds", packNames.length ? packNames.map((t) => (zh ? t.zh : t.en)).join(zh ? "、" : ", ") : zh ? "什么题都有" : "Any prompts", choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
+              says: [...saysHow(how, zh), choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
               children: (
                 <>
-                  <Ways<"write" | "say">
-                    label={zh ? "怎么答" : "How you answer"}
-                    value={choices.say ? "say" : "write"}
-                    options={[
-                      { value: "write", label: zh ? "偷偷写" : "Write in secret", note: zh ? "手机传一圈，写完再开演，不说是谁写的" : "Pass the phone round, then the show. Nobody says whose is whose" },
-                      { value: "say", label: zh ? "开口说" : "Say it out loud", note: zh ? "不用打字，两个人当场各说一句" : "No typing. Two people each say theirs on the spot" },
-                    ]}
-                    onPick={(way) => choose({ say: way === "say" })}
-                  />
-                  <Several<Pack>
-                    label={zh ? "题目" : "Prompts"}
-                    note={zh ? "不选就是什么都有。" : "Pick none for a bit of everything."}
-                    picked={choices.packs}
-                    options={PACKS.map((p) => ({ value: p.id, label: zh ? p.name.zh : p.name.en }))}
-                    onToggle={(id) => choose({ packs: choices.packs.includes(id) ? choices.packs.filter((x) => x !== id) : [...choices.packs, id] })}
-                  />
-                  <Choice<2 | 3>
-                    label={zh ? "玩多久" : "How long"}
-                    note={zh ? "两轮更快，适合五个人以上轮流写。" : "Two rounds is quicker with five or more sharing the phone."}
-                    value={wanted}
-                    options={[
-                      { value: 2, label: zh ? "两轮" : "Two rounds" },
-                      { value: 3, label: zh ? "三轮" : "Three rounds" },
-                    ]}
-                    onPick={(n) => choose({ rounds: n })}
-                  />
-                  <Toggle label={zh ? "点名题" : "Prompts about you"} note={zh ? "有些题会写到在座的人" : "Some of them are about people here"} on={choices.named} onChange={(on) => choose({ named: on })} />
+                  <HowForm how={how} onChange={choose} />
                   {canSpeak() && <Toggle label={zh ? "主持人念出来" : "Read out loud"} note={zh ? "题目和答案由手机念给大家听" : "The phone reads the prompts and the answers"} on={choices.voice} onChange={(on) => choose({ voice: on })} />}
                 </>
               ),

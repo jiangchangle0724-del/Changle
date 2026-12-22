@@ -96,7 +96,9 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       const rh = Math.max(1, y1 - y0);
       // how it compares with an even split
       const part = wide ? rw / (w / 2) : rh / ((bottom - top) / 2);
-      const kf = Math.min(p.tv ? 1 : 1.2, Math.max(p.tv || wide ? 0.6 : 0.76, 0.45 + 0.55 * part));
+      // (on a phone on its side there is little height: more than half of it is the words')
+      const low = wide && !p.tv ? (rh * 0.44) / p.foot : 9;
+      const kf = Math.min(p.tv ? 1 : 1.2, low, Math.max(p.tv || wide ? 0.6 : 0.76, 0.45 + 0.55 * part));
       const foot = p.foot * kf;
       const t = p.text[slot];
       const roomW = rw - 2 * p.pad;
@@ -329,7 +331,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
                 </span>
               )
             )}
-            {!shown && m.mine === slot && <span className="pn-tag">{tx("你写的", "Yours")}</span>}
+            {!shown && m.mine === slot && !(v.phase === "present" && m.turn !== undefined) && <span className="pn-tag">{m.turn === undefined ? tx("你写的", "Yours") : tx("你说的", "Yours")}</span>}
             {!shown && m.myVotes.includes(slot) && (
               <span className="pn-tag is-vote">
                 <Check size={tv ? 26 : 18} strokeWidth={3.4} />
