@@ -56,7 +56,9 @@ export function Slip({ points, rules, slot, now = Date.now(), onOpen }: { points
       <span class="slip-stub">
         {day ? (
           <>
-            <strong class="slip-day">{day.top}</strong>
+            <strong class="slip-day" data-long={day.top.length > 5 ? "" : undefined}>
+              {day.top}
+            </strong>
             <span class="slip-date">{day.date}</span>
           </>
         ) : first ? (

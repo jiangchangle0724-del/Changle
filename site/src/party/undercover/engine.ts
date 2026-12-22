@@ -203,7 +203,6 @@ export class StageEngine {
       this.vars.style.setProperty("--uc-r", `${this.room.R.toFixed(2)}px`);
       this.vars.style.setProperty("--uc-cx", `${this.room.cx.toFixed(1)}px`);
       this.vars.style.setProperty("--uc-cy", `${this.room.cy.toFixed(1)}px`);
-      this.vars.toggleAttribute("data-wide", this.room.wide);
       this.vars.style.setProperty("--uc-name", `${name.toFixed(0)}px`);
       this.vars.toggleAttribute("data-tight", name < 60);
       // the room behind is drawn 3.1 rings wide (tall screens) or 5.2 (wide ones): bigger when that isn't enough

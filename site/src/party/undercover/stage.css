@@ -28,6 +28,14 @@
   user-select: none;
   isolation: isolate;
 }
+/* It is a picture with an edge, not a box with more inside: a box that only hides what sticks out is
+   scrolled over by a browser bringing a button into view (a focus that goes back to someone who has
+   left the picture, VoiceOver), and the whole stage stands crooked from then on. */
+@supports (overflow: clip) {
+  .uc-stage {
+    overflow: clip;
+  }
+}
 /* until its pictures have come there's nothing to see; then it fades up, still in the dark */
 .uc-stage[data-wait] > * {
   opacity: 0 !important;
@@ -67,16 +75,9 @@
 }
 /* (drawn lower than the sums say: a wide screen would otherwise cut off the window) */
 .uc-room.is-wide {
-  display: none;
   width: calc(var(--uc-r) * 5.2 * var(--uc-cover));
   left: calc(var(--uc-r) * -2.6 * var(--uc-cover));
   top: calc(var(--uc-r) * -1.8 * var(--uc-cover));
-}
-.uc-stage[data-wide] .uc-room.is-tall {
-  display: none;
-}
-.uc-stage[data-wide] .uc-room.is-wide {
-  display: block;
 }
 
 /* ---------- the table ---------- */
@@ -599,6 +600,12 @@
   bottom: 2px;
   color: var(--haze);
   font: 600 var(--text-xs) / 1 var(--font-display);
+  transition: opacity 200ms ease-out;
+}
+/* on a phone the last of a row stands in front of the numbers: once what everyone was is written
+   under their names, the numbers go */
+.uc-fill .uc-stage:has(.uc-p-name small) .uc-wall i::after {
+  opacity: 0;
 }
 .uc-stage[data-shot="line"] .uc-wall {
   opacity: 1;

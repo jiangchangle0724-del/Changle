@@ -106,6 +106,21 @@ export const READ_KINDS: ReadKindInfo[] = [
   },
 ];
 
+/** What a reader dresses as, for each way of reading (a reading has no role to go by). */
+export const READ_DRESS: Record<ReadKind, T> = {
+  cry: { zh: "新娘", en: "Bride" },
+  deadpan: { zh: "老师", en: "Teacher" },
+  breakup: { zh: "前任", en: "Ex" },
+  court: { zh: "礼部侍郎", en: "Minister" },
+  anchor: { zh: "主持人", en: "Host" },
+  rant: { zh: "实习生", en: "Intern" },
+  melodrama: { zh: "霸总", en: "The CEO" },
+  sell: { zh: "带货主播", en: "Streamer" },
+  sorry: { zh: "明星", en: "Star" },
+  voice: { zh: "导演", en: "Director" },
+  deep: { zh: "新郎", en: "Groom" },
+};
+
 export const readKind = (k: string | undefined): ReadKindInfo | undefined => READ_KINDS.find((x) => x.key === k);
 
 /** The three sets, as the host and the playbill name them. */
