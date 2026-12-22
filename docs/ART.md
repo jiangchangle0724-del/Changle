@@ -20,6 +20,9 @@
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
   手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
+- `postit/`：额头便利贴自己的（`site/scripts/art/postit.py`，网页里从 `site/src/party/postit/art.ts` 拿）：每本词一个小玩具
+  `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
+  `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   打碟的三张是把游戏自己的页面放进 3D 的电视和手机里拍的（`scripts/art/how_dj.py`，2026-12-22），电视、手机、飞出去的光都能拿去用。
