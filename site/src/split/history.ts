@@ -23,7 +23,7 @@ import { applyChange, type Change, type Sent } from "./changes";
 import type { Entry, Expense, Item, Ledger, Transfer } from "./core";
 import { dayName, money } from "./format";
 import { DETAILS, NAME_MAX, NOTE_MAX, PAY_MAX, afterEdit, tidy, type Detail } from "./ops";
-import { CATEGORY_WORD } from "./lines";
+import { CATEGORY_WORD, WORLD_WORD } from "./lines";
 import { say, type Word } from "./words";
 
 /** How the record says an expense's business, place or what paid it changed, or was taken off. */
@@ -179,6 +179,10 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         // (都转给一个人: through whom, or back to the fewest transfers)
         const name = c.member === null ? "" : c.member === me ? say(lang, "youInList") : nameOf(c.member) || say(lang, "someone");
         lines.push(line(c.member === null ? say(lang, "historyHubOff") : say(lang, "historyHub", { who: name })));
+        break;
+      }
+      case "world": {
+        lines.push(line(c.world === null ? say(lang, "historyWorldOff") : say(lang, "historyWorld", { world: say(lang, WORLD_WORD[c.world]) })));
         break;
       }
       case "claim": {

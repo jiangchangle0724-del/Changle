@@ -2140,11 +2140,13 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .sums dd {
   margin: 0;
 }
-.sums-total dt {
+.sums-total dt,
+.sums-all dt {
   color: var(--color-text);
   font-weight: 700;
 }
-.sums-total dd {
+.sums-total dd,
+.sums-all dd {
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: var(--text-xl);
