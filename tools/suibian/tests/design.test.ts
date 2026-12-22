@@ -1,10 +1,14 @@
 // Keep the skin on changle.ca's shared tokens; later cards may only tighten these rules.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 const here = (path: string) => new URL(path, import.meta.url);
-const styles = readFileSync(here("../src/client/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+// Every stylesheet, in the order the build puts them together (scripts/build.mjs): the shared one, each
+// screen's own, and the moves last.
+const own = readdirSync(here("../src/client/styles")).filter((f) => f.endsWith(".css") && f !== "motion.css").sort();
+const styles = ["../src/client/styles.css", ...own.map((f) => `../src/client/styles/${f}`), "../src/client/styles/motion.css"]
+  .map((f) => readFileSync(here(f), "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
 const siteTokens = here("../../../site/src/styles/tokens.css");
 // Match declarations ending at either a semicolon or the block's closing brace.
 const values = (property: string) => [...styles.matchAll(new RegExp(`(?:^|[;{])\\s*${property}\\s*:\\s*([^;}]+)`, "gi"))].map((m) => m[1].trim());
@@ -57,11 +61,19 @@ test("motion only changes transform, opacity or clip-path, and never loops at re
   assert.doesNotMatch(styles, /\binfinite\b|animation-iteration-count\s*:/i);
 });
 
-test("one reduced-motion block replaces moves with token fades and stops ticks and sparks", () => {
+test("one reduced-motion block, last, replaces moves with token fades and leaves out sparks and flights", () => {
   assert.equal([...styles.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)/g)].length, 1);
   const fallback = styles.slice(styles.indexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(fallback, /\[data-anim\][\s\S]*animation:\s*fade var\(--dur-enter\)/);
-  assert.match(fallback, /\.wheel-in[^{}]*\{\s*animation:\s*none/);
   assert.match(fallback, /\.spark-burst[^{}]*\{\s*display:\s*none/);
+  assert.match(fallback, /\.duel-card[\s\S]*animation:\s*fade/);
   assert.match(fallback, /\.press:active:not\(:disabled\)\s*\{\s*transform:\s*none/);
+});
+
+test("what a finger or a spring moves has no transition or keyframes of its own to fight it", () => {
+  for (const what of ["susan-disc", "sheet", "deck-card"]) {
+    const rules = [...styles.matchAll(new RegExp(`(?:^|})\\s*([^{}]*\\.${what}(?![\\w-])[^{}]*)\\{([^{}]*)\\}`, "g"))].filter((m) => m[1].split(",").some((one) => new RegExp(`\\.${what}(?:\\.[\\w-]+)*$`).test(one.trim())));
+    assert.ok(rules.length > 0, what);
+    for (const [, name, body] of rules) assert.doesNotMatch(body, /\b(?:transition|animation)\s*:/, `${name.trim()} follows the finger`);
+  }
 });

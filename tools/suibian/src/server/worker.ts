@@ -2,25 +2,30 @@
 // changle.ca/eat (a route on the changle.ca zone); everything below is under /eat.
 //
 //   GET  /api/me                 → { user, loginEnabled, card, last }
-//   PUT  /api/me/card            ← Limits           save my diet card (logged in)
+//   PUT  /api/me/card            ← Limits           save my diet card (signed in)
 //   POST /api/me/last            ← { code, name }   remember my last table, to ask how it was
 //   DELETE /api/me               → 204              forget everything about me
 //   GET  /auth/google, /auth/callback, POST /auth/logout
-//   POST /api/rooms              ← { cid, center, range, at, occasion } → { code }   (logged in, 10 a day; `at`: a planned meal, or none for now)
+//   POST /api/rooms              ← { cid, center, range, at, occasion } → { code }   (signed in: 10 a day; not: a few a day for the whole site, guests.ts; `at`: a planned meal, or none for now)
 //   GET  /api/rooms/:code        → { exists, phase }
 //   GET  /api/rooms/:code/ws     → WebSocket (cid, key, name, lang in the query)
 //   POST /api/rooms/:code/rate   ← { cid, overall, liked, wait }
 //   /, /r/:code, /r/:code/rate   → the app's page (home, a phone at a table, rating the meal)
 //   anything else                → the app's files (static assets in dist/client/eat)
 //
-// Real Google data needs both the Places key and Google login set up (so only logged-in people
-// can spend API money). Without them the server runs on made-up demo restaurants.
+// Signed in means a changle.ca account (the site's session, sent as `Authorization: Bearer …`; who.ts)
+// or, for a while longer, Google sign-in (auth.ts; docs/membership.md, 2026-11-26).
+//
+// Real Google data needs both the Places key and Google login set up (so that what it costs can be
+// counted). Without them the server runs on made-up demo restaurants.
 import { DurableObject } from "cloudflare:workers";
 import { BASE } from "../base";
-import { NEIGHBOURHOODS, cleanAt, cleanLimits, isOccasion, isRange, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
+import { NEIGHBOURHOODS, cleanAt, cleanLimits, distanceMeters, isOccasion, isRange, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
 import { type ClientMsg, type WireView } from "../room/protocol";
 import { Room, cleanRating, type RoomEnv, type RoomState, type Want } from "../room/room";
 import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession } from "./auth";
+import { oneMore, type GuestDay } from "./guests";
+import { sessionOf, whoIs } from "./who";
 import { demoPlaces, detailsGoogle, keepAbout, searchGoogle } from "./places";
 import { placePhoto } from "./photo";
 import { INTENTS_PER_DAY, askClaude } from "./intent";
@@ -30,6 +35,12 @@ export interface Env {
   USERS: DurableObjectNamespace<UserDO>;
   PLACES: DurableObjectNamespace<PlaceDO>;
   ASSETS: Fetcher;
+  /** changle.ca's rooms server: whose site session this is (who.ts). */
+  SITE?: Fetcher;
+  /** Its door for AI features: three uses a day for each account, members without limit (docs/membership.md). */
+  MEMBER?: { use(uid: string, tool: string): Promise<{ ok: boolean }> };
+  /** Tables a day without signing in, on the whole site (guests.ts). */
+  GUEST_TABLES_A_DAY?: string;
   GOOGLE_PLACES_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -49,6 +60,24 @@ const randomUnit = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
 const roomCode = () => String(1000 + Math.floor(randomUnit() * 9000));
 const usesGoogle = (env: Env) => !!env.GOOGLE_PLACES_KEY && loginEnabled(env);
 const user = (env: Env, sub: string) => env.USERS.get(env.USERS.idFromName(sub));
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" }).format(new Date());
+
+/** Someone signed in: `sub` names what 随便 keeps about them; `account` is their changle.ca account, when that's how. */
+interface Me {
+  sub: string;
+  name: string;
+  account?: string;
+}
+
+/** Who is asking: their changle.ca account, or their Google sign-in here, or nobody. */
+async function whoAsks(req: Request, env: Env): Promise<Me | null> {
+  const token = env.SITE ? sessionOf(req) : null;
+  if (token) {
+    const got = await whoIs(token, env.SITE!);
+    if (got.ok) return { sub: `site:${got.who.id}`, name: got.who.name, account: got.who.id };
+  }
+  return currentUser(req, env);
+}
 
 function cleanCenter(x: unknown): Center | null {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
@@ -72,7 +101,7 @@ export default {
     // Picking alone (/solo, its picks rated at /rate) went on 2026-11-11: "一个人" is an occasion at a
     // table now. Its old addresses go home.
     if (/^\/(solo|rate)\/?$/.test(path)) return Response.redirect(new URL(`${BASE}/`, url).toString(), 302);
-    if (path === "/" || /^\/r\/\d{4}(\/rate)?\/?$/.test(path)) return env.ASSETS.fetch(new Request(new URL(`${BASE}/`, url), req));
+    if (path === "/" || /^\/r\/\d{4}(\/rate)?\/?$/.test(path)) return page(await env.ASSETS.fetch(new Request(new URL(`${BASE}/`, url), req)), path);
 
     if (path === "/auth/google") return loginEnabled(env) ? startLogin(req, env) : json({ error: "loginOff" }, 404);
     if (path === "/auth/callback") {
@@ -86,7 +115,7 @@ export default {
     const parts = path.split("/").filter(Boolean);
     if (parts[0] !== "api") return env.ASSETS.fetch(req);
     if (parts[1] === "photo" && parts.length === 2 && req.method === "GET") return placePhoto(url.searchParams.get("u"));
-    const me = await currentUser(req, env);
+    const me = await whoAsks(req, env);
 
     if (parts[1] === "test" && parts[2] === "login" && req.method === "POST" && env.ALLOW_TEST_SETTINGS === "1" && env.SESSION_SECRET) {
       const body = (await req.json().catch(() => ({}))) as { sub?: string; name?: string };
@@ -98,9 +127,19 @@ export default {
     if (parts[1] === "me") {
       if (parts.length === 2 && req.method === "GET") {
         const data = me ? await user(env, me.sub).me() : { card: null, last: null };
+        // The first time with a changle.ca account on a phone that is signed in here with Google too:
+        // the diet card and the last table come along.
+        if (me?.account && !data.card && !data.last) {
+          const old = await currentUser(req, env);
+          const kept = old ? await user(env, old.sub).me() : null;
+          if (kept && (kept.card || kept.last)) {
+            await user(env, me.sub).adopt(kept);
+            Object.assign(data, kept);
+          }
+        }
         // Cards saved before a field existed (e.g. typed items) come back filled in.
         const card = data.card ? cleanLimits(data.card) : null;
-        return json({ user: me ? { name: me.name } : null, loginEnabled: loginEnabled(env), demo: !usesGoogle(env), ai: !!env.ANTHROPIC_API_KEY && loginEnabled(env), ...data, card });
+        return json({ user: me ? { name: me.name, via: me.account ? "site" : "google" } : null, near: nearest(req), loginEnabled: loginEnabled(env), demo: !usesGoogle(env), ai: !!env.ANTHROPIC_API_KEY && !!env.MEMBER && !!me?.account, ...data, card });
       }
       if (!me) return json({ error: "login" }, 401);
       if (parts.length === 2 && req.method === "DELETE") {
@@ -121,13 +160,15 @@ export default {
 
     // The one-line start: the line goes to Claude, the home page's choices come back.
     if (parts[1] === "intent" && parts.length === 2 && req.method === "POST") {
-      // Each line costs a little money, so it needs an account to count against (no account, no AI).
-      if (!env.ANTHROPIC_API_KEY || !loginEnabled(env)) return json({ error: "off" }, 503);
-      if (!me) return json({ error: "login" }, 401);
-      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" }).format(new Date());
-      if (!(await user(env, me.sub).take("intents", day, INTENTS_PER_DAY))) return json({ error: "quota" }, 429);
+      // Each line costs a little money, so it's counted against a changle.ca account like the site's
+      // other AI features (docs/membership.md); anyone else's page reads the line by itself.
+      if (!env.ANTHROPIC_API_KEY || !env.MEMBER) return json({ error: "off" }, 503);
+      if (!me?.account) return json({ error: "login" }, 401);
       const body = (await req.json().catch(() => ({}))) as { text?: unknown };
       if (typeof body.text !== "string" || !body.text.trim()) return json({ error: "bad" }, 400);
+      if (!(await user(env, me.sub).take("intents", today(), INTENTS_PER_DAY))) return json({ error: "quota" }, 429);
+      const may = await env.MEMBER.use(me.account, "ai").catch(() => null);
+      if (!may?.ok) return json({ error: may ? "quota" : "off" }, may ? 429 : 503);
       try {
         return json({ intent: await askClaude(env.ANTHROPIC_API_KEY, body.text, Date.now()) });
       } catch (e) {
@@ -142,7 +183,7 @@ export default {
       const range: RangeId = isRange(body.range) ? body.range : "walk20";
       if (!center) return json({ error: "badPlace" }, 400);
       if (!/^[a-f0-9]{8,64}$/.test(body.cid ?? "")) return json({ error: "bad" }, 400);
-      const denied = await takeUse(env, me);
+      const denied = await takeUse(env, me, req, body.cid!);
       if (denied) return denied;
       for (let i = 0; i < 40; i++) {
         const code = roomCode();
@@ -151,8 +192,6 @@ export default {
       return json({ error: "busy" }, 503);
     }
 
-
-    // One person's pick, rated after the meal: only your own last pick, once.
     const code = parts[2];
     if (parts[1] === "rooms" && code && /^\d{4}$/.test(code)) {
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -175,13 +214,52 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/** Starting a table and one person's pick both count toward the account's uses for the day. */
-async function takeUse(env: Env, me: { sub: string } | null): Promise<Response | null> {
+/**
+ * The area the phone seems to be in, by its network as Cloudflare places it (roughly a city), for a
+ * first visit's starting point. Worked out for this answer only: nothing is kept.
+ */
+function nearest(req: Request): string | undefined {
+  const cf = (req as Request & { cf?: { latitude?: string; longitude?: string } }).cf;
+  const at = { lat: Number(cf?.latitude), lng: Number(cf?.longitude) };
+  if (!cf?.latitude || !Number.isFinite(at.lat) || !Number.isFinite(at.lng)) return undefined;
+  const best = NEIGHBOURHOODS.map((n) => ({ n, m: distanceMeters(at, n) })).sort((a, b) => a.m - b.m)[0];
+  return best.m < 15_000 ? best.n.en : undefined;
+}
+
+/** Starting a table counts toward the account's ten a day; without signing in, toward the few a day guests share. */
+async function takeUse(env: Env, me: Me | null, req: Request, cid: string): Promise<Response | null> {
   if (!loginEnabled(env)) return null;
-  if (!me) return json({ error: "login" }, 401);
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" }).format(new Date());
-  if (!(await user(env, me.sub).takeRoom(day, ROOMS_PER_DAY))) return json({ error: "quota" }, 429);
-  return null;
+  const day = today();
+  if (me) return (await user(env, me.sub).takeRoom(day, ROOMS_PER_DAY)) ? null : json({ error: "quota" }, 429);
+  const net = await fingerprint(`${env.SESSION_SECRET}|${day}|${req.headers.get("cf-connecting-ip") ?? ""}`);
+  const site = Math.max(0, Number(env.GUEST_TABLES_A_DAY ?? 0) || 0);
+  return (await user(env, "guests").takeGuest({ day, phone: cid, net }, site)) ? null : json({ error: "login" }, 401);
+}
+
+/** A network's address as a short fingerprint, different every day: it counts, and says nothing. */
+async function fingerprint(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest).slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * The app's page, for a table with that table in its title and its link preview: the link goes to a
+ * group chat, so what the chat shows is the invitation. Both languages, since a preview is made for
+ * everyone at once; no name, since a code can be guessed.
+ */
+function page(res: Response, path: string): Response {
+  const code = path.match(/^\/r\/(\d{4})(\/rate)?/);
+  if (!code) return res;
+  const title = code[2] ? `吃得怎么样？给第 ${code[1]} 桌评个分 · How was it?` : `来选今天吃什么 · 第 ${code[1]} 桌 · Where should we eat?`;
+  const about = code[2] ? "三下点完，下次挑得更准。Three taps, and the next pick gets better." : "点开坐下，不用登录，不用下载，一起选餐厅。Sit down with one tap: no sign-in, no app. We pick a place together.";
+  const set = (value: string) => ({ element: (el: Element) => void el.setAttribute("content", value) });
+  return new HTMLRewriter()
+    .on("title", { element: (el) => void el.setInnerContent(title) })
+    .on('meta[property="og:title"]', set(title))
+    .on('meta[name="description"]', set(about))
+    .on('meta[property="og:description"]', set(about))
+    .on('meta[property="og:url"]', set(`https://changle.ca${BASE}${path}`))
+    .transform(res);
 }
 
 interface Attachment {
@@ -194,11 +272,17 @@ interface Attachment {
 
 export class RoomDO extends DurableObject<Env> {
   private room: Room | null = null;
+  /** The alarm that is set (ms since epoch), so it isn't written again with every message. */
+  private wakeAt: number | null = null;
   private readonly roomEnv: RoomEnv = { now: () => Date.now(), random: randomUnit };
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // A phone's "still here?" is answered by Cloudflare itself: the table doesn't wake up for it,
+    // and nothing is written.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
     ctx.blockConcurrencyWhile(async () => {
+      this.wakeAt = await ctx.storage.getAlarm();
       const st = await ctx.storage.get<RoomState>("room");
       if (!st) return;
       this.room = new Room(st, this.roomEnv);
@@ -289,6 +373,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async alarm() {
+    this.wakeAt = null;
     if (!this.room) return;
     this.room.tick();
     if (this.room.expired()) {
@@ -349,8 +434,18 @@ export class RoomDO extends DurableObject<Env> {
       }
     }
     if (out.want) void this.work(out.want);
-    const wake = room.nextWake();
-    if (wake !== null) await this.ctx.storage.setAlarm(Math.max(wake, Date.now() + 5));
+    await this.wake(room.nextWake());
+  }
+
+  /**
+   * Set the alarm only when it has to come sooner than the one that is set. One that comes too early
+   * does no harm: it finds nothing to do and sets the next. (Every message moves the table's last day
+   * a little, and writing the alarm each time was a write per tap.)
+   */
+  private async wake(at: number | null) {
+    if (at === null || (this.wakeAt !== null && this.wakeAt <= at && this.wakeAt > Date.now())) return;
+    this.wakeAt = Math.max(at, Date.now() + 5);
+    await this.ctx.storage.setAlarm(this.wakeAt);
   }
 }
 
@@ -364,13 +459,26 @@ export class UserDO extends DurableObject<Env> {
     // on an account goes the next time its person opens the tool, as the privacy page says (the
     // places it showed, from 2026-11-05 to 11-11 the places it had shown lately, and a solo pick
     // kept to ask about).
-    await this.ctx.storage.delete(["seen", "solo"]);
+    if ((await this.ctx.storage.get(["seen", "solo"])).size) await this.ctx.storage.delete(["seen", "solo"]);
     let last = (await this.ctx.storage.get<Last>("last")) ?? null;
     if (last && !last.code) {
       await this.ctx.storage.delete("last");
       last = null;
     }
     return { card: (await this.ctx.storage.get<Limits>("card")) ?? null, last };
+  }
+
+  /** What a Google sign-in here kept, taken over by the same person's changle.ca account. */
+  async adopt(kept: { card: Limits | null; last: Last | null }) {
+    if (kept.card) await this.ctx.storage.put("card", kept.card);
+    if (kept.last) await this.ctx.storage.put("last", kept.last);
+  }
+
+  /** One more table by someone not signed in (only the object named "guests" is asked). False when there are none left. */
+  async takeGuest(who: { day: string; phone: string; net: string }, site: number): Promise<boolean> {
+    const next = oneMore(await this.ctx.storage.get<GuestDay>("guests"), who, site);
+    if (next) await this.ctx.storage.put("guests", next);
+    return !!next;
   }
 
   async setName(name: string) {

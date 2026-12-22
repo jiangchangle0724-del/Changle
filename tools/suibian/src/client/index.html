@@ -3,15 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0e0c22" />
+    <!-- the page's color at its very top (--color-sun in styles.css), where the status bar sits -->
+    <meta name="theme-color" content="#fff3db" />
     <title>随便 · Whatever's Fine</title>
+    <meta name="description" content="一桌人不知道吃什么？每人点几下，一分钟定下来。不用登录，不用下载。Nobody can decide where to eat? A few taps each and it's settled. No sign-in, no app." />
+    <!-- what a link shows in a chat; a table's own page gets its title and address from the worker (page() in worker.ts) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="changle.ca" />
+    <meta property="og:title" content="随便 · Whatever's Fine" />
+    <meta property="og:description" content="一桌人不知道吃什么？每人点几下，一分钟定下来。A few taps each, and where to eat is settled." />
+    <meta property="og:url" content="https://changle.ca/eat/" />
+    <meta property="og:image" content="https://changle.ca/eat/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://changle.ca/eat/" />
+    <link rel="icon" href="/eat/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/eat/icon-180.png" />
+    <link rel="manifest" href="/eat/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="随便" />
     <style>@view-transition{navigation:auto}</style>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥢</text></svg>" />
     <link rel="stylesheet" href="/eat/app.css" />
   </head>
   <body>
     <style>
-    #boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:12px;padding:16px;text-align:center;background:color-mix(in oklab,#0e0c22 5%,white);color:#0e0c22;font:600 16px/1.5 system-ui}
+    #boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:12px;padding:16px;text-align:center;background:radial-gradient(130% 70% at 50% 0,#fff3db,#fff 78%) #fff;color:#0e0c22;font:600 16px/1.5 system-ui}
     #boot svg:first-child{transform-origin:50% 90%;filter:drop-shadow(0 3px 5px #0e0c2233)}
     #boot svg+svg{background:#ffb82e;color:#0e0c22;border-radius:14px;padding:10px;box-sizing:content-box}
     #boot i{width:144px;height:3px;background:currentColor;border-radius:3px}
@@ -28,7 +44,7 @@
     </style>
     <noscript><style>#boot{display:none}</style></noscript>
     <div id="boot" role="status">
-    <svg aria-hidden="true" width="58" height="58" viewBox="0 0 58 58" fill="#0e0c22" stroke-linecap="round"><rect x="6" y="10" width="44" height="42" rx="15" fill="#f5f4fd"/><circle cx="28" cy="18" r="3" fill="#ff5fa2"/><circle cx="20" cy="31" r="2.6"/><circle cx="36" cy="31" r="2.6"/><path d="M24 38q4 3 8 0" stroke="#0e0c22" stroke-width="2" fill="none"/><g fill="#ff9cc5"><ellipse cx="14" cy="37" rx="4" ry="2.4"/><ellipse cx="42" cy="37" rx="4" ry="2.4"/></g><path d="M50 30q6-4 4-10" stroke="#f5f4fd" stroke-width="4" fill="none"/></svg>
+    <svg aria-hidden="true" width="58" height="58" viewBox="0 0 58 58" fill="#0e0c22" stroke-linecap="round"><rect x="6" y="10" width="44" height="42" rx="15" fill="#dcd7ee"/><rect x="6" y="9" width="44" height="40" rx="15" fill="#fff"/><circle cx="28" cy="18" r="3" fill="#ff5fa2"/><circle cx="20" cy="31" r="2.6"/><circle cx="36" cy="31" r="2.6"/><path d="M24 38q4 3 8 0" stroke="#0e0c22" stroke-width="2" fill="none"/><g fill="#ff9cc5"><ellipse cx="14" cy="37" rx="4" ry="2.4"/><ellipse cx="42" cy="37" rx="4" ry="2.4"/></g><path d="M50 30q6-4 4-10" stroke="#e6e2f4" stroke-width="4" fill="none"/></svg>
     <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 2 7 7m-5-7 6 6M2 5l6 6m2-2 12 12M3 21 21 3q-8 1-8 8"/></svg>
     <div><span lang="zh-CN">正在打开随便…</span> · <span lang="en">Opening Whatever's Fine…</span>
     <small><span lang="zh-CN">网有点慢，马上就好</span> · <span lang="en">Slow connection, nearly there</span></small></div>

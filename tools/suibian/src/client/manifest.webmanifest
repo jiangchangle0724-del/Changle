@@ -1,0 +1,19 @@
+{
+  "id": "/eat/",
+  "name": "随便 · Whatever's Fine",
+  "short_name": "随便",
+  "description": "一桌人一起选餐厅：每人点几下，一分钟定下来。",
+  "lang": "zh-CN",
+  "start_url": "/eat/",
+  "scope": "/eat/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#fff3db",
+  "categories": ["food", "social"],
+  "icons": [
+    { "src": "/eat/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/eat/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/eat/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

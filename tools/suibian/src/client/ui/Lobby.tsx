@@ -1,0 +1,261 @@
+// The table before it starts (2026-12-21): the invite in its middle, so friends can scan it the moment
+// it opens, everyone's face around it, and one question for whoever just sat down: 有不能吃的吗？ For
+// most people that's one tap. (The diet card used to be a page and a half in front of the QR code.)
+import { Copy, Salad, Send, TriangleAlert, UserPlus } from "lucide-preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { BASE } from "../../base";
+import { NO_LIMITS, type Limits, type OccasionId, type RangeId } from "../../engine";
+import type { RoomView } from "../../room/protocol";
+import { copyText } from "../copy";
+import { t, type Key } from "../i18n";
+import { api } from "../net";
+import { prefs } from "../prefs";
+import { send, toast, useApp } from "../store";
+import { track } from "../track";
+import { Btn, Dock, Message, Qr } from "./common";
+import { DietSheet, dietWords } from "./DietCard";
+import { RangePicker } from "./RangePicker";
+import { Seats } from "./Seats";
+import { Sheet } from "./Sheet";
+import { Susan } from "./Susan";
+import { Wish, Wishes } from "./Wishes";
+
+/** changle.ca/eat/r/1234, and which way it went out (counted without saying who: track.ts). */
+export const joinUrl = (code: string, from: "qr" | "friend") => `${location.origin}${BASE}/r/${code}?from=${from}`;
+
+/**
+ * What places for each occasion usually cost a person at least: a diet card budget below it would
+ * leave most of them off the list, so the lobby says so (to that person only; budgets are private).
+ */
+const OCCASION_BUDGET: Partial<Record<OccasionId, number>> = { business: 60, date: 35, birthday: 35 };
+
+function lowBudget(v: RoomView): boolean {
+  const floor = OCCASION_BUDGET[v.occasion];
+  const b = v.you.limits?.budget ?? 0;
+  return !!floor && b > 0 && b < floor;
+}
+
+/** Whoever leads the table: the host, or anyone once the host's phone is gone. */
+export const leads = (v: RoomView) => v.you.host || !v.members.find((m) => m.host)?.online;
+
+/** My answer about food: to the table, and kept with my account when I'm signed in. */
+export function useDiet() {
+  const { me } = useApp();
+  return (l: Limits) => {
+    send({ t: "limits", limits: l });
+    if (me?.user) void api("/api/me/card", { method: "PUT", body: JSON.stringify(l) });
+  };
+}
+
+export function Lobby({ v }: { v: RoomView }) {
+  const { me } = useApp();
+  const answer = useDiet();
+  const [sheet, setSheet] = useState<"diet" | "name" | "invite" | null>(null);
+  const lead = leads(v);
+  const others = v.members.length - 1;
+  const answered = !!v.you.limits;
+
+  // A signed-in phone with no name yet goes by its account's (it can still be changed: your own seat).
+  useEffect(() => {
+    const n = me?.user?.name?.trim().slice(0, 16);
+    if (!n || v.you.name || prefs.name) return;
+    prefs.name = n;
+    send({ t: "name", name: n });
+  }, [me?.user?.name]);
+  if (v.error) return <NoLuck v={v} />;
+  return (
+    <>
+      <section class="stage lobby-stage">
+        <Susan
+          plates={[]}
+          label={t("people")}
+          hub={
+            <button type="button" class="invite press" aria-label={t("inviteBig", { code: v.code })} onClick={() => setSheet("invite")}>
+              <Qr text={joinUrl(v.code, "qr")} />
+              <span class="code num">{v.code}</span>
+            </button>
+          }
+        >
+          <Seats v={v} tick={(m) => m.ready} face={others ? "yum" : "hi"} onMe={() => setSheet("name")} onEmpty={() => setSheet("invite")} />
+        </Susan>
+      </section>
+
+      {!answered ? <Question named={!!v.you.name} /> : (
+        <section class="ask center">
+          <h2>{others ? t("seated", { n: v.members.length }) : t(v.occasion === "solo" ? "soloReady" : "callFriends")}</h2>
+          <p>{lead ? t(others ? "seatedHint" : v.occasion === "solo" ? "soloHint" : "callHint") : t("waitHost")}</p>
+        </section>
+      )}
+      {answered && <Wishes
+        at={v.at}
+        range={v.range}
+        occasion={v.occasion}
+        setAt={lead ? (at) => send({ t: "when", at }) : undefined}
+        setRange={lead ? (range: RangeId) => send({ t: "again", range }) : undefined}
+        setOccasion={lead ? (occasion) => send({ t: "occasion", occasion }) : undefined}
+      >
+        <Wish icon={Salad} say="diet" label={dietWords(v.you.limits)} full={t("editCard")} onClick={() => setSheet("diet")} />
+      </Wishes>}
+      {lowBudget(v) && (
+        <div class="budget-low warn">
+          <TriangleAlert aria-hidden="true" />
+          <span>{t("budgetLow", { n: v.you.limits!.budget, occasion: t(`occFor_${v.occasion}` as Key) })}{" "}
+            <button type="button" class="btn link-btn change-budget press" onClick={() => setSheet("diet")}>{t("budgetChange")}</button></span>
+        </div>
+      )}
+
+      {!answered ? <DietDock more={() => setSheet("diet")} /> : (
+        <Dock>
+          {!lead ? <Btn kind="primary" wide onClick={() => setSheet("invite")}><UserPlus aria-hidden="true" />{t("inviteGo")}</Btn>
+            : others || v.occasion === "solo" ? (
+              <>
+                <button type="button" class="round big press" aria-label={t("inviteGo")} onClick={() => setSheet("invite")}><UserPlus aria-hidden="true" /></button>
+                <Btn kind="primary" wide onClick={() => send({ t: "start" })}>{t("start")}</Btn>
+              </>
+            ) : (
+              <>
+                <Btn kind="quiet" onClick={() => send({ t: "start" })}>{t("start")}</Btn>
+                <Btn kind="primary" wide onClick={() => setSheet("invite")}><UserPlus aria-hidden="true" />{t("inviteGo")}</Btn>
+              </>
+            )}
+        </Dock>
+      )}
+
+      {sheet === "diet" && <DietSheet initial={v.you.limits ?? me?.card ?? null} saved={!!me?.user} onDone={answer} close={() => setSheet(null)} />}
+      {sheet === "name" && <NameSheet now={v.you.name} close={() => setSheet(null)} />}
+      {sheet === "invite" && <InviteSheet code={v.code} close={() => setSheet(null)} />}
+    </>
+  );
+}
+
+/** Someone who sits down once it has started: the same table and the same question, then straight in. */
+export function Late({ v }: { v: RoomView }) {
+  const { me } = useApp();
+  const answer = useDiet();
+  const [diet, setDiet] = useState(false);
+  return (
+    <>
+      <section class="stage lobby-stage">
+        <Susan plates={[]} label={t("people")} hub={<p class="hub-note">{t("startedAlready")}</p>}>
+          <Seats v={v} tick={(m) => m.ready} />
+        </Susan>
+      </section>
+      <Question named={!!v.you.name} late />
+      <DietDock more={() => setDiet(true)} />
+      {diet && <DietSheet initial={null} saved={!!me?.user} onDone={answer} close={() => setDiet(false)} />}
+    </>
+  );
+}
+
+/** The one question for whoever just sat down; their name too, if the phone doesn't know it. */
+function Question({ named, late }: { named: boolean; late?: boolean }) {
+  const [name, setName] = useState(prefs.name);
+  const say = () => {
+    const n = name.trim();
+    if (n === prefs.name) return;
+    prefs.name = n;
+    send({ t: "name", name: n });
+  };
+  return (
+    <section class="ask center">
+      <h2>{t("askDiet")}</h2>
+      <p>{t(late ? "dietLate" : "dietPrivateShort")}</p>
+      {!named && (
+        <input
+          class="name-input"
+          value={name}
+          maxLength={16}
+          autocomplete="nickname"
+          enterKeyHint="done"
+          placeholder={t("nameOptional")}
+          aria-label={t("yourName")}
+          onInput={(e) => setName((e.target as HTMLInputElement).value)}
+          onBlur={say}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Its two answers, under the thumb: 都能吃 is done; 有忌口 opens the card. */
+function DietDock({ more }: { more: () => void }) {
+  const answer = useDiet();
+  return (
+    <Dock>
+      <Btn kind="quiet" class="diet-some" onClick={more}>{t("dietSome")}</Btn>
+      <Btn kind="primary" wide class="diet-none" onClick={() => answer(NO_LIMITS)}>{t("dietNone")}</Btn>
+    </Dock>
+  );
+}
+
+function NameSheet({ now, close }: { now: string; close: () => void }) {
+  const [name, setName] = useState(now || prefs.name);
+  const input = useRef<HTMLInputElement>(null);
+  const leave = useRef<(() => void) | null>(null);
+  useEffect(() => input.current?.focus(), []);
+  const save = () => {
+    prefs.name = name.trim();
+    send({ t: "name", name: name.trim() });
+    leave.current?.();
+  };
+  return (
+    <Sheet title={t("yourName")} close={close} leave={leave}>
+      <form class="name-form" onSubmit={(e) => (e.preventDefault(), save())}>
+        <input ref={input} value={name} maxLength={16} autocomplete="nickname" enterKeyHint="done" placeholder={t("nameOptional")} aria-label={t("yourName")} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+        <Btn kind="primary" wide onClick={save}>{t("done")}</Btn>
+      </form>
+    </Sheet>
+  );
+}
+
+/** The invite, big enough to scan across a table, and to send. */
+function InviteSheet({ code, close }: { code: string; close: () => void }) {
+  const url = joinUrl(code, "friend");
+  const copy = async () => {
+    const ok = await copyText(url);
+    toast(t(ok ? "linkCopied" : "copyFailed"));
+    if (ok) track("share", "invite");
+  };
+  const share = async () => {
+    try {
+      await navigator.share({ title: t("docTable", { code }), text: t("inviteText"), url });
+      track("share", "invite");
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") await copy();
+    }
+  };
+  return (
+    <Sheet title={t("inviteGo")} close={close}>
+      <div class="invite-big">
+        <Qr text={joinUrl(code, "qr")} />
+        <p class="code num">{code}</p>
+        <p class="muted small">{t("scan", { host: location.host + BASE })}</p>
+      </div>
+      <div class="two">
+        <Btn wide onClick={() => void copy()}><Copy aria-hidden="true" />{t("copyLink")}</Btn>
+        {"share" in navigator && <Btn kind="primary" wide onClick={() => void share()}><Send aria-hidden="true" />{t("sendLink")}</Btn>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** The search came back with nothing: what happened, and a wider look. */
+function NoLuck({ v }: { v: RoomView }) {
+  const [range, setRange] = useState<RangeId>(v.range);
+  const lead = leads(v);
+  return (
+    <>
+      <section class="ask">
+        <Message error>{t(v.error!)}</Message>
+      </section>
+      {lead && v.error !== "searchLimit" && (
+        <>
+          <RangePicker value={range} onChange={setRange} />
+          <Dock><Btn kind="primary" wide onClick={() => send({ t: "again", range })}>{t("wider")}</Btn></Dock>
+        </>
+      )}
+      {!lead && <p class="muted center">{t("waitHost")}</p>}
+    </>
+  );
+}

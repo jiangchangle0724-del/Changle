@@ -1,0 +1,97 @@
+/* Round 1: a page of dishes seen from above. The dish says 想吃; the ✕ on its corner, 不想. */
+.moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.mood {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  border-radius: var(--r-tile);
+  background: var(--color-tile);
+}
+.mood::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-surface));
+  box-shadow: inset 0 0 0 2px var(--color-success-ink);
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.mood.like::before { opacity: 1; }
+.pick { font: inherit; position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.pick.like { width: 100%; padding: var(--space-2) var(--space-3) 0; }
+.pick.like .dish { width: 100%; height: auto; aspect-ratio: 1; transition: transform var(--dur-enter) var(--ease-pop), opacity var(--dur-enter) var(--ease-out); }
+.mood.like .dish { transform: scale(1.05); }
+.mood.ban .dish { opacity: 0.28; transform: scale(0.86); filter: grayscale(1); }
+.mood-tag {
+  position: absolute;
+  bottom: calc(var(--space-1) * -1);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: var(--leading);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.6);
+  transition: transform var(--dur-enter) var(--ease-pop), opacity var(--dur-enter) var(--ease-out);
+}
+.mood-tag svg.lucide, .mood-name small svg.lucide:first-child { width: var(--space-3); height: var(--space-3); fill: currentColor; }
+.mood.like .mood-tag { opacity: 1; transform: translateX(-50%); }
+.pick.ban { position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center; width: var(--tap); height: var(--tap); }
+.pick.ban .x {
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-6) + var(--space-1));
+  height: calc(var(--space-6) + var(--space-1));
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-glass);
+  color: var(--color-text-2);
+}
+.pick.ban svg.lucide { width: var(--space-4); height: var(--space-4); stroke-width: 2.600; }
+.mood.ban .pick.ban .x { background: var(--color-danger-ink); color: var(--color-surface); }
+.mood-name {
+  font: inherit;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  gap: 0 1px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  text-align: center;
+}
+button.mood-name { cursor: pointer; }
+.mood-name > span { text-wrap: balance; }
+.mood-name svg.lucide { width: var(--space-4); height: var(--space-4); color: var(--color-text-2); }
+.mood-name > span svg.lucide { margin-right: calc(var(--space-1) * -1); vertical-align: -0.200em; }
+.mood-name small { display: inline-flex; align-items: center; gap: 2px; flex-basis: 100%; justify-content: center; color: var(--color-text-2); font-size: var(--text-xs); }
+.mood-name small svg.lucide { width: var(--space-3); height: var(--space-3); color: inherit; }
+.mood.ban .mood-name { color: var(--color-text-2); text-decoration: line-through; }
+.mood[data-anim="mood-like"] .dish { animation: serve var(--dur-emphasis) var(--ease-pop); }
+.mood[data-anim="mood-ban"] .dish { animation: shoo var(--dur-emphasis) var(--ease-out); }
+@keyframes serve { 0% { transform: scale(0.92) rotate(-6deg); } 55% { transform: scale(1.14) rotate(3deg); } 100% { transform: scale(1.05); } }
+@keyframes shoo { 0%, 100% { transform: scale(0.86); } 30% { transform: scale(0.9) translateX(calc(var(--space-1) * -1.5)); } 65% { transform: scale(0.88) translateX(var(--space-1)); } }
+@media (max-width: 359px) {
+  .moods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 720px) {
+  .moods { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

@@ -10,9 +10,9 @@ import { CUSTOM_SUGGESTIONS, getLang, setLang, t, tx, type Key } from "../i18n";
 import { prefs } from "../prefs";
 import { getState, send, update, useApp } from "../store";
 import { AVATAR_GELS } from "./colors";
-import { enter } from "../motion";
+import { enter, play } from "../motion";
 
-export function Btn(p: { kind?: "primary" | "quiet" | "danger"; wide?: boolean; disabled?: boolean; onClick?: JSX.MouseEventHandler<HTMLButtonElement>; children: ComponentChildren; label?: string; pressed?: boolean; class?: string; reveal?: boolean }) {
+export function Btn(p: { kind?: "primary" | "quiet" | "danger"; wide?: boolean; disabled?: boolean; onClick?: JSX.MouseEventHandler<HTMLButtonElement>; children: ComponentChildren; label?: string; pressed?: boolean; class?: string }) {
   return (
     <button
       type="button"
@@ -20,7 +20,6 @@ export function Btn(p: { kind?: "primary" | "quiet" | "danger"; wide?: boolean; 
       disabled={p.disabled}
       aria-label={p.label}
       aria-pressed={p.pressed}
-      data-reveal-move={p.reveal ? "tail" : undefined}
       onClick={p.onClick}
     >
       {p.children}
@@ -67,8 +66,7 @@ export function MotionScreen({ scene, children }: { scene: string; children: Com
   return <div class="motion-screen" ref={content}>{children}</div>;
 }
 
-/** The page title stays the reader's language; its companion line has its own language. */
-/** Something open (a group of round 1, the diet card being changed): back closes it first, as the phone's back button does (useBackCloses). */
+/** Something open (a sheet, a group of round 1): back closes it first, as the phone's back button does (useBackCloses). */
 function closeOpen(e: Event): boolean {
   if (!history.state?.suibianSheet) return false;
   e.preventDefault();
@@ -76,97 +74,81 @@ function closeOpen(e: Event): boolean {
   return true;
 }
 
-export function TopBar({ title, vars = {}, home, back, tools, noBack, right, large }: {
+const STEPS = ["stepGather", "stepCravings", "stepPick", "stepEat"] as const;
+
+/**
+ * The bar: back, where you are, the other language. At a table the four steps sit under the title as
+ * four pips (2026-12-21: the steps used to be a row of their own, and with the large titles they
+ * pushed the first restaurant off an iPhone's screen).
+ */
+export function TopBar({ title, vars = {}, home, back, tools, noBack, right, step }: {
   title: Key; vars?: Record<string, string | number>; home?: () => void;
   /** One step back inside the page (a table's rounds), instead of leaving it. */
   back?: () => void;
   tools?: boolean; noBack?: boolean; right?: ComponentChildren;
-  /**
-   * An iPhone's large title under the bar (Steve, 2026-12-02: Apple's style): it scrolls away and
-   * the bar's own small title comes in as it goes under.
-   */
-  large?: boolean;
+  /** Where the table is, 0 to 3. */
+  step?: number;
 }) {
   const lang = getLang();
   const other = lang === "zh" ? "en" : "zh";
-  // Translate in the other language without changing the page's language or preferences.
-  const subtitle = t(title, vars, other);
   const bar = useRef<HTMLElement>(null);
-  const big = useRef<HTMLHeadingElement>(null);
-  const resync = useRef<() => void>();
-  // A new phase can keep the scroll and change the title: look again after every render.
-  useLayoutEffect(() => resync.current?.());
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
-    // The bar's glass and hairline come once something scrolls under it, as on iOS; its small title
-    // once the large one has gone under it. Worked out from where things are, every frame that
-    // scrolls or resizes (a turned phone, a wrapped title), and before the first paint.
+    // The bar's glass comes once something scrolls under it, as on iOS.
     let frame = 0;
     const sync = () => {
       frame = 0;
       el.classList.toggle("scrolled", scrollY > 2);
-      const title = big.current;
-      el.classList.toggle("collapsed", !large || !title || title.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom);
     };
     const soon = () => { frame ||= requestAnimationFrame(sync); };
-    resync.current = sync;
     sync();
     addEventListener("scroll", soon, { passive: true });
-    addEventListener("resize", soon);
     return () => {
       cancelAnimationFrame(frame);
       removeEventListener("scroll", soon);
-      removeEventListener("resize", soon);
     };
-  }, [large]);
+  }, []);
   return (
-    <>
-    <header class={`topbar${large ? " large" : ""}`} ref={bar}>
+    <header class="topbar" ref={bar}>
       <div class="topbar-back">
-        {!noBack && back && <button type="button" class="btn quiet press back" aria-label={t("stepBack")} onClick={(e) => closeOpen(e) || back()}>
+        {!noBack && back && <button type="button" class="round press back" aria-label={t("stepBack")} onClick={(e) => closeOpen(e) || back()}>
           <ChevronLeft aria-hidden="true" />
         </button>}
-        {!noBack && !back && <a class="btn quiet press back" href={tools ? "/tools" : `${BASE}/`} aria-label={t(tools ? "toTools" : "home")} onClick={(e) => { if (closeOpen(e) || !home) return; e.preventDefault(); home(); }}>
+        {!noBack && !back && <a class="round press back" href={tools ? "/tools" : `${BASE}/`} aria-label={t(tools ? "toTools" : "home")} onClick={(e) => { if (closeOpen(e) || !home) return; e.preventDefault(); home(); }}>
           <ChevronLeft aria-hidden="true" />
         </a>}
       </div>
       <div class="topbar-title">
         <h1 lang={lang === "zh" ? "zh-CN" : "en"}>{t(title, vars)}</h1>
-        <small lang={other === "zh" ? "zh-CN" : "en"}>{subtitle}</small>
+        {step === undefined ? (
+          // The companion language is outside h1, so the title's name stays one sentence.
+          <small lang={other === "zh" ? "zh-CN" : "en"}>{t(title, vars, other)}</small>
+        ) : (
+          <ol class="pips" aria-label={t("stepsLabel")}>
+            {STEPS.map((k, i) => (
+              <li key={k} class={i < step ? "done" : i === step ? "now" : undefined} aria-current={i === step ? "step" : undefined}>
+                <span class="sr">{t(k)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
       <div class="topbar-action">{right ?? <LangToggle />}</div>
     </header>
-    {large && (
-      <div class="large-title">
-        <h2 ref={big} lang={lang === "zh" ? "zh-CN" : "en"}>{t(title, vars)}</h2>
-        <p lang={other === "zh" ? "zh-CN" : "en"}>{subtitle}</p>
-      </div>
-    )}
-    </>
   );
 }
 
-/**
- * Where the table is, in four steps a child can read at a glance (Steve, 2026-12-12: 简单视觉化流程):
- * the ones behind it ticked, the one it's on filled. It pops once when the table moves on.
- */
-export function Steps({ at }: { at: number }) {
-  const names = ["stepGather", "stepCravings", "stepPick", "stepEat"] as const;
-  return (
-    <ol class="steps" aria-label={t("stepsLabel")}>
-      {names.map((k, i) => (
-        <li key={k} class={i < at ? "done" : i === at ? "now" : undefined} aria-current={i === at ? "step" : undefined}>
-          <span class="dot" aria-hidden="true">{i < at ? <Check /> : i + 1}</span>
-          <span class="name">{t(k)}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** Reserve exactly the space the fixed dock needs, including wrapped English status lines. */
-export function Dock({ children, status }: { children: ComponentChildren; status?: ComponentChildren }) {
+/** What to press, always under the thumb. It reserves exactly the space it takes, wrapped lines included. */
+export function Dock({ children, status, side, reveal }: {
+  children: ComponentChildren;
+  /** It comes in with the result's last things. */
+  reveal?: boolean;
+  /** A line above the buttons, when something needs saying. */
+  status?: ComponentChildren;
+  /** Before the buttons, in their row: who's done. */
+  side?: ComponentChildren;
+}) {
   const dock = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = dock.current;
@@ -179,9 +161,9 @@ export function Dock({ children, status }: { children: ComponentChildren; status
     return () => { observer.disconnect(); page.style.removeProperty("--dock-space"); };
   }, []);
   return <footer class="dock" ref={dock}>
-    <div class="dock-content">
+    <div class="dock-content" data-reveal-move={reveal ? "tail" : undefined}>
       {status && <div class="dock-status">{status}</div>}
-      <div class="dock-actions">{children}</div>
+      <div class="dock-actions">{side}{children}</div>
     </div>
   </footer>;
 }
@@ -193,18 +175,52 @@ export function Message({ children, error = false, class: extra = "" }: { childr
   </p>;
 }
 
-export function Avatar({ v, m }: { v: RoomView; m: MemberView }) {
-  return <span class={`avatar${m.host ? " host" : ""}`} style={{ background: AVATAR_GELS[v.members.indexOf(m) % AVATAR_GELS.length] }}>
-    <span aria-hidden="true">{Array.from(memberName(v, m))[0]}</span>
-    {m.ready && <span class="ready-badge" role="img" aria-label={t("ready")}><Check aria-hidden="true" /></span>}
+const letter = (name: string) => Array.from(name.trim())[0] ?? "?";
+/** The same person wears the same color on every phone: their place in the table's order. */
+export const colorOf = (v: RoomView, m: MemberView) => AVATAR_GELS[Math.max(0, v.members.findIndex((x) => x.id === m.id)) % AVATAR_GELS.length];
+
+/** Someone at the table: their letter on their color, and a tick once they're set. */
+export function Avatar({ v, m, tick }: { v: RoomView; m: MemberView; tick?: boolean }) {
+  return <span class={`avatar${m.host ? " host" : ""}${m.online ? "" : " away"}`} style={`--who:${colorOf(v, m)}`}>
+    <span aria-hidden="true">{letter(memberName(v, m))}</span>
+    {tick && <span class="ready-badge" role="img" aria-label={t("ready")}><Check aria-hidden="true" /></span>}
   </span>;
 }
 
-export function Qr({ text, size = 168 }: { text: string; size?: number }) {
+/** Who's done with this round, as faces: the ones still choosing are faint. */
+export function Faces({ v }: { v: RoomView }) {
+  const here = v.members.filter((m) => m.online);
+  const row = useRef<HTMLSpanElement>(null);
+  const previous = useRef(new Map<string, boolean>());
+  useLayoutEffect(() => {
+    for (const el of Array.from(row.current?.children ?? []) as HTMLElement[]) {
+      const m = here.find((x) => x.id === el.dataset.face);
+      if (m?.done && previous.current.get(m.id) === false) play(el, "dot");
+    }
+    previous.current = new Map(here.map((m) => [m.id, m.done]));
+  });
+  const shown = here.slice(0, here.length > 5 ? 4 : 5);
+  const done = here.filter((m) => m.done).length;
+  return (
+    <div class="faces" role="status">
+      <span class="face-row" ref={row} aria-hidden="true">
+        {shown.map((m) => (
+          <span key={m.id} data-face={m.id} class={`face${m.done ? " done" : ""}`} style={`--who:${colorOf(v, m)}`}>
+            {m.done ? <Check /> : letter(memberName(v, m))}
+          </span>
+        ))}
+        {here.length > shown.length && <span class="face more num">+{here.length - shown.length}</span>}
+      </span>
+      <span class="faces-count num"><span aria-hidden="true">{done}/{here.length}</span><span class="sr">{t("waitingOthers", { n: done, m: here.length })}</span></span>
+    </div>
+  );
+}
+
+export function Qr({ text, size }: { text: string; size?: number }) {
   const qr = qrcode(0, "M");
   qr.addData(text);
   qr.make();
-  return <div class="qr" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) }} />;
+  return <div class="qr" style={size ? { width: size, height: size } : undefined} dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }} />;
 }
 
 
@@ -225,7 +241,8 @@ export function LangToggle() {
   return (
     <button
       type="button"
-      class="btn quiet press lang"
+      class="round press lang"
+      aria-label={t("lang")}
       onClick={() => {
         const l = getLang() === "zh" ? "en" : "zh";
         setLang(l);
@@ -234,7 +251,7 @@ export function LangToggle() {
         update({});
       }}
     >
-      {t("lang")}
+      {t("langShort")}
     </button>
   );
 }

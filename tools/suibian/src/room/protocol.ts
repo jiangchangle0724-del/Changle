@@ -94,7 +94,8 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: "view"; view: WireView }
   | { t: "toast"; key: string; vars?: Record<string, string | number> }
-  | { t: "pong"; now: number }
+  /** The answer to a ping: from Cloudflare itself (no time on it), or from the table for a page that words its ping otherwise. */
+  | { t: "pong"; now?: number }
   | { t: "fatal"; key: string };
 
 export interface MemberView {
