@@ -201,6 +201,27 @@ function paintOf(pattern: HTMLCanvasElement): Texture {
   return new Texture({ source });
 }
 
+const faces = new Map<string, Promise<Texture | null>>();
+/** 一张小图（ui/pics.ts 的线条）变成贴图：第一次用时在这台设备上画一次，以后都用它。画不出来是 null。 */
+export function picTexture(body: string, px = 144): Promise<Texture | null> {
+  const had = faces.get(body);
+  if (had) return had;
+  const made = new Promise<Texture | null>((done) => {
+    if (typeof Image === 'undefined') return done(null);
+    const img = new Image();
+    img.onerror = () => done(null);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = px;
+      c.getContext('2d')?.drawImage(img, 0, 0, px, px);
+      done(Texture.from(c));
+    };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 70 70" width="${px}" height="${px}">${body}</svg>`)}`;
+  });
+  faces.set(body, made);
+  return made;
+}
+
 /** 这一关用到的材质，把画好的图下来换上。都到了（或者下不来）才算完。 */
 export function loadPaint(names: Iterable<Paint>): Promise<unknown> {
   const tex = textures();

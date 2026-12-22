@@ -120,7 +120,7 @@ def join(browser, code, name, lang=LANG, init=None, w=390, h=844):
     if init:
         g.add_init_script(init)
     g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
-    g.wait_for_timeout(250)
+    until(lambda: g.locator(".join-card input").count() or room(g))  # the door, or a seat kept from before
     if g.locator(".join-card input").count():
         g.locator(".join-card input").fill(name)
         g.locator(".join-card button[type=submit]").click()

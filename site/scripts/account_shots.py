@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from account_check import photo  # noqa: E402
+from sign_up import fill_in, online_sheet, sign_up  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
@@ -30,39 +31,12 @@ def phone(browser, width=390, lang="zh"):
 
 
 def signup(page, email, name, city, gender_idx, bio, pic=None, shots_prefix=None):
-    page.goto(BASE)
-    page.wait_for_selector(".acct-signin", timeout=15000)
-    if shots_prefix:
-        page.wait_for_timeout(900)
-        page.screenshot(path=f"{OUT}/{shots_prefix}-home-out.png")
-    page.click(".acct-signin")
-    page.wait_for_selector("#si-email")
-    page.fill("#si-email", email)
-    if shots_prefix:
+    def shot(what):
         page.wait_for_timeout(700)
-        page.screenshot(path=f"{OUT}/{shots_prefix}-signin-email.png")
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".otp-input")
-    page.wait_for_function("document.querySelector('.otp-input').value.length === 6")
-    if shots_prefix:
-        page.wait_for_timeout(500)
-        page.screenshot(path=f"{OUT}/{shots_prefix}-signin-code.png")
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".profile-form", timeout=10000)
-    if shots_prefix:
-        page.wait_for_timeout(600)
-        page.screenshot(path=f"{OUT}/{shots_prefix}-signup-empty.png")
-    if pic:
-        page.set_input_files(".profile-form input[type=file]", files=[{"name": "me.png", "mimeType": "image/png", "buffer": pic}])
-        page.wait_for_selector(".pf-photo img", timeout=5000)
-    page.fill("#pf-name", name)
-    page.fill("#pf-phone", "+1 604 555 0" + str(random.randint(100, 999)))
-    page.fill("#pf-city", city)
-    page.click(f".pf-genders .chip >> nth={gender_idx}")
-    page.fill("#pf-bio", bio)
-    page.check(".pf-check input")
-    page.click(".profile-form button[type=submit]")
-    page.wait_for_selector(".acct-me", timeout=10000)
+        page.screenshot(path=f"{OUT}/{shots_prefix}-{what}.png")
+
+    sign_up(page, BASE, email, name, gender_idx, shot if shots_prefix else None)
+    fill_in(page, BASE, city, bio, pic)
     page.wait_for_timeout(500)
 
 
@@ -115,15 +89,12 @@ def main():
         b.wait_for_timeout(700)
         b.screenshot(path=f"{OUT}/zh360-user-page.png", full_page=True)
         b.goto(BASE)
-        b.wait_for_selector(".acct-me")
+        b.wait_for_selector(".dock .avatar")
         b.wait_for_timeout(1200)
         b.screenshot(path=f"{OUT}/zh360-home-in.png")
 
         # a table: lobby, table sheet
-        a.goto(BASE)
-        a.wait_for_selector(".online-btn")
-        a.click(".online-btn")
-        a.wait_for_selector("#online-name")
+        online_sheet(a, BASE)
         a.get_by_role("button", name="Open a table", exact=True).click()
         a.wait_for_selector(".lobby .faces", timeout=10000)
         code = a.evaluate("location.pathname").split("/")[-1]

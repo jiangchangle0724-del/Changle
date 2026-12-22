@@ -15,6 +15,23 @@ test("before the time is set a link asks, in the language of the title", () => {
   assert.equal(langOf("Kevin's 30th!"), "en");
 });
 
+test("once a few have answered the link says how many, and once everyone who was asked has, that", () => {
+  const people = (...names: string[]) => names.map((name) => ({ id: name, name, must: false, proxy: false, answers: {}, times: {}, at: 0 }));
+  const card = (of: Partial<Parameters<typeof linkCard>[0]>, title = "吃火锅") => linkCard({ title, settled: null, ...of }).title;
+  // one is most often the host's own
+  assert.equal(card({ people: people("佳佳") }), "吃火锅 · 你什么时候有空？");
+  assert.equal(card({ people: people("佳佳", "老王", "小北") }), "吃火锅 · 3 个人填好了，你呢？");
+  assert.equal(card({ people: people("Jia", "Sam") }, "Hot pot"), "Hot pot · 2 have answered. You?");
+  // who's asked is known by name, or only how many there will be: then it says how many are left
+  assert.equal(card({ people: people("佳佳", "老王"), invited: ["老王", "佳佳", "小北"] }), "吃火锅 · 2 个人填好了，还差 1 个");
+  assert.equal(card({ people: people("佳佳", "老王"), seats: 6 }), "吃火锅 · 2 个人填好了，还差 4 个");
+  assert.equal(card({ people: people("Jia", "Sam"), seats: 5 }, "Hot pot"), "Hot pot · 2 have answered, 3 to go");
+  assert.equal(card({ people: people("佳佳"), seats: 6 }), "吃火锅 · 你什么时候有空？");
+  assert.equal(card({ people: people("佳佳", "老王", "小北"), seats: 3 }), "吃火锅 · 大家都填好了");
+  assert.equal(card({ people: people("佳佳", "老王", "小北"), invited: ["老王", "佳佳"] }), "吃火锅 · 大家都填好了");
+  assert.equal(card({ people: people("Jia", "Sam"), invited: ["sam", "Jia"] }, "Hot pot"), "Hot pot · Everyone has answered");
+});
+
 test("once it is set the link is the answer, minutes and all", () => {
   const settled = { day: "2026-12-26" as const, part: "eve" as const, at: 0 };
   assert.equal(linkCard({ title: "吃火锅", settled }).title, "吃火锅 · 12月26日 周六 晚上");

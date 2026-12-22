@@ -42,6 +42,7 @@ import { betText, cheersAbove, floatCheer, floatLine, fxName, setFxLayer } from 
 import { bindControls } from '../pad/controls';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
+import { setRich } from '../ui/pics';
 import { hitCount, hudOf, mountHud } from '../ui/hud';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
@@ -51,7 +52,7 @@ import { mountFront } from '../ui/front';
 import type { HomeModel } from '../ui/home';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
 import { qrSvg } from '../ui/invite';
-import { mountResults } from '../ui/results';
+import { mountResults, type ResultsModel } from '../ui/results';
 import { mountRotation } from '../ui/rotate';
 import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
@@ -610,7 +611,7 @@ function renderCrowd(): void {
   for (const k of crowd.bets.values()) if (keys.includes(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
   const t = document.createElement('div');
   t.className = 't';
-  t.textContent = tr(`👀 观众 ${n} · 押谁先掉`, `👀 ${n} watching · who falls first?`);
+  setRich(t, tr(`👀 观众 ${n} · 押谁先掉`, `👀 ${n} watching · who falls first?`));
   const rows = keys.flatMap((k, i) => {
     const c = counts.get(k);
     if (!c) return [];
@@ -659,9 +660,9 @@ function renderVote(now: number): void {
   if (key === voteShown) return;
   voteShown = key;
   el.hidden = false;
-  $('voteLeft').textContent = tr(`👀 观众投票 · 还剩 ${left} 秒`, `👀 Crowd vote · ${left}s left`);
-  $('voteA').textContent = `${fxName(v.a)} ${n[0]}`;
-  $('voteB').textContent = `${n[1]} ${fxName(v.b)}`;
+  setRich($('voteLeft'), tr(`👀 观众投票 · 还剩 ${left} 秒`, `👀 Crowd vote · ${left}s left`));
+  setRich($('voteA'), `${fxName(v.a)} ${n[0]}`);
+  setRich($('voteB'), `${n[1]} ${fxName(v.b)}`);
   const all = n[0] + n[1];
   $('voteBarA').style.width = `${all ? (n[0] / all) * 100 : 50}%`;
   $('voteBarB').style.width = `${all ? (n[1] / all) * 100 : 50}%`;
@@ -703,7 +704,7 @@ function recordHighlight(): void {
   hlAt = sim.time;
 }
 
-/** 结算页上点了：盖住结算页，左上角写「⏪ 精彩回放 · 阿一 松手了」，慢放那一段。 */
+/** 结算页上点了：盖住结算页，顶上写「精彩回放 · 阿一 松手了」，慢放那一段。 */
 function playReplay(): void {
   const clip = highlights.best;
   if (!clip || phase !== 'results' || replay) return;
@@ -722,7 +723,7 @@ function playReplay(): void {
 }
 
 function replayLabel(clip: Clip): string {
-  return tr(`⏪ 精彩回放 · ${clip.moment.zh}`, `⏪ Replay · ${clip.moment.en}`);
+  return tr(`精彩回放 · ${clip.moment.zh}`, `Replay · ${clip.moment.en}`);
 }
 
 /** 放一帧：到点的快照喂进去（里面的事照样出声、出特效），匀好，画。放完了回结算页。 */
@@ -1130,7 +1131,7 @@ function countdown(): void {
   stage.intro(2.6);
   lastGoals = null;
   hitCount($('countNum'), n);
-  $('countLevel').textContent = countLabel();
+  setRich($('countLevel'), countLabel());
   $('countTeach').textContent = mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
   const goals = goalTexts();
   $('countGoals').hidden = !goals.length;
@@ -1153,9 +1154,9 @@ function countdown(): void {
 function name(i: number): string {
   return playerNames()[i] || `P${i + 1}`;
 }
-/** 倒数时写的：不是闯关就带上玩法，分难度的带上难度。 */
+/** 倒数时写的：不是闯关就带上玩法，分难度的带上难度；每日一关就写每日一关。 */
 function countLabel(): string {
-  const pre = [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
+  const pre = dailyOn ? [tr('每日一关', 'Daily level')] : [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
   return [...pre, pickLang(titleNow())].join(' · ');
 }
 
@@ -1279,6 +1280,10 @@ function showResults(): void {
     ...(crowdLine() ? { crowd: crowdLine() } : {}),
   });
 }
+/** 晒一下：这一局的图（图和画图的东西用到才下）。 */
+function openMyCard(m: ResultsModel): void {
+  void import('../ui/share-card').then((c) => c.openCard(c.cardOf(m, { photo: stage.photo, menu: menuFor(), world: level.fest === 'xmas' ? 'xmas' : (level.world ?? 'table') }), whereNow(), () => undefined));
+}
 /** 下一关：红包雨下完了先换回闯关。 */
 function playNext(): void {
   if (mode === 'rain') endRain();
@@ -1295,7 +1300,7 @@ function startGame(): void {
 }
 $('replaySkip').addEventListener('click', endReplay);
 // 表情、放屁（11-25）：这台设备上玩的人（手机局的房主、电视局里键盘加入的）点右上角的笑脸；键盘按 P 放屁
-const sayMine = { host: $('frame'), say: (e: EmoteId): void => void (localIndex() >= 0 && emoteFrom(localIndex(), e)), toot: (): void => void (localIndex() >= 0 && fartFrom(localIndex())) };
+const sayMine = { host: $('frame'), say: (e: EmoteId): void => void (localIndex() >= 0 && emoteFrom(localIndex(), e)), toot: (): void => void (localIndex() >= 0 && fartFrom(localIndex())), color: (): string => sim.players[localIndex()]?.color ?? '' };
 const emotes = emotePicker(hud.emote, sayMine);
 /** 有鼠标的多半是电脑，也就有键盘；电视、平板没有。 */
 const mouse = matchMedia('(any-hover: hover) and (any-pointer: fine)');
@@ -1439,7 +1444,7 @@ function standUp(): void {
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
 function banner(text: string, kind: 'bad' | 'good' = 'good'): void {
   const el = $('banner');
-  el.textContent = text;
+  setRich(el, text);
   el.className = `banner on ${kind}`;
   if (bannerTimer) clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
@@ -1590,7 +1595,7 @@ const front = mountFront($('frame'), {
   start: startGame,
   cmd: runCmd,
   reach: (at) => (reachAt = at),
-  chat: { say: (e) => emoteFrom(localIndex(), e), toot: () => fartFrom(localIndex()) },
+  chat: { say: (e) => emoteFrom(localIndex(), e), toot: () => fartFrom(localIndex()), color: () => sim.players[localIndex()]?.color ?? '' },
   turn: () => {
     rotation.toggle();
     homeDirty = true;
@@ -1633,14 +1638,14 @@ const front = mountFront($('frame'), {
     // 联机桌上手机局还是电视局是桌子定的（桌上有没有大屏），不在这里换
     ...(matchMedia('(pointer: coarse)').matches && !tableNo ? { swap: { tv: !phoneMode, go: swapKind } } : {}),
     ...(tableNo ? { table: () => backToTable(true) } : {}),
-    // 做关用电脑：手机局里大家是来玩的
-    ...(phoneMode || touchHost ? {} : { editor: '/hang-on/editor/' }),
+    // 自己做一关（12-22 起手机上也能做）：只有遥控器的电视点不了，联机桌上大家等着，不放
+    ...(tableNo || matchMedia('(any-pointer: none)').matches ? {} : { editor: '/hang-on/editor/' }),
   },
   board: { title: () => boardTitle(today, daily.name ?? { zh: daily.id, en: daily.id }), load: () => fetchBoard(today, daily.id, boardId) },
 });
 const results = mountResults(
   $('frame'),
-  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard() },
+  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard } : {}) },
   { tv: !phoneMode },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());
@@ -1738,7 +1743,7 @@ function renderAll(): void {
   renderNote();
   renderLobby();
   if (lastFatal) $('fatalLine').textContent = fatalLine(lastFatal);
-  if (phase === 'countdown') $('countLevel').textContent = countLabel();
+  if (phase === 'countdown') setRich($('countLevel'), countLabel());
   if (replay) $('replayBadge').textContent = replayLabel(replay.clip);
   renderCrowd();
   voteShown = '';
@@ -2250,13 +2255,13 @@ function frame(now: number): void {
     reportError(e);
   }
   requestAnimationFrame(frame);
-  bootDone();
+  if (!booted) void bootDone();
 }
-/** 第一帧画出来了：打开时的那一页收掉。 */
+/** 第一帧画出来了，再等一下远景画和贴图（最多三分之一秒，网慢就先揭开，画自己淡进来），把打开时的那一页收掉：第一眼就是整张画面，不是半成品。 */
 let booted = false;
-function bootDone(): void {
-  if (booted) return;
+async function bootDone(): Promise<void> {
   booted = true;
+  await Promise.race([stage.dressed, new Promise((r) => setTimeout(r, 300))]);
   const boot = document.getElementById('boot');
   boot?.classList.add('gone');
   setTimeout(() => boot?.remove(), 400);

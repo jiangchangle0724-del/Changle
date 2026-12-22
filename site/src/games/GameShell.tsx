@@ -69,6 +69,10 @@ export type GameShellProps = {
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
+  /** the game shows the penalty itself, on the whole screen behind the stamp's words (七八九) */
+  scene?: boolean;
+  /** and its own button there in place of Continue (hold to drink) */
+  drink?: ReactNode;
 };
 
 /**
@@ -96,6 +100,8 @@ export function GameShell({
   recap,
   bleed,
   figure,
+  scene = false,
+  drink,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -157,7 +163,7 @@ export function GameShell({
   useEffect(() => {
     if (!penalty) return;
     const names = penalty.who.length ? penalty.who : players.map((p) => p.name);
-    const n = DOTS[penalty.kind];
+    const n = penalty.much ? 1 : DOTS[penalty.kind];
     if (n) setDots((d) => Object.fromEntries([...Object.entries(d), ...names.map((name) => [name, (d[name] ?? 0) + n])]));
     // counted once per stamp
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -251,7 +257,7 @@ export function GameShell({
         <div className="rules-text">{rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
       <ScreenHints lang={lang} />
     </div>
     </MotionConfig>
