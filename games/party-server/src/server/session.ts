@@ -6,7 +6,8 @@
 // src/server/worker.ts is the Durable Object around it.
 import { createRoom, reduce, RoomError, type Difficulty, type RoomEvent, type RoomState } from "../../../party-base/src/index";
 import { METRONOME_ID, TEST_ROUTINE } from "../shared/catalog";
-import { MAX_BEATS_PER_MSG, REST_AFTER_MS, SONG_SYNC_MS, WATER_EVERY, type ClientMsg, type HostAction, type Lang, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
+import { LOOKS, freeLook, lookName } from "../shared/looks";
+import { MAX_BEATS_PER_MSG, REST_AFTER_MS, SONG_SYNC_MS, WATER_EVERY, type ClientMsg, type HostAction, type Lang, type Person, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
 import { buildShow, introOf, phraseStart, type Anchors, type Show } from "../shared/show";
 import { addBeats, clearFrom, emptyScores, floorOf, learnedShift, liveTeams, resultsOf, type Scores } from "./tally";
 import { dealTeams, joinTeam, leaveTeam, swapTeam, teamSizes, type Teams } from "./teams";
@@ -77,6 +78,8 @@ export interface SessionData {
   learned?: boolean;
   /** Each phone's language (the TV speaks its host's). */
   langs?: Record<string, Lang>;
+  /** Each player's 团子, how their phone follows them, the song they'd like. Kept up with who is in the room (apply). */
+  people?: Record<string, Person>;
   /** The dances this room has finished (FINISH): every WATER_EVERY, its results say to have some water. */
   danced?: number;
   /**
@@ -158,8 +161,11 @@ export class Session {
     return this.d.state.phase === "ended" || this.now() - this.d.lastActive >= IDLE_MS;
   }
 
-  /** A page connected: the speaker, or a player's phone (with its id and name). */
-  connect(from: From, name?: string): void {
+  /** The look a phone coming in asked for, until apply() has given it one. */
+  private wish: { id: string; look: number } | null = null;
+
+  /** A page connected: the speaker, or a player's phone (with its id and name, the 团子 it would like, its language). */
+  connect(from: From, name?: string, opts: { look?: number; lang?: string } = {}): void {
     this.d.lastActive = this.now();
     if (from.role === "speaker") {
       this.d.speakerGoneAt = null;
@@ -170,8 +176,16 @@ export class Session {
     }
     if (!from.playerId || !validPlayerId(from.playerId)) return;
     delete this.d.leaving[from.playerId];
-    const player = { id: from.playerId, name: cleanName(name), isHost: false };
+    const people = this.d.people ?? {};
+    const mine = Object.hasOwn(people, from.playerId) ? people[from.playerId] : undefined;
+    const asked = Number.isInteger(opts.look) && opts.look! >= 0 && opts.look! < LOOKS.length ? opts.look! : this.now() % LOOKS.length;
+    const look = mine?.look ?? freeLook(asked, new Set(Object.values(people).map((p) => p.look)));
+    this.wish = { id: from.playerId, look };
+    // (nobody has to type a name: without one they're called after their 团子)
+    const lang = opts.lang === "en" ? "en" : "zh";
+    const player = { id: from.playerId, name: (name ?? "").trim() || opts.look === undefined ? cleanName(name) : lookName(look, lang), isHost: false };
     this.apply({ type: "PLAYER_JOINED", at: this.speakerNow(), player }, from);
+    this.wish = null;
   }
 
   /** A page's last connection closed. The seat (or the speaker) waits a while before it's gone. */
@@ -248,6 +262,11 @@ export class Session {
       case "lang":
         this.lang(from, msg.lang);
         return;
+      case "how":
+      case "look":
+      case "want":
+        this.person(from, msg);
+        return;
       case "here":
         this.d.lastActive = this.now();
         if (from.role === "player" && from.playerId && this.d.state.players.some((p) => p.id === from.playerId)) {
@@ -295,6 +314,33 @@ export class Session {
     langs[from.playerId] = l;
     this.changed = true;
     if (this.isHost(from.playerId)) this.out.push({ to: "speaker", msg: this.stateMsg() });
+  }
+
+  /** A player's own business: how their phone follows them, another 团子, the song they'd like. Everyone hears of it. */
+  private person(from: From, m: Extract<ClientMsg, { t: "how" | "look" | "want" }>): void {
+    const people = this.d.people;
+    if (from.role !== "player" || !from.playerId || !people || !Object.hasOwn(people, from.playerId)) return;
+    const was = people[from.playerId]!;
+    let next: Person = was;
+    if (m.t === "how") {
+      if (m.how !== "hand" && m.how !== "camera" && m.how !== "none") return;
+      next = { ...was, how: m.how };
+    } else if (m.t === "look") {
+      if (!Number.isInteger(m.look) || m.look < 0 || m.look >= LOOKS.length) return;
+      next = { ...was, look: freeLook(m.look, new Set(Object.entries(people).flatMap(([id, p]) => (id === from.playerId ? [] : [p.look])))) };
+    } else {
+      const { want: _was, ...rest } = was;
+      if (m.id === null) next = rest;
+      else {
+        if (typeof m.id !== "string" || m.id === TEST_ROUTINE.id || m.id === METRONOME_ID || m.id.length > 64 || !buildShow(m.id, "dance")) return;
+        next = { ...rest, want: m.id };
+      }
+    }
+    if (next.how === was.how && next.look === was.look && next.want === was.want) return;
+    this.d.people = { ...people, [from.playerId]: next };
+    this.d.lastActive = this.now();
+    this.changed = true;
+    this.out.push({ to: "all", msg: this.stateMsg() });
   }
 
   /** The speaker has the song's video held at its start: the song starts (its teaching, or its video) after the lead-in. */
@@ -366,14 +412,16 @@ export class Session {
   private readonly pulsedAt = new Map<string, number>();
 
   /**
-   * A phone's pulse, while a dance plays: on to the speaker, at most one movement-only pulse every
-   * PULSE_GAP_MS from a phone (one with a verdict always goes: there's one a beat).
+   * A phone's pulse: on to the speaker, at most one movement-only pulse every PULSE_GAP_MS from a
+   * phone (one with a verdict always goes: there's one a beat). Between dances too, without a verdict:
+   * somebody shaking their phone in the lobby sees their 团子 hop on the TV.
    */
   private pulse(from: From, e: unknown, v: unknown, g: unknown, r: unknown, o: unknown): void {
     const st = this.d.state;
-    if (from.role !== "player" || !from.playerId || (st.phase !== "learning" && st.phase !== "dancing")) return;
+    const playing = st.phase === "learning" || st.phase === "dancing";
+    if (from.role !== "player" || !from.playerId || (!playing && st.phase !== "lobby" && st.phase !== "results")) return;
     if (!st.players.some((p) => p.id === from.playerId) || typeof e !== "number" || !Number.isFinite(e)) return;
-    const verdict = v === "hit" || v === "close" || v === "miss" ? v : null;
+    const verdict = playing && (v === "hit" || v === "close" || v === "miss") ? v : null;
     const now = this.now();
     const before = this.pulsedAt.get(from.playerId);
     if (!verdict && before !== undefined && now - before < PULSE_GAP_MS) return;
@@ -707,6 +755,7 @@ export class Session {
       ...(this.d.calibrated ? { calibrated: true } : {}),
       ...(this.d.learned ? { learned: true } : {}),
       ...(lang ? { lang } : {}),
+      ...(this.d.people ? { people: this.d.people } : {}),
       ...(this.d.teams ? { teams: this.d.teams, teamWins: this.d.teamWins ?? [0, 0] } : {}),
     };
   }
@@ -751,6 +800,7 @@ export class Session {
     // (before the state goes out with the results: it carries the tally too)
     const wonBefore = this.d.teamWins;
     if (results?.teams && this.d.teams) this.d.teamWins = wins;
+    if (r) this.granted(r.routineId);
     if (!this.apply({ type: "FINISH", at: now })) {
       this.d.results = null;
       this.d.teamWins = wonBefore;
@@ -777,6 +827,33 @@ export class Session {
     const was = this.d.learned;
     this.d.learned = true;
     if (!this.apply({ type: "DELAY_LEARNED", at: this.speakerNow(), audioOffsetMs: next })) this.d.learned = was;
+  }
+
+  /** Everyone in the room has a 团子 of their own, and nobody who's gone keeps one. */
+  private keepPeople(): void {
+    const was = this.d.people ?? {};
+    const players = this.d.state.players;
+    if (players.length === Object.keys(was).length && players.every((p) => Object.hasOwn(was, p.id))) return;
+    const next: Record<string, Person> = {};
+    for (const p of players) if (Object.hasOwn(was, p.id)) next[p.id] = was[p.id]!;
+    for (const [i, p] of players.entries()) {
+      if (Object.hasOwn(next, p.id)) continue;
+      const wish = this.wish?.id === p.id ? this.wish.look : i;
+      next[p.id] = { look: freeLook(wish, new Set(Object.values(next).map((x) => x.look))), how: "none" };
+    }
+    this.d.people = next;
+  }
+
+  /** A dance somebody asked for has been danced: it's off their wish. */
+  private granted(id: string): void {
+    const people = this.d.people;
+    if (!people || !Object.values(people).some((p) => p.want === id)) return;
+    this.d.people = Object.fromEntries(
+      Object.entries(people).map(([k, p]) => {
+        const { want, ...rest } = p;
+        return [k, want === id || want === undefined ? rest : p];
+      }),
+    );
   }
 
   /**
@@ -858,6 +935,7 @@ export class Session {
   private apply(ev: RoomEvent, from?: From): boolean {
     try {
       this.d.state = reduce(this.d.state, ev);
+      this.keepPeople();
       this.keepTeams();
       this.changed = true;
       this.out.push({ to: "all", msg: this.stateMsg() });

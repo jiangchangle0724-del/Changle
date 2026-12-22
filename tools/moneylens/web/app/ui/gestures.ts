@@ -42,8 +42,9 @@ export function observeAmounts(root: HTMLElement): () => void {
   const observer = new MutationObserver((changes) => {
     for (const { target, oldValue } of changes) {
       const label = target.parentElement;
-      if (!label?.matches(".dashboard-amount, .overview-hero-amount, .worth-amount, .budget-summary-words .hint, .budget-row-words, .budget-words") || !root.contains(label)) continue;
-      const wallet = label.classList.contains("dashboard-amount");
+      // (a figure drawn a character at a time, figure.tsx: the text read out changes, and what is seen is beside it)
+      const wallet = !!label?.nextElementSibling?.classList.contains("figure-chars");
+      if (!label || !(wallet || label.matches(".budget-summary-left, .budget-summary-words .hint, .budget-words")) || !root.contains(label)) continue;
       const host = wallet ? label.parentElement! : label;
       const caught = running.get(host)?.();
       // Scrubbing the wallet's chart must track the finger without lag.

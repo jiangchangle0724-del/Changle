@@ -1,11 +1,15 @@
-// A slot's time to the minute (Steve, 2026-11-14): someone free for only part of a period drags
-// its line or types the times; the best three then find when the most can meet, and that is the
-// time that gets set, in the calendar too. A host can adjust it afterwards.
+// A time to the minute (Steve, 2026-11-14): someone free for only part of a period drags its line or
+// types the times; the best time is then the stretch the most can make, and that is what gets set,
+// in the calendar too. A host can adjust it afterwards.
 import { expect, test, type Page } from "@playwright/test";
-import { at, calendarFile, cell, join, make, phone, saved } from "./helpers";
+import { ahead, calendarFile, closePhones, done, edit, hero, on, open, plan, said, sheet, slot, stateOf } from "./helpers";
 
-/** The sheet for a slot's time: the two time fields, the line's handles, what it reads. */
-const sheet = (page: Page) => ({
+test.afterEach(async ({ browser }) => {
+  await closePhones(browser);
+});
+
+/** The sheet for a time's minutes: the two fields, the line's handles, what it reads. */
+const time = (page: Page) => ({
   from: page.locator(".time-fields input").first(),
   to: page.locator(".time-fields input").nth(1),
   start: page.locator('.timeline-handle[data-end="from"]'),
@@ -14,33 +18,32 @@ const sheet = (page: Page) => ({
   done: page.locator(".sheet-foot .btn"),
 });
 /** Type a time into a time field, as a phone's picker leaves it. */
-async function type(field: ReturnType<typeof sheet>["from"], time: string) {
-  await field.fill(time);
+async function type(field: ReturnType<typeof time>["from"], value: string) {
+  await field.fill(value);
   await field.dispatchEvent("change");
 }
+const days = ahead(7);
 
-test("a slot's time to the minute: from the line after a tap, by keys, by dragging, by typing; kept, shown, and the time that gets set", async ({ browser }) => {
-  const host = await phone(browser);
-  const { url, code } = await make(host, "周末火锅");
-  await join(host, url, "Steve");
+test("part of an evening: by keys, by dragging, by typing; kept, shown, and the time that gets set", async ({ browser, request }) => {
+  const p = await plan(request, "周末火锅", { days, people: { Steve: {}, 阿May: {} }, host: "Steve" });
+  const host = await open(browser, p, "host");
+  await edit(host);
 
-  // a tap fills all of the evening, and offers its time
-  await cell(host, at(1, "eve")).click();
-  await expect(host.locator(".toast")).toContainText("晚上 · 整段");
-  await host.locator(".toast .link-btn", { hasText: "调时间" }).click();
-  const s = sheet(host);
-  await expect(host.locator(".sheet .hint").first()).toContainText("这一段是 18:00–23:59");
+  // a tap is all of the evening, and the bar offers its hours
+  await slot(host, days[1], "eve").click();
+  await said(host).getByRole("button", { name: "只有几点到几点？" }).click();
+  const s = time(host);
+  await expect(sheet(host).locator(".hint").first()).toContainText("这一段是 18:00–24:00");
   await expect(s.from).toHaveValue("18:00");
   await expect(s.to).toHaveValue("23:59");
-  await expect(host.locator('.sheet .seg button[aria-pressed="true"]')).toHaveText("有空");
+  await expect(sheet(host).locator('.seg button[aria-pressed="true"]')).toHaveText("有空");
 
-  // the start by keys: an hour and a half later, then a minute at a time
-  // pressing a handle is enough for the keys to move it (Home: back to the period's start)
+  // the start by keys: an hour and a half later, then a minute at a time (Home: back to the start)
   await s.start.click();
   await host.keyboard.press("Home");
-  await expect(s.reads).toHaveText("18:00–23:59");
+  await expect(s.reads).toHaveText("18:00–24:00");
   for (let i = 0; i < 6; i++) await host.keyboard.press("PageUp");
-  await expect(s.reads).toHaveText("19:30–23:59");
+  await expect(s.reads).toHaveText("19:30–24:00");
   await host.keyboard.press("ArrowRight");
   await expect(s.start).toHaveAttribute("aria-valuetext", "19:31");
   await host.keyboard.press("ArrowLeft");
@@ -59,106 +62,85 @@ test("a slot's time to the minute: from the line after a tap, by keys, by draggi
   await host.mouse.up();
   const dragged = Number((await s.end.getAttribute("aria-valuenow"))!);
   expect(Math.abs(dragged - (1080 + 0.7 * 359))).toBeLessThanOrEqual(3);
-  // the end typed, to the minute
-  await type(s.to, "22:15");
-  await expect(s.reads).toHaveText("19:30–22:15");
-  // "all of it" puts the whole evening back; then the time again
-  await host.locator(".sheet .link-btn", { hasText: "整段都行" }).click();
-  await expect(s.reads).toHaveText("18:00–23:59");
+  // "all of it" puts the whole evening back; then the times typed
+  await sheet(host).getByRole("button", { name: "整段都行" }).click();
+  await expect(s.reads).toHaveText("18:00–24:00");
   await type(s.from, "19:30");
   await type(s.to, "22:15");
   await s.done.click();
-  await saved(host);
+  await expect.poll(async () => (await stateOf(request, p.code)).people.find((x) => x.name === "Steve")?.times).toEqual({ [`${days[1]}:eve`]: [1170, 1335] });
+  // the cell shows its part, with the two times on it, and says it
+  await expect(slot(host, days[1], "eve").locator(".paint small")).toHaveText("19:3022:15");
+  await expect(slot(host, days[1], "eve")).toHaveAccessibleName(/晚上 19:30–22:15: 有空$/);
 
-  // the cell shows its part as a line, and says the time
-  await expect(cell(host, at(1, "eve")).locator(".cell-span")).toHaveCount(1);
-  await expect(cell(host, at(1, "eve"))).toHaveAttribute("aria-label", /晚上 19:30–22:15: 有空$/);
-  await host.reload();
-  await host.click(".seg button:nth-child(1)");
-  await expect(cell(host, at(1, "eve"))).toHaveAttribute("aria-label", /19:30–22:15/);
+  // someone else can stay until half past eight
+  const guest = await open(browser, p, "阿May");
+  await edit(guest);
+  await slot(guest, days[1], "eve").click();
+  await said(guest).getByRole("button", { name: "只有几点到几点？" }).click();
+  await type(time(guest).to, "20:30");
+  await expect(time(guest).reads).toHaveText("18:00–20:30");
+  await time(guest).done.click();
+  await done(guest).click();
 
-  // a guest switches to "to the minute": a tap opens the slot's time straight away
-  const guest = await phone(browser);
-  await join(guest, url, "阿May");
-  await guest.locator(".quick button", { hasText: "调到分钟" }).click();
-  await expect(guest.locator(".panel .hint").first()).toContainText("点一格，把它的时间调到分钟");
-  await cell(guest, at(1, "eve")).click();
-  await type(sheet(guest).to, "20:30");
-  await expect(sheet(guest).reads).toHaveText("18:00–20:30");
-  await sheet(guest).done.click();
-  await saved(guest);
-  await expect(cell(guest, at(1, "eve"))).toHaveAttribute("data-mine", "yes");
+  // the best time is when both can meet, to the minute, and that is what gets set
+  await done(host).click();
+  await expect(hero(host).locator(".hero-date")).toContainText("19:30–20:30");
+  await expect(hero(host).locator(".hero-who")).toHaveText("2 个人都能来");
+  await slot(host, days[1], "eve").click();
+  await expect(sheet(host).locator(".slot-meet")).toContainText("19:30–20:30");
+  await expect(sheet(host).locator(".names li", { hasText: "Steve" })).toContainText("19:30–22:15");
+  await expect(sheet(host).locator(".names li", { hasText: "阿May" })).toContainText("18:00–20:30");
+  await sheet(host).getByRole("button", { name: "就定这个" }).click();
+  for (const page of [host, guest]) await expect(page.locator(".ticket-hours")).toHaveText("19:30–20:30");
+  // (Vancouver is UTC−7 all year)
+  expect(await (await request.get(calendarFile(p.code))).text()).toMatch(/DTSTART:\d{8}T023000Z\r\nDTEND:\d{8}T033000Z\r\n/);
+  await expect(host.getByRole("link", { name: "去哪吃" })).toHaveAttribute("href", /&time=19%3A30&/);
 
-  // the best three: when both can meet, to the minute
-  await host.click(".seg button:nth-child(2)");
-  await expect(host.locator(".best-what").first()).toContainText("晚上 19:30–20:30");
-  await expect(host.locator(".best-what").first()).toContainText("2 个人里 2 个有空");
-  // the slot's sheet: the best stretch, and everyone's time
-  await cell(host, at(1, "eve")).click();
-  await expect(host.locator(".slot-meet")).toContainText("19:30–20:30");
-  await expect(host.locator(".names li", { hasText: "Steve" })).toContainText("19:30–22:15");
-  await expect(host.locator(".names li", { hasText: "阿May" })).toContainText("18:00–20:30");
-  await host.locator(".sheet-foot .btn").click();
-
-  // set: at those minutes, on every page and in the calendar file (Vancouver is UTC−7 all year)
-  await expect(host.locator(".set strong")).toContainText("晚上 19:30–20:30");
-  await expect(guest.locator(".set strong")).toContainText("晚上 19:30–20:30");
-  const ics = await (await host.request.get(calendarFile(code))).text();
-  expect(ics).toMatch(/DTSTART:\d{8}T023000Z\r\nDTEND:\d{8}T033000Z\r\n/);
-  await expect(host.locator(".after a[href^='/eat/']")).toHaveAttribute("href", /&time=19%3A30&/);
-
-  // the host adjusts it: earlier than Steve can come, and the page says so before it's set
-  await host.locator(".set button", { hasText: "调定下的时间" }).click();
-  await type(sheet(host).from, "19:00");
-  await expect(host.locator(".sheet .hint[aria-live]")).toHaveText("这个时间：2 个人里 1 个有空");
-  await host.locator(".sheet-foot .btn", { hasText: "就定这个时间" }).click();
-  await expect(host.locator(".set strong")).toContainText("晚上 19:00–20:30");
-  await expect(host.locator(".set p")).toHaveText("2 个人里 1 个有空");
-  await expect(guest.locator(".set strong")).toContainText("晚上 19:00–20:30");
-  expect(await (await host.request.get(calendarFile(code))).text()).toMatch(/DTSTART:\d{8}T020000Z\r\n/);
-  // in English: the day and the minutes
+  // the host moves it: earlier than Steve can come, and the sheet says so before it's set
+  await host.getByRole("button", { name: "改几点到几点" }).click();
+  await type(time(host).from, "19:00");
+  await expect(sheet(host).locator(".hint[aria-live]")).toHaveText("这个时间：2 个人里 1 个有空");
+  await sheet(host).getByRole("button", { name: "就定这个时间" }).click();
+  for (const page of [host, guest]) await expect(page.locator(".ticket-hours")).toHaveText("19:00–20:30");
+  await expect(host.locator(".ticket-who")).toContainText("2 个人里 1 个有空");
+  // in English the hours say which half of the day they're in, once
   await host.click(".bar-lang");
-  await expect(host.locator(".set strong")).toHaveText(/^\w{3}, \w{3} \d+, 19:00–20:30$/);
+  await expect(host.locator(".ticket-hours")).toHaveText("7–8:30 pm");
 });
 
-test("the same time for my other evenings; not free drops a slot's time; a guest can't keep a time the server won't take", async ({ browser }) => {
-  const host = await phone(browser);
-  const { url, code } = await make(host, "桌游");
-  await join(host, url, "Steve");
-  await host.locator(".quick button", { hasText: "晚上都行" }).click();
-  await saved(host);
-  await host.locator(".quick button", { hasText: "调到分钟" }).click();
-  await cell(host, at(0, "eve")).click();
-  await type(sheet(host).from, "20:00");
-  await type(sheet(host).to, "22:00");
-  // could move things, with that time
-  await host.locator(".sheet .seg button", { hasText: "可以调" }).click();
-  await host.locator(".sheet .link-btn", { hasText: "我填了的其它晚上也改成这样" }).click();
-  await expect(host.locator(".toast")).toContainText("改好了 13 个");
-  await sheet(host).done.click();
-  await saved(host);
-  for (const row of [0, 5, 13]) {
-    await expect(cell(host, at(row, "eve"))).toHaveAttribute("data-mine", "maybe");
-    await expect(cell(host, at(row, "eve"))).toHaveAttribute("aria-label", /20:00–22:00/);
+test("the same hours on my other evenings; not free drops them; the server keeps only times inside the period", async ({ browser, request }) => {
+  const p = await plan(request, "桌游", { days, people: { Steve: on(days, "eve:0-6") }, host: "Steve" });
+  const host = await open(browser, p, "host");
+  await edit(host);
+  // off and on again: the bar offers the hours of what was just tapped
+  await slot(host, days[0], "eve").click();
+  await slot(host, days[0], "eve").click();
+  await said(host).getByRole("button", { name: "只有几点到几点？" }).click();
+  await type(time(host).from, "20:00");
+  await type(time(host).to, "22:00");
+  await sheet(host).locator(".seg").getByRole("button", { name: "尽量来" }).click();
+  await sheet(host).getByRole("button", { name: "别的几天也这样" }).click();
+  await expect(host.locator(".toast")).toContainText("改好了 6 格");
+  await time(host).done.click();
+  for (const i of [0, 3, 6]) {
+    await expect(slot(host, days[i], "eve")).toHaveAttribute("data-mine", "maybe");
+    await expect(slot(host, days[i], "eve")).toHaveAccessibleName(/20:00–22:00/);
   }
-  // not free: the time goes with the answer
-  await cell(host, at(5, "eve")).click();
-  await host.locator(".sheet .seg button", { hasText: "没空" }).click();
-  await expect(sheet(host).from).toBeDisabled();
-  await sheet(host).done.click();
-  await saved(host);
-  await expect(cell(host, at(5, "eve"))).toHaveAttribute("data-mine", "no");
-  await expect(cell(host, at(5, "eve")).locator(".cell-span")).toHaveCount(0);
+  await expect.poll(async () => Object.keys((await stateOf(request, p.code)).people[0].times ?? {}).length).toBe(7);
+  // taken off, its hours go with it
+  await host.getByRole("radio", { name: "尽量来" }).click();
+  await slot(host, days[5], "eve").click();
+  await expect(slot(host, days[5], "eve")).toHaveAttribute("data-mine", "no");
+  await expect.poll(async () => (await stateOf(request, p.code)).people[0].times?.[`${days[5]}:eve`]).toBeUndefined();
 
-  // the server keeps only times inside the slot, for slots answered, half an hour or more
-  const key = await host.evaluate((c) => localStorage.getItem(`when.k.${c}`), code);
-  const me = (await (await host.request.get(`/when/api/e/${code}`, { headers: { "x-when-key": key! } })).json()).me;
-  const day = (await (await host.request.get(`/when/api/e/${code}`)).json()).state.days[0];
-  const answers = { [`${day}:eve`]: 2, [`${day}:noon`]: 2 };
-  const times = { [`${day}:eve`]: [17 * 60, 19 * 60], [`${day}:noon`]: [12 * 60, 12 * 60 + 10], [`${day}:dawn`]: [60, 120] };
-  const saved2 = await host.request.post(`/when/api/e/${code}/me`, { headers: { "x-when-key": key! }, data: { id: me, name: "Steve", answers, times } });
-  expect(saved2.status()).toBe(200);
-  const row = (await saved2.json()).state.people.find((p: { id: string }) => p.id === me);
+  // the server keeps only times inside the period, for slots answered, half an hour or more
+  const me = (await stateOf(request, p.code)).people[0].id;
+  const answers = { [`${days[0]}:eve`]: 2, [`${days[0]}:noon`]: 2 };
+  const times = { [`${days[0]}:eve`]: [17 * 60, 19 * 60], [`${days[0]}:noon`]: [12 * 60, 12 * 60 + 10], [`${days[0]}:dawn`]: [60, 120] };
+  const kept = await request.post(`/when/api/e/${p.code}/me`, { headers: { "x-when-key": p.host }, data: { id: me, name: "Steve", answers, times } });
+  expect(kept.status()).toBe(200);
+  const row = (await kept.json()).state.people[0];
   expect(row.answers).toEqual(answers);
   expect(row.times).toBeUndefined();
 });

@@ -66,7 +66,7 @@ test("replaying a seed repeats every puncher and tick", () => {
 for (const kind of ["npc", "player", "trickster", "miss"] as const) {
   test("a passer-by resolves a punch: " + kind, () => {
     const members = players.map(({ id }) => ({ id: "player-" + id, name: id }));
-    const room = Room.create("1234", 0, 1);
+    const room = Room.create("1234", 0, 1, {}, {});
     for (const player of members) assert.equal(room.join(player.id, player.name, "en", "player", 0), "ok");
     room.handle("player-one", { t: "start" }, 1);
     const game = createMatch(members, 0, 1, "plaza", { tricksters: [{ id: "joker", name: "Joker" }] });

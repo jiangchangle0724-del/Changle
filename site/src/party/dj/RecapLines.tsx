@@ -1,8 +1,9 @@
 import { ExternalLink } from "lucide-react";
+import { firstName } from "../../shared/dj/midnight";
 import type { DjView } from "../../shared/protocol";
 import { albumOf } from "./album";
 import { Cover } from "./art";
-import { AUTO_BY } from "./deck/words";
+import { djBy } from "./deck/words";
 import { useDjNames } from "./names";
 
 /**
@@ -18,13 +19,13 @@ export function RecapSongs({ v, me, zh }: { v: DjView; me: string; zh: boolean }
       <h3>{zh ? `今晚放过的 ${songs.length} 首` : `Tonight's ${songs.length} ${songs.length === 1 ? "song" : "songs"}`}</h3>
       <ol>
         {songs.map((r) => {
-          const by = r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : r.by === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(r.by)} 点的` : nameOf(r.by);
+          const by = r.auto ? djBy(r, zh) : r.by === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(r.by)} 点的` : nameOf(r.by);
           const body = (
             <>
               <Cover yt={r.yt} name={r.text ?? "♪"} />
               <span className="djr-song-text">
                 <span className="djr-song-t">{r.text ?? (zh ? "一首歌" : "A song")}</span>
-                <span className="djr-song-a">{[r.artist, by].filter(Boolean).join(" · ")}</span>
+                <span className="djr-song-a">{[r.first && firstName(r.first, zh), r.artist, by].filter(Boolean).join(" · ")}</span>
               </span>
             </>
           );

@@ -18,8 +18,14 @@ export type Lifted = { id: string; name: string; kind: AccountKind; currency: st
 const CARD_COLOURS = 6;
 /** The cards that move by themselves when one is opened (styles.css names that many). */
 const NAMED = 8;
-/** The classes of the card in `index`: its colour, and (for the first ones) the name it moves under. */
-export const cardClass = (index: number): string => `acct-${index % CARD_COLOURS}${index < NAMED ? ` wc-${index}` : ""}`;
+/** The colour of the account in `index`, wherever it is shown. */
+export const accountColour = (index: number): string => `acct-${index % CARD_COLOURS}`;
+/** The classes of its card: the colour, and (for the first ones) the name it moves under. One on a screen, no more. */
+export const cardClass = (index: number): string => `${accountColour(index)}${index < NAMED ? ` wc-${index}` : ""}`;
+
+/** What stands under an account's balance: when its next statement can come in, how far it is known, or what it is. */
+export const standsUnder = (a: Pick<HomeAccount, "kind" | "asOf" | "due">, today: Day): string =>
+  a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind);
 
 export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeAccount[]; worth: Net[]; today: Day; open: (id: string, card: Lifted) => void; go: () => void }) {
   const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null;
@@ -38,7 +44,7 @@ export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeA
     {said && <p class="hint accounts-said">{said}</p>}
     <ul class="wallet-cards">{accounts.map((a, i) => {
       const figure = amountText(a.balance ?? a.spent, a.currency);
-      const under = a.balance === null ? t("monthSpent", { month: monthName(a.month) }) : a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind);
+      const under = a.balance === null ? t("monthSpent", { month: monthName(a.month) }) : standsUnder(a, today);
       const due = a.due && (a.due.missing.length > 0 || a.due.behind);
       const name = heldName(a.name);
       return <li key={a.id} class={`wallet-card ${cardClass(i)}`}>

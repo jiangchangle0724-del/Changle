@@ -69,5 +69,7 @@ function lastDigits(run: string): string {
  * "TIM HORTON S 1234" compare equal. Chinese, Japanese and Korean characters are kept.
  */
 export function fold(text: string): string {
+  // (nearly all of a statement's wording is plain ASCII, where the same answer comes from a far quicker pattern)
+  if (/^[\x00-\x7f]*$/.test(text)) return text.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
   return text.normalize("NFKC").toUpperCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }

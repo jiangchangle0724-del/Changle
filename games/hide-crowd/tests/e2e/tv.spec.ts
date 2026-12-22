@@ -8,7 +8,8 @@ async function fits(page: Page) {
     const w = window.innerWidth;
     const h = window.innerHeight;
     return [...document.querySelectorAll<HTMLElement>(".tv-stage *")]
-      .filter((el) => el.offsetParent !== null && !el.closest(".tv-over") && el.getBoundingClientRect().width > 0)
+      // (a how-to-play film is a long strip behind its window: the window counts)
+      .filter((el) => el.offsetParent !== null && !el.closest(".tv-over") && !el.matches(".film *") && el.getBoundingClientRect().width > 0)
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
       .filter(({ r }) => r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1)
       .map(({ el, r }) => `${el.className} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.right)},${Math.round(r.bottom)}`);
@@ -27,7 +28,7 @@ test("the big screen shows the whole crowd, fits a 1080p and a 720p TV, and neve
   await mia.goto(`/hide/r/${code}?flat=1`);
   // (the big screen draws in 3D here, where the browser can; the phones are flat to keep the test light)
   await tv.goto(`/hide/tv/${code}`);
-  await expect(tv.locator(".tv-lobby .chips")).toContainText("Mia");
+  await expect(tv.locator(".tv-lobby .seats")).toContainText("Mia");
   await expect(tv.locator(".qr")).toBeVisible();
   await fits(tv);
   await shot(tv, "tv-lobby-1920");
@@ -38,7 +39,7 @@ test("the big screen shows the whole crowd, fits a 1080p and a 720p TV, and neve
 
   await steve.getByRole("button", { name: "开始" }).click();
   await until(tv, (v) => v.phase === "playing");
-  await expect(tv.locator(".tv-hud .scores .score")).toHaveCount(2);
+  await expect(tv.locator(".tv-bar .head")).toHaveCount(2);
   await expect(tv.locator(".arena__canvas, .flat-arena").first()).toBeVisible();
   // the players move, so the frames have something to give away if they could
   await steve.locator(".stick").hover();

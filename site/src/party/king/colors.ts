@@ -1,5 +1,8 @@
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { AV_COLORS, seatColor } from "../../account/Avatar";
+import { personColor } from "../../lib/people";
 import { spread } from "./who";
 
-/** Everyone's colour at this table: the one their face has everywhere else on the site, where no two would look alike. */
-export const colorsOf = (people: readonly { id: string; name: string; uid?: string; ac?: number }[]) => spread(people, (p) => AV_COLORS[(p.ac ?? colorFor(p.uid || p.name)) % AV_COLORS.length]);
+/** Everyone's colour at an online table: their seat's, the same on every phone and in the lobby. */
+export const colorsOf = (seats: readonly { id: string; uid?: string; ac?: number; c?: number }[]) => spread(seats, (s) => AV_COLORS[seatColor(s)]);
+/** And on one phone: the one tonight's people have in every game, by their place in the list. */
+export const colorsHere = (people: readonly { id: string }[]) => spread(people, (_, i) => personColor(i));

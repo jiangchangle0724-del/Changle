@@ -229,14 +229,19 @@ test("finding 1 (fixed: readings take turns, each with its own clock and fate): 
   }
 });
 
-test("(reads the source) the screen reads only through the worker, and every one of its four readings is checked against the screen's being alive before it is used", () => {
-  const screen = src("web/app/ui/Import.tsx");
-  assert.doesNotMatch(screen, /\b(?:readFile|readPages|reread|readCsvAs|readAnyCsv|readOfx|readPdfStatement|sniff)\s*\(/);
-  assert.equal((screen.match(/readIn\(/g) ?? []).length, 4);
+test("(reads the source) the screen reads only through the worker, and every one of its five readings is checked against the screen's being alive before it is used", () => {
+  const screen = src("web/app/ui/Import.tsx"), whole = src("web/app/ui/reading.ts");
+  for (const text of [screen, whole, src("web/app/ui/Many.tsx"), src("src/app/batch.ts")])
+    assert.doesNotMatch(text, /\b(?:readFile|readPages|reread|readCsvAs|readAnyCsv|readOfx|readPdfStatement|sniff)\s*\(/);
+  assert.equal((screen.match(/readIn\(/g) ?? []).length, 3);
+  assert.equal((whole.match(/readIn\(/g) ?? []).length, 2);
   assert.match(screen, /endReader\(\);\s*\n\s*endPdfReader\(\);/);
-  // every use of a reading follows a look at `alive`, or is `went`, which looks itself
-  const fileRead = screen.slice(screen.indexOf("const first = await readIn"), screen.indexOf("const keep = async"));
-  assert.match(fileRead, /return went\(target, first\);\s*\n\s*if \(!alive\.current\) return;/);
+  // a file read whole (reading.ts, since C80) asks whether the screen still waits after every step it waits for itself,
+  // and hands back nothing once it does not; the screen's own readings look at `alive`, or are `went`, which looks itself
+  assert.match(whole, /const first = await readIn\([^\n]*\n\s*if \(!here\(\)\) return null;/);
+  assert.match(whole, /await readIn\(\{ op: "pages"[^\n]*\n\s*return here\(\) \?/);
+  assert.match(screen, /const reading = await readIn\(\{ op: "pages"[^\n]*\n\s*if \(!alive\.current\) return;/);
+  for (const call of screen.match(/await readWhole\([\s\S]*?;/g) ?? []) assert.match(call, /alive\.current|here\)/, call);
   assert.match(screen, /void readIn\(\{ op: "again"[\s\S]*?\.then\(\(again\) => \{\s*\n\s*if \(!alive\.current\) return;/g);
 });
 

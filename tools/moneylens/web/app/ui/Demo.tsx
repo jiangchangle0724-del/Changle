@@ -3,7 +3,7 @@ import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
-import { Shell, Title, TopBar, todayHere, useLang } from "./common";
+import { Shell, Title, TopBar, todayHere, useLang, WaysTo } from "./common";
 import { homeDay, homeHeading } from "./greeting";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
@@ -24,7 +24,7 @@ import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Accounts";
-import { lineSheetStep, type LedgerPick } from "./ledger-shared";
+import { askedLast, lineSheetStep, type LedgerPick } from "./ledger-shared";
 
 const LAID = ["import", "worth", "coming", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
@@ -60,11 +60,13 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     return () => removeEventListener("popstate", changed);
   }, []);
   const lay = (what: Laid, kept?: { share: LedgerPick }): void => {
+    askedLast.laid();
     history.pushState({ moneylensDemo: what, depth: depthOf() + 1, ...kept }, "");
     setLaid(what);
   };
   // (as the app's own: a place takes the place of the screen laid now, and the home goes back over them all)
   const go = (place: Place): void => {
+    askedLast.drop();
     const depth = depthOf();
     if (place === "home") return depth > 0 ? history.go(-depth) : setLaid(null);
     if (place === "ledger") (setLedgerPosition(undefined), setAccount(null), setCard(null), setShare(null));
@@ -89,7 +91,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   };
   const spent = (pick: LedgerPick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
-  return <div class="page page-nav" data-at={laid ?? "home"}>
+  return <WaysTo.Provider value={(place) => { if (place === "budgets") setBudgetPosition(undefined); lay(place); }}><div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
     <Nav at={laid === "worth" || laid === "coming" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
@@ -109,7 +111,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
             ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />
         </Shell>
         : laid === "rules" ? <RulesNames {...props} />
-        : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} />
+        : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "review" ? <Review {...props} month={month} picked={setMonth} spent={spent} />
         : laid === "overview" ? <Overview {...props} at={overviewMonth} chosen={setOverviewMonth} spent={spent} report={() => (setReportPosition(undefined), lay("report"))} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
@@ -124,5 +126,5 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a></footer>
-  </div>;
+  </div></WaysTo.Provider>;
 }

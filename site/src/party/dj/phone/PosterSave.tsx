@@ -14,6 +14,7 @@ import { haptic } from "../../../lib/sfx";
 import { trackShare } from "../../../lib/track";
 import { playersOf } from "../../../online/players";
 import { useRoom } from "../../../online/RoomContext";
+import { firstName } from "../../../shared/dj/midnight";
 import type { DjView, ReqView, SeatView } from "../../../shared/protocol";
 import { Button } from "../../../ui/Button";
 import { Skeleton } from "../../../ui/Skeleton";
@@ -21,7 +22,7 @@ import { albumOf, DISPLAY, drawAlbum, fit, groovesOf, labelOf, TEXT, type Groove
 import { DumplingArt } from "../crowd/Dumpling";
 import { isXmas, propsOf } from "../crowd/moves";
 import { colorOf } from "../crowd/who";
-import { AUTO_BY } from "../deck/words";
+import { djBy } from "../deck/words";
 import { useDjNames } from "../names";
 import { honorsOf, posterOf, statsOf, type Poster } from "../poster";
 import { myPhotos } from "./SendPhotos";
@@ -179,11 +180,12 @@ async function draw(o: { p: Poster; zh: boolean; host: string | null; songs: Req
     x += say(what, x, 1132, 27, "#b6b4d0", TEXT, 700) + 34;
   }
   // what played, and whose
-  songs.slice(0, SONGS).forEach((r, i) => {
+  const hue = new Map(grooves.map((g) => [g.id, g.main]));
+  [...songs.filter((r) => r.first), ...songs.filter((r) => !r.first)].slice(0, SONGS).forEach((r, i) => {
     const y = 1194 + i * 43;
     c.beginPath();
     c.arc(76, y - 10, 12, 0, Math.PI * 2);
-    c.fillStyle = grooves[i]?.main ?? main;
+    c.fillStyle = hue.get(r.id) ?? main;
     c.fill();
     c.beginPath();
     c.arc(76, y - 10, 5, 0, Math.PI * 2);
@@ -191,7 +193,9 @@ async function draw(o: { p: Poster; zh: boolean; host: string | null; songs: Req
     c.fill();
     c.font = `800 30px ${TEXT}`;
     const t = fit(c, r.text ?? (zh ? "一首歌" : "A song"), 420);
-    const w = say(t, 104, y, 30, "#f5f4fd", TEXT, 800);
+    let w = say(t, 104, y, 30, "#f5f4fd", TEXT, 800);
+    // (跨年: the new year's first song says so)
+    if (r.first) w += 16 + say(firstName(r.first, zh), 104 + w + 16, y, 24, "#ffcf6b", TEXT, 800);
     c.font = `700 24px ${TEXT}`;
     say(fit(c, o.by(r), 700 - w - 130), 104 + w + 16, y, 24, "#b6b4d0", TEXT, 700);
   });
@@ -245,7 +249,7 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
       const art = box.current ? Array.from(box.current.querySelectorAll<SVGSVGElement>("svg")) : [];
       const guests: Guest[] = crowd.map((s, i) => ({ name: s.name, color: colorOf(s), art: art[i] ?? null, badge: badges.get(s.id) ?? null }));
       const grooves = await groovesOf(songs);
-      const blob = await draw({ p, zh, host, songs, grooves, guests, by: (r) => (r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : nameOf(r.by)) }).catch(() => null);
+      const blob = await draw({ p, zh, host, songs, grooves, guests, by: (r) => (r.auto ? djBy(r, zh) : nameOf(r.by)) }).catch(() => null);
       if (gone) return;
       if (!blob) return setFailed(true);
       url = URL.createObjectURL(blob);

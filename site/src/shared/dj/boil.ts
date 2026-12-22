@@ -5,16 +5,16 @@
  * phone and on the big screen (which draw it from the throws they hear, no message of its own).
  */
 
-/** What a phone can throw, in the order it shows them: 0 is 🔥, the night's heat; the last, ❄️'s own, says the floor's dragging. */
+/** What a phone can throw, in the order it shows them (`toy`: its picture, docs/ART.md): 0 is the night's heat; the last says the floor's dragging. */
 export const TOSS_FACES = [
-  { face: "🔥", zh: "嗨", en: "Fire" },
-  { face: "👏", zh: "鼓掌", en: "Clap" },
-  { face: "❤️", zh: "爱了", en: "Love" },
-  { face: "🎉", zh: "庆祝", en: "Party" },
-  { face: "🍻", zh: "干杯", en: "Cheers" },
-  { face: "😂", zh: "笑死", en: "Haha" },
-  { face: "🌹", zh: "送花", en: "Rose" },
-  { face: "🥶", zh: "冷场了", en: "Dragging" },
+  { toy: "fire", zh: "嗨", en: "Fire" },
+  { toy: "clap", zh: "鼓掌", en: "Clap" },
+  { toy: "heart", zh: "爱了", en: "Love" },
+  { toy: "popper", zh: "庆祝", en: "Party" },
+  { toy: "cheers", zh: "干杯", en: "Cheers" },
+  { toy: "laugh", zh: "笑死", en: "Haha" },
+  { toy: "rose", zh: "送花", en: "Rose" },
+  { toy: "cold", zh: "冷场了", en: "Dragging" },
 ] as const;
 
 export const TOSS = {

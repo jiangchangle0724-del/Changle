@@ -1,21 +1,27 @@
-// A round on a phone: the arena (3D, or flat without WebGL), the clock and the scores along the top,
-// the stick and the three moves under the thumbs, at the night market the four snacks you've tasted,
-// and at the theatre the stage's count in the middle when the whole crowd is about to punch.
-// Sideways the arena fills the screen; upright it sits above the controls. A phone that joined during
-// the round watches until the next one.
+// A round on a phone: the arena (3D, or flat without WebGL) from edge to edge, and over it as little as
+// will do. Along the top everyone's 团子 with their points, and the clock; the stick and the three moves
+// under the thumbs; between them, only while it matters, what the crowd is doing (Order.tsx), the side
+// quest's spot you're at, or a first round's tip. Sideways the arena fills the screen; on a computer it
+// sits above the controls. A phone that joined during the round watches until the next one.
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ARENAS, MATCH_MS, type ArenaId } from "../../engine";
-import type { ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
+import { ARENA, ARENAS, MATCH_MS, READY_MS, STALL_REACH, STALLS, reachTo, type ArenaId } from "../../engine";
+import type { AvatarView, ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
+import type { DangoMood } from "../dango";
 import { t, type Key } from "../i18n";
 import { Arena } from "./Arena";
 import { ArenaFallback } from "./ArenaFallback";
 import { Icon, IconButton } from "./chrome";
 import { Controls } from "./Controls";
+import { Dango } from "./Dango";
 import type { NetStats } from "./Room";
 import { BarsHint } from "./HomeScreen";
-import { Coach, COACH, useCoach } from "./Coach";
+import { Coach, intoRound, useCoach } from "./Coach";
+import { Heads, useFaces } from "./Heads";
+import { Order } from "./Order";
 import { QUESTS } from "./quest";
+import { Ready, useReady } from "./Ready";
+import { Victory } from "./Result";
 import {
   arenaEvents,
   useFinalCall,
@@ -26,7 +32,7 @@ import {
   CalloutBanner,
   DrillCall,
   INTRO_WINDOW_MS,
-  MomentBanner,
+  clockOf,
   named,
   useCallout,
   useDrill,
@@ -34,9 +40,10 @@ import {
 } from "./roundFx";
 import { freshEvents } from "../fresh";
 
-const NOTICE: Partial<Record<EventView["t"], Key>> = { tag: "hit", foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
-const BAD: readonly Key[] = ["spotted", "spottedBy", "foul", "crowdHit", "fooledYou", "blasted", "biked"];
-const GOOD: readonly Key[] = ["hit", "hitName", "fooledThem", ...ARENAS.map((arena) => QUESTS[arena].feast)];
+/** (a tag has no word of its own: the call says it on every screen, with both faces, and the point flies up into your chip) */
+const NOTICE: Partial<Record<EventView["t"], Key>> = { foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
+const BAD: readonly Key[] = ["foul", "crowdHit", "fooledYou", "blasted", "biked"];
+const GOOD: readonly Key[] = ["fooledThem", ...ARENAS.map((arena) => QUESTS[arena].feast)];
 const tastedCount = (bites: number) => [0, 1, 2, 3].filter((stall) => bites & (1 << stall)).length;
 
 interface Notice {
@@ -58,22 +65,17 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
   useEffect(() => {
     const fresh = freshEvents(events, seen);
     if (!fresh.length) return;
-    const mine = [...fresh].reverse().find((event) => event.onYou || (event.byYou && NOTICE[event.t]));
+    const mine = [...fresh].reverse().find((event) => NOTICE[event.t] && (event.onYou || event.byYou));
     if (!mine) return;
     // (the side quest's words are the place's own: a snack tasted, a view snapped, a door, a lantern)
     const quest = QUESTS[arena];
-    let key = mine.onYou && mine.t === "tag" ? "spotted" : mine.t === "bite" ? quest.done : mine.t === "feast" ? quest.feast : NOTICE[mine.t];
+    let key = mine.t === "bite" ? quest.done : mine.t === "feast" ? quest.feast : NOTICE[mine.t];
     // (a trickster: their punch is a feint; a punch they drew is theirs to crow about)
     if (me?.trickster && mine.t === "swing") key = "feinted";
     if (mine.t === "foul" && mine.onYou) key = "crowdHit";
     if (mine.t === "fooled") key = mine.onYou ? "fooledThem" : "fooledYou";
     if (!key) return;
     let vars: Notice["vars"] = mine.t === "bite" ? { snack: t(quest.spots[mine.stall ?? 0].name), n: 4 - tastedCount(me?.bites ?? 0) } : undefined;
-    // a tag names the other player: who spotted you, or whom you got
-    if (mine.t === "tag" && mine.name) {
-      key = mine.onYou ? "spottedBy" : "hitName";
-      vars = { name: mine.name };
-    }
     if (mine.t === "fooled") vars = { name: mine.name ?? "?" };
     // getting up in another body after a tag: who it was stays on screen, under it
     const tagged = mine.t === "hide" ? [...events].reverse().find((event) => event.t === "tag" && event.onYou && event.id < mine.id) : undefined;
@@ -86,9 +88,29 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
   return notice;
 }
 
+/** The side quest's spot this body is at, or just beside (a thumb's width of slack); -1: none. */
+export function besideSpot(at: { x: number; y: number }): number {
+  if (at.y > ARENA.marginY + STALL_REACH.depth + 2.5) return -1;
+  return STALLS.findIndex((middle) => Math.abs(at.x - middle) <= STALL_REACH.halfWidth + 2);
+}
+
+/** true for a while after the value last changed */
+function useJustChanged(value: number, lasts: number): boolean {
+  const [until, setUntil] = useState(0);
+  const last = useRef(value);
+  useEffect(() => {
+    if (last.current === value) return;
+    last.current = value;
+    setUntil(Date.now() + lasts);
+    const timer = window.setTimeout(() => setUntil(0), lasts);
+    return () => window.clearTimeout(timer);
+  }, [value]);
+  return until > Date.now();
+}
+
 /**
- * The night market's side quest on your phone: the four snacks, lit once you've tasted them, and a
- * ring filling round the one you're standing at.
+ * The side quest on your phone, while you're at one of its four spots (and a moment after): the four,
+ * lit once done, and a ring filling round the one you're standing at.
  */
 function Quest(props: { me: MeView; arena: ArenaId }) {
   const { me } = props;
@@ -114,54 +136,28 @@ function Quest(props: { me: MeView; arena: ArenaId }) {
   );
 }
 
-/**
- * The round's points. A knockout's stage has no target (it runs its whole time): the players stand in
- * their order as it's going, best first, a line under the last one going through.
- */
-export function Scoreboard(props: { view: RoomView; target: number | null; compact?: boolean }) {
-  const knockout = props.target === null ? props.view.knockout : null;
-  let players = props.view.players.filter((player) => player.inRound);
-  if (knockout) players = [...players].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
-  // (a full room: smaller rows, so eight fit beside the buttons)
-  const many = players.length > 5;
-  return (
-    <ol class={`scores${props.compact ? " is-compact" : ""}${knockout ? " is-knockout" : ""}${many ? " is-many" : ""}`} aria-label={t("score")}>
-      {players.flatMap((player, index) => {
-        const row = (
-          <li key={player.name} class={`score${player.you ? " is-you" : ""}${player.online ? "" : " is-away"}${knockout && player.through ? " is-through" : ""}`}>
-            <span class="score-name">{player.name}</span>
-            {props.target !== null && (
-              <span class="score-pips" aria-hidden="true">
-                {Array.from({ length: props.target }, (_, pip) => (
-                  <i key={pip} class={pip < player.score ? "is-on" : ""} />
-                ))}
-              </span>
-            )}
-            <b class="tabular score-num">{player.score}</b>
-          </li>
-        );
-        // the knockout's cut: a line under the last one going through as it stands
-        const cut = !!knockout && !knockout.final && index === knockout.through - 1 && index < players.length - 1;
-        return cut
-          ? [
-              row,
-              <li key="cut" class="score-cut" aria-hidden="true">
-                <span>{t("koCut")}</span>
-              </li>
-            ]
-          : [row];
-      })}
-    </ol>
-  );
+/** Your own 团子's face over your body: what's happening to you now. */
+export function moodOf(avatar: AvatarView | undefined, face: DangoMood | undefined): DangoMood {
+  if (avatar?.p === "stunned") return "dizzy";
+  if (avatar?.p === "windup" || avatar?.p === "punch") return "fierce";
+  if (face === "happy" || face === "sly") return face;
+  return avatar?.p === "glance" ? "sly" : avatar?.p === "dance" ? "happy" : "calm";
 }
 
-/** Under the place's name: what the round is played to (first to 5, or a knockout's stage), and which of a match's places. */
-export function roundLine(view: RoomView, game: GameView): string {
+/**
+ * Under the clock: what the round is played to (first to 5, or a knockout's stage), and which of a match's
+ * places. `short`: on a phone, where a full room's 团子 come right up to it.
+ */
+export function roundLine(view: RoomView, game: GameView, short = false): string {
   const knockout = view.knockout;
   // (overtime: what ends it)
   if (game.overtime) return t(knockout?.final ? "otFinal" : "otStage");
   const what =
-    game.scoreToWin !== null ? t("firstTo", { n: game.scoreToWin }) : knockout?.final ? t("koFinal") : t("koStage", { i: knockout?.stage ?? 1, n: knockout?.through ?? 1 });
+    game.scoreToWin !== null
+      ? t("firstTo", { n: game.scoreToWin })
+      : knockout?.final
+        ? t(short ? "koFinalShort" : "koFinal")
+        : t(short ? "koStageShort" : "koStage", { i: knockout?.stage ?? 1, n: knockout?.through ?? 1 });
   return view.match ? `${what} · ${t("matchPlace", { i: view.match.index, n: view.match.of })}` : what;
 }
 
@@ -206,8 +202,14 @@ export function useClock(game: GameView | null, receivedAt: number): number {
     return () => window.clearInterval(timer);
   }, [game?.phase]);
   if (!game) return 0;
-  return Math.max(0, game.remainingMs - (Date.now() - receivedAt));
+  // (full, and still, while everyone gets ready)
+  return Math.max(0, game.remainingMs - Math.max(0, Date.now() - receivedAt - game.readyMs));
 }
+
+/** the crowd's front row, in the middle: who stands there stands behind what's said at the foot of a phone (world units) */
+const FOOT_ROW = 43;
+const FOOT_MIDDLE = 47;
+const FOOT_HALF = 21;
 
 export function Play(props: {
   reconnecting: boolean;
@@ -226,10 +228,10 @@ export function Play(props: {
   fullscreen: { on: boolean; toggle: () => void } | null;
   /** the place's music too (practice: this phone is the only screen) */
   music?: boolean;
+  /** the results are up beside the arena: the winner's shot makes room for them, the top bar's points and clock go */
+  results?: boolean;
   /** an iPhone in Safari: the full-screen guide, for the line about hiding Safari's bars */
   fullGuide?: () => void;
-  /** practice: a first round's tips, step by step (Coach.tsx) */
-  coach?: boolean;
   children?: ComponentChildren;
 }) {
   const { view, game } = props;
@@ -266,12 +268,13 @@ export function Play(props: {
   }, []);
   const remaining = useClock(game, props.receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final });
+  useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
   const me = game.me;
   const shown = arenaEvents(game);
   // (the camera's opening sweep when the arena comes up: only if the round has just begun, not for a
   // phone that comes in late; the next round on the same arena starts its own, Arena3D)
-  const intro = game.phase === "playing" && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS;
+  const intro = game.phase === "playing" && (game.readyMs > READY_MS - INTRO_WINDOW_MS || (game.readyMs <= 0 && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS / 2));
+  const ready = useReady(game, props.receivedAt);
   const notice = useNotice(game.events, me, game.arena);
   const drill = useDrill(game, props.receivedAt);
   // (the announcer is the big screen's, when one can be heard: a silent one, and the phones say every call)
@@ -279,10 +282,36 @@ export function Play(props: {
   useFinalCall(view, false);
   const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, false);
   const fooled = useFooledCall(view.round, game.events, { screen: false, screens: view.screens });
-  const meScore = view.players.find((player) => player.you);
+  const you = view.players.find((player) => player.you);
+  const seat = you?.seat ?? 0;
   const trickster = !!me?.trickster;
-  const coach = useCoach(game, !!props.coach && !!me);
-  const pointing = coach.index >= 0 && !notice ? COACH[coach.index].point : undefined;
+  const faces = useFaces(game.events);
+  const mine = game.avatars.find((avatar) => avatar.me);
+  // whom a punch would reach now: anyone on their feet in front of you (the arena rings them)
+  const reach =
+    !!me && !!mine && game.phase === "playing" && game.readyMs <= 0 && mine.p !== "stunned" &&
+    game.avatars.some((other) => other !== mine && !other.o && other.p !== "stunned" && reachTo({ x: mine.x, y: mine.y, facing: mine.f }, other) !== null);
+  // a first round's tips, by what this phone has done so far this round
+  const [did, setDid] = useState({ round: 0, moved: false, punched: false });
+  const done = did.round === view.round ? did : { round: view.round, moved: false, punched: false };
+  const onMove = useCallback(() => setDid((before) => (before.round === view.round && before.moved ? before : { round: view.round, moved: true, punched: before.round === view.round && before.punched })), [view.round]);
+  useEffect(() => {
+    if (punchAt) setDid((before) => ({ round: view.round, moved: before.round === view.round && before.moved, punched: true }));
+  }, [punchAt]);
+  const ordered = game.phase === "playing" && !!game.moment;
+  const tip = useCoach(
+    game,
+    { into: intoRound(game), moved: done.moved, reach, punched: done.punched, busy: ordered || !!notice || !!callout, bites: me?.bites ?? 0 },
+    !!me && !trickster
+  );
+  const quested = useJustChanged(me?.bites ?? 0, 2_600);
+  const atSpot = !!mine && besideSpot(mine) >= 0;
+  // what's said to you stands at the foot of the screen, unless that's where you are: then it's over the
+  // crowd's heads instead (decided as it comes up, so it doesn't hop about while it's read)
+  const talking = ordered || !!notice || tip === "quest" || atSpot || quested;
+  const talk = useRef({ up: false, on: false });
+  if (!talk.current.on || !talking) talk.current.up = !!mine && mine.y > FOOT_ROW && Math.abs(mine.x - FOOT_MIDDLE) < FOOT_HALF;
+  talk.current.on = talking;
   const arenaProps = {
     avatars: named(game.avatars),
     arena: game.arena,
@@ -298,57 +327,56 @@ export function Play(props: {
     moment: game.moment,
     glance: game.glance ?? null,
     lights: game.lights ?? null,
-    intro
+    clock: clockOf(view, game),
+    intro,
+    ready: game.readyMs > 0,
+    // (beside the card, or held upright, above it)
+    aside: props.results ? (innerHeight > innerWidth ? { x: 0, y: 0.3 } : { x: -0.56, y: -0.32 }) : null,
+    you: me ? { seat, mood: moodOf(mine, faces.get(seat)) } : null,
+    aiming: reach && !!me && Date.now() + props.serverOffset >= me.punchReadyAt
   } as const;
   return (
-    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${pointing ? ` is-coach-${pointing}` : ""}`}>
+    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${tip ? ` has-tip-${tip}` : ""}${game.phase === "over" ? " is-over" : ""}${props.results ? " is-done" : ""}${talk.current.up ? " talk-up" : ""}`}>
       <div class="play-arena">
         <Arena {...arenaProps} label={t(game.arena)} youLabel={t("marker")} fallback={<ArenaFallback {...arenaProps} />} />
       </div>
       <header class="play-hud">
         <IconButton icon="more" label={t("menu")} onClick={props.onMenu} class="hud-btn" />
-        <div class="hud-what">
-          <strong>{t(game.arena)}</strong>
-          <span>{trickster && !game.overtime ? t("trickLine") : roundLine(view, game)}</span>
-        </div>
-        <div
-          class={`hud-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
-          role="timer"
-          aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
-        >
-          {game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}
-        </div>
-        {meScore && meScore.inRound && (
-          <div class="hud-mine" aria-label={`${t("score")} ${meScore.score}`}>
-            <span>{t("you")}</span>
-            {/* (keyed by the score: a new point pops in) */}
-            <b key={meScore.score} class="tabular">{meScore.score}</b>
-          </div>
-        )}
-        {meScore && meScore.trickster !== undefined && (
-          <div class="hud-mine is-trickster" aria-label={`${t("trickFooled")} ${meScore.trickster}`}>
+        <Heads view={view} game={game} />
+        {you && you.trickster !== undefined && (
+          <div class="hud-trick" aria-label={`${t("trickFooled")} ${you.trickster}`}>
+            <Dango seat={seat} mood="sly" />
             <span>{t("trickFooled")}</span>
-            <b key={meScore.trickster} class="tabular">{meScore.trickster}</b>
+            <b key={you.trickster} class="tabular">{you.trickster}</b>
           </div>
         )}
+        <div class="hud-time">
+          <div
+            class={`hud-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
+            role="timer"
+            aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
+          >
+            {game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}
+          </div>
+          <span class="hud-goal">{trickster && !game.overtime ? t("trickLine") : roundLine(view, game, true)}</span>
+        </div>
         {props.fullscreen && (
           <IconButton icon={props.fullscreen.on ? "exitFull" : "full"} label={t(props.fullscreen.on ? "exitFullscreen" : "fullscreen")} onClick={props.fullscreen.toggle} class="hud-btn hud-full" />
         )}
       </header>
-      <div class="play-scores">
-        <Scoreboard view={view} target={game.scoreToWin} compact />
-      </div>
-      <MomentBanner game={game} />
+      <Ready game={game} left={ready} />
+      {game.phase === "over" && !props.results && <Victory view={view} />}
+      {!!me && !trickster && <Order game={game} />}
       {/* (a word about your own punch takes the count's place) */}
       {!notice && <DrillCall drill={drill} />}
       <CalloutBanner callout={callout} />
       <OvertimeBanner shown={overtime} />
       <FooledBanner shown={fooled} />
       {trickster && game.phase === "playing" && <TricksterIntro round={view.round} />}
-      {me && !trickster && game.phase === "playing" && <Quest me={me} arena={game.arena} />}
+      {me && !trickster && game.phase === "playing" && game.readyMs <= 0 && !ordered && !tip && (atSpot || quested) && <Quest me={me} arena={game.arena} />}
       {props.fullGuide && game.phase === "playing" && <BarsHint onMore={props.fullGuide} />}
       {/* (a word about your own punch or fall comes first) */}
-      {!notice && <Coach index={coach.index} onDismiss={coach.dismiss} />}
+      <Coach tip={notice ? null : tip} seat={seat} />
       {notice && (
         <p class={`play-notice${BAD.includes(notice.key) ? " is-bad" : GOOD.includes(notice.key) ? " is-good" : ""}`} role="status" key={notice.id}>
           {t(notice.key, notice.vars)}
@@ -357,16 +385,13 @@ export function Play(props: {
       )}
       {game.phase === "playing" && !props.reconnecting &&
         (me ? (
-          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} />
+          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} reach={reach} onMove={onMove} />
         ) : (
           <p class="play-watching" role="status">
             <Icon name="eye" size={18} />
             {watchingLine(view)}
           </p>
         ))}
-      <p class="play-turn" aria-hidden="true">
-        {t("turn")}
-      </p>
       {props.children}
     </section>
   );

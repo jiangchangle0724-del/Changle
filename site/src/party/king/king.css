@@ -94,12 +94,20 @@
   border-radius: 0;
   backdrop-filter: none;
 }
-.game-screen:has(.kg) > .game-actions {
-  margin-top: var(--space-2);
+.game-screen:has(.kg) > .game-foot {
+  margin-top: 0;
   background: none;
+}
+.game-screen:has(.kg) > .game-foot > .game-actions {
+  padding-top: var(--space-2);
 }
 .game-body:has(> .kg) {
   padding-top: 0;
+}
+/* (it fills the room between the bars itself: nothing to stand in the middle of) */
+.game-screen.game-screen > .game-body:has(> .kg)::before,
+.game-screen.game-screen > .game-body:has(> .kg)::after {
+  content: none;
 }
 .kg {
   flex: 1;
@@ -1121,7 +1129,7 @@
     max-width: 540px;
     margin-inline: auto;
   }
-  .game-screen:has(.kg) > .game-actions {
+  .game-screen:has(.kg) > .game-foot > .game-actions {
     justify-content: center;
   }
 }
@@ -1153,7 +1161,7 @@
   :where(html:not([data-turned])) .kg .kg-say {
     font-size: 1.375rem;
   }
-  :where(html:not([data-turned])) .game-screen:has(.kg) > .game-actions {
+  :where(html:not([data-turned])) .game-screen:has(.kg) > .game-foot {
     margin-left: calc(54% + var(--space-2));
   }
   .kg-court::before {

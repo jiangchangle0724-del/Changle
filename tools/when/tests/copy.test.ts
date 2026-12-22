@@ -3,7 +3,7 @@ import test from "node:test";
 import { inviteText, nudgeText, resultText, type InviteWords, type NudgeWords, type ResultWords, type Tone } from "../src/engine/copy";
 import { reason, type Tally } from "../src/engine/rank";
 import type { Weather } from "../src/engine/weather";
-import { dateLabel, slotLabel } from "../src/engine/slots";
+import { dateLabel, daysRange, slotLabel } from "../src/engine/slots";
 import type { Lang, Part, Person } from "../src/engine/types";
 
 const tones: Tone[] = ["plain", "easy", "funny"];
@@ -80,7 +80,7 @@ test("invitations use the shared labels for a single day and the ends of each ra
   for (const lang of languages) for (const tone of tones) for (const pick of picks) {
     for (const dates of [["2026-11-13"], days, ["2026-12-31", "2027-01-01"], ["2028-02-29"]]) {
       const text = inviteText({ ...invite, days: dates }, tone, lang, pick);
-      const range = dates.length === 1 ? dateLabel(dates[0], lang) : `${dateLabel(dates[0], lang)}${lang === "zh" ? "到" : " to "}${dateLabel(dates.at(-1)!, lang)}`;
+      const range = daysRange(dates[0], dates.at(-1)!, lang);
       assert.ok(text.includes(range), text);
       if (dates.length > 2) assert.ok(!text.includes(dateLabel(dates[1], lang)), "don't list every day");
       checkMessage(text, lang);
@@ -146,14 +146,35 @@ test("every result uses the shared date/part label and agrees with rank's attend
   }
 });
 
-test("zero free and all free are reported literally, without adding maybes to the free count", () => {
+test("nobody free is said as it is, without adding maybes to the free count; everyone free is said in so many words", () => {
   for (const lang of languages) for (const tone of tones) for (const pick of picks) {
-    for (const coming of [0, 7]) {
-      const text = resultText({ ...result, coming, asked: 7, maybe: coming ? [] : names }, tone, lang, pick);
-      assert.ok(text.includes(lang === "zh" ? `7 个人里 ${coming} 个有空` : `${coming} of 7 free`));
-      if (!coming) assert.ok(text.includes(lang === "zh" ? "可以调" : "could move things"));
-      else assert.doesNotMatch(text, /可以调|could move things/);
-    }
+    const none = resultText({ ...result, coming: 0, asked: 7 }, tone, lang, pick);
+    assert.ok(none.includes(lang === "zh" ? "7 个人里 0 个有空" : "0 of 7 free"));
+    assert.ok(none.includes(lang === "zh" ? "尽量来" : "will try"));
+    const all = resultText({ ...result, coming: 7, asked: 7, maybe: [] }, tone, lang, pick);
+    assert.ok(all.includes(lang === "zh" ? "7 个人都能来" : "All 7 can come"));
+    assert.doesNotMatch(all, /尽量来|will try/);
+    // one person alone isn't "everyone"
+    assert.ok(resultText({ ...result, coming: 1, asked: 1, maybe: [] }, tone, lang, pick).includes(lang === "zh" ? "1 个人里 1 个有空" : "1 of 1 free"));
+  }
+});
+
+test("whoever was asked and hasn't said is told where they still can, by name when there are few", () => {
+  for (const lang of languages) for (const tone of tones) for (const pick of picks) {
+    const said = (missing: string[], starts: number[] = []) => resultText({ ...result, missing, starts }, tone, lang, pick).split("\n");
+    assert.equal(said(["佳佳", "Leo"]).at(-2), lang === "zh" ? "佳佳、Leo，来的话点链接说一声。" : "佳佳, Leo: tap the link if you can come.");
+    assert.ok(!said(Array.from({ length: 6 }, (_, i) => `朋友${i}`)).join().includes("朋友0"));
+    assert.equal(said(["Leo"], [1080, 1110]).length, said([]).length + 2, "after the start times");
+    assert.equal(said(["Leo"]).at(-1), url);
+  }
+});
+
+test("start times being asked about have a line of their own, right over the link they're tapped at", () => {
+  for (const lang of languages) for (const tone of tones) for (const pick of picks) {
+    const lines = resultText({ ...result, starts: [1080, 1110, 1140] }, tone, lang, pick).split("\n");
+    assert.equal(lines.at(-1), url);
+    assert.equal(lines.at(-2), lang === "zh" ? "几点开始：18:00、18:30、19:00？点你可以的。" : "What time to start: 6 pm, 6:30 pm, 7 pm? Tap what suits you.");
+    assert.equal(resultText({ ...result, starts: [] }, tone, lang, pick), resultText(result, tone, lang, pick));
   }
 });
 

@@ -1,0 +1,190 @@
+// Several statements brought in together (src/app/batch.ts), read by the real readers. Everything here is invented (SEC-12).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { finishedDrops, isOpen, isPlain, lookOf, nothingNew, ready, readyAgain, saveTogether, savedItem, spanOf, type FoundItem, type Item, type Target } from "../src/app/batch";
+import { readFile, type Reading } from "../src/app/importing";
+import { accounts, imports, preview, save, txns } from "../src/app/ledger";
+import { whose } from "../src/app/whose";
+import type { CsvLayout, ParsedStatement } from "../src/core/model";
+import { MemoryCache } from "../src/vault/memory";
+import { Store } from "../src/vault/sync";
+import { bankV1, bytesOf, cardV2 } from "./samples";
+import { testVault } from "./vaulthelp";
+
+const today = "2026-12-21";
+const empty = async (): Promise<Store> => Store.open(await testVault(), new MemoryCache());
+const again = async (text: string, as: { kind: "chequing" | "savings" | "credit"; currency: string; layout?: CsvLayout }): Promise<Reading> => readFile(bytesOf(text), { ...as, today });
+const suggest = (store: Store) => (statement: ParsedStatement, layout?: CsvLayout): Target => {
+  const found = whose(store, statement, layout);
+  return found.to === "existing" ? { held: found.account, because: found.because } : { fresh: found.account, because: found.because };
+};
+const here = (): boolean => true;
+
+/** The files as the list holds them once read. */
+async function listOf(store: Store, files: string[], drops: (string | undefined)[] = []): Promise<Item[]> {
+  const items: Item[] = [];
+  for (const [n, text] of files.entries()) {
+    const reading = readFile(bytesOf(text), { currency: "CAD", today });
+    assert.equal(reading.is, "read", `file ${n}`);
+    if (reading.is !== "read") continue;
+    for (const statement of reading.statements)
+      items.push({ key: items.length, ...(drops[n] ? { drop: drops[n] } : {}), at: "found", ...(await ready(store, { from: reading.from, statement, ...(reading.layout ? { layout: reading.layout } : {}), ...(reading.text !== undefined ? { text: reading.text } : {}) }, suggest(store), again)) });
+  }
+  return items;
+}
+const found = (item: Item | undefined): FoundItem => (assert.equal(item?.at, "found"), item as FoundItem);
+/** A month of an invented account's own CSV export: the day written so that its order is plain. */
+const month = (m: string, words = "MAPLE", cents = "50"): string => `Date,Description,Debit,Credit\n2026-${m}-03,${words} CAFE,12.${cents},\n2026-${m}-14,${words} TRANSIT,3.${cents},\n2026-${m}-29,${words} PAYROLL,,1200.${cents}\n`;
+/** The invented bank's own OFX file for a month: eleven lines that add up to 204.64, up to the balance they lead to. */
+const ofx = (m: string, closing: string): string => bankV1().replaceAll("20261031", "20261030").replaceAll("202610", `2026${m}`).replaceAll("1234.56", closing);
+/** The first file of a new account, looked at and saved by the person. */
+const looked = async (store: Store, text: string, name: string): Promise<void> => {
+  const { shown, layout } = found((await listOf(store, [text]))[0]);
+  assert.ok(save(store, shown, { account: { name, kind: "chequing" }, layout: layout! }).ok);
+};
+const twoAccounts = bankV1().replace("</OFX>", `${cardV2().slice(cardV2().indexOf("<CREDITCARDMSGSRSV1>"), cardV2().indexOf("</OFX>"))}</OFX>`);
+
+test("three months of one new account chosen together become one account, saved oldest first, with one press", async () => {
+  const store = await empty();
+  const items = await listOf(store, [ofx("10", "1234.56"), ofx("08", "825.28"), ofx("09", "1029.92")]);
+  assert.ok(items.every(isPlain), "nothing in them to ask");
+  assert.deepEqual(items.map((item) => "fresh" in found(item).target), [true, true, true]);
+  const now = await saveTogether(store, items, suggest(store), again, here);
+  assert.deepEqual(now.items.map((item) => item.at), ["saved", "saved", "saved"]);
+  assert.equal(accounts(store).length, 1, "the first makes the account, and the others are found to be its");
+  assert.equal(txns(store).length, 33);
+  assert.deepEqual(now.saved.map((item) => spanOf(item.statement).from?.slice(0, 7)), ["2026-08", "2026-09", "2026-10"]);
+  assert.deepEqual(now.items.map((item) => item.at === "saved" && [item.from?.slice(0, 7), item.added, item.skipped]), [["2026-10", 11, 0], ["2026-08", 11, 0], ["2026-09", 11, 0]]);
+  // (oldest first, so each is checked against the balance the one before it ended on)
+  assert.deepEqual(imports(store).map((r) => r.reconciliation).sort(), ["reconciled", "reconciled", "unchecked"]);
+});
+
+test("a month left out shows at once: the one after it does not add up from the balance before, and waits to be looked at", async () => {
+  const store = await empty();
+  const now = await saveTogether(store, await listOf(store, [ofx("08", "825.28"), ofx("10", "1234.56")]), suggest(store), again, here);
+  assert.deepEqual(now.items.map((item) => item.at), ["saved", "found"]);
+  assert.equal(lookOf(found(now.items[1])), "mismatch");
+  // the month between them brought in, both go in
+  const rest = await saveTogether(store, [...(await listOf(store, [ofx("09", "1029.92")])).map((item) => ({ ...item, key: 7 })), now.items[1]!], suggest(store), again, here);
+  assert.deepEqual(rest.items.map((item) => item.at), ["saved", "found"], "the later one is made ready again once the earlier one is in");
+  assert.ok(isPlain(rest.items[1]!));
+  assert.equal((await saveTogether(store, rest.items, suggest(store), again, here)).saved.length, 1);
+  assert.equal(txns(store).length, 33);
+});
+
+test("a new account's CSV files: the first is looked at, since such a file never says what kind of account it is, and the rest then go in together", async () => {
+  const store = await empty();
+  const files = [month("09"), month("10"), month("11")];
+  assert.deepEqual((await listOf(store, files)).map((item) => lookOf(found(item))), ["guessed", "guessed", "guessed"]);
+  await looked(store, files[1]!, "Maple");
+  const rest = await listOf(store, [files[0]!, files[2]!]);
+  assert.ok(rest.every(isPlain));
+  assert.equal((await saveTogether(store, rest, suggest(store), again, here)).saved.length, 2);
+  assert.equal(accounts(store).length, 1);
+  assert.equal(txns(store).length, 9);
+});
+
+test("a file with two accounts in it is two statements, both saved; brought in again, there is nothing new in it", async () => {
+  const store = await empty();
+  const items = await listOf(store, [twoAccounts]);
+  assert.equal(items.length, 2);
+  const now = await saveTogether(store, items, suggest(store), again, here);
+  assert.deepEqual(now.items.map((item) => item.at), ["saved", "saved"]);
+  assert.deepEqual(accounts(store).map((a) => [a.kind, a.last4]).sort(), [["chequing", "4567"], ["credit", "9012"]]);
+  assert.equal(txns(store).length, 16);
+  const twice = await listOf(store, [twoAccounts]);
+  assert.ok(twice.every((item) => nothingNew(found(item)) && !isPlain(item) && !isOpen(item)));
+  assert.equal((await saveTogether(store, twice, suggest(store), again, here)).saved.length, 0);
+  assert.equal(txns(store).length, 16);
+});
+
+test("the same file chosen twice is saved once: the second is made ready again before it would be saved, and has nothing new", async () => {
+  const store = await empty();
+  const now = await saveTogether(store, await listOf(store, [bankV1(), bankV1()]), suggest(store), again, here);
+  assert.equal(now.saved.length, 1);
+  assert.deepEqual(now.items.map((item) => item.at), ["saved", "found"]);
+  assert.ok(nothingNew(found(now.items[1])));
+  assert.equal(txns(store).length, 11);
+});
+
+test("two accounts whose exports look alike are not put into one: the second waits to be looked at, and says why", async () => {
+  const store = await empty();
+  await looked(store, month("10"), "Maple");
+  const [other, next] = await listOf(store, [month("10", "CEDAR", "75"), month("11")]);
+  assert.equal(lookOf(found(other)), "whose");
+  assert.ok(isOpen(other!));
+  // the next month of the first account shares no day with it, and is taken for what it is
+  assert.equal(lookOf(found(next)), null);
+  const now = await saveTogether(store, [other!, next!], suggest(store), again, here);
+  assert.deepEqual(now.items.map((item) => item.at), ["found", "saved"]);
+  assert.equal(txns(store).length, 6);
+});
+
+test("a question the file leaves open, a guess at the kind of account, lines that do not add up and lines that may repeat each wait for the person", async () => {
+  const store = await empty();
+  // (03/04 could be either way round; the amounts have no sign that says which way the money went)
+  const [asks] = await listOf(store, ["Date,Description,Amount\n03/04/2026,CAFE MAPLE,4.50\n05/04/2026,NORTH SHORE GROCER,82.17\n06/04/2026,BOOKS,11.00\n"]);
+  assert.equal(lookOf(found(asks)), "asks");
+  const [plain] = await listOf(store, [bankV1()]);
+  assert.equal(lookOf(found(plain)), null);
+  const [guess] = await listOf(store, [month("10")]);
+  assert.equal(lookOf(found(guess)), "guessed");
+  // not one of them is saved with the others
+  const now = await saveTogether(store, [asks!, plain!, guess!].map((item, key) => ({ ...item, key })), suggest(store), again, here);
+  assert.deepEqual(now.items.map((item) => item.at), ["found", "saved", "found"]);
+  // a line of the same day and amount as one the account holds, in other words: perhaps the same one, told another way
+  const twin = bankV1({ lines: "<STMTTRN>\n<TRNTYPE>DEBIT\n<DTPOSTED>20261002\n<TRNAMT>-84.37\n<FITID>other-1\n<NAME>SAVE ON FOODS 987 VANCOUVER\n</STMTTRN>" });
+  const [likely] = await listOf(store, [twin]);
+  assert.equal(found(likely).shown.counts.likely, 1);
+  assert.ok(isOpen(likely!));
+});
+
+test("a known account's file is read as that account's: its kind and the layout kept with it", async () => {
+  const store = await empty();
+  // a card's export that says money out as plus, answered once by the person: kept with the account
+  const text = (m: string): string => `Date,Description,Amount\n2026-${m}-03,CEDAR CAFE,4.50\n2026-${m}-12,CEDAR GROCER,82.17\n2026-${m}-20,CEDAR BOOKS,11.00\n2026-${m}-28,CEDAR FUEL,40.00\n`;
+  const first = readFile(bytesOf(text("09")), { kind: "credit", currency: "CAD", today });
+  assert.ok(first.is === "read" && first.layout);
+  if (first.is !== "read") return;
+  const saved = save(store, preview(store, first.statements[0]!, ""), { account: { name: "Cedar card", kind: "credit" }, layout: first.layout });
+  assert.ok(saved.ok);
+  const [next] = await listOf(store, [text("10")]);
+  const item = found(next);
+  assert.ok("held" in item.target && item.target.held.name === "Cedar card");
+  assert.deepEqual(item.statement.lines.map((line) => line.amount), [-450, -8217, -1100, -4000], "out, as the account's own files are read");
+  assert.equal(lookOf(item), null);
+});
+
+test("nothing more is saved once the screen has gone", async () => {
+  const store = await empty();
+  let asked = 0;
+  const now = await saveTogether(store, await listOf(store, [ofx("08", "825.28"), ofx("09", "1029.92"), ofx("10", "1234.56")]), suggest(store), again, () => ++asked < 4);
+  assert.equal(now.saved.length, 1);
+  assert.equal(txns(store).length, 11);
+});
+
+test("the inbox's file goes once all of its statements are in the vault, and not before", async () => {
+  const store = await empty();
+  await looked(store, month("09"), "Maple");
+  const items = await listOf(store, [twoAccounts, month("10"), month("11")], ["drop-two", undefined, "drop-one"]);
+  assert.deepEqual(finishedDrops(items), []);
+  const half = items.map((item, n) => (n === 0 ? savedItem(item, "account", found(item).statement, { added: 11, skipped: 0 }) : item));
+  assert.deepEqual(finishedDrops(half), [], "its other account is not in yet");
+  const now = await saveTogether(store, items, suggest(store), again, here);
+  assert.deepEqual(finishedDrops(now.items).sort(), ["drop-one", "drop-two"]);
+  // brought in before, it has nothing new, and need not wait either; one that was not read stays
+  assert.deepEqual(finishedDrops([...(await listOf(store, [month("11")], ["drop-old"])), { key: 9, drop: "drop-bad", at: "refused", why: "no-text" }]), ["drop-old"]);
+});
+
+test("the rest are made ready for the vault as it is after each save, and keep what they were read from", async () => {
+  const store = await empty();
+  const items = await listOf(store, [month("10"), month("10")]);
+  const one = found(items[0]);
+  const saved = save(store, one.shown, { account: { name: "Maple", kind: "chequing" }, layout: one.layout! });
+  assert.ok(saved.ok);
+  const rest = await readyAgain(store, [items[1]!], suggest(store), again);
+  const other = found(rest[0]);
+  assert.ok("held" in other.target && other.target.held.name === "Maple");
+  assert.ok(nothingNew(other));
+  assert.equal(other.read, found(items[1]).read);
+});

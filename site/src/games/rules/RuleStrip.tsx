@@ -63,6 +63,28 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
   const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene } : f);
   const { scene } = shown(frames[at]);
 
+  // photographs of the game: all three are asked for as the card opens, so a step seldom waits for one
+  const [here, setHere] = useState<readonly string[]>([]);
+  useEffect(() => {
+    let open = true;
+    for (const { photo } of frames) {
+      if (!photo) continue;
+      const img = new Image();
+      img.onload = () => open && setHere((all) => (all.includes(photo) ? all : [...all, photo]));
+      img.src = photo;
+    }
+    return () => {
+      open = false;
+    };
+  }, [frames]);
+  const asked = frames[at].photo;
+  const photo = asked && here.includes(asked) ? asked : undefined;
+  // a frame that came on before its photograph shows its drawing, and keeps it under the photograph
+  // while that fades in
+  const early = useRef<{ at: number; id: string; yes: boolean }>({ at: -1, id: "", yes: false });
+  if (early.current.at !== at || early.current.id !== id) early.current = { at, id, yes: !photo };
+  const drawn = !photo || early.current.yes;
+
   return (
     <section className="rule-strip" aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>
       <div
@@ -88,25 +110,30 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
       >
         <div
           key={at}
-          className={`rs-scene${scene.players ? " has-players" : ""}`}
+          className={`rs-scene${scene.players && drawn ? " has-players" : ""}`}
           style={{ "--rs-from": dir < 0 ? "calc(-1 * var(--space-3))" : "var(--space-3)" } as CSSProperties}
         >
-          {scene.left && (
-            <span className="rs-slot rs-left">
-              <Piece actor={scene.left} />
-            </span>
+          {drawn && (
+            <>
+              {scene.left && (
+                <span className="rs-slot rs-left">
+                  <Piece actor={scene.left} />
+                </span>
+              )}
+              {scene.center && (
+                <span className="rs-slot rs-center">
+                  <Piece actor={scene.center} />
+                </span>
+              )}
+              {scene.right && (
+                <span className="rs-slot rs-right">
+                  <Piece actor={scene.right} />
+                </span>
+              )}
+              {scene.players && <Players n={scene.players} />}
+            </>
           )}
-          {scene.center && (
-            <span className="rs-slot rs-center">
-              <Piece actor={scene.center} />
-            </span>
-          )}
-          {scene.right && (
-            <span className="rs-slot rs-right">
-              <Piece actor={scene.right} />
-            </span>
-          )}
-          {scene.players && <Players n={scene.players} />}
+          {photo && <img className={drawn ? "rs-photo is-late" : "rs-photo"} src={photo} alt="" width={1080} height={454} decoding="sync" draggable={false} />}
         </div>
       </div>
       {/* all three captions share one cell, so the strip is as tall as the longest and never jumps */}

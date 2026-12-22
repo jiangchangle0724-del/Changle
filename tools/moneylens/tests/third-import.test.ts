@@ -88,14 +88,19 @@ test("PDF.js's two scripts are served under the names the build gives them, with
 test("the import's code touches no storage of the browser, no network of its own, no markup and no link: a scan of its source", () => {
   const forbidden = /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|EventSource|\bfetch\s*\(|innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|document\.write|\beval\s*\(|new Function|\bhref\s*=|window\.open|location\.(?:assign|replace|href)|console\.|Blob\b|createObjectURL|importScripts|["'`]data:/;
   // (since the fix of finding 3, the readers' worker and its loader too)
-  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts"]) assert.doesNotMatch(code(path), forbidden, path);
+  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/Many.tsx", "web/app/ui/reading.ts", "src/app/batch.ts", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts"]) assert.doesNotMatch(code(path), forbidden, path);
   // the screen's one way to the server is the vault's own sync, which sends sealed chunks
   const screen = code("web/app/ui/Import.tsx");
   // (since the demo, C20: the two syncs take their remote from the room, which makes the one real one; review)
   assert.equal((screen.match(/new HttpRemote\(\)/g) ?? []).length, 0);
   assert.equal((screen.match(/roomRemote\(\)/g) ?? []).length, 2);
   assert.deepEqual(code("web/app/ui/room.ts").match(/new HttpRemote\(\)/g), ["new HttpRemote()"]);
-  assert.doesNotMatch(screen, /\.name\b[^)]*file|file\.name|file\.type/, "(the file's name and type are never read)");
+  // (a file's type is never read; its name once, for the list of several, C80: said there where the file could not be
+  // read, so that the person knows which it was, and in no record: batch.ts hands ledger.ts the statement alone)
+  assert.doesNotMatch(screen, /file\.type/);
+  assert.equal((screen.match(/file\.name/g) ?? []).length, 1);
+  assert.doesNotMatch(code("src/app/ledger.ts"), /file\.name|item\.name/);
+  assert.match(code("src/app/batch.ts"), /save\(store, found\.shown, \{ account: /);
   // what is scheduled: the page's own timers are none (the idle lock is App's)
   assert.doesNotMatch(screen, /setInterval|setTimeout|BroadcastChannel|storage\b.*addEventListener/);
   // PDF.js's loader makes one script tag and one worker, from the two paths the build wrote
@@ -379,17 +384,17 @@ test("finding 3 (fixed: the readers run in a worker of the page's own, with a cl
   const row = `${"2026-01-02,".repeat(99)}2026-01-02\n`;
   const file = bytesOf(row.repeat(Math.floor((10 * 1024 * 1024 - 1000) / row.length)));
   assert.ok(file.length <= 10 * 1024 * 1024);
-  const screen = code("web/app/ui/Import.tsx");
+  const screen = code("web/app/ui/Import.tsx") + code("web/app/ui/reading.ts");
   assert.doesNotMatch(screen, /\b(?:readFile|readPages|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
-  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 4);
+  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 5);
   assert.match(code("src/web/readerload.ts"), /export const READ_MS = 30_000;/);
 });
 
 test("finding 5 (reads the source): a file is not read into memory before its size is looked at", () => {
-  const screen = code("web/app/ui/Import.tsx");
-  const choose = screen.slice(screen.indexOf("const choose"), screen.indexOf("const keep"));
-  assert.ok(choose.includes("arrayBuffer()"));
-  assert.ok(/file\.size/.test(choose) && choose.indexOf("file.size") < choose.indexOf("arrayBuffer()"), "`choose` reads every byte of a chosen file before the reader's limit is asked");
+  assert.doesNotMatch(code("web/app/ui/Import.tsx") + code("web/app/ui/Many.tsx"), /arrayBuffer\(/, "a chosen file is read in one place");
+  const whole = code("web/app/ui/reading.ts");
+  assert.ok(whole.includes("arrayBuffer()"));
+  assert.ok(/file\.size/.test(whole) && whole.indexOf("file.size") < whole.indexOf("arrayBuffer()"), "`readWhole` reads every byte of a chosen file before the reader's limit is asked");
 });
 
 test("finding 6: the preview writes an amount as the reader counted it, in every currency a file may name", async () => {

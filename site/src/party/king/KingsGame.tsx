@@ -14,7 +14,7 @@ import { Court, type CourtRef, type Show } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
 import { Rules } from "./Rules";
-import { colorsOf } from "./colors";
+import { colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
@@ -68,7 +68,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const ids = useMemo(() => players.map((p) => p.id), [players]);
   const n = ids.length;
   const nameOf = (id: string | null | undefined) => players.find((p) => p.id === id)?.name ?? "";
-  const colors = useMemo(() => colorsOf(players), [players]);
+  const colors = useMemo(() => colorsHere(players), [players]);
   const guests = useMemo(() => players.map((p) => ({ id: p.id, name: p.name, color: colors[p.id] })), [players, colors]);
 
   const [g, setG] = useState<Kept>(() => {

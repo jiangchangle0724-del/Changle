@@ -1,6 +1,6 @@
 /*
  * A phone held sideways. The screen is short and wide, so a game's big picture (the bottle, the
- * wheel, the dice, the record and its stage, the drawing, the dance floor, the limbo bar) sits
+ * wheel, the dice, the record and its stage, the drawing, the dance floor) sits
  * on the left, centred on the height, and everything else stacks on the right and scrolls when
  * it must. The chrome gets shorter. Nothing here touches a phone held upright, a tablet in
  * portrait, or a computer window.
@@ -77,8 +77,8 @@
   }
 
   /* ---- the big picture on the left, when the screen has one ---- */
-  .game-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone),
-  .net-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox) {
+  .game-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone, .side-picture),
+  .net-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture) {
     padding-left: calc(44% + 20px);
   }
   .game-body .bottle-stage,
@@ -99,12 +99,10 @@
   .net-body .plate-draw,
   .game-body .plate-watch,
   .net-body .plate-watch,
-  .game-body .fz > .floor,
-  .net-body .fz > .floor,
-  .game-body .lb > .limbo-scene,
-  .net-body .lb > .limbo-scene,
   .game-body .dm-stagebox,
-  .net-body .dm-stagebox {
+  .net-body .dm-stagebox,
+  .game-body .side-picture,
+  .net-body .side-picture {
     position: absolute;
     left: 0;
     top: 46px;
@@ -216,9 +214,8 @@
   .net-body .deck-stack,
   .net-body .plate-draw,
   .net-body .plate-watch,
-  .net-body .fz > .floor,
-  .net-body .lb > .limbo-scene,
-  .net-body .dm-stagebox {
+  .net-body .dm-stagebox,
+  .net-body .side-picture {
     bottom: 60px;
   }
   /* online, only the bottle stands on the left; what to do about it (spin, truth or dare) goes on
@@ -348,61 +345,41 @@
       grid-row: span 4;
     }
   }
-  .game-body .fz > .floor,
-  .net-body .fz > .floor {
-    top: auto;
-    bottom: auto;
-    inset-block: 46px 0;
-    margin-block: auto;
-    height: min(64vh, 300px);
-    width: min(64vh, 300px);
-    aspect-ratio: 1;
-    left: calc(22% - min(32vh, 150px));
-  }
-  .net-body .fz > .floor {
-    inset-block: 46px 60px;
-  }
-  .game-body .lb > .limbo-scene,
-  .net-body .lb > .limbo-scene {
-    height: auto;
-    max-height: 100%;
-    width: 44%;
-  }
   /* buttons in a column that is no longer the whole phone */
   .host-row {
     justify-content: flex-start;
   }
   /* text-heavy games: one comfortable column instead of a wall of text */
-  .game-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox, .eu-table)) > *,
-  .net-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .lb > .limbo-scene, .dm-stagebox)) > * {
+  .game-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .side-picture)) > *,
+  .net-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture)) > * {
     max-width: 640px;
     width: 100%;
     margin-left: auto;
     margin-right: auto;
   }
-  /* online, a card under a cover (your word, your dare): the card on the left and what to do about
-     it beside it, so the word stays in sight while you tap and the reactions row has the bottom */
-  .net-body > .card-flow:has(> .cloche-wrap) {
+  /* a card under a cover (your word, your dare): the card on the left and what to do about it
+     beside it, so the word stays in sight while you tap and the buttons have the bottom */
+  :is(.game-body, .net-body) > .card-flow:has(> .cloche-wrap ~ *) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(180px, 34%);
     align-items: center;
     gap: 10px 16px;
   }
-  .net-body > .card-flow:has(> .cloche-wrap) > * {
+  :is(.game-body, .net-body) > .card-flow:has(> .cloche-wrap ~ *) > * {
     grid-column: 1 / -1;
   }
-  .net-body > .card-flow > .cloche-wrap {
+  :is(.game-body, .net-body) > .card-flow > .cloche-wrap {
     grid-column: 1;
     min-height: 150px !important;
   }
-  .net-body > .card-flow > .cloche-wrap .prompt-card {
+  :is(.game-body, .net-body) > .card-flow > .cloche-wrap .prompt-card {
     min-height: 150px;
   }
-  .net-body > .card-flow > .cloche-wrap ~ * {
+  :is(.game-body, .net-body) > .card-flow > .cloche-wrap ~ * {
     grid-column: 2;
     grid-row: 2;
   }
-  .net-body > .card-flow > .cloche-wrap ~ .row {
+  :is(.game-body, .net-body) > .card-flow > .cloche-wrap ~ .row {
     flex-direction: column;
     align-items: stretch;
   }
@@ -441,12 +418,35 @@
   .screen .pass-note {
     margin-bottom: 0;
   }
-  /* the king's chopsticks and the comedy club: no taller than the phone */
-  .holder-svg {
-    width: auto;
-    height: min(62vh, 300px);
-    margin: 0 auto;
+  /* the deck of cards: as tall as its card, in the middle of the left side */
+  .pd-deck.side-picture {
+    display: block;
+    height: fit-content;
+    margin-block: auto;
   }
+  /* (a stage with a perspective or a place of its own would hold the picture inside it) */
+  .sup:has(> .game-toy) {
+    perspective: none;
+  }
+  /* a card under its cover is no taller than the room */
+  .game-body .cloche-wrap {
+    height: calc(100dvh - 190px);
+    min-height: 0 !important;
+  }
+  .game-body .cloche-dome {
+    gap: var(--space-2);
+  }
+  .game-body .cover-dish {
+    width: min(150px, 34vh);
+  }
+  /* the king's cup of sticks: all of it, as big as the height allows */
+  .game-body .holder-svg {
+    height: calc(100% - 52px);
+  }
+  .net-body .holder-svg {
+    height: calc(100% - 112px);
+  }
+  /* the comedy club: no taller than the phone */
   .screen .sh-stage.is-phone {
     min-height: 0;
     /* the visible height: on an iPhone, 100vh is the height with Safari's bars hidden */

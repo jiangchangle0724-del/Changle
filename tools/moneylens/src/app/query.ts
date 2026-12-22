@@ -1,8 +1,8 @@
 /** Ledger queries. Everything here is derived from the open book and the caller's calendar day.
  * No clock, storage or network. The index lives for one revision of the book, not one keystroke. */
 import { receivedFrom, spentOn } from "../core/analytics";
-import { aliasFinder, classify, type CategoryKind } from "../core/classify";
-import { addDays, addMonths, dayNumber, monthOf, type Day } from "../core/dates";
+import { classify, entryFor, type CategoryKind } from "../core/classify";
+import { monthOf, type Day } from "../core/dates";
 import { historyOf } from "./balances";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import { add, parseAmount } from "../core/money";
@@ -11,9 +11,12 @@ import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { ZH_NAMES } from "./dictionary-zh";
 import { accounts, bookOf, txns } from "./ledger";
+import { onceFor } from "./once";
 import { lineMerchant } from "./overview";
 import { numbers } from "./relationships";
+import { plainly } from "./simplified";
 import { matchesSearch, type LinePick, type Shown } from "./transactions";
+import { covers, readWritten, whenOf } from "./when";
 
 const key = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 const merchantKey = (s: string) => key(fold(s));
@@ -26,7 +29,9 @@ const aliases: Record<string, string[]> = {
   fees: ["fees", "手续费"], gifts: ["gifts", "礼物"], taxes: ["tax", "税款"],
 };
 
-export function queryIndex(store: Store) {
+export const queryIndex = (store: Store): Index => onceFor(store, "index", () => index(store));
+
+function index(store: Store) {
   const book = bookOf(store);
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const accountNames = new Map<string, Set<string>>();
@@ -43,17 +48,20 @@ export function queryIndex(store: Store) {
   }
   const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
   const merchants = new Map<string, Set<string>>();
+  // (the same few shops on line after line: each name is folded once)
+  const labels = new Map<string, string>();
+  const labelOf = (name: string): string => {
+    let label = labels.get(name);
+    if (label === undefined) labels.set(name, (label = merchantKey(name)));
+    return label;
+  };
   const wording = new Map<string, string>();
   const rows: Shown[] = [];
-  // Same longest phrase as classify, folded once for the whole ledger. Avoid normalizing the
-  // thousand dictionary entries again for each row when searching years of statements.
-  const dictionary = book.dictionary ?? [];
-  const find = aliasFinder(dictionary.map((entry, i) => ({ ...entry, id: String(i) })));
   for (const txn of txns(store)) {
     const account = held.get(txn.account);
     if (!account) continue;
-    const hit = find(txn);
-    const classified = classify(txn, { ...book, dictionary: hit ? [dictionary[Number(hit.id)]!] : [] });
+    const hit = entryFor(txn, book.dictionary ?? []);
+    const classified = classify(txn, book);
     // A guess may drop numbers or trailing words from a name ("Over 100 Club").
     // Keep the full wording recognizable too, even after the person gives it an alias.
     const names = [lineMerchant(txn, classified), txn.description];
@@ -61,7 +69,7 @@ export function queryIndex(store: Store) {
     // Keep the bank's words and both dictionary names searchable after a rename too.
     wording.set(txn.id, [txn.description, classified.merchant, hit?.name, hit && ZH_NAMES[hit.name]].join(" "));
     for (const name of names) {
-      const label = merchantKey(name);
+      const label = labelOf(name);
       if (!label) continue;
       if (!merchants.has(label)) merchants.set(label, new Set());
       merchants.get(label)!.add(txn.id);
@@ -73,59 +81,61 @@ export function queryIndex(store: Store) {
   return { rows, kinds, accountNames, categoryNames, merchants, wording };
 }
 
-type Index = ReturnType<typeof queryIndex>;
+export type Index = ReturnType<typeof index>;
 type Candidate = { txn: Txn; account: Account };
 type Query = {
   search: string; today: Day; account?: string; share?: LinePick; keep?: ReadonlySet<string>;
   copies: readonly Candidate[]; near: readonly Candidate[]; index?: Index;
+  /** What a question has narrowed it to already (ask.ts), besides the words of the search. */
+  also?: (row: Shown) => boolean;
 };
 type Chip = { kind: "time" | "amount" | "category" | "account" | "kind" | "merchant"; text: string; without: string };
 type Filter = { kind: Chip["kind"]; test: (row: Shown) => boolean; accounts?: Set<string> };
 
-const months = "january february march april may june july august september october november december".split(" ");
+/** A time, in words (when.ts) or written down by a question (ask.ts). */
 function period(s: string, today: Day): Filter | undefined {
-  let start: string;
-  if (s === "昨天" || s === "yesterday") start = addDays(today, -1);
-  else if (s === "今天" || s === "today") start = today;
-  else if (s === "上个月" || s === "上月" || s === "last month") start = monthOf(addMonths(today, -1));
-  else if (s === "本月" || s === "这个月" || s === "this month") start = monthOf(today);
-  else if (s === "今年" || s === "this year") start = today.slice(0, 4);
-  else if (s === "这周" || s === "本周" || s === "this week") {
-    const weekday = ((dayNumber(today) + 3) % 7 + 7) % 7; // 1970-01-01 was Thursday
-    const monday = addDays(today, -weekday);
-    const end = addDays(monday, 7);
-    return { kind: "time", test: ({ txn }) => txn.posted >= monday && txn.posted < end };
-  } else {
-    const zh = /^(?:(\d{4})年)?(\d{1,2})月$/.exec(s);
-    const en = /^([a-z]+)(?: (\d{4}))?$/.exec(s);
-    if (!zh && !en) return;
-    const month = zh ? Number(zh[2]) : months.findIndex((m) => en![1] === m || en![1] === m.slice(0, 3)) + 1;
-    if (!month || month > 12) return;
-    // A bare month means its most recent occurrence, including across a new year.
-    const year = zh?.[1] ?? en?.[2] ?? Number(today.slice(0, 4)) - Number(month > Number(today.slice(5, 7)));
-    start = `${year}-${String(month).padStart(2, "0")}`;
-  }
-  return { kind: "time", test: ({ txn }) => txn.posted.startsWith(start) };
+  const when = readWritten(s) ?? whenOf(plainly(s), today);
+  return when && { kind: "time", test: ({ txn }) => covers(when, txn.posted) };
 }
 
-function amount(s: string): Filter | undefined {
-  // Bare numbers keep the ledger's dual meaning (amount or digits in a description).
-  const range = /^(?:between )?(\$?[\d,.]+) *(?:到|至| to | and |[-–]) *(\$?[\d,.]+)$/.exec(s);
-  const limit = /^(over |more than |超过|大于|>|under |less than |小于|低于|<) *(\$?[\d,.]+)$/.exec(s);
-  const a = range?.[1] ?? limit?.[2] ?? (/^\$[\d,.]+$/.test(s) ? s : undefined);
-  const valid = /^\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?$/;
-  if (!a || !valid.test(a) || (range && !valid.test(range[2]!))) return;
-  const over = /^(over|more|超过|大于|>)/.test(s);
-  const bounds = new Map<string, [number | null, number | null]>();
-  return { kind: "amount", test: ({ txn, account: { currency } }) => {
+// An amount as it is typed: with its sign, or with the unit Chinese says after it ("100 块").
+const NUMBER = String.raw`\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?`, UNIT = String.raw`(?: ?(?:块钱|块|元|刀|加元|加币|蚊|dollars?|bucks))?`;
+// (bare numbers keep the ledger's dual meaning: an amount, or digits in a description)
+const RANGE = new RegExp(`^(?:between |from )?(${NUMBER})${UNIT} *(?:到|至| to | and |[-–~]) *(${NUMBER})${UNIT}`);
+const LIMIT = new RegExp(`^(over |more than |above |at least |超过|大于|高于|多于|不少于|至少|>=|>|under |less than |below |at most |up to |小于|低于|少于|不到|不超过|最多|<=|<) *(${NUMBER})${UNIT}`);
+const BEYOND = new RegExp(`^(${NUMBER})${UNIT} ?(以上|以下|以内|之内|or more|or less|and up|plus)`);
+const EXACT = new RegExp(`^(?:\\$${NUMBER.slice(3)}|${NUMBER}${UNIT.slice(0, -1)})`);
+
+type Bounds = { from?: string; to?: string; open?: boolean };
+/** The longest amount, limit or range `text` begins with: its length, and its two ends as they were typed. */
+export function amountAt(text: string): (Bounds & { length: number }) | undefined {
+  const hits: (Bounds & { length: number })[] = [];
+  const range = RANGE.exec(text), limit = LIMIT.exec(text), beyond = BEYOND.exec(text), exact = EXACT.exec(text);
+  if (range) hits.push({ length: range[0].length, from: range[1]!, to: range[2]! });
+  // (over, under: the amount itself is left out; at least, at most: it is in)
+  if (limit) {
+    const open = !/^(?:at|up|不|至少|最多|>=|<=)/.test(limit[1]!) || /^不到/.test(limit[1]!);
+    hits.push({ length: limit[0].length, [/^(?:over|more|above|at least|超过|大于|高于|多于|不少于|至少|>)/.test(limit[1]!) ? "from" : "to"]: limit[2]!, open });
+  }
+  if (beyond) hits.push({ length: beyond[0].length, [/上|more|up|plus/.test(beyond[2]!) ? "from" : "to"]: beyond[1]!, open: false });
+  if (exact) hits.push({ length: exact[0].length, from: exact[0].replace(/[^\d.,$]+$/, ""), to: exact[0].replace(/[^\d.,$]+$/, "") });
+  return hits.filter((h) => !/[a-z0-9]/.test(text[h.length - 1]!) || !/^[a-z0-9]|^[.,]\d/.test(text.slice(h.length))).sort((a, b) => b.length - a.length)[0];
+}
+
+/** Lines whose amount, whichever way it went, is within `hit`. */
+export function within(hit: Bounds): (row: Shown) => boolean {
+  const bounds = new Map<string, [number | null | undefined, number | null | undefined]>();
+  return ({ txn, account: { currency } }) => {
     // Read each bound just once per currency, at its own precision.
-    if (!bounds.has(currency)) bounds.set(currency, [parseAmount(a, currency), range ? parseAmount(range[2]!, currency) : null]);
-    const [from, to] = bounds.get(currency)!;
-    const n = Math.abs(txn.amount);
-    if (from === null) return false;
-    if (range) return to !== null && n >= from && n <= to;
-    return limit ? (over ? n > from : n < from) : n === from;
-  } };
+    if (!bounds.has(currency)) bounds.set(currency, [hit.from === undefined ? undefined : parseAmount(hit.from, currency), hit.to === undefined ? undefined : parseAmount(hit.to, currency)]);
+    const [from, to] = bounds.get(currency)!, n = Math.abs(txn.amount);
+    if (from === null || to === null) return false;
+    return (from === undefined || (hit.open ? n > from : n >= from)) && (to === undefined || (hit.open ? n < to : n <= to));
+  };
+}
+function amount(s: string): Filter | undefined {
+  const plain = plainly(s), hit = amountAt(plain);
+  return hit?.length === plain.length ? { kind: "amount", test: within(hit) } : undefined;
 }
 
 /** Prefer a whole known name ("November Books") over a keyword in it. Never eat a prefix
@@ -161,6 +171,10 @@ function parse(search: string, read: (s: string) => Filter | undefined) {
   return { filters, chips, words: rest.join(" ") };
 }
 
+/** Lines with a part, or the whole of them, in one of these categories. */
+export const inCategories = (ids: ReadonlySet<string>) => (r: Shown): boolean => r.txn.splits?.length
+  ? r.txn.splits.some((p) => p.category !== null && ids.has(p.category)) : r.classified.category !== null && ids.has(r.classified.category);
+
 /** Same predicate as the quick-sort queue, without classifying the ledger a second time. */
 export const isUnsorted = (r: Shown) => r.txn.pair === undefined && !r.txn.splits?.length && r.classified.category === null;
 
@@ -173,8 +187,6 @@ export function queryLines(store: Store, o: Query) {
     return ({ txn, classified }: Shown) => txn.pair !== undefined ? kind === "transfer" : txn.splits?.length
       ? txn.splits.some((part) => matches(part.category, part.amount)) : matches(classified.category, txn.amount);
   };
-  const inCategory = (id: string) => (r: Shown) => r.txn.splits?.length
-    ? r.txn.splits.some((p) => p.category === id) : r.classified.category === id;
   const { filters, chips, words } = parse(o.search, (s) => {
     const when = period(s, o.today) ?? amount(s);
     if (when) return when;
@@ -193,11 +205,11 @@ export function queryLines(store: Store, o: Query) {
       const charges = index.rows.filter((r) => !r.account.closed && !move(r) && r.txn.amount < 0 && r.txn.posted <= o.today)
         .map(({ txn, account, classified }) => ({ id: txn.id, amount: txn.amount, posted: txn.posted, currency: account.currency, merchant: lineMerchant(txn, classified) }));
       const recurring = new Set(findRecurring(charges, o.today).flatMap((r) => r.ids));
-      const tagged = inCategory("subscriptions");
+      const tagged = inCategories(new Set(["subscriptions"]));
       return { kind: "kind", test: (r) => tagged(r) || recurring.has(r.txn.id) };
     }
     const category = index.categoryNames.get(s);
-    if (category) return { kind: "category", test: inCategory(category) };
+    if (category) return { kind: "category", test: inCategories(new Set([category])) };
     const name = index.merchants.get(merchantKey(s));
     if (name) return { kind: "merchant", test: (r) => name.has(r.txn.id) };
   });
@@ -207,7 +219,7 @@ export function queryLines(store: Store, o: Query) {
   let spent = 0;
   const rows = index.rows.filter((r) => {
     const { txn, classified, account: a } = r;
-    if ((account ? a.id !== account : a.closed) || !filters.every((f) => f.test(r))) return false;
+    if ((account ? a.id !== account : a.closed) || (o.also && !o.also(r)) || !filters.every((f) => f.test(r))) return false;
     if (words && !matchesSearch({ ...txn, description: index.wording.get(txn.id)! }, words, a.currency)) return false;
     if (!share) return true;
     // Same drill-through and edited-line semantics as listed, with the sum restricted to hits.

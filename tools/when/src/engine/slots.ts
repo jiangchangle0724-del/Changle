@@ -1,5 +1,5 @@
 // Days, parts of a day, and the slots people answer.
-import { addDays, daysBetween, isDay, weekday } from "./time";
+import { daysBetween, instant, isDay, weekday } from "./time";
 import type { Answer, Answers, Day, Grain, Lang, Part, SlotKey } from "./types";
 
 /** The periods of a day, from midnight on. */
@@ -19,10 +19,21 @@ export const PERIOD_MINUTES: Readonly<Record<string, readonly [number, number]>>
 /** A period's minutes in a gathering asked by the period; null for the half days and the whole day, which have no stated hours. */
 export const partRange = (grain: Grain, part: Part): readonly [number, number] | null => (grain === "periods" ? (PERIOD_MINUTES[part] ?? null) : null);
 
-/** "19:30", "0:00", "23:59": a time of day from its minutes. */
-export const clock = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
-/** "18–24": a period's hours, short, for the top of a column. */
-export const hoursLabel = ([from, to]: readonly [number, number]): string => `${Math.floor(from / 60)}–${Math.ceil(to / 60)}`;
+const two = (n: number): string => String(n).padStart(2, "0");
+/** An hour of the day as each language counts it: 18, 24 in Chinese, 6, 12 in English. */
+export const hourLabel = (hour: number, lang: Lang): number => (lang === "zh" ? hour : hour % 12 || 12);
+/** "19:30", "0:00" for a machine (a time field, a link), whoever reads the page. */
+export const clock24 = (minutes: number): string => `${Math.floor(minutes / 60)}:${two(minutes % 60)}`;
+/** A time of day from its minutes: "19:30", "0:00" in Chinese, "7:30 pm", "12 am" in English, as 随便 says them too. */
+export function clock(minutes: number, lang: Lang): string {
+  if (lang === "zh") return clock24(minutes);
+  const [hour, minute] = [Math.floor(minutes / 60) % 24, minutes % 60];
+  return `${hourLabel(hour, lang)}${minute ? `:${two(minute)}` : ""} ${hour < 12 ? "am" : "pm"}`;
+}
+/** The same in as few letters as it goes, where a row's name says which half of the day it is: "19:30", "7:30". */
+export const clockShort = (minutes: number, lang: Lang): string => `${hourLabel(Math.floor(minutes / 60), lang)}:${two(minutes % 60)}`;
+/** "18–24", "6–12": a period's hours, short, beside its name. */
+export const hoursLabel = ([from, to]: readonly [number, number], lang: Lang): string => `${hourLabel(Math.floor(from / 60), lang)}–${hourLabel(Math.ceil(to / 60), lang)}`;
 
 /** The hours a part stands for in a calendar: [hour, minute], Vancouver time. "day" is the whole day. */
 export const PART_HOURS: Record<Exclude<Part, "day">, { start: [number, number]; end: [number, number] }> = {
@@ -39,8 +50,6 @@ export const PART_HOURS: Record<Exclude<Part, "day">, { start: [number, number];
 export const MAX_DAYS = 31;
 /** …none further than this many days after today. */
 export const MAX_AHEAD = 56;
-/** The days a new gathering starts with: today and the 13 after it. */
-export const DEFAULT_DAYS = 14;
 
 export const slotKey = (day: Day, part: Part): SlotKey => `${day}:${part}`;
 const ALL_PARTS: ReadonlySet<string> = new Set<Part>(["dawn", "morning", "noon", "afternoon", "am", "pm", "eve", "day"]);
@@ -54,6 +63,13 @@ export function parseSlot(key: unknown): { day: Day; part: Part } | null {
 
 /** Every slot of a gathering, in the order they're shown: by day, then from the first part of the day to the last. */
 export const slotsOf = (days: readonly Day[], grain: Grain): SlotKey[] => days.flatMap((day) => partsOf(grain).map((part) => slotKey(day, part)));
+
+/** Whether a slot has gone by: nobody can come to it any more, so it can't be filled in and isn't offered. */
+export function slotOver(day: Day, part: Part, grain: Grain, now: number): boolean {
+  const range = partRange(grain, part);
+  const [hour, minute] = part === "day" ? [24, 0] : range ? [0, range[1]] : PART_HOURS[part].end;
+  return now >= instant(day, hour, minute);
+}
 
 /** The days a host may ask about, checked and put in order; null when the list won't do. */
 export function cleanDays(input: unknown, today: Day): Day[] | null {
@@ -74,11 +90,8 @@ export function cleanAnswers(input: unknown, slots: ReadonlySet<SlotKey>): Answe
   return out;
 }
 
-/** What a tap does: not free, free, could move things, and round again. */
-export const nextAnswer = (now: Answer | undefined): Answer | undefined => (now === undefined ? 2 : now === 2 ? 1 : undefined);
-
-/** The default days of a new gathering. */
-export const defaultDays = (today: Day): Day[] => Array.from({ length: DEFAULT_DAYS }, (_, i) => addDays(today, i));
+/** What a tap does with a brush (有空 or 尽量来) in hand: the slot becomes that; one that is that already is cleared. */
+export const brushed = (now: Answer | undefined, brush: Answer): Answer | undefined => (now === brush ? undefined : brush);
 
 const WEEK_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const WEEK_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -93,6 +106,15 @@ export const dateLabel = (day: Day, lang: Lang): string => {
 };
 /** "11月21日 周六" / "Sat, Nov 21". */
 export const dayLabel = (day: Day, lang: Lang): string => (lang === "zh" ? `${dateLabel(day, lang)} ${weekdayLabel(day, lang)}` : `${weekdayLabel(day, lang)}, ${dateLabel(day, lang)}`);
+
+/** From one day to another, the month once when it is the same: "12月26日到27日", "12月21日到1月3日" / "Dec 26–27", "Dec 21 – Jan 3". One day is just itself. */
+export function daysRange(first: Day, last: Day, lang: Lang): string {
+  if (first === last) return dateLabel(first, lang);
+  const same = first.slice(0, 7) === last.slice(0, 7);
+  const end = Number(last.slice(8, 10));
+  if (lang === "zh") return `${dateLabel(first, lang)}到${same ? `${end}日` : dateLabel(last, lang)}`;
+  return same ? `${dateLabel(first, lang)}–${end}` : `${dateLabel(first, lang)} – ${dateLabel(last, lang)}`;
+}
 
 const PART_ZH: Record<Part, string> = { dawn: "凌晨", morning: "早上", noon: "中午", afternoon: "下午", am: "上午", pm: "下午", eve: "晚上", day: "全天" };
 // 凌晨 of a Saturday is what English calls Friday night: "early hours" keeps it on the right day

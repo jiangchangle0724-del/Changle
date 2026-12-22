@@ -22,10 +22,12 @@ import { plainDollars } from "../../engine/money";
 import { clockOf, pickupDays } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { priceUnit, SHOP_KINDS, weighed, type ShopKind } from "../../engine/types";
-import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
+import { booted, forgetSearches, getForYou, getHome, keepShop, keepStands, keptGoods, keptShops, lookMine, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
 import { getLang, leftText, slotDayWords, t, whenText } from "../i18n";
-import { brandStyle, IconNext, IconSearch, Keep, KindIcon, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, IconCalendar, IconNext, IconSearch, Keep, KindIcon, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
 import { CountSeal, Medal } from "./Badges";
+import { MineTicket, stageOf, toCome } from "./Ticket";
+import { MyBookings, unitCount } from "./BookCard";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
@@ -37,6 +39,9 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Give new shops a month in the spotlight to help them get their first orders. */
 const NEW_SHOP_DAYS = 30;
+
+/** Between a name and its tag: a space goes when the line breaks there, where a margin would push the tag in. */
+const GAP = "\u2002";
 
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
@@ -441,7 +446,8 @@ export function Home({ search }: { search: URLSearchParams }) {
         </div>
       ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
-      <Mine />
+      {!q && <MyBookings />}
+      {!q && <Mine />}
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
       {/* the group buys open now, as tickets to swipe: they close, so they come first */}
@@ -654,7 +660,7 @@ function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["co
             <strong class="deal-title">{offer.title}</strong>
             <span class="deal-shop">
               {offer.shop.name}
-              {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+              {offer.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
             </span>
             {/* (no picture to say what's in it: its first goods do) */}
             {!offer.photo && offer.goods.length > 0 && <span class="deal-goods">{offer.goods.slice(0, 5).join(t("homeAnd"))}</span>}
@@ -687,7 +693,7 @@ function Soon({ offer }: { offer: HomeOffer }) {
           <span class="soon-when">{t("opensAt", { when: whenText(offer.opensAt!) })}</span>
           <span class="hint">
             {offer.shop.name}
-            {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            {offer.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
           </span>
         </span>
         <IconNext size={16} />
@@ -727,14 +733,21 @@ function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { sh
         <span class="store-body">
           <strong class="store-name">
             {shop.name}
-            {isNew && <span class="store-new">{t("homeNewTag")}</span>}
-            {shop.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            {isNew && <>{GAP}<span class="store-new">{t("homeNewTag")}</span></>}
+            {shop.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
             {/* 勋章: how many it has earned, in a seal */}
-            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <CountSeal n={shop.badges ?? 0} />}
+            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <> <CountSeal n={shop.badges ?? 0} /></>}
           </strong>
           <span class="store-meta">
             {shop.reviews > 0 && <Rating stars={shop.stars} count={shop.reviews} />}
             <span class="store-kind">{kindWord(shop.kind)}</span>
+            {/* 在线预约 (T80) */}
+            {shop.books && (
+              <span class="store-books">
+                {shop.books.free ? <span class="live-dot" aria-hidden="true" /> : <IconCalendar size={14} />}
+                {shop.books.free ? t("bookFreeNow", { what: unitCount(shop.books.unit, shop.books.free) }) : t("bookChip")}
+              </span>
+            )}
             {shop.health && (
               <span class={shop.health === 2 ? "store-health store-health-on" : "store-health"}>
                 <Medal kind="shop" badge={{ id: "health", level: shop.health, top: 2 }} size="xs" />
@@ -798,25 +811,45 @@ function Kept({ shops }: { shops: HomeShop[] }) {
   );
 }
 
-/** This phone's orders, newest first, sideways: the way back to each. */
+/** The orders home looks at, and the tickets it shows. */
+const TICKETS_LOOKED = 6;
+const TICKETS_SHOWN = 3;
+
+/** The orders of this phone that may still be to come: the latest, but for those known to be done with. */
+const openOrders = () => myOrders().filter(({ card }) => !card || stageOf(card) === "going").slice(0, TICKETS_LOOKED);
+
+/**
+ * This phone's orders still to come, as their tickets (Ticket.tsx, T78): the soonest first, each the way
+ * to its own page. Drawn at once from what the phone last saw of them; the ones before are on 我的.
+ */
 function Mine() {
-  const orders = myOrders();
-  if (!orders.length) return null;
+  const [open] = useState(openOrders);
+  const [cards, setCards] = useState(() => open.flatMap(({ card }) => card ?? []));
+  useEffect(() => {
+    if (!open.length) return;
+    let active = true;
+    lookMine(open.map(({ code, tail }) => ({ code, tail }))).then((got) => {
+      keepStands(got.orders);
+      if (active) setCards(got.orders);
+    }, () => undefined);
+    return () => { active = false; };
+  }, []);
+  const going = toCome(cards);
+  if (!going.length) return null;
   return (
     <section class="home-block" aria-labelledby="home-mine">
       <h2 class="home-title" id="home-mine">
-        {t("myOrders")}
+        {t("meGoing")}
+        {going.length > TICKETS_SHOWN && (
+          <a class="link-btn" href={`${BASE}/me`}>
+            {t("homeMineAll", { n: going.length })}
+          </a>
+        )}
       </h2>
-      <ul class="again">
-        {orders.map((order) => (
-          <li key={order.code}>
-            <a class="again-card" href={`${BASE}/o/${order.code}`}>
-              <strong>{order.title}</strong>
-              <span class="hint">
-                {order.shop} · {whenText(order.at)}
-              </span>
-              <span class="code again-code">{order.code}</span>
-            </a>
+      <ul class="mine-tickets">
+        {going.slice(0, TICKETS_SHOWN).map((card) => (
+          <li key={card.code}>
+            <MineTicket card={card} />
           </li>
         ))}
       </ul>

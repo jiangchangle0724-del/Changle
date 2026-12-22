@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HEADS_DECKS, type HeadsDeck } from "../../data/postit";
 import { DeckPicker } from "./DeckPicker";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { GameToy } from "../../games/GameToy";
+import { Choice } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
@@ -41,7 +43,7 @@ export function Postit({ onBack }: { onBack: () => void }) {
 }
 
 function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, lang } = useStore();
+  const { players, lang, tr } = useStore();
   const zh = lang === "zh";
   const people = useMemo(() => (players.length ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, zh]);
   const [deck, setDeck] = useState<HeadsDeck>(() => HEADS_DECKS.find((d) => d.id === saved?.deck) ?? HEADS_DECKS[0]);
@@ -218,23 +220,26 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       </button>
     ) : undefined;
 
+  const setup =
+    phase.k === "setup"
+      ? {
+          says: [tr(deck.name), zh ? `每人 ${seconds} 秒` : `${seconds}s each`],
+          children: (
+            <>
+              <section className="set-item">
+                <h3 className="set-label">{zh ? "猜什么" : "Guess what"}</h3>
+                <DeckPicker value={deck.id} onPick={(id) => setDeck(HEADS_DECKS.find((d) => d.id === id) ?? HEADS_DECKS[0])} zh={zh} />
+              </section>
+              <Choice label={zh ? "每人多久" : "Time each"} value={seconds} onPick={setSeconds} options={[45, 60, 90].map((s) => ({ value: s, label: zh ? `${s} 秒` : `${s}s` }))} />
+            </>
+          ),
+        }
+      : undefined;
+
   return (
-    <GameShell title={GAME_BY_ID.postit.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id }} actions={actions}>
+    <GameShell title={GAME_BY_ID.postit.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id }} actions={actions} setup={setup}>
       <div className="pi">
-        {phase.k === "setup" && (
-          <>
-            <p className="pi-lead">{zh ? "选一组词" : "Pick a deck"}</p>
-            <DeckPicker value={deck.id} onPick={(id) => setDeck(HEADS_DECKS.find((d) => d.id === id) ?? HEADS_DECKS[0])} zh={zh} />
-            <span className="field-label">{zh ? "每人多久" : "Time each"}</span>
-            <div className="seg" role="group">
-              {[45, 60, 90].map((s) => (
-                <button key={s} type="button" aria-pressed={seconds === s} onClick={() => setSeconds(s)}>
-                  {zh ? `${s} 秒` : `${s}s`}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        {phase.k === "setup" && <GameToy id="postit">{zh ? "把手机举到额头上，大家给提示，你来猜" : "Hold the phone to your forehead. Everyone gives clues, you guess"}</GameToy>}
 
         {phase.k === "ready" && cur && (
           <div className="pass-curtain">

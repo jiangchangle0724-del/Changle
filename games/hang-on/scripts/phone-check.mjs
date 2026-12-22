@@ -42,9 +42,31 @@ async function until(fn, timeout = 5000) {
 async function phase(want, timeout = 8000) {
   return until(() => host.evaluate((want) => hangOn.phase === want, want), timeout);
 }
-async function context(options, name) {
+/**
+ * 像 iPhone 那样转屏：`resize` 先来，那一刻的 innerWidth 还是旧的，过一会儿才变，之后不再有 `resize`
+ * （12-21 Steve 的截图：横过来以后画面停在竖屏那么宽，右半边空着）。
+ */
+const lateWidth = () => {
+  const { get } = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+  let real = get.call(window);
+  let old = real;
+  let until = 0;
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    get() {
+      if (performance.now() < until) return old;
+      return (real = get.call(window));
+    },
+  });
+  window.addEventListener('resize', () => {
+    old = real;
+    until = performance.now() + 250;
+  }, true);
+};
+async function context(options, name, init) {
   const ctx = await browser.newContext(options);
   contexts.push(ctx);
+  if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const requests = [];
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
@@ -76,7 +98,7 @@ try {
   const pads = [];
   for (const [i, name] of ['阿一', '阿二'].entries()) {
     const render = i === 0;
-    const pad = await context(PHONE, `pad${i + 1}`);
+    const pad = await context(PHONE, `pad${i + 1}`, render ? lateWidth : undefined);
     // 第一部走二维码的链接（/r/房间码 跳到手柄页，码填好）；第二部直接开手柄页、不画画面
     await pad.page.goto(render ? `${BASE}/hang-on/r/${code}` : `${BASE}/hang-on/pad/?code=${code}&render=0`);
     check(`手机 ${i + 1} 的房间码填好了`, (await pad.page.locator('#code').inputValue()) === code);
@@ -231,7 +253,19 @@ try {
   check('手机 1（Safari 横着 750×342）：结算的三个键看得见、点得到', padReach.every((s) => s.endsWith(':ok')), padReach.join(' '));
   await screenshot(host, 'host-results-safari');
   await screenshot(pads[0].page, 'pad1-results-safari');
-  for (const page of [host, pads[0].page]) await resize(page, PHONE.viewport);
+  // 竖过来再横回去：画面跟着铺满，不留半边空的
+  for (const viewport of [{ width: 390, height: 844 }, PHONE.viewport]) {
+    await resize(pads[0].page, viewport);
+    const full = () => pads[0].page.evaluate(() => {
+      const c = document.getElementById('view');
+      const r = c.getBoundingClientRect();
+      const dpr = Math.min(2, devicePixelRatio);
+      return { ok: Math.abs(r.width - document.documentElement.clientWidth) < 1 && Math.abs(c.width / dpr - r.width) < 1 && Math.abs(c.height / dpr - r.height) < 1, box: [r.width, r.height], buffer: [c.width, c.height] };
+    });
+    const at = await until(async () => (await full()).ok, 3000);
+    check(`手机 1 转成 ${viewport.width}×${viewport.height}（innerWidth 晚一步变）：画面铺满`, at >= 0, JSON.stringify(await full()));
+  }
+  await resize(host, PHONE.viewport);
   await sleep(300);
   await host.locator('#againBtn').tap();
   assert(check('再来一次：直接倒数', (await phase('countdown')) >= 0));

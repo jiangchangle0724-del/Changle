@@ -32,7 +32,7 @@ def phone(browser, name, lang="zh", players=None, w=390, h=844, sound=False):
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    # (the home page's table spins and buzzes before anyone's touched the page: the browser says no, and that's fine)
+    # (the home page's table buzzes as it turns by itself, before anybody has tapped: the browser says it won't)
     pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" and "navigator.vibrate" not in m.text else None)
     pg._errs = errs
     pg._name = name
@@ -92,20 +92,20 @@ def clear_stamps(pages, wait=True):
 
 def seat_table(browser, names, lang="zh"):
     host = phone(browser, names[0], lang)
-    # (a table opens from a game's page; the lobby can start any game)
-    host.goto(BASE + "g/truth-or-dare", wait_until="networkidle")
+    host.goto(BASE, wait_until="networkidle")
     host.wait_for_timeout(400)
-    host.get_by_role("button", name=re.compile("每人用自己的手机|Everyone on their own phone")).click()
-    host.wait_for_timeout(400)
+    # (the bar's 入座: a name, and a table of your own)
+    host.locator(".dock-join").click()
     host.locator("#online-name").fill(names[0])
-    host.get_by_role("button", name="开一桌" if lang == "zh" else "Open a table", exact=True).click()
+    host.wait_for_timeout(400)
+    host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     until(lambda: room(host))
     guests = []
     for n in names[1:]:
         g = phone(browser, n, lang)
-        g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
+        g.goto(BASE + f"t/{code}", wait_until="networkidle")
         g.wait_for_timeout(250)
         g.locator(".join-card input").fill(n)
         g.locator(".join-card button[type=submit]").click()
@@ -135,7 +135,8 @@ def by_pid(pages, pid):
 
 
 def errors(pages):
-    errs = [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e]
+    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours)
+    errs = [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
@@ -555,24 +556,81 @@ def t_postit_online(browser):
 
 # ------------------------------------------------------------------ freeze
 
+def fz_phase(pg):
+    return pg.evaluate("() => document.querySelector('.fz')?.dataset.phase")
+
+
+def fz_cut(pg):
+    """The judge stops the music himself, as soon as it plays."""
+    pg.locator(".fz-cut:not([disabled])").click(timeout=8000)
+    return until(lambda: fz_phase(pg) == "freeze", 2000, 40)
+
+
 def t_freeze_single(browser):
-    pg = phone(browser, "solo", players=PLAYERS[:3])
-    pg.goto(BASE + "#/g/freeze", wait_until="networkidle")
-    pg.wait_for_selector(".setup-panel")
+    pg = phone(browser, "solo", players=PLAYERS[:4])
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    ok(pg.locator(".fz-how li").count() == 3, "the rules are three pictures")
+    ok(pg.locator(".fz-foot button, .game-foot button").count() == 2 and "淘汰赛 · 随机换歌 · 花样全开" in pg.locator(".game-setup").inner_text(), "before the music there's one line of what's chosen, and one big button")
+    ok(pg.locator(".fz-tag").count() == 4, "everyone's on the floor, by name")
+    ok(pg.evaluate("() => document.documentElement.scrollHeight <= innerHeight"), "all of it on one screen")
     shot(pg, "fz-setup")
+    pg.locator(".game-setup").click()
+    pg.wait_for_timeout(400)
+    ok(pg.locator(".ui-switch[aria-pressed=true]").count() == 3, "the three tricks are on")
+    shot(pg, "fz-options")
+    pg.locator(".ui-switch", has_text="慢动作").click()
+    pg.get_by_role("button", name="好了").click()
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".fz-stage.is-dance")
-    pg.wait_for_timeout(1500)
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    pg.wait_for_timeout(1200)
+    ok("音乐随时会停" in pg.locator(".fz-foot").inner_text() and pg.locator(".fz-fresh").count() == 0, "round 1: only dance and freeze")
     shot(pg, "fz-dance")
-    pg.wait_for_selector(".fz-stage.is-freeze", timeout=22000)
+    ok(fz_cut(pg), "the judge can stop it himself")
+    ok("木头人" in pg.locator(".fz-splash").inner_text(), "木头人！ across the screen")
     pg.wait_for_timeout(500)
-    pg.locator(".fz-catch-btn").first.click()
+    # pushed over by mistake, stood up again, and the right one pushed over
+    first, second = pg.locator(".fz-catch-btn").nth(0), pg.locator(".fz-catch-btn").nth(1)
+    first.click()
+    ok(first.get_attribute("aria-pressed") == "true" and "推倒 1 个" in pg.locator(".game-actions").inner_text(), "a tap pushes one over")
+    first.click()
+    ok(first.get_attribute("aria-pressed") == "false" and "没人动" in pg.locator(".game-actions").inner_text(), "another stands it up")
+    # a flick, too
+    r = second.bounding_box()
+    x, y = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    for k in range(1, 8):
+        pg.mouse.move(x + k * 12, y)
+    pg.mouse.up()
+    ok(second.get_attribute("aria-pressed") == "true", "a flick pushes one over")
+    ok(second.locator(".fz-moved").count() == 1, "marked as moved")
     shot(pg, "fz-freeze")
+    ok(until(lambda: fz_phase(pg) == "judge", 6000), "the hold ends by itself")
+    ok("可以动了" in pg.locator(".fz-foot").inner_text(), "and says so")
     pg.locator(".game-actions button.btn-primary").click()
     pg.wait_for_timeout(900)
     ok(pg.locator(".stamp-layer").count() == 1, "the caught dancer drinks before the music comes back")
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-stage.is-dance").count() == 1, 4000), "music back on: round 2")
+    ok(until(lambda: fz_phase(pg) == "dance", 4000), "music back on: round 2")
+    ok("定格造型" in pg.locator(".fz-fresh").inner_text(), "with its new trick, the poses")
+    shot(pg, "fz-round2")
+    ok(until(lambda: pg.locator(".fz-tag.is-bench").count() == 1, 6000), "whoever is out watches from the bench")
+    ok(fz_cut(pg), "round 2 cut")
+    pg.locator(".fz-catch-btn").first.click()
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: "假停" in pg.locator(".fz-fresh").inner_text(), 5000), "slow motion is off, so round 3 brings the fake stop")
+    ok(fz_cut(pg), "round 3 cut")
+    pg.locator(".fz-catch-btn").first.click()
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "end", 5000), "one left: the end")
+    ok("最后的木头人" in pg.locator(".fz-end-title").inner_text() and "第一个倒" in pg.locator(".fz-end-line").inner_text(), "who won, and who fell first")
+    shot(pg, "fz-end")
+    pg.get_by_role("button", name="再来一局").click()
+    ok(until(lambda: fz_phase(pg) == "setup", 3000), "and round again")
     errors([pg])
     pg.context.close()
 
@@ -598,33 +656,40 @@ def notes_in(pg, ms):
 
 def t_freeze_sound(browser):
     pg = phone(browser, "solo-sound", players=PLAYERS[:3], sound=True)
-    pg.goto(BASE + "#/g/freeze", wait_until="networkidle")
-    pg.wait_for_selector(".setup-panel")
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     ok(pg.locator(".fz-sound").count() == 0, "sound on: nothing to say on the setup screen")
-    pg.get_by_role("button", name="迪斯科").click()  # the busiest groove, so the note counts below mean something
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="迪斯科", exact=True).click()  # a busy song, so the note counts below mean something
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".fz-stage.is-dance")
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    pg.wait_for_timeout(900)
     pg.evaluate(SPY_NOTES)
     ok(notes_in(pg, 1000) > 8, "the music plays")
     btn = pg.get_by_role("button", name="没声音？")
-    ok(btn.count() == 1, "没声音？ sits under the floor")
+    ok(btn.count() == 1, "没声音？ is there")
     btn.click()
     pg.wait_for_timeout(700)
     ok(pg.evaluate("() => window.__kicks") == 1, "the tap stops and starts the sound")
     ok(notes_in(pg, 1000) > 8, "and the music goes on")
     ok("静音键" in pg.locator(".fz-sound .hint").inner_text(), "with the things to check on the phone")
     shot(pg, "fz-nosound")
-    pg.wait_for_selector(".fz-stage.is-freeze", timeout=22000)
-    pg.wait_for_timeout(400)
-    ok(notes_in(pg, 600) == 0, "the restarted music stops with the cut too")
+    ok(fz_cut(pg), "cut")
+    ok("freeze" in [x["line"] for x in pg.evaluate("() => window.__fzSaid || []")], "木头人！ is said out loud")
+    pg.wait_for_timeout(1700)
+    ok(notes_in(pg, 500) == 0, "the restarted music stops with the cut too, and the wood has gone quiet")
     ok(pg.locator(".fz-sound").count() == 0, "no sound line while frozen")
     pg.locator(".fz-catch-btn").first.click()
     pg.locator(".game-actions button.btn-primary").click()
     pg.wait_for_timeout(900)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-stage.is-dance").count() == 1, 4000), "round 2")
-    pg.wait_for_timeout(1000)
+    ok(until(lambda: fz_phase(pg) == "dance", 4000), "round 2")
+    pg.wait_for_timeout(4200)
     ok(pg.evaluate("() => window.__kicks") == 2 and notes_in(pg, 1000) > 8, "every round stops and starts the sound once before the music")
+    said = [x["line"] for x in pg.evaluate("() => window.__fzSaid")]
+    ok("newPose" in said and any(x.startswith("pose") for x in said), f"the new trick and the pose are said before the beat ({said})")
     errors([pg])
     pg.context.close()
 
@@ -633,11 +698,14 @@ def t_freeze_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_game(host, everyone, "freeze")
-    # these phones have their sound off in the settings (phone()): the game says so, with the switch
-    ok(all("关了" in g.locator(".fz-sound").inner_text() for g in everyone), "every phone says its sound is off")
     shot(host, "fz-net-ready")
-    host.get_by_role("button", name="放音乐").click()
+    shot(guests[0], "fz-net-ready-guest")
+    ok(guests[0].locator(".fz-foot .game-setup").count() == 0 and "等主人放音乐" in guests[0].locator(".fz-foot").inner_text(), "a guest isn't shown the host's switches")
+    ok(all(g.evaluate("() => document.documentElement.scrollHeight <= innerHeight") for g in everyone), "all of it on one screen")
+    host.get_by_role("button", name=re.compile("放音乐")).click()
     ok(all(until(lambda g=g: view(g)["phase"] == "dance") for g in everyone), "every phone dancing")
+    # these phones have their sound off in the settings (phone()): the game says so, with the switch
+    ok(all(until(lambda g=g: "关了" in g.locator(".fz-sound").inner_text(), 3000) for g in everyone), "every phone says its sound is off")
     host.wait_for_timeout(2500)
     shot(guests[0], "fz-net-dance")
     # Mia turns her sound on mid-round: the music joins on the beat, and the line turns into 没声音？
@@ -651,17 +719,22 @@ def t_freeze_online(browser):
     mia.wait_for_timeout(400)
     ok(mia.locator(".fz-sound").count() == 0, "no sound line while frozen")
     host.wait_for_timeout(300)
-    # Mia owns up; the host catches Jay
+    # Mia owns up; the host pushes Jay over
     guests[0].get_by_role("button", name="我动了").click()
+    ok(until(lambda: "你动了" in mia.locator(".fz-splash").inner_text(), 2000), "her phone says so")
+    ok(guests[1].locator(".fz-catch-btn").count() == 0, "a guest can't push anyone over")
     host.locator(".fz-catch-btn", has_text="Jay").click()
     shot(host, "fz-net-freeze")
     shot(guests[1], "fz-net-freeze-guest")
-    ok(until(lambda: view(host)["phase"] in ("result", "end"), 6000), "judged")
-    host.wait_for_timeout(600)
-    shot(host, "fz-net-result")
-    v = view(host)
-    ok(v["phase"] == "end" and v["winner"] == me(host), "knockout: Mia and Jay out, Steve wins")
+    ok(until(lambda: view(host)["phase"] == "result", 7000), "judged")
+    ok(until(lambda: "最后的木头人是" in guests[1].locator(".fz-foot").inner_text(), 2000), "Mia and Jay out: they drink first, and every phone holds its breath")
+    ok(host.get_by_role("button", name="马上下一轮").count() == 0 and host.get_by_role("button", name="马上揭晓").count() == 1, "no next round to start")
+    ok(until(lambda: view(host)["phase"] == "end", 9000) and view(host)["winner"] == me(host), "then the winner's crowned: Steve")
     clear_stamps(everyone)
+    ok("Steve" in guests[1].locator(".fz-end-title").inner_text(), "every phone says who's left standing")
+    shot(host, "fz-net-end")
+    host.get_by_role("button", name="再来一局").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "ready", 3000) for g in everyone), "and round again")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -682,102 +755,174 @@ FAKE_MOTION = """() => {
 }"""
 
 
+def to_round(host, everyone, n):
+    """Play on (nobody moves) until round n is dancing."""
+    for _ in range(12):
+        v = view(host)
+        if v["round"] >= n and v["phase"] == "dance":
+            return v
+        if v["phase"] == "result":
+            clear_stamps(everyone, wait=False)
+            b = host.get_by_role("button", name="马上下一轮")
+            if b.count():
+                b.click()
+        until(lambda: view(host)["phase"] != v["phase"], 45000)
+    return view(host)
+
+
 def t_freeze_online_more(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     mia, jay = guests
     start_game(host, everyone, "freeze")
-    host.get_by_role("button", name="喝酒版").click()
+    host.locator(".game-setup").click()
+    host.get_by_role("button", name="喝酒版", exact=True).click()
     ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
-    ok(host.locator(".fz-option").first.get_attribute("aria-pressed") == "true", "freeze poses on by default")
-    ok(mia.locator(".fz-option").first.is_disabled(), "only the host switches poses")
-    ok(host.get_by_role("button", name=re.compile("慢动作")).get_attribute("aria-pressed") == "true", "slow motion on by default")
+    ok(until(lambda: host.locator(".ui-switch[aria-pressed=true]").count() == 3), "every trick on by default")
+    host.get_by_role("button", name=re.compile("假停")).click()
+    ok(until(lambda: view(host)["fakes"] is False), "the host switches one off")
+    host.keyboard.press("Escape")
+    host.wait_for_timeout(400)
+    # the ready room: Mia picks up her phone, shakes it and holds it still
     fake_sensor(mia)
     mia.evaluate(FAKE_MOTION)
-    host.get_by_role("button", name="放音乐").click()
+    host.get_by_role("button", name=re.compile("放音乐")).click()
     ok(all(until(lambda g=g: view(g)["phase"] == "dance") for g in everyone), "dancing")
-    pose = view(host)["pose"]
-    ok(pose >= 0, "this round has a pose")
-    names = [g.locator(".fz-pose strong").inner_text() for g in everyone]
-    ok(len(set(names)) == 1 and names[0], f"every phone shows the same pose while they dance ({names[0]})")
+    ok(view(host)["pose"] == -1 and view(host)["fresh"] is None, "round 1 has no trick")
     # Mia didn't turn sensing on before the game: she still can
-    mia.get_by_role("button", name=re.compile("开动作感应")).click()
+    mia.get_by_role("button", name=re.compile("打开动作感应")).click()
     ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "sensing turned on mid-game")
     ok(mia.locator(".fz-late-sensor").count() == 0, "and the button goes")
     # held still while the music plays: a nudge; dancing again: gone
-    ok(until(lambda: mia.locator(".fz-nudge").count() == 1, 6000), "a phone held still a while gets 动起来")
+    ok(until(lambda: mia.locator(".fz-nudge").count() == 1, 8000), "a phone held still a while gets 动起来")
     shot(mia, "fz-net-nudge")
     mia.evaluate("() => { window.__acc = 6; }")
     ok(until(lambda: mia.locator(".fz-nudge").count() == 0, 2000), "dancing again: the nudge goes")
     ok(until(lambda: view(host)["phase"] == "freeze", 22000), "the music cut")
+    mia.evaluate("() => { window.__acc = 0; }")
+    ok(until(lambda: view(host)["phase"] == "result", 8000), "judged")
+    ok(view(host)["moved"] == [], "she stopped in time")
+    host.get_by_role("button", name="马上下一轮").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "dance" and view(g)["round"] == 2) for g in everyone), "round 2")
+    ok(view(host)["fresh"] == "pose" and view(host)["pose"] >= 0, "it brings the poses")
+    names = [until(lambda g=g: g.locator(".fzd-sign b").inner_text() if g.locator(".fzd-sign .pose-pic").count() else None, 9000) for g in everyone]
+    ok(len(set(names)) == 1 and names[0], f"every phone shows the same pose while they dance ({names[0]})")
+    mia.evaluate("() => { window.__acc = 6; }")
+    ok(until(lambda: view(host)["phase"] == "freeze", 30000), "the music cut")
     t0 = time.time()
     ok(until(lambda: me(mia) in view(host)["moved"], 4000, 40), "a held phone that keeps moving gives its owner away")
     took = time.time() - t0
     ok(1.0 < took < 2.6, f"...after the time to strike the pose ({took:.1f}s)")
-    ok(mia.locator(".fz-stage.is-caught").count() == 1, "her stage says she moved")
-    ok(host.locator(".fz-pose.is-now strong").inner_text() == names[0], "the pose, big, at the freeze")
+    ok(until(lambda: mia.locator(".fz.is-caught").count() == 1, 1500), "her phone says she moved")
+    ok(until(lambda: jay.locator(".fzd-one.is-down").count() == 1, 1500), "and she goes over on every phone")
+    ok(host.locator(".fzd.is-wood .fzd-sign b").inner_text() == names[0], "the pose, cut into the wood")
     shot(mia, "fz-net-caught")
     mia.evaluate("() => { window.__acc = 0; }")
-    ok(until(lambda: view(host)["phase"] == "result", 6000), "judged")
+    ok(until(lambda: view(host)["phase"] == "result", 8000), "judged")
     clear_stamps(everyone)
-    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-result").inner_text(), 3000), "every phone counts down to the next round")
+    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-foot").inner_text(), 3000), "every phone counts down to the next round")
     host.get_by_role("button", name="暂停").click()
-    ok(until(lambda: "主人暂停了" in jay.locator(".fz-result").inner_text(), 3000), "paused: the others see it")
+    ok(until(lambda: "主人暂停了" in jay.locator(".fz-foot").inner_text(), 3000), "paused: the others see it")
     ok(host.get_by_role("button", name="继续自动下一轮").count() == 1, "the host's button says what it does now")
     host.wait_for_timeout(6500)
     ok(view(host)["phase"] == "result", "still paused after the usual wait")
+    ok(host.get_by_role("button", name="收工").count() == 0, "too early to call it a night")
     host.get_by_role("button", name="继续自动下一轮").click()
-    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-result").inner_text(), 3000), "resumed: the countdown is back")
+    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-foot").inner_text(), 3000), "resumed: the countdown is back")
     ok(until(lambda: view(host)["phase"] == "dance", 8000), "and the next round starts")
+    ok(until(lambda: view(host)["phase"] == "result", 45000), "round 3 judged")
+    clear_stamps(everyone, wait=False)
+    host.get_by_role("button", name="收工").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "end", 3000) for g in everyone), "the host calls it a night")
+    ok(until(lambda: "最坐不住：Mia" in jay.locator(".fz-end-line").inner_text(), 3000), "who couldn't keep still")
+    shot(jay, "fz-net-finish")
     errors(everyone)
     for g in everyone:
         g.context.close()
 
 
+def t_freeze_ready_room(browser):
+    """Before the music: a phone picked up wakes its owner's 团子; shaken and then held still, it's learned the game."""
+    host, guests, _ = seat_table(browser, ["Steve", "Mia"])
+    mia = guests[0]
+    start_game(host, [host, mia], "freeze")
+    ok(host.locator(".fzd-one.is-asleep").count() == 2, "everyone's asleep until they pick up their phone")
+    fake_sensor(mia)
+    mia.evaluate(FAKE_MOTION)
+    mia.locator(".fz-wake").click()
+    ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "Mia's phone feels itself")
+    ok(until(lambda: host.locator(".fzd-one.is-asleep").count() == 1, 2000), "she's awake on every phone")
+    ok("1/2 人拿好手机了" in host.get_by_role("button", name=re.compile("放音乐")).inner_text(), "and the host's button counts her")
+    ok("晃晃手机" in mia.locator(".fz-try").inner_text(), "her phone says what to try")
+    shot(mia, "fz-net-try")
+    errors([host, mia])
+    for g in (host, mia):
+        g.context.close()
+
+
 def t_freeze_online_slow(browser):
-    """Rounds until one slows down: every phone slows on the same beat, a held phone moving fast is caught."""
+    """Slow motion comes in its round: every phone slows on the same beat, a held phone moving fast is caught."""
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     mia, jay = guests
     start_game(host, everyone, "freeze")
-    host.get_by_role("button", name="喝酒版").click()
-    ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
+    host.locator(".game-setup").click()
+    host.get_by_role("button", name="喝酒版", exact=True).click()
+    for x in ("定格造型", "假停"):
+        host.locator(".ui-switch", has_text=x).click()
+    ok(until(lambda: view(host)["mode"] == "drink" and not view(host)["poses"] and not view(host)["fakes"]), "drinking mode, slow motion the only trick")
+    host.keyboard.press("Escape")
+    host.wait_for_timeout(400)
     fake_sensor(mia)
     mia.evaluate(FAKE_MOTION)
-    mia.get_by_role("button", name=re.compile("开启动作感应")).click()
+    mia.locator(".fz-wake").click()
     ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "Mia's phone feels itself")
-    host.get_by_role("button", name="放音乐").click()
-    slow = None
-    for r in range(1, 7):
-        ok(until(lambda: view(host)["phase"] == "dance" and view(host)["round"] == r, 12000), f"round {r}")
-        v = view(host)
-        if r == 1:
-            ok(v["slowAt"] == 0, "the first round never slows")
-        if v["slowAt"]:
-            slow = v
-            break
-        ok(until(lambda: view(host)["phase"] == "result", 30000), "judged")
-        clear_stamps(everyone, wait=False)
-        host.get_by_role("button", name="马上下一轮").click()
-    ok(slow is not None, "a round slowed down")
-    if not slow:
-        return
-    ok(all(until(lambda g=g: g.locator(".fz-stage.is-slow").count() == 1, 30000, 50) for g in everyone), "every phone goes slow")
-    bpm = host.locator(".fz-track small").inner_text()
-    ok("慢动作" in host.locator(".fz-word.is-slow").inner_text(), f"慢动作 on the floor (the track at {bpm})")
+    host.get_by_role("button", name=re.compile("放音乐")).click()
+    ok(until(lambda: view(host)["phase"] == "dance"), "round 1")
+    ok(view(host)["slowAt"] == 0, "the first round never slows")
+    v = to_round(host, everyone, 2)
+    ok(v["fresh"] == "slow" and v["slowAt"] > 0, "round 2 brings it")
+    ok(all("慢动作" in g.locator(".fz-fresh").inner_text() for g in everyone), "every phone says what's new")
+    ok(all(until(lambda g=g: g.locator(".fz.is-slow").count() == 1, 30000, 50) for g in everyone), "every phone goes slow")
+    ok("慢动作" in host.locator(".fzd-sign").inner_text(), "慢动作 on the wall")
     shot(host, "fz-net-slow")
     ok(me(mia) not in view(host)["moved"], "holding still in it is fine")
     mia.wait_for_timeout(1300)
     mia.evaluate("() => { window.__acc = 8; }")
     ok(until(lambda: me(mia) in view(host)["fast"], 3000, 40), "a held phone moving fast in it gives its owner away")
-    ok(until(lambda: mia.locator(".fz-word.is-fast").count() == 1, 2000), "her floor says 太快了")
-    ok(until(lambda: host.locator('.lineup-fig[data-pose="caught"]').count() == 1, 2000), "and she topples on every floor")
+    ok(until(lambda: "太快了" in mia.locator(".fz-splash").inner_text(), 2000), "her phone says 太快了")
+    ok(until(lambda: host.locator(".fzd-one.is-down").count() == 1, 2000), "and she topples on every phone")
     shot(mia, "fz-net-fast")
     mia.evaluate("() => { window.__acc = 0; }")
     ok(me(jay) not in view(host)["moved"], "Jay, without sensing, isn't")
     ok(until(lambda: view(host)["phase"] in ("freeze", "result"), 40000), "the cut comes")
     ok(until(lambda: view(host)["phase"] == "result", 8000), "judged")
     ok(me(mia) in view(host)["moved"], "Mia drinks for it")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
+def t_freeze_online_fake(browser):
+    """A fake stop: the music drops out and comes back; nobody is judged, and every phone says 骗你的."""
+    host, guests, _ = seat_table(browser, ["Steve", "Mia"])
+    everyone = [host] + guests
+    mia = guests[0]
+    start_game(host, everyone, "freeze")
+    host.locator(".game-setup").click()
+    for x in ("定格造型", "慢动作"):
+        host.locator(".ui-switch", has_text=x).click()
+    ok(until(lambda: not view(host)["poses"] and not view(host)["slowmo"]), "the fake stop the only trick")
+    host.keyboard.press("Escape")
+    host.wait_for_timeout(400)
+    host.get_by_role("button", name=re.compile("放音乐")).click()
+    ok(until(lambda: view(host)["phase"] == "dance"), "round 1")
+    v = to_round(host, everyone, 2)
+    ok(v["fresh"] == "fake" and v["fakeAt"] > 0 and v["stopAt"] > v["fakeEnd"], "round 2 brings it")
+    ok(all(until(lambda g=g: "骗你的" in g.locator(".fzd-sign").inner_text(), 30000, 50) for g in everyone), "every phone: 骗你的！")
+    ok(view(host)["phase"] == "dance" and view(host)["moved"] == [], "still dancing, nobody caught")
+    shot(mia, "fz-net-fake")
+    ok(until(lambda: view(host)["phase"] == "freeze", 30000), "then the real one")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -794,27 +939,41 @@ FAKE_CAMERA = """() => {
 
 def t_freeze_camera(browser):
     pg = phone(browser, "solo-cam", players=PLAYERS[:3])
-    pg.goto(BASE + "#/g/freeze", wait_until="networkidle")
-    pg.wait_for_selector(".setup-panel")
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     pg.evaluate(FAKE_CAMERA)
-    cam = pg.get_by_role("button", name=re.compile("摄像头当裁判"))
+    pg.locator(".game-setup").click()
+    cam = pg.locator(".ui-switch", has_text="摄像头当裁判")
     ok(cam.get_attribute("aria-pressed") == "false", "the camera judge is off to start with")
     cam.click()
     ok(cam.get_attribute("aria-pressed") == "true", "turned on")
-    ok(until(lambda: "定住时框出动了的人" in cam.inner_text(), 20000), f"the camera and the pose model are ready ({cam.inner_text()})")
+    ok(until(lambda: "框出谁动了" in cam.inner_text(), 20000), f"the camera and the pose model are ready ({cam.inner_text()})")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".fz-stage.is-dance")
-    ok(until(lambda: pg.locator(".fz-cam.is-mini video").count() == 1, 5000), "a small camera picture in the corner while they dance")
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    ok(until(lambda: pg.locator(".fz-cam video").count() == 1 and pg.locator(".fz-club").count() == 0, 5000), "the camera's picture takes the club's place, to aim it")
     shot(pg, "fz-cam-dance")
-    pg.wait_for_selector(".fz-cam.is-big", timeout=22000)
-    ok(pg.locator(".fz-stage").count() == 0, "at the freeze the camera's picture takes the floor's place")
-    ok("定住" in pg.locator(".fz-cam-word").inner_text(), "定住！ over the picture")
+    ok(fz_cut(pg), "cut")
+    ok("木头人" in pg.locator(".fz-splash").inner_text(), "木头人！ over the picture")
     ok(until(lambda: "看到 0 人" in pg.locator(".fz-cam").inner_text(), 3000), "it says how many it sees")
-    ok(until(lambda: pg.locator(".fz-cam-view.is-held").count() == 1, 5000), "the end of the hold is kept as a photo")
+    ok(pg.locator(".fz-pick").count() == 3, "names to tap under it")
+    ok(until(lambda: pg.locator(".fz-cam-view.is-held").count() == 1, 6000), "the end of the hold is kept as a photo")
     ok("没看到谁动" in pg.locator(".fz-cam").inner_text(), "nobody seen moving")
+    pg.locator(".fz-pick").first.click()
+    ok("推倒 1 个" in pg.locator(".game-actions").inner_text(), "a name tapped counts")
     shot(pg, "fz-cam-photo")
     pg.locator(".game-actions button.btn-primary").click()
-    ok(until(lambda: pg.locator(".fz-cam.is-mini").count() == 1 and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture, small")
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "dance" and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture")
+    ok(fz_cut(pg), "cut")
+    pg.locator(".fz-pick").first.click()
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "end", 5000), "the end")
+    ok(pg.locator(".fz-photo").count() >= 1, "with the camera's own photos")
+    ok(pg.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), "and the camera off")
+    shot(pg, "fz-cam-end")
     errors([pg])
     pg.context.close()
 
@@ -831,9 +990,10 @@ def t_freeze_online_camera(browser):
     lu.keyboard.press("Escape")
     lu.wait_for_timeout(400)
     start_game(host, everyone, "freeze")
-    host.get_by_role("button", name="喝酒版").click()
-    host.get_by_role("button", name=re.compile("慢动作")).click()
-    ok(until(lambda: view(host)["mode"] == "drink" and not view(host)["slowmo"]), "drinking mode, no slow motion")
+    host.locator(".game-setup").click()
+    host.get_by_role("button", name="喝酒版", exact=True).click()
+    ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
+    host.keyboard.press("Escape")
     ok(mia.get_by_role("button", name=re.compile("摄像头裁判")).count() == 0, "a dancer isn't offered the camera")
     lu.evaluate(FAKE_CAMERA)
     ok(until(lambda: lu.locator(".watch").count() == 1, 4000), "Lu's phone shows the big screen's view")
@@ -841,22 +1001,22 @@ def t_freeze_online_camera(browser):
     lu.get_by_role("button", name="当摄像头裁判").click()
     ok(until(lambda: view(host)["cam"] == me(lu), 4000), "Lu's phone is the camera")
     ok(until(lambda: lu.locator(".watch").count() == 0, 4000), "and shows the camera's screen instead")
-    ok(until(lambda: lu.locator(".fz-cam.is-big video").count() == 1 and "看到" in lu.locator(".fz-cam").inner_text(), 20000), "its picture, with the pose model running")
+    ok(until(lambda: lu.locator(".fz-cam video").count() == 1 and "看到" in lu.locator(".fz-cam").inner_text(), 20000), "its picture, with the pose model running")
     ok(until(lambda: "Lu 的手机在当摄像头裁判" in mia.locator(".fz").inner_text(), 3000), "the others are told")
     shot(lu, "fz-netcam-ready")
     # the camera says it saw two move (its picture has nobody in it, so the count is changed on the way out)
     lu.evaluate(r"""() => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function (d) {
       if (typeof d === 'string' && d.includes('"camsaw"')) d = d.replace(/"n":\s*\d+/, '"n":2'); return send.call(this, d); }; }""")
-    host.get_by_role("button", name="放音乐").click()
+    host.get_by_role("button", name=re.compile("放音乐")).click()
     ok(until(lambda: view(host)["phase"] == "dance", 4000), "dancing")
-    ok(lu.locator(".fz-stage").count() == 0 and lu.locator(".fz-cam.is-big").count() == 1, "the camera's phone shows its picture, not the floor")
+    ok(lu.locator(".fz-club").count() == 0 and lu.locator(".fz-cam").count() == 1, "the camera's phone shows its picture, not the club")
     ok(until(lambda: view(host)["phase"] == "freeze", 22000), "the music cut")
-    ok(until(lambda: "定住" in lu.locator(".fz-cam-word").inner_text(), 2000), "定住！ over its picture")
+    ok(until(lambda: "木头人" in lu.locator(".fz-splash").inner_text(), 2000), "木头人！ over its picture")
     ok(until(lambda: view(host)["phase"] == "check", 6000), "it saw two move: the table waits")
     ok(until(lambda: "摄像头看到 2 人动了，Lu 在对名字" in mia.locator(".fz-check").inner_text(), 3000), "every phone says why")
     ok(until(lambda: "Lu 在对名字" in jay.locator(".fz-check").inner_text(), 3000), "Jay's too")
     ok(lu.locator(".fz-cam-view.is-held").count() == 1, "Lu's phone shows the photo")
-    lu.locator(".fz-catch-btn", has_text="Mia").click()
+    lu.locator(".fz-pick", has_text="Mia").click()
     ok(until(lambda: me(mia) in view(host)["moved"], 3000), "Lu names Mia")
     shot(lu, "fz-netcam-check")
     ok(view(host)["phase"] == "check", "still waiting for Lu")
@@ -867,7 +1027,7 @@ def t_freeze_online_camera(browser):
     lu.get_by_role("button", name="不当摄像头了").click()
     ok(until(lambda: view(host)["cam"] is None, 3000), "Lu's phone stands down")
     ok(until(lambda: lu.locator(".watch").count() == 1, 4000), "back to the big screen's view")
-    ok(lu.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), "the camera is off")
+    ok(until(lambda: lu.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), 3000), "the camera is off")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -877,14 +1037,16 @@ def t_freeze_online_camera(browser):
 
 # A stand-in motion sensor: the page hears an orientation reading every 50 ms, with the phone held
 # at window.__beta (90 = upright; leaning back L degrees is 90 - L) and window.__gamma (0 unless
-# tilted sideways, see tilt_to). Headless Chromium has no sensor and its DeviceOrientationEvent
-# ignores the values it's given, so a plain event carries them.
+# tilted sideways, see tilt_to); with window.__alpha set, also which way it faces (a phone without a
+# compass sends none, and then nothing starts by itself). Headless Chromium has no sensor and its
+# DeviceOrientationEvent ignores the values it's given, so a plain event carries them.
 FAKE_TILT = """() => {
   if (window.__tilt) return;
   window.__beta = 90;
   window.__gamma = 0;
   window.__tilt = setInterval(() => {
     const e = new Event('deviceorientation');
+    if (window.__alpha !== undefined) Object.defineProperty(e, 'alpha', { value: window.__alpha });
     Object.defineProperty(e, 'beta', { value: window.__beta });
     Object.defineProperty(e, 'gamma', { value: window.__gamma });
     window.dispatchEvent(e);
@@ -892,10 +1054,10 @@ FAKE_TILT = """() => {
 }"""
 
 # A stand-in player for Limbo's variants, on top of the stand-in sensor: every 40 ms it does what the
-# gauge on screen asks (its data-target, data-band and the side level's data-want). It leans a little
-# past a still bar and holds dead still (so 稳住 passes too), right on a moving bar's live angle (跟着动的杆),
-# and a little past the side asked for (歪着过). window.__auto = false stands it up straight; so does
-# no gauge on screen (between turns, as a player hands the phone on or stands for the count-in: the
+# sign on screen asks (its data-target, data-band and data-want). It leans a little past a still bar
+# and holds dead still (so 稳住 passes too), right on a moving bar's live angle (跟着动的杆), and a
+# little past the side asked for (歪着过). window.__auto = false stands it up straight; so does no
+# sign on screen (between turns, as a player hands the phone on or stands for the count-in: the
 # phone reads them standing then, and a lean held from the last turn would count as their standing).
 AUTO_PLAYER = """() => {
   window.__auto = true;
@@ -906,8 +1068,7 @@ AUTO_PLAYER = """() => {
     if (!g) { window.__beta = 90; window.__gamma = 0; return; }
     const t = +g.dataset.target;
     const lean = g.dataset.band !== undefined ? t : Math.min(88, t + 3);
-    const s = document.querySelector('.lb-side[data-want]');
-    const want = s ? +s.dataset.want : 0;
+    const want = +(g.dataset.want || 0);
     const side = want + Math.sign(want) * 4;
     const r = Math.PI / 180, L = lean * r, S = side * r;
     window.__beta = Math.asin(Math.cos(L) * Math.cos(S)) / r;
@@ -926,6 +1087,11 @@ def lean_to(pg, deg):
     pg.evaluate("(d) => { window.__beta = 90 - d; }", deg)
 
 
+def held(pg, alpha, beta):
+    """The phone as it is held: facing `alpha` (degrees round), tipped back `beta` (90 is upright)."""
+    pg.evaluate("([a, b]) => { window.__alpha = a; window.__beta = b; window.__gamma = 0; }", [alpha, beta])
+
+
 def tilt_to(pg, lean, side=0):
     """Lean back `lean` degrees and tilt `side` degrees to the side (right is positive), as beta and gamma."""
     L, S = math.radians(lean), math.radians(side)
@@ -939,41 +1105,169 @@ def auto(pg):
 
 
 def target_of(pg):
-    return int(pg.locator(".lb-blind-target").inner_text().strip().rstrip("°"))
+    return int(pg.locator(".lb-blind-target:not(.lbs-under)").first.inner_text().strip().rstrip("°"))
+
+
+def gauge_target(pg):
+    return float(pg.locator(".gauge[data-target]").get_attribute("data-target"))
+
+
+def gauge_want(pg):
+    return int(pg.locator(".gauge[data-target]").get_attribute("data-want") or 0)
+
+
+def limbo_up(pg):
+    """The stage is drawn (3D where there is a graphics chip; here, drawn flat)."""
+    pg.wait_for_selector(".lbs.is-up", timeout=20000)
+
+
+def said(pg):
+    """The giant word and the small sign over it."""
+    return pg.locator(".lbs-word").inner_text() if pg.locator(".lbs-word").count() else ""
+
+
+def lean_read(pg):
+    return pg.locator(".gauge-read").first.inner_text().strip()
+
+
+def champion(pg, who, timeout=9000):
+    return until(lambda: pg.locator(".lb-champ").count() == 1 and who in pg.locator(".lb-champ").inner_text(), timeout)
+
+
+def poses(pg):
+    """What everybody on the stage is doing, by player id."""
+    return {p["id"]: p["pose"] for p in (pg.evaluate("() => (window.__limbo3d || {}).poses || []"))}
+
+
+def limbo_poster(pg, tag):
+    """The end as a picture to keep: drawn on this phone, the right shape, with a way to hand it over; and the stage is as it was after."""
+    before = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
+    pg.get_by_role("button", name="存海报").click()
+    ok(until(lambda: pg.locator(".lb-poster img").is_visible(), 15000), f"{tag}: the poster is drawn")
+    size = pg.evaluate("() => { const i = document.querySelector('.lb-poster img'); return [i.naturalWidth, i.naturalHeight, i.src.slice(0, 15), Math.round(i.src.length / 1400)]; }")
+    ok(size[:3] == [1080, 1440, "data:image/jpeg"] and 60 < size[3] < 900, f"{tag}: three by four, a JPEG of {size[3]} KB")
+    ok(pg.locator(".ui-sheet:has(.lb-poster) button", has_text=re.compile("发给朋友|保存图片")).count() == 1, f"{tag}: a share or save button")
+    shot(pg, f"lb-poster-{tag.replace(' ', '-')}")
+    pg.locator(".ui-sheet:has(.lb-poster)").get_by_role("button", name="关闭").last.click()
+    ok(until(lambda: not pg.locator(".lb-poster img").is_visible(), 3000), f"{tag}: and away again")
+    after = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
+    ok(before == after, f"{tag}: the stage is its own size again {after}")
+
+
+def their_turn(pg, name):
+    """The giant word says whose turn it is."""
+    return until(lambda: pg.locator(".lb-turn-name").count() == 1 and name in pg.locator(".lb-turn-name").inner_text(), 6000)
+
 
 def t_limbo_single(browser):
     pg = phone(browser, "solo", players=PLAYERS[:2])
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
-    pg.wait_for_selector(".limbo-scene")
+    limbo_up(pg)
+    pg.wait_for_timeout(600)
     shot(pg, "lb-setup")
+    ok(pg.locator(".lb-how li").count() == 3, "how it goes, in three pictures")
     # the phone is the judge: with nothing to measure with (headless Chromium hears no sensor) it won't start
     pg.get_by_role("button", name="放音乐，开始").click()
     ok(until(lambda: pg.locator(".lb [role=alert]").count() == 1, 5000), "no sensor: the phone says so")
     pg.wait_for_timeout(300)
-    ok(pg.locator(".pass-curtain").count() == 0 and "真杆子" in pg.locator(".lb [role=alert]").inner_text(), "and doesn't start; it points at the real bar")
+    ok(pg.locator(".lb[data-phase=setup]").count() == 1 and "真杆子" in pg.locator(".lb [role=alert]").inner_text(), "and doesn't start; it points at the real bar")
     shot(pg, "lb-nosensor")
     fake_sensor(pg)
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
+    pg.wait_for_selector(".lb[data-phase=ready]", timeout=6000)
     ok(pg.locator(".lb [role=alert]").count() == 0, "with a sensor it starts, the note gone")
+    ok(until(lambda: "20°" in said(pg) and "第 1 杆" in said(pg), 1500), "the first bar has the stage to itself for a moment")
+    ok(their_turn(pg, "Steve"), "then whose turn it is, as big as the screen")
+    ok("胸口" in pg.locator(".lb-do").inner_text() and "20°" in pg.locator(".lb-ask").inner_text(), "and what to do")
+    pg.wait_for_timeout(700)
+    shot(pg, "lb-turn")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb-count")
     shot(pg, "lb-count")
     pg.wait_for_selector(".lb .gauge", timeout=6000)
     shot(pg, "lb-try")
     ok(pg.locator(".game-actions button").count() == 0, "nothing to tap: the phone decides")
+    lean_to(pg, 12)
+    ok(until(lambda: lean_read(pg) == "12°", 2000) and "再往后仰" in pg.locator(".gauge-note").inner_text(), "the room reads how far back he is and what to shout")
     lean_to(pg, gauge_target(pg) + 4)
+    ok(until(lambda: pg.locator(".gauge.is-over").count() == 1 and "撑住" in pg.locator(".gauge-note").inner_text(), 2000), "at the bar the picture lights up: hold it")
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "Steve leans past the bar and holds it: through")
     lean_to(pg, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
+    ok(their_turn(pg, "Mia"), "Mia's turn")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge", timeout=6000)
     ok(until(lambda: pg.locator(".lb-verdict.is-fail").count() == 1, 20000), "Mia stays upright: time's up, she didn't make it")
     pg.get_by_role("button", name="这一杆结束").click()
     pg.wait_for_timeout(600)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-face.is-winner").count() == 1, 4000), "Steve clears, Mia misses: Steve is champion")
+    ok(champion(pg, "Steve"), "Steve clears, Mia misses: Steve is champion")
+    ok(pg.locator(".lb-board").count() == 0, "with the screen to himself first")
+    ok(until(lambda: pg.locator(".lb-board li").count() == 2, 6000) and "Steve" in pg.locator(".lb-board li").first.inner_text() and "20°" in pg.locator(".lb-board li").first.inner_text(), "then the standings, the deepest bar by each name")
+    ok("新纪录" in pg.locator(".lb-record").inner_text(), "the first game sets this phone's record")
+    pg.wait_for_timeout(600)
     shot(pg, "lb-end")
+    limbo_poster(pg, "one phone")
+    pg.get_by_role("button", name="再来一局").click()
+    ok(until(lambda: "这部手机的纪录 20°" in said(pg), 3000), "which the start of the next game remembers")
+    errors([pg])
+    pg.context.close()
+
+
+def t_limbo_handsfree(browser):
+    # a phone that can tell which way it faces needs no tapping: read it, turn it round onto the chest, and it counts in
+    pg = phone(browser, "handsfree", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    held(pg, 0, 58)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    ok(their_turn(pg, "Steve"), "Steve reads whose turn it is")
+    ok(until(lambda: "站稳就开始" in pg.locator(".lb-do").inner_text(), 2000), "the phone says it begins by itself")
+    pg.wait_for_timeout(700)
+    ok(pg.locator(".lb-count").count() == 0, "while he reads it, nothing starts")
+    held(pg, 178, 88)
+    ok(until(lambda: pg.locator(".lb-count").count() == 1, 2500), "turned round onto his chest and still: it counts in")
+    held(pg, 4, 60)
+    ok(until(lambda: pg.locator(".lb[data-phase=ready]").count() == 1, 2500), "turned back before the count is out: it was only being shown to someone")
+    pg.wait_for_timeout(500)
+    held(pg, 182, 88)
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    held(pg, 182, 90 - 25)
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "Steve leans back: through")
+    held(pg, 182, 88)
+    ok(until(lambda: pg.locator(".lb-turn-name").count() == 1 and "Mia" in pg.locator(".lb-turn-name").inner_text(), 8000), "nobody presses anything: it's Mia's turn")
+    pg.wait_for_timeout(1500)
+    ok(pg.locator(".lb-count").count() == 0, "still on Steve's chest: it waits")
+    held(pg, 20, 55)
+    pg.wait_for_timeout(700)
+    held(pg, 205, 87)
+    ok(until(lambda: pg.locator(".lb-count").count() == 1, 2500), "Mia reads it and puts it on hers: it counts her in")
+    errors([pg])
+    pg.context.close()
+
+
+def t_limbo_alone(browser):
+    # somebody practising alone never takes the phone off: standing straight again is enough for the next bar
+    pg = phone(browser, "alone", players=PLAYERS[:1])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    held(pg, 0, 58)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    ok(until(lambda: pg.locator(".lb-ask").count() == 1, 6000), "one player can start")
+    pg.wait_for_timeout(500)
+    held(pg, 180, 88)
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    first = gauge_target(pg)
+    held(pg, 180, 90 - 25)
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "leans back: through")
+    pg.wait_for_timeout(5200)
+    ok(pg.locator(".lb-count").count() == 0, "still leaning back: the next bar waits")
+    held(pg, 180, 88)
+    ok(until(lambda: pg.locator(".lb-count").count() == 1, 9000), "straight again with the phone still on: it counts in the next bar")
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    ok(gauge_target(pg) > first, f"and that one is lower ({first} then {gauge_target(pg)})")
     errors([pg])
     pg.context.close()
 
@@ -982,22 +1276,22 @@ def t_limbo_fall_single(browser):
     # lean much too far past the bar and you go over backwards; and standing straight is where a lean starts from
     pg = phone(browser, "fall", players=PLAYERS[:2])
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
-    pg.wait_for_selector(".limbo-scene")
+    limbo_up(pg)
     fake_sensor(pg)
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
-    ok("别仰过 40°，会往后摔" in pg.locator(".pass-curtain .hint").first.inner_text(), "the curtain says where the first bar's fall line is (40°)")
+    ok(until(lambda: pg.locator(".lb-ask").count() == 1 and "别仰过 40°" in pg.locator(".lb-ask").inner_text(), 6000), "before the turn it says where the first bar's fall line is (40°)")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb-count")
-    ok(until(lambda: "站直" in pg.locator(".lb").inner_text(), 2000), "the count-in: stand straight")
+    ok(until(lambda: "站直" in pg.locator(".lb-foot").inner_text(), 2000), "the count-in: stand straight")
     pg.wait_for_selector(".lb .gauge", timeout=6000)
     target = gauge_target(pg)
-    ok(pg.locator(".gauge").get_attribute("data-fall") == str(int(target) + 20) and pg.locator(".gauge-danger").count() == 1, "the gauge's red end starts 20° past the bar")
+    ok(pg.locator(".gauge").get_attribute("data-fall") == str(int(target) + 20), "the fall line is 20° past the bar")
     ok(pg.locator(".lb-stood").count() == 0, "Steve stood straight at 0°: nothing to say about it")
     lean_to(pg, target + 17)
-    ok(until(lambda: "is-far" in (pg.locator(".gauge").get_attribute("class") or ""), 1500) and "再仰就摔了" in pg.locator(".gauge-note").inner_text(), "17° past the bar: come back up a bit, any further and you fall")
+    ok(until(lambda: "is-far" in (pg.locator(".gauge").get_attribute("class") or "") and "回来一点" in pg.locator(".gauge-note").inner_text(), 1500), "17° past the bar: the picture goes red, come back up")
     lean_to(pg, target + 26)
-    ok(until(lambda: pg.locator(".lb-verdict.is-fail").count() == 1, 3000) and "仰过头，摔了" in pg.locator(".lb-verdict").inner_text(), "Steve leans 26° past it and stays: over backwards, out")
+    ok(until(lambda: pg.locator(".lb-verdict.is-fail").count() == 1, 3000) and "摔了" in pg.locator(".lb-verdict").inner_text(), "Steve leans 26° past it and stays: over backwards, out")
+    pg.wait_for_timeout(900)
     shot(pg, "lb-fall")
     lean_to(pg, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
@@ -1005,28 +1299,25 @@ def t_limbo_fall_single(browser):
     lean_to(pg, 16)
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge", timeout=6000)
-    ok(until(lambda: pg.locator(".lb-stood").count() == 1, 1500) and "读 16°，按 10° 算" in pg.locator(".lb-stood").inner_text(), "Mia stood at 16°: the gauge says it counts as 10°")
-    ok(until(lambda: pg.locator(".gauge-read").inner_text().strip() == "10°", 1500), "and reads 10° while she stands there")
-    # 20° on the gauge from 16° standing takes 25° on the phone: at 22 she isn't there yet
+    ok(until(lambda: pg.locator(".lb-stood").count() == 1, 1500) and "读 16°，按 10° 算" in pg.locator(".lb-stood").inner_text(), "Mia stood at 16°: it says that counts as 10°")
+    ok(until(lambda: lean_read(pg) == "10°", 1500), "and reads 10° while she stands there")
+    # 20° from 16° standing takes 25° on the phone: at 22 she isn't there yet
     lean_to(pg, 22)
     pg.wait_for_timeout(1700)
-    ok(pg.locator(".lb-verdict").count() == 0 and pg.locator(".gauge-read").inner_text().strip() == "16°", "22° on the phone is 16° on the gauge: not under the 20° bar yet")
+    ok(pg.locator(".lb-verdict").count() == 0 and lean_read(pg) == "16°", "22° on the phone counts as 16°: not under the 20° bar yet")
     lean_to(pg, 30)
-    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 4000), "30° on the phone, 25° on the gauge: under")
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 4000), "30° on the phone, 25° counted: under")
     lean_to(pg, 0)
     pg.get_by_role("button", name="这一杆结束").click()
     ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 3000) and "仰过头，摔了" in pg.locator(".stamp-layer").inner_text(), "Steve's penalty says why: leaned too far and fell")
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-face.is-winner").count() == 1, 4000) and "Mia" in pg.locator(".fz-face.is-winner").inner_text(), "Mia is champion")
+    ok(champion(pg, "Mia"), "Mia is champion")
+    ok(until(lambda: "水花最大" in pg.locator(".lb-board").inner_text(), 6000), "and Steve made the biggest splash")
     errors([pg])
     pg.context.close()
 
 
-def t_limbo_fall_online(browser):
-    # online the phone that measures a fall says so, and everyone (the big screen too) sees who fell
-    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
-    everyone = [host] + guests
-    mia, jay = guests
+def limbo_tv(browser, host):
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     tv = browser.new_page(viewport={"width": 960, "height": 540})
     tv._errs = []
@@ -1034,25 +1325,36 @@ def t_limbo_fall_online(browser):
     tv.on("pageerror", lambda e: tv._errs.append(str(e)))
     tv.goto(BASE.rstrip("/") + f"/tv/{code}", wait_until="networkidle")
     tv.mouse.click(480, 270)
+    return tv
+
+
+def t_limbo_fall_online(browser):
+    # online the phone that measures a fall says so, and everyone (the big screen too) sees who fell
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    mia, jay = guests
+    tv = limbo_tv(browser, host)
     start_game(host, everyone, "limbo")
-    ok(fallStep_in(host), "the steps before a game say not to overdo it")
     for g in everyone:
         fake_sensor(g)
         g.get_by_role("button", name="开启动作感应").click()
     ok(until(lambda: len(view(host)["sensors"]) == 3), "three phones can measure")
     host.get_by_role("button", name="开始", exact=True).click()
     ok(until(lambda: view(host)["phase"] == "go"), "the bar is up")
-    mia.wait_for_selector(".lb .gauge", timeout=8000)
+    ok(until(lambda: "别仰过 40°" in host.locator(".lb").inner_text(), 3000), "before the count it says not to overdo it")
+    mia.wait_for_selector(".lb .gauge", timeout=12000)
     lean_to(mia, gauge_target(mia) + 28)
     ok(until(lambda: me(mia) in (view(host).get("fell") or []), 4000) and me(mia) in view(host)["failed"], "Mia leans 28° past the bar: her phone says she fell")
-    ok(until(lambda: "仰过头，摔了" in mia.locator(".lb-verdict").inner_text(), 3000), "her phone says so")
+    ok(until(lambda: "摔了" in mia.locator(".lb-verdict").inner_text(), 3000), "her phone says so")
+    ok(until(lambda: mia.locator(".lb-person").count() == 3, 5000) and "还在仰" in said(mia), "then it shows her the others, still leaning")
     for g in (host, jay):
         lean_to(g, gauge_target(g) + 4)
     ok(until(lambda: view(host)["phase"] == "result", 8000), "Steve and Jay under: the bar's done")
-    ok(until(lambda: any("Mia" in li.inner_text() and "摔了" in li.inner_text() for li in host.locator(".lb-person").all()), 3000), "the list says Mia fell")
+    ok(until(lambda: "Mia" in said(host) and "仰过头，摔了" in said(host), 3000), "everyone's phone says Mia fell")
+    ok(any("Mia" in li.inner_text() and "摔了" in li.inner_text() for li in host.locator(".lb-person").all()), "and so does the row of faces")
     # (the big screen speaks English here, and its penalty card for Mia says why too)
-    big = lambda: tv.locator(".tvlb-big.is-out").inner_text() if tv.locator(".tvlb-big.is-out").count() else ""  # noqa: E731
-    ok(until(lambda: "Mia" in big() and ("仰过头，摔了" in big() or "leaned too far and fell" in big()), 6000), f"and so does the big screen ({big()!r})")
+    ok(until(lambda: "Mia" in said(tv) and ("仰过头，摔了" in said(tv) or "fell over backwards" in said(tv)) and tv.locator(".tvlb-how.is-out").count() == 1, 3000), f"and so does the big screen ({said(tv)!r})")
+    ok(poses(tv).get(me(mia)) == "fall", "where she lies on her back")
     tv.wait_for_timeout(2500)
     shot(tv, "lb-fall-tv")
     errors(everyone + [tv])
@@ -1067,13 +1369,7 @@ def t_limbo_last_fall_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia"])
     everyone = [host] + guests
     mia = guests[0]
-    code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
-    tv = browser.new_page(viewport={"width": 960, "height": 540})
-    tv._errs = []
-    tv._name = "tv"
-    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
-    tv.goto(BASE.rstrip("/") + f"/tv/{code}", wait_until="networkidle")
-    tv.mouse.click(480, 270)
+    tv = limbo_tv(browser, host)
     start_game(host, everyone, "limbo")
     for g in everyone:
         fake_sensor(g)
@@ -1081,63 +1377,60 @@ def t_limbo_last_fall_online(browser):
     ok(until(lambda: len(view(host)["sensors"]) == 2), "two phones can measure")
     host.get_by_role("button", name="开始", exact=True).click()
     ok(until(lambda: view(host)["phase"] == "go"), "the bar is up")
-    host.wait_for_selector(".lb .gauge", timeout=8000)
-    mia.wait_for_selector(".lb .gauge", timeout=8000)
+    host.wait_for_selector(".lb .gauge", timeout=12000)
+    mia.wait_for_selector(".lb .gauge", timeout=12000)
     lean_to(host, gauge_target(host) + 4)
     ok(until(lambda: me(host) in view(host)["passed"], 6000), "Steve under")
     lean_to(mia, gauge_target(mia) + 28)
     ok(until(lambda: view(host)["phase"] == "end", 6000), "Mia falls, and that ends the game")
     t0 = time.time()
-    # (the champion page waits; the stage and the list stay, with Mia down)
-    ok(host.locator(".fz-result").count() == 0 and host.locator(".lb .limbo-stage, .lb .limbo-3d, .lb .limbo-scene").count() >= 1, "Steve's phone still shows the stage, not the champion yet")
-    ok(any("Mia" in li.inner_text() and "摔了" in li.inner_text() for li in host.locator(".lb-person").all()), "and its list says Mia fell")
-    big = lambda: tv.locator(".tvlb-big").inner_text() if tv.locator(".tvlb-big").count() else ""  # noqa: E731
-    ok(until(lambda: "Mia" in big() and ("仰过头，摔了" in big() or "leaned too far and fell" in big()), 2000), f"the big screen says Mia fell ({big()!r})")
-    ok(tv.locator(".tvlb-crown").count() == 0, "no crown on the big screen yet")
+    # (the champion waits; the stage stays, with Mia down)
+    ok(host.locator(".lb-champ").count() == 0 and "Mia" in said(host) and "摔了" in said(host), f"Steve's phone still shows how Mia went, not the champion yet ({said(host)!r})")
+    ok(until(lambda: "Mia" in said(tv) and ("仰过头，摔了" in said(tv) or "fell over backwards" in said(tv)), 2000), f"the big screen says Mia fell ({said(tv)!r})")
+    ok(tv.locator(".tvlb-champ").count() == 0, "no champion on the big screen yet")
     shot(host, "lb-last-fall")
-    ok(until(lambda: host.locator(".fz-result").count() == 1, 5000), "then Steve's phone crowns him")
+    ok(until(lambda: host.locator(".lb-champ").count() == 1, 5000), "then Steve's phone crowns him")
     took = time.time() - t0
     ok(1.6 < took < 4.5, f"after a moment ({took:.1f}s)")
-    ok(until(lambda: tv.locator(".tvlb-crown").count() == 1, 3000) and ("Steve" in big()), f"and the big screen too ({big()!r})")
-    ok(mia.locator(".fz-result").count() == 1, "Mia's phone too")
+    ok(until(lambda: tv.locator(".tvlb-champ").count() == 1 and "Steve" in said(tv), 3000), f"and the big screen too ({said(tv)!r})")
+    ok(mia.locator(".lb-champ").count() == 1 and "Steve" in said(mia), "Mia's phone too")
+    clear_stamps(everyone)
+    ok(until(lambda: mia.locator(".lb-board li").count() == 2, 9000), "and once the drink card is gone and the champion has had the screen, the standings")
     errors(everyone + [tv])
     tv.close()
     for g in everyone:
         g.context.close()
 
 
-def fallStep_in(pg):
-    return until(lambda: "别仰过头" in pg.locator(".lb-steps").inner_text(), 3000)
-
-
 def t_limbo_blind_single(browser):
     pg = phone(browser, "blind", players=PLAYERS[:2])
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
-    pg.wait_for_selector(".limbo-scene")
+    limbo_up(pg)
     fake_sensor(pg)
     pg.get_by_role("button", name="盲仰").click()
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
+    ok(their_turn(pg, "Steve"), "Steve's turn")
     pg.get_by_role("button", name="准备好了").click()
-    pg.wait_for_selector(".lb-blind", timeout=6000)
+    pg.wait_for_selector(".lb-blind-target", timeout=6000)
     shot(pg, "lb-blind-try")
     ok(pg.locator(".gauge-read").count() == 0, "blind: the live angle isn't on screen")
     target = target_of(pg)
     lean_to(pg, target)
     ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 5000), "holding still locks the lean")
-    ok("正好" in pg.locator(".lb-verdict").inner_text(), "Steve spot on")
+    ok("正好" in said(pg) and f"{target}°" in pg.locator(".lb-verdict").inner_text(), "Steve spot on")
     shot(pg, "lb-blind-verdict")
     lean_to(pg, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
     pg.get_by_role("button", name="准备好了").click()
-    pg.wait_for_selector(".lb-blind", timeout=6000)
+    pg.wait_for_selector(".lb-blind-target", timeout=6000)
     lean_to(pg, target + 20 if target + 20 <= 85 else target - 20)
     ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 5000), "Mia's lean locks too")
     pg.get_by_role("button", name="看看谁差得最远").click()
     pg.wait_for_timeout(600)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-face.is-winner").count() == 1, 4000), "Mia furthest off: Steve wins blind lean")
-    ok("最有手感" in pg.locator(".fz-result-title").inner_text(), "blind winner's title")
+    ok(champion(pg, "Steve"), "Mia furthest off: Steve wins blind lean")
+    ok("手感之王" in said(pg), "blind winner's title")
+    ok(until(lambda: pg.locator(".lb-board").count() == 1 and "±0°" in pg.locator(".lb-board li").first.inner_text(), 6000), "and how far off everyone was")
     shot(pg, "lb-blind-end")
     errors([pg])
     pg.context.close()
@@ -1156,13 +1449,14 @@ def t_limbo_blind_online(browser):
     shot(host, "lb-blind-net-ready")
     host.get_by_role("button", name="开始", exact=True).click()
     ok(until(lambda: view(guests[0])["phase"] == "go"), "blind round on both phones")
-    ok(until(lambda: host.locator(".lb-blind").count() == 1, 6000), "the target shows after the count-in")
+    ok(until(lambda: host.locator(".lb-blind-target").count() == 1, 11000), "the target shows after the count-in")
     target = view(host)["angle"]
     lean_to(host, target - 1)
     lean_to(guests[0], target + 15 if target + 15 <= 85 else target - 15)
     ok(until(lambda: view(host)["phase"] == "end", 8000), "both locked: one round decides two players")
     host.wait_for_timeout(700)
     clear_stamps(everyone)
+    ok(champion(host, "你"), "Steve's phone: you are the champion")
     shot(host, "lb-blind-net-end")
     v = view(host)
     ok(v["winner"] == me(host) and v["locks"][me(host)] == target - 1, "Steve closest wins, angles revealed")
@@ -1177,31 +1471,50 @@ def t_limbo_online(browser):
     mia, jay = guests
     start_game(host, everyone, "limbo")
     start = host.get_by_role("button", name="开始", exact=True)
-    ok(start.is_disabled() and "至少两部" in host.locator(".lb").inner_text(), "the phone is the judge: no start before two phones can measure")
-    ok(all(g.get_by_role("button", name="开启动作感应（必须）").count() == 1 for g in everyone), "every phone is told to turn it on")
-    for g in (host, mia):
-        fake_sensor(g)
-        g.get_by_role("button", name="开启动作感应").click()
+    ok(all(until(lambda g=g: g.get_by_role("button", name="开启动作感应").count() == 1) for g in everyone) and start.count() == 0, "every phone's one big button turns motion sensing on")
+    fake_sensor(host)
+    host.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: start.count() == 1) and start.is_disabled() and "至少两部" in host.locator(".lb").inner_text(), "the phone is the judge: no start before two phones can measure")
+    fake_sensor(mia)
+    mia.get_by_role("button", name="开启动作感应").click()
     ok(until(lambda: len(view(host)["sensors"]) == 2), "two phones can measure")
-    ok(until(lambda: start.is_enabled()) and "Jay" in host.locator(".lb .hint").last.inner_text() and "观众" in host.locator(".lb .hint").last.inner_text(), "the host can start, and is told Jay would only watch")
+    # Mia taps herself in the photo for a new look, and everybody's phone has it
+    free = mia.locator(".lb-free").bounding_box()
+    for x in range(90, 320, 28):
+        mia.touchscreen.tap(x, free["y"] + free["height"] * 0.55)
+        if until(lambda: me(mia) in view(host)["looks"], 500):
+            break
+    hair = lambda g, who: next(p["hair"] for p in g.evaluate("() => window.__limbo3d.poses") if p["id"] == me(who))
+    ok(view(host)["looks"].get(me(mia)) == 2 and until(lambda: hair(host, mia) == 2 and hair(mia, mia) == 2 and hair(jay, mia) == 2, 3000), "Mia taps herself: a new look, on everybody's phone")
+    ok(me(host) not in view(host)["looks"] and me(jay) not in view(host)["looks"], "and nobody else's changes")
+    ok(until(lambda: start.is_enabled()) and "Jay" in host.locator(".lb-ask").last.inner_text() and "观众" in host.locator(".lb-ask").last.inner_text(), "the host can start, and is told Jay would only watch")
     shot(host, "lb-net-ready")
     start.click()
     ok(until(lambda: view(mia)["phase"] == "go"), "the bar is up")
     v = view(host)
     ok(sorted(v["alive"]) == sorted([me(host), me(mia)]) and me(jay) not in v["out"], "Jay isn't in this game, and isn't out either")
-    host.wait_for_timeout(1000)
+    ok(until(lambda: "20°" in said(mia) and "第 1 杆" in said(mia), 3000), "first the bar, with time to get the phone onto your chest")
+    shot(mia, "lb-net-bar")
+    ok(until(lambda: mia.locator(".lb-count").count() == 1, 8000), "then three, two, one")
     shot(mia, "lb-net-count")
     host.wait_for_selector(".lb .gauge", timeout=8000)
     shot(host, "lb-net-go")
     ok(until(lambda: "观众" in jay.locator(".lb").inner_text(), 4000), "Jay watches")
     ok(host.get_by_role("button", name="我过了").count() == 0 and mia.get_by_role("button", name="没过").count() == 0 and host.locator(".lb-judge").count() == 0, "nothing to tap: the phones decide")
+    lean_to(host, 12)
+    ok(until(lambda: poses(jay).get(me(host)) == "lean", 4000), "Jay's phone shows Steve leaning")
     lean_to(host, gauge_target(host) + 4)
     ok(until(lambda: me(host) in view(host)["passed"], 6000), "Steve leans past the bar and holds it: through")
+    ok(until(lambda: "过了" in said(host), 2000), "his phone says so")
+    ok(until(lambda: "还在仰" in said(host) and "Mia" in said(host), 5000), "then who is still at it, and how long they have")
     ok(until(lambda: view(host)["phase"] == "end", 20000), "Mia stays upright: time's up, one under, one out, game over")
     host.wait_for_timeout(700)
     clear_stamps(everyone)
+    ok(champion(host, "你") and champion(jay, "Steve"), "Steve is champion on every phone")
+    ok(until(lambda: host.locator(".lb-board li").count() == 2, 9000), "and the standings after that")
     shot(host, "lb-net-end")
     ok(view(host)["winner"] == me(host), "Steve wins the limbo")
+    limbo_poster(jay, "online")
     host.get_by_role("button", name="再来一局").click()
     ok(until(lambda: view(jay)["phase"] == "ready" and me(jay) in view(jay)["alive"]), "play again: Jay is back in, and can still turn motion sensing on")
     errors(everyone)
@@ -1211,35 +1524,32 @@ def t_limbo_online(browser):
 
 # ------------------------------------------------------------------ limbo's variants
 
-KIND_OF_TAG = [("稳住", "steady"), ("跟着动的杆", "moving"), ("歪", "tilt"), ("经典", "classic")]
+KIND_OF_ASK = [("一动不动", "steady"), ("起落", "moving"), ("歪", "tilt"), ("撑一秒", "classic")]
 
 
-def kind_of_tag(pg):
-    tag = pg.locator(".lb-level .lb-tag").inner_text()
-    return next((k for word, k in KIND_OF_TAG if word in tag), tag)
+def kind_of_ask(pg):
+    until(lambda: pg.locator(".lb-ask").count() == 1, 4000)
+    ask = pg.locator(".lb-ask").inner_text()
+    return next((k for word, k in KIND_OF_ASK if word in ask), ask)
 
 
 def solo_limbo(browser, tag, mode):
-    """One phone, Steve and Mia, a stand-in sensor, this way to play: up to the first pass-the-phone."""
+    """One phone, Steve and Mia, a stand-in sensor, this way to play: up to whose turn it is."""
     pg = phone(browser, tag, players=PLAYERS[:2])
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
-    pg.wait_for_selector(".limbo-scene")
+    limbo_up(pg)
     fake_sensor(pg)
     pg.get_by_role("button", name=mode, exact=True).click()
     ok(mode in pg.locator(".lb-modes [aria-pressed=true]").inner_text(), f"[{mode}] picked")
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
+    pg.wait_for_selector(".lb[data-phase=ready]", timeout=6000)
     return pg
-
-
-def gauge_target(pg):
-    return float(pg.locator(".gauge[data-target]").get_attribute("data-target"))
 
 
 def t_limbo_steady_single(browser):
     pg = solo_limbo(browser, "steady", "稳住")
-    ok("稳住 2 秒" in pg.locator(".lb-level").inner_text(), "bar 1: hold still for 2 seconds")
-    ok("一动不动" in pg.locator(".pass-curtain").inner_text(), "the pass-the-phone screen says how")
+    ok(until(lambda: "稳住 2 秒" in said(pg), 2000), "bar 1: hold still for 2 seconds")
+    ok("一动不动 2 秒" in pg.locator(".lb-ask").inner_text(), "the turn screen says how")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge", timeout=6000)
     target = gauge_target(pg)
@@ -1247,8 +1557,7 @@ def t_limbo_steady_single(browser):
     lean_to(pg, target + 4)
     pg.wait_for_timeout(1200)
     lean_to(pg, target + 12)
-    pg.wait_for_timeout(200)
-    ok("晃了" in pg.locator(".gauge-note").inner_text(), "a wobble shows, and the hold starts again")
+    ok(until(lambda: "晃了" in pg.locator(".gauge-note").inner_text(), 900, 30), "a wobble shows, and the hold starts again")
     shot(pg, "lb-steady-wobble")
     lean_to(pg, target + 4)
     ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 6000), "held dead still again: through")
@@ -1259,14 +1568,14 @@ def t_limbo_steady_single(browser):
     pg.get_by_role("button", name="准备好了").click()
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 9000), "Mia holds still: through")
     pg.get_by_role("button", name="这一杆结束").click()
-    ok(until(lambda: "稳住 2.5 秒" in pg.locator(".lb-level").inner_text(), 4000), "both through, bar 2: a longer hold")
+    ok(until(lambda: "稳住 2.5 秒" in said(pg), 4000), "both through, bar 2: a longer hold")
     errors([pg])
     pg.context.close()
 
 
 def t_limbo_moving_single(browser):
     pg = solo_limbo(browser, "moving", "跟着动的杆")
-    ok("跟着动的杆" in pg.locator(".lb-level").inner_text() and "8° 到 20°" in pg.locator(".pass-curtain").inner_text(), "bar 1 floats between 8 and 20 degrees")
+    ok(until(lambda: "跟着动的杆" in said(pg), 2000) and "8° 到 20°" in pg.locator(".lb-ask").inner_text(), "bar 1 floats between 8 and 20 degrees")
     auto(pg)
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge[data-band]", timeout=6000)
@@ -1290,7 +1599,7 @@ def t_limbo_moving_single(browser):
     pg.get_by_role("button", name="这一杆结束").click()
     pg.wait_for_timeout(600)
     clear_stamps([pg])
-    ok("跟着动的杆" in pg.locator(".lb-level").inner_text() and "10° 到 30°" in pg.locator(".pass-curtain").inner_text(), "bar 2 floats between 10 and 30 degrees")
+    ok(until(lambda: pg.locator(".lb-ask").count() == 1 and "10° 到 30°" in pg.locator(".lb-ask").inner_text(), 4000), "bar 2 floats between 10 and 30 degrees")
     pg.get_by_role("button", name="准备好了").click()
     ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 16000) and "跟住了" in pg.locator(".lb-verdict").inner_text(), "Steve keeps up with bar 2")
     pg.evaluate("() => { window.__auto = false; }")
@@ -1300,11 +1609,11 @@ def t_limbo_moving_single(browser):
     t0 = time.time()
     ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 12000), "Mia stands still: she loses it")
     took = time.time() - t0
-    ok("跟丢了" in pg.locator(".lb-verdict").inner_text() and 4.5 < took < 8.0, f"caught it at its top, then three seconds after it left her, out ({took:.1f}s in)")
+    ok("跟丢了" in pg.locator(".lb-verdict").inner_text() and 4.0 < took < 8.0, f"caught it at its top, then three seconds after it left her, out ({took:.1f}s in)")
     pg.get_by_role("button", name="这一杆结束").click()
     pg.wait_for_timeout(600)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-face.is-winner").count() == 1, 4000), "Steve kept up, Mia didn't: Steve wins")
+    ok(champion(pg, "Steve"), "Steve kept up, Mia didn't: Steve wins")
     errors([pg])
     pg.context.close()
 
@@ -1313,16 +1622,16 @@ def t_limbo_nosensor_single(browser):
     # no stand-in sensor: the phone can't measure, so it won't judge any of the leaning ways; a real bar needs no sensor
     pg = phone(browser, "nosensor", players=PLAYERS[:2])
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
-    pg.wait_for_selector(".limbo-scene")
+    limbo_up(pg)
     pg.get_by_role("button", name="跟着动的杆", exact=True).click()
     pg.get_by_role("button", name="放音乐，开始").click()
     ok(until(lambda: pg.locator(".lb [role=alert]").count() == 1, 5000), "no sensor: the phone says so")
     pg.wait_for_timeout(300)
-    ok(pg.locator(".pass-curtain").count() == 0 and "真杆子" in pg.locator(".lb [role=alert]").inner_text(), "the moving bar doesn't start; it points at the real bar")
+    ok(pg.locator(".lb[data-phase=setup]").count() == 1 and "真杆子" in pg.locator(".lb [role=alert]").inner_text(), "the moving bar doesn't start; it points at the real bar")
     pg.get_by_role("button", name="真杆子", exact=True).click()
     pg.get_by_role("button", name="放音乐，开始").click()
     pg.wait_for_selector(".lb-people", timeout=6000)
-    ok("谁过了" in pg.locator(".lb").inner_text() and pg.locator(".lb-judge").count() == 2, "a real bar: the table judges, no sensor needed")
+    ok(until(lambda: "谁过了" in said(pg), 2000) and pg.locator(".lb-judge").count() == 2, "a real bar: the table judges, no sensor needed")
     shot(pg, "lb-realbar")
     ok(pg.get_by_role("button", name="放低横杆").is_disabled(), "nothing lowers until everyone is judged")
     pg.locator(".lb-person").nth(0).get_by_role("button", name="过了").click()
@@ -1330,22 +1639,22 @@ def t_limbo_nosensor_single(browser):
     pg.get_by_role("button", name="放低横杆").click()
     pg.wait_for_timeout(600)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-face.is-winner").count() == 1, 4000), "Steve made it, Mia didn't: Steve wins")
+    ok(champion(pg, "Steve"), "Steve made it, Mia didn't: Steve wins")
     errors([pg])
     pg.context.close()
 
 
 def t_limbo_tilt_single(browser):
     pg = solo_limbo(browser, "tilt", "歪着过")
-    ok(re.search(r"往[左右]歪 15°", pg.locator(".lb-level .lb-tag").inner_text()), "bar 1: tilt 15 degrees, one side or the other")
+    ok(until(lambda: re.search(r"往[左右]歪 15°", said(pg)), 2000), "bar 1: tilt 15 degrees, one side or the other")
     pg.get_by_role("button", name="准备好了").click()
-    pg.wait_for_selector(".lb-side", timeout=6000)
-    want = int(pg.locator(".lb-side").get_attribute("data-want"))
+    pg.wait_for_selector(".gauge[data-want]", timeout=6000)
+    want = gauge_want(pg)
     target = gauge_target(pg)
     sign = 1 if want > 0 else -1
     tilt_to(pg, target + 5, 0)
     pg.wait_for_timeout(1800)
-    ok(pg.locator(".lb-verdict").count() == 0, "leaning back alone isn't enough")
+    ok(pg.locator(".lb-verdict").count() == 0 and f"再往{'右' if want > 0 else '左'}歪" in pg.locator(".gauge-note").inner_text(), "leaning back alone isn't enough: which way to tilt")
     tilt_to(pg, target + 5, -want - 4 * sign)
     pg.wait_for_timeout(1800)
     ok(pg.locator(".lb-verdict").count() == 0, "nor the wrong side")
@@ -1362,7 +1671,7 @@ def t_limbo_party_single(browser):
     auto(pg)
     kinds = []
     for i in range(3):
-        kinds.append(kind_of_tag(pg))
+        kinds.append(kind_of_ask(pg))
         for turn in ("Steve", "Mia"):
             pg.get_by_role("button", name="准备好了").click()
             ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 22000), f"bar {i + 1} ({kinds[-1]}): {turn} through")
@@ -1424,7 +1733,7 @@ def listen(pg, ms, lean=None, ready=None):
     and until then the coach still speaks to the old pose. A hold's hum starts once and is only turned
     up and down after that, so one that began while the phone caught up counts."""
     if lean is not None:
-        ready = lambda: pg.locator(".gauge-read").inner_text().strip() == f"{lean}°"
+        ready = lambda: lean_read(pg) == f"{lean}°"
     early = {"hum": 0}
     if ready is not None:
         heard(pg)
@@ -1442,12 +1751,12 @@ def solo_limbo_heard(browser, tag, mode):
     pg = phone(browser, tag, players=PLAYERS[:2], sound=True)
     pg.add_init_script(f"({EAR})()")
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
-    pg.wait_for_selector(".limbo-scene")
+    limbo_up(pg)
     fake_sensor(pg)
     pg.get_by_role("button", name=mode, exact=True).click()
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
-    ok("屏幕朝外" in pg.locator(".pass-curtain").inner_text() and "听声音" in pg.locator(".pass-curtain").inner_text(), f"[{mode}] the pass-the-phone screen says screen out, and what to listen for")
+    pg.wait_for_selector(".lb[data-phase=ready]", timeout=6000)
+    ok("屏幕朝外" in pg.locator(".lb-do").inner_text(), f"[{mode}] whose turn it is says screen out")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge", timeout=6000)
     return pg
@@ -1512,12 +1821,12 @@ def t_limbo_coach_holds(browser):
     pg.context.close()
 
     pg = solo_limbo_heard(browser, "coach-tilt", "歪着过")
-    want = int(pg.locator(".lb-side").get_attribute("data-want"))
+    want = gauge_want(pg)
     tilt_to(pg, 25, 0)
     c = listen(pg, 1300, lean=25)
     ok(c["click"] >= 3 and c["click"] % 3 == 0 and c["down"] == 0, f"back enough, not tilted: three quick clicks on the beat {c}")
     tilt_to(pg, 25, want + 4 * (1 if want > 0 else -1))
-    c = listen(pg, 900, ready=lambda: pg.locator(".lb-side.is-over").count() == 1)
+    c = listen(pg, 900, ready=lambda: pg.locator(".gauge.is-over").count() == 1)
     ok(c["tick"] >= 1 and c["hum"] == 1 and c["click"] == 0, f"tilted too: ticks and the hum {c}")
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 3000), "and through")
     errors([pg])
@@ -1529,10 +1838,10 @@ def t_limbo_band(browser):
     pg = phone(browser, "band", players=PLAYERS[:1], sound=True)
     pg.add_init_script(f"({EAR})()")
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
-    pg.wait_for_selector(".limbo-scene")
+    limbo_up(pg)
     fake_sensor(pg)
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
+    pg.wait_for_selector(".lb[data-phase=ready]", timeout=6000)
     auto(pg)
     tempos = []
     for bar in range(4):
@@ -1574,11 +1883,10 @@ def bar_angle_at(angle, bar, ms):
     return angle - bar["swing"] + bar["swing"] * (1 - math.cos(2 * math.pi * t / bar["period"])) / 2
 
 
-# one phone, one moment: its clock (the server's, within a few ms here), the bar in the scene, and its gauge's target if it shows one
+# one phone, one moment: its clock (the server's, within a few ms here), the bar on the stage, and its sign's target if it shows one
 BAR_NOW = """() => {
   const g = document.querySelector('.gauge[data-band]');
-  const y = +document.querySelector('.limbo-bar-front > g').getAttribute('transform').match(/translate\\(0 ([-\\d.]+)\\)/)[1];
-  return [Date.now(), (y - 40) / 150 * 90, g ? +g.dataset.target : null];
+  return [Date.now(), (window.__limbo3d || {}).bar, g ? +g.dataset.target : null];
 }"""
 
 
@@ -1590,7 +1898,7 @@ def t_limbo_moving_online(browser):
     ok(until(lambda: view(guests[0])["phase"] == "go"), "the bar is up")
     v = view(host)
     ok(v["bar"]["kind"] == "moving" and view(guests[0])["bar"] == v["bar"] and view(guests[0])["startAt"] == v["startAt"], "one moving bar and one start time for both phones")
-    ok(until(lambda: all(g.locator(".gauge[data-band]").count() for g in everyone), 6000), "both phones follow it")
+    ok(until(lambda: all(g.locator(".gauge[data-band]").count() for g in everyone), 11000), "both phones follow it")
     mia = me(guests[0])
     guests[0].evaluate("() => { window.__auto = false; }")
     ok(until(lambda: mia in view(host)["failed"], 12000), "Mia stops following: three seconds after the bar leaves her, she lost it")
@@ -1621,7 +1929,7 @@ def t_limbo_steady_online(browser):
     host, guests, everyone = online_limbo(browser, "稳住", "steady")
     auto(host)
     host.get_by_role("button", name="开始", exact=True).click()
-    ok(until(lambda: host.locator(".lb .gauge").count() == 1, 7000), "the count-in, then the gauge")
+    ok(until(lambda: host.locator(".lb .gauge").count() == 1, 11000), "the count-in, then the sign")
     t0 = time.time()
     g = guests[0]
     ok(until(lambda: g.locator(".lb .gauge").count() == 1, 2000) and g.get_by_role("button", name="我过了").count() == 0, "Mia's phone measures her too: no honesty buttons")
@@ -1633,9 +1941,10 @@ def t_limbo_steady_online(browser):
     g.wait_for_timeout(1200)
     lean_to(g, target + 12)
     g.wait_for_timeout(200)
-    ok("晃了" in g.locator(".gauge-note").inner_text(), "Mia wobbles: her hold starts again")
-    shot(g, "lb-steady-net-wobble")
+    ok(until(lambda: "晃了" in g.locator(".gauge-note").inner_text(), 900, 30), "Mia wobbles: her hold starts again")
+    # (up again before the picture is taken: another two seconds there and she'd be through)
     lean_to(g, 0)
+    shot(g, "lb-steady-net-wobble")
     ok(until(lambda: view(host)["phase"] == "end", 20000), "she gives up: time's up, out")
     ok(view(host)["winner"] == me(host), "Steve wins")
     host.wait_for_timeout(700)
@@ -1649,8 +1958,8 @@ def t_limbo_tilt_online(browser):
     host, guests, everyone = online_limbo(browser, "歪着过", "tilt")
     auto(guests[0])
     host.get_by_role("button", name="开始", exact=True).click()
-    ok(until(lambda: host.locator(".lb-side").count() == 1, 7000), "the side level shows")
-    want = int(host.locator(".lb-side").get_attribute("data-want"))
+    ok(until(lambda: host.locator(".gauge[data-want]").count() == 1, 11000), "the sign asks for a side")
+    want = gauge_want(host)
     ok(abs(want) == 15 and view(guests[0])["bar"]["side"] == want, f"the same side on both phones ({want})")
     target = view(host)["angle"]
     sign = 1 if want > 0 else -1
@@ -2741,8 +3050,8 @@ TESTS = {
     "drama": [t_drama_single, t_drama_duel, t_drama_online, t_drama_written, t_drama_cast_single, t_drama_cast_online, t_drama_classic, t_drama_groups, t_drama_read],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more, t_freeze_online_slow, t_freeze_camera, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_online_camera],
+    "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],

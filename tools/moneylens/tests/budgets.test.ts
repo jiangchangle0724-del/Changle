@@ -1,7 +1,7 @@
 // Budgets (card C24). Invented records only (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetsOf, progressOf, removeBudget, setBudget, usualOf, type Budget } from "../src/app/budgets";
+import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf, type Budget } from "../src/app/budgets";
 import { settingsJson } from "../src/app/export";
 import { BOOK, groupOf } from "../src/app/ledger";
 import { overviewData, paceOf } from "../src/app/overview";
@@ -243,4 +243,21 @@ test("the pace line, day by day, is the same as summarizing from the start to ea
     assert.deepEqual(paceOf(data.entries, data.kindOf, currency, first, today), old, currency);
   }
   assert.deepEqual(paceOf(data.entries, data.kindOf, "CAD", first, today).slice(0, 4), [10000, 10000, 11000, 11700]);
+});
+
+test("a first set of budgets: the averages rounded up, largest first, without the small change or what is set already", async () => {
+  const { store, line } = await fixture();
+  const usual = [
+    { category: "groceries", currency: "CAD", amount: 41237 }, { category: "housing", currency: "CAD", amount: 175000 },
+    { category: "dining", currency: "CAD", amount: 9601 }, { category: "transport", currency: "CAD", amount: 12000 },
+    { category: "fees", currency: "CAD", amount: 400 }, { category: "groceries", currency: "USD", amount: 5000 },
+  ];
+  line("2026-08-05", -1000); line("2026-10-05", -1000);
+  assert.deepEqual(firstBudgets(store, usual, "CAD", TODAY), [], "September has no lines yet: its average would be too low");
+  line("2026-09-05", -1000);
+  assert.deepEqual(firstBudgets(store, usual, "CAD", TODAY).map((u) => [u.category, u.amount]), [["housing", 175000], ["groceries", 42000], ["transport", 12000], ["dining", 10000]]);
+  assert.ok(setBudget(store, { category: "housing", currency: "CAD", amount: 200000 }).ok);
+  assert.deepEqual(firstBudgets(store, usual, "CAD", TODAY).map((u) => u.category), ["groceries", "transport", "dining"]);
+  assert.deepEqual(firstBudgets(store, usual, "USD", TODAY), [], "no lines in that currency");
+  assert.deepEqual(firstBudgets(store, [], "CAD", TODAY), []);
 });

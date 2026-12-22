@@ -181,6 +181,18 @@ export class FreezeCamera {
     this.tell();
   }
 
+  /** The photo of the last hold, as a square for the strip (null before the first). */
+  still(size = 720): HTMLCanvasElement | null {
+    if (!this.held || !this.shot.width) return null;
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const w = this.shot.width;
+    const h = this.shot.height;
+    const side = Math.min(w, h);
+    c.getContext("2d")!.drawImage(this.shot, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+    return c;
+  }
+
   /** Back to the live picture, with nobody caught. */
   live() {
     this.judge.clear();
@@ -235,7 +247,6 @@ export class FreezeCamera {
     if (c.width !== w || c.height !== h) {
       c.width = w;
       c.height = h;
-      this.view.style.aspectRatio = `${w} / ${h}`;
     }
     const g = c.getContext("2d");
     if (!g) return;
