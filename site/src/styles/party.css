@@ -177,10 +177,8 @@
 }
 
 /* ---------- superlatives ---------- */
-/* the game's own trophy (docs/ART.md) */
-/* the clock, "3/8 voted" and the faces of those who have: one line, and at a long table the faces
-   drop to a line of their own under the count (the count never breaks mid-word) */
-/* a row of faces, each tucked a little under the one before, so fifteen still fit on a phone */
+/* the game's own theatre has its styles beside it (party/superlatives/night/night.css); here is what other
+   games still borrow from its first version, and its poster's sheet at the end of this file */
 .sup-ask {
   font-size: 17px;
   font-weight: 700;
@@ -241,51 +239,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* one phone: swap the title or write one, under the card (the online host's row sits there too) */
-/* the packs of titles in play, picked at the setup */
-.winners {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 18px 26px;
-}
-.winner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-.winner strong {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.winner-face {
-  position: relative;
-  display: inline-grid;
-}
-.winner-face > .avatar {
-  box-shadow:
-    0 0 0 4px var(--night),
-    0 0 0 7px var(--gel),
-    0 20px 50px -12px var(--gel);
-}
-.winner-crown {
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  translate: -50% 0;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  background: var(--gel-amber);
-  color: var(--night);
-  box-shadow: 0 0 0 3px var(--night);
-}
 .confetti {
   position: absolute;
   left: 50%;
@@ -299,33 +252,6 @@
   border-radius: 2px;
   background: var(--c);
   opacity: 0;
-}
-
-.ceremony {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.shelves {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.shelf {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 18px;
-  background: var(--dusk-2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-}
-.shelf.is-mvp {
-  background: color-mix(in oklab, var(--gel) 14%, var(--dusk-2));
-  box-shadow: inset 0 0 0 1.5px var(--gel);
 }
 
 /* ---------- punchline ---------- */
@@ -2814,9 +2740,7 @@ button.ecard.is-legal:active {
   right: 2px;
   bottom: 4px;
 }
-/* under the winner: what the vote said (a tie, a streak, every vote, one vote in it), and the speech */
-/* the ceremony's mind reader, above the shelves */
-/* the awards poster, in its sheet: the one picture a long press opens a menu on (WeChat saves it that way) */
+/* 最佳称号: the awards poster, in its sheet: the one picture a long press opens a menu on (WeChat saves it that way) */
 .sup-poster {
   display: grid;
   gap: var(--space-3);
@@ -2857,4 +2781,3 @@ button.ecard.is-legal:active {
   color: var(--color-text);
   font-weight: 700;
 }
-/* paranoia: "Steve says: Mia!" */

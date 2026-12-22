@@ -4,7 +4,7 @@ import { expect, players, test } from './fixtures';
 
 const allAges = [
   'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
-  'postit', 'straightface', 'trip', 'tune', 'undercover',
+  'postit', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
 ];
 const board = GAMES.filter(g => g.ready && !g.hidden);
 const familyBoard = board.filter(g => g.category !== 'drink');

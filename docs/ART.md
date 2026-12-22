@@ -17,6 +17,11 @@
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
   手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
+- `awards/`：最佳称号「颁奖夜」的舞台（`site/scripts/art/awards.py`，网页里用 `site/src/party/superlatives/art.ts`）：剧场竖的横的两张
+  `stage-tall` `stage-wide`，幕布 `drape`，灯牌 `sign` 和轮流亮的两层灯泡 `sign-0` `sign-1`，信封分四层 `env-back` `env-front`
+  `flap-out` `flap-in` 加火漆 `seal`（卡片夹在中间，真的能拉出来），领奖台 `podium` 和灯圈 `halo-0` `halo-1`，台下扔的 `tomato` `splat`
+  `slipper`；`who/` 里 15 种颜色的团子各三张：举奖杯的身子 `win`、举杯的那只手 `arm`（单独一层，会晃）、坐在台下的背影 `back`。
+  站在台上的团子借十三张牌桌的 `rogue/seat/`。游戏卡上的三张实拍是 `superlatives_how.py` 用这些图拼的。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**，再改 `lib/art.ts` 里的版本号；
   往 `v1/` 里加一张新名字的图不用。

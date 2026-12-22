@@ -10,9 +10,9 @@ import { Sign } from "./night/Sign";
 import { paperFor, usePaper } from "./night/Theatre";
 import { Winner, type WinnerHandle, type WinnerStar } from "./night/Winner";
 
-/** The button that sends the winners their sip (or whatever this table does): by name, or how many they are. */
+/** The button that sends the winners their sip (or whatever this table does): by name, or how many they are (more than two, or two long names). */
 export function payLine(names: string, n: number, zh: boolean, custom: boolean): string {
-  if (n > 2) return zh ? `${n} 个人一起${custom ? "受罚" : "喝"}` : `All ${n} ${custom ? "pay up" : "drink"}`;
+  if (n > 2 || (n > 1 && widthOf(names) > 20)) return zh ? `${n} 个人一起${custom ? "受罚" : "喝"}` : `All ${n} ${custom ? "pay up" : "drink"}`;
   return zh ? `${names} ${custom ? "受罚" : "喝一口"}` : `${names}, ${custom ? "pay up" : "drink"}`;
 }
 

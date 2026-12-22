@@ -10,8 +10,8 @@ export type Star = { id: string; name: string; color: number };
 /** How many side by side, so the rows come out even, as everywhere people are picked (components/PlayerPicker.tsx). */
 export const across = (n: number) => (n <= 4 ? Math.max(n, 3) : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5);
 
-/** how wide a name is, in letters: a Chinese character takes nearly two (the display face's letters are wide) */
-export const widthOf = (name: string) => Array.from(name).reduce((n, c) => n + (c > "\u2e80" ? 1.4 : 1), 0);
+/** how wide a name is, in letters: a Chinese character takes nearly two (the display face's letters are wide), an emoji more */
+export const widthOf = (name: string) => Array.from(name).reduce((n, c) => n + (c.length > 1 ? 1.75 : c > "\u2e80" ? 1.4 : 1), 0);
 /** a name too long to be set at full size under someone */
 export const isLong = (name: string, most = 7) => widthOf(name) > most;
 

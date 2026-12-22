@@ -94,6 +94,11 @@
   z-index: 6;
 }
 
+/* (a long name on a button breaks in the middle, not before its last word) */
+.game-screen:has(.aw) > .game-foot .btn,
+.aw-foot .btn {
+  text-wrap: balance;
+}
 /* (the second button is only an outline: it needs a dark of its own over the footlights) */
 .game-screen:has(.aw) > .game-foot .btn-ghost,
 .aw-foot .btn-ghost {
@@ -706,7 +711,6 @@ button.aw-star:disabled {
 .aw-win-name {
   max-width: 100%;
   margin: calc(-1 * var(--space-2)) 0 0;
-  overflow: hidden;
   /* (a long name smaller, so that it stands on one line: 0.74 of its size is as wide as a letter gets) */
   --most: clamp(2rem, calc(var(--vw) * 11.5), 3.25rem);
   font: 800 max(1.375rem, min(var(--most), calc(var(--room) / (var(--wide, 6) * 0.74)))) / 1.12 var(--font-display);
@@ -1115,15 +1119,12 @@ button.aw-star:disabled {
   right: 5%;
   bottom: 6%;
   margin: 0;
-  overflow: hidden;
-  font: 800 12cqw / 1.1 var(--font-display);
+  /* (as large as fits on one line; whoever shares an award with somebody long is on it too, on two) */
+  font: 800 max(5.2cqw, min(12cqw, calc(88cqw / (var(--wide, 6) * 0.74)))) / 1.1 var(--font-display);
   letter-spacing: -0.02em;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.aw-slip-name.is-long {
-  font-size: 7.6cqw;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .aw-slip-title {
   position: absolute;
@@ -1247,13 +1248,11 @@ button.aw-star:disabled {
 .aw-pass-name {
   max-width: 100%;
   margin: 0;
-  overflow: hidden;
   --most: clamp(2.25rem, calc(var(--vw) * 13), 3.5rem);
   font: 800 max(1.375rem, min(var(--most), calc(var(--room) / (var(--wide, 6) * 0.74)))) / 1.1 var(--font-display);
   letter-spacing: -0.02em;
-  text-overflow: ellipsis;
   text-shadow: 0 4px 24px color-mix(in oklab, var(--color-bg) 80%, transparent);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .aw-pass-note {
   margin: var(--space-2) 0 0;

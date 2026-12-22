@@ -1,5 +1,6 @@
+import type { CSSProperties } from "react";
 import { armArt, winArt } from "../art";
-import type { Star } from "./Cast";
+import { widthOf, type Star } from "./Cast";
 import { Words } from "./Words";
 import "./night.css";
 
@@ -18,7 +19,9 @@ export function SlipWinner({ stars, names }: { stars: Star[]; names: string }) {
           </span>
         ))}
       </div>
-      <p className={`aw-slip-name ${names.length > 8 ? "is-long" : ""}`}>{names}</p>
+      <p className="aw-slip-name" style={{ "--wide": widthOf(names) } as CSSProperties}>
+        {names}
+      </p>
     </div>
   );
 }
