@@ -4,7 +4,7 @@
  * The one place on the page where a party starts itself: a host with their hands full says "爸妈也在，
  * 先吃饭再唱 K", and the night has music.
  */
-import { Mic, RotateCw, Sparkles, X } from "lucide-react";
+import { ChevronRight, Crown, Mic, RotateCw, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { DJ_MOODS, inSeason } from "../../../shared/dj/moods";
 import { PLAN } from "../../../shared/dj/plan";
@@ -104,30 +104,23 @@ export function PlanSheet({ v, g, zh, gel, on, close, sent }: { v: DjView; g: G;
           {zh ? "就放这些" : "Play these"}
         </Button>
       </span>
-      <p>
-        {got.why === "limit"
-          ? zh
-            ? "今天的 AI 次数用完了，这份是照关键词配的"
-            : "Today's AI picks are used up: this one goes by your words"
-          : got.why
-            ? zh
-              ? "AI 这会儿没回应，这份是照关键词配的"
-              : "The AI didn't answer: this one goes by your words"
-            : typeof got.left !== "number"
-              ? zh
-                ? "AI 配的"
-                : "Picked by AI"
-              : zh
-                ? `AI 配的，今天还能再配 ${got.left} 次`
-                : `Picked by AI. ${got.left} more today`}
-      </p>
+      {/* (Steve on Dec 22: what an AI does is the members'. Everyone has the list the rules pick) */}
+      {got.why === "member" ? (
+        <a className="djr-plan-vip" href="/member" target="_blank" rel="noopener">
+          <Crown size={18} aria-hidden="true" />
+          {zh ? "这份照关键词配的，会员由 AI 来挑" : "Picked by your words. For members, an AI picks"}
+          <ChevronRight size={18} aria-hidden="true" />
+        </a>
+      ) : (
+        <p>{got.why ? (zh ? "AI 这会儿没回应，这份是照关键词配的" : "The AI didn't answer: this one goes by your words") : zh ? "AI 配的" : "Picked by AI"}</p>
+      )}
     </div>
   ) : (
     <div className="djr-plan-go">
       <Button tone="primary" size="lg" block icon={Sparkles} disabled={!ready} onClick={go}>
         {zh ? `DJ 来配 ${PLAN.songs} 首` : `Pick me ${PLAN.songs} songs`}
       </Button>
-      <p>{zh ? "AI 照这句话挑歌，每天送几次" : "An AI picks from what you say, a few times a day for free"}</p>
+      <p>{zh ? "说一句就配好，会员由 AI 来挑" : "Say it and it's done. For members, an AI picks"}</p>
     </div>
   );
 
