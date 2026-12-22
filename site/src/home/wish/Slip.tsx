@@ -91,7 +91,7 @@ export function Slip({ wish, open, lang, onMore, onWant, onClose }: { wish: Wish
   const text = said(w, lang);
   const face = (
     <>
-      <span className="slip-text" data-size={writing(text, lang)}>
+      <span className="slip-text" data-size={writing(text, lang)} data-copy-off>
         {text}
       </span>
       <span className="slip-by">

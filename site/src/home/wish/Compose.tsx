@@ -240,7 +240,9 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
             {near.map((w) => (
               <div className="wish-row" key={w.id}>
                 <span className="star-pic" style={{ ["--n" as string]: paperOfWish(w) } as CSSProperties} aria-hidden="true" />
-                <span className="wish-row-text">{said(w, lang)}</span>
+                <span className="wish-row-text" data-copy-off>
+                  {said(w, lang)}
+                </span>
                 <WantButton small wish={w} lang={lang} onWant={onWant} />
               </div>
             ))}

@@ -373,7 +373,8 @@ function Wishes({ first }: { first?: number }) {
       <button type="button" className="wish-row-open" onClick={() => open(x)}>
         <span className="star-pic" style={{ ["--n" as string]: paper(x) } as CSSProperties} aria-hidden="true" />
         <span className="wish-row-text">
-          <span>{said(x, lang)}</span>
+          {/* (somebody's own words: the owner's word editor leaves them alone) */}
+          <span data-copy-off>{said(x, lang)}</span>
           <small>
             {x.status === "planned" && <b>{W.planned[lang]}</b>}
             {line}

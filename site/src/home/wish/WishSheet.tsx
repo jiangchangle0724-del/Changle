@@ -51,7 +51,7 @@ export function WishSheet({
     <Sheet
       open={!!wish}
       onClose={onClose}
-      title={words}
+      title={<span data-copy-off>{words}</span>}
       gel={PAPERS[paper(w)]}
       art={<span className="star-pic wish-sheet-star" style={{ ["--n" as string]: paper(w) } as CSSProperties} aria-hidden="true" />}
     >
@@ -62,13 +62,13 @@ export function WishSheet({
         </p>
         {w.held && <p className="wish-sheet-note">{(w.mine ? W.held : W.heldOwner)[lang]}</p>}
         {(w.desc || w.rules) && (
-          <div className="wish-sheet-more">
+          <div className="wish-sheet-more" data-copy-off>
             {w.desc && <p>{w.desc}</p>}
             {w.rules && <p>{w.rules}</p>}
           </div>
         )}
         {words !== w.text && (
-          <p className="wish-sheet-orig" lang={lang === "zh" ? "en" : "zh-CN"}>
+          <p className="wish-sheet-orig" data-copy-off lang={lang === "zh" ? "en" : "zh-CN"}>
             {w.text}
           </p>
         )}

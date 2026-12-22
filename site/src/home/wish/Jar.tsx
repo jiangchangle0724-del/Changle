@@ -266,8 +266,8 @@ export const Jar = forwardRef<
         <i />
       </span>
       <img className="jar-mascot" data-mood={mood} src={art("mascot", mood)} alt="" width={300} height={300} decoding="sync" draggable={false} />
-      <button type="button" className="jar-glass" aria-label={label} {...glass} />
-      {(out !== null || held) && <button type="button" className="jar-star" aria-label={backLabel} {...star} />}
+      <button type="button" className="jar-glass" data-copy-off aria-label={label} {...glass} />
+      {(out !== null || held) && <button type="button" className="jar-star" data-copy-off aria-label={backLabel} {...star} />}
       {children}
     </div>
   );
