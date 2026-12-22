@@ -234,6 +234,8 @@ export function Hand({
     grab.current = null;
     onCarry(false);
     settle(g.card);
+    // (a phone that takes the finger away for its own switch: better a hand without ticks than one that lets go)
+    if (g.mode !== "press") feel.current?.mode(null);
   };
 
   const top = L.cy + L.hand.y - L.ch / 2 - 16;
