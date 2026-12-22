@@ -4,7 +4,6 @@
 import { describe, expect, test } from 'vitest';
 import { LEVELS, levelForPlayers, levelsFor, MULTI_LEVELS, SOLO_LEVELS, teachText, tierOfLevel } from './levels';
 import type { Level } from './physics/level';
-import { notReadyText } from './mode-text';
 import { maxPlayers, minPlayers, SIDE_MODES, sideFor, tiered } from './sides';
 
 describe('难度', () => {
@@ -59,15 +58,6 @@ describe('单人和多人', () => {
 
   test('没人点过：一个人是单人，两个人以上是多人', () => {
     expect([0, 1, 2, 6].map(sideFor)).toEqual(['solo', 'solo', 'multi', 'multi']);
-  });
-
-  test('开不了的时候大厅里说为什么，中英都有；能开是 null', () => {
-    expect(notReadyText(1, 'solo', 'climb')).toBeNull();
-    expect(notReadyText(3, 'multi', 'race')).toBeNull();
-    expect(notReadyText(2, 'solo', 'climb')?.zh).toContain('单人只能一个人玩');
-    expect(notReadyText(1, 'multi', 'climb')).toEqual({ zh: '1 个人。多人至少要 2 个人。', en: '1 player. Multiplayer needs at least 2.' });
-    expect(notReadyText(3, 'multi', 'team')?.zh).toContain('至少要 4 个人');
-    for (const t of [notReadyText(2, 'solo', 'climb'), notReadyText(1, 'multi', 'last')]) expect(t?.en).toMatch(/[A-Za-z]/);
   });
 
   test('长关（A13）的「这关教」前面写长关，中英都有；新机关的四个词都有中英', () => {

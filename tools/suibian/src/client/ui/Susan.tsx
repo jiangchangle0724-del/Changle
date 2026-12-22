@@ -8,7 +8,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from "preact/hooks";
 import type { MutableRef } from "preact/hooks";
-import { Dish, type DishId } from "../art/dishes";
+import { Dish, type DishId } from "../art/dish";
 import { buzz, reduced } from "../motion";
 import { Trail, glide, reach, spring, type Run } from "../physics";
 
@@ -45,6 +45,8 @@ export function Susan(p: {
   onFront?: (i: number, how: How) => void;
   /** It came to rest after being thrown. */
   onLand?: (i: number) => void;
+  /** A finger is on it: it may be thrown in a moment. */
+  onHold?: () => void;
   /** Turned from outside (the tie's wheel, on the server's clock): degrees, every frame. */
   angle?: MutableRef<((step: (deg: number) => void) => () => void) | null>;
   handle?: MutableRef<SusanHandle | null>;
@@ -145,6 +147,7 @@ export function Susan(p: {
     h.last = angleOf(e.clientX, e.clientY, h);
     h.trail.add(deg.current, 0, e.timeStamp);
     hold.current = h;
+    p.onHold?.();
   };
   const move = (e: PointerEvent) => {
     const h = hold.current;

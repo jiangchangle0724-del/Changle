@@ -11,7 +11,8 @@
  * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go),
  * ["see", selector, words] (wait until it says so, 45 s at most), ["camera", which] (what the made-up
  * camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write those, what draws
- * 3D here, and every error so far across the top of the page).
+ * 3D here, and every error so far across the top of the page). `drive`: a script of the game's own
+ * instead (ios_look/), for one that takes more than that.
  *
  * The simulator has no camera. A scene with `camera: ["friends.jpg", ...]` gets a made-up one that sees
  * these pictures (scripts/fixtures/freeze: computer-made people, nobody real).
@@ -78,6 +79,8 @@ const scenes = [
     steps: [["see", ".fz-club.is-ready", ""], ["click", ".fz-mirror"], ["see", ".fz-mirror-hint", "看到你们了"], ["click", main], ["wait", 6000], ["click", ".fz-cut"], ["wait", 1500], ["camera", 1], ["see", ".fz-cam-view.is-held", ""], ["wait", 600], ["click", ".fz-pick", 0], ["click", ".fz-pick", 1], ["wait", 300], ["click", main], ["wait", 1800], ["click", stamp], ["wait", 6000], ["report"]],
     seconds: 55,
   },
+  // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
+  { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
@@ -164,6 +167,7 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
+writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
 const index = join(dist, "index.html");
 const html = readFileSync(index, "utf8");
 const listen = () => {
@@ -174,7 +178,7 @@ const listen = () => {
   const real = console.error;
   console.error = (...x) => (keep(x.join(" ")), real(...x));
 };
-if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", '<script defer src="/ios-driver.js"></script></body>'));
+if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
 
 // the made-up camera's pictures, and the outline model's engine, which changle.ca gets from another part of the site (/party)
 const here = dirname(fileURLToPath(import.meta.url));
@@ -194,8 +198,9 @@ for (const s of scenes) {
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
+    if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, camera: s.camera, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, camera: s.camera, drive: s.drive, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

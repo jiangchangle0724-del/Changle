@@ -54,6 +54,7 @@ import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
+import { KING_TOSS_MS } from "../src/shared/engine/games/king";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
 import { SHOW as WHEEL_SHOW } from "../src/shared/wheelSpin";
@@ -1857,28 +1858,196 @@ function nobodyLeft() {
 }
 
 test("king: private tokens, crown, called numbers", () => {
+  type V = Extract<GameView, { id: "king" }>;
   const t = setup(5);
   t.act("p0", { a: "start", game: "king" });
-  ok(t.view<Extract<GameView, { id: "king" }>>("p1").myToken === null, "token hidden before pulling");
+  const v = (id = "p0") => t.view<V>(id);
+  ok(v("p1").myToken === null, "token hidden before pulling");
+  ok(v().slips === 6, "one slip more than there are players");
   for (const id of t.ids) {
-    t.g(id, "pull");
-    ok(t.view<Extract<GameView, { id: "king" }>>(id).myToken !== null, `${id} sees own token`);
+    t.g(id, "pull", { slot: 3 });
+    ok(v(id).myToken !== null, `${id} sees own token`);
   }
-  ok(!JSON.stringify(t.eng.view("p1")).includes('"tokens"'), "no token map in payload");
+  const slots = Object.values(v().slots!);
+  ok(new Set(slots).size === 5 && slots.every((s) => s >= 0 && s < 6), `everyone wanted slip 3: each got one of their own (${slots.join()})`);
+  ok(!JSON.stringify(t.eng.view("p1")).includes('"tokens"') && !JSON.stringify(t.eng.view("p1")).includes('"spare"'), "neither the tokens nor the slip nobody took goes out");
+  const mine = t.ids.map((id) => v(id).myToken);
+  const left = [1, 2, 3, 4, 5].filter((n) => !mine.includes(n));
+  ok(mine.filter((x) => x === "K").length === 1 && left.length === 1, "one king, four numbers, one number left in the cup");
+  ok(v().king === null, "nobody's king until everyone has looked");
   for (const id of t.ids) t.g(id, "ready");
-  const v = t.view<Extract<GameView, { id: "king" }>>("p0");
-  ok(v.phase === "crown" && v.king, "king revealed");
-  t.g(v.king!, "command");
-  const c = t.view<Extract<GameView, { id: "king" }>>("p0").cmd!;
-  ok(c && c.nums.length >= 1 && !c.text.zh.includes("{a}"), "command filled");
-  const called = t.ids.find((id) => c.nums.includes(t.view<Extract<GameView, { id: "king" }>>(id).myToken as number))!;
-  t.g(called, "step");
-  ok(Object.values(t.view<Extract<GameView, { id: "king" }>>("p0").stepped).includes(called), "called player stepped up");
-  t.g(v.king!, "refuse", { target: called });
-  ok(t.pens().some((p) => p.who.includes(called)), "refuser drinks");
-  t.g(v.king!, "next");
-  ok(t.view<Extract<GameView, { id: "king" }>>("p0").phase === "deal", "new round dealt");
+  const king = v().king!;
+  ok(v().phase === "crown" && !!king && v(king).myToken === "K", "king revealed");
+  ok(v().at === clock, "every screen has the time to play the crowning from");
+
+  // the three orders: the king's (and the host's, should the king wander off), nobody else's
+  const other = t.ids.find((id) => id !== king && id !== "p0")!;
+  ok(v(king).offer?.length === 3 && v("p0").offer?.length === 3 && v(other).offer === null, "three orders, on the king's phone");
+  ok(new Set(v(king).offer!.map((o) => o.id)).size === 3 && v(king).offer!.some((o) => o.people === 1) && v(king).offer!.some((o) => o.people > 1), "no two alike, one for a single number, one for more");
+  const first = v(king).offer!.map((o) => o.id).join();
+  t.g(king, "reroll");
+  ok(v(king).offer!.length === 3 && v(king).offer!.map((o) => o.id).join() !== first, "three more when none will do");
+  t.g(other, "reroll");
+  t.g(other, "issue", { id: v(king).offer![0].id, nums: [1] });
+  ok(v().phase === "crown", "nobody but the king (or the host) gives an order");
+
+  const pick = v(king).offer!.find((o) => o.people === 2) ?? v(king).offer!.find((o) => o.people === 1)!;
+  const want = [left[0], mine.find((x) => typeof x === "number") as number].slice(0, pick.people);
+  t.g(king, "issue", { id: pick.id, nums: want.map(() => want[0]) });
+  if (pick.people > 1) ok(v().phase === "crown", "the same number twice is no order");
+  t.g(king, "issue", { id: pick.id, nums: [...want, 5].slice(0, pick.people + 1) });
+  t.g(king, "issue", { id: pick.id, nums: want.map(() => 9) });
+  t.g(king, "issue", { id: "nope", nums: want });
+  ok(v().phase === "crown", "too many numbers, one that isn't there, or an order that wasn't offered: nothing");
+  t.g(king, "issue", { id: pick.id, nums: want });
+  const c = v().cmd!;
+  ok(v().phase === "command" && c.nums.join() === want.join() && !c.text.zh.includes("{") && c.raw!.zh.includes("{a}"), `the order goes out with its numbers (${c.text.zh})`);
+  ok(v().called!.length === want.length && v().called![0].id === king && v().called![0].n === left[0], "the slip nobody took is the king's own number: called by himself");
+  ok(v().offer === null, "nothing more to choose");
+  t.g(king, "refuse", { target: other === v().called![1]?.id ? t.ids.find((id) => id !== king && id !== other)! : other });
+  ok(!t.pens().length, "whoever wasn't called can't refuse");
+  t.g(king, "refuse");
+  ok(t.pens().slice(-1)[0]?.who.includes(king), "a king who called himself and won't: he drinks");
+  t.g(king, "next");
+  ok(v().phase === "deal" && v().round === 2 && v().last === king && v().myToken === null, "new round dealt");
 });
+
+test("king: whoever's called may refuse, or toss the crown for it", () => {
+  type V = Extract<GameView, { id: "king" }>;
+  let won = 0;
+  let lost = 0;
+  for (let k = 0; k < 24; k++) {
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "king" });
+    const v = (id = "p0") => t.view<V>(id);
+    for (const id of t.ids) t.g(id, "pull");
+    for (const id of t.ids) t.g(id, "ready");
+    const king = v().king!;
+    const nums = t.ids.map((id) => v(id).myToken).filter((x): x is number => typeof x === "number");
+    t.g(king, "issue", { own: "  站起来 转一圈  ", nums: nums.slice(0, 2) });
+    ok(v().cmd?.own === true && v().cmd!.text.zh === `${nums[0]}号、${nums[1]}号：站起来 转一圈`, `the king's own words (${v().cmd?.text.zh})`);
+    const [a, b] = v().called!.map((c) => c.id);
+    ok(a !== king && b !== king, "both called are subjects");
+    if (k === 0) {
+      const mute = setup(3);
+      mute.act("p0", { a: "start", game: "king" });
+      mute.g("p0", "force");
+      const m = () => mute.view<V>("p0");
+      mute.g(m().king!, "issue", { own: "", nums: [2] });
+      ok(m().phase === "command" && m().cmd!.text.zh === "2号，听国王的。" && m().cmd!.text.en === "No. 2, do as the king says.", "nothing typed: he says it out loud");
+    }
+    t.g(b, "refuse");
+    ok(t.pens().length === 1 && t.pens()[0].who.join() === b && t.pens()[0].kind === "sip", "one takes the penalty herself");
+    t.g(b, "revolt");
+    ok(v().revolt === null, "and can't revolt on top of it");
+    t.g(a, "revolt");
+    const r = v().revolt!;
+    ok(r.who === a && t.pens().length === 1, "the other revolts: the crown is in the air, no stamp yet");
+    t.g(a, "revolt");
+    t.advance(KING_TOSS_MS + 50);
+    ok(t.pens().length === 2 && t.pens()[1].who.join() === (r.wins ? king : a) && t.pens()[1].kind === "two", `down it comes: ${r.wins ? "the king" : "the rebel"} drinks two`);
+    if (r.wins) won++;
+    else lost++;
+  }
+  ok(won >= 4 && lost >= 4, `a fair toss (${won} won, ${lost} lost)`);
+});
+
+test("king: dealt again, started without someone, and the crown goes round", () => {
+  type V = Extract<GameView, { id: "king" }>;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "king" });
+  const v = (id = "p0") => t.view<V>(id);
+  t.g("p1", "pull", { slot: 2 });
+  const hand = v().deal;
+  t.g("p0", "redeal");
+  ok(v().round === 1 && v().deal === hand! + 1 && !v("p1").pulled && !Object.keys(v().slots!).length, "dealt again: the same round, a new hand, everyone pulls again");
+  // two are slow: the host starts, and they still learn their numbers
+  for (const id of ["p0", "p1", "p2"]) {
+    t.g(id, "pull");
+    t.g(id, "ready");
+  }
+  t.g("p1", "force");
+  ok(v().phase === "deal", "only the host starts without someone");
+  t.g("p0", "force");
+  ok(v().phase === "crown" && ["p3", "p4"].every((id) => v(id).pulled && v(id).myToken !== null), "started: whoever hadn't pulled was handed one and can look at it");
+  ok(new Set(Object.values(v().slots!)).size === 5, "one slip each");
+
+  // the heat: a mild table gets mild orders only; the king sets it once crowned
+  const king = v().king!;
+  t.g(king, "heat", { n: 1 });
+  ok(v().heat === 1 && v(king).offer!.every((o) => o.heat === 1), "mild: three mild orders at once");
+  t.g(king, "heat", { n: 3 });
+  ok(v().heat === 3 && v(king).offer!.every((o) => o.heat >= 2), "extra hot: nothing mild");
+  t.g(t.ids.find((id) => id !== king && id !== "p0")!, "heat", { n: 1 });
+  t.g(king, "heat", { n: 7 });
+  ok(v().heat === 3, "not for anyone else to change, and only three heats");
+
+  // over an evening everyone wears it, and nobody all the time
+  const crowns: Record<string, number> = {};
+  const seen = new Set<string>();
+  let repeats = 0;
+  for (let k = 0; k < 60; k++) {
+    const kg = v().king!;
+    crowns[kg] = (crowns[kg] ?? 0) + 1;
+    if (v().last === kg) repeats++;
+    const o = v(kg).offer!;
+    ok(o.length === 3, "always three to choose from");
+    const c = o[0];
+    if (k < 20 && seen.has(c.id)) ok(false, `not again so soon: ${c.id}`);
+    seen.add(c.id);
+    t.g(kg, "issue", { id: c.id, nums: [1, 2, 3].slice(0, c.people) });
+    ok(v().called!.length === c.people && v().cmd!.nums.length === c.people, "everyone called is found");
+    t.g(kg, "next");
+    for (const id of t.ids) {
+      t.g(id, "pull");
+      t.g(id, "ready");
+    }
+  }
+  const each = t.ids.map((id) => crowns[id] ?? 0);
+  ok(Math.min(...each) >= 7 && Math.max(...each) <= 17, `sixty rounds, five people: ${each.join(" ")}`);
+  ok(repeats > 0, "and yet it can be the same one twice running");
+
+  // the king leaves: a new hand for the rest; someone called leaves: only gone from the list
+  const kg = v().king!;
+  t.act(kg, { a: "leave" });
+  const here = t.ids.filter((id) => id !== kg);
+  const at = here[0];
+  ok(v(at).phase === "deal" && v(at).inRound.length === 4 && v(at).king === null, "the king left: dealt again to four");
+
+  // someone goes home with a number in hand: nobody else's moves, and called, it's the king's
+  for (const id of here) {
+    t.g(id, "pull");
+    t.g(id, "ready");
+  }
+  const lord = v(at).king!;
+  const held = here.filter((id) => id !== lord).sort((a, b) => (v(a).myToken as number) - (v(b).myToken as number));
+  const [gone, one, two] = held.map((id) => ({ id, n: v(id).myToken as number }));
+  t.act(gone.id, { a: "leave" });
+  ok(v(lord).inRound.length === 3 && v(lord).count === Math.max(two.n, v(lord).count) && v(one.id).myToken === one.n, "someone goes home: every number is still there to be called");
+  t.g(lord, "issue", { own: "站起来", nums: [gone.n, one.n, two.n] });
+  ok(v(lord).called!.map((c) => c.id).join() === [lord, one.id, two.id].join(), "a number left behind is the king's own");
+  // one of the called goes home too: the others stay with their numbers
+  t.act(one.id, { a: "leave" });
+  ok(v(lord).cmd!.nums.length === 3 && v(lord).called!.map((c) => `${c.n}${c.id}`).join() === [`${gone.n}${lord}`, `${two.n}${two.id}`].join(), "someone called goes home: whoever's left keeps their own number");
+});
+
+test("king: a game saved by the version before goes on", () => {
+  type V = Extract<GameView, { id: "king" }>;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "king" });
+  const game = t.eng.d.game!;
+  game.s = { phase: "crown", round: 3, tokens: { p0: 1, p1: "K", p2: 3, p3: 2 }, pulled: ["p2", "p0", "p1", "p3"], ready: ["p0", "p1", "p2", "p3"], king: "p1", cmd: null, stepped: {}, refused: [], deck: [4, 2] };
+  const v = (id = "p0") => t.view<V>(id);
+  ok(v("p1").myToken === "K" && v().round === 3 && v().slips === 5, "the hand is read as it was");
+  t.g("p1", "command");
+  ok(v().phase === "command" && !!v().cmd && v().called!.length === v().cmd!.nums.length, "and the old button still gives an order");
+  t.g("p1", "next");
+  ok(v().phase === "deal" && v().round === 4, "then a new hand");
+  game.s = { phase: "command", round: 1, tokens: { p0: 1, p1: "K", p2: 3, p3: 2 }, pulled: ["p0", "p1", "p2", "p3"], ready: [], king: "p1", cmd: { c: 3, nums: [1, 2] }, stepped: { 1: "p0" }, refused: [], deck: [] };
+  ok(!!v().cmd?.text.zh && v().called!.map((c) => c.id).join() === "p0,p3", "an order given before the update still names its people");
+});
+// (those dealt many hands; the tests after them were written with the dice standing here)
+seed = 906_974_505;
 
 test("prompts: never + likely", () => {
   const t = setup(4);
@@ -8236,8 +8405,8 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const k = setup(4);
   k.act("p0", { a: "penalty", text: PEN });
   k.act("p0", { a: "start", game: "king" });
-  const ks = k.eng.d.game!.s as { cmd: { c: number; nums: number[] } | null; phase: string };
-  ks.cmd = { c: KING_COMMANDS.findIndex((c) => c.zh.startsWith("{a}号喝一口")), nums: [1, 2] };
+  const ks = k.eng.d.game!.s as { cmd: { c: string; nums: number[] } | null; phase: string };
+  ks.cmd = { c: KING_COMMANDS.find((c) => c.zh.startsWith("{a}号喝一口"))!.id, nums: [1, 2] };
   ks.phase = "command";
   ok(k.view<V<"king">>("p1").cmd?.text.zh === "1号受罚一次，2号受罚两次。", `one sip and two sips become once and twice (${k.view<V<"king">>("p1").cmd?.text.zh})`);
   k.act("p0", { a: "penalty", text: "" });
@@ -8401,10 +8570,10 @@ test("just watching: the players are the ring and every list; a watcher is never
   kv = t.view<V<"king">>("p0");
   ok(kv.phase === "crown" && !!kv.king, "king: crowned once the three players are ready");
   const king = kv.king!;
-  t.g(king, "command");
+  const subject = ["p0", "p1", "p3"].find((p) => p !== king)!;
+  t.g(king, "issue", { own: "鞠躬", nums: [t.view<V<"king">>(subject).myToken as number] });
   t.g(king, "refuse", { target: "p2" });
   ok(t.view<V<"king">>("p0").refused.length === 0 && pensFor("p2") === 0, "king: the watcher can't have refused");
-  const subject = ["p0", "p1", "p3"].find((p) => p !== king)!;
   t.g(king, "refuse", { target: subject });
   ok(t.view<V<"king">>("p0").refused.includes(subject), "king: a player can");
 

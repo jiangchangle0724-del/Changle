@@ -30,6 +30,17 @@ describe("the key a page is kept under", () => {
     expect(key("https://changle.ca/go/submit", "en")).toBe("https://changle.ca/go/submit?lang=en");
   });
 
+  it("a page is a deploy's own, so nobody gets the last one's for five minutes after a new one; the data and the pictures aren't", () => {
+    const of = (address: string, version: string, lang: "zh" | "en" = "zh") => {
+      const url = new URL(address);
+      return edgeKey(url, url.pathname.replace(/\/+$/, "") || "/", lang, version);
+    };
+    expect(of("https://changle.ca/go/", "one")).not.toBe(of("https://changle.ca/go/", "two"));
+    expect(of("https://changle.ca/go/?day=weekend", "one")).toContain("day=weekend");
+    expect(of("https://changle.ca/go/api/deck?lang=zh", "one")).not.toBe(of("https://changle.ca/go/api/deck?lang=en", "one", "en"));
+    expect(of("https://changle.ca/go/pic/1x2y3z4a5b6c", "one")).toBe(of("https://changle.ca/go/pic/1x2y3z4a5b6c", "two"));
+  });
+
   it("the list, a calendar file and a picture: by everything asked, in one order", () => {
     expect(key("https://changle.ca/go/api/events")).toBe("https://changle.ca/go/api/events");
     expect(key("https://changle.ca/go/api/events?cat=family&area=burnaby", "en")).toBe("https://changle.ca/go/api/events?area=burnaby&cat=family");

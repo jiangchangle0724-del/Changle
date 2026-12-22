@@ -6,6 +6,7 @@
   z-index: 30;
   background: var(--color-scrim);
   touch-action: none;
+  will-change: opacity;
 }
 .sheet {
   position: fixed;
