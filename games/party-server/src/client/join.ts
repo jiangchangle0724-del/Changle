@@ -573,7 +573,8 @@ const scoring = () => !noCam && camSupported();
 const videoNow = (): VideoIs => stage()?.video() ?? "none";
 function stepNow(video: VideoIs): "ask" | "tap" | "look" | "wait" {
   if (scoring() && !cam?.on) return "ask";
-  if (video === "tap") return "tap";
+  // (its player stays by the phone till that's done, rather than being called back for it)
+  if (video === "tap" || video === "soon") return "tap";
   return cam?.on && !ready?.auto ? "look" : "wait";
 }
 /** Out loud, in the browser's own voice; where there's none, the words are on the screen as well. */
@@ -601,7 +602,8 @@ function mayTalk() {
 let told = { what: "", at: 0 };
 let sees = { what: "", since: 0 };
 function sayOut() {
-  if (!ready || ready.auto || !cam?.on) return;
+  // (not while the video wants its tap: they're at the phone still)
+  if (!ready || !cam?.on || stepNow(videoNow()) !== "look") return;
   const local = performance.now();
   const what = cam.status === "ok" ? "ok" : cam.status === "feet" ? "feet" : cam.status === "nobody" ? "nobody" : "";
   if (what !== sees.what) sees = { what, since: local };
@@ -639,7 +641,7 @@ function unready() {
 function go() {
   const r = ready;
   const video = videoNow();
-  if (!r || video === "tap") return;
+  if (!r || video === "tap" || video === "soon") return;
   if (!r.auto) stage()?.chime();
   if (video === "loading") {
     // (the word's been given and the song isn't here yet: it starts by itself once it is)
@@ -681,7 +683,7 @@ function soloNow(): Solo {
   const after = state?.phase === "results" && cam?.on && !ready ? (performance.now() - phaseAt > CHEER_MS ? signsNow(AGAIN_MS) : { both: 0, one: 0 }) : null;
   return {
     demo: stage()?.demo() ?? null,
-    ready: ready ? { id: ready.id, mode: ready.mode, step: stepNow(video), video, slow: video === "loading" && performance.now() - phaseAt > SLOW_MS, seen, up: round(signsNow(UP_MS).up) } : null,
+    ready: ready ? { id: ready.id, mode: ready.mode, step: stepNow(video), video, slow: (video === "loading" || video === "soon") && performance.now() - phaseAt > SLOW_MS, seen, up: round(signsNow(UP_MS).up) } : null,
     signs: after && { both: round(after.both), one: round(after.one) },
     scoring: scoring(),
   };

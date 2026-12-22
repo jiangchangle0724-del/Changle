@@ -10,8 +10,8 @@ export const SOLO = document.documentElement.classList.contains("solo");
 
 /** How much of the screen the phone's page takes: all of it (see-through where it shows nothing), what's under the song's video, or a bar along the bottom. */
 export type Cover = "full" | "under" | "bar";
-/** The video of the song about to be danced: held ready, on its way, waiting for the tap iPhones and Safari want, not to be had here ("offline": YouTube itself can't be reached), or none (a practice dance's own tune). */
-export type VideoIs = "none" | "loading" | "tap" | "ready" | "bad" | "offline";
+/** The video of the song about to be danced: held ready, on its way, waiting for the tap iPhones and Safari want ("soon": on its way, and it'll want that tap), not to be had here ("offline": YouTube itself can't be reached), or none (a practice dance's own tune). */
+export type VideoIs = "none" | "loading" | "soon" | "tap" | "ready" | "bad" | "offline";
 
 /** What the stage does for the phone's page over it (join.ts calls these on its parent). */
 export interface SoloStage {

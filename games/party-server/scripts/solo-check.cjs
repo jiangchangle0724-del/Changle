@@ -152,9 +152,12 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
 
   // ---- Safari: the video wants one tap
   const s = await open(SAFARI);
+  await s.p.evaluate(() => (window.__fakeLag = 2500));
   await s.phone.locator('.pick[data-id="song-ymca"]').first().click();
   await s.phone.getByRole("button", { name: /直接跳/ }).click();
   await s.phone.getByRole("button", { name: "不打分，直接跟着跳" }).click();
+  // (it's on its way: they're asked to stay for the tap, not to step back)
+  said.staysForTap = await s.phone.getByText("先别走开").waitFor({ timeout: 2500 }).then(() => true, () => false);
   await s.phone.getByText("点一下上面的视频").waitFor({ timeout: 15000 });
   said.asksForTap = await s.p.evaluate(() => window.partyDebug.state().phase === "lobby");
   await s.p.evaluate(() => { window.__fakeYt.unMute(); window.__fakeYt.playVideo(); });
@@ -175,7 +178,7 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     "a slow network: the sign counts before the song is there": said.early === true && said.startsWhenHere === true,
     "a next song that won't play here: another, by itself": !!said.instead && said.instead !== said.refused,
     "no YouTube: it says so, back to the songs": said.offline === true && said.offlineBack === true,
-    "Safari: a tap on the video first, then it starts": said.asksForTap === true && said.startsAfterTap === true,
+    "Safari: a tap on the video first, then it starts": said.staysForTap === true && said.asksForTap === true && said.startsAfterTap === true,
     "no page errors": errors.length === 0,
   };
   const bad = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);

@@ -104,9 +104,9 @@ export function SoloReady({ v, d }: P) {
       )}
       {r.step === "tap" && (
         <div class="solo-ready-mid">
-          <span class="tap-up" aria-hidden="true" />
-          <h1>{tr("点一下上面的视频", "Tap the video above")}</h1>
-          <p>{tr("点过一次，歌才能出声。只要这一次。", "One tap and the songs can play with sound. Just this once.")}</p>
+          <span class={r.video === "soon" ? "tap-up is-soon" : "tap-up"} aria-hidden="true" />
+          <h1>{r.video === "soon" ? tr("先别走开，视频马上来", "Stay here: the video is coming") : tr("点一下上面的视频", "Tap the video above")}</h1>
+          <p>{r.slow ? tr("网有点慢，视频还在路上……", "A slow connection: the video is still on its way…") : tr("点过一次，歌才能出声。只要这一次。", "One tap and the songs can play with sound. Just this once.")}</p>
         </div>
       )}
       {r.step === "look" && (

@@ -195,7 +195,7 @@ const forPhone: SoloStage = {
   video() {
     if (!soloSong || !songById(soloSong)) return "none";
     if (tube.status === "bad" || tube.status === "offline") return tube.status;
-    return !tube.ready ? "loading" : tube.armed ? "ready" : "tap";
+    return tube.armed ? (tube.ready ? "ready" : "loading") : tube.ready ? "tap" : "soon";
   },
   demo: () => demoNow(pageClock())?.song ?? null,
   cover: coverWith,

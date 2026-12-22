@@ -2023,6 +2023,10 @@ html.is-solo {
   border-bottom: 30px solid var(--gel-lemon);
   animation: ask 700ms ease-in-out infinite alternate;
 }
+.tap-up.is-soon {
+  opacity: 0.35;
+  animation: none;
+}
 
 /* while it plays: the bar */
 .solo-bar {
