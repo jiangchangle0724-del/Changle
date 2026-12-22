@@ -445,6 +445,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const seconds = words && kind !== "secret" ? durationOf(words) : null;
   const namedAt = named ? players.findIndex((p) => p.id === named) : -1;
   const namedName = players[namedAt]?.name ?? "";
+  /** tails: whoever was named may take the penalty to see it (not someone who named themselves: they've read it) */
+  const mayPay = coin === "hidden" && !flipping && named !== who?.id;
   const swap = () => {
     if (!who) return;
     if (sound) sfx.shuffle();
@@ -510,7 +512,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           <p className="td-says">{zh ? "看好了……" : "Here it goes…"}</p>
         ) : (
           <>
-            {coin === "hidden" && (
+            {mayPay && (
               <Button
                 tone="danger"
                 size="lg"
@@ -519,10 +521,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                   penalty.show({ who: [namedName], kind: "sip" }, () => setCoin("open"));
                 }}
               >
-                {zh ? `${namedName} 认罚看题` : `${namedName} pays to see it`}
+                {zh ? "认罚看题" : "Pay to see it"}
               </Button>
             )}
-            <Button tone={coin === "hidden" ? "quiet" : "primary"} size="lg" onClick={() => nextRound()}>
+            <Button tone={mayPay ? "quiet" : "primary"} size="lg" onClick={() => nextRound()}>
               {zh ? "下一轮" : "Next round"}
             </Button>
           </>
@@ -703,7 +705,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                       <p className="whisper-named">
                         {zh ? `${who.name} 说的是` : `${who.name} named`} <Dumpling color={seatColor(namedAt)} face={flipping ? "near" : "picked"} /> <strong>{namedName}</strong>
                       </p>
-                      {coin === "open" && !flipping ? <CardWords text={tr(words)} /> : <WhisperCoin landed={flipping ? null : coin} lang={lang} />}
+                      {coin === "open" && !flipping ? <CardWords text={tr(words)} /> : <WhisperCoin landed={flipping ? null : coin} lang={lang} named={mayPay ? namedName : undefined} />}
                       {coin === "open" && !flipping && <p className="td-note">{zh ? "正面：问题公开" : "Heads: here's the question"}</p>}
                     </div>
                   ) : asked ? (

@@ -12,7 +12,16 @@ import "./TruthDare.css";
 const RAD = Math.PI / 180;
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
 /** the finest the glass is drawn, in device pixels per CSS pixel, and what a phone that can't keep up drops to */
-const FINE = [2.5, 2, 1.5, 1];
+const FINE = [2.5, 1.5, 1];
+/** how many times this tab found the glass too much for it: twice, and it's the drawn bottle from the start */
+const PLAIN_KEY = "changle.truth.plain";
+const plain = () => {
+  try {
+    return Number(sessionStorage.getItem(PLAIN_KEY) ?? 0);
+  } catch {
+    return 0;
+  }
+};
 
 /**
  * The bottle on its table: glass drawn with WebGL (truthGlass.ts), or the older drawn bottle where
@@ -51,7 +60,7 @@ export function GlassTable({
     const box = host.current;
     if (!box) return;
     const canvas = document.createElement("canvas");
-    const gl = TruthGlass.create(canvas);
+    const gl = plain() > 1 ? null : TruthGlass.create(canvas);
     if (!gl) {
       setBy("svg");
       return;
@@ -64,16 +73,56 @@ export function GlassTable({
     let spin = 0; // radians a second
     let at = 0;
     let raf = 0;
-    let fine = 0;
-    let slow = 0;
     let shown = false;
     let gone = false;
+    // how it is keeping up: which of FINE it is drawn at, and the last dozen frames of motion
+    let fine = 0;
+    let was = 0;
+    let before = 0;
+    let own = false;
+    let took = 0;
+    let frames = 0;
+    let late = 0;
+    /** at rest it is always drawn as fine as it goes */
+    let sharp = false;
+    let still = 0;
 
     const measure = () => {
       // (the big screen's stage is scaled to fit: as fine as it is really shown)
       const wide = Math.max(box.clientWidth, box.getBoundingClientRect().width);
-      const px = Math.round(wide * Math.min(window.devicePixelRatio || 1, FINE[fine]));
+      const px = Math.round(wide * Math.min(window.devicePixelRatio || 1, FINE[sharp ? 0 : fine]));
       if (px > 0) gl.resize(Math.min(px, 1600));
+    };
+    /** nothing makes it fast enough (no graphics chip to speak of, or a machine with its hands full): the drawn bottle instead */
+    const giveUp = () => {
+      gone = true;
+      try {
+        sessionStorage.setItem(PLAIN_KEY, String(plain() + 1));
+      } catch {
+        /* private mode: found out again next time */
+      }
+      setBy("svg");
+      gl.dispose();
+    };
+    /** `each`: seconds a frame took, over the last dozen; hopeless: three in a row under nine a second */
+    const pace = (each: number, hopeless: boolean) => {
+      took = frames = late = 0;
+      const last = FINE.length - 1;
+      if (hopeless || each > 0.055) {
+        if (fine === last) return giveUp();
+        fine = last;
+        before = 0;
+      } else if (each > 0.024 && !own) {
+        // coarser didn't help: it isn't the drawing, the phone keeps its own pace (30 a second in low power mode)
+        if (before && each > before * 0.85) {
+          own = true;
+          fine = was;
+        } else if (fine < last) {
+          before = each;
+          was = fine++;
+        }
+      } else before = 0;
+      measure();
     };
     const settled = () => {
       box.dataset.angle = String(Math.round((((-rotation.get() % 360) + 360) % 360) * 10) / 10);
@@ -81,6 +130,7 @@ export function GlassTable({
     const frame = (t: number) => {
       raf = 0;
       if (gone) return;
+      window.clearTimeout(still);
       const state = gl.state();
       if (state === "failed") {
         setBy("svg");
@@ -90,7 +140,8 @@ export function GlassTable({
         raf = requestAnimationFrame(frame);
         return;
       }
-      const real = at ? (t - at) / 1000 : 1 / 60;
+      const first = !at;
+      const real = first ? 1 / 60 : (t - at) / 1000;
       const dt = Math.min(0.05, Math.max(0.004, real));
       at = t;
       const calm = reduced() || now.current.behind;
@@ -122,13 +173,16 @@ export function GlassTable({
         Math.abs(spin) > 0.004 || Math.abs(sloshV) > 0.004 || Math.abs(s.slosh - rest) > 0.002 || Math.abs(s.lift - up) > 0.004 || Math.abs(s.beam - (on ? 1 : 0)) > 0.004 || Math.abs(s.cork - (on ? 0 : 1)) > 0.004 || s.flash > 0.01;
       if (!moving || calm) Object.assign(s, { vel: 0, slosh: RESTING.slosh, gap: RESTING.gap, lift: 0, beam: on ? 1 : 0, cork: on ? 0 : 1, flash: 0 });
 
-      // a phone that can't keep up draws it a little coarser
-      if (moving && shown && real < 0.2) {
-        slow = real > 0.024 ? slow + 1 : Math.max(0, slow - 0.5);
-        if (slow > 14 && fine < FINE.length - 1) {
-          slow = 0;
-          fine++;
+      if (moving && !calm) {
+        if (sharp) {
+          sharp = false;
           measure();
+        } else if (shown && real < 1 && !first) {
+          took += real;
+          frames++;
+          late = real > 0.115 ? late + 1 : 0;
+          if (late > 2 || frames === 12) pace(took / frames, late > 2);
+          if (gone) return;
         }
       }
       gl.draw(s, moving && !calm ? (t % 1000) / 1000 : 0);
@@ -138,8 +192,14 @@ export function GlassTable({
       }
       if (moving && !calm) raf = requestAnimationFrame(frame);
       else {
-        at = 0;
+        at = took = frames = late = 0;
         settled();
+        if (fine > 0 && !sharp && !now.current.behind)
+          still = window.setTimeout(() => {
+            sharp = true;
+            measure();
+            wake();
+          }, 400);
       }
     };
     const wake = () => {
@@ -168,6 +228,8 @@ export function GlassTable({
     settled();
     const sizes = new ResizeObserver(() => {
       measure();
+      // (a new size empties it, and this runs just before the screen is painted)
+      if (shown && !gone) gl.draw(s);
       wake();
     });
     sizes.observe(box);
@@ -186,6 +248,7 @@ export function GlassTable({
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
+      window.clearTimeout(still);
       sizes.disconnect();
       turn();
       canvas.removeEventListener("webglcontextlost", lost);
@@ -212,14 +275,14 @@ export function GlassTable({
   );
 }
 
-/** Where there's no WebGL: the bottle as it was drawn before, on the same table. */
+/** Where there's no WebGL: the bottle as it was drawn before, on the same table: one picture that is only turned. */
 function DrawnBottle({ rotation, host, landed }: { rotation: MotionValue<number>; host: { current: HTMLDivElement | null }; landed: boolean }) {
   const id = useBottleIds();
-  const bottle = useRef<SVGGElement>(null);
+  const bottle = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
     let idle = 0;
     const turn = (r: number) => {
-      bottle.current?.setAttribute("transform", `rotate(${-r} 180 180)`);
+      if (bottle.current) bottle.current.style.transform = `rotate(${(-r).toFixed(2)}deg)`;
       window.clearTimeout(idle);
       idle = window.setTimeout(() => {
         if (host.current) host.current.dataset.angle = String(Math.round((((-r % 360) + 360) % 360) * 10) / 10);
@@ -233,11 +296,9 @@ function DrawnBottle({ rotation, host, landed }: { rotation: MotionValue<number>
     };
   }, [rotation, host]);
   return (
-    <svg viewBox="50 50 260 260" className="td-drawn">
+    <svg ref={bottle} viewBox="50 50 260 260" className="td-drawn">
       <BottleDefs id={id} />
-      <g ref={bottle}>
-        <BottleGlass id={id} landed={landed} />
-      </g>
+      <BottleGlass id={id} landed={landed} />
     </svg>
   );
 }
@@ -283,6 +344,8 @@ export function seatUnder(stage: HTMLElement | null, x: number, y: number) {
 
 /** Below this (degrees a second) a face has time to change as the bottle goes by. */
 const SEE = 760;
+/** ...and their eyes can follow it. */
+const WHIRL = 900;
 
 /**
  * Everyone round the table with the bottle in the middle, filling whatever room it is given. As the
@@ -403,7 +466,8 @@ export function TruthTable({
       const speed = Math.abs(r - last) > 90 && dt < 40 ? 0 : (Math.abs(r - last) / dt) * 1000;
       last = r;
       lastT = t;
-      if (t - looked > 90) {
+      // (too fast to follow while it whirls; then often enough to look smooth)
+      if (speed < WHIRL && t - looked > 45) {
         looked = t;
         look(r);
       }

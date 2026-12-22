@@ -156,7 +156,11 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
         </div>
         {coin && (
           <p className="tvtd-line">
-            {coin === "open" ? tx("问题在每个人的手机上", "The question is on everyone's phone") : tx(`${name(v.named)} 认罚就能看到问题`, `${name(v.named)} can take a penalty to see it`)}
+            {coin === "open"
+              ? tx("问题在每个人的手机上", "The question is on everyone's phone")
+              : v.named === v.chosen
+                ? tx(`问题只有 ${name(v.chosen)} 知道`, `Only ${name(v.chosen)} knows the question`)
+                : tx(`${name(v.named)} 认罚就能看到问题`, `${name(v.named)} can take a penalty to see it`)}
           </p>
         )}
       </div>

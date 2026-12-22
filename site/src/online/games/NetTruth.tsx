@@ -81,7 +81,9 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const secret = v.kind === "secret";
   const coinDown = useReached(v.flipAt ?? 0);
   const coin = v.named && coinDown ? (v.coin ?? null) : null;
-  useYourTurn(secret && coin === "hidden" && v.named === me);
+  /** tails: whoever was named may take the penalty to see it (not someone who named themselves: they've read it) */
+  const mayPay = secret && coin === "hidden" && v.named !== v.chosen;
+  useYourTurn(mayPay && v.named === me);
   /** they've had a look, then covered it and said a name */
   const [seen, setSeen] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -343,20 +345,20 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         <Waiting>{zh ? "看好了……" : "Here it goes…"}</Waiting>
       ) : (
         <>
-          {coin === "hidden" && v.named === me && (
+          {mayPay && v.named === me && (
             <Button tone="danger" size="lg" onClick={() => g("peek")}>
               {zh ? "认罚看题" : "Pay to see it"}
             </Button>
           )}
           {chosenMe ? (
-            <Button size="lg" tone={coin === "hidden" && v.named === me ? "quiet" : "primary"} onClick={done}>
+            <Button size="lg" tone={mayPay && v.named === me ? "quiet" : "primary"} onClick={done}>
               {zh ? "下一轮" : "Next round"}
             </Button>
           ) : (
-            (coin === "open" || v.named !== me) && (
+            !(mayPay && v.named === me) && (
               <>
                 <Waiting>
-                  {coin === "hidden"
+                  {mayPay
                     ? zh
                       ? `${nameOf(v.named)} 认罚就能看到问题`
                       : `${nameOf(v.named)} can take a penalty to see it`
@@ -434,7 +436,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         {zh ? `${nameOf(v.chosen)} 说的是` : `${nameOf(v.chosen)} named`} {namedAt >= 0 && (photoOf(seats[namedAt], 44) ?? <Dumpling color={seatColor(namedAt)} face={coin ? "picked" : "near"} />)}{" "}
         <strong>{nameOf(v.named)}</strong>
       </p>
-      {coin === "open" && v.prompt ? <CardWords text={tr(v.prompt)} /> : <WhisperCoin landed={coin} lang={lang} />}
+      {coin === "open" && v.prompt ? <CardWords text={tr(v.prompt)} /> : <WhisperCoin landed={coin} lang={lang} named={mayPay && v.named !== me ? nameOf(v.named) : undefined} />}
       {coin === "open" && v.prompt && <p className="td-note">{zh ? "正面：问题公开" : "Heads: here's the question"}</p>}
     </div>
   ) : chosenMe && v.prompt ? (

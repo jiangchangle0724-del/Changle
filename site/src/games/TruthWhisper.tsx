@@ -73,9 +73,9 @@ export function WhisperRead({ text, says, lang, onRead }: { text: string; says: 
 
 /**
  * 悄悄话's coin: up spinning, then how it landed. Heads (open), the table hears the question; tails
- * (hidden), it stays with the one who read it.
+ * (hidden), it stays with the one who read it, unless whoever was named (`named`) pays to see it.
  */
-export function WhisperCoin({ landed, lang }: { landed: "open" | "hidden" | null; lang: Lang }) {
+export function WhisperCoin({ landed, lang, named }: { landed: "open" | "hidden" | null; lang: Lang; named?: string }) {
   const zh = lang === "zh";
   const Face = landed === "open" ? Eye : landed === "hidden" ? EyeOff : Coins;
   return (
@@ -102,6 +102,7 @@ export function WhisperCoin({ landed, lang }: { landed: "open" | "hidden" | null
               ? "反面：问题保密"
               : "Tails: it stays secret"}
       </p>
+      {landed === "hidden" && named && <p className="whisper-self">{zh ? `${named} 想知道的话，认罚就能看` : `${named} can take the penalty to see it`}</p>}
     </div>
   );
 }
