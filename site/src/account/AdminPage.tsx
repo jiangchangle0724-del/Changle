@@ -9,6 +9,7 @@ import { useStore } from "../store";
 import { isOwner, useAccount, type PublicUser } from "./AccountContext";
 import { AdminCopy } from "./AdminCopy";
 import { AdminEventsWithAi as AdminEvents } from "./AdminAi";
+import { AdminDoors } from "./AdminDoors";
 import { AdminMembers } from "./AdminMembers";
 import { AdminScenes } from "./AdminScenes";
 import { AdminLocked, AdminSecurity } from "./AdminSecurity";
@@ -252,6 +253,7 @@ function BackOffice({ next, onBack }: { next?: string; onBack: () => void }) {
       </div>
 
       <AdminSecurity />
+      <AdminDoors />
       <AdminEvents />
       <AdminMembers />
       <AdminScenes />

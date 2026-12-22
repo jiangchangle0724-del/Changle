@@ -294,6 +294,8 @@ const SAID: Record<string, [string, string]> = {
   members: ["送会员", "Gave a membership"],
   "members end": ["结束会员", "Ended a membership"],
   copy: ["改字", "Changed words"],
+  "doors on": ["进门先登录，打开", "Sign-in at the door, on"],
+  "doors off": ["进门先登录，关掉", "Sign-in at the door, off"],
   scenes: ["审剧本", "Decided on a scene"],
   "sf/reports": ["审一本正经的题", "Decided on card reports"],
   "delete/cancel": ["取消了删号", "Cancelled an account deletion"],

@@ -12,6 +12,7 @@ import { figureBody } from "./avatar/pics";
 import { Face } from "./avatar/Face";
 import { FriendsPanel, useFriends } from "./Friends";
 import { FavoriteGame, HistoryList, type HistoryRow } from "./History";
+import { BirthdayGift } from "./BirthdayGift";
 import { DeletePending } from "./DeletePending";
 import { EmailChange, EmailPending } from "./EmailChange";
 import { ProfileForm } from "./ProfileForm";
@@ -191,7 +192,7 @@ function Profile() {
             {me.member && <MemberMark lang={lang} />}
           </h2>
           <p className="me-tags">
-            <span className="tag">{me.city}</span>
+            {me.city && <span className="tag">{me.city}</span>}
             {gender && <span className="tag">{gender}</span>}
             <button
               type="button"
@@ -214,6 +215,7 @@ function Profile() {
       <EmailPending me={me} onChanged={setMe} />
       {/* a deletion waiting its 7 days, on every phone signed in to the account */}
       <DeletePending me={me} onChanged={setMe} />
+      <BirthdayGift me={me} />
       {/* your membership, or the free uses you have left (docs/membership.md) */}
       <MemberRow me={me} lang={lang} />
       {/* the 3D figure, for the owner while it's a prototype: up here, where it's seen (Steve, Nov 18) */}
@@ -305,10 +307,9 @@ function Profile() {
       <Sheet open={editing} onClose={() => setEditing(false)} title={zh ? "编辑主页" : "Edit profile"} gel="#ff9cc5">
         <EmailChange me={me} onChanged={setMe} />
         <ProfileForm
-          mode="edit"
           uid={me.id}
           av={me.av}
-          initial={{ name: me.name, phone: me.phone, city: me.city, gender: me.gender, bio: me.bio, ac: me.ac }}
+          initial={{ name: me.name, phone: me.phone, city: me.city, gender: me.gender, bio: me.bio, ac: me.ac, age: me.age ?? "", birthday: me.birthday ?? "" }}
           show={me.figure ? "anime" : me.av > 0 ? "photo" : "none"}
           figure={me.figure ? { round: `${API}/avatar/${me.id}?v=${me.av}`, full: `${API}/figure/${me.id}?v=${me.av}` } : null}
           hasFigure={!!me.hasFigure}

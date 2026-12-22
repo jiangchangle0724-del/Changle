@@ -1,0 +1,151 @@
+import { useEffect } from "react";
+import { TopBar } from "../components/TopBar";
+import { LIGHTS, setLight } from "../lib/motion";
+import { useStore } from "../store";
+
+/**
+ * changle.ca/privacy and /terms: what's kept about people and what the rules are, in words anyone
+ * reads in two minutes. True to the code (docs/legal/site-data-inventory.md): change them together, and
+ * the date with them. The long versions for a lawyer are drafts in docs/legal/.
+ */
+const DAY = { zh: "2026 年 12 月 22 日", en: "December 22, 2026" };
+const MAIL = "jiangchangle0724@gmail.com";
+type Part = [title: string, lines: string[]];
+
+const PRIVACY: { zh: Part[]; en: Part[] } = {
+  zh: [
+    ["谁在管", ["changle.ca 由 Steve Jiang 个人运营，在温哥华。想问什么、想要一份自己的资料，写信给 MAIL。"]],
+    [
+      "我们知道你什么",
+      [
+        "不登录：所有派对游戏都能玩。昵称、设置和一个随机编号只存在你的手机上，断线了好坐回原来的座位。",
+        "登录以后：邮箱、昵称、年龄段、性别；愿意填的话，还有生日（只有几月几号）、城市、手机号、简介和头像。",
+        "用 Google 登录：Google 只告诉我们你的邮箱、名字和一个编号。密码、通讯录和别的，我们看不到。",
+        "你用的时候：玩过的游戏、好友和聊天、许的愿、投的稿、下的单，还有在哪几台手机上登录过（好认出陌生的）。",
+        "网络地址：用来挡攻击、限次数，过一会儿就忘。换邮箱这种大事会跟账号记在一起，账号被偷了好查。",
+        "每天的总数：打开几次、开了几局、从哪里来。只有数字，不知道是谁。",
+      ],
+    ],
+    ["谁看得到", ["邮箱、手机号、年龄和生日，只有你自己。", "昵称、头像、城市、性别和简介，在你的主页上，同桌的人看得到。", "不卖资料，不放广告。"]],
+    [
+      "替我们干活的公司",
+      [
+        "Cloudflare：网站和资料都放在它的服务器上，有的在加拿大以外。",
+        "Resend：替我们发验证码和通知。",
+        "Google：用 Google 登录、找餐厅、画头像、认小票时。",
+        "Anthropic：AI 出题、写剧本、点评时，只送题目的要求，不送你的名字。",
+        "Stripe：买会员时。卡号直接给它，我们看不到。",
+      ],
+    ],
+    ["留多久，怎么删", ["账号在，资料就在。在「我的」点「删除账号」，马上删掉；用过 MoneyLens 的等 7 天，怕是别人替你点的。", "备份最多再留 30 天。"]],
+    ["小工具自己的说明", ["随便：changle.ca/eat/privacy。温村好物：changle.ca/tuan/privacy。MoneyLens 在它自己的页面上。"]],
+    ["对我们不满意", ["先写信给我们。还是不满意，可以找 BC 省信息和隐私专员（oipc.bc.ca）。"]],
+  ],
+  en: [
+    ["Who runs this", ["changle.ca is run by Steve Jiang, in Vancouver. Questions, or a copy of what we have about you: write to MAIL."]],
+    [
+      "What we know about you",
+      [
+        "Not signed in: every party game works. Your name, settings and a random number stay on your phone, so you get your seat back after a drop.",
+        "Signed in: your email, name, age range and gender; and, if you like, your birthday (day and month only), city, phone number, bio and photo.",
+        "With Google: it tells us your email, your name and a number for you. Not your password, contacts or anything else.",
+        "As you use it: games you played, friends and chats, wishes, events you sent in, orders, and which phones you've signed in on (so a strange one stands out).",
+        "Your network address: to stop attacks and count tries, then forgotten soon after. Big things, like changing your email, are kept with the account, to look into if it's ever stolen.",
+        "Daily totals: visits, games started, where people came from. Numbers only, nobody's name.",
+      ],
+    ],
+    ["Who sees it", ["Your email, phone number, age and birthday: only you.", "Your name, photo, city, gender and bio: they're on your page, for people at your table.", "We don't sell data, and there are no ads."]],
+    [
+      "Companies that work for us",
+      [
+        "Cloudflare: the site and its data are on its servers, some of them outside Canada.",
+        "Resend: sends our codes and notices.",
+        "Google: signing in with Google, finding restaurants, drawing avatars, reading receipts.",
+        "Anthropic: AI questions, scenes and comments. It gets what the question should be about, not your name.",
+        "Stripe: buying a membership. Your card goes straight to it; we never see the number.",
+      ],
+    ],
+    ["How long, and deleting it", ["As long as you have an account. Delete it on your page and it's gone at once; if you've used MoneyLens, after 7 days, in case someone else pressed it.", "Backups last up to 30 days more."]],
+    ["The tools' own notes", ["Whatever's Fine: changle.ca/eat/privacy. Van Finds: changle.ca/tuan/privacy. MoneyLens has its own on its pages."]],
+    ["Not happy with us", ["Write to us first. Still not happy? The Information and Privacy Commissioner for British Columbia is at oipc.bc.ca."]],
+  ],
+};
+
+const TERMS: { zh: Part[]; en: Part[] } = {
+  zh: [
+    ["来玩的人", ["满 19 岁才能注册。", "喝不喝、喝多少，每个人自己说了算。喝了酒不开车。", "好好说话。骂人、骚扰、冒充别人、发违法的东西，会被请出去，账号会封。"]],
+    [
+      "网站上的东西是我们的",
+      [
+        "代码、设计、题目、剧本、图片和声音，都归 changle.ca。",
+        "随便玩，随便截图发朋友圈、小红书。",
+        "不可以：用程序批量下载，照搬去做别的网站、游戏或产品，拿去训练 AI，或者交给 AI 复刻一个。要用，先写信问。",
+        "我们会记下证据，也会要求拿下来。",
+      ],
+    ],
+    ["别捣乱", ["不攻击网站，不绕过次数限制，不去翻别人的资料。发现了漏洞，请先告诉我们，别公开。"]],
+    ["工具说的，当参考", ["餐厅几点开、菜里有没有花生、活动改没改期、汇率、AI 说的话，都可能不准。过敏的人点菜前一定再问一次店家。", "温村好物上，钱和货是你和商家之间的事，我们不经手。"]],
+    ["会员", ["价钱、怎么取消、怎么退，都写在会员页上。"]],
+    ["会变，也会坏", ["网站是一个人做的，会改版，偶尔会停。停掉大的东西，会提前说。", "你在 BC 省法律下的权利，这一页一个也不拿走。"]],
+    ["有事写信", ["MAIL"]],
+  ],
+  en: [
+    ["Who plays", ["You need to be 19 or older to sign up.", "Whether you drink, and how much, is up to you. Nobody drives after drinking.", "Be kind. Abuse, harassment, pretending to be someone else or anything illegal gets you shown out, and your account closed."]],
+    [
+      "What's here is ours",
+      [
+        "The code, the design, the questions, the scenes, the pictures and the sounds belong to changle.ca.",
+        "Play all you like. Screenshot and share all you like.",
+        "What you can't do: download it in bulk with a program, copy it into another site, game or product, train an AI on it, or have an AI make a copy. Want to use something? Ask us first.",
+        "We keep evidence, and we ask for copies to come down.",
+      ],
+    ],
+    ["No mischief", ["Don't attack the site, get around its limits or go through other people's data. Found a hole? Tell us first, not the world."]],
+    ["The tools are a guide", ["Opening hours, peanuts in a dish, an event's date, a rate, anything an AI says: all can be wrong. If you have an allergy, always ask the restaurant again.", "On Van Finds, the money and the goods are between you and the shop. We never touch either."]],
+    ["Membership", ["Prices, cancelling and refunds are on the membership page."]],
+    ["It changes, and it breaks", ["One person makes this. It will change, and now and then stop. Before anything big goes, we'll say so.", "Nothing here takes away a right you have under British Columbia's law."]],
+    ["Write to us", ["MAIL"]],
+  ],
+};
+
+export function LegalPage({ what, onBack }: { what: "privacy" | "terms"; onBack(): void }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  useEffect(() => setLight(LIGHTS.me), []);
+  const parts = (what === "privacy" ? PRIVACY : TERMS)[lang];
+  const withMail = (line: string) => {
+    const [before, after] = line.split("MAIL");
+    return after === undefined ? (
+      line
+    ) : (
+      <>
+        {before}
+        <a href={`mailto:${MAIL}`}>{MAIL}</a>
+        {after}
+      </>
+    );
+  };
+  return (
+    <div className="screen legal">
+      <TopBar onBack={onBack} title={what === "privacy" ? { zh: "隐私说明", en: "Privacy" } : { zh: "使用规则", en: "The rules" }} />
+      <p className="hint">{zh ? `更新于 ${DAY.zh}` : `Updated ${DAY.en}`}</p>
+      {parts.map(([title, lines]) => (
+        <section key={title}>
+          <h2>{title}</h2>
+          {lines.length === 1 ? (
+            <p>{withMail(lines[0])}</p>
+          ) : (
+            <ul>
+              {lines.map((l) => (
+                <li key={l}>{withMail(l)}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+      <p className="hint">
+        <a href={what === "privacy" ? "/terms" : "/privacy"}>{what === "privacy" ? (zh ? "使用规则" : "The rules") : zh ? "隐私说明" : "Privacy"}</a>
+      </p>
+    </div>
+  );
+}

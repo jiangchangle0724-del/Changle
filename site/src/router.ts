@@ -53,6 +53,9 @@ export type Route =
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
   | { kind: "emailCancel" }
+  /** a page of its own to sign in on. `next`: where they were going (a tool's door sent them) */
+  | { kind: "signin"; next?: string }
+  | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
   | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
@@ -133,6 +136,12 @@ export function parse(pathname: string, search = ""): Route {
   }
   if ((m = new RegExp(`^/t/${TABLE}$`).exec(p))) return { kind: "room", code: m[1].toUpperCase() };
   if (p === "/me") return { kind: "me" };
+  if (p === "/privacy" || p === "/terms") return { kind: p.slice(1) as "privacy" | "terms" };
+  if (p === "/signin") {
+    const next = new URLSearchParams(search).get("next") ?? "";
+    // (a page of ours and nothing else: never another site, whatever a link says)
+    return { kind: "signin", ...(/^\/(?![/\\])[\w\-./?=&%]{0,200}$/.test(next) ? { next } : {}) };
+  }
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
@@ -182,6 +191,11 @@ export function pathOf(r: Route): string {
       return "/me/figure";
     case "emailCancel":
       return "/me/email-cancel";
+    case "signin":
+      return r.next ? `/signin?next=${encodeURIComponent(r.next)}` : "/signin";
+    case "privacy":
+    case "terms":
+      return `/${r.kind}`;
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
@@ -275,6 +289,12 @@ export function titleOf(r: Route, lang: Lang): string {
       return named("3D 小人", "3D figure");
     case "emailCancel":
       return named("取消换邮箱", "Cancel email change");
+    case "signin":
+      return named("登录", "Sign in");
+    case "privacy":
+      return named("隐私说明", "Privacy");
+    case "terms":
+      return named("使用规则", "The rules");
     case "deleteCancel":
       return named("取消删号", "Cancel account deletion");
     case "user":

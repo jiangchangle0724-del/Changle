@@ -60,6 +60,10 @@ const pages: Route[] = [
   { kind: "emailCancel" },
   { kind: "deleteCancel" },
   { kind: "admin" },
+  { kind: "signin" },
+  { kind: "signin", next: "/tuan/t/abc?from=wx" },
+  { kind: "privacy" },
+  { kind: "terms" },
   { kind: "user", id: "uabc12345" },
   { kind: "chat", id: "uabc12345" },
   { kind: "tv" },
@@ -139,6 +143,10 @@ const legacy: [string, string | null][] = [
   ["", null],
 ];
 for (const [hash, want] of legacy) ok(fromLegacyHash(hash) === want, `${hash || "(no hash)"} → ${want}`);
+
+// where signing in may lead afterwards: a page of ours, and nothing else
+for (const next of ["https://evil.test/", "//evil.test", "/\\evil.test", "javascript:alert(1)", "eat", "/a b", "/" + "x".repeat(300)]) ok(same(at(`/signin?next=${encodeURIComponent(next)}`), { kind: "signin" }), `/signin doesn't lead to ${next.slice(0, 24)}`);
+ok(same(at("/signin?next=/eat/&from=qr"), { kind: "signin", next: "/eat/" }), "/signin?next=/eat/ leads back to 随便");
 
 // titles
 ok(titleOf({ kind: "home", tab: "party" }, "zh") === "开席 Lazy Susan", "home's title");
