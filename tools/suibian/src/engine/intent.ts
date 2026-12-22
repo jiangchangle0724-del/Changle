@@ -22,6 +22,8 @@ export interface Intent {
   near?: boolean;
   /** Somewhere they named that isn't one of ours ("VGH附近"): not to be taken for around here. */
   lost?: string;
+  /** An area they won't go to ("别去 downtown"), with no other named: where then has to be asked. */
+  not?: string;
   range?: RangeId;
   /** Cuisines the person wants: their own round 1 starts with these liked. */
   likes?: CuisineId[];
@@ -113,6 +115,8 @@ export function cleanIntent(x: unknown): Intent {
   else {
     if (o.near === true) out.near = true;
     if (typeof o.lost === "string" && o.lost.trim()) out.lost = o.lost.trim().slice(0, 24);
+    const not = areaOf(o.not);
+    if (not) out.not = not.en;
   }
   if (isRange(o.range) && o.range !== "area") out.range = o.range;
   const foods = (x: unknown) => (Array.isArray(x) ? [...new Set(x.filter((c): c is CuisineId => typeof c === "string" && (MENU as string[]).includes(c)))].slice(0, 12) : []);

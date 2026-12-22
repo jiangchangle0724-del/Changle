@@ -11,6 +11,7 @@ import {
   closingTime,
   doorOf,
   inReach,
+  shares,
   isOpen,
   openingTime,
   reachOf,
@@ -789,6 +790,20 @@ test("areas: naming Richmond means in Richmond, by the city in the address (Stev
   assert.equal(cityOf("5137 Kingsway, Burnaby"), "burnaby");
   assert.equal(cityOf("1550 E 27th St, North Vancouver"), "north vancouver");
   assert.equal(cityOf("Metropolis at Metrotown"), undefined);
+});
+
+test("areas: 「别去 downtown」 is asked back where the capsule is on downtown, or on the whole city around it", () => {
+  const on = (en: string) => ({ lat: areaOf(en)!.lat, lng: areaOf(en)!.lng, label: en });
+  const downtown = areaOf("Downtown")!;
+  assert.equal(shares(on("Downtown"), downtown), true);
+  assert.equal(shares(on("Vancouver"), downtown), true, "the whole city has it in it");
+  assert.equal(shares(on("Kitsilano"), downtown), false);
+  assert.equal(shares(on("Richmond"), downtown), false);
+  assert.equal(shares(on("Steveston"), areaOf("Richmond")!), true);
+  assert.equal(shares(on("Port Moody"), areaOf("Coquitlam")!), false, "two cities next door");
+  // From a phone's own position: by whether it's in it.
+  assert.equal(shares({ lat: 49.2838, lng: -123.1187 }, downtown), true);
+  assert.equal(shares({ lat: 49.2266, lng: -123.003 }, downtown), false);
 });
 
 test("areas: each knows its own middle, and names phones kept from before still mean something", () => {

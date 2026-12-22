@@ -475,8 +475,8 @@
 {"text":"不要连锁店","intent":{"any":true,"cant":true}}
 {"text":"不要太吵","intent":{"any":true,"cant":true}}
 {"text":"不要自助","intent":{"bans":["ayce"]}}
-{"text":"别去downtown","intent":{}}
-{"text":"不去市中心 火锅","intent":{"words":"火锅","likes":["hotpot"]}}
+{"text":"别去downtown","intent":{"not":"Downtown"}}
+{"text":"不去市中心 火锅","intent":{"words":"火锅","likes":["hotpot"],"not":"Downtown"}}
 {"text":"除了麦当劳","intent":{"any":true}}
 {"text":"allergic to mango","intent":{"limits":{"custom":[{"name":"mango","level":"severe"}]}}}
 {"text":"allergic to kiwi, sushi tonight","intent":{"day":0,"minutes":1110,"words":"sushi","likes":["japanese"],"limits":{"custom":[{"name":"kiwi","level":"severe"}]}}}
@@ -487,8 +487,8 @@
 {"text":"not mcdonalds","intent":{"any":true}}
 {"text":"不带孩子 约会","intent":{"occasion":"date"}}
 {"text":"without kids, date night","intent":{"occasion":"date"}}
-{"text":"anywhere but downtown","intent":{"range":"any"}}
-{"text":"not in richmond","intent":{}}
+{"text":"anywhere but downtown","intent":{"range":"any","not":"Downtown"}}
+{"text":"not in richmond","intent":{"not":"Richmond"}}
 {"text":"不要在温哥华 去本拿比","intent":{"hood":"Burnaby"}}
 {"text":"周六晚上不跟同事 跟朋友","intent":{"occasion":"friends","day":4,"minutes":1110}}
 {"text":"没有海鲜的","intent":{"bans":["seafood"]}}
@@ -524,6 +524,6 @@
 {"text":"why not richmond","intent":{"hood":"Richmond"}}
 {"text":"不如去列治文","intent":{"hood":"Richmond"}}
 {"text":"去不去richmond","intent":{"hood":"Richmond"}}
-{"text":"我们不在downtown","intent":{}}
+{"text":"我们不在downtown","intent":{"not":"Downtown"}}
 {"text":"想去richmond但不想去downtown","intent":{"hood":"Richmond"}}
-{"text":"除了downtown都行","intent":{"any":true}}
+{"text":"除了downtown都行","intent":{"not":"Downtown"}}

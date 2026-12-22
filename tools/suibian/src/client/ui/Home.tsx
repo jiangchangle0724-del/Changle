@@ -6,7 +6,7 @@
 import { KeyRound } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, mergeLimits, planUntil, vancouverMs, type Center, type CuisineId, type Intent, type Limits, type OccasionId, type RangeId } from "../../engine";
+import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, mergeLimits, planUntil, shares, vancouverMs, type Center, type CuisineId, type Intent, type Limits, type OccasionId, type RangeId } from "../../engine";
 import { askedTable, draft, keepLikes, opening } from "../draft";
 import { dishName, getLang, hoodShort, t, tx, type Key } from "../i18n";
 import { buzz, play, slide } from "../motion";
@@ -159,6 +159,10 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     // Another day than the one they said is no answer, and now least of all.
     if (i.far) return { words: [], no: t("sayTooFar", { until: dayLabel(planUntil(Date.now()) - 1) }) };
     if (i.lost) return { words: [], no: t("sayLost", { what: i.lost }) };
+    // "别去 downtown" goes by where the capsule says, unless that is downtown: then it has to be asked.
+    const no = i.near ? undefined : areaOf(i.not);
+    const from = no && where.center();
+    if (no && from && shares(from, no)) return { words: [], no: t("sayNot", { what: hoodShort(no.en) }) };
     const words: string[] = [];
     if (i.day !== undefined) {
       const when = intentAt(i, Date.now());
@@ -166,6 +170,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     }
     if (i.hood) words.push(hoodShort(i.hood));
     else if (i.near) words.push(t("nearMe"));
+    if (i.not) words.push(t("dontGo", { what: hoodShort(i.not) }));
     if (i.range) words.push(tx(RANGES[i.range]));
     if (i.occasion) words.push(tx(OCCASIONS[i.occasion]));
     const foods = (i.likes ?? []).filter((c): c is CuisineId => c in CUISINES);

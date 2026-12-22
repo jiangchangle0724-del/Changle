@@ -1027,7 +1027,15 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await line.fill("周六去Whistler吃饭");
   await go.click();
   await expect(page.locator(".say-note")).toContainText("还不认识「Whistler」");
+  // Not the very area the capsule is on: where then is asked. With another area on it, that one is the answer.
+  await line.fill("别去 downtown，吃火锅");
+  await go.click();
+  await expect(page.locator(".say-note")).toHaveText("不去市中心，那去哪个区？写进这句话，或在上面选一个");
   await expect(page).toHaveURL(/\/eat\/$/);
+  await wish(page, "where", RICHMOND);
+  await say(page, "别去 downtown，吃火锅");
+  await expect(page.locator(".change-range")).toHaveText("列治文");
+  await page.locator(".topbar .back").click();
 
   // Nothing in particular is an answer too, here of all places; what we can't tell about a place is said, not pretended.
   await say(page, "随便，饿了");

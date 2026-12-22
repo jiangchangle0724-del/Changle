@@ -427,6 +427,7 @@ export function readLine(text: string, now: number): Intent {
   const said = ours.some((n) => n.cities && n.en !== "Vancouver") ? ours.filter((n) => n.en !== "Downtown") : ours;
   result.hood = (said.find((n) => !n.cities) ?? said[0])?.en;
   if (!result.hood) result.lost = asTyped(areas[0]?.word ?? beside.place);
+  result.not = places.find((n) => n.value && ruledOut(line, n) !== undefined)?.value?.en;
   result.near = near.length > 0 || matches(line, names(true, NOT_FAR)).length > 0;
   result.range = matches(line, names(true, ANYWHERE)).length ? "any" : (travel(line) ?? (matches(line, names(true, WALKABLE)).length ? "walk15" : undefined));
 

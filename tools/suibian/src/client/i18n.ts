@@ -133,6 +133,8 @@ const S = {
   sayDone: ["听懂了：{what}", "Got it: {what}"],
   sayTooFar: ["现在最远能约到{until}，挑个近一点的日子吧", "Tables can be planned up to {until} for now. Try an earlier day"],
   sayLost: ["还不认识「{what}」在哪儿，换个区名，或在上面选一个", "I don't know where {what} is. Name an area, or pick one above"],
+  sayNot: ["不去{what}，那去哪个区？写进这句话，或在上面选一个", "Not {what}. Where then? Add an area to the line, or pick one above"],
+  dontGo: ["不去{what}", "Not {what}"],
   sayAny: ["随便，好吃就行", "Anywhere good"],
   sayCant: ["这一点我还挑不出来，先按评分和远近排", "I can't pick by that yet, so the best nearby come first"],
   sayNothing: ["没听出想吃什么、在哪吃或什么时候，换个说法试试", "I couldn't tell what, where or when. Try other words"],

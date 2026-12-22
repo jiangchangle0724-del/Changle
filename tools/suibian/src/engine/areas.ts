@@ -128,6 +128,14 @@ export function streetOf(address: string | undefined): string | undefined {
 
 const inBox = (p: { lat: number; lng: number }, [s, w, n, e]: Box) => p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e;
 
+/** Would eating around here mean eating in that area: it's in it, or it's the city around it? */
+export function shares(center: Center, area: Area): boolean {
+  const there = areaOf(center.label);
+  // (Two cities never do; their edges here are boxes, and those overlap.)
+  if (there?.cities && area.cities) return there === area;
+  return inReach(center, { lat: area.lat, lng: area.lng, label: area.en }, "area") || (!!there && inReach(area, center, "area"));
+}
+
 /** Is it within what the table asked for: in the area, or inside the range's circle? */
 export function inReach(p: { lat: number; lng: number; address?: string }, center: Center, range: RangeId): boolean {
   const { area, meters } = reachOf(center, range);
