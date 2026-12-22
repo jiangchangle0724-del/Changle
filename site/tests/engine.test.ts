@@ -8269,8 +8269,6 @@ test("just watching: the players are the ring and every list; a watcher is never
   const nobody = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
   Object.assign(t.eng.d.game!.s as object, { piles: { never: nobody("never"), likely: nobody("likely") } });
   t.g("p0", "draw");
-  // (a 点名卡 takes the one it names out of the vote: whichever card the shuffle gave, all three are in)
-  (t.eng.d.game!.s as { who: string | null }).who = null;
   ok(nothing(t.g("p2", "vote", { target: "p0" })), "likely: the watcher's vote changes nothing");
   t.g("p0", "vote", { target: "p2" });
   ok(t.view<V<"prompts">>("p0").answered.length === 0, "likely: nobody can vote for the watcher");
@@ -9502,7 +9500,7 @@ test("dj: the shared phone's own 音效 (Steve on Nov 14: \"投屏的手机也�
 
 
 /** A booth with a TV playing and some players, for the tests of Dec 21. */
-function dec21(code: string, names: string[]) {
+function dec21(code: string, names: string[], live = true) {
   const e = new RoomEngine(freshRoom(code, clock), host);
   const tv = `tv-${code}`;
   e.screenHello(tv, true, "dj");
@@ -9531,8 +9529,10 @@ function dec21(code: string, names: string[]) {
   };
   const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
   const fxs = (o: Output, fx: string) => o.events.filter((x) => x.k === "fx" && x.fx === fx) as { pid?: string; data?: number[] }[];
-  sc("live", { source: "fake" });
-  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  if (live) {
+    sc("live", { source: "fake" });
+    sc("grid", { at: clock, bar: 0, bpm: 125 });
+  }
   return { e, tv, g, sc, v, deck, advance, land, nothing, fxs };
 }
 const vid = (n: number) => `abcdefgh${String(n).padStart(3, "0")}`;
@@ -9736,6 +9736,74 @@ test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, 
   const c = dec21("NY23", ["Amy", "Ben"]);
   c.g("p2", "req", { yt: [vid(4), "Next", "B"] });
   ok(c.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && c.deck().up?.yt === vid(4) && c.deck().up?.first === "nye2027", "none put forward: the next on the 歌单 is it");
+});
+
+test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song asked for waits: anyone's goes first; none played twice; a new one in its place; its own player's or the host's to drop; over a pause, another set and the host's 自动放 switch", () => {
+  const { g, sc, v, deck, nothing, land, advance, e } = dec21("PL21", ["Amy", "Ben", "Cat"]);
+  const songs = (...n: number[]) => n.map((i) => [vid(i), `Song ${i}`, `Singer ${i}`]);
+  const left = () => (v().plan?.songs ?? []).map((x) => x[1].slice(5)).join();
+  ok(v().plan === null, "none to start with");
+  ok(nothing(g("p2", "plan", {})) && nothing(g("p2", "plan", { songs: [] })) && nothing(g("p2", "plan", { songs: [["bad", "x", "y"], "no", null] })) && nothing(g("p2", "unplan")), "nonsense, or none to drop: nothing");
+  const said = g("p2", "plan", { songs: [...songs(1, 2, 2, 3, 4, 5), ["nope", "x", "y"]], name: ["傻逼 爸妈也会唱", "Mom knows this one"] });
+  ok(said.events.some((x) => x.k === "fx" && x.fx === "plan" && x.pid === "p2"), "the room hears of it");
+  ok(v().plan!.n === 5 && v().plan!.by === "p2" && v().plan!.name?.zh === "** 爸妈也会唱" && v("p3").plan!.name?.en === "Mom knows this one", "each song once, only real ones; its name, word-filtered, everyone's to see");
+  ok(deck().up?.yt === vid(1) && deck().up?.auto === true && deck().up?.plan === true && left() === "2,3,4,5", `with nothing on, its first is up at once (${left()})`);
+  land();
+  ok(deck().song?.yt === vid(1) && deck().up?.yt === vid(2) && left() === "3,4,5", "on whole, the next up behind it");
+  // a song asked for goes before it, and one of its own asked for is that player's, once
+  g("p3", "req", { yt: [vid(20), "Cat's", "C"] });
+  ok(deck().up?.yt === vid(20) && deck().reqs.map((r) => r.yt).join() === vid(2), "one asked for goes first; the DJ's waits after it");
+  advance(DECK.reqGapMs);
+  g("p1", "req", { yt: [vid(2), "Song 2", "Singer 2"] });
+  ok(deck().reqs.length === 1 && deck().reqs[0].by === "p1" && !deck().reqs[0].auto, "one of the DJ's asked for: theirs, not there twice");
+  advance(DECK.reqGapMs);
+  g("p1", "req", { yt: [vid(4), "Song 4", "Singer 4"] });
+  ok(left() === "3,5", `nor one still on the list (${left()})`);
+  // the host's switch for the speaker's own picks leaves it be
+  g("p1", "autonext", { on: false });
+  ok(left() === "3,5", "自动放 off: a list someone asked for stays");
+  const skipTo = (yt: string) => {
+    for (let i = 0; i < 12 && deck().song?.yt !== yt; i++) {
+      g("p1", "next");
+      advance(DECK.ctlGapMs);
+      land();
+    }
+    return deck().song?.yt === yt;
+  };
+  ok(skipTo(vid(20)) && skipTo(vid(2)) && skipTo(vid(4)), "the ones asked for, one after another");
+  ok(skipTo(vid(3)) && deck().up?.yt === vid(5) && left() === "", "then the DJ's again");
+  ok(v().plan?.name?.en === "Mom knows this one", "the last ones still know whose list they're off");
+  ok(!deck().heard.filter((r) => r.plan).some((r) => r.by !== "table" && r.by !== deck().heard[0].by), "its songs are the table's, nobody's own");
+  // a new one takes its place, without what the table's heard
+  ok(nothing(g("p3", "unplan")), "someone else can't drop it");
+  g("p3", "plan", { songs: songs(1, 2, 6, 7, 8, 9) });
+  ok(v().plan!.by === "p3" && v().plan!.name === null && v().plan!.n === 4 && deck().up?.yt === vid(6) && !deck().reqs.some((r) => r.plan) && left() === "7,8,9", `in its place, the old one's gone, none heard tonight (${left()})`);
+  ok(nothing(g("p2", "unplan", { yt: vid(7) })), "not Ben's now");
+  g("p3", "unplan", { yt: vid(7) });
+  ok(left() === "8,9" && nothing(g("p3", "unplan", { yt: vid(7) })), "one song off it, by whoever had it picked");
+  // 暂停, then 播放
+  g("p1", "pause");
+  advance(60_000);
+  ok(deck().up?.yt === vid(6), "paused, it waits");
+  g("p1", "play");
+  land();
+  // the shared phone (the speaker's page) has one picked as the table's; another screen can't
+  e.screenHello("other", true, "dj");
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  ok(!e.screenAct("other", { x: "plan", songs: songs(11, 12) }) && !e.screenAct("other", { x: "unplan" }), "not another screen with the code");
+  ok(sc("plan", { songs: songs(11, 12, 13) }) && left() === "12,13" && deck().up?.yt === vid(11), "the shared phone's");
+  g("p1", "unplan");
+  ok(left() === "" && deck().up === null && nothing(g("p1", "unplan")), "the host drops it all: nothing of it is left waiting");
+  // before the music, and into another set
+  const b = dec21("PL22", ["Amy", "Ben"], false);
+  b.g("p2", "plan", { songs: songs(1, 2, 3) });
+  ok(b.v().plan!.songs.length === 3 && b.deck().up === null, "before the music starts, it waits whole");
+  b.sc("live", { source: "fake" });
+  ok(b.deck().up?.yt === vid(1), "and starts the night");
+  b.g("p1", "phase", { phase: "end" });
+  ok(nothing(b.g("p2", "plan", { songs: songs(5, 6) })), "none for a night that's over");
+  b.g("p1", "again");
+  ok(b.v().plan!.songs.length === 2, "another set goes on with it");
 });
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passed");

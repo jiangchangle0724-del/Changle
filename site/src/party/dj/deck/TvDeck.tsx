@@ -113,9 +113,10 @@ export function usePadEvents(play: (pad: PadId) => void, playSfx?: (i: number) =
   const [chips, setChips] = useState<Chip[]>([]);
   const seq = useRef(0);
   useRoomEvent((e) => {
-    if (e.k !== "fx" || !e.pid || (e.fx !== "pad" && e.fx !== "req" && e.fx !== "mix" && e.fx !== "sfx")) return;
+    if (e.k !== "fx" || !e.pid || (e.fx !== "pad" && e.fx !== "req" && e.fx !== "plan" && e.fx !== "mix" && e.fx !== "sfx")) return;
     let chip: Omit<Chip, "id" | "pid">;
     if (e.fx === "req") chip = { text: zh ? `${nameOf(e.pid)} 点了一首歌` : `${nameOf(e.pid)} asked for a song`, what: zh ? "点了一首" : "Picked one", kind: "req", icon: ListMusic };
+    else if (e.fx === "plan") chip = { text: zh ? `${nameOf(e.pid)} 让 DJ 配了一份歌单` : `${nameOf(e.pid)} had the DJ pick a list`, what: zh ? "配了歌单" : "Had a list picked", kind: "req", icon: ListMusic };
     else if (e.fx === "sfx") {
       // the sound board (Steve's own sounds, Nov 13)
       const i = e.data?.[0] ?? -1;

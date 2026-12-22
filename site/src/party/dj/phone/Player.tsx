@@ -8,7 +8,7 @@ import { useStore } from "../../../store";
 import { Sheet } from "../../../ui/Sheet";
 import { Record } from "../art";
 import { giftTag } from "../deck/words";
-import { AUTO_BY } from "../deck/words";
+import { djBy } from "../deck/words";
 import { clockOf, nowOf, useBar, usePlace } from "../now";
 import type { G } from "./ask";
 
@@ -20,7 +20,7 @@ function whose(v: DjView, zh: boolean, me: string, nameOf: (pid: string) => stri
   const n = nowOf(v, zh);
   if (n.kind === "dj") return n.artist;
   if (n.kind === "wait" || n.kind === "end") return zh ? "电视上点「开始」就开场" : "Press Start on the TV";
-  const by = n.r?.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : n.by === me ? (zh ? "你点的" : "Yours") : n.by ? (zh ? `${nameOf(n.by)} 点的` : `${nameOf(n.by)}'s`) : "";
+  const by = n.r?.auto ? djBy(n.r, zh) : n.by === me ? (zh ? "你点的" : "Yours") : n.by ? (zh ? `${nameOf(n.by)} 点的` : `${nameOf(n.by)}'s`) : "";
   return [n.artist, by].filter(Boolean).join(" · ");
 }
 
