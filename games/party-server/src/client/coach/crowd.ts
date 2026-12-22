@@ -29,6 +29,8 @@ export interface Dancer {
   wrong?: { mask: number; at: number };
   /** their beats on the beat in a row: from STREAK_FROM, shown with their word (×12) */
   streak?: number;
+  /** said over their head all along instead of a word: what their phone needs (it isn't following them) */
+  note?: string;
 }
 const STREAK_FROM = 5;
 
@@ -189,6 +191,16 @@ export class Crowd {
       if (d.rated && wordAge >= 0 && wordAge < WORD_MS) {
         const run = d.rated.r >= 2 && (d.streak ?? 0) >= STREAK_FROM ? ` ×${d.streak}` : "";
         this.word((d.rated.gold ? this.words[5]! : this.words[d.rated.r]!) + run, d.rated.gold ? GOLD : RATED[d.rated.r]!, cx, floorY - 2.02 * scale, slot, wordAge);
+      }
+      if (d.note) {
+        const size = this.wordSize(slot) * 0.7;
+        g.globalAlpha = 1;
+        g.shadowBlur = 0;
+        g.fillStyle = GOLD;
+        g.font = `700 ${Math.round(size)}px system-ui, -apple-system, "PingFang SC", sans-serif`;
+        g.textAlign = "center";
+        g.textBaseline = "bottom";
+        g.fillText(d.note, cx, Math.max(size * 1.2, floorY - 2.02 * scale), slot - 6);
       }
       // the name
       g.shadowBlur = 0;

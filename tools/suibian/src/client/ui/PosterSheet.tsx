@@ -12,14 +12,14 @@ import { drawPoster, posterBlob, type PosterInput } from "../poster";
 import { toast } from "../store";
 import { track } from "../track";
 import { whenLabel } from "../when";
-import { Btn, memberName } from "./common";
+import { Btn, atTable, memberName } from "./common";
 import { price } from "./PlaceCard";
 import { Sheet } from "./Sheet";
 
 /** What the poster says, from the table and its winner. */
 function posterInput(v: RoomView, win: CardView): PosterInput {
   const c = win.cuisines[0] ?? win.place.cuisine;
-  const names = v.members.map((m) => memberName(v, m));
+  const names = atTable(v).map((m) => memberName(v, m));
   const shown = names.slice(0, 6);
   return {
     title: v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner"),

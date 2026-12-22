@@ -25,7 +25,7 @@ import { ActorFigure } from "./Puppet";
 import { NextButton, StageBill, StageCut, useActCue, useLate, useTalking, useTopOf, useTwistHold } from "./Act";
 import { BallotForm, Hands } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
-import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
 import { PhoneFinale } from "./ceremony";
@@ -225,7 +225,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
   // each a puppet, in the colour the player's face has everywhere else (it goes by their name here)
-  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: { id: nameOf(c.pid), name: nameOf(c.pid), on: true } }));
+  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: { id: nameOf(c.pid), name: nameOf(c.pid), on: true }, ...dressIn(c) }));
   const startled = useStartle(v.phase === "act" ? v.twist : null);
   const audience = ids.filter((pid) => !v.cast.some((c) => c.pid === pid));
   // the phone goes round the audience to vote; with nobody watching, round the actors
@@ -336,11 +336,11 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               sceneId={v.scene?.id}
               first={c.first ?? null}
               see={v.classic ?? null}
-              script={scriptFor(v, c.role)}
-              figure={<ActorFigure seat={{ id: nameOf(pid), name: nameOf(pid), on: true }} role={v.mode === "pk" ? card.secret : c.role} palace={stageOf(v).kind === "palace"} />}
+              script={scriptFor(v, pid)}
+              figure={<ActorFigure seat={{ id: nameOf(pid), name: nameOf(pid), on: true }} role={v.mode === "pk" ? card.secret : (dressIn(c).dress ?? c.role)} palace={stageOf(v).kind === "palace"} />}
               solo={!!v.options}
               // (the lines come up on this phone, on the table: these two are only for whoever is reading now)
-              extras={scriptFor(v, c.role) && v.scene ? [extraAt(v, 1, card.culprit), extraAt(v, 2, card.culprit)].filter((x): x is T => !!x) : undefined}
+              extras={scriptFor(v, pid) && v.scene ? [1, 2].map((k) => extraAt(game.view(pid), k, card.culprit)).filter((x): x is T => !!x) : undefined}
               holder={nameOf(pid)}
               onDone={() => {
                 act(pid, "ready");

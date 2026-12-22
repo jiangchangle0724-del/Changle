@@ -29,6 +29,7 @@ import { isMinor } from "../core/money";
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
+import { onceFor } from "./once";
 import { reciprocal } from "./relationships";
 import { DICTIONARY } from "./dictionary";
 import { HINTS } from "./hints";
@@ -51,9 +52,11 @@ const isAlias = (v: Value): boolean => isText(v.phrase) && isText(v.name) && tid
 const isCategory = (v: Value): boolean => (v.kind === "expense" || v.kind === "income" || v.kind === "transfer") && isText(v.zh) && isText(v.en);
 
 const read = <T>(store: Store, kind: string, fits: (v: Value) => boolean): T[] => store.list(kind).filter(fits) as unknown as T[];
+/** The same list for as long as the book stays as it is, a copy each time: what a caller does to its list is its own. */
+const listed = <T>(store: Store, what: string, make: () => T[]): T[] => [...onceFor(store, what, make)];
 
 // A malformed optional field must not hide the account and all its lines, or enter a settings export.
-export const accounts = (store: Store): Account[] => read<Account>(store, "account", isAccount).map((account) => {
+export const accounts = (store: Store): Account[] => listed(store, "accounts", () => read<Account>(store, "account", isAccount).map((account) => {
   const { balance, excluded } = account;
   const validBalance = balance === undefined || (isMinor(balance?.amount) && isCalendarDay(balance?.on));
   const validExclusion = excluded === undefined || typeof excluded === "boolean";
@@ -62,7 +65,7 @@ export const accounts = (store: Store): Account[] => read<Account>(store, "accou
   if (!validBalance) delete checked.balance;
   if (!validExclusion) delete checked.excluded;
   return checked;
-});
+}));
 
 function changeAccount(store: Store, id: string, fields: Partial<Pick<Account, "balance" | "excluded">>): Changed {
   const account = store.get(id);
@@ -82,13 +85,18 @@ export function setExcluded(store: Store, id: string, excluded: boolean): Change
   return changeAccount(store, id, { excluded: excluded || undefined });
 }
 
-export const imports = (store: Store): ImportRecord[] => read<ImportRecord>(store, "import", isImport);
+export const imports = (store: Store): ImportRecord[] => listed(store, "imports", () => read<ImportRecord>(store, "import", isImport));
 /** Transactions, of one account or of all. In no particular order. */
-export const storedTxns = (store: Store, account?: string): Txn[] => read<Txn>(store, "txn", isTxn).filter((t) => account === undefined || t.account === account);
+export const storedTxns = (store: Store, account?: string): Txn[] => {
+  const all = listed(store, "stored lines", () => read<Txn>(store, "txn", isTxn));
+  return account === undefined ? all : all.filter((t) => t.account === account);
+};
 
 /** Reads used for display and totals ignore stale links. Undo needs the original stored fields. */
-export const txns = (store: Store, account?: string): Txn[] => storedTxns(store, account)
-  .map(t => t.pair !== undefined && !reciprocal(store, t.id, t.pair) ? { ...t, pair: undefined } : t);
+export const txns = (store: Store, account?: string): Txn[] => {
+  const all = listed(store, "lines", () => storedTxns(store).map((t) => t.pair !== undefined && !reciprocal(store, t.id, t.pair) ? { ...t, pair: undefined } : t));
+  return account === undefined ? all : all.filter((t) => t.account === account);
+};
 
 /** When a rule was made, as a number to order by; one with no time, or one that is not a time, comes last. */
 export function madeAt(rule: Rule): number {
@@ -126,7 +134,7 @@ export function sameAccounts(store: Store): Account[][] {
 
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
-  return {
+  return onceFor(store, "book", () => ({
     categories: [...CATEGORIES, ...read<Category>(store, "category", isCategory)],
     // the person's rules, the newest first: a rule made from a correction comes before the ones it corrects
     rules: read<Rule>(store, "rule", isRule).sort((a, b) => madeAt(b) - madeAt(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
@@ -140,7 +148,7 @@ export function bookOf(store: Store): Book {
       return typeof account === "string" ? account : undefined;
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
-  };
+  }));
 }
 
 export type Row = {

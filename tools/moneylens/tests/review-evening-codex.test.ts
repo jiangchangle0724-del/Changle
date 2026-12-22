@@ -46,8 +46,9 @@ async function setup() {
   return { s, other, line, sync, remote };
 }
 
-// Shallow-render the real Ring JSX with deterministic hook state. No DOM, browser or network dependency.
-// Only overview-charts.tsx's hooks are replaced: all formatting, JSX branches and event handlers are production code.
+// Shallow-render the real Ring JSX, and the list of lines under it (Spend, charts.tsx), with deterministic hook state. No
+// DOM, browser or network dependency. Only their hooks are replaced: all formatting, JSX branches and event handlers are
+// production code.
 type Node = { type?: unknown; props?: { children?: unknown; onClick?: unknown } };
 function nodes(value: unknown): Node[] {
   if (Array.isArray(value)) return value.flatMap(nodes);
@@ -57,34 +58,36 @@ function nodes(value: unknown): Node[] {
 }
 async function ringModule() {
   const result = await build({
-    stdin: { contents: 'export { Ring } from "./web/app/ui/overview-charts";', resolveDir: process.cwd(), loader: "ts" },
+    stdin: { contents: 'export { Ring } from "./web/app/ui/overview-charts"; export { Spend } from "./web/app/ui/charts";', resolveDir: process.cwd(), loader: "ts" },
     bundle: true, write: false, format: "cjs", platform: "browser",
     banner: { js: 'var document={documentElement:{lang:"en"}}; var navigator={languages:["en"]};' },
     plugins: [{ name: "c47-shallow-hooks", setup(b) {
-      b.onResolve({ filter: /^preact\/hooks$/ }, args => args.importer.replaceAll("\\", "/").endsWith("/overview-charts.tsx") ? { path: "hooks", namespace: "c47" } : undefined);
-      b.onLoad({ filter: /.*/, namespace: "c47" }, () => ({ contents: 'export const useState=()=>[null,()=>{}]; export const useId=()=>"c47-hint";' }));
+      b.onResolve({ filter: /^preact\/hooks$/ }, args => /\/(overview-charts|charts|flip)\.tsx?$/.test(args.importer.replaceAll("\\", "/")) ? { path: "hooks", namespace: "c47" } : undefined);
+      b.onLoad({ filter: /.*/, namespace: "c47" }, () => ({ contents: 'export const useState=()=>[null,()=>{}]; export const useId=()=>"c47-hint"; export const useRef=()=>({current:null}); export const useLayoutEffect=()=>{}; export const useEffect=()=>{};' }));
     } }],
   });
   const module = { exports: {} };
   new Function("module", "exports", result.outputFiles[0]!.text + "\n//# sourceURL=c47-ring.cjs")(module, module.exports);
-  return module.exports as {
+  const { Ring, Spend } = module.exports as {
     Ring: (props: { rows: { category: string; amount: number }[]; total: number; currency: string; categoryText: (id: string | null) => string; open: () => void }) => unknown;
+    Spend: (props: unknown) => unknown;
   };
+  /** The buttons of the ring's own lines. */
+  const buttons = (props: Parameters<typeof Ring>[0]): number =>
+    nodes(nodes(Ring(props)).filter(n => n.type === Spend).map(n => Spend(n.props))).filter(n => n.type === "button" && typeof n.props?.onClick === "function").length;
+  return { buttons };
 }
 
 test("C47 control: positive spending rows expose their drill-down buttons", async () => {
-  const { Ring } = await ringModule();
-  const tree = Ring({ rows: [{ category: "dining", amount: 1000 }], total: 1000, currency: "CAD", categoryText: String, open() {} });
-  assert.equal(nodes(tree).filter(n => n.type === "button" && typeof n.props?.onClick === "function").length, 1);
+  const { buttons } = await ringModule();
+  assert.equal(buttons({ rows: [{ category: "dining", amount: 1000 }], total: 1000, currency: "CAD", categoryText: String, open() {} }), 1);
 });
 
 test("C47 finding 1: a net refund must not remove drill-down from every category", finding(1), async () => {
-  const { Ring } = await ringModule();
-  const buttons = [-200, -1200].map(dining => { // positive total, then negative total
-    const tree = Ring({ rows: [{ category: "dining", amount: dining }, { category: "groceries", amount: 1000 }], total: 1000 + dining, currency: "CAD", categoryText: String, open() {} });
-    return nodes(tree).filter(n => n.type === "button" && typeof n.props?.onClick === "function").length;
-  });
-  assert.deepEqual(buttons, [2, 2], "both category lines must remain actionable for positive and negative net totals");
+  const { buttons } = await ringModule();
+  const lines = [-200, -1200].map(dining => // positive total, then negative total
+    buttons({ rows: [{ category: "dining", amount: dining }, { category: "groceries", amount: 1000 }], total: 1000 + dining, currency: "CAD", categoryText: String, open() {} }));
+  assert.deepEqual(lines, [2, 2], "both category lines must remain actionable for positive and negative net totals");
 });
 
 test("C47 control: split, paired split, excess refund, unsorted, closed, USD and future dates agree to the cent", async () => {
@@ -300,7 +303,7 @@ if (process.env.C47_BROWSER === "1") {
       await page.locator("#overview-month").selectOption("2026-10");
       const row = page.locator(".share-pick").filter({ hasText: "Eating out" });
       await row.hover();
-      await page.locator('.share-pick[aria-pressed="true"]').filter({ hasText: "Eating out" }).waitFor();
+      await page.locator(".spend-item.is-at").filter({ hasText: "Eating out" }).waitFor();
       await row.click();
       await page.locator(".ledger-only").waitFor();
       assert.equal(await page.locator(".ledger-only-amount").innerText(), "$1.11");
@@ -328,7 +331,7 @@ if (process.env.C47_BROWSER === "1") {
       assert.equal(await page.locator("#overview-month").inputValue(), "2026-11");
       const row = page.locator(".share-pick").filter({ hasText: "Eating out" });
       await row.hover();
-      await page.locator('.share-pick[aria-pressed="true"]').filter({ hasText: "Eating out" }).waitFor();
+      await page.locator(".spend-item.is-at").filter({ hasText: "Eating out" }).waitFor();
       await row.click();
       await page.locator(".ledger-only").waitFor();
       await page.evaluate("c47.addDecember()"); // store change models a newer import received while in the ledger

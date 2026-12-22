@@ -9,6 +9,7 @@ import type { DanmuLine } from "./dj/danmu";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { StraightFaceView } from "./straightface/types";
+import type { Hat } from "./looks";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -81,7 +82,9 @@ export type SpinScope = "lobby" | "truth" | "wheel";
 /** uid/av/ac: the seat's changle profile when signed in (avatar version and color). */
 /** `fg`: the seat's figure cut out for the stages, by version (at /figure/:uid/cut); 0 or missing for none. */
 /** `fr`: a reward frame round their face ("gold": a game they wished for went live). */
-export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean };
+/** `c`: the seat's own colour, by number (shared/looks.ts); nobody else at the table has it. `h`: what their 团子 wears. */
+/** `want`: the game they'd like next (in the lobby, over their head). */
+export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId };
 
 export type Fx =
   | "start"
@@ -141,6 +144,10 @@ export type RoomEvent =
   | PenaltyEvent
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
+  /** 拍一拍: `by` tapped `pid` on the head */
+  | { k: "poke"; by: string; pid: string }
+  /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
+  | { k: "turn"; by: string; g: GameId; f: number; v: number }
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
   | { k: "join"; pid: string }
   | { k: "left"; pid: string }
@@ -831,10 +838,27 @@ export type DramaView = {
   voice?: boolean;
   round: number;
   total: number;
-  /** `group`: whose everyday it's set in (none: anyone's) */
-  scene: { id: string; kind: string; title: T; setup: T; ask: T; culprit: T; group?: DramaGroupKey } | null;
-  /** who plays whom, in order (a famous scene: `brief` is how to play the part, `first` its opening line) */
-  cast: { pid: string; role: T; brief: T; first?: T }[];
+  /**
+   * `group`: whose everyday it's set in (none: anyone's). One written at the table by the AI: `art`, the
+   * built-in scene whose picture it borrows, and before and during the act its `lines`: the four steps,
+   * and for each of the cast, in order, what they say (`culprit`: on the culprit's own phone only).
+   */
+  scene: {
+    id: string;
+    kind: string;
+    title: T;
+    setup: T;
+    ask: T;
+    culprit: T;
+    group?: DramaGroupKey;
+    art?: string;
+    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T }[] }[]; culprit: T[] };
+  } | null;
+  /**
+   * who plays whom, in order (a famous scene: `brief` is how to play the part, `first` its opening
+   * line); `dress`, what the role wears when its name doesn't say (`data/dramaSets.ts`)
+   */
+  cast: { pid: string; role: T; brief: T; first?: T; dress?: string }[];
   pk: { line: T; styles: Record<string, T> } | null;
   /** this phone's own card while acting */
   me: DramaCard | null;
@@ -920,12 +944,20 @@ export type DramaView = {
   scores: Record<string, number>;
   /** best-actor awards so far */
   awards: Record<string, number>;
-  /** who wrote the scene on now: someone at the table (`pid`), or a name from the public library */
-  credit: { pid: string | null; name: string } | null;
+  /**
+   * who wrote the scene on now: someone at the table (`pid`), a name from the public library, or the
+   * AI (`name` "AI"), from the ideas of `ideas`
+   */
+  credit: { pid: string | null; name: string; ideas?: string[] } | null;
   /** scenes written at this table: titles only until they are played */
   mine: { id: string; title: T; by: string | null; played: boolean }[];
   /** how many public-library scenes this table has drawn */
   lib: number;
+  /**
+   * 现编一出, when it's what's on: the ideas thrown in so far, and while the AI is writing, since when
+   * and what it has (the title, then the roles as they're named, then how many lines `of` how many)
+   */
+  own?: { ideas: { n: number; by: string; text: string }[]; writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null } | null;
   /** who wants to act in the next scene, and who only wants to watch (no entry: either) */
   want?: Record<string, "act" | "watch">;
   /** the next scene's cast: `lo` to `hi` actors (one number once anyone volunteers); `ok` false when nobody can go on */
@@ -1078,7 +1110,19 @@ export type RoomView = {
   playing: GameId | null;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
+  /** the evening so far; in the lobby only, and only once a game has been finished */
+  night?: NightView;
   v: number;
+};
+
+/** One person's evening at this table (they may have left since). */
+export type NightPerson = { id: string; name: string; c: number; h?: Hat; games: number; won: number; pens: number; reacts: number; pokes: number };
+export type NightView = {
+  /** every game finished here, oldest first, and how long it lasted */
+  games: { g: GameId; ms: number }[];
+  /** the last one: who took how many penalties in it, and who won it (when it has a winner) */
+  last: { g: GameId; pens: Record<string, number>; won: string[] } | null;
+  people: NightPerson[];
 };
 
 /* ---------- messages ---------- */
@@ -1096,6 +1140,14 @@ export type Action =
   | { a: "makeHost"; pid: string }
   | { a: "rename"; name: string }
   | { a: "react"; r: Reaction }
+  /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
+  | { a: "look"; c?: number; h?: Hat | null }
+  /** the game this player would like next (null: never mind) */
+  | { a: "want"; game: GameId | null }
+  /** 拍一拍: tap someone on the head */
+  | { a: "poke"; pid: string }
+  /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
+  | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }
   | { a: "buddy"; pen: string }
   | { a: "penalty"; text: string }
@@ -1111,7 +1163,7 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string }
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string } }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   | { t: "ping"; c: number };
@@ -1127,6 +1179,10 @@ export type ServerMsg =
   | { t: "error"; code: ErrorCode }
   /** this phone is a seat that dropped (its name or account): say hello again as that seat (RoomEngine.claim) */
   | { t: "adopt"; pid: string };
+
+/** A phone asking whether the line is still up, and the answer: Cloudflare answers for the table without waking it (worker/index.ts), so this is asked every few seconds. */
+export const LINE_ASK = "?";
+export const LINE_OK = "!";
 
 /** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
 export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];

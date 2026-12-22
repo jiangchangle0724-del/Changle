@@ -85,6 +85,7 @@ export function buyerOrder(order: Order): BuyerOrder {
     status: order.status,
     paid: order.paidAt !== null,
     picked: order.pickedAt !== null,
+    pickedAt: order.pickedAt,
     track: order.track,
     goods: order.goods,
     fee: order.fee,
@@ -109,9 +110,11 @@ export function buyerOrder(order: Order): BuyerOrder {
 /** An order's own page, for whoever holds its code and the phone number's last four digits. */
 export function orderPage(book: OfferBook, order: Order, now: number): OrderPage {
   const { shop, offer } = book;
-  const { wechat, phone, email, instagram } = shop.look;
+  const { wechat, phone, email, instagram, color, logo } = shop.look;
+  const buyers = buyerOrder(order);
+  const photos = new Map(book.items.map((item) => [item.id, item.photo]));
   return {
-    order: buyerOrder(order),
+    order: { ...buyers, lines: buyers.lines.map((line) => ({ ...line, photo: photos.get(line.itemId) ?? null })) },
     offer: { id: offer.id, kind: offer.kind, title: offer.title, closesAt: offer.closesAt, state: stateOf(book, now), arrived: offer.arrived },
     shop: {
       slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, invite: shop.invite ?? null,
@@ -119,6 +122,8 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
       // (示例店, T72: its orders are only a demo)
       ...(shop.demo ? { demo: true } : {}),
       look: wechat || phone || email || instagram ? { wechat, phone, email, instagram } : undefined,
+      color,
+      logo,
     },
     point: book.points.find((p) => p.id === order.pickupId) ?? null,
     rule: book.rules.find((r) => r.id === order.ruleId) ?? null,

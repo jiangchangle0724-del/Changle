@@ -12,6 +12,8 @@ import { tidy } from "../core/text";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, imports } from "./ledger";
+import { usualKnown, usualOf } from "./insightBasics";
+import { goalStep, rounded } from "./steps";
 import type { Changed } from "./transactions";
 
 /** A goal as it counts. `currency` is not kept in the record: it is the account's, read each time. */
@@ -67,6 +69,14 @@ export function goalsOf(store: Store): Goal[] {
     kept.push({ id: v.id, name, target: v.target, account: account.id, ...(v.by !== undefined ? { by: v.by as Day } : {}), made: v.made as string, currency: account.currency });
   }
   return kept.sort((a, b) => timeOf(a.made) - timeOf(b.made) || compare(a.id, b.id));
+}
+
+/** What is usually spent in a month, in one currency, and three months of it in round figures: a first goal, for a
+ * month with no pay or a bill nobody saw coming. Null while one of the last three months has no lines to say it. */
+export function cushionOf(store: Store, today: Day, currency: string): { month: number; amount: number } | null {
+  if (!usualKnown(store, today, currency)) return null;
+  const month = usualOf(store, today).filter((u) => u.currency === currency).reduce((sum, u) => sum + u.amount, 0);
+  return month > 0 ? { month, amount: rounded(month * 3, currency, goalStep) } : null;
 }
 
 const outcome = (o: { ok: boolean; why?: string }): Changed => (o.ok ? { ok: true } : { ok: false, why: o.why === "unknown" || o.why === "full" ? o.why : "invalid" });

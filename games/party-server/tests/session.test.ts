@@ -206,10 +206,11 @@ describe("the host's actions", () => {
     assert.deepEqual(s.flush().out, [{ to: "all", msg: { t: "here", playerId: "bob-000002" } }]);
   });
 
-  it("a phone's pulse goes to the speaker while a dance plays, tidied, not too often, and isn't kept", () => {
+  it("a phone's pulse goes to the speaker, tidied, not too often, and isn't kept", () => {
     const { s, clock } = ready();
-    s.handle(BOB, { t: "pulse", e: 0.5 });
-    assert.deepEqual(s.flush().out, [], "not in the lobby");
+    // (in the lobby: the movement alone, for the 团子 on the TV to hop with; nothing is judged there)
+    s.handle(BOB, { t: "pulse", e: 0.5, v: "hit", r: 4 });
+    assert.deepEqual(s.flush().out, [{ to: "speaker", msg: { t: "pulse", playerId: "bob-000002", e: 0.5, v: null } }]);
     s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: "square-easy" } });
     s.flush();
     s.handle(BOB, { t: "pulse", e: 1.7, v: "hit" });

@@ -10,6 +10,7 @@ import {
   type ErrorCode,
   type Fx,
   type GameId,
+  type NightView,
   type PenaltyKind,
   type RoomEvent,
   type RoomView,
@@ -17,15 +18,18 @@ import {
   type Stroke,
   type StrokeOp,
 } from "../protocol";
+import { freeColor, isHat, seedColor, type Hat } from "../looks";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
 
 /**
  * `fg`: the version of the seat's figure cut out for the stages (0 or missing: none). `owner`: signed
  * in with one of the site owner's accounts, as the rooms server found (`setOwner`); never sent to
- * a phone (the DJ booth's private Lyria test listens to it).
+ * a phone (the DJ booth's private Lyria test listens to it). `c`, `h`, `want`: see SeatView.
  */
-export type SeatData = { id: string; name: string; on: boolean; at: number; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; owner?: boolean };
+export type SeatData = { id: string; name: string; on: boolean; at: number; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; owner?: boolean; c?: number; h?: Hat; want?: GameId };
+/** How a phone asks to look (its hello, or `look`): checked here, never trusted. */
+export type Look = { c?: unknown; h?: unknown };
 export type Profile = { uid: string; name: string; av: number; ac: number; fg?: number; fr?: string };
 export type GameRecord = { game: string; room: string; started: number; ended: number; players: { pid: string; uid?: string; name: string; drinks: number }[] };
 export type TimerData = { at: number; key: string; data?: unknown };
@@ -42,8 +46,10 @@ export type RoomData = {
   timers: TimerData[];
   pens: PenRecord[];
   strokes: Stroke[];
-  /** the game being played now: when it started and how many penalties each seat took */
-  play?: { game: GameId; started: number; tally: Record<string, number> } | null;
+  /** the game being played now: when it started, how many penalties each seat took, how many matches it won */
+  play?: { game: GameId; started: number; tally: Record<string, number>; won?: Record<string, number> } | null;
+  /** tonight's record, over every game this table has finished (NightView) */
+  night?: NightView;
   /** a big screen opened this table (it can exist before anyone sits down) */
   tv?: { id: string; at: number } | null;
   /** big screens connected right now */
@@ -69,6 +75,8 @@ export type Output = {
   light: boolean;
   /** Persist only (drawing finished a stroke). */
   persist: boolean;
+  /** Nothing to send, and no hurry: store it with the next save, or after a while (how often someone cheered). */
+  soon: boolean;
   events: RoomEvent[];
   /** Drawing ops to relay to everyone except `from`. */
   relay: { op: StrokeOp; from: string }[];
@@ -85,6 +93,10 @@ const HOST_GRACE = 25_000;
 const MAX_INK = 40_000;
 const REUSE_AFTER = 10 * 60_000;
 const N_LOBBY = ONLINE_GAMES.length;
+/** a game shorter than this was opened by mistake: it isn't in tonight's record */
+const NIGHT_MIN_MS = 20_000;
+const NIGHT_GAMES = 60;
+const NIGHT_PEOPLE = 40;
 
 const BUDDY_NOTE: T = t("陪酒：谢谢老板！", "Drinking buddy: thank you, boss!");
 const BUDDY_NOTE_CUSTOM: T = t("陪罚：谢谢老板！", "Penalty buddy: thank you, boss!");
@@ -118,7 +130,7 @@ export function uniqueName(seats: { id: string; name: string }[], pid: string, n
 }
 
 function blankOut(): Output {
-  return { changed: false, light: false, persist: false, events: [], relay: [], strokesReset: false, kicked: [], records: [] };
+  return { changed: false, light: false, persist: false, soon: false, events: [], relay: [], strokesReset: false, kicked: [], records: [] };
 }
 
 export function freshRoom(code: string, now: number): RoomData {
@@ -147,6 +159,8 @@ export function freshRoom(code: string, now: number): RoomData {
 export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
+  private lastPoke = new Map<string, number>();
+  private lastTurn = 0;
   /** the game action being run asked to be light (see Output.light) */
   private lightAct = false;
   /** the game action being run changed nothing to send now (see Api.quiet) */
@@ -155,7 +169,15 @@ export class RoomEngine {
   constructor(
     public d: RoomData,
     private h: Host,
-  ) {}
+  ) {
+    // a table stored before seats had colours
+    for (const s of d.seats) s.c ??= freeColor(this.colorsBut(s.id), s.uid ? (s.ac ?? 0) : seedColor(s.id));
+  }
+
+  /** The colours of everyone at the table but this one. */
+  private colorsBut(pid: string) {
+    return this.d.seats.flatMap((s) => (s.id !== pid && s.c !== undefined ? [s.c] : []));
+  }
 
   flush(): Output {
     const o = this.out;
@@ -178,7 +200,7 @@ export class RoomEngine {
 
   /* ---------------- seats ---------------- */
 
-  hello(pid: string, rawName: string, create: boolean, who?: Profile | null): ErrorCode | null {
+  hello(pid: string, rawName: string, create: boolean, who?: Profile | null, look?: Look | null): ErrorCode | null {
     const d = this.d;
     const now = this.h.now();
     const name = clean(rawName, 14) || "?";
@@ -204,6 +226,9 @@ export class RoomEngine {
       if (d.seats.length >= MAX_SEATS) return "full";
       seat = { id: pid, name: uniqueName(d.seats, pid, name), on: true, at: now };
       if (who) Object.assign(seat, { uid: who.uid, av: who.av, ac: who.ac, fg: who.fg ?? 0, fr: who.fr });
+      // the colour this phone wore last time, or its account's, if nobody here has it
+      seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, 14) ?? who?.ac ?? seedColor(pid));
+      if (isHat(look?.h)) seat.h = look.h;
       d.seats.push(seat);
       this.event({ k: "join", pid });
       const g = this.gameDef();
@@ -454,6 +479,42 @@ export class RoomEngine {
         this.out.changed = true;
         return;
       }
+      case "look": {
+        // a colour someone else has stays theirs
+        const c = a.c === undefined ? null : intIn(a.c, 0, 14);
+        if (c !== null && !this.colorsBut(pid).includes(c)) seat.c = c;
+        if (a.h === null) delete seat.h;
+        else if (isHat(a.h)) seat.h = a.h;
+        this.out.changed = true;
+        return;
+      }
+      case "want": {
+        const game = a.game !== null && ONLINE_GAMES.includes(a.game) ? a.game : undefined;
+        if (seat.want === game) return;
+        if (game) seat.want = game;
+        else delete seat.want;
+        this.out.changed = true;
+        return;
+      }
+      case "poke": {
+        const now = this.h.now();
+        if (a.pid === pid || !d.seats.some((s) => s.id === a.pid) || now - (this.lastPoke.get(pid) ?? 0) < 180) return;
+        this.lastPoke.set(pid, now);
+        this.nightOf(pid).pokes += 1;
+        this.out.soon = true;
+        this.event({ k: "poke", by: pid, pid: a.pid });
+        return;
+      }
+      case "turn": {
+        // the host's hand on the table: passed on as it comes, nothing kept
+        const f = num(a.f, -1, 1);
+        const v = num(a.v, -60, 60);
+        const now = this.h.now();
+        if (!host || d.game || !ONLINE_GAMES.includes(a.g) || f === null || v === null || now - this.lastTurn < 40) return;
+        this.lastTurn = now;
+        this.event({ k: "turn", by: pid, g: a.g, f: Math.round(f * 1000) / 1000, v: Math.round(v * 100) / 100 });
+        return;
+      }
       case "rename": {
         const name = clean(a.name, 14);
         if (!name) return;
@@ -466,6 +527,8 @@ export class RoomEngine {
         const now = this.h.now();
         if (now - (this.lastReact.get(pid) ?? 0) < 350) return;
         this.lastReact.set(pid, now);
+        this.nightOf(pid).reacts += 1;
+        this.out.soon = true;
         this.event({ k: "react", pid, r: a.r });
         return;
       }
@@ -534,6 +597,8 @@ export class RoomEngine {
     d.play = { game: id, started: this.h.now(), tally: {} };
     d.game.s = def.init(this.api());
     d.front = Math.max(0, ONLINE_GAMES.indexOf(id));
+    // whoever asked for it has got it
+    for (const s of d.seats) if (s.want === id) delete s.want;
     // (the DJ booth's phones stay silent: its sound is the speaker's)
     if (!def.auto) this.fx("start");
     this.out.changed = true;
@@ -662,14 +727,28 @@ export class RoomEngine {
       seats: d.seats.map((s) => ({
         ...(s.uid ? { id: s.id, name: s.name, on: s.on, uid: s.uid, av: s.av ?? 0, ac: s.ac ?? 0, fg: s.fg ?? 0, ...(s.fr ? { fr: s.fr } : {}) } : { id: s.id, name: s.name, on: s.on }),
         ...(s.watch ? { watch: true } : {}),
+        c: s.c ?? 0,
+        ...(s.h ? { h: s.h } : {}),
+        ...(s.want ? { want: s.want } : {}),
       })),
       penalty: d.penalty,
       front: d.front,
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
+      // (only the lobby shows it, and a game sends views many times a minute)
+      ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,
     };
+  }
+
+  private nightView(n: NightView): NightView {
+    // someone still here goes by the name and the looks they have now
+    const now = (p: NightView["people"][number]) => {
+      const s = this.d.seats.find((x) => x.id === p.id);
+      return s ? { ...p, name: s.name, c: s.c ?? p.c, h: s.h } : p;
+    };
+    return { games: n.games, last: n.last, people: n.people.map(now) };
   }
 
   /** The game's big, rarely changing data (its `data`), for GET /room/CODE/data; null without one. */
@@ -681,7 +760,16 @@ export class RoomEngine {
   info() {
     const d = this.d;
     const hostSeat = d.seats.find((s) => s.id === d.host);
-    return { exists: this.exists, seated: d.seats.length, online: this.onlineCount(), host: hostSeat?.name ?? "", game: d.game?.id ?? null, full: d.seats.length >= MAX_SEATS };
+    // `table`: who is there as they look, without their names, for the place card of someone who only has the code
+    return {
+      exists: this.exists,
+      seated: d.seats.length,
+      online: this.onlineCount(),
+      host: hostSeat?.name ?? "",
+      game: d.game?.id ?? null,
+      full: d.seats.length >= MAX_SEATS,
+      table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),
+    };
   }
 
   /* ---------------- internals ---------------- */
@@ -717,6 +805,7 @@ export class RoomEngine {
     d.play = null;
     if (!p) return;
     const now = this.h.now();
+    this.remember(p, now - p.started);
     if (now - p.started < 60_000 || !d.seats.some((s) => s.uid)) return;
     this.out.records.push({
       game: p.game,
@@ -725,6 +814,38 @@ export class RoomEngine {
       ended: now,
       players: this.players().map((s) => ({ pid: s.id, uid: s.uid, name: s.name, drinks: p.tally[s.id] ?? 0 })),
     });
+  }
+
+  /** One person's line in tonight's record, begun the first time it's needed. */
+  private nightOf(pid: string): NightView["people"][number] {
+    const n = (this.d.night ??= { games: [], last: null, people: [] });
+    let p = n.people.find((x) => x.id === pid);
+    if (!p) {
+      const s = this.d.seats.find((x) => x.id === pid);
+      p = { id: pid, name: s?.name ?? "?", c: s?.c ?? 0, ...(s?.h ? { h: s.h } : {}), games: 0, won: 0, pens: 0, reacts: 0, pokes: 0 };
+      n.people.push(p);
+      if (n.people.length > NIGHT_PEOPLE) n.people.splice(0, n.people.length - NIGHT_PEOPLE);
+    }
+    return p;
+  }
+
+  /** Tonight's record: what was played, who was penalised, who won. The lobby shows it between games. */
+  private remember(p: NonNullable<RoomData["play"]>, ms: number) {
+    if (ms < NIGHT_MIN_MS) return;
+    const won = p.won ?? {};
+    for (const s of this.players()) {
+      const x = this.nightOf(s.id);
+      Object.assign(x, { name: s.name, c: s.c ?? x.c, h: s.h });
+      x.games += 1;
+      x.pens += p.tally[s.id] ?? 0;
+      x.won += won[s.id] ?? 0;
+    }
+    const n = this.d.night;
+    if (!n) return;
+    n.games.push({ g: p.game, ms });
+    if (n.games.length > NIGHT_GAMES) n.games.splice(0, n.games.length - NIGHT_GAMES);
+    const best = Math.max(0, ...Object.values(won));
+    n.last = { g: p.game, pens: { ...p.tally }, won: best ? Object.keys(won).filter((id) => won[id] === best) : [] };
   }
 
   private clearGameTimers() {
@@ -798,6 +919,12 @@ export class RoomEngine {
       prev: (before, among) => step(before, among, -1),
       penalty: (who, kind, note, opts) => this.penalty(who, kind, note, opts),
       fx: (fx, pid, data) => this.fx(fx, pid, data),
+      won: (pids) => {
+        const p = this.d.play;
+        if (!p) return;
+        p.won ??= {};
+        for (const pid of new Set(pids)) if (validPid(pid)) p.won[pid] = (p.won[pid] ?? 0) + 1;
+      },
       spin: (scope: SpinScope, by: string, index: number, delta: number, duration: number) => this.event({ k: "spin", scope, by, index, delta, duration }),
       timer: (key, at, data) => this.setTimer(`g:${key}`, at, data),
       clear: (key) => this.clearTimer(`g:${key}`),
