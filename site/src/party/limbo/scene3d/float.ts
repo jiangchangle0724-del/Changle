@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { art } from "../../../lib/art";
+import type { Festive } from "../season";
 
 /**
  * 骰子团子, the site's own mascot (it does the limbo on the home page's card), out on the water in a swim
@@ -16,8 +17,10 @@ export type Mood = (typeof MOODS)[number];
 const BODY = 0.5;
 const PX = BODY / 174;
 const CUT = 268;
+/** Where the middle of a head would be for each season's hat to sit on top of this one (a Santa hat's brim is lower down than a cone's foot), a size up. */
+const under = (y: number) => new THREE.Matrix4().makeTranslation(0, (CUT - 95) * PX - y, 0.03).scale(new THREE.Vector3(1.12, 1.12, 1.12));
+const HAT_AT = { xmas: under(0.1), nye: under(0.172) };
 /** The ring: its middle's radius and the tube's (its top edge just under the mouth), and how many stripes. */
-const HAT_AT = new THREE.Matrix4().makeTranslation(0, (CUT - 95) * PX - 0.1, 0.03).scale(new THREE.Vector3(1.12, 1.12, 1.12));
 const RING = 0.3;
 const TUBE = 0.074;
 const STRIPES = 8;
@@ -26,8 +29,8 @@ export type Float = {
   group: THREE.Group;
   /** How it feels just now. */
   mood(): Mood;
-  /** Where a hat goes on it, written into `m` (a head's middle, a hat's size over a person's). */
-  brow(m: THREE.Matrix4): THREE.Matrix4;
+  /** Where the season's hat goes on it, written into `m` (a head's middle, a hat's size over a person's). */
+  brow(m: THREE.Matrix4, kind: NonNullable<Festive>): THREE.Matrix4;
   /** The picture it shows now, for whoever paints it flat (none until it's here), and how to: its size, and how far its foot is under the water. */
   picture(): CanvasImageSource | null;
   readonly size: { w: number; h: number; cut: number; sink: number; ring: number; tube: number };
@@ -125,10 +128,10 @@ export function makeFloat(ready: () => void): Float {
   return {
     group,
     mood: () => shown,
-    brow(m) {
+    brow(m, kind) {
       inner.updateWorldMatrix(true, false);
       // (on the top of the picture's head, a little forward so none of the picture is in front of it)
-      return m.copy(inner.matrixWorld).multiply(HAT_AT);
+      return m.copy(inner.matrixWorld).multiply(HAT_AT[kind]);
     },
     picture: () => (pics.get(shown)?.image as CanvasImageSource | undefined) ?? null,
     size: { w, h, cut: CUT / 360, sink: SINK, ring: RING, tube: TUBE },
