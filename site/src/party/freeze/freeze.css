@@ -368,6 +368,30 @@
   justify-items: center;
   gap: var(--space-2);
 }
+/* the same people, another game: under the photos where there's room (‹ has it everywhere) */
+.fz-end > .next-up {
+  display: none;
+  width: 100%;
+  max-width: 440px;
+  margin-top: var(--space-2);
+}
+@media (min-height: 640px) and (orientation: portrait) {
+  .fz-end > .next-up {
+    display: block;
+  }
+}
+/* an iPhone with Safari's bars: lower stages, and the section's name goes, so the winner keeps the floor */
+@media (max-height: 779px) {
+  .fz-end > .next-up > h3 {
+    display: none;
+  }
+  .fz-end .next-up-dish .ui-tile-stage {
+    aspect-ratio: 2.1;
+  }
+  .fz-end .next-up-dish .ui-art {
+    width: 50%;
+  }
+}
 .fz-end-title {
   margin: 0;
   font: 900 var(--text-xl) / 1.25 var(--font-display);

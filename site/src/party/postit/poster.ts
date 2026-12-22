@@ -2,7 +2,7 @@ import encodeQR from "qr";
 import { MARKED } from "../../data/postit";
 import { seatArt } from "../../games/rogueArt";
 import type { T } from "../../i18n";
-import { noteArt, paperHex, POSTIT_ART, type PaperColor } from "./art";
+import { load, noteArt, paperHex, POSTIT_ART, type PaperColor } from "./art";
 import { fit, line, LINE, pieces, writeWord } from "./paper/ink";
 import { INK, markerReady } from "./paper/marker";
 import { drawInk } from "./paper/scribbled";
@@ -25,14 +25,6 @@ const HAZE = "#b6b4d0";
 const ZH = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 const TEXT = `"Figtree Variable", "Figtree", -apple-system, ${ZH}`;
 const DISPLAY = `"Unbounded Variable", "Unbounded", ${ZH}`;
-
-const load = (src: string) =>
-  new Promise<HTMLImageElement | null>((done) => {
-    const img = new Image();
-    img.onload = () => done(img);
-    img.onerror = () => done(null);
-    img.src = src;
-  });
 
 /** Text no wider than `max`, smaller until it fits. */
 function shrink(ctx: CanvasRenderingContext2D, text: string, weight: number, px: number, family: string, max: number) {

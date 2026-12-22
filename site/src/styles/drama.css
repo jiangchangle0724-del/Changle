@@ -829,6 +829,10 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* a Chinese word, in one piece (Words.tsx) */
+.dm-word {
+  white-space: nowrap;
+}
 .dm-title {
   margin: 0;
   font-family: var(--font-display);

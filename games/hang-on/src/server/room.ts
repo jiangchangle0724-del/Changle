@@ -129,8 +129,8 @@ export class Room {
   connect(from: From, name?: string, key?: string): FatalKey | null {
     if (this.d.phase === 'ended') return 'ended';
     if (from.role === 'host') {
-      // 主机在线时，换一把钥匙的另一台设备进不来；没带钥匙的老页面照旧放行
-      if (this.d.hostConnected && key && this.d.hostKey && key !== this.d.hostKey) return 'hostTaken';
+      // 主机在线时，别的设备进不来：换一把钥匙的、不带钥匙的都一样
+      if (this.d.hostConnected && this.d.hostKey && key !== this.d.hostKey) return 'hostTaken';
       this.d.lastActive = this.now();
       if (key) this.d.hostKey = key;
       this.d.hostConnected = true;
@@ -172,6 +172,12 @@ export class Room {
     this.d.seats.push({ id: from.seat, name: cleanName(name), color, connected: true, leftAt: null });
     this.touch();
     return null;
+  }
+
+  /** 这个位子（"pad:…" 或 "watch:…"）还在不在：还在，它的钥匙就留着。 */
+  has(place: string): boolean {
+    const [role, id] = [place.slice(0, place.indexOf(':')), place.slice(place.indexOf(':') + 1)];
+    return role === 'watch' ? !!this.d.audience?.some((w) => w.id === id) : this.d.seats.some((s) => s.id === id);
   }
 
   /** 最后一条连接断了。座位留着等它回来，主机 30 秒不回来房间作废。 */
