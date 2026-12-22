@@ -50,6 +50,8 @@ const FEW = 4;
 export const hasSongs = (all: readonly (readonly [string, string, string, string])[], mood: MoodKey) => all.filter((s) => s[3].split(" ").includes(mood)).length >= FEW;
 
 const HAN = /\p{Script=Han}/u;
+/** A song in Chinese, by its name and singer's (S.H.E's Super Star has no Chinese in either). */
+export const inChinese = (t: string, a: string) => HAN.test(t + a) || a === "S.H.E";
 
 /**
  * A mood's songs as a phone lists them, `turn` counting its 换一批: the page's own language first in 热门
@@ -58,7 +60,7 @@ const HAN = /\p{Script=Han}/u;
  */
 export function songsOf<S extends readonly [string, string, string, string]>(all: readonly S[], mood: MoodKey, zh: boolean, turn = 0, n = 12): S[] {
   const mine = all.filter((s) => s[3].split(" ").includes(mood));
-  const same = (s: S) => HAN.test(s[1] + s[2]) === zh;
+  const same = (s: S) => inChinese(s[1], s[2]) === zh;
   const split = mood === "hot" || mood === "party" || mood === "bday" || mood === "kids" || mood === "duet" || mood === "ktv";
   const line = split ? [...mine.filter(same), ...mine.filter((s) => !same(s))] : mine;
   if (line.length <= n) return line;

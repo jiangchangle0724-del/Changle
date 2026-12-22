@@ -240,6 +240,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const others = m.people.filter((p) => !p.me);
     chat.hidden = !others.length;
     turn.hidden = !m.turned;
+    // 别人有几个：横着的窄屏照它收（home.css）
+    party.dataset.n = String(others.length);
     when('seats', m.people, () =>
       seats.replaceChildren(
         ...others.map((p) => {

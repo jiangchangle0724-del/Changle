@@ -75,7 +75,7 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
     >
       <WeatherLine as="p" weather={weather} />
       {x.out && <p class="note">{x.out === "must" ? t("outMust") : t("outFew", { n: view.state.minPeople })}</p>}
-      <RoundTable class="table-small" guests={guests} mine={view.mine} activity={view.activity} label={label} />
+      <RoundTable class="table-small" guests={guests} mine={view.mine} exact={view.known} activity={view.activity} label={label} />
       {mine && (
         <div class="slot-mine">
           <b aria-hidden="true">{t("slotMine")}</b>
@@ -105,12 +105,12 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
             </section>
           ),
       )}
-      {view.waiting.length > 0 && !view.over(x.day, x.part) && (
+      {view.left > 0 && !view.over(x.day, x.part) && (
         <section class="slot-group">
           <h3 class="list-title">
-            {t("slotWaiting")} <small>{view.waiting.length}</small>
+            {t("slotWaiting")} <small>{view.left}</small>
           </h3>
-          <ul class="names">
+          <ul class="names" hidden={view.waiting.length === 0}>
             {view.waiting.map((name) => (
               <li key={name} data-waiting="">
                 <i class="face" aria-hidden="true" style={{ width: "28px", height: "28px" }}>

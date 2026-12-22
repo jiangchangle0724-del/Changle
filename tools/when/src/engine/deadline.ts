@@ -1,6 +1,7 @@
 // When to answer by: a moment, shown and picked in Vancouver time like everything else here. It
-// only marks who is still to answer; answers are taken after it as before.
-import { clock, dayLabel } from "./slots";
+// marks who is still to answer, and is when the time sets itself where the host asked for that
+// (src/room/event.ts); answers are taken after it as before.
+import { clock, dateLabel, dayLabel, weekdayLabel } from "./slots";
 import { addDays, daysBetween, instant, VANCOUVER_OFFSET_MS, vancouverDay } from "./time";
 import type { Day, Lang } from "./types";
 
@@ -13,6 +14,16 @@ export function deadlineLabel(ms: number, lang: Lang): string {
   const day = dayLabel(vancouverDay(ms), lang);
   const at = clock(vancouverMinutes(ms), lang);
   return lang === "zh" ? `${day} ${at}` : `${day}, ${at}`;
+}
+
+/** The same, as short as a person would say it: "今天 22:00", "周四 20:00", "tomorrow, 8 pm". */
+export function deadlineSoon(ms: number, now: number, lang: Lang): string {
+  const day = vancouverDay(ms);
+  const at = clock(vancouverMinutes(ms), lang);
+  const zh = lang === "zh";
+  const ahead = daysBetween(vancouverDay(now), day);
+  const when = ahead === 0 ? (zh ? "今天" : "today") : ahead === 1 ? (zh ? "明天" : "tomorrow") : ahead > 1 && ahead < 7 ? weekdayLabel(day, lang) : dateLabel(day, lang);
+  return zh ? `${when} ${at}` : `${when}, ${at}`;
 }
 
 /** The days a deadline can fall on: today to the last day asked about. */

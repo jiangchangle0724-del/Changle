@@ -44,6 +44,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx tsx tests/engine.test.ts
+      - run: npx tsx tests/dice.test.ts
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
@@ -60,6 +61,7 @@ jobs:
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
+      - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/performer.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
@@ -73,6 +75,8 @@ jobs:
       - run: npx tsx tests/wheel.test.ts
       - run: npx tsx tests/store.test.ts
       - run: npx tsx tests/tools.test.ts
+      - run: npx tsx tests/clock.test.ts
+      - run: npx tsx tests/money.test.ts
       - run: npx tsx tests/price.test.ts
       - run: npx tsx tests/launch.test.ts
       - run: npx tsx tests/scan.test.ts
