@@ -23,6 +23,9 @@
     <link rel="manifest" href="/eat/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="随便" />
     <style>@view-transition{navigation:auto}</style>
+    <!-- The app's file didn't come: the connection dropped, or a new version isn't at this phone's data centre yet
+         (some phones kept that "not here" for a year, 2026-12-22). It is asked for again, by another address, five times. -->
+    <script>addEventListener("error",function(e){var t=e.target,u=t&&(t.src||t.rel=="stylesheet"&&t.href);if(!u||!/\/app\.(\w+\.)?(js|css)/.test(u))return;var a=u.split("?again="),n=(+a[1]||0)+1,s=document.createElement(t.tagName);if(n>5)return;s[t.src?"src":"href"]=a[0]+"?again="+n;if(!t.src)s.rel="stylesheet";setTimeout(function(){document.head.appendChild(s)},n*n*300)},true)</script>
     <link rel="stylesheet" href="/eat/app.css" />
   </head>
   <body>
