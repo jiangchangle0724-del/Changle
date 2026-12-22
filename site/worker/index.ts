@@ -205,7 +205,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   const net = networkOf(req.headers.get("CF-Connecting-IP"));
   if (path !== "/stripe/webhook") {
     if (!(await mayPass(env.ASKS, net))) return slowDown(req);
-    if (/^\/auth\/(code|verify|signup)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
+    if (/^\/auth\/(code|verify|signup|google)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
   }
   if (path === "/fx" && req.method === "GET") return fx(req, ctx);
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)

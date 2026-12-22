@@ -216,7 +216,7 @@ Signing in is an emailed code, or Google (`GOOGLE_SIGN_IN` in `site/src/config.t
 back to one address, 随便's (`/eat/auth/callback`), whose Worker holds the key; it hands who they are to
 the rooms server (the `SignIn` entrypoint, `site/worker/signIn.ts`), and `/signin` gets a code good once
 (`site/worker/googleIn.ts`). An app sends someone to sign in with `/signin?next=<its page>`: a page of
-changle.ca, never another site. The tools whose doors Steve can shut (后台 → 工具的门) are in
+changle.ca, never another site. The tools whose doors Steve can shut (后台 → 进门先登录) are in
 `site/src/shared/doors.ts`; which are shut now: `GET https://rooms.changle.ca/api/doors`. A new account
 gives a nickname, an age and a gender (`src/shared/profile.ts`; both can be 不想说), and a birthday if they
 like, told once.

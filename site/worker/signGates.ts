@@ -17,7 +17,7 @@
  * A phone an account has signed in on holds a cookie only this server reads (index.ts, PHONE_COOKIE);
  * its fingerprint is kept here with the account, and goes when the account does.
  *
- * Plain functions on the hub's SQL (tests/sign-gates.test.ts runs them on Node's SQLite).
+ * Plain functions on the hub's SQL (tests/guard.test.ts runs them on Node's SQLite).
  */
 import type { Sql } from "./handoffCodes";
 
