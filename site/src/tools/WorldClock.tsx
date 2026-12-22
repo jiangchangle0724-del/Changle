@@ -14,7 +14,7 @@ import { clockLink, MAX_CITIES, readLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
 import { Panes } from "./clock/panes";
 import { PER_PIXEL, Reel, snap } from "./clock/reel";
-import { useWeather, weatherText } from "./clock/weather";
+import { degrees, useWeather, weatherText } from "./clock/weather";
 import { aheadText, clockLine, clockText, dateText, dayText, doingText, EN_MONTH, fromNowText, stretchText, two, wallAt } from "./clock/words";
 import { ShareSheet } from "./ShareSheet";
 import { CITIES, CITY_BY_ID, offsetAt, zonedToUtc, type City } from "./tz";
@@ -323,7 +323,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
     const note = feast ? [wishText(feast, lang), zh ? ahead : ""] : [doingText(wall.hour + wall.minute / 60, lang), ahead];
     const wx = skies[id] ? skyAt(skies[id], shown) : null;
     const known = wx?.sure === 1 ? wx : null;
-    return { id, city: c, here, feast, name: nameOf(id), temp: known ? `${known.temp}°`.replace("-", "−") : "", weather: known ? weatherText(known, lang) : "", day: dayText(wall, today, lang), time: digits, half, note: note.filter(Boolean).join(" · ") };
+    return { id, city: c, here, feast, name: nameOf(id), temp: known ? degrees(known.temp) : "", weather: known ? weatherText(known, lang) : "", day: dayText(wall, today, lang), time: digits, half, note: note.filter(Boolean).join(" · ") };
   });
   /** where a year is beginning at the time on show */
   const party = lines.filter((l) => l.feast);

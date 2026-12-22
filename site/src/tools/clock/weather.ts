@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../../config";
 import type { Lang } from "../../i18n";
-import { isSky, type Fall, type Sky } from "../../shared/sky";
+import { isSky, skyAt, type Fall, type Sky } from "../../shared/sky";
 import { CITY_BY_ID } from "../tz";
 
 const KEY = "changle.clock.sky";
@@ -27,6 +27,14 @@ function read(): Known {
   }
   return {};
 }
+
+/** What this phone already has for a city at an instant, without asking anyone: 哈尔滨现在 05:20，−27°. */
+export function tempKept(id: string, ms: number) {
+  const sky = read()[id]?.sky;
+  const w = sky && skyAt(sky, ms);
+  return w && w.sure === 1 ? degrees(w.temp) : "";
+}
+export const degrees = (temp: number) => `${temp}°`.replace("-", "−");
 
 /** The forecast of each of these cities that has one. */
 export function useWeather(ids: string[]): SkyOf {
