@@ -14,10 +14,13 @@ const paper = (shade: number) => ({
   color: "var(--color-bg)",
 });
 
+/** 哪个更划算's wall (tools/price/price.css) */
+const cream = { background: "color-mix(in oklab, var(--gel-amber) 8%, var(--color-paper))", color: "var(--color-bg)" };
+
 // Match each app's first frame. MoneyLens itself stays on its own origin.
 export const colors = {
   when: night, go: night, eat: paper(5), tuan: paper(0),
-  split: night, finance: night, currency: night, clock: night, price: night,
+  split: night, finance: night, currency: night, clock: night, price: cream,
 };
 
 /** Installed for the visible tab only. A failed warm-up can still be retried on tap. */
@@ -27,8 +30,8 @@ export function warmTools(loadSplit: () => Promise<unknown>) {
   script.textContent = RULES_TEXT;
   document.head.append(script);
   const warm = () => {
-    // ToolPage is already in ToolsTab (also the router’s entry for it). Only these two are separate chunks.
-    void Promise.allSettled([loadSplit(), import("../tools/Finance")]);
+    // ToolPage is already in ToolsTab (also the router’s entry for it). Only these are separate chunks.
+    void Promise.allSettled([loadSplit(), import("../tools/Finance"), import("../tools/price/PricePage")]);
   };
   const idle = typeof window.requestIdleCallback === "function";
   const id = idle ? window.requestIdleCallback(warm) : window.setTimeout(warm, 1500);
