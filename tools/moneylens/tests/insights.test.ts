@@ -359,6 +359,7 @@ test("one charge, one finding: a repriced subscription is not also an unusual ch
   for (const month of ["05", "06", "07", "08", "09", "10"]) line(`2026-${month}-03`, -1000, { category: "subscriptions", description });
   line("2026-11-03", -2500, { category: "subscriptions", description });
   assert.deepEqual(ofKind(store, "price").map((i) => [i.usual, i.amount]), [[1000, 2500]]);
+  assert.deepEqual(ofKind(store, "recurring").map((i) => i.yearly), [12000], "and once at more than twice the usual, a year of it is still told by the usual");
   assert.deepEqual(ofKind(store, "unusual"), []);
 });
 
