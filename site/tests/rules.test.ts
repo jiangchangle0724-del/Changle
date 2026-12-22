@@ -46,7 +46,8 @@ for (const id of board) {
     checkWords(where, frame.say);
     checkScene(where, frame.scene);
     // a photograph is there, and light enough for a card on a phone's connection
-    for (const file of frame.photo ? new Set([frame.photo.zh, frame.photo.en]) : []) {
+    const shots = [frame.photo, frame.custom?.photo].flatMap((p) => (p ? [p.zh, p.en] : []));
+    for (const file of new Set(shots)) {
       const { size } = statSync(new URL(`../public${file}`, import.meta.url));
       assert(size > 5_000 && size < 80_000, `${where}: ${file} is ${Math.round(size / 1024)} KB`);
     }
