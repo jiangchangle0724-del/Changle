@@ -45,12 +45,12 @@ const mine = { ...shown, raw: { ...signedIn, "changle.me": JSON.stringify(self) 
 const chat = `/chat/${FRIENDS[0].id}`;
 
 export const SCENES = [
-  { name: "toy-maker", path: "/me/toy", players: 0, steps: [["wait", 3500], ["click", ".toy-dice"], ["wait", 2200], ["click", ".toy-maker [role=tab]", 2], ["wait", 2200], ["click", ".toy-pick", 4], ["wait", 1600], ["click", ".toy-pick", 9], ["wait", 1600], ["click", ".toy-maker [role=tab]", 4], ["wait", 2200], ["click", ".toy-pick", 3]], seconds: 26, film: true },
-  { ...mine, name: "me-film", path: "/me", seconds: 12, film: true },
+  { name: "toy-maker", path: "/me/toy", players: 0, steps: [["wait", 3500], ["click", ".toy-dice"], ["wait", 2200], ["click", ".toy-maker [role=tab]", 2], ["wait", 2200], ["click", ".toy-pick", 4], ["wait", 1600], ["click", ".toy-pick", 9], ["wait", 1600], ["click", ".toy-maker [role=tab]", 4], ["wait", 2200], ["click", ".toy-pick", 3], ["wait", 800], ["fps", "maker"], ["report"]], seconds: 28, film: true },
+  { ...mine, name: "me-film", path: "/me", steps: [["wait", 6000], ["fps", "my page"], ["report"]], seconds: 13, film: true },
   { ...mine, name: "me-card", path: "/me", steps: [["wait", 3500], ["click", ".hero-foot .two button", 0]], seconds: 12 },
-  { ...mine, name: "me-photo", path: "/me", steps: [["wait", 2500], ["click", ".night", 0], ["wait", 900], ["click", "dialog[open] .ui-sheet-footer button", 0]], seconds: 16 },
+  { ...mine, name: "me-photo", path: "/me", steps: [["wait", 2500], ["click", ".night", 0], ["wait", 900], ["click", "dialog[open] .ui-sheet-footer button", 0], ["click", "img.card-pic", 0, "look"], ["wait", 800], ["report"]], seconds: 18 },
   { ...mine, name: "me-edit", path: "/me", steps: [["wait", 2500], ["click", ".home-head-right button", 0]], seconds: 8 },
-  { ...mine, name: "chat-stickers", path: chat, steps: [["wait", 1200], ["click", ".chat-mini", 0], ["wait", 5000], ["click", ".tray-pick", 2]], seconds: 13, film: true },
+  { ...mine, name: "chat-stickers", path: chat, steps: [["wait", 1200], ["click", ".chat-mini", 0], ["wait", 5000], ["click", ".tray-pick", 2], ["wait", 2500], ["fps", "a sticker"], ["report"]], seconds: 16, film: true },
   { ...shown, name: "signin", path: "/signin?next=/eat/", seconds: 7 },
   { ...shown, name: "signup", path: "/signin?next=/eat/", steps: [["type", "#si-email", "you@example.test"], ["click", ".signin button[type=submit]", 0], ["wait", 900], ["click", ".signin button[type=submit]", 0], ["wait", 900], ["type", "#su-name", "常乐"], ["click", ".signup .chip", 1]], seconds: 10 },
 ];
