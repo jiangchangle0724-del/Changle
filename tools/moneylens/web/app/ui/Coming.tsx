@@ -11,7 +11,7 @@ import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { DayTile } from "./Ahead";
 import { monthName, monthText } from "./charts";
-import { amountText, todayHere, useLang } from "./common";
+import { amountText, type CalendarAt, joined, todayHere, useLang } from "./common";
 import { Figure } from "./figure";
 import { Info } from "./Info";
 import { dayName } from "./ledger-shared";
@@ -39,10 +39,9 @@ function weekdays(): { names: string[]; sundayFirst: boolean } {
   return { names: Array.from({ length: 7 }, (_, i) => format.format(new Date(Date.UTC(2026, 10, 1 + start + i)))), sundayFirst: !zh };
 }
 
-type Kept = { month: string; picked: Day | null };
-/** The month and the day this step of the browser's history was left with (a bill's lines were opened from it). */
-function keptAt(months: readonly string[]): Kept | null {
-  const kept = (history.state as { coming?: Partial<Kept> } | null)?.coming;
+/** The month and the day this step of the browser's history has: it was opened there (Ask), or left there for a bill's lines. */
+function keptAt(months: readonly string[]): CalendarAt | null {
+  const kept = (history.state as { coming?: Partial<CalendarAt> } | null)?.coming;
   return kept && typeof kept.month === "string" && months.includes(kept.month) ? { month: kept.month, picked: typeof kept.picked === "string" && monthOf(kept.picked) === kept.month ? kept.picked : null } : null;
 }
 
@@ -58,7 +57,7 @@ export function Coming({ store, open }: { store: Store; open?: (merchant: string
     for (let m = shift(now, 2); m >= first; m = shift(m, -1)) list.push(m);
     return list;
   }, [data]);
-  const [{ month, picked }, show] = useState<Kept>(() => keptAt(months) ?? { month: now, picked: null });
+  const [{ month, picked }, show] = useState<CalendarAt>(() => keptAt(months) ?? { month: now, picked: null });
   /** Which way the last change of month went, so that the days come in from there. */
   const way = useRef<"" | "on" | "back">("");
   const lefts = useMemo(() => leftToSpend(store, today, data), [data]);
@@ -139,7 +138,7 @@ function Month({ plan, today, picked, pick, turn, open, many, way, next }: { pla
 function List({ plan, today, picked, whole, open, next }: { plan: Plan; today: Day; picked: Day | null; whole: () => void; open?: (merchant: string) => void; next: readonly Item[] | null }) {
   const all = plan.days.flatMap((d) => d.items), money = (n: number): string => amountText(n, plan.currency), here = next !== null;
   const gone = here ? all.filter((d) => d.landed) : [];
-  const items = picked !== null ? plan.days.find((d) => d.day === picked)?.items ?? [] : here ? [...all.filter((d) => !d.landed && d.day < today), ...next] : all;
+  const items = picked !== null ? plan.days.find((d) => d.day === picked)?.items ?? [] : here ? [...[...plan.before, ...all].filter((d) => !d.landed && d.day < today), ...next] : all;
   const rows = (list: readonly Item[]) => <Items items={list} today={today} money={money} day={picked} here={here} open={open} />;
   return <section class="panel coming-picked" aria-labelledby={`coming-list-${plan.currency}`}>
     <div class="panel-head">
@@ -264,7 +263,7 @@ function Balance({ plan, today, at, onAt, running, many }: { plan: Plan; today: 
   </section>;
 }
 
-/** The first day below zero, told as C69 tells a bill that comes before the money (insightBill). */
+/** The first day below zero: what is due on it, and what there is the day before. */
 function LowWords({ plan, today, money }: { plan: Plan; today: Day; money: (n: number) => string }) {
   const first = plan.low[0]!;
   const day = plan.days.find((d) => d.day === first)!;
@@ -272,5 +271,5 @@ function LowWords({ plan, today, money }: { plan: Plan; today: Day; money: (n: n
   if (!bill) return null;
   const before = addDays(first, -1);
   const was = plan.days.find((d) => d.day === before)?.balance ?? (day.balance ?? 0) + bill.amount;
-  return <p class="coming-low" role="note">{t("insightBill", { merchant: heldName(bill.name), day: dayText(first, today), amount: money(bill.amount), account: heldName(plan.account!.name), asOf: dayText(before, today), balance: money(was) })}</p>;
+  return <p class="coming-low" role="note">{joined(t("comingShort", { name: heldName(bill.name), day: dayText(first, today), amount: money(bill.amount), account: heldName(plan.account!.name), balance: money(was) }))}</p>;
 }

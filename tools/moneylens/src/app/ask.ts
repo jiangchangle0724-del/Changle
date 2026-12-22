@@ -5,17 +5,21 @@
  * the words around the figures. A question it does not wholly understand is never answered as if it did.
  */
 import { summarize } from "../core/analytics";
+import { CARD_PAYMENT } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import { parseAmount, total } from "../core/money";
 import { findRecurring, type Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { fits, read, type Asked, type Part, type Word } from "./asked";
+import { balancesOn } from "./balances";
 import type { Progress } from "./budgets";
+import { cardsAhead, lastPlanned, thenOf, type Move, type Then } from "./calendar";
 import type { Goal, GoalProgress } from "./goals";
-import { homeOf, type HomeAccount } from "./home";
+import { homeOf, type Home, type HomeAccount } from "./home";
 import { wholeMove } from "./insightBasics";
 import { insightsOf } from "./insights";
+import { accounts as accountsOf } from "./ledger";
 import { aheadOf, type Due, type Left } from "./left";
 import { movedOf, standingOf, type Standing } from "./month";
 import { onceFor } from "./once";
@@ -23,7 +27,7 @@ import { lineMerchant } from "./overview";
 import { inCategories, queryIndex, queryLines } from "./query";
 import { reachOf } from "./reach";
 import { nearTwice, twice, type Shown } from "./transactions";
-import { before, unitOf, type Unit, type When } from "./when";
+import { before, nextDay, unitOf, type Unit, type When } from "./when";
 
 /** What is asked of the lines. */
 export type Intent = "total" | "count" | "average" | "compare" | "extreme" | "list" | "trend" | "forecast" | "yearly"
@@ -86,11 +90,15 @@ export type AskFigure = {
 };
 /** Where things stand, which no list of lines says. */
 export type Told =
-  | { about: "have" | "owe"; accounts: HomeAccount[]; totals: { currency: string; amount: number | null; owed: number; asOf?: Day }[]; all: boolean }
+  /** `on`: an earlier day that is asked about, with what there is now beside it (`now`, where both are known). */
+  | { about: "have" | "owe"; accounts: HomeAccount[]; totals: { currency: string; amount: number | null; owed: number; asOf?: Day; now?: number }[]; all: boolean; on?: Day }
   | { about: "left"; lefts: Left[]; cost?: { amount: number; currency: string }; daily: boolean }
   | { about: "budget"; budgets: Progress[]; missing: string[] }
   | { about: "goals"; goals: { goal: Goal; p: GoalProgress }[] }
-  | { about: "bills" | "payday"; from: Day; to: Day; ahead: { currency: string; items: Due[] }[] };
+  | { about: "bills" | "payday"; from: Day; to: Day; ahead: { currency: string; items: Due[] }[] }
+  /** What the account pay lands in will have: on a day, after a bill, or on its lowest day up to one. `last`: as far as that can be told; `other`: the account the bill comes from, when it is not that one; `enough`: whether there is enough for it is what was asked. */
+  | { about: "then"; why: "day" | "bill" | "enough"; on: Day; last: Day; thens: Then[]; bill?: Due | Move; enough?: boolean; other?: HomeAccount }
+  | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] };
 export type AskResult =
   | { status: "unknown"; word?: string; help?: boolean }
   | { status: "ambiguous"; number: string }
@@ -215,6 +223,11 @@ function horizonOf({ words, parts }: Asked, today: Day): { from: Day; to: Day } 
   const next = words.get("next"), time = timesOf(parts)[0]?.when;
   if (time) return { from: today > time.from ? today : time.from, to: time.to };
   if (!next) return { from: today, to: addDays(today, 30) };
+  const days = /^(?:大后天|后天|明|听|(?:the )?(day after )?tomorrow)/.exec(next[0]);
+  if (days) {
+    const day = addDays(today, /^大/.test(days[0]) ? 3 : /^后/.test(days[0]) || days[1] ? 2 : 1);
+    return { from: day, to: day };
+  }
   const zh = /^下一?个?(月|周|星期|礼拜)/.exec(next[0]), en = /^(?:in the |over the )?next (?:(\S+(?: of)?) )?(month|week|day)s?$/.exec(next[0]);
   const count = zh ? null : next[1] ?? en?.[1], unit = zh ? (zh[1] === "月" ? "month" : "week") : en ? en[2]! : next[2] ? (/天|日/.test(next[2]) ? "day" : /周|星期/.test(next[2]) ? "week" : "month") : null;
   const NAMED: Record<string, number> = { two: 2, three: 3, four: 4, six: 6, few: 3, "couple of": 2 };
@@ -233,6 +246,100 @@ function horizonOf({ words, parts }: Asked, today: Day): { from: Day; to: Day } 
   return { from: today, to: addDays(today, 30) };
 }
 
+/** The accounts that are named, or none of them. */
+const idsOf = (accounts: Part[]): ReadonlySet<string> | null => (accounts.length ? new Set(accounts.flatMap((p) => [...p.accounts!])) : null);
+/** The bills still to come between two days; those asked about by a name or a kind are the ones its lines were paid to. */
+function billsAhead(store: Store, today: Day, index: Index, wanted: Part[], from: Day, to: Day): { currency: string; items: Due[] }[] {
+  const names = wanted.length ? new Set(index.rows.filter((r) => wanted.some((p) => fits(p)(r))).map((r) => fold(lineMerchant(r.txn, r.classified)))) : null;
+  return aheadOf(store, today, to).map((a) => ({ ...a, items: a.items.filter((d) => d.kind === "bill" && d.day >= from && (!names || names.has(fold(d.name)))) })).filter((a) => a.items.length);
+}
+
+/**
+ * How things will stand, as the calendar has it (calendar.ts): what there is at the month's end or on another day, what
+ * is left after a bill, whether it is enough up to a day, and when a card is to be paid. A day gone by is told as the
+ * records have it. `null`: it asks for that, with something in it that cannot be told; `undefined`: it does not ask for it.
+ */
+function aheadStands(asked: Asked, home: Home, store: Store, today: Day, index: Index, answer: (told: Told) => AskResult): AskResult | null | undefined {
+  const { words, parts, text } = asked, has = (...list: Word[]): boolean => list.some((w) => words.has(w)), said = (w: Word): string => words.get(w)?.[0] ?? "";
+  const only = (...allowed: Word[]): boolean => [...words.keys()].every((w) => (PLAIN.includes(w) && w !== "spent") || allowed.includes(w));
+  // (「还信用卡」 is the name of a category too)
+  const pays = (p: Part): boolean => p.ids?.length === 1 && p.ids[0] === CARD_PAYMENT, repay = has("repay") || parts.some(pays);
+  const rest = parts.some((p) => p.kind === "rest" || p.not), times = timesOf(parts), named = parts.filter((p) => p.kind !== "time" && p.kind !== "amount" && p.kind !== "rest" && !pays(p));
+  const accounts = named.filter((p) => p.kind === "account"), bills = named.filter((p) => p.kind !== "account" && p.search === undefined), ids = idsOf(accounts);
+  const kindOf = (id: string) => home.accounts.find((a) => a.id === id)?.kind, cards = repay || (accounts.length > 0 && [...ids!].every((id) => kindOf(id) === "credit"));
+  const last = lastPlanned(today), monthEnd = unitOf("month", 0, today).to;
+  // (「信用卡」 is any of them, one whose payment only the bank's words tell of too; a card by its name is that one)
+  const these = accounts.some((p) => p.accountKind === undefined) ? ids : null, mine = (d: Move): boolean => !these || (d.to !== undefined && these.has(d.to));
+
+  // a card's next payment
+  if (cards && !bills.length && (has("when", "next", "bills") || has("repay")) && !has("latest", "enough", "after", "afford", "left", "have", "held", "will")) {
+    if (rest || accounts.length !== named.length || times.length || !only("repay", "when", "next", "bills", "owe")) return null;
+    const { from, to } = /月|month/.test(said("next")) ? horizonOf(asked, today) : { from: today, to: last };
+    const ahead = cardsAhead(store, today, from, to).map((a) => ({ ...a, items: a.items.filter((d, i, list) => mine(d) && (from > today || list.findIndex((x) => x.name === d.name) === i)) })).filter((a) => a.items.length);
+    return answer({ about: "card", ahead, owed: home.accounts.filter((a) => a.kind === "credit" && (!these || these.has(a.id))) });
+  }
+
+  // (「还能花」 is what may be spent, a question of its own: 「还剩」 is what there is)
+  const holds = has("have", "held", "will") || (has("left") && !/[花用使]|[闲余]钱|spend|use/.test(said("left")));
+  const enough = has("enough") || (has("afford") && /[付担受]|afford|pay/.test(said("afford")) && (bills.length > 0 || cards || has("bills")));
+  // (what was spent after something is a question about lines)
+  const after = has("after") && !has("spent") && (bills.length > 0 || cards || has("bills"));
+  if (!holds && !enough && !after) return undefined;
+  /** The day it asks about: by its date, a month's end, the end of a time still to come, or the day before pay. */
+  const day = ((): Day | null => {
+    if (has("payday")) {
+      const pay = aheadOf(store, today, addDays(today, 45)).flatMap((a) => a.items).filter((d) => d.kind === "pay").map((d) => d.day).sort()[0];
+      return !pay || (!enough && !/前|before|until|till/.test(said("payday"))) ? null : pay > today ? addDays(pay, -1) : today;
+    }
+    const soon = enough || after || has("will") || /^[还仲]|still/.test(said("left") || said("have"));
+    if (times.length) {
+      const { when, text: phrase, last: end } = times[0]!, { unit, from, to } = when!;
+      if (times.length > 1) return null;
+      if (unit !== "day") return soon && !/^[还仲]/.test(said("have")) && today >= from && today <= to ? to : null;
+      const next = end ? from : nextDay(phrase.toLowerCase(), from, today);
+      return next !== from && (soon || daysBetween(today, next) < daysBetween(from, today)) ? next : from;
+    }
+    if (/月[底末]|end of/.test(said("forecast"))) return monthEnd;
+    if (/[月周天日]|星期|礼拜|month|week|day|tomorrow/.test(said("next"))) return horizonOf(asked, today).to;
+    return after || has("will") ? monthEnd : null;
+  })();
+  if (!enough && !after) {
+    // (with a kind of spending or a shop beside it, it asks what went there)
+    if (day === null || accounts.length !== named.length || !only("have", "held", "left", "will", "forecast", "next", "payday", "bills")) return undefined;
+    if (rest) return null;
+    if (day < today) return hadOn(day, ids, home, store, answer);
+    if (day === today && times.length && !times[0]!.last) return undefined;
+    const all = thenOf(store, today, day), thens = all.filter((x) => !ids || ids.has(x.account.id));
+    // (only the account pay lands in is looked ahead for: another is told as it is now)
+    const other = ids?.size === 1 && !thens.length ? home.accounts.find((a) => ids.has(a.id)) : undefined;
+    return ids && !thens.length && !other ? null : answer({ about: "then", why: "day", on: day, last, thens, ...(other ? { other } : {}) });
+  }
+  if (rest || named.some((p) => p.search !== undefined) || (accounts.length > 0 && !cards) || (bills.length > 0 && cards)
+    || !only("enough", "after", "afford", "bills", "next", "have", "held", "left", "will", "forecast", "payday", "repay", "owe", "regular")) return null;
+  if (bills.length || cards) {
+    const due = cards ? cardsAhead(store, today, today, last).flatMap((a) => a.items.filter(mine).map((bill) => ({ bill: bill as Due | Move, currency: a.currency })))
+      : billsAhead(store, today, index, bills, today, last).flatMap((a) => a.items.map((bill) => ({ bill: bill as Due | Move, currency: a.currency })));
+    const next = due.sort((a, b) => a.bill.day.localeCompare(b.bill.day))[0];
+    // (「买得起衣服吗」 is about no bill)
+    if (!next) return has("afford") ? null : cards ? answer({ about: "card", ahead: [], owed: home.accounts.filter((a) => a.kind === "credit") }) : answer({ about: "bills", from: today, to: last, ahead: [] });
+    const { bill, currency } = next, thens = thenOf(store, today, bill.day).filter((x) => x.currency === currency), other = thens.every((x) => x.account.id !== bill.account) ? home.accounts.find((a) => a.id === bill.account) : undefined;
+    return answer({ about: "then", why: "bill", on: bill.day, last, thens: other ? [] : thens, bill, enough, ...(other ? { other } : {}) });
+  }
+  const on = day ?? (enough ? horizonOf(asked, today).to : monthEnd);
+  return on < today ? null : answer({ about: "then", why: enough ? "enough" : "day", on, last, thens: thenOf(store, today, on) });
+}
+
+/** What there was at the end of an earlier day, as the records have it, beside what there is now. */
+function hadOn(on: Day, ids: ReadonlySet<string> | null, home: Home, store: Store, answer: (told: Told) => AskResult): AskResult {
+  const then = balancesOn(store, on), left = new Set(accountsOf(store).filter((a) => a.excluded).map((a) => a.id));
+  const shown = home.accounts.filter((a) => (ids ? ids.has(a.id) : !left.has(a.id))), sumOf = (list: (number | null)[]): number | null => (list.length && list.every((n) => n !== null) ? total(list as number[]) : null);
+  const totals = [...group(shown, (a) => a.currency)].map(([currency, list]) => {
+    const had = list.map((a) => then.get(a.id) ?? null), amount = sumOf(had), now = sumOf(list.map((a) => a.balance));
+    return { currency, amount, owed: total(had.map((n) => (n !== null && n < 0 ? -n : 0))), ...(amount !== null && now !== null ? { now } : {}) };
+  });
+  return answer({ about: "have", accounts: shown.map(({ asOf: _, ...a }) => ({ ...a, balance: then.get(a.id) ?? null })), totals, all: !ids, on });
+}
+
 /** Where things stand: a question no list of lines answers. `null`: it asks about lines after all. */
 function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (told: Told) => AskResult): AskResult | null {
   const { words, parts } = asked, has = (...list: Word[]): boolean => list.some((w) => words.has(w));
@@ -243,12 +350,15 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   const only = (...allowed: Word[]): boolean => [...words.keys()].every((w) => PLAIN.includes(w) || allowed.includes(w));
   const no = unknown(rest[0]?.text);
 
-  // "能花 200 块吗": the price may stand by itself, and what it is the price of says nothing here
   const priced = parts.filter((p) => p.kind === "amount" && p.amount!.from !== undefined && p.amount!.from === p.amount!.to);
-  const bare = rest.filter((p) => /^\d+(?:\.\d+)?$/.test(p.text));
-  if (has("afford") || (has("left") && priced.length + bare.length > 0)) {
+  const bare = rest.filter((p) => /^\d+(?:\.\d+)?$/.test(p.text)), prices = priced.length + bare.length;
+  const ahead = aheadStands(asked, home, store, today, index, answer);
+  if (!prices && ahead !== undefined) return ahead ?? no;
+
+  // "能花 200 块吗": the price may stand by itself, and what it is the price of says nothing here
+  if (has("afford") || (has("left", "enough") && prices > 0)) {
     const price = priced[0]?.amount!.from ?? bare[0]?.text;
-    if (price === undefined || priced.length + bare.length > 1 || !now || !only("afford", "left", "when", "have", "list")) return no;
+    if (price === undefined || prices > 1 || !now || !only("afford", "left", "when", "have", "list", "enough")) return no;
     const lefts = home.lefts.slice(0, 1), currency = lefts[0]?.currency ?? home.months[0]?.currency ?? "CAD", amount = parseAmount(price, currency);
     return amount === null ? no : answer({ about: "left", lefts, cost: { amount: Math.abs(amount), currency }, daily: false });
   }
@@ -268,17 +378,14 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
     // (「上个月的账单」 is about what has gone out: lines)
     if (!now) return times.length === 1 && has("bills") && !rest.length ? null : no;
     if (rest.length || named.some((p) => p.not || p.kind === "account") || !only("bills", "next", "regular", "when", "left", "owe", "count", "have")) return no;
-    const { from, to } = horizonOf(asked, today), wanted = named.filter((p) => p.search === undefined);
-    // a bill asked about by its name or its kind: those its lines were paid to
-    const rows = wanted.length ? new Set(index.rows.filter((r) => wanted.some((p) => fits(p)(r))).map((r) => fold(lineMerchant(r.txn, r.classified)))) : null;
-    const far = wanted.length && !has("next") ? addDays(today, 400) : to;
-    const ahead = aheadOf(store, today, far).map((a) => ({ ...a, items: a.items.filter((d) => d.kind === "bill" && d.day >= from && (!rows || rows.has(fold(d.name)))) })).filter((a) => a.items.length);
-    return answer({ about: "bills", from, to: far, ahead: rows ? ahead.map((a) => ({ ...a, items: a.items.slice(0, 3) })) : ahead });
+    const { from, to } = horizonOf(asked, today), wanted = named.filter((p) => p.search === undefined), far = wanted.length && !has("next") ? addDays(today, 400) : to;
+    const due = billsAhead(store, today, index, wanted, from, far);
+    return answer({ about: "bills", from, to: far, ahead: wanted.length ? due.map((a) => ({ ...a, items: a.items.slice(0, 3) })) : due });
   }
   const accounts = named.filter((p) => p.kind === "account" && !p.not);
   const held = (told: "have" | "owe"): AskResult => {
     if (rest.length || !now || accounts.length !== named.length || !only("have", "owe", "held", "left", "list", "bills")) return no;
-    const ids = accounts.length ? new Set(accounts.flatMap((p) => [...p.accounts!])) : null;
+    const ids = idsOf(accounts);
     const shown = home.accounts.filter((a) => (!ids || ids.has(a.id)) && (told === "have" || (a.balance ?? 0) < 0 || (a.kind === "credit" && a.balance === null)));
     const totals = [...group(shown, (a) => a.currency)].map(([currency, list]) => {
       const known = list.filter((a) => a.balance !== null), asOf = known.map((a) => a.asOf).filter((d) => d !== undefined).sort()[0];
@@ -290,6 +397,9 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   };
   if (has("owe")) return held("owe");
   if (has("left") && !has("held") && !accounts.length) {
+    const untilEnd = times.every((p) => p.last && p.when!.to === unitOf("month", 0, today).to), forecast = /月[底末]|end of/.test(words.get("forecast")?.[0] ?? "");
+    // (「到月底还能花多少」, 「付完账单还能花多少」: the bills are off it already)
+    if (!named.length && !rest.length && (now || untilEnd) && (!words.has("forecast") || forecast) && only("left", "daily", "have", "list", "forecast", "after", "bills")) return answer({ about: "left", lefts: home.lefts, daily: has("daily") });
     if (!now && times.length === 1 && today > times[0]!.when!.to) return null; // (what was left of a month that is over: what was kept)
     if (named.length) return named.every((p) => p.kind === "category" && !p.not) && now && !rest.length && only("left", "have", "list")
       ? answer({ about: "budget", budgets: home.budgets.filter((b) => named.some((p) => p.ids!.includes(b.category))), missing: named.flatMap((p) => p.ids!).filter((id) => !home.budgets.some((b) => b.category === id)) }) : no;
@@ -297,7 +407,7 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   }
   // (with a kind of spending, a shop or a time beside it, 「有多少钱」 asks what went there; an account by itself, what it holds)
   const asks = has("have", "held") || (accounts.length > 0 && !rest.length && only("have", "held") && !has("spent", "list", "line") && !parts.some((p) => p.kind === "amount"));
-  if (asks && accounts.length === named.length && !times.length && !parts.some((p) => p.when) && !has("spent", "earned", "kept")) return held("have");
+  if (asks && accounts.length === named.length && times.every((p) => p.when!.unit === "day" && p.when!.back === 0) && !parts.some((p) => p.when?.days) && !has("spent", "earned", "kept")) return held("have");
   return null;
 }
 
@@ -360,11 +470,13 @@ export function ask(question: string, store: Store, today: Day): AskResult {
   // only what it is about, and nothing asked of it ("上周外食", "大于 200 的支出"): what it came to, or, of amounts, which lines
   else if (has("total", "earned", "spent", "bills", "what", "have") || parts.some((p) => p.kind !== "rest")) intent = parts.some((p) => p.kind === "amount" || p.search === "没分类" || p.search === "重复") && !has("total", "spent") ? "list" : "total";
   // words of somewhere else beside it would be left out in silence
-  const elsewhere = (["afford", "budget", "goal", "payday", "owe", "held", "next"] as const).find((w) => words.has(w));
+  const elsewhere = (["afford", "budget", "goal", "payday", "owe", "held", "next", "will", "enough", "after", "repay"] as const).find((w) => words.has(w));
   if (!intent || elsewhere || (has("when") && intent !== "latest")) return unknown(rest[0]?.text ?? (elsewhere && words.get(elsewhere)![0]));
 
   const named = parts.filter((p) => !p.not && p.kind !== "rest" && p.kind !== "time" && p.kind !== "amount");
-  const times = timesOf(parts), out = parts.filter((p) => p.not);
+  const times = timesOf(parts), out = parts.filter((p) => p.not), ends = times.find((p) => p.last);
+  // (a month's end is a day, not what was spent up to it: only the estimate of this month's is about that)
+  if (ends && !(intent === "forecast" && ends.when!.to === lastOf(monthOf(today)))) return unknown(ends.text);
   const categories = named.filter((p) => p.kind === "category"), kinds = named.filter((p) => p.kind === "kind").map((p) => p.search!);
   const modes = new Set(categories.flatMap((p) => p.ids!).map((id) => index.kinds.get(id)));
   const income = has("earned") || kinds.includes("收入") || (modes.size === 1 && modes.has("income"));
@@ -408,7 +520,7 @@ export function ask(question: string, store: Store, today: Day): AskResult {
 
   if (intent === "forecast") {
     // C69 estimates the whole month's spending. Never silently apply it to a narrower question.
-    if (income || rest.length || out.length || named.some((p) => p.search !== "支出") || parts.some((p) => p.kind === "amount" || p.when?.days) || (when && !(when.unit === "month" && when.back === 0))) return unknown();
+    if (income || rest.length || out.length || named.some((p) => p.search !== "支出") || parts.some((p) => p.kind === "amount" || p.when?.days) || (when && !ends && !(when.unit === "month" && when.back === 0))) return unknown();
     const posted = money(rowsOf([])).filter((l) => byMonth(l) === current);
     return answer(insightsOf(store, today).flatMap((f) => {
       if (f.kind !== "forecast") return [];
@@ -636,7 +748,7 @@ export function inTurn(question: string, last: string | undefined, store: Store,
 // ---- what to ask
 
 /** What is worth asking of this book today, the most telling first. */
-export type Idea = "left" | "where" | "why" | "bills" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
+export type Idea = "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
 export function ideasOf(store: Store, today: Day): { idea: Idea; merchant?: string }[] {
   return onceFor(store, `ask ideas ${today}`, () => {
     const home = homeOf(store, today, 6), main = home.months[0], ahead = home.ahead.flatMap((a) => a.items);
@@ -645,6 +757,10 @@ export function ideasOf(store: Store, today: Day): { idea: Idea; merchant?: stri
     out.push({ idea: "where" });
     if (standing && !standing.near && standing.by > 0 && main!.first === monthOf(today)) out.push({ idea: "why" });
     if (ahead.some((d) => d.kind === "bill")) out.push({ idea: "bills" });
+    // (this month's end while something is still to land by it; else the next one's)
+    const [month, next] = [unitOf("month", 0, today).to, lastPlanned(today)].map((day) => thenOf(store, today, day));
+    if (month!.some((x) => x.items.length > 1)) out.push({ idea: "end" });
+    else if (next!.length) out.push({ idea: "endNext" });
     out.push({ idea: "kept" });
     if (home.worth.some((w) => w.today !== null)) out.push({ idea: "have" });
     out.push({ idea: "subscriptions" }, { idea: "largest" }, { idea: "often" });
