@@ -10,21 +10,21 @@ import { ruleFor, type Card } from "../data/rogue13";
 import { usePenaltyText, useStore } from "../store";
 import { RANK_COLOR } from "./rogueArt";
 import type { Spot } from "./rogueDeck";
-import { CardBack, CardFace, useHouse } from "./rogueFace";
+import { CardBack, CardFace, useHouse } from "./rogueCards";
 import { stingOf, type Sting } from "./rogueSounds";
 
 /** How long until the card has turned over, and until its words are down (ms): what sound and the next step wait on. */
 export const TURN_MS = 430;
 export const LANDED_MS = 760;
 
-type Flight = { from: Spot | null; to: Spot | null; mid: { x: number; y: number }; w: number };
+type Flight = { from: Spot | null; to: Spot | null; mid: { x: number; y: number }; /** how big the screen is drawn (the big screen's stage is scaled to the TV) */ k: number; w: number };
 
 /** From a spot on the page to an offset from the big card's own place. */
-const offset = (s: Spot, f: Flight) => ({ x: s.x - f.mid.x, y: s.y - f.mid.y, scale: s.w / f.w });
+const offset = (s: Spot, f: Flight) => ({ x: (s.x - f.mid.x) / f.k, y: (s.y - f.mid.y) / f.k, scale: s.w / f.w });
 
 const FLY: Transition = { type: "spring", stiffness: 190, damping: 21, mass: 0.9 };
 
-export function BigCard({ card, from, to, say, below, onTap }: { card: (Card & { key: string }) | null; /** where the finger let go of it */ from: Spot | null; /** where it goes when it leaves */ to: () => Spot | null; say?: ReactNode; /** what stands under it (a clock running down) */ below?: ReactNode; onTap?: () => void }) {
+export function BigCard({ card, from, to, say, below, onTap, max = 380 }: { card: (Card & { key: string }) | null; /** where the finger let go of it */ from: Spot | null; /** where it goes when it leaves */ to: () => Spot | null; say?: ReactNode; /** what stands under it (a clock running down) */ below?: ReactNode; onTap?: () => void; /** how wide it may be, in px (the big screen has room for more) */ max?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(280);
   useLayoutEffect(() => {
@@ -32,24 +32,24 @@ export function BigCard({ card, from, to, say, below, onTap }: { card: (Card & {
     if (!el) return;
     // as big as there is room for (its own size, not how it is drawn: the page may still be growing into
     // place), with a tenth of its width to spare at the top, where the picture leans out
-    const size = () => setWidth(Math.round(Math.max(120, Math.min(el.offsetWidth * 0.78, (el.offsetHeight - 14) / 1.5, 380))));
+    const size = () => setWidth(Math.round(Math.max(120, Math.min(el.offsetWidth * 0.78, (el.offsetHeight - 14) / 1.5, max))));
     size();
     const ro = new ResizeObserver(size);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  const [mid, setMid] = useState({ x: 0, y: 0 });
+  }, [max]);
+  const [mid, setMid] = useState({ x: 0, y: 0, k: 1 });
   const calm = useReducedMotion();
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    setMid({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    setMid({ x: r.left + r.width / 2, y: r.top + r.height / 2, k: r.width / Math.max(1, el.offsetWidth) });
   }, [card?.key, width]);
   const leaving = useRef<Spot | null>(null);
   if (card) leaving.current = null;
   else if (!leaving.current) leaving.current = to();
-  const f: Flight = { from, to: leaving.current, mid, w: width };
+  const f: Flight = { from, to: leaving.current, mid, k: mid.k, w: width };
   return (
     <div ref={box} className="rgb" aria-live="polite">
       <AnimatePresence custom={f}>

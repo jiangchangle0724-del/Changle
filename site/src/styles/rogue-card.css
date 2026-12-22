@@ -1,5 +1,5 @@
 /*
- * 流氓十三张's cards (games/rogueFace.tsx). Everything is measured in the card's own width (cqw), so one
+ * 流氓十三张's cards (games/rogueCards.tsx). Everything is measured in the card's own width (cqw), so one
  * set of rules draws the big card in front, the small ones on the table and in hand, and the TV's.
  */
 .rgc {
@@ -76,15 +76,21 @@
   padding: 5.4cqw 1cqw 0 2.4cqw;
   border-radius: 7.5cqw 0 6cqw 0;
   background: var(--paper);
+  color: var(--ink);
   line-height: 1;
 }
 .rgc-index b {
+  /* (a sheet gives its bold words a colour of their own) */
+  color: inherit;
   font: 800 11.6cqw / 1 var(--font-display);
   letter-spacing: -0.06em;
 }
 .rgc-index span {
   font-size: 9cqw;
   line-height: 0.9;
+}
+.rgc-index [data-t]::before {
+  content: attr(data-t);
 }
 .rgc-index.is-red {
   color: var(--red);

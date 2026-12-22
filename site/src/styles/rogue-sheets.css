@@ -362,8 +362,6 @@ section:first-child > .rgs-h:first-child {
 }
 .rgw-title {
   position: relative;
-  grid-row: 2;
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: center;

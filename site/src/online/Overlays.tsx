@@ -8,6 +8,9 @@ import { usePenaltyText, useStore } from "../store";
 import type { UIKey } from "../i18n";
 import { useRoom, useRoomEvent } from "./RoomContext";
 import { SeatFace } from "./People";
+import { Drinkers } from "../games/rogueDrinkers";
+import { tableColors } from "./games/rogueColors";
+import { playersOf } from "./players";
 
 /* ---------------- the penalty, on every phone ---------------- */
 
@@ -43,6 +46,10 @@ export function NetPenaltyLayer() {
   // nobody drinks when the table has its own penalty (or the game named one): they did it
   const doneMark = custom || pen.say ? ui("doneMark") : ui("drankMark");
 
+  // 流氓十三张 shows whoever it landed on, drinking, in place of the glass
+  const colors = room.playing === "rogue" && pen.kind !== "safe" ? tableColors(playersOf(room.seats)) : null;
+  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : "drink"} /> : undefined;
+
   const names = everyone ? (
     <span className="stamp-name-list">
       <span>{custom ? ui("everyone") : ui("everyoneDrinks")}</span>
@@ -54,7 +61,7 @@ export function NetPenaltyLayer() {
         const done = drankIds.includes(pid);
         return (
           <span key={pid} className={`stamp-name ${done ? "is-done" : ""}`}>
-            <SeatFace seat={room?.seats.find((x) => x.id === pid)} size={34} className="stamp-face" />
+            {!colors && <SeatFace seat={room?.seats.find((x) => x.id === pid)} size={34} className="stamp-face" />}
             {nameOf(pid)}
             {pid === me && <span className="stamp-you">{ui("you")}</span>}
             {done && <Check size={22} strokeWidth={3} aria-label={doneMark} />}
@@ -117,6 +124,7 @@ export function NetPenaltyLayer() {
       actions={actions}
       volume={mine ? 1 : 0.7}
       emptied={mine && iDrank}
+      figure={figure}
     />
   );
 }

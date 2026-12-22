@@ -1,277 +1,209 @@
-import { Camera, Hand, Layers } from "lucide-react";
-import { useRef } from "react";
-import { ruleFor, ruleWords, type Rank } from "../../data/rogue13";
-import { HeldCard, HouseContext, RogueTable } from "../../games/rogueCards";
+import { Layers } from "lucide-react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
+import { AV_COLORS } from "../../account/Avatar";
 import type { T } from "../../i18n";
-import type { RogueHolders, RogueView } from "../../shared/protocol";
+import { seatArt } from "../../games/rogueArt";
+import { BigCard } from "../../games/rogueBig";
+import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
+import { HouseContext } from "../../games/rogueCards";
+import { Hand, handSpot, type Held } from "../../games/rogueHand";
+import { Podium } from "../../games/rogueLog";
+import { gardenArt, GARDENS } from "../../games/rogueRound";
+import { RoundTable } from "../../games/rogueTable";
+import { awardsOf } from "../../games/rogueTitles";
+import type { RogueView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
-import { Bi, FacesIn, TvClock, TvShow, useLang, useSeats } from "../../tv/show";
+import { Bi, TvClock, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { SeatFace } from "../People";
-import { useTable } from "./NetRogue";
+import { NetDial } from "./NetRogue";
+import { useOnlineTable } from "./rogueOnline";
+import "../../styles/rogue-play.css";
 import "../../styles/tv-rogue.css";
 
 const t = (zh: string, en: string): T => ({ zh, en });
-const GARDENS: T[] = [t("蔬菜园", "Vegetables"), t("水果园", "Fruits"), t("动物园", "Animals")];
-/** the standing powers, by the card that gives them */
-const POWERS: [keyof RogueHolders, Rank][] = [
-  ["buddy", "2"],
-  ["camera", "5"],
-  ["nose", "6"],
-  ["wc", "8"],
-  ["trouble", "10"],
-];
 const noop = () => {};
 
 /**
- * 流氓十三张 on the big screen: the phones' own table, large (games/rogueCards.tsx): the deck
- * with its stack, the card lifted off it and turned over, the pile beside, the riffle when the
- * deck runs out, all at the moments the phones show them; what the card means; whose turn;
- * whatever the card starts (a garden of words, the race for numbers, counting sevens) played out
- * where the room can follow it; the standing powers as the phones' small cards; and the camera
- * (its photo developing) and the nose, which stop the whole table, across the whole screen.
+ * 流氓十三张 on the big screen (made over Dec 22): the phones' own round table, large, everyone at it,
+ * turning to whoever's turn it is; the card drawn flies off the deck and stands beside it as big as
+ * the screen allows, and goes back; whatever round it starts is played on the table where the room
+ * can follow it; the cards being kept stand at the bottom; and the camera stops everything.
  */
-const NO_HOUSE = {};
+export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
+  const { tx, tr, zh, lang } = useLang();
+  const { players, seat, name } = useSeats();
+  const custom = usePenaltyText().isCustom;
+  const tb = useOnlineTable(v, players, custom);
+  const { house, rule, up, shuffling, light, held, seats, sat, colors, people } = tb;
+  const root = useRef<HTMLDivElement>(null);
+  const hand = useRef<HTMLDivElement>(null);
+  const top = useRef<DeckHandle>(null);
+  const cameFrom = useRef<{ key: string; spot: Spot | null }>({ key: "", spot: null });
+  if (up && cameFrom.current.key !== tb.cardKey) cameFrom.current = { key: tb.cardKey, spot: top.current?.deckSpot() ?? null };
+  const pay = custom ? tx("受罚", "pays") : tx("喝", "drinks");
+  const who = (id: string | null | undefined) => (id ? <b style={{ color: AV_COLORS[colors[id] ?? 0] }}>{name(id)}</b> : null);
+  const nose = v.interrupt?.kind === "nose" ? v.interrupt : null;
+  const over = v.left === 0 && tb.idle && !v.interrupt;
 
-/** (每张牌可换玩法: the cards' words are the table's, not always the classic ones; the deck reads them from this) */
-export default function TvRogue(props: TvViewProps<RogueView>) {
+  let middle: ReactNode = null;
+  /** The words beside the table while no card stands there: a line, small, and one line big. */
+  let small: ReactNode = null;
+  let big: ReactNode = null;
+  let art: string | null = null;
+  let clock: ReactNode = null;
+  if (nose) {
+    small = <>{who(nose.by)} {tx("喊的", "called it")}</>;
+    big = tx("摸鼻子！", "Touch your nose!");
+    clock = <TvClock endsAt={nose.endsAt} total={6000} sound={sound} size={150} />;
+  } else if (shuffling) {
+    small = tx("留着的牌都收回去了", "The kept cards are back in it");
+    big = tx("新的一副牌", "A fresh deck");
+  } else if (v.phase === "garden" && v.garden) {
+    const gd = v.garden;
+    art = gardenArt(gd.kind);
+    small = who(gd.speaker);
+    big = zh ? `说${tr(GARDENS[gd.kind]?.one ?? GARDENS[0].one)}` : `Name ${tr(GARDENS[gd.kind]?.one ?? GARDENS[0].one)}`;
+    middle = (
+      <NetDial key={`${gd.speaker}-${gd.said}`} total={7000} endsAt={gd.endsAt}>
+        <img src={gardenArt(gd.kind)} alt="" draggable={false} />
+        <em className="tabular" data-t={gd.said} />
+      </NetDial>
+    );
+  } else if (v.phase === "grab" && v.grab && !up) {
+    small = tx("抢着按手机上的数字", "Race to tap the number on your phone");
+    big = tx("抢！", "Grab it!");
+    middle = (
+      <NetDial key={`g${v.grab.next}`} total={15000} endsAt={v.grab.endsAt}>
+        <strong className="tabular is-num">{v.grab.next}</strong>
+      </NetDial>
+    );
+  } else if (v.phase === "sevens" && v.sevens) {
+    const sv = v.sevens;
+    small = <>{tx("到", "")} {who(sv.speaker)}</>;
+    big = tx("报数还是过？", "Say it, or pass?");
+    middle = (
+      <NetDial key={sv.n} total={5200} endsAt={sv.endsAt}>
+        <strong className="tabular">{tb.said ? (tb.said.pass ? tx("过", "pass") : tb.said.n) : ""}</strong>
+        <span>{tx("刚才说的", "just said")}</span>
+      </NetDial>
+    );
+  } else if (v.phase === "pick" && !up) {
+    small = who(v.drawer);
+    big = zh ? `在点谁${pay}` : `is choosing who ${pay}`;
+  } else if (v.phase === "judge" && !up) {
+    small = who(v.drawer);
+    big = tx("来点输的人", "names the loser");
+  } else if (tb.idle && tb.upNext) {
+    art = seatArt(colors[tb.upNext] ?? 0, "idle");
+    small = tx("轮到", "Next up");
+    big = who(tb.upNext);
+  }
+
+  const marks = { ...tb.marks };
+  if (tb.said) marks[tb.said.pid] = tb.said.pass ? tx("过", "pass") : tb.said.n;
+  const card = up && v.card ? { ...v.card, key: tb.cardKey } : null;
+  const line: ReactNode =
+    rule && (rule.kind === "left" || rule.kind === "right") && v.drawer
+      ? (() => {
+          const id = tb.beside(v.drawer, rule.kind === "left" ? -1 : 1);
+          return id ? (
+            zh ? (
+              <>
+                {rule.kind === "left" ? "左边" : "右边"}的 <strong>{name(id)}</strong> {custom ? "受罚" : "喝一口"}
+              </>
+            ) : (
+              <>
+                <strong>{name(id)}</strong>, on the {rule.kind}, {pay}
+              </>
+            )
+          ) : undefined;
+        })()
+      : undefined;
+  const cards: Held[] = held.map((h) => ({ power: h.power, rank: h.rank, who: name(h.who), color: colors[h.who] ?? 0, used: h.used }));
+  const front = Math.max(0, sat.findIndex((p) => p.id === (light ?? v.drawer ?? v.turn)));
+
   return (
-    <HouseContext.Provider value={props.v.house ?? NO_HOUSE}>
-      <TvRogueScreen {...props} />
+    <HouseContext.Provider value={house}>
+      <TvShow
+        game="rogue"
+        className={`tvr is-${v.phase}`}
+        phase={v.phase}
+        round={
+          <span className="tvr-left tabular">
+            <Layers size={28} strokeWidth={2.4} aria-hidden="true" />
+            {tx(`还剩 ${v.left} 张`, `${v.left} left`)}
+          </span>
+        }
+      >
+        <div ref={root} className="tvr-play">
+          <div className="tvr-table">
+            <RoundTable seats={seats} front={front} turn={light} moods={tb.faces} marks={marks} stock={v.stock} lit={tb.lit} sober={custom} max={262}>
+              {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={false} onDraw={noop} shuffling={shuffling} />}
+            </RoundTable>
+          </div>
+          {over ? (
+            <div className="tvr-end" key={`end-${v.deck ?? 1}`}>
+              <Podium people={people} awards={awardsOf(people.map((p) => p.id), v.log ?? [], (id) => people.find((p) => p.id === id)?.n ?? 0, house, custom)} custom={custom} />
+            </div>
+          ) : (
+            !up && (
+              <div className="tvr-say" key={`${v.phase}-${light ?? ""}-${nose ? "n" : ""}`} lang={lang}>
+                {art && <img src={art} alt="" draggable={false} />}
+                {small && <p>{small}</p>}
+                {big && <h1>{big}</h1>}
+                {clock}
+              </div>
+            )
+          )}
+          <div className={`tvr-card ${up ? "is-up" : ""}`}>
+            {up && (
+              <p className="tvr-drew">
+                {zh ? <>{who(v.drawer)} 抽到</> : <>{who(v.drawer)} drew</>}
+              </p>
+            )}
+            <BigCard card={card} from={cameFrom.current.spot} to={() => (rule?.kind === "hold" ? handSpot(hand.current) : (top.current?.pileSpot() ?? top.current?.deckSpot() ?? null))} say={line} max={470} />
+          </div>
+          <div ref={hand} className="tvr-hand">
+            {!over && <Hand cards={cards} />}
+          </div>
+        </div>
+        <Photo v={v} sound={sound} face={(id) => <SeatFace seat={seat(id)} size={44} />} name={name} art={(id) => seatArt(colors[id] ?? 0, "wow")} />
+      </TvShow>
     </HouseContext.Provider>
   );
 }
 
-function TvRogueScreen({ v, sound }: TvViewProps<RogueView>) {
-  const { tx, tr } = useLang();
-  const { seat, name } = useSeats();
-  const custom = usePenaltyText().isCustom;
-  const rule = v.card ? ruleFor(v.card.rank, v.house) : null;
-  const words = rule ? ruleWords(rule, custom) : null;
-  const drawing = v.phase === "draw";
-  const who = drawing ? v.turn : v.drawer;
-  // the table as every phone deals it: a fresh deck's first card waits for the pile to gather and
-  // the deck to riffle (NetRogue.tsx)
-  const cardKey = v.card ? `${v.card.rank}${v.card.suit}-${v.left}` : "";
-  const openedOn = useRef(cardKey);
-  const table = useTable(v, cardKey, openedOn.current);
-  const up = !!v.card && !table.holding;
-  // while the table plays a round of the card, the rule steps back so the round fits (as on the phones)
-  const live = v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
-
-  return (
-    <TvShow game="rogue" className={`tvr is-${v.phase}`} phase={v.phase} round={<span className="tvr-left tabular"><Layers size={28} strokeWidth={2.4} aria-hidden="true" />{tx(`还剩 ${v.left} 张`, `${v.left} left`)}</span>}>
-      <div className="tvr-card">
-        <RogueTable card={up && v.card ? { rank: v.card.rank, suit: v.card.suit } : null} remaining={v.left} drawn={table.drawn} canDraw={false} onDraw={noop} drawLabel="" shuffling={table.shuffling} leaveTo={table.leaveTo} />
-      </div>
-
-      <div className="tvr-main">
-        <p className="tvr-who">
-          {who && <SeatFace seat={seat(who)} size={64} />}
-          <span>{drawing ? tx(`轮到 ${name(who)} 抽牌`, `${name(who)} draws next`) : tx(`${name(who)} 抽到`, `${name(who)} drew`)}</span>
-        </p>
-        {table.holding ? (
-          <div className="tvr-rule">
-            <h1 className="tvr-title">
-              <Bi t={t("新的一副牌", "A fresh deck")} />
-            </h1>
-            <p className="tvr-text">{tx("洗牌中……手上的权力都清空了", "Shuffling… every power is cleared")}</p>
-          </div>
-        ) : !drawing && words ? (
-          <div className="tvr-rule" key={`${v.card?.rank}-${v.left}`}>
-            <h1 className="tvr-title">
-              <Bi t={words.title} />
-            </h1>
-            {!live && <p className="tvr-text">{tr(words.rule)}</p>}
-            {v.reshuffled && <p className="tvr-note">{tx("新的一副牌：手上的权力都清空了", "A fresh deck: every power is cleared")}</p>}
-          </div>
-        ) : (
-          <div className="tvr-rule">
-            <h1 className="tvr-title">
-              <Bi t={t("抽一张牌", "Draw a card")} />
-            </h1>
-            <p className="tvr-text">{tx("每张牌一条规矩，抽到什么做什么", "Every card is a rule: whatever comes up, the table plays it")}</p>
-          </div>
-        )}
-        <Panel v={v} sound={sound} />
-      </div>
-
-      <Powers v={v} />
-      <Interrupt v={v} sound={sound} />
-    </TvShow>
-  );
-}
-
-/** What the card asks of the table right now. */
-function Panel({ v, sound }: { v: RogueView; sound: boolean }) {
-  const { tx, tr } = useLang();
-  const { seat, name } = useSeats();
-  const custom = usePenaltyText().isCustom;
-  const drawer = name(v.drawer);
-  switch (v.phase) {
-    case "pick":
-      return <p className="tvr-wait">{custom ? tx(`${drawer} 在指定谁受罚`, `${drawer} is choosing who takes the penalty`) : tx(`${drawer} 在指定谁喝`, `${drawer} is choosing who drinks`)}</p>;
-    case "garden-pick":
-      return <p className="tvr-wait">{tx(`${drawer} 在选园子`, `${drawer} is choosing the garden`)}</p>;
-    case "sevens-start":
-      return <p className="tvr-wait">{tx(`${drawer} 在选从几开始数`, `${drawer} is picking where the count starts`)}</p>;
-    case "garden": {
-      const gd = v.garden;
-      if (!gd) return null;
-      return (
-        <div className="tvr-game">
-          <TvClock key={`${gd.speaker}-${gd.said}`} endsAt={gd.endsAt} total={7000} sound={sound} size={110} />
-          <div className="tvr-game-main">
-            <p className="tvr-big">{tr(GARDENS[gd.kind] ?? GARDENS[0])}</p>
-            <p className="tvr-game-line">
-              <SeatFace seat={seat(gd.speaker)} size={56} />
-              {tx(`轮到 ${name(gd.speaker)} 说一个`, `${name(gd.speaker)} names one`)}
-              <span className="tvr-count tabular">{tx(`已经说了 ${gd.said} 个`, `${gd.said} so far`)}</span>
-            </p>
-          </div>
-        </div>
-      );
-    }
-    case "grab":
-      return v.grab ? <Grab v={v} sound={sound} /> : null;
-    case "sevens": {
-      const sv = v.sevens;
-      if (!sv) return null;
-      return (
-        <div className="tvr-game is-sevens">
-          <TvClock key={`${sv.n}`} endsAt={sv.endsAt} total={5200} sound={sound} size={110} />
-          <div className="tvr-game-main">
-            <p className="tvr-game-line">
-              <SeatFace seat={seat(sv.speaker)} size={56} />
-              {tx(`轮到 ${name(sv.speaker)}：报数，逢七就过`, `${name(sv.speaker)}: say it, or pass on a seven`)}
-            </p>
-            <ol className="tvr-log">
-              {sv.log.slice(-7).map((x, i) => (
-                <li key={`${i}-${x.n}`} className={x.pass ? "is-pass" : ""}>
-                  <b className="tabular">{x.pass ? tx("过", "pass") : x.n}</b>
-                  <span>{name(x.pid)}</span>
-                </li>
-              ))}
-              <li className="is-next">
-                <b className="tabular">{sv.n}</b>
-                <span>{name(sv.speaker)}</span>
-              </li>
-            </ol>
-          </div>
-        </div>
-      );
-    }
-    case "done":
-      return <p className="tvr-wait">{tx(`${drawer} 传给下一位抽牌`, `${drawer} passes the deck on`)}</p>;
-    default:
-      return null;
-  }
-}
-
-/** The race for the next number: who has grabbed which. */
-function Grab({ v, sound }: { v: RogueView; sound: boolean }) {
+/** The camera stops the whole table: its photo across the whole screen, developing as on the phones. */
+function Photo({ v, sound, face, name, art }: { v: RogueView; sound: boolean; face: (id: string) => ReactNode; name: (id: string) => string; art: (id: string) => string }) {
   const { tx } = useLang();
-  const { seat } = useSeats();
-  const gr = v.grab!;
-  const order = Object.entries(gr.claimed).sort((a, b) => a[1] - b[1]);
-  return (
-    <div className="tvr-game">
-      <TvClock endsAt={gr.endsAt} total={15000} sound={sound} size={110} />
-      <div className="tvr-game-main">
-        <p className="tvr-game-line">
-          {tx("抢着按下一个数字：", "Race for the next number:")}
-          <b className="tvr-next tabular" key={gr.next}>
-            {gr.next}
-          </b>
-        </p>
-        <ol className="tvr-claims">
-          {order.map(([pid, n]) => (
-            <li key={pid}>
-              <b className="tabular">{n}</b>
-              <SeatFace seat={seat(pid)} size={48} />
-            </li>
-          ))}
-        </ol>
-      </div>
-    </div>
-  );
-}
-
-/** Who holds which standing power, along the bottom: the phones' small cards. */
-function Powers({ v }: { v: RogueView }) {
-  const { tx } = useLang();
-  const { seat, name } = useSeats();
-  const held = POWERS.filter(([k]) => v.holders[k]);
-  if (!held.length) return null;
-  return (
-    <div className="tvr-powers rg-tray" role="list" aria-label={tx("手上的权力", "Powers held")}>
-      {held.map(([k, rank]) => (
-        <div role="listitem" key={k}>
-          <HeldCard
-            rank={rank}
-            used={k === "wc" && v.wcUsed}
-            who={
-              <>
-                <SeatFace seat={seat(v.holders[k])} size={28} />
-                {name(v.holders[k])}
-              </>
-            }
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** The camera and the nose stop the whole table: across the whole screen. */
-function Interrupt({ v, sound }: { v: RogueView; sound: boolean }) {
-  const { tx } = useLang();
-  const { seat, name } = useSeats();
   const it = v.interrupt;
-  if (!it) return null;
-  if (it.kind === "camera")
-    return (
-      <div className={`tvr-stop is-camera is-${it.phase}`} key={`cam-${it.by}`}>
-        <i className="tvr-flash" aria-hidden="true" />
-        {/* the photo, developing, as on the phones: the table holds still until it's done */}
-        <div className="rg-photo tvr-photo" key={it.phase}>
-          <div className="rg-photo-pic">
-            {it.phase === "freeze" ? (
-              <>
-                <p className="tvr-photo-big">
-                  <Bi t={t("不许动！", "Freeze!")} />
-                </p>
-                <TvClock endsAt={it.endsAt} total={3500} sound={sound} size={96} />
-              </>
-            ) : (
-              <>
-                <Camera size={86} strokeWidth={2} aria-hidden="true" />
-                <p className="tvr-photo-big">
-                  <Bi t={t("谁动了？", "Who moved?")} />
-                </p>
-              </>
-            )}
-          </div>
-          <p className="rg-photo-line tvr-photo-line">
-            <SeatFace seat={seat(it.by)} size={44} />
-            {it.phase === "freeze" ? tx(`${name(it.by)} 拍照了，别动`, `${name(it.by)} took a photo. Don't move.`) : tx(`${name(it.by)} 在看照片，看谁动了`, `${name(it.by)} is checking who moved`)}
-          </p>
-        </div>
-      </div>
-    );
+  if (it?.kind !== "camera") return null;
   return (
-    <div className="tvr-stop is-nose" key={`nose-${it.by}`}>
-      <div className="tvr-stop-card">
-        <Hand size={96} strokeWidth={2} className="rg-wiggle" aria-hidden="true" />
-        <Bi t={t("摸鼻子！", "Touch your nose!")} />
-        <p className="tvr-stop-line">
-          <SeatFace seat={seat(it.by)} size={52} />
-          {tx(`${name(it.by)} 喊的，最慢的受罚`, `${name(it.by)} called it: the slowest pays`)}
-        </p>
-        <div className="tvr-tapped">
-          <FacesIn seats={it.tapped.map((pid) => seat(pid))} size={60} />
+    <div className={`tvr-stop is-camera is-${it.phase}`} key={`cam-${it.by}`}>
+      <i className="tvr-flash" aria-hidden="true" />
+      <div className="rg-photo tvr-photo" key={it.phase}>
+        <div className="rg-photo-pic">
+          {it.phase === "freeze" ? (
+            <>
+              <p className="tvr-photo-big">
+                <Bi t={t("不许动！", "Freeze!")} />
+              </p>
+              <TvClock endsAt={it.endsAt} total={3500} sound={sound} size={96} />
+            </>
+          ) : (
+            <>
+              <img className="tvr-photo-art" src={art(it.by)} alt="" style={{ "--k": 0 } as CSSProperties} />
+              <p className="tvr-photo-big">
+                <Bi t={t("谁动了？", "Who moved?")} />
+              </p>
+            </>
+          )}
         </div>
-        <TvClock endsAt={it.endsAt} total={6000} sound={sound} size={96} />
+        <p className="rg-photo-line tvr-photo-line">
+          {face(it.by)}
+          {it.phase === "freeze" ? tx(`${name(it.by)} 拍照了，别动`, `${name(it.by)} took a photo. Don't move.`) : tx(`${name(it.by)} 在看照片，看谁动了`, `${name(it.by)} is checking who moved`)}
+        </p>
       </div>
     </div>
   );

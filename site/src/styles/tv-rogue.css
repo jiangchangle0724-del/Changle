@@ -1,14 +1,11 @@
 /*
- * 流氓十三张 on the big screen (online/games/TvRogue.tsx): the phones' own table, larger (the
- * deck, the card turning over, the pile: styles/rogue.css), the rule in the coral gel, whatever
- * round the card starts, the powers along the bottom as the phones' small cards, and the camera's
- * photo and the nose across the whole screen.
+ * 流氓十三张 on the big screen (online/games/TvRogue.tsx), on the 1600 by 900 stage: the phones' own round
+ * table on the left, large, and beside it the card that is up, or whose turn it is and what the round
+ * asks; the cards being kept along the bottom right; the camera's photo across everything.
  */
-
 .tvr {
   --flash: var(--moon);
 }
-
 .tvr-left {
   display: inline-flex;
   align-items: center;
@@ -17,195 +14,204 @@
   font-size: 30px;
   font-weight: 700;
 }
-
-/* ---------- the table: the phones' own, larger ---------- */
-.tvr-card {
+.tvr-play {
   position: absolute;
-  left: 40px;
-  top: 190px;
-  filter: drop-shadow(0 30px 40px color-mix(in oklab, var(--tvx-ink) 70%, transparent));
+  inset: 0;
 }
-.tvr-card .rg-stage {
-  /* a phone's table width, so the card flies onto the pile there as it does on the phones */
-  width: 358px;
-  zoom: 1.7;
-}
-
-/* ---------- the rule and the round it starts ---------- */
-.tvr-main {
+.tvr-table {
   position: absolute;
-  left: 700px;
-  right: 70px;
-  top: 150px;
-  bottom: 150px;
+  left: 20px;
+  top: 108px;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 28px;
+  width: 900px;
+  height: 780px;
 }
-.tvr-who {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 0;
-  color: var(--moon);
-  font-size: 34px;
-  font-weight: 800;
+/* everything on it is read from across the room */
+.tvr .rgt-name {
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 23px;
 }
-.tvr-rule {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  animation: tvx-enter 0.5s var(--ease-out) 0.3s both;
+.tvr .rgt-name b {
+  max-width: 150px;
+  line-height: 38px;
 }
-.tvr-title {
-  margin: 0;
+.tvr .rgt-name i {
+  width: 28px;
+  height: 28px;
+  margin-left: -7px;
 }
-.tvr-title .tvx-bi {
-  font-size: 80px;
+.tvr .rgt-name i svg {
+  width: 18px;
+  height: 18px;
 }
-.tvr-title .tvx-bi-main {
-  color: var(--gel);
-  text-shadow: 0 0 40px color-mix(in oklab, var(--gel) 45%, transparent);
+.tvr .rgt-mug {
+  width: 23px;
+  height: 23px;
 }
-.tvr-text {
-  max-width: 980px;
-  margin: 0;
-  color: var(--moon);
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.tvr .rgt.is-many .rgt-name {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 22px;
 }
-.tvr-note,
-.tvr-wait {
-  margin: 0;
-  color: var(--haze);
-  font-size: 30px;
-  font-weight: 700;
+.tvr .rgt.is-many .rgt-name b {
+  max-width: 104px;
+  line-height: 32px;
 }
-.tvr-wait {
-  color: var(--moon);
-  animation: tvx-enter 0.5s var(--ease-out) 0.5s both;
+.tvr .rgt-mark {
+  min-width: 58px;
+  height: 58px;
+  font-size: 36px;
 }
-
-/* a round the whole table plays */
-.tvr-game {
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  padding: 26px 32px;
-  border-radius: 30px;
-  background: color-mix(in oklab, var(--gel) 12%, var(--dusk-2));
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 45%, transparent);
-  animation: tvx-enter 0.5s var(--ease-out) both;
-}
-.tvr-game-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-.tvr-big {
-  margin: 0;
-  color: var(--gel);
-  font-family: var(--font-display);
-  font-size: 64px;
-  font-weight: 900;
-  line-height: 1.05;
-}
-.tvr-game-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-  margin: 0;
-  color: var(--moon);
-  font-size: 34px;
-  font-weight: 700;
-}
-.tvr-count {
-  color: var(--haze);
+.tvr .rgl-in {
   font-size: 26px;
 }
-.tvr-next {
-  display: inline-grid;
-  place-items: center;
-  min-width: 96px;
-  height: 96px;
-  padding: 0 18px;
-  border-radius: 28px;
-  background: var(--gel);
-  color: var(--night);
-  font-family: var(--font-display);
-  font-size: 60px;
-  font-weight: 900;
-  animation: tvx-pop 0.4s var(--ease-pop) both;
-}
-.tvr-claims,
-.tvr-log {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tvr-claims li,
-.tvr-log li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px 8px 10px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--tvx-ink) 40%, transparent);
-  color: var(--moon);
-  font-size: 24px;
-  font-weight: 700;
-  animation: tvx-pop 0.35s var(--ease-pop) both;
-}
-.tvr-claims b,
-.tvr-log b {
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 900;
-}
-.tvr-log li.is-pass b {
-  color: var(--gel-amber);
-}
-.tvr-log li.is-next {
-  background: var(--gel);
-  color: var(--night);
+.tvr .rgl-in em {
+  min-width: 48px;
+  font-size: 28px;
+  line-height: 46px;
 }
 
-/* ---------- the powers, along the bottom ---------- */
-.tvr-powers {
+/* ---------- beside it: whose turn, what the round asks ---------- */
+.tvr-say {
   position: absolute;
-  left: 60px;
-  right: 340px;
-  bottom: 30px;
+  left: 960px;
+  right: 60px;
+  top: 110px;
+  bottom: 290px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  color: var(--moon);
+  animation: tvx-enter 0.4s var(--ease-out) both;
+}
+.tvr-say > img {
+  width: 260px;
+  height: 260px;
+  object-fit: contain;
+  margin: 0 0 -10px -30px;
+}
+.tvr-say p {
+  margin: 0;
+  color: var(--haze);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.tvr-say h1 {
+  margin: 0;
+  max-width: 100%;
+  font: 800 92px / 1.12 var(--font-display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.tvr-say:lang(en) h1 {
+  font-size: 72px;
+}
+.tvr-say .tvx-clock {
+  margin-top: 20px;
+}
+
+/* ---------- the card that is up ---------- */
+.tvr-card {
+  position: absolute;
+  left: 950px;
+  top: 76px;
+  width: 600px;
+  height: 706px;
+}
+.tvr-drew {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 8px;
+  margin: 0;
+  color: var(--moon);
+  font-size: 42px;
+  font-weight: 800;
+  text-align: center;
+  animation: tvx-enter 0.3s var(--ease-out) both;
+}
+.tvr-card > .rgb {
+  inset: 80px 0 0;
+}
+
+/* ---------- the cards being kept ---------- */
+.tvr-hand {
+  position: absolute;
+  left: 950px;
+  /* (over the corner with the table's code) */
+  bottom: 122px;
+  width: 600px;
+  transition: opacity var(--dur-emphasis);
+}
+.tvr-card.is-up + .tvr-hand {
+  opacity: 0;
+}
+.tvr-hand .rgh {
   justify-content: flex-start;
   gap: 18px;
 }
-.tvr-powers .rg-held {
-  zoom: 1.6;
+.tvr-hand .rgh-one {
+  width: 104px;
+  gap: 8px;
   color: var(--moon);
+  font-size: 22px;
 }
-.tvr-powers .rg-held-who {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.tvr-hand .rgh-card {
+  width: 84px;
+}
+.tvr-hand .rgh-face {
+  right: -16px;
+  bottom: -10px;
+  width: 46px;
+  height: 46px;
+  box-shadow: 0 0 0 4px var(--night);
+}
+.tvr-hand .rgh-do {
+  max-width: 112px;
 }
 
-/* ---------- the camera and the nose ---------- */
+/* ---------- the deck has run out ---------- */
+.tvr-end {
+  position: absolute;
+  overflow: hidden;
+  zoom: 1.34;
+  left: 700px;
+  right: 34px;
+  top: 74px;
+  /* (over the corner with the table's code) */
+  bottom: 92px;
+}
+.tvr-end .rgw-body {
+  width: 150px;
+  height: 150px;
+}
+/* more than a handful: two columns */
+.tvr-end .rgw-list:has(li:nth-child(5)) {
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 22px;
+}
+.tvr-end .rgw-list:has(li:nth-child(5)) small {
+  display: none;
+}
+.tvr-end .rgw-list:has(li:nth-child(9)) li {
+  min-height: 44px;
+}
+.tvr-end .rgw-list:has(li:nth-child(9)) li > img {
+  width: 50px;
+  height: 50px;
+}
+
+/* ---------- the camera ---------- */
 .tvr-stop {
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: 130;
   display: grid;
   place-items: center;
   background: color-mix(in oklab, var(--tvx-ink) 62%, transparent);
@@ -226,41 +232,6 @@
     opacity: 0.95;
   }
 }
-.tvr-stop-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  padding: 44px 70px;
-  border-radius: 40px;
-  background: color-mix(in oklab, var(--gel) 16%, var(--dusk-2));
-  box-shadow:
-    inset 0 0 0 3px var(--gel),
-    0 0 120px -20px var(--gel);
-  color: var(--moon);
-  text-align: center;
-  animation: tvx-pop 0.45s var(--ease-pop) both;
-}
-.tvr-stop-card > svg {
-  color: var(--gel);
-}
-.tvr-stop-card > .tvx-bi {
-  align-items: center;
-  font-size: 96px;
-}
-.tvr-stop-line {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0;
-  font-size: 34px;
-  font-weight: 700;
-}
-.tvr-tapped {
-  min-height: 60px;
-}
-/* the camera: the phones' photo, developing, larger */
 .tvr-photo.rg-photo {
   width: 560px;
   padding: 24px 24px 100px;
@@ -268,8 +239,10 @@
 .tvr-photo .rg-photo-pic {
   gap: 24px;
 }
-.tvr-photo .rg-photo-pic > svg {
-  color: var(--gel);
+.tvr-photo-art {
+  width: 260px;
+  height: 260px;
+  margin-bottom: -40px;
 }
 .tvr-photo-big {
   margin: 0;
@@ -290,20 +263,11 @@
   gap: 12px;
   font-size: 30px;
 }
-.tvr-stop-card > .rg-wiggle {
-  color: var(--gel);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tvr-rule,
-  .tvr-wait,
-  .tvr-game,
-  .tvr-next,
-  .tvr-claims li,
-  .tvr-log li,
+  .tvr-say,
+  .tvr-drew,
   .tvr-stop,
-  .tvr-flash,
-  .tvr-stop-card {
+  .tvr-flash {
     animation: none;
   }
 }

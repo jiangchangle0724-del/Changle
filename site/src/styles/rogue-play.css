@@ -14,6 +14,8 @@
   margin-inline: calc(-1 * var(--gutter));
   /* lights and sparks may reach past the sides; a phone would make the whole page that wide */
   overflow-x: clip;
+  /* (what stands in front of what in here is nobody else's business: stamps and sheets are above it all) */
+  isolation: isolate;
 }
 /* (nor may a card's glow make the page longer than the screen) */
 .app:has(.rgp) {
@@ -247,6 +249,9 @@
   font: 800 var(--text-sm) / 26px var(--font-display);
   text-align: center;
 }
+.rgl-in em::before {
+  content: attr(data-t);
+}
 .rgl-in strong {
   font: 800 calc(var(--rim) * 0.46) / 1 var(--font-display);
   letter-spacing: -0.04em;
@@ -395,36 +400,9 @@
   width: 70%;
 }
 
-/* ---------- on the stamp: whoever it landed on, drinking (components/PenaltyStamp.tsx) ---------- */
-.stamp-figure {
-  margin-bottom: -22px;
-}
-.rg-drinkers {
-  display: flex;
-  justify-content: center;
-}
-.rg-drinkers img {
-  width: min(46vw, 25vh, 196px);
-  aspect-ratio: 1;
-  height: auto;
-  flex: none;
-}
-.rg-drinkers:not([data-n="1"]) img {
-  width: min(32vw, 20vh, 132px);
-}
-.rg-drinkers:not([data-n="1"]) img + img {
-  margin-left: -9%;
-}
-.rg-drinkers:is([data-n="4"], [data-n="5"], [data-n="6"], [data-n="7"]) img {
-  width: min(23vw, 16vh, 96px);
-}
 @media (prefers-reduced-motion: no-preference) {
   .rgp-say {
     animation: rgp-say 0.3s var(--ease-out) both;
-  }
-  .rg-drinkers img {
-    transform-origin: 50% 82%;
-    animation: rg-gulp 0.62s ease-in-out calc(var(--k, 0) * 90ms) infinite;
   }
   .rgl-in strong.is-go {
     animation: rgt-pop 0.3s var(--ease-pop) both;
@@ -434,15 +412,6 @@
   from {
     opacity: 0;
     transform: translateY(var(--motion-shift));
-  }
-}
-@keyframes rg-gulp {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-  50% {
-    transform: scale(1.045, 0.955);
   }
 }
 

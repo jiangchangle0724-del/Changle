@@ -201,7 +201,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
         <Dial key={`${round.at}-${round.said}`} from={round.from} ends={round.ends} onTap={said} label={zh ? "说了，下一个" : "Said it, next"}>
           <img src={gardenArt(round.kind)} alt="" draggable={false} />
           <span>{zh ? "说了" : "Said it"}</span>
-          <em className="tabular">{round.said}</em>
+          <em className="tabular" data-t={round.said} />
         </Dial>
       ),
       actions: (
@@ -273,7 +273,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
 }
 
 /** The clock in the middle of the table: a ring that burns down, red for its last third; as a button, the whole of it. */
-export function Dial({ from, ends, children, onTap, label, hush = false }: { from: number; ends: number; children: ReactNode; onTap?: () => void; label?: string; /** no telling when (waiting for the word) */ hush?: boolean }) {
+export function Dial({ from, ends, children, onTap, onDown, label, hush = false }: { from: number; ends: number; children: ReactNode; onTap?: () => void; /** a race: it counts the moment the finger lands */ onDown?: () => void; label?: string; /** no telling when (waiting for the word) */ hush?: boolean }) {
   const ms = Number.isFinite(ends) ? ends - from : 0;
   const gone = performance.now() - from;
   const body = (
@@ -287,8 +287,8 @@ export function Dial({ from, ends, children, onTap, label, hush = false }: { fro
       <span className="rgl-in">{children}</span>
     </>
   );
-  return onTap ? (
-    <button type="button" className="rgl is-button" onClick={onTap} aria-label={label}>
+  return onTap || onDown ? (
+    <button type="button" className="rgl is-button" onPointerDown={onDown} onClick={(e) => (onTap ? onTap() : e.detail === 0 && onDown?.())} aria-label={label}>
       {body}
     </button>
   ) : (

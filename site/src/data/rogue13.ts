@@ -89,7 +89,15 @@ export function customWay(x: unknown): CustomWay | null {
 export const HOUSE_KEY = "changle.rogue.house";
 
 /** The powers' clocks, in ms: the camera's freeze, then how long its holder has to say who moved (after that nobody did), and the nose's window. */
-export const ROGUE_MS = { freeze: 3500, judge: 20000, nose: 6000 };
+export const ROGUE_MS = {
+  freeze: 3500,
+  judge: 20000,
+  nose: 6000,
+  /** a card that tells who pays: from the draw to the stamp, so the table has seen what it says */
+  told: 2700,
+  /** 抢数字: from the draw to the number, the same moment on every phone */
+  ready: 2400,
+};
 
 /** The line under a penalty a power or a round handed out (the same words on one phone and online). */
 export const ROGUE_NOTES = {

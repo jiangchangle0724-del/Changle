@@ -10,7 +10,8 @@ import type { Power, Rank } from "../data/rogue13";
 import { haptic } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
 import { seatArt } from "./rogueArt";
-import { CardFace } from "./rogueFace";
+import type { Spot } from "./rogueDeck";
+import { CardFace } from "./rogueCards";
 
 export type Held = {
   power: Power;
@@ -42,13 +43,22 @@ export function Hand({ cards, className = "" }: { cards: Held[]; className?: str
   );
 }
 
+/** Where a card about to be kept goes: the end of the row by the thumb. */
+export function handSpot(el: HTMLElement | null): Spot | null {
+  if (!el) return null;
+  const slots = el.querySelectorAll(".rgh-slot");
+  const last = slots[slots.length - 1]?.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return { x: last ? Math.min(r.right - 34, last.right + 34) : r.left + r.width / 2, y: r.top + 40, w: 54, tip: 0, turn: -4 };
+}
+
 const Kept = memo(function Kept({ rank, who, color, mine, used, action, onTap, disabled }: Held) {
   const { lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
   const body = (
     <>
-      <span className="rgh-card">
+      <span className="rgh-card" aria-hidden="true">
         <CardFace rank={rank} lang={lang} custom={custom} small />
         <i className="rgh-face" style={{ "--tc": AV_COLORS[color] } as CSSProperties}>
           <img src={seatArt(color, "idle")} alt="" draggable={false} />

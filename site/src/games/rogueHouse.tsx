@@ -6,15 +6,16 @@
  * for next time; online the host switches for the whole table (the room keeps it), the others read.
  */
 import { Check, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CUSTOM_KINDS, CUSTOM_RULE_MAX, CUSTOM_TITLE_MAX, customWay, HOUSE_KEY, RANKS, ruleFor, ruleWords, VARIANTS, type CustomWay, type House, type Rank, type Rule } from "../data/rogue13";
 import type { T } from "../i18n";
 import { haptic } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
 import { Tabs } from "../ui/Tabs";
+import { GAME_BY_ID } from "./registry";
 import { sceneOf } from "./rogueArt";
-import { CardFace } from "./rogueFace";
+import { CardFace } from "./rogueCards";
 import "../styles/rogue-sheets.css";
 
 const EMPTY: House = {};
@@ -89,7 +90,7 @@ export function RogueRules({
     one.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   return (
-    <div className="rgs">
+    <div className="rgs" style={{ "--gel": GAME_BY_ID.rogue.gel } as CSSProperties}>
       <section ref={one} className="rgs-one" aria-live="polite">
         <div className="rgs-pic">
           <CardFace key={rule.id} rank={rank} lang={lang} custom={custom} small />

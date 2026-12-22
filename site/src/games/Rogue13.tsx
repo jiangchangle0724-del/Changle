@@ -12,11 +12,13 @@ import { seatArt, SOLO_COLORS, warm, type Mood } from "./rogueArt";
 import { BigCard, LANDED_MS, TURN_MS } from "./rogueBig";
 import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "./rogueDeck";
-import { HouseContext } from "./rogueFace";
-import { Hand, type Held } from "./rogueHand";
+import { HouseContext } from "./rogueCards";
+import { Hand, handSpot, type Held } from "./rogueHand";
 import { RogueRules, useHouseStorage } from "./rogueHouse";
 import { RogueLog, stockOf, type LogLine, type Person } from "./rogueLog";
-import { gardenArt, GARDENS, sevensStart, useSoloRound } from "./rogueRound";
+import { Drinkers } from "./rogueDrinkers";
+import { Faces, GardenPick, SevensStart } from "./rogueParts";
+import { useSoloRound } from "./rogueRound";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
 import { playPower, playSting, stingOf, warmHi } from "./rogueSounds";
 import { RoundTable, type TableSeat } from "./rogueTable";
@@ -539,16 +541,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   } else if (phase === "up" && card && rule) {
     say = zh ? <>{name(me)} 抽到</> : <>{name(me)} drew</>;
     if (rule.kind === "group" && rule.play === "garden")
-      actions = (
-        <div className="rg-gardens">
-          {GARDENS.map((g, kind) => (
-            <button key={g.art} type="button" className="rg-garden" onClick={() => play(() => round.startGarden(kind))}>
-              <img src={gardenArt(kind)} alt="" draggable={false} />
-              <span>{tr(g.name)}</span>
-            </button>
-          ))}
-        </div>
-      );
+      actions = <GardenPick onPick={(kind) => play(() => round.startGarden(kind))} />;
     else if (rule.kind === "group" && rule.play === "sevens") actions = <SevensStart onStart={(n) => play(() => round.startSevens(n))} />;
     else if (rule.kind === "group")
       actions = (
@@ -773,60 +766,10 @@ const quiet = (words: string, onClick: () => void) => (
   </button>
 );
 
-/** Where a kept card goes: the end of the row by the thumb. */
-function handSpot(el: HTMLElement | null): Spot | null {
-  if (!el) return null;
-  const slots = el.querySelectorAll(".rgh-slot");
-  const last = slots[slots.length - 1]?.getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  return { x: last ? Math.min(r.right - 34, last.right + 34) : r.left + r.width / 2, y: r.top + 40, w: 54, tip: 0, turn: -4 };
-}
 /** The pile's place before there is one: right of the middle of the table. */
 function pileOf(el: HTMLElement | null): Spot | null {
   const t = el?.querySelector(".rgt-top")?.getBoundingClientRect();
   return t ? { x: t.left + t.width * 0.68, y: t.top + t.height * 0.45, w: t.width * 0.17, tip: 43, turn: 8 } : null;
-}
-
-/** The sevens' first number: dealt, and dealt again with a tap. */
-function SevensStart({ onStart }: { onStart: (n: number) => void }) {
-  const { lang } = useStore();
-  const [n, setN] = useState(sevensStart);
-  return (
-    <>
-      <button type="button" className="btn btn-lg btn-ghost rg-fault" onClick={() => setN((was) => { let to = was; while (to === was) to = sevensStart(); return to; })}>
-        {lang === "zh" ? "换个数" : "Another"}
-      </button>
-      <button type="button" className="btn btn-lg btn-primary" onClick={() => onStart(n)}>
-        {lang === "zh" ? `从 ${n} 开始数` : `Start from ${n}`}
-      </button>
-    </>
-  );
-}
-
-/** The people as their 团子, to be touched: where the table itself is covered (the photo). */
-export function Faces({ people, colorOf, onPick }: { people: Player[]; colorOf: (id: string) => number; onPick: (p: Player) => void }) {
-  return (
-    <div className="rg-faces" role="group">
-      {people.map((p) => (
-        <button key={p.id} type="button" className="rg-face-pick" onClick={() => (haptic(14), onPick(p))}>
-          <img src={seatArt(colorOf(p.id), "idle")} alt="" draggable={false} />
-          <span>{p.name}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** On the stamp: whoever it landed on, drinking. */
-export function Drinkers({ colors, mood }: { colors: number[]; mood: Mood }) {
-  const few = colors.slice(0, 7);
-  return (
-    <span className="rg-drinkers" data-n={few.length} aria-hidden="true">
-      {few.map((c, i) => (
-        <img key={`${c}-${i}`} src={seatArt(c, mood)} alt="" draggable={false} style={{ "--k": i } as CSSProperties} />
-      ))}
-    </span>
-  );
 }
 
 const howOnOnePhone = (r: Rule) => ONE_PHONE_HOW_BY_ID[r.id] ?? (r.power ? ONE_PHONE_HOW[r.power] : r.play ? ROUND_HOW[r.play] : r.kind === "judge" ? JUDGE_HOW : undefined);

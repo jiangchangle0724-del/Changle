@@ -11,7 +11,7 @@ import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useS
 import type { Card } from "../data/rogue13";
 import { haptic, sfx } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
-import { CardBack, CardFace } from "./rogueFace";
+import { CardBack, CardFace } from "./rogueCards";
 
 /** Where a card is on the page: its middle, how wide, how far laid back, and turned. The big card starts and ends at one of these. */
 export type Spot = { x: number; y: number; w: number; tip: number; turn: number };
@@ -31,6 +31,8 @@ export type DeckHandle = {
   take: () => void;
   /** where a card played now will lie on the pile */
   pileSpot: () => Spot | null;
+  /** where the top card lies: somebody else has drawn it (online) */
+  deckSpot: () => Spot | null;
 };
 
 export const Deck = forwardRef<
@@ -47,8 +49,6 @@ export const Deck = forwardRef<
     shuffling?: boolean;
     /** first time: a hand shows how it is done */
     coach?: boolean;
-    /** the card is on its way from somewhere else (online, before the room has dealt it): the top card waits under the finger */
-    still?: boolean;
   }
 >(function Deck({ remaining, played, canDraw, onDraw, onPile, shuffling = false, coach = false }, handle) {
   const { lang } = useStore();
@@ -137,6 +137,7 @@ export const Deck = forwardRef<
       const b = el.getBoundingClientRect();
       return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: el.offsetWidth, tip: FLAT, turn: jitter(played.length).r };
     },
+    deckSpot: () => (top.current ? spot() : null),
   }));
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
@@ -229,7 +230,7 @@ export const Deck = forwardRef<
               const k = played.length - last.length + i;
               const j = jitter(k);
               return (
-                <span key={`${k}-${c.rank}${c.suit}`} className="rgd-card rgd-played" style={{ "--jr": `${j.r}deg`, "--jx": `${j.x}%`, "--jy": `${j.y}%` } as CSSProperties}>
+                <span key={`${k}-${c.rank}${c.suit}`} aria-hidden="true" className="rgd-card rgd-played" style={{ "--jr": `${j.r}deg`, "--jx": `${j.x}%`, "--jy": `${j.y}%` } as CSSProperties}>
                   <CardFace rank={c.rank} suit={c.suit} lang={lang} custom={custom} small />
                 </span>
               );
@@ -254,7 +255,7 @@ export const Deck = forwardRef<
           }}
         >
           {n > 0 && (
-            <motion.div ref={top} className={`rgd-card rgd-top ${canDraw && !held ? "is-ready" : ""}`} style={{ x, y, scale, rotateX: tip, rotateZ: turn, transformPerspective: 760, "--lift": shade } as never}>
+            <motion.div ref={top} aria-hidden="true" className={`rgd-card rgd-top ${canDraw && !held ? "is-ready" : ""}`} style={{ x, y, scale, rotateX: tip, rotateZ: turn, transformPerspective: 760, "--lift": shade } as never}>
               <CardBack />
             </motion.div>
           )}

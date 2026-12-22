@@ -19,7 +19,7 @@ import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { GAME_BY_ID } from "./registry";
 import { RANK_COLOR, ROGUE_ART, seatArt, type Mood } from "./rogueArt";
-import { CardFace, useHouse } from "./rogueFace";
+import { CardFace, useHouse } from "./rogueCards";
 import { Mug } from "./rogueTable";
 import { awardsOf, type Award } from "./rogueTitles";
 import "../styles/rogue-sheets.css";
@@ -231,7 +231,7 @@ function Face({ person, name, drinks = false }: { person?: Person; name: string;
 }
 
 /** The end of a deck: whoever it landed on most, in the crown, and a title for each of the others. */
-function Podium({ people, awards, custom, extra }: { people: Person[]; awards: Map<string, Award>; custom: boolean; extra?: ReactNode }) {
+export function Podium({ people, awards, custom, extra }: { people: Person[]; awards: Map<string, Award>; custom: boolean; extra?: ReactNode }) {
   const { lang, tr } = useStore();
   const zh = lang === "zh";
   const sorted = [...people].sort((a, b) => b.n - a.n);
@@ -241,6 +241,7 @@ function Podium({ people, awards, custom, extra }: { people: Person[]; awards: M
   return (
     <section className="rgw" aria-label={zh ? "这副牌的结果" : "How the deck went"}>
       {kings.length ? (
+        <>
         <div className="rgw-kings" data-n={Math.min(4, kings.length)}>
           {kings.slice(0, 4).map((p, i) => (
             <div key={p.id} className="rgw-king" style={{ "--tc": AV_COLORS[p.color], "--k": i } as CSSProperties}>
@@ -252,6 +253,7 @@ function Podium({ people, awards, custom, extra }: { people: Person[]; awards: M
               <b>{p.name}</b>
             </div>
           ))}
+        </div>
           <p className="rgw-title">
             {tr(awards.get(kings[0].id)?.title ?? { zh: "酒王", en: "King" })}
             <span className="tabular">
@@ -259,7 +261,7 @@ function Podium({ people, awards, custom, extra }: { people: Person[]; awards: M
               {zh ? `${top} 次` : `×${top}`}
             </span>
           </p>
-        </div>
+        </>
       ) : (
         <p className="rgw-title is-none">{zh ? "这副牌谁也没中" : "It landed on nobody"}</p>
       )}

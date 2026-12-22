@@ -46,6 +46,8 @@ const RING = 1.21;
 const FEET = 0.3;
 /** from a 团子's feet to the top of its head, as a share of its picture */
 const HEAD = 0.57;
+/** and a crown on top of that */
+const CROWN = 0.27;
 /** the scene, in rims: how wide it is, how tall, and where in it the table's middle is */
 const WIDE = 3.04;
 const TALL = 2.86;
@@ -95,12 +97,14 @@ export type TableProps = {
   seating?: boolean;
   /** a card is up in front of the table: the room goes dim */
   dim?: boolean;
+  /** the table's radius at most, in px (the big screen has room for more) */
+  max?: number;
   /** the middle of the table (the deck and the pile, or a round's clock) */
   children?: ReactNode;
   className?: string;
 };
 
-export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, lit, sober = false, chosen = null, seating = false, dim = false, children, className = "" }: TableProps) {
+export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, lit, sober = false, chosen = null, seating = false, dim = false, max = 250, children, className = "" }: TableProps) {
   const { lang } = useStore();
   const box = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
@@ -110,10 +114,11 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
   const n = Math.max(1, seats.length);
   const body = bodyOf(n);
   const [rim, setRim] = useState(0);
-  const m = useRef({ pos: front, to: front, v: 0, at: 0, raf: 0, n, rim: 0, body, ids: [] as string[], wide: 0, half: new Map<string, number>() }).current;
+  const m = useRef({ pos: front, to: front, v: 0, at: 0, raf: 0, n, rim: 0, body, ids: [] as string[], crowned: new Set<string>(), wide: 0, half: new Map<string, number>() }).current;
   m.n = n;
   m.body = body;
   m.ids = seats.map((s) => s.id);
+  m.crowned = new Set(seats.filter((s) => s.crown).map((s) => s.id));
 
   /** Everyone's place at `pos`, written straight to the elements. */
   const draw = useCallback(() => {
@@ -139,7 +144,7 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
       if (p) {
         // (nor off the side of the screen)
         const room = Math.max(0, m.wide / 2 - (m.half.get(m.ids[i]) ?? 0) - 4);
-        p.style.transform = `translate3d(${Math.max(-room, Math.min(room, x * R)).toFixed(1)}px, ${((far ? y - HEAD * m.body * k : y + 0.05) * R).toFixed(1)}px, 0)`;
+        p.style.transform = `translate3d(${Math.max(-room, Math.min(room, x * R)).toFixed(1)}px, ${((far ? y - (HEAD + (m.crowned.has(m.ids[i]) ? CROWN : 0)) * m.body * k : y + 0.05) * R).toFixed(1)}px, 0)`;
         p.toggleAttribute("data-over", far);
         p.style.zIndex = String(60 + Math.round(c * 8));
       }
@@ -152,7 +157,7 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
     const size = () => {
       // (its own size, not how it is drawn: the page may still be growing into place)
       m.wide = el.offsetWidth;
-      m.rim = Math.max(60, Math.min(el.offsetWidth / WIDE, el.offsetHeight / TALL, 250));
+      m.rim = Math.max(60, Math.min(el.offsetWidth / WIDE, el.offsetHeight / TALL, max));
       setRim(m.rim);
       draw();
     };
@@ -163,7 +168,7 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
       ro.disconnect();
       cancelAnimationFrame(m.raf);
     };
-  }, [draw, m]);
+  }, [draw, m, max]);
 
   // the front moves on: the table turns there, the short way round, on a spring that can be sent on again at any moment
   useLayoutEffect(() => {
