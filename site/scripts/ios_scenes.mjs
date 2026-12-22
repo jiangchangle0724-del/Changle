@@ -60,6 +60,17 @@ function punch(phase, tally = [], last = false) {
 }
 const go = ["click", ".pn-go:last-of-type"];
 const punchline = { path: "/g/punchline/play", players: 4 };
+
+/** 尤克牌 in the middle of a hand: me and 芒果 against 芝麻 and 芋圆 (party/euchre/Euchre.tsx `Kept`, version 2) */
+function euchre(more = {}) {
+  const hands = [["JH", "JD", "AH", "KH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]];
+  const passes = [1, 2, 3].map((seat) => ({ seat, act: "pass" }));
+  const state = { phase: "bid1", dealer: 0, hands, kitty: ["AS", "9H", "10H"], upcard: "QH", turn: 0, trump: null, maker: null, alone: false, sitter: null, bids: passes, trick: [], lastTrick: null, seen: [], buried: null, tricks: [0, 0], score: [3, 4], result: null, winner: null, handNo: 5, target: 10, tally: { taken: [5, 6, 5, 4], named: [2, 1, 1, 0], made: [2, 1, 0, 0], alone: [0, 0, 0, 0] }, ...more };
+  return { "changle.game.euchre": { v: 2, at: "now", table: "", data: { target: 10, state, owed: null } } };
+}
+const hearts = { phase: "play", trump: "H", maker: 1, upcard: null, bids: [], tricks: [1, 0] };
+const card = ["click", ".eu-key[data-ok]", 0]; // any card that may be played
+
 const main = ".game-actions .btn-primary";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 
@@ -97,6 +108,21 @@ const scenes = [
     store: punch({ k: "ready" }),
     steps: [goOn, ["wait", 1200], go, ["wait", 8600], ["click", '.pn-band[data-slot="1"]'], ["wait", 600], ["click", '.pn-band[data-slot="1"]'], ["wait", 1100], go, ["wait", 6800], ["click", ".stamp-done"], ["wait", 700], go],
     seconds: 32,
+    film: true,
+  },
+  { name: "euchre-first", path: "/g/euchre/play", players: 0, seconds: 7 },
+  { name: "euchre-bid", path: "/g/euchre/play", players: 0, store: euchre(), steps: [goOn], seconds: 8 },
+  { name: "euchre-play", path: "/g/euchre/play", players: 0, store: euchre({ ...hearts, hands: [["9S", "QD", "KC", "9H"], ["9D", "10D", "QS", "KH"], ["10C", "9C", "QC", "KS"], ["10S", "JS", "JC", "KD"]], trick: [{ seat: 1, card: "AD" }, { seat: 2, card: "JD" }, { seat: 3, card: "AC" }] }), steps: [goOn], seconds: 8 },
+  { name: "euchre-end", path: "/g/euchre/play", players: 0, store: euchre({ phase: "hand", trump: "H", maker: 1, upcard: null, bids: [], hands: [[], [], [], []], tricks: [3, 2], score: [5, 4], result: { team: 0, points: 2, euchre: true, march: false, alone: false, makers: 1 } }), steps: [goOn], seconds: 10 },
+  { name: "euchre-won", path: "/g/euchre/play", players: 0, store: euchre({ phase: "end", trump: "H", maker: 0, upcard: null, bids: [], hands: [[], [], [], []], tricks: [4, 1], score: [10, 6], winner: 0, result: { team: 0, points: 1, euchre: false, march: false, alone: false, makers: 0 } }), steps: [goOn], seconds: 12 },
+  {
+    // one hand of 尤克牌: hearts ordered up, a card thrown away, five tricks
+    name: "euchre-film",
+    path: "/g/euchre/play",
+    players: 0,
+    store: euchre({ bids: [], turn: 1, upcard: "QH" }),
+    steps: [goOn, ["wait", 3000], ["click", ".eu-dock .eu-btn.is-main", 0], ["wait", 2600], ["click", ".eu-key", 5], ["wait", 1500], ...Array.from({ length: 5 }, () => [card, ["wait", 1800]]).flat()],
+    seconds: 40,
     film: true,
   },
   {

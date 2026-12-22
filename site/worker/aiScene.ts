@@ -440,13 +440,13 @@ export function checkedScene(o: Script, ask: SceneAsk, last = false): { scene: D
   walk(s);
   // both languages, each its own (a bare LOL in the Chinese is fine, and a dish's own name in the English; more isn't).
   // The table's own language has to be right; a few lines missing from the other aren't worth the wait for a new scene
+  // (the set-up is often one of them: a phone in the other language reads that much in the table's)
   const texts = all.filter((t) => t.zh || t.en);
   const noZh = texts.filter((t) => !HAN.test(t.zh)).length;
   const noEn = texts.filter((t) => HAN.test(t.en)).length;
-  const good = (lang: "zh" | "en", most: number) => (lang === "zh" ? HAN.test(s.setup.zh) && noZh <= most : !HAN.test(s.setup.en) && noEn <= most);
-  const theirs = ask.lang === "zh" ? good("zh", 3) : good("en", 2);
-  const others = good(ask.lang === "zh" ? "en" : "zh", OTHER_GAPS);
-  if (!theirs || (!others && !last)) return bad("language", `zh ${noZh}, en ${noEn}`);
+  const theirs = ask.lang === "zh" ? HAN.test(s.setup.zh) && noZh <= 3 : !HAN.test(s.setup.en) && noEn <= 2;
+  const others = ask.lang === "zh" ? noEn : noZh;
+  if (!theirs || (others > OTHER_GAPS && !last)) return bad("language", `zh ${noZh}, en ${noEn}`);
   if (offLimits(texts.map((t) => `${t.zh} ${t.en}`).join("\n"), ask.family)) return bad("words", "");
   return { scene: s, gaps };
 }
@@ -601,6 +601,8 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
       if ("off" in open) return tell({ off: open.off });
       const usage: Answer["usage"][] = [];
       let scene: DramaScene | null = null;
+      // the first try, if it could be played as it is should the second come to nothing
+      let spare: { scene: DramaScene; gaps: string[] } | null = null;
       let off: Off = "error";
       // (what was wrong with a try, for whoever looks after this: the phones only show that there was another)
       let wrong: { fault: Fault; why: string } | null = null;
@@ -614,12 +616,20 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
           if (r.failed) break;
           const c = checkedScene(r.script, ask, go === 1);
           if ("scene" in c) scene = c.scene;
-          else wrong = r.cut ? { ...c, why: `cut off: ${c.why}` } : c;
+          else {
+            wrong = r.cut ? { ...c, why: `cut off: ${c.why}` } : c;
+            const asIs = go ? null : checkedScene(r.script, ask, true);
+            if (asIs && "scene" in asIs) spare = asIs;
+          }
           if ("scene" in c && c.gaps.length) tell({ gaps: c.gaps });
         }
       } catch {
         // Neither the upstream error nor the request belongs in a log or a reply.
         off = stop.aborted ? "timeout" : "error";
+      }
+      if (!scene && spare) {
+        scene = spare.scene;
+        tell({ spare: true, gaps: spare.gaps });
       }
       const done = await hub.aiSceneClose({ uid: open.uid, master: open.master, usage, ok: !!scene });
       if (!scene) return tell({ off, ...wrong });

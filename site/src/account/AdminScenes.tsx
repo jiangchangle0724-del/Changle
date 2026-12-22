@@ -1,6 +1,6 @@
 import { Check, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { KINDS, type DramaScene } from "../data/drama";
+import { KINDS, type DramaScene } from "../data/dramaKit";
 import type { T } from "../i18n";
 import { api } from "../lib/api";
 import { useStore } from "../store";
