@@ -46,19 +46,24 @@
     radial-gradient(40% 50% at 0% 100%, color-mix(in oklab, var(--gel) 10%, transparent) 0%, transparent 75%);
 }
 /* two lights hung above, each cone falling across the stage */
-/* (soft edges from a mask, not a blur: a TV's browser redraws a blur every frame it moves) */
+/* (soft edges from a mask, not a blur; and the swinging is done to a box round the light, with nothing blended:
+   a screen without much of a graphics chip then draws each light once and only moves it) */
 .tvx-beam {
   top: -8%;
   width: 34%;
   height: 116%;
+  opacity: 0.42;
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+.tvx-beam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: linear-gradient(180deg, color-mix(in oklab, var(--gel) 40%, transparent) 0%, color-mix(in oklab, var(--gel) 12%, transparent) 55%, transparent 92%);
   clip-path: polygon(47% 0, 53% 0, 96% 100%, 4% 100%);
   -webkit-mask-image: linear-gradient(90deg, transparent 4%, black 34%, black 66%, transparent 96%);
   mask-image: linear-gradient(90deg, transparent 4%, black 34%, black 66%, transparent 96%);
-  mix-blend-mode: screen;
-  opacity: 0.42;
-  transform-origin: 50% 0;
-  will-change: transform;
 }
 .tvx-beam-l {
   left: 4%;
@@ -276,6 +281,10 @@
 .tvx-line.is-crowded {
   gap: 8px;
 }
+/* somebody alone stands right under a title: room over their head for a tall hat */
+.tvx-line.is-solo {
+  padding-top: calc(var(--fig-h) * 0.17);
+}
 .tvx-person {
   position: relative;
   display: flex;
@@ -351,11 +360,16 @@
   font-size: 22px;
 }
 .tvx-person.is-away {
+  --grey: grayscale(0.7);
   opacity: 0.45;
 }
 .tvx-person.is-away .tvx-fig {
-  filter: grayscale(0.7);
   animation: none;
+}
+/* (greyed out: the 骰子团子 itself. On a box round it, which its hat stands out of, WebKit cuts the hat off at the edge) */
+.tvx-person .fig-guest > .guest,
+.tvx-person .fig:not(.fig-guest) {
+  filter: var(--grey, none);
 }
 /* done their part (voted, read their card): the plate lights up in the gel */
 .tvx-person[data-state="voted"] .tvx-plate,
@@ -366,12 +380,12 @@
   box-shadow: 0 0 24px -4px var(--gel);
 }
 .tvx-person[data-state="dim"] {
+  --grey: saturate(0.4);
   opacity: 0.4;
-  filter: saturate(0.4);
 }
 .tvx-person[data-state="out"] {
+  --grey: grayscale(0.9);
   opacity: 0.38;
-  filter: grayscale(0.9);
 }
 .tvx-person[data-state="out"] .tvx-fig {
   animation: none;
@@ -482,26 +496,17 @@
   gap: 14px;
 }
 .tvx-place {
-  --fig-h: 210px;
+  --fig-h: 188px;
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 270px;
 }
 .tvx-place[data-rank="1"] {
-  --fig-h: 250px;
+  --fig-h: 216px;
 }
 .tvx-step-top {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  max-width: 100%;
-  padding-bottom: 12px;
-}
-.tvx-step-top .tvx-fig {
-  margin-bottom: 8px;
+  z-index: 1;
 }
 .tvx-crown {
   position: absolute;
@@ -512,33 +517,85 @@
   color: var(--gel-amber);
   filter: drop-shadow(0 0 14px color-mix(in oklab, var(--gel-amber) 80%, transparent));
 }
-.tvx-step {
-  display: grid;
-  place-items: start center;
+/* a round block of lacquer with a metal rim (public/art/v1/tv/step-*, docs/ART.md), coming up out of the floor:
+   its picture starts at the far side of its top, 47px above the middle, where the feet are */
+.tvx-well {
+  position: relative;
   width: 100%;
-  padding-top: 10px;
-  border-radius: 18px 18px 6px 6px;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--gel) 55%, var(--dusk-3)) 0%, color-mix(in oklab, var(--gel) 22%, var(--dusk)) 100%);
-  box-shadow:
-    inset 0 2px 0 color-mix(in oklab, var(--tvx-light) 25%, transparent),
-    0 0 50px -14px var(--gel);
+  margin-top: -47px;
+  padding-top: 47px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, black calc(100% - 34px), transparent);
+  mask-image: linear-gradient(180deg, black calc(100% - 34px), transparent);
+}
+.tvx-step {
+  position: relative;
+  width: 100%;
+}
+.tvx-step::before,
+.tvx-step::after {
+  content: "";
+  position: absolute;
+  inset: -47px 0 0;
+  background: url("/art/v1/tv/step-gold.webp") 50% 0 / 100% auto no-repeat;
+}
+.tvx-place[data-rank="2"] .tvx-step::before {
+  background-image: url("/art/v1/tv/step-silver.webp");
+}
+.tvx-place[data-rank="3"] .tvx-step::before {
+  background-image: url("/art/v1/tv/step-bronze.webp");
+}
+/* the light under the rim, in the game's colour */
+.tvx-step::after {
+  background: var(--gel);
+  -webkit-mask: url("/art/v1/tv/step-light.webp") 50% 0 / 100% auto no-repeat;
+  mask: url("/art/v1/tv/step-light.webp") 50% 0 / 100% auto no-repeat;
 }
 .tvx-place[data-rank="1"] .tvx-step {
-  height: 150px;
+  height: 156px;
 }
 .tvx-place[data-rank="2"] .tvx-step {
-  height: 110px;
+  height: 122px;
 }
 .tvx-place[data-rank="3"] .tvx-step {
-  height: 80px;
+  height: 94px;
 }
+/* the place, on a medal hung on the front */
 .tvx-step b {
+  --metal: var(--gel-amber);
+  position: absolute;
+  left: 50%;
+  top: 28px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  translate: -50% 0;
+  background: radial-gradient(circle at 34% 26%, color-mix(in oklab, var(--metal) 35%, var(--tvx-light)), var(--metal) 46%, color-mix(in oklab, var(--metal) 72%, var(--tvx-ink)));
+  box-shadow:
+    inset 0 0 0 4px color-mix(in oklab, var(--metal) 60%, var(--tvx-light)),
+    0 6px 14px color-mix(in oklab, var(--tvx-ink) 60%, transparent);
+  color: var(--night);
   font-family: var(--font-display);
-  font-size: 52px;
+  font-size: 32px;
   font-weight: 900;
   line-height: 1;
-  color: var(--tvx-light);
-  text-shadow: 0 0 20px var(--gel);
+}
+.tvx-place[data-rank="2"] .tvx-step b {
+  --metal: color-mix(in oklab, var(--gel-periwinkle) 36%, var(--moon));
+}
+.tvx-place[data-rank="3"] .tvx-step b {
+  --metal: color-mix(in oklab, var(--gel-tangerine) 82%, var(--night));
+}
+.tvx-step-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin-top: 4px;
 }
 .tvx-step-name {
   max-width: 100%;
@@ -613,6 +670,38 @@
   font-weight: 800;
 }
 
+/* a big table: two or three rows of everyone else, so the steps above them come down a size */
+.tvx-podium.is-packed {
+  gap: 12px;
+}
+.tvx-podium.is-packed .tvx-place {
+  --fig-h: 146px;
+  width: 236px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="1"] {
+  --fig-h: 166px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="1"] .tvx-step {
+  height: 116px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="2"] .tvx-step {
+  height: 98px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="3"] .tvx-step {
+  height: 84px;
+}
+.tvx-podium.is-packed .tvx-rest {
+  gap: 6px 10px;
+}
+.tvx-podium.is-packed .tvx-rest li {
+  gap: 8px;
+  padding: 3px 14px 3px 6px;
+  font-size: 22px;
+}
+.tvx-podium.is-packed .tvx-rest-name {
+  max-width: 150px;
+}
+
 /* ---------- the scores ---------- */
 .tvx-board {
   padding: 24px 28px;
@@ -645,6 +734,22 @@
   border-radius: 22px;
   animation: tvx-enter 0.5s var(--ease-out) both;
   animation-delay: calc(var(--i) * 80ms);
+}
+/* more than six: closer together, so the last one stays on the stage */
+.tvx-board.is-long {
+  padding: 18px 28px;
+}
+.tvx-board.is-long h2 {
+  margin-bottom: 8px;
+}
+.tvx-board.is-long ol {
+  gap: 2px;
+}
+.tvx-board.is-long li {
+  padding: 3px 12px 3px 6px;
+}
+.tvx-board.is-long .tvx-board-main {
+  gap: 2px;
 }
 .tvx-board li.is-hot {
   background: color-mix(in oklab, var(--gel) 22%, transparent);
@@ -762,7 +867,15 @@ html.watch-mode body {
   width: 1600px;
   height: 900px;
   overflow: hidden;
-  background: var(--night);
+  transform-origin: 50% 50%;
+}
+/* the room behind it (tv/Room.tsx) */
+.watch-behind {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1600px;
+  height: 900px;
   transform-origin: 50% 50%;
 }
 /* bottom left, as on the TV (the join code is bottom right) */
@@ -915,4 +1028,29 @@ html.watch-mode body {
   min-height: 112px;
   padding: 0 52px;
   font-size: 36px;
+}
+
+/*
+ * Two games' own podiums, from before the steps were round blocks with a medal on them: as tall as their people
+ * leave room for. Here and not in the games' own files, which their own chats are redoing.
+ */
+.tvx :is(.tvs-podium, .tvsf-podium) .tvx-place[data-rank="1"] .tvx-step {
+  height: 146px;
+}
+.tvx :is(.tvs-podium, .tvsf-podium) .tvx-place[data-rank="2"] .tvx-step {
+  height: 114px;
+}
+.tvx :is(.tvs-podium, .tvsf-podium) .tvx-place[data-rank="3"] .tvx-step {
+  height: 88px;
+}
+.tvx :is(.tvs-podium, .tvsf-podium) .tvx-step b {
+  font-size: 32px;
+}
+/* 最佳称号's gold dust stays where it is: sliding a background draws the whole wall again for every picture */
+.tvx .tvx-room > .tvs-glitter {
+  animation: none;
+}
+/* and 骰子团子 has no chest for its sash */
+.tvx .fig-guest ~ .tvs-sash {
+  display: none;
 }

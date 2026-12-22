@@ -93,8 +93,8 @@ export function keptDraft(code: string, state: Pick<EventState, "days" | "grain"
 export const keepAdminCode = (code: string, adminCode: string): void => write(`when.admin.${code}`, adminCode);
 export const adminCodeOf = (code: string): string | null => read(`when.admin.${code}`);
 
-/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again. */
-export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean };
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again. `n` (since 2026-12-22): how many had answered when this phone last looked. */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; n?: number };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");
@@ -110,11 +110,16 @@ export function remember(entry: Recent): void {
   for (const { code } of others) if (!fresh.some((r) => r.code === code)) tidy(code);
   write("when.recent", JSON.stringify(fresh));
 }
-/** This phone has a seat at this one's table now. */
-export function seated(code: string): void {
+/** Something more about one of them, where it isn't what is kept already. */
+function note(code: string, more: Partial<Recent>): void {
   const list = recents();
-  if (list.some((r) => r.code === code && !r.seat)) write("when.recent", JSON.stringify(list.map((r) => (r.code === code ? { ...r, seat: true } : r))));
+  const old = list.find((r) => r.code === code);
+  if (old && (Object.keys(more) as (keyof Recent)[]).some((of) => old[of] !== more[of])) write("when.recent", JSON.stringify(list.map((r) => (r === old ? { ...r, ...more } : r))));
 }
+/** This phone has a seat at this one's table now. */
+export const seated = (code: string): void => note(code, { seat: true });
+/** What this phone has seen of it, so the first page can say what's new: how many have answered, and the day it was set for. */
+export const looked = (code: string, n: number, settled: Day | undefined): void => note(code, { n, settled });
 const tidy = (code: string): void => (drop(`when.draft.${code}`), drop(`when.admin.${code}`));
 export const forget = (code: string): void => (tidy(code), write("when.recent", JSON.stringify(recents().filter((r) => r.code !== code))));
 

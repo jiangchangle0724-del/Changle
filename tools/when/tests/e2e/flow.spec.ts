@@ -72,7 +72,8 @@ test("a weekend, from the home page to the ticket, on two phones", async ({ brow
   await slot(guest, days[1], "afternoon").click();
   await sit(guest, "阿May");
   await expect(hero(guest).locator(".hero-who")).toHaveText("2 个人都能来");
-  await expect(hero(guest).locator(".hero-kick")).toHaveText("人齐了");
+  // all who have answered can: whether that's everyone, nobody has said
+  await expect(hero(guest).locator(".hero-kick")).toHaveText("现在最合适");
 
   // the host's table caught up by itself
   await expect(hero(host).locator(".hero-who")).toHaveText("2 个人都能来");

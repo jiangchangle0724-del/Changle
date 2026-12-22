@@ -2,8 +2,9 @@
  * 关卡编辑器（11-26）：放、点到、挪、拉角、删、撤销重做，改完总是一个能玩的关。
  */
 import { describe, expect, test } from 'vitest';
-import { LIMITS } from '../custom';
-import { History, hit, move, place, remove, resize, restyle, room, spawnHasFloor, starter } from './model';
+import { cleanCustom, LIMITS } from '../custom';
+import { duplicate, History, hit, move, place, remove, resize, restyle, room, spawnHasFloor, starter } from './model';
+import { TEMPLATES } from './templates';
 
 const opts = { material: 'ice' as const, hazard: 'zap' as const };
 
@@ -74,6 +75,29 @@ describe('关卡编辑器', () => {
     for (let k = 0; k < LIMITS.boulders; k++) l = place(l, 'boulder', { x: 300 + k * 200, y: 300 }, { x: 300 + k * 200, y: 300 }, opts).level;
     expect(room(l, 'boulder')).toBe(false);
     expect(place(l, 'boulder', { x: 1500, y: 300 }, { x: 1500, y: 300 }, opts).ref).toBeNull();
+  });
+
+  test('再来一个：挨着放在右边，右边放不下就放左边；出生点、终点只有一个', () => {
+    let l = place(starter(), 'crate', { x: 400, y: 500 }, { x: 400, y: 500 }, opts).level;
+    const a = duplicate(l, { list: 'crates', i: 0 });
+    expect(a.ref).toEqual({ list: 'crates', i: 1 });
+    expect(a.level.crates?.[1]).toMatchObject({ x: 460, y: 460, w: 80, h: 80 });
+    l = place(starter(), 'crate', { x: 2520, y: 500 }, { x: 2520, y: 500 }, opts).level;
+    expect(duplicate(l, { list: 'crates', i: 0 }).level.crates?.[1]?.x).toBe(2380);
+    expect(duplicate(l, { list: 'spawn' }).ref).toBeNull();
+    expect(duplicate(l, { list: 'goal' }).ref).toBeNull();
+    for (let k = 1; k < LIMITS.crates; k++) l = duplicate(l, { list: 'crates', i: 0 }).level;
+    expect(duplicate(l, { list: 'crates', i: 0 }).ref).toBeNull();
+  });
+
+  test('搭好的样子每个都能开局：出生点底下有台子，收拾过一遍也不变', () => {
+    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
+    for (const t of TEMPLATES) {
+      const l = t.make();
+      expect(spawnHasFloor(l), t.id).toBe(true);
+      expect(l.checkpoints?.length, t.id).toBeGreaterThan(0);
+      expect(cleanCustom(l, l.id), t.id).toEqual(l);
+    }
   });
 
   test('撤销、重做', () => {

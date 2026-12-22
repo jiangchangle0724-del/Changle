@@ -8,11 +8,12 @@
  *   node scripts/ios_scenes.mjs dist      one line per scene: its name, its address, seconds until the
  *                                         picture, and "film" when the whole of it is to be filmed
  *
- * Steps: ["wait", ms], ["click", selector, which] (and "look" after it: only wait until it's there), ["hold", selector, ms]
- * (0: and not let go), ["see", selector, words] (wait until it says so, 45 s at most), ["camera", which] (what the
- * made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write those, what draws 3D
- * here, and every error so far across the top of the page). `drive`: a script of the game's own instead (ios_look/),
- * for one that takes more than that.
+ * Steps: ["wait", ms], ["until", selector], ["click", selector, which] (and "look" after it: only wait until
+ * it's there), ["hold", selector, ms] (0: and not let go), ["flick", selector, [x, y], ms] (taken by its middle
+ * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
+ * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
+ * those, what draws 3D here, and every error so far across the top of the page). `drive`: a script of the game's
+ * own instead (ios_look/), for one that takes more than that. `penalty`: the table's own, in place of drinking.
  *
  * The simulator has no camera. A scene with `camera: ["friends.jpg", ...]` gets a made-up one that sees
  * these pictures (scripts/fixtures/freeze: computer-made people, nobody real).
@@ -50,8 +51,20 @@ const stamp = ".stamp-layer .stamp-foot button";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 /** 哪个更划算's own keypad: digits, 下一步, a unit by its name (the driver looks an element up by its place in the row) */
 const keys = (list) => [...list].flatMap((k) => [["click", `.pad-key[data-key="${k}"]`, 0], ["wait", 130]]);
+/** 汇率's keypad */
+const cash = (list) => list.flatMap((k) => [["click", `.key[data-key="${k}"]`, 0], ["wait", 130]]);
 const next = ["click", ".pad-go", 0];
 const chip = (name) => ["click", ".pad-chip", ["克", "毫升", "磅", "公斤"].indexOf(name)];
+
+/** 七八九 with a few throws behind it (games/dice/local.ts `Kept`, version 2) */
+function thrown(more) {
+  const order = people(5).map((p) => p.id);
+  const s = { turn: "p0", level: 0.45, pot: 1, phase: "roll", dice: [5, 3], roll: 4, rolledAt: 0, outcome: null, dir: 1, full: true, again: 0, stays: false, pour: null, over: false, fling: { x: 20, z: -70, seed: 9 }, n: 5, order, ...more };
+  return { "changle.game.dice": { v: 2, at: "now", table: people(5).map((p) => `${p.id}:${p.name}`).join("|"), data: { s, told: { throws: 4, drunk: { p1: 0.4 }, spills: {}, bold: null, row: null } } } };
+}
+const dice = { path: "/g/seven-eight-nine/play", players: 5 };
+const live = ["until", ".dc-box[data-deep]"]; // the 3D table is up
+const seven = { phase: "pour", dice: [3, 4], outcome: "seven" };
 
 /** 真心话大冒险: the bottle spun, and whoever it picked has the two cards up */
 const TRUTH = "/g/truth-or-dare/play";
@@ -59,6 +72,21 @@ const spun = [["wait", 2600], ["click", ".td-dock button"], ["click", "button.td
 const pay = ".td-dock .ui-button-danger";
 
 const scenes = [
+  { name: "dice-table", ...dice, steps: [live], seconds: 9 },
+  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "table"], ["report"]], seconds: 15 },
+  { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
+  { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
+  { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
+  { name: "dice-own", ...dice, penalty: "做 5 个深蹲", store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", pot: 5 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
+  {
+    // poured too much, drunk to the bottom, and thrown again by hand
+    name: "dice-film",
+    ...dice,
+    store: thrown(seven),
+    steps: [goOn, live, ["wait", 1200], ["hold", ".dc-hold", 1900], ["wait", 3600], ["until", ".dc-drink"], ["wait", 1300], ["click", ".dc-drink"], ["until", '.dc[data-phase="roll"]'], ["wait", 1500], ["flick", ".dc-grip", [40, -190], 420], ["wait", 6000]],
+    seconds: 26,
+    film: true,
+  },
   { name: "truth-table", path: TRUTH, players: 5, seconds: 7 },
   { name: "truth-pick", path: TRUTH, players: 7, steps: spun, seconds: 13 },
   { name: "truth-card", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 0]], seconds: 14 },
@@ -134,6 +162,15 @@ const scenes = [
   { name: "price-four", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "7.99", qty: "12×355", unit: "ml", cur: "CAD" }, { price: "3.29", qty: "2", unit: "l", cur: "CAD" }, { price: "2.49", qty: "591", unit: "ml", cur: "CAD" }, { price: "9.99", qty: "24×355", unit: "ml", cur: "CAD" }] } }, seconds: 9 },
   { name: "price-share", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "12.99", qty: "1", unit: "lb", cur: "CAD" }, { price: "21.99", qty: "1", unit: "kg", cur: "CAD" }] } }, steps: [["wait", 1500], ["click", ".shop-move", 1]], seconds: 12 },
   { name: "price-convert", path: "/tools/price", players: 0, steps: [["wait", 800], ["click", ".shop-modes button", 1]], seconds: 8 },
+  // 世界时间 and 汇率 (/tools/clock, /tools/currency): the page, a time found, the cities, the picture to send; a sum typed in, 税和小费, the year behind a rate
+  { name: "clock", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 7 },
+  { name: "clock-film", path: "/tools/clock", players: 0, steps: [["wait", 5600], ["click", ".day-main"], ["wait", 2600], ["click", ".clock-offer .day-chip"], ["wait", 2400], ["click", ".clock-now .day-chip"], ["wait", 1800], ["click", ".day-tool", 0]], seconds: 18, film: true },
+  { name: "clock-meet", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-main"]], seconds: 8 },
+  { name: "clock-newyear", path: "/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 9, film: true },
+  { name: "clock-share", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-tool", 1]], seconds: 9 },
+  { name: "currency", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["1", "2", ".", "9", "9", "×", "3"])], seconds: 9 },
+  { name: "currency-till", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["4", "2", ".", "9", "9"]), ["click", ".day-tool", 0], ["wait", 900], ["click", ".till-pick button", 1], ["wait", 300], ["click", ".till-pick button", 5]], seconds: 10 },
+  { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];
@@ -175,9 +212,13 @@ const driver = async () => {
     document.title = `not found: ${sel}`;
     return null;
   };
-  for (const [what, a, b, look] of steps) {
+  for (const [what, a, b, more] of steps) {
     if (what === "wait") {
       await sleep(a);
+      continue;
+    }
+    if (what === "until") {
+      if (!(await find(a))) return;
       continue;
     }
     if (what === "camera") {
@@ -211,10 +252,18 @@ const driver = async () => {
     }
     const el = await find(a, what === "click" ? b : 0);
     if (!el) return;
-    if (look) continue;
+    if (more === "look") continue;
     const r = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", at));
+    if (what === "flick") {
+      for (let t = 0; t <= more; t += 16) {
+        await sleep(16);
+        const k = (t / more) ** 2;
+        Object.assign(at, { clientX: r.left + r.width / 2 + b[0] * k, clientY: r.top + r.height / 2 + b[1] * k });
+        el.dispatchEvent(new PointerEvent("pointermove", at));
+      }
+    }
     if (what === "hold") {
       if (!b) return;
       await sleep(b);
@@ -254,7 +303,7 @@ if (!existsSync(engine)) {
 
 const only = (process.env.ONLY ?? "").split(/[\s,]+/).filter(Boolean);
 for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.startsWith(x))) : scenes) {
-  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };
+  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: s.penalty ?? "" };
   const page = () => {
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));

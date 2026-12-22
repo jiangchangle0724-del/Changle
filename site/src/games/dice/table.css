@@ -1,0 +1,630 @@
+/*
+ * 七八九's screen (dice/useDice.tsx), on one phone and on everyone's: whose throw it is, the table, what
+ * the dice said, the strip of what each throw does, the button. The picture (stage.css) lies behind it all.
+ */
+.app:has(.dc) {
+  /* the picture reaches the edges by itself; nothing here scrolls */
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+}
+.game-screen > .game-body:has(> .dc),
+.net-screen > .net-body:has(> .dc) {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+}
+/* (all of the room is the table's: GameShell.css would put half of what is left over it, half under) */
+.game-screen > .game-body.game-body:has(> .dc)::before,
+.game-screen > .game-body.game-body:has(> .dc)::after {
+  content: none;
+}
+.game-screen:has(.dc) > .game-body > .dc {
+  flex-shrink: 1;
+}
+/* the bar and the people lie on the picture */
+.game-screen:has(.dc) > .ui-game-header,
+.net-screen:has(.dc) > .topbar {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* the people keep their names: whose throw comes next is read off this row */
+.game-screen.is-bleed:has(.dc) .game-roster .ui-roster-name {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  clip-path: none;
+}
+.game-screen:has(.dc) .game-foot {
+  margin-top: var(--space-2);
+  background: none;
+}
+.game-screen:has(.dc) .game-setup {
+  background: color-mix(in oklab, var(--color-surface) 74%, transparent);
+}
+
+.dc {
+  --dc-tone: var(--gel);
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--color-text);
+}
+.dc[data-tone="pour"] {
+  --dc-tone: var(--gel-amber);
+}
+.dc[data-tone="drink"] {
+  --dc-tone: var(--gel-coral);
+}
+.dc[data-tone="turn"] {
+  --dc-tone: var(--gel-aqua);
+}
+.dc[data-tone="fire"] {
+  --dc-tone: var(--stop);
+}
+
+/* ---------- whose throw it is ---------- */
+.dc-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  text-align: center;
+  text-shadow: 0 1px 12px var(--night), 0 0 2px var(--night);
+  animation: dc-turn-in var(--dur-emphasis) var(--ease-out) both;
+}
+.dc-turn-lead {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.dc-turn-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text);
+  font: 800 var(--text-2xl) / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-turn-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 46%;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.dc-turn-next b {
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+}
+.dc-turn-next svg {
+  flex: none;
+  color: var(--gel-honey);
+  transition: rotate var(--dur-emphasis) var(--ease-pop);
+}
+.dc-turn-next svg[data-back] {
+  rotate: 180deg;
+}
+@keyframes dc-turn-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
+
+/* ---------- beside the glass: how much is at stake ---------- */
+.dc-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-enter);
+}
+.dc-tag[data-on] {
+  opacity: 1;
+}
+/* (over the bowl the glass is up behind the names) */
+.dc-box[data-shot="bowl"] .dc-tag {
+  opacity: 0;
+}
+.dc-tag > * {
+  text-shadow: 0 1px 8px var(--night), 0 0 3px var(--night);
+}
+.dc-tag b {
+  color: var(--gel-honey);
+  font: 800 var(--text-2xl) / 1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.dc-tag small {
+  margin-inline: 3px;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+/* (beside the lip, clear of it; the still picture's glass doesn't move, so it stands by that) */
+.dc-tag::before {
+  content: "";
+  display: inline-block;
+  width: var(--space-3);
+}
+.dc-box:not([data-deep]) .dc-tag {
+  left: calc(50% + 19cqw);
+  top: 12%;
+}
+
+/* ---------- what the dice said: over the dark of the table, under the bowl ---------- */
+.dc-say {
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(64px, 24cqh, 116px);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.dc-said {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  min-width: 0;
+}
+.dc-big {
+  flex: none;
+  color: var(--dc-tone);
+  font: 800 clamp(3.5rem, 25cqh, 6.75rem) / 0.95 var(--font-display);
+  letter-spacing: -0.05em;
+  text-shadow:
+    0 0 26px color-mix(in oklab, currentColor 50%, transparent),
+    0 2px 14px var(--night);
+  animation: dc-pop 0.42s var(--ease-pop) both;
+}
+.dc-big.is-long {
+  font-size: clamp(2.5rem, 17cqh, 4.5rem);
+}
+.dc-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: start;
+  text-shadow: 0 1px 10px var(--night), 0 0 3px var(--night);
+  animation: dc-turn-in var(--dur-emphasis) var(--ease-out) 70ms both;
+}
+.dc-line {
+  font: 800 var(--text-xl) / 1.25 var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.dc-sub {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+@keyframes dc-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* the first time: a finger showing how */
+.dc-hint {
+  /* (as low as it goes: the bowl is over it) */
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 62%, transparent);
+  font-size: var(--text-md);
+  font-weight: 700;
+  animation: dc-turn-in var(--dur-emphasis) var(--ease-out) 1.2s both;
+}
+.dc-hint i {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--gel);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--gel) 40%, transparent);
+  animation: dc-flick 2.2s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+}
+@keyframes dc-flick {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateY(12px) scale(1.5);
+  }
+  26%,
+  46% {
+    opacity: 1;
+    transform: translateY(8px) scale(0.9);
+  }
+  64% {
+    opacity: 1;
+    transform: translateY(-14px) scale(0.9);
+  }
+  76%,
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(1.4);
+  }
+}
+
+/* ---------- the strip: what each throw does; the one that came up lights ---------- */
+.dc-legend {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--night) 58%, transparent);
+  box-shadow: var(--shadow-flat);
+  list-style: none;
+}
+.dc-legend li {
+  --c: var(--gel-amber);
+  flex: 1 1 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 3px 1px;
+  border-radius: calc(var(--r-panel) - var(--space-1));
+  transition:
+    background-color var(--dur-enter),
+    color var(--dur-enter),
+    opacity var(--dur-enter),
+    transform var(--dur-emphasis) var(--ease-pop);
+}
+.dc-legend li[data-tone="drink"] {
+  --c: var(--gel-coral);
+}
+.dc-legend li[data-tone="fire"] {
+  --c: var(--gel-rose);
+}
+.dc-legend li[data-tone="turn"] {
+  --c: var(--gel-aqua);
+}
+.dc-legend b {
+  color: var(--c);
+  font: 800 var(--text-lg) / 1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.dc-legend span {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+.dc:has(.dc-legend [data-on]) .dc-legend li:not([data-on]) {
+  opacity: 0.42;
+}
+.dc-legend li[data-on] {
+  background: var(--c);
+  color: var(--on-gel);
+  transform: scale(1.06);
+}
+.dc-legend li[data-on] b {
+  color: inherit;
+}
+
+/* ---------- double ones: who ---------- */
+.dc-pick {
+  max-height: min(46dvh, 380px);
+  padding: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--night) 66%, transparent);
+  box-shadow: var(--shadow-flat);
+  animation: dc-turn-in var(--dur-emphasis) var(--ease-out) both;
+}
+
+/* ---------- the button ---------- */
+.dc-throw[aria-disabled] {
+  /* it stays where the thumb is while they fly */
+  opacity: 0.55;
+}
+.game-actions > .dc-shake,
+.dc-foot .dc-shake {
+  flex: none;
+  width: 60px;
+  padding: 0;
+  background: color-mix(in oklab, var(--color-raised) 82%, transparent);
+}
+/* how full the glass is, in the button that fills it */
+.dc-hold {
+  --full: 0;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--gel-amber) 32%, var(--color-raised));
+  color: var(--color-text);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.dc-hold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--gel-amber), var(--gel-honey));
+  transform: scaleX(var(--full));
+  transform-origin: 0 50%;
+  opacity: 0;
+  transition: opacity var(--dur-enter);
+}
+.dc-hold:not([data-on]) {
+  background: var(--gel-amber);
+  color: var(--on-gel);
+  box-shadow: 0 10px 30px -12px color-mix(in oklab, var(--gel-amber) 70%, transparent);
+}
+.dc-hold[data-on]::before {
+  opacity: 0.62;
+}
+.dc-hold > span {
+  position: relative;
+}
+.dc-wait {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  margin: 0;
+  color: var(--color-text-2);
+  font-weight: 700;
+  text-align: center;
+}
+.dc-others {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.dc-host {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* online, the shell has no foot of its own */
+.dc-foot {
+  display: flex;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+.dc-foot > * {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- somebody drinks: the phone is the glass, and only the stamp's words lie on it ---------- */
+.dc[data-sip] > :not(.dc-box),
+.dc[data-sip] .dc-say,
+.dc[data-sip] ~ .dc-foot {
+  opacity: 0;
+}
+:is(.game-screen, .net-screen):has(.dc[data-sip]) > :not(.game-body, .net-body) {
+  opacity: 0;
+  transition: opacity var(--dur-enter);
+}
+.stamp-layer.is-scene {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* (on beer and on the night alike: a sticker, with a pale edge and the dark round it) */
+.is-scene .stamp-names,
+.is-scene .stamp-second,
+.is-scene .stamp-note {
+  color: var(--moon);
+  text-shadow:
+    0 0 2px var(--night),
+    0 1px 3px var(--night),
+    0 0 10px color-mix(in oklab, var(--night) 82%, transparent),
+    0 0 22px color-mix(in oklab, var(--night) 60%, transparent);
+}
+/* (not on what has a ground of its own) */
+.is-scene .stamp-names :is(.avatar, .stamp-you) {
+  text-shadow: none;
+}
+.is-scene .stamp-note {
+  font-weight: 700;
+}
+.is-scene .stamp-big {
+  color: var(--stop);
+  text-shadow:
+    -3px -3px 0 var(--moon),
+    3px -3px 0 var(--moon),
+    -3px 3px 0 var(--moon),
+    3px 3px 0 var(--moon),
+    0 -4px 0 var(--moon),
+    0 4px 0 var(--moon),
+    -4px 0 0 var(--moon),
+    4px 0 0 var(--moon),
+    0 10px 26px color-mix(in oklab, var(--night) 72%, transparent);
+}
+/* (smaller letters: a thinner edge, and all the way round) */
+.is-scene .stamp-custom .stamp-big {
+  text-shadow:
+    3px 0 0 var(--moon),
+    2.6px 1.5px 0 var(--moon),
+    1.5px 2.6px 0 var(--moon),
+    0 3px 0 var(--moon),
+    -1.5px 2.6px 0 var(--moon),
+    -2.6px 1.5px 0 var(--moon),
+    -3px 0 0 var(--moon),
+    -2.6px -1.5px 0 var(--moon),
+    -1.5px -2.6px 0 var(--moon),
+    0 -3px 0 var(--moon),
+    1.5px -2.6px 0 var(--moon),
+    2.6px -1.5px 0 var(--moon),
+    0 8px 20px color-mix(in oklab, var(--night) 72%, transparent);
+}
+.is-scene .stamp-foot {
+  margin-top: var(--space-6);
+}
+/* (the table's own penalty: its words on top, under them the glass the sweets jump out of, the button by the thumb) */
+@media not ((orientation: landscape) and (max-height: 520px)) {
+  .stamp-layer.is-scene:has(.stamp-custom) {
+    padding-top: calc(var(--safe-top) + clamp(24px, 13vh, 130px));
+    padding-bottom: calc(var(--safe-bottom) + var(--space-4));
+  }
+  .is-scene .stamp-stage:has(.stamp-custom) {
+    align-self: stretch;
+    margin-block: 0;
+  }
+  .is-scene .stamp-stage:has(.stamp-custom) .stamp-foot {
+    margin-top: auto;
+  }
+  .is-scene .stamp-custom .stamp-big {
+    font-size: clamp(36px, 12vw, 60px);
+  }
+  .is-scene .stamp-custom .stamp-second {
+    font-size: clamp(24px, 8vw, 38px);
+  }
+  .is-scene .stamp-custom {
+    min-height: 0;
+  }
+}
+.dc-drink {
+  min-width: min(300px, 100%);
+  min-height: 68px;
+  background: var(--moon);
+  color: var(--night);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-display);
+  font-weight: 800;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.dc-drink[data-state="done"] {
+  background: var(--go);
+}
+
+/* ---------- the tally's own lines ---------- */
+.dc-recap {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+}
+.dc-recap > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.dc-recap dt {
+  color: var(--color-text-2);
+}
+.dc-recap dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+
+/* ---------- a short phone: the picture first ---------- */
+@media (max-height: 700px) and (orientation: portrait) {
+  .dc-turn-name {
+    font-size: var(--text-xl);
+  }
+  .dc-legend li {
+    min-height: 44px;
+  }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .game-screen.is-bleed:has(.dc) .game-roster {
+    display: none;
+  }
+}
+
+/* ---------- a phone on its side (styles/landscape.css): the table on the left, the rest beside it ---------- */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .game-screen > .game-body:has(> .dc),
+  .net-screen > .net-body:has(> .dc) {
+    overflow: visible;
+  }
+  .dc {
+    gap: var(--space-2);
+  }
+  /* (between whose throw it is and the strip, counted up from the foot of the screen) */
+  .dc-say {
+    inset: auto auto 122px calc(100% + 20px);
+    width: calc(127cqw - 40px);
+    height: 96px;
+  }
+  .net-body .dc-say {
+    bottom: 112px;
+  }
+  .dc-hint {
+    align-self: center;
+  }
+  /* picking somebody takes the column: what for is said where the turn was */
+  .dc:has(.dc-pick) .dc-turn {
+    visibility: hidden;
+  }
+  .dc:has(.dc-pick) .dc-say {
+    inset: 74px auto auto calc(100% + 20px);
+    height: 52px;
+  }
+  .net-body .dc:has(.dc-pick) .dc-say {
+    top: 0;
+  }
+  .dc-big {
+    font-size: 4rem;
+  }
+  .dc-big.is-long {
+    font-size: 2.75rem;
+  }
+  .dc-legend,
+  .dc-pick {
+    margin-top: auto;
+  }
+  .dc-pick {
+    max-height: 48dvh;
+  }
+  .dc-foot {
+    padding-top: var(--space-2);
+  }
+  .dc-hold,
+  .dc-throw,
+  .dc-foot .btn-lg {
+    min-height: var(--tap-crowded);
+  }
+  .dc-wait {
+    min-height: var(--tap-crowded);
+  }
+  .is-scene .stamp-foot {
+    margin-top: var(--space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-turn,
+  .dc-words,
+  .dc-big,
+  .dc-pick,
+  .dc-hint {
+    animation: dc-fade var(--dur-enter) linear both;
+  }
+  .dc-hint i {
+    animation: none;
+  }
+  .dc-legend li,
+  .dc-turn-next svg {
+    transition: none;
+  }
+}
+@keyframes dc-fade {
+  from {
+    opacity: 0;
+  }
+}

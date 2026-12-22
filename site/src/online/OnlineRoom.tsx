@@ -1,18 +1,27 @@
 import { MotionConfig } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { TopBar } from "../components/TopBar";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { TablePenalty, useStore } from "../store";
-import { isCode, lastRoom, newCode, readIntent, savedName, setIntent } from "./config";
-import { JoinScreen } from "./JoinScreen";
+import { isCode, newCode, readIntent, savedName, setIntent } from "./config";
+import { JoinScreen, NoTable } from "./JoinScreen";
 import { Lobby } from "./Lobby";
-import { NetPenaltyLayer, ReactionLayer, ToastLayer } from "./Overlays";
+import { ToastLayer } from "./Edges";
 import { RoomProvider, useRoom } from "./RoomContext";
+import { useLit } from "./useLit";
 import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
+import { Serve } from "./table/Serve";
+import { Shouts } from "./table/Shouts";
+import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
+import { PageLoading } from "../games/GameLoading";
 import { siteNotice } from "../lib/api";
 import { takeJoinVia, track } from "../lib/track";
 import { navigate } from "../router";
+
+// a phone that is mirrored to a TV shows the big screen's lobby between games (NetGame has it for the games)
+const Watch = lazy(() => import("../tv/Watch"));
+// a penalty only ever comes out of a game
+const NetPenaltyLayer = lazy(() => import("./Overlays").then((m) => ({ default: m.NetPenaltyLayer })));
 
 type Session = { name: string; create: boolean; n: number };
 
@@ -23,23 +32,15 @@ type Session = { name: string; create: boolean; n: number };
 export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void }) {
   const via = useRef<ReturnType<typeof takeJoinVia> | null>(null);
   useEffect(() => { via.current ??= takeJoinVia(); }, []);
-  const { ui } = useStore();
   const [session, setSession] = useState<Session | null>(() => {
     const intent = readIntent(code);
     if (intent?.name) return { name: intent.name, create: intent.create, n: 0 };
-    if (lastRoom() === code && savedName()) return { name: savedName(), create: false, n: 0 };
+    // (someone who has played before has a name: they sit straight down, and change what they like at the table)
+    if (savedName()) return { name: savedName(), create: false, n: 0 };
     return null;
   });
 
-  if (!isCode(code)) {
-    return (
-      <Notice title={ui("errNoRoom")} onBack={onExit}>
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onExit}>
-          {ui("back")}
-        </button>
-      </Notice>
-    );
-  }
+  if (!isCode(code)) return <NoTable code="" onBack={onExit} />;
   if (!session) return <JoinScreen code={code} onBack={onExit} onJoin={(name) => setSession({ name, create: false, n: 0 })} />;
 
   return (
@@ -56,10 +57,26 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
   );
 }
 
+/** Not at the table (yet, or any more): the table itself, a line about why, what to do next. */
+function Notice({ code, title, line, onBack, waiting, children }: { code: string; title: string; line: string; onBack: () => void; waiting?: boolean; children?: ReactNode }) {
+  return (
+    <TablePage code={code} onBack={onBack} quiet={!waiting} waiting={waiting} title={title} line={line}>
+      <div className="join-card">{children}</div>
+    </TablePage>
+  );
+}
+
 function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: () => void; create: boolean; name: string; onExit: () => void; onRejoin: () => void; onForget: () => void }) {
-  const { room, stopped, status, code, leave } = useRoom();
-  const { ui } = useStore();
+  const { room, stopped, status, code, leave, me } = useRoom();
+  const { ui, lang } = useStore();
+  const zh = lang === "zh";
+  // (not the host's phone: the table is turned on it)
+  const mirrored = !!room && room.host !== me && room.seats.some((s) => s.id === me && s.watch);
+  // (kept once a game has been on: the last stamp may still be up when the lobby comes back)
+  const played = useRef(false);
+  if (room?.playing) played.current = true;
   useTableSounds();
+  useLit(room);
   useEffect(() => { if (room) onSeat(); }, [!!room, onSeat]);
 
   // a fresh code that turned out to be taken: quietly try another
@@ -82,43 +99,28 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
     return () => window.clearTimeout(id);
   }, [room]);
 
-  if (stopped && stopped.kind === "error" && !(stopped.code === "exists" && create)) {
-    const text =
-      stopped.code === "kicked"
-        ? ui("errKicked")
-        : stopped.code === "full"
-          ? ui("errFull")
-          : stopped.code === "exists"
-            ? ui("errBusy")
-            : stopped.code === "paused"
-              ? ui("errPaused")
-              : stopped.code === "banned"
-                ? ui("errBanned")
-                : ui("errNoRoom");
+  if (stopped?.kind === "error" && !(stopped.code === "exists" && create)) {
+    if (stopped.code === "no-room") return <NoTable code={code} onBack={onExit} />;
+    const [title, line] = {
+      kicked: [zh ? "主人请你先离席" : "The host asked you to step away", zh ? "想回来，重新入座就行" : "You can sit down again"],
+      full: [zh ? "坐满了" : "This table is full", ui("errFull")],
+      exists: [zh ? "这个桌号有人用了" : "That code is taken", ui("errBusy")],
+      paused: [zh ? "先歇一会儿" : "Closed for a while", ui("errPaused")],
+      banned: [zh ? "进不去了" : "You can't come in", ui("errBanned")],
+      bad: [zh ? "没坐成" : "That didn't work", ui("tryAgain")],
+      busy: [zh ? "没坐成" : "That didn't work", ui("tryAgain")],
+    }[stopped.code];
     return (
-      <Notice title={text} onBack={onExit}>
-        {stopped.code === "no-room" && (
-          <button
-            type="button"
-            className="btn btn-primary btn-lg btn-block"
-            onClick={() => {
-              const next = newCode();
-              setIntent({ code: next, create: true, name });
-              navigate(`/t/${next}`, true);
-            }}
-          >
-            {ui("openTable")}
-          </button>
-        )}
-        {stopped.code === "full" && (
-          <button type="button" className="btn btn-ghost btn-block" onClick={onForget}>
-            {ui("tryAgain")}
-          </button>
-        )}
+      <Notice code={code} onBack={onExit} title={title} line={line}>
         {/* the host's kick isn't a ban: the code still lets them back in (Steve 2026-11-23) */}
         {stopped.code === "kicked" && (
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onRejoin}>
             {ui("sitAgain")}
+          </button>
+        )}
+        {stopped.code === "full" && (
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onForget}>
+            {ui("tryAgain")}
           </button>
         )}
         <button type="button" className="btn btn-ghost btn-block" onClick={onExit}>
@@ -127,9 +129,9 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
       </Notice>
     );
   }
-  if (stopped?.kind === "replaced") {
+  if (stopped?.kind === "replaced")
     return (
-      <Notice title={ui("errReplaced")} onBack={onExit}>
+      <Notice code={code} onBack={onExit} title={zh ? "你在另一个页面坐着" : "You're sitting in another tab"} line={ui("errReplaced")}>
         <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onRejoin}>
           {ui("continueHere")}
         </button>
@@ -138,15 +140,12 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
         </button>
       </Notice>
     );
-  }
   if (!room) {
+    const lost = slow || status === "reconnecting";
     return (
-      <Notice title={slow || status === "reconnecting" ? ui("errUnreachable") : `${ui("connecting")}…`} onBack={onExit} spinning>
-        <p className="hint" style={{ textAlign: "center" }}>
-          {ui("tableCode")} {code}
-        </p>
-        {(slow || status === "reconnecting") && (
-          <button type="button" className="btn btn-ghost btn-block" onClick={onRejoin}>
+      <Notice code={code} onBack={onExit} title={lost ? (zh ? "没连上" : "No connection") : zh ? "正在入座" : "Sitting down"} line={lost ? ui("errUnreachable") : " "} waiting={!lost}>
+        {lost && (
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onRejoin}>
             {ui("tryAgain")}
           </button>
         )}
@@ -159,31 +158,25 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
       {/* every phone at the table plays for the host's penalty, whatever its own settings say */}
       <TablePenalty value={room.penalty ?? ""}>
         <ScreenGuard key={room.game?.id ?? "lobby"} compact>
-          {room.game ? <NetGame view={room.game} onLeave={leave} /> : <Lobby onLeave={leave} />}
+          {room.game ? (
+            <NetGame view={room.game} onLeave={leave} />
+          ) : mirrored ? (
+            <Suspense fallback={<PageLoading lang={lang} />}>
+              <Watch />
+            </Suspense>
+          ) : (
+            <Lobby onLeave={leave} />
+          )}
         </ScreenGuard>
-        <ReactionLayer />
+        <Serve room={room} />
+        <Shouts />
         <ToastLayer />
-        <NetPenaltyLayer />
+        {played.current && (
+          <Suspense fallback={null}>
+            <NetPenaltyLayer />
+          </Suspense>
+        )}
       </TablePenalty>
     </MotionConfig>
-  );
-}
-
-/** A ring of light that turns while we wait, or holds still under bad news. */
-function Notice({ title, children, onBack, spinning }: { title: string; children?: ReactNode; onBack: () => void; spinning?: boolean }) {
-  return (
-    <div className="screen notice-screen">
-      <TopBar onBack={onBack} />
-      <div className="notice-body">
-        <svg viewBox="-40 -40 80 80" width={112} height={112} aria-hidden="true" className={`notice-ring ${spinning ? "is-spinning" : ""}`}>
-          <circle r={30} fill="none" stroke="var(--line)" strokeWidth={5} />
-          <circle r={30} fill="none" stroke="var(--light)" strokeWidth={5} strokeLinecap="round" strokeDasharray={spinning ? "48 140" : "190 0"} className="notice-arc" />
-        </svg>
-        <p className="notice-title">{title}</p>
-        <div className="stack" style={{ gap: 10, width: "100%" }}>
-          {children}
-        </div>
-      </div>
-    </div>
   );
 }
