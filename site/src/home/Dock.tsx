@@ -6,6 +6,7 @@ import { homeSfx as sfx } from "../lib/homeAudio";
 import { go, pathOf, type Route } from "../router";
 import { lastRoom } from "../online/phone";
 import { useStore } from "../store";
+import { leavePlace } from "./places";
 import "./dock.css";
 
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
@@ -43,6 +44,7 @@ export function Dock({ at }: { at: Place }) {
         e.preventDefault();
         if (at === id) return window.scrollTo({ top: 0, behavior: "smooth" });
         sfx.tap();
+        leavePlace(at, id);
         go(ROUTES[id], true);
       }}
     >

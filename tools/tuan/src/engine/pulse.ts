@@ -75,18 +75,21 @@ function dayFrom(day: string, by: number): string {
 /** Since when the server reads a shop's orders: the start, on Vancouver's clock, of the window's first day. */
 export const pulseSince = (now: number): number => vancouverTime(dayFrom(vancouverDay(now), -(PULSE_WINDOW - 1)), 0);
 
-/** The pulse of a shop from its orders since pulseSince(now) and its goods counted by orders (most first). */
-export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: string; orders: number }[], now: number, stocked: readonly StockedGood[] = [], next: NextHand[] = []): Pulse {
+/** The pulse of a shop from its orders since pulseSince(now) and its goods counted by orders (most first); `made`: 定制 (T84), what it agreed to make to order, when and for how much: among what came in, with a list of its own for what's to be done. */
+export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: string; orders: number }[], now: number, stocked: readonly StockedGood[] = [], next: NextHand[] = [], made: readonly { at: number; price: number }[] = []): Pulse {
   const today = vancouverDay(now);
   const days = Array.from({ length: PULSE_DAYS }, (_, at) => ({ day: dayFrom(today, at - (PULSE_DAYS - 1)), sales: 0, orders: 0 }));
   const todo = { confirm: 0, pay: 0, hand: 0 };
+  const came = (at: number, sales: number) => {
+    const bar = days.find((one) => one.day === vancouverDay(at));
+    if (!bar) return;
+    bar.sales += sales;
+    bar.orders += 1;
+  };
+  for (const { at, price } of made) came(at, price);
   for (const order of orders) {
     if (order.status === "cancelled") continue;
-    const bar = days.find((one) => one.day === vancouverDay(order.createdAt));
-    if (bar) {
-      bar.sales += dueOf(order);
-      bar.orders += 1;
-    }
+    came(order.createdAt, dueOf(order));
     if (order.status === "new") todo.confirm += 1;
     if (order.paidAt === null) todo.pay += 1;
     if (order.pickedAt === null) todo.hand += 1;

@@ -560,7 +560,7 @@ server's moment of the throw (`ui/ridePlan.ts`, the beat sheet's clock):
 | 0 | the dice tumble (on the thrower's phone from the press, before the server answers) |
 | 600 | they settle, the number jumps out; the camera pushes in for 300 ms, without turning |
 | 900 | the walk: 200 ms a space, a long move runs (1.8 s at most), never under 150 ms a space |
-| land | the stamp comes down (80 ms), holds (120 ms), lifts and leaves its ink; Immigration's gate +400 ms |
+| land | the stamp comes down (80 ms; the 3D board's real one has been falling for 300), holds (120 ms), lifts and leaves its ink; Immigration's gate +400 ms |
 | land + 80 | the stamp touches the page (`BEAT.touch`): its thump is booked for this moment, the phone buzzes, the camera's knock is at its deepest, the traveler's dip is at its lowest; from here the traveler turns to the table |
 | land + 350 | the question is back, while the camera pulls out (500 ms, without turning) |
 
@@ -714,6 +714,18 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   They come up out of the board as they're built
   (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
   paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
+* **"Been here" is stamped for real** (`world3d/stamp.ts`; every landing, on every screen with the 3D
+  board). A rubber stamp, turned wood with a brass collar, drops out of the air beside the token from
+  300 ms before it lands, its shadow running to meet it, and touches the board at `BEAT.touch`: the
+  drawn stamp's moment, so the thump, the buzz and the camera's knock are its own. It's held 120 ms,
+  throws up a ring of drops in the ink's colour (`Sparks.stamp`) and lifts away over the viewer's right
+  shoulder. Its ink lies on the board, the city's own passport stamp, the right way up for whoever was
+  looking and a little askew, until the next landing. It goes on the inner band where the dice lie, at the
+  token's own space or up to 28 degrees along, clear of the other tokens and the dice (`beside`). What it prints is painted
+  onto a canvas from the page's drawing (`ui/stampPaint.ts`: shape by shape and letter by letter, because
+  a picture of the drawing couldn't use the page's fonts; 2 ms), while the token is still on its way. The
+  drawn stamp and ink stay away (`realStamp`), and come back wherever the 3D board isn't up. With reduced
+  motion only the ink appears.
 * **Money changes hands on the board** (`world3d/coins.ts`). When the page plays a payment
   (`ui/Moments.tsx` notes each one in `stage.pays` with the moment it plays: rent, a card's payment,
   a deal's cash, and the bank's salary, bonus and fines), coins cross the 3D board at that same

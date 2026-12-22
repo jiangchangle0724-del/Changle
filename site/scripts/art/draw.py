@@ -36,7 +36,7 @@ MOODS = dict(
 args = sys.argv[1:]
 draft = "--draft" in args
 names = [a for a in args if not a.startswith("--")]
-if "all" in names: names = ["table", "mascot", "guests", "props", *(n for n in ALL if n != "cloche")]
+if "all" in names: names = ["table", "mascot", "props", *(n for n in ALL if n != "cloche")]
 if "props" in names: names = [n for x in names for n in ([f"prop:{p}" for p in PROPS] if x == "props" else [x])]
 names = [f"prop:{n}" if n in PROPS and n not in ALL and n != "table" else n for n in names]
 px, samples = (lambda n: n // 2, 20) if draft else (lambda n: n, 40)
@@ -64,12 +64,13 @@ def toy(name, on_plate, png):
 
 os.makedirs(OUT, exist_ok=True)
 for name in names:
+    if name == "guests" or (name == "mascot" and "all" in args): guests(OUT, webp, draft)
+    if name == "guests": continue
     start = time.time()
     if name == "table":
         png = f"{OUT}/table.png"; table(png, px(1296), samples * 2); webp(png, "table/base", 1296, 80)
         png = f"{OUT}/cloche.png"; toy("cloche", True, png); webp(png, "table/cloche", 448)
         if not draft: inlay(os.path.join(ART, "table"))
-    elif name == "guests": guests(OUT, webp, draft)
     elif name.startswith("prop:"):
         name = name[5:]; make, big, small = PROPS[name]
         png = f"{OUT}/prop-{name}.png"; reset(); make(); render(png, px(big), samples)

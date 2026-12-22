@@ -3,6 +3,9 @@
 // from booking it. It keeps itself true: what's taken is read again while the page is looked at. And a
 // booking still to come as a ticket one line high, for 我的 and home. The page to book on, and a
 // booking's own, are ui/Book.tsx, which comes only when it's wanted.
+// With every table taken, whoever is there takes a number (排队等位, T85): the way to it is on this card,
+// with how many wait and about how long, and a number still waiting is on home and 我的 too (ui/Line.tsx
+// has its pages).
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BookingCard, BookingNow } from "../../api";
@@ -11,7 +14,7 @@ import { bookingClock, dayNow, dayOf, freeNow, openAt, soonest, spareNow, type B
 import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { getBook, keepBookings, lookBookings, myBookings } from "../api";
+import { getBook, keepBookings, LINE_MOVED, lookBookings, myBookings, numbersNow } from "../api";
 import { getLang, slotDayWords, t } from "../i18n";
 import { brandStyle, IconClock, IconNext } from "./common";
 
@@ -19,6 +22,8 @@ import { brandStyle, IconClock, IconNext } from "./common";
 export const unitCount = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "unitDesk" : unit === "room" ? "unitRoom" : unit === "court" ? "unitCourt" : unit === "seat" ? "unitSeat" : "unitTable", { n });
 /** "1.5 小时", "45 minutes" */
 export const longText = (minutes: number): string => (minutes >= 60 && minutes % 30 === 0 ? t("longHours", { n: minutes / 60 }) : t("longMinutes", { n: minutes }));
+/** About so long, as people say it: past an hour, to the next half. */
+export const aboutText = (minutes: number): string => longText(minutes < 60 ? minutes : Math.ceil(minutes / 30) * 30);
 /** "今天 19:00", "明天 14:00", "周六 12月26日 14:00" */
 export function whenShort(at: number, now: number): string {
   const { top, date } = slotDayWords(vancouverDay(at), vancouverDay(now));
@@ -82,7 +87,7 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
   useEffect(() => setSeen({ booking, now }), [booking, now]);
   useEffect(() => {
     const again = () => {
-      if (!document.hidden) void getBook(slug).then(({ plan, held, now: at }) => setSeen({ booking: { plan, held }, now: at }), () => undefined);
+      if (!document.hidden) void getBook(slug).then(({ plan, held, line, now: at }) => setSeen({ booking: { plan, held, line }, now: at }), () => undefined);
     };
     const timer = setInterval(again, LOOK_AGAIN);
     document.addEventListener("visibilitychange", again);
@@ -99,6 +104,8 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
   const next = soonest(plan, held, clock, 4);
   const book = `${BASE}/s/${slug}/book`;
   const live = plan.live && open.open;
+  const waits = open.open ? (seen.booking.line ?? []).filter((one) => !one.free) : [];
+  const every = waits.length === plan.kinds.length;
   return (
     <section class="shop-part book-card" aria-labelledby="book-title">
       <div class="book-head">
@@ -134,6 +141,7 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
             </li>
           ))}
         </ul>
+        {waits.length > 0 && <WaitHere slug={slug} plan={plan} waits={waits} />}
         {next.length > 0 && (
           <div class="book-next">
             <span class="field-label">{t("bookSoonest")}</span>
@@ -147,7 +155,7 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
             </div>
           </div>
         )}
-        <a class="btn btn-primary btn-block" href={book}>
+        <a class={plan.live && every ? "btn btn-quiet btn-block" : "btn btn-primary btn-block"} href={book}>
           {t("bookTimes")}
         </a>
       </div>
@@ -155,7 +163,67 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
   );
 }
 
+/** 排队等位: what there's a wait for, how many wait and about how long, and the way to a number. */
+export function WaitHere({ slug, plan, waits }: { slug: string; plan: BookingNow["plan"]; waits: NonNullable<BookingNow["line"]> }) {
+  const every = waits.length === plan.kinds.length;
+  const names = waits.map((one) => plan.kinds.find((kind) => kind.id === one.kind)?.name ?? "").filter(Boolean);
+  // (chairs every kind shares have one line, not one for each)
+  const n = plan.shared ? waits[0].n : waits.reduce((sum, one) => sum + one.n, 0);
+  const abouts = waits.map((one) => one.about).filter((one): one is number => !!one);
+  return (
+    <div class="wait-here">
+      <span class="wait-what">
+        <strong>{!plan.live ? t("lineWalkIn") : every ? t("lineAll") : t("lineSome", { names: names.join(getLang() === "en" ? ", " : "、") })}</strong>
+        <Facts parts={[n > 0 ? t("lineWaiting", { n }) : t("lineNobody"), abouts.length > 0 && t("lineAbout", { time: aboutText(Math.min(...abouts)) })]} />
+      </span>
+      <a class={plan.live && every ? "btn btn-primary" : "btn btn-quiet"} href={`${BASE}/s/${slug}/line${waits.length === 1 ? `?kind=${waits[0].kind}` : ""}`}>
+        {t("lineTake")}
+      </a>
+    </div>
+  );
+}
+
 // ---------- on 我的 and on home ----------
+
+/** 排队中 (T85): this phone's numbers still waiting, or called, as they last stood; ui/LineWatch.tsx keeps them so. */
+export function MyNumbers() {
+  const [mine, setMine] = useState(numbersNow);
+  useEffect(() => {
+    const again = () => setMine(numbersNow());
+    addEventListener(LINE_MOVED, again);
+    return () => removeEventListener(LINE_MOVED, again);
+  }, []);
+  if (!mine.length) return null;
+  return (
+    <section class="home-block" aria-labelledby="my-numbers">
+      <h2 class="home-title" id="my-numbers">
+        {t("meLine")}
+      </h2>
+      <ul class="mine-tickets">
+        {mine.map((one) => (
+          <li key={one.code}>
+            <a class="ticket mine-ticket" style={brandStyle(one.shop.color)} href={`${BASE}/q/${one.code}`}>
+              <span class="ticket-day">
+                <strong>{one.no}</strong>
+                <span>{t("lineYours")}</span>
+              </span>
+              <span class="mine-ticket-words">
+                <span class="mine-ticket-top">
+                  <strong class="mine-ticket-shop">{one.shop.name}</strong>
+                </span>
+                <span class="mine-ticket-what">{one.what}</span>
+                <span class="mine-ticket-end">
+                  <span class={one.status === "called" ? "chip chip-good" : "chip chip-new"}>{one.status === "called" ? t("lineTurn") : one.ahead ? t("lineAhead", { n: one.ahead }) : t("lineNext")}</span>
+                </span>
+              </span>
+              <IconNext size={16} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** A booking still to come (or on now), as the smaller tickets of orders are: the day on its stub, the way to its own page. */
 function BookingTicket({ card, now }: { card: BookingCard; now: number }) {

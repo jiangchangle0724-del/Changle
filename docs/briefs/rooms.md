@@ -11,7 +11,9 @@
 - 一桌的服务器：`site/worker/index.ts`（Room）；配置 `site/worker/wrangler.jsonc`
 - 规则引擎：`site/src/shared/engine/`（`room.ts`、`api.ts`、`games/index.ts`）
 - 协议：`site/src/shared/protocol.ts`
-- 联机画面：`site/src/online/`（大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投屏 `TvSheet.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`）
+- 联机画面：`site/src/online/`（大厅、入座、邀请、桌子）
+- 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
+- 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投屏 `TvSheet.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
 - 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Guest.tsx` 一个团子，`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
@@ -19,7 +21,6 @@
   转桌的算法在 `site/src/home/round.ts`，和首页共用；电视的大厅是 `site/src/tv/TvLobby.tsx`
 - 每个游戏的手机画面：`site/src/online/games/screens.ts` 登记，一个游戏一个文件，用到才下载；第一幕要的图写在旁边的 `ahead.ts`，还要别的（3D 舞台）就写 `NetXxx.ahead = () => …`，它的菜停在面前时就会跑。认罚盖章在 `online/Overlays.tsx`（第一局才下载），喊话、提示条、断线条在 `online/Edges.tsx`
 - 长什么样（颜色、帽子）：`site/src/shared/looks.ts`
-- 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
 
 ## 先读
 
@@ -29,9 +30,8 @@
 
 - `site/tests/engine.test.ts`（每个游戏的规则，按服务器的跑法；换主人的三条在「leave」后面）
 - `site/tests/stage.test.ts`（一起跳、抓紧了的桌上版本：引擎、在桌单里的位置、每台手机和舞台的网址）
-- `site/tests/table.test.ts`（座位、今晚的称号、名字、回桌；CI）；`site/tests/visual` 里 `table-*` 十一张截图带无障碍检查（CI，桌子是 `fixtures.ts` 编的）
+- `site/tests/table.test.ts`（座位、今晚的称号、名字、回桌；CI）；`site/tests/visual` 里 `table-*` 十一张截图带无障碍检查（CI，桌子是 `tables.ts` 编的）
 - `site/tests/visual/openings.spec.ts`（第一张画面和程序接手后的画面逐个部件对位置，手机竖横、小手机、电视各一遍；CI）
-- 真 iPhone 的 Safari：PR 上贴 `ios-look`，最后一段是一张联机桌（`scripts/fake_table.mjs` 编的五个人），转桌、上菜、喊话录成 `table.mp4`
 - `site/scripts/net_test.py`（`lobby` `next` `lifecycle` 三段 12-22 写的，全过；真心话、我从来没有、国王、卧底几段还在找这些游戏改版前的按钮，要各自更新。四部手机一桌，全部游戏；`ORDER` 要和 `ONLINE_GAMES` 一样，加游戏时两边都加）
 - `site/scripts/watch_players_check.py`（三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人，只看的手机显示大屏画面）
 - `site/scripts/stale_tap_check.py`（锁屏回来那一下点的按钮：桌上翻了卡就丢掉，没翻就算）
