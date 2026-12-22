@@ -22,10 +22,11 @@ import { plainDollars } from "../../engine/money";
 import { clockOf, pickupDays } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { priceUnit, SHOP_KINDS, weighed, type ShopKind } from "../../engine/types";
-import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
+import { booted, forgetSearches, getForYou, getHome, keepShop, keepStands, keptGoods, keptShops, lookMine, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
 import { getLang, leftText, slotDayWords, t, whenText } from "../i18n";
 import { brandStyle, IconNext, IconSearch, Keep, KindIcon, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
 import { CountSeal, Medal } from "./Badges";
+import { MineTicket, stageOf, toCome } from "./Ticket";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
@@ -441,7 +442,7 @@ export function Home({ search }: { search: URLSearchParams }) {
         </div>
       ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
-      <Mine />
+      {!q && <Mine />}
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
       {/* the group buys open now, as tickets to swipe: they close, so they come first */}
@@ -798,25 +799,45 @@ function Kept({ shops }: { shops: HomeShop[] }) {
   );
 }
 
-/** This phone's orders, newest first, sideways: the way back to each. */
+/** The orders home looks at, and the tickets it shows. */
+const TICKETS_LOOKED = 6;
+const TICKETS_SHOWN = 3;
+
+/** The orders of this phone that may still be to come: the latest, but for those known to be done with. */
+const openOrders = () => myOrders().filter(({ card }) => !card || stageOf(card) === "going").slice(0, TICKETS_LOOKED);
+
+/**
+ * This phone's orders still to come, as their tickets (Ticket.tsx, T78): the soonest first, each the way
+ * to its own page. Drawn at once from what the phone last saw of them; the ones before are on 我的.
+ */
 function Mine() {
-  const orders = myOrders();
-  if (!orders.length) return null;
+  const [open] = useState(openOrders);
+  const [cards, setCards] = useState(() => open.flatMap(({ card }) => card ?? []));
+  useEffect(() => {
+    if (!open.length) return;
+    let active = true;
+    lookMine(open.map(({ code, tail }) => ({ code, tail }))).then((got) => {
+      keepStands(got.orders);
+      if (active) setCards(got.orders);
+    }, () => undefined);
+    return () => { active = false; };
+  }, []);
+  const going = toCome(cards);
+  if (!going.length) return null;
   return (
     <section class="home-block" aria-labelledby="home-mine">
       <h2 class="home-title" id="home-mine">
-        {t("myOrders")}
+        {t("meGoing")}
+        {going.length > TICKETS_SHOWN && (
+          <a class="link-btn" href={`${BASE}/me`}>
+            {t("homeMineAll", { n: going.length })}
+          </a>
+        )}
       </h2>
-      <ul class="again">
-        {orders.map((order) => (
-          <li key={order.code}>
-            <a class="again-card" href={`${BASE}/o/${order.code}`}>
-              <strong>{order.title}</strong>
-              <span class="hint">
-                {order.shop} · {whenText(order.at)}
-              </span>
-              <span class="code again-code">{order.code}</span>
-            </a>
+      <ul class="mine-tickets">
+        {going.slice(0, TICKETS_SHOWN).map((card) => (
+          <li key={card.code}>
+            <MineTicket card={card} />
           </li>
         ))}
       </ul>
