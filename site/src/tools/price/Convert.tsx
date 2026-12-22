@@ -1,4 +1,4 @@
-import { Package } from "lucide-react";
+import { ChevronDown, Package } from "lucide-react";
 import { useEffect, useLayoutEffect, useReducer, useRef, type CSSProperties } from "react";
 import { convert, CURRENCIES, CURRENCY_BY_CODE, isCode, type Code, type Rates } from "../money";
 import { amountOf, isKind, PACK_UNITS, perBaseOf, plainFigure, sizeOf, UNITS, type Kind, type Pack, type Unit } from "../units";
@@ -196,6 +196,7 @@ export function Convert({ lang, rates, error, onRetry, onCompare }: { lang: Lang
               </option>
             ))}
           </select>
+          <ChevronDown aria-hidden="true" />
         </label>
       </div>
       <div className="unit-list" ref={list}>

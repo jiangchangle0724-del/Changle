@@ -423,8 +423,8 @@
   font-weight: 700;
   line-height: 1.25;
 }
-/* its press reaches past the tag's edge */
-.tag-per::after {
+/* its press reaches past the tag's edge (only as a button: an empty tag has a plain line here, and that one mustn't cover the fields) */
+button.tag-per::after {
   content: "";
   position: absolute;
   inset: 0 0 -16px;
@@ -831,6 +831,7 @@
   transform: none;
 }
 .unit-also {
+  position: relative;
   display: flex;
   min-width: 0;
   align-items: center;
@@ -840,12 +841,24 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* (its own arrow: every browser draws another, some over the edges of the box) */
+.unit-also svg {
+  position: absolute;
+  right: 9px;
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-2);
+  stroke-width: 3;
+  pointer-events: none;
+}
 .unit-also select {
+  appearance: none;
   min-width: 0;
-  max-width: 116px;
+  max-width: 132px;
   min-height: var(--tap);
-  padding: 0 var(--space-2);
+  padding: 0 30px 0 var(--space-3);
   border: 0;
+  text-overflow: ellipsis;
   border-radius: var(--r-field);
   background: color-mix(in oklab, var(--night) 7%, transparent);
   color: var(--color-text);
@@ -957,6 +970,7 @@
   display: flex;
   align-items: baseline;
   gap: 4px;
+  min-width: var(--tap);
   min-height: var(--tap);
   padding: 10px var(--space-3) !important;
   border-radius: var(--r-field) !important;
@@ -1081,6 +1095,14 @@
   gap: var(--space-2);
   width: 100%;
   border: 0;
+}
+
+/* Safari puts its ring round whatever a sheet opens on, and that is the handle: the bar in it gets darker instead */
+:root[data-page="price"] .ui-sheet-handle:focus-visible {
+  outline: none;
+}
+:root[data-page="price"] .ui-sheet-handle:focus-visible span {
+  background: var(--color-text-3);
 }
 
 /* ---------- room: short phones, wide screens ---------- */

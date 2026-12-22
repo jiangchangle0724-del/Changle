@@ -36,6 +36,7 @@
 - `npx tsx tests/price.test.ts`（键盘、货架、算法、话术）、`tests/tools.test.ts`（换算）、`npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts`（读照片的服务器），CI 都跑。
 - 截图和 axe：七张 `price-*`（`tests/visual/screens.spec.ts`）；CI 开着「减少动态效果」，画布直接是最后的样子。
 - 真 iPhone：PR 加 `ios-look` 标签，场景在 `scripts/ios_scenes.mjs` 的 `price-*`。
+- 本机也能用 Safari 的内核看：`npx playwright install webkit`，再用 `devices["iPhone 15"]` 打开（2026-12-22 用它找到了空价签点不动、弹层多一圈线、下拉框长得不一样三处，都修了）。
 - 本机读照片不花钱：`site/worker/.dev.vars` 写 `DEV_FAKE_TAG=1`，前端用 `VITE_ROOMS_URL` 指到本机服务器。
 
 ## 还剩什么
@@ -46,6 +47,7 @@
 ## 交给别的对话
 
 - muse：小红书的包要重新打、重新上传（画面全换了）。
+- 全站设计：Safari 里点开共用弹层（`src/ui/Sheet.tsx`）时，焦点落在最上面的拉手上，Safari 会给它画一圈线（Chrome 不画）。哪个更划算在 `price.css` 里自己改成了把手变深；要不要全站一起改由那边定。
 - 约时间：`/when` 的页面已经是亮的，主站打开它时那块过场板（`site/src/lib/launch.ts`）还是夜色，可以像 price 那样换成亮的。
 
 ## 历史

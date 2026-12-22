@@ -65,6 +65,9 @@ for (const screen of screens) {
       const key = (k: string) => page.locator(`.pad-key[data-key="${k}"]`).tap();
       const unit = (name: string) => page.locator('.pad-chip', { hasText: new RegExp(`^${name}$`) }).tap();
       await page.locator('.shop-main').tap();
+      // an empty tag's fields can be picked, in any order
+      for (const field of ['.tag-size', '.tag-price']) await page.locator(field).nth(1).tap();
+      await page.locator('.tag-price').first().tap();
       for (const k of ['1', '2', '.99']) await key(k);
       await page.locator('.pad-go').tap();
       await unit('磅');
