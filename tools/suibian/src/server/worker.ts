@@ -108,7 +108,7 @@ const CID = /^[a-f0-9]{8,64}$/;
 function cleanAsk(body: Record<string, unknown>): Ask | null {
   const center = cleanCenter(body.center);
   if (!center) return null;
-  const { likes = [], bans = [], words } = cleanIntent(body);
+  const { likes = [], bans = [], words, has } = cleanIntent(body);
   return {
     center,
     range: isRange(body.range) ? body.range : "drive10",
@@ -117,6 +117,7 @@ function cleanAsk(body: Record<string, unknown>): Ask | null {
     likes,
     bans,
     words,
+    has,
     limits: body.limits,
     lang: body.lang === "en" ? "en" : "zh",
     name: typeof body.name === "string" ? body.name : undefined,

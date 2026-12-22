@@ -25,6 +25,8 @@ interface Spot {
   /** What people type to find it. */
   words: string;
   book?: boolean;
+  /** Anything else Google says about it, in its own names. */
+  more?: object;
 }
 
 const LUNCH_DINNER: Hours = [[11, 15], [17, 21.5]];
@@ -74,8 +76,8 @@ export const SPOTS: Spot[] = [
   spot("Seoul Charcoal House", "korean_barbecue_restaurant", [49.1688, -123.1369], "8171 Ackroyd Rd #160, Richmond", 4.6, 1300, "korean bbq 韩国烤肉 烤肉", { types: ["korean_restaurant", "restaurant"], hours: NIGHT, price: [30, 60], book: true }),
   spot("K-Grill All You Can Eat", "korean_restaurant", [49.1829, -123.1331], "3700 No. 3 Rd, Richmond", 4.1, 1700, "korean bbq 烤肉 all you can eat 自助", { types: ["buffet_restaurant", "restaurant"], hours: NIGHT, price: [30, 45], about: "AYCE Korean barbecue." }),
   spot("Richmond Sushi Buffet", "sushi_restaurant", [49.1762, -123.1366], "8111 Ackroyd Rd, Richmond", 4.0, 2500, "sushi all you can eat 自助 寿司", { types: ["buffet_restaurant", "japanese_restaurant", "restaurant"], about: "All-you-can-eat sushi." }),
-  spot("Dragon Boat Hot Pot 龙船火锅", "hot_pot_restaurant", [49.1711, -123.1389], "5951 Minoru Blvd, Richmond", 4.5, 1900, "hot pot 火锅", { types: ["chinese_restaurant", "restaurant"], hours: [[11.5, 24]], book: true }),
-  spot("Copper Pot 铜锅涮肉", "hot_pot_restaurant", [49.1815, -123.1302], "4540 No. 3 Rd, Richmond", 4.4, 700, "hot pot 火锅 涮羊肉", { types: ["chinese_restaurant", "restaurant"], hours: [[11, 23]] }),
+  spot("Dragon Boat Hot Pot 龙船火锅", "hot_pot_restaurant", [49.1711, -123.1389], "5951 Minoru Blvd, Richmond", 4.5, 1900, "hot pot 火锅", { types: ["chinese_restaurant", "restaurant"], hours: [[11.5, 24]], book: true, more: { parkingOptions: { freeParkingLot: false, paidStreetParking: true } } }),
+  spot("Copper Pot 铜锅涮肉", "hot_pot_restaurant", [49.1815, -123.1302], "4540 No. 3 Rd, Richmond", 4.4, 700, "hot pot 火锅 涮羊肉", { types: ["chinese_restaurant", "restaurant"], hours: [[11, 23]], more: { parkingOptions: { freeParkingLot: true, paidStreetParking: true }, outdoorSeating: false } }),
   spot("Morning Steam Pot 晨火锅", "hot_pot_restaurant", [49.1662, -123.1361], "6551 No. 3 Rd, Richmond", 4.7, 500, "hot pot 火锅", { types: ["chinese_restaurant", "restaurant"], hours: [[11, 16]] }),
   spot("Harbour Court Seafood 海港阁酒家", "cantonese_restaurant", [49.1787, -123.1357], "8888 River Rd, Richmond", 4.2, 3400, "cantonese dim sum 粤菜 早茶 点心", { types: ["dim_sum_restaurant", "seafood_restaurant", "chinese_restaurant", "restaurant"], hours: [[9, 15], [17, 22]], price: [25, 50], book: true }),
   spot("Fisherman's Fry Co.", "fish_and_chips_restaurant", [49.1251, -123.1821], "3866 Bayview St, Richmond", 4.4, 5200, "fish and chips 炸鱼薯条 seafood", { types: ["seafood_restaurant", "restaurant"], hours: [[11, 20]] }),
@@ -155,6 +157,7 @@ const asGoogle = (s: Spot, now: number) => ({
   ...(s.about ? { editorialSummary: { text: s.about } } : {}),
   shortFormattedAddress: s.address,
   googleMapsUri: `https://maps.google.com/?cid=${s.id}`,
+  ...s.more,
 });
 
 /** What Google was asked, in order: for counting searches. */

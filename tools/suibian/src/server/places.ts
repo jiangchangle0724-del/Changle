@@ -42,6 +42,11 @@ const SEARCH_FIELDS = [
   "places.servesDessert",
   "places.liveMusic",
   "places.outdoorSeating",
+  // What a line can ask of a place (has.ts).
+  "places.parkingOptions",
+  "places.allowsDogs",
+  "places.goodForWatchingSports",
+  "places.accessibilityOptions",
   // Which meals it serves, and whether you can sit down (a business dinner at a takeout counter…).
   "places.servesBreakfast",
   "places.servesBrunch",
@@ -99,6 +104,10 @@ interface GPlace {
   servesDessert?: boolean;
   liveMusic?: boolean;
   outdoorSeating?: boolean;
+  parkingOptions?: Partial<Record<keyof typeof PARKING_OF, boolean>>;
+  allowsDogs?: boolean;
+  goodForWatchingSports?: boolean;
+  accessibilityOptions?: { wheelchairAccessibleEntrance?: boolean };
   servesBreakfast?: boolean;
   servesBrunch?: boolean;
   servesLunch?: boolean;
@@ -127,6 +136,17 @@ function kindFrom(g: GPlace): PlaceKind | undefined {
 
 const BAR = /^(bar|pub|irish_pub|gastropub|sports_bar|cocktail_bar|lounge_bar|wine_bar|brewpub|beer_garden|hookah_bar)$/;
 
+/** Google's names for the kinds of parking. */
+const PARKING_OF = {
+  freeParkingLot: "freeLot",
+  freeGarageParking: "freeGarage",
+  freeStreetParking: "freeStreet",
+  paidParkingLot: "paidLot",
+  paidGarageParking: "paidGarage",
+  paidStreetParking: "paidStreet",
+  valetParking: "valet",
+} as const;
+
 /** What Google says about a place beyond its food, for the occasion. Only what it says: no guesses. */
 function traitsFrom(g: GPlace): Traits | undefined {
   const types = g.types ?? [];
@@ -140,6 +160,10 @@ function traitsFrom(g: GPlace): Traits | undefined {
     dessert: g.servesDessert,
     music: g.liveMusic,
     outdoor: g.outdoorSeating,
+    parking: g.parkingOptions && (Object.keys(PARKING_OF) as (keyof typeof PARKING_OF)[]).filter((k) => g.parkingOptions![k]).map((k) => PARKING_OF[k]),
+    dogs: g.allowsDogs,
+    sports: g.goodForWatchingSports,
+    access: g.accessibilityOptions?.wheelchairAccessibleEntrance,
     fastFood: types.includes("fast_food_restaurant") || undefined,
     bar: types.some((x) => BAR.test(x)) || undefined,
     fineDining: types.includes("fine_dining_restaurant") || undefined,
@@ -555,13 +579,14 @@ const DEMO: [string | [zh: string, en: string], string, number, number, string, 
 /** The ones that are closed right now, whenever "now" is: a better Sichuan place than the open one, and a Penang café. */
 const DEMO_SHUT = new Set([16, 30, 31]);
 
-/** Made-up "atmosphere" for a few demo places, so the occasion shows in demo mode too. */
+/** Made-up "atmosphere" for a few demo places, so the occasion, parking and a patio show in demo mode too. */
 const DEMO_TRAITS: Record<number, Partial<GPlace>> = {
   0: { goodForGroups: true, goodForChildren: true, menuForChildren: true },
-  3: { goodForGroups: true, servesBeer: true },
-  6: { servesWine: true, servesCocktails: true },
-  12: { servesWine: true, goodForChildren: true, menuForChildren: true, servesDessert: true },
-  14: { servesWine: true, servesCocktails: true, goodForGroups: true, servesDinner: true },
+  3: { goodForGroups: true, servesBeer: true, parkingOptions: { paidStreetParking: true } },
+  5: { parkingOptions: { freeParkingLot: false } },
+  6: { servesWine: true, servesCocktails: true, parkingOptions: { freeParkingLot: true, paidStreetParking: true } },
+  12: { servesWine: true, goodForChildren: true, menuForChildren: true, servesDessert: true, outdoorSeating: true, allowsDogs: true },
+  14: { servesWine: true, servesCocktails: true, goodForGroups: true, servesDinner: true, outdoorSeating: true, parkingOptions: { valetParking: true } },
   17: { types: ["hamburger_restaurant", "fast_food_restaurant", "restaurant"] },
   22: { goodForGroups: true, servesBeer: true, servesCocktails: true },
   23: { goodForGroups: true, servesBeer: true },
