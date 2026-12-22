@@ -21,11 +21,11 @@ import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "..
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, getHelpers, getMy, getMyShop, moveHelper, photoUrl, saveMyShop } from "../api";
 import { t, type Key } from "../i18n";
-import { Announce, brandStyle, IconBack, IconCheck, IconNext, IconTongues, kindWord, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
+import { Announce, brandStyle, IconCheck, IconNext, IconTongues, kindWord, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
-import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, type Facts } from "./ShopFacts";
 
 // The look is stored together, but editing the hours should not replace a newer logo.
@@ -276,10 +276,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   return (
     <div class={unsaved ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
         <h1>{title}</h1>

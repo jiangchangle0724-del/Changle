@@ -1,7 +1,8 @@
 import { BASE } from "../base";
 
 const path = (address: string) => address.split(/[?#]/, 1)[0];
-const tabs = new Set([BASE + "/", BASE + "/cart", BASE + "/me"]);
+/** The places along the bottom: a buyer's, and a merchant's (商家后台, T81). */
+const tabs = new Set(["/", "/cart", "/me", "/my", "/my/orders", "/my/goods", "/my/shop", "/my/owner"].map((at) => BASE + at));
 export const isTab = (address: string) => tabs.has(path(address));
 
 type Options = { back?: boolean; uaDidIt?: boolean; reduced?: boolean };
