@@ -165,6 +165,9 @@ export function scoreAt(L: Layout) {
   return { edge, low };
 }
 
+/** Held sideways: the room between the table and the screen's right end, for the button that deals. */
+export const beside = (L: Layout) => ({ left: L.cx + L.R * 1.22 + 14, right: L.side });
+
 /* ------------------------------------------------------------------ places on the cloth */
 
 /** Where each seat's card of a trick lies. */

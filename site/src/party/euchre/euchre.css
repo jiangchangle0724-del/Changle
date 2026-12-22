@@ -1114,6 +1114,7 @@
   transform: translateX(-50%);
 }
 .eu-order b {
+  white-space: nowrap;
   font-size: var(--text-md);
   line-height: 1.3;
   text-shadow: 0 1px 8px var(--eu-cloth-dark);
@@ -1719,6 +1720,7 @@
 }
 .eu-lobby p,
 .eu-note {
+  text-wrap: balance;
   margin: 0;
   color: var(--color-text);
   font-size: var(--text-sm);
@@ -1726,7 +1728,7 @@
   text-align: center;
 }
 .eu-note {
-  position: fixed;
+  position: absolute;
   z-index: 1;
   left: var(--gutter);
   right: var(--gutter);
@@ -1820,6 +1822,10 @@
 .eu-front.is-wide .eu-score {
   top: calc(var(--eu-top) + 6px);
 }
+/* (in English the big words are longer, and would lie on the names at the sides) */
+:lang(en) .eu-front.is-wide .eu-end strong {
+  font-size: calc(var(--r) * 0.27);
+}
 /* (what can be called out goes along, not up: there is no height for it) */
 .eu-front.is-wide .eu-react {
   grid-auto-flow: column;
@@ -1873,18 +1879,21 @@
 }
 
 /* the next hand is dealt from the same place as the first */
-.eu-dock.is-next {
-  left: 50% !important;
-  right: auto !important;
-  top: auto !important;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3)) !important;
+.eu-dock.is-next:not(.is-wide) {
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
   width: min(100% - 2 * var(--gutter), 528px);
-  height: 60px !important;
+  height: 60px;
   translate: -50% 0;
 }
 .eu-dock.is-next .eu-btn {
   flex: 1;
   max-width: none;
+}
+.eu-dock.is-next.is-wide .eu-btn {
+  line-height: 1.2;
+  text-wrap: balance;
+  white-space: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {
