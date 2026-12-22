@@ -351,6 +351,7 @@
   width: 620px;
 }
 .tvsf-show .show {
+  --hero: 380px;
   gap: 30px;
   padding-top: 10px;
 }
@@ -382,10 +383,8 @@
   width: 44px;
   height: 44px;
 }
-.tvsf-show .show-book.is-picked .dict-front {
-  box-shadow:
-    0 0 0 6px var(--color-text),
-    0 0 50px color-mix(in srgb, var(--color-text) 45%, transparent);
+.tvsf-show .show-book.is-picked {
+  --ring: 6px;
 }
 
 /* ---------- what it all meant ---------- */
@@ -406,19 +405,18 @@
 .tvsf-result > .entry > .entry-word {
   grid-column: 1;
 }
+/* (nothing beside it: it has the whole slip) */
+.tvsf-result > .entry > .entry-word:not(:has(+ .entry-read)) {
+  grid-column: 1 / -1;
+}
 .tvsf-result > .entry > .entry-read {
   grid-column: 2;
   align-self: end;
   padding-bottom: 8px;
 }
-.tvsf-result .entry-word {
-  font-size: 74px;
-}
-.tvsf-result .entry.is-long .entry-word {
-  font-size: 58px;
-}
-.tvsf-result .entry.is-xlong .entry-word {
-  font-size: 42px;
+.tvsf-result .entry .entry-word {
+  /* (in one line, down to a size that can still be read from the sofa: then in two) */
+  font-size: clamp(44px, calc(535px / var(--ems)), 74px);
 }
 .tvsf-result .entry-def {
   margin: 0;

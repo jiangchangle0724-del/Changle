@@ -1,5 +1,8 @@
 /* 一本正经's reveal (Show.tsx): the row of dictionaries, who stands out of each, and what a round was worth. */
 .show {
+  /* how wide a book is when it has come forward (Show.tsx reads it off .show-size) */
+  --hero: min(60vw, 240px, calc((100svh - 240px) * 0.66));
+  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--space-6);
@@ -9,6 +12,11 @@
   color: inherit;
   text-align: center;
   cursor: pointer;
+}
+.show-size {
+  position: absolute;
+  width: var(--hero);
+  height: 0;
 }
 .show-line {
   display: flex;
@@ -68,12 +76,36 @@
 .show-lift {
   position: relative;
   display: block;
-  /* it grows upwards: the name stays under it */
-  transform-origin: 50% 94%;
-  transition: scale 420ms var(--ease-pop);
+  width: var(--dw);
+  aspect-ratio: 3 / 4;
+}
+.show-hold {
+  position: absolute;
+  inset: 0;
 }
 .show-book .dict {
   --dw: inherit;
+}
+/* come forward: it is laid out at the size it has there, and small where it came from, so its cover stays sharp */
+.show-book:is(.is-up, .is-back) .show-hold {
+  --dw: var(--hero);
+  inset: calc(50% - var(--hero) * 2 / 3) auto auto calc(50% - var(--hero) / 2);
+  width: var(--hero);
+  aspect-ratio: 3 / 4;
+}
+.show-book.is-up .show-hold {
+  translate: var(--tx) var(--ty);
+}
+.show-book.is-back .show-hold {
+  scale: calc(1 / var(--big));
+}
+/* the light it stands in */
+.show-book.is-up .show-hold::before {
+  content: "";
+  position: absolute;
+  inset: -30% -62%;
+  z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gel) 58%, transparent), transparent);
 }
 .show-name {
   display: grid;
@@ -96,9 +128,13 @@
 .show-book.is-true .show-name small {
   color: var(--color-warning);
 }
-/* the one the judge named: a ring of light round its cover, and the gavel by the name */
-.show-book.is-picked .dict-front {
-  box-shadow: 0 0 0 3px var(--color-text), 0 0 26px color-mix(in srgb, var(--color-text) 45%, transparent);
+/* the one the judge named: a ring of light round it while it is shut, and the gavel by the name (the ring is
+   the page's, under the cover: on the cover itself it would reach over the hinge, and be cut through there) */
+.show-book.is-picked {
+  --ring: 3px;
+}
+.show-book.is-picked:is(.is-shut, .is-roll) .dict-page {
+  box-shadow: 0 0 0 calc(var(--dw) * 0.013 + var(--ring)) var(--color-text), 0 0 calc(var(--ring) * 9) calc(var(--dw) * 0.013) color-mix(in srgb, var(--color-text) 45%, transparent);
 }
 .show-gavel {
   display: inline-block;
@@ -108,20 +144,21 @@
   rotate: 24deg;
   vertical-align: middle;
 }
-.show-book.is-roll {
+.show-book.is-back {
   z-index: 3;
 }
-.show-book.is-roll .show-lift {
-  scale: 1.16;
-}
-.show-book.is-true .show-lift {
-  scale: 1.1;
-}
-.show-book.is-true {
+.show-book.is-up {
   z-index: 4;
 }
-.show:has(.is-roll) .show-book:not(.is-roll) {
-  opacity: 0.42;
+.show:has(.is-up) .show-book:not(.is-up) {
+  opacity: 0.34;
+}
+/* (whose it is, is in the line over it) */
+.show-book.is-up .show-name {
+  opacity: 0;
+}
+.show-name {
+  transition: opacity var(--dur-emphasis) var(--ease-out);
 }
 .show-book {
   transition: opacity var(--dur-emphasis) var(--ease-out);
@@ -164,8 +201,25 @@
   .show-line[data-line="honest"] {
     animation: show-slam 340ms var(--ease-pop);
   }
+  /* forward in one leap, a little past its size and back; then two heartbeats, and it can't keep still */
+  .show-book.is-up .show-hold {
+    animation: show-up 640ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
+  }
+  .show-book.is-back .show-hold {
+    animation: show-back 460ms cubic-bezier(0.5, 0, 0.3, 1) backwards;
+  }
+  .show-book.is-up .show-hold::before {
+    animation: show-glow 640ms var(--ease-out) backwards;
+  }
+  .show-book.is-roll .show-lift {
+    transform-origin: calc(50% + var(--tx)) calc(50% + var(--ty));
+    animation: show-throb 420ms var(--ease-out) 660ms 2;
+  }
   .show-book.is-roll .dict {
-    animation: show-shiver 90ms linear infinite alternate;
+    animation: show-shiver 80ms linear 640ms infinite alternate;
+  }
+  .show.is-settled :is(.show-book, .show-hold, .show-hold::before) {
+    animation: none;
   }
   .show-rays {
     animation:
@@ -192,12 +246,48 @@
     scale: 1.8;
   }
 }
+@keyframes show-up {
+  from {
+    translate: 0 0;
+    scale: calc(1 / var(--big));
+  }
+  45% {
+    rotate: var(--lean);
+  }
+  72% {
+    scale: 1.07;
+  }
+}
+@keyframes show-back {
+  from {
+    translate: var(--tx) var(--ty);
+    scale: 1;
+  }
+}
+@keyframes show-glow {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes show-throb {
+  0%,
+  45%,
+  100% {
+    scale: 1;
+  }
+  20% {
+    scale: 1.05;
+  }
+  65% {
+    scale: 1.03;
+  }
+}
 @keyframes show-shiver {
   from {
-    transform: rotate(-1.3deg) translateX(-1px);
+    transform: rotate(-0.9deg);
   }
   to {
-    transform: rotate(1.3deg) translateX(1px);
+    transform: rotate(0.9deg);
   }
 }
 @keyframes show-rays-in {

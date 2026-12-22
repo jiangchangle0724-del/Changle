@@ -19,8 +19,8 @@
   gap: var(--space-1);
   padding-block: var(--space-3);
 }
-.sf[data-room~="less"] :is(.sf-result, .night-deck) .entry-word {
-  font-size: var(--text-2xl);
+.sf[data-room~="less"] :is(.sf-result, .night-deck) .entry:not(.is-xlong) {
+  --word: var(--text-2xl);
 }
 .sf[data-room~="less"] :is(.sf-result, .night-deck) .entry-def {
   font-size: var(--text-md);
@@ -167,6 +167,7 @@
   grid-column: 1 / -1;
 }
 .sf[data-room~="small"] .sf-result .entry:has(.entry-read) > .entry-word {
+  --share: 0.68;
   grid-area: 1 / 1;
 }
 .sf[data-room~="small"] .sf-result .entry:has(.entry-read) > .entry-read {
@@ -286,8 +287,8 @@
     max-height: 100%;
     overflow-y: auto;
   }
-  .sf-result .entry-word {
-    font-size: var(--text-2xl);
+  .sf-result .entry:not(.is-xlong) {
+    --word: var(--text-2xl);
   }
   .sf-result .entry-def {
     font-size: var(--text-md);
@@ -339,15 +340,16 @@
     min-height: 0;
     padding-block: var(--space-3) var(--space-2);
   }
-  .night-deck .slip .entry-word {
-    font-size: var(--text-2xl);
+  .night-deck .entry:not(.is-xlong) {
+    --word: var(--text-2xl);
   }
   .night-deck .slip .entry-def {
     font-size: var(--text-md);
     line-height: 1.5;
   }
   /* one row of books, right across */
-  .show {
+  .sf .show {
+    --hero: calc((100svh - 140px) * 0.66);
     gap: var(--space-2);
   }
   .show .show-row {

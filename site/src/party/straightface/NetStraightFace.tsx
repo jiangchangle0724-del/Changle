@@ -35,6 +35,7 @@ import { useRoomSize } from "./room";
 import { useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
 import { NightPicture } from "./share";
+import { useCalmSheet } from "./sheet";
 import { BookShow, type Standing } from "./Show";
 import { cue } from "./sounds";
 import { GavelDown, OverAll, Speakers } from "./Stage";
@@ -82,6 +83,9 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   const [pick, setPick] = useState<string | null>(null);
   const [setOpen, setSetOpen] = useState(false);
   const [levelOpen, setLevelOpen] = useState(false);
+  const settingUp = setOpen && isHost && phase === "setup";
+  const leveling = levelOpen && isHost && phase === "reveal";
+  useCalmSheet(settingUp || leveling);
   const [looked, setLooked] = useState("");
   // (a round dealt again after someone left keeps its number, not its word)
   const roundKey = t?.term ? `${round}:${t.term.zh}` : "";
@@ -583,7 +587,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
         )}
         {layer}
       </div>
-      <Sheet open={setOpen && isHost && phase === "setup"} onClose={() => setSetOpen(false)} lang={lang} gel={GAME_BY_ID.straightface.gel} title={lang === "zh" ? "这局怎么玩" : "This game"}>
+      <Sheet open={settingUp} onClose={() => setSetOpen(false)} lang={lang} gel={GAME_BY_ID.straightface.gel} title={lang === "zh" ? "这局怎么玩" : "This game"}>
         <div className="game-setup-body">
           <Options
             online
@@ -601,7 +605,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           </button>
         </div>
       </Sheet>
-      <Sheet open={levelOpen && isHost && phase === "reveal"} onClose={() => setLevelOpen(false)} lang={lang} gel={GAME_BY_ID.straightface.gel} title={say(S.levelSheet)}>
+      <Sheet open={leveling} onClose={() => setLevelOpen(false)} lang={lang} gel={GAME_BY_ID.straightface.gel} title={say(S.levelSheet)}>
         <LevelChoice level={v.setup.level} onPick={(level) => g("config", { level })} />
       </Sheet>
     </NetFrame>

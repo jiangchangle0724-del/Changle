@@ -5,7 +5,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-const STEPS = { one: [740, 700, 640, 540], net: [900, 740, 740, 600] } as const;
+const STEPS = { one: [740, 700, 640, 540], net: [900, 740, 740, 640] } as const;
 const NAMES = ["less", "close", "small", "least"] as const;
 const upTo = (height: number) => window.matchMedia(`(orientation: portrait) and (max-height: ${height}px)`);
 

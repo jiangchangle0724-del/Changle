@@ -1,11 +1,12 @@
 /**
  * The reveal: everyone's dictionary stands in a row, and they open one by one. Out of a blank one pops a
- * bluffer, moustache and all; out of the one with the meaning, the honest one, in gold. Then what the word
- * means, the bars running off it, and what the round was worth. One phone, a table's phones and the TV play
- * the same show (shared/straightface/show.ts has the running order).
+ * bluffer, moustache and all. The one the judge named comes forward and fills the stage, its cover lifts a
+ * crack and falls shut again, and then it opens; if that is blank too, it goes back and the honest one's
+ * comes, in gold. Then what the word means, the bars running off it, and what the round was worth. One
+ * phone, a table's phones and the TV play the same show (shared/straightface/show.ts has the running order).
  */
 import { motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import { running } from "../../shared/straightface/show";
@@ -19,33 +20,43 @@ import "./show.css";
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 type Look = "shut" | "roll" | "blank" | "true";
+/** In its place in the row, in the middle of the stage, or back from there. */
+type Stand = "row" | "up" | "back";
 
 export type Verdict = { judge: Who; accused: Who; honest: Who; speakers: Who[] };
 
 /** One of the row: shut, all eyes on it, or open with somebody standing out of its page. */
-function ShowBook({ who, look, picked, i }: { who: Who; look: Look; picked: boolean; i: number }) {
+function ShowBook({ who, look, stand, picked, i }: { who: Who; look: Look; stand: Stand; picked: boolean; i: number }) {
   const say = useSay();
   const { p, to } = useOpening(0, { stiffness: 150, damping: 19, mass: 0.8 });
   const open = look === "blank" || look === "true";
-  useEffect(() => to(open ? 1 : 0), [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    to(open ? 1 : 0);
+    if (look !== "roll" || !picked || reduced()) return;
+    // the judge's: its cover lifts a crack, and falls shut again (there is nothing to see in it yet, for anybody)
+    const tease = [window.setTimeout(() => to(0.2), 740), window.setTimeout(() => to(0), 980)];
+    return () => tease.forEach((t) => window.clearTimeout(t));
+  }, [look]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <li data-book={who.id} className={`show-book is-${look} ${picked ? "is-picked" : ""}`} style={vars({ "--i": i })}>
-      {look === "true" && <span className="show-rays" aria-hidden="true" />}
+    <li data-book={who.id} className={`show-book is-${look} ${stand === "row" ? "" : `is-${stand}`} ${picked ? "is-picked" : ""}`} style={vars({ "--i": i })}>
       <span className="show-lift">
-        <DictBook p={p} color={who.color} face={who.face(60)} title={who.name} fade>
-          <span className={`show-page ${look === "true" ? "is-true" : ""}`} />
-        </DictBook>
-        {open && (
-          <motion.img
-            className="show-pop"
-            src={look === "true" ? CAST.honest : CAST.bluffer}
-            alt=""
-            draggable={false}
-            initial={reduced() ? false : { scale: 0, y: "38%", rotate: look === "true" ? 0 : -16 }}
-            animate={{ scale: 1, y: "0%", rotate: 0 }}
-            transition={{ type: "spring", stiffness: 340, damping: 15, delay: 0.14 }}
-          />
-        )}
+        <span className="show-hold">
+          {look === "true" && <span className="show-rays" aria-hidden="true" />}
+          <DictBook p={p} color={who.color} face={who.face(60)} title={who.name} fade>
+            <span className={`show-page ${look === "true" ? "is-true" : ""}`} />
+          </DictBook>
+          {open && (
+            <motion.img
+              className="show-pop"
+              src={look === "true" ? CAST.honest : CAST.bluffer}
+              alt=""
+              draggable={false}
+              initial={reduced() ? false : { scale: 0, y: "10%", rotate: look === "true" ? 0 : -16 }}
+              animate={{ scale: 1, y: "0%", rotate: 0 }}
+              transition={{ type: "spring", stiffness: 340, damping: 15, delay: 0.14 }}
+            />
+          )}
+        </span>
       </span>
       <span className="show-name">
         <strong>
@@ -75,13 +86,42 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   const [line, setLine] = useState<"said" | "is-it" | "right" | "wrong" | "then-who" | "honest">(settled ? (right ? "right" : "honest") : "said");
   const fns = useRef({ onEnd, onTruth });
   fns.current = { onEnd, onTruth };
+  // whose book is in the middle of the stage, and whose was there before it
+  const [front, setFront] = useState<{ id: string | null; was: string | null }>({ id: settled ? honest.id : null, was: null });
+  const forward = (id: string) => setFront((f) => (f.id === id ? f : { id, was: f.id }));
   const over = useRef(settled);
   const timers = useRef<number[]>([]);
 
-  // where the golden book is on the screen, for the confetti
+  // how far each of them has to come to the middle, and how much bigger it is there (show.css: --hero)
+  const stage = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const el = stage.current;
+    const books = row.current;
+    if (!el || !books) return;
+    const measure = () => {
+      const hero = el.querySelector<HTMLElement>(".show-size")!.offsetWidth;
+      const x = el.offsetWidth / 2;
+      const y = books.offsetTop + Math.max(books.offsetHeight / 2, hero * 0.72);
+      for (const li of books.children as unknown as HTMLElement[]) {
+        const lift = li.firstElementChild as HTMLElement;
+        const dx = x - li.offsetLeft - li.offsetWidth / 2;
+        li.style.setProperty("--tx", `${dx}px`);
+        li.style.setProperty("--ty", `${y - li.offsetTop - lift.offsetHeight / 2}px`);
+        li.style.setProperty("--big", String(hero / Math.max(1, lift.offsetWidth)));
+        // it leans into the way it goes
+        li.style.setProperty("--lean", `${Math.max(-12, Math.min(12, dx / 12))}deg`);
+      }
+    };
+    measure();
+    const eye = new ResizeObserver(measure);
+    eye.observe(el);
+    return () => eye.disconnect();
+  }, [cast]);
+
+  // where the golden book is on the screen, for the confetti
   const whereIs = (id: string) => {
-    const r = row.current?.querySelector(`[data-book="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+    const r = row.current?.querySelector(`[data-book="${CSS.escape(id)}"] .show-hold`)?.getBoundingClientRect();
     // (on the big screen, of its stage: that is what its confetti is drawn over)
     const of = row.current?.closest(".tvx")?.getBoundingClientRect() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     return r ? { x: (r.left + r.width / 2 - of.left) / of.width, y: (r.top + r.height * 0.4 - of.top) / of.height } : { x: 0.5, y: 0.5 };
@@ -92,6 +132,7 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
     over.current = true;
     timers.current.forEach((t) => window.clearTimeout(t));
     setLooks(all());
+    forward(honest.id);
     setLine(right ? "right" : "honest");
     fns.current.onEnd();
   };
@@ -102,8 +143,13 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
     const play = (b: (typeof beats)[number]) => {
       if (b.k === "roll") {
         setLooks((l) => ({ ...l, [b.id]: "roll" }));
+        forward(b.id);
         setLine(b.id === accused.id ? "is-it" : "then-who");
-        if (!quiet) sfx.drumroll(b.id === accused.id ? 1.35 : 0.7, 0.75);
+        if (!quiet) {
+          sfx.whoosh(0.5);
+          sfx.drumroll(b.id === accused.id ? 1.55 : 0.95, 0.75);
+          if (b.id === accused.id) timers.current.push(window.setTimeout(() => cue.openBook(), 740));
+        }
       } else if (b.k === "open") {
         setLooks((l) => ({ ...l, [b.id]: b.true ? "true" : "blank" }));
         if (b.true) {
@@ -142,14 +188,15 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   };
   return (
     // a tap anywhere shows the rest at once
-    <button type="button" style={vars({ "--n": speakers.length })} className={`show n-${speakers.length} ${looks[honest.id] === "true" ? "has-truth" : ""}`} onClick={finish} aria-label={say(S.skip)}>
+    <button ref={stage} type="button" style={vars({ "--n": speakers.length })} className={`show n-${speakers.length} ${settled ? "is-settled" : ""}`} onClick={finish} aria-label={say(S.skip)}>
+      <i className="show-size" aria-hidden="true" />
       <span className="show-line" role="status" key={line} data-line={line}>
         {(line === "said" || line === "is-it") && <Worn who={judge} as="judge" size={40} />}
         <span>{words[line]}</span>
       </span>
       <ol className="show-row" ref={row}>
         {speakers.map((x, i) => (
-          <ShowBook key={x.id} who={x} look={looks[x.id] ?? "shut"} picked={x.id === accused.id} i={i} />
+          <ShowBook key={x.id} who={x} look={looks[x.id] ?? "shut"} stand={front.id === x.id ? "up" : front.was === x.id ? "back" : "row"} picked={x.id === accused.id} i={i} />
         ))}
       </ol>
     </button>

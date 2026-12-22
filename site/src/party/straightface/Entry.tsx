@@ -24,8 +24,12 @@ export function headword(term: T, lang: Lang): { main: string; sub: string } {
   const original = term.zh.trim() !== "" && term.en.startsWith(term.zh);
   const main = original ? term.zh : lang === "zh" ? term.zh : term.en;
   const sub = original ? term.en.slice(term.zh.length).trim() : lang === "zh" ? term.en : term.zh;
-  return { main, sub: sub && sub !== main ? sub : "" };
+  // (奥古布古 Ogopogo, "Ogopogo": once is enough)
+  return { main, sub: main.includes(sub) ? "" : sub.split(main).join(" ").trim() };
 }
+
+/** A Chinese word in one piece: there is no good place to break it, so it is set in one line, as large as that goes. */
+const inOne = (word: string) => /\p{Script=Han}/u.test(word) && !/\s/.test(word);
 
 /** How wide the word is, in letters: a long one (Hippopotomonstrosesquipedaliophobia) is set smaller, never cut. */
 export function fitOf(word: string): "" | "is-long" | "is-xlong" {
@@ -112,7 +116,7 @@ export function Entry({
   const w = headword(term, lang);
   const state = definition ? (wiping ? "is-wiping" : shown ? "is-shown" : "is-barred") : "is-barred";
   return (
-    <article className={`entry ${state} ${fitOf(w.main)} ${className}`} style={{ backgroundImage: `url(${THING.page})`, ["--ems" as string]: serifEms(w.main), ...style } as CSSProperties}>
+    <article className={`entry ${state} ${inOne(w.main) ? "is-one" : fitOf(w.main)} ${className}`} style={{ backgroundImage: `url(${THING.page})`, ["--ems" as string]: serifEms(w.main), ...style } as CSSProperties}>
       <EntryHead pack={pack} level={level} />
       <h2 className="entry-word" lang={ascii(w.main) ? "en" : undefined}>
         {w.main}

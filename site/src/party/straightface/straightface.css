@@ -295,6 +295,10 @@
     width: clamp(104px, 100svh - 590px, min(260px, 78vw));
   }
 }
+/* (the reactions are under the books here) */
+.sf-net .show {
+  --hero: min(60vw, 240px, calc((100svh - 310px) * 0.66));
+}
 /* one's own dictionary, with the round over it and the reactions (and the host's button) under it */
 .sf-net .sf-look {
   --peek-rest: 390px;

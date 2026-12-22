@@ -205,6 +205,8 @@
   --entry-red: #c8302f;
   --entry-serif: "Iowan Old Style", "Palatino Linotype", "Georgia", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
 
+  /* how large the word is at most */
+  --word: var(--text-3xl);
   position: relative;
   display: grid;
   gap: var(--space-2);
@@ -263,19 +265,28 @@
 .entry-word {
   margin: var(--space-1) 0 0;
   font-family: var(--entry-serif);
-  font-size: var(--text-3xl);
+  /* two lines at most (a line of the two takes about 0.62 of the word), measured by the slip on a phone */
+  font-size: min(var(--word), max(var(--text-xl), calc(var(--share, 1) * var(--lines, 1.62) * 100cqi / var(--ems, 1))));
   font-weight: 900;
   letter-spacing: -0.01em;
   line-height: 1.12;
   overflow-wrap: anywhere;
+  text-wrap: balance;
   -webkit-hyphens: auto;
   hyphens: auto;
 }
-.entry.is-long .entry-word {
-  font-size: var(--text-2xl);
+.entry.is-long {
+  --word: var(--text-2xl);
 }
-.entry.is-xlong .entry-word {
-  font-size: var(--text-xl);
+.entry.is-xlong {
+  --word: var(--text-xl);
+}
+/* a Chinese word: in one line, however many characters */
+.entry.is-one {
+  --lines: 1;
+}
+.sf .entry {
+  container-type: inline-size;
 }
 .entry-read {
   color: var(--entry-ink-2);

@@ -1,5 +1,5 @@
 /* Dev only: 一本正经's pieces one at a time, for looking at them. ?s=book|peek|entry|lect|count|gavel|show|wrong|stand&n=5&lang=en&p=0.5
-   ?s=pages|slips: every card's page in a hand, every card's slip on the TV (does it all fit?).
+   ?s=pages|slips|words: every card's page in a hand, every card's slip on the TV and on a phone (does it all fit?).
    ?s=how&f=1|2|3: the three pictures on the game's card, 1080 by 454; ?s=how&f=link: the one its link
    carries, 1200 by 630 (scripts/art/serious_how.py takes them all). */
 import { createRoot } from "react-dom/client";
@@ -26,6 +26,8 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { CAST, THING } from "../src/party/straightface/things";
 import "./serious-how.css";
 import "../src/party/straightface/straightface.css";
+import "../src/party/straightface/night.css";
+import "../src/party/straightface/short.css";
 import "../src/party/straightface/tv-straightface.css";
 import { isWordy } from "../src/party/straightface/TvStraightFace";
 
@@ -147,6 +149,19 @@ function Lab() {
             <Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className={isWordy(c.definition[q.get("lang") === "en" ? "en" : "zh"] + c.funFact[q.get("lang") === "en" ? "en" : "zh"]) ? "is-wordy" : ""}>
               <p className="entry-fact">{c.funFact[q.get("lang") === "en" ? "en" : "zh"]}</p>
             </Entry>
+          </div>
+        ))}
+      </div>
+    );
+  // every word on its slip: as it goes up, after the round, and in the evening's pile (scripts read data-word)
+  if (s === "words")
+    return (
+      <div className="sf" data-room={q.get("room") ?? undefined} style={{ display: "block", width: "calc(100vw - 32px)" }}>
+        {CARDS.map((c) => (
+          <div key={c.id}>
+            <div className="sf-word" data-word={c.id} data-where="up"><Entry term={c.term} pack={c.pack} level={c.level} /></div>
+            <div className="sf-result" data-word={c.id} data-where="after"><Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown /></div>
+            <ol className="night-deck" data-word={c.id} data-where="night"><li><Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className="slip" /></li></ol>
           </div>
         ))}
       </div>

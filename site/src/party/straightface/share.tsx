@@ -13,6 +13,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { headword } from "./Entry";
 import { pagesOf, type NightData, type NightRow } from "./Night";
 import { points, useSay } from "./say";
+import { useCalmSheet } from "./sheet";
 import { S } from "./text";
 import type { Who } from "./who";
 
@@ -26,6 +27,7 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
   const [src, setSrc] = useState("");
   const made = useRef<{ lang: string; file: File } | null>(null);
   const game = GAME_BY_ID.straightface;
+  useCalmSheet(open);
 
   const make = async () => {
     setOpen(true);

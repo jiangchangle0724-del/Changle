@@ -23,12 +23,13 @@ export function running(speakers: string[], accused: string, honest: string): Be
   }
   t += 160;
   out.push({ at: t, k: "roll", id: accused });
-  t += 1500;
+  t += 1700;
   out.push({ at: t, k: "open", id: accused, true: accused === honest });
   if (accused !== honest) {
     t += 1350;
     out.push({ at: t, k: "roll", id: honest });
-    t += 800;
+    // (time for the one book to go back and the other to come forward)
+    t += 1100;
     out.push({ at: t, k: "open", id: honest, true: true });
   }
   // (long enough to see who it was, before anybody drinks)
