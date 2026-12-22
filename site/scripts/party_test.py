@@ -32,7 +32,8 @@ def phone(browser, name, lang="zh", players=None, w=390, h=844, sound=False):
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+    # (the home page's table spins and buzzes before anyone's touched the page: the browser says no, and that's fine)
+    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" and "navigator.vibrate" not in m.text else None)
     pg._errs = errs
     pg._name = name
     return pg
@@ -91,9 +92,10 @@ def clear_stamps(pages, wait=True):
 
 def seat_table(browser, names, lang="zh"):
     host = phone(browser, names[0], lang)
-    host.goto(BASE, wait_until="networkidle")
+    # (a table opens from a game's page; the lobby can start any game)
+    host.goto(BASE + "g/truth-or-dare", wait_until="networkidle")
     host.wait_for_timeout(400)
-    host.locator(".online-btn").click()
+    host.get_by_role("button", name=re.compile("每人用自己的手机|Everyone on their own phone")).click()
     host.wait_for_timeout(400)
     host.locator("#online-name").fill(names[0])
     host.get_by_role("button", name="开一桌" if lang == "zh" else "Open a table", exact=True).click()

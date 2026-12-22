@@ -26,12 +26,13 @@
   inset-block: 250px 60px;
 }
 .tvk2.is-call > .kg-window {
-  inset-block: 220px 316px;
+  /* (--edict: how tall it is, TvKing.tsx) */
+  inset-block: 206px calc(var(--edict, 236px) + 62px);
 }
 .tvk2-says {
   position: absolute;
   z-index: 5;
-  top: 78px;
+  top: 86px;
   left: 260px;
   right: 260px;
   display: grid;
@@ -79,10 +80,11 @@
 .tvk2-edict .kg-edict {
   margin: 0 20px;
 }
-.tvk2-edict .kg-silk {
-  min-height: 236px;
-  gap: 12px;
-  padding: 40px 176px 44px 70px;
+.tvk2-edict .kg-silk,
+.tvk2-edict .kg-edict.is-sealed .kg-silk {
+  min-height: 220px;
+  gap: 10px;
+  padding: 34px 176px 38px 70px;
 }
 .tvk2-edict .kg-roller {
   top: -12px;
@@ -91,10 +93,10 @@
   border-radius: 15px;
 }
 .tvk2-edict .kg-roller.is-l {
-  left: -18px;
+  left: calc(-18px + (1 - var(--kg-open)) * 49%);
 }
 .tvk2-edict .kg-roller.is-r {
-  right: -18px;
+  right: calc(-18px + (1 - var(--kg-open)) * 49%);
 }
 .tvk2-edict .kg-roller::before,
 .tvk2-edict .kg-roller::after {
@@ -109,7 +111,10 @@
 }
 .tvk2-edict .kg-order {
   font-size: 46px;
-  line-height: 1.42;
+  line-height: 1.36;
+}
+.tvk2-edict .kg-edict[data-long] .kg-order {
+  font-size: 40px;
 }
 .tvk2-edict .kg-seal {
   right: 38px;

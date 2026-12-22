@@ -1,6 +1,6 @@
 import { ChevronLeft, Dices, PenLine, RefreshCw, Stamp } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/king";
 import type { Lang, T } from "../../i18n";
 import { Art } from "../../ui/Art";
@@ -48,6 +48,10 @@ export function Choose({
     setNums((n) => (pick === "own" ? n : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offered]);
+
+  // (a hand still drumming when the orders come up doesn't pick one)
+  const came = useRef(performance.now());
+  const early = () => performance.now() - came.current < 500;
 
   const isOwn = pick === "own";
   const want = isOwn ? Math.min(3, count) : pick ? pick.people : 0;
@@ -111,10 +115,10 @@ export function Choose({
                     className="kg-offer"
                     lang={zh ? "zh-CN" : "en"}
                     onClick={() => {
+                      if (early()) return;
                       setPick(o);
                       setNums([]);
                     }}
-                    aria-label={plainWords(o.text, lang, [])}
                   >
                     <Art name={o.toy} eager />
                     <span>
@@ -150,7 +154,7 @@ export function Choose({
               {isOwn ? (zh ? "点一到三个号。" : "Call one to three numbers.") : want === 1 ? (zh ? "点一个号。" : "Call one number.") : want === 2 ? (zh ? "点两个号。" : "Call two numbers.") : zh ? "点三个号。" : "Call three numbers."}
               {zh ? "其中一个是你自己的，没人知道是哪个。" : " One of them is yours, and nobody knows which."}
             </p>
-            <Numbers count={count} picked={nums} max={want} lang={lang} onPick={tap} />
+            <Numbers count={count} picked={nums} lang={lang} onPick={tap} />
           </motion.div>
         )}
       </AnimatePresence>

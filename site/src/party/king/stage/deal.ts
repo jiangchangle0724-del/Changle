@@ -57,6 +57,8 @@ export function makeDeal(
   let grab = { id: -1, x: 0, y: 0, x0: 0, y0: 0, base: 0 };
   const pull = new Spring(0, 0, 5, 0.7);
   let notch = 0;
+  /** nobody has touched them for a while (seconds left): one puts its head up and drops back, to say how it's done */
+  let bored = 2.4;
   let mark: Mark | null = null;
   let peeking = false;
   let faceUp = false;
@@ -137,7 +139,11 @@ export function makeDeal(
     if (i === hot) return;
     hot = i;
     sticks.forEach((s, j) => {
+      // (one on its way out in someone else's hand goes on up)
+      if (s.out) return;
       const d = j - i;
+      s.lift.freq = 5.4;
+      s.lift.damp = 0.62;
       s.lift.to = j === i ? 0.17 : 0;
       s.part.to = i < 0 || j === i ? 0 : Math.sign(s.x - sticks[i].x || d) * Math.max(0, 1 - Math.abs(s.x - sticks[i].x) / 0.42);
     });
@@ -416,6 +422,19 @@ export function makeDeal(
 
     step(dt: number) {
       t += dt;
+      if (open && mode === "cup" && grab.id === -1 && hot < 0 && !o.calm) {
+        bored -= dt;
+        if (bored <= 0) {
+          bored = 3.8;
+          const left = sticks.filter((s) => !s.out && s.wait === -1 && s.slip.root.visible);
+          const s = left[Math.floor(Math.random() * left.length)];
+          if (s) {
+            s.lift.freq = 2.6;
+            s.lift.damp = 0.55;
+            s.lift.v = 8;
+          }
+        }
+      } else bored = 2.4;
       for (const s of sticks) {
         if (s.wait > 0) {
           s.wait -= dt;

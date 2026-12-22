@@ -22,10 +22,14 @@ export type CourtRef = {
   drum: () => void;
 };
 
+/** a phone that loses its 3D (put away for a while, it takes the picture back) gets it again, this often */
+const AGAIN = 3;
+
 /**
  * The night court behind a screen: it fills the page (or the TV), and what this leaves in the page is
  * its window, the part nothing covers, which is where the camera puts what matters and where fingers
- * pull slips and beat the drum. In 3D where the phone can; drawn (Flat.tsx) where it can't.
+ * pull slips and beat the drum. In 3D where the phone can; drawn (Flat.tsx) where it can't, and
+ * drawn at first everywhere: there's never a wait to play, and the 3D comes up when it's ready.
  */
 export function Court({
   ref,
@@ -68,11 +72,29 @@ export function Court({
   const tags = useRef<HTMLDivElement>(null);
   const flat = useRef<FlatRef>(null);
   const booted = useRef<Booted | null>(null);
+  // "wait": the drawn one is up and being played while the 3D gets ready behind it
   const [mode, setMode] = useState<"wait" | "3d" | "flat">(() => (want3D() ? "wait" : "flat"));
-  const live = useRef({ guests, show, open, mark, sound, drums, onOut, onFace, onDone, onDrum, onCue });
-  live.current = { guests, show, open, mark, sound, drums, onOut, onFace, onDone, onDrum, onCue };
+  // ready behind the drawn one, for a moment when nothing's in anyone's hand
+  const ready = useRef<Booted | null>(null);
+  const [fading, setFading] = useState(false);
+  const touching = useRef(false);
+  /** the slip in someone's hand, should the drawn court have to take over from the 3D one just then */
+  const held = useRef<number | null>(null);
+  const tries = useRef(0);
+  const took = (slot: number) => {
+    held.current = slot;
+    onOut?.(slot);
+  };
+  const hand = show.at === "cup" ? `${show.key}:${show.turn}` : "";
+  useEffect(() => {
+    held.current = null;
+  }, [hand]);
+  const live = useRef({ guests, show, open, mark, sound, drums, onOut: took, onFace, onDone, onDrum, onCue });
+  live.current = { guests, show, open, mark, sound, drums, onOut: took, onFace, onDone, onDrum, onCue };
   const calm = reduced();
-  const cue = (c: Cue, k?: number) => {
+  /** what either court calls out: only the one that's showing is heard */
+  const cueOf = (from: "3d" | "flat") => (c: Cue, k?: number) => {
+    if ((from === "3d") !== !!booted.current) return;
     playCue(c, k, live.current.sound);
     live.current.onCue?.(c, k);
   };
@@ -99,22 +121,12 @@ export function Court({
   useEffect(() => {
     if (mode !== "wait") return;
     let gone = false;
-    let mine: Booted | null = null;
-    const fail = () => {
-      if (gone) return;
-      giveUp3D();
-      setMode("flat");
-    };
-    // (a slow line: play on the drawn one rather than wait for it)
-    const late = window.setTimeout(() => {
-      gone = true;
-      setMode("flat");
-    }, 9000);
     void (async () => {
       try {
         const { boot } = await import("./stage/boot");
+        if (document.hidden) await new Promise((back) => document.addEventListener("visibilitychange", back, { once: true }));
         if (gone || !box.current || !tags.current) return;
-        mine = await boot({
+        const mine = await boot({
           box: box.current,
           tags: tags.current,
           calm,
@@ -125,39 +137,63 @@ export function Court({
             const scale = el.getBoundingClientRect().width / (el.clientWidth || 1) || 1;
             return testSharp() ?? Math.max(0.8, Math.min(2, (window.devicePixelRatio || 1) * scale));
           },
-          cue,
-          onOut: (slot) => live.current.onOut?.(slot),
+          cue: cueOf("3d"),
+          onOut: (slot) => live.current.onOut(slot),
           onFace: (up) => live.current.onFace?.(up),
-          onDone: (at) => live.current.onDone?.(at),
-          onLost: fail,
+          onDone: (at) => booted.current && live.current.onDone?.(at),
+          onLost: (why) => {
+            if (why === "slow" || ++tries.current >= AGAIN) {
+              giveUp3D();
+              setMode("flat");
+            } else setMode("wait");
+          },
           patient: testSharp() !== undefined,
         });
-        if (!mine || gone) return;
-        window.clearTimeout(late);
-        booted.current = mine;
-        if (import.meta.env.DEV) (window as unknown as { __king?: Booted }).__king = mine;
-        mine.stage.guests(live.current.guests);
-        inset(true);
-        mine.stage.show(live.current.show);
-        mine.stage.deal.tell(live.current.mark);
-        mine.stage.deal.allow(live.current.open);
-        mine.wake();
-        setMode("3d");
+        if (!mine) return;
+        if (gone) return mine.stop();
+        ready.current = mine;
+        comeOn();
       } catch {
-        window.clearTimeout(late);
-        fail();
+        if (gone) return;
+        giveUp3D();
+        setMode("flat");
       }
     })();
     return () => {
       gone = true;
-      window.clearTimeout(late);
+      ready.current?.stop();
+      ready.current = null;
     };
-    // (once: what changes after is told to the stage below)
+    // (what changes after is told to the stage below)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // given up on, or gone: the 3D goes with it
+  }, [mode]);
+  /** The 3D court takes over from the drawn one, at a moment when nobody's in the middle of anything. */
+  const comeOn = () => {
+    const mine = ready.current;
+    const { show, open } = live.current;
+    const easy = show.at === "guess" || show.at === "order" || (show.at === "cup" && (open || show.turn === null));
+    if (!mine || !easy || touching.current) return;
+    ready.current = null;
+    booted.current = mine;
+    if (import.meta.env.DEV) (window as unknown as { __king?: Booted }).__king = mine;
+    mine.stage.guests(live.current.guests);
+    mine.resize();
+    inset(true);
+    mine.stage.show(show);
+    mine.stage.deal.tell(live.current.mark);
+    mine.stage.deal.allow(open);
+    mine.start();
+    setFading(true);
+    setMode("3d");
+  };
   useEffect(() => {
-    if (mode === "flat" && booted.current) {
+    if (!fading) return;
+    const id = window.setTimeout(() => setFading(false), 700);
+    return () => window.clearTimeout(id);
+  }, [fading]);
+  // given up on, or taken away: the 3D goes, the drawn one is there
+  useEffect(() => {
+    if (mode !== "3d" && booted.current) {
       booted.current.stop();
       booted.current = null;
     }
@@ -184,7 +220,11 @@ export function Court({
     tell((s) => s.show(show));
   }, [showKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => tell((s) => s.deal.tell(mark)), [mark]);
-  useEffect(() => tell((s) => s.deal.allow(open)), [open, showKey]);
+  useEffect(() => {
+    tell((s) => s.deal.allow(open));
+    // (the 3D court may have been waiting for this)
+    comeOn();
+  }, [open, showKey]);
 
   // the window moves as the words round it change: the camera follows
   useLayoutEffect(() => {
@@ -258,6 +298,15 @@ export function Court({
   };
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     if (tv) return;
+    touching.current = true;
+    const letGo = () => {
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("pointercancel", letGo);
+      touching.current = false;
+      comeOn();
+    };
+    window.addEventListener("pointerup", letGo);
+    window.addEventListener("pointercancel", letGo);
     if (live.current.drums) {
       e.preventDefault();
       beat(e.clientX, e.clientY);
@@ -288,13 +337,9 @@ export function Court({
 
   const layer = (
     <div className={`kg-court${tv ? " is-tv" : ""}`} data-mode={mode} data-at={show.at} ref={box} aria-hidden="true">
-      {mode === "flat" ? (
-        <Flat ref={flat} guests={guests} show={show} open={open} mark={mark} win={win} tv={tv} calm={calm} cue={cue} onOut={onOut} onFace={onFace} onDone={onDone} />
-      ) : (
-        <>
-          <span className="kg-still" />
-          <div className="kg-tags" ref={tags} />
-        </>
+      {mode !== "flat" && <div className="kg-tags" ref={tags} />}
+      {(mode !== "3d" || fading) && (
+        <Flat ref={flat} guests={guests} show={show} open={open} mark={mark} win={win} tv={tv} calm={calm} going={mode === "3d"} held={held.current} cue={cueOf("flat")} onOut={took} onFace={onFace} onDone={(at) => !booted.current && live.current.onDone?.(at)} />
       )}
     </div>
   );

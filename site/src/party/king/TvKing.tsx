@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import type { KingView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -27,6 +27,19 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
   const ids = [...new Set(s.called.map((c) => c.id))];
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: name(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;
+
+  // how tall the edict turns out: the court shows above it
+  const edict = useRef<HTMLDivElement>(null);
+  const reading = s.beat === "call";
+  useLayoutEffect(() => {
+    const el = edict.current;
+    if (!reading || !el) return;
+    const read = () => el.parentElement?.style.setProperty("--edict", `${el.offsetHeight}px`);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [reading]);
 
   let say: ReactNode;
   let hint: ReactNode = null;
@@ -80,7 +93,7 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
         </AnimatePresence>
       </div>
       {s.beat === "call" && words && (
-        <div className="tvk2-edict">
+        <div className="tvk2-edict" ref={edict}>
           <Edict lang={lang} sealed slam={!s.found} say={plainWords(words, lang, v.cmd!.nums, s.found && v.cmd?.raw ? people : [])}>
             <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? people : []} />
           </Edict>

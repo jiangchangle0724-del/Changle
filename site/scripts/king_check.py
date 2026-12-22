@@ -13,6 +13,8 @@ Without any of the three: one and net. Against the local dev servers (HANDOFF.md
 import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
+import king_moves as K
+
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173/")
 LANG = next((a for a in ARGS if a in ("zh", "en")), "zh")
@@ -50,7 +52,8 @@ def page(browser, name, w=390, h=844, players=None, mobile=True, reduced=False):
     pg._name = name
     pg._errs = []
     pg.on("pageerror", lambda e: pg._errs.append(str(e)))
-    pg.on("console", lambda m: pg._errs.append("console: " + m.text) if m.type == "error" else None)
+    # (the home page's table spins and buzzes by itself, before anyone's touched it: not this game's)
+    pg.on("console", lambda m: pg._errs.append("console: " + m.text) if m.type == "error" and "navigator.vibrate" not in m.text else None)
     return pg
 
 
@@ -75,31 +78,23 @@ def shot(pg, tag):
     pg.screenshot(path=os.path.join(OUT, f"{LANG}{'-3d' if THREE else ''}-{tag}-{pg._name}.png"))
 
 
+AXE = open(os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")).read()
+
+
+def reads(pg, what):
+    """Nothing serious for whoever plays with a screen reader, or in bad light (axe, as CI runs it; the
+    bar's table button is the online page's, not this game's)."""
+    pg.evaluate(AXE)
+    bad = pg.evaluate("""async () => {
+      const r = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+      return r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical').flatMap(v => v.nodes.filter(n => !n.target.join(' ').includes('.table-btn')).map(n => v.id + ' ' + n.target.join(' ') + ' ' + (n.any[0]?.message ?? '').slice(0, 120)));
+    }""")
+    ok(not bad, f"{what}: readable and reachable {bad[:4]}")
+
+
 def ready(pg):
     pg.wait_for_selector(f'.kg-court[data-mode="{"3d" if THREE else "flat"}"]', state="attached", timeout=90000)
     pg.wait_for_timeout(1500)
-
-
-def look(pg):
-    """拔一支、按住看一眼: the buttons' way."""
-    b = btn(pg, "帮我拔一支", "Pull one for me")
-    if b.count():
-        b.click()
-    hold = pg.locator(".kg-dock .btn").first
-    hold.wait_for()
-    pg.wait_for_timeout(200)
-    r = hold.bounding_box()
-    pg.mouse.move(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
-    pg.mouse.down()
-    btn(pg, "记住了", "Got it").wait_for(timeout=40000)
-    pg.mouse.up()
-
-
-def drum(pg, n=10):
-    r = pg.locator(".kg-window").bounding_box()
-    for i in range(n):
-        pg.mouse.click(r["x"] + r["width"] * (0.3 + 0.04 * i), r["y"] + r["height"] * 0.55)
-        pg.wait_for_timeout(90)
 
 
 def give(pg, tag=None):
@@ -110,6 +105,7 @@ def give(pg, tag=None):
     ok(offers.count() == 3, "three orders to choose from")
     if tag:
         shot(pg, tag + "-offers")
+        reads(pg, "the three orders")
     k = next((i for i in range(3) if offers.nth(i).locator(".kg-coin").count() == 2), 0)
     offers.nth(k).click()
     pg.wait_for_selector(".kg-numbers")
@@ -123,6 +119,7 @@ def give(pg, tag=None):
     ok(pg.locator(".kg-numbers [aria-pressed=true]").count() == want, "and the coins say which")
     if tag:
         shot(pg, tag + "-draft")
+        reads(pg, "calling the numbers")
     seal.click()
     return want
 
@@ -133,6 +130,7 @@ def one(browser):
     pg.wait_for_selector(".kg-window")
     ready(pg)
     shot(pg, "1-cup")
+    reads(pg, "the cup")
     say = lambda: pg.locator(".kg-say").last.inner_text().replace("\n", "")
     ok(NAMES[0] in say(), f"the first one pulls ({say()})")
 
@@ -157,7 +155,7 @@ def one(browser):
     btn(pg, "记住了", "Got it").click()
     ok(until(lambda: NAMES[1] in say()), "on to the next one")
     # a double tap passes it once
-    look(pg)
+    K.pull(pg)
     btn(pg, "记住了", "Got it").dblclick()
     ok(until(lambda: NAMES[2] in say()), f"a double tap passes it on once ({say()})")
 
@@ -170,13 +168,13 @@ def one(browser):
     ready(pg)
     ok(NAMES[2] in say() and pg.locator(".kg-count .is-done").count() == 2, f"come back to: {say()}, two done")
     for _ in NAMES[2:]:
-        look(pg)
+        K.pull(pg)
         btn(pg, "记住了", "Got it").click()
         pg.wait_for_timeout(900)
 
     ok(until(lambda: btn(pg, "敲！", "Drum!").count() == 1), "everyone has looked: the drum")
     pg.wait_for_timeout(600)
-    drum(pg)
+    K.drum(pg, 10)
     shot(pg, "3-drum")
     ok(until(lambda: re.search(L("是国王", "is king"), say()), 15000), f"the crown comes down ({say()})")
     shot(pg, "4-king")
@@ -184,12 +182,14 @@ def one(browser):
     ok(until(lambda: pg.locator(".kg-dock .btn-primary:enabled").count() == 1, 20000), "the lamps find them")
     pg.wait_for_timeout(500)
     shot(pg, "6-called")
+    reads(pg, "the order read out")
     ok(pg.locator(".kg-order .kg-who").count() == pg.locator(".kg-order .kg-coin.is-tiny").count() > 0, "and the edict has their names in it")
 
     btn(pg, "有人不做", "Refused").click()
     pg.wait_for_selector(".kg-judge")
     pg.wait_for_timeout(400)
     shot(pg, "7-judge")
+    reads(pg, "who won't")
     rebel = pg.locator(".kg-revolt")
     if rebel.count():
         rebel.first.click()
@@ -214,11 +214,11 @@ def one(browser):
         pg.wait_for_selector(".kg-window")
         ready(pg)
         for _ in range(7):
-            look(pg)
+            K.pull(pg)
             btn(pg, "记住了", "Got it").click()
             pg.wait_for_timeout(800)
         until(lambda: btn(pg, "敲！", "Drum!").count() == 1)
-        drum(pg)
+        K.drum(pg, 10)
         pg.wait_for_selector(".kg-offers", timeout=60000)
         pg.wait_for_timeout(1200)
         dock = pg.locator(".kg-dock").bounding_box()
@@ -248,22 +248,23 @@ def net(browser):
         g = page(browser, name)
         g.goto(BASE + f"t/{code}", wait_until="domcontentloaded")
         g.get_by_placeholder(L("你的名字", "Your name")).fill(name)
-        g.get_by_role("button", name=L("入座", "Sit down")).first.click()
+        g.get_by_role("button", name=L("入座", "Take a seat")).first.click()
         until(lambda: room(g))
         return g
 
     phones = [join(n) for n in NAMES[:4]]
+    # one sits out to watch (the switch is in the table sheet)
     watcher = join("Wendy")
-    watcher.evaluate("() => 0")
-    host = next(g for g in phones + [watcher] if room(g)["host"] == me(g))
-    # one sits out to watch
-    for sel in (btn(watcher, "只看", "Just watch"), btn(watcher, "旁观", "Watch")):
-        if sel.count():
-            sel.first.click()
-            break
+    watcher.locator(".table-btn").click()
+    watcher.wait_for_timeout(500)
+    watcher.locator(".table-watch button").click()
+    watcher.keyboard.press("Escape")
+    watcher.wait_for_timeout(400)
+    host = next(g for g in phones if room(g)["host"] == me(g))
+    ok(until(lambda: any(s["id"] == me(watcher) and s.get("watch") for s in room(host)["seats"])), "one of the five just watches")
     host.get_by_role("button", name=re.compile(L("^开始", "^Start"))).first.click()
     ok(until(lambda: view(host)["id"] == "king"), "King's Game is on")
-    players = [g for g in phones + [watcher] if me(g) in view(host)["inRound"]]
+    players = [g for g in phones if me(g) in view(host)["inRound"]]
     n = len(players)
     for g in players[:1] + [tv]:
         ready(g)
@@ -271,20 +272,25 @@ def net(browser):
     shot(tv, "n1")
 
     for g in players:
-        look(g)
+        K.pull(g)
     marks = {g._name: view(g)["myToken"] for g in players}
     nums = sorted(x for x in marks.values() if x != "K")
     ok(list(marks.values()).count("K") == 1 and len(set(nums)) == n - 1 and max(nums) <= n, f"one crown, and numbers from 1 to {n} ({marks})")
     ok(view(tv)["myToken"] is None and view(tv)["king"] is None and "offer" in view(tv) and view(tv)["offer"] is None, "the TV knows none of it")
+    # put away and opened again: still its own slip
+    away = players[1]
+    away.reload(wait_until="domcontentloaded")
+    ok(bool(until(lambda: view(away)["myToken"] == marks[away._name])), "a phone that comes back has the same slip")
+    K.pull(away)
     for g in players:
         btn(g, "记住了", "Got it").click()
         g.wait_for_timeout(150)
     ok(until(lambda: view(host)["phase"] == "crown"), "everyone has looked")
     ok(until(lambda: btn(players[0], "敲！", "Drum!").count() == 1), "every phone's a drum")
     ok(re.search(L("谁是国王", "Who's the king"), tv.locator(".tvk2-say").last.inner_text()) is not None, "nobody's named yet on the TV")
-    drum(players[0], 5)
+    K.drum(players[0], 5)
     king = next(g for g in players if me(g) == view(host)["king"])
-    ok(until(lambda: re.search(L("你(连任|是)国王|下旨", "You're king|Your order"), king.locator(".kg-say").last.inner_text()), 20000), "the king's phone says so")
+    ok(until(lambda: re.search(L("你(连任|是)国王|下旨", "You're king|Your Majesty"), king.locator(".kg-say").last.inner_text()), 20000), "the king's phone says so")
     shot(tv, "n2-crown")
     want = give(king, "n3")
     ok(until(lambda: view(tv)["phase"] == "command"), "the order is out")
@@ -296,6 +302,8 @@ def net(browser):
     shot(tv, "n5-called")
     who = [g for g in players if me(g) in [c["id"] for c in called]]
     ok(until(lambda: all(re.search(L("是你|你自己", "It's you|yourself"), g.locator(".kg-say").last.inner_text()) for g in who), 20000), "and their own phones tell them")
+    away.reload(wait_until="domcontentloaded")
+    ok(until(lambda: away.locator(".kg-order .kg-who").count() == want, 20000), "a phone that comes back now finds things as they stand")
     rebel = next((g for g in who if g is not king), None)
     if rebel:
         rebel.locator(".kg-revolt").click()
@@ -303,21 +311,16 @@ def net(browser):
         ok(bool(r) and until(lambda: re.search(L("造反(成功|失败)", "Overthrown|failed"), tv.locator(".tvk2-say").last.inner_text()), 9000), "a revolt, on every screen")
         shot(tv, "n6-revolt")
         ok(until(lambda: any(g.locator(".stamp-layer").count() for g in players), 9000), "and its price")
-        for g in players + [watcher]:
-            for _ in range(3):
-                b = g.locator(".stamp-layer button")
-                if b.count():
-                    b.first.dispatch_event("click")
-                g.wait_for_timeout(200)
+        K.paid(players + [watcher])
     ok(until(lambda: btn(king, "下一轮", "Next round").count() == 1, 12000), "the king sends them on")
     btn(king, "下一轮", "Next round").last.click()
     ok(until(lambda: view(tv)["phase"] == "deal" and view(tv)["round"] == 2), "a new hand")
     # one is slow: the host starts without them, and they can still look
     for g in players[:-1]:
-        look(g)
+        K.pull(g)
         btn(g, "记住了", "Got it").click()
     if host in players:
-        btn(host, "不等了", "without|Go now|Start now|waiting").first.click()
+        btn(host, "不等了", "Don't wait").first.click()
         ok(until(lambda: view(host)["phase"] == "crown"), "started without waiting")
         ok(until(lambda: view(players[-1])["myToken"] is not None), "whoever hadn't pulled was handed one")
     for g in players + [watcher, tv]:

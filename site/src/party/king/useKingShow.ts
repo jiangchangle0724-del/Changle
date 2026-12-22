@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { reduced } from "../../lib/anim";
 import { usePlayers } from "../../online/players";
 import { useRoom } from "../../online/RoomContext";
 import type { KingView } from "../../shared/protocol";
 import type { Cue, Guest, Show } from "./Court";
 import { colorsOf } from "./colors";
+import { UNROLL } from "./Edict";
 
 /** From everyone having looked: this long to beat the drum, then the crown comes down (ms). */
 export const DRUM_MS = 3600;
@@ -79,7 +81,7 @@ export function useKingShow(v: KingView, me: string | null) {
             ? { at: "order", king }
             : beat === "toss" && v.revolt
               ? { at: "toss", king, rebel: v.revolt.who, wins: v.revolt.wins }
-              : { at: "call", king, called, found: true };
+              : { at: "call", king, called, lag: me === king ? 0 : UNROLL };
 
   return {
     guests: guests.filter((g) => v.inRound.includes(g.id)),
@@ -92,7 +94,8 @@ export function useKingShow(v: KingView, me: string | null) {
     landed,
     called,
     onDone: (w: Show["at"]) => {
-      if (w === "crown") setBeat((b) => (b === "crown" ? "order" : b));
+      // (with motion reduced the crown's there at once: still time to read whose head it's on)
+      if (w === "crown") window.setTimeout(() => setBeat((b) => (b === "crown" ? "order" : b)), reduced() ? 1600 : 0);
       else if (w === "call") setFound(true);
     },
     onCue: (c: Cue) => {

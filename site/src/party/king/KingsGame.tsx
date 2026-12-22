@@ -216,12 +216,13 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
               ? { at: "toss", king: king!, rebel: g.revolt.id, wins: g.revolt.wins }
               : g.phase === "cheer"
                 ? { at: "cheer", king: king! }
-                : { at: "call", king: king!, called, found: true };
+                : { at: "call", king: king!, called };
   const onDone = (at: Show["at"]) => {
-    if (at === "crown") crowned();
-    else if (at === "call") setFound(true);
-    else if (at === "toss") tossed();
-    else if (at === "cheer") nextRound();
+    const next = { crown: crowned, call: () => setFound(true), toss: tossed, cheer: nextRound }[at as "crown"];
+    // (with motion reduced the stage jumps to the end: still time to read who it is)
+    const still = reduced() ? { crown: 1600, toss: 1600, cheer: 700 }[at as "crown"] : 0;
+    if (still) window.setTimeout(next, still);
+    else next?.();
   };
 
   /* ——— what's said at the top ——— */
@@ -309,7 +310,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             </motion.div>
           </AnimatePresence>
           {g.phase === "draw" && out === null && (
-            <p className="kg-count tabular" aria-label={zh ? `第 ${turn + 1} 个，共 ${n} 个人` : `${turn + 1} of ${n}`}>
+            <p className="kg-count" role="img" aria-label={zh ? `第 ${turn + 1} 个，共 ${n} 个人` : `${turn + 1} of ${n}`}>
               {g.queue.map((id, i) => (
                 <i key={id} className={i < turn ? "is-done" : i === turn ? "is-now" : ""} style={{ "--who": colors[id] } as CSSProperties} />
               ))}
@@ -351,7 +352,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           />
         )}
         {(g.phase === "call" || g.phase === "cheer") && words && (
-          <Edict lang={lang} sealed slam={!found} say={plainWords(words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && found ? <OrderClock seconds={seconds} lang={lang} /> : undefined}>
+          <Edict lang={lang} sealed slam={!found} still={!found} say={plainWords(words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && found ? <OrderClock seconds={seconds} lang={lang} /> : undefined}>
             <OrderWords text={words} lang={lang} nums={g.order!.nums} who={found ? people : []} />
           </Edict>
         )}

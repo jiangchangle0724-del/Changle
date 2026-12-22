@@ -24,7 +24,7 @@ export type Show =
   /** the king thinks it over */
   | { at: "order"; king: string }
   /** the lamps look for the ones called, then they stand out front */
-  | { at: "call"; king: string; called: Summoned[]; found: boolean }
+  | { at: "call"; king: string; called: Summoned[]; /** seconds before the seal comes down (an edict that unrolls first) */ lag?: number }
   /** the crown is tossed between two of them */
   | { at: "toss"; king: string; rebel: string; wins: boolean }
   /** done as told: a bow and a cheer */
@@ -34,7 +34,8 @@ export type Cue = DealCue | "hop" | "whirl" | "land" | "sit" | "neon" | "beam" |
 
 export type Stage = ReturnType<typeof makeStage>;
 
-type Shot = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; h: number; fov?: number };
+/** (`least`: how much of the picture's height it takes, even where the page leaves less) */
+type Shot = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; h: number; least?: number };
 /** a script: it does something, then waits that many seconds */
 type Script = Generator<number, void, unknown>;
 
@@ -124,7 +125,7 @@ export function makeStage(o: {
     const f = focal();
     const { x, y, w, h: free } = safe();
     // (a sliver between the words and a tall panel: what matters may run on under the panel)
-    const h = Math.max(free, H * 0.34);
+    const h = Math.max(free, H * (s.least ?? 0.34));
     const d = Math.max((s.w * f) / w, (s.h * f) / h);
     const to = [s.x, s.y, s.z, s.yaw, s.pitch, d, x + w / 2 - W / 2, y + h / 2 - H / 2];
     const all = [eye.look.x, eye.look.y, eye.look.z, eye.yaw, eye.pitch, eye.dist, eye.sx, eye.sy];
@@ -275,7 +276,8 @@ export function makeStage(o: {
       }
       cupTo(true, first);
       deal.clear();
-      deal.fill(s.total, s.gone, !(first && s.gone.length));
+      // (coming up behind the drawn court, whose slips are in already, these are too)
+      deal.fill(s.total, s.gone, !first);
       frame(cupShot(), 0.75, first);
       for (const p of listed()) {
         p.hat("own", first);
@@ -439,7 +441,8 @@ export function makeStage(o: {
     frame(throneShot(), 0.6, settle);
   };
 
-  const callShot = (n: number): Shot => (wide > 0.55 ? { x: 0, y: 1.42, z: 1.9, yaw: 0, pitch: 0.11, w: 5.6, h: 3.1 } : { x: 0, y: 1.32, z: 2.3, yaw: 0, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: 3.05 });
+  // (who's called has to show, names and all: this one never runs on under the edict)
+  const callShot = (n: number): Shot => (wide > 0.55 ? { x: 0, y: 1.2, z: 1.9, yaw: 0, pitch: 0.11, w: 5.6, h: 3.35, least: 0.2 } : { x: 0, y: 1.08, z: 2.3, yaw: 0, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: 3.2, least: 0.2 });
 
   function* calling(king: Person, s: Extract<Show, { at: "call" }>, settle: boolean): Script {
     const called = s.called.map((c) => ({ ...c, p: people.get(c.id) })).filter((c): c is Summoned & { p: Person } => !!c.p);
@@ -465,6 +468,8 @@ export function makeStage(o: {
       return;
     }
     king.act("command", "shout");
+    // (heard as it touches the silk: kg-slam in king.css)
+    yield (s.lag ?? 0) + 0.2;
     o.cue("seal");
     shake.v += 14;
     for (const p of other(king)) p.act("scared", "worried");
@@ -665,7 +670,15 @@ export function makeStage(o: {
   /* ——— the names ——— */
   const tagOf = new Map<string, HTMLElement>();
   const tagged = new Set<string>();
+  let room = 0;
   const putTags = () => {
+    // (side by side at the front, a long name gives way to its neighbour's)
+    const n = now?.at === "call" ? now.called.length : 0;
+    const most = n > 1 ? Math.round((front(n)[1].x - front(n)[0].x) * (focal() / eye.dist.x) * 0.94) : 0;
+    if (Math.abs(most - room) > 1) {
+      room = most;
+      for (const el of tagOf.values()) el.style.maxWidth = room ? `${room}px` : "";
+    }
     for (const [id, el] of tagOf) {
       const on = tagged.has(id);
       const p = people.get(id);

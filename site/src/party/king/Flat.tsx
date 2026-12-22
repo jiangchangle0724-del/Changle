@@ -34,6 +34,8 @@ export function Flat({
   win,
   tv,
   calm,
+  going = false,
+  held = null,
   cue,
   onOut,
   onFace,
@@ -47,6 +49,10 @@ export function Flat({
   win: RefObject<HTMLDivElement | null>;
   tv: boolean;
   calm: boolean;
+  /** the 3D court has come up behind it: it fades off it */
+  going?: boolean;
+  /** the slip already in a hand as this comes up */
+  held?: number | null;
   cue: (c: Cue, k?: number) => void;
   onOut?: (slot: number) => void;
   onFace?: (up: boolean) => void;
@@ -154,12 +160,14 @@ export function Flat({
     if (show.at === "call" || show.at === "toss" || show.at === "cheer") {
       const at = show.at;
       const ids: number[] = [];
+      // (the seal's heard as it touches the silk: kg-slam in king.css)
+      const lag = at === "call" && !calm ? (show.lag ?? 0) * 1000 + 200 : 0;
       if (at === "call") {
-        cue("seal");
-        if (!calm) ids.push(window.setTimeout(() => cue("found"), 900));
+        ids.push(window.setTimeout(() => cue("seal"), lag));
+        if (!calm) ids.push(window.setTimeout(() => cue("found"), 900 + lag));
       } else if (at === "toss") cue("toss");
       else cue("catch", 0.5);
-      const long = calm ? 60 : at === "call" ? 1300 : at === "toss" ? 2300 : 1100;
+      const long = calm ? 60 : at === "call" ? 1300 + lag : at === "toss" ? 2300 : 1100;
       if (at === "toss") ids.push(window.setTimeout(() => cue("catch", show.wins ? 1 : 0), calm ? 40 : 1250));
       ids.push(window.setTimeout(() => onDone?.(at), long));
       return () => ids.forEach((id) => window.clearTimeout(id));
@@ -174,16 +182,42 @@ export function Flat({
   const els = useRef<(HTMLDivElement | null)[]>([]);
   const mine = useRef<HTMLDivElement>(null);
   const hand = useRef({ id: -1, hot: -1, x0: 0, y0: 0, x: 0, y: 0, base: 0, locked: false, notch: 0, held: false });
-  const [out, setOut] = useState<number | null>(null);
+  const [out, setOut] = useState<number | null>(held);
   const [face, setFace] = useState(false);
   const [following, setFollowing] = useState(false);
+  const now = `${cup?.key}:${cup?.turn}`;
+  const was = useRef(now);
   useEffect(() => {
+    if (was.current === now) return;
+    was.current = now;
     // a new hand, or the next one's turn
     setOut(null);
     setFace(false);
     setFollowing(false);
     hand.current = { ...hand.current, id: -1, hot: -1, held: false, locked: false };
   }, [cup?.key, cup?.turn]);
+
+  // dealt: they drop in one after another
+  useEffect(() => {
+    if (!cup || calm) return;
+    const ids = Array.from({ length: Math.min(8, total) }, (_, i) => window.setTimeout(() => cue("deal", i / total), 120 + i * 45));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cup?.key]);
+
+  // nobody touches them: every so often one puts its head up and drops back, to say how it's done
+  useEffect(() => {
+    if (!open || calm || tv || !cup) return;
+    let id = 0;
+    const nudge = () => {
+      const left = els.current.filter((el): el is HTMLDivElement => !!el && !el.dataset.gone);
+      if (hand.current.id === -1) left[Math.floor(Math.random() * left.length)]?.animate([{ translate: "0 0" }, { translate: "0 -30px", offset: 0.34 }, { translate: "0 5px", offset: 0.74 }, { translate: "0 0" }], { duration: 820, easing: "cubic-bezier(0.3, 0, 0.3, 1)" });
+      id = window.setTimeout(nudge, 3800);
+    };
+    id = window.setTimeout(nudge, 2400);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, calm, tv, now]);
 
   // how big the cup and its slips are in what room there is
   const cupH = Math.min(area.ah * 0.52, area.aw * 0.62, 300);
@@ -378,11 +412,15 @@ export function Flat({
   const kingTall = pic.tall * pic.h * scale;
 
   const called = show.at === "call" ? show.called : [];
-  const calledSize = Math.min((area.aw / Math.max(2, called.length)) * 0.8, area.ah * 0.34, 190);
-  const frontY = area.y + area.ah * 0.94;
+  // (their names hang under their feet: they stand clear of what's below)
+  const tag = tv ? 62 : 38;
+  const calledSize = Math.min((area.aw / Math.max(2, called.length)) * 0.8, (area.ah - tag) * (tv ? 0.42 : 0.36), tv ? 240 : 190);
+  const frontY = area.y + Math.min(area.ah * 0.94, area.ah - tag);
+  // (two stand either side of the throne, so the king shows between them)
+  const calledGap = Math.min(called.length === 2 ? Math.max(calledSize * 1.2, kingTall * 1.35) : calledSize * 1.2, area.aw / Math.max(1, called.length));
 
   return (
-    <div className="kf" ref={root} data-calm={calm || undefined}>
+    <div className={`kf${going ? " is-going" : ""}`} ref={root} data-calm={calm || undefined}>
       <div className="kf-bg" style={{ transform: `translateY(${slide}px)` }}>
         <img src={land ? wide : tall} alt="" />
         <img src={land ? litWide : litTall} alt="" className={lit ? "is-on" : ""} />
@@ -440,10 +478,10 @@ export function Flat({
       {called.map((c, i) => {
         const g = who(c.id);
         if (!g) return null;
-        const x = mid.x + (i - (called.length - 1) / 2) * calledSize * 1.2 - (called.length === 1 ? calledSize * 0.5 : 0);
+        const x = mid.x + (i - (called.length - 1) / 2) * calledGap - (called.length === 1 ? Math.max(calledSize * 0.5, kingTall * 0.62) : 0);
         return (
           <div key={c.id + c.n} className="kf-called" style={{ "--i": i } as CSSProperties}>
-            <Person g={g} size={calledSize} x={x} y={frontY} mood={c.id === king ? "dizzy" : i ? "sad" : "worried"} crowned={c.id === king} name />
+            <Person g={g} size={calledSize} x={x} y={frontY} mood={c.id === king ? "dizzy" : i ? "sad" : "worried"} crowned={c.id === king} name={called.length > 1 ? calledGap * 0.96 : true} />
             <span className="kf-plate" style={{ transform: `translate(${x}px, ${frontY - calledSize * (c.id === king ? 1.75 : 1.3)}px) translate(-50%, -100%)`, fontFamily: SLIP_FACE, fontSize: Math.max(18, calledSize * 0.27) }}>
               {c.n}
             </span>
@@ -496,7 +534,7 @@ function useSlipPics() {
 }
 
 /** One of them, drawn: feet at (x, y), `size` tall. */
-function Person({ g, size, x, y, z, mood, crowned = false, name = false }: { g: Guest; size: number; x: number; y: number; z?: number; mood: Mood; crowned?: boolean; name?: boolean }) {
+function Person({ g, size, x, y, z, mood, crowned = false, name = false }: { g: Guest; size: number; x: number; y: number; z?: number; mood: Mood; crowned?: boolean; /** its name under it, and how wide that may be */ name?: boolean | number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const px = Math.max(24, Math.round(size));
   useLayoutEffect(() => {
@@ -511,7 +549,7 @@ function Person({ g, size, x, y, z, mood, crowned = false, name = false }: { g: 
     <div className="kf-person" style={{ transform: `translate(${x}px, ${y}px)`, zIndex: z }}>
       <canvas ref={ref} style={{ width: px * 1.5, height: px * 1.12 }} />
       {crowned && <img src={crownPic} alt="" className="kf-worn" style={{ width: px * 0.86, bottom: px * 0.97 }} />}
-      {name && <span className="kg-tag" data-on="1" style={{ "--who": g.color } as CSSProperties}>{g.name}</span>}
+      {name && <span className="kg-tag" data-on="1" style={{ "--who": g.color, maxWidth: typeof name === "number" ? name : undefined } as CSSProperties}>{g.name}</span>}
     </div>
   );
 }

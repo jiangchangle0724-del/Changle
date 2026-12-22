@@ -67,6 +67,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
     else done();
   };
   const pulling = s.beat === "deal" && inRound && !ready;
+  // (the king has an edict to write: the reactions make room)
+  const choosing = s.beat === "order" && amKing && !!v.offer?.length;
 
   /* ——— a family table keeps it mild ——— */
   useEffect(() => {
@@ -124,7 +126,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
     say = amKing ? (zh ? (again ? "你连任国王！" : "你是国王！") : again ? "You're king again!" : "You're king!") : zh ? <><Name id={v.king} />{again ? " 连任国王！" : " 是国王！"}</> : <><Name id={v.king} />{again ? " is king again!" : " is king!"}</>;
   } else if (s.beat === "order") {
     if (amKing) {
-      say = zh ? "陛下，下旨吧" : "Your order, Your Majesty?";
+      say = zh ? "陛下，下旨吧" : "Your Majesty?";
       hint = zh ? "挑一道，点号，盖章" : "Pick one, call numbers, seal it";
     } else {
       say = zh ? <><Name id={v.king} /> 在拟旨</> : <><Name id={v.king} /> is thinking</>;
@@ -166,8 +168,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
   );
 
   return (
-    <NetFrame title={UI.gameKing} rules={<Rules custom={pen.isCustom} zh={zh} />} onLeave={onLeave} className="is-king">
-      <div className={`kg is-net is-${s.beat}`}>
+    <NetFrame title={UI.gameKing} rules={<Rules custom={pen.isCustom} zh={zh} />} onLeave={onLeave} className="is-king" dock={!choosing}>
+      <div className={`kg is-net is-${s.beat === "call" && judging ? "judge" : s.beat}`}>
         <div className="kg-says" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: big ? 0.42 : 0.12 }}>
@@ -176,7 +178,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
             </motion.div>
           </AnimatePresence>
           {s.beat === "deal" && (
-            <p className="kg-count" aria-label={zh ? `${v.ready.length} 个人看完了，共 ${v.count} 个` : `${v.ready.length} of ${v.count} have looked`}>
+            <p className="kg-count" role="img" aria-label={zh ? `${v.ready.length} 个人看完了，共 ${v.count} 个` : `${v.ready.length} of ${v.count} have looked`}>
               {v.inRound.map((id) => (
                 <i key={id} className={v.ready.includes(id) ? "is-done" : v.pulledIds.includes(id) ? "is-now" : ""} style={{ "--who": s.colorOf(id) } as CSSProperties} />
               ))}
@@ -202,7 +204,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
           label={zh ? "国王的大殿" : "The king's court"}
         />
 
-        {s.beat === "order" && amKing && v.offer && v.offer.length > 0 && (
+        {choosing && v.offer && (
           <Choose
             offer={v.offer}
             count={v.count}
@@ -216,7 +218,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
           />
         )}
         {s.beat === "call" && words && !judging && (
-          <Edict lang={lang} sealed slam={!s.found} say={plainWords(words, lang, v.cmd!.nums, s.found && v.cmd?.raw ? people : [])} foot={seconds !== null && s.found ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined}>
+          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(words, lang, v.cmd!.nums, s.found && v.cmd?.raw ? people : [])} foot={seconds !== null && s.found ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined}>
             <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? people : []} />
           </Edict>
         )}
@@ -266,7 +268,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
               {zh ? "敲！" : "Drum!"}
             </button>,
           )}
-        {s.beat === "order" && amKing && !(v.offer && v.offer.length) && inDock(<button type="button" className="btn btn-primary btn-lg" onClick={() => g("command")}>{zh ? "下旨" : "Give an order"}</button>)}
+        {s.beat === "order" && amKing && !choosing && inDock(<button type="button" className="btn btn-primary btn-lg" onClick={() => g("command")}>{zh ? "下旨" : "Give an order"}</button>)}
         {s.beat === "order" && !amKing && inRound && look && inDock(peeking(zh ? "按住看我的签" : "Hold to see my stick"))}
         {s.beat === "call" &&
           s.found &&
@@ -313,7 +315,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
         {v.phase === "deal" && <HostButton onClick={() => g("force")}>{ui("goNow")}</HostButton>}
         {s.beat === "order" && !amKing && <HostButton onClick={() => g("command")}>{zh ? "替国王下一道" : "Order for the king"}</HostButton>}
         {s.beat === "call" && !amKing && <HostButton onClick={() => g("next")}>{zh ? "下一轮" : "Next round"}</HostButton>}
-        {(s.beat === "order" || s.beat === "call" || (s.beat === "deal" && v.pulledIds.length > 0)) && <HostButton onClick={() => g("redeal")}>{zh ? "重新发签" : "Deal again"}</HostButton>}
+        {(s.beat === "order" || (s.beat === "deal" && v.pulledIds.length > 0)) && <HostButton onClick={() => g("redeal")}>{zh ? "重新发签" : "Deal again"}</HostButton>}
       </HostRow>
       )}
     </NetFrame>

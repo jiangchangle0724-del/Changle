@@ -1,6 +1,8 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
+import { motion } from "motion/react";
 import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Lang, T } from "../../i18n";
+import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import { useWakeLock } from "../sensors";
 import { CROWN_LINE } from "./slipArt";
@@ -70,31 +72,50 @@ export function OrderWords({ text, lang, nums = [], who = [], at }: { text: T; l
   );
 }
 
+/** An edict that comes from elsewhere unrolls first; this long after, the seal comes down (seconds; king.css has it too). */
+export const UNROLL = 0.34;
+/** How much there is to read: a Chinese character takes the room of two letters. */
+const bulk = (s: string) => [...s].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 0);
+
 /**
- * The edict: gold silk between two lacquer rollers. It unrolls when it comes, and the seal is slammed
- * on it when it's given.
+ * The edict: gold silk between two lacquer rollers. It unrolls where it arrives and then the seal is
+ * slammed on it. On the phone it was written on (`still`) it's open already: it glides from under the
+ * king's hands to where it's read, and the seal comes straight down.
  */
-export function Edict({ lang, sealed = false, slam = false, children, foot, small = false, say }: { lang: Lang; sealed?: boolean; /** the seal lands now, not already there */ slam?: boolean; children: ReactNode; foot?: ReactNode; small?: boolean; say?: string }) {
+export function Edict({ lang, sealed = false, slam = false, still = false, children, foot, say }: { lang: Lang; sealed?: boolean; /** the seal lands now, not already there */ slam?: boolean; still?: boolean; children: ReactNode; foot?: ReactNode; say?: string }) {
   const zh = lang === "zh";
+  // (as it came: what happens later doesn't roll it up again)
+  const [open] = useState(still);
+  const calm = reduced();
   useEffect(() => {
-    playUnroll();
-  }, []);
+    if (!open) playUnroll();
+  }, [open]);
+  const glide = (open || !sealed) && !calm;
   return (
-    <section className={`kg-edict${sealed ? " is-sealed" : ""}${slam ? " is-slam" : ""}${small ? " is-small" : ""}`} aria-label={say}>
-      <i className="kg-roller is-l" aria-hidden="true" />
-      <div className="kg-silk">
-        <p className="kg-proclaim" lang={zh ? "zh-CN" : "en"}>
-          {zh ? "奉天承运，国王诏曰" : "By order of the king"}
-        </p>
-        <p className="kg-order" lang={zh ? "zh-CN" : "en"} aria-hidden={say ? true : undefined}>
-          {children}
-        </p>
-        {foot}
-        <p className="kg-amen">{zh ? "钦此" : "So be it"}</p>
-        <Seal />
+    <motion.section
+      className={`kg-edict${sealed ? " is-sealed" : ""}${slam ? " is-slam" : ""}${open ? " is-still" : ""}`}
+      data-long={say && bulk(say) > 64 ? true : undefined}
+      aria-label={say}
+      layoutId={glide ? "king-edict" : undefined}
+      layout={glide ? "position" : undefined}
+      transition={{ type: "spring", duration: 0.42, bounce: 0.14 }}
+    >
+      <div className="kg-scroll">
+        <i className="kg-roller is-l" aria-hidden="true" />
+        <div className="kg-silk">
+          <p className="kg-proclaim" lang={zh ? "zh-CN" : "en"}>
+            {zh ? "奉天承运，国王诏曰" : "By order of the king"}
+          </p>
+          <p className="kg-order" lang={zh ? "zh-CN" : "en"} aria-hidden={say ? true : undefined}>
+            {children}
+          </p>
+          {foot}
+          <p className="kg-amen">{zh ? "钦此" : "So be it"}</p>
+          <Seal />
+        </div>
+        <i className="kg-roller is-r" aria-hidden="true" />
       </div>
-      <i className="kg-roller is-r" aria-hidden="true" />
-    </section>
+    </motion.section>
   );
 }
 
@@ -173,14 +194,14 @@ export function OrderClock({ seconds, lang }: { seconds: number; lang: Lang }) {
 }
 
 /** The numbers to call: coins to tap. The ones picked wear the order they were picked in. */
-export function Numbers({ count, picked, max, lang, onPick }: { count: number; picked: number[]; max: number; lang: Lang; onPick: (n: number) => void }) {
+export function Numbers({ count, picked, lang, onPick }: { count: number; picked: number[]; lang: Lang; onPick: (n: number) => void }) {
   const zh = lang === "zh";
   return (
-    <div className="kg-numbers" role="group" aria-label={zh ? "点号" : "Call numbers"}>
+    <div className={`kg-numbers${count > 10 ? " is-many" : ""}`} role="group" aria-label={zh ? "点号" : "Call numbers"}>
       {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
         const k = picked.indexOf(n);
         return (
-          <button key={n} type="button" className={`kg-coin is-pick${k >= 0 ? " is-on" : ""}`} aria-pressed={k >= 0} aria-label={zh ? `${n} 号` : `No. ${n}`} onClick={() => onPick(n)} disabled={k < 0 && picked.length >= max && max > 1 ? undefined : false}>
+          <button key={n} type="button" className={`kg-coin is-pick${k >= 0 ? " is-on" : ""}`} aria-pressed={k >= 0} aria-label={zh ? `${n} 号` : `No. ${n}`} onClick={() => onPick(n)}>
             {n}
           </button>
         );

@@ -44,7 +44,7 @@
 }
 .kg-court::after {
   inset: auto 0 0;
-  height: 240px;
+  height: 190px;
   background: linear-gradient(to top, rgba(var(--kg-shade), 0.96) 22%, rgba(var(--kg-shade), 0.5) 62%, rgba(var(--kg-shade), 0));
 }
 .kg-canvas {
@@ -53,30 +53,11 @@
   display: block;
   width: 100%;
   height: 100%;
-  opacity: 0;
-  transition: opacity 600ms var(--ease-out);
-}
-.kg-court[data-mode="3d"] .kg-canvas {
-  opacity: 1;
-}
-/* until it's ready, the same room in a picture */
-.kg-still {
-  position: absolute;
-  inset: 0;
-  background: url("./art/tall.webp") center / cover no-repeat;
-}
-@media (min-aspect-ratio: 9 / 10) {
-  .kg-still {
-    background-image: url("./art/wide.webp");
-  }
-}
-.kg-court[data-mode="3d"] .kg-still {
-  opacity: 0;
-  transition: opacity 0s 700ms;
 }
 .kg-tags {
   position: absolute;
   inset: 0;
+  z-index: 61;
   overflow: hidden;
 }
 .kg-tag {
@@ -107,7 +88,10 @@
 /* (a stage behind it: the bar is a pane of night, without a blur to redraw every frame) */
 .game-screen:has(.kg) > .ui-game-header,
 .net-screen:has(.kg) > .topbar {
-  background: rgba(14, 12, 34, 0.62);
+  background: none;
+  /* (night, painted past its own edges to the screen's, and fading out below) */
+  border-image: linear-gradient(to bottom, rgba(14, 12, 34, 0.8) 66%, rgba(14, 12, 34, 0)) fill 0 / 0 / 40px 100vw 14px;
+  border-radius: 0;
   backdrop-filter: none;
 }
 .game-screen:has(.kg) > .game-actions {
@@ -163,6 +147,11 @@
   line-height: 1.35;
   text-wrap: balance;
   text-shadow: 0 1px 10px rgba(6, 5, 18, 0.9);
+}
+/* (while the king calls numbers, the panel says how) */
+.kg.is-order:has(.kg-numbers) .kg-hint,
+.kg.is-call .kg-hint {
+  display: none;
 }
 /* who has pulled: a bead each */
 .kg-count {
@@ -226,6 +215,10 @@
 
 /* ---------- the dock ---------- */
 .kg-dock {
+  /* (gold, like the court's lamps; over the shadows of what's above it) */
+  --glow: 0 10px 30px -12px color-mix(in oklab, var(--kg-gold) 70%, transparent);
+  position: relative;
+  z-index: 3;
   display: flex;
   gap: var(--space-3);
 }
@@ -491,6 +484,21 @@
     transform 160ms var(--ease-pop),
     background 140ms;
 }
+/* a big table: two or three rows of them, and the court gives them the room */
+.kg-numbers.is-many {
+  gap: 6px;
+}
+.kg-numbers.is-many .kg-coin.is-pick {
+  width: 46px;
+  height: 46px;
+  font-size: var(--text-md);
+}
+.kg.is-order:has(.is-many) > .kg-says {
+  display: none;
+}
+.kg.is-order:has(.is-many) > .kg-window {
+  flex-basis: 84px;
+}
 .kg-coin.is-pick:active {
   transform: scale(0.9);
 }
@@ -505,10 +513,41 @@
 }
 
 /* ---------- the edict ---------- */
+/* (how far it's unrolled, 0 to 1: one number, so the silk and its rollers can't come apart) */
+@property --kg-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
 .kg-edict {
+  /* the seal comes down once it's open (UNROLL in Edict.tsx) */
+  --lag: 340ms;
   position: relative;
   z-index: 2;
-  margin: var(--space-1) 9px;
+  margin: var(--space-2) 9px;
+}
+.kg-edict.is-still {
+  --lag: 0ms;
+}
+.kg-scroll {
+  position: relative;
+  animation: kg-unroll 420ms var(--ease-out) both;
+}
+.is-still > .kg-scroll {
+  animation-name: none;
+}
+.is-slam > .kg-scroll {
+  animation:
+    kg-unroll 420ms var(--ease-out) both,
+    kg-thud 380ms calc(var(--lag) + 190ms) both;
+}
+.is-slam.is-still > .kg-scroll {
+  animation: kg-thud 380ms 190ms both;
+}
+@keyframes kg-unroll {
+  from {
+    --kg-open: 0;
+  }
 }
 .kg-silk {
   position: relative;
@@ -530,7 +569,7 @@
     0 24px 44px -18px rgba(0, 0, 0, 0.85);
   color: var(--kg-ink);
   text-align: center;
-  animation: kg-unroll 520ms var(--ease-out) both;
+  clip-path: inset(-20px calc((1 - var(--kg-open)) * 49%) -40px);
 }
 .kg-roller {
   position: absolute;
@@ -559,30 +598,10 @@
   bottom: -5px;
 }
 .kg-roller.is-l {
-  left: -9px;
-  animation: kg-roll-l 520ms var(--ease-out) both;
+  left: calc(-9px + (1 - var(--kg-open)) * 49%);
 }
 .kg-roller.is-r {
-  right: -9px;
-  animation: kg-roll-r 520ms var(--ease-out) both;
-}
-@keyframes kg-unroll {
-  from {
-    clip-path: inset(-20px 49% -40px 49%);
-  }
-  to {
-    clip-path: inset(-20px 0% -40px 0%);
-  }
-}
-@keyframes kg-roll-l {
-  from {
-    left: calc(50% - 16px);
-  }
-}
-@keyframes kg-roll-r {
-  from {
-    right: calc(50% - 16px);
-  }
+  right: calc(-9px + (1 - var(--kg-open)) * 49%);
 }
 .kg-proclaim,
 .kg-amen {
@@ -626,16 +645,19 @@
 }
 .kg-seal {
   position: absolute;
-  right: 22px;
-  bottom: 12px;
-  width: 62px;
-  height: 62px;
+  right: 14px;
+  bottom: 9px;
+  width: 50px;
+  height: 50px;
   opacity: 0;
   transform: rotate(-7deg);
   mix-blend-mode: multiply;
 }
 .kg-edict.is-sealed .kg-silk {
-  padding-bottom: 46px;
+  padding-bottom: 34px;
+}
+.kg-edict[data-long] .kg-order {
+  font-size: clamp(1.125rem, 4.9vw, 1.3125rem);
 }
 .kg-edict.is-sealed .kg-order {
   padding-inline: var(--space-2);
@@ -644,10 +666,7 @@
   opacity: 0.92;
 }
 .kg-edict.is-slam .kg-seal {
-  animation: kg-slam 420ms 60ms both;
-}
-.kg-edict.is-slam {
-  animation: kg-thud 380ms 190ms both;
+  animation: kg-slam 420ms calc(var(--lag) + 60ms) both;
 }
 @keyframes kg-slam {
   from {
@@ -756,6 +775,11 @@
   position: absolute;
   inset: 0;
 }
+/* (the 3D court is up behind it) */
+.kf.is-going {
+  opacity: 0;
+  transition: opacity 600ms var(--ease-out);
+}
 .kf-bg {
   transition: transform 700ms var(--ease-out);
 }
@@ -772,6 +796,14 @@
 }
 .kf-bg > img.is-on {
   opacity: 1;
+}
+/* (slid up, the floor runs out: it fades into the night) */
+.kf-bg::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 24%;
+  background: linear-gradient(to top, var(--night), transparent);
 }
 .kf-dim {
   position: absolute;
@@ -822,6 +854,14 @@
     0 6px 14px -4px rgba(0, 0, 0, 0.6);
   transform-origin: 50% 78%;
   transition: transform 180ms var(--ease-out);
+  animation: kf-drop 380ms calc(var(--i) * 45ms) var(--ease-out) backwards;
+}
+/* (beside its own transform, which the finger moves) */
+@keyframes kf-drop {
+  from {
+    translate: 0 -46px;
+    opacity: 0;
+  }
 }
 .kf-slip.is-back {
   z-index: 3;
@@ -939,11 +979,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kg-silk,
-  .kg-roller,
-  .kg-edict.is-slam,
+  .kg-edict > .kg-scroll,
   .kg-edict.is-slam .kg-seal,
   .kf-called > *,
+  .kf-slip,
   .kf-tossed {
     animation: none;
   }
@@ -982,10 +1021,16 @@
     padding-top: var(--space-2);
   }
   .kg > .kg-window {
-    flex-basis: 150px;
+    flex-basis: 140px;
+  }
+  .kg.is-net > .kg-window {
+    flex-basis: 118px;
   }
   .kg:is(.is-order, .is-judge) > .kg-window {
     flex-basis: 84px;
+  }
+  .kg-say.is-big {
+    font-size: clamp(1.375rem, 7vw, 1.875rem);
   }
   .kg.is-order > .kg-says {
     min-height: 0;
@@ -1019,14 +1064,20 @@
   .kg-amen {
     display: none;
   }
+  .kg-edict {
+    margin-inline: 7px;
+  }
   .kg-edict.is-sealed .kg-silk {
-    padding: 16px 66px 16px 20px;
+    padding: 14px 58px 14px 18px;
   }
   .kg-seal {
-    right: 12px;
-    bottom: 10px;
-    width: 50px;
-    height: 50px;
+    right: 10px;
+    width: 46px;
+    height: 46px;
+  }
+  .kg-edict[data-long] .kg-order {
+    font-size: 1.0625rem;
+    line-height: 1.4;
   }
   .kg-coin.is-pick {
     width: 48px;
@@ -1035,6 +1086,27 @@
   .game-screen:has(.kg) .kg-dock .btn-lg {
     min-height: 54px;
     font-size: var(--text-md);
+  }
+}
+
+/* (the smallest iPhone in Safari, its bars showing) */
+@media (max-height: 600px) {
+  .kg > .kg-window {
+    flex-basis: 116px;
+  }
+  .kg.is-net > .kg-window {
+    flex-basis: 96px;
+  }
+  .kg:is(.is-order, .is-judge) > .kg-window {
+    flex-basis: 56px;
+  }
+  /* calling the numbers says what it is by itself, and so do the names of who won't */
+  .kg.is-order:has(.kg-numbers) > .kg-says,
+  .kg.is-judge .kg-tip {
+    display: none;
+  }
+  .kg-judge li {
+    padding-block: var(--space-1);
   }
 }
 

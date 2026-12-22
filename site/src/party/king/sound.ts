@@ -5,8 +5,13 @@
  * here says who is king: every slip clicks, pops and turns the same.
  */
 import { burst, bus, crash, duck, kick, midiHz, note, snare, strike, tom, tone, type Bus } from "../../lib/audio/engine";
-import { haptic } from "../../lib/sfx";
+import { haptic as buzz } from "../../lib/sfx";
 import type { Cue } from "./stage/stage";
+
+/** A tap in the hand, once a hand has touched the page (before that the browser won't, and complains). */
+const haptic = (pattern: number | number[]) => {
+  if (navigator.userActivation?.hasBeenActive !== false) buzz(pattern);
+};
 
 /** Two bamboo slips touching. */
 function clack(b: Bus, pitch: number, peak: number, at = 0) {
