@@ -288,7 +288,7 @@ function edict(c: Pen, p: EdictPicture) {
     });
   });
   say(c, zh ? "钦此" : "So be it", x + 58, SILK.foot - 66, `800 34px ${TEXT}`, red);
-  seal(c, x + w - 92, SILK.foot - 74, 112);
+  seal(c, x + w - 86, SILK.foot - 70, 102);
   return y;
 }
 
