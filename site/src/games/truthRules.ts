@@ -48,7 +48,7 @@ export function phrasesOf(text: string): string[][] | null {
     const words: string[] = [];
     for (const { segment, isWordLike } of segmenter?.segment(phrase) ?? [{ segment: phrase, isWordLike: true }]) {
       const last = words[words.length - 1];
-      if (last !== undefined && (!isWordLike || CLINGS.test(segment) || HANGS.test(last))) words[words.length - 1] = last + segment;
+      if (last !== undefined && (!isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)))) words[words.length - 1] = last + segment;
       else words.push(segment);
     }
     return words;

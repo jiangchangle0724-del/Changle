@@ -57,9 +57,21 @@
   margin: 0;
   text-wrap: balance;
 }
-.td-dock > .host-btn {
+.td-dock > :is(.host-btn, .own-open) {
   flex: none;
   align-self: center;
+}
+/* (beside the host's way past it, only the plus) */
+.td-dock > .own-open:has(+ .host-btn) {
+  min-width: var(--tap);
+  padding: 0;
+}
+.td-dock > .own-open:has(+ .host-btn) > span:not(.own-badge) {
+  display: none;
+}
+.td-dock > .own-open:has(+ .host-btn) > .own-badge {
+  margin-left: 0;
+  margin-right: var(--space-2);
 }
 .td {
   --k: var(--gel);
@@ -904,7 +916,7 @@
 .td-fuse-fill {
   position: absolute;
   inset: 0;
-  background: color-mix(in oklab, var(--k) 62%, var(--night));
+  background: color-mix(in oklab, var(--k) 54%, var(--night));
   opacity: 0;
   transform-origin: 0 50%;
 }
@@ -915,7 +927,7 @@
   opacity: 0;
 }
 .td-fuse[data-late] .td-fuse-fill {
-  background: color-mix(in oklab, var(--stop) 80%, var(--night));
+  background: color-mix(in oklab, var(--stop) 74%, var(--night));
 }
 .td-fuse-says {
   position: relative;

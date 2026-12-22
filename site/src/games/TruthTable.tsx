@@ -256,6 +256,31 @@ export type TableSeat = {
   me?: boolean;
 };
 
+/** The seats drawn in a table, in order. */
+const seatsIn = (stage: HTMLElement | null) => [...(stage?.querySelectorAll<HTMLElement>(".td-seat") ?? [])];
+
+/** Someone at the table jumps, with a face for it. */
+export function hop(stage: HTMLElement | null, i: number, face: Face) {
+  const el = seatsIn(stage)[i];
+  if (!el) return;
+  el.dataset.face = face;
+  el.classList.remove("is-hop");
+  void el.offsetWidth;
+  el.classList.add("is-hop");
+  window.setTimeout(() => {
+    el.classList.remove("is-hop");
+    if (el.dataset.face === face) el.dataset.face = "idle";
+  }, 900);
+}
+
+/** Whose face a tap landed on (a little past its edge counts), or -1. */
+export function seatUnder(stage: HTMLElement | null, x: number, y: number) {
+  return seatsIn(stage).findIndex((el) => {
+    const r = (el.querySelector(".td-seat-face") ?? el).getBoundingClientRect();
+    return x > r.left - 6 && x < r.right + 6 && y > r.top - 6 && y < r.bottom + 6;
+  });
+}
+
 /** Below this (degrees a second) a face has time to change as the bottle goes by. */
 const SEE = 760;
 

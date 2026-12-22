@@ -1,6 +1,6 @@
 import { AnimatePresence } from "motion/react";
 import { Dices, Ear, Flame, Plus, RefreshCw, ShieldCheck, Sparkles, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { pick } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
@@ -23,7 +23,7 @@ import { TruthOwn } from "./TruthOwn";
 import { TruthRecap } from "./TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
-import { TruthTable } from "./TruthTable";
+import { hop, seatUnder, TruthTable } from "./TruthTable";
 import { WhisperCoin, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
 import { truthSfx } from "./truthSound";
@@ -276,6 +276,12 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       land(i);
     },
   });
+  // a game picked up again: the bottle still points at whoever it last picked
+  useLayoutEffect(() => {
+    const at = saved?.last ? players.findIndex((p) => p.id === saved.last) : -1;
+    if (at >= 0) table.jump(at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useSpinSound(table.rotation);
   // while it crawls toward its last seat, a heartbeat; the soundtrack sits back while it spins
   const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(heat));
@@ -298,36 +304,21 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       table.handlers.onPointerUp(e);
       tapped.current = false;
       if (!still || !canSpin) return;
-      const hit = [...(stage.current?.querySelectorAll<HTMLElement>(".td-seat-face") ?? [])].findIndex((el) => {
-        const r = el.getBoundingClientRect();
-        return e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 6 && e.clientY < r.bottom + 6;
-      });
+      const hit = seatUnder(stage.current, e.clientX, e.clientY);
       if (hit < 0) return table.flick();
       if (sound) truthSfx.poke(hit);
       haptic(8);
-      hop(hit, "phew");
+      hop(stage.current, hit, "phew");
     },
   };
-  /** someone at the table jumps, with a face for it */
-  const hop = (i: number, face: Face) => {
-    const el = stage.current?.querySelectorAll<HTMLElement>(".td-seat")[i];
-    if (!el) return;
-    el.dataset.face = face;
-    el.classList.remove("is-hop");
-    void el.offsetWidth;
-    el.classList.add("is-hop");
-    window.setTimeout(() => {
-      el.classList.remove("is-hop");
-      if (el.dataset.face === face) el.dataset.face = "idle";
-    }, 900);
-  };
-
   // the cork lands on their head, and the cards come up (or at once: a game picked up again, less motion)
+  const risen = useRef(up);
+  risen.current = up;
   const rise = useCallback(() => {
-    setUp((was) => {
-      if (!was) truthSfx.dealt();
-      return true;
-    });
+    if (risen.current) return;
+    risen.current = true;
+    truthSfx.dealt();
+    setUp(true);
   }, []);
   useEffect(() => {
     if (phase !== "choose" || up) return;
@@ -488,6 +479,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     (from) => {
       carryFrom(faceOf(last), from);
       hop(
+        stage.current,
         players.findIndex((p) => p.id === last),
         mood.current,
       );

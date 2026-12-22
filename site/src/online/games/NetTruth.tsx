@@ -17,7 +17,7 @@ import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, WhoUp } from "../../games/TruthReveal";
 import { TruthRules } from "../../games/TruthRules";
-import { TruthTable } from "../../games/TruthTable";
+import { hop, seatUnder, TruthTable } from "../../games/TruthTable";
 import { WhisperCoin, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../games/truthRules";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
@@ -116,7 +116,14 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       const still = Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) < 8 && !table.wasDragged();
       tapped.current = still;
       table.handlers.onPointerUp(e);
-      if (still && mySpin && !table.spinning) table.flick();
+      if (!still || v.phase !== "spin" || table.spinning) return;
+      // (someone to poke while you wait)
+      const hit = seatUnder(stage.current, e.clientX, e.clientY);
+      if (hit >= 0) {
+        if (sound) truthSfx.poke(hit);
+        haptic(8);
+        hop(stage.current, hit, "phew");
+      } else if (mySpin) table.flick();
     },
   };
 
@@ -135,11 +142,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     truthSfx.cork();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choosing]);
+  const risen = useRef(up);
+  risen.current = up;
   const rise = useCallback(() => {
-    setUp((was) => {
-      if (!was) truthSfx.dealt();
-      return true;
-    });
+    if (risen.current) return;
+    risen.current = true;
+    truthSfx.dealt();
+    setUp(true);
   }, []);
   useEffect(() => {
     if (v.phase === "spin") setUp(false);
@@ -225,22 +234,16 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const place = open ? "card" : "choose";
   const lastUp = useRef(v.chosen);
   if (v.chosen) lastUp.current = v.chosen;
-  const hop = (id: string | null, face: Face) => {
-    const el = seatEl(id);
-    if (!el) return;
-    el.dataset.face = face;
-    el.classList.add("is-hop");
-    window.setTimeout(() => {
-      el.classList.remove("is-hop");
-      if (el.dataset.face === face) el.dataset.face = "idle";
-    }, 900);
-  };
   const carry = useCarry(
     showing ? `${place}-${v.chosen}` : "",
     () => faceOf(v.chosen)?.getBoundingClientRect(),
     (at) => {
       carryFrom(faceOf(lastUp.current), at);
-      hop(lastUp.current, mood.current);
+      hop(
+        stage.current,
+        seats.findIndex((x) => x.id === lastUp.current),
+        mood.current,
+      );
       mood.current = "phew";
     },
   );
@@ -285,7 +288,20 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     { h: 3, name: zh ? "特辣" : "Extreme", className: "heat-extreme" },
   ];
 
-  // each moment's buttons, or what everyone else is waiting for (with the host's way past it)
+  const addCards = v.slips && (
+    <button type="button" className="btn btn-quiet btn-sm own-open" onClick={() => setOwnOpen(true)} aria-label={(zh ? "加题" : "Add cards") + (waiting > 0 ? ` (${waiting})` : "")}>
+      <Plus aria-hidden="true" />
+      <span>{zh ? "加题" : "Cards"}</span>
+      {waiting > 0 && (
+        <span key={waiting} className="own-badge">
+          {waiting}
+        </span>
+      )}
+    </button>
+  );
+
+  // each moment's buttons, or what everyone else is waiting for (with the host's way past it, and a
+  // way to slip a card into the pile while someone else is up)
   const skip = (x: string, at: string) => <HostButton onClick={() => g(x, { at })}>{ui("skip")}</HostButton>;
   const buttons =
     v.phase === "spin" ? (
@@ -317,6 +333,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     ) : v.phase === "choose" ? (
       <>
         <Waiting>{zh ? `等 ${nameOf(v.chosen)} 选一张` : `${nameOf(v.chosen)} is picking a card`}</Waiting>
+        {addCards}
         {skip("skip", `choose:${v.chosen}`)}
       </>
     ) : fating ? (
@@ -405,6 +422,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 ? `看 ${nameOf(v.chosen)} 做`
                 : `Over to ${nameOf(v.chosen)}`}
         </Waiting>
+        {addCards}
         {skip("done", `card:${v.chosen}`)}
       </>
     );
@@ -454,17 +472,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               {heats[v.heat - 1].name}
             </span>
           )}
-          {v.slips && (
-            <button type="button" className="btn btn-quiet btn-sm own-open" onClick={() => setOwnOpen(true)} aria-label={(zh ? "加题" : "Add cards") + (waiting > 0 ? ` (${waiting})` : "")}>
-              <Plus aria-hidden="true" />
-              <span>{zh ? "加题" : "Cards"}</span>
-              {waiting > 0 && (
-                <span key={waiting} className="own-badge">
-                  {waiting}
-                </span>
-              )}
-            </button>
-          )}
+          {addCards}
           {v.limits && (
             <button type="button" className="btn btn-quiet btn-sm td-more" onClick={() => setMoreOpen(true)} aria-label={zh ? "我的底线和这局小结" : "My limits and the recap"}>
               <Ellipsis aria-hidden="true" />

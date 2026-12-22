@@ -69,7 +69,7 @@ ok(spread <= 3, `and nobody ever more than ${spread} turns ahead of anyone else`
 ok(phrasesOf("Who here would you call at 3 a.m.?") === null, "English breaks at its spaces");
 const asked = phrasesOf("认识在座的人之前，你有没有偷偷上网搜过谁？")!;
 ok(asked.length === 2 && asked[0].join("") === "认识在座的人之前，", `a phrase to a comma (${JSON.stringify(asked)})`);
-ok(asked[0][0] === "认识" && asked[0].includes("在座的"), "words stay whole, and 的 stays with its word");
+ok(asked[0][0] === "认识" && asked[0].includes("在座的人"), "words stay whole: 的 stays with its word, and 人 with whatever says which");
 const timed = phrasesOf("和对面的人对视 20 秒，坚持十秒。")!;
 ok(timed.flat().some((w) => /20 ?秒/.test(w)) && timed.flat().some((w) => w.includes("十秒")), `a number keeps its unit (${JSON.stringify(timed)})`);
 const every = [...TRUTHS, ...DARES, ...SECRETS].map((c) => c.zh);
