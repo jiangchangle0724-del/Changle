@@ -48,7 +48,7 @@ How it looks, where the art comes from and what a design change has to keep: [DE
 | `src/room` | One game room: who's in it, the host, the lobby (votes, the penalty switch), the round, the result, and what each phone or big screen is shown (never who is a player). No networking inside. |
 | `src/server` | The Cloudflare Worker. Each room is one Durable Object that moves the crowd 20 times a second during a round. |
 | `src/client` | The pages: phone screens, the big screen, practice, credits; Chinese and English. |
-| `src/client/art` | The art: three backdrops and the crowd (AI-made), three 3D sets (made by our Blender script). See DESIGN.md. |
+| `src/client/art` | The art: the crowd (sculpted by `tools/people`), four 3D sets (made by our Blender script), the lobby's pictures and the announcer's lines. See DESIGN.md. |
 | `tools/blender` | The script that builds the 3D sets. |
 | `tests` | Unit tests (Node) and browser tests (`tests/e2e`, Playwright). |
 

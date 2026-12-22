@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ARENA, BIKE_REACH, BIKE_SPEED, bikeX, type BikeRide } from "../../engine";
-import { PERSON_SCALE, SCENE_PER_WORLD, type PeopleKit, type Person } from "../people";
+import { riderLook, SCENE_PER_WORLD, type PeopleKit, type Person } from "../people";
 
 export interface BikeColors {
   /** the frame, the tyres, the steel (rims, spokes, bars), the leather saddle and grips, the basket */
@@ -41,7 +41,9 @@ export interface Bike {
  * the rider: one of the crowd's looks (the mustard jacket and backpack), past the crowd's own indexes,
  * in a helmet the colour of the bike, so nobody takes them for someone in the crowd
  */
-const RIDER_LOOK = 36;
+const RIDER = 36;
+/** the bike's metres in the scene (its rider is a toy: a bike their legs reach) */
+const BIKE_SCALE = 0.9;
 /** how far the bike's front wheel reaches past its middle (metres): the rules' bikeX is the front wheel */
 const NOSE = 0.97;
 /** the wheels' radius and the cranks' length (metres), and how many turns of the wheel to one of the cranks */
@@ -209,34 +211,6 @@ function crankShape(colors: Record<keyof BikeColors, THREE.Color>): THREE.Buffer
   return merged;
 }
 
-/**
- * A cycling helmet, in the head bone's frame (its +y runs up through the head and +z out of the face,
- * as in the people's files; metres, before the head's own scale): over the hair, tipped back a little
- * so its front rim sits above the brows.
- */
-function helmetShape(colors: Record<keyof BikeColors, THREE.Color>): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const dome = new THREE.SphereGeometry(0.175, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.54);
-  dome.scale(1, 0.92, 1.08);
-  parts.push(painted(dome, colors.frame));
-  const rim = new THREE.TorusGeometry(0.173, 0.015, 5, 22);
-  rim.rotateX(Math.PI / 2);
-  rim.scale(1, 1, 1.08);
-  rim.translate(0, -0.012, 0);
-  parts.push(painted(rim, colors.tyre));
-  // three vents along the top
-  for (const side of [-0.06, 0, 0.06]) {
-    const vent = new THREE.BoxGeometry(0.022, 0.016, 0.21);
-    vent.translate(side, 0.158, 0);
-    parts.push(painted(vent, colors.tyre));
-  }
-  const merged = mergeGeometries(parts, false)!;
-  for (const part of parts) part.dispose();
-  merged.rotateX(-0.2);
-  merged.translate(0, 0.122, 0.012);
-  return merged;
-}
-
 /** The line's chevrons: a canvas, tiled along the line (pointing along +u), with its two edges dashed, each on a dark rim. */
 function chevronTexture(color: string, edge: string): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -339,14 +313,13 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
   const root = new THREE.Group();
   root.name = "the seawall's bike";
   root.visible = false;
-  // (the bike in metres, at the scale of the people: its rider's size decides it once they get on)
+  // (the bike in metres)
   const body = new THREE.Group();
-  body.scale.setScalar(PERSON_SCALE);
+  body.scale.setScalar(BIKE_SCALE);
   root.add(body);
   const frameGeometry = frameShape(palette);
   const wheelGeometry = wheelShape(palette);
   const crankGeometry = crankShape(palette);
-  const helmetGeometry = helmetShape(palette);
   body.add(new THREE.Mesh(frameGeometry, material));
   const rearWheel = new THREE.Mesh(wheelGeometry, material);
   rearWheel.position.copy(FRAME.rear);
@@ -359,8 +332,8 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
   const shadowGeometry = new THREE.PlaneGeometry(1, 1);
   shadowGeometry.rotateX(-Math.PI / 2);
   const shade = new THREE.Mesh(shadowGeometry, shadow);
-  shade.position.set(0.1 * PERSON_SCALE, SHADOW_Y, -0.06);
-  shade.scale.set(2.25 * PERSON_SCALE, 1, 0.72 * PERSON_SCALE);
+  shade.position.set(0.1 * BIKE_SCALE, SHADOW_Y, -0.06);
+  shade.scale.set(2.25 * BIKE_SCALE, 1, 0.72 * BIKE_SCALE);
   shade.renderOrder = -1;
   root.add(shade);
   scene.add(root);
@@ -380,7 +353,6 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
 
   let ride: BikeRide | null = null;
   let rider: Person | null = null;
-  let size = 1;
   let limbs: { legs: [Limb, Limb]; arms: [Limb, Limb] } | null = null;
   let bones: Record<string, THREE.Object3D> = {};
   /** the bones the seat turns, and how each stood before (put back before the clips each frame, so nothing adds up) */
@@ -391,7 +363,7 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
   let seenAt = -Infinity;
 
   /** (metres along the bike, in the world: where the bike's middle is for a front wheel at world x) */
-  const middleAt = (front: number) => front - (ride!.dir * NOSE * PERSON_SCALE * size) / SCENE_PER_WORLD;
+  const middleAt = (front: number) => front - (ride!.dir * NOSE * BIKE_SCALE) / SCENE_PER_WORLD;
 
   const seat = () => {
     if (!rider || !limbs) return;
@@ -473,7 +445,7 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
       const step = Math.max(0, Math.min(0.05, dt));
       // where it is, which way it faces, its wheels and cranks going round
       root.position.set(sceneX(middleAt(front)), 0, sceneZ(live.y));
-      const metres = (BIKE_SPEED * SCENE_PER_WORLD) / (PERSON_SCALE * size);
+      const metres = (BIKE_SPEED * SCENE_PER_WORLD) / BIKE_SCALE;
       spin -= (metres / WHEEL) * step;
       pedal -= (metres / WHEEL / GEAR) * step;
       rearWheel.rotation.z = spin;
@@ -492,10 +464,8 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
     },
     mount(kit) {
       if (rider) return;
-      const person = kit.spawn(RIDER_LOOK);
+      const person = kit.spawn(RIDER, riderLook(colors.frame, colors.bread));
       rider = person;
-      size = person.size;
-      body.scale.setScalar(PERSON_SCALE * size);
       // (it faces +z: the bike's way is +x)
       person.root.rotation.set(0, Math.PI / 2, 0);
       root.add(person.root);
@@ -503,7 +473,6 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
       person.update(0, 0, 0, "idle", "over", "calm", true);
       person.root.updateMatrixWorld(true);
       const find = (name: string) => person.root.getObjectByName(name) ?? null;
-      find("Head")?.add(new THREE.Mesh(helmetGeometry, material));
       for (const name of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "thigh_l", "thigh_r"]) {
         const bone = find(name);
         if (bone) bones[name] = bone;
@@ -536,7 +505,7 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
         rider = null;
       }
       scene.remove(root, lane);
-      for (const item of [frameGeometry, wheelGeometry, crankGeometry, helmetGeometry, laneGeometry, shadowGeometry, material, laneMaterial, laneTexture]) item.dispose();
+      for (const item of [frameGeometry, wheelGeometry, crankGeometry, laneGeometry, shadowGeometry, material, laneMaterial, laneTexture]) item.dispose();
     }
   };
 }
