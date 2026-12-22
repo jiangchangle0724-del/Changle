@@ -1,6 +1,6 @@
 // The big screen: a real TV layout at 1920 x 1080 and 1280 x 720, and nobody marked as a player.
 import { expect, type Page } from "@playwright/test";
-import { newRoom, noErrors, phone, screen, shot, test, until, view } from "./helpers";
+import { bigTargets, newRoom, noErrors, noSideScroll, phone, screen, shot, test, until, view } from "./helpers";
 
 /** Everything on the stage stays on the screen. */
 async function fits(page: Page) {
@@ -88,4 +88,76 @@ test("the phones are the announcer until a big screen can be heard: one click on
   await tv.reload();
   await until(steve, (v) => v.screens === 1 && v.speakers === 0);
   noErrors(steve, tv);
+});
+
+test("with a big screen up, everyone in the lobby is already in its crowd: a phone's stick walks them there, and a punch finds a friend", async ({ browser, request }) => {
+  const code = await newRoom(request);
+  const steve = await phone(browser, "Steve");
+  // (one of them upright: the lobby reads either way)
+  const mia = await phone(browser, "Mia", "zh", { size: { width: 390, height: 844 } });
+  await steve.goto(`/hide/r/${code}?flat=1`);
+  await expect(steve.locator(".lobby")).toBeVisible();
+  // no big screen, no floor to warm up on
+  await expect(steve.locator(".warm-stick")).toHaveCount(0);
+  const tv = await screen(browser, 1280, 720);
+  await tv.goto(`/hide/tv/${code}?flat=1`);
+  await until(steve, (v) => v.stage);
+  await mia.goto(`/hide/r/${code}?flat=1`);
+  for (const page of [steve, mia]) {
+    await expect(page.locator(".warm-stick")).toBeVisible();
+    await expect(page.locator(".warm-fist")).toBeVisible();
+    await noSideScroll(page);
+    await bigTargets(page);
+  }
+  // both have dropped into the crowd, by name, and the floor has the middle of the screen, clear of the rest
+  const named = (name: string) => tv.locator(".flat-avatar", { has: tv.locator(".flat-avatar__you", { hasText: name }) });
+  await expect(named("Steve")).toHaveCount(1);
+  await expect(named("Mia")).toHaveCount(1);
+  await expect(tv.locator(".tv-lobby.is-playing .tv-warm")).toBeVisible();
+  await expect(tv.locator(".tv-goal")).toBeHidden();
+  const floor = (await tv.locator(".flat-arena").boundingBox())!;
+  const code2 = (await tv.locator(".tv-join").boundingBox())!;
+  const seats = (await tv.locator(".tv-lobby .seats").boundingBox())!;
+  expect(floor.x + floor.width).toBeLessThanOrEqual(code2.x);
+  expect(floor.y + floor.height).toBeLessThanOrEqual(seats.y + 1);
+  await tv.waitForTimeout(900);
+  await fits(tv);
+  await shot(tv, "tv-warm-1280");
+  await shot(steve, "lobby-warm-sideways");
+  await shot(mia, "lobby-warm-upright");
+
+  // Steve walks over to Mia, whoever is in between, and swings until it's her
+  const at = async (name: string) => {
+    const box = (await named(name).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const stick = (await steve.locator(".warm-stick").boundingBox())!;
+  const middle = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 };
+  await steve.mouse.move(middle.x, middle.y);
+  await steve.mouse.down();
+  const unit = floor.width / 100;
+  const from = await at("Steve");
+  await expect
+    .poll(
+      async () => {
+        const [me, her] = [await at("Steve"), await at("Mia")];
+        const away = { x: (her.x - me.x) / unit, y: (her.y - me.y) / (floor.height / 58) };
+        const far = Math.hypot(away.x, away.y) || 1;
+        await steve.mouse.move(middle.x + (away.x / far) * 40, middle.y + (away.y / far) * 40);
+        if (far < 7) await steve.locator(".warm-fist").dispatchEvent("pointerdown");
+        return steve.locator(".warm-said").count();
+      },
+      { timeout: 45_000, intervals: [120] }
+    )
+    .toBe(1);
+  await expect(steve.locator(".warm-said")).toHaveText("打中了 Mia！");
+  await expect(mia.locator(".warm-said")).toHaveText("被 Steve 打中了");
+  await steve.mouse.up();
+  const to = await at("Steve");
+  expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(3 * unit);
+  // nothing of it is in the room's own story: no round, no score
+  const v = (await view(steve))!;
+  expect(v.phase).toBe("lobby");
+  expect(v.players.every((p) => p.score === 0)).toBe(true);
+  noErrors(steve, mia, tv);
 });
