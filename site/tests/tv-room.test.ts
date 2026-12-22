@@ -3,10 +3,12 @@
  *  1. The night outside: snow in December, fireworks on the evenings that have them, and past midnight.
  *  2. Every picture the room, the lanterns and the winners' steps ask for is there.
  *  3. A game's stage reaches every edge of the screen, whatever its shape; the lobby's never changes.
+ *  4. 叫人 on a phone holds the code up here: for how long, whose call it is, and who has come (coming.ts).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { heard, LEAST_MS, LONGEST_MS, lookAgain, NOBODY, shown, WELCOME_MS, type Coming } from "../src/tv/coming";
 import { weatherOn, type Weather } from "../src/tv/sky";
 import { stageOf } from "../src/tv/stageOf";
 
@@ -63,6 +65,29 @@ for (const [what, w, h, wide, tall] of screens) {
   const lobby = stageOf(w, h, false);
   ok(game.width === wide && game.height === tall, `${what}: a game's stage is ${wide} by ${tall}${game.width === wide && game.height === tall ? "" : ` (${game.width} by ${game.height})`}`);
   ok(lobby.width === 1600 && lobby.height === 900 && lobby.transform === game.transform, `${what}: the lobby is 1600 by 900, at the same size`);
+}
+
+// (what is up `ms` after noon: "?" somebody is asked for, "!" somebody has come)
+const call = (pid: string, on: boolean) => ({ k: "call" as const, pid, on });
+const up = (s: Coming, ms: number) => {
+  const now = shown(s, ms);
+  return !now ? "" : "by" in now ? `?${now.by}` : `!${now.came}`;
+};
+{
+  let s = heard(NOBODY, call("ann", true), 0);
+  ok(up(s, 1) === "?ann" && up(s, 60_000) === "?ann", "叫人 is open: the code is up, for as long as it is");
+  s = heard(s, call("ann", false), 2000);
+  ok(up(s, 2001) === "?ann" && up(s, LEAST_MS - 1) === "?ann" && up(s, LEAST_MS + 1) === "", "opened and closed at once: still up for whoever is getting their phone out, then gone");
+  s = heard(heard(NOBODY, call("ann", true), 0), call("ben", true), 1000);
+  ok(up(s, 1001) === "?ben" && up(heard(s, call("ben", false), 30_000), 30_001) === "?ann", "two phones: the last to ask, then the one still asking");
+  s = heard(heard(NOBODY, call("ann", true), 0), { k: "join", pid: "mia" }, 9000);
+  ok(up(s, 9001) === "!mia" && up(s, 9001 + WELCOME_MS) === "?ann", "somebody sits down: they are shown, and then the code again, for the next");
+  s = heard(heard(heard(NOBODY, call("ann", true), 0), call("ann", false), 3000), { k: "join", pid: "mia" }, 4000);
+  ok(up(s, 4001) === "!mia" && up(s, 4001 + WELCOME_MS) === "", "nobody is asking any more: they are shown, and it goes");
+  ok(up(heard(NOBODY, { k: "join", pid: "mia" }, 0), 1) === "", "somebody sits down whom nobody called: nothing comes up");
+  s = heard(NOBODY, call("ann", true), 0);
+  ok(up(s, LONGEST_MS + 1) === "" && up(heard(s, { k: "left", pid: "ann" }, 20_000), 20_001) === "", "a phone that went away with it open doesn't leave it up for ever");
+  ok(lookAgain(s, 0) === LEAST_MS && lookAgain(s, LEAST_MS) === LONGEST_MS - LEAST_MS && lookAgain(NOBODY, 0) === null, "it looks again when something is due, and not before");
 }
 
 if (failed) {

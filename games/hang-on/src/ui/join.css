@@ -46,14 +46,18 @@
 @keyframes spin { to { transform: rotate(1turn); } }
 
 .join-more { grid-area: more; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; }
-.join-more > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--paper); font: 700 15px/1.3 var(--fb); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-shadow: 0 1px 0 var(--line), 0 0 6px var(--line), 0 0 6px var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.join-more > * { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; padding: 0 4px; border: 0; background: none; color: var(--paper); font: 700 15px/1.3 var(--fb); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-shadow: 0 1px 0 var(--line), 0 0 6px var(--line), 0 0 6px var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .join-more > *:focus-visible { outline: 3px solid var(--sky); border-radius: 10px; }
 
+/* 竖着的时候往下让一点：招牌右上角的手套不碰换语言的键 */
+@container frame (orientation: portrait) { .door .brand { margin-top: max(3cqh, 40px); } }
 /* 横着：招牌在左，卡片在右 */
 @container frame (orientation: landscape) {
-  .door { grid-template: 'brand main' 1fr 'more main' auto / minmax(0, 1fr) minmax(300px, 400px); column-gap: 26px; }
+  .door { --card: clamp(290px, 47cqw, 400px); grid-template: 'brand main' 1fr 'more main' auto / minmax(0, 1fr) var(--card); column-gap: 26px; }
   .door .brand { align-self: center; margin: 0; }
-  .door .brand h1 { font-size: clamp(56px, min(17cqw, 34cqh), 150px); }
+  /* 招牌多大看左边那一列有多宽：中文招牌约三个字宽，英文约四个 */
+  .door .brand h1 { --left: calc(100cqw - max(18px, var(--sl)) - max(18px, var(--sr)) - 26px - var(--card)); font-size: clamp(38px, min(var(--left) / 3.15, 34cqh), 150px); }
+  .door:lang(en) .brand h1 { font-size: clamp(38px, min(var(--left) / 4.05, 34cqh), 150px); }
 }
 @container frame (orientation: landscape) and (max-height: 480px) {
   .join-main { padding-top: 96px; }

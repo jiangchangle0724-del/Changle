@@ -8,6 +8,7 @@ import { savedName, saveName } from "../../online/config";
 import { cut, likely, long, tidyLine, tidyLines, WISH_LONG, WISH_MORE, WISH_NAME, wishProblem, type Wish } from "../../shared/wish";
 import { Art } from "../../ui/Art";
 import { Button } from "../../ui/Button";
+import { Clauses } from "./Clauses";
 import { already } from "./have";
 import { PAPERS } from "./jar/papers";
 import { sendWish, sorry } from "./send";
@@ -142,9 +143,14 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
       onSent(folding, from);
     };
     if (reduced() || !folds.current) return done();
-    const runs = unfold(Array.from(folds.current.children) as HTMLElement[], strip.current!.offsetWidth, 340, true);
-    runs[0].onfinish = done;
-    return () => runs.forEach((r) => r.cancel());
+    const strips = folds.current;
+    const runs = unfold(Array.from(strips.children) as HTMLElement[], strip.current!.offsetWidth, 340, true);
+    runs[0].onfinish = () => {
+      // (the sheet shows it until it is gone itself: the folded paper goes as the star comes out of it, and what has finished stays as it is)
+      strips.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+      done();
+    };
+    return () => runs.forEach((r) => r.playState !== "finished" && r.cancel());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folding]);
 
@@ -209,7 +215,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
                 <span className="slip-fold" key={i} style={{ width: `${100 / FOLDS}%` }}>
                   <span className="slip-face" style={{ width: `${FOLDS * 100}%`, left: `${-i * 100}%` }}>
                     <span className="slip-text" data-size={writing(said(folding.wish, lang), lang)}>
-                      {said(folding.wish, lang)}
+                      <Clauses>{said(folding.wish, lang)}</Clauses>
                     </span>
                   </span>
                   <i />

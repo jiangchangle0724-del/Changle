@@ -63,6 +63,8 @@ export type GameShellProps = {
   setup?: { says: (string | false | undefined)[]; children: ReactNode };
   /** the game counts the penalties itself, by name (我从来没有 stamps them on its own card): these stand in the tally, not this shell's count of its stamps */
   counts?: Record<string, number>;
+  /** some of its penalties were things to do, not drinks (命运转盘's own slices): the tally says 罚得最多, not 喝得最多 */
+  acts?: boolean;
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
   recap?: ReactNode;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
@@ -97,6 +99,7 @@ export function GameShell({
   actions,
   setup,
   counts,
+  acts,
   recap,
   bleed,
   figure,
@@ -256,7 +259,7 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
       <ScreenHints lang={lang} />
     </div>

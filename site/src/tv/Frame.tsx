@@ -39,7 +39,7 @@ export function useStage() {
  * sideways, or too big with its top and bottom cut off). An iPhone can tell a page its new size a
  * moment after it turns, so the box is watched, and looked at again a moment after a turn.
  */
-export function Fit({ children, outside, behind, grow = false }: { children: ReactNode; outside?: ReactNode; behind?: ReactNode; grow?: boolean }) {
+export function Fit({ children, outside, behind, grow = false, loose = false }: { children: ReactNode; outside?: ReactNode; behind?: ReactNode; grow?: boolean; /** what goes past the stage's edges is seen there too, as the room behind it is (the lobby) */ loose?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [[w, h], setSize] = useState<[number, number]>(() => [window.innerWidth, window.innerHeight]);
   useStage();
@@ -77,7 +77,7 @@ export function Fit({ children, outside, behind, grow = false }: { children: Rea
             {behind}
           </div>
         )}
-        <div className={`tv-canvas ${behind ? "has-room" : ""}`} style={stageOf(w, h, grow)}>
+        <div className={`tv-canvas ${behind ? "has-room" : ""} ${loose ? "is-loose" : ""}`} style={stageOf(w, h, grow)}>
           {children}
         </div>
         {outside}

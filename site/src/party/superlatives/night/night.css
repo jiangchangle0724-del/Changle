@@ -762,10 +762,16 @@ button.aw-star:disabled {
 /* someone with a figure of their own stands there as that, the cup beside them */
 .aw-win-own {
   --fig-h: calc(var(--size) * 0.62);
+  height: var(--fig-h);
   position: absolute;
   left: 42.8%;
   bottom: 18.8%;
   translate: -50% 0;
+}
+/* (as tall as that box and as wide as it is: styles/figures.css) */
+.aw-win-own .fig-img {
+  position: static;
+  width: auto;
 }
 .aw-win-body > .aw-win-cup {
   inset: auto 6% 22% auto;
