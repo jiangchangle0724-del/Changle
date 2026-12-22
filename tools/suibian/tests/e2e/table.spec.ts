@@ -9,12 +9,19 @@ const troubles: string[] = [];
 test.beforeEach(() => void (troubles.length = 0));
 test.afterEach(() => expect(troubles).toEqual([]));
 
-async function phone(browser: Browser, name: string, options: BrowserContextOptions = {}): Promise<Page> {
+/** `shut`: a sign-in is asked for at the front page (the rooms server's word, stood in for here). */
+async function phone(browser: Browser, name: string, options: BrowserContextOptions = {}, shut = false): Promise<Page> {
   const ctx = await browser.newContext({ ...test.info().project.use, ...options });
+  await ctx.route("https://rooms.changle.ca/api/doors", (route) => route.fulfill({ json: { eat: shut }, headers: { "access-control-allow-origin": "*" } }));
   const page = await ctx.newPage();
   page.on("pageerror", (e) => troubles.push(`${name}: ${e.message}`));
+  // (something of the page's own that its policy turns away: site/scripts/headers.mjs)
+  page.on("console", (m) => m.text().includes("Content Security Policy") && troubles.push(`${name}: ${m.text()}`));
   return page;
 }
+
+/** A page of the site's (or Google's), stood in for: it takes part in the pages' slide, as the site's do. */
+const ELSEWHERE = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><style>@view-transition{navigation:auto}</style><h1>elsewhere</h1>";
 
 /** A phone signed in on the home page. */
 async function signedIn(browser: Browser, name: string, options: BrowserContextOptions = {}): Promise<Page> {
@@ -149,7 +156,7 @@ test("without signing in: a few tables a phone, then it asks; friends never need
   await page.locator(".start").click();
   const sheet = page.getByRole("dialog", { name: "登录" });
   await expect(sheet).toContainText("登录一下就能继续");
-  await expect(sheet.getByRole("link", { name: "用 Google 登录" })).toHaveAttribute("href", /\/eat\/auth\/google\?back=/);
+  await expect(sheet.getByRole("button", { name: "用 Google 登录" })).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "邮箱" })).toBeVisible();
   for (const path of ["/eat/solo", "/eat/rate"]) {
     const old = await request.get(path, { maxRedirects: 0 });
@@ -161,6 +168,40 @@ test("without signing in: a few tables a phone, then it asks; friends never need
   expect((await request.post("/eat/api/places/demo-1/rate", { data: { overall: "up", liked: true, wait: 0 } })).ok()).toBeFalsy();
   expect((await request.post("/eat/api/me/last", { data: { place: "demo-1", name: "示例 · 金满楼点心" } })).status()).toBe(400);
   expect((await request.post("/eat/api/me/last", { data: { code: "1234", name: "示例 · 金满楼点心" } })).ok()).toBeTruthy();
+});
+
+test("the door, shut: the front page goes to sign in and says where back to; a friend's link still comes straight in", async ({ browser }) => {
+  const host = await signedIn(browser, "door");
+  const room = await open(host);
+  const page = await phone(browser, "stranger", {}, true);
+  await page.route("**/signin?**", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
+  await page.goto("/eat/");
+  await expect(page).toHaveURL(/\/signin\?next=%2Feat%2F$/);
+  await page.goto(room);
+  await expect(page.locator(".diet-none")).toBeVisible();
+  // home from the table is the front page again
+  await page.goto("/eat/");
+  await expect(page).toHaveURL(/\/signin\?next=/);
+  // someone signed in on this phone comes straight in
+  await page.evaluate(() => localStorage.setItem("changle.session", "a-session-made-up-for-this-test"));
+  await page.goto("/eat/");
+  await expect(page.locator(".susan")).toBeVisible();
+  await expect(page).toHaveURL(/\/eat\/$/);
+});
+
+test("signing in with Google goes over the site's own page, and back to this table", async ({ browser }) => {
+  const page = await phone(browser, "google");
+  let set = "";
+  await page.route("**/eat/auth/google?**", (route) => ((set = route.request().url()), route.fulfill({ contentType: "text/html", body: ELSEWHERE })));
+  await page.goto("/eat/");
+  // (the guests' share for today used up: the button asks)
+  await page.route("**/eat/api/rooms", (route) => route.fulfill({ status: 401, json: { error: "login" } }));
+  await page.locator(".start").click();
+  await page.getByRole("dialog", { name: "登录" }).getByRole("button", { name: "用 Google 登录" }).click();
+  await expect(page.getByRole("heading", { name: "elsewhere" })).toBeVisible();
+  const n = new URL(set).searchParams;
+  expect([n.get("for"), /^[\w-]{32}$/.test(n.get("n") ?? "")]).toEqual(["site", true]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("changle.google") ?? "{}"))).toMatchObject({ n: n.get("n"), next: "/eat/" });
 });
 
 test("a table's link says so in a chat: its number, that it's an invitation, a picture; the home page's own is kept", async ({ request }) => {
@@ -447,7 +488,7 @@ test("the phone's language, but Chinese in WeChat; a choice made there stays (St
   await expect(wechat.locator("h1")).toHaveText("随便");
   await wechat.getByRole("button", { name: "登录，记住我的忌口" }).click();
   await expect(wechat.getByRole("dialog", { name: "登录" }).getByRole("textbox", { name: "邮箱" })).toBeVisible();
-  await expect(wechat.getByRole("link", { name: "用 Google 登录" })).toHaveCount(0);
+  await expect(wechat.getByRole("button", { name: "用 Google 登录" })).toHaveCount(0);
   await wechat.getByRole("button", { name: "关掉" }).click();
   await expect(wechat.locator(".sheet")).toHaveCount(0);
   // The switch still works there, and what was chosen stays.
