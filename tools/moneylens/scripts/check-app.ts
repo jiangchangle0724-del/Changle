@@ -4028,7 +4028,7 @@ try {
       await askSheet.getByRole("button", { name: "看这些流水", exact: true }).click();
       await title(demo, "流水").waitFor();
       await demo.locator(".line-head").first().waitFor();
-      assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$71.20", "-$7.25", "-$26.10", "-$5.85", "-$64.75", "-$6.40", "-$58.90", "-$5.85"]);
+      assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$71.20", "-$6.90", "-$26.10", "-$6.20", "-$64.75", "-$6.55", "-$58.90", "-$5.70"]);
       await privateStep();
     };
     await seeLines();

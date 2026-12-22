@@ -201,3 +201,13 @@ test("no two of the demo's months are alike, the card is paid off every month, a
     assert.equal(paid.amount, put, month);
   }
 });
+
+test("on every day of a month, what the demo says comes round is what was meant to, and nothing else", async () => {
+  const meant = ["RENT", "TRANSIT", "INTERNET", "PHONE", "RUFFLECLOUD", "BELLFERN", "MOSSPARCEL"];
+  for (let i = 0, today = "2026-12-01"; i < 31; i++, today = addDays(today, 1)) {
+    const { store } = await filled(today);
+    const found = overviewOf(store, { today }).currencies[0]!.recurring.filter((r) => r.active).map((r) => r.merchant.toUpperCase());
+    assert.deepEqual(found.filter((m) => !meant.some((k) => m.includes(k))), [], today);
+    assert.deepEqual(meant.filter((k) => !found.some((m) => m.includes(k))), [], today);
+  }
+});

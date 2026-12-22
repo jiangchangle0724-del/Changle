@@ -30,32 +30,32 @@ const SHOPS = {
  */
 const MONTHS: readonly (readonly (readonly [day: number, shop: keyof typeof SHOPS, cents: number])[])[] = [
   [
-    [3, "grocer", 9240], [4, "coffee", 585], [6, "supper", 5240], [7, "ride", 1840], [9, "courts", 2400], [10, "grocer", 11315], [11, "coffee", 640], [12, "sundries", 4690],
+    [3, "grocer", 9240], [4, "coffee", 545], [6, "supper", 5240], [7, "ride", 1840], [9, "courts", 2400], [10, "grocer", 11315], [11, "coffee", 680], [12, "sundries", 4690],
     [13, "market", 4385], [14, "noodles", 2875], [16, "pharmacy", 2245], [17, "grocer", 8890], [19, "home", 8900], [20, "supper", 6115], [21, "cinema", 3200], [21, "ride", 2215],
     [22, "noodles", 2140], [24, "grocer", 12460], [25, "coffee", 725], [27, "market", 3870],
   ],
   [
-    [3, "grocer", 8640], [4, "coffee", 585], [5, "travel", 61200], [8, "supper", 6890], [11, "grocer", 9915], [12, "coffee", 640], [17, "sundries", 6240], [18, "travel", 48650],
+    [3, "grocer", 8640], [4, "coffee", 540], [5, "travel", 61200], [8, "supper", 6890], [11, "grocer", 9915], [12, "coffee", 685], [17, "sundries", 6240], [18, "travel", 48650],
     [18, "ride", 3480], [18, "supper", 7420], [19, "supper", 5460], [20, "noodles", 3315], [25, "grocer", 10380], [28, "market", 2960],
   ],
   [
-    [4, "grocer", 8975], [6, "coffee", 585], [9, "sundries", 2875], [12, "grocer", 9460], [13, "ride", 1560], [15, "supper", 4830], [16, "courts", 2400], [19, "grocer", 10120],
-    [20, "coffee", 640], [22, "market", 3120], [25, "noodles", 1980], [26, "grocer", 7890],
+    [4, "grocer", 8975], [6, "coffee", 560], [9, "sundries", 2875], [12, "grocer", 9460], [13, "ride", 1560], [15, "supper", 4830], [16, "courts", 2400], [19, "grocer", 10120],
+    [20, "coffee", 665], [22, "market", 3120], [25, "noodles", 1980], [26, "grocer", 7890],
   ],
   [
-    [2, "grocer", 9680], [3, "coffee", 585], [5, "pharmacy", 3185], [7, "supper", 5615], [9, "grocer", 11240], [10, "cinema", 3200], [12, "market", 3640], [13, "noodles", 2450],
-    [14, "home", 28900], [16, "grocer", 9355], [17, "coffee", 640], [20, "sundries", 5460], [21, "supper", 6340], [21, "ride", 1975], [23, "grocer", 12890], [24, "courts", 2400],
-    [24, "coffee", 725], [28, "noodles", 2190],
+    [2, "grocer", 9680], [3, "coffee", 615], [5, "pharmacy", 3185], [7, "supper", 5615], [9, "grocer", 11240], [10, "cinema", 3200], [12, "market", 3640], [13, "noodles", 2450],
+    [14, "home", 28900], [16, "grocer", 9355], [17, "coffee", 570], [20, "sundries", 5460], [21, "supper", 6340], [21, "ride", 1975], [23, "grocer", 12890], [24, "courts", 2400],
+    [24, "coffee", 765], [28, "noodles", 2190],
   ],
   [
-    [2, "coffee", 585], [3, "grocer", 9215], [4, "supper", 5890], [8, "courts", 2400], [9, "coffee", 640], [10, "grocer", 10870], [11, "supper", 6475], [11, "ride", 2130],
-    [13, "sundries", 5215], [14, "market", 4120], [16, "coffee", 585], [17, "grocer", 9940], [18, "noodles", 2610], [18, "cinema", 3200], [20, "pharmacy", 2760], [21, "home", 7600],
-    [23, "coffee", 725], [24, "grocer", 11655], [25, "supper", 7120], [25, "ride", 2480], [27, "market", 3365],
+    [2, "coffee", 570], [3, "grocer", 9215], [4, "supper", 5890], [8, "courts", 2400], [9, "coffee", 655], [10, "grocer", 10870], [11, "supper", 6475], [11, "ride", 2130],
+    [13, "sundries", 5215], [14, "market", 4120], [16, "coffee", 620], [17, "grocer", 9940], [18, "noodles", 2610], [18, "cinema", 3200], [20, "pharmacy", 2760], [21, "home", 7600],
+    [23, "coffee", 690], [24, "grocer", 11655], [25, "supper", 7120], [25, "ride", 2480], [27, "market", 3365],
   ],
   [
-    [3, "grocer", 9480], [4, "coffee", 585], [6, "supper", 6230], [7, "courts", 2400], [8, "noodles", 2680], [9, "grocer", 10265], [10, "sundries", 4870], [11, "coffee", 725],
-    [12, "market", 3980], [13, "pharmacy", 2240], [14, "supper", 7890], [14, "ride", 2260], [16, "grocer", 11890], [17, "home", 6450], [18, "coffee", 640], [19, "gifts", 8600],
-    [20, "noodles", 2290], [21, "supper", 6845], [21, "ride", 2590], [22, "cinema", 3200], [23, "grocer", 9770], [25, "coffee", 725], [26, "market", 4215],
+    [3, "grocer", 9480], [4, "coffee", 585], [6, "supper", 6230], [7, "courts", 2400], [8, "noodles", 2680], [9, "grocer", 10265], [10, "sundries", 4870], [11, "coffee", 745],
+    [12, "market", 3980], [13, "pharmacy", 2240], [14, "supper", 7890], [14, "ride", 2260], [16, "grocer", 11890], [17, "home", 6450], [18, "coffee", 655], [19, "gifts", 8600],
+    [20, "noodles", 2290], [21, "supper", 6845], [21, "ride", 2590], [22, "cinema", 3200], [23, "grocer", 9770], [25, "coffee", 690], [26, "market", 4215],
   ],
 ];
 
