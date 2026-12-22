@@ -66,6 +66,112 @@
   flex: none;
 }
 
+/* the lock on these pages: a phone no key has opened yet sees only this */
+.adm-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 48px 8px 0;
+  text-align: center;
+}
+.adm-locked h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+.adm-locked p {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+}
+.adm-locked .form-error {
+  color: var(--color-danger);
+}
+.adm-locked-icon {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--gel, var(--go)) 16%, var(--dusk-2));
+  box-shadow: var(--shadow-flat);
+}
+.adm-lost {
+  margin-top: 18px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.adm-lost summary {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 安全: whether there's a lock, its keys, and what was done here */
+.adm-security {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.adm-key {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--go) 9%, var(--dusk-2));
+  box-shadow: var(--shadow-flat);
+}
+.adm-key.is-none {
+  background: color-mix(in oklab, var(--color-warning) 12%, var(--dusk-2));
+}
+.adm-key-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--go);
+}
+.adm-key.is-none .adm-key-icon {
+  color: var(--color-warning);
+}
+.adm-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.adm-key-step {
+  gap: 10px;
+}
+.adm-log-h {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-text-2);
+}
+.adm-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.adm-log li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+.adm-log small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+
 .adm-h {
   margin: 14px 0 0;
   font-family: var(--font-display);

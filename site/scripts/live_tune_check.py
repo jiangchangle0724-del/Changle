@@ -62,7 +62,7 @@ def seat_table(browser, names):
     host.wait_for_timeout(400)
     host.locator(".online-btn").click()
     host.wait_for_timeout(400)
-    host.locator("#online-name").fill(names[0])
+    host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
     host.get_by_role("button", name="开一桌", exact=True).click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=8000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)

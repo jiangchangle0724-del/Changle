@@ -4,7 +4,7 @@
  * A14 的表情：被摆锤撞了晕（转圈的眼睛、头上转星星），底下的水快淹到了吓（瞪眼、小嘴），手酸了累（耷拉眼皮、
  * 喘），在风里眯眼、身子往风那边歪，过检查点乐一下。
  */
-import { Container, FillGradient, Graphics, Text, type TextStyleOptions } from 'pixi.js';
+import { Container, FillGradient, Graphics, Sprite, Text, type Texture, type TextStyleOptions } from 'pixi.js';
 import { CFG } from '../physics/config';
 import type { Pt } from '../physics/level';
 import type { PlayerView } from './view';
@@ -20,7 +20,7 @@ const R = CFG.bodyR;
 export const STINK = 0xa8b85c;
 const BUBBLE_STYLE: TextStyleOptions = {
   fontFamily: '"Noto Sans SC", system-ui, sans-serif',
-  fontSize: 15,
+  fontSize: 17,
   fontWeight: '800',
   fill: INK,
   align: 'center',
@@ -54,6 +54,17 @@ function starPoints(cx: number, cy: number, r: number, turn = 0): number[] {
     pts.push(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
   }
   return pts;
+}
+
+/** 一棵两片叶子的小苗，根在 (0, 0)，十来个像素高。 */
+function drawSprout(g: Graphics): void {
+  const ink = hex(INK);
+  g.moveTo(0, 0).lineTo(0, -8).stroke({ width: 4.4, color: ink, cap: 'round' });
+  for (const s of [-1, 1]) {
+    g.moveTo(0, -7).bezierCurveTo(0, -14, s * 5, -17, s * 10, -16).bezierCurveTo(s * 10, -10, s * 6, -6, 0, -7).closePath();
+    g.fill(0x8fdc6a).stroke({ width: 1.8, color: ink, join: 'round' });
+  }
+  g.moveTo(0, 0).lineTo(0, -8).stroke({ width: 1.8, color: 0x6cc24a, cap: 'round' });
 }
 
 /**
@@ -112,10 +123,14 @@ export class Dumpling {
   /** 晕的时候头顶转的星星（A14），每帧画。 */
   private readonly moodG = new Graphics();
   private readonly label: Text;
+  /** 长辈小孩模式：名字前面一棵小苗（名字带 🌱 就画）。 */
+  private readonly sprout = new Graphics();
   /** 表情（11-25）：头顶的气泡，挂 EMOTE_SHOW_S 秒，最后 0.4 秒淡掉；刚冒出来弹一下。 */
   private readonly bubble = new Container();
   private readonly bubbleBg = new Graphics();
   private readonly bubbleText: Text;
+  /** 那一句配的脸（ui/pics.ts 的 FACES），比气泡大一圈，露在左上角外面。 */
+  private readonly bubbleFace = new Sprite();
   private bubbleT = 0;
   private bubbleAge = 0;
 
@@ -150,26 +165,38 @@ export class Dumpling {
 
   constructor(name: string, color: string, look: Look, reducedMotion: boolean) {
     this.reduced = reducedMotion;
-    this.label = new Text({ text: name, style: NAME_STYLE, resolution: 2 });
+    this.label = new Text({ text: '', style: NAME_STYLE, resolution: 2 });
     this.label.anchor.set(0.5, 1);
+    drawSprout(this.sprout);
+    this.setName(name);
     this.bubbleText = new Text({ text: '', style: BUBBLE_STYLE, resolution: 2 });
     this.bubbleText.anchor.set(0.5, 0.5);
-    this.bubble.addChild(this.bubbleBg, this.bubbleText);
+    this.bubbleFace.anchor.set(0.5);
+    this.bubble.addChild(this.bubbleBg, this.bubbleText, this.bubbleFace);
     this.bubble.visible = false;
     this.inner.addChild(this.body, this.face, this.extras, this.glasses, this.hat);
     this.stretchC.addChild(this.inner);
     this.bodyC.addChild(this.stretchC);
-    this.view.addChild(this.shadow, this.arms, this.bodyC, this.itemG, this.moodG, this.label, this.bubble);
+    this.view.addChild(this.shadow, this.arms, this.bodyC, this.itemG, this.moodG, this.label, this.sprout, this.bubble);
     this.setColor(color);
     this.setLook(look);
   }
 
-  /** 表情（11-25）：头顶冒一句，挂 seconds 秒；再来一句就换掉。 */
-  emote(text: string, seconds: number): void {
+  /** 表情（11-25）：头顶冒一句，挂 seconds 秒；再来一句就换掉。face：配的脸（第一次用要画一下，画好了再放上去）。 */
+  emote(text: string, seconds: number, face?: Promise<Texture | null>): void {
     this.bubbleText.text = text;
-    const w = Math.max(48, Math.ceil(this.bubbleText.width) + 22);
-    const h = 30;
-    this.bubbleText.position.set(0, -h / 2 - 1);
+    const h = 36;
+    const room = face ? 40 : 0;
+    const w = Math.max(48, Math.ceil(this.bubbleText.width) + 22 + room);
+    this.bubbleText.position.set(room / 2, -h / 2 - 1);
+    this.bubbleFace.visible = false;
+    void face?.then((t) => {
+      if (!t || this.bubbleText.text !== text || this.bubble.destroyed) return;
+      this.bubbleFace.texture = t;
+      this.bubbleFace.width = this.bubbleFace.height = 54;
+      this.bubbleFace.position.set(-w / 2 + 20, -h / 2 - 4);
+      this.bubbleFace.visible = true;
+    });
     const g = this.bubbleBg.clear();
     // 尾巴朝下指着人，先画尾巴再画圆角框盖住接缝
     g.poly([-7, -3, 0, 9, 7, -3]).fill(hex(CREAM)).stroke({ color: hex(INK), width: 2.5, join: 'round' });
@@ -180,7 +207,10 @@ export class Dumpling {
   }
 
   setName(name: string): void {
-    if (this.label.text !== name) this.label.text = name;
+    const kid = name.startsWith('🌱');
+    const text = kid ? name.replace(/^🌱\s*/u, '') : name;
+    if (this.label.text !== text) this.label.text = text;
+    this.sprout.visible = kid;
   }
 
   setColor(color: string): void {
@@ -339,6 +369,10 @@ export class Dumpling {
     this.drawItem(p, time);
     this.label.position.set(b.x, this.bodyC.y - R - this.hatHeight() - (p.itemOn === 'leaf' && !p.dead ? 34 : 4));
     this.label.alpha = sinking ? 0 : 1;
+    if (this.sprout.visible) {
+      this.sprout.position.set(b.x - this.label.width / 2 - 7, this.label.y - 3);
+      this.sprout.alpha = this.label.alpha;
+    }
     // 表情气泡在名字上面；刚冒出来从小弹到大（减弱动效时直接出来），最后 0.4 秒淡掉
     if (this.bubbleT > 0) {
       this.bubbleT = Math.max(0, this.bubbleT - dt);

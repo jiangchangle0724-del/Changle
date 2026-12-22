@@ -4,6 +4,7 @@
  */
 import { ACHV_KEY, achvInfo, cleanAchvList, type AchvId } from './achievements';
 import { tr } from './i18n';
+import { setRich } from './ui/pics';
 
 /** 这部手机（这台设备）上记着的成就。 */
 export function loadAchvs(): AchvId[] {
@@ -67,7 +68,7 @@ function pump(box: HTMLElement): void {
   while (queue?.length && box.children.length < MAX_TOASTS) {
     const el = document.createElement('div');
     el.className = 'trophy';
-    el.textContent = queue.shift() ?? '';
+    setRich(el, queue.shift() ?? '');
     box.append(el);
     setTimeout(() => {
       el.remove();

@@ -12,7 +12,7 @@ import { CATS, ERAS, parsePool, SOURCES } from "../../shared/songs";
 import { Bi, FacesIn, RoundTag, TvBoard, TvClock, TvPodium, TvShow, useArrivals, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { perfAt } from "../sensors";
-import { tuneCrew, type Mate, type MateState } from "./crew";
+import { tuneCrew, type Mate, type MateState, placeAll } from "./crew";
 import { clipSeconds, CoverLabel, playClip, playSnippets, stageNow, startSong, tuneChoice, useSnippetOn, useSongAudio, Vinyl, type QuizChoice } from "./parts";
 import { specialBy, specialName } from "./specials";
 import { TuneStage, type StageCue, type StageTiming } from "./stage";
@@ -226,17 +226,21 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
 
 /**
  * Everyone's name under their feet on the front of the stage, for the room to read (the stage
- * itself names only whoever is up). Where each stands is where the stage puts them (crew.tsx).
+ * itself names only whoever is up). Where each stands is where the stage puts them (crew.tsx);
+ * whoever is up stands in front of the middle of the row, name and all.
  */
 function Names({ crew }: { crew: Mate[] }) {
-  const row = crew.filter((m) => !RAISED.includes(m.state));
+  const xs = placeAll(crew).map(parseFloat);
+  const up = xs.filter((_, i) => RAISED.includes(crew[i].state));
   return (
     <div className="tvt-names" aria-hidden="true">
-      {row.map((m, k) => (
-        <span key={m.seat.id} data-state={m.state} style={{ left: `calc(2% + ${0.96 * (row.length === 1 ? 50 : 10 + (80 * k) / (row.length - 1))}%)` }}>
-          {m.seat.name}
-        </span>
-      ))}
+      {crew.map((m, i) =>
+        RAISED.includes(m.state) ? null : (
+          <span key={m.seat.id} data-state={up.some((x) => Math.abs(x - xs[i]) < 9) ? "behind" : m.state} style={{ left: `calc(2% + ${0.96 * xs[i]}%)` }}>
+            {m.seat.name}
+          </span>
+        ),
+      )}
     </div>
   );
 }

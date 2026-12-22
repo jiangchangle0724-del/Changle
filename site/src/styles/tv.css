@@ -26,7 +26,7 @@ html.tv-mode .room-light {
    Safari draws each moving part of the 1600x900 stage at its full size times the zoom, while the
    stage shows at a quarter of that on a phone, so a little zoom costs gigabytes. The picture
    already fills the screen. A page that is zoomed in already (Safari can bring one back zoomed)
-   can still be pinched back out: `is-zoomed`, from useNoPinch in Frame.tsx. */
+   can still be pinched back out: `is-zoomed`, from useStage in Frame.tsx. */
 .tv-fit,
 .tv-fit *,
 .watch,
@@ -47,6 +47,18 @@ html.tv-mode .room-light {
   background: var(--night);
   color: var(--moon);
   transform-origin: 50% 50%;
+}
+/* the room behind the stage (tv/Room.tsx): the same scale, past its edges */
+.tv-behind {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1600px;
+  height: 900px;
+  transform-origin: 50% 50%;
+}
+.tv-canvas.has-room {
+  background: none;
 }
 
 /* ---------- shared ---------- */
@@ -126,22 +138,26 @@ html.tv-mode .room-light {
 /* top right: language and sound */
 .tv-controls {
   position: absolute;
-  top: 34px;
-  right: 56px;
+  top: 32px;
+  right: 40px;
   z-index: 30;
   display: flex;
-  gap: 12px;
-}
-/* (bottom left: the table's code and QR take the bottom right corner) */
-.tv-controls.is-game {
-  top: auto;
-  right: auto;
-  left: 26px;
-  bottom: 28px;
+  gap: 10px;
   transition: opacity 0.5s;
+}
+/* (in a game: top middle, the one edge that no game's picture needs for long) */
+.tv-controls.is-game {
+  top: 18px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
 }
 .tv-controls.is-idle {
   opacity: 0;
+}
+/* nobody has moved the mouse for a while: neither is it there */
+html.tv-mode.is-still * {
+  cursor: none !important;
 }
 .tv-controls.is-idle:focus-within {
   opacity: 1;
@@ -160,9 +176,10 @@ html.tv-mode .room-light {
   box-shadow: inset 0 0 0 1px var(--line-soft);
   cursor: pointer;
 }
+/* in a game it takes the place of the buttons, which are there only while a hand is on the mouse: a game's title is right under it */
 .tv-gate {
   position: absolute;
-  top: 40px;
+  top: 18px;
   left: 0;
   right: 0;
   z-index: 30;
@@ -170,21 +187,38 @@ html.tv-mode .room-light {
   align-items: center;
   gap: 12px;
   width: fit-content;
+  min-height: 54px;
   margin: 0 auto;
-  padding: 14px 26px;
+  padding: 0 24px;
   border-radius: 999px;
   background: var(--moon);
   color: var(--night);
   font-size: 22px;
   font-weight: 800;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.5s;
   animation: tv-nudge 2.4s ease-in-out infinite;
 }
-.tv-gate-key {
-  padding-left: 12px;
-  border-left: 2px solid rgba(14, 12, 34, 0.18);
-  color: #5b5873;
-  font-size: 18px;
+html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
+  opacity: 0;
+}
+.tv-gate:not(.is-lobby) .tv-gate-tip {
+  display: none;
+}
+/* in the lobby it is the line under the table: the first thing to do there */
+.tv-gate.is-lobby {
+  top: auto;
+  right: auto;
+  left: 580px;
+  bottom: 22px;
+  gap: 16px;
+  min-height: 64px;
+  padding: 0 34px;
+  font-size: 28px;
+  white-space: nowrap;
+  /* (no further than the stage's edge: it would be cut there on a screen that is taller) */
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
 }
 /* Safari on a Mac can let the site play by itself: how, on a line of its own under the prompt */
 .tv-gate:has(.tv-gate-tip) {
@@ -356,225 +390,11 @@ html.tv-mode .room-light {
   box-shadow: inset 0 0 0 3px var(--moon);
 }
 
-/* ---------- the lobby ---------- */
-.tv-lobby {
-  position: absolute;
-  inset: 0;
-}
-.tv-join-panel {
-  position: absolute;
-  top: 150px;
-  left: 64px;
-  width: 960px;
-}
-.tv-call {
-  margin-bottom: 32px;
-  font-family: var(--font-display);
-  font-size: 50px;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.tv-join-body {
-  display: flex;
-  align-items: center;
-  gap: 56px;
-}
-.tv-qr {
-  flex: none;
-  width: 296px;
-  height: 296px;
-  padding: 24px;
-  border-radius: 30px;
-  background: #fff;
-  box-shadow:
-    0 0 0 8px color-mix(in oklab, var(--gel) 40%, transparent),
-    0 30px 60px rgba(0, 0, 0, 0.45);
-}
-.tv-qr > div,
-.tv-qr svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.tv-code-block {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.tv-code-label {
-  color: var(--haze);
-  font-size: 26px;
-  font-weight: 700;
-}
-.tv-code {
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 148px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  text-shadow:
-    0 0 18px color-mix(in oklab, var(--gel) 70%, transparent),
-    0 0 60px color-mix(in oklab, var(--gel) 45%, transparent);
-}
-.tv-code-help {
-  max-width: 520px;
-  margin-top: 14px;
-  color: var(--haze);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: var(--leading);
-}
-.tv-host-note {
-  margin-top: 34px;
-  color: var(--moon);
-  font-size: 26px;
-  font-weight: 700;
-}
-
-.tv-seats {
-  position: absolute;
-  top: 150px;
-  right: 64px;
-  bottom: 236px;
-  width: 470px;
-  padding: 28px 28px 24px;
-  overflow: hidden;
-  border-radius: 34px;
-  background: color-mix(in oklab, var(--dusk) 82%, transparent);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-}
 .tv-seats-title {
   margin-bottom: 22px;
   font-family: var(--font-display);
   font-size: 28px;
   font-weight: 800;
-}
-.tv-seats-empty {
-  margin-top: 40px;
-  color: var(--haze);
-  font-size: 22px;
-  font-weight: 600;
-  text-align: center;
-}
-.tv-seat-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tv-seat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.tv-seat.is-away {
-  opacity: 0.4;
-}
-.tv-seat-face {
-  position: relative;
-  display: inline-grid;
-}
-.tv-seat-crown {
-  position: absolute;
-  top: -10px;
-  right: -10px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--gel-amber);
-  color: var(--night);
-  box-shadow: 0 0 0 4px var(--dusk);
-}
-.tv-seat-name {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 20px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tv-front {
-  position: absolute;
-  left: 64px;
-  right: 64px;
-  bottom: 52px;
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  perspective: 900px;
-}
-.tv-front-card {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  min-width: 720px;
-  padding: 20px 26px 20px 20px;
-  border-radius: 30px;
-  background: color-mix(in oklab, var(--gel) 16%, var(--dusk-2));
-  box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--gel) 45%, transparent),
-    0 20px 50px rgba(0, 0, 0, 0.35);
-  transform-origin: 50% 100%;
-}
-.tv-front-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 132px;
-  height: 132px;
-  margin: -34px -6px -14px -8px;
-}
-.tv-front-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.tv-front-kicker {
-  color: var(--haze);
-  font-size: 18px;
-  font-weight: 700;
-}
-.tv-front-name {
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-.tv-front-other {
-  color: var(--haze);
-  font-size: 18px;
-  font-weight: 600;
-}
-.tv-front-need {
-  margin-left: auto;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgba(14, 12, 34, 0.55);
-  font-size: 20px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.tv-front-note {
-  max-width: 440px;
-  color: var(--haze);
-  font-size: 19px;
-  font-weight: 600;
-  line-height: var(--leading);
-}
-.tv-front .tv-join,
-.tv-front .tv-link {
-  margin-left: auto;
 }
 
 /* ---------- another game: it plays on the phones ---------- */
@@ -653,110 +473,95 @@ html.tv-mode .room-light {
   bottom: 22px;
   z-index: 20;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 8px 18px 8px 8px;
-  border-radius: 22px;
-  background: rgba(7, 4, 10, 0.72);
+  gap: 2px;
+  padding: 10px 24px 12px;
+  border: 0;
+  border-radius: 24px;
+  background: color-mix(in oklab, var(--color-bg) 80%, transparent);
   box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--color-text);
+  font-family: inherit;
 }
-.tv-corner-qr {
+/* (a thumb's size where the whole stage is as big as a phone) */
+.tv-corner::after {
+  content: "";
+  position: absolute;
+  inset: -20px -30px -22px;
+}
+.tv-corner-label {
+  color: color-mix(in oklab, var(--color-text) 78%, transparent);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.tv-corner-code {
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+}
+/* there is more behind it: said only while somebody has a hand on the mouse */
+.tv-corner-more {
+  position: absolute;
+  right: -16px;
+  top: -18px;
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 76px;
-  padding: 7px;
-  border-radius: 14px;
-  background: #fff;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-text);
+  color: var(--color-bg);
+  transition: opacity var(--dur-emphasis);
 }
-.tv-corner-qr span,
+.is-still .tv-corner-more,
+.watch .tv-corner-more {
+  opacity: 0;
+}
+/* the code to scan, from where they stand */
+.tv-corner.is-open {
+  z-index: 27;
+  gap: 4px;
+  padding: 26px 26px 18px;
+  border-radius: 40px;
+  background: color-mix(in oklab, var(--color-bg) 95%, transparent);
+  box-shadow:
+    inset 0 0 0 2px var(--line-soft),
+    0 30px 90px rgba(0, 0, 0, 0.6);
+  transform-origin: 80% 100%;
+}
+.tv-corner-qr {
+  width: 400px;
+  height: 400px;
+  margin-bottom: 14px;
+  padding: 28px;
+  border-radius: 26px;
+  background: var(--color-paper);
+}
 .tv-corner-qr svg {
   display: block;
   width: 100%;
   height: 100%;
 }
-.tv-corner-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.tv-corner.is-open .tv-corner-label {
+  color: var(--color-text);
+  font-size: 27px;
 }
-.tv-corner-label {
-  color: var(--haze);
-  font-size: 16px;
-  font-weight: 700;
+.tv-corner.is-open .tv-corner-code {
+  font-size: 80px;
 }
-.tv-corner-code {
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
+@media (prefers-reduced-motion: no-preference) {
+  .tv-corner.is-open {
+    animation: tv-corner-open var(--dur-emphasis) var(--ease-pop);
+  }
 }
-
-/* ---------- reactions float up from the bottom ---------- */
-.tv-reacts {
-  position: absolute;
-  inset: 0;
-  z-index: 25;
-  overflow: hidden;
-  pointer-events: none;
-}
-.tv-react {
-  position: absolute;
-  bottom: 110px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 12px 22px;
-  border-radius: 24px;
-  background: #fff;
-  color: var(--night);
-  font-size: 34px;
-  font-weight: 900;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-  translate: -50% 0;
-  animation: tv-float 3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.tv-react small {
-  color: #5b5873;
-  font-size: 16px;
-  font-weight: 700;
-}
-.tv-react-cheers {
-  box-shadow:
-    inset 0 0 0 4px var(--gel-amber),
-    0 16px 40px rgba(0, 0, 0, 0.4);
-}
-.tv-react-haha {
-  box-shadow:
-    inset 0 0 0 4px #e765f0,
-    0 16px 40px rgba(0, 0, 0, 0.4);
-}
-.tv-react-nice {
-  box-shadow:
-    inset 0 0 0 4px var(--go),
-    0 16px 40px rgba(0, 0, 0, 0.4);
-}
-.tv-react-drink {
-  box-shadow:
-    inset 0 0 0 4px var(--stop),
-    0 16px 40px rgba(0, 0, 0, 0.4);
-}
-@keyframes tv-float {
-  0% {
+@keyframes tv-corner-open {
+  from {
     opacity: 0;
-    transform: translateY(40px) scale(0.6);
-  }
-  12% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  75% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-420px) scale(1);
+    transform: scale(0.45);
   }
 }
 
@@ -772,15 +577,15 @@ html.tv-mode .room-light {
   gap: 36px;
   padding: 80px 120px;
   background:
-    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--stop) 30%, transparent) 0%, transparent 70%),
-    var(--night);
+    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--stop) 34%, transparent) 0%, transparent 72%),
+    color-mix(in oklab, var(--night) 90%, transparent);
   color: var(--moon);
   pointer-events: none;
 }
 .tv-stamp.is-safe {
   background:
-    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--go) 26%, transparent) 0%, transparent 70%),
-    var(--night);
+    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--go) 30%, transparent) 0%, transparent 72%),
+    color-mix(in oklab, var(--night) 90%, transparent);
 }
 .tv-stamp-flash {
   position: absolute;
@@ -791,30 +596,55 @@ html.tv-mode .room-light {
 .tv-stamp.is-safe .tv-stamp-flash {
   background: var(--go);
 }
-.tv-stamp-names {
-  position: relative;
+/* whoever it landed on, on their feet */
+.tv-stamp-who {
+  --fig-h: 330px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 18px 44px;
-  max-width: 1500px;
-  font-family: var(--font-display);
-  font-size: 64px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  gap: 18px 26px;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.tv-stamp-name {
-  display: inline-flex;
+.tv-stamp-who.n2 {
+  --fig-h: 260px;
+  flex-wrap: nowrap;
+}
+.tv-stamp-who:is(.n3, .n4) {
+  --fig-h: 200px;
+  max-width: 620px;
+}
+.tv-stamp-who.nmany {
+  --fig-h: 150px;
+  max-width: 660px;
+}
+.tv-stamp-who li {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
 }
-.tv-stamp-name.is-done {
-  color: var(--go);
+.tv-stamp-fig {
+  display: block;
+  height: var(--fig-h);
 }
-.tv-stamp-count {
-  margin-left: 24px;
-  font-size: 40px;
-  color: var(--haze);
+.tv-stamp-who b {
+  max-width: 420px;
+  overflow: hidden;
+  font: 800 44px / 1.15 var(--font-display);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-stamp-who.nmany b {
+  max-width: 170px;
+  font-size: 26px;
+}
+.tv-stamp-who .tv-stamp-more {
+  align-self: center;
+  font: 800 34px / 1.2 var(--font-display);
 }
 .tv-stamp-row {
   position: relative;
@@ -847,10 +677,16 @@ html.tv-mode .room-light {
 .tv-stamp-big.en-display {
   font-size: 230px;
 }
+.tv-stamp.is-custom .tv-stamp-row {
+  gap: 50px;
+}
+.tv-stamp.is-custom .tv-stamp-who {
+  --fig-h: 200px;
+}
 .tv-stamp.is-custom .tv-stamp-big {
-  max-width: 1400px;
+  max-width: 860px;
   font-family: var(--font-text);
-  font-size: 110px;
+  font-size: 96px;
   line-height: 1.2;
   letter-spacing: 0;
   text-wrap: balance;
@@ -878,6 +714,89 @@ html.tv-mode .room-light {
 }
 .tv-stamp-glass .glass-wrap {
   filter: drop-shadow(0 30px 40px color-mix(in oklab, var(--night) 70%, transparent));
+}
+
+/* then in the bottom left corner, small, until it has been done */
+.tv-owed {
+  position: absolute;
+  left: 40px;
+  bottom: 22px;
+  z-index: 26;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+.tv-owes {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 620px;
+  padding: 14px 30px 14px 20px;
+  border-radius: 30px;
+  background: var(--color-danger);
+  box-shadow: 0 16px 40px color-mix(in oklab, var(--night) 60%, transparent);
+  color: var(--color-on-danger);
+  transition:
+    opacity var(--dur-emphasis),
+    transform var(--dur-emphasis) var(--ease-out),
+    background-color var(--dur-emphasis);
+}
+.tv-owes.is-done {
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+.tv-owes.is-leaving {
+  opacity: 0;
+  transform: translateX(-60px);
+}
+.tv-owes-who {
+  display: flex;
+  gap: 10px;
+}
+.tv-owes-who > span {
+  position: relative;
+  display: grid;
+}
+.tv-owes-who svg {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+.tv-owes-words {
+  display: grid;
+  min-width: 0;
+}
+.tv-owes-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-owes b {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.tv-owes small {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tv-owes {
+    animation: tv-owes-in var(--dur-emphasis) var(--ease-pop);
+  }
+}
+@keyframes tv-owes-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.7);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -998,4 +917,10 @@ html.tv-mode .room-light {
 .tv-game-phone .tn-quiz,
 .tv-game-phone .tn-options {
   grid-template-columns: 1fr 1fr;
+}
+
+/* 神回复's stage is the whole of this one, as wide and as tall as the screen has room for (stageOf.ts) */
+:is(.tv-canvas, .watch-canvas) .sh-stage.is-tv {
+  width: 100%;
+  height: 100%;
 }
