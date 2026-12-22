@@ -18,7 +18,13 @@ export function useTableSounds() {
         sfx.reaction(e.r, e.pid === me ? 1 : 0.75);
         return;
       case "join":
-        if (e.pid !== me) sfx.join();
+        if (e.pid === me) return;
+        if (room?.game) sfx.join();
+        else sfx.sit(room?.seats.length ?? 1);
+        return;
+      case "poke":
+        sfx.boop(e.pid === me || e.by === me ? 1 : 0.55);
+        if (e.pid === me) haptic([14, 40, 14]);
         return;
       case "left":
         if (e.pid !== me) sfx.leave();

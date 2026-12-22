@@ -2,7 +2,8 @@
 //   npm run reports                          the live game, changle.ca
 //   node scripts/reports.mjs http://127.0.0.1:8787   a game running on this computer
 const base = (process.argv[2] ?? "https://changle.ca").replace(/\/$/, "");
-const res = await fetch(`${base}/trip/api/reports`);
+// (it says who it is: Cloudflare turns away a caller with Node's own name)
+const res = await fetch(`${base}/trip/api/reports`, { headers: { "user-agent": "been-there-reports (npm run reports)" } });
 if (!res.ok) {
   console.error(`${base}/trip/api/reports answered ${res.status}`);
   process.exit(1);

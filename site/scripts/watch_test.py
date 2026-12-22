@@ -71,7 +71,7 @@ def screen(browser, name, w, h, code, path=None, click=True):
     settings = {"lang": LANG, "sound": True, "music": False, "customPenalty": "", "players": []}
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("pageerror", lambda e: errs.append(str(e)) if "ViewTransition" not in str(e) else None)  # (party_test.phone says why)
     pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
     pg.on("requestfailed", lambda r: print(f"  ({name}: request failed {r.url[:120]} {r.failure})", flush=True))
     pg._errs = errs
@@ -105,7 +105,7 @@ class Table:
         self.watcher.on("requestfailed", lambda r: print(f"  (watcher: request failed {r.url[:120]} {r.failure})", flush=True))
         self.watcher.locator(".table-btn").click()
         self.watcher.wait_for_timeout(500)
-        self.watcher.locator(".table-watch button").click()
+        self.watcher.locator(".ts-tv").click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
         ok(until(lambda: any(s["id"] == me(self.watcher) and s.get("watch") for s in room(self.host)["seats"])), "Lu just watches")
         self.watcher.keyboard.press("Escape")
         self.watcher.wait_for_timeout(400)
@@ -632,7 +632,7 @@ def t_punchline(t):
     host = t.host
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".table-watch button").click()
+    host.locator(".ts-tv").click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "punchline: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)
@@ -646,15 +646,15 @@ def t_punchline(t):
 # ------------------------------------------------------------------ 到此一游: the way to its own big screen (last: everyone leaves for it)
 
 def t_trip(t):
-    t.start("trip")
-    ok(until(lambda: t.watcher.locator(".watch-away").count() == 1, 5000), "trip: the watcher waits for the host to open the game")
-    shot([t.watcher], "trip-01-wait")
-    # the game's own server isn't running here: the host's phone is told it opened room 4321
+    # the game's own server isn't running here: the host's phone is told it opened room 4321 (which it does
+    # by itself, as everyone boards)
     t.host.route("**/trip/api/rooms", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"code": "4321"})))
     for pg in t.everyone():
         pg.route("**/trip/r/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>trip</p>"))
         pg.route("**/trip/tv/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>trip tv</p>"))
-    t.host.get_by_role("button", name=L("开一局", "Open a game")).click()
+    t.start("trip")
+    ok(until(lambda: t.watcher.locator(".watch-away").count() == 1, 5000), "trip: the watcher waits for the game to be open")
+    shot([t.watcher], "trip-01-wait")
     ok(until(lambda: (view(t.watcher) or {}).get("code") == "4321", 6000), "trip: the game is open")
     btn = t.watcher.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen"))
     ok(until(lambda: btn.count() == 1, 4000), "trip: the watcher gets a clear way to the game's own big screen")
@@ -678,7 +678,7 @@ def t_dj(browser):
     ok(room(g)["host"] != me(g), "dj: Steve hosts, Lu doesn't")
     g.locator(".table-btn").click()
     g.wait_for_timeout(500)
-    g.locator(".table-watch button").click()
+    g.locator(".ts-tv").click(); g.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(g) and s.get("watch") for s in room(g)["seats"])), "dj: Lu just watches")
     ok(until(lambda: tv.locator(".dj-floor .dj-dancer").count() == 1, 5000), "dj: one dancer on the big screen's floor: watching, Lu doesn't dance")
     ok("Steve" in tv.locator(".dj-floor").inner_text() and "Lu" not in tv.locator(".dj-floor").inner_text(), "dj: ...it's Steve")
@@ -705,7 +705,7 @@ def small_table(browser, tag):
     w._name = f"{tag}-watcher"
     w.locator(".table-btn").click()
     w.wait_for_timeout(500)
-    w.locator(".table-watch button").click()
+    w.locator(".ts-tv").click(); w.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(w) and s.get("watch") for s in room(host)["seats"])), f"{tag}: Lu just watches")
     w.keyboard.press("Escape")
     w.wait_for_timeout(400)
@@ -739,7 +739,8 @@ def at(pg, pattern, timeout=8000):
 
 
 def page_errors(pages, label):
-    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e]
+    # (Chrome says "opt-in disabled" when the page it goes on to doesn't fade in as ours do: the stand-ins here)
+    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e and "ViewTransition opt-in" not in e]
     ok(not errs, f"{label}: no page errors {errs[:3]}")
 
 
@@ -751,12 +752,12 @@ def t_hide(browser):
     ok(until(lambda: tv.locator(".tv-lobby").count() == 1, 8000), "hide: the big screen's lobby")
     # the TV lobby: two players and a watcher are one short of a game for three
     front(host, "superlatives")
-    need = lambda: tv.locator(".tv-front-need").inner_text().strip()
+    need = lambda: tv.locator(".tv-up b").inner_text().strip()
     ok(until(lambda: need() == L("还差 1 人", "1 more to start"), 4000), f"hide: the TV lobby counts players only, not the watcher ({need()!r})")
     shot([tv], "hide-01-tv-lobby-need")
     front(host, "hide")
-    ok(until(lambda: need() == L("人够了，等主持人开始", "Ready when the host is"), 4000), f"hide: two players are enough for it ({need()!r})")
-    ok(L("藏在人群里在大屏幕上有自己的页面", "Hide in the Crowd has its own big-screen page") in tv.locator(".tv-front-note").inner_text(), "hide: the TV lobby says the game has a big screen of its own")
+    ok(until(lambda: need() == L("人够了", "Ready to start"), 4000), f"hide: two players are enough for it ({need()!r})")
+    ok(until(lambda: L("开始以后，这块屏幕自己换过去", "This screen changes over by itself when it starts") in tv.locator(".tv-up-line").inner_text(), 24000), "hide: the TV lobby says it goes to the game's own big screen")
     tv.wait_for_timeout(700)
     shot([tv], "hide-02-tv-lobby")
     stand_in([host, mia, w, tv], "hide")
@@ -779,38 +780,37 @@ def t_hide(browser):
 
 
 def t_trip_host(browser):
-    """到此一游 while everyone's in it: the table's host role passes to the seat still at the table (a
-    watcher), which stays a watcher (not sent into the game), and ends the game at the table when
-    the game is over, so the others coming back land in the lobby."""
+    """到此一游 while everyone's in it: the seat that only watches stays a watcher (not sent into the
+    game, and never made the table's host: it may be the phone mirrored to the TV). A player who comes
+    back to the table takes it over while its host is away, and that phone ends the game there when
+    it's over, so everyone lands in the lobby."""
     host, mia, w, code = small_table(browser, "trip-host")
     phase = {"p": "playing"}
     stand_in([host, mia, w], "trip", phase)
     front(host, "trip")
     host.locator(".lobby-actions .btn-primary").click()
     ok(until(lambda: (view(w) or {}).get("id") == "trip", 6000), "trip-host: the game is up")
-    host.get_by_role("button", name=L("开一局", "Open a game")).click()
     for g in (host, mia):
         ok(at(g, r"/trip/r/4321\?table=" + code), f"trip-host: {g._name} goes into the game")
     ok(until(lambda: w.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen")).count() == 1, 6000), "trip-host: the watcher has the way to the game's big screen")
-    # 25 seconds after Steve left the table, the table makes the seat still there its host
-    ok(until(lambda: room(w)["host"] == me(w), 45000, 500), "trip-host: Lu, still at the table, is the table's host now")
     w.wait_for_timeout(1500)
     ok("/trip/" not in w.url and re.search(r"/t/" + code, w.url) is not None, "trip-host: Lu still watches at the table, not sent into the game")
-    ok(w.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen")).count() == 1, "trip-host: ...with the way to the game's big screen")
-    ok(w.get_by_role("button", name=L("结束这局", "End the game")).count() == 1, "trip-host: ...and the host's button to end it")
+    ok(w.get_by_role("button", name=L("结束这局", "End the game")).count() == 0, "trip-host: ...and can't end it for the others")
     w.evaluate("() => window.scrollTo(0, 0)")
     w.wait_for_timeout(300)
-    shot([w], "trip-host-01-watching-host")
+    shot([w], "trip-host-01-watching")
     # Mia comes back to the table while the game goes on: it's still on there
     mia.goto(BASE + f"t/{code}", wait_until="networkidle")
     ok(until(lambda: room(mia) and (view(mia) or {}).get("id") == "trip", 8000), "trip-host: Mia is back at the table")
     ok(until(lambda: mia.get_by_role("button", name=L("回到这局", "Back to the game")).count() == 1, 6000), "trip-host: ...where the trip is still on")
     shot([mia], "trip-host-02-back")
-    # the game ends (Steve, its host, never comes back to the table): the table's host now ends it
-    # there. (The note the game's last screen leaves is read once, and a development build runs
-    # each effect twice, so on this server only the phones' check of the game's phase tells.)
+    # 25 seconds with Steve away and Mia here, and the table is hers
+    ok(until(lambda: room(mia)["host"] == me(mia), 45000, 500), "trip-host: Mia, back at the table, is its host now")
+    ok(until(lambda: mia.get_by_role("button", name=L("结束这局", "End the game")).count() == 1, 4000), "trip-host: ...with the host's button to end it")
+    ok(room(w)["host"] != me(w), "trip-host: and not Lu, who only watches")
+    # the game ends (Steve, its host, never comes back to the table): Mia's phone sees it's over and ends it there
     phase["p"] = "over"
-    ok(until(lambda: room(mia) and room(mia)["game"] is None and room(w)["game"] is None, 20000, 300), "trip-host: Lu's phone, the table's host now, ended it: everyone's in the lobby")
+    ok(until(lambda: room(mia) and room(mia)["game"] is None and room(w)["game"] is None, 20000, 300), "trip-host: Mia's phone, the table's host now, ended it: everyone's in the lobby")
     w.wait_for_timeout(500)
     shot([w, mia], "trip-host-03-lobby")
     page_errors([w, mia], "trip-host")
@@ -1502,7 +1502,7 @@ def t_limbo(t):
     ok(sensing() == 1, "limbo: a player has the motion sensing button")
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".table-watch button").click()
+    host.locator(".ts-tv").click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "limbo: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)

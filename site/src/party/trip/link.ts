@@ -87,12 +87,15 @@ export const tripUrl = (code: string, table: string, screen = false) => `${TRIP}
 export const wentTo = (code: string, screen = false) => session(`trip.went${screen ? ".tv" : ""}`) === code;
 export const markWent = (code: string, screen = false) => void session(`trip.went${screen ? ".tv" : ""}`, code);
 
-/** The game's last screen sent this phone back: the game is over. (Read once.) */
+/** The game's last screen sent this phone back: the game is over. (The note is taken off the phone as
+ * it's read; this page remembers it, so asking again gets the same answer.) */
+let ended: string | null = null;
 export function cameBackFromEnd(code: string): boolean {
-  const over = session("trip.over");
-  if (over !== code) return false;
-  session("trip.over", null);
-  return true;
+  if (session("trip.over") === code) {
+    session("trip.over", null);
+    ended = code;
+  }
+  return ended === code;
 }
 
 /** How the game is going, from its server. */

@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     target: "es2020",
     assetsInlineLimit: 0,
+    // (read by scripts/postbuild.ts, which takes it out of dist again)
+    manifest: true,
   },
   server: {
     // 到此一游 lives at changle.ca/trip (games/been-there in the changle-ca repository). Run it

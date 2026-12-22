@@ -73,7 +73,9 @@ function movedThisTurn(v: RoomView, seat: number): boolean {
   return false;
 }
 
-export function Departures({ v, move }: { v: RoomView; move: RidePlan | null }) {
+/** `brief`: the city has a card of its own under this (Game.tsx Arrival), or a quiz is on over it: only what
+ * the table waits for, if anything. */
+export function Departures({ v, move, brief }: { v: RoomView; move: RidePlan | null; brief?: boolean }) {
   const g = v.game!;
   const s = g.s;
   const [, tick] = useState(0);
@@ -97,23 +99,26 @@ export function Departures({ v, move }: { v: RoomView; move: RidePlan | null }) 
     const id = window.setTimeout(() => tick((n) => n + 1), next - serverNow() + 10);
     return () => clearTimeout(id);
   });
+  if (brief && !ask) return null;
   return (
-    <section class="departures-board" style={team ? { "--team": TEAM_COLORS[team.color] } : undefined} aria-live="polite">
-      <ol>
-        <li class="bb-row boarding" key={`turn-${seat}-${turnNo}`}>
-          <Tiles code={flight} />
-          <span class="nm">{seatName(v, seat)}</span>
-          <span class="stt">{t("nowBoarding")}</span>
-        </li>
-        <li class={`bb-row where${here.status === t("arrived") ? " landed" : ""}`} key={`at-${here.at}-${here.status}`}>
-          <Tiles code={codeAt(here.at)} />
-          <span class="nm">
-            {city ? (lang === "zh" ? city.name.zh : city.name.en) : spaceName(here.at)}
-            {city && <small>{lang === "zh" ? city.name.en : city.name.zh}</small>}
-          </span>
-          <span class="stt">{here.status}</span>
-        </li>
-      </ol>
+    <section class={`departures-board${brief ? " brief" : ""}`} style={team ? { "--team": TEAM_COLORS[team.color] } : undefined} aria-live="polite">
+      {!brief && (
+        <ol>
+          <li class="bb-row boarding" key={`turn-${seat}-${turnNo}`}>
+            <Tiles code={flight} />
+            <span class="nm">{seatName(v, seat)}</span>
+            <span class="stt">{t("nowBoarding")}</span>
+          </li>
+          <li class={`bb-row where${here.status === t("arrived") ? " landed" : ""}`} key={`at-${here.at}-${here.status}`}>
+            <Tiles code={codeAt(here.at)} />
+            <span class="nm">
+              {city ? (lang === "zh" ? city.name.zh : city.name.en) : spaceName(here.at)}
+              {city && <small>{lang === "zh" ? city.name.en : city.name.zh}</small>}
+            </span>
+            <span class="stt">{here.status}</span>
+          </li>
+        </ol>
+      )}
       {ask && (
         <p class="bb-ask">
           {ask}
