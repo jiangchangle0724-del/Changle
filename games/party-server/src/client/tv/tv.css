@@ -49,6 +49,8 @@ body {
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
+  /* (a finger drawn down the stage doesn't load the page again, mid-dance) */
+  overscroll-behavior: none;
 }
 p,
 h1,
