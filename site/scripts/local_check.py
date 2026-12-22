@@ -98,12 +98,11 @@ with sync_playwright() as p:
             pg.locator(".stamp-done").click(); pg.wait_for_timeout(500)
     done(pg, "rogue")
 
-    # truth: spin, choose, lift
+    # truth: spin, choose, and the card turns over
     pg = page(ctx)
     pg.goto(BASE + "#/g/truth", wait_until="networkidle"); pg.wait_for_timeout(500)
-    pg.get_by_role("button", name="转瓶子").click(); pg.wait_for_timeout(5200)
-    pg.get_by_role("button", name="真心话").click(); pg.wait_for_timeout(500)
-    pg.locator(".cloche-dome").click(); pg.wait_for_timeout(1000)
+    pg.locator(".td-dock .ui-button").last.click(); pg.wait_for_timeout(6500)
+    pg.locator("button.td-pick[data-kind=truth]").click(); pg.wait_for_timeout(1500)
     snap(pg, "truth.png")
     done(pg, "truth")
 
