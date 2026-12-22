@@ -1,4 +1,6 @@
 import { GAMES } from "../src/games/registry";
+import { neonSize } from "../src/tv/NeonSign";
+import { BLUR, LANTERNS, roomArt } from "../src/tv/roomArt";
 
 /**
  * The first pictures of an online table (/t/ABCD) and of the big screen (/tv, /tv/ABCD), there before any
@@ -78,12 +80,27 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
           }, 15000);`;
   const tableScript = script(String.raw`/^\/t\/([a-z0-9]{4})$/i`, ".screen > *", `say(".pick-name", "正在入座", "Sitting down");
           ${slow(".pick-line")}`);
-  // (the stage is 1600 by 900 and scaled to the screen: src/tv/Frame.tsx)
-  const tvScript = script(String.raw`/^\/tv(?:\/([a-z0-9]{4}))?$/i`, ".screen > *, .tv-canvas > *", `say(".tv-call", "正在摆桌子", "Laying the table");
-          var fit = function () { shell.querySelector(".tv-canvas").style.transform = "translate(-50%, -50%) scale(" + Math.min(innerWidth / 1600, innerHeight / 900) + ")"; };
+  // (the stage is 1600 by 900 and scaled to the screen, the room behind it too: src/tv/Frame.tsx, Room.tsx)
+  const laying = ["正在摆桌子", "Laying the table"] as const;
+  const tvScript = script(String.raw`/^\/tv(?:\/([a-z0-9]{4}))?$/i`, ".screen > *, .tv-canvas > *", `say(".tv-neon h2", "${laying[0]}", "${laying[1]}");
+          say(".tv-neon p", "${laying[1]}", "${laying[0]}");
+          shell.querySelector(".tv-neon h2").style.fontSize = (zh ? ${neonSize(laying[0])} : ${neonSize(laying[1])}) + "px";
+          var each = function (what, then) { Array.prototype.forEach.call(shell.querySelectorAll(what), then); };
+          var fit = function () { each(".tv-behind, .tv-canvas", function (el) { el.style.transform = "translate(-50%, -50%) scale(" + Math.min(innerWidth / 1600, innerHeight / 900) + ")"; }); };
           fit();
           addEventListener("resize", fit);
+          var left = 2, came = function () { if (!--left) shell.querySelector(".room").setAttribute("data-here", ""); };
+          each(".room-city, .room-walls", function (img) { if (img.complete) came(); else img.onload = came; });
           ${slow(".tv-or")}`);
+  const room = `<div class="tv-behind"><div class="room" style="--gel: ${gel}">
+        <div class="room-sharp">
+          <img class="room-city" src="${roomArt("city")}" alt="" width="2160" height="640" />
+          <img class="room-walls" src="${roomArt("room")}" alt="" width="2160" height="1220" />
+          <i class="room-gel"></i>
+          ${LANTERNS.map(([x, y, w], i) => `<span class="room-lantern" style="left: ${x}px; top: ${y}px; width: ${w}px; --i: ${i}"><img src="${roomArt("lantern")}" alt="" width="420" height="735" /><i></i></span>`).join("\n          ")}
+        </div>
+        <div class="room-soft"><img src="${roomArt("soft")}" style="background: url(${BLUR}) 0 0 / 100% 100%" alt="" width="720" height="407" /><i></i></div>
+      </div></div>`;
   return {
     table: {
       head: head("OnlineRoom"),
@@ -107,18 +124,16 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
       head: head("TvApp"),
       script: tvScript,
       root: over(
-        `<div class="tv-fit"><div class="tv-canvas">
+        `<div class="tv-fit">${room}<div class="tv-canvas has-room">
         <div class="tv-lobby">
-          <div class="tv-lobby-light"></div>
-          <header class="tv-head"><span class="tv-wordmark">changle<span class="tv-wordmark-dot">.</span></span></header>
+          <div class="tv-neon"><i class="tv-neon-wire"></i><i class="tv-neon-wire is-right"></i><h2></h2><p></p></div>
           <div class="tv-table">
             ${susan}
           </div>
           <aside class="tv-side">
-            <p class="tv-call"></p>
+            <span class="tv-wordmark">changle<span class="tv-wordmark-dot">.</span></span>
             <div class="tv-qr is-coming"></div>
             <p class="tv-or"></p>
-            <span class="tv-link">&nbsp;</span>
           </aside>
         </div>
       </div></div>`,

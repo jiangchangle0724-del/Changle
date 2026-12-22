@@ -60,6 +60,7 @@ jobs:
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
+      - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/performer.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
