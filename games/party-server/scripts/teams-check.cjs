@@ -21,7 +21,7 @@ const H = Number(process.env.H || 1080);
   speaker.on("pageerror", (e) => errs.push("speaker: " + e));
   await speaker.goto(`${BASE}/party/screen?gl=any`);
   // (the room opens by itself; a tap anywhere turns its sound on)
-  await speaker.locator(".bar").click();
+  await speaker.mouse.click(300, 200);
   await speaker.waitForFunction(() => /^#[A-Z0-9]{4}$/.test(location.hash));
   const code = (await speaker.evaluate(() => location.hash)).slice(1);
   const phones = [];
@@ -41,7 +41,7 @@ const H = Number(process.env.H || 1080);
   await ann.locator(".pick").first().click();
   await ann.locator(".sheet").waitFor();
   await ann.waitForTimeout(350);
-  await ann.getByRole("dialog").getByRole("button", { name: "分两队比赛" }).click();
+  await ann.getByRole("dialog").getByRole("switch", { name: "分两队比赛" }).click();
   await ann.locator(".sheet-teams-sizes").waitFor();
   await ann.waitForTimeout(300);
   out.sheet = (await ann.locator(".sheet-teams").innerText()).replace(/\n+/g, " | ");
@@ -54,13 +54,19 @@ const H = Number(process.env.H || 1080);
   for (const p of phones) out.chips.push(await p.locator(".team-chip").innerText());
   out.bobTeams = (await bob.locator(".teams").innerText()).replace(/\n+/g, " | ");
   // the host moves Bob across, and back
-  await ann.getByRole("button", { name: /把 Bob 换到/ }).click();
+  const swap = async () => {
+    await ann.getByRole("button", { name: /^Bob：/ }).click();
+    await ann.locator(".btn.swap").waitFor();
+    out.swapButton = await ann.locator(".btn.swap").evaluate((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+    await ann.locator(".btn.swap").click();
+    await ann.waitForFunction(() => !document.querySelector(".sheet"));
+  };
+  await swap();
   await bob.waitForFunction((was) => document.querySelector(".team-chip")?.textContent !== was, out.chips[1]);
   out.bobMoved = await bob.locator(".team-chip").innerText();
-  await ann.getByRole("button", { name: /把 Bob 换到/ }).click();
+  await swap();
   await bob.waitForFunction((was) => document.querySelector(".team-chip")?.textContent === was, out.chips[1]);
   await ann.waitForTimeout(300);
-  out.swapButton = await ann.locator(".kick.swap").first().evaluate((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
   await speaker.waitForTimeout(500);
   out.tvLine = await speaker.locator(".teams-line").innerText();
   out.tvTags = await speaker.locator(".team-tag").allInnerTexts();
@@ -88,12 +94,13 @@ const H = Number(process.env.H || 1080);
   await speaker.screenshot({ path: `${OUT}/teams-tv-dance.png` });
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "results", null, { timeout: 180000, polling: 300 });
   await speaker.waitForTimeout(2500);
+  out.tvHead = await speaker.locator(".results-head .phase").innerText();
   out.tvResult = (await speaker.locator(".team-result").innerText()).replace(/\n+/g, " | ");
   out.annResult = (await ann.locator(".team-result").innerText()).replace(/\n+/g, " | ");
   out.bobResult = (await bob.locator(".team-result").innerText()).replace(/\n+/g, " | ");
   // (on a TV nobody scrolls: everything fits)
   out.tvFits = await speaker.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2);
-  out.tvHeights = await speaker.evaluate(() => ({ page: document.documentElement.scrollHeight, screen: innerHeight, parts: [...document.querySelectorAll(".stage > *, .results > *")].map((e) => `${e.className || e.tagName}:${Math.round(e.getBoundingClientRect().top)}+${Math.round(e.getBoundingClientRect().height)}`) }));
+  out.tvHeights = await speaker.evaluate(() => ({ page: document.documentElement.scrollHeight, screen: innerHeight, parts: [...document.querySelectorAll(".results > *")].map((e) => `${e.className || e.tagName}:${Math.round(e.getBoundingClientRect().top)}+${Math.round(e.getBoundingClientRect().height)}`) }));
   await speaker.screenshot({ path: `${OUT}/teams-tv-results.png` });
   for (const p of [ann, bob]) await p.evaluate(() => scrollTo(0, 0));
   await ann.screenshot({ path: `${OUT}/teams-phone-results.png` });
@@ -106,7 +113,7 @@ const H = Number(process.env.H || 1080);
   await ann.getByRole("button", { name: "不分队了" }).click();
   await ann.waitForFunction(() => !document.querySelector(".teams"));
   await bob.waitForFunction(() => !document.querySelector(".team-chip"));
-  out.offSwitch = await ann.locator(".players-box").getByRole("button", { name: "分两队比赛" }).count();
+  out.offSwitch = await ann.locator(".people").getByRole("button", { name: "分两队比赛" }).count();
   out.errors = errs;
   console.log(JSON.stringify(out, null, 1));
 
@@ -114,10 +121,10 @@ const H = Number(process.env.H || 1080);
     "the sheet turns it on: 3 against 2": /红 3 人 · 蓝 2 人/.test(out.sheet),
     "every phone shows its team, Red first (the host), in its own language": out.chips.join() === "红队,Blue,红队,蓝队,红队",
     "the host moves Bob across and back": out.bobMoved === "Red",
-    "⇄ is a 48px target": out.swapButton[0] >= 48 && out.swapButton[1] >= 48,
+    "the button that moves them is a 48px target": out.swapButton[0] >= 48 && out.swapButton[1] >= 48,
     "the TV says it, each team's name before its dancers": out.tvLine.includes("红队 0 : 0 蓝队") && out.tvTags.join() === "红队,蓝队",
     "the TV's bar: Red ahead": out.bar.red > out.bar.blue && out.bar.share > 55,
-    "who won, on the TV": /红队赢了！/.test(out.tvResult) && /红队 1 : 0 蓝队/.test(out.tvResult),
+    "who won, on the TV": /红队赢了！/.test(out.tvHead) && /红队 1 : 0 蓝队/.test(out.tvResult),
     "and on the phones, each from its side": /你们红队赢了这一首/.test(out.annResult) && /Your team, Blue, lost this one/.test(out.bobResult),
     "the TV's results fit the screen": out.tvFits,
     "the tally kept in the lobby": /红队 1 : 0 蓝队/.test(out.tally),

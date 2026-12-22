@@ -1,0 +1,330 @@
+// The TV's picture, whole: the stage (world.ts), the coach on its turntable, everybody beside it
+// (troupe.ts), the camera that watches, and the moves' stickers. The page says once a frame what the
+// moment is (lobby, a title, a dance, the results) and gets back where each name goes. A device that
+// can't keep up is given less to draw, step by step, before it's given up on.
+import { Vector3 } from "three";
+import { poseOf, type Doing } from "../coach/moves";
+import { exaggerate, mix, type Pose } from "../coach/pose";
+import { faceOf, styleOf } from "../coach/style";
+import { themeOf } from "../../shared/themes";
+import { Dancer, type FaceName } from "./dancer";
+import { costumeOf } from "./dress";
+import { handsOf } from "./hands";
+import type { Pack } from "./pack";
+import { printOf } from "./print";
+import { Stickers } from "./stickers";
+import type { Line } from "./places";
+import { Troupe, type PlayerNow } from "./troupe";
+import { World } from "./world";
+
+export type Scene = "lobby" | "title" | "learn" | "dance" | "still" | "results";
+
+export interface Moment {
+  scene: Scene;
+  /** the song (its costume, its colours), or null for the coach's own */
+  song: string | null;
+  doing: Doing;
+  /** the beat position in the move's 8-count (0 = count 1) */
+  p: number;
+  /** a number that goes up by one every beat */
+  beat: number;
+  /** 0 to 1: how much of the show is on (the lights keep the beat) */
+  on: number;
+  hype: number;
+  gold: boolean;
+  /** how many of the rim's bulbs the streak has lit */
+  lit: number;
+  players: readonly PlayerNow[];
+  /** the results' star, on the turntable */
+  star: string | null;
+  /** this dance's teaching has words, on the left: everybody on the coach's right */
+  lesson: boolean;
+  /** how much of the picture's width the words (and the video) take on the left and on the right */
+  sides: readonly [left: number, right: number];
+  /** page clock (ms) */
+  local: number;
+}
+
+export interface Tag {
+  id: string;
+  /** px from the canvas's top left: over the head */
+  x: number;
+  y: number;
+  /** how big its 团子 is on the screen: the head's width (px) */
+  size: number;
+}
+
+/** Half a beat to go from one move to the next. */
+const BLEND_BEATS = 0.5;
+const same = (a: Doing, b: Doing) => a.kind === b.kind && (a.kind !== "move" || (b.kind === "move" && a.id === b.id));
+const ease = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
+interface View {
+  /** how much of the stage is in view, top to bottom, at the coach (m) */
+  tall: number;
+  /** what the middle of the picture looks at, and the camera's own height */
+  y: number;
+  eye: number;
+  /** the coach off the middle of the screen, as a share of its width (+: to the right) */
+  pan: number;
+}
+
+export class Show {
+  readonly world: World;
+  readonly coach: Dancer;
+  readonly troupe: Troupe;
+  readonly stickers: Stickers;
+  /** given up on this device: even the least there is comes too slowly */
+  tooSlow = false;
+  /** the checks draw in software: never stepped down */
+  patient = false;
+
+  private host: HTMLElement | null = null;
+  private w = 0;
+  private h = 0;
+  private view: View = { tall: 3.2, y: 1.05, eye: 1.7, pan: 0 };
+  private fresh = true;
+  private last = 0;
+  private secs = 0;
+  private doing: Doing | null = null;
+  private was: { doing: Doing; at: number } | null = null;
+  private song: string | null | undefined;
+  private change: { to: string | null; t: number; done: boolean } | null = null;
+  private titleAt = -1e9;
+  private sceneWas: Scene | null = null;
+  private gaps: number[] = [];
+  private readonly v = new Vector3();
+
+  constructor(
+    pack: Pack,
+    private readonly reduced: boolean,
+  ) {
+    this.world = new World(reduced);
+    this.coach = new Dancer(pack);
+    this.world.cast.add(this.coach.mesh);
+    this.troupe = new Troupe(pack, this.world, reduced);
+    this.stickers = new Stickers(this.world.renderer, pack, this.world.scene.environment);
+  }
+
+  attach(host: HTMLElement) {
+    this.host = host;
+    if (this.world.canvas.parentElement !== host) host.append(this.world.canvas);
+  }
+
+  /** Forget the last frames: a jump, or a still picture. */
+  snap() {
+    this.fresh = true;
+    this.was = null;
+    this.doing = null;
+    this.coach.bones.still();
+    this.last = 0;
+  }
+
+  /** Dress for this song, turning round once with the turntable (or at once, the first time). */
+  private costume(song: string | null) {
+    if (song === (this.change ? this.change.to : this.song)) return;
+    if (this.song === undefined || this.reduced) {
+      this.song = song;
+      this.putOn(song);
+      this.world.setTheme(themeOf(song), this.fresh);
+      return;
+    }
+    this.change = { to: song, t: 0, done: false };
+    this.world.whirl();
+    this.world.setTheme(themeOf(song));
+  }
+
+  private putOn(song: string | null) {
+    const d = costumeOf(song);
+    this.coach.wear({ ...d, print: printOf(d.marked) });
+  }
+
+  /** Where the camera should be for this moment, on this shape of screen. */
+  private aim(m: Moment): View {
+    const asp = this.w / Math.max(1, this.h);
+    // (upright: the coach fills the width, low in the picture; there's a video over it)
+    if (asp < 1) return { tall: Math.max(3.1, 1.96 / asp), y: Math.max(3.1, 1.96 / asp) * 0.31 + 0.02, eye: 1.5, pan: 0 };
+    const narrow = asp < 1.5;
+    const v: View =
+      m.scene === "lobby" ? { tall: narrow ? 3.7 : 3.25, y: narrow ? 1.22 : 1.04, eye: 1.62, pan: 0 }
+      : m.scene === "results" ? { tall: narrow ? 4.1 : 3.62, y: narrow ? 1.42 : 1.34, eye: 1.62, pan: 0 }
+      : { tall: narrow ? 3.7 : 3.08, y: narrow ? 1.28 : 1.04, eye: 1.72, pan: 0 };
+    const [left, right] = m.sides;
+    if (m.scene === "lobby" || m.scene === "results") v.pan = (left - right) / 2;
+    else {
+      // the coach in the middle, unless what's beside it would cover an arm
+      const arm = 0.95 / (v.tall * asp);
+      const low = left + arm - 0.5;
+      const high = 0.5 - right - arm;
+      v.pan = low > high ? (low + high) / 2 : Math.min(high, Math.max(low, 0));
+    }
+    return v;
+  }
+
+  frame(m: Moment) {
+    if (!this.host) return;
+    const now = m.local;
+    if (this.patient && this.busy(now)) return;
+    const gap = this.last ? now - this.last : 0;
+    const dt = this.last ? Math.min(0.1, gap / 1000) : 0;
+    this.last = now;
+    this.secs += dt;
+    this.pace(gap);
+    if (this.world.resize(this.host.clientWidth, this.host.clientHeight)) {
+      this.w = this.host.clientWidth;
+      this.h = this.host.clientHeight;
+    }
+    this.costume(m.song);
+    if (m.scene === "title" && this.sceneWas !== "title") this.titleAt = this.secs;
+    this.sceneWas = m.scene;
+
+    // ---- the camera
+    const want = this.aim(m);
+    const k = this.fresh || this.reduced ? 1 : 1 - Math.exp(-dt * 2.6);
+    for (const f of ["tall", "y", "eye", "pan"] as const) this.view[f] += (want[f] - this.view[f]) * k;
+    const v = { ...this.view };
+    // a new song: close on its costume first, then back to where the whole dance fits
+    const close = m.scene === "title" && !this.reduced ? 1 - ease((this.secs - this.titleAt - 0.7) / 1.5) : 0;
+    v.tall = v.tall + (1.62 - v.tall) * close;
+    v.y = v.y + (1.36 - v.y) * close;
+    const frac = m.beat - Math.floor(m.beat);
+    const kick = this.reduced ? 0 : Math.exp(-frac * 5) * m.on;
+    v.tall *= 1 - 0.007 * kick - (m.gold && !this.reduced ? 0.035 * Math.exp(-frac * 2.5) : 0);
+    const cam = this.world.camera;
+    const half = Math.tan((cam.fov * Math.PI) / 360);
+    const dist = v.tall / (2 * half);
+    const sway = this.reduced ? 0 : Math.sin(this.secs * 0.23) * 0.20 + Math.sin(this.secs * 0.11 + 1) * 0.10;
+    cam.position.set(sway * (dist / 6.2), v.eye + (this.reduced ? 0 : Math.sin(this.secs * 0.17) * 0.05), dist);
+    cam.lookAt(0, v.y, 0);
+    if (Math.abs(v.pan) > 0.0005) cam.setViewOffset(this.w, this.h, -v.pan * this.w, 0, this.w, this.h);
+    else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+
+    // ---- the coach
+    const feet: [number, number, number][] = [];
+    const pose = this.coachPose(m, dt);
+    this.coach.rim(this.world.rimA, this.world.rimB, 0.95);
+    this.coach.frame(pose, this.fresh ? 0 : dt);
+    this.turnRound(m, dt);
+    feet.push([this.coach.mesh.position.x + pose.rx + pose.px, this.coach.mesh.position.z + pose.rz + pose.pz, 0.98 * this.coach.mesh.scale.x]);
+
+    // ---- everybody
+    // (a small screen: the video takes the left side, so nobody stands behind it)
+    const line: Line = m.scene === "results" ? "bow" : m.lesson || (m.sides[0] > 0.36 && m.scene !== "lobby") ? "class" : "wings";
+    const wide = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
+    feet.push(...this.troupe.frame({ players: m.players, line, away: m.scene === "title" && !this.reduced, star: m.star, scene: m.scene === "title" ? "still" : m.scene === "learn" ? "dance" : m.scene, doing: m.doing, p: m.p, secs: this.secs, local: now, dt, wide, frac }));
+    this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);
+    this.stickers.tick();
+    this.fresh = false;
+    if (this.patient) this.drawing = { done: this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0), since: now };
+  }
+
+  /** Drawn in software: the last picture still being drawn, or as long a rest after it, so the browser's other pages get their turn. */
+  private busy(now: number): boolean {
+    const d = this.drawing;
+    if (d) {
+      if (d.done && this.gl.clientWaitSync(d.done, this.gl.SYNC_FLUSH_COMMANDS_BIT, 0) === this.gl.TIMEOUT_EXPIRED && now - d.since < 5000) return true;
+      this.gl.deleteSync(d.done);
+      this.restTill = now + Math.min(1500, now - d.since);
+      this.drawing = null;
+    }
+    return now < this.restTill;
+  }
+  private drawing: { done: WebGLSync | null; since: number } | null = null;
+  private restTill = 0;
+  private get gl(): WebGL2RenderingContext {
+    return this.world.renderer.getContext() as WebGL2RenderingContext;
+  }
+
+  private coachPose(m: Moment, dt: number): Pose {
+    if (!this.doing || !same(this.doing, m.doing)) {
+      if (this.doing) this.was = { doing: this.doing, at: m.beat };
+      this.doing = m.doing;
+    }
+    let pose = poseOf(m.doing, m.p, this.secs);
+    if (this.was) {
+      const t = (m.beat - this.was.at) / BLEND_BEATS;
+      if (t >= 1 || t < 0) this.was = null;
+      else pose = mix(poseOf(this.was.doing, m.p, this.secs), pose, ease(t), false);
+    }
+    const st = styleOf(this.song ?? null);
+    // bigger for the song's performer; the face the move makes (or the song's own)
+    pose = exaggerate(pose, m.doing.kind === "idle" ? 1 : st.big);
+    const face: FaceName = m.doing.kind === "move" ? (faceOf(m.doing.id, m.p) ?? st.face) : m.scene === "title" ? st.face : m.doing.kind === "idle" ? "smile" : "laugh";
+    this.coach.setFace(face);
+    this.coach.setHands(...handsOf(m.doing, m.p));
+    void dt;
+    return pose;
+  }
+
+  /** A costume changed: round it goes with the turntable, and comes out the other side in the new one. At the results it gives the star its place. */
+  private turnRound(m: Moment, dt: number) {
+    const mesh = this.coach.mesh;
+    let spin = 0;
+    let thin = 1;
+    if (this.change) {
+      const c = this.change;
+      c.t += dt / 1.05;
+      if (!c.done && c.t >= 0.46) {
+        c.done = true;
+        this.song = c.to;
+        this.putOn(c.to);
+        this.world.pop(0.9);
+      }
+      spin = ease(c.t) * Math.PI * 4;
+      thin = 1 - 0.16 * Math.sin(Math.min(1, c.t) * Math.PI);
+      if (c.t >= 1) this.change = null;
+    }
+    const aside = m.scene === "results" && m.star !== null;
+    // (the results: the turntable is the star's, so the coach goes off)
+    const to = aside ? { x: 4.6, z: -0.9, s: 0.9, y: -0.6 } : { x: 0, z: 0, s: 1, y: 0 };
+    const k = this.fresh || this.reduced ? 1 : 1 - Math.exp(-dt * 3);
+    mesh.visible = mesh.position.x < 4.4;
+    mesh.position.x += (to.x - mesh.position.x) * k;
+    mesh.position.z += (to.z - mesh.position.z) * k;
+    this.size += (to.s - this.size) * k;
+    this.turn += (to.y - this.turn) * k;
+    mesh.scale.set(this.size * thin, this.size * (2 - thin), this.size * thin);
+    mesh.rotation.y = spin + this.turn;
+  }
+  private size = 1;
+  private turn = 0;
+
+  /** Where each player's name goes, in px on the canvas. */
+  tags(ids: readonly string[]): Tag[] {
+    const out: Tag[] = [];
+    const cam = this.world.camera;
+    const px = this.h / this.view.tall;
+    for (const id of ids) {
+      const p = this.troupe.over(id, this.v);
+      if (!p) continue;
+      const depth = p.distanceTo(cam.position);
+      p.project(cam);
+      out.push({ id, x: ((p.x + 1) / 2) * this.w, y: ((1 - p.y) / 2) * this.h, size: 0.6 * this.troupe.scaleOf(id) * px * (cam.position.length() / Math.max(1, depth)) });
+    }
+    return out;
+  }
+
+  /** How fast it's coming, and what to leave out when it isn't fast enough. */
+  private pace(gap: number) {
+    if (this.patient || gap <= 0 || gap > 1000) return;
+    this.gaps.push(gap);
+    if (this.gaps.length < 75) return;
+    const mid = [...this.gaps].sort((a, b) => a - b)[37]!;
+    this.gaps = [];
+    // (a 60 or 50 Hz screen's own pace is fine; under 45 pictures a second, less to draw)
+    if (mid <= 22) return;
+    if (!this.world.lighten() && mid > 55) this.tooSlow = true;
+  }
+
+  dispose() {
+    this.stickers.dispose();
+    this.troupe.dispose();
+    this.coach.dispose();
+    this.world.dispose();
+  }
+}
