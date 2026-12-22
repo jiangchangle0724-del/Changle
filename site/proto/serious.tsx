@@ -18,6 +18,9 @@ import { AskCard, CountIn, GavelDown, Lectern, Speakers } from "../src/party/str
 import { BookShow, Standings } from "../src/party/straightface/Show";
 import { usePhonePeople, Worn } from "../src/party/straightface/who";
 import { useState } from "react";
+import "../src/party/straightface/straightface.css";
+import "../src/party/straightface/tv-straightface.css";
+import { isWordy } from "../src/party/straightface/TvStraightFace";
 
 const q = new URLSearchParams(location.search);
 const s = q.get("s") ?? "book";
@@ -40,6 +43,18 @@ function Lab() {
   const [wipe, setWipe] = useState(false);
   const people = players.map((x) => who(x.id));
   const speakers = people.slice(1);
+  if (s === "slips")
+    return (
+      <div className="tvx tvsf" style={{ width: 1600, position: "static" }}>
+        {CARDS.map((c) => (
+          <div key={c.id} data-card={c.id} className="tvsf-scene tvsf-result" style={{ position: "relative", inset: "auto", height: 860 }}>
+            <Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className={isWordy(c.definition[q.get("lang") === "en" ? "en" : "zh"] + c.funFact[q.get("lang") === "en" ? "en" : "zh"]) ? "is-wordy" : ""}>
+              <p className="entry-fact">{c.funFact[q.get("lang") === "en" ? "en" : "zh"]}</p>
+            </Entry>
+          </div>
+        ))}
+      </div>
+    );
   if (s === "pages")
     return (
       <div>

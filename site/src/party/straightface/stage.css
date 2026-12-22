@@ -119,22 +119,25 @@
   position: absolute;
   inset: 68.3% auto auto 50%;
   display: grid;
-  /* (the clock is drawn bigger than this and scaled down, about the middle of the ring) */
-  grid-template: 100% / 100%;
   place-items: center;
   width: calc(var(--lw) * 0.245);
   height: calc(var(--lw) * 0.245);
   translate: -50% -50%;
 }
+/* (the clock is a picture with numbers in it: it takes the size of the ring it is in) */
 .lect-ring .timer-arc {
-  flex: none;
-  scale: calc(var(--lw) / 400px);
+  width: 94% !important;
+  height: 94% !important;
+}
+.lect-ring .timer-arc svg {
+  width: 100%;
+  height: 100%;
 }
 .lect-ring .timer-arc svg circle:first-child {
   fill: none;
 }
 .lect-ring .timer-text {
-  font-size: 2.25rem;
+  font-size: calc(var(--lw) * 0.09);
 }
 .lect-ring.is-over {
   animation: lect-over var(--dur-emphasis) var(--ease-out) 3;
@@ -443,7 +446,7 @@
 }
 .gavel-set {
   position: relative;
-  width: min(92vw, 420px);
+  width: min(92vw, 420px, 82svh);
   aspect-ratio: 1;
 }
 .gavel-block {

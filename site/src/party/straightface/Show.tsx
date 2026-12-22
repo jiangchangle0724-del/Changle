@@ -79,7 +79,9 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   const row = useRef<HTMLOListElement>(null);
   const whereIs = (id: string) => {
     const r = row.current?.querySelector(`[data-book="${CSS.escape(id)}"]`)?.getBoundingClientRect();
-    return r ? { x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height * 0.4) / window.innerHeight } : { x: 0.5, y: 0.5 };
+    // (on the big screen, of its stage: that is what its confetti is drawn over)
+    const of = row.current?.closest(".tvx")?.getBoundingClientRect() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    return r ? { x: (r.left + r.width / 2 - of.left) / of.width, y: (r.top + r.height * 0.4 - of.top) / of.height } : { x: 0.5, y: 0.5 };
   };
 
   const finish = () => {

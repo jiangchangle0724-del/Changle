@@ -249,6 +249,16 @@
 .entry-pack img {
   border-radius: 50%;
 }
+/* how hard the word is: three dots of ink */
+.sf-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.sf-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
 .entry .sf-dots i {
   background: color-mix(in srgb, var(--entry-ink) 18%, transparent);
 }

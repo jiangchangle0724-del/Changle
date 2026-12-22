@@ -30,7 +30,7 @@ const vars = (v: Record<string, string | number>) => v as CSSProperties;
  * Whoever is explaining, behind the lectern under one lamp. The seconds run in its gold ring; at nought the
  * ring flashes and nobody is cut off. `nth`: which of how many.
  */
-export function Lectern({ who, seconds, resetKey, endsAt, offset, tagged = false, line, quiet = false }: { who: Who; seconds: number; resetKey: string | number; endsAt?: number; offset?: number; tagged?: boolean; line?: ReactNode; quiet?: boolean }) {
+export function Lectern({ who, seconds, resetKey, endsAt, offset, tagged = false, line, name, quiet = false }: { who: Who; seconds: number; resetKey: string | number; endsAt?: number; offset?: number; tagged?: boolean; line?: ReactNode; /** what stands under it in place of their name */ name?: ReactNode; quiet?: boolean }) {
   const [over, setOver] = useState(false);
   const up = useRef<HTMLDivElement>(null);
   useEffect(() => setOver(false), [resetKey]);
@@ -56,7 +56,7 @@ export function Lectern({ who, seconds, resetKey, endsAt, offset, tagged = false
         </div>
       </div>
       <p className="lect-name" key={who.id}>
-        <strong>{who.name}</strong>
+        <strong>{name ?? who.name}</strong>
         {line && <span>{line}</span>}
       </p>
     </div>
@@ -273,14 +273,14 @@ export function CountIn({ onDone }: { onDone: () => void }) {
 /* ---------- the gavel ---------- */
 
 /** It comes down once, over the whole screen; `onHit` as it lands, `onDone` when it has been heard. */
-export function GavelDown({ onHit, onDone }: { onHit?: () => void; onDone: () => void }) {
+export function GavelDown({ onHit, onDone, quiet = false }: { onHit?: () => void; onDone: () => void; quiet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const fns = useRef({ onHit, onDone });
   fns.current = { onHit, onDone };
   useLayoutEffect(() => {
     const el = ref.current;
     const hit = () => {
-      cue.gavel();
+      if (!quiet) cue.gavel();
       haptic([40, 30, 20]);
       fns.current.onHit?.();
     };

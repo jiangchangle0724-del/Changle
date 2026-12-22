@@ -261,7 +261,7 @@ export interface StraightFaceView {
   me: PrivateView | null;
   /** when the current step began, on the server's clock: the soft timers count from it */
   stepAt: number;
-  /** between rounds: who judges the next one */
+  /** at the reveal and between rounds: who judges the next one */
   nextJudge: string | null;
   /** from the reveal on: who did what */
   facts: RoundFacts | null;

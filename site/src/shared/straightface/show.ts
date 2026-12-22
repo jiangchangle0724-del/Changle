@@ -31,13 +31,14 @@ export function running(speakers: string[], accused: string, honest: string): Be
     t += 800;
     out.push({ at: t, k: "open", id: honest, true: true });
   }
-  t += 1900;
+  // (long enough to see who it was, before anybody drinks)
+  t += 2300;
   out.push({ at: t, k: "end" });
   return out;
 }
 
-/** The gavel comes down first (Stage.tsx's GavelDown), online on every phone at once. */
-export const GAVEL_MS = 1300;
+/** The gavel comes down first (Stage.tsx's GavelDown), on every phone at once: the show starts as it lands. */
+export const GAVEL_MS = 620;
 
 /** How long it runs, in ms. */
 export const runningTime = (speakers: string[], accused: string, honest: string) => running(speakers, accused, honest).at(-1)!.at;

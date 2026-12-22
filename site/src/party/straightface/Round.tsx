@@ -86,6 +86,7 @@ export function Talk({
   seed,
   onTag,
   line,
+  name,
   backing,
   quiet,
   children,
@@ -102,6 +103,8 @@ export function Talk({
   seed?: number;
   onTag?: (id: string) => void;
   line: ReactNode;
+  /** under the lectern in place of their name ("your turn") */
+  name?: ReactNode;
   /** the audience: whom this phone backs as the honest one, by tapping a face */
   backing?: { picked: string | null; onPick?: (id: string) => void };
   quiet?: boolean;
@@ -110,7 +113,7 @@ export function Talk({
   return (
     <div className={`sf-talk ${onTag ? "" : "is-plain"}`}>
       <WordLine term={word.term} />
-      <Lectern who={people[at]} seconds={seconds} resetKey={resetKey} endsAt={endsAt} offset={offset} tagged={tagged === people[at].id} line={line} quiet={quiet} />
+      <Lectern who={people[at]} seconds={seconds} resetKey={resetKey} endsAt={endsAt} offset={offset} tagged={tagged === people[at].id} line={line} name={name} quiet={quiet} />
       {onTag && <AskCard seed={seed ?? 1} />}
       <Speakers people={people} at={at} tagged={tagged} onTag={onTag} backing={backing} />
       {children}

@@ -315,7 +315,8 @@ export const straightface: GameDef<S> = {
       // a big screen, a seat that only watches, someone who sat down after the deal: nobody's part
       me: g && g.players.some((p) => p.id === pid) ? privateView(g, pid, deps) : null,
       stepAt: s.stepAt,
-      nextJudge: g && (g.phase === "between" || g.phase === "lobby") ? nextJudge(g) : null,
+      // (at the reveal too: the button there deals the next round)
+      nextJudge: g && (g.phase === "between" || g.phase === "lobby") ? nextJudge(g) : g?.phase === "reveal" && r ? nextJudge({ ...g, rounds: [...g.rounds, r] }) : null,
       cardId: revealed && r ? r.cardId : null,
       facts: revealed && r && r.accusedId ? { judgeId: r.judgeId, honestId: r.honestId, accusedId: r.accusedId, suspectId: r.suspectId, bets: r.bets, level: r.level } : null,
       master: masterOf(s),

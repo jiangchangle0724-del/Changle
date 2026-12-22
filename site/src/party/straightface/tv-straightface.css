@@ -1,673 +1,543 @@
 /*
- * 一本正经 on the big screen (TvStraightFace.tsx): a late-night word show in the violet gel. A wall
- * of old dictionaries behind the stage, the round's word on a big index card, a spotlight for
- * whoever is explaining, the stamp on the honest one. Stage pixels, as in tv-show.css; the card's
- * paper and ink are named once here.
+ * 一本正经 on the big screen (TvStraightFace.tsx): the phones' pieces at the size of a room. The stage is
+ * 1600 by 900 (tv-show.css); a scene sets the site's own sizes larger, and everything in it follows. The
+ * bottom right corner is the table's code.
  */
+.tvsf-scene {
+  --text-xs: 23px;
+  --text-sm: 27px;
+  --text-md: 33px;
+  --text-lg: 40px;
+  --text-xl: 50px;
+  --text-2xl: 66px;
+  --text-3xl: 104px;
+  --space-1: 8px;
+  --space-2: 14px;
+  --space-3: 24px;
+  --space-4: 34px;
+  --space-6: 44px;
+  --space-8: 60px;
+  --r-small: 18px;
+  --r-field: 26px;
 
-.tvsf {
-  --card-hi: #fbf6ea;
-  --card-lo: #efe5cf;
-  --card-ink: #1f1a2e;
-  --card-ink-2: #5a5070;
-  --card-rule: #c9d6ee;
-  --card-margin: #e7a3a3;
-  --spine-a: #2b2546;
-  --spine-b: #3a2f5c;
-  --spine-c: #241f3d;
-}
-
-/* ---------- the set: shelves of dictionaries in the dark ---------- */
-.tvx-room > .tvsf-shelves {
-  inset: 0 0 18% 0;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 168px, color-mix(in oklab, var(--night) 70%, transparent) 168px 180px),
-    repeating-linear-gradient(90deg, var(--spine-a) 0 34px, var(--spine-b) 34px 58px, var(--spine-c) 58px 70px, var(--spine-b) 70px 112px, var(--spine-a) 112px 130px);
-  -webkit-mask-image: radial-gradient(60% 70% at 50% 30%, black 0%, transparent 85%);
-  mask-image: radial-gradient(60% 70% at 50% 30%, black 0%, transparent 85%);
-  opacity: 0.32;
-}
-
-/* ---------- the word on its index card ---------- */
-.tvsf-card {
-  position: relative;
-  width: 1120px;
-  max-width: 100%;
-  padding: 26px 56px 34px 92px;
-  border-radius: 14px;
-  background:
-    linear-gradient(90deg, transparent 66px, var(--card-margin) 66px 69px, transparent 69px),
-    repeating-linear-gradient(180deg, transparent 0 46px, var(--card-rule) 46px 48px),
-    linear-gradient(180deg, var(--card-hi) 0%, var(--card-lo) 100%);
-  color: var(--card-ink);
-  box-shadow:
-    0 30px 70px -26px var(--tvx-ink),
-    0 0 0 3px color-mix(in oklab, var(--gel) 55%, transparent);
-  text-align: center;
-  rotate: -0.8deg;
-  transform-style: preserve-3d;
-}
-.tvsf-card.is-small {
-  width: 940px;
-  padding: 16px 44px 22px 84px;
-}
-.tvsf-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  min-height: 52px;
-}
-.tvsf-pack {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 20px 4px 4px;
-  border-radius: 999px;
-  background: var(--card-ink);
-  color: var(--card-hi);
-  font-size: 24px;
-  font-weight: 800;
-}
-.tvsf-pack img {
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-}
-.tvsf-lead {
-  color: var(--card-ink-2);
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 800;
-}
-.tvsf-dots {
-  display: inline-flex;
-  gap: 8px;
-}
-.tvsf-dots i {
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 3px var(--card-ink-2);
-}
-.tvsf-dots i.is-on {
-  background: var(--gel);
-  box-shadow: inset 0 0 0 3px var(--card-ink);
-}
-.tvsf-word {
-  margin: 6px 0 0;
-  font-family: var(--font-display);
-  font-size: 128px;
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-}
-.tvsf-card.is-long .tvsf-word {
-  font-size: 96px;
-}
-.tvsf-card.is-xlong .tvsf-word {
-  font-size: 70px;
-}
-.tvsf-card.is-small .tvsf-word {
-  font-size: 84px;
-}
-.tvsf-card.is-small.is-long .tvsf-word {
-  font-size: 66px;
-}
-.tvsf-card.is-small.is-xlong .tvsf-word {
-  font-size: 50px;
-}
-.tvsf-reading {
-  margin: 4px 0 0;
-  color: var(--card-ink-2);
-  font-size: 34px;
-  font-weight: 700;
-}
-.tvsf-card.is-small .tvsf-reading {
-  font-size: 28px;
-}
-.tvsf-def {
-  margin: 18px 0 0;
-  font-size: 38px;
-  font-weight: 700;
-  line-height: 1.4;
-  text-align: left;
-}
-/* a long English meaning or fact (up to 160 letters) still fits above the floor */
-.tvsf-def.is-wordy {
-  font-size: 31px;
-}
-
-/* ---------- shared ---------- */
-.tvsf-setup,
-.tvsf-peek,
-.tvsf-order-up,
-.tvsf-accuse {
   position: absolute;
-  inset: 140px 40px 100px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
+  inset: 118px 60px 40px;
+  isolation: isolate;
+  animation: sf-in 420ms var(--ease-out) backwards;
 }
-.tvsf-sub {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  max-width: 1400px;
+.tvsf-scene h1 {
   margin: 0;
-  color: var(--haze);
-  font-size: 30px;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tvsf-pill {
+  justify-self: center;
+  margin: 0;
+  padding: 10px 30px 12px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 50%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-sm);
   font-weight: 700;
-  line-height: 1.35;
   text-align: center;
 }
-.tvsf-sub > svg {
-  flex: none;
-  color: var(--gel);
+
+/* ---------- the shelf: everyone's dictionary, along the front of the stage ---------- */
+.tvsf-shelf {
+  --dw: min(170px, calc(1420px / var(--n) - 26px));
+  position: absolute;
+  inset: auto 0 26px;
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.tvsf-count {
-  flex: none;
-  padding: 6px 22px 8px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--dusk-2) 90%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 50%, transparent);
-  color: var(--moon);
+.tvsf-shelf.is-small {
+  --dw: min(132px, calc(1180px / var(--n) - 26px));
+}
+.tvsf-shelf li {
+  position: relative;
+}
+.tvsf-shelf .dict {
+  --dw: inherit;
+}
+.tvsf-shelf .is-free i {
+  display: block;
+  width: var(--dw);
+  aspect-ratio: 3 / 4;
+  border: 4px dashed color-mix(in oklab, var(--color-text-2) 45%, transparent);
+  border-radius: 16px;
+}
+.tvsf-nth {
+  position: absolute;
+  inset: -22px auto auto -18px;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--gel);
+  color: var(--color-on-accent);
   font-family: var(--font-display);
   font-size: 32px;
+  font-weight: 800;
 }
-.tvsf-count b {
-  display: inline-block;
-  color: var(--gel);
-  font-size: 42px;
-  animation: tvsf-bump 0.4s var(--ease-pop);
-}
-@keyframes tvsf-bump {
-  from {
-    transform: scale(1.6);
+@media (prefers-reduced-motion: no-preference) {
+  .tvsf-shelf li {
+    animation: sf-deal 520ms var(--ease-pop) backwards;
+    animation-delay: calc(var(--i, 0) * 70ms);
   }
 }
-.tvsf-count small {
-  color: var(--haze);
-  font-family: var(--font-text);
-  font-size: 24px;
+
+/* ---------- before the deal ---------- */
+.tvsf-toy {
+  position: absolute;
+  inset: -26px auto auto 60px;
+  width: 470px;
+  height: 470px;
 }
-.tvsf-judge-tag,
-.tvsf-nth {
-  display: inline-block;
-  padding: 4px 18px 6px;
-  border-radius: 999px;
-  background: var(--gel);
-  color: var(--night);
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 800;
+.tvsf-says {
+  position: absolute;
+  inset: 40px 30px auto 590px;
+  display: grid;
+  gap: 26px;
+}
+.tvsf-says h1,
+.tvsf-says p {
+  text-align: start;
+}
+.tvsf-says > p:not(.tvsf-pill) {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.tvsf-says .tvsf-pill {
+  justify-self: start;
+  margin-top: 8px;
 }
 
-/* ---------- before the deal: who is who ---------- */
-.tvsf-cast {
-  display: flex;
-  justify-content: center;
-  gap: 70px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* ---------- the word, and the judge on the bench ---------- */
+.tvsf-scene .entry-pack {
+  gap: 16px;
+  min-height: 52px;
 }
-.tvsf-cast li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 340px;
+.tvsf-scene .entry-pack img {
+  width: 52px;
+  height: 52px;
+}
+.tvsf-scene .sf-dots {
+  gap: 9px;
+}
+.tvsf-scene .sf-dots i {
+  width: 18px;
+  height: 18px;
+}
+.tvsf-word > .entry {
+  position: absolute;
+  inset: 22px auto auto 20px;
+  width: 960px;
+}
+.tvsf-word .entry-word,
+.tvsf-result .entry-word {
+  margin: 0;
+}
+.tvsf-bench {
+  position: absolute;
+  inset: 90px 20px auto 1020px;
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+}
+.tvsf-bench > p:not(.tvsf-pill) {
+  margin: 44px 0 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
   text-align: center;
 }
-.tvsf-cast img {
-  width: 210px;
-  height: 210px;
-  border-radius: 40px;
-  filter: drop-shadow(0 18px 30px color-mix(in oklab, var(--gel) 35%, transparent));
-}
-.tvsf-cast .tvx-bi {
-  font-size: 40px;
-}
-.tvsf-cast li > span:last-child {
-  color: var(--haze);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.35;
-}
 
-/* ---------- explaining: the spotlight and the order ---------- */
-.tvsf-talk {
+/* ---------- somebody at the lectern ---------- */
+.tvsf-talk .lect {
+  --lw: 610px;
   position: absolute;
-  inset: 0;
+  inset: -40px auto auto 60px;
+  width: 660px;
 }
-.tvsf-talk > .tvsf-card {
+.tvsf-talk .lect-lamp {
+  inset: 0 -40px 12%;
+}
+.tvsf-talk .lect-name {
+  margin-top: -34px;
+}
+.tvsf-side {
   position: absolute;
-  top: 136px;
-  left: 70px;
-  width: 920px;
+  inset: 20px 0 auto 790px;
+  display: grid;
+  gap: 40px;
 }
-.tvsf-spot {
-  --fig-h: 300px;
-  position: absolute;
-  top: 380px;
-  left: 60px;
-  width: 940px;
-  bottom: 100px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+.tvsf-side .entry-word {
+  font-size: 84px;
 }
-.tvsf-spot-fig {
-  display: block;
-  height: var(--fig-h);
-  filter: drop-shadow(0 0 30px color-mix(in oklab, var(--gel) 45%, transparent));
+.tvsf-side .entry.is-long .entry-word {
+  font-size: 62px;
 }
-.tvsf-spot-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 54px;
-  font-weight: 800;
-}
-.tvsf-spot-name svg {
-  color: var(--gel);
-}
-.tvsf-spot-what {
-  margin: 0;
-  color: var(--haze);
-  font-size: 28px;
-  font-weight: 700;
+.tvsf-side .entry.is-xlong .entry-word {
+  font-size: 46px;
 }
 .tvsf-queue {
-  position: absolute;
-  top: 150px;
-  right: 60px;
-  max-height: 610px;
-  width: 500px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 26px 30px;
-  border-radius: 26px;
-  background: color-mix(in oklab, var(--dusk-2) 82%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 30%, transparent);
-}
-.tvsf-queue h2 {
-  margin: 0;
-  color: var(--haze);
-  font-size: 26px;
-  font-weight: 800;
-}
-.tvsf-queue ol {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 96px));
+  grid-auto-flow: column;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow: hidden;
 }
 .tvsf-queue li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 30px;
-  font-weight: 700;
-  opacity: 0.55;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  opacity: 0.5;
 }
 .tvsf-queue li.is-now {
   opacity: 1;
-  color: var(--gel);
 }
 .tvsf-queue li.is-done {
-  opacity: 0.8;
+  opacity: 0.85;
 }
-.tvsf-queue-name {
-  flex: 1;
-  min-width: 0;
+.tvsf-queue li.is-now .avatar {
+  box-shadow:
+    0 0 0 5px var(--color-bg),
+    0 0 0 10px var(--gel);
+}
+.tvsf-queue span:last-child {
+  max-width: 100%;
   overflow: hidden;
+  font-size: 23px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tvsf-queue-state {
-  color: var(--haze);
-  font-size: 22px;
-}
-.tvsf-queue-judge {
+/* (short of the table's code in the corner) */
+.tvsf-listens {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin: 10px 0 0;
-  color: var(--haze);
-  font-size: 24px;
+  gap: 44px;
+  max-width: 440px;
+  margin: 0 0 0 30px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
   font-weight: 700;
-  line-height: 1.3;
 }
-.tvsf-queue-judge img {
-  flex: none;
+
+/* ---------- the bets ---------- */
+.tvsf-bets,
+.tvsf-judging {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 24px;
+}
+.tvsf-bets h1 {
+  margin-top: 6px;
+}
+.tvsf-hands {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  height: 236px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvsf-hands img {
+  width: min(230px, calc(1300px / var(--n)));
+  height: auto;
+  filter: grayscale(1) brightness(0.35);
+  transition: filter 260ms var(--ease-out);
+}
+.tvsf-hands .is-up img {
+  filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tvsf-hands .is-up {
+    animation: tvsf-hand 460ms var(--ease-pop);
+  }
+}
+@keyframes tvsf-hand {
+  from {
+    transform: translateY(90px) rotate(-12deg) scale(0.8);
+  }
 }
 
 /* ---------- the judge decides ---------- */
-.tvsf-judge {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-}
-.tvsf-judge-art {
-  filter: drop-shadow(0 0 26px color-mix(in oklab, var(--gel) 50%, transparent));
-  animation: tvsf-think 2.4s ease-in-out infinite alternate;
-}
-@keyframes tvsf-think {
-  to {
-    transform: translateY(-8px) rotate(-4deg);
-  }
-}
-.tvsf-judge-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 800;
-}
-.tvsf-judge-line svg {
-  color: var(--gel);
-}
-
-/* ---------- the reveal ---------- */
-.tvsf-reveal {
-  position: absolute;
-  inset: 136px 60px 130px 40px;
-  display: grid;
-  grid-template-columns: 1fr 520px;
-  gap: 36px;
-}
-.tvsf-reveal-main {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-width: 0;
-}
-.tvsf-reveal-main .tvsf-card {
-  width: 100%;
-}
-.tvsf-reveal-main .tvsf-word {
-  font-size: 80px;
-}
-.tvsf-reveal-main .is-long .tvsf-word {
-  font-size: 64px;
-}
-.tvsf-reveal-main .is-xlong .tvsf-word {
-  font-size: 48px;
-}
-.tvsf-fact {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 18px 26px;
-  border-radius: 22px;
-  background: color-mix(in oklab, var(--dusk-2) 85%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 35%, transparent);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-.tvsf-fact b {
-  color: var(--gel);
-  font-size: 24px;
-}
-.tvsf-fact.is-wordy {
-  font-size: 25px;
-}
-.tvsf-verdict {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.tvsf-honest {
-  --fig-h: 190px;
+.tvsf-thinks {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  margin-top: 124px;
 }
-.tvsf-honest-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 18px;
-}
-.tvsf-verdict-art {
-  width: 170px;
-  height: 170px;
-  border-radius: 30px;
-  box-shadow: 0 20px 40px -20px var(--tvx-ink);
-}
-.tvsf-honest-fig {
-  display: block;
-  height: var(--fig-h);
-  filter: drop-shadow(0 0 30px color-mix(in oklab, var(--gel) 45%, transparent));
-}
-.tvsf-honest-stamp {
-  margin-top: -18px;
-}
-.tvsf-honest .tvx-stamp {
-  font-size: 32px;
-}
-.tvsf-said {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.tvsf-pre,
-.tvsf-points {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-.tvsf-pre {
-  color: var(--haze);
-}
-.tvsf-points {
-  color: var(--moon);
-}
-.tvsf-deltas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0;
-}
-.tvsf-deltas > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 16px 4px 4px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--dusk-2) 90%, transparent);
-  font-size: 22px;
-  font-weight: 700;
-}
-.tvsf-deltas .is-up b {
-  color: var(--color-success);
-}
-.tvsf-deltas .is-down b {
-  color: var(--color-danger);
-}
-.tvsf-master {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  color: var(--gel);
-  font-size: 24px;
-  font-weight: 800;
-}
-.tvsf-master img {
-  flex: none;
-  border-radius: 14px;
-}
-
-/* ---------- between rounds ---------- */
-.tvsf-between {
+.tvsf-gavel {
   position: absolute;
-  inset: 140px 60px 130px 50px;
-  display: grid;
-  grid-template-columns: 1fr 500px;
-  gap: 50px;
-  align-items: center;
+  inset: 20px auto auto 330px;
+  width: 270px;
+  height: auto;
+  transform-origin: 94% 50%;
 }
-.tvsf-end {
-  position: absolute;
-  inset: 0;
+.tvsf-judging h1 {
+  margin-top: 22px;
 }
-.tvsf-next {
-  --fig-h: 320px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-.tvsf-next-fig {
-  display: block;
-  height: var(--fig-h);
-  filter: drop-shadow(0 0 30px color-mix(in oklab, var(--gel) 45%, transparent));
-}
-.tvsf-next-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 800;
-  text-align: center;
-}
-
-/* ---------- the end: the podium and the words of the night ---------- */
-.tvsf-podium {
-  position: absolute;
-  left: 40px;
-  width: 960px;
-  bottom: 108px;
-}
-.tvsf-podium .tvx-place {
-  --fig-h: 172px;
-  width: 250px;
-}
-.tvsf-podium .tvx-place[data-rank="1"] {
-  --fig-h: 204px;
-}
-.tvsf-podium .tvx-place[data-rank="1"] .tvx-step {
-  height: 120px;
-}
-.tvsf-podium .tvx-place[data-rank="2"] .tvx-step {
-  height: 88px;
-}
-.tvsf-podium .tvx-place[data-rank="3"] .tvx-step {
-  height: 64px;
-}
-.tvsf-podium .tvx-step b {
-  font-size: 44px;
-}
-.tvsf-learned {
-  position: absolute;
-  top: 150px;
-  right: 60px;
-  width: 500px;
-  max-height: 610px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 26px 30px;
-  border-radius: 26px;
-  background: color-mix(in oklab, var(--dusk-2) 85%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 30%, transparent);
-  overflow: hidden;
-}
-.tvsf-learned h2 {
-  margin: 0;
-  color: var(--gel);
-  font-size: 28px;
-  font-weight: 800;
-}
-.tvsf-learned ul {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tvsf-learned li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.tvsf-learned b {
-  font-family: var(--font-display);
-  font-size: 28px;
-}
-.tvsf-learned span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  color: var(--haze);
-  font-size: 22px;
-  line-height: 1.35;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tvsf-card {
-    rotate: 0deg;
+@media (prefers-reduced-motion: no-preference) {
+  /* lifted, and not yet down */
+  .tvsf-gavel {
+    animation: tvsf-hover 1.7s ease-in-out infinite alternate;
   }
-  .tvsf-judge-art,
-  .tvsf-count b {
-    animation: none;
+  .tvsf-thinks > .worn {
+    animation: tvsf-ponder 3.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes tvsf-hover {
+  from {
+    rotate: 6deg;
+  }
+  to {
+    rotate: 34deg;
+  }
+}
+@keyframes tvsf-ponder {
+  from {
+    rotate: -5deg;
+  }
+  to {
+    rotate: 5deg;
   }
 }
 
-/* 自己出题: a player's word wears a pen where a pack's picture would be */
-.tvsf-own-badge {
-  display: inline-grid;
-  place-items: center;
+/* ---------- the gavel and the books ---------- */
+.tvsf .gavel {
+  position: absolute;
+  z-index: 10;
+}
+.tvsf .gavel-set {
+  width: 620px;
+}
+.tvsf-show .show {
+  gap: 30px;
+  padding-top: 10px;
+}
+.tvsf-show .show-line {
+  min-height: 130px;
+  font-size: 58px;
+}
+.tvsf-show .show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]) {
+  font-size: 96px;
+}
+.tvsf-show .show-line .worn {
+  --ws: 84px !important;
+  margin-inline-start: 40px;
+}
+.tvsf-show .show-line .worn > .avatar {
+  width: 84px !important;
+  height: 84px !important;
+  font-size: 40px !important;
+}
+.tvsf-show .show .show-row {
+  --cols: var(--n) !important;
+  --dw: min(250px, calc(1420px / var(--n) - 40px)) !important;
+  gap: 40px;
+}
+.tvsf-show .show-name {
+  min-height: 84px;
+}
+.tvsf-show .show-gavel {
   width: 44px;
   height: 44px;
-  border-radius: 999px;
-  background: var(--gel);
-  color: var(--night);
+}
+.tvsf-show .show-book.is-picked .dict-front {
+  box-shadow:
+    0 0 0 6px var(--color-text),
+    0 0 50px color-mix(in srgb, var(--color-text) 45%, transparent);
 }
 
-/* the audience: how they did at the verdict, and their best at the end (under the podium) */
-.tvsf-crowd {
-  margin: 0;
-  color: var(--haze);
-  font-size: 24px;
-  font-weight: 700;
-}
-.tvsf-crowd-best {
+/* ---------- what it all meant ---------- */
+.tvsf-result > .entry {
   position: absolute;
-  left: 40px;
+  inset: 18px auto auto 10px;
   width: 960px;
-  bottom: 52px;
-  color: var(--gel);
-  text-align: center;
+}
+/* (the word and how it is read on one line, and the ink a size smaller for the long ones: the scores stand below) */
+.tvsf-result > .entry {
+  grid-template-columns: fit-content(72%) 1fr;
+  gap: 10px 28px;
+  padding-block: 24px 28px;
+}
+.tvsf-result > .entry > * {
+  grid-column: 1 / -1;
+}
+.tvsf-result > .entry > .entry-word {
+  grid-column: 1;
+}
+.tvsf-result > .entry > .entry-read {
+  grid-column: 2;
+  align-self: end;
+  padding-bottom: 8px;
+}
+.tvsf-result .entry-word {
+  font-size: 74px;
+}
+.tvsf-result .entry.is-long .entry-word {
+  font-size: 58px;
+}
+.tvsf-result .entry.is-xlong .entry-word {
+  font-size: 42px;
+}
+.tvsf-result .entry-def {
+  margin: 0;
+  font-size: 35px;
+  line-height: 1.42;
+}
+.tvsf-result .entry-fact {
+  padding-top: 10px;
+  font-size: 25px;
+  line-height: 1.42;
+}
+.tvsf-result .entry.is-wordy .entry-def {
+  font-size: 30px;
+}
+.tvsf-result .entry.is-wordy .entry-fact {
+  font-size: 23px;
+}
+.tvsf-verdict {
+  position: absolute;
+  inset: 0 10px auto 980px;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+.tvsf-verdict img {
+  width: 330px;
+  height: auto;
+  margin: -10px 0 -20px;
+}
+.tvsf-verdict h1 {
+  font-size: 54px;
+}
+.tvsf-verdict h1.is-right {
+  color: var(--color-warning);
+}
+.tvsf-result .standings {
+  --cols: 9;
+  position: absolute;
+  inset: auto 260px 0 10px;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 0;
+}
+.tvsf-result .standings li {
+  flex: 0 1 136px;
+}
+.tvsf-result .standings .worn {
+  --ws: 84px !important;
+}
+.tvsf-result .standings .worn > .avatar {
+  width: 84px !important;
+  height: 84px !important;
+  font-size: 40px !important;
+}
+.tvsf-result .standings-delta {
+  inset: -16px -30px auto auto;
+  min-width: 48px;
+  padding: 4px 12px;
+}
+.tvsf-result .standings small i {
+  height: 7px;
+  max-width: 84px;
+}
+
+/* ---------- tonight's dictionary ---------- */
+.tvsf-first {
+  position: absolute;
+  inset: 150px auto auto 0;
+  display: grid;
+  justify-items: center;
+  gap: 34px;
+  width: 560px;
+}
+.tvsf-first > span {
+  display: flex;
+  gap: 40px;
+}
+.tvsf-first h1 {
+  font-size: 84px;
+}
+.tvsf-page {
+  position: absolute;
+  inset: 20px 20px auto 610px;
+}
+.tvsf-page .entry {
+  min-height: 470px;
+}
+.tvsf-page .slip-who .entry-word {
+  font-size: 92px;
+}
+.tvsf-page .entry-def {
+  font-size: 44px;
+  line-height: 1.4;
+}
+.tvsf-page .slip-use {
+  font-size: 34px;
+}
+.tvsf-page .slip-use b {
+  padding: 2px 12px;
+  border-width: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tvsf-page {
+    animation: tvsf-page 520ms var(--ease-pop) backwards;
+  }
+}
+@keyframes tvsf-page {
+  from {
+    opacity: 0;
+    transform: translateX(160px) rotate(4deg);
+  }
+}
+.tvsf-rank {
+  position: absolute;
+  inset: auto 260px 10px 10px;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvsf-rank li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  flex: 0 1 130px;
+  min-width: 0;
+}
+.tvsf-rank span:not(.avatar, .avatar *) {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 25px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvsf-rank b {
+  color: var(--color-text-2);
+  font-size: 23px;
 }

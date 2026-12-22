@@ -1,16 +1,18 @@
-/** 一本正经's smaller pieces: the packs, "something off with this card?", and the confetti. */
+/** 一本正经's smaller pieces: what a game can be set to, "something off with this card?", and the confetti. */
 import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import { PACK_AUDIENCE, PACK_NAMES, PACKS, type Audience, type Pack } from "../../data/straightfacePacks";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
+import { Choice, Toggle } from "../../games/Setup";
 import { confetti, type ConfettiOpts } from "../../lib/confetti";
 import { sfx } from "../../lib/sfx";
+import type { Level } from "../../shared/straightface/types";
 import { useStore } from "../../store";
 import { PACK_ART } from "./art";
 import { REASONS, sendReport, type Reason } from "./feedback";
-import { useSay } from "./say";
+import { useSay, type Say } from "./say";
 import { S } from "./text";
 
 /** A layer over the whole screen for a burst of confetti; nothing with reduced motion. */
@@ -22,11 +24,48 @@ export function useConfetti() {
   return { burst, layer: <canvas ref={ref} className="sf-confetti" aria-hidden="true" /> };
 }
 
+const LEVELS: Level[] = [1, 2, 3];
+export const levelName = (say: Say, l: Level) => say(l === 1 ? S.level1 : l === 2 ? S.level2 : S.level3);
+
+/** How hard the words are. */
+export function LevelChoice({ level, onPick }: { level: Level; onPick: (l: Level) => void }) {
+  const say = useSay();
+  return <Choice label={say(S.level)} value={level} onPick={onPick} options={LEVELS.map((l) => ({ value: l, label: levelName(say, l) }))} />;
+}
+
+/** Everyone judging is most of an hour at a big table, so that starts on five rounds. 0 = everyone judges once. */
+export const usualRounds = (people: number) => (people > 6 ? 5 : 0);
+/** Roughly how long: everyone looks (one after another on one phone), everyone talks, and the verdict. */
+export const aboutMinutes = (people: number, rounds: number, online = false) => Math.max(5, Math.round((rounds * ((people - 1) * (online ? 0.6 : 0.75) + 0.9)) / 5) * 5);
+
+/** What the host chooses before the first round. `vote`: after the explanations everyone says who they think is honest (out loud, or on their phones). */
+export type Choices = { level: Level; rounds: number; vote: boolean; seeds: boolean; own: boolean; packs: Pack[] };
+
+/** The choices, in the sheet behind the line above the start button. Everything has a good default; nobody has to come here. */
+export function Options({ value, onChange, people, online = false }: { value: Choices; onChange: (next: Partial<Choices>) => void; people: number; online?: boolean }) {
+  const say = useSay();
+  return (
+    <>
+      <LevelChoice level={value.level} onPick={(level) => onChange({ level })} />
+      {people > 3 && <Choice label={say(S.howLong)} value={value.rounds} onPick={(rounds) => onChange({ rounds })} options={[3, 5].filter((k) => k < people).map((k) => ({ value: k, label: say(S.longN, { n: k }) })).concat({ value: 0, label: say(S.longAll) })} />}
+      {people > 3 && <Toggle label={say(online ? S.betsOn : S.pointOn)} note={say(online ? S.betsHint : S.pointHint)} on={value.vote} onChange={(vote) => onChange({ vote })} />}
+      <Toggle label={say(S.seedsOn)} note={say(S.seedsHint)} on={value.seeds} onChange={(seeds) => onChange({ seeds })} />
+      <Toggle label={say(S.ownOn)} note={say(S.ownHint)} on={value.own} onChange={(own) => onChange({ own })} />
+      <section className="set-item">
+        <h3 className="set-label">
+          {say(S.packs)} <small className="sf-sub-inline">{say(S.packsPicked, { n: value.packs.length })}</small>
+        </h3>
+        <PackPicker picked={value.packs} onChange={(packs) => onChange({ packs })} />
+      </section>
+    </>
+  );
+}
+
 /**
  * The packs, as pictures, in three groups: the table's own language first, then the ones any table can
  * play, then the other language. A group's header picks all of it or none; at least one pack stays on.
  */
-export function PackPicker({ picked, onChange }: { picked: Pack[]; onChange: (next: Pack[]) => void }) {
+function PackPicker({ picked, onChange }: { picked: Pack[]; onChange: (next: Pack[]) => void }) {
   const say = useSay();
   const { lang } = useStore();
   const order: Audience[] = lang === "zh" ? ["zh", "both", "en"] : ["en", "both", "zh"];

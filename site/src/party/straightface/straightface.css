@@ -266,6 +266,15 @@
   flex: 1;
   align-content: center;
 }
+/* before the deal: the toy, and a dictionary for everyone who has sat down */
+.sf-lobby {
+  display: grid;
+  gap: var(--space-6);
+}
+.sf-lobby .sf-fan {
+  /* (the last one to sit down is the last one dealt, not everyone again) */
+  height: 104px;
+}
 .sf-foot {
   position: sticky;
   /* (the reactions row is 64 tall, and as tall again as the phone's own bar) */
@@ -294,6 +303,11 @@
   font-weight: 700;
   text-align: center;
 }
+/* one's own turn at the lectern */
+.sf-mine {
+  color: var(--gel);
+  font-style: normal;
+}
 /* the audience, and whatever else needs a line of its own */
 .sf-aside {
   color: var(--color-text-2);
@@ -313,7 +327,8 @@
   display: grid;
   place-items: center;
   padding: 0 var(--gutter) calc(150px + var(--safe-bottom));
-  background: color-mix(in srgb, var(--color-bg) 90%, transparent);
+  /* (the button that holds it stays in sight) */
+  background: linear-gradient(to top, transparent calc(130px + var(--safe-bottom)), color-mix(in srgb, var(--color-bg) 92%, transparent) calc(190px + var(--safe-bottom)));
   pointer-events: none;
 }
 .sf-over .peek-hold {
@@ -544,6 +559,34 @@
   .night-top .worn > .avatar {
     width: 56px !important;
     height: 56px !important;
+  }
+}
+
+/* a table's phones have the reactions row as well: the result is the smaller one on most of them */
+@media (max-height: 900px) and (orientation: portrait) {
+  .sf-net .sf-title-art {
+    font-size: var(--text-lg);
+  }
+  .sf-net .sf-title-art img {
+    width: 72px;
+    margin: -8px 0 -10px;
+  }
+  .sf-net .sf-result {
+    gap: var(--space-2);
+  }
+  .sf-net .sf-result .entry {
+    gap: var(--space-1);
+    padding-block: var(--space-3);
+  }
+  .sf-net .sf-result .entry-word {
+    font-size: var(--text-2xl);
+  }
+  .sf-net .sf-result .entry-def {
+    font-size: var(--text-md);
+    line-height: 1.55;
+  }
+  .sf-net .sf-result .standings {
+    padding-top: var(--space-4);
   }
 }
 

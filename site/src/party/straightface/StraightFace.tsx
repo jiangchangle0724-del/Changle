@@ -17,7 +17,6 @@ import { GameShell, usePenalty, type GameShellProps } from "../../games/GameShel
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
-import { Choice, Toggle } from "../../games/Setup";
 import { haptic, sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { cleanOwn, createGame, DEFAULT_OPTIONS, GameError, isOwn, leaderboard, MAX_PLAYERS, MIN_PLAYERS, nextJudge, OWN_LIMITS, OWN_PREFIX, privateView, publicView, reduce, type Deps } from "../../shared/straightface/engine";
@@ -29,7 +28,7 @@ import { WordLine } from "./Entry";
 import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
 import { Night, nightOf } from "./Night";
 import { OwnForm } from "./own";
-import { PackPicker, useConfetti } from "./parts";
+import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds } from "./parts";
 import { PartPage } from "./PartPage";
 import { Decide, Moment, Result, ShutBook, Talk, WordUp, type Word } from "./Round";
 import { useSay } from "./say";
@@ -44,7 +43,6 @@ import "../../styles/party.css";
 import "./straightface.css";
 
 const deps: Deps = { cards: CARDS };
-const LEVELS: Level[] = [1, 2, 3];
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 
 /** After the verdict: the books open, the drinks land, the bluffer picks someone, and then what it all meant. */
@@ -61,8 +59,6 @@ export function StraightFace({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** Roughly how long: everyone looks, everyone talks, and the verdict. */
-const minutes = (people: number, rounds: number) => Math.max(5, Math.round((rounds * ((people - 1) * 0.75 + 0.9)) / 5) * 5);
 /** What everyone waits for before passing the phone on: about the time the meaning takes to read, the same for all, so nobody can tell who had something to read. */
 const lookSeconds = (definition: string) => Math.min(9, Math.max(5, Math.round(3 + [...definition].reduce((n, c) => n + (c > "⺀" ? 1 : 0.4), 0) / 9)));
 
@@ -83,9 +79,8 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   }, [lang]);
   const [seeds, setSeeds] = useState(true);
   const [point, setPoint] = useState(kept?.point ?? true);
-  // a big table's whole round of judges is most of an hour: it starts on five
   const [long, setLong] = useState<number | null>(null);
-  const rounds = long ?? (n > 6 ? 5 : 0);
+  const rounds = long ?? usualRounds(n);
   // 自己出题: the phone goes round once before the game, each player writing their word (or not)
   const [own, setOwn] = useState(false);
   const [writing, setWriting] = useState<{ at: number; drafts: Record<string, OwnDraft>; open: boolean } | null>(null);
@@ -297,7 +292,6 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     if (act({ type: "FINISH" })) finale();
   };
 
-  const levelLabel = (l: Level) => say(l === 1 ? S.level1 : l === 2 ? S.level2 : S.level3);
   const sips = pen.isCustom ? say(S.penaltyWord) : say(S.drinkWord);
   const rules = (
     <p>
@@ -347,27 +341,23 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
       </GameToy>
     );
     setup = {
-      says: [levelLabel(level), n >= MIN_PLAYERS && say(S.aboutMins, { r: plan, m: minutes(n, plan) }), own && say(S.ownOn)],
+      says: [levelName(say, level), n >= MIN_PLAYERS && say(S.aboutMins, { r: plan, m: aboutMinutes(n, plan) }), own && say(S.ownOn)],
       children: (
-        <>
-          <Choice label={say(S.level)} value={level} onPick={setLevel} options={LEVELS.map((l) => ({ value: l, label: levelLabel(l) }))} />
-          {n > 3 && <Choice label={say(S.howLong)} value={rounds} onPick={setLong} options={[3, 5].filter((k) => k < n).map((k) => ({ value: k, label: say(S.longN, { n: k }) })).concat({ value: 0, label: say(S.longAll) })} />}
-          {n >= 4 && <Toggle label={say(S.pointOn)} note={say(S.pointHint)} on={point} onChange={setPoint} />}
-          <Toggle label={say(S.seedsOn)} note={say(S.seedsHint)} on={seeds} onChange={setSeeds} />
-          <Toggle label={say(S.ownOn)} note={say(S.ownHint)} on={own} onChange={setOwn} />
-          <section className="set-item">
-            <h3 className="set-label">
-              {say(S.packs)} <small className="sf-sub-inline">{say(S.packsPicked, { n: packs.length })}</small>
-            </h3>
-            <PackPicker
-              picked={packs}
-              onChange={(next) => {
-                packsTouched.current = true;
-                setPacks(next);
-              }}
-            />
-          </section>
-        </>
+        <Options
+          people={n}
+          value={{ level, rounds, vote: point, seeds, own, packs }}
+          onChange={(c) => {
+            if (c.level) setLevel(c.level);
+            if (c.rounds !== undefined) setLong(c.rounds);
+            if (c.vote !== undefined) setPoint(c.vote);
+            if (c.seeds !== undefined) setSeeds(c.seeds);
+            if (c.own !== undefined) setOwn(c.own);
+            if (c.packs) {
+              packsTouched.current = true;
+              setPacks(c.packs);
+            }
+          }}
+        />
       ),
     };
     actions = main(say(S.start), start, { disabled: bad });
@@ -512,7 +502,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
       roster={roster}
       actions={actions}
       setup={setup}
-      right={game && pub?.phase !== "finished" ? { icon: Gauge, label: say(S.levelNow, { level: levelLabel(level) }), onClick: () => setLevelOpen(true) } : undefined}
+      right={game && pub?.phase !== "finished" ? { icon: Gauge, label: say(S.levelNow, { level: levelName(say, level) }), onClick: () => setLevelOpen(true) } : undefined}
     >
       <div className="sf">
         <div className="sf-phase" key={phase} data-phase={phase.split("-")[0]}>
@@ -531,7 +521,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
         {layer}
       </div>
       <Sheet open={levelOpen} onClose={() => setLevelOpen(false)} lang={lang} gel={GAME_BY_ID.straightface.gel} title={say(S.levelSheet)}>
-        <Choice label={say(S.level)} value={level} onPick={setLevel} options={LEVELS.map((l) => ({ value: l, label: levelLabel(l) }))} />
+        <LevelChoice level={level} onPick={setLevel} />
       </Sheet>
     </GameShell>
   );
