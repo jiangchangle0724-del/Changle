@@ -268,10 +268,12 @@
   margin: calc(var(--seat) / -2) 0 0 calc(var(--seat) / -2);
   transition: opacity var(--dur-emphasis) var(--ease-out);
 }
-/* (a layer of its own: its face and eyes change many times a second, the names round it never) */
+/* (a layer of its own: its face and eyes change many times a second, the names round it never. It sits
+   half outside the table's own square, and a finger takes hold of it anywhere) */
 .td-seat-face {
   position: relative;
   display: block;
+  pointer-events: auto;
   width: 100%;
   height: 100%;
   transition: transform var(--dur-exit) var(--ease-out);

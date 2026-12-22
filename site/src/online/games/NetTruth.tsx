@@ -21,7 +21,7 @@ import { TruthRules } from "../../games/TruthRules";
 import { HeatChoice, heatName, TruthSetup } from "../../games/TruthSetup";
 import { hop, seatUnder, TruthTable } from "../../games/TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
-import { fairSeats } from "../../games/truthRules";
+import { fairSeats } from "../../shared/truthFair";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { truthSfx } from "../../games/truthSound";
 import { NetFrame } from "../NetFrame";
@@ -29,7 +29,7 @@ import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { usePlayers } from "../players";
 import { HostButton, useYourTurn, Waiting } from "./common";
-import { hueOf, photoOf } from "./truthSeat";
+import { hueOf, photoOf, useBottleAt } from "./truthSeat";
 import "../../games/TruthDare.css";
 
 /** The cork's way up and down (TruthTable), after which the two cards come up. */
@@ -53,12 +53,9 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   // the bottle rests where it last pointed. A phone that comes back in the middle of a spin hasn't
   // seen it turn: there it waits at whoever spins it, or it would know before everyone else
   const stopped = useReached(v.revealAt);
-  const last = useRef(0);
   const watched = useRef(false);
   const chosenAt = v.chosen ? seats.findIndex((s) => s.id === v.chosen) : -1;
-  const pointsAt = v.phase === "choose" && !stopped && !watched.current && !reduced() ? seats.findIndex((s) => s.id === v.spinner) : chosenAt;
-  if (pointsAt >= 0) last.current = pointsAt;
-  const rest = Math.min(last.current, count - 1);
+  const rest = useBottleAt(seats, v.phase === "choose" && !stopped && !watched.current && !reduced() ? v.spinner : v.chosen, v.spinner);
 
   // a fair bottle: never the one spinning, nobody away, nobody picked far more often than the rest
   const fair = useMemo(
@@ -66,10 +63,10 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       new Set(
         fairSeats(
           seats.map((s) => s.id),
-          { spinner: v.spinner, picked: v.picked, away: (id) => !seats.find((s) => s.id === id)?.on },
+          { spinner: v.spinner, picked: v.picked, head: v.head, away: (id) => !seats.find((s) => s.id === id)?.on },
         ),
       ),
-    [seats, v.spinner, v.picked],
+    [seats, v.spinner, v.picked, v.head],
   );
   const mySpin = v.phase === "spin" && v.spinner === me;
   const { table, weak, sent: onItsWay } = useNetSpin({ scope: "truth", count, canSpin: mySpin, rest, friction: 1.1, tick: 0.55, pointer: true, still: reduced(), allow: (i) => fair.has(seats[i]?.id ?? "") });
@@ -101,24 +98,32 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const stage = useRef<HTMLDivElement>(null);
   const seatEl = (id: string | null | undefined) => stage.current?.querySelectorAll<HTMLElement>(".td-seat")[seats.findIndex((s) => s.id === id)];
   const faceOf = (id: string | null | undefined) => seatEl(id)?.querySelector<HTMLElement>(".td-seat-face");
-  const start = useRef({ x: 0, y: 0 });
+  const start = useRef({ x: 0, y: 0, early: false });
   const [nudged, setNudged] = useState(false);
   const tapped = useRef(false);
+  const told = useRef(weak);
   useEffect(() => {
-    if (!weak || tapped.current) return;
+    // (once it has rolled to a stop: until then the hint's place says it's spinning)
+    if (table.spinning || weak === told.current) return;
+    told.current = weak;
+    if (tapped.current) return;
     setNudged(true);
     const id = window.setTimeout(() => setNudged(false), 1800);
-    return () => window.clearTimeout(id);
-  }, [weak]);
+    return () => {
+      window.clearTimeout(id);
+      setNudged(false);
+    };
+  }, [weak, table.spinning]);
   const hands = {
     ...table.handlers,
     onPointerDown: (e: ReactPointerEvent<Element>) => {
-      start.current = { x: e.clientX, y: e.clientY };
+      start.current = { x: e.clientX, y: e.clientY, early: early() };
       tapped.current = false;
-      if (!onItsWay.current) table.handlers.onPointerDown(e);
+      if (!onItsWay.current && !start.current.early) table.handlers.onPointerDown(e);
     },
     // a tap on the table spins it too
     onPointerUp: (e: ReactPointerEvent<Element>) => {
+      if (start.current.early) return;
       const still = Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) < 8 && !table.wasDragged();
       tapped.current = still;
       table.handlers.onPointerUp(e);
@@ -257,7 +262,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   );
   const whole = useRef<HTMLDivElement>(null);
   useKeyFocus(whole, `${v.phase}-${showing}-${open}-${asked}-${!!coin}`);
-  const calmly = useNoDoubleTap(`${v.phase}-${showing}-${open}-${cardKey}-${asked}-${v.named}-${!!coin}`);
+  const { early, guard } = useNoDoubleTap(`${v.phase}-${open}-${cardKey}-${asked}-${v.named}-${!!coin}`);
   const seconds = v.prompt && !secret ? durationOf(v.prompt) : null;
   const doneWord = v.kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
   const pass = () => {
@@ -460,7 +465,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   return (
     <NetFrame title={UI.gameTruth} rules={<TruthRules lang={lang} net />} onLeave={onLeave}>
       <TruthRoom heat={v.heat} mood={roomMood} flash={pop} />
-      <div ref={whole} onClickCapture={calmly} className="td is-net" data-phase={v.phase} data-up={showing ? "" : undefined} data-heat={v.heat}>
+      <div ref={whole} onClickCapture={guard} className="td is-net" data-phase={v.phase} data-up={showing ? "" : undefined} data-heat={v.heat}>
         <div ref={stage} className="td-stage" inert={showing || undefined}>
           <TruthTable
             seats={ring}

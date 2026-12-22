@@ -1,32 +1,6 @@
 import type { Prompt } from "../data/truthDare";
 import { shuffle } from "../lib/random";
 
-/**
- * Who a fair bottle may land on, after the open-source game Dare Me (whose spin skips anyone picked
- * more often than the table's average): never the one spinning, nobody away from the table, and
- * nobody picked two times more than whoever has been picked least. The one spinning is the one it
- * picked last time, so it never picks the same person twice in a row. It still surprises (someone
- * can come up again before everyone has had a turn), but nobody sits out all night. When that leaves
- * no one (a table of one, everyone away): anyone but the spinner.
- */
-export function fairSeats(
-  ids: readonly string[],
-  o: {
-    spinner?: string | null;
-    picked?: Readonly<Record<string, number>>;
-    away?: (id: string) => boolean;
-  },
-): string[] {
-  const times = (id: string) => o.picked?.[id] ?? 0;
-  const here = ids.filter((id) => id !== o.spinner && !o.away?.(id));
-  if (here.length) {
-    const least = Math.min(...here.map(times));
-    return here.filter((id) => times(id) <= least + 1);
-  }
-  const others = ids.filter((id) => id !== o.spinner);
-  return others.length ? others : [...ids];
-}
-
 /* ---------- where a card's words may break ---------- */
 
 /** what belongs to the word before it: a line never starts with these */
@@ -231,49 +205,57 @@ export function freshFirst(kind: SeenKind, cards: readonly Prompt[]): number[] {
 
 /* ---------- who sits where (one phone) ---------- */
 
-/** How a table was arranged on this phone: who sits where, clockwise from the top, and everyone's color, theirs to keep wherever they move. */
-export type Seating = { order: string[]; hue: Record<string, number> };
+/** The order people sit in, as somebody put them round the table on this phone: their ids, clockwise from the top. */
+export type Seating = string[];
 const SEATS_KEY = "changle.truth.seats.v1";
+/** 1号, 2号… are somebody else another night: their places are kept for tonight only */
+const TONIGHT = 12 * 60 * 60 * 1000;
+const numbered = (id: string) => id.startsWith("seat-");
 
-export function readSeating(): Seating | null {
+export function readSeating(now = Date.now()): Seating | null {
   try {
-    const s = JSON.parse(localStorage.getItem(SEATS_KEY) ?? "null") as Seating | null;
-    if (!s || !Array.isArray(s.order) || typeof s.hue !== "object" || !s.hue) return null;
-    return { order: s.order.filter((id) => typeof id === "string"), hue: Object.fromEntries(Object.entries(s.hue).filter(([, h]) => Number.isInteger(h))) };
+    const s = JSON.parse(localStorage.getItem(SEATS_KEY) ?? "null") as { order?: unknown; at?: unknown } | null;
+    if (!s || !Array.isArray(s.order)) return null;
+    const old = typeof s.at !== "number" || now - s.at > TONIGHT;
+    const order = s.order.filter((id): id is string => typeof id === "string" && !(old && numbered(id)));
+    return order.length ? order : null;
   } catch {
     return null;
   }
 }
 
-export function writeSeating(s: Seating) {
+export function writeSeating(order: Seating, now = Date.now()) {
   try {
-    localStorage.setItem(SEATS_KEY, JSON.stringify(s));
+    localStorage.setItem(SEATS_KEY, JSON.stringify({ order, at: now }));
   } catch {
     /* private mode: they sit like this for tonight */
   }
 }
 
+/** The people of tonight in their seats: as arranged (`was`), anyone new at the end in the order they came. */
+export function seatPeople<P extends { id: string }>(people: readonly P[], was: Seating | null): P[] {
+  const at = new Map((was ?? []).map((id, i) => [id, i]));
+  return [...people].sort((a, b) => (at.get(a.id) ?? 999) - (at.get(b.id) ?? 999));
+}
+
 /**
- * The people of tonight in their seats: as arranged (`was`), anyone new at the end in the order they
- * came. Everyone keeps the color they had; someone new gets the first one nobody here has.
+ * Everyone's color, as a place in the site's list (lib/people.ts personColor): by their place among
+ * tonight's people, as on the home page. Once this game has given one it stays: someone leaving moves
+ * nobody else's, and someone new gets the first one nobody here has.
  */
-export function seatPeople<P extends { id: string }>(people: readonly P[], was: Seating | null): { players: P[]; hue: Record<string, number> } {
-  const at = new Map((was?.order ?? []).map((id, i) => [id, i]));
-  const players = [...people].sort((a, b) => (at.get(a.id) ?? Infinity) - (at.get(b.id) ?? Infinity) || 0);
-  const hue: Record<string, number> = {};
+export function keepHues(given: Readonly<Record<string, number>>, people: readonly { id: string }[]): Record<string, number> {
+  const hue = { ...given };
   const taken = new Set<number>();
-  for (const p of people) {
-    const h = was?.hue[p.id];
-    if (h === undefined || taken.has(h)) continue;
+  const fresh = people.filter((p) => {
+    if (!(p.id in given) || taken.has(given[p.id])) return true;
+    taken.add(given[p.id]);
+    return false;
+  });
+  for (const p of fresh) {
+    let h = people.indexOf(p);
+    if (taken.has(h)) for (h = 0; taken.has(h); ) h++;
     hue[p.id] = h;
     taken.add(h);
   }
-  for (const p of people) {
-    if (p.id in hue) continue;
-    let h = 0;
-    while (taken.has(h)) h++;
-    hue[p.id] = h;
-    taken.add(h);
-  }
-  return { players, hue };
+  return hue;
 }

@@ -13,7 +13,8 @@ const store = new Map<string, string>();
   removeItem: (k: string) => void store.delete(k),
 };
 
-const { fairSeats, freshFirst, fitLines, layLines, marked, unmarked, markSeen, OWN_MAX, phrasesOf, readOwn, readSeating, seatPeople, writeOwn, writeSeating } = await import("../src/games/truthRules");
+const { fairSeats, headStart } = await import("../src/shared/truthFair");
+const { freshFirst, fitLines, keepHues, layLines, marked, unmarked, markSeen, OWN_MAX, phrasesOf, readOwn, readSeating, seatPeople, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
@@ -64,6 +65,24 @@ for (let i = 0; i < 300; i++) {
 }
 ok(twice === 0, "300 spins round 7 people: never the same person twice running");
 ok(spread <= 3, `and nobody ever more than ${spread} turns ahead of anyone else`);
+// someone comes late: level with whoever has had the fewest, not picked every other round to catch up
+ok(JSON.stringify(headStart({ a: 0, b: 0 }, ["a", "b", "c"], { a: 4, b: 3 })) === '{"a":0,"b":0,"c":3}', "who comes late starts level with the one who has had the fewest turns");
+ok(JSON.stringify(headStart({ a: 0, b: 0 }, ["a", "b"], { a: 4, b: 3 })) === '{"a":0,"b":0}', "and nobody else's count changes");
+ok(JSON.stringify(headStart({ a: 0 }, ["a", "b"], { a: 4, b: 1 })) === '{"a":0,"b":3}', "who comes back after a while keeps their turns and gets the rest");
+ok(JSON.stringify(headStart({ a: 0 }, ["a", "b"], { a: 1, b: 4 })) === '{"a":0,"b":0}', "never less than nothing");
+ok(JSON.stringify(headStart({}, ["a", "b"], {})) === '{"a":0,"b":0}', "a table nobody was counted at starts even");
+const late = [...night, "h"];
+const head = headStart(Object.fromEntries(night.map((id) => [id, 0])), late, times);
+const had = { ...times };
+let got = 0;
+for (let i = 0; i < 40; i++) {
+  const may = fairSeats(late, { spinner, picked: times, head });
+  seed = (seed * 16807) % 2147483647;
+  spinner = may[seed % may.length];
+  times[spinner] = (times[spinner] ?? 0) + 1;
+  if (spinner === "h") got++;
+}
+ok(got >= 2 && got <= 9, `someone new after 300 rounds gets ${got} of the next 40, about as many as the rest (${night.map((id) => times[id] - had[id])})`);
 
 // 2. where a card's words may break
 ok(phrasesOf("Who here would you call at 3 a.m.?") === null, "English breaks at its spaces");
@@ -179,18 +198,28 @@ for (const h of [1, 2, 3] as const) {
 }
 ok(BEDS[1].bpm < BEDS[2].bpm && BEDS[3].kick?.filter(Boolean).length === 2, "spicy runs quicker than mild; 特辣 beats like a heart (two kicks a bar)");
 
-// 6. who sits where: as they were put, colors and all; whoever is new comes last
+// 6. who sits where: as they were put, whoever is new last; and everyone's color, theirs all evening
 const four = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase() }));
-const as = (r: { players: { id: string }[]; hue: Record<string, number> }) => r.players.map((p) => `${p.id}${r.hue[p.id]}`).join(" ");
-ok(as(seatPeople(four, null)) === "a0 b1 c2 d3", "nobody has been moved: in the order they were written, each their own color");
-const moved = { order: ["c", "b", "a", "d"], hue: seatPeople(four, null).hue };
-ok(as(seatPeople(four, moved)) === "c2 b1 a0 d3", `moved, and every color moves with its person (${as(seatPeople(four, moved))})`);
+const row = (people: { id: string }[]) => people.map((p) => p.id).join("");
+ok(row(seatPeople(four, null)) === "abcd", "nobody has been moved: in the order they were written");
+const moved = ["c", "b", "a", "d"];
+ok(row(seatPeople(four, moved)) === "cbad", "moved, they sit where they were put");
 const later = [four[0], four[2], four[3], { id: "e", name: "E" }, { id: "f", name: "F" }];
-ok(as(seatPeople(later, moved)) === "c2 a0 d3 e1 f4", `b left, e and f came: they sit last, e in the color nobody has now (${as(seatPeople(later, moved))})`);
+ok(row(seatPeople(later, moved)) === "cadef", "b left, e and f came: they sit last");
+const worn = keepHues({}, four);
+ok(JSON.stringify(worn) === '{"a":0,"b":1,"c":2,"d":3}', "the colors go by the home page's order");
+const still = keepHues(worn, later);
+ok(still.a === 0 && still.c === 2 && still.d === 3, `b left, and nobody else's color changed (${JSON.stringify(still)})`);
+ok(still.e === 1 && still.f === 4, "whoever is new gets the first one nobody here has");
+const back = keepHues(still, [...later, four[1]]);
+ok(back.e === 1 && back.b === 5 && back.a === 0, `b back again, and somebody has theirs: one of their own (${JSON.stringify(back)})`);
+ok(keepHues(worn, [four[0], four[1]]).b === 1, "nobody has: the one they had");
 writeSeating(moved);
 ok(JSON.stringify(readSeating()) === JSON.stringify(moved), "the phone keeps the seats for next time");
-localStorage.setItem("changle.truth.seats.v1", '{"order":[1,"a"],"hue":{"a":"x","b":2}}');
-ok(JSON.stringify(readSeating()) === '{"order":["a"],"hue":{"b":2}}', "and drops what isn't a seat or a color");
+writeSeating(["seat-2", "seat-1"]);
+ok(readSeating()?.join() === "seat-2,seat-1" && readSeating(Date.now() + 13 * 60 * 60 * 1000) === null, "1号 and 2号 for tonight only: another night they're other people");
+localStorage.setItem("changle.truth.seats.v1", '{"order":[1,"a","seat-1"]}');
+ok(JSON.stringify(readSeating()) === '["a"]', "and drops what isn't a seat");
 localStorage.setItem("changle.truth.seats.v1", "nonsense");
 ok(readSeating() === null, "or the lot, when it can't be read");
 

@@ -13,7 +13,7 @@ import { Bi, RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
 import type { TvViewProps } from "../../tv/views";
 import { useReached } from "../RoomContext";
-import { hueOf, photoOf } from "./truthSeat";
+import { hueOf, photoOf, useBottleAt } from "./truthSeat";
 import "../../styles/tv-truth.css";
 
 const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp: () => {}, onPointerCancel: () => {} };
@@ -35,12 +35,8 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   // the bottle rests where it last pointed. A screen that comes on in the middle of a spin hasn't seen
   // it turn: there it waits at whoever spins it, or it would give away who it picks
   const stopped = useReached(v.revealAt);
-  const last = useRef(0);
   const watched = useRef(false);
-  const chosenAt = v.chosen ? players.findIndex((s) => s.id === v.chosen) : -1;
-  const pointsAt = v.phase === "choose" && !stopped && !watched.current ? players.findIndex((s) => s.id === v.spinner) : chosenAt;
-  if (pointsAt >= 0) last.current = pointsAt;
-  const rest = Math.min(last.current, count - 1);
+  const rest = useBottleAt(players, v.phase === "choose" && !stopped && !watched.current ? v.spinner : v.chosen, v.spinner);
   const table = useScreenSpin({ scope: "truth", count, rest, sound, friction: 1.1, tick: 0.55 });
   watched.current = table.spinning || (watched.current && v.phase !== "spin");
   const landed = stopped && !table.spinning;

@@ -140,7 +140,8 @@ export function useKeyFocus(box: RefObject<HTMLElement | null>, moment: string) 
 /**
  * The second tap of a quick double tap must not press what has just come up under the thumb: 答完了
  * twice would spin the bottle for the next round. For a moment after `moment` changes, taps do
- * nothing. Goes on the whole table as onClickCapture.
+ * nothing: `guard` goes on the whole table as onClickCapture, and the bottle, which follows the finger
+ * itself, asks `early`.
  */
 export function useNoDoubleTap(moment: string) {
   const since = useRef(0);
@@ -149,9 +150,11 @@ export function useNoDoubleTap(moment: string) {
     if (first.current) first.current = false;
     else since.current = performance.now();
   }, [moment]);
-  return (e: SyntheticEvent) => {
-    if (performance.now() - since.current > 400) return;
+  const early = () => performance.now() - since.current <= 400;
+  const guard = (e: SyntheticEvent) => {
+    if (!early()) return;
     e.preventDefault();
     e.stopPropagation();
   };
+  return { early, guard };
 }

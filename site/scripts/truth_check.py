@@ -328,8 +328,106 @@ def drag(pg, a, b, wait=0):
     pg.wait_for_timeout(300)
 
 
+# whoever a finger in the middle of their face would miss (half of a face lies outside the table's own square)
+MISSED = """() => [...document.querySelectorAll('.td-seat-face')].filter((e) => { const r = e.getBoundingClientRect();
+  return [[.5, .5], [.2, .5], [.8, .5], [.5, .2], [.5, .8]].some(([x, y]) => !document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)?.closest('.td-table')); }).map((e) => e.nextSibling.textContent)"""
+
+
+def people(pg):
+    """这桌的人, from the ⋯ menu."""
+    pg.locator(".ui-game-menu-trigger").click()
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    pg.wait_for_timeout(300)
+
+
+def hold_anywhere(browser):
+    """However many sit there and however small the phone: anyone can be taken hold of by the middle of their face."""
+    for n in (2, 3, 4, 5, 8, 11, 15):
+        for w, h in ((390, 664), (320, 480), (740, 340)):
+            ctx, pg = phone(browser, w=w, h=h, players=[{"id": f"p{i}", "name": f"N{i}"} for i in range(n)])
+            open_single(pg)
+            missed = pg.evaluate(MISSED)
+            order = TD.seats(pg)
+            a, b = pg.evaluate(SEAT, "N0")[:2], pg.evaluate(SEAT, f"N{n - 1}")[:2]
+            drag(pg, a, b, wait=600)
+            pg.mouse.up()
+            pg.wait_for_timeout(500)
+            order[0], order[-1] = order[-1], order[0]
+            ok(not missed and TD.seats(pg) == order, f"{n} people at {w}x{h}: every face can be held, and one dragged to another's seat {missed} {TD.seats(pg) if TD.seats(pg) != order else ''}")
+            ctx.close()
+
+
+def mid_spin(browser):
+    """Somebody comes or goes while the bottle is turning: it is spun again, and picks nobody by mistake."""
+    for how in ("leaves", "comes"):
+        ctx, pg = phone(browser, h=664)
+        open_single(pg)
+        first = spin(pg)
+        pick(pg, "truth")
+        TD.done(pg)
+        pg.wait_for_timeout(700)
+        dock(pg).last.click()
+        pg.wait_for_timeout(350)
+        turning = pg.locator(".td-dock .ui-button").last.is_disabled()
+        people(pg)
+        if how == "comes":
+            pg.locator(".people-add input").fill("阿杰")
+            pg.locator(".people-add button").click()
+        else:
+            gone = next(n for n in NAMES if n != first)
+            pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{gone}']")).get_by_role("button", name="先走了").click()
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(600)
+        now = TD.seats(pg)
+        still = pg.locator(".td").get_attribute("data-phase") == "spin" and not pg.locator(".td-dock .ui-button").last.is_disabled()
+        # (it says where it rests once the wine in it has stopped rocking)
+        pg.wait_for_timeout(4800)
+        ok(turning and still and now[seat_at(pg)] == first, f"someone {how} while it turns: it goes back to {first}, who spins again ({now[seat_at(pg)]})")
+        ok(pg.locator(".td").get_attribute("data-phase") == "spin", "and nobody is picked by the spin that was called off")
+        who = spin(pg)
+        ok(who in now and who != first and now[seat_at(pg)] == who, f"the next spin picks someone who is there ({who})")
+        if how == "leaves":
+            # a whisper names somebody, and they leave: nobody is left to pay for it
+            dock(pg).first.click()
+            landed(pg)
+            hold_to_read(pg)
+            dock(pg).last.click()
+            pg.wait_for_timeout(500)
+            named = next(n for n in now if n != who)
+            pg.locator(".whisper-chip", has_text=named).first.click()
+            pg.wait_for_timeout(2600)
+            people(pg)
+            pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{named}']")).get_by_role("button", name="先走了").click()
+            pg.keyboard.press("Escape")
+            ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin" and named not in TD.seats(pg), 4000), f"{who} named {named}, who then left: on to the next spin")
+        else:
+            # a penalty, then the name is put right: it's still theirs
+            pick(pg, "dare")
+            TD.refuse(pg)
+            pg.wait_for_selector(".stamp-layer")
+            pg.wait_for_timeout(700)
+            pg.locator(".stamp-layer button").last.click()
+            pg.wait_for_timeout(900)
+            people(pg)
+            box = pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{who}']")).locator("input")
+            box.fill("改了名")
+            box.press("Enter")
+            pg.keyboard.press("Escape")
+            pg.wait_for_timeout(600)
+            pg.locator(".ui-game-header button").first.click()
+            pg.wait_for_timeout(700)
+            row = pg.evaluate("() => [...document.querySelectorAll('.game-tally-list li')].map((e) => e.textContent)")
+            ok(any("改了名" in x and "1" in x for x in row) and not any(who in x for x in row), f"a new name keeps its penalty {row}")
+        ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+        ctx.close()
+
+
 def seats(browser):
     """换座位 and 这桌的人: people put where they really sit, someone comes, someone leaves, a new name."""
+    if "quick" not in ONLY:
+        hold_anywhere(browser)
+    mid_spin(browser)
     ctx, pg = phone(browser, h=664)
     open_single(pg)
     at = {n: pg.evaluate(SEAT, n) for n in NAMES}
@@ -369,6 +467,8 @@ def seats(browser):
     pg.wait_for_timeout(700)
     now = TD.seats(pg)
     ok("阿杰" in now and "大明" in now and left not in now and len(now) == 5, f"阿杰 came, 小明 is 大明, {left} left {now}")
+    worn = {n: pg.evaluate(SEAT, n)[2] for n in now}
+    ok(all(worn[n] == at["小明" if n == "大明" else n][2] for n in now if n != "阿杰") and len(set(worn.values())) == 5, f"the others keep their color, 阿杰 gets one of his own {worn}")
     ok(pg.locator(".td-cardbox").count() == 1, "and the card on the table never moved")
     TD.done(pg)
     pg.wait_for_timeout(900)
