@@ -5,7 +5,7 @@
 // motion (styles.css, `.door-art`).
 import { t } from "../first-words";
 import { categoryClass } from "./category";
-import { smoothPath } from "./pace";
+import { smoothPath } from "./line";
 
 /** The categories its light and strip are drawn in, the largest first: as a month might go, and nobody's. */
 const PARTS: readonly (readonly [string, number])[] = [["housing", 46], ["groceries", 18], ["dining", 12], ["transport", 9], ["subscriptions", 8], ["shopping", 7]];

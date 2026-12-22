@@ -11,7 +11,8 @@ import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, downloadText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, downloadText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
 import { bar, monthText } from "./charts";

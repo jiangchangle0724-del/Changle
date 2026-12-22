@@ -6,7 +6,7 @@
 .overview-currency {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-section);
+  gap: var(--space-4);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -38,6 +38,7 @@
 .chart-segment.is-at { stroke-width: 26; }
 .chart-segment.is-dim { stroke-width: 16; opacity: 0.9; }
 
+.chart-list .overview-share-words { align-items: center; }
 .chart-list .overview-share.is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
 
 .chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
@@ -151,6 +152,10 @@
 .chart-list .overview-share + .overview-share {
   border-top: 1px solid var(--color-line-soft);
 }
+
+/* (C55: a merchant's name wraps in its own column and the amount keeps to the right, however long the name is) */
+.merchant-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); }
+.merchant-words > :last-child { white-space: nowrap; text-align: end; }
 
 @media (prefers-reduced-motion: reduce) {
   .flow-svg { animation: none; }

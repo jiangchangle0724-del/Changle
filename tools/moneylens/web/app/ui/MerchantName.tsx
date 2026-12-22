@@ -3,6 +3,10 @@
 // the same words as one string.
 import { nameParts } from "../../../src/app/names";
 import { getLang } from "../first-words";
+import { isDemo } from "./room";
+
+/** An account's or a goal's name: as the person wrote it; the demo's, invented in both languages, in the page's. */
+export const heldName = (name: string): string => (isDemo() ? name.split(" · ")[getLang() === "zh" ? 0 : 1] : undefined) ?? name;
 
 export function MerchantName({ name, own }: { name: string; own?: ReadonlySet<string> }) {
   const parts = nameParts(name, getLang(), own);
