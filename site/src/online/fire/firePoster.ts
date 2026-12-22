@@ -133,22 +133,22 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
   const mid = one ? big * 0.62 : 0;
   const pic = (n: string) => pics.get(n)!;
   const ground = 1236;
-  // where each of a row stands, left to right, with room in the middle for whoever it is for
+  // where each of a row stands, left to right, and whoever it is for between them
   const places = (left: number, right: number, size: number) => {
     const step = Math.min(size * 0.64, (W - 80 - mid) / Math.max(1, left + right));
     const from = W / 2 - ((left + right) * step + mid) / 2;
-    return Array.from({ length: left + right }, (_, i) => from + (i + 0.5) * step + (i >= left ? mid : 0));
+    return { xs: Array.from({ length: left + right }, (_, i) => from + (i + 0.5) * step + (i >= left ? mid : 0)), between: from + left * step + mid / 2 };
   };
   const at = one ? row.findIndex((s) => s.id === one.id) : row.length;
   const front = row.filter((s) => s.id !== one?.id);
   const size = behind.length ? 206 : 230;
   const fore = places(at, front.length - at, size);
   const stand = (s: SeatView, x: number, y: number, wide = size) => person(c, pic, { c: seatColor(s), h: s.h }, "cheer", s.id === host, x, y, wide);
-  const farther = places(back.left.length, back.right.length, size);
+  const farther = places(back.left.length, back.right.length, size).xs;
   behind.forEach((s, i) => stand(s, farther[i], ground - size * 0.56));
-  front.forEach((s, i) => s.id !== middle?.id && stand(s, fore[i], ground));
+  front.forEach((s, i) => s.id !== middle?.id && stand(s, fore.xs[i], ground));
   // whoever it's for (or stands in the middle), up behind what it's for
-  const x = one ? (front.length ? ((fore[at - 1] ?? fore[at] - mid) + (fore[at] ?? fore[at - 1] + mid)) / 2 : W / 2) : (fore[front.findIndex((s) => s.id === middle?.id)] ?? W / 2);
+  const x = one ? fore.between : (fore.xs[front.findIndex((s) => s.id === middle?.id)] ?? W / 2);
   if (middle) stand(middle, x, ground - (one ? 84 : 74), one ? big : size);
   const t = one ? 208 : 186;
   c.drawImage(toy, x - t / 2, ground - t * 0.62, t, t);
