@@ -31,7 +31,8 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（193 个）、`npm run build`；`games/dance`：`npm test`（138 个）；CI `.github/workflows/party.yml`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（196 个）、`npm run build`；`games/dance`：`npm test`（138 个）；CI `.github/workflows/party.yml`
+- 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone、iPad：PR 上贴标签 `party-look`
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
 - 对时：`games/party-server/scripts/timing-check.cjs`（本地，或 `BASE=https://changle.ca` 测线上）
 - 体感和电视小人：`scripts/motion-check.cjs`（一台手机用假手跳）；热歌和电视的设置：`scripts/song-yt-check.cjs`（假的 YouTube 播放器：云端的浏览器里真 YouTube 不让放，错误 150；也查电视自己开房间、没有按钮、要声音时请人点一下、跟着主人的语言）。都要本地 Worker 带 `ALLOW_TEST_SETTINGS`。
@@ -176,7 +177,10 @@
   - 页面有了自己的安全规矩（Content-Security-Policy，照主站 12-22 的做法，写在 `scripts/build.mjs`）：只能放自己的文件、YouTube 播放器、Cloudflare 统计和我们自己的计数。以后要用外面的东西先在那里放行。
   - 顺手查出一个老毛病：电视忙的时候（网页的视频时钟来得慢，隔 0.25 秒以上才更新一次），电视一直量不出视频的拍子，歌和动作会差 0.15 秒不改。重写成 `src/shared/videoclock.ts`（取最近 3 秒里最早的那个，真的跳了才重来），有测试。
   - 发了产品记录（grow-C1）：`src/client/track.ts`，电视记开一首、再来一首，手机记加入和分享。
-  - 原来的老师和小人（`src/client/coach/` 的 `rig.ts`、`stage.ts`、`lights.ts`、`replay.ts`）没人用了，文件先留着，删要 Steve 点头。
+  - 原来的老师和小人（`src/client/coach/` 的 `rig.ts`、`stage.ts`、`lights.ts`、`replay.ts`）和旧样式 `src/client/party.css` 没人用了，文件先留着，删要 Steve 点头。
+  - 上面这些是 #1903（12-22）。同一天接着做了**一台手机自己跳**（`/party/solo`，平板、电脑也行）：以前没有电视就完全玩不了，从小红书、微信点进来的人都是这样。做法：舞台页是电视那一页，手机页放在它上面的一个框里（`src/client/tv/solo.ts`），两边还是同一个房间，所以判拍、打分、画面和投电视时一模一样。流程：选歌，手机立起来，退后，电脑里的声音也会说「再退后一点」，举起双手 0.9 秒就开始，不用跑回来点手机；跳完再举双手就再跳一遍。没有摄像头或者不想被拍，可以不打分跟着跳。苹果手机第一首歌要先点一下视频。竖着拿：视频在最上面（不低于 200 像素、不盖住），下面是动作和接下来，再下面是老师从头到脚。
+  - 入口页 `/party` 重做：两个大按钮，手机上「就用这台手机跳」在前，电脑和电视上「投到电视，大家一起跳」在前。主站首页的卡片在手机上多一个按钮「用手机玩」（`site/src/games/registry.ts` 一行）。
+  - 真 iPhone 和 iPad 的 Safari 截图：PR 上贴标签 `party-look`，GitHub 的 Mac 开两台模拟器跳一支短舞（`scripts/ios-look.mjs`）。
 
 ## 现在
 
@@ -234,6 +238,8 @@
 - 方案里还没做的：电视的「背面跟随」视角和镜子提示（等 3D 教练）；困难模式比对动作形状（A3）；打分黄金集（C7）。
 
 ## 交给别的对话
+
+- 给 平台 · 首页与上线（2026-12-22）：一起跳现在一台手机就能玩。`site/src/games/registry.ts` 里它的 `stage` 加了一行 `phone`（和抓紧了一样的写法），所以手机上卡片的第一个按钮是「用手机玩」，去 `/party/solo`。卡片上那句「跟着电视一起跳，手机听拍子」可以改成也说到没有电视，要改你们改。
 
 - 给 平台 · 房间与联机（2026-12-10，Steve 要的）：动了你们两个文件各几行。`site/src/party/stage/link.ts` 的 `StageLink` 多了可选的 `watchGoes`；`NetStage.tsx` 里只看的座位（`watch`）在 `link.watchGoes` 为真、不是只用手机的房间、这个房间码还没去过舞台（`wentTo(id, code, true)`）时，直接 `markWent` 再去 `link.stageUrl`，和电视一样；去过了回到桌子还是原来那张卡片和按钮。只有一起跳开了（`dance/link.ts`），抓紧了没变。不合适就改回去，告诉这个对话。
 - 给 平台 · 房间与联机（2026-11-26，#809）：#654 交过来的三件都做好上线了。`?table=` 留在地址里；手机和舞台页顶上有「回到桌子 / Back to the table」（手机回 /t/桌号；舞台页回打开它的那页：电视 /tv/桌号，只看的手机 /t/桌号）；房间结束 1.5 秒后写好 `sessionStorage["dance.over"]`（舞台页也写 `dance.over.tv`）再回去；`GET /party/api/rooms/CODE` → `{ exists, phase }` 有了，`site/src/party/dance/link.ts` 照 `hidePhase` 接上了 `dancePhase`。不用再做什么；只是 `site/src/party/stage/link.ts` 第 94 行注释「Neither game sets it yet」现在不对了（一起跳会写），那是你们的文件，下次顺手改。
