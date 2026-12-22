@@ -14,7 +14,8 @@ export function TvLoadingStage() {
   const { lang } = useStore();
   const zh = lang === "zh";
   const games = useMemo(() => dishes("truth"), []);
-  const [slow, setSlow] = useState(false);
+  // (the page's own first picture may have said so already: scripts/openings.ts)
+  const [slow, setSlow] = useState(() => !!document.querySelector("#shell .tv-or")?.textContent);
   useEffect(() => {
     const id = window.setTimeout(() => setSlow(true), 3000);
     return () => window.clearTimeout(id);

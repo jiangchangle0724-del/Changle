@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
 const PARTS = ['.susan-base', '.susan-top', '.susan-dish[data-front], .susan-dish:nth-of-type(7)', '.rt-sign', '.rt-sign-code'];
 const pages = [
   { path: '/t/KQ7B', file: 'dist/t.html', parts: [...PARTS, '.topbar', '.lobby-light', '.pick-name'], says: ['.pick-name', '正在入座', 'Sitting down'] },
-  { path: '/tv/KQ7B', file: 'dist/tv.html', parts: [...PARTS, '.tv-wordmark', '.tv-lobby-light', '.tv-call', '.tv-qr'], says: ['.tv-call', '正在摆桌子', 'Laying the table'] },
+  { path: '/tv/KQ7B', file: 'dist/tv.html', parts: [...PARTS, '.tv-wordmark', '.room-walls', '.room-lantern', '.tv-neon', '.tv-neon h2', '.tv-qr'], says: ['.tv-neon h2', '正在摆桌子', 'Laying the table'] },
 ];
 const sizes = [
   { width: 390, height: 664, isMobile: true, lang: 'zh' },

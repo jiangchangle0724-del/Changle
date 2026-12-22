@@ -7,7 +7,7 @@
 
 The city takes about twenty-five minutes on two cores, the room and its lights five each. The big PNGs
 stay in scripts/art/out (not in git)."""
-import os, sys, time
+import base64, io, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -76,6 +76,10 @@ def pack():
     # the same room out of focus, for behind a game
     both = Image.new("RGB", (WIDE, HIGH), "#07040a"); both.paste(town, (0, 0)); both = both.convert("RGBA"); both.alpha_composite(room)
     soft = out_of_focus(both.convert("RGB").resize((1080, 610), Image.LANCZOS), 15); soft.save(f"{ART}/soft.webp", "WEBP", quality=72, method=6)
+    # and tiny, for the page itself (src/tv/roomArt.ts)
+    tiny = io.BytesIO(); soft.resize((96, 54), Image.LANCZOS).save(tiny, "WEBP", quality=70, method=6)
+    names = os.path.join(HERE, "../../src/tv/roomArt.ts"); text = open(names).read()
+    open(names, "w").write(re.sub(r"data:image/webp;base64,[^\"]*", "data:image/webp;base64," + base64.b64encode(tiny.getvalue()).decode(), text))
     for f in ("city", "room", "gel", "soft"): print(f, os.path.getsize(f"{ART}/{f}.webp") // 1024, "KB")
 
 
