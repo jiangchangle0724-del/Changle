@@ -1,24 +1,32 @@
-import { PunchAction, PunchActionHost } from "./ShellActions";
-import { Hand, Minus, Plus } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { PUNCH_FINAL, PUNCH_PROMPTS, PUNCH_SAFETY } from "../../data/punchline";
+import { Check } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName, type Pack } from "../../data/punchline";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Resume, useKeepProgress } from "../../games/Resume";
+import { Choice, Several, Toggle, Ways } from "../../games/Setup";
 import type { PenaltyCall } from "../../components/PenaltyStamp";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
-import { Deck, shuffle } from "../../lib/random";
+import { art } from "../../lib/art";
 import { holdBackground } from "../../lib/music";
-import { reduced } from "../../lib/motion";
+import { personColor } from "../../lib/people";
+import { shuffle } from "../../lib/random";
 import { haptic, sfx } from "../../lib/sfx";
 import type { PunchMatch, PunchView } from "../../shared/protocol";
-import { countWriters, finalPoints, headToHeadPoints, MAX_WRITERS, nextWriters, presentMs, ROUNDS } from "../../shared/punchline";
+import { bestLines, countWriters, END_BEATS, finalPoints, HANDS_BEATS, headToHeadPoints, MAX_WRITERS, namedOf, nextWriters, presentMs, titlesOf, type Played } from "../../shared/punchline";
 import { usePenaltyText, useStore, type Player } from "../../store";
-import { NameFace, PassCurtain } from "../common";
+import { NameFace } from "../common";
 import { useWakeLock } from "../sensors";
-import { PromptCard } from "./parts";
+import { prop } from "../../ui/props";
+import { Keepsake } from "./Keepsake";
+import { Chat, Curtain, useIdeas, type Draft } from "./parts";
+import { pickCard, poolOf, readKept, writeKept, type Choices } from "./piles";
+import { Go } from "./ShellActions";
+import { pic } from "./show/pieces";
 import { Stage, type Who } from "./show/Stage";
+import { canSpeak, unlockSpeech } from "./show/voice";
 import "../../styles/party.css";
 
 /** One matchup on this phone: who wrote it, what they wrote, and how the hands went. */
@@ -38,25 +46,44 @@ type Phase =
   | { k: "setup" }
   | { k: "pass"; i: number }
   | { k: "write"; i: number }
-  | { k: "show"; m: number; step: Step; at: number }
+  | { k: "ready" }
+  /** `turn` (开口说): who has the stage, of those who answer this one */
+  | { k: "show"; m: number; step: Step; at: number; turn?: number }
   | { k: "scores"; at: number }
   | { k: "end"; at: number; winners: string[]; last: string[] };
-type Draft = { texts: Record<number, string>; safe: Record<number, boolean> };
+type Drafts = Record<string, Record<number, Draft>>;
 type Pending = { call: PenaltyCall; ms: number };
-type Kept = { round: number; order: Player[]; matches: LMatch[]; phase: Phase; scores: Record<string, number>; before: Record<string, number>; tally: number[]; drafts: Record<string, Draft>; cards: number[]; finals: number[]; quips: number[]; pending: Pending | null; advancing: boolean; writers?: string[]; written?: Record<string, number> };
+type Kept = {
+  round: number;
+  rounds: number;
+  order: Player[];
+  matches: LMatch[];
+  phase: Phase;
+  scores: Record<string, number>;
+  before: Record<string, number>;
+  tally: number[];
+  drafts: Drafts;
+  ideas: number[];
+  about: string[];
+  log: Played[];
+  pending: Pending | null;
+  advancing: boolean;
+  writers: string[];
+  written: Record<string, number>;
+  say?: boolean;
+};
 
-const SIDE = ["#e765f0", "#31b9ff"];
-const FINAL_COLORS = ["#e765f0", "#31b9ff", "#ffb82e", "#4be38f", "#ff6b5e", "#8c86ff", "#2ed3d9", "#f5df3b"];
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /**
- * One phone for the whole table. The phone goes round and everyone writes in private; then the
- * phone plays the same show the TV does (the prompt, the answers, the reveal, the score race),
- * and the table votes by show of hands while someone counts on the phone.
+ * One phone for the whole table. The phone goes round behind its curtain and everyone writes in private;
+ * then it stands in the middle and plays the same show the TV does (the prompt, the answers, the
+ * reveal, the prizes), and the table votes by show of hands, counted by tapping the answers.
+ * 开口说 leaves out the writing: the two whose prompt it is say theirs out loud, one after the other.
  */
 export function Punchline({ onBack }: { onBack: () => void }) {
   return (
-    <Resume<Kept> game="punchline" version={1}>
+    <Resume<Kept> game="punchline" version={2}>
       {(saved) => <PunchGame onBack={onBack} saved={saved} />}
     </Resume>
   );
@@ -65,65 +92,89 @@ export function Punchline({ onBack }: { onBack: () => void }) {
 function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
   const { players, lang, sound } = useStore();
   const zh = lang === "zh";
-  const [firstDecks] = useState(() => {
-    const deck = new Deck<T>(PUNCH_PROMPTS), finals = new Deck<T>(PUNCH_FINAL), quips = new Deck<T>(PUNCH_SAFETY);
-    if (saved) { deck.restore(saved.cards); finals.restore(saved.finals); quips.restore(saved.quips); }
-    return { deck, finals, quips };
-  });
-  const deck = useRef(firstDecks.deck);
-  const finals = useRef(firstDecks.finals);
-  const quips = useRef(firstDecks.quips);
+  const phone = useRef(readKept());
+  const [choices, setChoices] = useState<Choices>(() => ({ say: phone.current.say, packs: phone.current.packs, named: phone.current.named, voice: phone.current.voice, rounds: phone.current.rounds }));
+  const choose = (c: Partial<Choices>) => {
+    const next = { ...choices, ...c };
+    setChoices(next);
+    Object.assign(phone.current, next);
+    writeKept(phone.current);
+  };
+  const ideas = useIdeas(saved?.ideas);
   // up to eight write; anyone else at the table is the audience, votes, and writes first next game
   // (before the first game, simply the first eight of the list, which can still change)
-  const [writerIds, setWriterIds] = useState<string[] | null>(() => saved?.writers ?? saved?.order.map((p) => p.id) ?? null);
+  const [writerIds, setWriterIds] = useState<string[] | null>(() => saved?.writers ?? null);
   const [written, setWritten] = useState<Record<string, number>>(saved?.written ?? {});
   const writers = useMemo(() => {
     const picked = writerIds ? players.filter((p) => writerIds.includes(p.id)) : [];
     return picked.length ? picked : players.slice(0, MAX_WRITERS);
   }, [players, writerIds]);
   const audience = useMemo(() => players.filter((p) => !writers.includes(p)), [players, writers]);
-  /** A game starts with these writers (in list order), counted for who writes the one after. */
-  const deal = (ids: string[], before: Record<string, number>) => {
-    setWriterIds(ids);
-    setWritten(countWriters(before, ids));
-    setScores({});
-    startRound(1, {}, players.filter((p) => ids.includes(p.id)));
-  };
+  // five and more writers on one phone: one round fewer, or the phone goes round for half an hour
+  const wanted = choices.rounds ?? (writers.length >= 5 ? 2 : 3);
+  /** this game is said, not written */
+  const [say, setSay] = useState(saved?.say ?? false);
+  const [rounds, setRounds] = useState(saved?.rounds ?? wanted);
   const [round, setRound] = useState(saved?.round ?? 1);
   const [order, setOrder] = useState<Player[]>(saved?.order ?? writers);
-  const [roundAt, setRoundAt] = useState(() => saved ? Date.now() : 0);
   const [matches, setMatches] = useState<LMatch[]>(saved?.matches ?? []);
-  const [phase, setPhase] = useState<Phase>(() => saved ? ("at" in saved.phase ? { ...saved.phase, at: Date.now() } : saved.phase) : { k: "setup" });
+  const [phase, setPhase] = useState<Phase>(() => (saved ? ("at" in saved.phase ? { ...saved.phase, at: Date.now() } : saved.phase) : { k: "setup" }));
   const [scores, setScores] = useState<Record<string, number>>(saved?.scores ?? {});
   const [before, setBefore] = useState<Record<string, number>>(saved?.before ?? {});
   const [tally, setTally] = useState<number[]>(saved?.tally ?? []);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(saved?.drafts ?? {});
+  const [drafts, setDrafts] = useState<Drafts>(saved?.drafts ?? {});
+  const [sent, setSent] = useState<Record<number, boolean>>({});
+  const [log, setLog] = useState<Played[]>(saved?.log ?? []);
+  const about = useRef<string[]>(saved?.about ?? []);
   const [pending, setPending] = useState<Pending | null>(saved?.pending ?? null);
   const [advancing, setAdvancing] = useState(saved?.advancing ?? false);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
-  const final = round >= ROUNDS;
+  const final = round >= rounds;
   const playing = phase.k !== "setup";
   useWakeLock(playing);
   // the show has its own music: keep the lounge loop off for the whole game, not just while the stage is up
   useEffect(() => (playing && sound ? holdBackground() : undefined), [playing, sound]);
+  useEffect(() => unlockSpeech(), []);
   const name = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
+  const colorOf = useCallback((pid: string) => personColor(Math.max(0, players.findIndex((p) => p.id === pid))), [players]);
 
   const who: Who = useCallback(
     (pid: string) => {
-      if (pid.startsWith("hand:")) return { name: "", face: (size: number) => <HandFace size={size} /> };
       const n = name[pid] ?? "?";
-      return { name: n, face: (size: number) => <NameFace name={n} size={size} /> };
+      return { name: n, face: (size: number) => <NameFace name={n} size={size} />, color: colorOf(pid) };
     },
-    [name],
+    [name, colorOf],
   );
 
-  const startRound = (r: number, from: Record<string, number>, who: Player[] = writers) => {
+  /** A game starts with these writers (in list order), counted for who writes the one after. */
+  const deal = (ids: string[], had: Record<string, number>) => {
+    setWriterIds(ids);
+    setWritten(countWriters(had, ids));
+    setScores({});
+    setLog([]);
+    setRounds(wanted);
+    setSay(choices.say);
+    startRound(1, wanted, {}, players.filter((p) => ids.includes(p.id)), choices.say);
+  };
+
+  /** Somebody at the table who isn't writing this one, whoever hasn't come up for the longest. */
+  const subject = (pair: string[]) => {
+    const here = shuffle(players.filter((p) => !pair.includes(p.id)));
+    here.sort((a, b) => about.current.indexOf(a.id) - about.current.indexOf(b.id));
+    const one = here[0];
+    if (one) about.current = [...about.current.filter((id) => id !== one.id), one.id];
+    return one?.name;
+  };
+
+  const startRound = (r: number, of: number, from: Record<string, number>, who: Player[] = writers, out = say) => {
     setDrafts({});
+    setSent({});
     const ord = shuffle(who);
     const n = ord.length;
+    const { seen } = phone.current;
     const blank = (prompt: T, authors: string[]): LMatch => ({
-      prompt,
+      prompt: { zh: prompt.zh, en: prompt.en },
       authors,
       answers: authors.map(() => ""),
       safety: authors.map(() => false),
@@ -132,42 +183,93 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       points: authors.map(() => 0),
       sweep: null,
     });
-    const ms = r < ROUNDS ? ord.map((_, k) => blank(deck.current.draw().card, [ord[k].id, ord[(k + 1) % n].id])) : [blank(finals.current.draw().card, ord.map((p) => p.id))];
+    let ms: LMatch[];
+    if (r < of) {
+      const pool = poolOf(choices.packs);
+      const personal = new Set(choices.named ? shuffle(range(n)).slice(0, namedOf(n)) : []);
+      ms = range(n).map((k) => {
+        const pair = [ord[k].id, ord[(k + 1) % n].id];
+        const one = personal.has(k) ? subject(pair) : undefined;
+        return blank(one ? withName(PUNCH_NAMED[pickCard(range(PUNCH_NAMED.length), seen.named)], one) : PUNCH_PROMPTS[pickCard(pool, seen.prompts)], pair);
+      });
+    } else ms = [blank(PUNCH_FINAL[pickCard(range(PUNCH_FINAL.length), seen.finals)], ord.map((p) => p.id))];
+    writeKept(phone.current);
     setRound(r);
     setOrder(ord);
     setMatches(ms);
     setBefore(from);
-    setRoundAt(Date.now());
-    setPhase({ k: "pass", i: 0 });
+    setPhase(out ? { k: "ready" } : { k: "pass", i: 0 });
   };
 
-  const mineIn = (pid: string) => matches.map((m, k) => ({ m, k })).filter(({ m }) => m.authors.includes(pid));
+  const asksOf = (pid: string) => matches.flatMap((m, k) => (m.authors.includes(pid) ? [{ k, prompt: m.prompt }] : []));
+  const box = useRef<HTMLTextAreaElement>(null);
 
-  const submit = (pid: string, texts: Record<number, { text: string; safety: boolean }>) => {
-    setDrafts((d) => { const next = { ...d }; delete next[pid]; return next; });
-    const next = matches.map((m, k) => {
-      const t = texts[k];
-      if (!t) return m;
-      const i = m.authors.indexOf(pid);
-      return { ...m, answers: m.answers.map((a, j) => (j === i ? t.text : a)), safety: m.safety.map((s, j) => (j === i ? t.safety : s)) };
+  /** The curtain opens for whoever says it's theirs, and the keyboard comes up with it (an iPhone only brings it from a tap). */
+  const mine = (i: number) => {
+    flushSync(() => {
+      setSent({});
+      setPhase({ k: "write", i });
     });
-    setMatches(next);
-    const i = order.findIndex((p) => p.id === pid);
-    sfx.pop();
-    if (i + 1 < order.length) setPhase({ k: "pass", i: i + 1 });
-    else openShow(0, next);
+    haptic(10);
+    box.current?.focus({ preventScroll: true });
+  };
+
+  const send = (pid: string, k: number, d: Draft) => {
+    const all = { ...drafts[pid], [k]: d };
+    setDrafts((x) => ({ ...x, [pid]: all }));
+    const done = { ...sent, [k]: true };
+    setSent(done);
+    const asks = asksOf(pid);
+    if (!asks.every((a) => done[a.k])) return;
+    // both are in: they go into the pile, and the curtain shuts on them
+    box.current?.blur();
+    setMatches((ms) =>
+      ms.map((m, j) => {
+        const one = all[j];
+        const i = m.authors.indexOf(pid);
+        if (i < 0 || !one) return m;
+        return { ...m, answers: m.answers.map((a, x) => (x === i ? one.text : a)), safety: m.safety.map((s, x) => (x === i ? one.idea !== undefined : s)) };
+      }),
+    );
+    const at = order.findIndex((p) => p.id === pid);
+    setPhase(at + 1 < order.length ? { k: "pass", i: at + 1 } : { k: "ready" });
   };
 
   const openShow = (m: number, ms = matches) => {
+    setDrafts({});
     setTally(range(ms[m].answers.length).map(() => 0));
-    setPhase({ k: "show", m, step: "present", at: Date.now() });
+    setPhase({ k: "show", m, step: "present", at: Date.now(), ...(say ? { turn: 0 } : {}) });
+  };
+
+  /** 开口说: they've said it. The next one has the stage, or the hands go up. */
+  const said = () => {
+    if (phase.k !== "show" || phase.turn === undefined) return;
+    const next = phase.turn + 1;
+    setPhase(next < matches[phase.m].order.length ? { ...phase, turn: next, at: Date.now() } : { ...phase, step: "vote", at: Date.now() });
+    haptic(10);
+  };
+  /** 开口说, and nothing comes to mind: the die gives whoever is on a stock line to read out (it scores half). */
+  const throwLine = () => {
+    if (phase.k !== "show" || phase.turn === undefined) return;
+    const { m, turn } = phase;
+    const card = PUNCH_SAFETY[ideas.roll()[0]];
+    sfx.dice(0.5, 0.8);
+    haptic(12);
+    setMatches((ms) =>
+      ms.map((x, k) => {
+        if (k !== m) return x;
+        const ai = x.order[turn];
+        return { ...x, answers: x.answers.map((a, i) => (i === ai ? (zh ? card.zh : card.en) : a)), safety: x.safety.map((s, i) => s || i === ai) };
+      }),
+    );
   };
 
   // the answers go up one by one; then the vote opens by itself
   const showKey = phase.k === "show" && phase.step === "present" ? phase.at : 0;
   useEffect(() => {
-    if (!showKey || phase.k !== "show") return;
-    const ms = presentMs(matches[phase.m].answers.length, final);
+    if (!showKey || phase.k !== "show" || phase.turn !== undefined) return;
+    const m = matches[phase.m];
+    const ms = presentMs(m.prompt, m.order.map((i) => m.answers[i]), final);
     const id = window.setTimeout(() => setPhase((p) => (p.k === "show" && p.at === showKey ? { ...p, step: "vote", at: Date.now() } : p)), ms);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,10 +299,14 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     stamp.current = null;
     setPending(null);
     setAdvancing(advance);
-    penalty.show(waiting.call, () => { setAdvancing(false); then(); });
+    penalty.show(waiting.call, () => {
+      setAdvancing(false);
+      then();
+    });
     return true;
   };
 
+  const voters = final ? players.length : players.length - 2;
   const reveal = () => {
     if (phase.k !== "show") return;
     const mi = phase.m;
@@ -216,31 +322,35 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       sweep = r.sweep >= 0 ? r.sweep : null;
       if (r.winner >= 0) {
         const loser = m.authors[1 - r.winner];
-        later({
-          who: [name[loser]],
-          kind: sweep !== null ? "two" : "sip",
-          note:
-            sweep !== null
-              ? zh
-                ? "神回复：一票都没有"
-                : "Punchline: not a single vote"
-              : custom
+        later(
+          {
+            who: [name[loser]],
+            kind: sweep !== null ? "two" : "sip",
+            note:
+              sweep !== null
                 ? zh
-                  ? "神回复：票少的受罚"
-                  : "Punchline: fewer votes takes the penalty"
-                : zh
-                  ? "神回复：票少的喝"
-                  : "Punchline: fewer votes drinks",
-        }, 5200);
+                  ? "神回复：一票都没有"
+                  : "Punchline: not a single vote"
+                : custom
+                  ? zh
+                    ? "神回复：票少的受罚"
+                    : "Punchline: fewer votes takes the penalty"
+                  : zh
+                    ? "神回复：票少的喝"
+                    : "Punchline: fewer votes drinks",
+          },
+          HANDS_BEATS.stamp,
+        );
       }
     }
     setMatches((ms) => ms.map((x, k) => (k === mi ? { ...x, counts, points, sweep } : x)));
+    setLog((l) => [...l, { round, final, prompt: m.prompt, authors: m.authors, answers: m.answers, safety: m.safety, counts, voters, forfeit: false, ...(say ? { said: true } : {}) }]);
     setScores((s) => {
       const next = { ...s };
       m.authors.forEach((pid, i) => (next[pid] = (next[pid] ?? 0) + points[i]));
       return next;
     });
-    setPhase({ k: "show", m: mi, step: "result", at: Date.now() });
+    setPhase({ ...phase, step: "result", at: Date.now() });
     haptic(12);
   };
 
@@ -255,7 +365,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     const winners = writers.filter((p) => (scores[p.id] ?? 0) === hi).map((p) => p.id);
     const last = lo < hi ? writers.filter((p) => (scores[p.id] ?? 0) === lo).map((p) => p.id) : [];
     setPhase({ k: "end", at: Date.now(), winners, last });
-    if (last.length) later({ who: last.map((id) => name[id]), kind: "full", note: zh ? "神回复：最后一名" : "Punchline: last place" }, 6500);
+    if (last.length) later({ who: last.map((id) => name[id]), kind: "full", note: zh ? "神回复：最后一名" : "Punchline: last place" }, END_BEATS.stamp);
   };
 
   const continued = useRef(false);
@@ -269,25 +379,14 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const rules = (
-    <p>
-      {custom
-        ? zh
-          ? "前两轮：手机传一圈，每人偷偷写两道题的答案（每道题有两个人写）。然后手机上一题一题亮出来，不显示是谁写的，没写这题的人举手投票，一个人在手机上数票。每道题按票数比例分 1000 分，赢的多拿 100，拿走所有票就是神回复，再加 250，第二轮翻倍。输的人受罚。最后一轮所有人写同一道题，每人举手选三个，按票数分 4000 分，总分最低的受罚。"
-          : "Rounds one and two: the phone goes round and everyone privately answers two prompts (each prompt has two writers). Then the phone shows them one at a time, without names; everyone who didn't write that one votes by show of hands, and one person counts on the phone. Each prompt splits 1,000 points by votes, plus 100 for the winner; take every vote for a Punchline, 250 more. Round two doubles everything. The loser takes the penalty. Final round: everyone answers one prompt and raises a hand for three favorites, 4,000 points split by votes. Lowest total takes the penalty."
-        : zh
-          ? "前两轮：手机传一圈，每人偷偷写两道题的答案（每道题有两个人写）。然后手机上一题一题亮出来，不显示是谁写的，没写这题的人举手投票，一个人在手机上数票。每道题按票数比例分 1000 分，赢的多拿 100，拿走所有票就是神回复，再加 250，第二轮翻倍。输的人喝一口，被神回复的喝两口。最后一轮所有人写同一道题，每人举手选三个，按票数分 4000 分，总分最低的喝一杯。"
-          : "Rounds one and two: the phone goes round and everyone privately answers two prompts (each prompt has two writers). Then the phone shows them one at a time, without names; everyone who didn't write that one votes by show of hands, and one person counts on the phone. Each prompt splits 1,000 points by votes, plus 100 for the winner; take every vote for a Punchline, 250 more. Round two doubles everything. The loser drinks a sip, two if swept. Final round: everyone answers one prompt and raises a hand for three favorites, 4,000 points split by votes. Lowest total drinks a full glass."}
-    </p>
-  );
-
   // what the show draws right now
   const v: PunchView | null = useMemo(() => {
+    if (phase.k !== "show" && phase.k !== "scores" && phase.k !== "end") return null;
     const ids = writers.map((p) => p.id);
     const base = {
       id: "punchline" as const,
       round,
-      rounds: ROUNDS,
+      rounds,
       endsAt: 0,
       step: 0,
       players: ids,
@@ -300,27 +399,28 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       winners: null as string[] | null,
       last: null as string[] | null,
     };
-    if (phase.k === "pass") return { ...base, phase: "write", phaseAt: roundAt, writing: order.slice(phase.i).map((p) => p.id) };
     if (phase.k === "scores") return { ...base, phase: "scores", phaseAt: phase.at };
-    if (phase.k === "end") return { ...base, phase: "end", phaseAt: phase.at, winners: phase.winners, last: phase.last };
-    if (phase.k !== "show") return null;
+    if (phase.k === "end") return { ...base, phase: "end", phaseAt: phase.at, winners: phase.winners, last: phase.last, best: bestLines(log), titles: titlesOf(log, ids, base.scores) };
     const m = matches[phase.m];
     const shown = phase.step === "result";
+    // (开口说: it's their name that is up there, or the line the die gave them)
+    const out = phase.turn !== undefined;
     return {
       ...base,
       phase: phase.step,
       phaseAt: phase.at,
+      endsAt: phase.step === "present" && !out ? phase.at + presentMs(m.prompt, m.order.map((i) => m.answers[i]), final) : 0,
       match: {
         k: phase.m,
         n: phase.m + 1,
         of: matches.length,
         final,
         prompt: m.prompt,
-        answers: m.order.map((ai, slot) => ({
-          text: m.answers[ai],
-          by: shown ? m.authors[ai] : null,
+        answers: m.order.map((ai) => ({
+          text: m.answers[ai] || (out ? (name[m.authors[ai]] ?? "") : ""),
+          by: shown || out ? m.authors[ai] : null,
           votes: shown ? m.counts[ai] : null,
-          voters: shown ? range(m.counts[ai]).map((j) => `hand:${slot}:${j}`) : null,
+          voters: null,
           points: shown ? m.points[ai] : null,
           safety: shown ? m.safety[ai] : null,
         })),
@@ -332,243 +432,280 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         voters: 0,
         sweep: shown && m.sweep !== null ? m.order.indexOf(m.sweep) : null,
         forfeit: false,
+        ...(out ? { turn: phase.step === "present" ? phase.turn : m.order.length } : {}),
       },
     };
-  }, [phase, matches, order, roundAt, round, final, scores, before, writers, audience]);
+  }, [phase, matches, round, rounds, final, scores, before, writers, audience, log, name]);
 
   const writer = phase.k === "pass" || phase.k === "write" ? order[phase.i] : null;
-  const show = v && <Stage v={v} who={who} now={Date.now} mode="phone" sound={sound} lang={lang} me={null} hands />;
+  const counted = tally.reduce((a, b) => a + b, 0);
 
-  const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
+  const rules = <Rules custom={custom} zh={zh} rounds={rounds} say={playing ? say : choices.say} />;
+
   const actions =
     phase.k === "setup" ? (
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        onClick={() => deal(nextWriters(players.map((p) => p.id), null, {}), {})}
-      >
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => deal(nextWriters(players.map((p) => p.id), null, {}), {})}>
         {zh ? "开始" : "Start"}
       </button>
     ) : phase.k === "pass" && writer ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "write", i: phase.i })}>
-        {zh ? `我是 ${writer.name}` : `I'm ${writer.name}`}
-      </button>
-    ) : phase.k === "write" ? (
-      <div className="row" ref={setActionHost} />
+      <Go onClick={() => mine(phase.i)}>{zh ? `我是 ${writer.name}` : `I'm ${writer.name}`}</Go>
+    ) : phase.k === "ready" ? (
+      <Go onClick={() => openShow(0)}>{zh ? "开演" : "Start the show"}</Go>
     ) : phase.k === "show" && matches[phase.m] ? (
-      phase.step === "present" ? (
-        <button type="button" className="btn btn-lg btn-ghost" onClick={() => setPhase({ ...phase, step: "vote", at: Date.now() })}>
-          {zh ? "念完了，开始举手" : "Done reading, hands up"}
-        </button>
+      phase.step === "present" && phase.turn !== undefined ? (
+        <>
+          {!matches[phase.m].safety[matches[phase.m].order[phase.turn]] && (
+            <button type="button" className="pn-go is-keep is-die" onClick={throwLine}>
+              <img src={prop("die-5")} alt="" width={30} height={30} draggable={false} />
+              <span>{zh ? "想不出来" : "Stuck?"}</span>
+            </button>
+          )}
+          <Go onClick={said}>{phase.turn + 1 < matches[phase.m].order.length ? (zh ? "说完了，下一个" : "Next up!") : zh ? "说完了，举手" : "Hands up!"}</Go>
+        </>
+      ) : phase.step === "present" ? (
+        <Go quiet onClick={() => setPhase({ ...phase, step: "vote", at: Date.now() })}>
+          {zh ? "直接投票" : "Skip to the vote"}
+        </Go>
       ) : phase.step === "vote" ? (
-        <button type="button" className="btn btn-primary btn-lg" onClick={reveal}>
-          {zh ? "揭晓是谁写的" : "Reveal who wrote what"}
-        </button>
+        <Go quiet={!counted} onClick={reveal}>
+          {counted ? (say ? (zh ? "看谁赢了" : "See who won") : zh ? "揭晓是谁写的" : "Reveal who wrote it") : final ? (zh ? "没人举手" : "No hands at all") : zh ? "没人举手，跳过" : "No hands, move on"}
+        </Go>
       ) : (
-        <button type="button" className="btn btn-primary btn-lg" onClick={afterResult}>
-          {phase.m + 1 < matches.length ? (zh ? "下一题" : "Next prompt") : final ? (zh ? "看最终名次" : "See who won") : zh ? "看分数" : "See the scores"}
-        </button>
+        <Go onClick={afterResult}>{phase.m + 1 < matches.length ? (zh ? "下一题" : "Next prompt") : final ? (zh ? "颁奖" : "The prizes") : zh ? "看分数" : "See the scores"}</Go>
       )
     ) : phase.k === "scores" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => startRound(round + 1, scores)}>
-        {zh ? "下一轮" : "Next round"}
-      </button>
-    ) : phase.k === "end" ? (
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        onClick={() => {
-          const again = () => deal(nextWriters(players.map((p) => p.id), writers.map((p) => p.id), written), written);
-          if (!stampFirst(again)) again();
-        }}
-      >
-        {zh ? "再来一局" : "Play again"}
-      </button>
+      <Go onClick={() => startRound(round + 1, rounds, scores)}>{round + 1 >= rounds ? (zh ? "最后一轮" : "The final round") : zh ? "下一轮" : "Next round"}</Go>
+    ) : phase.k === "end" && v ? (
+      <>
+        <Keepsake v={v} who={who} />
+        <Go
+          onClick={() => {
+            const again = () => deal(nextWriters(players.map((p) => p.id), writers.map((p) => p.id), written), written);
+            if (!stampFirst(again)) again();
+          }}
+        >
+          {zh ? "再来一局" : "Play again"}
+        </Go>
+      </>
     ) : undefined;
 
   // Drafts are kept on every edit. Private writing returns behind its writer's curtain;
   // show clocks restart from the beginning of their step, with the answers and votes intact.
   const keptPhase: Phase = phase.k === "write" ? { k: "pass", i: phase.i } : "at" in phase ? { ...phase, at: 0 } : phase;
-  useKeepProgress<Kept>({ round, order, matches, phase: keptPhase, scores, before, tally, drafts, cards: deck.current.keep(), finals: finals.current.keep(), quips: quips.current.keep(), pending, advancing, writers: writers.map((p) => p.id), written }, phase.k !== "setup" && phase.k !== "end");
-  return (
-    <PunchActionHost.Provider value={actionHost}>
-      <GameShell
-        title={GAME_BY_ID.punchline.name}
-        rules={rules}
-        onBack={onBack}
-        penalty={penalty.call}
-        onPenaltyDone={penalty.done}
-        roster={{ turn: writer?.id }}
-        status={playing ? { kind: "round", current: round, total: ROUNDS } : undefined}
-        actions={actions}
-      >
-        <div className="pl">
-          {phase.k === "setup" && (
-            <GameToy id="punchline">
-              {zh ? "手机传一圈，每人偷偷写答案。写完开演，大家举手投票" : "Pass the phone round and write in secret. Then the show starts, and you vote by show of hands"}
-              <small>
-                {zh ? `${writers.length} 个人写，三轮` : `${writers.length} writers, three rounds`}
-                {audience.length > 0 && (zh ? `。${audience.map((p) => p.name).join("、")} 这局当观众，下一局先写` : `. ${audience.map((p) => p.name).join(", ")} watch this one and write first next game`)}
-              </small>
-            </GameToy>
-          )}
-
-          {phase.k === "pass" && writer && (
-            <>
-              {show}
-              <PassCurtain name={writer.name} note={final ? (zh ? "写一个答案，写完交给下一个" : "Write one answer, then pass it on") : zh ? "写两个答案，写完交给下一个" : "Write two answers, then pass it on"} />
-            </>
-          )}
-
-          {phase.k === "write" && writer && <SoloWrite key={`${round}-${writer.id}`} items={mineIn(writer.id)} who={writer.name} draft={drafts[writer.id] ?? { texts: {}, safe: {} }} onDraft={(draft) => setDrafts((d) => ({ ...d, [writer.id]: draft }))} quip={() => quips.current.draw().card} onDone={(texts) => submit(writer.id, texts)} />}
-
-          {phase.k === "show" && matches[phase.m] && (
-            <>
-              {show}
-              {phase.step === "vote" && <Tally m={matches[phase.m]} final={final} tally={tally} setTally={setTally} voters={final ? players.length : players.length - 2} />}
-            </>
-          )}
-
-          {phase.k === "scores" && <>{show}</>}
-
-          {phase.k === "end" && <>{show}</>}
-        </div>
-      </GameShell>
-    </PunchActionHost.Provider>
+  useKeepProgress<Kept>(
+    { round, rounds, order, matches, phase: keptPhase, scores, before, tally, drafts, ideas: ideas.keep(), about: about.current, log, pending, advancing, writers: writers.map((p) => p.id), written, say },
+    phase.k !== "setup" && phase.k !== "end",
   );
-}
 
-function HandFace({ size }: { size: number }) {
+  const off = phase.k === "pass" || phase.k === "write" || phase.k === "ready";
+  const packNames = choices.packs.map((id) => PACKS.find((p) => p.id === id)!.name);
   return (
-    <span className="pl-hand" style={{ width: size, height: size }}>
-      <Hand size={Math.round(size * 0.58)} strokeWidth={2.2} />
-    </span>
-  );
-}
-
-/** Count the hands: one row per answer, plus and minus. */
-function Tally({ m, final, tally, setTally, voters }: { m: LMatch; final: boolean; tally: number[]; setTally: (fn: (t: number[]) => number[]) => void; voters: number }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const total = tally.reduce((a, b) => a + b, 0);
-  const colors = final ? FINAL_COLORS : SIDE;
-  return (
-    <div className="pl-tally">
-      <p className="pl-tally-lead">
-        {final
-          ? zh
-            ? "每人举手选三个，数一数每个答案有几只手"
-            : "Everyone raises a hand for three. Count the hands for each answer."
-          : zh
-            ? "没写这题的人举手，数一数每边几只手"
-            : "Everyone who didn't write this one raises a hand. Count each side."}
-      </p>
-      {m.order.map((ai, slot) => {
-        const letter = String.fromCharCode(65 + slot);
-        return (
-          <div key={slot} className="pl-tally-row" style={{ ["--side" as string]: colors[slot % colors.length] } as React.CSSProperties}>
-            <span className="pl-tally-letter" aria-hidden="true">
-              {letter}
-            </span>
-            <span className="pl-tally-text">{m.answers[ai]}</span>
-            <button type="button" className="icon-btn" aria-label={zh ? `${letter} 少一票` : `One less for ${letter}`} disabled={!tally[slot]} onClick={() => setTally((t) => t.map((x, i) => (i === slot ? Math.max(0, x - 1) : x)))}>
-              <Minus size={18} />
-            </button>
-            <span className="pl-tally-n tabular" aria-live="polite">
-              {tally[slot] ?? 0}
-            </span>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={zh ? `${letter} 多一票` : `One more for ${letter}`}
-              onClick={() => {
-                setTally((t) => t.map((x, i) => (i === slot ? x + 1 : x)));
-                sfx.tap();
-              }}
-            >
-              <Plus size={18} />
-            </button>
-          </div>
-        );
-      })}
-      <p className="hint pl-progress tabular">
-        {final ? (zh ? `数了 ${total} 票，${voters} 人每人最多三票` : `${total} counted. ${voters} people, up to three each.`) : zh ? `数了 ${total} 票，能投的有 ${voters} 人` : `${total} counted. ${voters} can vote.`}
-      </p>
-    </div>
-  );
-}
-
-function SoloWrite({ items, who, draft, onDraft, quip, onDone }: { items: { m: LMatch; k: number }[]; who: string; draft: Draft; onDraft: (draft: Draft) => void; quip: () => T; onDone: (texts: Record<number, { text: string; safety: boolean }>) => void }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const { texts, safe } = draft;
-  const formId = useId();
-  const left = items.filter(({ k }) => !(texts[k] ?? "").trim()).length;
-  const ready = left === 0;
-  return (
-    <form
-      id={formId}
-      className="pl-solo-write"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!ready) {
-          // the button says what's missing; a tap opens the first empty box, which on a small
-          // phone can sit under the button
-          const box = [...e.currentTarget.querySelectorAll("textarea")].find((t) => !t.value.trim());
-          box?.focus({ preventScroll: true });
-          box?.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
-          return;
-        }
-        onDone(Object.fromEntries(items.map(({ k }) => [k, { text: texts[k].trim(), safety: !!safe[k] }])));
-        haptic(10);
-      }}
+    <GameShell
+      title={GAME_BY_ID.punchline.name}
+      rules={rules}
+      onBack={onBack}
+      penalty={penalty.call}
+      onPenaltyDone={penalty.done}
+      roster={phase.k === "setup" ? {} : undefined}
+      status={playing ? { kind: "round", current: round, total: rounds } : undefined}
+      actions={actions}
+      setup={
+        phase.k === "setup"
+          ? {
+              says: [choices.say && (zh ? "开口说" : "Say it"), wanted === 2 ? (zh ? "两轮" : "2 rounds") : zh ? "三轮" : "3 rounds", packNames.length ? packNames.map((t) => (zh ? t.zh : t.en)).join(zh ? "、" : ", ") : zh ? "什么题都有" : "Any prompts", choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
+              children: (
+                <>
+                  <Ways<"write" | "say">
+                    label={zh ? "怎么答" : "How you answer"}
+                    value={choices.say ? "say" : "write"}
+                    options={[
+                      { value: "write", label: zh ? "偷偷写" : "Write in secret", note: zh ? "手机传一圈，写完再开演，不说是谁写的" : "Pass the phone round, then the show. Nobody says whose is whose" },
+                      { value: "say", label: zh ? "开口说" : "Say it out loud", note: zh ? "不用打字，两个人当场各说一句" : "No typing. Two people each say theirs on the spot" },
+                    ]}
+                    onPick={(way) => choose({ say: way === "say" })}
+                  />
+                  <Several<Pack>
+                    label={zh ? "题目" : "Prompts"}
+                    note={zh ? "不选就是什么都有。" : "Pick none for a bit of everything."}
+                    picked={choices.packs}
+                    options={PACKS.map((p) => ({ value: p.id, label: zh ? p.name.zh : p.name.en }))}
+                    onToggle={(id) => choose({ packs: choices.packs.includes(id) ? choices.packs.filter((x) => x !== id) : [...choices.packs, id] })}
+                  />
+                  <Choice<2 | 3>
+                    label={zh ? "玩多久" : "How long"}
+                    note={zh ? "两轮更快，适合五个人以上轮流写。" : "Two rounds is quicker with five or more sharing the phone."}
+                    value={wanted}
+                    options={[
+                      { value: 2, label: zh ? "两轮" : "Two rounds" },
+                      { value: 3, label: zh ? "三轮" : "Three rounds" },
+                    ]}
+                    onPick={(n) => choose({ rounds: n })}
+                  />
+                  <Toggle label={zh ? "点名题" : "Prompts about you"} note={zh ? "有些题会写到在座的人" : "Some of them are about people here"} on={choices.named} onChange={(on) => choose({ named: on })} />
+                  {canSpeak() && <Toggle label={zh ? "主持人念出来" : "Read out loud"} note={zh ? "题目和答案由手机念给大家听" : "The phone reads the prompts and the answers"} on={choices.voice} onChange={(on) => choose({ voice: on })} />}
+                </>
+              ),
+            }
+          : undefined
+      }
     >
-      <p className="pl-round">{zh ? `${who} 在写` : `${who} is writing`}</p>
-      {items.map(({ m, k }, i) => (
-        <div key={k} className="pl-write">
-          <PromptCard prompt={m.prompt} kicker={items.length > 1 ? (zh ? `第 ${i + 1} 题，共 ${items.length} 题` : `Prompt ${i + 1} of ${items.length}`) : zh ? "所有人写同一题" : "Everyone answers this one"} />
-          <div className="field">
-            <textarea
-              rows={2}
-              maxLength={80}
-              value={texts[k] ?? ""}
-              onChange={(e) => {
-                onDraft({ texts: { ...texts, [k]: e.target.value }, safe: { ...safe, [k]: false } });
-              }}
-              placeholder={zh ? "写一个让大家笑出声的答案" : "Write something that gets a laugh"}
-              aria-label={zh ? "你的答案" : "Your answer"}
-            />
-          </div>
-          {!safe[k] && (
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => {
-                const q = quip();
-                onDraft({ texts: { ...texts, [k]: zh ? q.zh : q.en }, safe: { ...safe, [k]: true } });
-                sfx.pop();
-              }}
-            >
-              {zh ? "想不出来？给我一个（分数减半）" : "Stuck? Give me one (half points)"}
-            </button>
-          )}
-        </div>
-      ))}
-      <PunchAction>
-        <button type="submit" form={formId} className={`btn btn-lg btn-block ${ready ? "btn-primary" : "btn-ghost"}`}>
-          {ready
-            ? zh
-              ? "写好了，藏起来交给下一个"
-              : "Done. Hide it and pass it on"
-            : items.length > 1
-              ? zh
-                ? `还有 ${left} 题没写`
-                : `${left} more to write`
-              : zh
-                ? "先写一个答案"
-                : "Write your answer first"}
-        </button>
-      </PunchAction>
-    </form>
+      <div className="pn" data-phase={phase.k}>
+        {phase.k === "setup" && (
+          <GameToy id="punchline">
+            {zh ? "同一道题，看谁的回答更好笑" : "Same prompt. Whose answer is funnier?"}
+            <small>
+              {choices.say
+                ? zh
+                  ? "不用打字：两个人当场各说一句，别人举手投票"
+                  : "No typing: two people each say theirs on the spot, and everyone else votes with their hands"
+                : zh
+                  ? "手机传一圈，偷偷写。写完开演，举手投票"
+                  : "Pass the phone and write in secret. Then the show starts, and you vote with your hands"}
+              {audience.length > 0 && (zh ? `。${audience.map((p) => p.name).join("、")} 这局当观众，下一局先写` : `. ${audience.map((p) => p.name).join(", ")} watch this one and write first next game`)}
+            </small>
+          </GameToy>
+        )}
+
+        {off && (
+          <>
+            <div className="pn-wall" aria-hidden="true" />
+            {phase.k === "write" && writer && (
+              <Chat
+                key={`${round}-${writer.id}`}
+                asks={asksOf(writer.id)}
+                sent={sent}
+                drafts={drafts[writer.id] ?? {}}
+                onDraft={(k, d) => setDrafts((x) => ({ ...x, [writer.id]: { ...x[writer.id], [k]: d } }))}
+                onSend={(k, d) => send(writer.id, k, d)}
+                roll={ideas.roll}
+                color={colorOf(writer.id)}
+                box={box}
+              />
+            )}
+            <Curtain shut={phase.k !== "write"}>
+              {phase.k === "pass" && writer && (
+                <Front key={writer.id} name={writer.name} title={phase.i === 0 ? `round-${final ? 3 : Math.min(2, round)}-${lang}` : null} note={final ? (zh ? "写一个答案" : "One answer to write") : zh ? "写两个答案，别让人看见" : "Two answers to write. Keep it hidden"}>
+                  <ul className="pn-round-row">
+                    {order.map((p, i) => (
+                      <li key={p.id} className={i < phase.i ? "is-done" : i === phase.i ? "is-next" : ""}>
+                        <NameFace name={p.name} size={34} />
+                        {i < phase.i && (
+                          <span className="pn-ok">
+                            <Check strokeWidth={3.6} aria-hidden="true" />
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </Front>
+              )}
+              {phase.k === "ready" && say && (
+                <Front key={round} title={`round-${final ? 3 : Math.min(2, round)}-${lang}`} note={final ? (zh ? "同一道题，每人说一句，最后一起举手" : "One prompt. Everybody says theirs, then the hands go up") : zh ? "两个人各说一句，别人举手" : "Two people each say theirs. Everyone else raises a hand"} />
+              )}
+              {phase.k === "ready" && !say && (
+                <>
+                  <img className="pn-front-host" src={art("mascot", "cheer")} alt="" draggable={false} />
+                  <strong className="pn-front-name">{zh ? "都写好了！" : "All in!"}</strong>
+                  <p className="pn-front-note">{zh ? "手机放中间，让大家都看得到" : "Put the phone where everyone can see it"}</p>
+                </>
+              )}
+            </Curtain>
+          </>
+        )}
+
+        {v && (
+          <Stage
+            v={v}
+            who={who}
+            now={Date.now}
+            mode="phone"
+            sound={sound}
+            voice={sound && choices.voice && canSpeak()}
+            lang={lang}
+            me={null}
+            tally={phase.k === "show" ? { counts: tally, of: final ? players.length - 1 : voters, set: setTally } : undefined}
+          />
+        )}
+      </div>
+    </GameShell>
+  );
+}
+
+/** What stands in front of the shut curtain: whose turn it is to take the phone. */
+function Front({ name, title, note, children }: { /** nobody in particular: the round's name stands there on its own */ name?: string; title: string | null; note: string; children?: React.ReactNode }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  useEffect(() => {
+    if (title) sfx.showtime();
+  }, [title]);
+  return (
+    <>
+      {title && <img className={`pn-front-round ${name ? "" : "is-alone"}`} src={pic(title)} alt="" draggable={false} />}
+      {name && (
+        <>
+          <span className="pn-front-face">
+            <NameFace name={name} size={title ? 92 : 124} />
+          </span>
+          <p className="pn-front-lead">{zh ? "手机交给" : "Pass the phone to"}</p>
+          <strong className="pn-front-name" lang={/[\u4e00-\u9fff]/.test(name) ? "zh-CN" : "en"}>
+            {name}
+          </strong>
+        </>
+      )}
+      <p className="pn-front-note">{note}</p>
+      {children}
+    </>
+  );
+}
+
+function Rules({ custom, zh, rounds, say }: { custom: boolean; zh: boolean; rounds: number; say: boolean }) {
+  const two = rounds === 3;
+  if (say) return <SayRules custom={custom} zh={zh} two={two} />;
+  if (zh)
+    return (
+      <>
+        <p>
+          {two ? "前两轮" : "第一轮"}：手机传一圈，每人偷偷写两道题，每道题有两个人写。写完开演，答案一题一题亮出来，不说是谁写的。没写这题的人举手投票，点一下答案就是多一只手，也可以直接拖中间的线。
+        </p>
+        <p>每题 1000 分，按票数分，赢的多 100。拿走所有票就是神回复，再加 250。{two && "第二轮分数翻倍。"}{custom ? "票少的受罚。" : "票少的喝一口，一票都没有的喝两口。"}</p>
+        <p>最后一轮：所有人写同一道题，每人举手选三个，按票数分 4000 分。{custom ? "总分最低的受罚。" : "总分最低的喝一杯。"}</p>
+        <p>想不出来就掷骰子，有三句现成的可以挑，分数减半。</p>
+      </>
+    );
+  return (
+    <>
+      <p>
+        {two ? "Rounds one and two" : "Round one"}: the phone goes round and everyone privately answers two prompts. Each prompt has two writers. Then the show starts: the answers go up one prompt at a time, without names. Everyone who didn't write that one votes by show of hands. Tap an answer for every hand, or pull the line between the two.
+      </p>
+      <p>
+        Each prompt splits 1,000 points by votes, plus 100 for the winner. Take every vote for a Punchline: 250 more. {two && "Round two counts double. "}
+        {custom ? "Fewer votes takes the penalty." : "Fewer votes drinks a sip, two if there were none at all."}
+      </p>
+      <p>The last round: everyone answers the same prompt and raises a hand for three favorites, 4,000 points split by votes. {custom ? "The lowest total takes the penalty." : "The lowest total drinks a full glass."}</p>
+      <p>Stuck? Throw the die for three stock answers. They score half.</p>
+    </>
+  );
+}
+
+function SayRules({ custom, zh, two }: { custom: boolean; zh: boolean; two: boolean }) {
+  if (zh)
+    return (
+      <>
+        <p>手机放中间，不用打字。每道题上来两个人，轮到谁，谁当场说一句，说完点「说完了」。别人举手投票，点一下名字就是多一只手，也可以直接拖中间的线。每人每轮上两次台。</p>
+        <p>每题 1000 分，按票数分，赢的多 100。拿走所有票就是神回复，再加 250。{two && "第二轮分数翻倍。"}{custom ? "票少的受罚。" : "票少的喝一口，一票都没有的喝两口。"}</p>
+        <p>最后一轮：同一道题，每人说一句，然后每人举手选三个，按票数分 4000 分。{custom ? "总分最低的受罚。" : "总分最低的喝一杯。"}</p>
+        <p>十五秒还想不出来，就点骰子，念它给的那句，分数减半。</p>
+      </>
+    );
+  return (
+    <>
+      <p>Put the phone in the middle. No typing. Two people are up for each prompt: whoever's turn it is says theirs out loud, then taps Done. Everyone else votes by show of hands: tap a name for every hand, or pull the line between the two. You're up twice a round.</p>
+      <p>
+        Each prompt splits 1,000 points by votes, plus 100 for the winner. Take every vote for a Punchline: 250 more. {two && "Round two counts double. "}
+        {custom ? "Fewer votes takes the penalty." : "Fewer votes drinks a sip, two if there were none at all."}
+      </p>
+      <p>The last round: one prompt, everybody says theirs, then you each raise a hand for three favorites, 4,000 points split by votes. {custom ? "The lowest total takes the penalty." : "The lowest total drinks a full glass."}</p>
+      <p>Nothing after fifteen seconds? Tap the die and read out the line it gives you. It scores half.</p>
+    </>
   );
 }
