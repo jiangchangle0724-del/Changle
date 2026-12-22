@@ -267,6 +267,9 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-emphasis) linear;
+  /* fainter where the words are */
+  -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.42) 24%, #000 42% 58%, rgb(0 0 0 / 0.42) 76%);
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.42) 24%, #000 42% 58%, rgb(0 0 0 / 0.42) 76%);
 }
 .fall[data-fall] {
   opacity: 1;

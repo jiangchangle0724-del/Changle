@@ -71,11 +71,26 @@ export type Weather = {
   /** how much of the sky is cloud, 0 to 1 */
   cover: number;
   fall: Fall;
+  /** how far something is coming down, 0 to 1, and how thick the fog is: these pass from one hour into the next, so a picture never jumps */
+  wet: number;
+  mist: number;
+  /** how white the ground is with snow, 0 to 1: it builds up while it snows, and goes in the rain and the warm */
+  lying: number;
   /** 1 while the forecast reaches this moment, less just before its first hour and just after its last, so a picture can ease into it */
   sure: number;
 };
 /** hours the picture takes to ease in and out at the forecast's two ends */
 const EDGE = 3;
+/** the least cloud there is while something comes down: a shower out of a blue sky would look like a mistake */
+const CLOUDED: Partial<Record<Fall, number>> = { drizzle: 0.74, flurry: 0.74, rain: 0.9, sleet: 0.9, snow: 0.9, pour: 1, blizzard: 1, storm: 1 };
+/** what an hour of it does to the snow on the ground */
+const SETTLES: Partial<Record<Fall, number>> = { flurry: 0.1, snow: 0.25, blizzard: 0.5, sleet: 0.04, drizzle: -0.1, rain: -0.25, pour: -0.5, storm: -0.4 };
+/** and what's there already when it's snowing as the forecast begins; in deep cold there nearly always is some */
+const BEGUN: Partial<Record<Fall, number>> = { sleet: 0.25, flurry: 0.5, snow: 0.8, blizzard: 1 };
+const DEEP_COLD = -12;
+
+const between = (a: number, b: number, f: number) => a + (b - a) * f;
+const within = (v: number) => Math.max(0, Math.min(1, v));
 
 /** The weather at an instant; null when the forecast doesn't go there (yesterday, or in two weeks). */
 export function skyAt(sky: Sky, ms: number): Weather | null {
@@ -85,10 +100,24 @@ export function skyAt(sky: Sky, ms: number): Weather | null {
   const end = sky.h[last] + (last ? Math.min(6, sky.h[last] - sky.h[last - 1]) : 1);
   const sure = Math.min(1, 1 + x / EDGE, 1 + (end - x) / EDGE);
   if (sure <= 0) return null;
+  const fall = (k: number): Fall => FALLS[sky.w[k]] ?? "";
+  // the snow on the ground, step by step up to now
   let i = 0;
-  while (i < last && sky.h[i + 1] <= x) i++;
+  let lying = BEGUN[fall(0)] ?? (sky.t[0] <= DEEP_COLD ? 0.7 : 0);
+  const settle = (k: number, was: number) => within(was + (sky.h[k + 1] - sky.h[k]) * ((SETTLES[fall(k)] ?? 0) - Math.max(0, sky.t[k] - 1) * 0.03));
+  while (i < last && sky.h[i + 1] <= x) lying = settle(i++, lying);
   const j = Math.min(last, i + 1);
-  const f = j === i ? 0 : Math.max(0, Math.min(1, (x - sky.h[i]) / (sky.h[j] - sky.h[i])));
-  const tenth = (k: number) => parseInt(sky.c[k], 11) / 10;
-  return { temp: Math.round(sky.t[i] + (sky.t[j] - sky.t[i]) * f), cover: tenth(i) + (tenth(j) - tenth(i)) * f, fall: FALLS[sky.w[i]] ?? "", sure };
+  const f = j === i ? 0 : within((x - sky.h[i]) / (sky.h[j] - sky.h[i]));
+  const cover = (k: number) => Math.max(parseInt(sky.c[k], 11) / 10, CLOUDED[fall(k)] ?? 0);
+  const wet = (k: number) => (fall(k) && fall(k) !== "fog" ? 1 : 0);
+  const mist = (k: number) => (fall(k) === "fog" ? 1 : 0);
+  return {
+    temp: Math.round(between(sky.t[i], sky.t[j], f)),
+    cover: between(cover(i), cover(j), f),
+    fall: fall(i),
+    wet: between(wet(i), wet(j), f),
+    mist: between(mist(i), mist(j), f),
+    lying: j === i ? lying : between(lying, settle(i, lying), f),
+    sure,
+  };
 }

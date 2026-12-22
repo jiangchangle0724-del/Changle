@@ -8,7 +8,7 @@
  */
 import type { City } from "../tz";
 import { dice } from "./dice";
-import { skyAt, type Fall, type Sky, type Weather } from "../../shared/sky";
+import { skyAt, type Sky, type Weather } from "../../shared/sky";
 import { paintFall } from "./fall";
 import { feastAt, type Kind } from "./feast";
 import { burstsAt, paintFireworks, paintGlints, stillBeat } from "./fireworks";
@@ -33,10 +33,6 @@ const LEAF = hex("#3f9c76");
 const TRUNK = hex("#9a7350");
 /** how much of the sky is cloud where there's no forecast: a few, for company */
 const USUAL = 0.3;
-/** and at the least while something comes down: a shower out of a blue sky would look like a mistake */
-const CLOUDED: Partial<Record<Fall, number>> = { drizzle: 0.74, flurry: 0.74, rain: 0.9, sleet: 0.9, snow: 0.9, pour: 1, blizzard: 1, storm: 1 };
-/** how white the ground and the roofs are while it snows */
-const LYING: Partial<Record<Fall, number>> = { sleet: 0.3, flurry: 0.55, snow: 0.86, blizzard: 1 };
 /** the shade behind the white words, at its deepest */
 const SHADE = 0.42;
 /** how near the middle of town: 1 there, 0 at the window's edges, where the words are and everything stands lower */
@@ -302,13 +298,13 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   const { scene, middle } = b;
   const { altitude: alt, up, across } = view;
   const wx = view.weather;
-  const cover = wx ? USUAL + (Math.max(wx.cover, CLOUDED[wx.fall] ?? 0) - USUAL) * wx.sure : USUAL;
-  const fall: Fall = wx && wx.sure > 0.5 ? wx.fall : "";
+  const cover = wx ? USUAL + (wx.cover - USUAL) * wx.sure : USUAL;
   /** how grey the day is; and how much of the sun or the moon is behind it */
-  const grey = smooth(0.42, 1, cover) * (fall && fall !== "fog" ? 0.94 : 0.8);
+  const grey = smooth(0.42, 1, cover) * (0.8 + (wx ? 0.14 * wx.wet * wx.sure : 0));
   const veil = smooth(0.45, 0.95, cover);
-  const lying = scene.ground === "water" ? 0 : (LYING[fall] ?? 0);
-  const roofed = LYING[fall] ?? 0;
+  /** fog in the streets, and snow on the roofs */
+  const mist = wx ? wx.mist * wx.sure : 0;
+  const snowed = wx ? wx.lying * wx.sure : 0;
   const sky = grey > 0 ? dull(palette(alt, view.morning), grey) : palette(alt, view.morning);
   const dark = smooth(1, -9, alt);
   const night = smooth(-5, -14, alt);
@@ -435,8 +431,8 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   /** fresh snow, in the light there is */
   const white = mix(mix([238, 244, 251], sky.horizon, 0.18), sky.near, dark * 0.62);
   // (in fog the hills are nearly gone)
-  const lost = fall === "fog" ? 0.5 : 0;
-  fill(b.far, mix(mix(sky.far, white, roofed * 0.34), sky.low, lost));
+  const lost = 0.5 * mist;
+  fill(b.far, mix(mix(sky.far, white, snowed * 0.34), sky.low, lost));
   if (b.snow) fill(b.snow, mix(sky.far, mix(WHITE, sky.horizon, 0.3 + golden * 0.3), (0.85 - night * 0.62) * (1 - lost)));
   if (flood > 0) {
     ctx.save();
@@ -446,9 +442,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     ctx.restore();
   }
   for (const t of b.walls) fill(t.path, mix(seen(t.color), sky.far, 0.22 - day * 0.1));
-  if (b.roofs) fill(b.roofs, mix(mix(seen(b.roof), sky.far, 0.15), white, roofed * 0.88));
-  if (b.caps && roofed) {
-    ctx.fillStyle = css(white, roofed);
+  if (b.roofs) fill(b.roofs, mix(mix(seen(b.roof), sky.far, 0.15), white, snowed * 0.88));
+  if (b.caps && snowed) {
+    ctx.fillStyle = css(white, snowed);
     ctx.fill(b.caps);
   }
 
@@ -464,9 +460,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     }
   ctx.restore();
 
-  fill(b.near, mix(mix(sky.near, slate(GROUNDS[scene.ground], grey * 0.7), day * 0.85), white, lying * 0.94));
+  fill(b.near, mix(mix(sky.near, slate(GROUNDS[scene.ground], grey * 0.7), day * 0.85), white, scene.ground === "water" ? 0 : snowed * 0.94));
   if (b.trunks) fill(b.trunks, mix(sky.near, TRUNK, day * 0.8));
-  if (b.trees) fill(b.trees, mix(mix(sky.near, slate(LEAF, grey * 0.5), day * 0.85), white, roofed * 0.6));
+  if (b.trees) fill(b.trees, mix(mix(sky.near, slate(LEAF, grey * 0.5), day * 0.85), white, snowed * 0.6));
 
   // (nobody goes to bed before the fireworks)
   const share = view.feast ? 0.9 : litShare(view.hour);
@@ -530,12 +526,13 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     paintGlints(ctx, bursts, floor);
   }
   ctx.restore();
-  if (fall === "fog") {
+  if (mist > 0) {
     ctx.save();
+    ctx.globalAlpha = mist;
     ctx.scale(size, size);
     paintFog(ctx, b, floor, mix(sky.low, mix(sky.horizon, WHITE, 0.25 * day), 0.55 - 0.3 * dark), view.ms);
     ctx.restore();
   }
 
-  if (falling && fall) paintFall(ctx, width, height, fall, size);
+  if (falling && wx && wx.sure > 0.5) paintFall(ctx, width, height, wx.fall, size);
 }

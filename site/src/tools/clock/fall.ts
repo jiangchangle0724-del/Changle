@@ -66,22 +66,31 @@ export function tile(fall: Fall, k: number): HTMLCanvasElement | null {
   return el;
 }
 
-/** Over a picture that stands still, `size` times the page's own. */
+/** Over a picture that stands still, `size` times the page's own: fainter where the words are, as on the page. */
 export function paintFall(ctx: CanvasRenderingContext2D, w: number, h: number, fall: Fall, size: number) {
   const look = LOOKS[fall];
   const near = tile(fall, 3);
-  if (!look || !near) return;
-  const pattern = ctx.createPattern(near, "repeat");
-  if (!pattern) return;
+  const el = document.createElement("canvas");
+  el.width = Math.ceil(w);
+  el.height = Math.ceil(h);
+  const air = el.getContext("2d");
+  const pattern = near && air?.createPattern(near, "repeat");
+  if (!look || !near || !air || !pattern) return;
   const k = (size * SIDES[look.kind][0]) / near.width;
   for (const [scale, alpha] of [[k * 0.7, 0.6], [k, 1]]) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.scale(scale, scale);
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, w / scale, h / scale);
-    ctx.restore();
+    air.setTransform(scale, 0, 0, scale, 0, 0);
+    air.globalAlpha = alpha;
+    air.fillStyle = pattern;
+    air.fillRect(0, 0, w / scale, h / scale);
   }
+  air.setTransform(1, 0, 0, 1, 0, 0);
+  air.globalAlpha = 1;
+  air.globalCompositeOperation = "destination-in";
+  const g = air.createLinearGradient(0, 0, w, 0);
+  for (const [at, a] of [[0.24, 0.42], [0.42, 1], [0.58, 1], [0.76, 0.42]]) g.addColorStop(at, `rgba(0,0,0,${a})`);
+  air.fillStyle = g;
+  air.fillRect(0, 0, w, h);
+  ctx.drawImage(el, 0, 0);
 }
 
 const urls = new Map<Fall, string>();

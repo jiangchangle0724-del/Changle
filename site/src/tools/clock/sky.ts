@@ -113,7 +113,7 @@ export function palette(altitude: number, morning: boolean): Palette {
 export function slate(c: Rgb, much: number): Rgb {
   const top = Math.max(...c);
   const l = 0.72 * (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) + 0.28 * top;
-  return mix(c, [l * 0.71, l * 0.88, l * 1.1], much * (0.45 + 0.55 * smooth(40, 130, top)));
+  return mix(c, [l * 0.71, l * 0.88, Math.min(255, l * 1.1)], much * (0.45 + 0.55 * smooth(40, 130, top)));
 }
 /** The same sky under cloud: its colors run together. */
 export const dull = (p: Palette, much: number) => Object.fromEntries(NAMES.map((n) => [n, slate(p[n], much)])) as Palette;

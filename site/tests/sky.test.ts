@@ -52,7 +52,13 @@ eq(
   const s: Sky = { from: 1000, h: [0, 1, 7, 13], t: [0, 10, 4, 4], c: "0a50", w: "-rs-" };
   const m = (h: number) => skyAt(s, (1000 + h) * HOUR);
   eq(`${m(0.5)!.temp} ${m(0.5)!.cover} "${m(0.5)!.fall}"`, '5 0.5 ""', "half way there");
-  eq(`${m(4)!.temp} ${m(4)!.cover.toFixed(2)} ${m(4)!.fall}`, "7 0.75 rain", "over six hours too");
+  eq(`${m(4)!.temp} ${m(4)!.cover.toFixed(2)} ${m(4)!.fall}`, "7 0.95 rain", "over six hours too, and never out of a blue sky");
+  eq([0, 0.25, 0.5, 1, 4, 7, 10, 13].map((h) => m(h)!.wet).join(), "0,0.25,0.5,1,1,1,0.5,0", "rain comes on and goes off by degrees");
+  eq([1, 7, 10, 13].map((h) => m(h)!.lying.toFixed(2)).join(), "0.00,0.00,0.48,0.96", "snow lies the deeper the longer it falls");
+  const day = (t: number, w: string): Sky => ({ from: 1000, h: [0, 1, 2, 3], t: [t, t, t, t], c: "aaaa", w });
+  const lies = (t: number, w: string) => [0, 1, 2, 3].map((h) => skyAt(day(t, w), (1000 + h) * HOUR)!.lying.toFixed(2)).join();
+  eq([lies(-2, "ssss"), lies(-20, "----"), lies(-5, "----"), lies(3, "srrr")].join(" "), "0.80,1.00,1.00,1.00 0.70,0.70,0.70,0.70 0.00,0.00,0.00,0.00 0.80,0.99,0.68,0.37", "already there when it's snowing now, or in deep cold; and the rain takes it away");
+  eq([0, 0.5, 1].map((h) => skyAt(day(5, "-f--"), (1000 + h) * HOUR)!.mist).join(), "0,0.5,1", "fog thickens");
   eq(m(15)!.fall + m(15)!.temp + m(15)!.sure, "41", "the last step speaks for the hours after it");
   eq([m(-1)!.sure.toFixed(2), m(-2.9)!.sure > 0, m(-3), m(19)!.sure, m(20.5)!.sure, m(22), m(500)].join(), "0.67,true,,1,0.5,,", "before and after it, it eases out, then there's none");
   ok(at("2026-12-31T16:00:00Z")?.sure === 1, "nine days on, the New Year reaching China still has weather in Vancouver");
