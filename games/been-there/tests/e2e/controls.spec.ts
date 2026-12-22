@@ -123,6 +123,11 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
   // A throw is one round button in the middle of the bar, whole on the screen, no card over the table.
   const win = p.page.locator(".playwin");
   await untilRoll();
+  // (a throw that follows a card drawn this turn keeps the card in sight: on to the next one)
+  for (let i = 0; i < 8 && !/\bbare\b/.test((await win.getAttribute("class")) ?? ""); i++) {
+    await roll.locator(".btn.primary").click();
+    await untilRoll();
+  }
   await expect(win).toHaveAttribute("data-open", "1");
   await expect(win).toHaveClass(/\bbare\b/);
   const hero = (await roll.locator(".btn.primary").boundingBox())!;

@@ -102,7 +102,8 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
   const end = tv.page.locator(".screen.finale");
   await expect(end.locator(".boardwrap")).toBeVisible({ timeout: 10_000 });
   await expect(end.locator(".fin-who")).toHaveText(/^(甲|乙)赢了！$/);
-  await expect(end.locator(".tv-side .fin-rank li")).toHaveCount(2);
+  // (the two take turns, 12 s each: a slow machine may come here in the other's)
+  await expect(end.locator(".tv-side .fin-rank li")).toHaveCount(2, { timeout: 30_000 });
   await expect(end.locator(".tv-again .btn")).toBeVisible({ timeout: 10_000 });
   await settled(tv.page);
   /** The words over the table, what's beside it and the way back: in sight, and clear of each other. */

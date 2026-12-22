@@ -100,7 +100,7 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   const portrait = p.page.locator(".face.portrait:visible").first();
   await expect(portrait).toBeVisible();
   const pic = await portrait.evaluate((el) => /url\("?([^")]+)"?\)/.exec((el as HTMLElement).style.getPropertyValue("--pic"))?.[1] ?? "");
-  expect(pic).toMatch(/\/3d\/portrait-[a-z]+(-hero)?\.webp$/);
+  expect(pic).toMatch(/\/3d\/portrait-[a-z]+(-hero)?\.webp(\?v=\w+)?$/);
   expect(await p.page.evaluate(async (u) => (await fetch(u)).status, pic)).toBe(200);
 
   // With the travelers up, a phone looks at the table from lower down than at the 2D board (38 degrees
