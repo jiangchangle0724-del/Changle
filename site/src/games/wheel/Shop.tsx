@@ -12,7 +12,7 @@ import { restingLook, type Painter } from "./engine";
 import { createFlat } from "./flat";
 import { slicesOf, toyOf, type Toy } from "./looks";
 import { hostPic, picture, here, toyPic, type StageSlice } from "./pictures";
-import { IDEAS, isSame, LABEL_MAX, loadMine, MAX_SAVED, NAME_MAX, ownSlice, PRESETS, presetOf, SLICES_MAX, storeMine, wheelLink, wheelName, type SavedWheel } from "./presets";
+import { IDEAS, isSame, LABEL_MAX, loadMine, MAX_SAVED, NAME_MAX, ownSlice, PRESETS, presetOf, seasonWheels, SLICES_MAX, storeMine, wheelLink, wheelName, type SavedWheel } from "./presets";
 import { mod, near, ringOf, under } from "../../shared/wheelSpin";
 import { faceOf, fontReady } from "./Stage";
 import "./shop.css";
@@ -153,7 +153,7 @@ export function WheelShop({ open, onClose, slices, onUse, heat, onHeat, doer, on
     setPage("make");
   };
 
-  const ready = PRESETS.filter((p) => !(family && p.id === "heavy"));
+  const ready = [...seasonWheels(new Date()), ...PRESETS.filter((p) => !(family && p.id === "heavy"))];
   const now = presetOf(slices)?.id ?? mine.find((w) => isSame(w.slices, slices))?.id ?? null;
   const cards = slices.some((x) => x.kind === "truth" || x.kind === "dare");
 

@@ -1,6 +1,7 @@
 import type { Heat } from "../../data/truthDare";
 import { DEFAULT_SLICES, widthOf, type Slice } from "../../data/wheel";
 import type { T } from "../../i18n";
+import { homeSeason } from "../../router";
 import { OWN_TOYS, type Toy } from "./looks";
 
 /**
@@ -12,7 +13,7 @@ const s = (id: string, zh: string, en: string, kind: Slice["kind"] = "custom"): 
 const SIP = DEFAULT_SLICES.find((x) => x.id === "sip")!;
 const built = (id: string) => ({ ...(DEFAULT_SLICES.find((x) => x.id === id) ?? SIP) });
 
-export type Preset = { id: "classic" | "sober" | "heavy" | "ice" | "show"; name: T; blurb: T; /** the line for a table with a penalty of its own */ dry?: T; slices: Slice[] };
+export type Preset = { id: "classic" | "sober" | "heavy" | "ice" | "show" | "xmas" | "nye" | "cny"; name: T; blurb: T; /** the line for a table with a penalty of its own */ dry?: T; slices: Slice[] };
 
 /**
  * Each goes on with one tap and can be changed from there. A written slice is a thing to do (it lands
@@ -85,6 +86,72 @@ export const PRESETS: Preset[] = [
   },
 ];
 
+/** The ones that come out for a few days a year, at the front of the shelf. */
+export const SEASONS: Preset[] = [
+  {
+    id: "xmas",
+    name: { zh: "圣诞", en: "Christmas" },
+    blurb: { zh: "只摆到 26 号", en: "Here till the 26th" },
+    slices: [
+      s("own-sing-x1", "唱句圣诞歌", "Sing a carol"),
+      built("truth"),
+      s("own-gift-x2", "送左边一样东西", "Give your left a gift"),
+      s("own-mimic-x3", "学圣诞老人笑", "Ho ho ho like Santa"),
+      built("safe"),
+      s("own-praise-x4", "谢在座一个人", "Thank someone here"),
+      built("dare"),
+      s("own-dance-x5", "学麋鹿跑一圈", "One reindeer lap"),
+      built("again"),
+      s("own-photo-x6", "全桌合影", "Group photo"),
+      s("own-star-x7", "说出你的愿望", "Say your wish aloud"),
+    ],
+  },
+  {
+    id: "nye",
+    name: { zh: "跨年", en: "New Year's Eve" },
+    blurb: { zh: "倒数之前先转几把", en: "A few spins before midnight" },
+    slices: [
+      s("own-nye-n1", "说句祝酒词", "Make a toast"),
+      s("own-joke-n2", "今年最糗的事", "Your worst moment"),
+      built("truth"),
+      s("own-praise-n3", "谢在座一个人", "Thank someone here"),
+      built("safe"),
+      s("own-sing-n4", "唱你的年度歌", "Your song of the year"),
+      s("own-star-n5", "明年想做的事", "One wish for next year"),
+      built("again"),
+      s("own-nye-n6", "大喊十秒倒数", "Shout a countdown"),
+      built("all"),
+      s("own-photo-n7", "今年最后合影", "Last photo of the year"),
+      built("dare"),
+    ],
+  },
+  {
+    id: "cny",
+    name: { zh: "过年", en: "Lunar New Year" },
+    blurb: { zh: "吉祥话、小红包、学羊叫", en: "Lucky words and red packets" },
+    slices: [
+      s("own-cny-c1", "说句吉祥话", "A lucky wish"),
+      s("own-gift-c2", "发个小红包", "A tiny red packet"),
+      built("truth"),
+      s("own-animal-c3", "学羊叫三声", "Bleat three times"),
+      built("safe"),
+      s("own-mimic-c4", "学亲戚催婚", "Play the nosy aunt"),
+      s("own-praise-c5", "夸长辈一句", "Praise an elder"),
+      built("again"),
+      s("own-sing-c6", "唱句过年的歌", "Sing a New Year song"),
+      s("own-photo-c7", "拍张全家福", "Family photo"),
+      s("own-joke-c8", "学春晚主持人", "Host the big gala"),
+      built("dare"),
+    ],
+  },
+];
+/** Which of them are out today, on this phone's clock. (New Year's Eve and 过年 come and go with the home page's own.) */
+export function seasonWheels(today: Date): Preset[] {
+  const at = homeSeason(today);
+  const xmas = today.getMonth() === 11 && today.getDate() >= 15 && today.getDate() <= 26;
+  return SEASONS.filter((p) => (p.id === "xmas" ? xmas : p.id === at));
+}
+
 /** Things to do, for a slice of the table's own: one tap instead of typing. */
 export const IDEAS: { toy: Toy; label: T }[] = [
   { toy: "sing", label: { zh: "唱一句歌", en: "Sing a line" } },
@@ -110,7 +177,7 @@ export const ownSlice = (toy: Toy, label: T, w?: number): Slice => ({ id: `own-$
 const same = (a: readonly Slice[], b: readonly Slice[]) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.kind === b[i].kind && x.label.zh === b[i].label.zh && x.label.en === b[i].label.en && widthOf(x) === widthOf(b[i]));
 
 /** Which ready-made wheel a list of slices still is, if any. */
-export const presetOf = (list: readonly Slice[]) => PRESETS.find((p) => same(p.slices, list)) ?? null;
+export const presetOf = (list: readonly Slice[]) => [...PRESETS, ...SEASONS].find((p) => same(p.slices, list)) ?? null;
 
 /** What the wheel on the screen is called: a ready-made one, one this phone keeps, or just the table's own. */
 export function wheelName(list: readonly Slice[]): T {

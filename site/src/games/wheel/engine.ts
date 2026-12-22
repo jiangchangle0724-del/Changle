@@ -66,6 +66,9 @@ export type Painter = {
   busy(): boolean;
   dispose(): void;
 };
+/** How far the disc's picture smears along its turn at this speed: half of what it covers in a frame (degrees). Nothing while the words can be read. */
+export const smearOf = (speed: number) => (Math.abs(speed) < 320 ? 0 : Math.min(15, ((Math.abs(speed) - 320) / 60) * 0.72));
+
 /** the whole wheel with its frame, in disc radii */
 export const OUTER = 1.2;
 

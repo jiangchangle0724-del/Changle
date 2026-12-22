@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BULBS, OUTER, type Painter } from "./engine";
+import { BULBS, OUTER, smearOf, type Painter } from "./engine";
 import type { Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
@@ -239,7 +239,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const flipper = new THREE.Group();
   flipper.add(disc);
   scene.add(flipper);
-  const light = { a: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Color() }, pop: { value: 0 } };
+  const light = { a: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Color() }, pop: { value: 0 }, smear: { value: 0 } };
   const faceMat = new THREE.MeshPhysicalMaterial({ roughness: 0.5, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 0.32, emissive: "#ffffff", emissiveIntensity: 0.34 });
   faceMat.onBeforeCompile = (sh) => {
     // the slice that landed comes up and the others go down, inside the picture itself: no seams, and it follows the dome
@@ -249,8 +249,28 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     sh.uniforms.uSpot = light.spot;
     sh.uniforms.uTint = light.tint;
     sh.uniforms.uPop = light.pop;
+    sh.uniforms.uSmear = light.smear;
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uLitHalf;\nuniform float uLitK;\nuniform float uPop;\nuniform vec2 uSpot;\nuniform vec3 uTint;")
+      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uLitHalf;\nuniform float uLitK;\nuniform float uPop;\nuniform float uSmear;\nuniform vec2 uSpot;\nuniform vec3 uTint;")
+      // turning fast, the picture smears along the turn, as an eye or a camera would see it: without
+      // it ten slices at sixty frames a second seem to stand still, or to run backwards
+      .replace(
+        "#include <map_fragment>",
+        `vec4 seen;
+        if (uSmear > 0.004) {
+          vec2 q = vMapUv - 0.5;
+          vec3 sum = vec3(0.0);
+          for (int i = 0; i < 9; i++) {
+            float a = uSmear * (float(i) / 8.0 - 0.5);
+            float c = cos(a);
+            float s = sin(a);
+            sum += texture2D(map, vec2(c * q.x - s * q.y, s * q.x + c * q.y) + 0.5).rgb;
+          }
+          seen = vec4(sum / 9.0, 1.0);
+        } else seen = texture2D(map, vMapUv);
+        diffuseColor *= seen;`,
+      )
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= seen.rgb;")
       .replace(
         "#include <opaque_fragment>",
         `if (uLitK > 0.0) {
@@ -524,6 +544,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       glowMat.color.set(look.glowOf === null ? gel : (tint[look.glowOf] ?? gel));
       glowNow.lerp(glowMat.color, 1 - Math.exp(-dt * 9));
       glowMat.color.copy(glowNow).multiplyScalar(look.glow);
+      light.smear.value = smearOf(look.speed) * DEG;
       light.k.value = look.lit ? look.lit.k : 0;
       if (look.lit && ringNow) {
         light.a.value = ringNow.mid[look.lit.i] * DEG;

@@ -11,7 +11,7 @@
  */
 import { DEFAULT_SLICES, NO_LUCK, widthOf, WIDTHS, withLuck, type Slice } from "../src/data/wheel";
 import { OWN_TOYS, toyOf } from "../src/games/wheel/looks";
-import { isSame, LABEL_MAX, NAME_MAX, ownSlice, packWheel, presetOf, PRESETS, readWheel, refresh, SLICES_MAX, wheelLink } from "../src/games/wheel/presets";
+import { isSame, LABEL_MAX, NAME_MAX, ownSlice, packWheel, presetOf, PRESETS, readWheel, refresh, SEASONS, seasonWheels, SLICES_MAX, wheelLink } from "../src/games/wheel/presets";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, GameView, RoomEvent } from "../src/shared/protocol";
 import { MIN_TRAVEL, near, ringOf, SHOW, speedTo, turn, TURN_OVER, under } from "../src/shared/wheelSpin";
@@ -220,15 +220,18 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
 
 /* ---------- 4. a wheel as a link ---------- */
 {
-  for (const p of PRESETS) {
+  for (const p of [...PRESETS, ...SEASONS]) {
     const back = readWheel(packWheel(p.name.zh, p.slices));
     ok(
       back?.name === p.name.zh && back.slices.length === p.slices.length && back.slices.every((x, i) => x.kind === p.slices[i].kind && x.label.zh === p.slices[i].label.zh && x.label.en === p.slices[i].label.en && toyOf(x) === toyOf(p.slices[i])),
       `${p.id} goes through a link and back`,
     );
-    ok(p.slices.length >= 8 && p.slices.length <= SLICES_MAX && p.slices.every((x) => Array.from(x.label.zh).length <= 6 && x.label.en.length <= 22), `${p.id}: the words fit their slices`);
+    ok(p.slices.length >= 8 && p.slices.length <= SLICES_MAX && p.slices.every((x) => Array.from(x.label.zh).length <= 7 && x.label.en.length <= 22), `${p.id}: the words fit their slices`);
     ok(p.slices.some((x) => x.kind === "safe") && presetOf(p.slices)?.id === p.id, `${p.id}: has its 免罪, and is itself`);
   }
+  const out = (y: number, m: number, d: number) => seasonWheels(new Date(y, m - 1, d)).map((p) => p.id).join();
+  ok(out(2026, 12, 14) === "" && out(2026, 12, 21) === "xmas,nye" && out(2026, 12, 26) === "xmas,nye" && out(2026, 12, 27) === "nye" && out(2027, 1, 1) === "nye" && out(2027, 1, 2) === "", "the Christmas and New Year's Eve wheels come and go on their days");
+  ok(out(2027, 1, 20) === "cny" && out(2027, 2, 20) === "cny" && out(2027, 2, 21) === "", "so does 过年's");
   const own: Slice[] = [{ ...DEFAULT_SLICES[0], w: WIDTHS.small }, { ...DEFAULT_SLICES[1], label: { zh: "喝一杯啤酒", en: "喝一杯啤酒" } }, ownSlice("dance", { zh: "跳舞", en: "跳舞" }, WIDTHS.big)];
   const back = readWheel(packWheel("我们的", own))!;
   ok(back.slices[0].w === WIDTHS.small && back.slices[0].kind === "drink" && back.slices[0].label.en === DEFAULT_SLICES[0].label.en, "a built-in slice keeps its words, its effect and its width");

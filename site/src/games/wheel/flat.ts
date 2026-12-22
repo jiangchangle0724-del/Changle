@@ -1,4 +1,4 @@
-import { BULBS, OUTER, type Look, type Painter } from "./engine";
+import { BULBS, OUTER, smearOf, type Look, type Painter } from "./engine";
 import type { Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
@@ -160,7 +160,19 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       g.save();
       g.scale(Math.max(0.001, Math.abs(over)), 1);
       g.rotate(look.turned * DEG);
-      if (face) g.drawImage(face, -1, -1, 2, 2);
+      if (face) {
+        g.drawImage(face, -1, -1, 2, 2);
+        // turning fast, it smears along the turn: the same picture again a little before and after, thinner each time
+        const smear = smearOf(look.speed) * DEG;
+        if (smear > 0.02)
+          for (const [k, a] of [[-0.45, 0.5], [0.45, 0.34], [-0.2, 0.25], [0.2, 0.2]]) {
+            g.save();
+            g.rotate(smear * k);
+            g.globalAlpha = a;
+            g.drawImage(face, -1, -1, 2, 2);
+            g.restore();
+          }
+      }
       if (ring && ring.peg.length > 1) {
         const lit = look.lit;
         if (lit && lit.k > 0 && lit.i < ring.mid.length) {

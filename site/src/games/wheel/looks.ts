@@ -18,12 +18,12 @@ export function colorsFor(n: number): string[] {
 }
 
 /** The toy on a slice. A slice the table wrote itself picks one by what it says, or gets the star. */
-export type Toy = "me" | "crowd" | "sip" | "two" | "full" | "pick" | "neighbors" | "all" | "safe" | "truth" | "dare" | "again" | "star" | "sing" | "animal" | "praise" | "squat" | "mimic" | "joke" | "dance" | "photo";
+export type Toy = "me" | "crowd" | "gift" | "nye" | "cny" | "sip" | "two" | "full" | "pick" | "neighbors" | "all" | "safe" | "truth" | "dare" | "again" | "star" | "sing" | "animal" | "praise" | "squat" | "mimic" | "joke" | "dance" | "photo";
 const BUILT_IN = new Set<string>(["sip", "two", "full", "pick", "neighbors", "all", "safe", "truth", "dare", "again"]);
 const TASKS: Record<string, Toy> = { "task-sing": "sing", "task-animal": "animal", "task-compliment": "praise", "task-squats": "squat", "task-impersonate": "mimic", "task-joke": "joke" };
 const DRY: Record<string, Toy> = { sip: "me", two: "me", full: "me", all: "crowd" };
 /** the toys a thing to do can have */
-export const OWN_TOYS: readonly Toy[] = ["star", "sing", "dance", "joke", "mimic", "animal", "praise", "photo", "squat"];
+export const OWN_TOYS: readonly Toy[] = ["star", "sing", "dance", "joke", "mimic", "animal", "praise", "photo", "squat", "gift", "nye", "cny"];
 
 export function toyOf(s: Pick<Slice, "id" | "kind">, dry = false): Toy {
   // a table with a penalty of its own (a family's, say) gets no glasses

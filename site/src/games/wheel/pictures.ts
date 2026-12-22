@@ -32,5 +32,6 @@ export function picture(src: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-export const toyPic = (toy: string) => `/art/v1/wheel/${toy}.webp`;
+/** (the champagne and the lantern are the site's own, docs/ART.md) */
+export const toyPic = (toy: string) => (toy === "nye" || toy === "cny" ? `/art/v1/thumb/${toy}.webp` : `/art/v1/wheel/${toy}.webp`);
 export const hostPic = (mood: string) => `/art/v1/mascot/${mood}.webp`;

@@ -274,7 +274,20 @@ def crowd():
     dumpling((0, -0.30, 0.0), 0.80, arms="cheer", mood="happy")
 
 
-TOYS = dict(me=me, crowd=crowd, sip=sip, two=two, full=full, pick=pick, neighbors=neighbors, all=everyone, safe=safe, truth=truth, dare=dare, again=again, star=own, sing=sing, animal=animal, praise=praise, squat=squat, mimic=mimic, joke=joke, dance=dance, photo=photo)
+def gift():
+    """a present: a box, its lid, a ribbon round it and a fat bow"""
+    red, gold = mat("paper", "#ff4d6d", rough=0.3, coat=0.8), mat("ribbon", "#ffcf4a", rough=0.18, coat=1, metal=0.25)
+    with Collect() as c:
+        box((1.16, 1.02, 0.86), (0, 0, 0.45), r=0.10, m=red)
+        box((1.30, 1.16, 0.30), (0, 0, 0.98), r=0.09, m=red)
+        for s, at in (((0.26, 1.055, 0.87), 0.45), ((0.27, 1.20, 0.315), 0.98)): box(s, (0, 0, at), r=0.05, m=gold)
+        for s, at in (((1.195, 0.26, 0.87), 0.45), ((1.34, 0.27, 0.315), 0.98)): box(s, (0, 0, at), r=0.05, m=gold)
+        for s in (-1, 1): tube([(0, -0.1, 1.18), (s * 0.30, -0.16, 1.58), (s * 0.56, -0.12, 1.42), (s * 0.44, -0.10, 1.20), (0, -0.1, 1.18)], 0.085, gold, bez=True)
+        ball(0.13, (0, -0.14, 1.20), (1, 0.8, 0.9), gold)
+    group(c.objs, (0, 0, 0.02), (0, 0, 20), 0.98)
+
+
+TOYS = dict(me=me, crowd=crowd, gift=gift, sip=sip, two=two, full=full, pick=pick, neighbors=neighbors, all=everyone, safe=safe, truth=truth, dare=dare, again=again, star=own, sing=sing, animal=animal, praise=praise, squat=squat, mimic=mimic, joke=joke, dance=dance, photo=photo)
 
 
 # ---------------------------------------------------------------- 骰子团子 on the hub
