@@ -178,11 +178,11 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
     }
     return ink;
   };
-  /** Its letters, their middle at 0: digits in places of their own, so an angle counting up doesn't jump about. */
-  const letters = (g: CanvasRenderingContext2D, text: string, size: number) => {
+  /** Its letters, their middle at 0; an angle that is counting up (`live`) has a place of its own for each digit, so it doesn't jump about. */
+  const letters = (g: CanvasRenderingContext2D, text: string, size: number, live: boolean) => {
     g.font = `900 ${size}px ${display}`;
     g.textBaseline = "alphabetic";
-    if (!/^\d+°$/.test(text)) {
+    if (!live || !/^\d+°$/.test(text)) {
       g.textAlign = "center";
       g.fillText(text, 0, 0);
       return;
@@ -212,6 +212,7 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
   let duskNow = 0;
 
   const word = (say: Say, line: number, lights: string) => {
+    const live = !!say.fit;
     const ink = inkOf(say.fit ?? say.text);
     const aside = say.aside ?? 0;
     const room = Math.min(TALLEST, line - LOFT);
@@ -236,7 +237,7 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
     fade.addColorStop(0, alpha(color, 0.34));
     fade.addColorStop(1, alpha(color, 0));
     c.fillStyle = fade;
-    letters(c, say.text, size);
+    letters(c, say.text, size, live);
     c.restore();
 
     // behind it: a breath of the evening's own dark (white letters over a low sun)
@@ -245,7 +246,7 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
       sc.clearRect(0, 0, soft.width, soft.height);
       sc.setTransform(big / SOFT, 0, 0, big / SOFT, x / SOFT, 640 / SOFT);
       sc.fillStyle = lights;
-      letters(sc, say.text, size);
+      letters(sc, say.text, size, live);
       c.save();
       c.globalAlpha = 0.34 * e * (1 - floodNow);
       c.imageSmoothingQuality = "high";
@@ -260,7 +261,7 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
     c.scale(big, big);
     c.translate(0, (ink.up * s) / 2);
     c.fillStyle = color;
-    letters(c, say.text, size);
+    letters(c, say.text, size, live);
     c.restore();
   };
 

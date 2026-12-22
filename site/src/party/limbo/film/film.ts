@@ -184,7 +184,8 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
       const n = filmAt(script, at);
       const { light, say } = direct(n);
       const close = at - top.at - CLOSE_S;
-      if (close > 0 && !closing) {
+      // (the picture makes room for them first)
+      if (close > -0.35 && !closing) {
         closing = true;
         view(FREE_CLOSE);
       }
