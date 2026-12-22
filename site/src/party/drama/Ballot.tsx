@@ -40,7 +40,7 @@ export function Lineup({ v, actors, pick, onPick, label, only, mask = true }: { 
         const inside = (
           <>
             <span className="dm-lineup-figure" style={{ ["--i" as string]: i }}>
-              <ActorFigure seat={a.seat} role={dress ?? a.role} palace={palace} mood={on ? (mask ? "scared" : "proud") : "calm"} />
+              <ActorFigure seat={a.seat} role={dress ?? a.dress ?? a.role} palace={palace} mood={on ? (mask ? "scared" : "proud") : "calm"} />
               {on && mask && (
                 <span className="dm-lineup-mask" aria-hidden="true">
                   <MaskArt culprit />
@@ -185,7 +185,7 @@ function Rates({ v, actors, stars, onStars }: { v: DramaView; actors: Actor[]; s
               <PuppetFace actor={a} dress={dress} palace={palace} size={40} mood={take.mood} />
             ) : (
               <span className="dm-rate-figure">
-                <ActorFigure seat={a.seat} role={dress ?? a.role} palace={palace} mood={take.mood} />
+                <ActorFigure seat={a.seat} role={dress ?? a.dress ?? a.role} palace={palace} mood={take.mood} />
               </span>
             )}
             <span className="dm-rate-who">

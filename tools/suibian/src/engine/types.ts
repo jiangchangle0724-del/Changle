@@ -86,6 +86,8 @@ export interface Place {
   cuisine: CuisineId;
   /** Other cuisines it plainly is too (a hot pot place that grills skewers): round 1's 👍 and 🚫 count for them. */
   also?: CuisineId[];
+  /** Also on its long menu, by Google's tags (the sushi at a grill): it counts for allergies, not for what the table wants. */
+  menu?: CuisineId[];
   lat: number;
   lng: number;
   /** Google rating 1–5 and how many people rated. */
