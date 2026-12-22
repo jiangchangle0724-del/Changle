@@ -7,6 +7,8 @@ for (const path of ['/', '/g/wheel-of-fate', '/t/ABCD']) {
     page.on('request', request => { if (request.isNavigationRequest()) opened++; });
     await page.route(/\/assets\/index-[\w-]+\.js/, route =>
       (opened <= 2 ? route.fulfill({ status: 404, contentType: 'text/html', body: '404' }) : route.continue()));
+    // (a table's link asks the rooms server about its table, sometimes before this is over: there is none)
+    await page.route('**/room/*/info', route => route.fulfill({ json: { exists: false, seated: 0, online: 0, host: '', game: null, full: false } }));
     await page.goto(path);
     // a screen of the app's own, not the first picture written in the page
     await expect(page.locator('#root > :not(#shell, script)').first()).toBeAttached({ timeout: 20_000 });
