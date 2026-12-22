@@ -3141,6 +3141,31 @@ test("limbo: lean to pass, miss and drink, last one wins", () => {
   ok(v.phase === "end" && v.winner === "p1", "time up: p0 misses, p1 wins");
 });
 
+test("limbo: how someone looks is their own to pick, everyone sees it, and it stays for the next game", () => {
+  // (the clock and the dice put back after: tests further down count on where they were)
+  const seedWas = seed, clockWas = clock;
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  const looks = () => JSON.stringify(t.view<V<"limbo">>("p2").looks);
+  ok(looks() === "{}", "nobody has picked yet");
+  t.g("p1", "look", { n: 7 });
+  ok(looks() === '{"p1":7}', "p1 picks one, and p2's phone sees it");
+  for (const n of [-1, 3.5, 64, "9x", null, undefined]) t.g("p1", "look", { n });
+  ok(looks() === '{"p1":7}', `anything that isn't one of them is let go (${looks()})`);
+  t.g("p1", "look", { n: 4 });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  countedIn(t);
+  t.g("p1", "pass", { deg: 25 });
+  t.g("p0", "fail");
+  t.g("p2", "fail");
+  ok(t.view<V<"limbo">>("p0").phase === "end", "a game played through");
+  t.g("p0", "again");
+  ok(looks() === '{"p1":4}', "and p1 still looks the way they picked");
+  seed = seedWas;
+  clock = clockWas;
+});
+
 test("limbo: the bar goes down to the floor, and there the slowest under it is out, so the game ends", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });
@@ -5754,7 +5779,7 @@ test("dj: changle.ca/dj opens the booth, the speaker starts the music, the night
   e.screenAct("tv-dj1", { x: "live", source: "fake" });
   run();
   let v = dv("p1");
-  ok(v.phase === "warm" && v.liveAt === t0 && v.capAt === t0 + 4 * 3600_000, "the speaker plays: the warm-up starts and the 4-hour cap with it");
+  ok(v.phase === "warm" && v.liveAt === t0 && v.capAt === t0 + 12 * 3600_000, "the speaker plays: the warm-up starts and the 12-hour cap with it");
   ok(v.nextAt === t0 + 15 * 60_000 && v.energy > 0 && v.mix.bpm === 125, "the warm-up has a clock, an energy and a tempo");
   ok(!e.screenAct("tv-dj1", { x: "live", source: "fake" }) && !e.flush().changed, "saying it again changes nothing, and costs nothing");
   ok(dv("p1").liveAt === t0, "the set's start stays put");
@@ -5794,12 +5819,15 @@ test("dj: changle.ca/dj opens the booth, the speaker starts the music, the night
   v = dv("p1");
   ok(v.phase === "wait" && v.set === 2 && v.liveAt === 0 && v.total.p2 === 2, "another set: waiting for the speaker again, the night's 🔥 kept");
   const t1 = clock;
-  e.screenAct("tv-dj1", { x: "live", source: "fake" });
+  e.screenAct("tv-dj1", { x: "live", source: "lyria" });
   run();
-  ok(dv("p1").phase === "warm" && dv("p1").capAt === t1 + 4 * 3600_000, "the speaker starts it, with a new cap");
+  ok(dv("p1").phase === "warm" && dv("p1").capAt === t1 + 4 * 3600_000, "the speaker starts it on Lyria, with a new cap");
   advance(15 * 60_000);
   advance(15 * 60_000);
-  advance(3 * 3600_000 + 14 * 60_000);
+  advance(2 * 3600_000);
+  e.act("p2", { a: "g", g: { x: "fire" } });
+  run();
+  advance(3600_000 + 14 * 60_000);
   ok(dv("p1").phase === "peak", "3 h 44 in: still the peak");
   advance(60_000);
   ok(dv("p1").phase === "cool", "15 minutes before the cap: the wind-down");
@@ -8086,17 +8114,18 @@ test("just watching: the players are the ring and every list; a watcher is never
   t.act("p0", { a: "start", game: "prompts" });
   t.g("p0", "mode", { mode: "likely" });
   t.g("p0", "draw");
-  // (whichever card the shared random numbers dealt: one that names a player can't be voted at them)
+  // (a 点名卡 takes the one it names out of the vote: whichever card the shuffle gave, all three are in)
   (t.eng.d.game!.s as { who: string | null }).who = null;
   ok(nothing(t.g("p2", "vote", { target: "p0" })), "likely: the watcher's vote changes nothing");
   t.g("p0", "vote", { target: "p2" });
   ok(t.view<V<"prompts">>("p0").answered.length === 0, "likely: nobody can vote for the watcher");
-  t.g("p0", "vote", { target: "p1" });
-  t.g("p1", "vote", { target: "p0" });
-  t.g("p3", "vote", { target: "p0" });
+  // (a card can be about one of them, "who'd let p1's secret slip", and then nobody can vote for that one: which card comes is up to the dice)
+  const about = t.view<V<"prompts">>("p0").who;
+  const [most, other] = ["p0", "p1", "p3"].filter((p) => p !== about);
+  for (const p of ["p0", "p1", "p3"]) t.g(p, "vote", { target: p === most ? other : most });
   const pv = t.view<V<"prompts">>("p0");
   const counts = pv.result?.counts ?? {};
-  ok(pv.phase === "reveal" && !("p2" in counts) && pv.result?.top?.join() === "p0", "likely: in once the three players voted, and only their votes count");
+  ok(pv.phase === "reveal" && !("p2" in counts) && pv.result?.top?.join() === most, "likely: in once the three players voted, and only their votes count");
   // 我从来没有: the watcher doesn't answer
   t.g("p0", "next");
   t.g("p0", "mode", { mode: "never" });
@@ -9316,8 +9345,6 @@ test("dj: the shared phone's own 音效 (Steve on Nov 14: \"投屏的手机也�
   ok(played(scr("tv-ss", "sfx", { i: 2 })).join() === `${SHARED_BY}:2`, "the speaker again a moment on: plays");
 });
 
-console.log(failures ? `\n${failures} failure(s)` : "\nall passed");
-process.exit(failures ? 1 : 0);
 
 /** A booth with a TV playing and some players, for the tests of Dec 21. */
 function dec21(code: string, names: string[]) {
@@ -9482,3 +9509,79 @@ test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once
   ok(deck().song?.cheers === 6, "while someone sings: cheers for them");
   ok(meterAt({ m: 30, at: 0 }, BOIL.tauMs) > 11 && meterAt({ m: 30, at: 0 }, BOIL.tauMs) < 11.1, "it falls to a third in tauMs");
 });
+
+test("dj: a night isn't cut off at four hours (Dec 21): twelve, less on Lyria; and it ends by itself once no phone has been touched for three with nothing asked for left", () => {
+  const { sc, g, v, deck, advance, land } = dec21("NI21", ["Amy", "Ben"]);
+  const t0 = v().liveAt;
+  ok(v().capAt === t0 + 12 * 3600_000, "twelve hours");
+  for (let k = 0; k < 10; k++) {
+    advance(30 * 60_000);
+    g("p2", "toss", { k: 0, n: 1 });
+  }
+  ok(v().phase === "peak", "five hours in, somebody there: it plays on");
+  g("p1", "req", { yt: [vid(1), "A long one", "A"] });
+  land();
+  advance(3 * 3600_000 - 60_000);
+  ok(v().phase === "peak" && !deck().song, "nearly three hours with nobody at it");
+  g("p1", "req", { yt: [vid(2), "One more", "A"] });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  land();
+  ok(sc("req", { yt: [vid(3), "The shared phone's", "A"] }), "one on the 歌单 from the shared phone");
+  advance(3 * 3600_000);
+  ok(v().phase === "peak", "three hours, with a song asked for still to play: it plays");
+  for (let k = 0; k < 6; k++) advance(16 * 60_000);
+  ok(v().phase === "end", "nothing left, nobody there: the night's poster");
+  const b = dec21("NI22", ["Amy", "Ben"]);
+  const t1 = clock;
+  ok(b.sc("src", { source: "lyria" }) && b.v().capAt === t1 + 4 * 3600_000, "Lyria coming in: its four hours from there");
+});
+
+test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, one vote each; at midnight, said by the speaker, the one the most want plays now, the rest wait as they were; once a midnight, and only about it; nobody asked, the speaker's own", () => {
+  clock = Math.max(clock, Date.UTC(2027, 0, 1, 4)); // eight in the evening of Dec 31 in Vancouver
+  const { g, sc, v, deck, nothing, land, advance, e } = dec21("NY21", ["Amy", "Ben", "Cat"]);
+  const list = () => v().first!.list.map((x) => `${x.text}:${x.votes.join("+")}`);
+  g("p1", "req", { yt: [vid(1), "On now", "A"] });
+  land();
+  g("p2", "req", { yt: [vid(2), "Waiting", "B"] });
+  advance(DECK.reqGapMs);
+  g("p2", "req", { yt: [vid(3), "Later", "B"] });
+  g("p1", "first", { yt: [vid(7), "Happy", "ABBA"] });
+  g("p2", "first", { yt: [vid(8), "傻逼 倒数", "G.E.M."] });
+  ok(list().join() === "Happy:p1,** 倒数:p2" && v("p3").first!.list.length === 2, `two put forward, word-filtered, everyone sees them (${list().join()})`);
+  g("p3", "first", { id: vid(8) });
+  ok(list().join() === "Happy:p1,** 倒数:p2+p3", "a vote");
+  ok(nothing(g("p3", "first", { id: vid(8) })) && nothing(g("p3", "first", { id: "nope" })) && nothing(g("p3", "first", {})) && nothing(g("p3", "first", { yt: ["bad", "x", "y"] })), "the same one again, one that isn't there, nonsense: nothing");
+  g("p1", "first", { yt: [vid(8), "x", "y"] });
+  ok(list().join() === "** 倒数:p2+p3+p1", "the same video: a vote for it, their other one gone with nobody left on it");
+  ok(!sc("newyear", { key: "cny2027" }) && !sc("newyear", { key: "nye2026" }) && !sc("newyear", { key: "xx" }) && !sc("newyear", {}), "no such midnight");
+  const at = Date.UTC(2027, 0, 1, 8); // midnight in Vancouver
+  advance(at - clock - 60_000);
+  g("p1", "req", { yt: [vid(1), "On now", "A"] });
+  land();
+  const playing = deck().song?.id;
+  ok(!!playing && deck().up?.yt !== vid(8), "a song on, another up next");
+  clock = at;
+  e.screenHello("other", true, "dj");
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  ok(!e.screenAct("other", { x: "newyear", key: "nye2027" }), "another screen with the code can't say it");
+  ok(sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }), "the speaker says it");
+  const up = deck().up!;
+  ok(deck().song === null && up.yt === vid(8) && up.first === "nye2027" && up.by === "p2" && !up.auto, "the song on ends; the one most wanted is up, as whose it was");
+  ok(v().first!.list.length === 0 && v().first!.done === "nye2027", "and the list is done with");
+  land();
+  ok(deck().song?.yt === vid(8) && deck().heard.at(-1)?.first === "nye2027" && clock - at < 12_000, `on within seconds (${clock - at} ms), and the night's record knows`);
+  ok(!sc("newyear", { key: "nye2027" }), "said again: once");
+  // the host's switch, and a night with nothing asked for
+  const b = dec21("NY22", ["Amy", "Ben"]);
+  ok(b.nothing(b.g("p2", "midnight", { on: false })), "only the host turns it off");
+  b.g("p1", "midnight", { on: false });
+  ok(b.nothing(b.g("p2", "first", { yt: [vid(1), "A", "B"] })) && !b.sc("newyear", { key: "nye2027" }), "off: nothing put forward, no midnight");
+  b.g("p1", "midnight", { on: true });
+  ok(b.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && b.deck().up?.yt === vid(9) && b.deck().up?.auto === true && b.deck().up?.first === "nye2027", "nobody asked for anything: the speaker's own");
+  const c = dec21("NY23", ["Amy", "Ben"]);
+  c.g("p2", "req", { yt: [vid(4), "Next", "B"] });
+  ok(c.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && c.deck().up?.yt === vid(4) && c.deck().up?.first === "nye2027", "none put forward: the next on the 歌单 is it");
+});
+
+console.log(failures ? `\n${failures} failure(s)` : "\nall passed");
+process.exit(failures ? 1 : 0);

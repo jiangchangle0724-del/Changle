@@ -14,6 +14,7 @@ import { haptic } from "../../../lib/sfx";
 import { trackShare } from "../../../lib/track";
 import { playersOf } from "../../../online/players";
 import { useRoom } from "../../../online/RoomContext";
+import { firstName } from "../../../shared/dj/midnight";
 import type { DjView, ReqView, SeatView } from "../../../shared/protocol";
 import { Button } from "../../../ui/Button";
 import { Skeleton } from "../../../ui/Skeleton";
@@ -179,11 +180,12 @@ async function draw(o: { p: Poster; zh: boolean; host: string | null; songs: Req
     x += say(what, x, 1132, 27, "#b6b4d0", TEXT, 700) + 34;
   }
   // what played, and whose
-  songs.slice(0, SONGS).forEach((r, i) => {
+  const hue = new Map(grooves.map((g) => [g.id, g.main]));
+  [...songs.filter((r) => r.first), ...songs.filter((r) => !r.first)].slice(0, SONGS).forEach((r, i) => {
     const y = 1194 + i * 43;
     c.beginPath();
     c.arc(76, y - 10, 12, 0, Math.PI * 2);
-    c.fillStyle = grooves[i]?.main ?? main;
+    c.fillStyle = hue.get(r.id) ?? main;
     c.fill();
     c.beginPath();
     c.arc(76, y - 10, 5, 0, Math.PI * 2);
@@ -191,7 +193,9 @@ async function draw(o: { p: Poster; zh: boolean; host: string | null; songs: Req
     c.fill();
     c.font = `800 30px ${TEXT}`;
     const t = fit(c, r.text ?? (zh ? "一首歌" : "A song"), 420);
-    const w = say(t, 104, y, 30, "#f5f4fd", TEXT, 800);
+    let w = say(t, 104, y, 30, "#f5f4fd", TEXT, 800);
+    // (跨年: the new year's first song says so)
+    if (r.first) w += 16 + say(firstName(r.first, zh), 104 + w + 16, y, 24, "#ffcf6b", TEXT, 800);
     c.font = `700 24px ${TEXT}`;
     say(fit(c, o.by(r), 700 - w - 130), 104 + w + 16, y, 24, "#b6b4d0", TEXT, 700);
   });

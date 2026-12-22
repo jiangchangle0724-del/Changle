@@ -93,6 +93,8 @@ type S = {
   /** everyone's lean right now, this bar (a few times a second from each phone; the TV and the others' stages lean with it) */
   leans: Record<string, number>;
   sensors: string[];
+  /** the hairstyle each player picked for themselves (a number the phones know the meaning of); none: the seat's */
+  looks?: Record<string, number>;
   winner: string | null;
 };
 
@@ -404,6 +406,12 @@ export const limbo: GameDef<S> = {
         } else s.sensors = s.sensors.filter((p) => p !== pid);
         return;
       }
+      case "look": {
+        const n = typeof g.n === "number" && Number.isInteger(g.n) ? g.n : -1;
+        if (n < 0 || n > 63 || s.looks?.[pid] === n) return api.quiet();
+        (s.looks ??= {})[pid] = n;
+        return;
+      }
       case "again": {
         if (!host || s.phase !== "end") return;
         Object.assign(s, { phase: "ready", bar: classicBar(), level: 0, musicAt: 0, target: 0, locks: {}, alive: api.ids(), passed: [], failed: [], fell: [], out: [], best: {}, gap: {}, leans: {}, winner: null });
@@ -427,6 +435,7 @@ export const limbo: GameDef<S> = {
     s.passed = s.passed.filter((p) => p !== pid);
     s.failed = s.failed.filter((p) => p !== pid);
     s.fell = s.fell?.filter((p) => p !== pid);
+    if (s.looks) delete s.looks[pid];
     if (s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1 && s.out.length) {
       api.clear("end");
       api.clear("next");
@@ -461,6 +470,7 @@ export const limbo: GameDef<S> = {
       gap: s.gap ?? {},
       leans: s.leans ?? {},
       sensors: s.sensors,
+      looks: s.looks ?? {},
       winner: s.winner,
     };
   },

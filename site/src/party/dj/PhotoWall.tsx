@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SongPiece } from "../../shared/dj/songwire";
+import { Toy } from "./toys";
 
 export type Photo = { id: string; by: string; url: string; at: number };
 
@@ -73,7 +74,9 @@ export function PhotoWall({ photos, nameOf, covered, zh }: { photos: Photo[]; na
         <figure key={shown.id} className={`dj-photo-pop${covered ? " is-small" : ""}`} style={{ ["--big-ms" as string]: `${BIG_MS}ms` }} role="img" aria-label={zh ? `${nameOf(shown.by)} 发来的照片` : `A photo from ${nameOf(shown.by)}`}>
           <span className="dj-polaroid">
             <img src={shown.url} alt="" />
-            <figcaption>📷 {nameOf(shown.by)}</figcaption>
+            <figcaption>
+              <Toy name="camera" /> {nameOf(shown.by)}
+            </figcaption>
           </span>
           <span className="dj-photo-flash" aria-hidden="true" />
         </figure>

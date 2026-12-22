@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import { firstName } from "../../shared/dj/midnight";
 import type { DjView } from "../../shared/protocol";
 import { albumOf } from "./album";
 import { Cover } from "./art";
@@ -24,7 +25,7 @@ export function RecapSongs({ v, me, zh }: { v: DjView; me: string; zh: boolean }
               <Cover yt={r.yt} name={r.text ?? "♪"} />
               <span className="djr-song-text">
                 <span className="djr-song-t">{r.text ?? (zh ? "一首歌" : "A song")}</span>
-                <span className="djr-song-a">{[r.artist, by].filter(Boolean).join(" · ")}</span>
+                <span className="djr-song-a">{[r.first && firstName(r.first, zh), r.artist, by].filter(Boolean).join(" · ")}</span>
               </span>
             </>
           );
