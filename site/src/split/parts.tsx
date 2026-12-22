@@ -452,6 +452,31 @@ export function Face({ name, ledger, id }: { name: string; ledger?: Ledger; id?:
   );
 }
 
+/**
+ * A transfer, opened: the face that pays, the face that is paid, and the line from one to the other,
+ * drawn in as the sheet comes up, as it is on 结清's picture and on the ones sent. Never read out: the
+ * sheet's title says who they are.
+ */
+export function FromTo({ ledger, from, to }: { ledger: Ledger; from: string; to: string }) {
+  const tones = tonesOf(ledger.members);
+  const nameOf = (id: string) => ledger.members.find((m) => m.id === id)?.name ?? "";
+  return (
+    <div className="split-from-to" aria-hidden="true">
+      <Face name={nameOf(from)} ledger={ledger} id={from} />
+      <svg viewBox="0 0 96 24">
+        <g className={`is-tone-${tones[from] ?? 0}`}>
+          <path d="M2 12H48" pathLength={1} />
+        </g>
+        <g className={`is-tone-${tones[to] ?? 0}`}>
+          <path d="M48 12H84" pathLength={1} />
+          <path className="is-tip" d="M81 3 95 12 81 21Z" />
+        </g>
+      </svg>
+      <Face name={nameOf(to)} ledger={ledger} id={to} />
+    </div>
+  );
+}
+
 export function SendLink({ href, icon: Icon, children, onSend }: { href: string; icon: LucideIcon; children: ReactNode; onSend?: () => void }) {
   return (
     <a className="ui-button ui-button-quiet ui-button-sm split-send-link" href={href} onClick={onSend}>

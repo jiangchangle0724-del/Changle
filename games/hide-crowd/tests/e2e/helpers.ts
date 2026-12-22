@@ -113,7 +113,7 @@ export async function noSideScroll(page: Page) {
 /** Every button and link on screen is big enough for a thumb (44px). */
 export async function bigTargets(page: Page) {
   const small = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("button, a.btn, .switch-row, .stick")]
+    [...document.querySelectorAll<HTMLElement>("button, a.btn, .switch-row, .stick, .warm-stick")]
       .filter((el) => el.offsetParent !== null && !el.closest(".sr-only"))
       .map((el) => ({ el, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.width > 0 && (box.width < 43.5 || box.height < 43.5))

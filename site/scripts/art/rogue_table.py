@@ -39,5 +39,5 @@ def table(path, px, samples):
 if __name__ == "__main__":
     draft = "--draft" in sys.argv; out = os.path.join(HERE, "out", "rogue"); os.makedirs(out, exist_ok=True)
     png = f"{out}/table{'-draft' if draft else ''}.png"; table(png, 520 if draft else 1160, 24 if draft else 72)
-    im = Image.open(png).convert("RGBA"); path = os.path.join(HERE, "../../public/art/v1/rogue/table.webp"); os.makedirs(os.path.dirname(path), exist_ok=True)
+    im = Image.open(png).convert("RGBA"); path = os.path.join(HERE, "../../public/art/v1/rogue/round-table.webp"); os.makedirs(os.path.dirname(path), exist_ok=True)
     im.save(path, "WEBP", quality=70 if draft else 82, alpha_quality=85, method=6); print("drew the table", im.size, os.path.getsize(path))

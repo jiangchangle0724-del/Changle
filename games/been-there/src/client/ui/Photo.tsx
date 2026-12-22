@@ -76,8 +76,8 @@ export function SheetFrame({ id }: { id: string }) {
 }
 
 /** The poster on the big screen's arrival card: the city's photo comes in over it after a moment. */
-export function ArrivalFrame({ id, big }: { id: string; big?: boolean }) {
-  const p = big ? PHOTOS[id] : undefined;
+export function ArrivalFrame({ id }: { id: string }) {
+  const p = PHOTOS[id];
   const load = usePhotoLoad();
   const [due, setDue] = useState(false);
   useEffect(() => {
