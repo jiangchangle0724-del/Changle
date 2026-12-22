@@ -346,7 +346,7 @@ function Shell() {
                 <GameRun.Provider value={run}>{screen}</GameRun.Provider>
               </Suspense>
             ) : (
-              // (an online table opened by its link has its own first picture until its file is here: scripts/postbuild.ts)
+              // (an online table opened by its link has its own first picture until its file is here: scripts/openings.ts)
               <Suspense fallback={route.kind !== "room" && Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
             )}
           </ScreenGuard>

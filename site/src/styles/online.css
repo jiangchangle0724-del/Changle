@@ -118,6 +118,7 @@
   opacity: 1;
 }
 .react-btn {
+  position: relative;
   min-width: 66px;
   min-height: 42px;
   padding: 0 14px;
@@ -133,6 +134,12 @@
 }
 .react-btn:active {
   transform: scale(0.93);
+}
+/* (a thumb gets more of it than the eye: 50px high, up to its neighbours) */
+.react-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 .react-btn.react-drink {
   color: var(--gel-amber);
