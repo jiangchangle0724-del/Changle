@@ -129,17 +129,30 @@ account (its last search, a pick to ask about) goes the next time its person ope
 
 **When** is asked with what it's for, on the home page (the host can change both in the lobby):
 now, today's or tomorrow's lunch (12:00) or dinner (18:30) while they're still
-ahead, or any half hour in the coming week. A planned meal checks each place against its opening
-hours then (Google's `currentOpeningHours` periods, which come with the search and cover today and
-the next six days, so that's as far ahead as it goes); places Google has no hours for stay on the
+ahead, or any half hour in the four weeks ahead (`PLAN_DAYS`; 2026-12-22, it was one week, and 「下周三」 or
+「跨年」 in a line quietly meant now). A planned meal checks each place against its opening
+hours then: for today and the next six days Google's own for those very dates, holidays and all
+(`currentOpeningHours`); after that its usual week (`regularOpeningHours`, `Place.week`), and the page says so. On a
+holiday it says to call first (`hoursNote` in `src/client/when.ts`; the days people go out for are in
+`src/engine/days.ts`, the lunar ones as a table to add a year to). Places Google has no hours for stay on the
 list, lower, with "call before you go". Cards then say until when a place is open that day instead
 of last orders, the wait estimate is for that day and hour, and the result and the
 message for the group chat carry the time. A plan whose time has come (less than 15 minutes ahead)
-is just "now". Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
+is just "now". A planned table is kept until three days after its meal, so the link in the group chat works on the
+day and can rate it after; untouched for three days before that, it lets go of what Google said about the places but
+the one they chose (`Room.rest`), and until the meal the home page has it one tap away. Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
 not built.
 
+**A line can say all of it** (`src/engine/intent-local.ts`, its words in `words.ts`): what to eat, or a place by its
+name; the day by a weekday, a date or a holiday, and the time; the area; who with or how many; what someone doesn't eat
+(「不吃牛肉」, 「对花生过敏」, "gluten free"), which goes on the diet card for this meal and is never searched for; a price
+(「人均30以内」, "cheap"); how far; only what's open. Traditional characters and Cantonese are read as the same words
+(「聽日夜晚食火鍋」). What it can't do it says, and stays where it is: a day more than four weeks ahead, or a place that isn't
+one of the areas (「Whistler」, 「VGH附近」 before Broadway had an area). Three hundred lines with their answers are in
+`tests/fixtures/`: add the one that was read wrong before changing a rule.
+
 **Where**: an area is that area and nowhere else (Steve, 2026-12-21: 「我都说了在richmond，结果出来的餐厅到处都是」).
-`src/engine/areas.ts` has 27 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a
+`src/engine/areas.ts` has 29 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a
 neighbourhood (Metrotown, Chinatown…) by a circle; every place found is checked against it (`inReach`). In an area a
 card says its street, not how far it is from the area's middle. Only when none of what they want is inside does one more
 search look further out, and the list says they're outside (`Place.far`). From the phone's own position it's
@@ -417,7 +430,10 @@ be sure.
   `GUEST_PHONE` and `GUEST_NET` in `src/server/guests.ts`.
 * How far each range reaches: `RANGES` and the tabs' `RANGE_MODES` in `src/engine/clock.ts`.
 * The areas, how each is checked, and the words for them in a line: `NEIGHBOURHOODS` in `src/engine/areas.ts`.
-* What a line can say: `src/engine/intent-local.ts`, its sentences in `tests/fixtures/intent-lines.jsonl`.
+* What a line can say: the words in `src/engine/words.ts` and the areas' in `areas.ts`, how they're read in
+  `src/engine/intent-local.ts`, sentences with their answers in `tests/fixtures/intent-lines*.jsonl`.
+* How far ahead a meal can be planned: `PLAN_DAYS` in `src/engine/clock.ts`. Holidays, and which of them change
+  restaurants' hours: `HOLIDAYS` in `src/engine/days.ts` (`LUNAR` needs a new year now and then; a test says when).
 
 Icons use `lucide-preact` 0.546.0; avatars use `AVATAR_GELS` in `src/client/ui/colors.ts`, in table member order. Coming from elsewhere, `/eat/?date=2026-12-24&time=19:00&occasion=friends`
 (约时间's link) fills in the capsules, and `?from=` (xhs, wx, qr, poster, venue, friend) is counted and then taken off the
