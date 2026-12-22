@@ -5,7 +5,8 @@ set -u
 cd "$(dirname "$0")/.."
 OUT=ios-look; mkdir -p "$OUT"
 PAGES=("$@")
-[ ${#PAGES[@]} -eq 0 ] && PAGES=(/ /g/kings-game /tools /wish /me /g/truth-or-dare/play /g/undercover/play /g/kings-game/play /g/seven-eight-nine/play /g/name-that-tune/play)
+# (the wheel's ?c= is its own classic wheel: a link of the game's own opens the game itself, with nobody at the table yet)
+[ ${#PAGES[@]} -eq 0 ] && PAGES=(/ /g/kings-game /tools /wish /me /g/truth-or-dare/play /g/undercover/play /g/kings-game/play /g/seven-eight-nine/play /g/name-that-tune/play '/g/wheel-of-fate/play?c=WzEsIiIsW1sic2lwIl0sWyJmdWxsIl0sWyJwaWNrIl0sWyJuZWlnaGJvcnMiXSxbImFsbCJdLFsic2FmZSJdLFsidHJ1dGgiXSxbImRhcmUiXSxbInR3byJdLFsiYWdhaW4iXV1d')
 
 npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$OUT/server.log" 2>&1 &
 SERVER=$!
@@ -42,7 +43,8 @@ for page in "${PAGES[@]}"; do
     for s in 1 2 3; do sleep 1.5; xcrun simctl io "$ID" screenshot "$OUT/00-arriving-$s.png" > /dev/null 2>&1; done
     sleep 4; kill -INT $FILM; wait $FILM 2>/dev/null
   else sleep 6; fi
-  xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "$page" | tr / -).png" > /dev/null 2>&1
+  # (named without what's after a ?: GitHub keeps no file with one in its name)
+  xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "${page%%\?*}" | tr / -).png" > /dev/null 2>&1
   i=$((i + 1))
 done
 ls -la "$OUT"
