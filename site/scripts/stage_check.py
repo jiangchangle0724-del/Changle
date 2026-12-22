@@ -6,7 +6,7 @@ row, a buzz-in in the spotlight, the reveal, and the podium at the end. Screensh
 
   python3 scripts/stage_check.py [base_url] [out_dir]
 """
-import io
+import re, io
 import random
 import string
 import sys
@@ -136,8 +136,8 @@ def main():
         dpage.click(".join-card button[type=submit]")
         dpage.wait_for_selector(".lobby .rt-seat", timeout=10000)
         dpage.click(".table-btn")
-        dpage.wait_for_selector(".table-watch button", timeout=5000)
-        dpage.click(".table-watch button")
+        dpage.wait_for_selector(".ts-tv", timeout=5000)
+        dpage.click(".ts-tv"); dpage.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
         dpage.wait_for_timeout(600)
         dpage.keyboard.press("Escape")
         a.wait_for_selector(".lobby .face-watch", timeout=5000)
