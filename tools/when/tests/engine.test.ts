@@ -1,7 +1,7 @@
 // The rules: Vancouver days, slots, and the best three (counted by hand below).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, best, cleanAnswers, cleanDays, cleanText, CODE_RE, dayLabel, daysBetween, defaultDays, instant, isDay, makeAdminCode, makeCode, nextAnswer, parseSlot, reason, slotLabel, slotsOf, tally, vancouverDay, weekday } from "../src/engine";
+import { addDays, best, brushed, cleanAnswers, cleanDays, cleanText, CODE_RE, dayLabel, daysBetween, instant, isDay, makeAdminCode, makeCode, parseSlot, reason, slotLabel, slotsOf, tally, vancouverDay, weekday } from "../src/engine";
 import type { Answers, Person } from "../src/engine";
 
 test("a Vancouver day: UTC-7 all year, winter too", () => {
@@ -39,8 +39,6 @@ test("labels in both languages", () => {
 
 test("the days a host may ask about", () => {
   const today = "2026-11-12";
-  assert.deepEqual(defaultDays(today).length, 14);
-  assert.equal(defaultDays(today)[0], today);
   assert.deepEqual(cleanDays(["2026-11-14", "2026-11-13"], today), ["2026-11-13", "2026-11-14"]);
   assert.equal(cleanDays([], today), null, "at least one day");
   assert.equal(cleanDays(["2026-11-11"], today), null, "not yesterday");
@@ -61,10 +59,11 @@ test("slots and answers", () => {
   assert.deepEqual(cleanAnswers({ "2026-11-21:am": 2, "2026-11-21:pm": 1, "2026-11-21:eve": 0, "2026-11-22:am": 2, x: 2, "2026-11-21:day": 2 }, slots), { "2026-11-21:am": 2, "2026-11-21:pm": 1 });
   assert.deepEqual(cleanAnswers([2, 1], slots), {});
   assert.deepEqual(cleanAnswers(null, slots), {});
-  // a tap: not free, free, could move things, and round again
-  assert.equal(nextAnswer(undefined), 2);
-  assert.equal(nextAnswer(2), 1);
-  assert.equal(nextAnswer(1), undefined);
+  // a tap with a brush in hand (有空 or 尽量来)
+  assert.equal(brushed(undefined, 2), 2);
+  assert.equal(brushed(2, 2), undefined, "the same brush again clears it");
+  assert.equal(brushed(2, 1), 1, "the other brush changes it");
+  assert.equal(brushed(1, 1), undefined);
 });
 
 test("names and titles", () => {
@@ -96,8 +95,8 @@ const person = (id: string, answers: Answers, must = false): Person => ({ id, na
 const free = (...slots: string[]): Answers => Object.fromEntries(slots.map((s) => [s, 2]));
 
 test("eight people, counted by hand", () => {
-  // Saturday evening: seven free and May could move things. Sunday afternoon: seven free, nobody
-  // else. Saturday afternoon: five free, two could move things. Sunday evening: three free.
+  // Saturday evening: seven free and May will try. Sunday afternoon: seven free, nobody
+  // else. Saturday afternoon: five free, two will try. Sunday evening: three free.
   const people = [
     person("安", free(`${SAT}:eve`, `${SUN}:pm`, `${SAT}:pm`)),
     person("白", free(`${SAT}:eve`, `${SUN}:pm`, `${SAT}:pm`, `${SUN}:eve`)),
@@ -115,8 +114,8 @@ test("eight people, counted by hand", () => {
   assert.deepEqual([top[0].yes.length, top[0].maybe.length, top[0].no.length], [7, 1, 0]);
   assert.deepEqual([top[1].yes.length, top[1].maybe.length, top[1].no.length], [7, 0, 1]);
   assert.deepEqual([top[2].yes.length, top[2].maybe.length], [5, 2]);
-  assert.equal(reason(top[0], people, "zh"), "8 个人里 7 个有空，阿May 可以调");
-  assert.equal(reason(top[0], people, "en"), "7 of 8 free, 阿May could move things");
+  assert.equal(reason(top[0], people, "zh"), "8 个人里 7 个有空，阿May 尽量来");
+  assert.equal(reason(top[0], people, "en"), "7 of 8 free, 阿May will try");
   assert.equal(reason(top[1], people, "zh"), "8 个人里 7 个有空");
 });
 
@@ -160,8 +159,8 @@ test("by the day", () => {
 test("many maybes are counted, not listed", () => {
   const people = ["a", "b", "c", "d"].map((id) => person(id, { [`${SAT}:eve`]: 1 }));
   const [t] = tally({ days: [SAT], grain: "half", people, minPeople: 1 }).filter((x) => x.slot === `${SAT}:eve`);
-  assert.equal(reason(t, people, "zh"), "4 个人里 0 个有空，4 个可以调");
-  assert.equal(reason(t, people, "en"), "0 of 4 free, 4 could move things");
+  assert.equal(reason(t, people, "zh"), "4 个人里 0 个有空，4 个尽量来");
+  assert.equal(reason(t, people, "en"), "0 of 4 free, 4 will try");
 });
 
 // ---------- once the time is set ----------
@@ -171,11 +170,11 @@ test("the words to paste back into the group chat", async () => {
   const people = [person("老王", free(`${SAT}:eve`)), person("Jenny", free(`${SAT}:eve`)), person("阿May", { [`${SAT}:eve`]: 1 })];
   const [t] = tally({ days: [SAT], grain: "half", people, minPeople: 1 }).filter((x) => x.slot === `${SAT}:eve`);
   const url = "https://changle.ca/when/abcdefgh";
-  // who the words count: as the page does, the free and, by name, who could move things
+  // who the words count: as the page does, the free and, by name, who will try
   const words = resultWords({ title: "周末火锅", day: SAT, part: "eve", tally: t, people, url });
   assert.deepEqual(words, { title: "周末火锅", url, day: SAT, part: "eve", from: undefined, to: undefined, coming: 2, asked: 3, maybe: ["阿May"], weather: null });
-  assert.equal(resultText(words, "plain", "zh"), `「周末火锅」\n定了：11月21日 周六 晚上。3 个人里 2 个有空，阿May 可以调。详情见链接。\n${url}`);
-  assert.equal(resultText({ ...words, title: "Hot pot" }, "plain", "en"), `"Hot pot"\nThe time is set: Sat, Nov 21, evening. 2 of 3 free, 阿May could move things. See the link for details.\n${url}`);
+  assert.equal(resultText(words, "plain", "zh"), `「周末火锅」\n定了：11月21日 周六 晚上。3 个人里 2 个有空，阿May 尽量来。详情见链接。\n${url}`);
+  assert.equal(resultText({ ...words, title: "Hot pot" }, "plain", "en"), `"Hot pot"\nThe time is set: Sat, Nov 21, evening. 2 of 3 free, 阿May will try. See the link for details.\n${url}`);
 
   // on to 随便: lunch for a morning or an afternoon, dinner otherwise; everyone who can come
   assert.equal(mealTime("am"), "12:00");

@@ -1,0 +1,314 @@
+/* A gathering's screens: my times, and everyone's. */
+.fill,
+.everyone,
+.table-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.fill {
+  gap: var(--space-3);
+}
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.head-plate {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  box-shadow: var(--shadow-plate);
+}
+.head h1 {
+  font-size: var(--text-2xl);
+}
+@media (max-width: 359px) {
+  .head {
+    gap: var(--space-2);
+  }
+  .head-plate {
+    width: 52px;
+    height: 52px;
+  }
+  .head h1 {
+    font-size: var(--text-xl);
+  }
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.meta [data-late] {
+  color: var(--ink-warn);
+  font-weight: 700;
+}
+/* who has answered: their heads, and the way to everyone's times */
+.see {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  color: var(--color-text-2);
+}
+.see svg {
+  margin-right: -4px;
+}
+.ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.ask h2 {
+  font-size: var(--text-xl);
+  line-height: 1.25;
+}
+.ask p {
+  grid-column: 1;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.you {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 44vw;
+  min-height: var(--tap);
+  padding: 0 var(--space-3) 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+}
+.you span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brushes {
+  display: flex;
+  gap: var(--space-2);
+}
+.brush {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 var(--space-4) 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-weight: 800;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.brush:active {
+  transform: scale(0.97);
+}
+.brush[aria-checked="true"] {
+  box-shadow: inset 0 0 0 3px var(--night);
+}
+.brush-tip {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-small);
+  background: var(--gel);
+}
+/* filling in for someone: the screen says so, so it isn't mistaken for one's own */
+/* someone else's times: their name marked in the question, and the page a shade warmer */
+.page:has(> .fill[data-proxy]) {
+  --color-bg: var(--cream-2);
+  background: var(--color-bg);
+}
+.fill[data-proxy] .ask h2 b {
+  padding: 0 4px;
+  background: linear-gradient(transparent 62%, var(--gel) 62%);
+}
+
+/* ---------- everyone's ---------- */
+.everyone {
+  gap: var(--space-3);
+}
+.all-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.missing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.missing p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.missing p[data-late] {
+  color: var(--ink-warn);
+}
+.missing .chip {
+  background: var(--gel);
+  box-shadow: none;
+}
+.all {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  scroll-margin-top: 80px;
+}
+.all-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+}
+.all-head h2 {
+  font-size: var(--text-xl);
+}
+/* one line of them; past the edge it goes on */
+.people {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.people::-webkit-scrollbar {
+  display: none;
+}
+.people li {
+  flex: none;
+}
+.person,
+.person * {
+  touch-action: pan-x pan-y;
+}
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-3) 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  transition: opacity var(--dur-exit) var(--ease-out);
+}
+.person b {
+  overflow-wrap: anywhere;
+}
+.person small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.person .must {
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--night);
+  color: var(--gel);
+  font-weight: 700;
+}
+.person[aria-pressed="false"] {
+  opacity: 0.5;
+}
+.person[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--night);
+}
+.table-side > .fine,
+.table-side > .link-btn {
+  margin: var(--space-2) 0;
+}
+.table-side > .fine {
+  padding-bottom: calc(var(--safe-bottom) + var(--space-4));
+}
+.table-side .everyone {
+  flex: 0 0 auto;
+}
+
+/* ---------- a wide screen: my times on the left, the table on the right, changing as I paint ---------- */
+@media (min-width: 900px) {
+  .page-event {
+    max-width: 1160px;
+  }
+  .page-event:not(.page-wide) {
+    max-width: var(--page-max);
+  }
+  .sides {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+    align-items: start;
+    gap: var(--space-12);
+    padding: 0 var(--space-6);
+  }
+  .sides > .fill {
+    position: sticky;
+    top: var(--bar-h);
+    max-height: calc(100vh - var(--bar-h));
+    padding: 0 var(--space-2);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .sides .chips-row,
+  .sides .people {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+  }
+  .sides .hero {
+    --table-w: min(100%, 440px, 54vh);
+    margin: 0;
+  }
+  .sides .hero-page {
+    padding-bottom: calc(min(440px, 54vh) * 1.005);
+  }
+  .sides .foot {
+    margin-right: 0;
+    margin-left: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .page-event:not(.page-wide) .sides {
+    display: block;
+    padding: 0;
+  }
+  /* the ticket's amber is behind both: my times keep a cream card of their own */
+  html[data-set] .sides > .fill {
+    --color-bg: var(--cream);
+    padding: var(--space-4) var(--space-6) 0;
+    border-radius: var(--r-sheet);
+    background: var(--cream);
+  }
+  html[data-set] .set-more {
+    margin-right: 0;
+    margin-left: 0;
+    border-radius: var(--r-sheet);
+    margin-bottom: var(--space-12);
+    padding: var(--space-6);
+  }
+}

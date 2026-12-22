@@ -1,0 +1,379 @@
+// A gathering as this phone has it: what the server says, what was tapped and isn't saved yet, who
+// this phone is in it, and every request it makes. The screens (ui/Event.tsx and what it shows)
+// only read from here and call what's returned.
+//
+// Someone new fills in first and says who they are last: until there is a name, what they tapped is
+// a draft kept on this phone, and it survives the page being closed. A phone that already has a name
+// (from any gathering) saves as it goes, half a second after the last tap.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { crewOf } from "../engine";
+import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engine";
+import type { HostAction } from "../room/event";
+import type { Snapshot } from "../room/protocol";
+import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, storedKey } from "./api";
+import type { Key } from "./i18n";
+import { watch } from "./live";
+
+/** One row's answers as this phone has them, with the part of a slot where it isn't all of it. */
+export type Row = { answers: Answers; times: Times };
+export type SaveState = "idle" | "saving" | "saved" | "failed";
+export type Say = (key: Key, vars?: Record<string, string | number>) => void;
+
+const SAVE_AFTER_MS = 450;
+const RETRY_SAVE_MS = 3000;
+/** The row of someone who has tapped but not said who they are yet, as the page counts it. */
+export const UNNAMED = "unnamed";
+
+export const sameRow = (a: Row, b: Row): boolean => {
+  const keys = Object.keys(a.answers);
+  const spans = Object.keys(a.times);
+  return (
+    keys.length === Object.keys(b.answers).length &&
+    keys.every((key) => a.answers[key] === b.answers[key]) &&
+    spans.length === Object.keys(b.times).length &&
+    spans.every((key) => a.times[key][0] === b.times[key]?.[0] && a.times[key][1] === b.times[key]?.[1])
+  );
+};
+/** Times only for slots that are answered. */
+const keepTimes = (answers: Answers, times: Times): Times => Object.fromEntries(Object.entries(times).filter(([slot]) => answers[slot] !== undefined));
+
+export type MoveAsk = { key: string; here: string; there: string };
+
+/**
+ * `moving`: a key someone's own "edit on another phone" link brought (换手机也能改). `onFirst`: the
+ * gathering has been looked at for the first time, with this phone's row in it, if it has one.
+ * `onMoveAsk`: the link's key and this phone's own both have a row: ask which.
+ */
+export function useGathering(code: string, moving: string | null, on: { say: Say; first: (state: EventState, mine: Person | undefined) => void; moveAsk: (ask: MoveAsk) => void }) {
+  const tell = useRef(on);
+  tell.current = on;
+  const say: Say = (key, vars) => tell.current.say(key, vars);
+
+  // 换手机也能改: with no key of its own for the gathering, this phone takes the one the link brought
+  // before it asks anything; one it had already is weighed once the page has looked (below)
+  const [arrived] = useState(() => {
+    if (!moving) return null;
+    const own = storedKey(code);
+    if (own === null || own === moving) adoptKey(code, moving);
+    return { key: moving, taken: own === null || own === moving };
+  });
+  // which key the page looks and listens with: a key taken later opens the live line again
+  const [keyTurn, setKeyTurn] = useState(0);
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  // who else has the page open: the newest the page was told, by the server's clock
+  const [here, setHere] = useState<Here | null>(null);
+  const takeHere = (fresh: Here) => setHere((before) => (before && before.at > fresh.at ? before : fresh));
+  const [gone, setGone] = useState(false);
+  /** false after a request couldn't reach the server at all, until one does */
+  const [reach, setReach] = useState(true);
+  const [name, setName] = useState(savedName);
+  const [draft, setDraft] = useState<Row | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  // a host filling in for someone (代填): the grid then fills in that row, not this phone's own
+  const [proxy, setProxy] = useState<{ id: string } | null>(null);
+  // whose row the draft is: a draft always goes to the row it was made for
+  const draftFor = useRef<string | null>(null);
+
+  // the latest of everything, for the timers and callbacks that outlive a render
+  const now = useRef({ snap, draft, name, proxy });
+  now.current = { snap, draft, name, proxy };
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>();
+  const saving = useRef(false);
+  const firstLook = useRef(true);
+  // the first look with a key a link brought says whose row this phone edits now
+  const welcome = useRef(arrived?.taken ?? false);
+
+  /** Take a state of the gathering, never an older one than the page already has. */
+  const take = (state: EventState, more: Partial<Pick<Snapshot, "host" | "me">> = {}) =>
+    setSnap((before) => (before ? { ...before, ...more, state: state.v >= before.state.v ? state : before.state } : before));
+
+  const refresh = () =>
+    api.get(code).then(
+      (fresh) => {
+        setReach(true);
+        // An answer older than what the page has was on its way while something newer arrived
+        // (this phone's name being saved, say): it takes nothing back. Not the gathering, not
+        // "this row is yours", not "you manage this".
+        setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
+        if (fresh.here) takeHere(fresh.here);
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day });
+        if (!firstLook.current) return;
+        firstLook.current = false;
+        const mine = fresh.me ? fresh.state.people.find((p) => p.id === fresh.me) : undefined;
+        if (mine) setName(mine.name);
+        else {
+          // what someone new tapped here before the page was closed
+          const kept = keptDraft(code, fresh.state);
+          if (kept) {
+            draftFor.current = null;
+            setDraft(kept);
+          }
+        }
+        tell.current.first(fresh.state, mine);
+        if (welcome.current) {
+          welcome.current = false;
+          if (mine) say("moveDone", { name: mine.name });
+          else say("moveNone");
+        }
+      },
+      (error) => {
+        if (error instanceof ApiFail && error.status === 404) {
+          forget(code);
+          setGone(true);
+        } else if (error instanceof ApiFail && error.code === "network") setReach(false);
+      },
+    );
+
+  useEffect(() => {
+    void refresh();
+    return watch(code, { state: (state) => take(state), here: takeHere, gone: () => setGone(true), live: () => undefined, refresh: () => void refresh() });
+  }, [code, keyTurn]);
+
+  /** 换手机也能改: this phone edits the row of the key a link brought from now on (the page looks again, and its live line opens with that key). */
+  const switchTo = (key: string, as: string) => {
+    adoptKey(code, key);
+    setDraft(null);
+    setProxy(null);
+    firstLook.current = true;
+    setKeyTurn((n) => n + 1);
+    say("moveDone", { name: as });
+  };
+
+  // A link brought a key and this phone had one of its own: the gathering as the link's key sees it
+  // decides. Nobody's row in it: nothing changes. This phone runs the gathering and the link's key
+  // doesn't: it keeps its own. This phone has no row of its own: it takes the link's. Both have a
+  // row: it asks.
+  const weighed = useRef(false);
+  useEffect(() => {
+    if (!snap || !arrived || arrived.taken || weighed.current) return;
+    weighed.current = true;
+    const ours = snap.me ? snap.state.people.find((p) => p.id === snap.me) : undefined;
+    api.peek(code, arrived.key).then(
+      (there) => {
+        const theirs = there.me ? there.state.people.find((p) => p.id === there.me) : undefined;
+        if (!theirs) return say("moveNone");
+        if (snap.host && !there.host) return say("moveHostKeep");
+        if (!ours) return switchTo(arrived.key, theirs.name);
+        tell.current.moveAsk({ key: arrived.key, here: ours.name, there: theirs.name });
+      },
+      () => say("failed"),
+    );
+  }, [snap]);
+
+  // the deadline passing changes the page (who's still to answer is marked): look again then
+  const deadline = snap?.state.deadline ?? null;
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (deadline === null) return;
+    const wait = deadline - Date.now();
+    if (wait <= 0) return;
+    // a timer can wait about 24 days at most; a later deadline is looked at again then
+    const timer = setTimeout(() => setTick((n) => n + 1), Math.min(wait + 100, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [deadline, tick]);
+
+  // the row being filled in for someone is gone (another host removed it): back to this phone's own
+  useEffect(() => {
+    if (proxy && snap && !snap.state.people.some((p) => p.id === proxy.id)) {
+      setProxy(null);
+      setDraft(null);
+    }
+  }, [snap, proxy]);
+
+  // a host's phone keeps who this gathering's people are, to ask them again next time (同一帮人再约)
+  useEffect(() => {
+    if (!snap?.host) return;
+    const self = snap.state.people.find((p) => p.id === snap.me)?.name ?? null;
+    rememberCrew({ code, title: snap.state.title, names: crewOf(snap.state.invited, snap.state.people, self), at: Date.now() });
+  }, [snap?.host, snap?.state.v]);
+
+  // ---------- saving ----------
+  async function flush(): Promise<void> {
+    clearTimeout(saveTimer.current);
+    if (saving.current) return;
+    const { snap: at, draft: row, name: typed, proxy: filling } = now.current;
+    const target = row ? draftFor.current : (filling?.id ?? null);
+    if (target) return flushFor(target, row);
+    const mine = at?.me ? at.state.people.find((p) => p.id === at.me) : undefined;
+    const sending: Row = row ?? { answers: mine?.answers ?? {}, times: mine?.times ?? {} };
+    const as = typed.trim();
+    if (!at || !as) return;
+    saving.current = true;
+    setSaveState("saving");
+    try {
+      const saved = await api.save(code, { id: at.me ?? undefined, name: as, answers: sending.answers, times: sending.times });
+      saveName(as);
+      dropDraft(code);
+      setReach(true);
+      take(saved.state, { me: saved.id });
+      // the callbacks below look at `now` before the page has drawn this
+      now.current.snap = now.current.snap && { ...now.current.snap, me: saved.id, state: saved.state };
+      saving.current = false;
+      // taps made while this was on its way go out next
+      if (now.current.draft && !sameRow(now.current.draft, sending)) return flush();
+      now.current.draft = null;
+      setDraft(null);
+      setSaveState("saved");
+    } catch (error) {
+      saving.current = false;
+      const why = error instanceof ApiFail ? error.code : "network";
+      if (why === "full") return (setSaveState("idle"), say("full"));
+      if (why === "notfound" || why === "gone") return setGone(true);
+      if (why === "network") setReach(false);
+      setSaveState("failed");
+      saveTimer.current = setTimeout(() => void flush(), RETRY_SAVE_MS);
+    }
+  }
+  /** Save the row being filled in for someone: its name as it is, the answers as tapped. */
+  async function flushFor(id: string, row: Row | null): Promise<void> {
+    const was = now.current.snap?.state.people.find((p) => p.id === id);
+    if (!was) return setDraft(null);
+    const sending: Row = row ?? { answers: was.answers, times: was.times ?? {} };
+    saving.current = true;
+    setSaveState("saving");
+    try {
+      const done = await api.host(code, { do: "proxy", id, name: was.name, answers: sending.answers, times: sending.times });
+      setReach(true);
+      take(done.state);
+      saving.current = false;
+      if (now.current.draft && !sameRow(now.current.draft, sending)) return flush();
+      now.current.draft = null;
+      setDraft(null);
+      setSaveState("saved");
+    } catch (error) {
+      saving.current = false;
+      const why = error instanceof ApiFail ? error.code : "network";
+      if (why === "notfound" || why === "gone") return setGone(true);
+      // the row went, or this phone stopped being a host: back to its own row
+      if (why === "bad" || why === "forbidden") return (setDraft(null), setProxy(null), setSaveState("idle"), say("failed"));
+      if (why === "network") setReach(false);
+      setSaveState("failed");
+      saveTimer.current = setTimeout(() => void flush(), RETRY_SAVE_MS);
+    }
+  }
+  /** Everything tapped is saved, or couldn't be for now: true when nothing is left to send. */
+  async function saveAll(): Promise<boolean> {
+    for (let i = 0; i < 40 && (saving.current || now.current.draft); i++) {
+      if (saving.current) await new Promise((done) => setTimeout(done, 100));
+      else {
+        await flush();
+        if (now.current.draft && !saving.current) break;
+      }
+    }
+    return !saving.current && !now.current.draft;
+  }
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
+
+  // ---------- this phone's row, or the one it fills in for someone ----------
+  const state = snap?.state;
+  const me = snap?.me ? state?.people.find((p) => p.id === snap.me) : undefined;
+  const proxyRow = proxy ? state?.people.find((p) => p.id === proxy.id) : undefined;
+  const editing = proxy ? proxyRow : me;
+  const mine: Answers = draft?.answers ?? editing?.answers ?? {};
+  const myTimes: Times = draft?.times ?? editing?.times ?? {};
+
+  /** The row being filled in is this now: show it, and save it in a moment (or keep it here, while nobody has said whose it is). */
+  function put(answers: Answers, times: Times = myTimes) {
+    draftFor.current = proxy?.id ?? null;
+    const row = { answers, times: keepTimes(answers, times) };
+    now.current.draft = row;
+    setDraft(row);
+    if (!proxy && !now.current.name.trim()) return keepDraft(code, row);
+    setSaveState("saving");
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
+  }
+
+  /**
+   * This phone's person is called that: their row is saved under the name with whatever was tapped
+   * (nothing, for someone who can't come at all). True once the server has it.
+   */
+  async function nameMe(as: string): Promise<boolean> {
+    const clean = as.trim();
+    if (!clean) return false;
+    now.current.name = clean;
+    setName(clean);
+    // a save under way goes out as it is; this one follows with the name
+    for (let i = 0; i < 40 && saving.current; i++) await new Promise((done) => setTimeout(done, 100));
+    await flush();
+    return !!now.current.snap?.me && !now.current.draft;
+  }
+
+  const act = (action: HostAction) =>
+    api.host(code, action).then(
+      (done) => (take(done.state), done),
+      () => (say("failed"), null),
+    );
+  /** The start times asked about that suit me (几点开始). */
+  const vote = (starts: number[]) =>
+    api.vote(code, starts).then(
+      (done) => take(done.state),
+      () => say("failed"),
+    );
+
+  /** Fill in for someone (代填): `id`, a row filled in for someone before; or a new one of `name`. False when it couldn't start. */
+  async function fillFor(target: { id: string } | { name: string }): Promise<boolean> {
+    if (!(await saveAll())) return (say("failed"), false);
+    let id = "id" in target ? target.id : null;
+    if (!id) {
+      try {
+        const done = await api.host(code, { do: "proxy", name: (target as { name: string }).name, answers: {} });
+        take(done.state);
+        id = done.id ?? null;
+      } catch {
+        return (say("failed"), false);
+      }
+    }
+    if (!id) return false;
+    setDraft(null);
+    setSaveState("idle");
+    setProxy({ id });
+    return true;
+  }
+  /** Back to this phone's own row, once what was tapped for the other is saved. */
+  async function doneFilling(): Promise<boolean> {
+    if (!(await saveAll())) return (say("failed"), false);
+    setDraft(null);
+    setProxy(null);
+    return true;
+  }
+
+  // Everyone as the page shows them: the row being filled in carries what was tapped, saved or not
+  // yet, and someone who hasn't said who they are is there as themselves once they have tapped.
+  const everyone: Person[] = !state
+    ? []
+    : editing
+      ? state.people.map((p) => (p.id === editing.id ? { ...p, answers: mine, times: myTimes } : p))
+      : draft && Object.keys(draft.answers).length > 0
+        ? [...state.people, { id: UNNAMED, name: "", must: false, proxy: false, answers: draft.answers, times: draft.times, at: 0 }]
+        : state.people;
+
+  return {
+    snap,
+    state,
+    host: !!snap?.host,
+    becomeHost: () => setSnap((before) => before && { ...before, host: true }),
+    here,
+    gone,
+    reach,
+    me,
+    name,
+    saveState,
+    proxy: proxyRow,
+    /** the row on the grid */
+    mine,
+    myTimes,
+    everyone,
+    put,
+    nameMe,
+    act,
+    vote,
+    fillFor,
+    doneFilling,
+    saveAll,
+    switchTo,
+    hasDraft: !!draft,
+  };
+}
+export type Gathering = ReturnType<typeof useGathering>;
+export type { SlotKey };

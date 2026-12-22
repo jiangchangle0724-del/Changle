@@ -1,6 +1,6 @@
-// "Add to calendar", on the banner of the time that was set, for everyone. An iPhone, an iPad or a
+// "Add to calendar", under the ticket, for everyone. An iPhone, an iPad or a
 // Mac opens the gathering's calendar file in its own Calendar; everything else goes to Google
-// Calendar, where most Android phones keep theirs. The other way is the line beside the button.
+// Calendar, where most Android phones keep theirs. The other way is the line under the button.
 // Inside WeChat neither opens, so there the button says how to get to a browser.
 import { useState } from "preact/hooks";
 import { BASE } from "../../base";
@@ -23,25 +23,27 @@ export function AddToCalendar({ state }: { state: EventState }) {
   if (inWeChat())
     return (
       <>
-        <div class="set-actions">
-          <button type="button" class="btn btn-on-gel" onClick={() => setStuck(true)}>
-            <IconCalendar />
-            {t("calAdd")}
-          </button>
-        </div>
-        {stuck && <p role="status">{t("calWeChat")}</p>}
+        <button type="button" class="btn btn-ink btn-block btn-lg" onClick={() => setStuck(true)}>
+          <IconCalendar size={20} />
+          {t("calAdd")}
+        </button>
+        {stuck && (
+          <p class="set-stuck" role="status">
+            {t("calWeChat")}
+          </p>
+        )}
       </>
     );
 
   const apple = onApple();
   const elsewhere = { target: "_blank", rel: "noopener" };
   return (
-    <div class="set-actions">
-      <a class="btn btn-on-gel" href={apple ? file : google} {...(apple ? {} : elsewhere)}>
-        <IconCalendar />
+    <div class="set-cal">
+      <a class="btn btn-ink btn-block btn-lg" href={apple ? file : google} {...(apple ? {} : elsewhere)}>
+        <IconCalendar size={20} />
         {t("calAdd")}
       </a>
-      <a class="link-btn on-gel" href={apple ? google : file} {...(apple ? elsewhere : {})}>
+      <a class="link-btn" href={apple ? google : file} {...(apple ? elsewhere : {})}>
         {t(apple ? "calGoogle" : "calFile")}
       </a>
     </div>

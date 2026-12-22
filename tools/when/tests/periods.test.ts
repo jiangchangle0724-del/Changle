@@ -6,6 +6,7 @@ import {
   best,
   cleanAnswers,
   clock,
+  clockShort,
   hoursLabel,
   mealLabel,
   mealTime,
@@ -90,15 +91,20 @@ test("what each period is called, and its hours", () => {
     ],
   );
   assert.deepEqual(
-    partsOf("periods").map((part) => hoursLabel(partRange("periods", part)!)),
+    partsOf("periods").map((part) => hoursLabel(partRange("periods", part)!, "zh")),
     ["0–6", "6–11", "11–14", "14–18", "18–24"],
+  );
+  assert.deepEqual(
+    partsOf("periods").map((part) => hoursLabel(partRange("periods", part)!, "en")),
+    ["12–6", "6–11", "11–2", "2–6", "6–12"],
   );
   assert.equal(slotLabel(SAT, "noon", "zh"), "11月21日 周六 中午");
   // 凌晨 of a Saturday is Friday night in English: "early hours" keeps it on Saturday
   assert.equal(slotLabel(SAT, "dawn", "en"), "Sat, Nov 21, early hours");
-  assert.equal(clock(0), "0:00");
-  assert.equal(clock(1170), "19:30");
-  assert.equal(clock(1439), "23:59");
+  assert.deepEqual([0, 1170, 1439].map((at) => clock(at, "zh")), ["0:00", "19:30", "23:59"]);
+  assert.deepEqual([0, 390, 720, 1170, 1200].map((at) => clock(at, "en")), ["12 am", "6:30 am", "12 pm", "7:30 pm", "8 pm"]);
+  assert.deepEqual([1170, 1320, 0].map((at) => clockShort(at, "en")), ["7:30", "10:00", "12:00"]);
+  assert.equal(clockShort(1170, "zh"), "19:30");
   assert.equal(shortDate("2026-11-06", "zh"), "11/6");
   assert.equal(shortDate("2026-11-06", "en"), "Nov 6");
 });

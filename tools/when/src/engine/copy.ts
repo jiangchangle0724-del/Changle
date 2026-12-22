@@ -1,6 +1,6 @@
 // Short messages to paste into the group chat. The page chooses the tone and variant.
 import { whenLabel } from "./minutes";
-import { dateLabel } from "./slots";
+import { daysRange } from "./slots";
 import type { Day, Lang, Part } from "./types";
 import { forecastLine, type Weather } from "./weather";
 
@@ -23,11 +23,7 @@ function choose<Words>(variants: Variants<Words>, words: Words, tone: Tone, lang
   return choices[((index % choices.length) + choices.length) % choices.length](words);
 }
 
-function dateRange(days: Day[], lang: Lang): string {
-  if (!days.length) return "";
-  const first = dateLabel(days[0], lang);
-  return days.length === 1 ? first : `${first}${lang === "zh" ? "到" : " to "}${dateLabel(days[days.length - 1], lang)}`;
-}
+const dateRange = (days: Day[], lang: Lang): string => (days.length ? daysRange(days[0], days[days.length - 1], lang) : "");
 
 function answerBy(deadline: string | undefined, lang: Lang): string {
   if (!deadline) return "";
@@ -131,8 +127,8 @@ export function nudgeText(words: NudgeWords, tone: Tone, lang: Lang, pick = 0): 
 function attendance(words: ResultWords, lang: Lang): string {
   const head = lang === "zh" ? `${words.asked} 个人里 ${words.coming} 个有空` : `${words.coming} of ${words.asked} free`;
   if (!words.maybe.length) return head;
-  if (lang === "zh") return words.maybe.length <= 3 ? `${head}，${words.maybe.join("、")} 可以调` : `${head}，${words.maybe.length} 个可以调`;
-  return `${head}, ${words.maybe.length <= 3 ? words.maybe.join(", ") : words.maybe.length} could move things`;
+  if (lang === "zh") return words.maybe.length <= 3 ? `${head}，${words.maybe.join("、")} 尽量来` : `${head}，${words.maybe.length} 个尽量来`;
+  return `${head}, ${words.maybe.length <= 3 ? words.maybe.join(", ") : words.maybe.length} will try`;
 }
 
 const RESULTS: Variants<{ when: string; who: string }> = {

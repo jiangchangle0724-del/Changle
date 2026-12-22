@@ -1,0 +1,143 @@
+// The time is set: the table's amber fills the page, and on it lies a ticket with the date, what it
+// is and who's coming. Under it the calendar and telling the group, then what's left to decide
+// (After.tsx). While the page is open and the time is set, the ticket drops
+// in with a handful of confetti, once.
+import { Repeat2, Send } from "lucide-preact";
+import type { ComponentChildren, Ref } from "preact";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import { BASE } from "../../base";
+import { counted, dayLabel, partLabel, startWindow, weekdayLabel } from "../../engine";
+import { INKS } from "../art/dishes";
+import type { Gathering } from "../gathering";
+import { t } from "../i18n";
+import { After } from "./After";
+import { AddToCalendar } from "./Calendar";
+import { still, useLang } from "./common";
+import { Faces } from "./Faces";
+import { Plate } from "./Plate";
+import { StartPoll } from "./Start";
+import { hoursOf, whoLine, type View } from "./view";
+import { WeatherCredit, WeatherLine } from "./Weather";
+
+const PAPERS = [INKS.coral, INKS.paper, INKS.pink, INKS.mint, INKS.cyan, INKS.violet, INKS.lemon];
+
+/** A handful of paper thrown up from behind the plate, which comes down past the ticket. */
+function confetti(box: HTMLElement) {
+  for (let i = 0; i < 44; i++) {
+    const bit = document.createElement("i");
+    const size = 7 + Math.random() * 8;
+    bit.style.width = `${size}px`;
+    bit.style.height = `${i % 3 === 0 ? size : size * 0.55}px`;
+    bit.style.borderRadius = i % 3 === 0 ? "50%" : "2px";
+    bit.style.backgroundColor = PAPERS[i % PAPERS.length];
+    box.appendChild(bit);
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 3;
+    const far = 70 + Math.random() * 190;
+    const [x, y] = [Math.cos(angle) * far, Math.sin(angle) * far * 0.6];
+    const turn = (Math.random() - 0.5) * 1100;
+    const drift = (Math.random() - 0.5) * 60;
+    const run = bit.animate(
+      [
+        { transform: "translate(0, 0) rotate(0deg) scale(0.4)", opacity: 1, easing: "cubic-bezier(0.12, 0.75, 0.4, 1)" },
+        { transform: `translate(${x}px, ${y}px) rotate(${turn * 0.4}deg) scale(1)`, opacity: 1, offset: 0.24, easing: "cubic-bezier(0.45, 0.05, 0.75, 0.75)" },
+        { opacity: 1, offset: 0.8 },
+        { transform: `translate(${x * 1.15 + drift}px, ${y + 560}px) rotate(${turn}deg) scale(1)`, opacity: 0 },
+      ],
+      { duration: 1900 + Math.random() * 1300, delay: Math.random() * 110, fill: "both" },
+    );
+    run.onfinish = () => bit.remove();
+  }
+}
+
+export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, onTime, children }: { g: Gathering; view: View; /** just set, with the page open */ fresh: boolean; titleRef: Ref<HTMLHeadingElement>; onTell: () => void; onPeople: () => void; onStarts: () => void; onTime: () => void; children: ComponentChildren }) {
+  const lang = useLang();
+  const card = useRef<HTMLDivElement>(null);
+  const plate = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  const { state } = view;
+  const settled = state.settled!;
+  const tally = view.settledTally!;
+  const { yes, maybe } = counted(tally);
+  const coming = view.people.filter((p) => yes.includes(p.id) || maybe.includes(p.id));
+  const past = view.over(settled.day, settled.part);
+  const weather = view.weatherOf(settled.day, settled.part, settled.from, settled.to);
+  const window = startWindow(state.grain, settled);
+
+  useLayoutEffect(() => {
+    if (!fresh || typeof card.current?.animate !== "function") return;
+    if (still()) return void card.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    const spring = "cubic-bezier(0.3, 1.35, 0.45, 1)";
+    card.current.animate(
+      [
+        { transform: "translateY(70vh) rotate(-7deg)", opacity: 0 },
+        { opacity: 1, offset: 0.25 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: 620, easing: spring, fill: "backwards" },
+    );
+    plate.current!.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 420, delay: 380, easing: "cubic-bezier(0.34, 1.7, 0.5, 1)", fill: "backwards" });
+    const timer = setTimeout(() => confetti(paper.current!), 420);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+
+  const [year, month, date] = settled.day.split("-");
+  const hours = settled.part === "day" ? "" : hoursOf(state.grain, settled.part, lang, settled.from, settled.to);
+  // "18–24 点" stands under the weekday; anything longer has a line of its own under the date
+  const long = hours.length > 8;
+  return (
+    <div class="set-page" data-fresh={fresh ? "" : undefined}>
+      <div class="ticket" ref={card}>
+        <div class="ticket-paper" ref={paper} aria-hidden="true" />
+        <div class="ticket-plate" ref={plate}>
+          <Plate activity={view.activity} />
+        </div>
+        <div class="ticket-card" aria-live="polite">
+          <p class="ticket-tag">{t(past ? "settledPast" : "settledTitle")}</p>
+          <h1 ref={titleRef}>{state.title}</h1>
+          <p class="ticket-date">
+            <span class="sr-only">{dayLabel(settled.day, lang)}</span>
+            <b class="ticket-num" aria-hidden="true">
+              {Number(date)}
+            </b>
+            <span class="ticket-side">
+              <small aria-hidden="true">{lang === "zh" ? `${Number(month)}月` : new Date(Date.UTC(Number(year), Number(month) - 1, 1)).toLocaleDateString("en-CA", { month: "long", timeZone: "UTC" })}</small>
+              <b aria-hidden="true">{weekdayLabel(settled.day, lang)}</b>
+              {settled.part !== "day" && <b>{partLabel(settled.part, lang)}</b>}
+              {hours && !long && <small class="ticket-hours">{hours}</small>}
+            </span>
+          </p>
+          {long && <p class="ticket-hours ticket-hours-line">{hours}</p>}
+          <WeatherLine as="p" weather={weather} />
+          {state.starts.length > 0 && (
+            <StartPoll times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => void g.vote(starts)} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
+          )}
+          <button type="button" class="ticket-who" onClick={onPeople}>
+            <Faces people={coming} tones={view.tones} most={6} />
+            <span>{whoLine(tally, view, lang)}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="set-acts">
+        {past ? (
+          <a class="btn btn-ink btn-block btn-lg" href={`${BASE}/?again=${state.code}`}>
+            <Repeat2 size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+            {t("again")}
+          </a>
+        ) : (
+          <>
+            <AddToCalendar state={state} />
+            <button type="button" class="btn btn-white btn-block btn-lg" onClick={onTell}>
+              <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+              {t("afterTell")}
+            </button>
+          </>
+        )}
+      </div>
+
+      {!past && <After view={view} host={g.host} coming={coming.length} onStarts={window ? onStarts : undefined} onTime={window ? onTime : undefined} onReopen={() => void g.act({ do: "reopen" })} />}
+      {children}
+      {weather && <WeatherCredit />}
+    </div>
+  );
+}

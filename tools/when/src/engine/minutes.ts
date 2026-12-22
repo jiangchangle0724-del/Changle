@@ -11,8 +11,14 @@ export const MIN_SPAN = 30;
 /** A stretch of a day: minutes from midnight, from `from` up to (not including) `to`. */
 export type Span = readonly [number, number];
 
-/** "19:30–22:00". */
-export const spanLabel = ([from, to]: Span): string => `${clock(from)}–${clock(to)}`;
+/** "19:30–22:00"; "7:30–10 pm", "11 am–2 pm", "6 pm–midnight". */
+export function spanLabel([from, to]: Span, lang: Lang): string {
+  if (lang === "zh") return `${clock(from, lang)}–${clock(to, lang)}`;
+  // the evening ends at 23:59, which nobody says
+  const end = to >= 1439 ? "midnight" : clock(to, lang);
+  const start = clock(from, lang);
+  return `${end.slice(-3) === start.slice(-3) ? start.slice(0, -3) : start}–${end}`;
+}
 
 /** The part of a slot someone is free for: what they gave, or the whole period. */
 export function spanOf(person: Pick<Person, "times">, slot: SlotKey, range: Span): Span {
@@ -43,7 +49,7 @@ export function cleanTimes(input: unknown, answers: Answers, grain: Grain): Time
   return out;
 }
 
-/** A time to meet within one slot, and who it suits: free for all of it, or could move things for all of it. */
+/** A time to meet within one slot, and who it suits: free for all of it, or will try for all of it. */
 export type Meet = { yes: string[]; maybe: string[]; from: number; to: number };
 
 type Entry = { id: string; answer: 1 | 2; span: Span };
@@ -60,7 +66,7 @@ export function entriesOf(people: readonly Person[], slot: SlotKey, range: Span)
 
 const ids = (entries: readonly Entry[]) => entries.map((e) => e.id);
 
-/** Who is free, and who could move things, for every minute of [from, to). */
+/** Who is free, and who will try, for every minute of [from, to). */
 export function covering(entries: readonly Entry[], from: number, to: number): { yes: string[]; maybe: string[] } {
   const all = entries.filter((e) => e.span[0] <= from && e.span[1] >= to);
   return { yes: ids(all.filter((e) => e.answer === 2)), maybe: ids(all.filter((e) => e.answer === 1)) };
@@ -69,11 +75,11 @@ export function covering(entries: readonly Entry[], from: number, to: number): {
 /**
  * The stretch of a period that suits the most people. Every half hour that could start a meeting
  * is tried (it is enough to try the period's start and each time someone's part starts): the most
- * free for all of it wins, then the most who could move things. The time is then as long as the
+ * free for all of it wins, then the most who will try. The time is then as long as the
  * free people (or, with nobody free, the could-move-things people) all have, and it counts who is
- * free and who could move things for all of it; the longest such time wins a tie, then the
+ * free and who will try for all of it; the longest such time wins a tie, then the
  * earliest. `must`: people who must be there; a stretch has all of them, and their time bounds it
- * even when they could only move things. Null when nobody answered, or when no stretch has
+ * even when they will only try. Null when nobody answered, or when no stretch has
  * everyone who must be there.
  */
 export function meet(range: Span, entries: readonly Entry[], must: readonly string[] = []): Meet | null {
@@ -90,7 +96,7 @@ export function meet(range: Span, entries: readonly Entry[], must: readonly stri
     if (!lead.length) continue;
     const from = Math.max(...lead.map((e) => e.span[0]));
     const to = Math.min(...lead.map((e) => e.span[1]));
-    // counted as a set time would be: who is free, and who could move things, for all of it
+    // counted as a set time would be: who is free, and who will try, for all of it
     const next: Meet = { ...covering(entries, from, to), from, to };
     // the starts go earliest first, so on a full tie the earlier time stays
     if (!found || beats(next, found)) found = next;
@@ -98,7 +104,7 @@ export function meet(range: Span, entries: readonly Entry[], must: readonly stri
   return found;
 }
 
-/** More free, then more who could move things, then longer. */
+/** More free, then more who will try, then longer. */
 function beats(a: Meet, b: Meet): boolean {
   const by = [a.yes.length - b.yes.length, a.maybe.length - b.maybe.length, a.to - a.from - (b.to - b.from)];
   const first = by.find((d) => d !== 0);
@@ -113,11 +119,11 @@ export const isWhole = (span: Span, range: Span): boolean => span[0] === range[0
 
 /**
  * A day, a part and, when it has them, the minutes: "11月21日 周六 晚上 19:30–22:00",
- * "Sat, Nov 21, 19:30–22:00". Without minutes, the slot as always.
+ * "Sat, Nov 21, 7:30–10 pm". Without minutes, the slot as always.
  */
 export function whenLabel(day: Day, part: Part, lang: Lang, from?: number, to?: number): string {
   // the whole period, starting then (几点开始)
-  if (from !== undefined && to === undefined) return lang === "zh" ? `${slotLabel(day, part, lang)} ${clock(from)} 开始` : `${dayLabel(day, lang)}, from ${clock(from)}`;
+  if (from !== undefined && to === undefined) return lang === "zh" ? `${slotLabel(day, part, lang)} ${clock(from, lang)} 开始` : `${dayLabel(day, lang)}, from ${clock(from, lang)}`;
   if (from === undefined || to === undefined) return slotLabel(day, part, lang);
-  return lang === "zh" ? `${slotLabel(day, part, lang)} ${spanLabel([from, to])}` : `${dayLabel(day, lang)}, ${spanLabel([from, to])}`;
+  return lang === "zh" ? `${slotLabel(day, part, lang)} ${spanLabel([from, to], lang)}` : `${dayLabel(day, lang)}, ${spanLabel([from, to], lang)}`;
 }

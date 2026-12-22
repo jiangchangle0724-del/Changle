@@ -1,0 +1,274 @@
+// The sheets about answers: who can make one time, how a sentence reads as times, what another
+// gathering can lend, and the card that follows the mouse on a computer.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { applyReading, atTime, dateLabel, heardLine, partLabel, readSentence, reason, slotLabel, spanLabel, weekdayLabel } from "../../engine";
+import type { Answers, EventState, Lang, Person, SentenceContext, SlotKey, Span, Tally, Times, Weather } from "../../engine";
+import { api, ApiFail, forget, type Recent } from "../api";
+import { t } from "../i18n";
+import { IconCheck, IconClose, IconStar, IconWave, Keep, Sheet, useLang } from "./common";
+import { Face } from "./Faces";
+import { RoundTable } from "./Table";
+import { TimeSheet } from "./Times";
+import { dateAndHours, shortWhen, type View } from "./view";
+import { WeatherLine } from "./Weather";
+
+/** People as chips, each with the part of the time they gave when it isn't all of it. */
+function Names({ ids, view, slot }: { ids: readonly string[]; view: View; slot: SlotKey }) {
+  const lang = useLang();
+  return (
+    <ul class="names">
+      {ids.map((id) => {
+        const p = view.people.find((x) => x.id === id);
+        const given = p?.times?.[slot];
+        return (
+          p && (
+            <li key={id}>
+              <Face name={p.name || t("youShort")} tone={view.tones.get(id) ?? 0} size={28} />
+              {p.name || t("youShort")}
+              {p.must && <IconStar />}
+              {given && <small class="nowrap">{spanLabel([given[0], given[1]], lang)}</small>}
+            </li>
+          )
+        );
+      })}
+    </ul>
+  );
+}
+
+/** One time: the table as it would be then, and everyone by name. The host can set it from here. */
+export function SlotSheet({ slot, view, host, weather, onPick, onClose }: { slot: SlotKey; view: View; host: boolean; weather: Weather | null; onPick: () => void; onClose: () => void }) {
+  const lang = useLang();
+  const x = view.tallyOf(slot);
+  const settled = slot === view.settledSlot;
+  const guests = view.guestsAt(x);
+  const label = `${slotLabel(x.day, x.part, lang)}: ${reason(x, view.people, lang)}`;
+  return (
+    <Sheet
+      title={shortWhen(x.day, x.part, lang)}
+      sub={dateAndHours(view, x.day, x.part, lang)}
+      onClose={onClose}
+      footer={
+        host && !settled && !view.over(x.day, x.part) && x.yes.length + x.maybe.length > 0 ? (
+          <button type="button" class="btn btn-ink btn-block btn-lg" onClick={onPick}>
+            {t("pick")}
+          </button>
+        ) : undefined
+      }
+    >
+      <WeatherLine as="p" weather={weather} />
+      {x.out && <p class="note">{x.out === "must" ? t("outMust") : t("outFew", { n: view.state.minPeople })}</p>}
+      <RoundTable class="table-small" guests={guests} mine={view.mine} activity={view.activity} label={label} />
+      {x.meet && (
+        <p class="slot-meet">
+          <Keep text={t("timeMeet", { span: spanLabel([x.meet.from, x.meet.to], lang) })} />
+          <small>{reason(x, view.people, lang)}</small>
+        </p>
+      )}
+      {(
+        [
+          ["slotFree", x.yes],
+          ["slotMaybe", x.maybe],
+          ["slotNo", x.no],
+        ] as const
+      ).map(
+        ([title, ids]) =>
+          ids.length > 0 && (
+            <section class="slot-group" key={title}>
+              <h3 class="list-title">
+                {t(title)} <small>{ids.length}</small>
+              </h3>
+              <Names ids={ids} view={view} slot={slot} />
+            </section>
+          ),
+      )}
+    </Sheet>
+  );
+}
+
+/** A host adjusts the time that was set, to the minute, seeing who is free for all of it. */
+export function SetTimeSheet({ tl, state, people, range, onSet, onClose }: { tl: Tally; state: EventState; people: readonly Person[]; range: Span; onSet: (span: Span) => void; onClose: () => void }) {
+  const lang = useLang();
+  const settled = state.settled!;
+  const [span, setSpan] = useState<Span>([settled.from ?? range[0], settled.to ?? range[1]]);
+  return (
+    <TimeSheet
+      title={t("setTime")}
+      hint={t("setTimeHint", { range: spanLabel(range, lang) })}
+      range={range}
+      span={span}
+      onSpan={setSpan}
+      top={
+        <>
+          <p class="set-time-day">{slotLabel(settled.day, settled.part, lang)}</p>
+          {tl.meet && (
+            <p class="hint">
+              <Keep text={t("timeMeet", { span: spanLabel([tl.meet.from, tl.meet.to], lang) })} />
+            </p>
+          )}
+        </>
+      }
+      bottom={
+        <p class="hint" aria-live="polite">
+          {t("setTimeCount", { why: reason(atTime(tl, people, state.grain, span[0], span[1]), people, lang) })}
+        </p>
+      }
+      footer={
+        <button type="button" class="btn btn-ink btn-block btn-lg" onClick={() => onSet(span)}>
+          {t("setTimeGo")}
+        </button>
+      }
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * On a computer, beside the cell of "everyone" the mouse rests on: when it is, how many can, and
+ * everyone's names, the free ones lit, those who will try outlined and the rest dimmed (Crab Fit's
+ * tooltip). It takes no pointer and no screen reader: the cell's own label says the same, and a tap
+ * opens the full list. Below the cell, or above it near the bottom of the window.
+ */
+export function HoverCard({ at, tally, people, lang }: { at: { x: number; top: number; bottom: number }; tally: Tally | undefined; people: readonly Person[]; lang: Lang }) {
+  if (!tally) return null;
+  const above = at.bottom > innerHeight * 0.66;
+  const x = Math.min(Math.max(at.x, 140), innerWidth - 140);
+  return (
+    <div class="hover-card" aria-hidden="true" data-above={above ? "" : undefined} style={above ? { left: `${x}px`, bottom: `${innerHeight - at.top + 8}px` } : { left: `${x}px`, top: `${at.bottom + 8}px` }}>
+      <b>
+        {weekdayLabel(tally.day, lang)} {tally.part === "day" ? "" : partLabel(tally.part, lang)} <small>{dateLabel(tally.day, lang)}</small>
+      </b>
+      <span>{reason(tally, people, lang)}</span>
+      {people.length > 0 && (
+        <ul>
+          {people.map((p) => (
+            <li key={p.id} data-answer={tally.yes.includes(p.id) ? "yes" : tally.maybe.includes(p.id) ? "maybe" : "no"}>
+              {p.name || t("youShort")}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 说一句: say when you're free as you would in the group chat ("周末都行，工作日晚上可以，周三不行").
+ * As it's written, the sheet says back what it understood, a line each, and how many times that
+ * makes; nothing changes until "fill it in". The chips under the field add a phrase, for a phone.
+ */
+export function SentenceSheet({ ctx, mine, myTimes, onFill, onClose }: { ctx: SentenceContext; mine: Answers; myTimes: Times; onFill: (next: { answers: Answers; times: Times }) => void; onClose: () => void }) {
+  const lang = useLang();
+  const [text, setText] = useState("");
+  const reading = readSentence(text, ctx);
+  const next = applyReading(reading, ctx, mine, myTimes);
+  const count = (as: number) => Object.values(next.answers).filter((x) => x === as).length;
+  const changes = Object.keys({ ...mine, ...next.answers }).some((slot) => mine[slot] !== next.answers[slot] || myTimes[slot]?.join() !== next.times[slot]?.join());
+  const field = useRef<HTMLTextAreaElement>(null);
+  const add = (phrase: string) => {
+    const was = text.trim().replace(/[，,。.\s]+$/, "");
+    setText(was ? `${was}${lang === "zh" ? "，" : ", "}${phrase}` : phrase);
+    field.current?.focus();
+  };
+  return (
+    <Sheet
+      title={t("sayTitle")}
+      onClose={onClose}
+      footer={
+        <button type="button" class="btn btn-ink btn-block btn-lg" disabled={!changes} onClick={() => onFill(next)}>
+          {t("sayFill")}
+        </button>
+      }
+    >
+      <label class="field">
+        <span class="sr-only">{t("sayLabel")}</span>
+        <textarea ref={field} data-autofocus rows={2} maxLength={200} placeholder={t("sayExample")} value={text} onInput={(e) => setText(e.currentTarget.value)} />
+      </label>
+      <div class="chips" role="group" aria-label={t("sayChipsLabel")}>
+        {(["sayChip1", "sayChip2", "sayChip3", "sayChip4"] as const).map((key) => (
+          <button type="button" class="chip" key={key} onClick={() => add(t(key))}>
+            + {t(key)}
+          </button>
+        ))}
+      </div>
+      <div class="say-heard" role="status">
+        {text.trim() === "" ? (
+          <p class="hint">{t("sayHint")}</p>
+        ) : reading.heard.length === 0 ? (
+          <p class="hint">{t("sayNothing")}</p>
+        ) : (
+          <>
+            <ul>
+              {reading.heard.map((h, i) => (
+                <li key={i} data-said={h.said}>
+                  <i aria-hidden="true">{h.said === "yes" ? <IconCheck size={16} /> : h.said === "maybe" ? <IconWave size={16} /> : <IconClose size={16} />}</i>
+                  <span>
+                    <b>{heardLine(h, ctx, lang)}</b>
+                    <small>{t(h.said === "yes" ? "legendFree" : h.said === "maybe" ? "legendMaybe" : "legendNo")}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p class="hint">{!changes ? t("saySame") : count(1) > 0 ? t("saySumMaybe", { free: count(2), maybe: count(1) }) : t("saySum", { free: count(2) })}</p>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** What this phone filled in for another gathering that can come over: the times both have, marked free or will-try there. */
+export type Lendable = { code: string; title: string; answers: Answers; times: Times; n: number };
+
+/** 照别的聚会填: this phone's answers in its other gatherings with days in common, looked up when asked. */
+export function CopySheet({ others, slots, onCopy, onClose }: { others: Recent[]; slots: readonly SlotKey[]; onCopy: (from: Lendable) => void; onClose: () => void }) {
+  useLang();
+  const [found, setFound] = useState<Lendable[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const lend = (r: Recent) =>
+      api.get(r.code).then(
+        (snap): Lendable => {
+          const me = snap.me ? snap.state.people.find((p) => p.id === snap.me) : undefined;
+          const answers: Answers = {};
+          const times: Times = {};
+          for (const slot of slots) {
+            const answer = me?.answers[slot];
+            if (!answer) continue;
+            answers[slot] = answer;
+            const time = me?.times?.[slot];
+            if (time) times[slot] = time;
+          }
+          return { code: r.code, title: snap.state.title, answers, times, n: Object.keys(answers).length };
+        },
+        (error) => {
+          if (error instanceof ApiFail && error.status === 404) forget(r.code);
+          return null;
+        },
+      );
+    void Promise.all(others.map(lend)).then((all) => alive && setFound(all.filter((x): x is Lendable => x !== null)));
+    return () => void (alive = false);
+  }, []);
+  return (
+    <Sheet title={t("copyTitle")} onClose={onClose}>
+      <p class="hint">{t("copyHint")}</p>
+      {found === null ? (
+        <p class="hint" role="status">
+          {t("copyLoading")}
+        </p>
+      ) : found.some((x) => x.n > 0) ? (
+        <ul class="rows">
+          {found.map((x) => (
+            <li key={x.code}>
+              <button type="button" class="row-btn" disabled={x.n === 0} onClick={() => onCopy(x)}>
+                <b>{x.title}</b>
+                <small>{x.n === 0 ? t("copyNone") : x.n === 1 ? t("copyCountOne") : t("copyCount", { n: x.n })}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="hint">{t("copyEmpty")}</p>
+      )}
+    </Sheet>
+  );
+}

@@ -3,7 +3,7 @@ import test from "node:test";
 import { inviteText, nudgeText, resultText, type InviteWords, type NudgeWords, type ResultWords, type Tone } from "../src/engine/copy";
 import { reason, type Tally } from "../src/engine/rank";
 import type { Weather } from "../src/engine/weather";
-import { dateLabel, slotLabel } from "../src/engine/slots";
+import { dateLabel, daysRange, slotLabel } from "../src/engine/slots";
 import type { Lang, Part, Person } from "../src/engine/types";
 
 const tones: Tone[] = ["plain", "easy", "funny"];
@@ -80,7 +80,7 @@ test("invitations use the shared labels for a single day and the ends of each ra
   for (const lang of languages) for (const tone of tones) for (const pick of picks) {
     for (const dates of [["2026-11-13"], days, ["2026-12-31", "2027-01-01"], ["2028-02-29"]]) {
       const text = inviteText({ ...invite, days: dates }, tone, lang, pick);
-      const range = dates.length === 1 ? dateLabel(dates[0], lang) : `${dateLabel(dates[0], lang)}${lang === "zh" ? "到" : " to "}${dateLabel(dates.at(-1)!, lang)}`;
+      const range = daysRange(dates[0], dates.at(-1)!, lang);
       assert.ok(text.includes(range), text);
       if (dates.length > 2) assert.ok(!text.includes(dateLabel(dates[1], lang)), "don't list every day");
       checkMessage(text, lang);
@@ -151,8 +151,8 @@ test("zero free and all free are reported literally, without adding maybes to th
     for (const coming of [0, 7]) {
       const text = resultText({ ...result, coming, asked: 7, maybe: coming ? [] : names }, tone, lang, pick);
       assert.ok(text.includes(lang === "zh" ? `7 个人里 ${coming} 个有空` : `${coming} of 7 free`));
-      if (!coming) assert.ok(text.includes(lang === "zh" ? "可以调" : "could move things"));
-      else assert.doesNotMatch(text, /可以调|could move things/);
+      if (!coming) assert.ok(text.includes(lang === "zh" ? "尽量来" : "will try"));
+      else assert.doesNotMatch(text, /尽量来|will try/);
     }
   }
 });

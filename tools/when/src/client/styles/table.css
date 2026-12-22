@@ -1,0 +1,596 @@
+/* The round table (ui/Table.tsx), the best time over it (ui/Hero.tsx), and the ticket. */
+.table {
+  display: block;
+  overflow: visible;
+}
+.table-page {
+  fill: var(--table-page, var(--color-bg));
+}
+.table-shade {
+  opacity: 0.32;
+  filter: blur(9px);
+}
+.stool {
+  fill: var(--cream-2);
+}
+/* people get up and sit down: out to their dashed place and back to their plate */
+.seat {
+  transition: transform var(--dur-emphasis) cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.seat-body,
+.seat-head,
+.seat-away {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.seat:not([data-sits]) .seat-body,
+.seat:not([data-sits]) .seat-head {
+  opacity: 0;
+}
+.seat-head {
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    transform var(--dur-emphasis) var(--ease-pop);
+}
+.seat:not([data-sits]) .seat-head {
+  transform: scale(0.6);
+}
+.seat-face {
+  stroke: var(--table-page, var(--color-bg));
+  stroke-width: 3px;
+}
+/* two eyes and a mouth: 有空 smiles, 尽量来 is making up its mind */
+.seat-mood {
+  fill: var(--night);
+}
+.seat-mood path {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+}
+/* whoever holds the phone */
+.seat-face[data-me] {
+  stroke: var(--night);
+}
+.seat-away {
+  fill: none;
+  stroke: color-mix(in oklab, var(--night) 34%, var(--table-page, var(--color-bg)));
+  stroke-width: 2.5px;
+  stroke-dasharray: 4.5 5.5;
+  stroke-linecap: round;
+}
+.seat[data-sits] .seat-away {
+  opacity: 0;
+}
+.seat[data-out] > * {
+  opacity: 0;
+}
+.seat-initial,
+.seat-name {
+  fill: var(--night);
+  font-family: var(--font-text);
+  font-weight: 800;
+  text-anchor: middle;
+}
+.seat-name {
+  font-weight: 700;
+}
+.seat:not([data-sits]) text {
+  fill: var(--color-text-2);
+}
+.seat-sticks {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+.seat-set {
+  transition:
+    transform var(--dur-emphasis) var(--ease-pop),
+    opacity var(--dur-enter) var(--ease-out);
+}
+.seat-set:not([data-sits]) {
+  opacity: 0;
+  transform: scale(0.3);
+}
+.side {
+  transition:
+    transform var(--dur-emphasis) var(--ease-pop),
+    opacity var(--dur-enter) var(--ease-out);
+}
+.side[data-out] {
+  opacity: 0;
+  transform: scale(0.2);
+}
+.seat-here {
+  fill: var(--gel-mint);
+  stroke: var(--table-page, var(--color-bg));
+  stroke-width: 2.5px;
+}
+.seat-must circle {
+  fill: var(--night);
+}
+.seat-must path {
+  fill: var(--gel);
+}
+.table-small {
+  align-self: center;
+  width: min(100%, 300px);
+  height: auto;
+  margin: calc(var(--space-2) * -1) 0;
+}
+
+/* ---------- the best time, and the table under it ---------- */
+.hero {
+  --table-w: min(100vw, 420px, 56vh);
+  --table-w: min(100vw, 420px, 56dvh);
+  position: relative;
+  margin: 0 calc(var(--gutter) * -1);
+}
+.hero-table {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+.hero[data-many] .hero-table {
+  bottom: 36px;
+}
+.hero-table .table {
+  width: var(--table-w);
+  height: auto;
+}
+.hero-track {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.hero-track,
+.hero-track * {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.hero-track::-webkit-scrollbar {
+  display: none;
+}
+.hero-page {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 var(--gutter) calc(var(--table-w) * 1.005);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  text-align: center;
+}
+.hero-kick {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.hero-kick[data-full] {
+  padding: 1px 12px;
+  border-radius: var(--r-pill);
+  background: var(--night);
+  color: var(--gel);
+}
+.hero-when {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.03em;
+}
+.hero-none {
+  padding-top: var(--space-2);
+  font-size: var(--text-2xl);
+}
+.hero-date {
+  margin-top: 2px;
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.hero-who {
+  max-width: 24em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+:lang(zh) .hero-who {
+  word-break: keep-all;
+}
+.hero-page .wx {
+  margin-top: 2px;
+}
+.hero-dots {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+}
+.hero-dot {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: var(--tap);
+}
+.hero-dot i {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 28%, var(--cream));
+  transition: width var(--dur-enter) var(--ease-out);
+}
+.hero-dot[aria-current] i {
+  width: 24px;
+  background: var(--night);
+}
+/* arrows for a mouse; a finger swipes */
+.hero-go {
+  display: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+}
+.hero-next svg {
+  transform: scaleX(-1);
+}
+.hero-go:disabled {
+  opacity: 0.25;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero-go {
+    display: grid;
+  }
+  .hero-go:hover:not(:disabled) {
+    background: var(--color-raised);
+  }
+}
+
+/* 谁在看: one line, always there; its dot is lit while anyone else has the page open */
+.here {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: calc(var(--text-sm) * var(--leading));
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.here::before {
+  content: "";
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+  transition: background-color var(--dur-enter) var(--ease-out);
+}
+.here[data-on]::before {
+  background: var(--gel-jade);
+}
+.here:not([data-on]) {
+  visibility: hidden;
+}
+.here-who,
+.here-done span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.here-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--ink-good);
+  font-weight: 700;
+  animation: rise var(--dur-enter) var(--ease-out);
+}
+.here-done svg {
+  flex: none;
+  animation: pop var(--dur-emphasis) var(--ease-pop);
+}
+
+/* ---------- the time is set: the table's amber is the page, and a ticket lies on it ---------- */
+.flood {
+  position: fixed;
+  z-index: 30;
+  border-radius: 50%;
+  background: var(--table);
+  pointer-events: none;
+}
+html[data-set],
+html[data-set] body {
+  --color-bg: var(--table);
+  background: var(--table);
+}
+/* a lighter place on it, behind the ticket */
+html[data-set] body {
+  background: radial-gradient(circle 420px at 50% -30px, color-mix(in oklab, var(--gel-honey) 60%, var(--table)) 99.6%, transparent) no-repeat;
+}
+.set-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.ticket {
+  position: relative;
+  width: min(100%, 420px);
+  margin: 52px auto 0;
+}
+/* confetti flies out from here */
+.ticket-paper {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  z-index: 3;
+  pointer-events: none;
+}
+.ticket-paper i {
+  position: absolute;
+}
+.ticket-plate {
+  position: absolute;
+  top: -48px;
+  left: 50%;
+  z-index: 2;
+  width: 116px;
+  height: 116px;
+  margin-left: -58px;
+  border-radius: 50%;
+  box-shadow: var(--shadow-plate);
+}
+.ticket-plate .plate {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ticket-card {
+  --bite: 12px;
+  --face-page: var(--color-paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 74px var(--space-4) 0;
+  border-radius: var(--r-sheet);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-ticket);
+  text-align: center;
+}
+.ticket-tag {
+  padding: 1px 14px;
+  border-radius: var(--r-pill);
+  background: var(--night);
+  color: var(--gel);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.ticket-card h1 {
+  margin-top: var(--space-2);
+  font-size: var(--text-xl);
+}
+.ticket-date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 var(--space-2);
+}
+.ticket-num {
+  font-family: var(--font-display);
+  font-size: var(--text-poster);
+  font-weight: 900;
+  letter-spacing: -0.07em;
+  line-height: 0.84;
+}
+.ticket-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.16;
+  text-align: start;
+}
+.ticket-side small {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:lang(en) .ticket-side {
+  font-size: var(--text-xl);
+}
+.ticket-hours {
+  white-space: nowrap;
+}
+.ticket-hours-line {
+  margin-top: var(--space-1);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+/* a narrow phone: who's coming goes under their heads */
+@media (max-width: 379px) {
+  .ticket-card .ticket-who {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    text-align: center;
+  }
+}
+/* who's coming, on the ticket's stub: two bites and a dashed line over it */
+.ticket-who {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-self: stretch;
+  min-height: 76px;
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-1);
+  border-top: 2px dashed var(--color-line);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: end;
+}
+.ticket-who > span:last-child {
+  min-width: 0;
+  /* a line breaks after a phrase, never in the middle of a word */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ticket-who::before,
+.ticket-who::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--bite) * -1 - 1px);
+  width: calc(var(--bite) * 2);
+  height: calc(var(--bite) * 2);
+  border-radius: 50%;
+  background: var(--table);
+}
+.ticket-who::before {
+  left: calc(var(--space-4) * -1 - var(--bite));
+}
+.ticket-who::after {
+  right: calc(var(--space-4) * -1 - var(--bite));
+}
+
+/* 几点开始, on the ticket: a time to tap when it suits you, with how many it suits */
+.starts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.starts-q {
+  font-weight: 800;
+}
+.starts-times {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.starts-times button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  font-variant-numeric: tabular-nums;
+}
+.starts-times button[aria-pressed="true"] {
+  background: var(--gel);
+}
+.starts-times button:disabled {
+  color: var(--color-text-3);
+}
+.starts-times small {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.starts-note {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.starts-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* over the shade the ticket throws */
+.set-page > :not(.ticket) {
+  position: relative;
+}
+/* the ticket has just landed: what's under it comes up after it */
+.set-page[data-fresh] > :not(.ticket) {
+  animation: rise var(--dur-emphasis) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-emphasis) * 1.6);
+}
+.set-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 420px);
+  margin: var(--space-6) auto 0;
+}
+.set-cal {
+  display: flex;
+  flex-direction: column;
+}
+html[data-set] .set-page .link-btn {
+  text-decoration-color: currentColor;
+}
+.set-stuck {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(100%, 420px);
+  margin: var(--space-6) auto 0;
+}
+.next h2 {
+  font-size: var(--text-lg);
+}
+.next .tile {
+  background: var(--table-light);
+  box-shadow: none;
+}
+.next-host {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-4);
+}
+/* everyone's times stay under it, on cream again */
+.set-more {
+  --color-bg: var(--cream);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-8) calc(var(--gutter) * -1) 0;
+  padding: var(--space-6) var(--gutter) calc(var(--safe-bottom) + var(--space-6));
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--cream);
+}
+.set-more-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.set-more-top:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seat,
+  .seat-set,
+  .side,
+  .seat-head {
+    transition: none;
+  }
+  .here-done svg,
+  .set-page[data-fresh] > :not(.ticket) {
+    animation: none;
+  }
+}

@@ -128,7 +128,7 @@ const MATCHERS: Matcher[] = [
   { re: /除了|除去|除开|除|except for|except|other than|apart from/y, make: () => ({ k: "except" }) },
   { re: /除外|以外|之外/y, make: () => ({ k: "exceptAfter" }) },
   { re: /只有|只能|只|仅仅|仅|唯独|\bonly\b|\bjust\b/y, make: () => ({ k: "only" }) },
-  // how: not free, could move things, free (the longest words win: 不行 before 行, 可以调 before 可以)
+  // how: not free, will try, free (the longest words win: 不行 before 行, 可以调 before 可以)
   how(
     "不行|不可以|不能来|不能去|不能|不太行|不太方便|来不了|去不了|没空|没有空|没时间|没有时间|不方便|不来|不去|不ok|不好|有事|有安排|有约|在忙|忙|上班|加班|出差|不在|no|not|can't|cant|cannot|can not|won't|unavailable|busy|nope|out of town|away",
     "no",

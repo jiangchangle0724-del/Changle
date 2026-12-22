@@ -3,6 +3,7 @@
 //   assets/app-<hash>.js|css    the script and the styles (fonts, changle.ca's tokens, this tool's own)
 //   assets/fonts/               the site's two fonts
 //   assets/art/<name>-<hash>    the pictures a page imports (src/client/art), and only those
+//   share/                      the icon, and the pictures a link shows in a chat (src/client/share)
 //   licences.txt                the licences of the fonts and of Lucide (the weather icons)
 // File names carry a hash of their contents, so phones keep them for a year and still get a new
 // version the moment there is one (the page itself is never kept: src/server/worker.ts).
@@ -10,7 +11,7 @@
 //   node scripts/build.mjs --watch   rebuild on change (plain names, nothing minified)
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const watch = process.argv.includes("--watch");
 const out = "dist/client/when";
@@ -19,14 +20,18 @@ await mkdir(`${out}/assets/fonts`, { recursive: true });
 
 for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${font}`, `${out}/assets/fonts/${font}`);
 
+await cp("src/client/share", `${out}/share`, { recursive: true });
+
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/lucide-preact/LICENSE", "utf8").then((text) => `Lucide (icons, lucide-preact), ISC License\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `约时间 · When Works: third-party fonts, icons and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
-// Scripts, styles, fonts and pictures never change under one name: a year, no questions asked.
-await writeFile("dist/client/_headers", "/when/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
+// Scripts, styles, fonts and pictures never change under one name: a year, no questions asked. What
+// other apps fetch by name (the icon, a link's picture) is looked at again after a day.
+await writeFile("dist/client/_headers", "/when/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n/when/share/*\n  Cache-Control: public, max-age=86400\n  X-Content-Type-Options: nosniff\n");
 
-const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", "src/client/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
+const css = async () =>
+  (await Promise.all(["fonts/fonts.css", "tokens.css", "styles.css", "styles/grid.css", "styles/table.css", "styles/home.css", "styles/event.css"].map((file) => readFile(`src/client/${file}`, "utf8")))).join("\n");
 
 async function page(js, cssName) {
   const html = await readFile("src/client/index.html", "utf8");

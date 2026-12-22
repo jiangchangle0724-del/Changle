@@ -1,19 +1,20 @@
-// The parts every page of 约时间 uses: the bar at the top, a sheet that rises from the bottom,
-// a button that copies, a QR code, and a few small drawings.
+// The parts every page of 约时间 uses: the bar at the top, a sheet that rises from the bottom and
+// can be dragged away, a button that copies, a QR code, and a few small drawings.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import qrcode from "qrcode-generator";
-import { BASE } from "../../base";
+import type { Activity } from "../../engine";
 import { copyText } from "../api";
+import { dishArt, PLATE } from "../art/dishes";
 import { getLang, onLang, setLang, t } from "../i18n";
 
-/** Re-render when the language changes. */
 /**
  * WeChat's built-in browser. Google won't let anyone sign in there (随便 needs that to open a
  * table), and it opens neither a calendar file nor Google Calendar.
  */
 export const inWeChat = (): boolean => /MicroMessenger/i.test(navigator.userAgent);
 
+/** Re-render when the language changes. */
 export function useLang() {
   const [lang, set] = useState(getLang());
   useEffect(() => onLang(() => set(getLang())), []);
@@ -27,7 +28,7 @@ const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4) => (
   </svg>
 );
 export const IconCheck = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12.5l4.5 4.5L19 7.5" />, 3);
-/** a wave: could move things */
+/** a wave: will try to come */
 export const IconWave = ({ size = 20 }: IconProps) => svg(size, <path d="M4 13c2.2-3.5 4.6-3.5 6.8 0s4.6 3.5 6.8 0L20 10" />, 3);
 export const IconBack = ({ size = 20 }: IconProps) => svg(size, <path d="M14.5 5.5L8 12l6.5 6.5" />);
 export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);
@@ -85,42 +86,207 @@ export const IconStar = ({ size = 14 }: IconProps) => (
   </svg>
 );
 
-/** The bar at the top: back to changle.ca's tools, the tool's name, the language. */
-export function TopBar() {
+/** Less motion, as the phone is set: things then fade, and nothing travels. */
+export const still = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The way an iPhone's sheet comes up: most of the way at once, and a long soft landing. */
+export const GLIDE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+/** Whether a media query holds now, and from now on. */
+export function useMedia(query: string): boolean {
+  const [on, set] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);
+  useEffect(() => {
+    const list = matchMedia(query);
+    const change = () => set(list.matches);
+    change();
+    // (Safari 14 has only the old way to listen)
+    if (list.addEventListener) list.addEventListener("change", change);
+    else list.addListener(change);
+    return () => (list.removeEventListener ? list.removeEventListener("change", change) : list.removeListener(change));
+  }, [query]);
+  return on;
+}
+
+/** 中 | EN: the one in use is lit, a tap changes to the other. */
+export function LangSwitch() {
   const lang = useLang();
   return (
-    <header class="bar">
-      <a class="bar-back" href="/tools">
-        <IconBack />
-        {t("backToTools")}
+    <button type="button" class="bar-lang" aria-label={t("switchLang")} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
+      <span data-on={lang === "zh" ? "" : undefined}>中</span>
+      <span data-on={lang === "en" ? "" : undefined}>EN</span>
+    </button>
+  );
+}
+
+/**
+ * The bar at the top, the same on every page: back, the title, the language. On a gathering's page
+ * the title is on the page itself, and comes up here once that has scrolled away (`under`).
+ */
+export function TopBar({ title, back, backLabel, under, heading = false }: { title: string; back: string; backLabel: string; under?: { current: HTMLElement | null }; /** it is the page's own title: there is no other */ heading?: boolean }) {
+  useLang();
+  const [passed, setShown] = useState(false);
+  const shown = !under || passed;
+  const Title = heading ? "h1" : "span";
+  // with no title on the page to watch, the bar gets its color as soon as anything goes under it
+  const [moved, setMoved] = useState(false);
+  useEffect(() => {
+    if (under) return setMoved(false);
+    const look = () => setMoved(scrollY > 6);
+    look();
+    addEventListener("scroll", look, { passive: true });
+    return () => removeEventListener("scroll", look);
+  }, [!under]);
+  // the title on the page is another element on each of a gathering's screens: watch the one there is
+  const watched = useRef<{ el: HTMLElement; sight: IntersectionObserver } | null>(null);
+  useEffect(() => {
+    const el = under?.current ?? null;
+    if (typeof IntersectionObserver !== "function" || watched.current?.el === (el ?? undefined)) return;
+    watched.current?.sight.disconnect();
+    watched.current = null;
+    if (!el) return setShown(false);
+    const sight = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      setShown(!entry.isIntersecting && entry.boundingClientRect.top < 100);
+    }, { rootMargin: "-56px 0px 0px 0px" });
+    sight.observe(el);
+    watched.current = { el, sight };
+  });
+  useEffect(() => () => watched.current?.sight.disconnect(), []);
+  return (
+    <header class="bar" data-scrolled={(under ? shown : moved) ? "" : undefined}>
+      <a class="bar-back" href={back} aria-label={backLabel}>
+        <IconBack size={22} />
       </a>
-      <a class="bar-brand" href={`${BASE}/`}>
-        {lang === "zh" ? "约时间" : "When Works"}
-      </a>
-      <button type="button" class="bar-lang" lang={lang === "zh" ? "en" : "zh-CN"} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
-        {t("switchLang")}
-      </button>
+      <Title class="bar-title" data-shown={shown ? "" : undefined} aria-hidden={under ? "true" : undefined}>
+        {title}
+      </Title>
+      <LangSwitch />
     </header>
   );
 }
 
 let openSheets = 0;
+/** One sheet opening another: the first one's step in the page's history becomes the second's, and the dimming stays as it is. */
+let stepBack: ReturnType<typeof setTimeout> | undefined;
+let leaving: HTMLElement | null = null;
+/** Let go past this share of its height, or faster than this (pixels a millisecond), and a sheet goes. */
+const LET_GO = 0.4;
+const FLICK = 0.5;
+
+/** The sheet as it was slides away on its own once it's closed, however it was closed: the page under it is ready at once. */
+function slideAway(scrim: HTMLElement, from: number) {
+  const ghost = scrim.cloneNode(true) as HTMLElement;
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.setAttribute("inert", "");
+  ghost.classList.add("scrim-leaving");
+  document.body.appendChild(ghost);
+  leaving = ghost;
+  const [body, was] = [ghost.querySelector(".sheet-body"), scrim.querySelector(".sheet-body")];
+  if (body && was) body.scrollTop = was.scrollTop;
+  const panel = ghost.querySelector<HTMLElement>(".sheet")!;
+  const wide = getComputedStyle(scrim).alignItems === "center";
+  const away = wide ? { transform: "scale(0.97)", opacity: 0 } : { transform: "translateY(100%)", opacity: 1 };
+  panel.style.transform = "";
+  panel.animate([{ transform: wide ? "none" : `translateY(${from}px)`, opacity: 1 }, away], { duration: wide ? 150 : 260, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
+  const dim = ghost.querySelector<HTMLElement>(".scrim-dim")!.animate([{ opacity: getComputedStyle(scrim.querySelector(".scrim-dim")!).opacity }, { opacity: 0 }], { duration: wide ? 150 : 260, easing: "ease-out", fill: "forwards" });
+  const done = () => {
+    ghost.remove();
+    if (leaving === ghost) leaving = null;
+  };
+  dim.onfinish = done;
+  dim.oncancel = done;
+}
 
 /**
- * A panel that rises from the bottom. It closes on its own button, a tap outside, Escape, and the
- * phone's back button (opening it adds a step to the page's history, as the site's sheets do).
+ * A panel that rises from the bottom. It closes on its own button, a tap outside, Escape, the
+ * phone's back button (opening it adds a step to the page's history, as the site's sheets do), and
+ * by being dragged down by its top: it follows the finger, and goes when let go far enough down or
+ * flicked. It can be caught again while it is still moving.
  */
-export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren }) {
+export function Sheet({ title, sub, onClose, children, footer, class: name = "" }: { title: string; /** a smaller line under the title */ sub?: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren; class?: string }) {
   useLang();
+  const scrim = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  /** how far down it has been dragged, and whether it was dragged away for good */
+  const down = useRef(0);
+  const gone = useRef(false);
+  const drag = useRef<{ id: number; from: number; at: [number, number][] } | null>(null);
 
-  useEffect(() => {
+  const place = (y: number) => {
+    // above where it rests it gives a little, and less and less
+    down.current = y >= 0 ? y : -4 * Math.log1p(-y / 4);
+    panel.current!.style.transform = down.current ? `translateY(${down.current}px)` : "";
+    dim.current!.style.opacity = down.current > 0 ? String(Math.max(0, 1 - down.current / panel.current!.offsetHeight)) : "";
+  };
+  /** Stop whatever it is doing, where it is. */
+  const hold = () => {
+    const el = panel.current!;
+    const at = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+    for (const running of [...(el.getAnimations?.() ?? []), ...(dim.current!.getAnimations?.() ?? [])]) running.cancel();
+    place(at);
+  };
+  const glide = (to: number, took: number, easing: string, then?: () => void) => {
+    const el = panel.current!;
+    const [from, height] = [down.current, el.offsetHeight];
+    place(to);
+    const run = el.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }], { duration: took, easing });
+    dim.current!.animate([{ opacity: Math.min(1, 1 - from / height) }, { opacity: Math.min(1, 1 - to / height) }], { duration: took, easing });
+    if (then) run.onfinish = then;
+  };
+  const grab = (e: PointerEvent) => {
+    if (drag.current || (e.pointerType === "mouse" && e.button !== 0) || (e.target as Element).closest("button")) return;
+    if (getComputedStyle(scrim.current!).alignItems === "center") return;
+    hold();
+    drag.current = { id: e.pointerId, from: e.clientY - down.current, at: [[e.timeStamp, e.clientY]] };
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  };
+  const pull = (e: PointerEvent) => {
+    const now = drag.current;
+    if (!now || e.pointerId !== now.id) return;
+    now.at = [...now.at.filter(([when]) => e.timeStamp - when < 90), [e.timeStamp, e.clientY]];
+    place(e.clientY - now.from);
+  };
+  const drop = (e: PointerEvent) => {
+    const now = drag.current;
+    if (!now || e.pointerId !== now.id) return;
+    drag.current = null;
+    const [t0, y0] = now.at[0];
+    const [t1, y1] = now.at[now.at.length - 1];
+    const speed = t1 > t0 ? (y1 - y0) / (t1 - t0) : 0;
+    const height = panel.current!.offsetHeight;
+    if (e.type === "pointerup" && down.current > 6 && (speed > FLICK || (down.current > height * LET_GO && speed > -FLICK))) {
+      gone.current = true;
+      // on from the finger at the speed it had
+      return glide(height, still() ? 1 : Math.min(300, Math.max(120, (height - down.current) / Math.max(speed, 1.2))), "linear", () => close.current());
+    }
+    if (down.current !== 0) glide(0, still() ? 1 : 360, GLIDE);
+  };
+
+  useLayoutEffect(() => {
+    const el = panel.current!;
+    if (typeof el.animate !== "function") return;
+    const wide = getComputedStyle(scrim.current!).alignItems === "center";
+    if (still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+    else if (wide) el.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: GLIDE });
+    else el.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 420, easing: GLIDE });
+    // one sheet after another: the page stays dimmed between them
+    if (leaving) leaving.querySelector<HTMLElement>(".scrim-dim")!.style.visibility = "hidden";
+    else dim.current!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+    const whole = scrim.current!;
+    return () => {
+      if (!gone.current && !still()) slideAway(whole, Math.max(0, down.current));
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     openSheets += 1;
     document.documentElement.classList.add("has-sheet");
-    history.pushState({ sheet: true }, "");
+    if (stepBack !== undefined && history.state?.sheet) clearTimeout(stepBack);
+    else history.pushState({ sheet: true }, "");
+    stepBack = undefined;
     let byBack = false;
     const back = () => {
       byBack = true;
@@ -132,23 +298,32 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
     // focus goes into the sheet: to the field it asks for, if it has one, and never away from
     // something inside it that already has it (a field someone is typing in)
     const el = panel.current;
-    if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[data-autofocus]") ?? el).focus();
+    if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[data-autofocus]") ?? el).focus({ preventScroll: true });
     return () => {
       window.removeEventListener("popstate", back);
       document.removeEventListener("keydown", key);
       openSheets -= 1;
       if (!openSheets) document.documentElement.classList.remove("has-sheet");
-      // closed some other way: take the step back out of the history
-      if (!byBack && history.state?.sheet) history.back();
-      before?.focus?.();
+      // closed some other way: take the step back out of the history, unless another sheet takes it over
+      if (!byBack && history.state?.sheet)
+        stepBack = setTimeout(() => {
+          stepBack = undefined;
+          history.back();
+        });
+      before?.focus?.({ preventScroll: true });
     };
   }, []);
 
   return (
-    <div class="scrim" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
-        <div class="sheet-head">
-          <h2>{title}</h2>
+    <div class="scrim" ref={scrim}>
+      <div class="scrim-dim" ref={dim} onClick={onClose} />
+      <div class={`sheet ${name}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
+        <div class="sheet-head" onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={drop}>
+          <i class="sheet-grip" aria-hidden="true" />
+          <h2>
+            {title}
+            {sub && <small>{sub}</small>}
+          </h2>
           <button type="button" class="icon-btn" aria-label={t("close")} onClick={onClose}>
             <IconClose />
           </button>
@@ -164,7 +339,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
  * Copies `text`. If the phone won't (an old WeChat), the text appears in a field that can be
  * pressed, selected and copied by hand.
  */
-export function CopyButton({ text, label, kind = "quiet", icon = true }: { text: string; label: string; kind?: "primary" | "quiet"; icon?: boolean }) {
+export function CopyButton({ text, label, kind = "quiet", icon = true }: { text: string; label: string; kind?: "ink" | "quiet"; icon?: boolean }) {
   useLang();
   const [state, setState] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
@@ -193,18 +368,30 @@ export function CopyButton({ text, label, kind = "quiet", icon = true }: { text:
   );
 }
 
-/** A QR code on white card stock (a scanner needs dark on light). */
-export function Qr({ text, label }: { text: string; label: string }) {
-  const qr = qrcode(0, "M");
+/**
+ * A QR code on white card stock (a scanner needs dark on light). With an activity its dish stands
+ * in the middle: the code then carries a quarter more than it needs, and the dish hides under a
+ * tenth of it.
+ */
+export function Qr({ text, label, activity }: { text: string; label: string; activity?: Activity }) {
+  const qr = qrcode(0, activity ? "Q" : "M");
   qr.addData(text);
   qr.make();
   const n = qr.getModuleCount();
   let path = "";
   for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.isDark(row, col)) path += `M${col + 4} ${row + 4}h1v1h-1z`;
+  const plate = n * 0.27;
+  const middle = (n + 8) / 2;
   return (
-    <svg class="qr" viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={label} shape-rendering="crispEdges">
-      <rect class="qr-paper" width={n + 8} height={n + 8} rx="2" />
-      <path class="qr-ink" d={path} />
+    <svg class="qr" viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={label}>
+      <rect class="qr-paper" width={n + 8} height={n + 8} rx="3" />
+      <path class="qr-ink" d={path} shape-rendering="crispEdges" />
+      {activity && (
+        <>
+          <circle class="qr-paper" cx={middle} cy={middle} r={plate / 2 + 0.6} />
+          <g transform={`translate(${middle - plate / 2} ${middle - plate / 2}) scale(${plate / 96})`} dangerouslySetInnerHTML={{ __html: PLATE + dishArt(activity) }} />
+        </>
+      )}
     </svg>
   );
 }
@@ -230,22 +417,31 @@ export function Keep({ text }: { text: string }) {
   );
 }
 
-/** A short line that comes and goes at the bottom of the screen; with `action`, it carries one thing to press. */
+/** A short line that comes and goes near the bottom of the screen; with `action`, it carries one thing to press. */
 export function Toast({ text, action }: { text: string | null; action?: { label: string; run: () => void } }) {
   return (
     <div class="toast-wrap" aria-live="polite">
       {text && (
-        <div class="toast" data-action={action ? "" : undefined}>
+        <div class="toast" key={text} data-action={action ? "" : undefined}>
           <span>
             <Keep text={text} />
           </span>
           {action && (
-            <button type="button" class="link-btn" onClick={action.run}>
+            <button type="button" class="toast-btn" onClick={action.run}>
               {action.label}
             </button>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** What there is to do now, always at the bottom under the thumb: one main button, at most a small one beside it. */
+export function Foot({ children, class: name = "" }: { children: ComponentChildren; class?: string }) {
+  return (
+    <div class={`foot ${name}`}>
+      <div class="foot-in">{children}</div>
     </div>
   );
 }

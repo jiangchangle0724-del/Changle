@@ -1,9 +1,66 @@
 /*
  * 约时间 · When Works: its own styles. Every color, type size, corner, shadow and timing comes from
  * tokens.css (a copy of changle.ca's, bundled in front of this file); tests/design.test.ts keeps
- * it that way. Night colors only. A tool's color is amber, so amber is the light in this room:
- * the thing to press, the slots that are filling up, the time that was set.
+ * it that way. This file has the page and the parts every screen uses; styles/ has the home page,
+ * the grid, the table and a gathering's screens.
+ *
+ * Bright since 2026-12-21 (the site-wide plan Steve approved on 12-12: games are the night, tools are
+ * the day kitchen): warm cream, white plates, ink for words and for the one thing to press, and the
+ * tools' amber for the table and everything that fills up.
  */
+:root {
+  --gel: var(--type-tool);
+  --on-gel: var(--night);
+  --cream: color-mix(in oklab, var(--gel-amber) 8%, var(--color-paper));
+  --cream-2: color-mix(in oklab, var(--gel-amber) 20%, var(--color-paper));
+  --color-bg: var(--cream);
+  --color-sheet: var(--cream);
+  --color-surface: var(--color-paper);
+  --color-raised: color-mix(in oklab, var(--night) 7%, var(--cream));
+  --color-text: var(--night);
+  --color-text-2: color-mix(in oklab, var(--night) 70%, var(--cream));
+  --color-text-3: color-mix(in oklab, var(--night) 56%, var(--cream));
+  --color-line: color-mix(in oklab, var(--night) 15%, var(--cream));
+  --color-line-soft: color-mix(in oklab, var(--night) 8%, var(--cream));
+  --color-scrim: color-mix(in oklab, var(--night) 46%, transparent);
+  --color-accent: var(--night);
+  /* the signals, deep enough to read on cream (4.5:1 and more) */
+  --ink-good: color-mix(in oklab, var(--gel-jade) 45%, var(--night));
+  --ink-warn: color-mix(in oklab, var(--gel-coral) 55%, var(--night));
+  --ink-bad: color-mix(in oklab, var(--stop) 72%, var(--night));
+  /* the table: its amber, a lighter place on it, its shade on things */
+  --table: var(--gel-amber);
+  --table-light: color-mix(in oklab, var(--color-paper) 44%, var(--gel-amber));
+  --shade: color-mix(in oklab, var(--gel-amber) 52%, var(--night));
+  --shadow-flat: inset 0 0 0 1px var(--color-line);
+  --shadow-float: 0 1px 2px color-mix(in oklab, var(--night) 10%, transparent), 0 14px 30px -12px color-mix(in oklab, var(--night) 34%, transparent);
+  --shadow-sheet: 0 -12px 44px color-mix(in oklab, var(--night) 20%, transparent);
+  --shadow-plate: 0 7px 10px -4px color-mix(in oklab, var(--shade) 55%, transparent);
+  --shadow-ticket: 0 26px 44px -18px color-mix(in oklab, var(--shade) 80%, transparent);
+  /* the site has one curve for coming in; a sheet's and a page's own is the iPhone's */
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* a browser too old to mix colors (before 2023): plain paper and ink */
+@supports not (color: color-mix(in oklab, red, blue)) {
+  :root {
+    --cream: var(--color-paper);
+    --cream-2: var(--color-paper);
+    --color-raised: var(--moon);
+    --color-text-2: var(--line);
+    --color-text-3: var(--fog);
+    --color-line: var(--haze);
+    --color-line-soft: var(--moon);
+    --color-scrim: var(--fog);
+    --ink-good: var(--night);
+    --ink-warn: var(--night);
+    --ink-bad: var(--night);
+    --table-light: var(--gel-honey);
+    --shadow-float: none;
+    --shadow-sheet: none;
+    --shadow-plate: none;
+    --shadow-ticket: none;
+  }
+}
 
 @view-transition { navigation: auto; }
 ::view-transition-old(root) { animation: var(--dur-exit) var(--ease-out) both fade-out; }
@@ -44,12 +101,11 @@
   touch-action: manipulation;
 }
 html {
-  /* a slot brought into view lands below the period names that stay at the top (.grid-heads) */
-  scroll-padding-top: calc(var(--tap-crowded) + var(--space-2));
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-text);
-  color-scheme: dark;
+  color-scheme: light;
+  scroll-padding-top: calc(var(--safe-top) + var(--bar-h) + var(--space-2));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -60,28 +116,16 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: clip;
   font-size: var(--text-md);
   line-height: var(--leading);
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100% !important;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
-}
-/* the lamp over the table */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  height: 46vh;
-  pointer-events: none;
-  background: radial-gradient(120% 100% at 50% -24%, color-mix(in oklab, var(--type-tool) 20%, transparent), transparent 72%);
-}
-#app {
-  --gel: var(--type-tool);
-  --on-gel: var(--color-on-accent);
-  position: relative;
 }
 h1,
 h2,
@@ -96,9 +140,23 @@ ul,
 ol {
   list-style: none;
 }
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+  /* a title breaks at its spaces and commas ("去 Tofino / 露营"), in a word only when that's longer than the line */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 a {
   color: inherit;
   text-decoration: none;
+}
+i {
+  font-style: normal;
 }
 button,
 input,
@@ -114,7 +172,9 @@ button {
   border: 0;
   background: none;
   cursor: pointer;
-  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
 }
 input,
 textarea {
@@ -122,8 +182,11 @@ textarea {
   user-select: text;
 }
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid var(--color-accent);
   outline-offset: 2px;
+}
+[tabindex="-1"]:focus {
+  outline: none;
 }
 .sr-only {
   position: absolute;
@@ -140,134 +203,116 @@ textarea {
   opacity: 0;
   pointer-events: none;
 }
+/* a time like 19:30–20:30 never breaks at its dash */
+.nowrap {
+  white-space: nowrap;
+}
 
 .page {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   max-width: var(--page-max);
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) calc(var(--safe-bottom) + var(--space-12));
-}
-@media (max-width: 340px) {
-  .page {
-    padding-left: var(--space-3);
-    padding-right: var(--space-3);
-  }
-}
-/* a gathering on a phone is one column, as ever; from 720 wide (a tablet, a computer) the grid has
-   the left and the best three stand beside it, staying in view as the grid scrolls by (so there's
-   no bar at the bottom), with who's in and the host's tools under the grid */
-.event-cols,
-.event-rest {
-  display: contents;
-}
-@media (min-width: 720px) {
-  .page-event {
-    max-width: 1120px;
-  }
-  .event-cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(260px, 32%, 360px);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "main side"
-      "rest side";
-    gap: var(--space-4) var(--space-6);
-    align-items: start;
-  }
-  .event-main {
-    grid-area: main;
-  }
-  .event-best {
-    position: sticky;
-    top: var(--space-4);
-    grid-area: side;
-  }
-  .event-rest {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    grid-area: rest;
-  }
+  padding: 0 var(--gutter);
+  /* paper flying, shapes past the edge: never a page that slides sideways */
+  overflow-x: clip;
 }
 
-/* ---------- the bar at the top ---------- */
+/* ---------- the bar at the top: back, the title, the language ---------- */
 .bar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  min-height: var(--bar-h);
+  gap: var(--space-2);
+  margin: 0 calc(var(--gutter) * -1);
+  padding: calc(var(--safe-top) + var(--space-1)) var(--space-3) var(--space-1);
+  min-height: calc(var(--bar-h) + var(--safe-top));
+}
+/* once the page's own title has gone under it, the bar gets the page's color behind it */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.bar[data-scrolled]::before {
+  opacity: 1;
 }
 .bar-back {
   justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--tap);
-  padding-right: var(--space-3);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding-right: 2px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
 }
-.bar-brand {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  font-family: var(--font-display);
+.bar-title {
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--text-md);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(var(--motion-shift));
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    transform var(--dur-enter) var(--ease-out);
+}
+h1.bar-title {
+  font-size: var(--text-lg);
+}
+.bar-title[data-shown] {
+  opacity: 1;
+  transform: none;
 }
 .bar-lang {
   justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   min-height: var(--tap);
-  padding: 0 var(--space-3);
+  padding: 0 14px;
   border-radius: var(--r-pill);
+  background: var(--color-surface);
   box-shadow: var(--shadow-flat);
   color: var(--color-text-2);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
+}
+.bar-lang [data-on] {
+  color: var(--color-text);
+  font-weight: 800;
 }
 
 /* ---------- words ---------- */
-.hero {
-  padding: var(--space-4) 0 var(--space-2);
-}
-.hero h1 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: var(--leading-tight);
-}
-.hero h1 small {
-  color: var(--color-text-2);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: 0;
-}
-.hero p {
-  max-width: 26em;
-  margin-top: var(--space-3);
-  color: var(--color-text-2);
-  font-size: var(--text-lg);
-}
 .hint {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
-.problem {
-  color: var(--color-danger);
-  font-size: var(--text-sm);
-  font-weight: 600;
+.lead {
+  font-size: var(--text-md);
 }
-.foot {
+.problem {
+  color: var(--ink-bad);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.fine {
   color: var(--color-text-2);
   font-size: var(--text-xs);
   text-align: center;
@@ -276,46 +321,303 @@ textarea {
   align-self: center;
   text-align: center;
 }
-.loading {
-  padding: var(--space-8) 0;
-  color: var(--color-text-2);
-  text-align: center;
+.note {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--cream-2);
+  font-size: var(--text-sm);
 }
 .empty {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: var(--space-4);
-  padding: var(--space-8) 0;
+  padding-bottom: 14vh;
+  text-align: center;
+  text-wrap: balance;
+}
+.table-lost {
+  width: 250px;
 }
 .empty h1 {
-  font-family: var(--font-display);
   font-size: var(--text-2xl);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: var(--leading-tight);
-}
-.empty p {
-  color: var(--color-text-2);
 }
 
-/* ---------- panels, fields, buttons ---------- */
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border-radius: var(--r-tile);
-  background: var(--color-sheet);
+/* ---------- buttons, chips, tiles, rows ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--r-pill);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn svg {
+  flex: none;
+}
+.btn-ink {
+  background: var(--night);
+  color: var(--cream);
+}
+.btn-ink:disabled {
+  background: var(--color-raised);
+  color: var(--color-text-3);
+}
+/* pressed, and on its way: it stays the button that was pressed */
+.btn-ink[aria-busy="true"] {
+  background: var(--night);
+  color: color-mix(in oklab, var(--cream) 62%, var(--night));
+}
+.btn-amber {
+  background: var(--gel);
+  color: var(--on-gel);
+}
+.btn-white {
+  background: var(--color-surface);
+}
+.btn-quiet {
+  background: var(--color-raised);
+}
+.btn-quiet[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
+/* on ink */
+.btn-ghost {
+  box-shadow: inset 0 0 0 2px var(--fog);
+  color: var(--cream);
+}
+.btn-danger {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+.btn-block {
+  width: 100%;
+}
+.btn-sm {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+.btn-lg {
+  min-height: 60px;
+  font-size: var(--text-lg);
+}
+.btn-xl {
+  min-height: 72px;
+  font-size: var(--text-xl);
+}
+.btn-round {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 0;
   box-shadow: var(--shadow-flat);
 }
-.panel-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: var(--leading-tight);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--gel);
+  text-underline-offset: 4px;
 }
+.link-btn.danger {
+  color: var(--ink-bad);
+  text-decoration-color: currentColor;
+}
+.icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+/* one line of them that goes on past the edge of the page */
+.chips-row {
+  flex-wrap: nowrap;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.chips-row::-webkit-scrollbar {
+  display: none;
+}
+.chips-row .chip {
+  touch-action: pan-x pan-y;
+}
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: start;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.chip:active {
+  transform: scale(0.96);
+}
+.chip[aria-pressed="true"],
+.chip[data-on] {
+  background: var(--night);
+  box-shadow: none;
+  color: var(--cream);
+}
+.chip-plain {
+  background: none;
+  box-shadow: none;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--space-2);
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 92px;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.tile:active {
+  transform: scale(0.96);
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.rows li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.row-btn {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  line-height: 1.35;
+  text-align: start;
+}
+.row-btn b {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.row-btn small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.row-btn:disabled {
+  color: var(--color-text-3);
+}
+.row-icon {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+}
+.row-icon > svg {
+  flex: none;
+}
+.row-icon > svg:last-child:not(:first-child) {
+  color: var(--color-text-3);
+}
+.row-icon > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-2);
+}
+.list-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+}
+.list-title small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+/* a person's head, as it is at the table */
+.face {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  color: var(--night);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1;
+}
+.faces {
+  display: inline-flex;
+  padding-left: 8px;
+}
+.faces .face {
+  margin-left: -8px;
+  outline: 3px solid var(--face-page, var(--color-bg));
+}
+.face-more {
+  background: var(--color-raised);
+  font-size: var(--text-xs);
+}
+
+/* ---------- fields ---------- */
 .field {
   display: flex;
   flex-direction: column;
@@ -333,14 +635,20 @@ textarea {
 .copy-manual input,
 .copy-manual textarea {
   width: 100%;
-  min-height: 50px;
+  min-height: 56px;
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--r-field);
   background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
+  box-shadow: inset 0 0 0 2px var(--color-line);
   color: var(--color-text);
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
+}
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+  outline: none;
 }
 .field input::placeholder,
 .field textarea::placeholder {
@@ -356,161 +664,30 @@ textarea {
 .field input[aria-invalid="true"] {
   box-shadow: inset 0 0 0 2px var(--color-danger);
 }
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.row-between {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 50px;
-  padding: 0 22px;
-  border-radius: var(--r-pill);
-  font-size: var(--text-md);
+.field input.code-input {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
   font-weight: 700;
-  line-height: 1.15;
+  letter-spacing: 0.3em;
   text-align: center;
-  transition: transform var(--dur-exit) var(--ease-out);
 }
-.btn:active:not(:disabled) {
-  transform: scale(0.965);
-}
-.btn:disabled {
-  cursor: not-allowed;
-}
-.btn svg {
-  flex-shrink: 0;
-}
-.btn-primary {
-  background: var(--gel);
-  box-shadow: var(--glow);
-  color: var(--on-gel);
-}
-/* a faded gel reads as mud on the dark room: a resting button goes grey instead */
-.btn-primary:disabled {
-  background: var(--color-raised);
-  box-shadow: none;
-  color: var(--color-text-3);
-}
-.btn-quiet {
-  background: var(--color-raised);
-  color: var(--color-text);
-}
-.btn-quiet:disabled {
-  color: var(--color-text-3);
-}
-.btn-quiet[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--gel);
-}
-.btn-danger {
-  background: var(--color-danger);
-  color: var(--color-on-danger);
-}
-.btn-block {
-  width: 100%;
-}
-.btn-lg {
-  min-height: 60px;
-  font-size: var(--text-lg);
-}
-.btn-sm {
-  min-height: var(--tap);
-  padding: 0 var(--space-4);
-  font-size: var(--text-sm);
-}
-.link-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  padding: 0 var(--space-2);
-  color: var(--gel);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.link-btn.danger {
-  align-self: flex-start;
-  color: var(--color-danger);
-}
-.link-btn.on-gel {
-  padding: 0;
-  color: var(--on-gel);
-}
-.icon-btn {
-  flex-shrink: 0;
+.seg {
   display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 4px;
   border-radius: var(--r-pill);
   background: var(--color-raised);
 }
-
-/* ---------- home: the days, and how to ask ---------- */
-.cal {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-}
-.cal-head {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  text-align: center;
-}
-.cal-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--tap-crowded);
-  border-radius: var(--r-field);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  color: var(--color-text-2);
-  line-height: 1.1;
-  transition:
-    background-color var(--dur-exit) var(--ease-out),
-    color var(--dur-exit) var(--ease-out);
-}
-.cal-day b {
-  font-size: var(--text-md);
-  font-weight: 700;
-}
-.cal-day small {
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-/* 一句话选日子: the days a title named light up one after another as they're taken (--lit) */
-.cal-day[data-lit] {
-  transition-delay: var(--lit);
-}
-.title-days {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-2);
-  margin-top: calc(var(--space-2) * -1);
-  color: var(--color-text-2);
+.seg button {
+  min-height: var(--tap);
+  border-radius: var(--r-pill);
   font-size: var(--text-sm);
-  animation: rise var(--dur-enter) var(--ease-out);
+  font-weight: 700;
 }
-.cal-day[aria-pressed="true"] {
-  background: var(--gel);
-  box-shadow: none;
-  color: var(--on-gel);
+.seg button[aria-pressed="true"] {
+  background: var(--night);
+  color: var(--cream);
 }
 .choice {
   display: grid;
@@ -520,131 +697,189 @@ textarea {
 .choice button {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  min-height: 64px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--r-field);
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
   background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-  text-align: left;
-}
-.choice b {
-  font-size: var(--text-md);
-  line-height: 1.25;
+  box-shadow: inset 0 0 0 2px var(--color-line);
+  line-height: 1.3;
+  text-align: start;
 }
 .choice small {
   color: var(--color-text-2);
-  font-size: var(--text-xs);
-  line-height: 1.35;
+  font-size: var(--text-sm);
+}
+.choice-3 {
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+}
+.choice-3 button {
+  align-items: center;
+  padding: var(--space-4) var(--space-2);
+  text-align: center;
 }
 .choice button[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--gel) 14%, var(--color-surface));
-  box-shadow: inset 0 0 0 2px var(--gel);
+  box-shadow: inset 0 0 0 2px var(--color-text);
 }
-.recent {
+.stepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.stepper button {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+.stepper button:disabled {
+  color: var(--color-text-3);
+}
+.stepper output {
+  min-width: 2ch;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  text-align: center;
+}
+
+/* ---------- sheets ---------- */
+html.has-sheet,
+html.has-sheet body {
+  overflow: hidden;
+}
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.scrim-leaving {
+  z-index: 39;
+  pointer-events: none;
+}
+.scrim-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+}
+.sheet {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  width: 100%;
+  max-width: var(--page-max);
+  max-height: 88vh;
+  max-height: min(88dvh, 780px);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-sheet);
+  outline: none;
 }
-.recent a {
+/* pulled up past where it rests, there's sheet under it and not a gap */
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
+  right: 0;
+  height: var(--space-12);
+  background: inherit;
+}
+.sheet-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-4);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-  font-weight: 600;
+  padding: var(--space-6) var(--space-4) var(--space-2) var(--space-6);
+  cursor: grab;
+  touch-action: none;
 }
-.recent span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.sheet-head * {
+  touch-action: none;
 }
-.recent small {
-  flex-shrink: 0;
+.sheet-grip {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.sheet-head h2 {
+  font-size: var(--text-xl);
+}
+.sheet-head h2 small {
+  display: block;
+  margin-top: 3px;
   color: var(--color-text-2);
-  font-size: var(--text-xs);
+  font-family: var(--font-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
 }
-
-/* ---------- a gathering ---------- */
-.event-head {
+.sheet-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-6) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
-.event-head h1 {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-/* three ways to pass the gathering on, side by side on most phones: a size down from the page's
-   other buttons, and as tall as buttons that sit close together must be */
-.event-head .row .btn {
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-3);
-  font-size: var(--text-sm);
-}
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-}
-.meta-deadline[data-late] {
-  color: var(--color-warning);
-}
-/* 谁在看: who else has the page open. Always one line, so nothing below it moves when people come
-   and go; the dot is lit while anyone else is here. For a few seconds after one of them fills in,
-   it says that instead, with a tick that pops in. */
-.here {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: calc(var(--text-sm) * var(--leading));
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-.here::before {
-  content: "";
+.sheet-body > * {
   flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--color-text-3);
-  transition: background-color var(--dur-enter) var(--ease-out);
 }
-.here[data-on]::before {
-  background: var(--color-success);
+.sheet-body:last-child {
+  padding-bottom: calc(var(--safe-bottom) + var(--space-6));
 }
-.here-who,
-.here-done span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.sheet-foot {
+  padding: var(--space-2) var(--space-6) calc(var(--safe-bottom) + var(--space-4));
 }
-.here-done {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  color: var(--color-success);
-  font-weight: 700;
-  animation: rise var(--dur-enter) var(--ease-out);
+@media (max-width: 374px) {
+  .sheet-head,
+  .sheet-body,
+  .sheet-foot {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
 }
-.here-done svg {
-  flex: none;
-  animation: pop var(--dur-emphasis) var(--ease-pop);
+/* on a computer it stands in the middle of the window */
+@media (min-width: 720px) and (min-height: 560px) {
+  .scrim {
+    align-items: center;
+  }
+  .sheet {
+    max-width: 480px;
+    border-radius: var(--r-sheet);
+    box-shadow: var(--shadow-float);
+  }
+  .sheet::after,
+  .sheet-grip {
+    display: none;
+  }
+  .sheet-head {
+    cursor: default;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
 }
 @keyframes pop {
   from {
@@ -652,205 +887,147 @@ textarea {
     transform: scale(0.4);
   }
 }
-/* the time that was set: the one lit thing on the page */
-.set {
+.confirm {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  gap: var(--space-3);
   padding: var(--space-4);
-  border-radius: var(--r-tile);
-  background: var(--gel);
-  box-shadow: var(--glow);
-  color: var(--on-gel);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-danger);
 }
-.set-tag {
-  font-size: var(--text-sm);
-  font-weight: 800;
+.qr {
+  align-self: center;
+  width: min(72vw, 40vh, 300px);
 }
-.set strong {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: var(--leading-tight);
+.qr-paper {
+  fill: var(--color-paper);
 }
-.set p {
-  font-size: var(--text-sm);
-  font-weight: 600;
+.qr-ink {
+  fill: var(--night);
 }
-.set-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-2);
+/* a picture to pass around (the invitation, the result). Pressing and holding is allowed on it,
+   and nowhere else on the page: in WeChat that is how it's saved or sent on. */
+.share-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
 }
-/* 几点开始 on the banner of the set time: a time to tap when it suits you, with how many it suits */
-.starts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-.starts-q {
-  font-weight: 700;
-}
-.starts-times {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.starts-times button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-3);
-  border: 2px solid var(--on-gel);
-  border-radius: var(--r-pill);
-  color: var(--on-gel);
-  font-size: var(--text-sm);
-}
-.starts-times button[aria-pressed="true"] {
-  background: var(--on-gel);
-  color: var(--gel);
-}
-.starts-times button:disabled {
-  opacity: 0.6;
-}
-.starts-times small {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.starts-note {
-  font-size: var(--text-xs);
-}
-/* a button that sits on a gel: the night, with the gel's own color for its words */
-.btn-on-gel {
-  background: var(--on-gel);
-  color: var(--gel);
-}
-/* what's next, once it is set */
-.after-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.after-block h3 {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.after-block .row {
-  align-items: flex-start;
-}
-.name-form {
+/* while it's being drawn: the picture's place, so the sheet doesn't jump when it arrives */
+.share-wait {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.share-dots i {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 22px;
+  margin: 0 var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-2);
 }
-.name-form .problem {
-  grid-column: 1 / -1;
-}
-.you {
+.copy-manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
   color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+/* the words for the group chat, as they'll stand there */
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.words-text {
+  position: relative;
+  align-self: flex-end;
+  max-width: 92%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel) var(--r-panel) 6px var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  line-height: var(--leading);
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.you b {
-  color: var(--color-text);
-}
-.you-tools {
+.words-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  gap: var(--space-1);
 }
-.seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 4px;
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
+.words-tools .chip:not(.chip-plain) {
+  padding: 0 12px;
 }
-.seg-3 {
-  grid-template-columns: repeat(3, 1fr);
+.words-tools .chip-plain {
+  padding: 0 var(--space-2);
 }
-.seg button {
-  min-height: var(--tap);
-  border-radius: var(--r-pill);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
+.admin-code {
+  align-self: center;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: var(--leading-tight);
 }
-.seg button[aria-pressed="true"] {
-  background: var(--gel);
-  color: var(--on-gel);
+.deadline-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-/* quick fill: many slots in one tap. Lit while every slot it covers is free. */
-.quick {
+/* who I am: the names on the host's list to tap, or one to type */
+.who-list {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.quick button {
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-3);
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 0 var(--space-4) 0 var(--space-2);
   border-radius: var(--r-pill);
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
   font-weight: 700;
-  transition: background-color var(--dur-exit) var(--ease-out);
+  transition: transform var(--dur-exit) var(--ease-out);
 }
-/* "to the minute" is a switch, not a fill: it says so with a clock */
-.quick-minutes {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.who:active {
+  transform: scale(0.96);
 }
-.quick button[aria-pressed="true"] {
-  background: var(--gel);
-  box-shadow: none;
-  color: var(--on-gel);
-}
-/* 照别的聚会填 opens a sheet: a button with its picture, not a switch */
-.quick-copy {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.copy-list {
+.who-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
-.copy-list .btn {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-field);
-  text-align: start;
-}
-.copy-list small {
-  color: var(--color-text-2);
-  font-weight: 500;
-}
-/* 一句话填: its chip leads the quick fills; under the field, phrases to add and what was understood */
-.quick .quick-say {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  box-shadow: inset 0 0 0 2px var(--gel);
-}
-.say-chips button {
-  font-weight: 600;
+
+/* what a sentence was understood as */
+.say-heard {
+  min-height: 72px;
 }
 .say-heard ul {
   display: flex;
@@ -873,19 +1050,16 @@ textarea {
   flex: none;
   width: var(--space-6);
   height: var(--space-6);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-small);
 }
 .say-heard li[data-said="yes"] > i {
   background: var(--gel);
-  color: var(--on-gel);
 }
 .say-heard li[data-said="maybe"] > i {
-  box-shadow: inset 0 0 0 2px var(--gel);
-  color: var(--gel);
+  background: repeating-linear-gradient(135deg, var(--gel) 0 4px, var(--cream-2) 4px 8px);
 }
 .say-heard li[data-said="no"] > i {
   background: var(--color-raised);
-  color: var(--color-text-2);
 }
 .say-heard li span {
   display: flex;
@@ -895,1147 +1069,6 @@ textarea {
 .say-heard li small {
   color: var(--color-text-2);
   font-size: var(--text-xs);
-}
-
-/* 只看几个人: the names to pick, and the way back to everyone */
-.only {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.only-open {
-  align-self: flex-start;
-}
-
-/* the grid: a row a day, a cell a slot */
-.grid {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-/* 教一下: the first time someone fills in, a hand drags over three slots, which show what they'd
-   become (dashed: nothing is answered), under a line saying what it does */
-.grid-fill .cell[data-ghost] {
-  background: color-mix(in oklab, var(--gel) 40%, var(--color-surface));
-  outline: 2px dashed var(--gel);
-  outline-offset: 1px;
-}
-.lesson-hand {
-  position: absolute;
-  z-index: 4;
-  margin: calc(var(--space-1) * -1) 0 0 calc(var(--space-3) * -1);
-  color: var(--color-text);
-  font-style: normal;
-  pointer-events: none;
-}
-.lesson-hand svg {
-  fill: var(--color-bg);
-}
-.lesson-tip {
-  position: absolute;
-  z-index: 4;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  box-shadow: var(--shadow-float);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  white-space: nowrap;
-  pointer-events: none;
-  left: 50%;
-  transform: translate(-50%, calc(-100% - var(--space-2)));
-  animation: fade var(--dur-enter) var(--ease-out);
-}
-.lesson-tip[data-below] {
-  transform: translate(-50%, var(--space-3));
-}
-.grid-row {
-  display: grid;
-  grid-template-columns: minmax(58px, 0.9fr) repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.grid-day .grid-row {
-  grid-template-columns: minmax(58px, 0.9fr) minmax(0, 3fr);
-}
-/* by the period: five to a day, a little closer together, beside a short name for the day
-   ("周一 11/16"). That keeps each a crowded tap target's width from a 375px phone up; on a
-   narrower one the day's name goes on a line of its own above its five. */
-.grid-periods .grid-row {
-  grid-template-columns: 44px repeat(5, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-@media (max-width: 374px) {
-  .grid-periods .grid-row {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .grid-periods .grid-heads > span:first-child {
-    display: none;
-  }
-  .grid-periods .grid-date {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: flex-start;
-    align-items: baseline;
-    gap: var(--space-2);
-  }
-  /* as tall as a tap target, its words at the bottom, next to the five they're for */
-  .grid-periods button.grid-date {
-    min-height: var(--tap);
-    align-items: flex-end;
-    padding-bottom: 2px;
-  }
-}
-/* the period names stay at the top of the screen while the days scroll under them, as Timeful's
-   row of days does: on a long list, which column is evening is never out of sight */
-.grid-heads {
-  position: sticky;
-  top: var(--safe-top);
-  z-index: 2;
-  margin: calc(var(--space-2) * -1) 0 0;
-  padding: var(--space-2) 0 var(--space-1);
-  background: var(--color-sheet);
-}
-.grid-heads > span {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-}
-.grid-heads b {
-  font-weight: inherit;
-}
-/* a column narrower than its longest English name ("Morning", some 3.8 times the size of its
-   letters): larger text on a phone. The short names (AM, Noon, PM) then, at the size asked for */
-.grid-heads .head-short {
-  display: none;
-}
-@container (max-width: 3.9em) {
-  .grid-heads .head-long {
-    display: none;
-  }
-  .grid-heads .head-short {
-    display: block;
-  }
-}
-/* the period's hours under its name */
-.grid-heads small {
-  display: block;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-/* a holiday, a festival, a long weekend: said above its day, across the whole row, and nearer to
-   that day than to the one before */
-.grid-note {
-  grid-column: 1 / -1;
-  margin-top: var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.grid-note [data-kind="stat"] {
-  color: var(--gel);
-}
-.grid-date {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  line-height: 1.2;
-}
-.grid-date b {
-  font-size: var(--text-sm);
-}
-.grid-date small {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
-.grid-row[data-weekend] .grid-date b {
-  color: var(--gel);
-}
-/* my times, by the half day: the day's name fills in its whole row, and is underlined like the
-   page's other things to press */
-button.grid-date {
-  border-radius: var(--r-small);
-  text-align: start;
-}
-button.grid-date b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.cell {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  align-content: center;
-  flex-wrap: wrap;
-  gap: 2px;
-  min-height: var(--tap-crowded);
-  padding: var(--space-1);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-  transition:
-    background-color var(--dur-exit) var(--ease-out),
-    transform var(--dur-exit) var(--ease-out),
-    opacity var(--dur-exit) var(--ease-out);
-}
-.cell:active {
-  transform: scale(0.96);
-}
-/* a tap answered: its sign comes in small and settles, the way Rallly's vote icons grow in */
-.grid-fill .cell svg {
-  animation: pop var(--dur-emphasis) var(--ease-pop);
-}
-/* many filled at once light up one after another from the top left: each waits its --wave */
-.grid-fill .cell[data-wave] {
-  transition-delay: var(--wave);
-}
-.grid-fill .cell[data-wave] svg {
-  animation-delay: var(--wave);
-  animation-fill-mode: both;
-}
-.grid-fill .cell {
-  -webkit-touch-callout: none;
-}
-/* 拖着涂: while a press paints, the rest of the grid steps back and the slots it paints are
-   ringed, showing what they will be */
-.grid[data-painting] .cell:not([data-paint]) {
-  opacity: 0.55;
-}
-.grid-fill .cell[data-paint] {
-  outline: 2px solid var(--gel);
-  outline-offset: 1px;
-}
-/* a count that changed while the page was open rolls in from the way it went: up when it grew,
-   down when it fell (Rallly's scores); with less motion it only fades in */
-.cell b[data-roll="up"] {
-  animation: roll-up var(--dur-enter) var(--ease-out);
-}
-.cell b[data-roll="down"] {
-  animation: roll-down var(--dur-enter) var(--ease-out);
-}
-@keyframes roll-up {
-  from {
-    opacity: 0;
-    transform: translateY(calc(var(--motion-shift) / 2));
-  }
-}
-@keyframes roll-down {
-  from {
-    opacity: 0;
-    transform: translateY(calc(var(--motion-shift) / -2));
-  }
-}
-.cell svg {
-  align-self: center;
-}
-/* my times: free is lit, could-move-things is an outline with a wave, not free is dark */
-.grid-fill .cell {
-  align-items: center;
-}
-.grid-fill .cell[data-mine="yes"] {
-  background: var(--gel);
-  box-shadow: none;
-  color: var(--on-gel);
-}
-.grid-fill .cell[data-mine="maybe"] {
-  background: color-mix(in oklab, var(--gel) 14%, var(--color-surface));
-  box-shadow: inset 0 0 0 2px var(--gel);
-  color: var(--gel);
-}
-/* my times: the part of a slot I gave, when it isn't all of it, as a line across the top of the
-   cell, lit from where it starts to where it ends */
-.cell-span {
-  position: absolute;
-  top: 5px;
-  left: 7px;
-  right: 7px;
-  height: 3px;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, currentColor 25%, transparent);
-}
-.cell-span::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--from);
-  right: calc(100% - var(--to));
-  border-radius: inherit;
-  background: currentColor;
-}
-.cell-count {
-  position: absolute;
-  right: 7px;
-  bottom: 3px;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.2;
-}
-.grid-fill .cell[data-mine="yes"] .cell-count {
-  color: var(--on-gel);
-}
-/* everyone: the fuller a slot, the brighter; the number says the same thing */
-.grid-all .cell b {
-  font-size: var(--text-lg);
-  font-weight: 800;
-  line-height: 1;
-}
-.grid-all .cell small {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1;
-}
-.grid-all .cell[data-heat="0"] {
-  color: var(--color-text-2);
-}
-.grid-all .cell[data-heat="1"] {
-  background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
-}
-.grid-all .cell[data-heat="2"] {
-  background: color-mix(in oklab, var(--gel) 32%, var(--color-surface));
-}
-.grid-all .cell[data-heat="3"] {
-  /* a browser without color-mix (an old Android WeChat) takes the line above it: lit, like the fullest */
-  background: var(--gel);
-  background: color-mix(in oklab, var(--gel) 72%, var(--color-surface));
-  box-shadow: none;
-  color: var(--on-gel);
-}
-.grid-all .cell[data-heat="4"] {
-  background: var(--gel);
-  /* the slots most can make glow, like the lights over a stage */
-  box-shadow: var(--glow);
-  color: var(--on-gel);
-}
-/* 一眼看全部日子: once more than two weeks are asked about, "everyone" opens with them as a small
-   calendar in the grid's own colors; the days around them stay faint, the best time's day has a star */
-.glance {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-.glance-hint {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-}
-.glance-cal {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-.glance-head {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  text-align: center;
-}
-.glance-day,
-.glance-gap {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--tap-crowded);
-  border-radius: var(--r-field);
-  line-height: 1.1;
-}
-.glance-day b,
-.glance-gap b {
-  font-size: var(--text-md);
-  font-weight: 700;
-}
-.glance-day small,
-.glance-gap small {
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.glance-gap {
-  color: var(--color-text-3);
-}
-.glance-day {
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  color: var(--color-text-2);
-  transition:
-    background-color var(--dur-enter) var(--ease-out),
-    color var(--dur-enter) var(--ease-out);
-}
-.glance-day[data-heat="1"] {
-  background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
-  color: var(--color-text);
-}
-.glance-day[data-heat="2"] {
-  background: color-mix(in oklab, var(--gel) 32%, var(--color-surface));
-  color: var(--color-text);
-}
-.glance-day[data-heat="3"] {
-  background: var(--gel);
-  background: color-mix(in oklab, var(--gel) 72%, var(--color-surface));
-  box-shadow: none;
-  color: var(--on-gel);
-}
-.glance-day[data-heat="4"] {
-  background: var(--gel);
-  box-shadow: var(--glow);
-  color: var(--on-gel);
-}
-.glance-day[data-today] small {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.glance-day svg {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-}
-/* the day gone to from the calendar lights up for a moment */
-.grid-row[data-flash] {
-  border-radius: var(--r-field);
-  animation: flash calc(var(--dur-emphasis) * 2) var(--ease-out) 2;
-}
-@keyframes flash {
-  50% {
-    background: color-mix(in oklab, var(--color-text) 14%, transparent);
-  }
-}
-/* on a computer, beside the slot of "everyone" the mouse rests on: who is free there (Crab Fit's
-   tooltip). Free names lit, could-moves outlined, the rest dimmed; it takes no pointer */
-.hover-card {
-  position: fixed;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: max-content;
-  max-width: min(260px, calc(100vw - var(--space-4)));
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border-radius: var(--r-field);
-  background: var(--color-raised);
-  box-shadow: var(--shadow-float);
-  pointer-events: none;
-  transform: translateX(-50%);
-  animation: fade var(--dur-exit) var(--ease-out);
-}
-.hover-card b {
-  font-size: var(--text-sm);
-}
-.hover-card small {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
-.hover-card ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-.hover-card li {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--r-pill);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.2;
-}
-.hover-card li[data-answer="yes"] {
-  background: var(--gel);
-  color: var(--on-gel);
-}
-.hover-card li[data-answer="maybe"] {
-  box-shadow: inset 0 0 0 2px var(--gel);
-}
-.hover-card li[data-answer="no"] {
-  color: var(--color-text-2);
-}
-.cell-rank {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  display: grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: var(--r-pill);
-  background: var(--color-text);
-  box-shadow: var(--shadow-float);
-  color: var(--color-bg);
-  font-size: var(--text-xs);
-  font-style: normal;
-  font-weight: 800;
-  line-height: 1;
-}
-.cell[data-set] {
-  outline: 3px solid var(--color-text);
-  outline-offset: 2px;
-}
-/* 定下来, elsewhere, while this page was open: the slot lights up twice */
-.cell[data-just-set] {
-  animation: spot calc(var(--dur-emphasis) * 2) var(--ease-out) 2;
-}
-@keyframes spot {
-  50% {
-    box-shadow: var(--glow);
-    transform: scale(1.06);
-  }
-}
-/* 多人实时: a slot someone else just changed rings once (lit when they said yes, grey when they took
-   it back), and the first of theirs shows their name above it for a moment */
-.cell-ping {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: inherit;
-  font-style: normal;
-  pointer-events: none;
-}
-.cell-ping::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 2px var(--gel);
-  animation: ring calc(var(--dur-emphasis) * 2) var(--ease-out) both;
-}
-.cell-ping:not([data-up])::before {
-  box-shadow: inset 0 0 0 2px var(--color-text-3);
-}
-.cell-ping span {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 50%;
-  max-width: 7em;
-  overflow: hidden;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--gel);
-  color: var(--on-gel);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  animation: tag calc(var(--dur-emphasis) * 6) var(--ease-out) both;
-}
-@keyframes ring {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.3);
-  }
-}
-@keyframes tag {
-  0% {
-    opacity: 0;
-    translate: 0 calc(var(--motion-shift) / 2);
-  }
-  12%,
-  75% {
-    opacity: 1;
-    translate: 0 0;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
-.legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.legend i {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-}
-.legend i[data-mine="yes"] {
-  background: var(--gel);
-  box-shadow: none;
-  color: var(--on-gel);
-}
-.legend i[data-mine="maybe"] {
-  box-shadow: inset 0 0 0 2px var(--gel);
-  color: var(--gel);
-}
-/* under the grid: "clear all" once there is something to clear, and whether it's saved. As tall
-   as the link with or without it, so nothing below moves when it comes and goes. */
-.grid-foot {
-  min-height: var(--tap);
-}
-.grid-foot .link-btn {
-  /* its words line up with the grid's edge */
-  margin-inline-start: calc(-1 * var(--space-2));
-}
-.status {
-  min-height: 1.5em;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  text-align: right;
-}
-.status[data-state="failed"],
-.status[data-state="offline"] {
-  color: var(--color-warning);
-}
-
-/* the best three */
-/* positioned, so its items measure where they stand within it when they change places (ui/Moving.tsx) */
-.best {
-  container-type: inline-size;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-/* words large for the phone (larger text, or a narrow phone): the button goes under the time,
-   so the time isn't squeezed into a sliver beside it */
-@container (max-width: 16em) {
-  .best li {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .best li > .btn {
-    grid-column: 2;
-    justify-self: start;
-  }
-}
-/* Chinese lines end between words, not inside one ("下午", "11月21日"): where a time and the count
-   for it are said, which always have spaces to end a line at */
-:lang(zh) .best-what,
-:lang(zh) .set > strong,
-:lang(zh) .set > p {
-  word-break: keep-all;
-}
-.best li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-}
-.best li[data-set] {
-  box-shadow: inset 0 0 0 2px var(--gel);
-}
-/* nobody has answered yet: the empty table under its lamp, its edges fading into the panel; it
-   comes in when it has loaded (Event.tsx), a fade only */
-.best-empty {
-  align-self: center;
-  width: min(100%, 280px);
-  height: auto;
-  opacity: 0;
-  pointer-events: none;
-  -webkit-mask-image: radial-gradient(closest-side, var(--night) 70%, transparent);
-  mask-image: radial-gradient(closest-side, var(--night) 70%, transparent);
-  transition: opacity var(--dur-emphasis) var(--ease-out);
-}
-.best-empty[data-shown] {
-  opacity: 1;
-}
-.best-rank {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-style: normal;
-  font-weight: 800;
-}
-.best li:first-child .best-rank {
-  background: var(--gel);
-  color: var(--on-gel);
-}
-.best-what {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  min-height: var(--tap);
-  text-align: left;
-}
-.best-what b {
-  font-size: var(--text-md);
-  line-height: 1.25;
-}
-.best-what span {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-/* the weather at a time (ui/Weather.tsx): a line icon and a few words, under a time in the best
-   three, on the banner of the time that was set (in the banner's own color) and in a slot's sheet */
-.wx {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-1);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: 1.35;
-}
-/* as tall as a line, so the icon sits by the first line when the words take two */
-.wx svg {
-  flex: none;
-  height: 1.35em;
-}
-.set .wx {
-  color: inherit;
-}
-/* where the weather comes from, as its licence asks */
-.wx-credit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-1);
-  margin-top: var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
-.wx-credit .link-btn {
-  padding: 0 var(--space-1);
-  font-size: var(--text-xs);
-}
-
-/* who's in */
-.people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-/* someone who joined while the page was open: their name rises in (Timeful's list moves) */
-.people li[data-new] {
-  animation: rise var(--dur-enter) var(--ease-out);
-}
-.person {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap);
-  padding: 0 var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-  font-size: var(--text-sm);
-}
-.person b {
-  overflow-wrap: anywhere;
-}
-.person small {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
-.must {
-  display: inline-flex;
-  color: var(--gel);
-}
-.stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.stepper button {
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  line-height: 1;
-}
-.stepper button:disabled {
-  color: var(--color-text-3);
-  cursor: not-allowed;
-}
-.stepper output {
-  min-width: 2ch;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  text-align: center;
-}
-
-/* ---------- sheets ---------- */
-html.has-sheet,
-html.has-sheet body {
-  overflow: hidden;
-}
-.scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: var(--color-scrim);
-  -webkit-backdrop-filter: var(--blur-scrim);
-  backdrop-filter: var(--blur-scrim);
-  animation: fade var(--dur-enter) var(--ease-out);
-}
-.sheet {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: var(--page-max);
-  max-height: 86vh;
-  max-height: min(86dvh, 720px);
-  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-sheet);
-  outline: none;
-  animation: rise var(--dur-enter) var(--ease-out);
-}
-.sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-2);
-}
-.sheet-head h2 {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-.sheet-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-4);
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.sheet-body:last-child {
-  padding-bottom: calc(var(--safe-bottom) + var(--space-6));
-}
-.sheet-foot {
-  padding: var(--space-3) var(--space-4) calc(var(--safe-bottom) + var(--space-4));
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(var(--motion-shift));
-  }
-}
-.list-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.list-title small {
-  color: var(--color-text);
-  font-size: var(--text-sm);
-}
-.names {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-/* the part of a slot someone gave, after their name */
-.names li small {
-  color: var(--color-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.names li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 6px var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-}
-.names svg {
-  flex-shrink: 0;
-  color: var(--gel);
-}
-.note {
-  padding: var(--space-3);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
-  color: var(--color-warning);
-  font-size: var(--text-sm);
-}
-.confirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
-}
-.admin {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-}
-.admin-code {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  line-height: var(--leading-tight);
-}
-.claim {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.field input.code-input {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  text-align: center;
-}
-.qr {
-  align-self: center;
-  width: min(64vw, 260px);
-}
-.qr-paper {
-  fill: var(--color-paper);
-}
-.qr-ink {
-  fill: var(--night);
-}
-/* a picture to pass around (the invitation, the result). Pressing and holding is allowed on it,
-   and nowhere else on the page: in WeChat that is how it's saved or sent on. */
-.share-img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--r-panel);
-  -webkit-touch-callout: default;
-  -webkit-user-select: auto;
-  user-select: auto;
-}
-/* while it's being drawn: the picture's place, so the sheet doesn't jump when it arrives */
-.share-wait {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 4;
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-}
-.share-actions .btn {
-  flex: 1 1 0;
-}
-.copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.sheet-body > .copy {
-  align-items: stretch;
-}
-.copy-manual {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
-.toast-wrap {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--safe-bottom) + var(--space-6));
-  z-index: 30;
-  display: flex;
-  justify-content: center;
-  padding: 0 var(--gutter);
-  pointer-events: none;
-}
-.toast {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  box-shadow: var(--shadow-float);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  animation: rise var(--dur-enter) var(--ease-out);
-}
-
-/* a toast with something to press on it ("undo"). Only that takes a tap: the rest lets it through
-   to whatever the toast is over. */
-.toast[data-action] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-block: 0;
-  padding-inline-end: var(--space-2);
-}
-.toast[data-action] .link-btn {
-  flex: none;
-  pointer-events: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .btn,
-  .cell,
-  .cal-day,
-  .quick button {
-    transition: none;
-  }
-  .btn:active:not(:disabled),
-  .cell:active {
-    transform: none;
-  }
-  /* the tick of 填好了 and a tapped slot's sign just appear, all at once after a fill */
-  .here-done svg,
-  .grid-fill .cell svg {
-    animation: none;
-  }
-  .grid-fill .cell[data-wave] {
-    transition-delay: initial;
-  }
-  /* someone else's change shows a still ring; a time set elsewhere is lit, not pulsed */
-  .cell-ping::before {
-    animation: none;
-  }
-  .cell[data-just-set] {
-    animation: none;
-    box-shadow: var(--glow);
-  }
-  /* the dock fades in where it stays */
-  .dock {
-    transform: none;
-  }
-}
-
-/* ---------- 底部的最佳时间: the best time so far, at the bottom while the grid is in view ---------- */
-.dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  /* drawn on its own: the grid changing under it doesn't paint it again */
-  contain: layout paint;
-  will-change: transform, opacity;
-  display: flex;
-  justify-content: center;
-  padding: 0 var(--gutter) calc(var(--safe-bottom) + var(--space-3));
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(var(--space-12));
-  visibility: hidden;
-  transition:
-    opacity var(--dur-exit) var(--ease-out),
-    transform var(--dur-exit) var(--ease-out),
-    visibility var(--dur-exit) var(--ease-out);
-}
-.dock[data-shown] {
-  opacity: 1;
-  transform: none;
-  visibility: visible;
-  transition-duration: var(--dur-enter);
-}
-.dock-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: min(100%, 440px);
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  box-shadow: var(--shadow-float);
-  pointer-events: auto;
-  text-align: start;
-}
-.dock-btn[data-all] {
-  box-shadow: var(--glow);
-}
-.dock-star {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--space-8);
-  height: var(--space-8);
-  border-radius: var(--r-pill);
-  background: var(--gel);
-  color: var(--on-gel);
-}
-.dock-text {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  animation: rise var(--dur-enter) var(--ease-out);
-}
-.dock-text small {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.dock-text b {
-  overflow: hidden;
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dock-count {
-  flex: none;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--gel) 18%, var(--color-surface));
-  color: var(--gel);
-  font-size: var(--text-sm);
-  font-weight: 800;
-}
-/* with the dock up, "undo" and the like come up above it */
-[data-dock] .toast-wrap {
-  bottom: calc(var(--safe-bottom) + var(--space-3) + var(--tap) + var(--space-4));
 }
 
 /* ---------- a time within a period, to the minute ---------- */
@@ -2055,21 +1088,14 @@ html.has-sheet body {
   color: var(--color-text-3);
 }
 .time-dash {
-  padding-bottom: var(--space-3);
+  padding-bottom: var(--space-4);
   color: var(--color-text-2);
-}
-/* a time like 19:30–20:30 never breaks at its dash */
-.nowrap {
-  white-space: nowrap;
 }
 /* the period as a line, the part chosen lit, a handle at each end; the line stops half a handle
    short of each side so the handles stay on the sheet */
-.timeline {
-  padding-top: var(--space-2);
-}
 .timeline-track {
   position: relative;
-  height: var(--tap-crowded);
+  height: 56px;
   margin: 0 calc(var(--tap) / 2);
   touch-action: none;
   cursor: pointer;
@@ -2078,15 +1104,14 @@ html.has-sheet body {
 .timeline-fill {
   position: absolute;
   top: 50%;
-  height: 8px;
-  margin-top: -4px;
+  height: 16px;
+  margin-top: -8px;
   border-radius: var(--r-pill);
 }
 .timeline-rail {
   left: 0;
   right: 0;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
+  background: var(--color-raised);
 }
 .timeline-fill {
   left: var(--from);
@@ -2101,15 +1126,15 @@ html.has-sheet body {
   height: var(--tap);
   margin: calc(var(--tap) / -2) 0 0 calc(var(--tap) / -2);
   border-radius: var(--r-pill);
+  touch-action: none;
 }
 .timeline-handle::after {
   content: "";
   position: absolute;
-  inset: 11px;
-  border: 3px solid var(--gel);
+  inset: 6px;
+  border: 4px solid var(--night);
   border-radius: var(--r-pill);
-  background: var(--color-text);
-  box-shadow: var(--shadow-float);
+  background: var(--color-surface);
 }
 .timeline-ticks {
   position: relative;
@@ -2129,9 +1154,13 @@ html.has-sheet body {
   pointer-events: none;
 }
 .time-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   min-height: var(--tap);
 }
 .time-now {
+  font-family: var(--font-display);
   font-size: var(--text-lg);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -2139,7 +1168,7 @@ html.has-sheet body {
 .set-time-day {
   font-weight: 800;
 }
-/* the best stretch of a slot, at the top of its sheet */
+/* the best stretch of a time, at the top of its sheet */
 .slot-meet {
   display: flex;
   flex-direction: column;
@@ -2151,108 +1180,243 @@ html.has-sheet body {
   font-size: var(--text-sm);
   font-weight: 500;
 }
-/* a host's two moves on the set time */
-.set-host {
-  gap: var(--space-4);
-}
-
-/* the words for the group chat: what will be pasted, as it will read */
-.words {
+.slot-group {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-2);
-  width: 100%;
 }
-.words .seg,
-.words-text {
-  align-self: stretch;
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
-.words-text {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-field);
+.names li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--space-3) 4px 4px;
+  border-radius: var(--r-pill);
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
-  line-height: var(--leading);
-  white-space: pre-line;
+  font-size: var(--text-sm);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
-
-/* the host's list and deadline: a line each, what's set under it */
-.host-row {
+.names svg {
+  flex: none;
+  color: var(--shade);
+}
+.names small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.person-line {
   display: flex;
-  flex-direction: column;
-}
-.host-row .hint {
-  overflow-wrap: anywhere;
-}
-.deadline-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
   gap: var(--space-3);
+  font-weight: 700;
 }
-/* a narrow phone: the day on a line of its own, so "(today)" isn't cut off */
-@media (max-width: 374px) {
-  .deadline-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.person-line small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
-/* filling in for someone: the panel says so in the room's light, so it isn't mistaken for one's own */
-.panel[data-proxy] {
-  box-shadow: inset 0 0 0 2px var(--gel);
+/* the weather at a time (ui/Weather.tsx): a line icon and a few words */
+.wx {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.35;
 }
-.proxy-bar .you b {
+/* as tall as a line, so the icon sits by the first line when the words take two */
+.wx svg {
+  flex: none;
+  height: 1.35em;
+}
+/* where the weather comes from, as its licence asks */
+.wx-credit {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.wx-credit .link-btn {
+  min-height: 0;
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--text-xs);
+}
+
+/* ---------- at the bottom: what there is to do now, and what was just said ---------- */
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  margin: auto calc(var(--gutter) * -1) 0;
+  padding: var(--space-6) var(--space-3) calc(var(--safe-bottom) + var(--space-3));
+  background: linear-gradient(transparent, var(--color-bg) 42%);
+  pointer-events: none;
+}
+.foot-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: 6px 6px 6px var(--space-6);
+  border-radius: 36px;
+  background: var(--night);
+  color: var(--cream);
+  pointer-events: auto;
+}
+.foot-in > .btn {
+  flex: none;
+  align-self: stretch;
+  max-width: 60%;
+  min-height: 60px;
+  font-size: var(--text-lg);
+}
+.foot-say {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.3;
+}
+.foot-say small {
+  color: var(--haze);
+  font-size: var(--text-xs);
+}
+.foot-say small[data-state="bad"] {
   color: var(--gel);
 }
+/* undo, and the hours of the time just tapped: small words over a finger's size */
+.foot-link {
+  position: relative;
+  color: var(--gel);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.foot-link::before {
+  content: "";
+  position: absolute;
+  inset: -14px -16px -12px;
+}
+.foot-plain .foot-in {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.foot-plain .foot-in > .btn {
+  max-width: none;
+}
+.foot-plain .foot-in > .btn:not(.btn-round) {
+  flex: 1;
+}
+.foot-plain .foot-in > .btn-round {
+  align-self: center;
+}
+.toast-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-bottom) + 108px);
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--gutter);
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 460px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 24px;
+  background: var(--night);
+  box-shadow: var(--shadow-float);
+  color: var(--cream);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  animation: rise var(--dur-enter) var(--ease-out);
+}
+/* a toast with something to press on it. Only that takes a tap: the rest lets it through. */
+.toast[data-action] {
+  padding-block: 6px;
+  padding-inline-end: 6px;
+}
+.toast-btn {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--on-gel);
+  font-weight: 800;
+  pointer-events: auto;
+}
 
-/* ---------- opening: the page's shape before its words (Crab Fit's and Rallly's skeletons, and
-   the site's rule for loading: no blank screen, and after 2 seconds a word that it's slow) ---------- */
+/* ---------- opening: the page's shape before its words, and after 2 seconds a word that it's slow ---------- */
 .skeleton {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding-top: var(--space-4);
+  padding-top: var(--space-2);
 }
 .sk {
   position: relative;
   display: block;
   overflow: hidden;
   border-radius: var(--r-small);
-  background: var(--color-surface);
+  background: var(--color-raised);
 }
 .sk::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, var(--color-line-soft), transparent);
-  animation: shimmer calc(var(--dur-emphasis) * 5) var(--ease-out) infinite;
+  background: linear-gradient(90deg, transparent, var(--cream), transparent);
+  animation: shimmer calc(var(--dur-emphasis) * 4) ease-in-out infinite;
+}
+.sk-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.sk-plate {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-pill);
 }
 .sk-title {
-  width: 62%;
+  width: 52%;
   height: var(--space-8);
 }
 .sk-line {
   width: 78%;
-  height: var(--space-4);
-}
-.sk-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.sk-chip {
-  width: calc(var(--tap) * 2);
-  height: var(--tap);
-  border-radius: var(--r-pill);
+  height: var(--space-6);
 }
 .sk-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 96px 0 0 44px;
 }
 .sk-cell {
-  aspect-ratio: 1;
-  border-radius: var(--r-field);
+  height: 48px;
+  border-radius: 12px;
+}
+.loading {
+  color: var(--color-text-2);
+  text-align: center;
 }
 @keyframes shimmer {
   from {
@@ -2262,7 +1426,35 @@ html.has-sheet body {
     transform: translateX(100%);
   }
 }
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not([aria-pressed="true"], [data-on]),
+  .tile:hover,
+  .btn-white:hover,
+  button.row-btn:hover:not(:disabled),
+  .who:hover,
+  .bar-back:hover,
+  .bar-lang:hover {
+    background: color-mix(in oklab, var(--night) 4%, var(--color-surface));
+  }
+  .btn-quiet:hover,
+  .icon-btn:hover {
+    background: color-mix(in oklab, var(--night) 12%, var(--cream));
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .btn,
+  .chip,
+  .tile,
+  .who {
+    transition: none;
+  }
+  .btn:active:not(:disabled),
+  .chip:active,
+  .tile:active,
+  .who:active {
+    transform: none;
+  }
   .sk::after {
     animation: none;
   }
