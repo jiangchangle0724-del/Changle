@@ -3,6 +3,8 @@
 // /trip on its own (the start page) only exists on a computer running the game by itself.
 import { render } from "preact";
 import { BASE, backToTable, onChangle, tableFrom } from "./base";
+import { bootDone } from "./boot";
+import { visit } from "./count";
 import { setLang, t } from "./i18n";
 import { api, connectWs } from "./net";
 import { identity, prefs, seenTrivia } from "./prefs";
@@ -100,7 +102,9 @@ async function route() {
   update({ view: null, fatal: null, status: "idle" });
   document.title = t("title");
   render(<Home go={go} />, root);
+  bootDone();
 }
 
+visit();
 window.addEventListener("popstate", () => void route());
 void route();

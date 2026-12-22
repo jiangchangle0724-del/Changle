@@ -217,7 +217,7 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
     <div ref={box} className={`rgt ${dim ? "is-dim" : ""} ${pick ? "is-picking" : ""} ${n > 9 ? "is-many" : ""} ${seating ? "is-seating" : ""} ${className}`} style={{ "--rim": `${px}px`, "--body": body } as CSSProperties}>
       <div className="rgt-hub" style={{ top: `calc(50% + ${((MIDDLE - TALL / 2) * rim).toFixed(1)}px)` }}>
         <i className="rgt-pool" aria-hidden="true" />
-        <img className="rgt-top" src={`${ROGUE_ART}/table.webp`} alt="" draggable={false} />
+        <img className="rgt-top" src={`${ROGUE_ART}/round-table.webp`} alt="" draggable={false} />
         <div className="rgt-eye" aria-hidden="true">
           <div ref={ring} className="rgt-ring">
             {stock && <Lamps stock={stock} lit={lit ?? null} />}

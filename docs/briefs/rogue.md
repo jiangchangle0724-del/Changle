@@ -21,7 +21,7 @@
   - `rogueDrinkers.tsx` 罚单上在喝的团子
   - `rogueHouse.tsx` 玩法单子，`rogueLog.tsx` 牌谱和结算，`rogueTitles.ts` 结算的称号，`rogueReport.ts` 战报图，`rogueCamera.tsx` 真拍照，`rogueShake.tsx` 摇一摇，`rogueSounds.ts` 音效，`rogueWarm.ts` 提前下载图和声音
 - 样式 `site/src/styles/`：`rogue-card.css` 牌，`rogue-table.css` 桌子和人，`rogue-play.css` 单机页和共用的，`rogue-sheets.css` 几张单子，`rogue-net.css` 联机，`rogue-drinkers.css`，`rogue.css` 只剩照片，`tv-rogue.css` 大屏
-- 图：`site/public/art/v1/rogue/`（2.2 MB；`card/` 每条规矩一张，`shade/` 影子，`seat/` 十五色团子的几种表情，`garden/`，`table`、`crown`），代码画的：`site/scripts/art/rogue.py`、`rogue_table.py`（用法和 docs/ART.md 一样）。`cup` 画好了还没用（国王杯玩法留的）
+- 图：`site/public/art/v1/rogue/`（2.2 MB；`card/` 每条规矩一张，`shade/` 影子，`seat/` 十五色团子的几种表情，`garden/`，`round-table`、`crown`），代码画的：`site/scripts/art/rogue.py`、`rogue_table.py`（用法和 docs/ART.md 一样）。`cup` 画好了还没用（国王杯玩法留的）
 - 录音：`site/public/sounds/rogue/`（来源和处理写在那里的 README）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `rogue` 的那一项（共用文件，只改这一项）
 - 共用文件里为它加的几行：`store.tsx` 的 `swapPlayers`，`GameShell.tsx` 的 roster `hidden` 和 `figure`，`PenaltyStamp.tsx` 的 `figure`，`online/Overlays.tsx`、`tv/moments.tsx`（罚单上换成喝酒的团子；下一张牌一抽，别人的罚单让开）
@@ -91,6 +91,7 @@
 
 ## 交给别的对话
 
+- 平台 · 全站设计：**新图没部署完之前别去打开它的地址**。`/art/` 下不存在的路径回的是首页的 HTML，还带着「存一年」的头，那个机房从此就把它当图发出去（2026-12-22 我这样弄坏过 `rogue/table.webp`，只好换名成 `round-table.webp`）。根治的办法是让 `/art/*`、`/sounds/*` 里没有的文件老实回 404。
 - 平台 · 联机：`net_test.py`、`watch_test.py` 开桌那一步（`seat_table`）还在找名字叫「联机」的按钮，现在是「每人用自己的手机」→ 名字 →「开一桌」，客人在 `/t/桌号` 填名字按「入座」。流氓十三张那几段已经按新画面改好，借一个能开桌的函数跑过，全过。
 - 平台 · 联机：顶栏那个人数按钮（`NetFrame.tsx` 的 `.table-btn`）读屏的名字是「这桌 3RZG」，上面写的是「4」，axe 4.14 报 label-content-name-mismatch（serious）。名字里带上人数就好。
 

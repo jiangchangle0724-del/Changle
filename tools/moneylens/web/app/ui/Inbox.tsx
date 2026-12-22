@@ -114,7 +114,7 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
       {state === null ? <p class="hint" role="status">{t("working")}</p> : !on ? (
         <>
           <p class="hint">{t("inboxWhat")}</p>
-          <button type="button" class="btn btn-primary" disabled={busy} onClick={() => void run(() => startInbox(ask, store, true), "inboxTurnedOn")}>{t("inboxTurnOn")}</button>
+          <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => void run(() => startInbox(ask, store, true), "inboxTurnedOn")}>{t("inboxTurnOn")}</button>
         </>
       ) : (
         <>

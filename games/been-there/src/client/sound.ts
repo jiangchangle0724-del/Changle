@@ -3,7 +3,7 @@
 // seconds of a real recording made there (media/sounds, credited in media.ts), and the sketch made
 // here in the browser while the recording hasn't loaded (or can't: the single-file demo).
 // Phones (and WeChat) only allow sound after a tap, so the first tap unlocks it.
-import { BASE } from "./base";
+import { file } from "./base";
 
 let ctx: AudioContext | null = null;
 let muted = false;
@@ -280,7 +280,7 @@ const clips = new Map<string, AudioBuffer>();
 export function preloadCity(id: string) {
   if (clipFiles.has(id) || clips.has(id) || typeof fetch !== "function") return;
   clipFiles.set(id, "loading");
-  fetch(`${BASE}/sounds/${id}.mp3`)
+  fetch(file(`sounds/${id}.mp3`))
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((b) => {
       clipFiles.set(id, b ?? "missing");
