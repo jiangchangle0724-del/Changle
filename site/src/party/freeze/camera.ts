@@ -151,6 +151,11 @@ export class FreezeCamera {
   private run = 0;
   private loop = 0;
   private lastVideoTime = -1;
+  /** when the last picture came from the camera, how often it was helped along since, and the clock that looks after it */
+  private frameAt = 0;
+  private tries = 0;
+  private keptAt = 0;
+  private keeper = 0;
 
   private lines: ImageSegmenter | null = null;
   private lookedAt = 0;
@@ -223,30 +228,37 @@ export class FreezeCamera {
     const lines = loadModel();
     lines.catch(() => {});
     this.tell();
+    const run = ++this.run;
+    let mine: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+      mine = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
     } catch (e) {
+      if (run !== this.run) return false;
       const name = (e as Error)?.name;
       this.status = name === "NotAllowedError" || name === "SecurityError" ? "denied" : "noCamera";
       this.stream = null;
       this.tell();
       return false;
     }
-    const mine = this.stream;
+    if (run !== this.run) {
+      // turned off again before it came
+      for (const t of mine.getTracks()) t.stop();
+      return false;
+    }
+    this.stream = mine;
     // (a call, or another app, can take the camera for good: ask for it again)
     mine.getVideoTracks()[0]?.addEventListener("ended", () => {
       if (this.stream !== mine) return;
       this.stopStream();
       void this.start();
     });
-    this.video.srcObject = mine;
     this.view.classList.toggle("is-mirror", facing === "user");
-    try {
-      await this.video.play();
-    } catch {
-      // (it plays once the page is tapped again; the frames wait for it)
-    }
+    this.frameAt = this.keptAt = performance.now();
+    this.keeper = window.setInterval(this.keep, 400);
+    // (not waited for for long: Safari may never say it plays, and `keep` sees to that)
+    await Promise.race([this.attach(), new Promise((r) => window.setTimeout(r, 1500))]);
     if (this.stream !== mine) return false;
+    this.next();
     this.shape();
     // the lights and the wood, if this phone's graphics can: one that can't keeps the plain picture
     if (this.wood === undefined) {
@@ -275,9 +287,34 @@ export class FreezeCamera {
     if (this.stream !== mine) return false;
     this.status = "on";
     this.tell();
-    this.next();
     return true;
   }
+
+  /** the camera's picture into the page */
+  private async attach(): Promise<void> {
+    this.video.srcObject = null;
+    this.video.srcObject = this.stream;
+    // (refused: it plays once the page is tapped again)
+    await this.video.play().catch(() => {});
+  }
+
+  /**
+   * Safari now and then never shows the first picture, or shows no more of them once the phone has been put
+   * away and taken up again, while the camera itself runs. No new one for a while: the page gets its stream
+   * anew; still none: the camera is asked for again. Each time it's given longer.
+   */
+  private readonly keep = () => {
+    const now = performance.now();
+    // (nobody to show it to: put away, or another app has the camera)
+    const away = document.hidden || now - this.keptAt > 1500 || !!this.stream?.getVideoTracks()[0]?.muted;
+    this.keptAt = now;
+    if (away) this.frameAt = now;
+    if (now - this.frameAt < 2500 * (this.tries + 1)) return;
+    this.frameAt = now;
+    if (++this.tries % 3) return void this.attach();
+    this.stopStream();
+    void this.start();
+  };
 
   /** The other camera (front or back). */
   async flip(): Promise<boolean> {
@@ -295,6 +332,7 @@ export class FreezeCamera {
 
   private stopStream() {
     this.run++;
+    window.clearInterval(this.keeper);
     cancelAnimationFrame(this.loop);
     cancelAnimationFrame(this.paint);
     this.judge.clear();
@@ -567,6 +605,8 @@ export class FreezeCamera {
       this.lastVideoTime = v.currentTime;
       this.fresh = true;
       const t = performance.now();
+      this.frameAt = t;
+      this.tries = 0;
       if (this.thawAt && t - this.thawAt > THAW_MS) {
         this.woodAt = this.thawAt = 0;
         this.view.classList.remove("is-wood");

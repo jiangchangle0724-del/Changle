@@ -24,10 +24,11 @@
 ## 测试
 
 - `site/tests/engine.test.ts` 里名字以 `freeze` 开头的测试：淘汰赛到底（最后一个倒的先喝，再给赢家加冕）、花样一轮一个、关掉就没有、假停不判人、收工、暂停、慢动作、手机的判官、摄像头裁判、站位、12 个造型、挑照片
-- `site/scripts/party_test.py freeze`：单机一局、声音和说话、联机一局、准备时手机晃一晃再拿稳、花样、慢动作、假停、单机和联机的摄像头裁判。测试的浏览器没有显卡，看到的是画的舞厅
+- `site/scripts/party_test.py freeze`：单机一局、声音和说话、联机一局、准备时手机晃一晃再拿稳、花样、慢动作、假停、单机和联机的摄像头裁判（网慢、画面不来也有）。测试的浏览器没有显卡，看到的是画的舞厅
 - `site/scripts/watch_test.py freeze`：大屏和只看的手机
 - `site/scripts/freeze_club_check.py`：3D 舞厅（软件画，慢）：一局到底、四格照片、显卡没了和太慢时换成画的
 - `site/scripts/freeze_mirror_check.py`：手机当裁判的画面真画出来（灯、慢动作、木雕、动了的人变回彩色）和判得准不准，用自己的时钟一帧一帧走（软件画一张要一秒，没法边画边判）。里面的人是假的：`site/scripts/fixtures/freeze/`
+- Safari 的引擎：`npx playwright install webkit`（云端也能装），打开 `npm run build` 之后 `node scripts/ios_scenes.mjs dist` 做出来的 `/ios-freeze-*.html`（`npx vite preview`）：舞厅、一轮、手机当裁判、结束，会自己点，最后在顶上写错误和帧数。同一套场景在苹果的 iPhone 模拟器里拍：PR 加 `ios-look` 标签，正文写一行 `ios-look: freeze` 就只拍这几个
 - 摄像头的测试要 `/party/camera/wasm/` 有文件：跑一起跳的服务器（games/party-server），或者把 `@mediapipe/tasks-vision/wasm/` 放进一个文件夹的 `party/camera/wasm/` 下，`python3 -m http.server 8793`
 - 音乐只能数「排了多少个音」，听不到：真 iPhone 上的事（静音键、切出去回来、通知响过以后）要 Steve 用真机试
 
@@ -69,6 +70,10 @@
   - 模型从 5.5 MB 变成 250 KB，跳舞时几乎不跑，手机不烫；画面不出手机。画不动的手机自动画小一点，没有 WebGL2 的看原来的画面，照样判。
   - 电脑、横过来的平板：画面占满左边，字和按钮在右边。
   - 四格照片用的就是这些木雕照。
+  - 上线以后在慢网和 Safari 的引擎里又过了一遍，修了三样：
+    - 裁判要下载 3 MB（家里一秒，信号差半分钟）。点按钮就开始下，不等大家允许摄像头；画面底下写「裁判在路上 43%」；没到也能先放音乐，那一轮写「裁判还没到，这轮自己看」；下不来（15 秒没动静）说是网络，按钮变「再试一次」。
+    - 镜子的画布只在摄像头给新画面时画一次，WebKit 在两次之间会把它清空，看着就是黑的。现在留住画过的（`preserveDrawingBuffer`）。
+    - Safari 偶尔摄像头开着、画面一直不来（这里 24 次有 1 次）：`keep` 看着，过一阵没有新画面就把画面重新接上，还不行就重新开摄像头。手机放下再拿起来也靠它。
 - 2026-12-22 首页的样子：玩具图从冰里的镜球换成一个跳到一半、半边已经变木头的团子（`scripts/art/models.py` 的 `freeze`，图在 `public/art/v2/`）；「看图就会」三张和发链接时的预览图是在游戏自己的 3D 舞厅里拍的（`scripts/art/how_freeze.py`，要开着 `npm run dev`）；一句话介绍改成「音乐一停，全变木头」。
 
 ## 还剩什么
@@ -83,6 +88,7 @@
 - 房间对话（共用的 `site/src/shared/engine/room.ts`、`api.ts`）：12-02 加了 `GameDef.watcherActs`：只看的人平时不能做游戏里的动作，游戏可以列出几个例外。只有木头人用。
 - 大屏对话：2026-12-21 起 `TvFreeze.tsx` 和 `tv-freeze.css` 由这里管（整个换成了 3D 舞厅）。
 - 大屏对话（`site/src/tv/Watch.tsx`）：12-02 在只看的手机底下那排按钮里加了木头人的「当摄像头裁判」；`TvFreeze.tsx` 多了 `check` 阶段那一行字。
+- 所有要看 iPhone 的对话：`ios-look` 现在能只拍自己的场景（PR 正文写一行 `ios-look: 场景名开头`），苹果的机器少、排队长；`ios_scenes.mjs` 多了几个步骤：`see`（等到出现某句话）、`fps`、`report`（顶上写错误）、`camera`（给没有摄像头的模拟器一个假的）。急的话 WebKit 在云端就能装，几秒钟的事。
 - 一起跳（docs/briefs/dance.md）：木头人也用 `/party/camera/wasm/`（games/party-server 的 `scripts/build.mjs` 放的；12-22 起不再用 `pose_landmarker_lite.task`）。改名字、换位置或者删的话告诉这里；网站的 `@mediapipe/tasks-vision` 和 party-server 的版本要一样（现在都是 0.10.35），升级时两边一起升。
 
 - 首页与上线（共用声音引擎 `site/src/lib/audio/engine.ts`）：引擎只在页面藏起来又回来时停一下再开，别的游戏碰到「通知响过以后没声」（WebKit bug 283419）、「关了别的标签页以后没声」（276687）同样没救。建议引擎自己加一个通用的自救：导出一个 `refreshAudio()`（停一下再开，再看时钟走不走），在窗口重新得到焦点、`pageshow`、以及隔了一阵（比如 20 秒）第一次再出声之前调一次，木头人现在自己做的那份就能退回去用引擎的。
@@ -95,6 +101,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 木头人蹦迪：裁判在路上百分之几、镜子在 Safari 里不再变黑、画面不来会自己重新接上；iPhone 模拟器的四个场景
 - 2026-12-22 木头人蹦迪：手机当裁判（真人和房间变木雕，谁动谁现原形，没人动自己接着放），按轮廓判，夜店的灯
 - 2026-12-21 木头人蹦迪大升级：音乐一停整间舞厅变成木头（3D），推倒、裂开、金色赢家、四格照片，说话，九首歌，假停，准备时的木头感应，大屏同一间舞厅
 - 2026-12-02 木头人蹦迪：联机的摄像头裁判（只看或出局的手机立在桌上当摄像头）

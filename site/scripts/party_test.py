@@ -1114,6 +1114,35 @@ def t_freeze_camera_late(browser):
     pg.context.close()
 
 
+# Safari now and then gives a camera that runs and a picture that never comes: the first `n` times the page takes its stream here, it's one with nothing in it
+DEAD_PICTURE = """(n) => {
+  const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject');
+  const none = document.createElement('canvas'); none.getContext('2d');
+  window.__taken = 0; window.__askedTimes = 0;
+  const ask = navigator.mediaDevices.getUserMedia;
+  navigator.mediaDevices.getUserMedia = (w) => { window.__askedTimes++; return ask(w); };
+  Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { configurable: true, get() { return real.get.call(this); }, set(s) { real.set.call(this, s && ++window.__taken <= n ? none.captureStream(0) : s); } });
+}"""
+
+
+def t_freeze_camera_stuck(browser):
+    """The camera runs and its picture never comes: the page takes its stream again, then asks for the camera again."""
+    for dead, asked, how in ((1, 1, "taken again"), (3, 2, "asked for again")):
+        pg = phone(browser, f"solo-cam-stuck-{dead}", players=PLAYERS[:3], sound=True)
+        pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+        pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+        pg.evaluate(PLAIN_PICTURE)
+        pg.evaluate(FAKE_FRIENDS, friends())
+        pg.evaluate(DEAD_PICTURE, dead)
+        pg.locator(".fz-mirror").click()
+        ok(until(lambda: pg.locator(".fz-mirror-hint").count() == 1 and "看到你们了" in pg.locator(".fz-mirror-hint").inner_text(), 40000), f"no picture: {how}, and it sees them")
+        got = pg.evaluate("[window.__taken, window.__askedTimes]")
+        ok(got == [dead + 1, asked], f"after {dead} without one ({got})")
+        pg.locator(".fz-mirror").click()
+        ok(until(lambda: pg.locator(".fz-club").count() == 1, 4000), "off again")
+        pg.context.close()
+
+
 def t_freeze_online_camera(browser):
     """A phone just watching stands on the table as the camera; when it saw someone move, the table waits for its names."""
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay", "Lu"])
@@ -2550,7 +2579,7 @@ TESTS = {
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_online_camera],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
