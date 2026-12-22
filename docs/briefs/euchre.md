@@ -25,16 +25,17 @@
 - `space.ts`：眼睛在哪、每样东西站哪（数字和 `scripts/art/euchre.py` 的镜头是同一套，改一边要改两边）；`scene.ts`：每张牌此刻在哪、怎么躺、发牌的顺序和时间
 - `engine.ts`：牌怎么动（一个循环写所有牌的 transform，弹簧、抛物、手里拿着三种）；`Hand.tsx`：手指（点、滑着看、拖出去、往上甩）
 - `Cards.tsx` 牌面，`Seat.tsx` 坐着的人和气泡，`Hud.tsx` 桌子、灯、五个筹码位、庄和主牌硬币、比分，`Dock.tsx` 问你的话和按钮，`Ranks.tsx` 左下角的主牌按钮（七张主牌从大到小，出过的变淡），`Moments.tsx` 叫主、一手结束、甩牌震桌，`Finale.tsx` 一局结束，`report.ts` 战报长图
-- `coach.ts` 悄悄话什么时候想，`words.ts` 桌上所有的话（中英），`sounds.ts` 声音，`Rules.tsx` 玩法，`art.ts` 图的路径
+- `coach.ts` 悄悄话什么时候想，`words.ts` 桌上所有的话（中英），`sounds.ts` 声音，`streak.ts` 单机连赢几局（记在这部手机上），`Rules.tsx` 玩法，`art.ts` 图的路径（桌子的图先下，别的脸和牌等它到了再下）
 - `Euchre.tsx` 单机，`NetEuchre.tsx` 联机，`TvEuchre.tsx` 电视；`euchre.css`，电视的字号在 `src/styles/tv-euchre.css`
 
 图：`site/public/art/v1/euchre/`（桌子、四个电脑玩家各 8 种表情两个角度、12 张人头牌、四种花色、五枚硬币、牌背），用 `site/scripts/art/euchre.py` 画（牌背是手写的 SVG）。改图要放新文件夹，再改 `art.ts` 里的 `EUCHRE_ART`。
+游戏卡「看图就会」的三张实景图（`art/v1/how/euchre-*.webp`）和分享链接时的大图（`public/og/euchre.png`）是在游戏自己的桌子上拍的：`site/scripts/art/euchre_how.py`。
 
 ## 测试
 
 - `site/tests/engine.test.ts` 里名字以 `euchre` 开头的 8 条：规则、换座、掉线、最优解和穷举一样、200 局电脑对打、悄悄话、每个座位看得见什么、停多久
 - `site/scripts/party_test.py euchre`（单机一整局、联机一整局）、`site/scripts/watch_test.py euchre`（两台电视和一部只看的手机，没有谁的手牌）
-- CI 的截图里有开局那一屏（`game-euchre`）
+- CI 的截图里有开局那一屏（`game-euchre`）；真 iPhone 的样子：PR 加 `ios-look` 标签，五张图加一段录像（`site/scripts/ios_scenes.mjs` 里 `euchre-` 开头的）
 
 ## 定过的事
 
@@ -43,12 +44,14 @@
 - 2026-12-22：筹码位五个，我们从左边放、对方从右边放，谁放到中间那个谁就有三墩。金色是我们，粉色是对方。
 - 2026-12-22：被尤克的那一口，单机在按「发下一手」以后才盖章，不盖在牌上。
 - 2026-12-22：联机的声音由桌子自己在牌落下时放，不再走服务器的 `fx`。
+- 2026-12-22：悄悄话说「别要」时，「不要」变金色、「要」退成描边；说能单干时，先只亮「单干」。一次只亮一个。
 - 2026-12-22：竖着拿桌子最大，所以这里不出「横过来玩」的提示；横着拿也能玩。
 
 ## 还剩什么
 
 - Steve 真机试手感：点、滑、甩的力道（`Hand.tsx` 里 `hit` 那行）、快慢（`pauseFor`、`scene.ts` 的 `dealTime`）、声音大小（`sounds.ts`）。
-- 可以接着做：今日残局（每天一手固定的牌，看谁拿得多，天天有个回来的理由）；电脑难度两档；赢了几局的小成绩记在账号上。
+- 联机桌上的人现在是圆头像。全站的 3D 小客人（#1878 的 `online/table/Guest.tsx`）上线以后，换成他们坐在椅子上：改 `NetEuchre.tsx` 里 `who()` 的 `face`，`Seat.tsx` 按电脑玩家那样画。
+- 等 Steve 点头再做：今日残局（每天一手，四家的牌都摊开，看谁能拿到最多）。路线图说 90 天里少加新功能，所以先没做。电脑难度两档、成绩记在账号上也是。
 
 ## 交给别的对话
 
