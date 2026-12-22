@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { AV_COLORS, colorFor, seatColor as colorNumber } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { LimboScene, type Sway } from "./parts";
@@ -9,7 +9,7 @@ import { Scene3D, type StageFigure } from "./scene3d/Scene3D";
 export type { StageFigure } from "./scene3d/Scene3D";
 
 /** Someone's colour, as their avatar and their drawn figure have it. */
-export const seatColor = (seat: SeatView) => AV_COLORS[(seat.uid ? (seat.ac ?? 0) : colorFor(seat.id)) % AV_COLORS.length];
+export const seatColor = (seat: SeatView) => AV_COLORS[colorNumber(seat)];
 export const nameColor = (name: string) => AV_COLORS[colorFor(name) % AV_COLORS.length];
 
 /**

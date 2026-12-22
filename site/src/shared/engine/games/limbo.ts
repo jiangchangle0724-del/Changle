@@ -232,6 +232,7 @@ function settle(s: S, api: Api) {
     s.winner = winners[0] ?? null;
     const losers = failed.filter((pid) => !winners.includes(pid));
     if (losers.length) api.penalty(losers, "sip", missed(s, losers), { delay: cardAfter(s, losers) });
+    api.won(winners);
     api.fx("win", s.winner ?? undefined);
     return;
   }
@@ -264,6 +265,7 @@ function settle(s: S, api: Api) {
   if (s.alive.length <= 1 && s.out.length) {
     s.phase = "end";
     s.winner = s.alive[0] ?? null;
+    api.won(s.alive);
     api.fx("win", s.winner ?? undefined);
     return;
   }
@@ -290,6 +292,7 @@ function settleBlind(s: S, api: Api) {
   if (s.alive.length <= 1) {
     s.phase = "end";
     s.winner = s.alive[0] ?? null;
+    api.won(s.alive);
     api.fx("win", s.winner ?? undefined);
     return;
   }

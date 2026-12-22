@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { API } from "../config";
+import { SEAT_COLORS, seedColor } from "../shared/looks";
 
 /** The gel palette avatars are drawn from when someone has no photo. */
-export const AV_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"];
+export const AV_COLORS = SEAT_COLORS;
 
 export function initialOf(name: string) {
   const s = name.trim();
@@ -10,11 +11,11 @@ export function initialOf(name: string) {
   return /[㐀-鿿]/.test(s[0]) ? s[0] : s[0].toUpperCase();
 }
 
-export function colorFor(seed: string) {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return h % AV_COLORS.length;
-}
+/** A steady colour for a name or an id. */
+export const colorFor = seedColor;
+
+/** Someone at a table, by number: the seat's own colour, which nobody else there has (`c`; an older rooms server sends none). */
+export const seatColor = (s: { id: string; uid?: string; ac?: number; c?: number }) => (s.c ?? (s.uid ? (s.ac ?? 0) : colorFor(s.id))) % AV_COLORS.length;
 
 /**
  * A round face: the profile photo when there is one, otherwise the first letter on a gel color.
