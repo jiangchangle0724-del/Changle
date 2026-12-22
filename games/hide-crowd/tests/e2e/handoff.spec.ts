@@ -17,7 +17,7 @@ test("a game opened from a table keeps the table's host, code and penalty, and g
   const steve = await phone(browser, "Steve", "zh", { cid: HOST_ID });
   await steve.goto(`/hide/r/${code}?table=ABCD&flat=1`);
   await expect(steve.getByRole("button", { name: "开始" })).toBeVisible();
-  await expect(steve.locator(".chips")).toContainText("Mia");
+  await expect(steve.locator(".seats")).toContainText("Mia");
   // the table's own penalty, and no line says drink
   await expect(steve.locator(".lobby")).toContainText("10 个深蹲");
   expect(await steve.locator("main").innerText()).not.toMatch(/喝/);
@@ -63,7 +63,7 @@ test("a guest's back button just goes back to the table; the game stays on", asy
   await steve.goto(`/hide/r/${code}?table=WXYZ&flat=1`);
   await expect(steve.locator(".lobby")).toBeVisible();
   await mia.goto(`/hide/r/${code}?table=WXYZ&flat=1`);
-  await expect(mia.locator(".chips")).toContainText("Steve");
+  await expect(mia.locator(".seats")).toContainText("Steve");
   await mia.route(/\/t\/WXYZ$/, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><p>table</p>" }));
   await mia.getByRole("button", { name: "回到这桌" }).click();
   await mia.waitForURL(/\/t\/WXYZ$/);
@@ -80,7 +80,7 @@ test("in the middle of a round, the menu takes a guest back to the table, and th
   const mia = await phone(browser, "Mia");
   await steve.goto(`/hide/r/${code}?table=KPMN&flat=1`);
   await mia.goto(`/hide/r/${code}?table=KPMN&flat=1`);
-  await expect(steve.locator(".chips")).toContainText("Mia");
+  await expect(steve.locator(".seats")).toContainText("Mia");
   for (const page of [steve, mia]) await page.route(/\/t\/KPMN$/, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>table</title><p>table</p>" }));
   await steve.getByRole("button", { name: "开始" }).click();
   await until(mia, (v) => v.phase === "playing");

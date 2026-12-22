@@ -16,6 +16,8 @@ import { buzz, installAudioUnlock, loadVoices, say, setMusicMood, sfx, startMusi
 const TENSE_S = 30;
 import { Icon, type IconName } from "./chrome";
 import { callQueue } from "../callQueue";
+import type { DangoMood } from "../dango";
+import { Dango, seatStyle } from "./Dango";
 import { freshEvents } from "../fresh";
 import { QUESTS } from "./quest";
 
@@ -25,10 +27,13 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
   useEffect(() => {
     installAudioUnlock();
     if (game.phase !== "playing") return;
-    sfx.whistle();
     if (music) startMusic(game.arena);
     return () => stopMusic();
   }, [game.phase, game.arena, music]);
+  const started = game.phase === "playing" && game.readyMs <= 0;
+  useEffect(() => {
+    if (started) sfx.whistle();
+  }, [started]);
 
   // the loop follows the round: tense for its last half minute, a heartbeat in overtime, bigger in a final
   const mood: MusicMood = game.overtime ? "overtime" : game.phase === "playing" && seconds > 0 && seconds <= TENSE_S ? "tense" : "calm";
@@ -173,6 +178,8 @@ const MOMENT: Record<NonNullable<GameView["moment"]>["kind"], { text: Key; icon:
   fireworks: { text: "momentFireworks", icon: "firework" }
 };
 
+export const MOMENT_ICON = Object.fromEntries(Object.entries(MOMENT).map(([kind, { icon }]) => [kind, icon])) as Record<keyof typeof MOMENT, IconName>;
+
 /** How long the "the crowd is leaving" pill shows. */
 const THINNING_SHOWN_MS = 5_000;
 
@@ -180,7 +187,7 @@ const THINNING_SHOWN_MS = 5_000;
  * The round's last half minute has started, the crowd is leaving (engine THIN_MS): said for a few
  * seconds, as soon as no moment's banner is up (a ferry's horn can sound just then, and goes first).
  */
-function useThinningNews(game: GameView): boolean {
+export function useThinningNews(game: GameView): boolean {
   const since = useRef<number | null>(null);
   const ready = game.phase === "playing" && game.thinning && !game.moment;
   if (!game.thinning) since.current = null;
@@ -189,7 +196,7 @@ function useThinningNews(game: GameView): boolean {
   return ready && since.current !== null && Date.now() - since.current < THINNING_SHOWN_MS;
 }
 
-/** The whole crowd stops, or starts to leave: say why, while it lasts (or `idle` when there's nothing to say). */
+/** On the big screen: the whole crowd stops, or starts to leave: say why, while it lasts (a phone has its short order: Order.tsx). */
 export function MomentBanner(props: { game: GameView; tv?: boolean; idle?: ComponentChildren }) {
   const moment = props.game.moment;
   const thinning = useThinningNews(props.game);
@@ -287,6 +294,9 @@ const CALLS_WAITING = 3;
 export interface Callout {
   call: CallName;
   who?: string;
+  /** their colours, with the names */
+  whoSeat?: number;
+  whomSeat?: number;
   /** a tag's own call: whom they got ("谁杀了谁"; a shutdown says whose run in its line below) */
   whom?: string;
   you: boolean;
@@ -343,11 +353,11 @@ export function useCallout(events: readonly EventView[], hears: { screen: boolea
       const mine = event.byYou || event.onYou;
       if (event.ended) {
         waiting.push({
-          callout: { call: "shutdown", who: event.who, you: event.byYou, id: event.id * 2, sub: t("callShutdownOf", { name: event.whom ?? "?", run: runName(event.ended) }) },
+          callout: { call: "shutdown", who: event.who, whoSeat: event.whoSeat, whomSeat: event.whomSeat, you: event.byYou, onYou: event.onYou, id: event.id * 2, sub: t("callShutdownOf", { name: event.whom ?? "?", run: runName(event.ended) }) },
           mine
         });
       }
-      waiting.push({ callout: { call: event.call, who: event.who, whom: event.whom, you: event.byYou, onYou: event.onYou, id: event.id * 2 + 1 }, mine });
+      waiting.push({ callout: { call: event.call, who: event.who, whom: event.whom, whoSeat: event.whoSeat, whomSeat: event.whomSeat, you: event.byYou, onYou: event.onYou, id: event.id * 2 + 1 }, mine });
     }
     if (waiting.length) queue.add(waiting);
   }, [last, finished]);
@@ -398,8 +408,8 @@ export function LotCall(props: { view: RoomView }) {
  * A trickster (捣蛋鬼) drew a punch: on the big screen (and a phone with no big screen in the room),
  * 被骗了！ in the middle for a moment, with the trickster's name (never who threw it).
  */
-export function useFooledCall(round: number, events: EventView[], options: { screen: boolean; screens: number }): { id: number; who: string } | null {
-  const [shown, setShown] = useState<{ id: number; who: string } | null>(null);
+export function useFooledCall(round: number, events: EventView[], options: { screen: boolean; screens: number }): { id: number; who: string; seat?: number } | null {
+  const [shown, setShown] = useState<{ id: number; who: string; seat?: number } | null>(null);
   const seen = useRef(events.length ? events[events.length - 1].id : 0);
   const latest = events.length ? events[events.length - 1].id : 0;
   useEffect(() => setShown(null), [round]);
@@ -409,7 +419,7 @@ export function useFooledCall(round: number, events: EventView[], options: { scr
     if (!options.screen && options.screens > 0) return;
     const event = [...fresh].reverse().find((item) => item.t === "fooled");
     if (!event) return;
-    setShown({ id: event.id, who: event.who ?? "" });
+    setShown({ id: event.id, who: event.who ?? "", seat: event.whoSeat });
   }, [latest]);
   useEffect(() => {
     if (!shown) return;
@@ -422,15 +432,18 @@ export function useFooledCall(round: number, events: EventView[], options: { scr
 /** How long 被骗了！ stays up. */
 const FOOLED_SHOWN_MS = 2_000;
 
-export function FooledBanner(props: { shown: { id: number; who: string } | null; tv?: boolean }) {
+export function FooledBanner(props: { shown: { id: number; who: string; seat?: number } | null; tv?: boolean }) {
   if (!props.shown) return null;
   return (
     <div class={`callout is-fooled${props.tv ? " is-tv" : ""}`} role="status" key={props.shown.id}>
-      {props.shown.who && <span class="callout-who">{t("fooledWho", { name: props.shown.who })}</span>}
-      <strong class="callout-call">{t("fooledCall")}</strong>
-      <span class="callout-other" aria-hidden="true">
-        {other("fooledCall")}
+      <CalloutSide seat={props.shown.seat} mood="sly" name={props.shown.who} />
+      <span class="callout-mid">
+        <strong class="callout-call">{t("fooledCall")}</strong>
+        <span class="callout-other" aria-hidden="true">
+          {other("fooledCall")}
+        </span>
       </span>
+      {props.shown.who && <span class="sr-only">{t("fooledWho", { name: props.shown.who })}</span>}
     </div>
   );
 }
@@ -493,19 +506,40 @@ function whoLine(callout: Callout): string | null {
   return callout.onYou ? t("callSlainYou", { who: callout.who }) : t("callSlain", { who: callout.who, whom: callout.whom });
 }
 
-/** The call on screen: who got whom (you, on your own phone), the call big, and the other language under it. */
+/** One side of a call: a player's 团子 with their name under it (你 on their own phone). */
+function CalloutSide(props: { seat?: number; mood: DangoMood; name?: string; you?: boolean; crown?: boolean }) {
+  if (props.seat === undefined) return null;
+  return (
+    <span class={`callout-side is-${props.mood}${props.you ? " is-you" : ""}`} style={seatStyle(props.seat)}>
+      <Dango seat={props.seat} mood={props.mood} crown={props.crown} />
+      {(props.you || props.name) && <small>{props.you ? t("marker") : props.name}</small>}
+    </span>
+  );
+}
+
+/** the calls that crown whoever made them */
+const CROWNED: readonly CallName[] = ["quadra", "penta", "unstoppable", "godlike", "legendary"];
+
+/**
+ * The call on screen: whoever made it on the left, glad, whoever they got on the right, dizzy, and the
+ * call between them, big, with the other language under it (a shutdown: whose run it ended).
+ */
 export function CalloutBanner(props: { callout: Callout | null; tv?: boolean }) {
   const callout = props.callout;
   if (!callout) return null;
   const who = whoLine(callout);
   return (
     <div class={`callout is-${callout.call}${callout.you ? " is-you" : ""}${callout.onYou ? " is-on-you" : ""}${props.tv ? " is-tv" : ""}`} role="status" key={callout.id}>
-      {who && <span class="callout-who">{who}</span>}
-      <strong class="callout-call">{t(CALL[callout.call])}</strong>
-      {callout.sub && <span class="callout-why">{callout.sub}</span>}
-      <span class="callout-other" aria-hidden="true">
-        {other(CALL[callout.call])}
+      <CalloutSide seat={callout.whoSeat} mood="happy" name={callout.who} you={callout.you} crown={CROWNED.includes(callout.call)} />
+      <span class="callout-mid">
+        <strong class="callout-call">{t(CALL[callout.call])}</strong>
+        {callout.sub && <span class="callout-why">{callout.sub}</span>}
+        <span class="callout-other" aria-hidden="true">
+          {other(CALL[callout.call])}
+        </span>
       </span>
+      <CalloutSide seat={callout.whomSeat} mood="dizzy" name={callout.whom} you={callout.onYou} />
+      {who && <span class="sr-only">{who}</span>}
     </div>
   );
 }
@@ -536,6 +570,9 @@ export function Awards(props: { awards: AwardView[]; label?: Key; quest?: ArenaI
     <ul class="awards" aria-label={t(props.label ?? "awards")}>
       {props.awards.map((item, index) => (
         <li key={index} class={`award${item.you ? " is-you" : ""}`} style={`--i: ${index}`}>
+          <span class="award-face">
+            <Dango seat={item.seat} mood="happy" />
+          </span>
           <span class="award-name">{item.name}</span>
           <b class="award-title">{t(name(item.award).title)}</b>
           <span class="award-why">{t(name(item.award).why)}</span>

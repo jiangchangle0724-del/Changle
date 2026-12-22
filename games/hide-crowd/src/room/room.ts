@@ -13,6 +13,7 @@ import {
   MIN_PLAYERS,
   SCORE_TO_WIN,
   INPUT_STALE_MS,
+  READY_MS,
   STALLS,
   advanceMatch,
   characterForOwner,
@@ -85,6 +86,8 @@ export interface TestSettings {
   stall?: number;
   lights?: boolean;
   overtimeMs?: number;
+  /** the time to get ready before a round (engine READY_MS): none in a test's room unless it says so */
+  readyMs?: number;
 }
 
 export interface Member {
@@ -97,6 +100,8 @@ export interface Member {
   lastSeen: number;
   /** a big screen: its sound can be heard (it says so once it has been clicked, `ears`) */
   heard?: boolean;
+  /** a player: their colour, which 团子 they are (0 to 7): given as they come in, theirs until they're gone */
+  seat?: number;
 }
 
 export interface RoundResult {
@@ -247,6 +252,8 @@ export class Room {
     this.st.result ??= null;
     this.st.ended ??= false;
     this.st.table ??= null;
+    // (a room saved before players had colours)
+    for (const member of this.st.members) if (member.role === "player" && member.seat === undefined) member.seat = this.freeSeat();
   }
 
   static create(code: string, now: number, seed = Math.floor(Math.random() * 0x7fffffff), opening: Opening = {}, test?: TestSettings): Room {
@@ -300,6 +307,17 @@ export class Room {
     return id ? this.st.members.find((member) => member.id === id) : undefined;
   }
 
+  /** The next colour nobody has, from `from` on (`but`: a player whose own doesn't count: with none free they keep it). */
+  private freeSeat(from = 0, but?: Member): number {
+    const taken = new Set(this.st.members.filter((member) => member.role === "player" && member !== but).map((member) => member.seat));
+    for (let step = 0; step < MAX_PLAYERS; step++) if (!taken.has((from + step) % MAX_PLAYERS)) return (from + step) % MAX_PLAYERS;
+    return from % MAX_PLAYERS;
+  }
+
+  private seatOf(id: string | null | undefined): number | undefined {
+    return this.member(id)?.seat;
+  }
+
   private inRound(id: string): boolean {
     return !!this.st.game && !!characterForOwner(this.st.game, id);
   }
@@ -334,7 +352,7 @@ export class Room {
       // (a big screen back after a reload starts silent again, until it says otherwise)
       delete existing.heard;
     } else {
-      this.st.members.push({ id, name: safeName, role, lang, online: true, joinedAt: now, lastSeen: now });
+      this.st.members.push({ id, name: safeName, role, lang, online: true, joinedAt: now, lastSeen: now, ...(role === "player" ? { seat: this.freeSeat() } : {}) });
     }
     this.st.lastActivityAt = now;
     this.claimHost(now);
@@ -444,6 +462,12 @@ export class Room {
       case "vote": {
         if (this.playing || !ARENAS.includes(message.arena)) return;
         this.st.arenaVotes[id] = message.arena;
+        this.dirty = true;
+        return;
+      }
+      case "seat": {
+        if (this.playing) return;
+        member.seat = this.freeSeat((member.seat ?? 0) + 1, member);
         this.dirty = true;
         return;
       }
@@ -559,12 +583,13 @@ export class Room {
     const tricksters = knockout ? online.filter((member) => !players.includes(member)) : [];
     this.st.game = createMatch(players.map((player) => ({ id: player.id, name: player.name })), now, this.st.seed, arena, {
       scoreToWin: knockout ? null : SCORE_TO_WIN,
+      readyMs: this.st.test ? this.st.test.readyMs ?? 0 : READY_MS,
       ...(knockout ? { cut: knockoutCut(players.length) } : {}),
       ...(tricksters.length ? { tricksters: tricksters.map((member) => ({ id: member.id, name: member.name })) } : {}),
       ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {})
     });
     const test = this.st.test;
-    if (test?.roundMs) this.st.game.endsAt = now + test.roundMs;
+    if (test?.roundMs) this.st.game.endsAt = this.st.game.startedAt + test.roundMs;
     if (test?.duel) {
       const [one, two] = players.map((player) => characterForOwner(this.st.game!, player.id)!);
       Object.assign(one, { x: 40, y: 29, facing: 0 });
@@ -661,6 +686,7 @@ export class Room {
     const game = this.st.game;
     const asPlayer = role === "player" && me?.role === "player";
     const nameOf = (owner: string | null) => (owner ? this.member(owner)?.name ?? null : null);
+    const seatOf = (owner: string | null | undefined) => this.seatOf(owner) ?? 0;
     // (a round numbers its events from one: on a screen they go on from the round before's, or the
     // screens of a second round would wait for a number past the first round's last, as they did)
     const round = this.st.round * EVENTS_A_ROUND;
@@ -681,6 +707,7 @@ export class Room {
           ...(out !== undefined ? { out } : {}),
           ...(body?.kind === "trickster" ? { trickster: body.fooled ?? 0 } : {}),
           name: member.name,
+          seat: member.seat ?? 0,
           online: member.online,
           host: member.id === this.st.hostId,
           inRound: body?.kind === "player",
@@ -691,9 +718,12 @@ export class Room {
         };
       });
     const arenaVotes: Record<ArenaId, number> = { plaza: 0, metro: 0, gallery: 0, market: 0 };
+    const arenaVoters: Record<ArenaId, number[]> = { plaza: [], metro: [], gallery: [], market: [] };
     for (const member of this.st.members) {
       const vote = this.st.arenaVotes[member.id];
-      if (member.role === "player" && member.online && vote && ARENAS.includes(vote)) arenaVotes[vote]++;
+      if (member.role !== "player" || !member.online || !vote || !ARENAS.includes(vote)) continue;
+      arenaVotes[vote]++;
+      arenaVoters[vote].push(member.seat ?? 0);
     }
     let gameView: RoomView["game"] = null;
     if (game) {
@@ -739,7 +769,9 @@ export class Room {
           return game.phase === "playing" && game.pull && dark && now < dark.to + SWITCH_RESET_MS ? { box: game.pull.box, sinceMs: now - game.pull.at } : null;
         })(),
         endsAt: game.endsAt,
-        remainingMs: game.phase === "playing" ? Math.max(0, game.endsAt - now) : 0,
+        // (still while everyone gets ready)
+        remainingMs: game.phase === "playing" ? Math.max(0, game.endsAt - Math.max(now, game.startedAt)) : 0,
+        readyMs: game.phase === "playing" ? Math.max(0, game.startedAt - now) : 0,
         scoreToWin: game.scoreToWin === undefined ? SCORE_TO_WIN : game.scoreToWin,
         thinning: game.phase === "playing" && game.endsAt - game.startedAt >= THIN_MS * 2 && now >= game.endsAt - THIN_MS,
         overtime: game.phase === "playing" && game.overtimeAt !== undefined ? { sinceMs: Math.max(0, now - game.overtimeAt) } : null,
@@ -753,12 +785,16 @@ export class Room {
             p: character.pose
           };
           if (mine && character === mine) avatar.me = 1;
-          if (index === taggerBody && taggerName) avatar.by = taggerName;
+          if (index === taggerBody && taggerName) {
+            avatar.by = taggerName;
+            avatar.bs = seatOf(character.ownerId);
+          }
           if (character.gone) avatar.o = 1;
           // the round is over: every screen finds out who was who (the next round shuffles the crowd
           // again), and the winner dances
           if (game.phase === "over" && character.kind !== "npc") {
             avatar.n = nameOf(character.ownerId) ?? character.name;
+            avatar.s = seatOf(character.ownerId);
             if (character.kind === "trickster") avatar.k = 1;
             if (character.ownerId === game.winnerId) {
               avatar.w = 1;
@@ -776,21 +812,22 @@ export class Room {
           // (a tag names the other player on the two phones it concerns: who did it, whom it was; so
           // does a punch a trickster drew, and every screen hears which trickster drew it)
           if ((event.t === "tag" || event.t === "fooled") && (item.onYou || item.byYou)) {
-            const other = nameOf(item.onYou ? event.actor : event.target);
-            if (other) item.name = other;
+            const owner = item.onYou ? event.actor : event.target;
+            const other = nameOf(owner);
+            if (other) Object.assign(item, { name: other, nameSeat: seatOf(owner) });
           }
           if (event.t === "fooled") {
             const who = nameOf(event.target);
-            if (who) item.who = who;
+            if (who) Object.assign(item, { who, whoSeat: seatOf(event.target) });
           }
           // (the announcer: every screen, with who it was and whom they got, "谁杀了谁": everyone sees
           // the score go up and the body fall anyway, and the one spotted gets up in another)
           if (event.call) {
             item.call = event.call;
             const who = nameOf(event.actor);
-            if (who) item.who = who;
+            if (who) Object.assign(item, { who, whoSeat: seatOf(event.actor) });
             const whom = nameOf(event.target);
-            if (whom) item.whom = whom;
+            if (whom) Object.assign(item, { whom, whomSeat: seatOf(event.target) });
           }
           if (event.ended) item.ended = event.ended;
           // (which stall was tasted is for everyone; who tasted it, only for them)
@@ -849,6 +886,7 @@ export class Room {
       round: this.st.round,
       you: { role, host: asPlayer && id === this.st.hostId, vote: asPlayer ? this.st.arenaVotes[id] ?? null : null },
       arenaVotes,
+      arenaVoters,
       players,
       screens: this.st.members.filter((member) => member.role === "screen" && member.online).length,
       speakers: this.st.members.filter((member) => member.role === "screen" && member.online && member.heard).length,
@@ -860,14 +898,15 @@ export class Room {
         ? {
             round: result.round,
             winner: nameOf(result.winnerId),
+            winnerSeat: result.winnerId ? seatOf(result.winnerId) : null,
             youWon: asPlayer && result.winnerId === id,
             penalty: result.penalty
-              ? { kind: result.penalty.kind, who: result.penalty.who.map((owner) => nameOf(owner) ?? "?"), times: result.penalty.times }
+              ? { kind: result.penalty.kind, who: result.penalty.who.map((owner) => nameOf(owner) ?? "?"), seats: result.penalty.who.map(seatOf), times: result.penalty.times }
               : null,
             overtime: !!result.overtime,
-            ...(result.tricksters ? { tricksters: result.tricksters.map((item) => ({ name: nameOf(item.owner) ?? "?", n: item.fooled, you: asPlayer && item.owner === id })) } : {}),
-            awards: (result.awards ?? []).map((item) => ({ name: nameOf(item.owner) ?? "?", award: item.award, you: asPlayer && item.owner === id })),
-            mine: asPlayer ? tallies(result.spottedBy ?? {}, id, nameOf) : null,
+            ...(result.tricksters ? { tricksters: result.tricksters.map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), n: item.fooled, you: asPlayer && item.owner === id })) } : {}),
+            awards: (result.awards ?? []).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), award: item.award, you: asPlayer && item.owner === id })),
+            mine: asPlayer ? tallies(result.spottedBy ?? {}, id, nameOf, seatOf) : null,
             match: match
               ? {
                   index: matchView!.index,
@@ -875,8 +914,9 @@ export class Room {
                   next: done ? null : match.places[match.played],
                   done,
                   winner: nameOf(matchWinner),
+                  winnerSeat: matchWinner ? seatOf(matchWinner) : null,
                   youWon: asPlayer && matchWinner === id,
-                  awards: done ? matchAwards(match.stats).map((item) => ({ name: nameOf(item.owner) ?? "?", award: item.award, you: asPlayer && item.owner === id })) : []
+                  awards: done ? matchAwards(match.stats).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), award: item.award, you: asPlayer && item.owner === id })) : []
                 }
               : null,
             knockout:
@@ -897,7 +937,8 @@ export class Room {
                         ),
                     done: knockout.done,
                     champion: nameOf(knockout.champion),
-                    awards: knockout.done ? matchAwards(knockout.stats).map((item) => ({ name: nameOf(item.owner) ?? "?", award: item.award, you: asPlayer && item.owner === id })) : []
+                    championSeat: knockout.champion ? seatOf(knockout.champion) : null,
+                    awards: knockout.done ? matchAwards(knockout.stats).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), award: item.award, you: asPlayer && item.owner === id })) : []
                   }
                 : null
           }
@@ -919,12 +960,12 @@ export class Room {
 }
 
 /** A player's round in tags: who spotted them and whom they spotted, most first (then by name). */
-function tallies(spottedBy: Record<string, Record<string, number>>, id: string, nameOf: (owner: string | null) => string | null): { by: TallyView[]; got: TallyView[] } {
+function tallies(spottedBy: Record<string, Record<string, number>>, id: string, nameOf: (owner: string | null) => string | null, seatOf: (owner: string) => number): { by: TallyView[]; got: TallyView[] } {
   const order = (a: TallyView, b: TallyView) => b.n - a.n || a.name.localeCompare(b.name);
-  const by = Object.entries(spottedBy[id] ?? {}).map(([owner, n]) => ({ name: nameOf(owner) ?? "?", n }));
+  const by = Object.entries(spottedBy[id] ?? {}).map(([owner, n]) => ({ name: nameOf(owner) ?? "?", seat: seatOf(owner), n }));
   const got = Object.entries(spottedBy)
     .filter(([victim, hunters]) => victim !== id && hunters[id])
-    .map(([victim, hunters]) => ({ name: nameOf(victim) ?? "?", n: hunters[id] }));
+    .map(([victim, hunters]) => ({ name: nameOf(victim) ?? "?", seat: seatOf(victim), n: hunters[id] }));
   return { by: by.sort(order), got: got.sort(order) };
 }
 
