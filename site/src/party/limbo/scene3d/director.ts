@@ -50,6 +50,8 @@ export type Director = {
   /** A jolt (0 to 1). */
   jolt(k: number): void;
   step(t: number, dt: number): void;
+  /** For a picture taken from somewhere else: the camera held still now, and put back where it was (and how it was moving) by calling what this gives. */
+  keep(): () => void;
   /** The horizon's height on the canvas, pixels from its top; and which way the camera looks (degrees). */
   horizon(): number;
   yaw(): number;
@@ -161,6 +163,18 @@ export function makeDirector(reduced: boolean): Director {
       }
       trauma = Math.max(0, trauma - dt * 1.5);
       place(t);
+    },
+    keep() {
+      const springs = [...all, vx, vy, vw, vh];
+      const was = springs.map((q) => ({ ...q }));
+      const rest = { W, H, view, ease, drift, driftNow, turn, spin, held, trauma };
+      driftNow = turn = spin = trauma = 0;
+      return () => {
+        springs.forEach((q, i) => Object.assign(q, was[i]));
+        ({ W, H, view, ease, drift, driftNow, turn, spin, held, trauma } = rest);
+        camera.aspect = W / H;
+        camera.updateProjectionMatrix();
+      };
     },
     horizon: () => horizonY,
     yaw: () => p.yaw.v + turn,

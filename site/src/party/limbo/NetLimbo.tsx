@@ -19,13 +19,16 @@ import { QUIET, coaching, useCoach } from "./coach";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, type Reading } from "./Cue";
 import { HowTo, ModePicker, barAsk, barTag, bodyRules, earRules, modeName, modeRules } from "./guide";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
+import { hourOf } from "./hours";
+import { Keepsake } from "./Keepsake";
 import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
+import type { Poster } from "./poster";
 import { HOLD_MS, StandingNote, blindLine, blindOff, useBlindLock, useFollow, useLean, useLinger, useMoment, usePose, useStanding, useUncovered } from "./parts";
 import { usePortrait } from "./portrait";
 import { lookOf, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
-import { LimboStage, seatHue, type StagePerson } from "./Stage";
-import { standings, useNetTally } from "./tally";
+import { LimboStage, seatHue, type StagePerson, type Still } from "./Stage";
+import { standings, useNetTally, type Standing } from "./tally";
 import "../../styles/party.css";
 
 /** How long how a bar went has the stage: yours, before you see everyone else's; and everyone's, before the next bar comes down. */
@@ -333,6 +336,25 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     return { text: blind ? (zh ? "下一轮" : "Next") : `${v.angle}°`, id: `next${v.level}`, tone: "gel", enter: "slam", over: blind ? (zh ? "换个角度" : "A new angle") : zh ? `下一杆 · 第 ${v.level + 1} 杆` : `Next: bar ${v.level + 1}` };
   })();
   const free = useRef<HTMLDivElement>(null);
+
+  // ---- the end: everyone in order, and the same as a picture to keep (with everybody's own name: it leaves this phone)
+  const board = ended && v.winner ? standings(table.map((s) => s.id).filter((id) => id === v.winner || v.out.includes(id)), scores, v.winner, blind) : [];
+  const markOf = (r: Standing) => (blind ? (r.score.off ? blindOff(zh, v.locks[r.id], v.angle) : "") : `${r.score.deg}°`);
+  const snap = useRef<Still | null>(null);
+  const poster = (): Poster => {
+    const d = new Date();
+    return {
+      lang: zh ? "zh" : "en",
+      word: nameOf(v.winner ?? ""),
+      over: `${board[0].title[zh ? 0 : 1]}${blind ? "" : ` · ${markOf(board[0])}`}`,
+      angle: hourOf(shown.level),
+      rows: board.map((r) => ({ place: r.place, name: nameOf(r.id), color: colors[r.id], title: r.title[zh ? 0 : 1], mark: markOf(r) })),
+      sub: `${modeName(v.mode, zh)} · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
+      scan: zh ? "扫码，看你能仰多低" : "How low can you go?",
+      gel: GAME_BY_ID.limbo.gel,
+      people: (...how) => snap.current?.(...how),
+    };
+  };
   const phase = lobby ? "setup" : ended ? "end" : live && mine ? (!open ? "count" : reading ? "try" : "verdict") : "table";
   const sensorOff = !watching && sensors !== "on";
   const noSensor = sensors === "none" || sensors === "denied";
@@ -361,6 +383,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           celebrate={!!winner && uncovered}
           alone={phase === "count" || phase === "try"}
           free={free}
+          still={snap}
           onPick={lobby || !mine ? () => (sfx.pluck(6, 0.6), haptic(10)) : undefined}
         />
         <div className="lb-free" ref={free} />
@@ -459,23 +482,26 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
             <div className="lb-final">
               {v.winner && (
                 <ol className="lb-board">
-                  {standings(table.map((s) => s.id).filter((id) => id === v.winner || v.out.includes(id)), scores, v.winner, blind).map((r) => (
+                  {board.map((r) => (
                     <li key={r.id} className={r.id === v.winner ? "is-top" : ""} style={{ ["--who" as string]: colors[r.id] }}>
                       <b className="lb-place tabular">{r.place}</b>
                       <span className="lb-board-name">{call(r.id)}</span>
                       <span className="lb-board-title">{r.title[zh ? 0 : 1]}</span>
-                      <span className="lb-board-deg tabular">{blind ? (r.score.off ? blindOff(zh, v.locks[r.id], v.angle) : "") : `${r.score.deg}°`}</span>
+                      <span className="lb-board-deg tabular">{markOf(r)}</span>
                     </li>
                   ))}
                 </ol>
               )}
-              {isHost ? (
-                <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
-                  {zh ? "再来一局" : "Play again"}
-                </button>
-              ) : (
-                <Waiting>{zh ? "等主人再来一局" : "Waiting for the host"}</Waiting>
-              )}
+              <div className="lb-ends">
+                {v.winner && <Keepsake poster={poster} />}
+                {isHost ? (
+                  <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
+                    {zh ? "再来一局" : "Play again"}
+                  </button>
+                ) : (
+                  <Waiting>{zh ? "等主人再来一局" : "Waiting for the host"}</Waiting>
+                )}
+              </div>
             </div>
           )}
         </div>

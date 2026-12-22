@@ -29,6 +29,9 @@ import { makeWater } from "./water";
 /** Someone on the stage. `at`: under the bar, watching, in the group photo, or round (or as) the champion. */
 export type FigureSpec = { id: string; name: string; color: string; seat: number; hair: number; at: "bar" | "crowd" | "photo" | "round" | "top"; sit?: boolean };
 
+/** A poster's picture: its size, where the horizon and their feet are (pixels from its top), and whether everybody stays under the horizon, hands and crown too. */
+export type Framing = { w: number; h: number; sky: number; foot: number; under: boolean };
+
 export type Stats = {
   calls: number;
   tris: number;
@@ -71,6 +74,8 @@ export type World = {
   /** Where the horizon is now (canvas pixels from the top), and how far round the camera is (degrees). */
   horizon(): number;
   yaw(): number;
+  /** One picture of everybody as they are at this moment, for a poster: handed to `take` on the stage's own canvas, which is back as it was by the time this returns. */
+  still(frame: Framing, take: (picture: HTMLCanvasElement) => void): void;
   /** One frame at `t` seconds. */
   frame(t: number): Stats;
   dispose(): void;
@@ -361,7 +366,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   // ---- the camera
   /** Whoever the picture is about: the one under the bar, or the champion. */
   const star = () => figures.find((f) => !f.leaving && f.spec.at === (shotName === "top" ? "top" : "bar"));
+  /** a poster is being taken (`still`): from a little lower than the game's own pictures, so a champion's crown stands up into the word, if it's a big one */
+  let posing: Framing | null = null;
   const frameShot = (cut = false) => {
+    if (posing) {
+      const { under } = posing;
+      return director.call(shotName === "top" ? { yaw: 4, at: [0, TOP.z], sky: 0, eye: under ? 2.66 : 2.1, foot: 1, wide: 1.2 } : { yaw: 8, at: [0, 0.95], sky: 0, eye: under ? 2.3 : 1.98, foot: 1, wide: 1.1 }, true);
+    }
     const f = star();
     const x = f ? f.home.x : 0;
     const z = f ? f.home.z : 0;
@@ -634,7 +645,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       const wide = (0.66 + 0.26 * (1 - lift)) * f.cur.scale;
       tmp.set(px + Math.sin(f.yaw) * (f.cur.hipZ * 0.55 + 0.03), 0.005, pz + Math.cos(f.yaw) * (f.cur.hipZ * 0.55 + 0.03));
       if (f.lift < 0.05) shades.setMatrixAt(shade++, m4.makeScale(wide, 1, wide * 0.94).setPosition(tmp));
-      if (named && !f.leaving && f.cur.scale > 0.6) {
+      if (named && !f.leaving && f.cur.scale > 0.6 && !(posing && f.spec.at === "top")) {
         const e = f.rig.head.matrixWorld.elements;
         tags.put(f.row, e[12], e[13] + HEAD_Y + HEAD.y + 0.13, e[14]);
       }
@@ -695,7 +706,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     director.step(t, real);
     bits.step(now, dt);
     // (a phone's names are 22 pixels tall; a television's are read from the sofa)
-    const line = Math.max(22, Math.min(46, size.w / 38));
+    const line = posing ? (posing.under ? 30 : 36) : Math.max(22, Math.min(46, size.w / 38));
     tags.end(camera, size.h, line);
     c1.copy(lit.rim).lerp(floodColor, floodNow);
     water.update(now, gel, c1, lit.glitter * (1 - floodNow), reduced);
@@ -725,17 +736,45 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     return stats;
   };
 
+  /** The canvas this big, this sharp. */
+  const sheet = (w: number, h: number, dpr: number) => {
+    if (w === size.w && h === size.h && dpr === size.dpr) return;
+    size = { w, h, dpr };
+    painter?.size(w, h, dpr);
+    renderer?.setPixelRatio(dpr);
+    renderer?.setSize(w, h, false);
+    // (half as sharp is enough for a picture broken up by ripples)
+    if (mirrored) water.size(w * Math.min(1, dpr * 0.5), h * Math.min(1, dpr * 0.5));
+  };
+
   return {
     resize(w, h, dpr, view) {
-      if (w !== size.w || h !== size.h || dpr !== size.dpr) {
-        size = { w, h, dpr };
-        painter?.size(w, h, dpr);
-        renderer?.setPixelRatio(dpr);
-        renderer?.setSize(w, h, false);
-        // (half as sharp is enough for a picture broken up by ripples)
-        if (mirrored) water.size(w * Math.min(1, dpr * 0.5), h * Math.min(1, dpr * 0.5));
-      }
+      sheet(w, h, dpr);
       director.size(w, h, view);
+    },
+    still(how, take) {
+      const was = size;
+      const wasNamed = named;
+      const pace = fps;
+      const back = director.keep();
+      const at = Math.max(0, lastReal);
+      const { w, h, sky, foot } = how;
+      posing = how;
+      named = figures.length > 1 && figures.length <= 9;
+      try {
+        sheet(w, h, 1);
+        director.size(w, h, { x: w / 2, y: (sky + foot) / 2, w, h: foot - sky });
+        frame(at + 0.001);
+        take(canvas);
+      } finally {
+        posing = null;
+        named = wasNamed;
+        back();
+        // (drawn again at its own size at once: nobody sees the big one go by)
+        sheet(was.w, was.h, was.dpr);
+        frame(at + 0.002);
+        fps = pace;
+      }
     },
     light(hex, h) {
       if (hex !== gelHex) {

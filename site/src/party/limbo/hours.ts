@@ -40,7 +40,8 @@ const STOPS: Stop[] = [
   [90, { top: "#07071a", mid: "#0c2340", low: "#1c8f7d", glow: "#4be38f", sun: -2, sunTop: "#ff7a6a", sunLow: "#e2387a", stars: 1, moon: 1, key: "#e9fff4", above: "#9fd9e0", below: "#2f8d86", rim: "#6bf0b0", glitter: 0.7 }],
 ];
 
-const blend = (a: string, b: string, k: number) => {
+/** `k` of the way from one colour to another (hex both). */
+export const blend = (a: string, b: string, k: number) => {
   const x = parseInt(a.slice(1), 16);
   const y = parseInt(b.slice(1), 16);
   const ch = (s: number) => Math.round(((x >> s) & 255) + (((y >> s) & 255) - ((x >> s) & 255)) * k);

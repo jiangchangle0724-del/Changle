@@ -13,16 +13,19 @@ import { NameFace } from "../common";
 import { enableSensors, sensorStatus, useSensorStatus, useWakeLock } from "../sensors";
 import type { Word } from "./Backdrop";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, useChest, type Reading } from "./Cue";
-import { HowTo, ModePicker, barAsk, barTag, bodyRules, earRules, modeRules } from "./guide";
+import { HowTo, ModePicker, barAsk, barTag, bodyRules, earRules, modeName, modeRules } from "./guide";
 import { QUIET, coaching, useCoach } from "./coach";
+import { hourOf } from "./hours";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
+import { Keepsake } from "./Keepsake";
 import { usePortrait } from "./portrait";
+import type { Poster } from "./poster";
 import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
 import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding } from "./parts";
 import { keepStyle, lookOf, nameHue, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
-import { LimboStage, type StagePerson } from "./Stage";
-import { bestHere, keepBest, leaned, missedBy, outAt, standings, under, type Scores } from "./tally";
+import { LimboStage, type StagePerson, type Still } from "./Stage";
+import { bestHere, keepBest, leaned, missedBy, outAt, standings, under, type Scores, type Standing } from "./tally";
 import type { LimboPick } from "./guide";
 import "../../styles/party.css";
 
@@ -625,6 +628,27 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const sway = show?.kind === "moving" ? { bar: { ...show, moveMs: 1e9 }, startAt: shownAt, clock: phoneClock } : phase.k !== "setup" && moving ? { bar, startAt: phase.k === "try" ? phase.t0 : Number.MAX_SAFE_INTEGER, clock: phoneClock } : undefined;
   const free = useRef<HTMLDivElement>(null);
 
+  // ---- the end: everyone in order, and the same as a picture to keep
+  const board = useMemo(() => (phase.k === "end" && !solo ? standings(people.map((p) => p.id), scores, winner, blind) : []), [phase.k, solo, people, scores, winner, blind]);
+  const markOf = (r: Standing) => (blind ? (r.score.off ? `±${Math.round(r.score.off.sum / r.score.off.n)}°` : "") : realBar ? (zh ? `${r.score.bars} 杆` : `${r.score.bars}`) : `${r.score.deg}°`);
+  const still = useRef<Still | null>(null);
+  const poster = (): Poster => {
+    const d = new Date();
+    const cleared = zh ? `过了 ${level} 杆` : `${level} bar${level === 1 ? "" : "s"} cleared`;
+    return {
+      lang: zh ? "zh" : "en",
+      word: word.text,
+      over: solo ? (players.length ? `${people[0].name} · ${cleared}` : cleared) : `${zh ? board[0].title[0] : board[0].title[1]}${!blind && markOf(board[0]) ? ` · ${markOf(board[0])}` : ""}`,
+      angle: hourOf(level),
+      rows: board.map((r) => ({ place: r.place, name: name[r.id], color: colors[r.id], title: r.title[zh ? 0 : 1], mark: markOf(r) })),
+      dare: solo ? [zh ? "你能比我低吗？" : "Can you go lower?", record ? (zh ? "这部手机的新纪录" : "A new record on this phone") : zh ? "一部手机就能玩，不用下载" : "One phone, nothing to install"] : undefined,
+      sub: `${modeName(mode, zh)} · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
+      scan: zh ? "扫码，看你能仰多低" : "How low can you go?",
+      gel: GAME_BY_ID.limbo.gel,
+      people: (...how) => still.current?.(...how),
+    };
+  };
+
   const next = phase.k === "verdict" ? alive[phase.i + 1] : undefined;
   const actions =
     phase.k === "setup" ? (
@@ -653,21 +677,24 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         {zh ? "放低横杆" : "Lower the bar"}
       </button>
     ) : phase.k === "end" && !finale ? (
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        onClick={() => {
-          setBar(classicBar());
-          setLevel(0);
-          setPassed([]);
-          setFailed([]);
-          setAlive(people.map((p) => p.id));
-          setBest0(bestHere());
-          setPhase({ k: "setup" });
-        }}
-      >
-        {zh ? "再来一局" : "Play again"}
-      </button>
+      <>
+        <Keepsake poster={poster} />
+        <button
+          type="button"
+          className="btn btn-primary btn-lg"
+          onClick={() => {
+            setBar(classicBar());
+            setLevel(0);
+            setPassed([]);
+            setFailed([]);
+            setAlive(people.map((p) => p.id));
+            setBest0(bestHere());
+            setPhase({ k: "setup" });
+          }}
+        >
+          {zh ? "再来一局" : "Play again"}
+        </button>
+      </>
     ) : undefined;
 
   return (
@@ -688,6 +715,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           celebrate={!!winner || record}
           alone={phase.k === "count" || phase.k === "try"}
           free={free}
+          still={still}
           onPick={
             hanging
               ? (id) => {
@@ -766,12 +794,12 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               {record && <p className="lb-record">{zh ? "这部手机的新纪录！" : "A new record on this phone!"}</p>}
               {!solo && (
                 <ol className="lb-board">
-                  {standings(people.map((p) => p.id), scores, winner, blind).map((r) => (
+                  {board.map((r) => (
                     <li key={r.id} className={r.id === winner ? "is-top" : ""} style={{ ["--who" as string]: colors[r.id] }}>
                       <b className="lb-place tabular">{r.place}</b>
                       <span className="lb-board-name">{name[r.id]}</span>
                       <span className="lb-board-title">{r.title[zh ? 0 : 1]}</span>
-                      <span className="lb-board-deg tabular">{blind ? (r.score.off ? `±${Math.round(r.score.off.sum / r.score.off.n)}°` : "") : realBar ? (zh ? `${r.score.bars} 杆` : `${r.score.bars}`) : r.score.deg ? `${r.score.deg}°` : "0°"}</span>
+                      <span className="lb-board-deg tabular">{markOf(r)}</span>
                     </li>
                   ))}
                 </ol>

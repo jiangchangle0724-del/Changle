@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { AV_COLORS, colorFor } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -12,6 +12,8 @@ import "../../styles/limbo.css";
 
 export type { StagePerson } from "./scene3d/Scene3D";
 export type { Word } from "./Backdrop";
+
+export type Still = SceneHandle["still"];
 
 /** Someone's colour, as their avatar and their drawn figure have it. */
 export const seatHue = (seat: SeatView) => (seat.uid ? (seat.ac ?? 0) : colorFor(seat.id)) % AV_COLORS.length;
@@ -48,6 +50,7 @@ export function LimboStage({
   celebrate = false,
   alone = false,
   free,
+  still,
   onPick,
 }: {
   angle: number;
@@ -65,6 +68,8 @@ export function LimboStage({
   /** nothing at the top of the screen just now: the word may have that sky too */
   alone?: boolean;
   free: RefObject<HTMLElement | null>;
+  /** a picture of everybody as they are now, for a poster (poster.ts); there is none without a stage */
+  still?: RefObject<Still | null>;
   onPick?: (id: string) => void;
 }) {
   /** in 3D; or the same stage drawn flat, where there is no graphics chip or it is too slow; or, with neither, the sky and the word */
@@ -75,6 +80,7 @@ export function LimboStage({
   const stage = useRef<HTMLDivElement>(null);
   const backdrop = useRef<BackdropHandle>(null);
   const world = useRef<SceneHandle | null>(null);
+  useImperativeHandle(still, () => (...how) => world.current?.still(...how), []);
   const evening = hourOf(level);
   const hour = useMemo(() => hourAt(evening), [evening]);
   const swaying = !!sway && sway.bar.kind === "moving";
