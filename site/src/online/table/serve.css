@@ -121,8 +121,11 @@
   .serve-name {
     animation: serve-name var(--dur-emphasis) var(--ease-pop) var(--name) backwards;
   }
+  /* up one after another; and while a slower phone is still setting the game up behind the cloth, a wave along the row */
   .serve-crowd > span {
-    animation: serve-head calc(1.2 * var(--dur-emphasis)) var(--ease-pop) calc(var(--name) + var(--i) * var(--each)) backwards;
+    animation:
+      serve-head calc(1.2 * var(--dur-emphasis)) var(--ease-pop) calc(var(--name) + var(--i) * var(--each)) backwards,
+      serve-wave calc(3 * var(--dur-emphasis)) ease-in-out calc(2.2 * var(--dur-emphasis) + var(--i) * 2 * var(--each)) infinite;
   }
 }
 @keyframes serve-cloth {
@@ -139,5 +142,15 @@
 @keyframes serve-head {
   from {
     transform: translateY(105%);
+  }
+}
+@keyframes serve-wave {
+  0%,
+  45%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: 0 -9%;
   }
 }

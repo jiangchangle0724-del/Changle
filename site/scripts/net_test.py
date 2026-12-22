@@ -1,7 +1,7 @@
 """Online tables: four phones (browser contexts) at one table against a local room server.
 
 usage: python3 scripts/net_test.py [base_url] [game ...]
-games: rogue truth undercover draw king prompts dice wheel lifecycle
+games: rogue truth undercover draw king prompts dice wheel lobby next lifecycle
 """
 import os, re, sys, time
 from playwright.sync_api import sync_playwright
@@ -607,6 +607,38 @@ def t_lobby(host, everyone):
     ok(until(lambda: host.locator(".rt-say-cheers").count() == 1, 3000), "[lobby] a shout goes over the head of whoever shouted")
 
 
+def t_next(host, everyone):
+    """下一道: back from a game the table turns itself to the next dish, on every phone, what somebody asked for first; what's been played says so"""
+    showing = lambda: {g.locator(".pick-name").first.inner_text() for g in everyone}
+    front = lambda: ORDER[room(host)["front"]]
+    wishes = lambda: {s["want"] for s in room(host)["seats"] if s.get("want")}
+    def play(gid, ms):
+        start_game(host, everyone, gid)
+        host.wait_for_timeout(ms)
+        end_game(host, everyone)
+    play("wheel", 1500)
+    host.wait_for_timeout(2500)
+    ok(front() == "wheel", "[next] a game opened by mistake: the table stays where it is")
+    asked = wishes()
+    play("dice", 20500)
+    ok(until(lambda: front() in asked, 5000), f"[next] back from a game, the table turns to what somebody asked for ({front()} of {asked})")
+    host.wait_for_timeout(1800)
+    ok(len(showing()) == 1, f"[next] ...on every phone {showing()}")
+    for g in everyone[1:]:  # (nobody asks for anything any more)
+        want = next(s for s in room(g)["seats"] if s["id"] == me(g)).get("want")
+        if want:
+            g.locator(f'.board-cell[data-tile="{GAME_INDEX[want]}"] button').first.click()
+    until(lambda: not wishes())
+    play("truth", 20500)
+    ok(until(lambda: front() == "undercover", 5000), f"[next] nobody asked: the first dish nobody has had tonight, of another kind ({front()})")
+    host.locator(f'.board-cell[data-tile="{GAME_INDEX["dice"]}"] button').first.click()
+    ok(until(lambda: "再来一局" in host.locator(".lobby-actions .btn-primary").inner_text(), 5000), "[next] turned back to by hand: 再来一局")
+    ok(until(lambda: all("今晚玩过" in g.locator(".pick-meta").inner_text() for g in everyone), 5000), "[next] every phone says it's been played tonight")
+    host.wait_for_timeout(2500)
+    ok(front() == "dice", "[next] ...and there it stays")
+    shot(host, "next-again")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     host, guests, code = seat_table(browser, ["Steve", "小雨", "Ben", "Cat"])
@@ -633,6 +665,13 @@ with sync_playwright() as p:
             t_lobby(host, everyone)
         except Exception as e:
             ok(False, f"[lobby] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
+    if not ONLY or "next" in ONLY:
+        print("--- next")
+        try:
+            t_next(host, everyone)
+        except Exception as e:
+            shot(host, "crash-next")
+            ok(False, f"[next] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
     if not ONLY or "lifecycle" in ONLY:
         print("--- lifecycle")
         try:

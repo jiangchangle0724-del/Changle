@@ -148,7 +148,7 @@ class Table:
         self.host.locator(".topbar .icon-btn").first.click()
         self.host.wait_for_timeout(400)
         # (the sheet's: 戏精大赏 has one on the page as well)
-        self.host.get_by_role("button", name=L("回大厅", "To the lobby")).last.click()
+        self.host.get_by_role("button", name=L("回到桌上", "To the table")).last.click()
         ok(until(lambda: not view(self.host), 5000), "back to the lobby")
         self.host.wait_for_timeout(500)
 

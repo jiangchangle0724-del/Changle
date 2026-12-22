@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { REACTIONS } from "../../shared/protocol";
 import type { Hat } from "../../shared/looks";
 import { useStore } from "../../store";
@@ -41,12 +42,14 @@ export function Emotes({ c, hat }: { c: number; hat?: Hat }) {
             }}
           >
             {label(r)}
+            <Tick />
           </button>
         ))}
       </div>
       <button type="button" className="corner-btn emotes-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Guest c={c} hat={hat} mood={open ? "happy" : "idle"} />
         <span>{lang === "zh" ? "喊一声" : "Shout"}</span>
+        <Tick />
       </button>
     </div>
   );
