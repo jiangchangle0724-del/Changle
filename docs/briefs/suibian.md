@@ -107,7 +107,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-21 随便: one turning table from start to finish; a few tables a day without signing in (#PRNUM)
+- 2026-12-21 随便: one turning table from start to finish; a few tables a day without signing in (#1829)
 - 2026-12-12 随便: the table's four steps at the top of every screen; a screen's one main button stands 56px tall
 - 2026-12-03 随便: a table where someone eats halal only searches for halal places too
 - 2026-12-03 随便: the poster as a Wallet ticket, like the result's pass
@@ -195,4 +195,4 @@
 - 2026-12-12 Steve：Codex、DeepSeek 都恢复了，WorkBuddy 和豆包也能用，这些多用；别的 AI 先问他；Antigravity 不到万不得已不用。分工：Codex 做「一张一张刷」；DeepSeek 写一句话开桌的 40 条测试句子；豆包写 4 篇小红书笔记（随便、玩什么、聚会小游戏、周末组局攻略）并画第 1 篇的封面；这个对话做一句话开桌本身（#1425）。
 - 2026-12-12 晚上：一句话开桌合并上线（#1425，没钥匙不显示）。Codex 的一张一张刷（#1428）检查时发现它把四个文件整个改成了 CRLF，换回 LF、按钮挪到卡片上面、加了拖动时的章，作为 #1436 合并上线。DeepSeek 写的 40 条测试句子拿回来了，改了三处约定（附近、早茶时间、天气那句只给 Claude），交给 Codex 做本地读法。豆包写的 4 篇小红书笔记核对过，放在 Claude 项目文档 `claude/xiaohongshu-drafts-2026-12.md`，封面图在豆包电脑版那个对话里。
 - 2026-12-12 深夜（预约的回头检查）：docs PR #1442 合并。Codex 的本地读法 #1444 换行是 LF，只改了卡上的文件；手试发现「近一点」被读成一点钟、「city centre」被读成高贵林、「预算不限」被读成距离不限等，改好加了测试，作为 #1455 合并。没钥匙首页也会出现一句话开桌。
-- 2026-12-21 Steve 要完整扫描加大升级，不用管 token。扫描和重做都在这个对话里做完（见「定过的事」）：单元测试 240 个、浏览器测试 27 个、axe 全部通过，中英文 5 种屏幕的截图都看过，慢手机上首页 2 秒能用（以前首屏会跳 0.47，现在 0.04）。#PRNUM。
+- 2026-12-21 Steve 要完整扫描加大升级，不用管 token。扫描和重做都在这个对话里做完（见「定过的事」）：单元测试 240 个、浏览器测试 27 个、axe 全部通过，中英文 5 种屏幕的截图都看过，慢手机上首页 2 秒能用（以前首屏会跳 0.47，现在 0.04）。#1829。
