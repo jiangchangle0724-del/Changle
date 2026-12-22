@@ -61,7 +61,8 @@ VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173           # the si
 ```
 
 Sign-in codes without email: `DEV_SHOW_CODES=1` in `site/worker/.dev.vars` (git-ignored). Avatar
-drawing without a key: `DEV_FAKE_DRAW=1` there. 到此一游 and 随便 are separate Workers; to reach
+drawing without a key: `DEV_FAKE_DRAW=1` there. 戏精大赏's 现编一出 without one: `DEV_FAKE_SCENE=1`
+and any `ANTHROPIC_API_KEY`, which plays back a scene from the library. 到此一游 and 随便 are separate Workers; to reach
 them from the site, run `npm run build && npx wrangler dev --port 8799` in `games/been-there` and
 `npm run build && npx wrangler dev --port 8798` in `tools/suibian` (the site's `/trip` and `/eat`
 are proxied there, see `site/vite.config.ts`). The same for 一起跳 and 抓紧了 from a table: `node
@@ -200,7 +201,7 @@ with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.
 
 | App | Secrets (Cloudflare) | Other variables |
 | --- | --- | --- |
-| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
+| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
 | site front end | none | `VITE_ROOMS_URL` (local dev: where the rooms server is) |
 | 随便 (`tools/suibian`) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `GOOGLE_PLACES_KEY` | `ALLOW_TEST_SETTINGS` (tests only) |
 | 约时间 (`tools/when`) | none | `ALLOW_TEST_SETTINGS` (local and tests only: lifts the daily allowances) |

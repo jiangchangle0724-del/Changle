@@ -4803,7 +4803,8 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   const scene = (more: Record<string, unknown> = {}) => ({
     title: src.title, setup: src.setup, kind: src.kind, level: "all", culprit: src.culprit, culpritCard: src.culpritCard, ask: src.ask, twist: src.twist, art: "love-ktv-dedication",
     roles: src.roles.map((r, i) => ({ ...r, dress: ["boss", "event staff", "a towel"][i] })),
-    lines: { beats: DRAMA_GUIDES[src.id].beats, roles: book.roles, culprit: book.culprit },
+    // (the second role's first question is for the first, whatever its words say)
+    lines: { beats: DRAMA_GUIDES[src.id].beats, roles: book.roles.map((r, j) => ({ ...r, steps: r.steps.map((x, k) => (j === 1 && !k ? { ...x, to: 0 } : j === 2 ? { ...x, to: 9 } : x)) })), culprit: book.culprit },
     ...more,
   });
   const t = setup(5);
@@ -4871,6 +4872,7 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   ok(v().phase === "act" && v().cue?.kind === "line" && v().cue?.n === 12, "line by line");
   const c = dramaLiveCue(v())!;
   ok(c.who === s.cast[0] && c.say?.zh === book.roles[0].steps[0].say.zh && c.beat?.zh === DRAMA_GUIDES[src.id].beats[0].zh && c.to === s.cast[1], "its own lines, and whom they're thrown at");
+  ok(dramaCueOf(v(), 1)?.to === s.cast[0] && v().scene!.lines!.roles[2].steps[0].to === undefined, "whom a question is for, as the writer says it, if there is such a role");
   t.g("p0", "cut");
   for (const p of t.ids.filter((x) => !s.cast.includes(x))) t.g(p, "vote", { guess: s.cast[0], stars: Object.fromEntries(s.cast.map((c) => [c, 4])) });
   ok(v().phase === "reveal" && !v().scene?.lines, "the act over, the script is put away");
@@ -8113,6 +8115,9 @@ test("just watching: the players are the ring and every list; a watcher is never
   // 谁最有可能: the watcher neither votes nor gets voted for; the three players' votes decide it
   t.act("p0", { a: "start", game: "prompts" });
   t.g("p0", "mode", { mode: "likely" });
+  // (cards that name nobody: whoever a 点名卡 names sits it out, and which card comes up is chance)
+  const nobody = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  Object.assign(t.eng.d.game!.s as object, { piles: { never: nobody("never"), likely: nobody("likely") } });
   t.g("p0", "draw");
   // (a 点名卡 takes the one it names out of the vote: whichever card the shuffle gave, all three are in)
   (t.eng.d.game!.s as { who: string | null }).who = null;
