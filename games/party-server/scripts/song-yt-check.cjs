@@ -91,6 +91,8 @@ const FAKE_YT = `(() => {
   const askedForSound = await shyPage.evaluate(() => window.partyDebug.setup() === "sound" && /点一下屏幕，打开声音/.test(document.body.innerText));
   await shyPage.mouse.click(900, 600);
   await shyPage.waitForFunction(() => window.partyDebug.setup() === "done", null, { timeout: 5000 }).catch(() => {});
+  // (the words go with the next frame)
+  await shyPage.waitForTimeout(400);
   const soundOnByTap = await shyPage.evaluate(() => window.partyDebug.setup() === "done" && !/点一下屏幕/.test(document.body.innerText));
   await shy.close();
 
