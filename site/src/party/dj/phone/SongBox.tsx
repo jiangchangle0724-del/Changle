@@ -49,13 +49,15 @@ export function SongRow({ p, ask, zh, note }: { p: Pick; ask: Ask; zh: boolean; 
   const row = useRef<HTMLButtonElement>(null);
   const press = () => {
     if (at || busy === "finding" || busy === "sending" || ask.shut) return;
+    // (the keyboard goes: what else to do with the song comes up where it was)
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     fly(row.current);
     ask.add(p);
   };
   const place = at ? (at.n === 0 ? (zh ? "下一首" : "Up next") : zh ? `第 ${at.n + 1} 首` : `No. ${at.n + 1}`) : null;
   return (
     <li>
-      <button ref={row} type="button" className={`djr-song${at ? " is-in" : ""}`} onClick={press} disabled={ask.shut && !at} aria-label={at ? `${p.t}, ${place}` : zh ? `点 ${p.a} 的《${p.t}》` : `Ask for ${p.t} by ${p.a}`}>
+      <button ref={row} type="button" className={`djr-song${at ? " is-in" : ""}`} onClick={press} disabled={ask.shut && !at} aria-label={`${p.t} ${note ?? p.a}${at ? ` ${place}` : zh ? "，点这首" : ", ask for it"}`}>
         <Cover yt={p.yt} name={p.t} />
         <span className="djr-song-text">
           <span className="djr-song-t">{p.t}</span>

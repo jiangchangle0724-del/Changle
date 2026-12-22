@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { AV_COLORS, Avatar, colorFor } from "../../account/Avatar";
+import { Avatar, colorFor } from "../../account/Avatar";
 import { reduced } from "../../lib/anim";
 import type { SeatView } from "../../shared/protocol";
 import { makeDumpling, makeKit, type Dumpling } from "./crowd/dumpling3d";
 import { isXmas, jumpAt, moveAt, poseAt, propsOf, REST, type Prop } from "./crowd/moves";
+import { colorOf } from "./crowd/who";
 import type { Flame, Say } from "./Floor";
 import { anyGl, glOf, ratioFor, SLOW_MS, WATCH_FRAMES, WATCH_MS, watchFrames } from "./robot3d";
 
@@ -33,8 +34,6 @@ type Is = "trying" | "watching" | "on" | "software" | "none" | "slow" | "failed"
 const tell = (is: Is) => {
   if (import.meta.env.DEV) (window as unknown as { __floor3dIs?: Is }).__floor3dIs = is;
 };
-
-const colorOf = (s: SeatView) => AV_COLORS[(s.uid ? (s.ac ?? 0) : colorFor(s.id)) % AV_COLORS.length];
 
 /**
  * The floor in 3D (Steve on Nov 5: "要把人玩家物的3d animation 做的更丝滑"; since Dec 21 the site's own
@@ -331,6 +330,9 @@ export function Floor3D({
           lay();
         };
         window.addEventListener("resize", onResize);
+        // (its box changes too: the night's end moves it over, off the record)
+        const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => lay());
+        sized?.observe(el);
 
         // what the checks read (dj_floor3d_check.py), only when they ask
         if (import.meta.env.DEV)
@@ -437,6 +439,7 @@ export function Floor3D({
         stop = () => {
           cancelAnimationFrame(raf);
           window.removeEventListener("resize", onResize);
+          sized?.disconnect();
           relay.current = null;
           for (const b of bots.values()) drop(b);
           bots.clear();

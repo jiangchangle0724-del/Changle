@@ -128,6 +128,7 @@
   width: 720px;
   height: 720px;
   overflow: visible;
+  pointer-events: none;
   filter: drop-shadow(-10px 16px 14px rgba(0, 0, 0, 0.55));
 }
 .tvx-arm-turn {
@@ -327,12 +328,19 @@
   position: absolute;
   top: var(--led-y);
   left: var(--led-x);
-  z-index: 11;
+  z-index: 12;
   display: grid;
   place-items: center;
   width: var(--led-w);
   height: var(--led-h);
-  --rec: 500px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: radial-gradient(60% 90% at 50% 50%, color-mix(in oklab, var(--gel) 46%, var(--night)), var(--night) 88%);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--gel) 70%, white 10%),
+    0 0 0 9px rgba(7, 4, 12, 0.72),
+    0 0 110px color-mix(in oklab, var(--gel) 42%, transparent);
+  --rec: 470px;
 }
 .tvx-file .djx-record {
   box-shadow:
@@ -1026,6 +1034,247 @@
   --flash-k: 2.2;
 }
 
+/* ------------------------------------------------------------------ the end: 今晚这张唱片 */
+
+.tvx-end {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  animation: tvx-in 700ms linear both;
+}
+.tvx-album {
+  position: absolute;
+  top: 26px;
+  left: 40px;
+  width: 620px;
+  height: 620px;
+  animation: tvx-album-in 1100ms var(--ease-out) both;
+}
+.tvx-album::before {
+  content: "";
+  position: absolute;
+  inset: -120px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 60%, transparent) 66%, transparent);
+  opacity: 0.5;
+}
+.tvx-album canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.7);
+  animation: djx-spin 24s linear infinite;
+}
+@keyframes tvx-album-in {
+  from {
+    opacity: 0;
+    transform: translateX(-420px) rotate(-160deg);
+  }
+}
+.tvx-end-text {
+  position: absolute;
+  top: 54px;
+  left: 714px;
+  display: flex;
+  flex-direction: column;
+  width: 846px;
+}
+.tvx-end-kicker {
+  color: var(--gel);
+  font: 800 28px / 1.2 var(--font-display);
+}
+.tvx-end-text h2 {
+  margin: 8px 0 14px;
+  color: var(--color-text);
+  font: 900 82px / 1.08 var(--font-display);
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.tvx-end:lang(en) h2 {
+  font-size: 62px;
+}
+.tvx-end-stats {
+  display: flex;
+  gap: 30px;
+  margin: 0 0 20px;
+  color: var(--color-text-2);
+  font-size: 25px;
+  font-weight: 700;
+}
+.tvx-end-stats b {
+  color: var(--color-text);
+  font: 900 38px / 1 var(--font-display);
+}
+.tvx-end-songs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(5, 39px);
+  grid-auto-columns: 400px;
+  gap: 0 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvx-end-songs li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.tvx-end-songs i {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 5px rgba(7, 4, 12, 0.35);
+}
+.tvx-end-songs b {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 27px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvx-end-songs li > span {
+  flex: none;
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: 21px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvx-end-rest {
+  margin: 2px 0 0 34px;
+  color: var(--color-text-2);
+  font-size: 20px;
+  font-weight: 700;
+}
+.tvx-end-honors {
+  position: absolute;
+  top: 486px;
+  left: 0;
+  display: flex;
+  gap: 14px;
+  width: 846px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvx-end-honors li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 20px 13px 15px;
+  border-radius: 24px;
+  background: color-mix(in oklab, var(--gel) 20%, rgba(7, 4, 12, 0.6));
+  font-size: 36px;
+  line-height: 1;
+}
+.tvx-end-honors li > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tvx-end-honors :is(small, em) {
+  white-space: nowrap;
+}
+.tvx-end-honors small {
+  color: var(--color-text-2);
+  font-size: 19px;
+  font-weight: 700;
+}
+.tvx-end-honors b {
+  max-width: 170px;
+  overflow: hidden;
+  color: var(--color-text);
+  font: 900 27px / 1.1 var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvx-end-honors em {
+  align-self: flex-end;
+  color: var(--gel);
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 800;
+}
+.tvx-end-photos {
+  position: absolute;
+  top: 262px;
+  right: 34px;
+  width: 470px;
+  height: 250px;
+}
+.tvx-end-photos .dj-polaroid {
+  position: absolute;
+  top: calc(var(--i) * 9px);
+  right: calc(var(--i) * 104px);
+  width: 158px;
+  gap: 3px;
+  padding: 7px 7px 6px;
+  rotate: calc(5deg - var(--i) * 4.5deg);
+  animation: dj-photo-in var(--dur-emphasis) var(--ease-pop) both;
+  animation-delay: calc(var(--i) * 160ms + 700ms);
+}
+.tvx-end-photos .dj-polaroid figcaption {
+  font-size: 17px;
+}
+.tvx-end-code {
+  position: absolute;
+  bottom: 34px;
+  left: 40px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.tvx-end-code .tvx-qr {
+  width: 144px;
+  height: 144px;
+  padding: 11px;
+  border-radius: 20px;
+}
+.tvx-end-code > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 240px;
+  color: var(--color-text);
+  font: 800 26px / 1.25 var(--font-display);
+  text-wrap: balance;
+}
+.tvx-end-code small {
+  color: var(--color-text-2);
+  font: 700 21px / 1 var(--font-text);
+}
+.tvx-end-note {
+  position: absolute;
+  top: 58px;
+  right: 40px;
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 21px;
+  font-weight: 700;
+}
+.dj-stage.tvx.is-end .dj-head {
+  display: none;
+}
+/* the crowd's bow: in front of the record's foot, clear of the words */
+.dj-stage.tvx.is-end :is(.dj-floor3d, .dj-floor) {
+  opacity: 1;
+}
+.dj-stage.tvx.is-end .dj-floor3d {
+  left: 420px;
+  width: 1180px;
+}
+.dj-stage.tvx.is-end .dj-floor {
+  left: 420px;
+}
+
 /* ------------------------------------------------------------------ this screen's own buttons */
 
 .tvx .dj-local-btn {
@@ -1082,11 +1331,18 @@
 .dj-stage.is-sing.tvx .dk-chips {
   top: 124px;
 }
+/* (the photos lie on the floor behind the dancer) */
 .tvx .dj-photo-stack {
   right: auto;
-  bottom: 40px;
-  left: 60px;
-  z-index: 14;
+  bottom: 74px;
+  left: 34px;
+  z-index: 2;
+  width: 118px;
+  height: 156px;
+}
+.tvx .dj-photo-pop:not(.is-small) {
+  top: 150px;
+  right: 60px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1096,6 +1352,9 @@
     transition: none;
   }
   .tvx-disc-turn,
+  .tvx-album,
+  .tvx-album canvas,
+  .tvx-end-photos .dj-polaroid,
   .is-away .tvx-over::before,
   .is-away .tvx-over::after,
   .du-eyes,

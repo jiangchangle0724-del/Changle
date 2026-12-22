@@ -1,10 +1,10 @@
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
 import { Figure } from "../../components/Figure";
 import { reduced } from "../../lib/anim";
 import type { SeatView } from "../../shared/protocol";
 import { DumplingArt } from "./crowd/Dumpling";
+import { colorOf } from "./crowd/who";
 import { isXmas, JUMP_MS, jumpAt, poseAt, propsOf, REST } from "./crowd/moves";
 import { NameTag, Over } from "./Floor3D";
 
@@ -87,8 +87,6 @@ export function useFloorLoop(root: RefObject<HTMLElement | null>, clock: Clock, 
 export type Flame = { id: number; pid: string };
 /** What someone just did, over their head for a moment: a sound played, a song asked for. */
 export type Say = { id: number; pid: string; text: string; kind: string; icon: LucideIcon };
-
-const colorOf = (s: SeatView) => AV_COLORS[(s.uid ? (s.ac ?? 0) : colorFor(s.id)) % AV_COLORS.length];
 
 /**
  * The crowd, drawn: everyone at the table along the front of the stage (two rows when it's crowded),

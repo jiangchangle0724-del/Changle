@@ -7,17 +7,19 @@ import { useRoom } from "../../online/RoomContext";
 import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
-import { useHeat } from "./parts";
 import { DeckPad } from "./phone/DeckPad";
 import { PosterSave } from "./phone/PosterSave";
-import { RecapLines } from "./RecapLines";
+import { RecapSongs } from "./RecapLines";
 import "../../styles/dj.css";
+import "../../styles/tokens.css";
+import "../../styles/dj-deck.css";
+import "../../styles/dj-remote.css";
 import "../../styles/dj-phone.css";
 
 /**
  * 打碟 · DJ Booth on a phone: no sound here (it all comes out of the big screen). While the night's on,
- * the page of phone/DeckPad.tsx (three tabs and the player, Dec 21); once it's over, 今晚回顾 and its
- * poster, and for the host another set.
+ * the page of phone/DeckPad.tsx (three tabs and the player, Dec 21); once it's over, the night's poster
+ * (今晚这张唱片) and its songs, and for the host another set.
  */
 export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
   // the speaker is the only music: the lounge loop stays off on this phone
@@ -30,7 +32,8 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
   const { me, isHost, g } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
-  const h = useHeat(v);
+  const mine = (v.deck?.heard ?? []).filter((r) => r.by === me && !r.auto).length;
+  const thrown = v.total[me] ?? 0;
 
   // (the browser checks move the night along themselves)
   useEffect(() => {
@@ -63,21 +66,15 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
   return (
     <NetFrame title={GAME_BY_ID.dj.name} rules={rules} onLeave={onLeave} dock={false} follow={false}>
       {v.phase === "end" ? (
-        <div className="djp is-end">
-          <section className="djp-recap" aria-label={zh ? "今晚回顾" : "Tonight's recap"}>
-            <span className="djp-recap-title">{zh ? "今晚回顾" : "Tonight's recap"}</span>
-            <p className="djp-recap-you tabular">
-              {zh ? `你甩了 ${h.total(me)} 个表情，点的歌放了 ${(v.deck?.heard ?? []).filter((r) => r.by === me).length} 首` : `You threw ${h.total(me)} faces, and ${(v.deck?.heard ?? []).filter((r) => r.by === me).length} of your songs played`}
-            </p>
-            {/* 今晚回顾海报 (Dec 2): the night's poster as a picture to keep */}
-            <PosterSave v={v} zh={zh} />
-            <RecapLines v={v} zh={zh} line="djp-recap-line" note="djp-recap-note" />
-          </section>
+        <div className="djr is-end">
+          <PosterSave v={v} zh={zh} />
           {isHost && (
-            <Button tone="primary" size="lg" block icon={Play} onClick={() => g("again")}>
+            <Button tone="quiet" size="lg" block icon={Play} onClick={() => g("again")}>
               {zh ? "再来一场" : "Another set"}
             </Button>
           )}
+          <p className="djr-end-you tabular">{zh ? `你点的歌放了 ${mine} 首，甩了 ${thrown} 个表情` : `${mine} of your songs played, and you threw ${thrown} ${thrown === 1 ? "face" : "faces"}`}</p>
+          <RecapSongs v={v} me={me} zh={zh} />
         </div>
       ) : (
         // (a rooms server a moment behind the site, mid-deploy, sends no deck yet)

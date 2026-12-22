@@ -252,18 +252,22 @@ export default function TvDj({ v }: { v: DjView }) {
   const file = song?.local ? booth.crate.find((c) => c.id === song.local) : undefined;
   const own = file ? file.beat.bpm : tempo && tempo.yt === yt ? tempo.bpm : null;
   const beat: SongBeat | null = !song ? null : { off: file ? Math.round(file.beat.first * 1000) : 0, bpm: danceBpm(own ?? v.deck?.grid?.bpm ?? 120), slow: slowSong(own) };
+  // (the night over: they take their bow to a beat of their own)
+  const over = useRef(false);
+  over.current = v.phase === "end";
   const songBeat = useRef<{ at: number; bpm: number } | null>(null);
   songBeat.current = song && beat ? { at: song.at + beat.off, bpm: beat.bpm } : null;
   const clock = useMemo(
     () => ({
       beat: () => {
+        if (over.current) return performance.now() / 640;
         if (held.current) return NaN;
         const sb = songBeat.current;
         if (sb) return (now() - sb.at) / (60_000 / sb.bpm);
         return speaker && speaker.stats().state === "playing" ? dj.beat() : NaN;
       },
       energy: () => {
-        if (held.current) return 0;
+        if (held.current || over.current) return 0;
         const sb = songBeat.current;
         // (a song's own sound isn't heard here: a kick on each of its beats, for the lights)
         if (sb) {
@@ -344,6 +348,7 @@ export default function TvDj({ v }: { v: DjView }) {
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
   const scene = live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
+  const roomy = scene === "idle" && v.phase !== "end";
   const tools = useTools();
   const says = chips.map((c) => ({ id: c.id, pid: c.pid, text: c.what, kind: c.kind, icon: c.icon }));
 
@@ -387,12 +392,13 @@ export default function TvDj({ v }: { v: DjView }) {
           }
         />
       )}
-      {scene === "song" && fileOn && !tubeUp && <FileScreen v={v} zh={zh} />}
+      {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
+      {scene === "song" && (v.deck?.song?.local ? !v.deck.tap : fileOn && !tubeUp) && <FileScreen v={v} zh={zh} />}
       {v.deck && scene === "song" && <Line v={v} code={code} zh={zh} nameOf={nameOf} />}
       {v.deck && scene === "song" && <NowStrip v={v} zh={zh} nameOf={nameOf} />}
 
       {/* the floor: everyone at the table along the front of the stage, in 3D (a graphics chip that keeps up), drawn till then or instead */}
-      {floor3d !== "on" && <Floor seats={dancers} flames={flames} says={says} host={room?.host} roomy={scene === "idle"} />}
+      {floor3d !== "on" && <Floor seats={dancers} flames={flames} says={says} host={room?.host} roomy={roomy} />}
       {floor3d !== "off" && (
         <Floor3D
           seats={dancers}
@@ -403,7 +409,7 @@ export default function TvDj({ v }: { v: DjView }) {
           level={levelNow}
           slow={slowNow}
           boiling={boiling}
-          roomy={scene === "idle"}
+          roomy={roomy}
           tint={tint}
           fires={fires}
           shown={floor3d === "on"}
