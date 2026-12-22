@@ -291,7 +291,6 @@ Steve 要「看看 GitHub 上类似的开源工具，借鉴思路深度优化」
 
 ## 交给别的对话
 
-- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/when/assets/*`，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`tools/when/src/server/worker.ts` 里不是 `api` 的那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 - 工具 · 随便：
   - （做完了，2026-12-21）随便读约时间带过去的 `date`、`time`、`occasion`（`tools/when/src/engine/after.ts` 的 `eatLink`：`/eat/?from=when&date=2026-11-21&time=18:30&occasion=friends`），微信里的发起人也能开桌。约时间这边跟着改了：发起人点「去哪吃」直接过去，不再写到了那边选哪天、几点，也不再写微信里要怎么出去。参数名要改的话请写回这里。
   - 结果卡上加「带回约时间」；一周以后的日子按每周营业时间排，注明节假日可能不同。
@@ -301,6 +300,7 @@ Steve 要「看看 GitHub 上类似的开源工具，借鉴思路深度优化」
 - 工具 · 玩什么：正式页开了以后，给一个按日期打开的链接，比如 `/go?date=2026-11-21`。
 - 平台 · 首页与上线：A1 的 PR 在 `router.ts` 的 `elsewhere` 和 `sw.template.js` 里加了 `when`（照首页档案定的规矩），请知道有这么一行。
 - 平台 · 账号与头像（V2）：给一个读登录用户昵称和动漫头像的小接口。
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/when/assets/*`，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`tools/when/src/server/worker.ts` 里不是 `api` 的那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 
 ## 最近的改动
 

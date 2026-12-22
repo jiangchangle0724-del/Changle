@@ -180,10 +180,10 @@
   - 原来的老师和小人（`src/client/coach/` 的 `rig.ts`、`stage.ts`、`lights.ts`、`replay.ts`）和旧样式 `src/client/party.css` 没人用了，文件先留着，删要 Steve 点头。
   - 上面这些是 #1903（12-22）。同一天接着做了**一台手机自己跳**（`/party/solo`，平板、电脑也行）：以前没有电视就完全玩不了，从小红书、微信点进来的人都是这样。做法：舞台页是电视那一页，手机页放在它上面的一个框里（`src/client/tv/solo.ts`），两边还是同一个房间，所以判拍、打分、画面和投电视时一模一样。流程：选歌，手机立起来，退后（页面会出声说「再退后一点」），举起双手 0.9 秒就开始，不用跑回来点手机；跳完再举双手就再跳一遍。没有摄像头或者不想被拍，可以不打分跟着跳。苹果手机第一首歌要先点一下视频。竖着拿：视频在最上面（不低于 200 像素、不盖住），下面是动作和接下来，再下面是老师从头到脚。
   - 入口页 `/party` 重做：两个大按钮，手机上「就用这台手机跳」在前，电脑和电视上「投到电视，大家一起跳」在前。主站首页的卡片在手机上多一个按钮「用手机玩」（`site/src/games/registry.ts` 一行）。
-  - 真 iPhone 的 Safari 截图：PR 上贴标签 `party-look`，GitHub 的 Mac 开一台模拟器自己跳一支短舞，电视用 Mac 自己的 Safari（`scripts/ios-look.mjs`）。
+  - 真 iPhone 的 Safari 截图：PR 上贴标签 `party-look`，GitHub 的 Mac 开一台模拟器自己跳一支短舞，电视用 Mac 自己的 Safari（`scripts/ios-look.mjs`）。Mac 要排很久的队（12-22 那次排了一小时没排上），等不到就用下面的办法。
   - 不用等 Mac 也能看 Safari 的样子：云端装 Playwright 的 WebKit（`npx playwright install webkit`，和 Safari 同一个引擎），同一个脚本两三分钟放完全部场景。12-22 这样查出并修了：电视上请人点视频的黄条压住二维码、练习舞和结算时还露着没用的视频、英文大厅左下三步和歌名叠在一起、手机上戴皇冠的团子跳起来被切掉头顶。
   - 网慢或者连不上 YouTube：以前会一直等下去，现在 20 到 30 秒没动静就说「连不上 YouTube」并回到选歌（电视和一台手机都一样）；歌还没到就举手也算数，歌一到自己开始；「下一首」的视频不让放，自动换另一首。歌还在准备时换一首，也不会放成上一首的视频了。`solo-check` 会查这几种情况。
-  - 打开的头两秒：以前是「黑屏 → 连接中…… → 又黑一下 → 上台中…… → 歌单」。现在 `solo.html` 一到就画好整页（光圈从地上往两边亮起来、标题、歌单的底板，位置和真的歌单一样），脚本到了直接在原位填满，3D 舞台从同一个光圈里亮出来；电视页也先亮光圈。歌单的脚本和 3D 提前一起下载。开房间时网断了一下会自己再试三次，真不行给「再试一次」按钮。
+  - 打开的头两秒：以前是「黑屏 → 连接中…… → 又黑一下 → 上台中…… → 歌单」，歌单要 2 秒多才出来。现在 `solo.html` 一到（0.3 秒）就画好整页（光圈从地上往两边亮起来、标题、歌单的底板，位置和真的歌单一样）；歌单不等房间也不等 3D，自己先出来就能点，点了的歌等房间开好自己开始；3D 舞台最后从同一个光圈里亮出来。电视页也先亮光圈。开房间时网断了一下会自己再试三次，真不行给「再试一次」按钮。
   - iPhone 第一首歌要在视频上点一下：以前视频还没来就让人退后站好，等视频来了又得走回来点。现在先说「先别走开，视频马上来」，点完再退后；这段时间也不念「举起双手开始」。
 - 12-22 #1928 上线后接着做的（一台手机自己跳，从头到尾不用走回手机）：
   - 跳完手机出声说几颗星、下一首是什么；**举双手再跳一遍，举一只手跳下一首**，歌自己准备好就开始。结算页上这两个也是两块大按钮，手指点也行。
@@ -227,6 +227,7 @@
 
 - 12-12 下午合并上线 #1421（战报卡）、#1434（分两队的 5 处修正）。合并前 159 个测试、song-check、teams-check、timing-check 都过。上线后查过：正式站的手机页里有战报卡的代码（二维码地址在）；打开一个不存在的房间，手机上写「找不到这个房间」，下面「自己开一局一起跳」链到 `/g/dance-along?from=qr`；没有报错。
 - 12-12 晚上合并上线 #1461（新年五首）。合并前 162 个测试、类型检查、构建都过；17 个新动作在动作页上逐拍截图看过（挡住脸的手改低了）；本地开房间，手机选歌页五首排最前、写「新年舞」，没有报错。上线后查过：正式站的手机选歌页同样五首排最前，动作页的吃饺子能画出来，没有报错。歌在电视上真放要在家里的浏览器（云上 YouTube 不给放）。
+- 12-22 合并上线 #1903（电视 3D 舞台、手机新样子）、#1928（一台手机自己跳、入口页）、#1970（举手选下一首、网慢和 Safari 的毛病、头两秒）。#1970 合并前 204 个测试、八个浏览器检查都过，WebKit 把全部场景放了一遍。上线后从主站卡片「用手机玩」一路走到热身都对；在 Steve 电脑的浏览器里用真 YouTube 跳了 APT. 的开头：视频 1.6 秒准备好，歌和舞同时开始；页面 0.3 秒出样子。计数和统计都拦住了没算进去。
 
 ## 还剩什么
 
@@ -256,7 +257,7 @@
 
 ## 交给别的对话
 
-- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/party/people/*`、`/party/covers/*` 这些，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`games/party-server/src/server/worker.ts` 最后那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
+- 给 平台 · 首页与上线（2026-12-22，#1949）：你们那个 PR 和 #1970、#1970 之后的这个都改了 `games/party-server/scripts/build.mjs` 和 `src/client/join.ts`，合并 main 时会冲突。`build.mjs` 里请留住 `LOOK` 那两处（只在 `LOOK=1` 时给页面加一个脚本，给 Safari 截图用），`_headers` 用你们的 `pageHeaders`。`solo.html` 里有一小段定语言的脚本，要算进 `script-src` 的 hash（你们是照页面内容算的，应该自动就有）。`/party/solo` 里嵌着 `/party/join?solo`，`frame-ancestors` 要留 `'self'`，`Permissions-Policy` 不要挡 `camera`、`screen-wake-lock`、`web-share`。
 - 给 平台 · 首页与上线（2026-12-22）：年夜饭页 `/cny`（`site/src/season/cnyText.ts` 的 `dinnerGames`）里没有一起跳，可它有五首新年舞（恭喜发财、好运来、拜新年、欢乐中国年、Celebration），一台手机就能跳，适合全家。加不加、放第几个你们定（现在 6 个正好两排）。
 - 给 平台 · 首页与上线（2026-12-22）：一起跳现在一台手机就能玩。`site/src/games/registry.ts` 里它的 `stage` 加了一行 `phone`（和抓紧了一样的写法），所以手机上卡片的第一个按钮是「用手机玩」，去 `/party/solo`。卡片上那句「跟着电视一起跳，手机听拍子」可以改成也说到没有电视，要改你们改。
 
@@ -264,6 +265,7 @@
 - 给 平台 · 房间与联机（2026-11-26，#809）：#654 交过来的三件都做好上线了。`?table=` 留在地址里；手机和舞台页顶上有「回到桌子 / Back to the table」（手机回 /t/桌号；舞台页回打开它的那页：电视 /tv/桌号，只看的手机 /t/桌号）；房间结束 1.5 秒后写好 `sessionStorage["dance.over"]`（舞台页也写 `dance.over.tv`）再回去；`GET /party/api/rooms/CODE` → `{ exists, phase }` 有了，`site/src/party/dance/link.ts` 照 `hidePhase` 接上了 `dancePhase`。不用再做什么；只是 `site/src/party/stage/link.ts` 第 94 行注释「Neither game sets it yet」现在不对了（一起跳会写），那是你们的文件，下次顺手改。
 - 平台 · 首页与上线：一起跳卡片（`site/src/home/GameSheet.tsx` 里 `g.stage` 那一段）的字按 Steve 11-11 说的改：第一个按钮「电视或电脑当舞台 / A TV or computer is the stage」改成「这台手机/电脑投屏电视 / Mirror this phone or computer to the TV」，小字改成「投到电视上当舞台，这台不参与游玩；大家用自己的手机跳 / It's the stage on the TV, not a player; everyone dances with their own phone」；点开以后的说明改成「把这台手机或电脑投屏到电视（iPhone、iPad、Mac 用 AirPlay），手机横过来，再点下面的按钮。电视上会出二维码，大家用自己的手机扫码加入。/ Mirror this phone or computer to the TV (AirPlay from an iPhone, iPad or Mac), turn a phone sideways, then tap the button below. A QR code comes up on the TV; everyone scans it with their own phone.」，按钮「就用这台设备当舞台」改成「开始当舞台 / Start the stage」。舞台页自己会处理横屏（这边已经做了），卡片只改字。
 - 游戏 · 打碟：知会一下，不用做什么。一起跳也用 YouTube 在电视上放歌（自己的 `games/party-server/src/client/tube.ts`，照打碟的规矩：一直露着、不下载、Safari 先点一下视频）。它跳舞要对准拍子，所以每 4 毫秒读一次视频的时钟，取最早的那个，误差几毫秒；打碟想更准可以参考。一起跳的 3D 老师是代码画的（`src/client/coach/`），打碟想换掉机器人也可以引。一起跳没有和打碟共用底座：打碟的「跟着跳」是主站里的另一套（10 个动作，每拍看手的加速度够不够 2.5 m/s²）；一起跳是 20 个动作、party-base 的打分。以后打碟想用一起跳的动作库或打分，`games/dance/` 和 `games/party-base/src/scoring.ts` 都是纯 TypeScript，可以直接引。一起跳接传感器（A2）时会参考打碟的 `site/src/party/dj/phone/DancePad.tsx`（iPhone 授权、去掉重力）。
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/party/people/*`、`/party/covers/*` 这些，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`games/party-server/src/server/worker.ts` 最后那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 
 ## 最近的改动
 

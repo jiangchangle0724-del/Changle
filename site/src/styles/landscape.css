@@ -125,6 +125,12 @@
     max-width: 860px;
     padding-top: var(--space-2);
   }
+  .pn > .pn-foot.is-low {
+    padding-top: var(--space-2);
+  }
+  .pn > .pn-foot.is-early {
+    flex-direction: row;
+  }
   .pn > .pn-chat > .pn-in {
     grid-row: 1 / span 2;
     padding: 0;
