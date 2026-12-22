@@ -6,6 +6,7 @@ import { JoinScreen, NoTable } from "./JoinScreen";
 import { Lobby } from "./Lobby";
 import { ToastLayer } from "./Overlays";
 import { RoomProvider, useRoom } from "./RoomContext";
+import { useLit } from "./useLit";
 import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
 import { Serve } from "./table/Serve";
@@ -75,6 +76,7 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
   const played = useRef(false);
   if (room?.playing) played.current = true;
   useTableSounds();
+  useLit(room);
   useEffect(() => { if (room) onSeat(); }, [!!room, onSeat]);
 
   // a fresh code that turned out to be taken: quietly try another

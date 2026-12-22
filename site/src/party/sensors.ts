@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+export { useWakeLock } from "../lib/wakeLock";
+
 /**
  * The phone's motion sensors, for games that use your body: Freeze Dance (did you move?),
  * Limbo (how far back are you leaning?) and the forehead game (nod for yes, tilt back to pass).
@@ -231,37 +233,6 @@ export function useMotionWatch(on: boolean, onMove: (strength: number) => void, 
 /** Map a server timestamp to this phone's performance clock (for starting audio on the beat). */
 export function perfAt(serverAt: number, serverNow: number) {
   return performance.now() + (serverAt - serverNow);
-}
-
-/** Keep the screen on while `on` (a phone held to a forehead shouldn't dim). */
-export function useWakeLock(on: boolean) {
-  useEffect(() => {
-    if (!on) return;
-    type Lock = { release: () => Promise<void>; addEventListener?: (t: "release", fn: () => void) => void };
-    let lock: Lock | null = null;
-    let gone = false;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<Lock> } };
-    const take = (): Promise<void> | undefined =>
-      nav.wakeLock
-        ?.request("screen")
-        .then((l) => {
-          if (gone) return void l.release();
-          lock = l;
-          // (let go by the browser while the page is still up, a battery saver say: asked for again)
-          l.addEventListener?.("release", () => {
-            if (!gone && document.visibilityState === "visible") window.setTimeout(() => !gone && void take(), 1000);
-          });
-        })
-        .catch(() => {});
-    void take();
-    const vis = () => document.visibilityState === "visible" && void take();
-    document.addEventListener("visibilitychange", vis);
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", vis);
-      void lock?.release().catch(() => {});
-    };
-  }, [on]);
 }
 
 /** How still the phone is right now: 1 is perfectly still, 0 is a dance move. Smoothed. */

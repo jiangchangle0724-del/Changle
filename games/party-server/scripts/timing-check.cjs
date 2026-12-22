@@ -19,7 +19,7 @@ const LIMIT_MS = 30; // A1's acceptance: clocks within 30 ms
 
 /** A host's button while a dance plays: held for 0.85 s, as it has to be (join.ts holdButton), not tapped. */
 async function hold(page, name) {
-  const b = page.getByRole("button", { name });
+  const b = page.getByRole("button", { name, exact: true });
   await b.scrollIntoViewIfNeeded();
   const box = await b.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -38,7 +38,7 @@ async function hold(page, name) {
   watch(speaker, "speaker");
   await speaker.goto(`${BASE}/party/screen`);
   // (the room opens by itself; a tap anywhere turns its sound on, where a browser wants one)
-  await speaker.locator(".bar").click();
+  await speaker.mouse.click(300, 200);
   await speaker.waitForFunction(() => /^#[A-Z0-9]{4}$/.test(location.hash));
   const code = (await speaker.evaluate(() => location.hash)).slice(1);
 
@@ -53,14 +53,8 @@ async function hold(page, name) {
     await p.locator("form button[type=submit]").click();
     phones.push(p);
   }
-  // every flash, in the phone's own clock
-  const recordFlashes = (p) =>
-    p.evaluate(() => {
-      window.__flashes = [];
-      new MutationObserver(() => {
-        if (document.getElementById("flash").classList.contains("on")) window.__flashes.push(performance.now());
-      }).observe(document.getElementById("flash"), { attributes: true, attributeFilter: ["class"] });
-    });
+  // every pulse of light on a beat, in the phone's own clock (join.ts says when it lights one)
+  const recordFlashes = (p) => p.evaluate(() => { window.__flashes = window.partyDebug.pulsesOfLight; window.__flashes.length = 0; });
   for (const p of phones) await recordFlashes(p);
   await speaker.waitForTimeout(4000);
 
@@ -78,6 +72,7 @@ async function hold(page, name) {
 
   // calibration: Ann is the host (first in); she taps TV_DELAY ms after each click
   const ann = phones[0];
+  await ann.locator(".top .chip.is-round").click();
   await ann.getByRole("button", { name: "校准电视延迟" }).click();
   await speaker.waitForFunction(() => window.partyDebug.cal()?.clicks?.length === 8);
   const clickTimes = await speaker.evaluate(() => window.partyDebug.cal().clicks);
@@ -94,7 +89,7 @@ async function hold(page, name) {
   const audioOffsetMs = await speaker.evaluate(() => window.partyDebug.state().audioOffsetMs);
 
   // the 120 BPM metronome
-  for (const p of phones) await p.evaluate(() => (window.__flashes = []));
+  for (const p of phones) await recordFlashes(p);
   await ann.getByRole("button", { name: "开始：120 拍节拍器" }).click();
   await ann.getByRole("button", { name: "开始跳" }).click();
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "dancing");
@@ -124,11 +119,12 @@ async function hold(page, name) {
   }
 
   // the end: the metronome is stopped first (结束房间 isn't there while it plays)
-  await hold(ann, "停下，回大厅");
+  await hold(ann, "停下");
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "lobby", null, { timeout: 10000 });
+  await ann.locator(".top .chip.is-round").click();
   await ann.getByRole("button", { name: "结束房间" }).click();
   await ann.getByRole("button", { name: "确定结束房间" }).click();
-  const ended = await phones[1].getByText("The room has ended").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const ended = await phones[1].getByText("That's a wrap: good dancing!").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
 
   const result = { code, players, clocks, calibration: { tvDelayMs: TV_DELAY, audioOffsetMs, hostClockErrorMs: clocks[0].errorMs }, flashes, seatsAfterReload: seats, ended, errors };
   console.log(JSON.stringify(result, null, 2));
