@@ -2,7 +2,7 @@
  * What a finished deck calls everyone at the table (Dec 22): one name each, the funniest that fits,
  * read off the deck's own log. Nobody gets the same one as somebody else while there are others left.
  */
-import { ruleFor, type House, type Rank } from "../data/rogue13";
+import { hasCup, ruleFor, type House, type Rank } from "../data/rogue13";
 import type { T } from "../i18n";
 import type { LogLine } from "./rogueLog";
 
@@ -31,6 +31,9 @@ export function awardsOf(who: string[], log: LogLine[], count: (id: string) => n
   if (top > 0) for (const id of who) if (count(id) === top) out.set(id, { title: custom ? { zh: "受罚王", en: "Penalty King" } : { zh: "酒王", en: "Drinks King" }, why: times(top) });
   for (const id of who)
     if (!out.has(id) && count(id) === 0) out.set(id, { title: custom ? { zh: "毫发无伤", en: "Untouched" } : { zh: "滴酒未沾", en: "Bone Dry" } });
+  // 国王杯: the deck's last king, who had all of it
+  if (hasCup(house))
+    give(custom ? { zh: "全包了", en: "Took It All" } : { zh: "一口闷", en: "Bottoms Up" }, (id) => drawn(id, (l) => l.rank === "K" && l.hit.includes(id)), 1, () => (custom ? { zh: "国王杯攒的，一个人全罚了", en: "paid off the whole King's Cup" } : { zh: "喝光了国王杯", en: "drank the whole King's Cup" }));
   give({ zh: "坑人高手", en: "The Menace" }, (id) => log.filter((l) => l.by === id).reduce((a, l) => a + l.hit.filter((h) => h !== id).length, 0), 3, (n) => ({ zh: `让别人${custom ? "受罚" : "喝"}了 ${n} 次`, en: `got others ${n} times` }));
   give({ zh: "自己坑自己", en: "Own Goal" }, (id) => drawn(id, (l) => l.hit.includes(id)), 2, (n) => ({ zh: `自己抽的牌罚自己 ${n} 次`, en: `hit by their own card ${n} times` }));
   give({ zh: "国王专业户", en: "King Magnet" }, (id) => drawn(id, (l) => l.rank === "K"), 2, (n) => ({ zh: `抽到 ${n} 张 K`, en: `drew ${n} kings` }));

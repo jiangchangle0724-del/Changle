@@ -3,6 +3,7 @@
     python draw.py king dice          these toys: on a plate (dish), alone large (hero) and small (thumb)
     python draw.py fire cake          the party's own (party.py: thrown faces, song moods, sounds): alone only
     python draw.py mascot             骰子团子's moods
+    python draw.py guests             the people at a table: bodies, arms, faces, hats, the table's number sign
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
     python draw.py bottle die-3 ...   what stands on a game's own stage (props.py); `props`: all of them
     python draw.py jar                the wish page's jar and its stars (wishjar.py; `npx tsx scripts/art/wishpile.ts > scripts/art/out/wishpile.json` first)
@@ -16,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image
 from kit import *
+from guests import guests
 from inlay import inlay
 from models import ALL, GAMES
 from party import PARTY
@@ -64,6 +66,8 @@ def toy(name, on_plate, png):
 
 os.makedirs(OUT, exist_ok=True)
 for name in names:
+    if name == "guests" or (name == "mascot" and "all" in args): guests(OUT, webp, draft)
+    if name == "guests": continue
     start = time.time()
     if name == "table":
         png = f"{OUT}/table.png"; table(png, px(1296), samples * 2); webp(png, "table/base", 1296, 80)

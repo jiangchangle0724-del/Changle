@@ -5,19 +5,21 @@
  * switches; or the table writes one of its own. On one phone anyone switches and the phone remembers
  * for next time; online the host switches for the whole table (the room keeps it), the others read.
  */
-import { Check, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CUSTOM_KINDS, CUSTOM_RULE_MAX, CUSTOM_TITLE_MAX, customWay, HOUSE_KEY, RANKS, ruleFor, ruleWords, VARIANTS, type CustomWay, type House, type Rank, type Rule } from "../data/rogue13";
+import { Check, Layers, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CUSTOM_KINDS, CUSTOM_RULE_MAX, CUSTOM_TITLE_MAX, customWay, hasCup, HOUSE_KEY, RANKS, ruleFor, ruleWords, VARIANTS, type CustomWay, type House, type Rank, type Rule } from "../data/rogue13";
 import type { T } from "../i18n";
 import { haptic } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
+import { Sheet } from "../ui/Sheet";
 import { Switch } from "../ui/Switch";
 import { Tabs } from "../ui/Tabs";
 import { GAME_BY_ID } from "./registry";
-import { sceneOf } from "./rogueArt";
+import { ROGUE_ART, sceneOf } from "./rogueArt";
 import { CardFace } from "./rogueCards";
 import { setHost, useHost } from "./rogueHost";
+import { More, Toggle } from "./Setup";
 import "../styles/rogue-sheets.css";
 
 const EMPTY: House = {};
@@ -178,6 +180,80 @@ export function RogueRules({
         {zh ? "主持人报牌" : "The host calls the cards"}
       </Switch>
     </div>
+  );
+}
+
+/* ---------------- before the first card: one line above the button (GameShell `setup`) ---------------- */
+
+/** How many ranks this table plays another way. */
+const changedOf = (house: House) => RANKS.filter((r) => ruleFor(r, house).id !== VARIANTS[r][0].id).length;
+
+/** What the line says: how the kings play, how many other cards the table has changed (else whether somebody calls them: it is one line). */
+export function setupSays(house: House, zh: boolean, voice: boolean) {
+  const cup = hasCup(house);
+  const others = changedOf(house) - (cup ? 1 : 0);
+  return [cup ? (zh ? "国王杯" : "King's Cup") : !others && (zh ? "经典玩法" : "Classic rules"), others > 0 && (zh ? `改了 ${others} 张牌` : `${others} changed`), !others && voice && (zh ? "主持人报牌" : "Host on")];
+}
+
+/**
+ * What its sheet has: the king's cup, the host, and the way to all thirteen cards (`rules`, the rules
+ * sheet's own page). `voice` false: online the host's voice is each phone's own business (it is on the
+ * rules sheet), not the table's.
+ */
+export function RogueSetup({ house, onPick, rules, voice = true }: { house: House; onPick: (rank: Rank, id: string) => void; rules: ReactNode; voice?: boolean }) {
+  const zh = useStore().lang === "zh";
+  const custom = usePenaltyText().isCustom;
+  const host = useHost();
+  const cup = hasCup(house);
+  const [all, setAll] = useState(false);
+  if (all) return rules;
+  return (
+    <>
+      <Toggle
+        icon={<img className="rgs-goblet" src={`${ROGUE_ART}/goblet-${cup ? 3 : 0}.webp`} alt="" draggable={false} />}
+        label={zh ? "国王杯" : "King's Cup"}
+        note={
+          custom
+            ? zh
+              ? "每张 K 先不罚，往杯子里攒一次。最后一张 K，攒了几次罚几次。"
+              : "Every king saves one penalty up in the cup. The last one takes them all."
+            : zh
+              ? "桌上放个大空杯，每张 K 往里倒一点自己的酒。最后一张 K，整杯喝掉。"
+              : "A big empty cup in the middle. Every king pours some in. The last one drinks it all."
+        }
+        on={cup}
+        onChange={(on) => {
+          haptic(10);
+          onPick("K", on ? "cup" : VARIANTS.K[0].id);
+        }}
+      />
+      {voice && <Toggle label={zh ? "主持人报牌" : "The host calls the cards"} note={zh ? "翻开一张，就有人念出来，不用凑过来看。" : "Every card is read out as it turns, so nobody has to lean in."} on={host} onChange={setHost} />}
+      <More icon={<Layers aria-hidden="true" />} label={zh ? "每张牌怎么玩" : "All thirteen cards"} note={zh ? "看规则，换玩法，或者自己写一条" : "Read them, play one another way, or write your own"} count={changedOf(house) - (cup ? 1 : 0)} onOpen={() => setAll(true)} />
+    </>
+  );
+}
+
+/** The same line for the host of a table online, whose frame has no place of its own for one. */
+export function SetupLine({ says, children }: { says: (string | false | undefined)[]; children: ReactNode }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <SlidersHorizontal aria-hidden="true" />
+        <span className="game-setup-says">{says.filter(Boolean).join(" · ")}</span>
+        <span className="game-setup-change">{zh ? "换" : "Change"}</span>
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={zh ? "这局怎么玩" : "This game"} lang={lang} gel={GAME_BY_ID.rogue.gel}>
+        <div className="game-setup-body">{children}</div>
+        <div className="game-setup-done">
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setOpen(false)}>
+            {zh ? "好了" : "Done"}
+          </button>
+        </div>
+      </Sheet>
+    </>
   );
 }
 
