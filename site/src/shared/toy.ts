@@ -168,6 +168,10 @@ export const TOY_CHEEK = [
   { id: "none", zh: "没有", en: "None" },
 ] as const satisfies readonly Item[];
 
+/** what it does when someone comes by (src/account/toy/moves.ts has how; tests/toy.test.ts checks the two lists agree) */
+export const TOY_MOVES = ["idle", "wave", "cheer", "dance", "twist", "disco", "robot", "spin", "flip", "heart", "laugh", "cry", "angry", "shy", "bless", "cheers", "tea", "photo", "sing", "dj", "sword", "kungfu", "think", "zombie", "sleep"] as const;
+export type MoveId = (typeof TOY_MOVES)[number];
+
 type IdOf<T extends readonly { id: string }[]> = T[number]["id"];
 export type HairId = IdOf<typeof TOY_HAIRS>;
 export type WearId = IdOf<typeof TOY_WEAR>;
@@ -200,12 +204,14 @@ export type Toy = {
   specs: SpecsId;
   /** a place in TOY_FRAMES */
   frame: number;
+  /** its signature move: how it says hello on your page */
+  move: MoveId;
 };
 
 const has = <T extends readonly { id: string }[]>(list: T, id: unknown): id is IdOf<T> => list.some((x) => x.id === id);
 const place = (x: unknown, n: number, d: number, lo = 0) => (typeof x === "number" && Number.isInteger(x) && x >= lo && x < n ? x : d);
 
-export const FIRST_TOY: Toy = { v: 2, skin: 1, hair: "messy", hairColor: 1, eye: "oval", iris: 0, brow: "soft", mouth: "smile", cheek: "blush", beard: "none", wear: "hoodie", color: 0, top: "none", topColor: -1, specs: "none", frame: 0 };
+export const FIRST_TOY: Toy = { v: 2, skin: 1, hair: "messy", hairColor: 1, eye: "oval", iris: 0, brow: "soft", mouth: "smile", cheek: "blush", beard: "none", wear: "hoodie", color: 0, top: "none", topColor: -1, specs: "none", frame: 0, move: "wave" };
 
 /** A toy from anywhere (this phone, the account), checked: what's missing or unknown takes the first toy's. */
 export function checkToy(raw: unknown): Toy {
@@ -228,6 +234,7 @@ export function checkToy(raw: unknown): Toy {
     topColor: place(o.topColor, TOY_COLORS.length, -1, -1),
     specs: has(TOY_SPECS, o.specs) ? o.specs : f.specs,
     frame: place(o.frame, TOY_FRAMES.length, f.frame),
+    move: (TOY_MOVES as readonly unknown[]).includes(o.move) ? (o.move as MoveId) : f.move,
   };
 }
 
@@ -252,13 +259,14 @@ export function randomToy(rnd: () => number = Math.random, keep: Partial<Toy> = 
     brow: often<BrowId>(0.8, ["soft", "thick", "thin"], ["angry", "worried", "none"]),
     mouth: often<MouthId>(0.75, ["smile", "grin", "cat", "fang", "tongue"], ["teeth", "smirk", "flat", "o", "pout", "lips", "wavy"]),
     cheek: often<CheekId>(0.7, ["blush", "spot", "freckles"], ["lines", "maple", "hearts", "whiskers", "none"]),
-    beard: rnd() < 0.9 ? "none" : one(["handlebar", "goatee", "beard"] as const),
+    beard: rnd() < 0.94 ? "none" : one(["handlebar", "goatee", "beard"] as const),
     wear: wear.id,
     color: rnd() < 0.4 ? wear.c : n(TOY_COLORS.length),
     top: top.id,
     topColor: "c" in top ? top.c : -1,
     specs: rnd() < 0.72 ? "none" : one(["round", "square", "shades", "hearts", "star", "pixel"] as const),
     frame: n(TOY_FRAMES.length),
+    move: one(["wave", "cheer", "dance", "twist", "disco", "heart", "flip", "photo", "tea"] as const),
     ...keep,
   };
 }

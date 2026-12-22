@@ -48,6 +48,8 @@ const ChatPage = lazy(() => import("./account/ChatPage").then((m) => ({ default:
 const AdminPage = lazy(() => import("./account/AdminPage").then((m) => ({ default: m.AdminPage })));
 const MemberPage = lazy(() => import("./member/MemberPage").then((m) => ({ default: m.MemberPage })));
 // the 3D figure's prototype (/me/figure): its page here, three.js and the model once it opens
+// everyone's 公仔 (/me/toy): the page here, three.js and the parts once it opens
+const ToyMaker = lazy(() => import("./account/toy/ToyMaker").then((m) => ({ default: m.ToyMaker })));
 const FigurePage = lazy(() => import("./account/figure/FigurePage").then((m) => ({ default: m.FigurePage })));
 const EmailCancelPage = lazy(() => import("./account/EmailCancelPage").then((m) => ({ default: m.EmailCancelPage })));
 const SignInSheet = lazy(() => import("./account/SignIn").then((m) => ({ default: m.SignInSheet })));
@@ -195,6 +197,7 @@ function Shell() {
   else if (route.kind === "admin") screen = <AdminPage onBack={back} />;
   else if (route.kind === "member") screen = <MemberPage onBack={back} paid={route.paid} />;
   else if (route.kind === "figure") screen = <FigurePage onBack={back} />;
+  else if (route.kind === "toy") screen = <ToyMaker onBack={back} />;
   else if (route.kind === "emailCancel") screen = <EmailCancelPage onBack={back} />;
   else if (route.kind === "deleteCancel") screen = <EmailCancelPage onBack={back} what="delete" />;
   else if (route.kind === "user") screen = <UserPage key={route.id} id={route.id} onBack={back} />;

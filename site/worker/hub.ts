@@ -25,6 +25,8 @@ import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, 
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
+import { checkToy } from "../src/shared/toy";
+import { hideToy, keepToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
 
 /** The tables (Room objects), reached by code: the hub asks one to let someone go, or to close. */
 type RoomRpc = { adminKick(pid: string, ban: boolean): Promise<boolean>; pauseAll(keepUid: string): Promise<void> };
@@ -206,6 +208,8 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE TABLE IF NOT EXISTS looks (user_id TEXT PRIMARY KEY, look TEXT NOT NULL, updated_at INTEGER NOT NULL)`);
     // codes that take a signed-in account to an app on its own domain (handoffCodes.ts), and the
     // apps still to be told an account is gone (goneNotices.ts)
+    // everyone's 公仔: what it wears and its portraits (toys.ts)
+    toyTables(this.sql);
     handoffTables(this.sql);
     goneTables(this.sql);
     emailTables(this.sql);
@@ -411,6 +415,8 @@ export class Hub extends DurableObject<HubEnv> {
     // ---- public ----
     mm = /^\/avatar\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "round");
+      if (toy) return { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" };
       const r = this.one(`SELECT mime, data FROM avatars WHERE user_id = ?`, mm[1]);
       if (!r) return err(404, "none");
       const data = r.data as ArrayBuffer;
@@ -419,6 +425,8 @@ export class Hub extends DurableObject<HubEnv> {
 
     mm = /^\/figure\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "full");
+      if (toy) return { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" };
       const r = this.one(`SELECT mime, full FROM figures WHERE user_id = ? AND shown = 1`, mm[1]);
       if (!r) return err(404, "none");
       return { status: 200, bytes: r.full as ArrayBuffer, type: String(r.mime), cache: "public, max-age=31536000, immutable" };
@@ -426,6 +434,8 @@ export class Hub extends DurableObject<HubEnv> {
     // the figure alone, see-through around it: what the games put on their stages
     mm = /^\/figure\/(u[a-z0-9]{6,20})\/cut$/.exec(path);
     if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "cut");
+      if (toy) return { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" };
       const r = this.one(`SELECT cut, cut_mime FROM figures WHERE user_id = ? AND shown = 1 AND cut IS NOT NULL`, mm[1]);
       if (!r) return err(404, "none");
       return { status: 200, bytes: r.cut as ArrayBuffer, type: String(r.cut_mime) || "image/png", cache: "public, max-age=31536000, immutable" };
@@ -513,6 +523,23 @@ export class Hub extends DurableObject<HubEnv> {
       this.sql.exec(`INSERT INTO avatars (user_id, mime, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`, me.id, type, bytes, Date.now());
       this.sql.exec(`UPDATE users SET av = av + 1 WHERE id = ?`, me.id);
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
+      hideToy(this.sql, me.id);
+      return ok({ user: this.selfView(this.userById(me.id)!) });
+    }
+    // your 公仔, dressed and photographed on the phone (src/account/toy/pictures.ts): the face you show from now on
+    if (path === "/me/toy" && m === "PUT") {
+      if (!b.toy || typeof b.toy !== "object" || JSON.stringify(b.toy).length > 2000) return err(400, "bad");
+      const full = fromB64(b.full, 450_000);
+      const round = fromB64(b.round, 120_000);
+      const mime = String(b.mime ?? "");
+      if (!full || !round || full.byteLength < 2000 || round.byteLength < 500) return err(400, "size");
+      if (!["image/jpeg", "image/webp", "image/png"].includes(mime) || !isImage(full) || !isImage(round)) return err(400, "type");
+      if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
+      keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b) }, Date.now());
+      return ok({ user: this.selfView(this.userById(me.id)!) });
+    }
+    if (path === "/me/toy/use" && m === "POST") {
+      if (!showToy(this.sql, me.id)) return err(404, "none");
       return ok({ user: this.selfView(this.userById(me.id)!) });
     }
     if (path === "/me/figure" && m === "PUT") {
@@ -537,6 +564,7 @@ export class Hub extends DurableObject<HubEnv> {
         cut?.bytes ?? null,
         cut?.mime ?? "",
       );
+      hideToy(this.sql, me.id);
       this.showFigure(me.id);
       // choosing a drawing is this month's AI avatar
       if (!this.drawsFree(me)) this.monthDone(`e:${me.email}`);
@@ -560,6 +588,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/me/figure/use" && m === "POST") {
       if (!this.one(`SELECT user_id FROM figures WHERE user_id = ?`, me.id)) return err(404, "none");
       this.sql.exec(`UPDATE figures SET shown = 1 WHERE user_id = ?`, me.id);
+      hideToy(this.sql, me.id);
       this.showFigure(me.id);
       return ok({ user: this.selfView(this.userById(me.id)!) });
     }
@@ -579,6 +608,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/me/avatar" && m === "DELETE") {
       this.sql.exec(`DELETE FROM avatars WHERE user_id = ?`, me.id);
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
+      hideToy(this.sql, me.id);
       this.sql.exec(`UPDATE users SET av = 0 WHERE id = ?`, me.id);
       return ok({ user: this.selfView(this.userById(me.id)!) });
     }
@@ -622,7 +652,7 @@ export class Hub extends DurableObject<HubEnv> {
       const rel = this.relation(me.id, u.id);
       // (blockedByMe: the block is mine, so the page can offer to undo it; the person I blocked is told nothing)
       const mine = rel === "blocked" && !!this.one(`SELECT 1 AS x FROM blocks WHERE user_id = ? AND blocked = ?`, me.id, u.id);
-      return ok({ user: { ...this.publicView(u), figure: this.figure(u.id).shown }, relation: rel, stats: this.stats(u.id), recent: rel === "friends" || rel === "self" ? this.history(u.id, 8) : [], ...(mine ? { blockedByMe: true } : {}) });
+      return ok({ user: { ...this.publicView(u), ...this.faceOf(u.id) }, relation: rel, stats: this.stats(u.id), recent: rel === "friends" || rel === "self" ? this.history(u.id, 8) : [], ...(mine ? { blockedByMe: true } : {}) });
     }
     if (path === "/users" && m === "GET") {
       const q = clean((c.body as { q?: string } | undefined)?.q ?? "", 30);
@@ -819,7 +849,20 @@ export class Hub extends DurableObject<HubEnv> {
 
   private selfView(u: U) {
     const f = this.figure(u.id);
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), master: this.isMaster(u), figure: f.shown, hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    const t = toyOf(this.sql, u.id);
+    const face = t?.shown ? "toy" : f.shown ? "anime" : u.av > 0 ? "photo" : "none";
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), master: this.isMaster(u), figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+  }
+
+  /** What someone's page stands on its stage: their 公仔 when it's the face they show, else whether there's a drawn figure. */
+  private faceOf(id: string) {
+    const t = toyOf(this.sql, id);
+    return t?.shown ? { figure: true, toy: t.toy } : { figure: this.figure(id).shown };
+  }
+
+  /** What the games put on their stages for them (at /figure/:id/cut), by version: their 公仔 or their drawn figure, 0 for neither. */
+  private stageOf(id: string) {
+    return toyOf(this.sql, id)?.fg || this.figure(id).fg;
   }
 
   /**
@@ -997,7 +1040,7 @@ export class Hub extends DurableObject<HubEnv> {
     }
     if (u) this.noteDevice(u.id, a.pid);
     return {
-      who: u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.figure(u.id).fg, ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null,
+      who: u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.stageOf(u.id), ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null,
       ...(u && this.isAdmin(u) ? { owner: true } : {}),
     };
   }
@@ -1069,7 +1112,7 @@ export class Hub extends DurableObject<HubEnv> {
   /** Who holds this session (for the table server). */
   async whoami(token: string): Promise<Who | null> {
     const u = await this.session(token);
-    return u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.figure(u.id).fg, ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null;
+    return u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.stageOf(u.id), ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null;
   }
 
   /**
@@ -1650,6 +1693,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       `DELETE FROM avatars WHERE user_id = ?`,
       `DELETE FROM figures WHERE user_id = ?`,
       `DELETE FROM looks WHERE user_id = ?`,
+      `DELETE FROM toys WHERE user_id = ?`,
       `DELETE FROM history WHERE user_id = ?`,
       `DELETE FROM friends WHERE a = ? OR b = ?`,
       `DELETE FROM messages WHERE a = ? OR b = ?`,

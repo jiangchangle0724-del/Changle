@@ -57,6 +57,7 @@ const pages: Route[] = [
   { kind: "me" },
   { kind: "me", tab: "friends" },
   { kind: "figure" },
+  { kind: "toy" },
   { kind: "emailCancel" },
   { kind: "deleteCancel" },
   { kind: "admin" },

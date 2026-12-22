@@ -48,7 +48,7 @@ export const PARTS = {
   "wearLo": "wear-lo.1b5197b8.bin",
   "tops": {
     "cap": "tops-cap.fbce0100.bin",
-    "bucket": "tops-bucket.26d4dea7.bin",
+    "bucket": "tops-bucket.eafc675a.bin",
     "beanie": "tops-beanie.9f4594aa.bin",
     "santa": "tops-santa.eb4963d7.bin",
     "chefhat": "tops-chefhat.5ad41c5a.bin",
@@ -66,7 +66,7 @@ export const PARTS = {
     "duck": "tops-duck.2e4e4aed.bin",
     "sprout": "tops-sprout.2c2347e1.bin"
   },
-  "topsLo": "tops-lo.e325fdaf.bin",
+  "topsLo": "tops-lo.ef94d92b.bin",
   "specs": {
     "round": "specs-round.aaec963c.bin",
     "square": "specs-square.dc668dcb.bin",

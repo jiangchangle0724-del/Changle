@@ -1,9 +1,6 @@
-/**
- * The toy's joints, how its skin goes with them, and how a pose (a row of numbers) turns them. The
- * numbers are chased by springs, so any move can turn into any other at any moment, and everything
- * arrives with a little too much enthusiasm.
- */
+/** The toy's joints, how its skin goes with them, and how a pose (a row of numbers, pose.ts) turns them. */
 import { Bone, BufferAttribute, Quaternion, Vector3, type BufferGeometry } from "three";
+import { P, type Pose } from "./pose";
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** where the joints are when it stands at rest (its left is +x) */
@@ -58,62 +55,19 @@ export function weigh(g: BufferGeometry, pos: Float32Array, rig: Uint8Array) {
   g.setAttribute("skinWeight", new BufferAttribute(wgt, 4, true));
 }
 
-/**
- * A pose, in degrees and the toy's own units. An arm is where its upper and lower halves point:
- * `up` 0 hangs down, 90 straight out, 150 overhead; `fwd` 0 to the side, 90 to the front.
- */
-export const P = {
-  // the whole toy: these follow the move exactly (a jump has to be a jump)
-  x: 0, y: 1, z: 2, yaw: 3, pitch: 4, roll: 5, /** taller (+) or squashed (-) */ sq: 6,
-  // from here on, sprung
-  hipP: 7, hipY: 8, hipR: 9, chP: 10, chY: 11, chR: 12, hdP: 13, hdY: 14, hdR: 15,
-  Lu: 16, Lf: 17, Lu2: 18, Lf2: 19, Ru: 20, Rf: 21, Ru2: 22, Rf2: 23,
-  legLs: 24, legLo: 25, legRs: 26, legRo: 27, ftL: 28, ftR: 29,
-} as const;
-export const DIRECT = 7;
-export const SIZE = 30;
-export type Pose = Float32Array;
-
-/** arms hanging a little off the body, the way it's cast */
-export const REST: Pose = (() => {
-  const r = new Float32Array(SIZE);
-  r[P.Lu] = r[P.Ru] = 40;
-  r[P.Lf] = r[P.Rf] = 6;
-  r[P.Lu2] = r[P.Ru2] = 30;
-  r[P.Lf2] = r[P.Rf2] = 24;
-  return r;
-})();
-
-/** A row of numbers chasing another: `hz` how quickly, `z` how much it overshoots (1 not at all). */
-export class Springs {
-  readonly at: Pose = REST.slice();
-  private readonly v = new Float32Array(SIZE);
-  /** jump straight there */
-  set(to: Pose) {
-    this.at.set(to);
-    this.v.fill(0);
+type Arm = [up: number, fwd: number, up2: number, fwd2: number];
+/** the least there has to be of something (0 to 1) for it to be all right */
+const least = (fine: (k: number) => boolean) => {
+  if (fine(0)) return 0;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 8; i++) {
+    const m = (lo + hi) / 2;
+    if (fine(m)) hi = m;
+    else lo = m;
   }
-  kick(i: number, v: number) {
-    this.v[i] += v;
-  }
-  step(to: Pose, dt: number, hz: number, z: number) {
-    const w = hz * Math.PI * 2;
-    const n = Math.max(1, Math.ceil(dt / 0.008));
-    const h = dt / n;
-    for (let k = 0; k < n; k++)
-      for (let i = DIRECT; i < SIZE; i++) {
-        // the head and the hips are heavier than the hands
-        const f = i <= P.hdR ? w * 0.82 : w;
-        this.v[i] += (f * f * (to[i] - this.at[i]) - 2 * z * f * this.v[i]) * h;
-        this.at[i] += this.v[i] * h;
-      }
-    for (let i = 0; i < DIRECT; i++) this.at[i] = to[i];
-  }
-  /** how fast something turns, for what dangles from it */
-  speed(i: number) {
-    return this.v[i];
-  }
-}
+  return hi;
+};
 
 export type Rig = { root: Bone; neck: Bone; handL: Bone; handR: Bone; bones: Bone[]; pose: (p: Pose) => void };
 
@@ -152,16 +106,45 @@ export function makeRig(): Rig {
   const t = V(0, 0, 0);
   const qa = new Quaternion();
   const qf = new Quaternion();
+  // where a hand ends up for these angles, in the chest's measures (the same sums as below)
+  const lenA = JOINT.elbow.distanceTo(JOINT.shoulder);
+  const lenF = JOINT.hand.distanceTo(JOINT.elbow);
+  const hand = V(0, 0, 0);
+  const handAt = (s: 1 | -1, up: number, fwd: number, up2: number, fwd2: number) => {
+    const far = step(55, 118, up);
+    const big = 1 + 0.13 * far;
+    hand.set(JOINT.shoulder.x * s, JOINT.shoulder.y, 0);
+    hand.addScaledVector(dir(up, fwd, s, t), lenA * (1 + 0.2 * far) * big);
+    return hand.addScaledVector(dir(up2, fwd2, s, t), lenF * big);
+  };
+  const qn = new Quaternion();
+  /** below 1: the hand would be in the head (or in the body) */
+  const inHead = (p: Vector3) => {
+    const q = t2.copy(p).sub(JOINT.neck).applyQuaternion(qn);
+    q.y += JOINT.neck.y - 1.42;
+    return (Math.abs(q.x) / 0.69) ** 2.8 + (Math.abs(q.y) / 0.61) ** 2.8 + (Math.abs(q.z) / 0.61) ** 2.8;
+  };
+  const inBody = (p: Vector3) => (p.y > 0.98 ? 9 : (p.x / 0.335) ** 2 + (p.z / 0.3) ** 2 + (p.y < 0.4 ? ((0.4 - p.y) / 0.2) ** 2 : 0));
+  const t2 = V(0, 0, 0);
   const reach = (a: (typeof arms)[number], up: number, fwd: number, up2: number, fwd2: number) => {
+    // a hand never goes through the toy: on its way up it keeps clear of that head, on its way across, of the belly
+    const lift = (k: number): Arm => [up > 60 ? Math.max(60, up - 40 * k) : up, fwd, up2 - 75 * k, fwd2];
+    let k = least((v) => inHead(handAt(a.s, ...lift(v))) >= 1);
+    if (k) [up, fwd, up2, fwd2] = lift(k);
+    // (towards the front if it's in front, else out to its own side)
+    const front = handAt(a.s, up, fwd, up2, fwd2).z > 0.05;
+    const round = (k: number): Arm => (front ? [up < 62 ? up + 24 * k : up, fwd + (90 - fwd) * 0.9 * k, up2, fwd2 + (90 - fwd2) * 0.9 * k] : [up + 45 * k, fwd, up2 + 45 * k, fwd2 * (1 - 0.8 * k)]);
+    k = least((v) => inBody(handAt(a.s, ...round(v))) >= 1);
+    if (k) [up, fwd, up2, fwd2] = round(k);
     qa.setFromUnitVectors(a.restA, dir(up, fwd, a.s, t));
     a.arm.quaternion.copy(qa);
     qf.setFromUnitVectors(a.restF, dir(up2, fwd2, a.s, t));
     a.fore.quaternion.copy(qa.invert().multiply(qf));
     // short arms stretch when they reach up or out, or they would never clear that head
     const far = step(55, 118, up);
-    const k = 1 + 0.2 * far;
+    const long = 1 + 0.2 * far;
     a.arm.scale.setScalar(1 + 0.13 * far);
-    a.fore.position.set((JOINT.elbow.x - JOINT.shoulder.x) * a.s * k, (JOINT.elbow.y - JOINT.shoulder.y) * k, JOINT.elbow.z * k);
+    a.fore.position.set((JOINT.elbow.x - JOINT.shoulder.x) * a.s * long, (JOINT.elbow.y - JOINT.shoulder.y) * long, JOINT.elbow.z * long);
   };
   return {
     root,
@@ -185,6 +168,7 @@ export function makeRig(): Rig {
       hips.rotation.set(p[P.hipP] * D, p[P.hipY] * D, p[P.hipR] * D);
       chest.rotation.set(p[P.chP] * D, p[P.chY] * D, p[P.chR] * D);
       neck.rotation.set(p[P.hdP] * D, p[P.hdY] * D, p[P.hdR] * D);
+      qn.copy(neck.quaternion).invert();
       reach(L, p[P.Lu], p[P.Lf], p[P.Lu2], p[P.Lf2]);
       reach(R, p[P.Ru], p[P.Rf], p[P.Ru2], p[P.Rf2]);
       // legs keep under a body that leans

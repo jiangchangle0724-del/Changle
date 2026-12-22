@@ -9,7 +9,8 @@
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
- *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/figure: the 3D figure's prototype;
+ *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/toy: making your 公仔;
+ *                                                             /me/figure: the lifelike figure before it, unlinked;
  *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱;
  *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
@@ -52,6 +53,8 @@ export type Route =
   | { kind: "room"; code: string }
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
+  /** making your 公仔 */
+  | { kind: "toy" }
   | { kind: "emailCancel" }
   | { kind: "deleteCancel" }
   | { kind: "admin" }
@@ -135,6 +138,7 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/me") return { kind: "me" };
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
+  if (p === "/me/toy") return { kind: "toy" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
   if (p === "/admin") return { kind: "admin" };
@@ -177,6 +181,8 @@ export function pathOf(r: Route): string {
       return r.tab === "friends" ? "/me/friends" : "/me";
     case "figure":
       return "/me/figure";
+    case "toy":
+      return "/me/toy";
     case "emailCancel":
       return "/me/email-cancel";
     case "deleteCancel":
@@ -270,6 +276,8 @@ export function titleOf(r: Route, lang: Lang): string {
       return named("会员", "Membership");
     case "figure":
       return named("3D 小人", "3D figure");
+    case "toy":
+      return named("我的公仔", "My Mini");
     case "emailCancel":
       return named("取消换邮箱", "Cancel email change");
     case "deleteCancel":

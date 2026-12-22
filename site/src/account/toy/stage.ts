@@ -32,77 +32,32 @@ import {
   type MeshPhysicalMaterial,
   type Texture,
 } from "three";
-import { TOY_COLORS, TOY_FRAMES, TOY_HAIR, TOY_SKINS, type Toy } from "../../shared/toy";
+import { TOY_SKINS, type Toy } from "../../shared/toy";
+import { colorOf, HOLDS, surface, type Kind } from "./colors";
 import { drawFace, type Mood } from "./face";
 import { here, load, type Item, type Part, type Slot } from "./load";
 import { flowing, headUniforms, makeStand, painted, studio, swinging, vinyl } from "./look";
-import { MOVE, newOut, runMove, type FxKind, type MoveId, type Out } from "./moves";
+import { MOVE, newOut, runMove, type FxKind, type MoveId, type Out, type PropId } from "./moves";
 import { PARTS } from "./parts";
-import { DIRECT, makeRig, P, REST, SIZE, Springs, type Pose } from "./rig";
+import { Mini, stock, type Shelf } from "./thumbs";
+import { DIRECT, P, REST, SIZE, Springs, type Pose } from "./pose";
+import { makeRig } from "./rig";
 
 export type View = "full" | "head" | "body" | "feet";
 export type Touch = "head" | "body" | "feet" | "dizzy";
-type Kind = "hair" | "wear" | "tops" | "specs" | "beards";
 
 /** where the camera looks, and how much of the toy (in its own units) has to fit */
 const VIEWS: Record<View, { y: number; tall: number; wide: number; pitch: number }> = {
   full: { y: 1.05, tall: 2.72, wide: 1.95, pitch: 6 },
-  head: { y: 1.46, tall: 1.66, wide: 1.62, pitch: 5 },
+  head: { y: 1.46, tall: 1.78, wide: 1.7, pitch: 5 },
   body: { y: 0.66, tall: 1.5, wide: 1.5, pitch: 6 },
   feet: { y: 0.5, tall: 1.3, wide: 1.4, pitch: 9 },
 };
-/** a hat's own colours, when none was picked */
-const OWN: Record<string, { main: string; trim: string }> = {
-  santa: { main: "#e5383b", trim: "#ffffff" },
-  chefhat: { main: "#ffffff", trim: "#ffffff" },
-  crown: { main: "#ffc24a", trim: "#ff4d6d" },
-  cat: { main: "#2f2838", trim: "#ff9cc5" },
-  bunny: { main: "#fbf6ee", trim: "#ff9cc5" },
-  duck: { main: "#ffd21f", trim: "#ff8c42" },
-  sprout: { main: "#4fcf6b", trim: "#4fcf6b" },
-  halo: { main: "#ffe27a", trim: "#ffe27a" },
-};
-const WHITE = "#fbf6ee";
 const FX_MAX = 16;
 const TAU = Math.PI * 2;
 
 type Dressed = { kind: Kind; key: string; group: Group; meshes: { mesh: Mesh; slot: Slot }[] };
 type Mote = { kind: FxKind; on: boolean; life: number; for: number; at: Vector3; v: Vector3; spin: Vector3; turn: Vector3; size: number; color: Color };
-
-/** The colour a slot is painted in, for this toy. */
-export function colorOf(toy: Toy, kind: Kind | "props", slot: Slot): string {
-  if (slot === "head" || slot === "hands" || slot === "skin") return TOY_SKINS[toy.skin];
-  if (slot === "hair") return TOY_HAIR[toy.hairColor];
-  if (kind === "specs") return slot === "lens" ? (toy.specs === "hearts" ? "#ff3b7a" : toy.specs === "star" ? "#8a5bd6" : "#1c1530") : slot === "main" && toy.specs === "mask" && toy.frame === 0 ? "#8fd3ff" : slot === "white" ? WHITE : TOY_FRAMES[toy.frame];
-  const c = kind === "tops" ? (toy.topColor < 0 ? (OWN[toy.top] ?? TOY_COLORS[0]) : TOY_COLORS[toy.topColor]) : TOY_COLORS[toy.color];
-  switch (slot) {
-    case "main":
-      return kind === "wear" && toy.wear === "overalls" && toy.color === 1 ? "#4b7bd6" : c.main;
-    case "trim":
-      return c.trim;
-    case "pants":
-      return "pants" in c ? c.pants : "#33305a";
-    case "shoe":
-      return "shoe" in c ? c.shoe : c.trim;
-    case "dark":
-      return "#2a2338";
-    case "metal":
-      return kind === "tops" && toy.top === "crown" && toy.topColor >= 0 ? c.main : "#ffc24a";
-    case "leaf":
-      return "#4fbf6b";
-    case "glow":
-      return kind === "tops" && toy.topColor >= 0 ? c.main : "#ffe27a";
-    case "glass":
-      return "#ffb62a";
-    case "tea":
-      return "#c98a5b";
-    case "blade":
-      return "#e8f1ff";
-    default:
-      return WHITE;
-  }
-}
-const surface = (slot: Slot) => (slot === "head" || slot === "hands" || slot === "skin" ? "skin" : slot === "hair" ? "hair" : slot === "metal" ? "metal" : slot === "shoe" ? "shoe" : slot === "lens" ? "lens" : slot === "glow" ? "glow" : slot === "glass" ? "glass" : slot === "tea" ? "tea" : slot === "blade" ? "blade" : "vinyl");
 
 export type StageOptions = {
   canvas: HTMLCanvasElement;
@@ -114,6 +69,8 @@ export type StageOptions = {
   view?: View;
   /** small versions of the parts first (the maker has them all at hand) */
   quick?: boolean;
+  /** no graphics chip: fewer pixels, fewer frames */
+  slow?: boolean;
   onTouch?: (what: Touch) => void;
 };
 
@@ -122,6 +79,7 @@ export class ToyStage {
   private readonly scene = new Scene();
   private readonly cam = new PerspectiveCamera(24, 1, 0.1, 40);
   private readonly env: Texture;
+  private mini: Mini | null = null;
   private readonly table = new Group();
   private readonly stand = makeStand();
   private readonly rig = makeRig();
@@ -134,6 +92,7 @@ export class ToyStage {
   private readonly cape = { value: new Vector3() };
   private readonly faceG: CanvasRenderingContext2D;
   private readonly faceT: CanvasTexture;
+  private readonly faceU: { value: Texture };
   private faceKey = "";
   private readonly key = new DirectionalLight("#fff1e2", 2.9);
   private readonly worn = new Map<Kind, Dressed>();
@@ -178,6 +137,7 @@ export class ToyStage {
   private readonly off: (() => void)[] = [];
   /** the first look is whole */
   readonly ready: Promise<void>;
+  loaded = false;
 
   constructor(private readonly o: StageOptions) {
     this.toy = o.toy;
@@ -219,6 +179,7 @@ export class ToyStage {
     this.faceT = new CanvasTexture(c);
     this.faceT.colorSpace = SRGBColorSpace;
     this.faceT.anisotropy = Math.min(8, this.r.capabilities.getMaxAnisotropy());
+    this.faceU = { value: this.faceT };
     this.springs.set(REST);
     this.resize();
     Object.assign(this.lens, this.at);
@@ -266,10 +227,13 @@ export class ToyStage {
     await Promise.all(jobs);
     if (this.gone) return;
     this.paint();
+    this.aim();
     if (first) {
+      Object.assign(this.lens, this.at);
       await this.r.compileAsync(this.scene, this.cam).catch(() => {});
       if (this.gone) return;
       if (!this.o.still) this.drop = 1;
+      this.loaded = true;
       this.start();
     }
   }
@@ -282,7 +246,7 @@ export class ToyStage {
       if (p.slot === "head") {
         // (its own copy: the shadow on it changes with the hair)
         const g = p.geo.clone();
-        const mesh = new Mesh(g, painted(m, this.faceT));
+        const mesh = new Mesh(g, painted(m, this.faceU));
         mesh.castShadow = mesh.receiveShadow = true;
         this.headG.add(mesh);
         this.base.push({ mesh, slot: "head" });
@@ -405,29 +369,49 @@ export class ToyStage {
     void this.hold(id);
   }
 
-  private async hold(id: MoveId) {
+  private readonly props = new Map<PropId, Group>();
+  private async hold(id: MoveId, quiet = false) {
     const p = MOVE[id].prop;
     const key = p?.id ?? "";
     if (key === this.held) return;
     this.held = key;
-    for (const g of [this.propG, this.frontG]) {
-      for (const c of [...g.children]) if (c instanceof Mesh) (c.material as MeshPhysicalMaterial).dispose();
-      g.clear();
-    }
+    for (const g of this.props.values()) g.visible = false;
     if (!p) return;
-    const item = (await load(PARTS.props)).find((x) => x.id === p.id);
-    if (!item || this.held !== key || this.gone) return;
-    const into = p.at === "front" ? this.frontG : this.propG;
+    const g = await this.prop(p.id, p.at);
+    if (!g || this.held !== key || this.gone) return;
+    g.visible = true;
+    g.userData.pop = quiet || this.o.still ? undefined : 0;
+    g.scale.setScalar(g.userData.pop === 0 ? 0.01 : 1);
+  }
+  private async prop(id: PropId, at: "R" | "front"): Promise<Group | null> {
+    const had = this.props.get(id);
+    if (had) return had;
+    const item = (await load(PARTS.props)).find((x) => x.id === id);
+    if (!item || this.gone) return null;
+    const again = this.props.get(id);
+    if (again) return again;
+    const g = new Group();
     for (const part of item.parts) {
-      const mesh = new Mesh(part.geo, vinyl(surface(part.slot), part.slot === "main" ? (p.id === "phone" ? "#ff8fbf" : p.id === "sword" ? "#7b4be0" : p.id === "deck" ? "#3a2d86" : "#ff5fa2") : part.slot === "trim" ? this.o.color : colorOf(this.toy, "props", part.slot)));
+      const mesh = new Mesh(part.geo, vinyl(surface(part.slot), part.slot === "main" ? PROP_COLOR[id] : part.slot === "trim" ? this.o.color : colorOf(this.toy, "props", part.slot)));
       mesh.castShadow = part.slot !== "glass" && part.slot !== "tea";
       mesh.receiveShadow = true;
       if (part.slot === "tea" || part.slot === "glass") mesh.renderOrder = 2;
-      into.add(mesh);
+      g.add(mesh);
     }
-    into.scale.setScalar(0.01);
-    into.userData.pop = 0;
+    g.visible = false;
+    (at === "front" ? this.frontG : this.propG).add(g);
+    this.props.set(id, g);
+    return g;
   }
+
+  /** once round, quickly: what comes out the other side may be somebody else */
+  whirl() {
+    if (this.o.still) return;
+    this.round = { t: 0, from: this.yaw };
+    this.spin = 0;
+    this.idleT = 0;
+  }
+  private round: { t: number; from: number } | null = null;
 
   /** a face it makes for a moment */
   feel(mood: Mood, seconds: number, open?: number) {
@@ -563,7 +547,7 @@ export class ToyStage {
     const h = Math.max(1, c.clientHeight);
     if (w === this.size.w && h === this.size.h) return;
     this.size = { w, h };
-    this.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.r.setPixelRatio(this.o.slow ? 0.8 : Math.min(2, window.devicePixelRatio || 1));
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h;
     this.aim();
@@ -575,7 +559,9 @@ export class ToyStage {
     const v = VIEWS[this.view];
     const half = Math.tan((this.cam.fov / 2) * (Math.PI / 180));
     const hat = this.view === "full" ? Math.max(0, (this.topOf() - 2.12) * 0.5) : this.view === "head" ? Math.max(0, (this.topOf() - 2.12) * 0.42) : 0;
-    this.at.d = Math.max((v.tall / 2 + hat) / half, v.wide / 2 / (half * this.cam.aspect)) + 0.5;
+    // (a wide brim or two tails need more room at the sides)
+    const wide = WIDE.has(this.toy.top) || (!HOLDS.has(this.toy.top) && WIDE.has(this.toy.hair)) ? 0.42 : 0;
+    this.at.d = Math.max((v.tall / 2 + hat) / half, (v.wide + (this.view === "feet" ? 0 : wide)) / 2 / (half * this.cam.aspect)) + 0.5;
     this.at.y = v.y + hat;
     this.at.pitch = v.pitch;
   }
@@ -592,7 +578,8 @@ export class ToyStage {
     const tick = (now: number) => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      if (this.o.slow && now - this.last < 60) return;
+      const dt = Math.min(0.08, (now - this.last) / 1000);
       this.last = now;
       this.step(dt);
       this.draw();
@@ -690,7 +677,13 @@ export class ToyStage {
 
   /** the turntable: flicked, it runs down; left alone, it comes round to face you */
   private turn(dt: number) {
-    if (this.dragging) {
+    if (this.round && !this.dragging) {
+      const w = this.round;
+      w.t = Math.min(1, w.t + dt / 0.72);
+      this.yaw = w.from + TAU * 2 * (1 - (1 - w.t) ** 3);
+      if (w.t >= 1) this.round = null;
+    } else if (this.dragging) {
+      this.round = null;
       this.windup = Math.max(0, this.windup - dt * 0.4);
     } else if (Math.abs(this.spin) > 0.05) {
       this.yaw += this.spin * dt;
@@ -789,8 +782,8 @@ export class ToyStage {
   }
 
   /** what's in its hand, kept the right way up */
-  private grip(o: Out) {
-    const p = MOVE[this.move].prop;
+  private grip(o: Out, move: MoveId = this.move) {
+    const p = MOVE[move].prop;
     if (!p) return;
     if (p.at === "front") {
       this.frontG.position.set(0, 0, 0.36);
@@ -836,7 +829,7 @@ export class ToyStage {
       g.position.y = pivot * (1 - k);
     };
     for (const d of this.worn.values()) if (d.kind !== "wear") pop(d.group, 1, d.kind === "specs" ? 1.33 : d.kind === "beards" ? 1.05 : 1.62);
-    for (const g of [this.propG, this.frontG]) {
+    for (const g of this.props.values()) {
       const t = g.userData.pop as number | undefined;
       if (t === undefined) continue;
       const n = t + dt / 0.4;
@@ -1042,8 +1035,10 @@ export class ToyStage {
     this.table.rotation.y = ((o.yaw ?? 0) * Math.PI) / 180;
     this.heads.uSway.value.set(0, 0, 0);
     this.table.updateMatrixWorld(true);
-    const hands = this.propG.visible;
-    this.propG.visible = this.frontG.visible = !!o.move && !!MOVE[o.move].prop && this.held === MOVE[o.move].prop!.id;
+    const props = [...this.props].map(([id, g]): [Group, boolean] => [g, id === (o.move && MOVE[o.move].prop?.id)]);
+    const shown = props.map(([g]) => g.visible);
+    for (const [g, on] of props) g.visible = on;
+    if (o.move) this.grip(out, o.move);
     this.stand.group.visible = o.stand ?? false;
     const motes = [...this.moteMesh.values()].map((m) => m.count);
     for (const m of this.moteMesh.values()) m.count = 0;
@@ -1074,7 +1069,7 @@ export class ToyStage {
     Object.assign(this.at, keep.at);
     this.heads.uSway.value.copy(keep.sway);
     this.table.rotation.y = keep.yaw;
-    this.propG.visible = this.frontG.visible = hands;
+    props.forEach(([g], i) => (g.visible = shown[i]));
     this.stand.group.visible = true;
     [...this.moteMesh.values()].forEach((m, i) => (m.count = motes[i]));
     this.rig.pose(this.springs.at);
@@ -1087,8 +1082,106 @@ export class ToyStage {
     return c;
   }
 
+  /**
+   * Many small pictures in one go, for the maker's choices: each is this toy with something else on
+   * (`toy`), or doing something (`move`). They're drawn side by side on the stage's own canvas and
+   * copied off it, and the stage is put back before the screen shows anything.
+   */
+  sheet(list: { toy: Toy; move?: MoveId }[], view: "head" | "body" | "full", cell: number, lift: (i: number) => number = () => 0): HTMLCanvasElement[] {
+    const { r, cam } = this;
+    const cols = Math.max(1, Math.min(list.length, Math.floor(2048 / cell)));
+    const rows = Math.ceil(list.length / cols);
+    const mini = (this.mini ??= new Mini(this.env));
+    const keep = { ratio: r.getPixelRatio(), aspect: cam.aspect, view: this.view, lens: { ...this.lens }, at: { ...this.at }, exposure: r.toneMappingExposure, yaw: this.table.rotation.y, shade: this.key.shadow.intensity };
+    r.toneMappingExposure = 1;
+    r.setPixelRatio(1);
+    r.setSize(cols * cell, rows * cell, false);
+    r.setScissorTest(true);
+    r.shadowMap.autoUpdate = false;
+    const moves = list.some((x) => x.move);
+    const props = [...this.props];
+    const shown = props.map(([, g]) => g.visible);
+    if (moves) {
+      this.faceU.value = mini.face.value;
+      this.key.shadow.intensity = 0;
+      this.stand.group.visible = false;
+      this.table.rotation.y = 0.32;
+      cam.aspect = 1;
+      this.view = "full";
+      this.aim();
+      Object.assign(this.lens, this.at, { y: this.at.y + 0.06, d: this.at.d * 0.94 });
+    } else {
+      mini.paint(list[0].toy);
+      r.compile(mini.scene, mini.cam);
+    }
+    const motes = [...this.moteMesh.values()].map((m) => m.count);
+    for (const m of this.moteMesh.values()) m.count = 0;
+    list.forEach(({ toy, move }, i) => {
+      const x = (i % cols) * cell;
+      const y = (rows - 1 - Math.floor(i / cols)) * cell;
+      r.setViewport(x, y, cell, cell);
+      r.setScissor(x, y, cell, cell);
+      if (move) {
+        const pose = new Float32Array(SIZE);
+        const out = runMove(move, STILL[move] * MOVE[move].loop, pose);
+        pose[P.y] *= 0.6;
+        this.rig.pose(pose);
+        this.table.updateMatrixWorld(true);
+        for (const [id, g] of props) g.visible = id === MOVE[move].prop?.id;
+        this.grip(out, move);
+        mini.paintAs(this.toy, out);
+        this.draw();
+      } else {
+        mini.dress(toy, view === "body");
+        mini.look(view === "body" ? "body" : "head", -24, lift(i));
+        r.render(mini.scene, mini.cam);
+      }
+    });
+    const pics = list.map((_, i) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = cell;
+      c.getContext("2d")!.drawImage(r.domElement, (i % cols) * cell, Math.floor(i / cols) * cell, cell, cell, 0, 0, cell, cell);
+      return c;
+    });
+    r.setScissorTest(false);
+    r.shadowMap.autoUpdate = true;
+    this.faceU.value = this.faceT;
+    this.key.shadow.intensity = keep.shade;
+    this.stand.group.visible = true;
+    this.table.rotation.y = keep.yaw;
+    props.forEach(([, g], i) => (g.visible = shown[i]));
+    [...this.moteMesh.values()].forEach((m, i) => (m.count = motes[i]));
+    this.view = keep.view;
+    cam.aspect = keep.aspect;
+    Object.assign(this.lens, keep.lens);
+    Object.assign(this.at, keep.at);
+    this.rig.pose(this.springs.at);
+    this.table.updateMatrixWorld(true);
+    r.toneMappingExposure = keep.exposure;
+    r.setPixelRatio(keep.ratio);
+    r.setSize(this.size.w, this.size.h, false);
+    this.draw();
+    return pics;
+  }
+
+  /** the moment of a move that says it best (a share of its loop) */
+  stillOf(m: MoveId) {
+    return STILL[m];
+  }
+
+  /** everything a shelf's pictures need, here */
+  stock(shelf: Shelf) {
+    return stock(shelf);
+  }
+
+  /** what every move holds, ready for its picture */
+  readyProps() {
+    return Promise.all(Object.values(MOVE).flatMap((m) => (m.prop ? [this.prop(m.prop.id, m.prop.at)] : [])));
+  }
+
   dispose() {
     this.gone = true;
+    this.mini?.dispose();
     this.stop();
     this.off.forEach((f) => f());
     for (const d of this.worn.values()) for (const { mesh } of d.meshes) (mesh.material as MeshPhysicalMaterial).dispose();
@@ -1097,6 +1190,7 @@ export class ToyStage {
       if (slot === "head") mesh.geometry.dispose();
     }
     for (const m of this.moteMesh.values()) ((m.material as MeshPhysicalMaterial).dispose(), m.dispose());
+    for (const g of this.props.values()) for (const c of g.children) ((c as Mesh).material as MeshPhysicalMaterial).dispose();
     if (this.trail) (this.trail.geometry.dispose(), this.trail.material.dispose());
     this.stand.dispose();
     this.env.dispose();
@@ -1107,9 +1201,11 @@ export class ToyStage {
   }
 }
 
-/** hats that hold the hair down */
-const HOLDS = new Set<string>(["cap", "bucket", "beanie", "santa", "chefhat", "cowboy", "tophat"]);
-
+/** what sticks out at the sides */
+const WIDE = new Set<string>(["bucket", "cowboy", "twin", "braids", "afro", "wavy", "spiky"]);
+/** the moment of each move that says it best, for its picture (a share of its loop) */
+const STILL: Record<MoveId, number> = { idle: 0, wave: 0.36, cheer: 0.3, dance: 0.19, twist: 0.2, disco: 0.06, robot: 0.62, spin: 0.35, flip: 0.7, heart: 0.12, laugh: 0.35, cry: 0.3, angry: 0.2, shy: 0.2, bless: 0.2, cheers: 0.2, tea: 0.35, photo: 0.3, sing: 0.7, dj: 0.4, sword: 0.75, kungfu: 0.12, think: 0.3, zombie: 0.22, sleep: 0.5 };
+const PROP_COLOR: Record<PropId, string> = { mug: "#ff5fa2", tea: "#ff5fa2", phone: "#ff8fbf", mic: "#ff5fa2", sword: "#7b4be0", deck: "#3a2d86" };
 const wrap = (deg: number) => deg - Math.round(deg / 360) * 360;
 const UP = new Vector3(0, 1, 0);
 const WHITE_C = new Color("#ffffff");

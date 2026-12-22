@@ -1,9 +1,10 @@
 /**
- * What the toy can do. A move writes where it wants every joint to be at a moment (rig.ts chases it with
+ * What the toy can do. A move writes where it wants every joint to be at a moment (pose.ts chases it with
  * springs), what its face does, and what floats out of it. Everything loops.
  */
+import type { MoveId } from "../../shared/toy";
 import type { Mood } from "./face";
-import { P, REST, type Pose } from "./rig";
+import { P, REST, type Pose } from "./pose";
 
 export type FxKind = "heart" | "star" | "note" | "drop" | "zed" | "spark";
 export type PropId = "mug" | "tea" | "phone" | "mic" | "sword" | "deck";
@@ -21,13 +22,14 @@ export type Out = {
   slash: boolean;
 };
 type Fx = { kind: FxKind; /** seconds between two */ every: number; from: "head" | "mouth" | "eyes" | "handR" | "handL" | "hands" | "top"; colors?: readonly string[]; /** only in this part of the loop */ when?: [number, number] };
+export type { MoveId };
 export type Move = {
-  id: string;
+  id: MoveId;
   zh: string;
   en: string;
   /** seconds in a loop */
   loop: number;
-  /** the springs: how quick, how bouncy (rig.ts) */
+  /** the springs: how quick, how bouncy (pose.ts) */
   hz?: number;
   z?: number;
   prop?: { id: PropId; /** which hand, or standing in front */ at: "R" | "front"; /** kept upright, turned to its face, or as the hand has it */ hold: "up" | "face" | "mouth" | "hand" };
@@ -193,7 +195,7 @@ export const MOVES = [
     id: "spin", zh: "转圈圈", en: "Spin", loop: 3.4, hz: 3.4, fx: { kind: "spark", every: 0.12, from: "hands", colors: GOLD, when: [0.5, 1.7] },
     run(t, p, o) {
       const go = ease(0.4, 1.85, t);
-      p[P.yaw] = -28 * during(t, 0.1, 0.36, 0.18) + 1080 * go;
+      p[P.yaw] = -28 * during(t, 0.2, 0.36, 0.18) + 1080 * go;
       p[P.sq] += -0.09 * during(t, 0.12, 0.34, 0.14) + 0.07 * during(t, 0.6, 1.5, 0.2);
       p[P.y] += 0.05 * during(t, 0.6, 1.5, 0.25);
       const out = during(t, 0.5, 1.6, 0.16);
@@ -469,7 +471,6 @@ export const MOVES = [
   },
 ] as const satisfies readonly Move[];
 
-export type MoveId = (typeof MOVES)[number]["id"];
 export const MOVE: Record<MoveId, Move> = Object.fromEntries(MOVES.map((m) => [m.id, m])) as Record<MoveId, Move>;
 
 export const newOut = (): Out => ({ mood: {}, open: 0, lookX: 0, lookY: 0, tip: 0, flash: 0, slash: false });

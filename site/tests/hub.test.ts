@@ -1548,6 +1548,62 @@ function fakeStripe(live: boolean) {
   ok("the owner's account on a phone it has never been on: he hears at every address of his, once");
 }
 
+// ---- 公仔 (toys.ts) ----
+{
+  const { hub, s } = await hubOn();
+  const ann = await join(hub, "ann@example.test", "toy-phone-0001");
+  const bob = await join(hub, "bob@example.test", "toy-phone-0002");
+  const jpeg = (k: number, size: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, k]), Buffer.alloc(size, k)]).toString("base64");
+  const webp = Buffer.concat([Buffer.from("RIFF\0\0\0\0WEBP", "latin1"), Buffer.alloc(3000, 7)]).toString("base64");
+  const toy = { v: 2, hair: "afro", wear: "hero", top: "crown", move: "flip", skin: 4 };
+  const send = (body: Row, who = ann) => req(hub, "PUT", "/me/toy", body, who.token);
+  const pic = async (path: string) => (await hub.call({ method: "GET", path, token: "", device: "", ip: "203.0.113.9" } as Call)) as { status: number; bytes?: ArrayBuffer; type?: string };
+  const first = async (path: string) => new Uint8Array((await pic(path)).bytes!)[3];
+
+  assert.equal((await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg" }, { token: "nobody", id: "" })).status, 401);
+  assert.equal((await send({ full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg" })).status, 400);
+  assert.equal((await send({ toy, full: "aGVsbG8=", round: jpeg(2, 900), mime: "image/jpeg" })).status, 400);
+  assert.equal((await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "text/html" })).status, 400);
+  assert.equal((await send({ toy, full: Buffer.alloc(4000, 65).toString("base64"), round: jpeg(2, 900), mime: "image/jpeg" })).status, 400);
+  let me = (await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row;
+  assert.ok(me.face === "none" && !me.toy);
+  ok("a toy needs a session, clothes and real pictures");
+
+  let r = await send({ toy: { ...toy, hat: "x".repeat(50), color: 999 }, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg", cut: webp, cutMime: "image/webp" });
+  me = r.json.user as Row;
+  assert.equal(r.status, 200);
+  assert.ok(me.face === "toy" && me.figure === true && me.av === 1);
+  assert.ok((me.toy as Row).hair === "afro" && (me.toy as Row).color === 0 && !("hat" in (me.toy as Row)));
+  assert.equal(await first(`/avatar/${ann.id}`), 2);
+  assert.equal(await first(`/figure/${ann.id}`), 1);
+  assert.equal((await pic(`/figure/${ann.id}/cut`)).type, "image/webp");
+  assert.equal((await hub.whoami(ann.token))?.fg, 1_000_001);
+  const seen = (await req(hub, "GET", `/users/${ann.id}`, undefined, bob.token)).json.user as Row;
+  assert.ok((seen.toy as Row).wear === "hero" && seen.figure === true && !("email" in seen));
+  ok("saved, it is the face everywhere: the round picture, the page, the games' stages");
+
+  // a photo instead: the toy is kept, and comes back with one tap
+  await hub.call({ method: "PUT", path: "/me/avatar", token: ann.token, device: "toy-phone-0001", ip: "203.0.113.9", bytes: new Uint8Array(Buffer.from(jpeg(5, 900), "base64")).buffer, type: "image/jpeg" } as Call);
+  me = (await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row;
+  assert.ok(me.face === "photo" && (me.toy as Row).hair === "afro" && me.figure === false);
+  assert.equal(await first(`/avatar/${ann.id}`), 5);
+  assert.equal((await pic(`/figure/${ann.id}`)).status, 404);
+  assert.equal((await hub.whoami(ann.token))?.fg, 0);
+  assert.ok(!("toy" in ((await req(hub, "GET", `/users/${ann.id}`, undefined, bob.token)).json.user as Row)));
+  r = await req(hub, "POST", "/me/toy/use", {}, ann.token);
+  assert.ok((r.json.user as Row).face === "toy" && Number((r.json.user as Row).av) === 3);
+  assert.equal(await first(`/avatar/${ann.id}`), 2);
+  assert.equal((await req(hub, "POST", "/me/toy/use", {}, bob.token)).status, 404);
+  r = await req(hub, "DELETE", "/me/avatar", undefined, ann.token);
+  assert.ok((r.json.user as Row).face === "none" && (r.json.user as Row).av === 0 && !!(r.json.user as Row).toy);
+  assert.equal((await pic(`/avatar/${ann.id}`)).status, 404);
+  ok("another face hides it and keeps it; one tap puts it back");
+
+  assert.equal((await req(hub, "DELETE", "/me", undefined, ann.token)).status, 200);
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM toys").get() as Row).n, 0);
+  ok("deleting the account deletes its toy");
+}
+
 console.log(`\nall ${n} passed`);
 // (the first hub in "stopped mid-try" still has its never-answered send on a 30-second timer)
 process.exit(0);

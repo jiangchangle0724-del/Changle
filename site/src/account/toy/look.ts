@@ -2,7 +2,6 @@
 import {
   BackSide,
   BufferGeometry,
-  CanvasTexture,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -161,9 +160,9 @@ export function swinging(m: MeshPhysicalMaterial, u: HeadUniforms, clipped: bool
 }
 
 /** The head's skin with the painted face laid on its front. */
-export function painted(m: MeshPhysicalMaterial, face: CanvasTexture) {
+export function painted(m: MeshPhysicalMaterial, face: IUniform<Texture>) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uFace = { value: face };
+    s.uniforms.uFace = face;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vToy;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvToy = position;");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vToy;\nuniform sampler2D uFace;")
