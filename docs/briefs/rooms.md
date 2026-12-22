@@ -14,7 +14,7 @@
 - 联机画面：`site/src/online/`（大厅、入座、邀请、桌子）
 - 给有自己网址的工具开的门（问 Claude、计数，只能用 service binding 进来）：`site/worker/tool.ts`，规矩在 `docs/membership.md` 的「已经有的（第 1 步，平台）」
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
-- 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投屏 `TvSheet.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
+- 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投到电视 `TvSheet.tsx`（相机 `Viewfinder.tsx`，和首页的扫码共用）、扫了一块大屏的码 `ScreenDoor.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
 - 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Sitter.tsx` 桌边的一个人（有公仔的 `Mini.tsx`，没有的 `Guest.tsx` 一个团子；要画人就用它，别直接用 `Guest`），`CallFriends.tsx` 点一下叫好友来（账号那个对话的，一个人时的大厅和「叫人」里），`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
@@ -38,6 +38,7 @@
 - `site/scripts/net_test.py`（`lobby` `next` `lifecycle` 三段 12-22 写的，全过；真心话、我从来没有、国王、卧底几段还在找这些游戏改版前的按钮，要各自更新。四部手机一桌，全部游戏；`ORDER` 要和 `ONLINE_GAMES` 一样，加游戏时两边都加）
 - `site/scripts/watch_players_check.py`（三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人，只看的手机显示大屏画面）
 - `site/scripts/stale_tap_check.py`（锁屏回来那一下点的按钮：桌上翻了卡就丢掉，没翻就算）
+- `site/scripts/to_tv_check.py`（投到电视：输桌号、相机扫、自带相机扫进来、不该搬的几种；要 ffmpeg 做一段假的相机画面）
 - `site/scripts/cast_check.py`（大厅里投屏：客人只能选自己的手机、主人能选别人的、回来玩、游戏里显示大屏画面）
 - `site/scripts/dance_table_check.py`（一起跳从桌上进去再回来；要本地跑 games/party-server，见 HANDOFF.md）
 - `site/scripts/party_test.py`（七个新游戏，单机和联机；`ORDER` 同上。猜歌名单机那段走的是旧网址 `#/g/tune`，等不到 `.vinyl`，11-19 还没改）
@@ -59,6 +60,11 @@
   - 今晚的记录在服务器那张桌子里（`nightOf`），不到 20 秒的局不算；谁赢由游戏自己说：`api.won(pids)`，现在十一个游戏说了。战绩图在手机上画，不上传。
   - 人离开首页那么久还能回桌：`lastRoom()` 记桌号和时间，5 小时内、桌上有人才显示；自己离桌、被请出去就忘掉。
 - **手感**（12-22）：iPhone 网页不能震动，但手指拨一个开关会轻轻一震（国王游戏做的 `site/src/lib/tick.tsx`）。桌上要紧的按钮都放了 `<Tick />`：开一桌、坐下、回到那桌、随便转、开始、想玩这个、喊话、换个游戏、随便换、「我喝了」。点完自己就消失的按钮用 `afterTap`。电脑上能查到的都查了（开关正好盖住按钮、点一下只做一件事），震没震要真 iPhone 才知道。
+- **投到电视**（12-22）：桌子已经在手机上开着，再搬到电视上，以前要用遥控器打 `changle.ca/tv/ABCD`；扫电视上的码更糟，会一个人坐到电视自己那张空桌去。现在：
+  - 电视打开 `changle.ca/tv`，手机在大厅右上角的电视按钮里扫一下它的码（或者输入它的四位桌号），整桌搬过去，一秒左右。客人也能搬，不用主人。
+  - 用手机自带的相机扫电视的码也行：这台手机正坐在别的桌、那块屏幕前没人，就问一句「把整桌搬上来？」。不是这种情况就照旧直接坐下，不多问。
+  - 服务器：`POST /room/屏幕的桌号/show?table=我们的桌号`，那张桌子上没人在线才肯（`RoomEngine.handOver`；上礼拜留下的座位不算），给大屏发一条 `{ t: "show", code }`，大屏自己换桌。门口的 `/info` 多了 `screens`。
+  - 那台电视是 3D 的（`table/TvSet.tsx`，`art/v1/tv/set.webp`），里面是空着的大屏真的样子；搬的时候大家一个接一个跳进去。大厅的样子大改以后跑一次 `scripts/tv_set_shots.py` 重拍（已经上线的图要换新名字）。
 - **下一道**（12-22，近 7 天开局 31 次、再来一局 2 次）：玩完一局不冷场。
   - 回到桌上 1.1 秒后，桌子自己转到下一道，每台手机和电视一起转，「开始」就在主人拇指下面。先端有人「想玩」的（想的人多的先），再按菜单顺序端今晚没玩过、人数合适、和上一局不同种类的；都玩过了端最久没玩的（`nextDish`，`tests/table.test.ts` 跑一整晚）。主人的手先碰了桌子就不转；不到 20 秒的局算点错，停在原地。
   - 有「再来一局」的最后一屏，喊话条上面多一条「换个游戏：谁是卧底」，只有主人有，点了大家一起回桌、转到那一道。打碟、戏精大赏、你画我猜有自己的；尤克牌的最后一屏没有喊话条，要自己放（见「交给别的对话」）。真心话这类没有尽头的游戏还是点左上角，弹出来的那页现在就叫「换个游戏？」。

@@ -1,0 +1,45 @@
+import type { ReactNode } from "react";
+import { ART } from "../../lib/art";
+import type { SeatView } from "../../shared/protocol";
+import { useStore } from "../../store";
+import { Sitter } from "./Sitter";
+import "./tv-set.css";
+
+/** as many as fit in front of it */
+const MOST = 7;
+
+/**
+ * A TV and the people of one table. While it waits it shows what a big screen shows, its own code (the
+ * picture: scripts/tv_set_shots.py), and they stand in front of it; `on`: they jump in, one after another.
+ * The TV is drawn by scripts/art/telly.py. `children`: something else in its place (the camera).
+ */
+export function TvSet({ seats, host, on, small, children }: { seats: SeatView[]; host: string; on: boolean; /** out of the way of a keyboard */ small?: boolean; children?: ReactNode }) {
+  const { lang } = useStore();
+  const here = seats.filter((s) => s.on && !s.watch).slice(0, MOST);
+  const row = (where: "out" | "in") => (
+    <span className={`tv-set-${where}`} style={{ ["--n" as string]: here.length }}>
+      {here.map((s, i) => (
+        <span key={s.id} style={{ ["--i" as string]: i }}>
+          {/* (outside, they look at it: the ones on the left to the right) */}
+          <Sitter seat={s} crown={s.id === host} mood={where === "in" ? "cheer" : here.length < 2 ? "idle" : i < (here.length - 1) / 2 ? "right" : i > (here.length - 1) / 2 ? "left" : "idle"} />
+        </span>
+      ))}
+    </span>
+  );
+  return (
+    <div className="tv-set" data-on={on || undefined} data-small={small || undefined} aria-hidden={children ? undefined : true}>
+      {children ?? (
+        <>
+          <span className="tv-set-box">
+            <img src={`${ART}/tv/set.webp`} alt="" width={720} height={676} draggable={false} />
+            <span className="tv-set-glass">
+              <img src={`${ART}/tv/lobby-${lang}.webp`} alt="" width={640} height={360} draggable={false} />
+              {on && row("in")}
+            </span>
+          </span>
+          {row("out")}
+        </>
+      )}
+    </div>
+  );
+}

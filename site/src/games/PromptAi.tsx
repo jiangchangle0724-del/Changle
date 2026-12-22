@@ -1,9 +1,12 @@
+import { Crown, PenLine } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAccount } from "../account/AccountContext";
 import { API } from "../config";
 import type { Mode, Prompt } from "../data/prompts";
 import type { Lang } from "../i18n";
 import { api } from "../lib/api";
 import { art } from "../lib/art";
+import { MembersAi } from "../member/MembersAi";
 import { Button, Sheet } from "../ui";
 import "./PromptOwn.css";
 
@@ -11,8 +14,13 @@ type Off = "key" | "cap" | "limit" | "timeout" | "error";
 type Status = { on: boolean; left: number | null };
 type Deal = { cards: { zh: string; en: string }[]; left: number | null } | { off: Off };
 
-/** AI 出题 (worker/aiPrompts.ts): whether it's on tonight, how many uses are left today, and one deal at a time. `wanted`: online only the host's phone asks. */
+/**
+ * AI 出题 (worker/aiPrompts.ts): whether it's on tonight, whose it is (`left`: null for a member, 0 for
+ * anyone else; docs/membership.md), and one deal at a time. `wanted`: online only the host's phone asks.
+ */
 export function usePromptsAi(wanted = true) {
+  const { me } = useAccount();
+  const who = me?.id;
   const [status, setStatus] = useState<Status | null>(null);
   const [off, setOff] = useState<Off | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,13 +39,14 @@ export function usePromptsAi(wanted = true) {
       })
       .catch(() => {}); // the deck needs no connection
   }, []);
+  // (asked again when someone signs in: they may be a member)
   useEffect(() => {
     if (wanted) refresh();
     return () => {
       checking.current?.abort();
       pending.current?.abort();
     };
-  }, [refresh, wanted]);
+  }, [refresh, wanted, who]);
 
   const deal = async (ask: { game: Mode; spicy: boolean; family: boolean; theme: string; players: number }): Promise<Prompt[] | null> => {
     if (pending.current || !status?.on || status.left === 0) return null;
@@ -71,10 +80,9 @@ export function usePromptsAi(wanted = true) {
   return { status, off, busy, deal, report, refresh, clear: () => setOff(null) };
 }
 
-const WHY: Record<Off, { zh: string; en: string }> = {
+const WHY: Record<Exclude<Off, "limit">, { zh: string; en: string }> = {
   key: { zh: "AI 暂时没开，先用题库", en: "AI cards are off for now. The deck carries on." },
   cap: { zh: "这个月的 AI 额度用完了，先用题库", en: "No AI cards left this month. The deck carries on." },
-  limit: { zh: "今天的次数用完了，明天再来", en: "No AI cards left today. Back tomorrow." },
   timeout: { zh: "等得有点久，再试一次？", en: "That took too long. Try once more?" },
   error: { zh: "这次没写成，再试一次？", en: "That didn't work out. Try once more?" },
 };
@@ -91,10 +99,42 @@ const THEMES = [
   { zh: "跨年夜", en: "New Year's Eve" },
 ];
 
-export function PromptAi({ open, onClose, lang, left, off, busy, onDeal }: { open: boolean; onClose: () => void; lang: Lang; left: number | null; off: Off | null; busy: boolean; onDeal: (theme: string) => void }) {
+/** What the row that opens it says: what it does, or that it's the members'. */
+export function PromptAiNote({ lang, left }: { lang: Lang; left: number | null }) {
+  const zh = lang === "zh";
+  if (left !== 0) return zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you";
+  return (
+    <span className="po-members">
+      <Crown aria-hidden="true" />
+      {zh ? "会员专用，照着你们写 10 张" : "For members: ten cards about you"}
+    </span>
+  );
+}
+
+/** `onOwn`: to 自己出题, which is free, for someone who isn't a member. */
+export function PromptAi({ open, onClose, lang, left, off, busy, onDeal, onOwn }: { open: boolean; onClose: () => void; lang: Lang; left: number | null; off: Off | null; busy: boolean; onDeal: (theme: string) => void; onOwn: () => void }) {
   const zh = lang === "zh";
   const [theme, setTheme] = useState("");
   const why = off ?? (left === 0 ? "limit" : null);
+  if (why === "limit")
+    return (
+      <Sheet open={open} onClose={onClose} lang={lang} gel="var(--gel-amber)" title={zh ? "AI 出题" : "AI cards"}>
+        <div className="po">
+          <img loading="lazy" className="po-oracle" src={art("hero", "oracle")} alt="" width={640} height={640} draggable={false} />
+          <MembersAi
+            lang={lang}
+            title={{ zh: "会员专用", en: "For members" }}
+            line={{
+              zh: "说说今晚都是什么人，它照着你们写 10 张。说一句「大学室友」，就会抽到「我曾经替室友答过到」。",
+              en: "Say who's here and it writes ten cards about you. Say “college roommates” and you might draw “Never have I ever answered roll call for a roommate”.",
+            }}
+          />
+          <Button tone="quiet" size="lg" block icon={PenLine} onClick={onOwn}>
+            {zh ? "自己写几张，免费" : "Write your own, free"}
+          </Button>
+        </div>
+      </Sheet>
+    );
   return (
     <Sheet open={open} onClose={onClose} lang={lang} gel="var(--gel-periwinkle)" title={zh ? "AI 出题" : "AI cards"}>
       <form
@@ -120,7 +160,7 @@ export function PromptAi({ open, onClose, lang, left, off, busy, onDeal }: { ope
         <label className="field">
           <input value={theme} maxLength={40} autoComplete="off" enterKeyHint="done" disabled={busy} aria-label={zh ? "自己说" : "In your own words"} placeholder={zh ? "或者自己说：四个打麻将认识的" : "Or in your own words"} onChange={(e) => setTheme(e.target.value)} />
         </label>
-        <Button type="submit" tone="primary" size="lg" block busy={busy} disabled={why === "limit" || why === "cap" || why === "key"}>
+        <Button type="submit" tone="primary" size="lg" block busy={busy} disabled={why === "cap" || why === "key"}>
           {zh ? "写 10 张" : "Write ten"}
         </Button>
         <p className="po-note" role="status">

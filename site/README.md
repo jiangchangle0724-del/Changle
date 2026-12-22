@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 真心话大冒险 Truth or Dare | 转瓶子 | 2+ |
 | 流氓十三张 Rogue Thirteen | 抽牌，A 到 K 各有规矩 | 2+ |
-| 最佳称号 Superlatives | 传手机偷偷投票 | 3+ |
+| 最佳称号 Superlatives | 颁奖夜：数到三一起指，或者传手机悄悄投票再拆信封，也能偷偷问 | 3+ |
 | 国王游戏 King's Game | 拔签、敲鼓、国王下旨、造反 | 3+ |
 | 戏精大赏 Drama Queens | 几个人按剧本演，观众猜谁是坏人、给演技打星，演得最差的受罚；也可以两人飙同一句台词 | 3+ |
 | 额头便利贴 Post-it Note | 举到额头上，整块屏幕是一本便利贴，低头撕下来算猜对，仰头翻过去算跳过；25 本词：经典（加了电影电视、童年）、派对（有点辣、欢乐时光、爆笑瞬间、打工人，圣诞和过年当季排最前）、世界（温哥华、中日韩、东南亚、印度、中东、意大利、法国、拉美、加拿大） | 2+ |
@@ -141,6 +141,7 @@ python3 scripts/watch_players_check.py # 三个玩家加一个只看的座位：
 python3 scripts/local_check.py      # 单机回归
 python3 scripts/party_test.py       # 七个新游戏，单机和联机
 python3 scripts/tv_test.py          # 大屏幕：开桌、扫码、整局神回复
+python3 scripts/to_tv_check.py      # 投到电视：输桌号、扫电视上的码、相机扫码进来，整桌搬上去
 python3 scripts/watch_test.py       # 每个游戏自己的大屏画面：两台电视和一部只看的手机，每个阶段、没有秘密、没有报错
 python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看的手机、两台电视，在手机上点着打两场，谁的手牌都不外泄
 npx tsx scripts/account_check.ts    # 两部手机：捏公仔、注册、名片、好友、聊天、换脸、屏蔽、删号
