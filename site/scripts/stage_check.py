@@ -12,7 +12,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-from sign_up import keep_toy, online_sheet, sign_up
+from sign_up import keep_toy, open_table, seated, sign_up, sit_down
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp/stage-shots"
@@ -58,29 +58,14 @@ def main():
             f.write(r.body())
 
         # a table: Ann hosts, Ben and a guest sit down
-        a.goto(BASE)
-        online_sheet(a, BASE, "name-that-tune")
-        a.wait_for_selector("#online-name")
-        a.get_by_role("button", name="开一桌", exact=True).click()
-        a.wait_for_selector(".lobby .faces", timeout=10000)
-        code = a.evaluate("location.pathname").split("/")[-1]
+        code = open_table(a, BASE)
         for page, name in ((b, None), (c, "Lin")):
-            page.goto(BASE + f"#/r/{code}")
-            page.wait_for_selector(".join-card, .lobby", timeout=10000)
-            if page.locator(".join-card").count():
-                if name:
-                    page.fill(".join-card input", name)
-                page.click(".join-card button[type=submit]")
-            page.wait_for_selector(".lobby .faces", timeout=10000)
-        a.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 3", timeout=8000)
+            sit_down(page, BASE, code, name)
+        seated(a, 3)
 
         # a fourth phone only watches (for the TV): at the table, out of the game
         dctx, dpage = phone(browser)
-        dpage.goto(BASE + f"#/r/{code}")
-        dpage.wait_for_selector(".join-card", timeout=10000)
-        dpage.fill(".join-card input", "TV")
-        dpage.click(".join-card button[type=submit]")
-        dpage.wait_for_selector(".lobby .faces", timeout=10000)
+        sit_down(dpage, BASE, code, "TV")
         dpage.click(".table-btn")
         dpage.wait_for_selector(".table-watch button", timeout=5000)
         dpage.click(".table-watch button")

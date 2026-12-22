@@ -33,6 +33,8 @@ export function Shouts() {
 
   useRoomEvent((e) => {
     if (e.k !== "react" || !room?.playing) return;
+    // (whoever sits at 尤克牌's own table says it from their chair there: party/euchre/people.ts)
+    if (room.game?.id === "euchre" && room.game.seats.some((s) => s.pid === e.pid)) return;
     const i = room.seats.findIndex((s) => s.id === e.pid);
     if (i < 0) return;
     const n = ++count.current;

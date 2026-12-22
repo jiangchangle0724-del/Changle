@@ -3,10 +3,10 @@ import { isRed, rankOf, suitOf } from "../../shared/euchre";
 import type { Advice } from "../../shared/euchreBrain";
 import type { ESuit, EuchreView } from "../../shared/protocol";
 import type { EMove } from "../../shared/euchre";
+import { afterTap, Tick } from "../../lib/tick";
 import { botPic, coinPic } from "./art";
 import { Suit } from "./Cards";
 import type { Layout } from "./space";
-import { afterTick, Tick } from "./Tick";
 import { suitWord, SuitWord, type Lang } from "./words";
 
 const SUITS: ESuit[] = ["S", "H", "D", "C"];
@@ -78,7 +78,7 @@ export function Bids({ v, lang, alone, setAlone, onMove, advice, L }: { v: Euchr
   // (strong enough to go alone: first the switch for that glows, then the button that says it)
   const solo = !!say && "alone" in say && !!say.alone && !alone;
   const pass = !must && (
-    <button type="button" className={`eu-btn is-pass ${say?.t === "pass" ? "is-hint" : ""}`} onClick={() => afterTick(() => onMove({ t: "pass" }))}>
+    <button type="button" className={`eu-btn is-pass ${say?.t === "pass" ? "is-hint" : ""}`} onClick={() => afterTap(() => onMove({ t: "pass" }))}>
       <Tick />
       {zh ? "不要" : "Pass"}
     </button>
@@ -87,14 +87,14 @@ export function Bids({ v, lang, alone, setAlone, onMove, advice, L }: { v: Euchr
     <Row L={L}>
       {pass}
       {v.phase === "bid1" ? (
-        <button type="button" className={`eu-btn is-main ${say?.t === "order" && !solo ? "is-hint" : ""}`} onClick={() => afterTick(() => onMove({ t: "order", alone }))}>
+        <button type="button" className={`eu-btn is-main ${say?.t === "order" && !solo ? "is-hint" : ""}`} onClick={() => afterTap(() => onMove({ t: "order", alone }))}>
           <Tick />
           <Suit suit={up} />
           {alone ? (zh ? `${suitWord(up, lang)}单干` : "Go alone") : zh ? `要${suitWord(up, lang)}` : `Take ${suitWord(up, lang)}`}
         </button>
       ) : (
         SUITS.filter((s) => s !== up).map((s) => (
-          <button key={s} type="button" className={`eu-btn is-suit ${say?.t === "call" && say.suit === s && !solo ? "is-hint" : ""}`} onClick={() => afterTick(() => onMove({ t: "call", suit: s, alone }))} aria-label={zh ? `${suitWord(s, lang)}做主` : `Make ${suitWord(s, lang)} trump`}>
+          <button key={s} type="button" className={`eu-btn is-suit ${say?.t === "call" && say.suit === s && !solo ? "is-hint" : ""}`} onClick={() => afterTap(() => onMove({ t: "call", suit: s, alone }))} aria-label={zh ? `${suitWord(s, lang)}做主` : `Make ${suitWord(s, lang)} trump`}>
             <Tick />
             <img src={coinPic(s)} alt="" draggable={false} />
             {SuitWord(s, lang)}

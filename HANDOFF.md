@@ -101,6 +101,7 @@ npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the su
 npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
 npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
+npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts    # 命运转盘's wheel from one line, for members
 npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
 ```
@@ -151,7 +152,7 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    remembered by phones). `npm run build` then writes its page for search engines and share cards
    (`site/scripts/postbuild.ts`).
 4. **One-phone screen**: `site/src/games/<Name>.tsx` or `site/src/party/<id>/<Name>.tsx`; lazy-load it
-   and add a `case` in `site/src/App.tsx`. It opens ready to play: `<GameShell setup={{ says, children }}
+   and add a `case` in `site/src/screens.tsx` (every screen but the front door, each a file of its own). It opens ready to play: `<GameShell setup={{ says, children }}
    actions roster>` puts what can be chosen in one line above the main button (`games/Setup.tsx` has the
    controls), never a page of settings first; until there is something on the table, `<GameToy id="<id>">`
    shows the game's toy. People are picked with `PlayerPicker`, colored by `personColor`. What stands on

@@ -30,7 +30,7 @@ import urllib.request
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from sign_up import ME, code_in, edit, enter, online_sheet, sign_up
+from sign_up import ME, code_in, edit, enter, open_table, seated, sign_up, sit_down
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 API = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8787").rstrip("/") + "/api"
@@ -142,16 +142,9 @@ def main():
         check(player.locator(".me-links a[href='/admin']").count() == 0, "the player's page doesn't")
 
         # ---- a table: the host's back button goes to the lobby ----
-        online_sheet(owner, BASE)
-        owner.get_by_role("button", name="开一桌", exact=True).click()
-        owner.wait_for_selector(".lobby .faces", timeout=10000)
-        code = owner.evaluate("location.pathname").split("/")[-1]
-        player.goto(BASE + f"#/r/{code}")
-        player.wait_for_selector(".join-card, .lobby", timeout=10000)
-        if player.locator(".join-card").count():
-            player.click(".join-card button[type=submit]")
-        player.wait_for_selector(".lobby .faces", timeout=10000)
-        owner.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 2", timeout=8000)
+        code = open_table(owner, BASE)
+        sit_down(player, BASE, code)
+        seated(owner, 2)
         owner.click(".lobby-actions .btn-primary")
         owner.wait_for_selector(".net-screen:not(.lobby-screen)", timeout=8000)
         owner.wait_for_timeout(500)
@@ -326,7 +319,8 @@ def main():
         check(owner.locator(".me-links button:has-text('账号与安全')").count() == 0 and token_of(owner) == "", "after signing out, the cookie doesn't sign the phone back in")
 
         # ---- a code typed on a composing keyboard ----
-        online_sheet(guest, BASE)
+        guest.goto(BASE)
+        guest.locator(".dock-join").click(timeout=15000)
         guest.wait_for_selector("#online-code")
         guest.click("#online-code")
         cdp = gctx.new_cdp_session(guest)

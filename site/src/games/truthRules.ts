@@ -240,7 +240,7 @@ export function freshFirst(kind: SeenKind, cards: readonly Prompt[]): number[] {
 
 /* ---------- who sits where (one phone) ---------- */
 
-/** The order people sit in, as somebody put them round the table on this phone: their ids, clockwise from the top. */
+/** That somebody has put them round the table on this phone, and how: their ids, clockwise from the top. (The order itself is the whole site's list of tonight's people, lib/crowd.ts.) */
 export type Seating = string[];
 const SEATS_KEY = "changle.truth.seats.v1";
 /** 1号, 2号… are somebody else another night: their places are kept for tonight only */
@@ -265,32 +265,4 @@ export function writeSeating(order: Seating, now = Date.now()) {
   } catch {
     /* private mode: they sit like this for tonight */
   }
-}
-
-/** The people of tonight in their seats: as arranged (`was`), anyone new at the end in the order they came. */
-export function seatPeople<P extends { id: string }>(people: readonly P[], was: Seating | null): P[] {
-  const at = new Map((was ?? []).map((id, i) => [id, i]));
-  return [...people].sort((a, b) => (at.get(a.id) ?? 999) - (at.get(b.id) ?? 999));
-}
-
-/**
- * Everyone's color, as a place in the site's list (lib/people.ts personColor): by their place among
- * tonight's people, as on the home page. Once this game has given one it stays: someone leaving moves
- * nobody else's, and someone new gets the first one nobody here has.
- */
-export function keepHues(given: Readonly<Record<string, number>>, people: readonly { id: string }[]): Record<string, number> {
-  const hue = { ...given };
-  const taken = new Set<number>();
-  const fresh = people.filter((p) => {
-    if (!(p.id in given) || taken.has(given[p.id])) return true;
-    taken.add(given[p.id]);
-    return false;
-  });
-  for (const p of fresh) {
-    let h = people.indexOf(p);
-    if (taken.has(h)) for (h = 0; taken.has(h); ) h++;
-    hue[p.id] = h;
-    taken.add(h);
-  }
-  return hue;
 }

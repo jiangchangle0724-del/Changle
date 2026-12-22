@@ -1,7 +1,7 @@
 import type { Membership } from "../shared/member";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { API, SERVER } from "../config";
-import { api, sessionToken, setSessionToken, siteNotice } from "../lib/api";
+import { API } from "../config";
+import { api, sessionToken, setSessionToken } from "../lib/api";
 import type { Choices } from "../shared/draw";
 import type { Toy } from "../shared/toy";
 import type { Age } from "../shared/profile";
@@ -191,89 +191,27 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  // one live socket while signed in: chat messages and friend requests arrive as they happen
+  // one live line while signed in: chat messages and friend requests arrive as they happen (account/live.ts,
+  // a file of its own: guests never need it, and nobody does before the page is there)
   useEffect(() => {
     if (status !== "in") return;
-    let ws: WebSocket | null = null;
-    let dead = false;
-    let tries = 0;
-    let ping = 0;
-    let retry = 0;
-    const open = () => {
-      if (dead || !sessionToken()) return;
-      // (the session goes as a second protocol name, not in the address: addresses are written down in logs)
-      try {
-        ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/api/live`, ["changle", sessionToken()]);
-      } catch {
-        schedule();
-        return;
-      }
-      ws.onopen = () => {
-        tries = 0;
-        ping = window.setInterval(() => ws?.readyState === 1 && ws.send("ping"), 25_000);
-      };
-      ws.onmessage = (ev) => {
-        if (typeof ev.data !== "string" || ev.data === "pong") return;
-        let e: LiveEvent;
-        try {
-          e = JSON.parse(ev.data);
-        } catch {
-          return;
-        }
-        if (e.t === "hello") {
-          setUnread(e.unread);
-          setRequests(e.requests ?? 0);
-          if (e.paused) siteNotice("paused");
-        }
-        if (e.t === "paused") siteNotice(e.on ? "paused" : "open");
-        if (e.t === "banned") siteNotice("banned");
-        if (e.t === "friends")
-          void api<{ incoming: unknown[] }>("/friends").then(
-            (d) => setRequests(d.incoming.length),
-            () => {},
-          );
-        if (e.t === "unread") setUnread(e.n);
-        // a reward: fetch the profile again (the frame, the outfits)
-        if (e.t === "perk" || e.t === "me") void refresh();
-        if (e.t === "msg" && e.msg.from !== me?.id) setUnread((n) => n + 1);
-        for (const fn of fns.current) fn(e);
-      };
-      ws.onclose = (ev) => {
-        window.clearInterval(ping);
-        // 4003 the account was deleted, 4005 banned, 4006 the owner signed this person out
-        if (ev.code === 4003 || ev.code === 4005 || ev.code === 4006) {
-          if (ev.code === 4005) siteNotice("banned");
-          dropLocal();
-          return;
-        }
-        schedule();
-      };
-    };
-    const schedule = () => {
-      if (dead) return;
-      tries++;
-      retry = window.setTimeout(open, Math.min(30_000, 1000 * 2 ** Math.min(tries, 5)));
-    };
-    const vis = () => {
-      if (document.visibilityState === "visible" && (!ws || ws.readyState > 1)) {
-        window.clearTimeout(retry);
-        open();
-      }
-    };
-    open();
-    document.addEventListener("visibilitychange", vis);
+    let gone = false;
+    let hangUp: (() => void) | undefined;
+    const start = () =>
+      void import("./live").then(
+        (m) => {
+          if (!gone && !hangUp) hangUp = m.listen({ mine: me?.id, setUnread, setRequests, refresh, dropLocal, tell: (e) => fns.current.forEach((fn) => fn(e)) });
+        },
+        () => {}, // (offline: the page works without it, and it's asked for again once there's a network)
+      );
+    start();
+    window.addEventListener("online", start);
     return () => {
-      dead = true;
-      window.clearTimeout(retry);
-      window.clearInterval(ping);
-      document.removeEventListener("visibilitychange", vis);
-      try {
-        ws?.close();
-      } catch {
-        /* fine */
-      }
+      gone = true;
+      window.removeEventListener("online", start);
+      hangUp?.();
     };
-    // the socket belongs to the session, not to profile edits
+    // the line belongs to the session, not to profile edits
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, me?.id]);
 
