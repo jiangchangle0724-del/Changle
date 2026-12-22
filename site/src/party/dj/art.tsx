@@ -4,6 +4,7 @@
  * label of its own: a colour and a letter from its name, the same on every screen.
  */
 import { useState, type CSSProperties } from "react";
+import { lengthOf, LONG_S } from "../../shared/dj/youtube";
 import { coverOf } from "./tint";
 
 const GELS = ["--gel-pink", "--gel-tangerine", "--gel-amber", "--gel-lime", "--gel-jade", "--gel-cyan", "--gel-periwinkle", "--gel-orchid", "--gel-coral", "--gel-aqua"];
@@ -42,6 +43,20 @@ export function Record({ yt, name, spin, blank = false, large = false, className
       <span className="djx-record-turn">
         <span className="djx-record-label">{blank ? <span className="djx-record-house" /> : <Picture key={yt ?? name} yt={yt} name={name} large={large} />}</span>
       </span>
+    </span>
+  );
+}
+
+/** Whose song it is, under its name in a list; and how long its video is, when that's known (one longer than a song stands out). */
+export function Singer({ a, s, zh }: { a: string; s?: number; zh: boolean }) {
+  if (!s) return <span className="djr-song-a">{a}</span>;
+  return (
+    <span className="djr-song-a is-timed">
+      <span>{a}</span>
+      <time className={s > LONG_S ? "is-long" : undefined} dateTime={`PT${s}S`}>
+        <span className="ui-visually-hidden">{zh ? "时长 " : "length "}</span>
+        {lengthOf(s)}
+      </time>
     </span>
   );
 }

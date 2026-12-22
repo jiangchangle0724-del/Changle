@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Choice, Toggle } from "../../games/Setup";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
+import { sfx } from "../../lib/sfx";
 import type { Trick } from "../../shared/engine/games/freezeRound";
 import { usePenaltyText, useStore } from "../../store";
 import type { Show, Sign } from "./club/ClubStage";
@@ -19,7 +20,7 @@ import { TRACKS } from "./songs";
 
 /** The tricks: their names, and what to do about each in one breath. */
 export const TRICKS: Record<Trick, { name: T; line: T }> = {
-  pose: { name: { zh: "定格造型", en: "Strike a pose" }, line: { zh: "音乐一停，摆出墙上这个造型", en: "When it stops, strike the pose on the wall" } },
+  pose: { name: { zh: "定格造型", en: "Strike a pose" }, line: { zh: "音乐一停，摆出画面上的造型", en: "When it stops, strike the pose on the screen" } },
   slow: { name: { zh: "慢动作", en: "Slow motion" }, line: { zh: "音乐变慢时，只许慢慢跳", en: "When the music slows, dance slowly" } },
   fake: { name: { zh: "假停", en: "Fake stop" }, line: { zh: "有时音乐停一下又回来，骗你的", en: "It may stop and come right back. Gotcha" } },
 };
@@ -35,6 +36,12 @@ export function litSign(o: { zh: boolean; round: number; pose: number; part: "wa
 }
 /** And what is cut into the boards once it's all wood. */
 export const cutSign = (zh: boolean, pose: number): Sign => (pose >= 0 ? { pose, word: poseName(pose, zh) } : { word: zh ? "木头人" : "Freeze" });
+/** The same for the phone that judges, which has no wall: only what has to be seen (the pose, slow motion, gotcha). */
+export function mirrorSign(o: { zh: boolean; pose: number; part: "wait" | "play" | "slow" | "fake"; fooled: boolean; wood: boolean }): Sign | null {
+  const { zh, pose } = o;
+  if (o.wood) return pose >= 0 ? cutSign(zh, pose) : null;
+  return o.part === "slow" || o.fooled || pose >= 0 ? litSign({ zh, round: 0, pose, part: o.part === "wait" ? "play" : o.part, fresh: null, fooled: o.fooled }) : null;
+}
 export const titleSign = (zh: boolean): Sign => ({ word: zh ? "木头人\n蹦迪" : "Freeze\nDance" });
 
 /* ------------------------------------------------------------------ on the screen */
@@ -63,8 +70,46 @@ export function HowTo({ step }: { step: number }) {
   );
 }
 
+/** The phone standing up as the judge, before the game: how to put it, and what to try. */
+export function MirrorHint({ here }: { here: boolean }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <div className="fz-mirror-hint" role="status">
+      <p className="fz-line">{here ? (zh ? "看到你们了" : "I can see you") : zh ? "手机立起来，对着大家" : "Stand the phone up, facing everyone"}</p>
+      <p className="hint">
+        {here
+          ? zh
+            ? "身上有光边才算看到，没有就走近一点；人多把手机横过来。变木头时试试别动"
+            : "No glowing edge on you? Come a bit closer. Lots of you? Lay it sideways. When it turns to wood, try not to move"
+          : zh
+            ? "离手机两三步，全身进画面，灯别太暗。画面只留在这部手机上"
+            : "Two or three steps away, all of you in the picture, not too dark. It stays on this phone"}
+      </p>
+    </div>
+  );
+}
+
+/** Three, two, one: time to get back in front of the phone that judges. Nothing when the music is about to start anyway. `quiet`: the voice is saying something. */
+export function CountIn({ to, quiet = false }: { to: number; quiet?: boolean }) {
+  const left = () => Math.ceil((to - performance.now()) / 1000);
+  const [n, setN] = useState(left);
+  useEffect(() => {
+    if (n <= 0 || n > 9) return;
+    if (!quiet && n <= 3) sfx.countdown(n);
+    const id = window.setTimeout(() => setN(left()), Math.max(16, to - (n - 1) * 1000 - performance.now() + 8));
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+  return n >= 1 && n <= 3 ? (
+    <span className="fz-count tabular" aria-hidden="true" key={n}>
+      {n}
+    </span>
+  ) : null;
+}
+
 /** The word that lands across the screen at the cut, and goes. */
-export function Splash({ k, children, tone = "wood" }: { k: string | number; children: ReactNode; tone?: "wood" | "bad" | "slow" }) {
+export function Splash({ k, children, tone = "wood" }: { k: string | number; children: ReactNode; tone?: "wood" | "bad" | "slow" | "good" }) {
   return (
     <span className={`fz-splash is-${tone}`} role="alert" key={k}>
       <span>{children}</span>
@@ -113,7 +158,7 @@ export function setupSays(s: Setup, zh: boolean, custom: boolean): string[] {
     modeName(s.mode, zh, custom),
     ...(s.track === undefined ? [] : [s.track === "mix" ? (zh ? "随机换歌" : "Mixed music") : (TRACKS.find((t) => t.id === s.track)?.name[zh ? "zh" : "en"] ?? "")]),
     ...(on.length === 3 ? [zh ? "花样全开" : "All the tricks"] : on.length ? on : [zh ? "没有花样" : "No tricks"]),
-    ...(s.cam ? [zh ? "摄像头当裁判" : "Camera judge"] : []),
+    ...(s.cam ? [zh ? "手机当裁判" : "Phone judges"] : []),
   ].filter(Boolean);
 }
 const modeName = (mode: Setup["mode"], zh: boolean, custom: boolean) => (mode === "out" ? (zh ? "淘汰赛" : "Knockout") : custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking");
@@ -157,8 +202,8 @@ export function Options({ setup, onChange, camNote }: { setup: Setup; onChange: 
       {setup.cam !== undefined && (
         <Toggle
           icon={<Camera aria-hidden="true" />}
-          label={zh ? "摄像头当裁判" : "Camera judge"}
-          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机对着大家，框出谁动了。画面只在这部手机上" : "Point the phone at the floor: it boxes whoever moves. The picture stays on this phone"))}
+          label={zh ? "手机当裁判" : "Phone judges"}
+          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机立起来对着大家：音乐一停，画面里的人全变木雕，框出谁动了。画面不出这部手机" : "Stand it up facing everyone: when the music stops you all turn to wood, and it boxes whoever moves. The picture stays on this phone"))}
           on={setup.cam}
           disabled={!canSee}
           onChange={(cam) => onChange({ cam })}

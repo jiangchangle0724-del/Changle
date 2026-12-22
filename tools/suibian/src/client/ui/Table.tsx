@@ -4,17 +4,20 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Phase, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
+import { draft, opening } from "../draft";
 import { t } from "../i18n";
+import { prefs } from "../prefs";
 import { send, toast, useApp } from "../store";
 import { satDown } from "../track";
-import { Btn, DemoBanner, Message, MotionScreen, TopBar } from "./common";
+import { Btn, DemoBanner, Message, MotionScreen, TopBar, atTable } from "./common";
 import { Cards } from "./Cards";
 import { Duel } from "./Duel";
-import { Finding } from "./Finding";
+import { Finding, Looking } from "./Finding";
 import { DietSheet } from "./DietCard";
 import { Late, Lobby, NameSheet, leads, useDiet } from "./Lobby";
 import { Mood } from "./Mood";
 import { Result } from "./Result";
+import { Across } from "./Seats";
 import { Spin } from "./Spin";
 
 /** The two sheets about yourself: what you don't eat, and your name. */
@@ -35,11 +38,30 @@ export function Table({ home }: { home: () => void }) {
     if (unanswered && me?.card) send({ t: "limits", limits: me.card });
   }, [unanswered, me?.card]);
 
+  // A signed-in phone with no name yet goes by its account's (it can still be changed: your own seat).
+  const nameless = !!v && !v.you.name;
+  useEffect(() => {
+    const n = me?.user?.name?.trim().slice(0, 16);
+    if (!n || !nameless || prefs.name) return;
+    prefs.name = n;
+    send({ t: "name", name: n });
+  }, [me?.user?.name, nameless]);
+
   const guest = v && !v.you.host ? v.code : null;
   useEffect(() => {
     if (guest) satDown(guest);
   }, [guest]);
 
+  // Straight from the home page's line: it's looking already, whatever the connection is doing.
+  if (!v && !fatal && opening.code) {
+    return (
+      <main class="page phase-finding">
+        <TopBar title="title" noBack step={STEP.finding} />
+        {status === "reconnecting" && <Message class="small">{t("reconnecting")}</Message>}
+        <Looking liked={draft.get()?.likes ?? []} at={draft.get()?.at ?? null}><Across face="think" /></Looking>
+      </main>
+    );
+  }
   if (fatal || !v) {
     return (
       <main class="page">
@@ -59,7 +81,10 @@ export function Table({ home }: { home: () => void }) {
   // In the rounds, the bar's back is the step before, for the whole table (Steve, 2026-11-26); only
   // whoever leads it can take it there.
   const round = !late && (v.phase === "mood" || v.phase === "cards" || v.phase === "duel");
-  const back = () => (leads(v) ? send({ t: "back", phase: v.phase }) : toast(t("backHostOnly")));
+  // Straight here from the home page's line, and nobody else at the table: the step before is the line,
+  // still there to change.
+  const said = v.direct && v.phase === "cards" && v.you.host && atTable(v).length < 2;
+  const back = () => (said ? home() : leads(v) ? send({ t: "back", phase: v.phase }) : toast(t("backHostOnly")));
   return (
     <main class={`page phase-${late ? "late" : v.phase}`}>
       <TopBar

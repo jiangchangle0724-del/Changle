@@ -117,7 +117,7 @@ test.describe("pictures: a medium copy for cards", () => {
     const old = [await keep(request, slug, await madeUp(owner, 40)), await keep(request, slug, await madeUp(owner, 160))];
     const missing = async () => ((await (await request.get("/tuan/api/owner/photos/medium", { headers: as(SESSION.owner) })).json()) as { ids: string[]; left: number });
     expect((await missing()).ids).toEqual(expect.arrayContaining(old));
-    await owner.goto("/tuan/my");
+    await owner.goto("/tuan/my/owner");
     const row = owner.locator(".medium-fill");
     await expect(row).toContainText("中等尺寸图片 · 还差");
     await row.getByRole("button", { name: "补上" }).click();

@@ -11,9 +11,9 @@ import type { Scene } from "./kit";
 export type RuleFrame = {
   say: T;
   scene: Scene;
-  /** A photograph of the game itself (a file under /art/v1/how, 1080 × 454), for one that looks like
-   * nothing drawn: it fills the stage, and the scene stands in until it has come. */
-  photo?: string;
+  /** A photograph of the game itself (a file under /art/v1/how, 1080 × 454, in each language), for one
+   * that looks like nothing drawn: it fills the stage, and the scene stands in until it has come. */
+  photo?: T;
   custom?: { say: T; scene?: Scene };
 };
 type Three = [RuleFrame, RuleFrame, RuleFrame];
@@ -21,26 +21,36 @@ type Three = [RuleFrame, RuleFrame, RuleFrame];
 const t = (zh: string, en: string): T => ({ zh, en });
 const f = (zh: string, en: string, scene: Scene, custom?: { say: T; scene?: Scene }): RuleFrame => ({ say: t(zh, en), scene, custom });
 /** A frame that shows the game itself. */
-const real = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: `/art/v1/how/${photo}.webp` });
+const real = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.webp`, `/art/v1/how/${photo}.webp`) });
+/** One with the game's own words in it: a picture for each language. */
+const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`) });
 
 export const FRAMES: Partial<Record<GameId, Three>> = {
+  // (the game's own bottle, people and cards: scripts/art/truth_how.py)
   truth: [
-    f("转瓶子，停在谁面前就是谁", "Spin the bottle. It picks someone.", { players: 4, center: { prop: "bottle", motion: "spin" } }),
-    f("选真心话，或者大冒险", "Pick truth or dare.", { left: { prop: "ask" }, center: { mascot: "think", mark: "?" }, right: { prop: "dare" } }),
-    f("都不想做？就认罚", "Won't do either? Take the penalty.", {
-      left: { prop: "ask", mark: "cross" },
-      center: { mascot: "shy", mark: "!" },
-      right: { prop: "dare", mark: "cross" },
-    }),
+    real("truth-spin", f("转瓶子，停在谁面前就是谁", "Spin the bottle. It picks someone.", { players: 4, center: { prop: "bottle", motion: "spin" } })),
+    pages("truth-pick", f("选真心话，或者大冒险", "Pick truth or dare.", { left: { prop: "ask" }, center: { mascot: "think", mark: "?" }, right: { prop: "dare" } })),
+    real(
+      "truth-pay",
+      f("都不想做？就认罚", "Won't do either? Take the penalty.", {
+        left: { prop: "ask", mark: "cross" },
+        center: { mascot: "shy", mark: "!" },
+        right: { prop: "dare", mark: "cross" },
+      }),
+    ),
   ],
+  // (the real table and its cards: scripts/art/rogue_how.py)
   rogue: [
-    f("轮流抽一张牌", "Take turns drawing a card.", { players: 4, center: { prop: "card", label: "?", motion: "flip" } }),
-    f("A 到 K，每张一条规矩", "Ace to King: every card has a rule.", {
-      left: { prop: "card", label: "A" },
-      center: { prop: "card", label: "7" },
-      right: { prop: "card", label: "K" },
-    }),
-    f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } }),
+    real("rogue-draw", f("轮到谁，谁往下拉一张牌", "On your turn, pull down a card.", { players: 4, center: { prop: "card", label: "?", motion: "flip" } })),
+    real(
+      "rogue-cards",
+      f("A 到 K，每张一条规矩", "Ace to King: every card has a rule.", {
+        left: { prop: "card", label: "A" },
+        center: { prop: "card", label: "7" },
+        right: { prop: "card", label: "K" },
+      }),
+    ),
+    real("rogue-do", f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } })),
   ],
   // (the real 3D table: games/been-there)
   trip: [
@@ -84,16 +94,18 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   king: [
-    f("每人抽一支签", "Everyone draws a stick.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } }),
-    f("抽到王冠的是国王", "Whoever draws the crown is king.", {
+    f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } }),
+    f("拔到王冠的是国王", "The crown makes you king.", {
       left: { prop: "slip", label: "2" },
       center: { mascot: "cheer", wear: "crown" },
       right: { prop: "slip", label: "3" },
     }),
-    f("国王点号码，被点的照做", "The king calls numbers. They must obey.", {
-      left: { mascot: "point", wear: "crown" },
-      right: { prop: "slip", label: "3", mark: "!" },
-    }),
+    f(
+      "国王点号码，不做就喝",
+      "The king calls numbers. Obey, or drink.",
+      { left: { mascot: "point", wear: "crown" }, right: { prop: "slip", label: "3", mark: "!" } },
+      { say: t("国王点号码，不做就受罚", "The king calls numbers. Obey, or pay.") },
+    ),
   ],
   drama: [
     f("几个人上台演狗血剧", "A few players act out a soap opera.", {
@@ -205,26 +217,35 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   freeze: [
-    f("音乐一响就跳舞", "Dance while the music plays.", {
-      left: { prop: "music", motion: "bounce" },
-      center: { mascot: "dance", motion: "sway" },
-      right: { mascot: "dance", tint: 1, flip: true, motion: "sway" },
-    }),
-    f("音乐一停，全都定住", "When it stops, everyone freezes.", {
-      left: { prop: "music", mark: "cross" },
-      center: { mascot: "cheer" },
-      right: { mascot: "dance", tint: 1, flip: true },
-    }),
-    f(
-      "谁动了谁喝",
-      "Whoever moves, drinks.",
-      { center: { mascot: "dizzy", mark: "!" }, right: { prop: "glass" } },
-      { say: t("谁动了谁受罚", "Whoever moves takes the penalty."), scene: { center: { mascot: "dizzy", mark: "!" } } },
+    real(
+      "freeze-dance",
+      f("音乐一响就跳舞", "Dance while the music plays.", {
+        left: { prop: "music", motion: "bounce" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { mascot: "dance", tint: 1, flip: true, motion: "sway" },
+      }),
+    ),
+    real(
+      "freeze-wood",
+      f("音乐一停，全都变木头，别动", "When it stops, you're wood. Don't move.", {
+        left: { prop: "music", mark: "cross" },
+        center: { mascot: "cheer" },
+        right: { mascot: "dance", tint: 1, flip: true },
+      }),
+    ),
+    real(
+      "freeze-push",
+      f(
+        "谁动了，推倒谁，喝",
+        "Whoever moves goes over, and drinks.",
+        { center: { mascot: "dizzy", mark: "!" }, right: { prop: "glass" } },
+        { say: t("谁动了，推倒谁，受罚", "Whoever moves goes over, and takes the penalty."), scene: { center: { mascot: "dizzy", mark: "!" } } },
+      ),
     ),
   ],
   wheel: [
     f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
-    f("惩罚可以自己改", "Change them to suit your table.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
+    f("换一套，或者自己写", "Swap the wheel, or write your own.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
     f("转到什么，就做什么", "Spin it. Do what it lands on.", {
       left: { prop: "wheel", motion: "spin" },
       center: { mascot: "point", flip: true, mark: "!" },
@@ -314,23 +335,11 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       },
     ),
   ],
+  // (its own pages on a TV and phones: scripts/art/how_dj.py)
   dj: [
-    f("电视当音箱，大家扫码进来", "The TV is the speaker. Everyone scans in.", {
-      left: { prop: "tv" },
-      center: { prop: "qr" },
-      right: { prop: "phone" },
-    }),
-    f("每台手机都能点歌", "Every phone can ask for songs.", {
-      players: 3,
-      left: { prop: "phone" },
-      center: { prop: "music", motion: "bounce" },
-      right: { prop: "phone" },
-    }),
-    f("一首接一首，谁都能切歌", "Songs play in turn. Anyone can skip.", {
-      left: { prop: "disc", motion: "spin" },
-      center: { prop: "skip" },
-      right: { mascot: "dance", motion: "sway" },
-    }),
+    pages("dj-1", f("电视当音箱，大家扫码进来", "The TV is the speaker. Everyone scans in.", { left: { prop: "tv" }, center: { prop: "qr" }, right: { prop: "phone" } })),
+    pages("dj-2", f("手机点一首，电视马上放整首", "Tap a song. The TV plays it whole.", { left: { prop: "phone" }, center: { prop: "music", motion: "bounce" }, right: { prop: "tv" } })),
+    pages("dj-3", f("表情往上一甩，飞到电视上", "Flick a face up. It lands on the TV.", { left: { prop: "phone" }, center: { mascot: "dance", motion: "sway" }, right: { prop: "tv" } })),
   ],
   hide: [
     f("用手机控制人群里的一个人", "Steer one person in a crowd from your phone.", {

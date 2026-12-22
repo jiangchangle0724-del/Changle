@@ -11,7 +11,7 @@ import { huesOf, lightOf } from "../src/party/dj/tint";
 import { BOIL, fillOf, meterAdd, meterAt, resting } from "../src/shared/dj/boil";
 import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, wants } from "../src/shared/dj/midnight";
 import { pickKnown } from "../src/shared/dj/autonext";
-import { PLAN, moodsIn, planName, planOf } from "../src/shared/dj/plan";
+import { PLAN, moodsIn, planName, planOf, planSay } from "../src/shared/dj/plan";
 import type { ReqView } from "../src/shared/protocol";
 import { DJ_MOODS, hasSongs, inSeason, moodsOn, songsOf } from "../src/shared/dj/moods";
 
@@ -229,6 +229,8 @@ test("DJ 配歌 by the rules (when the AI can't): the kinds of songs in what peo
   ];
   for (const [words, want] of says) eq(moodsIn(words).join(" "), want, words);
   eq([planName("爸妈也在").zh, planName("a birthday").en], ["爸妈也会唱", "Birthday night"], "its name, after the first thing said");
+  for (const words of ["爸妈也在", "有小朋友", "跨年", "生日", "圣诞", "过年", "老外朋友", "粤语", "k-pop", "对唱", "跳起来", "唱 K", "边吃边聊", "随便"])
+    ok(planSay(words).zh.length <= 20 && planSay(words).en.length <= PLAN.say * 2 && !/[。.]$/.test(planSay(words).zh), `what the DJ says of it: one short line (${planSay(words).zh})`);
 });
 
 test("DJ 配歌 by the rules: always a whole list, no song twice, no more than two by one singer, none heard, a holiday's songs only on it", () => {

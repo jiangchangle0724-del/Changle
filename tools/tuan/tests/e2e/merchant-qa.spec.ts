@@ -180,8 +180,8 @@ test("M05 · the owner retries just the group after a lost import reply", async 
   const slug = `pine-${word()}`;
   const page = await phone(browser, { session: SESSION.owner });
   const check = await loseReply(page, `${slug}/offers`);
-  await page.goto("/tuan/my");
-  const panel = page.locator(".panel", { hasText: "站长" });
+  await page.goto("/tuan/my/owner");
+  const panel = page.locator(".panel", { hasText: "建店或改店" });
   const shop = { name: "松塔铺", slug };
   await panel.locator('input[type="file"]').setInputFiles({
     name: "pine.json", mimeType: "application/json",

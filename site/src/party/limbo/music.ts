@@ -141,15 +141,23 @@ export function riser(seconds: number, level: number) {
   tone(b, { f: 110, f2: 440, glide: seconds, type: "sawtooth", peak: 0.035 * loud, attack: seconds * 0.9, decay: 0.12, wet: 0.2 });
 }
 
-/** The bar coming down a notch: a ratchet, then the thud as it settles. */
-export function barDrops() {
+/** The bar coming down: a ratchet, then the thud as it settles, once for every notch. */
+export function barDrops(notches = 1) {
   const b = bus();
   if (!b) return;
-  for (let i = 0; i < 5; i++) burst(b, { at: i * 0.09, dur: 0.004, decay: 0.03, type: "bandpass", f: 2600 - i * 260, q: 3, peak: 0.16, wet: 0.15 });
-  tom(b, { at: 0.5, peak: 0.6, pitch: 0.9 });
+  for (let n = 0; n < notches; n++) {
+    const at = n * 0.62;
+    for (let i = 0; i < 5; i++) burst(b, { at: at + i * 0.09, dur: 0.004, decay: 0.03, type: "bandpass", f: 2600 - i * 260 - n * 420, q: 3, peak: 0.16, wet: 0.15 });
+    tom(b, { at: at + 0.5, peak: 0.6 + n * 0.12, pitch: 0.9 - n * 0.16 });
+  }
 }
 
 /** Through a deep bar: the crowd, bigger the deeper it was (nothing for the first two). */
+export function crowdFor(level: number) {
+  if (level < 2) return;
+  sfx.applause(0.7 + 0.2 * Math.min(level, 6), 0.3 + 0.07 * Math.min(level, 6));
+}
+
 /** Somebody going over backwards: down, down, down, until the splash (which the stage makes as they land). */
 export function whoops() {
   const b = bus();
@@ -179,15 +187,19 @@ export function plop(loud = 1) {
     tone(b, { at: 0.16 + i * 0.09, f, f2: f * 1.7, glide: 0.05, peak: 0.04 * loud, attack: 0.002, decay: 0.05, wet: 0.4 });
   }
 }
-/** The mascot, poked. */
-export function squeak() {
+/** A firework opening a long way off: the thump, and then the crackle of it burning out. */
+export function boom(loud = 1) {
+  const b = bus();
+  if (!b || loud <= 0) return;
+  tone(b, { f: 96 + Math.random() * 26, f2: 38, glide: 0.2, peak: 0.34 * loud, attack: 0.003, decay: 0.42, wet: 0.5 });
+  burst(b, { dur: 0.03, attack: 0.002, decay: 0.38, type: "lowpass", f: 1500, f2: 240, q: 0.5, peak: 0.2 * loud, wet: 0.6 });
+  for (let i = 0; i < 11; i++) burst(b, { at: 0.26 + i * 0.058 + Math.random() * 0.05, dur: 0.004, decay: 0.022, type: "bandpass", f: 2700 + Math.random() * 3300, q: 1.4, peak: 0.042 * loud * (1 - i / 13), wet: 0.55 });
+}
+/** The mascot, poked; or, lower than that (`k` under 1), somebody else. */
+export function squeak(k = 1) {
   const b = bus();
   if (!b) return;
-  const f = 640 + Math.random() * 160;
+  const f = (640 + Math.random() * 160) * k;
   tone(b, { f, f2: f * 1.9, glide: 0.08, peak: 0.16, attack: 0.004, decay: 0.09, wet: 0.2 });
   tone(b, { at: 0.11, f: f * 1.25, f2: f * 2.3, glide: 0.07, peak: 0.14, attack: 0.004, decay: 0.1, wet: 0.25 });
-}
-export function crowdFor(level: number) {
-  if (level < 2) return;
-  sfx.applause(0.7 + 0.2 * Math.min(level, 6), 0.3 + 0.07 * Math.min(level, 6));
 }

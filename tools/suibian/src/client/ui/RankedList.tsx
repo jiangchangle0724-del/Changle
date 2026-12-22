@@ -3,30 +3,32 @@
 // it nearest first instead (Steve, 2026-11-25): only its own order; the table's ranking and the votes
 // don't change.
 import { Fragment, type ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OccasionId } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { t } from "../i18n";
 import { slideFrom } from "../motion";
 import { Btn } from "./common";
-import { PlaceCard } from "./PlaceCard";
+import { PlaceCard, type Vote } from "./PlaceCard";
 
 /** Smaller cards at first, and how many more each "show more" adds. */
 const STEP = 10;
+/** Drawn at once, about a screenful; the rest a few at a time right after, so a new screen never waits for a card nobody sees yet. */
+const FIRST = 3;
 
 export function RankedList(p: {
   cards: CardView[];
   order: "best" | "near";
-  /** This phone's veto dims only the card it was used on. */
-  veto?: string | null;
+  /** This phone's answers: the places it would go to, and the one it can't (that card alone goes dim). */
+  approve: string[];
+  veto: string | null;
+  onVote: Vote;
   /** How many full cards at the top. */
   top: number;
   /** What the meal is for (a card says when a place suits it). */
   occasion?: OccasionId;
-  /** Places open then but over someone's budget (the count says so). */
-  overBudget?: number;
-  /** The buttons under each card. */
-  action: (c: CardView) => ComponentChildren;
+  /** Under it, before "show more": how many there are. */
+  foot?: ComponentChildren;
   /** Places everyone at the table ticked and nobody vetoed (RoomView.match). */
   matched?: string[];
   /** Under the full cards at the top, in best-match order ("换一批"). */
@@ -37,36 +39,40 @@ export function RankedList(p: {
   heat?: (id: string) => number;
 }) {
   const [shown, setShown] = useState(p.top + STEP);
+  const [drawn, setDrawn] = useState(FIRST);
+  const wanted = Math.min(shown, p.cards.length);
+  useEffect(() => {
+    if (drawn >= wanted) return;
+    const next = requestAnimationFrame(() => setDrawn(drawn + FIRST));
+    return () => cancelAnimationFrame(next);
+  }, [drawn, wanted]);
   const initial = useRef(new Map(p.cards.slice(0, shown).map((c, i) => [c.place.id, i])));
   const cards = p.order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
-  // Changing the order, the cards on screen slide to their new places instead of jumping there.
+  // Another order, or the closed ones taken away: the cards on screen slide to their new places instead of
+  // jumping there. Where they were is read here, while the page is still as it was.
   const list = useRef<HTMLDivElement>(null);
-  const before = useRef<{ order: string; at: Map<string, DOMRect> } | null>(null);
+  const arranged = cards.map((c) => c.place.id).join();
+  const before = useRef(arranged);
   const onScreen = () => Array.from(list.current?.querySelectorAll<HTMLElement>(":scope > .place") ?? []);
+  const from = before.current === arranged ? null : new Map(onScreen().map((el) => [el.dataset.place ?? "", el.getBoundingClientRect()]));
   useLayoutEffect(() => {
-    if (before.current && before.current.order !== p.order) slideFrom(before.current.at, onScreen());
-    return () => {
-      before.current = { order: p.order, at: new Map(onScreen().map((el) => [el.dataset.place ?? "", el.getBoundingClientRect()])) };
-    };
-  }, [p.order]);
+    before.current = arranged;
+    if (from) slideFrom(from, onScreen());
+  }, [arranged]);
   return (
     <>
-      <div class="places" ref={list}>
-        {cards.slice(0, shown).map((c, i) => (
+      {/* Busy while the rest are on their way, a few a frame. */}
+      <div class="places" ref={list} aria-busy={drawn < wanted || undefined}>
+        {cards.slice(0, Math.min(shown, drawn)).map((c, i) => (
           <Fragment key={c.place.id}>
             {/* Nearest first, the rank numbers would jump about: they're the best-match order. */}
-            <PlaceCard c={c} ranked={p.order === "best"} compact={i >= p.top} occasion={p.occasion} vetoed={p.veto === c.place.id} matched={p.matched?.includes(c.place.id)} heat={p.heat?.(c.place.id)} arrival={initial.current.get(c.place.id) ?? -1} onOpen={p.onOpen && (() => p.onOpen!(c.place.id))}>
-              {p.action(c)}
-            </PlaceCard>
+            <PlaceCard c={c} ranked={p.order === "best"} compact={i >= p.top} occasion={p.occasion} onVote={p.onVote} yes={p.approve.includes(c.place.id)} vetoed={p.veto === c.place.id} spent={p.veto !== null} matched={!!p.matched?.includes(c.place.id)} heat={p.heat?.(c.place.id) ?? 0} arrival={initial.current.get(c.place.id) ?? -1} onOpen={p.onOpen} />
             {i === p.top - 1 && p.order === "best" && p.afterTop}
           </Fragment>
         ))}
       </div>
-      <p class="muted small center list-count">
-        {t("listCount", { n: p.cards.length })}
-        {p.overBudget ? t("listOver", { n: p.overBudget }) : ""}
-      </p>
+      {p.foot}
       {more > 0 && <Btn wide onClick={() => setShown(shown + STEP)}>{t("showMore", { n: more })}</Btn>}
     </>
   );

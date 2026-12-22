@@ -3,12 +3,13 @@ import { seatColor } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Backdrop, type BackdropHandle, type Word } from "./Backdrop";
-import { hourAt, hourOf } from "./hours";
+import { hourAt, hourOf, showAt } from "./hours";
 import type { Sway } from "./parts";
 import { wants3d } from "./scene3d/gl";
 import { Scene3D, freeOf, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
 import { squeak } from "./music";
 import { MASCOT, SKY, type ShotName } from "./scene3d/shots";
+import { watchTip } from "./tip";
 import "../../styles/limbo.css";
 
 export type { StagePerson } from "./scene3d/Scene3D";
@@ -34,7 +35,8 @@ const TAP = 9;
  * giant word, scene3d/ the people, the stands and the bar).
  *
  * `free` is the part of the screen the page leaves empty for it: the camera frames in there, and a
- * finger there turns the picture (drag) or picks someone (tap).
+ * finger there turns the picture (drag), picks someone or just pokes them (tap). Tipping the phone in
+ * your hand leans the picture round a little (tip.ts).
  */
 export function LimboStage({
   angle,
@@ -49,8 +51,11 @@ export function LimboStage({
   floodTone = "gel",
   names = false,
   celebrate = false,
+  fire = false,
   alone = false,
   loud = 1,
+  cut = 0,
+  wipe = 0,
   free,
   still,
   onPick,
@@ -67,10 +72,15 @@ export function LimboStage({
   floodTone?: "gel" | "stop";
   names?: boolean;
   celebrate?: boolean;
+  /** ...with fireworks, and the sky dark for them */
+  fire?: boolean;
   /** nothing at the top of the screen just now: the word may have that sky too */
   alone?: boolean;
   /** how loud a splash is on this screen (0 to 1): the one whose player went in makes it, not the whole room's */
   loud?: number;
+  /** goes up when the picture jumps to something else at once, behind a wipe of the bar's stripes (which goes by each time `wipe` does): replay.ts */
+  cut?: number;
+  wipe?: number;
   free: RefObject<HTMLElement | null>;
   /** a picture of everybody as they are now, for a poster (poster.ts); there is none without a stage */
   still?: RefObject<Still | null>;
@@ -85,8 +95,10 @@ export function LimboStage({
   const backdrop = useRef<BackdropHandle>(null);
   const world = useRef<SceneHandle | null>(null);
   useImperativeHandle(still, () => (...how) => world.current?.still(...how), []);
+  // (fireworks light up a dark sky: night falls for them, and it's the bar's own hour again after)
   const evening = hourOf(level);
-  const hour = useMemo(() => hourAt(evening), [evening]);
+  const show = celebrate && fire;
+  const hour = useMemo(() => (show ? showAt(evening) : hourAt(evening)), [show, evening]);
   const swaying = !!sway && sway.bar.kind === "moving";
   const label =
     (zh ? `第 ${level + 1} 杆，后仰 ${angle} 度` : `Bar ${level + 1}: lean back ${angle} degrees`) +
@@ -119,6 +131,8 @@ export function LimboStage({
   // the finger, on the part of the screen left free
   const pick = useRef(onPick);
   pick.current = onPick;
+  const here = useRef(people);
+  here.current = people;
   useEffect(() => {
     const el = free.current;
     if (!el || how === "none") return;
@@ -166,11 +180,12 @@ export function LimboStage({
       if (e.type === "pointerup" && e.timeStamp - t0 < 500 && Math.abs(e.clientY - y0) < TAP) {
         const r = stage.current?.getBoundingClientRect();
         const who = r && world.current?.pick(e.clientX - r.left, e.clientY - r.top);
-        if (!who || (who !== MASCOT && !pick.current)) return;
+        if (!who) return;
         world.current?.hop(who);
-        // (the mascot is always there to be poked)
+        // (anybody can be poked, and the mascot most of all; each has a voice of their own)
         if (who === MASCOT) squeak();
-        else pick.current?.(who);
+        else if (pick.current) pick.current(who);
+        else squeak(0.5 + 0.06 * ((here.current.find((p) => p.id === who)?.seat ?? 0) % 6));
       }
     };
     el.addEventListener("pointerdown", down);
@@ -185,6 +200,10 @@ export function LimboStage({
     };
   }, [free, how]);
 
+  // (not while it's on a chest: the friends are looking at it then, and it goes every way)
+  const inHand = up && how !== "none" && shot !== "lean" && shot !== "count";
+  useEffect(() => (inHand ? watchTip((deg) => world.current?.tip(deg)) : undefined), [inHand]);
+
   return (
     <div className={`lbs ${up ? "is-up" : ""} is-${how}`} ref={stage}>
       <Backdrop hour={hour} angle={evening} word={word} room={room} aside={shot === "lean" && slim ? 0.12 : 0} clear={alone ? 8 : HEADER} near={near} flood={flood} floodTone={floodTone} handle={backdrop} />
@@ -193,7 +212,7 @@ export function LimboStage({
           <Scene3D
             key={how}
             drawn={how === "drawn"}
-            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, loud }}
+            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, fire, loud, cut }}
             free={free}
             stage={stage}
             backdrop={backdrop}
@@ -203,6 +222,7 @@ export function LimboStage({
           />
         )}
       </div>
+      {wipe > 0 && <i className="lbs-wipe" key={wipe} aria-hidden="true" />}
     </div>
   );
 }

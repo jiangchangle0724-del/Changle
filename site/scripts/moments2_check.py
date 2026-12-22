@@ -1,5 +1,5 @@
 """
-Figures in Truth or Dare (whoever the bottle stops on, in a small spotlight), Post-it (the note
+Truth or Dare (whoever the bottle stops on), figures in Post-it (the note
 on each figure's forehead), Limbo (everyone under the bar, leaning back) and Freeze Dance
 (dancing, frozen, the ones who moved toppling). Two players with drawn figures, two guests.
 
@@ -53,25 +53,25 @@ def main():
             page.wait_for_selector(".lobby .faces", timeout=10000)
         a.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 4", timeout=8000)
 
-        # Truth or Dare: the spinner spins; whoever it stops on steps into a spotlight
+        # Truth or Dare: the spinner spins; whoever it stops on comes up over the two cards
         start(a, "Truth or Dare")
         spinner = None
         for pg in pages:
-            if pg.locator("button:has-text('转瓶子')").count():
+            if pg.locator(".td-dock .ui-button").count():
                 spinner = pg
         if spinner is None:
             pages[0].wait_for_timeout(1500)
             for pg in pages:
-                if pg.locator("button:has-text('转瓶子')").count():
+                if pg.locator(".td-dock .ui-button").count():
                     spinner = pg
         if spinner:
-            spinner.click("button:has-text('转瓶子')")
+            spinner.click(".td-dock .ui-button")
             try:
-                a.wait_for_selector(".moment-picked", timeout=12000)
+                a.wait_for_selector(".td-who-name", timeout=14000)
                 a.wait_for_timeout(1500)
-                check(True, "Truth or Dare: whoever the bottle stops on is in a small spotlight")
+                check(True, "Truth or Dare: whoever the bottle stops on is up, over the two cards")
             except Exception:
-                check(False, "Truth or Dare: the picked one's spotlight")
+                check(False, "Truth or Dare: whoever the bottle stops on")
             a.screenshot(path=f"{OUT}/1-truth.png")
         else:
             check(False, "Truth or Dare: nobody could spin")

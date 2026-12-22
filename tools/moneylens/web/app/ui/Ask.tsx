@@ -24,6 +24,7 @@ let serial = 0;
 const SIGNS = {
   left: SIGN.balance, where: signOf("investing"), why: signOf("interest"), bills: MARK.month, kept: SIGN.kept, subscriptions: SIGN.recurring,
   have: signOf("pay"), largest: signOf("shopping"), often: signOf("dining"), payday: signOf("pay"), budget: signOf("fees"),
+  end: signOf("interest"), endNext: signOf("interest"),
 } as const;
 
 function Questions({ items, run }: { items: { text: string; sign?: string }[]; run: (text: string) => void }) {
@@ -165,7 +166,7 @@ export function Ask({ vault, store, first = "", back, spent }: {
             <button key={unit} type="button" class="btn chip" onClick={() => clarify(unit)}>{unit}</button>)}
         </div>
       </div>}
-      {answered && <Answer key={text} result={answered} accounts={held} words={words} ways={{ see, to: (place) => onward(() => to(place)), spent: (pick) => onward(() => spent(pick)) }} />}
+      {answered && <Answer key={text} result={answered} accounts={held} words={words} ways={{ see, to: (place, at) => onward(() => to(place, at)), spent: (pick) => onward(() => spent(pick)) }} />}
       {answered && <section class="ask-next">
         <h2 class="sub">{t("askNext")}</h2>
         <div class="chips">{nextOf(answered, text, words.categoryText, today).map((q) => <button key={q} type="button" class="btn btn-small chip" onClick={() => run(q)}>{q}</button>)}</div>

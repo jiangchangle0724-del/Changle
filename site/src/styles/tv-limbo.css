@@ -12,6 +12,14 @@
   inset: 108px 40px 100px;
   pointer-events: none;
 }
+/* (before a game how it goes is two or three lines: nobody stands in them) */
+.tvlb.is-ready .tvlb-free {
+  bottom: 176px;
+}
+/* (nobody has clicked for the sound yet: the note saying so is up there) */
+body:has(.tv-gate) .tvlb-free {
+  top: 172px;
+}
 .tvlb .lbs-over {
   font-size: 34px;
   padding: 6px 26px;

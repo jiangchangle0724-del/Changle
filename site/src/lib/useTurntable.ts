@@ -30,6 +30,12 @@ export type TurntableOptions = {
    * going in its own direction to the next allowed slot; a nudge that only snaps is left alone.
    */
   allow?: (index: number) => boolean;
+  /**
+   * What turns is a pointer in the middle (the bottle), not the table round it: slot i passes the
+   * front when the pointer has turned i * step the other way, so a dragging finger is counted
+   * backwards. Without it the bottle turned left under a finger going right (found 2026-12-21).
+   */
+  pointer?: boolean;
 };
 
 export type Turntable = {
@@ -61,7 +67,7 @@ export type Turntable = {
  * Slot i's resting angle is i * step; the front is where (i * step + rotation) ≡ 0 (mod 360).
  */
 export function useTurntable(opts: TurntableOptions): Turntable {
-  const { count, onTick, onSettle, onPlan, allow, snap = true, friction = 1.4, disabled = false } = opts;
+  const { count, onTick, onSettle, onPlan, allow, snap = true, friction = 1.4, disabled = false, pointer = false } = opts;
   const step = 360 / Math.max(1, count);
   const rotation = useMotionValue(0);
   const [frontIndex, setFrontIndex] = useState(0);
@@ -164,7 +170,7 @@ export function useTurntable(opts: TurntableOptions): Turntable {
   const onPointerMove = (e: ReactPointerEvent<Element>) => {
     if (!dragging.current) return;
     const a = angleOf(e);
-    const delta = normalize(a - lastAngle.current);
+    const delta = normalize(a - lastAngle.current) * (pointer ? -1 : 1);
     lastAngle.current = a;
     travel.current += Math.abs(delta);
     if (travel.current > 3) {

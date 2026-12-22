@@ -38,10 +38,10 @@ export function land(page: ParentNode, move: (face: HTMLElement | SVGElement) =>
   const { faces } = stood!;
   stood = null;
   const { emphasis, enter, out } = timings();
+  // (every place is looked up before the first face moves: one at a time, each would have the page laid out again)
+  const places = [...page.querySelectorAll<HTMLElement | SVGElement>("[data-face]")].map((el) => ({ el, was: faces.get(el.dataset.face!), box: el.getBoundingClientRect() }));
   let i = 0;
-  for (const el of page.querySelectorAll<HTMLElement | SVGElement>("[data-face]")) {
-    const was = faces.get(el.dataset.face!);
-    const box = el.getBoundingClientRect();
+  for (const { el, was, box } of places) {
     if (!was || !box.width) continue;
     const dx = (was.left + was.width / 2 - box.left - box.width / 2) * unit;
     const dy = (was.top + was.height / 2 - box.top - box.height / 2) * unit;
