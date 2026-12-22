@@ -122,11 +122,14 @@ def play(browser):
                 pg.wait_for_timeout(500)
                 for _ in range(rnd.choice([1, 1, 2, 3])):
                     f = pg.locator(".game-setup-body").locator(".seg button:not([disabled]), .pd-pick:not([disabled]):not(.is-write), .ui-switch:not([disabled])")
+                    if not f.count():
+                        break
                     k = rnd.randrange(f.count())
                     did[-1] += ":" + f.nth(k).text_content().strip()[:8]
                     f.nth(k).tap(timeout=1500)
                     pg.wait_for_timeout(rnd.choice([30, 250]))
-                pg.locator(".game-setup-done button").click(timeout=2500)
+                if pg.locator(".game-setup-done").count():
+                    pg.locator(".game-setup-done button").click(timeout=2500)
                 pg.wait_for_timeout(450)
             elif a == "reload":
                 pg.wait_for_timeout(300)
