@@ -1,8 +1,9 @@
 /**
- * 今晚回顾海报 (Steve on Dec 2): the night's poster, worked out from the room's view, the same on the
- * TV and on every phone: the songs that played and the minutes of music, 🔥 and the cheers, the photos
- * on the wall, tonight's 麦霸 (the singer the table cheered most), the 点歌王 (the most songs asked
- * for that played, two or more), and who had a birthday song. Plain functions (recap.ts has the rest).
+ * 今晚回顾海报 (Steve on Dec 2; since Dec 21 今晚这张唱片): the night's poster, worked out from the room's
+ * view, the same on the TV and on every phone: the songs that played and the minutes of music, the
+ * faces thrown and the cheers, the photos on the wall, tonight's 麦霸 (the singer the table cheered
+ * most), the 点歌王 (the most songs asked for that played, two or more), the 气氛担当 (the most faces
+ * thrown, ten or more), and who had a birthday song. Plain functions (recap.ts has the rest).
  */
 import { SHARED_BY } from "../../shared/dj/types";
 import type { DjView } from "../../shared/protocol";
@@ -20,6 +21,8 @@ export type Poster = {
   star: { pid: string; n: number } | null;
   /** 点歌王: whose songs played most (two or more) */
   asker: { pid: string; n: number } | null;
+  /** 气氛担当: who threw the most faces (ten or more) */
+  spark: { pid: string; n: number } | null;
   /** who the birthday songs were for (the first three) */
   bdays: string[];
 };
@@ -60,6 +63,30 @@ export function posterOf(v: DjView, now: number, zh: boolean): Poster {
     photos: Object.values(v.deck?.photos ?? {}).reduce((a, b) => a + b, 0),
     star: most(sang, 0),
     asker: most(asked, 2),
+    spark: most(new Map(Object.entries(v.total)), 10),
     bdays,
   };
+}
+
+/** The night in numbers, the ones there are: how many, and of what. */
+export function statsOf(p: Poster, zh: boolean): [number, string][] {
+  const all: [number, string, string, string][] = [
+    [p.songs, "首歌", "song", "songs"],
+    [p.minutes, "分钟", "minute", "minutes"],
+    [p.fires, "个表情", "face thrown", "faces thrown"],
+    [p.photos, "张照片", "photo", "photos"],
+  ];
+  return all.filter(([n]) => n > 0).map(([n, a, one, many]) => [n, zh ? a : n === 1 ? one : many]);
+}
+
+/** Who was what tonight: at most three, the singer first. */
+export function honorsOf(p: Poster, zh: boolean, nameOf: (pid: string) => string): { face: string; what: string; who: string; n: string | null }[] {
+  return [
+    p.star && { face: "🎤", what: zh ? "今晚麦霸" : "Top singer", who: nameOf(p.star.pid), n: p.star.n > 0 ? (zh ? `${p.star.n} 次喝彩` : `${p.star.n} cheers`) : null },
+    p.bdays.length > 0 && { face: "🎂", what: zh ? "生日快乐" : "Happy birthday", who: p.bdays.join(zh ? "、" : ", "), n: null },
+    p.asker && { face: "🎵", what: zh ? "点歌王" : "Top picker", who: nameOf(p.asker.pid), n: zh ? `${p.asker.n} 首` : `${p.asker.n} songs` },
+    p.spark && { face: "🔥", what: zh ? "气氛担当" : "Hype", who: nameOf(p.spark.pid), n: zh ? `${p.spark.n} 个表情` : `${p.spark.n} thrown` },
+  ]
+    .filter((x) => !!x)
+    .slice(0, 3);
 }

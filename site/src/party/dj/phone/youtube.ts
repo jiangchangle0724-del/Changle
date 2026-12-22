@@ -20,24 +20,6 @@ export function karaoke(words: string): string {
   return `${w} ${/\p{Script=Han}/u.test(w) ? "KTV" : "karaoke"}`;
 }
 
-/** 唱歌模式 stays on for this phone's next songs (until it's switched off) */
-const SING_KEY = "dj.sing";
-export function singKept(): boolean {
-  try {
-    return localStorage.getItem(SING_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-export function keepSing(on: boolean) {
-  try {
-    if (on) localStorage.setItem(SING_KEY, "1");
-    else localStorage.removeItem(SING_KEY);
-  } catch {
-    /* a browser that keeps nothing: on for this page only */
-  }
-}
-
 /** A video's title and channel, or null for a real missing video. Network failures reject. */
 export async function ytInfo(id: string): Promise<YtHit | null> {
   const r = await fetch(`${base()}/api/yt/info?id=${encodeURIComponent(id)}`);

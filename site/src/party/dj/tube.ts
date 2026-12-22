@@ -29,6 +29,7 @@ export type YtPlayer = {
   loadVideoById(id: string): void;
   getPlayerState(): number;
   getCurrentTime(): number;
+  getDuration?(): number;
   destroy(): void;
 };
 type YtEvents = {
@@ -208,6 +209,16 @@ export class Tube {
 
   constructor(private h: Hooks) {
     this.armed = !tapFirst();
+  }
+
+  /** How long the video in the player is, in seconds (0: not known yet). */
+  length(video: string): number {
+    if (!this.p || !this.live || this.video !== video) return 0;
+    try {
+      return this.p.getDuration?.() || 0;
+    } catch {
+      return 0;
+    }
   }
 
   /** Where the player goes on the screen (it's made there the first time it's needed). */

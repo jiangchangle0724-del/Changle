@@ -1,14 +1,13 @@
-import { Disc3, ListMusic, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { ListMusic, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRoom, useRoomEvent, useTicker } from "../../../online/RoomContext";
-import { heatLean } from "../../../shared/dj/curve";
-import { COLD_LEAN, countdown, hintFor, offAir } from "../../../shared/dj/deck";
+import { countdown } from "../../../shared/dj/deck";
 import { MIX_FX, PAD_IDS, type PadId } from "../../../shared/dj/types";
 import type { DjView } from "../../../shared/protocol";
 import { confetti } from "../../../lib/confetti";
 import { useStore } from "../../../store";
 import { STYLE_NAMES } from "../parts";
-import { AUTO_BY, CLIP_CREDIT, giftTag, hintText, singTag, songName, jukeText, MIX_EFFECTS, mixSaid, PADS, reqLine } from "./words";
+import { MIX_EFFECTS, mixSaid, PADS } from "./words";
 // the design tokens (docs/DESIGN.md) aren't loaded site-wide yet: the deck brings them (same values as global.css)
 import "../../../styles/tokens.css";
 import "../../../styles/dj-deck.css";
@@ -17,41 +16,6 @@ import { SFX, type SfxCat } from "../../../shared/dj/sfx";
 import { SFX_ICON } from "../sfx/look";
 
 const L = (x: { zh: string; en: string }, zh: boolean) => (zh ? x.zh : x.en);
-
-/**
- * 打碟 · DJ Booth on the big screen, up top: the song asked for that's up next (Steve on Nov 14: "这大个
- * 部分可以删了，只保留我圈出来的部分": the decks, the crossfader, the song on the air and the mixer that
- * were round it are gone; the song playing says itself on its video). `clip`: the song on the air is
- * playing its clip here (Apple Music's preview, then the DJ's remix): Apple's credit, under it.
- */
-export function UpNext({ v, clip = false }: { v: DjView; clip?: boolean }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const nameOf = useDjNames(zh);
-  const d = v.deck;
-  if (!d.up && !clip) return null;
-  return (
-    <div className="dk-up">
-      {d.up && (
-        // (the look, Dec 2: a song coming up drops in, its record turning)
-        <span key={d.up.id} className="dk-req is-up">
-          <Disc3 className="dk-up-disc" size={30} aria-hidden="true" />
-          <span>
-            {d.up.auto
-              ? `${zh ? "下一首" : "Up next"}${zh ? "：" : ": "}${songName(d.up, zh) ?? (zh ? "一首歌" : "a song")} · ${L(AUTO_BY, zh)}`
-              : zh
-                ? `下一首：${reqLine(d.up, nameOf(d.up.by), zh)}`
-                : `Up next: ${reqLine(d.up, nameOf(d.up.by), zh)}`}
-            {d.up.sing && <span className="dk-up-gift is-sing">{singTag(nameOf(d.up.by), zh)}</span>}
-            {(d.up.to || d.up.bday) && <span className="dk-up-gift">{giftTag(d.up, zh)}</span>}
-            {d.reqs.length > 0 && <small>{zh ? ` · 歌单里还有 ${d.reqs.length} 首${v.shuffle ? "，随机放" : ""}` : ` · ${d.reqs.length} more on the playlist${v.shuffle ? ", shuffled" : ""}`}</small>}
-          </span>
-        </span>
-      )}
-      {clip && <small className="dk-up-credit">{L(CLIP_CREDIT, zh)}</small>}
-    </div>
-  );
-}
 
 /**
  * (the look, Dec 2) A song asked for coming on the air: a band of the room's light sweeps across
@@ -138,7 +102,8 @@ export function DropParty({ v }: { v: DjView }) {
   );
 }
 
-type Chip = { id: number; text: string; kind: PadId | "req" | "mix" | `sfx-${SfxCat}`; icon: LucideIcon };
+/** `what`: without the name, for over its own head (Floor3D.tsx) */
+type Chip = { id: number; pid: string; text: string; what: string; kind: PadId | "req" | "mix" | `sfx-${SfxCat}`; icon: LucideIcon };
 
 /** Who pressed which pad or sound (played on the speaker, `play` and `playSfx`) or asked for a song, for a moment. */
 export function usePadEvents(play: (pad: PadId) => void, playSfx?: (i: number) => void) {
@@ -149,37 +114,39 @@ export function usePadEvents(play: (pad: PadId) => void, playSfx?: (i: number) =
   const seq = useRef(0);
   useRoomEvent((e) => {
     if (e.k !== "fx" || !e.pid || (e.fx !== "pad" && e.fx !== "req" && e.fx !== "mix" && e.fx !== "sfx")) return;
-    let chip: Omit<Chip, "id">;
-    if (e.fx === "req") chip = { text: zh ? `${nameOf(e.pid)} 点了一首歌` : `${nameOf(e.pid)} asked for a song`, kind: "req", icon: ListMusic };
+    let chip: Omit<Chip, "id" | "pid">;
+    if (e.fx === "req") chip = { text: zh ? `${nameOf(e.pid)} 点了一首歌` : `${nameOf(e.pid)} asked for a song`, what: zh ? "点了一首" : "Picked one", kind: "req", icon: ListMusic };
     else if (e.fx === "sfx") {
       // the sound board (Steve's own sounds, Nov 13)
       const i = e.data?.[0] ?? -1;
       const x = SFX[i];
       if (!x) return;
       playSfx?.(i);
-      chip = { text: `${nameOf(e.pid)} · ${L(x, zh)}`, kind: `sfx-${x.cat}`, icon: SFX_ICON[x.cat] };
+      chip = { text: `${nameOf(e.pid)} · ${L(x, zh)}`, what: L(x, zh), kind: `sfx-${x.cat}`, icon: SFX_ICON[x.cat] };
     }
     else if (e.fx === "mix") {
       const f = MIX_FX[e.data?.[0] ?? -1];
-      chip = { text: mixSaid(nameOf(e.pid), e.data, zh), kind: "mix", icon: f ? MIX_EFFECTS[f].icon : SlidersHorizontal };
+      const said = mixSaid(nameOf(e.pid), e.data, zh);
+      chip = { text: said, what: said, kind: "mix", icon: f ? MIX_EFFECTS[f].icon : SlidersHorizontal };
     } else {
       const pad = PAD_IDS[e.data?.[0] ?? -1];
       if (!pad) return;
       play(pad);
-      chip = { text: `${nameOf(e.pid)} · ${L(PADS[pad].name, zh)}`, kind: pad, icon: PADS[pad].icon };
+      chip = { text: `${nameOf(e.pid)} · ${L(PADS[pad].name, zh)}`, what: L(PADS[pad].name, zh), kind: pad, icon: PADS[pad].icon };
     }
     const id = ++seq.current;
-    setChips((l) => [...l.slice(-3), { id, ...chip }]);
+    const pid = e.pid;
+    setChips((l) => [...l.slice(-9), { id, pid, ...chip }]);
     window.setTimeout(() => setChips((l) => l.filter((c) => c.id !== id)), chip.kind === "req" ? 3200 : 2200);
   });
   return chips;
 }
 
-/** Who did what, for a moment, under the song up next. */
+/** Who did what, for a moment, up top: the floor (each one's own says it over its head) out of sight. */
 export function PadChips({ chips }: { chips: Chip[] }) {
   return (
     <div className="dk-chips" aria-live="polite">
-      {chips.map((c) => {
+      {chips.slice(-4).map((c) => {
         const Icon = c.icon;
         return (
           <span key={c.id} className={`dk-chip is-${c.kind}`}>
@@ -192,30 +159,3 @@ export function PadChips({ chips }: { chips: Chip[] }) {
   );
 }
 
-/** The next thing a beginner could try, under the floor. */
-export function HintLine({ v }: { v: DjView }) {
-  const { now } = useRoom();
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const live = v.phase !== "wait" && v.phase !== "end";
-  useTicker(live, 3000);
-  const d = v.deck;
-  if (v.juke && live) {
-    // (读场: a floor that's dragging between songs is told to ask for one everyone loves)
-    const cold = !d.song && !d.paused && heatLean(v.fires, v.colds, now()) <= COLD_LEAN;
-    return (
-      <p className={`dk-hint ${cold ? "is-cold" : ""}`}>
-        <ListMusic size={24} aria-hidden="true" />
-        {cold ? hintText("cold", offAir(d), zh, true) : jukeText(!!d.song, !!d.up, zh, !!d.paused)}
-      </p>
-    );
-  }
-  const h = hintFor(d, now(), live, v.source === "lyria", heatLean(v.fires, v.colds, now()) <= COLD_LEAN);
-  if (!h || h === "countdown") return null;
-  return (
-    <p className={`dk-hint ${h === "cold" ? "is-cold" : ""}`}>
-      <Disc3 size={24} aria-hidden="true" />
-      {hintText(h, offAir(d), zh, d.local)}
-    </p>
-  );
-}

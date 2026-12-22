@@ -225,7 +225,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         const st = stage as HTMLElement;
         const homeAt = () => (coach?.offsetLeft ?? 0) + el.clientWidth / 2;
         const reach = () => {
-          const card = st.querySelector<HTMLElement>(".dj-file");
+          const card = st.querySelector<HTMLElement>(".tvx-file");
           const right = Math.min(st.clientWidth - RIGHT_PX, card ? card.offsetLeft - CARD_PX : Infinity);
           return Math.max(0, right - homeAt());
         };
