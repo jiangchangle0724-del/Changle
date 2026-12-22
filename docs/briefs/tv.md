@@ -95,6 +95,7 @@
 ## 交给别的对话
 
 - 给 平台 · 房间与联机（2026-12-22，已接上，知会）：`Invite.tsx` 打开和关上的时候各告诉桌子一声（`{ a: "call", on }`），桌子转告大屏；只在有大屏或有投屏的手机时才发。面板里多一行 `.call-tv`（样式在 `table/call-card.css`）。`engine/room.ts` 里是 `case "call"`，`tests/engine.test.ts` 有一段。
+- 给 平台 · 房间与联机（2026-12-22 晚，看着办）：「放烟花」那个按钮和「投到电视」用了同一个 class（`.ts-tv`），检查脚本里点它的地方会找到两个。`watch_test.py` 改成点最后一个；`king_check.py`、`lastcard_check.py`、`party_test.py`、`straightface_net_check.py`、`watch_players_check.py` 用到时要改。
 - 来自 平台 · 房间与联机（2026-12-22 晚，已接上，知会）：大厅里有人放烟花时，大屏上盖一层 `online/fire/FireShow.tsx`（`TvApp.tsx`、`Watch.tsx` 里的 `<Fireworks screen />`），城市用的是你的 `tv/city.webp`。换那张图的名字时 `fire.css`、`FireShow.tsx`、`firePoster.ts` 一起改；图里水面从 73.5% 高的地方开始，烟花的倒影按这个对齐。
 - 来自 平台 · 房间与联机（2026-12-22，已接上，知会）：大屏收到 `{ t: "show", code }` 就换成那张桌子（`TvApp.tsx` 的 `onShow`）：手机上已经开着的桌，扫一下电视的码就整桌搬过来。`TvLobby.tsx` 没人的时候，二维码下面那行小字和「已经开了桌？也扫它，整桌搬过来」轮流出现。投到电视那一页里的小电视是你们大厅的照片（`scripts/tv_set_shots.py`），大厅改样子以后跑一次。
 - 来自 平台 · 房间与联机（2026-12-22，#1994，已接上）：慢一点的机器上，点「开始」以后要等舞台装完幕布才动。现在电视和手机一样，幕布先走两帧再装游戏（`useCurtainFirst`），画面的文件到了才升（`<Serve ready={loadTvView}>`，最多等 2.2 秒）。改动在 `TvApp.tsx` 三行。
