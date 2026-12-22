@@ -7,6 +7,7 @@
 // player bursts into a little confetti too (as the Steam game punches the confetti out of your friends).
 // With reduced motion the camera stays where it is and no confetti falls.
 import * as THREE from "three";
+import type { ArenaId } from "../../engine";
 import { CLOSE_AFTER_MS, CLOSE_MS } from "./useLanded";
 
 /** how long the opening shot takes to settle into the game's view */
@@ -24,11 +25,33 @@ const REPLAY_IN_MS = 700;
 const REPLAY_OUT_MS = 650;
 /** the winner's shot: how far off, how steep, and how far it swings from side to side while they dance */
 const WINNER_DISTANCE = 9.2;
-const WINNER_PITCH = THREE.MathUtils.degToRad(25);
+const WINNER_PITCH = THREE.MathUtils.degToRad(8);
 const WINNER_SWING = 0.2;
 /** the confetti goes on falling: this often, this many at a time */
 const RAIN_EVERY_MS = 620;
 const RAIN = 15;
+
+/**
+ * each place's title picture (the big screen's lobby): where the camera stands and looks, low by the crowd
+ * with what's behind it in sight. Over to the left a little, so the middle of the place shows between the
+ * title and the code to scan, and the crowd between the title and the players along the foot
+ */
+const TITLE: Record<ArenaId, { eye: readonly [number, number, number]; look: readonly [number, number, number] }> = {
+  plaza: { eye: [-4.6, 5.4, 11], look: [-1.6, 1.5, -7] },
+  metro: { eye: [0.6, 5, 11], look: [-2.6, 1.2, -7] },
+  gallery: { eye: [-4.4, 4.8, 11.6], look: [-2, 2, -7] },
+  market: { eye: [0.2, 5.6, 12], look: [-1.9, 2.3, -7] }
+};
+/** it drifts from side to side, this far and this slowly */
+const TITLE_SWAY = 1.5;
+const TITLE_SWAY_MS = 38_000;
+
+export function titleShot(arena: ArenaId, time: number, reduced: boolean, outEye: THREE.Vector3, outLook: THREE.Vector3): void {
+  const { eye, look } = TITLE[arena];
+  const sway = reduced ? 0 : Math.sin((time / TITLE_SWAY_MS) * Math.PI * 2);
+  outEye.set(eye[0] + sway * TITLE_SWAY, eye[1] + sway * 0.25, eye[2]);
+  outLook.set(look[0] + sway * 0.4, look[1], look[2]);
+}
 
 export interface Cinema {
   /**
@@ -156,7 +179,7 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
     const c = ease(since / REPLAY_IN_MS);
     // (a slow drift round it, across the clear side)
     const around = replayAngle - 0.14 + (since / 1000) * 0.05;
-    const pitch = THREE.MathUtils.degToRad(24);
+    const pitch = THREE.MathUtils.degToRad(15);
     replayLook.set(replayAt.x, 1.0, replayAt.z);
     replayEye.set(
       replayLook.x + Math.sin(around) * Math.cos(pitch) * REPLAY_DISTANCE,

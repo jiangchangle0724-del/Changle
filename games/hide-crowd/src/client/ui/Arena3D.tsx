@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
@@ -10,18 +8,17 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, type FloorBox, type ScreenMargins } from "../camera";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
+import { hourAt, roundHour } from "../daylight";
 import { carried, drawn } from "../predict";
-import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_SPEED, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt } from "../../engine";
+import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, MATCH_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_SPEED, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import type { NetStats } from "./Room";
-import { art } from "../base";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
-import { lookOf, peopleKit, Person, SCENE_PER_WORLD, setRim, type Mood, type PeopleKit } from "../people";
-import { addEnvironmentalLandmarks } from "./landmarks";
+import { lookOf, peopleKit, Person, SCENE_PER_WORLD, setRim, setShine, type Mood, type PeopleKit } from "../people";
 import { addBike } from "./bike";
-import { addCinema } from "./cinema";
+import { addCinema, titleShot } from "./cinema";
 import { addCrackers } from "./crackers";
 import { addEffects } from "./effects";
 import { addExtras, type Extras } from "./extras";
@@ -35,6 +32,9 @@ import { addFloorArt, type FloorArtPalette } from "./floorArt";
 import { dangoPaint, type DangoMood } from "../dango";
 import { CLOSE_AFTER_MS } from "./useLanded";
 import { addMarker, MARKER_Y, paintName, type Marker } from "./marker";
+import { lampFloor, night, setSpotlight, underLamps } from "./night";
+import { loadPlace, type Place } from "./place";
+import { addSky } from "./sky";
 import { onPhoto } from "./snapshot";
 import { addPartyLight, PARTY_FROM_MS, partySpots, partyStep, partyWay, type PartySpot } from "./party";
 import { addSteam, shimmer } from "./ambience";
@@ -71,6 +71,8 @@ interface Props {
   glance?: { x: number; y: number; endsInMs: number } | null;
   /** the transit hall: the light switch pulled last, while it's down (GameView.lights) */
   lights?: { box: number; sinceMs: number } | null;
+  /** the round's clock, for the hour of the day (daylight.ts): how much is left, and whether it's the match's last place or a knockout's final */
+  clock?: { leftMs: number; last?: boolean; overtime?: boolean };
   /** the round has just begun on this screen: open on the camera's sweep into the game's view */
   intro?: boolean;
   /** the big screen: its lights glow (a bloom over the picture) and its shadows are the sharpest */
@@ -83,6 +85,8 @@ interface Props {
   replay?: { focus: { x: number; y: number }; angle: number; pace: number; hit: number; tag: boolean; names: { body: number; name: string; seat: number; mood: DangoMood }[] } | null;
   /** a won round's results are up: where on the screen (-1 to 1 each way) the winner's shot leaves the winner standing beside them */
   aside?: { x: number; y: number } | null;
+  /** the big screen's lobby: the place as its own title picture (cinema.ts `titleShot`), the camera low by the crowd, no names over anyone */
+  title?: boolean;
   /** this phone's player: their colour, and the face over their body (none on the big screen, or watching) */
   you?: { seat: number; mood: DangoMood } | null;
   /** a punch thrown now would reach someone: whoever it is gets a ring */
@@ -107,14 +111,11 @@ interface Visual {
 type FrameMetrics = { fps: number; avg: number; p95: number; slow: number; quality: RenderQuality; dpr: number; draws: number; js: number; trip: number; late: number };
 interface Palette {
   bg: string;
-  sky: string;
-  land: string;
   foliage: string;
   surface: string;
   surface2: string;
   ink: string;
   muted: string;
-  line: string;
   accent: string;
   warn: string;
   danger: string;
@@ -131,11 +132,10 @@ interface Palette {
   daisy: string;
   sea: string;
   /** what lies on the floors beyond their pattern (floorArt.ts): the seawall's paving and gravel, the
-   * cedars' shade, fallen leaves, moss, steel, the station's yellow strip, road paint and grime */
+   * fallen leaves, moss, steel, the station's yellow strip, road paint and grime */
   path: string;
   path2: string;
   gravel: string;
-  shade: string;
   leaf1: string;
   leaf2: string;
   leaf3: string;
@@ -194,48 +194,24 @@ const SHADOW_Y = 0.016;
 const GROUND_SIZE = { x: 48, z: 36, centerZ: -4 };
 /** the seawall's stone edge, just beyond the set's railing; the sea lies past it */
 const SEAWALL_Z = -7.85;
-/** the courtyard's set sits this much further back, so the front row stands before the stage, not in it */
-const SET_OFFSET_Z: Record<ArenaId, number> = { plaza: 0, metro: 0, gallery: -0.65, market: 0 };
+/** the sea, out to the mountains */
+const SEA = { width: 170, depth: 58 };
 /** one repeat of the floor's pattern, in scene units */
 const GROUND_TILE = 12;
 /** the screen kept clear of the crowd: the top bar, the bottom edge, the sides */
 const PHONE_MARGINS: ScreenMargins = { top: 0.12, bottom: 0.07, side: 0.02 };
 const TV_MARGINS: ScreenMargins = { top: 0.15, bottom: 0.1, side: 0.04 };
-const ARENA_DRESSING: Record<ArenaId, string> = {
-  plaza: art("seawall-dressing.glb"),
-  metro: art("transit-dressing.glb"),
-  gallery: art("courtyard-dressing.glb"),
-  market: art("market-dressing.glb")
-};
-
-function disposeTree(root: THREE.Object3D): void {
-  const geometries = new Set<THREE.BufferGeometry>();
-  const materials = new Set<THREE.Material>();
-  root.traverse((object) => {
-    if (object instanceof THREE.Mesh || object instanceof THREE.InstancedMesh) {
-      geometries.add(object.geometry);
-      const list = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of list) materials.add(material);
-    }
-  });
-  for (const geometry of geometries) geometry.dispose();
-  for (const material of materials) material.dispose();
-}
-
 /** The arena's own colors (the --arena-* art colors at the top of styles.css), and the gel for the marker. */
 function readPalette(): Palette {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
   return {
     bg: read("--arena-bg", "#121628"),
-    sky: read("--arena-sky", "#16203a"),
-    land: read("--arena-land", "#3c4669"),
     foliage: read("--arena-foliage", "#5fc48a"),
     surface: read("--arena-surface", "#1c2238"),
     surface2: read("--arena-surface-2", "#242b47"),
     ink: read("--arena-ink", "#f1e6cf"),
     muted: read("--arena-muted", "#b4ad9b"),
-    line: read("--arena-line", "#303a5a"),
     accent: read("--arena-accent", "#ff8a6b"),
     warn: read("--arena-warn", "#ffb36b"),
     danger: read("--arena-danger", "#ff8a7f"),
@@ -253,7 +229,6 @@ function readPalette(): Palette {
     path: read("--arena-path", "#c8bfae"),
     path2: read("--arena-path-2", "#a89d8b"),
     gravel: read("--arena-gravel", "#cdbb98"),
-    shade: read("--arena-shade", "#173018"),
     leaf1: read("--arena-leaf-1", "#d9822b"),
     leaf2: read("--arena-leaf-2", "#b8432c"),
     leaf3: read("--arena-leaf-3", "#e2b43c"),
@@ -263,8 +238,8 @@ function readPalette(): Palette {
     tactile: read("--arena-tactile", "#f0c02e"),
     marking: read("--arena-marking", "#f6f2e8"),
     grime: read("--arena-grime", "#14120f"),
-    asphalt: read("--arena-asphalt", "#2c303b"),
-    asphalt2: read("--arena-asphalt-2", "#3a3f4d"),
+    asphalt: read("--arena-asphalt", "#4a4f66"),
+    asphalt2: read("--arena-asphalt-2", "#5c627c"),
     paint: read("--arena-paint", "#e6dcc0"),
     bulb: read("--arena-bulb", "#ffd58a"),
     dusk: read("--arena-dusk", "#34396b"),
@@ -314,7 +289,6 @@ function floorArtPalette(palette: Palette): FloorArtPalette {
     path: palette.path,
     path2: palette.path2,
     gravel: palette.gravel,
-    shade: palette.shade,
     leaves: [palette.leaf1, palette.leaf2, palette.leaf3],
     ginkgo: palette.ginkgo,
     moss: palette.moss,
@@ -333,45 +307,6 @@ function floorArtPalette(palette: Palette): FloorArtPalette {
   };
 }
 
-/**
- * Each place's daylight (the night market lights itself: market.ts). The seawall: a low November sun,
- * warm, with the sky's blue in the shade and the lawn's green under everything. The transit hall:
- * even, white, from above, as a station's lights are. The courtyard: late afternoon, golden, from the
- * side, the warm stone throwing it back.
- */
-function lightPlace(arena: ArenaId, palette: Palette, ambient: THREE.HemisphereLight, key: THREE.DirectionalLight, fill: THREE.DirectionalLight): void {
-  const mix = (a: string, b: string, amount: number) => new THREE.Color(a).lerp(new THREE.Color(b), amount);
-  if (arena === "plaza") {
-    ambient.color.copy(mix(palette.ink, palette.sea, 0.2));
-    ambient.groundColor.copy(mix(palette.lawn2, palette.bg, 0.35));
-    // (a sunnier balance since the key light casts real shadows: a little less sky, a little more sun)
-    ambient.intensity = 2.2;
-    key.color.copy(mix(palette.ink, palette.bulb, 0.3));
-    key.intensity = 3.8;
-    key.position.set(-9, 14, 9);
-    fill.color.copy(mix(palette.ink, palette.sea, 0.45));
-    fill.intensity = 0.9;
-  } else if (arena === "metro") {
-    ambient.color.copy(mix(palette.ink, palette.marking, 0.6));
-    ambient.groundColor.copy(mix(palette.tile2, palette.bg, 0.4));
-    ambient.intensity = 2.8;
-    key.color.copy(mix(palette.ink, palette.marking, 0.75));
-    key.intensity = 2.7;
-    key.position.set(-2, 18, 5);
-    fill.color.copy(mix(palette.ink, palette.steel, 0.4));
-    fill.intensity = 0.95;
-  } else if (arena === "gallery") {
-    ambient.color.copy(mix(palette.ink, palette.stone, 0.2));
-    ambient.groundColor.copy(mix(palette.stone2, palette.bg, 0.45));
-    ambient.intensity = 2.15;
-    key.color.copy(mix(palette.ink, palette.bulb, 0.6));
-    key.intensity = 3.8;
-    key.position.set(-11, 12, 7);
-    fill.color.copy(mix(palette.ink, palette.sea, 0.5));
-    fill.intensity = 0.7;
-  }
-}
-
 /** the most pixels the big screen's picture goes through the glow at (a 1080p screen's, about) */
 const GLOW_PIXELS = 2_200_000;
 /** how far the key light's shadow reaches from the middle of the floor, every way (scene units) */
@@ -382,15 +317,10 @@ const SHADOW_MAP: Record<"big" | "phone", Record<RenderQuality, number>> = {
   phone: { high: 1024, balanced: 1024, efficient: 512 }
 };
 /**
- * The big screen's glow in each place: how strong, how wide, and from how bright (a linear light
- * level, before the tone): by day only the brightest things glow; at the night market, its lights.
+ * The big screen's glow: how strong by day and with every lamp on, how wide, and from how bright (a
+ * linear light level, before the tone): by day only the brightest things glow, by night the lamps.
  */
-const GLOW: Record<ArenaId, { strength: number; radius: number; threshold: number }> = {
-  plaza: { strength: 0.32, radius: 0.45, threshold: 1.25 },
-  metro: { strength: 0.38, radius: 0.5, threshold: 1.1 },
-  gallery: { strength: 0.5, radius: 0.55, threshold: 1.25 },
-  market: { strength: 1.1, radius: 0.6, threshold: 0.86 }
-};
+const GLOW = { day: 0.26, night: 0.8, radius: 0.55, threshold: 1.05 } as const;
 
 /**
  * Who casts the key light's shadow and who takes it: every solid lit thing casts and takes it; the
@@ -399,19 +329,28 @@ const GLOW: Record<ArenaId, { strength: number; radius: number; threshold: numbe
  */
 function shade(root: THREE.Object3D): void {
   root.traverse((object) => {
-    if (!(object instanceof THREE.Mesh) || object instanceof THREE.SkinnedMesh || object.userData.noShadow) return;
+    if (!(object instanceof THREE.Mesh)) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
+    // (and the place's lamps: a floor by its picture, everything else as it stands under them; the sets have theirs baked in)
+    for (const material of materials) if (material instanceof THREE.MeshStandardMaterial && !material.vertexColors) (object.userData.floor ? lampFloor : underLamps)(material);
+    if (object instanceof THREE.SkinnedMesh || object.userData.noShadow) return;
     const lit = materials.every((material) => material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial || material instanceof THREE.MeshPhongMaterial);
     if (!lit) return;
     object.receiveShadow = true;
-    object.castShadow = object.name !== "floor" && !materials.some((material) => material.transparent);
+    object.castShadow = !object.userData.floor && !object.userData.lofty && !materials.some((material) => material.transparent);
   });
 }
 
-/** how strong the winner's light is: by day the floor is bright already, and the light would only burn it out */
-const PARTY_LIGHT: Record<ArenaId, number> = { plaza: 0.5, metro: 0.45, gallery: 0.36, market: 1 };
-/** how strong the people's rim light is in each place (the night market's dark needs the most) */
-const RIM: Record<ArenaId, number> = { plaza: 0.28, metro: 0.32, gallery: 0.3, market: 0.46 };
+/** how much darker each floor gets by night than what stands on it (the market's asphalt is dark already) */
+const FLOOR_DIMS: Record<ArenaId, number> = { plaza: 0.6, metro: 0.5, gallery: 0.5, market: 0.05 };
+/** and how much of the light a pale floor keeps by day, so people in white stand out on it */
+const FLOOR_BY_DAY: Record<ArenaId, number> = { plaza: 0.93, metro: 0.88, gallery: 0.8, market: 1 };
+/** how strong the winner's light is */
+const PARTY_LIGHT = 0.85;
+/** how far off the key light stands (scene units) */
+const SUN_DISTANCE = 26;
+/** how fast the light follows the clock (ms): slowly while a round is on; once it's won, the sun goes down while the crowd makes its ring */
+const HOUR_EASE_MS = { round: 500, over: 800 } as const;
 
 function lightTint(palette: Palette): string {
   const surface = new THREE.Color(palette.surface);
@@ -427,20 +366,6 @@ function makeMaterial(color: string, roughness = 0.82, token?: keyof Palette): T
   const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
   if (token) material.userData.paletteToken = token;
   return material;
-}
-
-function makeBox(scene: THREE.Scene, size: [number, number, number], position: [number, number, number], material: THREE.Material): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
-  mesh.position.set(...position);
-  scene.add(mesh);
-  return mesh;
-}
-
-function makeCylinder(scene: THREE.Scene, radius: number, height: number, position: [number, number, number], material: THREE.Material, sides = 8): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, sides), material);
-  mesh.position.set(...position);
-  scene.add(mesh);
-  return mesh;
 }
 
 /** A fixed sequence of numbers between 0 and 1, so the floor is drawn the same on every screen. */
@@ -642,6 +567,7 @@ function addGround(scene: THREE.Scene, arena: ArenaId, palette: Palette, maxAnis
   groundMaterial.needsUpdate = true;
   const ground = new THREE.Mesh(new THREE.BoxGeometry(GROUND_SIZE.x, 0.35, GROUND_SIZE.z), groundMaterial);
   ground.name = "floor";
+  ground.userData.floor = true;
   ground.position.set(0, -0.19, GROUND_SIZE.centerZ);
   scene.add(ground);
   return groundTexture;
@@ -668,6 +594,10 @@ function createSoftRectTexture(): THREE.CanvasTexture {
     down.addColorStop(0.7, "rgba(255,255,255,1)");
     down.addColorStop(1, "rgba(255,255,255,0)");
     context.fillStyle = down;
+    context.fillRect(0, 0, 256, 256);
+    // (an alpha map is read from its green: the fade over black, not over nothing)
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = "#000000";
     context.fillRect(0, 0, 256, 256);
   }
   return new THREE.CanvasTexture(canvas);
@@ -738,7 +668,7 @@ function createCombTexture(palette: Palette): THREE.CanvasTexture {
 interface RuleMarks {
   belt: THREE.CanvasTexture | null;
   /** the seawall's sea, shimmering (ambience.ts) */
-  sea: { update(time: number, reduced: boolean): void } | null;
+  sea: ReturnType<typeof shimmer> | null;
   /** scene units of the belt's pattern per repeat */
   beltRepeat: number;
   dispose: () => void;
@@ -801,6 +731,7 @@ function addRuleMarks(scene: THREE.Scene, arena: ArenaId, palette: Palette): Rul
     const walkway = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.y = y;
+      mesh.userData.floor = true;
       scene.add(mesh);
     };
     walkway(merge(belts), keep(new THREE.MeshStandardMaterial({ color: "#ffffff", map: belt, roughness: 0.55, metalness: 0.08 })), 0.012);
@@ -821,11 +752,11 @@ function addRuleMarks(scene: THREE.Scene, arena: ArenaId, palette: Palette): Rul
     // the sea beyond the railing, and the seawall's stone edge
     const seaMaterial = keep(new THREE.MeshStandardMaterial({ color: palette.sea, roughness: 0.28, metalness: 0.1 }));
     marks.sea = shimmer(seaMaterial);
-    const sea = new THREE.Mesh(keep(new THREE.PlaneGeometry(GROUND_SIZE.x, 16)), seaMaterial);
+    const sea = new THREE.Mesh(keep(new THREE.PlaneGeometry(SEA.width, SEA.depth)), seaMaterial);
     // (the railing's posts would lay their shadows across the sea, far below them)
     sea.userData.noShadow = true;
     sea.rotation.x = -Math.PI / 2;
-    sea.position.set(0, 0.03, SEAWALL_Z - 8.15);
+    sea.position.set(0, 0.03, SEAWALL_Z - SEA.depth / 2);
     scene.add(sea);
     const edge = new THREE.Mesh(keep(new THREE.BoxGeometry(GROUND_SIZE.x, 0.2, 0.42)), keep(new THREE.MeshStandardMaterial({ color: palette.tile, roughness: 0.9 })));
     edge.position.set(0, 0.06, SEAWALL_Z);
@@ -834,193 +765,6 @@ function addRuleMarks(scene: THREE.Scene, arena: ArenaId, palette: Palette): Rul
   return marks;
 }
 
-function addVenue(scene: THREE.Scene, arena: ArenaId, palette: Palette): void {
-  const detail = makeMaterial(palette.surface2, 0.86, "surface2");
-  const accent = makeMaterial(palette.accent, 0.78, "accent");
-  const muted = makeMaterial(palette.muted, 0.86, "muted");
-  const warm = makeMaterial(palette.warn, 0.75, "warn");
-  const trim = makeMaterial(palette.line, 0.86, "line");
-  const grass = makeMaterial(palette.foliage, 1, "foliage");
-  const water = makeMaterial(palette.sky, 0.52, "sky");
-  const wood = makeMaterial(palette.land, 0.9, "land");
-  const dark = makeMaterial(darkTint(palette), 0.9);
-
-  if (arena === "plaza") {
-    // Vancouver seawall park: lawn, water, a mountain horizon, cedar-like trees and a boardwalk.
-    makeBox(scene, [18.6, 0.025, 1.35], [0, 0.012, -5.48], water);
-    makeBox(scene, [18.6, 0.025, 0.82], [0, 0.014, 4.5], wood);
-    for (let x = -9; x <= 9; x += 2.25) {
-      makeBox(scene, [0.1, 0.9, 0.12], [x, 0.47, -4.82], wood);
-      makeBox(scene, [0.1, 0.9, 0.12], [x, 0.47, 4.82], wood);
-    }
-    makeBox(scene, [18.3, 0.12, 0.14], [0, 0.88, -4.82], wood);
-    makeBox(scene, [18.3, 0.12, 0.14], [0, 0.88, 4.82], wood);
-    for (const x of [-8.8, 8.8]) {
-      makeBox(scene, [0.12, 0.9, 9.5], [x, 0.47, 0], wood);
-      makeBox(scene, [0.12, 0.12, 9.5], [x, 0.88, 0], wood);
-    }
-    for (const [x, height, width] of [[-7.4, 2.2, 2.2], [-4.6, 1.55, 2.8], [0, 2.7, 3.3], [4.8, 1.8, 2.7], [7.4, 2.4, 2.2]] as const) {
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(width, height, 5), detail);
-      peak.position.set(x, height * 0.5 - 0.08, -6.55);
-      peak.rotation.y = Math.PI / 5;
-      scene.add(peak);
-    }
-    const treeTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.18, 1.1, 7), wood, 8);
-    const treeCrowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.72, 1), grass, 16);
-    const dummy = new THREE.Object3D();
-    let trunkIndex = 0;
-    let crownIndex = 0;
-    for (const x of [-8.0, -6.0, 6.0, 8.0]) {
-      for (const z of [-3.7, 3.75]) {
-        dummy.position.set(x, 0.66, z);
-        dummy.scale.set(1, 1 + (trunkIndex % 2) * 0.16, 1);
-        dummy.updateMatrix();
-        treeTrunks.setMatrixAt(trunkIndex++, dummy.matrix);
-        for (const [dx, dy, dz, size] of [[0, 1.62, 0, 1], [-0.34, 1.84, 0.08, 0.72], [0.34, 1.78, -0.08, 0.74]] as const) {
-          dummy.position.set(x + dx, dy, z + dz);
-          dummy.scale.set(size, size * 0.88, size);
-          dummy.updateMatrix();
-          treeCrowns.setMatrixAt(crownIndex++, dummy.matrix);
-        }
-      }
-    }
-    scene.add(treeTrunks, treeCrowns);
-    const grassGeometry = new THREE.ConeGeometry(0.028, 0.12, 3);
-    const grassFlecks = new THREE.InstancedMesh(grassGeometry, water, 420);
-    for (let index = 0; index < 420; index++) {
-      const x = ((index * 73) % 1760) / 100 - 8.8;
-      const z = ((index * 137) % 900) / 100 - 4.5;
-      dummy.position.set(x, 0.035, z);
-      dummy.rotation.set(0, (index % 17) * 0.37, (index % 5) * 0.025);
-      const size = 0.55 + (index % 6) * 0.1;
-      dummy.scale.set(size, size, size);
-      dummy.updateMatrix();
-      grassFlecks.setMatrixAt(index, dummy.matrix);
-    }
-    grassFlecks.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    scene.add(grassFlecks);
-    const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.055, 0), warm, 28);
-    for (let index = 0; index < 28; index++) {
-      const x = ((index * 89) % 1600) / 100 - 8;
-      const z = ((index * 151) % 760) / 100 - 3.8;
-      dummy.position.set(x, 0.06, z);
-      dummy.scale.set(1.25, 0.42, 1.25);
-      dummy.updateMatrix();
-      flowers.setMatrixAt(index, dummy.matrix);
-    }
-    scene.add(flowers);
-    const cloud = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 9, 7), makeMaterial(lightTint(palette), 0.95), 18);
-    let cloudIndex = 0;
-    for (let group = 0; group < 6; group++) {
-      const x = -9 + group * 3.6;
-      for (const [dx, dy, scale] of [[-0.72, 0, 0.82], [0, 0.3, 1.06], [0.76, 0.02, 0.78]] as const) {
-        dummy.position.set(x + dx, 4.35 + dy + (group % 2) * 0.2, -6.65);
-        dummy.scale.set(scale * 1.15, scale * 0.64, scale * 0.56);
-        dummy.updateMatrix();
-        cloud.setMatrixAt(cloudIndex++, dummy.matrix);
-      }
-    }
-    scene.add(cloud);
-    for (const x of [-4.8, 4.8]) {
-      makeBox(scene, [1.35, 0.24, 0.34], [x, 0.34, 4.12], wood);
-      makeBox(scene, [0.1, 0.4, 0.12], [x - 0.5, 0.2, 4.12], muted);
-      makeBox(scene, [0.1, 0.4, 0.12], [x + 0.5, 0.2, 4.12], muted);
-    }
-    const center = new THREE.Mesh(new THREE.RingGeometry(1.22, 1.29, 40), makeMaterial(lightTint(palette), 0.9));
-    center.rotation.x = -Math.PI / 2;
-    center.position.y = 0.015;
-    scene.add(center);
-    return;
-  }
-
-  if (arena === "market") {
-    // until the Blender set is in: a night backdrop and four stalls in their canvas colours
-    makeBox(scene, [24, 4.4, 0.3], [0, 2.2, -7.9], dark);
-    [palette.stall0, palette.stall1, palette.stall2, palette.stall3].forEach((canvas, index) => {
-      const x = (STALLS[index] - ARENA.width / 2) * SCENE_PER_WORLD;
-      const color = makeMaterial(canvas, 0.8);
-      makeBox(scene, [2.7, 1.0, 0.7], [x, 0.5, -4.55], color);
-      makeBox(scene, [2.95, 2.5, 0.3], [x, 1.25, -6.05], wood);
-      const awning = makeBox(scene, [2.9, 0.08, 1.85], [x, 2.72, -5.2], color);
-      awning.rotation.x = 0.28;
-      makeBox(scene, [2.0, 0.62, 0.12], [x, 3.3, -4.75], dark);
-    });
-    return;
-  }
-
-  if (arena === "metro") {
-    // Vancouver-style transit concourse: glass, tiled floor, columns and a platform edge.
-    makeBox(scene, [18.5, 4.8, 0.25], [0, 2.2, -5.7], detail);
-    makeBox(scene, [19, 0.28, 0.5], [0, 4.55, -5.38], dark);
-    makeBox(scene, [17.6, 0.76, 0.18], [0, 3.9, -5.42], accent);
-    makeBox(scene, [5.6, 0.12, 0.2], [0, 3.9, -5.28], warm);
-    for (const x of [-8.4, -5.6, -2.8, 0, 2.8, 5.6, 8.4]) {
-      makeBox(scene, [0.23, 4.45, 0.32], [x, 2.2, -5.2], muted);
-      makeBox(scene, [0.48, 0.12, 0.45], [x, 4.42, -5.2], accent);
-    }
-    for (const x of [-7.0, -3.5, 0, 3.5, 7.0]) {
-      const window = makeBox(scene, [2.45, 1.55, 0.07], [x, 2.15, -5.53], water);
-      window.material = water;
-      makeBox(scene, [2.46, 0.05, 0.11], [x, 2.15, -5.44], trim);
-      makeBox(scene, [0.05, 1.57, 0.11], [x, 2.15, -5.44], trim);
-    }
-    // (the walkways are the rule's marks: addRuleMarks)
-    for (const x of [-7.6, -5.2, 5.2, 7.6]) {
-      makeBox(scene, [1.1, 0.56, 1.6], [x, 0.3, 0], detail);
-      makeBox(scene, [1.12, 0.1, 1.66], [x, 0.62, 0], accent);
-    }
-    for (const x of [-6, -2, 2, 6]) makeBox(scene, [0.85, 0.06, 0.52], [x, 3.48, -5.22], warm);
-    return;
-  }
-
-  // Chinese courtyard theatre: tiled timber stage, lattice panels, lanterns and red curtains.
-  for (let z = -5; z <= 5; z += 1) makeBox(scene, [19.2, 0.018, 0.026], [0, 0.012, z], detail);
-  makeBox(scene, [18.5, 4.7, 0.22], [0, 2.15, -5.72], dark);
-  makeBox(scene, [15.7, 2.5, 0.12], [0, 2.3, -5.55], muted);
-  makeBox(scene, [9.6, 1.4, 0.16], [0, 2.25, -5.42], dark);
-  makeBox(scene, [18.7, 0.74, 0.75], [0, 4.7, -5.18], accent);
-  makeBox(scene, [18.3, 0.16, 0.83], [0, 5.1, -5.12], warm);
-  for (const side of [-1, 1]) {
-    makeBox(scene, [2.05, 4.6, 0.66], [side * 8.25, 2.25, -5.12], accent);
-    for (let fold = 0; fold < 5; fold++) {
-      const x = side * (7.48 + fold * 0.38);
-      makeBox(scene, [0.17, 4.15, 0.72], [x, 2.22, -4.86], fold % 2 === 0 ? accent : muted);
-    }
-    makeBox(scene, [0.22, 2.3, 0.26], [side * 9.15, 1.15, -4.62], wood);
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), warm);
-    lantern.position.set(side * 7.15, 3.65, -4.85);
-    lantern.scale.set(0.82, 1.1, 0.82);
-    scene.add(lantern);
-    makeCylinder(scene, 0.045, 0.42, [side * 7.15, 4.05, -4.85], wood, 6);
-  }
-  for (const x of [-5.9, -3.0, 3.0, 5.9]) {
-    makeBox(scene, [0.09, 1.85, 0.13], [x, 2.15, -5.26], warm);
-    makeBox(scene, [1.55, 0.09, 0.13], [x, 2.15, -5.26], warm);
-  }
-  const platform = makeBox(scene, [17.5, 0.34, 1.0], [0, 0.18, -4.35], detail);
-  platform.position.z = -4.35;
-  const sun = new THREE.Mesh(new THREE.IcosahedronGeometry(0.86, 1), warm);
-  sun.position.set(0, 3.25, -5.05);
-  scene.add(sun);
-  const rays = new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 0.58, 5), warm, 10);
-  const rayDummy = new THREE.Object3D();
-  for (let i = 0; i < 10; i++) {
-    const angle = i * Math.PI / 5;
-    rayDummy.position.set(Math.cos(angle) * 1.08, 3.25 + Math.sin(angle) * 1.08, -5.04);
-    rayDummy.rotation.set(0, 0, -angle);
-    rayDummy.updateMatrix();
-    rays.setMatrixAt(i, rayDummy.matrix);
-  }
-  scene.add(rays);
-  // (the spotlight is the rule's mark: addRuleMarks)
-  for (const z of [5.05, 5.7]) {
-    for (let x = -7.8; x <= 7.8; x += 2.6) {
-      makeBox(scene, [1.6, 0.48, 0.46], [x, 0.25, z], dark);
-      makeBox(scene, [1.64, 0.08, 0.5], [x, 0.5, z], accent);
-    }
-  }
-  return;
-}
 function writeInstance(mesh: THREE.InstancedMesh, index: number, dummy: THREE.Object3D, x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number, tilt = 0, roll = 0): void {
   dummy.position.set(x, y, z);
   dummy.rotation.set(tilt, yaw, roll, "YXZ");
@@ -1049,9 +793,17 @@ export function Arena3D(props: Props) {
   const lightsPulled = useRef(props.lights ?? null);
   const replaying = useRef(props.replay ?? null);
   const aside = useRef(props.aside ?? null);
+  const titled = useRef(!!props.title);
+  const clockNow = useRef(props.clock ?? null);
   const [supported, setSupported] = useState(true);
   const [frameMetrics, setFrameMetrics] = useState<FrameMetrics | null>(null);
-  const showFps = new URLSearchParams(window.location.search).get("fps") === "1";
+  const asked = new URLSearchParams(window.location.search);
+  const showFps = asked.get("fps") === "1";
+  // (?hour=0 to 1 holds the light at one hour: for the lobby's pictures and for looking at it)
+  const hourAsked = asked.has("hour") ? Math.min(1, Math.max(0, Number(asked.get("hour")) || 0)) : null;
+  // (and ?look=x,y,z,x,y,z stands the camera at a point, looking at another: tools/places/pictures.mjs)
+  const lookAsked = (asked.get("look") ?? "").split(",").map(Number);
+  const posing = lookAsked.length === 6 && lookAsked.every(Number.isFinite);
   targets.current = props.avatars;
   maxSpeed.current = props.maxSpeed;
   drift.current = props.drift;
@@ -1070,6 +822,8 @@ export function Arena3D(props: Props) {
   lightsPulled.current = props.lights ?? null;
   replaying.current = props.replay ?? null;
   aside.current = props.aside ?? null;
+  titled.current = !!props.title;
+  clockNow.current = props.clock ?? null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1099,28 +853,32 @@ export function Arena3D(props: Props) {
 
     const palette = readPalette();
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(palette.bg);
-    scene.fog = new THREE.Fog(palette.bg, 42, 80);
+    const haze = new THREE.Color(palette.bg);
+    scene.background = haze;
+    scene.fog = new THREE.Fog(haze, 46, 170);
     let disposed = false;
-    const camera = new THREE.PerspectiveCamera(24, 1, 0.5, 120);
+    const camera = new THREE.PerspectiveCamera(24, 1, 0.5, 170);
     const eye = new THREE.Vector3(0, 19, 15);
     const look = new THREE.Vector3(0, 0, -1);
     camera.position.copy(eye);
     camera.lookAt(look);
-    const ambient = new THREE.HemisphereLight(lightTint(palette), palette.bg, 2.6);
+    // the light: the sky's, the sun's (the moon's by night), and one from behind; how it all looks at each
+    // hour is in daylight.ts, and the place's own lamps are in its file (night.ts)
+    const ambient = new THREE.HemisphereLight();
     scene.add(ambient);
-    const key = new THREE.DirectionalLight(lightTint(palette), 3.1);
-    key.position.set(-7, 16, 10);
+    const key = new THREE.DirectionalLight();
     scene.add(key);
-    const fill = new THREE.DirectionalLight(lightTint(palette), 0.72);
-    fill.position.set(8, 9, -11);
+    const fill = new THREE.DirectionalLight();
+    fill.position.set(4, 9, -13);
     scene.add(fill);
-
-    lightPlace(props.arena, palette, ambient, key, fill);
+    const sky = addSky(scene);
+    /** the hour the picture shows (0 to 1), following the round's clock */
+    let hourShown: number | null = null;
+    let hourEnded = false;
     key.castShadow = true;
-    key.shadow.radius = 3;
-    key.shadow.bias = -0.0006;
-    key.shadow.normalBias = 0.03;
+    key.shadow.radius = 2;
+    key.shadow.bias = -0.0008;
+    key.shadow.normalBias = 0.05;
     const shadowCamera = key.shadow.camera;
     shadowCamera.left = -SHADOW_REACH;
     shadowCamera.right = SHADOW_REACH;
@@ -1151,16 +909,13 @@ export function Arena3D(props: Props) {
         composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
         composer = new EffectComposer(renderer, composerTarget);
         composer.addPass(new RenderPass(scene, camera));
-        const glow = GLOW[props.arena];
-        bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), glow.strength, glow.radius, glow.threshold);
+        bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), GLOW.day, GLOW.radius, GLOW.threshold);
         composer.addPass(bloom);
         composer.addPass(new OutputPass());
       } catch {
         composer = null;
       }
     }
-    // (how bright each light is, for the transit hall's lights going out)
-    const lit = { ambient: ambient.intensity, key: key.intensity, fill: fill.intensity };
     const groundTexture = addGround(scene, props.arena, palette, renderer.capabilities.getMaxAnisotropy());
     // (and what lies on it: paths, leaves, puddles, the way out)
     const floorArt = addFloorArt(scene, props.arena, floorArtPalette(palette), renderer.capabilities.getMaxAnisotropy());
@@ -1168,7 +923,7 @@ export function Arena3D(props: Props) {
     // (the places' small life: the night market's stalls steam; the seawall's sea shimmers, in ruleMarks)
     const steam = props.arena === "market" ? addSteam(scene, palette.smoke) : null;
     // (the night market's lights, its stalls' pools and its fireworks stay whichever set is showing)
-    const market: Market | null = props.arena === "market" ? addMarket(scene, marketPalette(palette), ambient, key, fill) : null;
+    const market: Market | null = props.arena === "market" ? addMarket(scene, marketPalette(palette)) : null;
     // the other places' side quest spots: the seawall's photo frames, the train doors' lamps, the stage's lanterns
     const questSpots = addQuestSpots(scene, props.arena, {
       spots: [palette.stall0, palette.stall1, palette.stall2, palette.stall3],
@@ -1191,71 +946,44 @@ export function Arena3D(props: Props) {
     const crackers = market ? addCrackers(scene, { red: palette.cracker, gold: palette.bulb, fuse: palette.bg, ring: palette.warn, glow: palette.accent, flash: palette.bulb }, BLAST_RADIUS * SCENE_PER_WORLD) : null;
     // (and the seawall's bike, with its line on the floor while it comes)
     const headAt = new THREE.Vector3();
-    const environmentStart = new Set(scene.children);
     const viewEye = new THREE.Vector3();
     const viewLook = new THREE.Vector3();
     /** how near the camera has come (1: the game's view): the names keep their size on screen */
     let tagZoom = 1;
     /** the last frame's round was over (the names were out): when they go, the next round has begun */
     let wasOver = false;
-    addVenue(scene, props.arena, palette);
-    addEnvironmentalLandmarks(scene, props.arena, palette);
-    const fallbackVenue = new THREE.Group();
-    fallbackVenue.name = "procedural venue fallback";
-    for (const object of [...scene.children]) {
-      if (!environmentStart.has(object)) {
-        scene.remove(object);
-        fallbackVenue.add(object);
-      }
-    }
-    fallbackVenue.position.z = SET_OFFSET_Z[props.arena];
-    scene.add(fallbackVenue);
     // (the floors take the shadows; the solid things cast them too)
     shade(scene);
-    let loadedVenue: THREE.Object3D | null = null;
-    const venueLoader = new GLTFLoader();
-    venueLoader.setMeshoptDecoder(MeshoptDecoder);
-    venueLoader.load(ARENA_DRESSING[props.arena], (gltf) => {
-      if (disposed) {
-        disposeTree(gltf.scene);
-        return;
-      }
-      loadedVenue = gltf.scene;
-      loadedVenue.name = "original Blender arena dressing";
-      loadedVenue.traverse((object) => {
-        if (object instanceof THREE.Mesh) object.frustumCulled = true;
-      });
-      shade(loadedVenue);
-      loadedVenue.position.z += SET_OFFSET_Z[props.arena];
-      // The set swaps in once its shaders are built, on the side where the browser can (the stand-in
-      // set stays up meanwhile): built at its first draw instead, they froze a frame as the round
-      // opened (2026-11-20, Steve's computer: the one shader still built mid-round after the warm-up).
-      const venue = loadedVenue;
-      let shown = false;
-      const show = () => {
-        if (shown) return;
-        shown = true;
-        if (disposed) {
-          disposeTree(venue);
-          return;
+    // the place itself: its set, its lamps and its floor's picture (until they're in, the crowd has the floor to itself)
+    let place: Place | null = null;
+    loadPlace(props.arena)
+      .then((loaded) => {
+        if (disposed) return loaded.dispose();
+        loaded.light();
+        shade(loaded.root);
+        // It comes in once its shaders are built, on the side where the browser can: built at its first
+        // draw instead, they froze a frame as the round opened (2026-11-20, Steve's computer).
+        let shown = false;
+        const show = () => {
+          if (shown) return;
+          shown = true;
+          if (disposed) return loaded.dispose();
+          place = loaded;
+          scene.add(loaded.root);
+        };
+        try {
+          if (renderer.extensions.has("KHR_parallel_shader_compile")) {
+            renderer.compileAsync(loaded.root, camera, scene).then(show, show);
+            // (never longer than this, whatever the graphics chip says)
+            window.setTimeout(show, 3_000);
+          } else show();
+        } catch {
+          show();
         }
-        scene.remove(fallbackVenue);
-        disposeTree(fallbackVenue);
-        scene.add(venue);
-        market?.showGlow();
-      };
-      try {
-        if (renderer.extensions.has("KHR_parallel_shader_compile")) {
-          renderer.compileAsync(venue, camera, scene).then(show, show);
-          // (never longer than this, whatever the graphics chip says)
-          window.setTimeout(show, 3_000);
-        } else show();
-      } catch {
-        show();
-      }
-    }, undefined, () => {
-      // Keep the procedural venue visible if an asset fails to load.
-    });
+      })
+      .catch(() => {
+        // (offline: the floor and the crowd are enough to play on)
+      });
     const impactRingGeometry = new THREE.RingGeometry(0.42, 0.51, 24);
     impactRingGeometry.rotateX(-Math.PI / 2);
     const shadowGeometry = new THREE.PlaneGeometry(1.8, 1.25);
@@ -1333,8 +1061,8 @@ export function Arena3D(props: Props) {
     const people: Person[] = [];
     // (and the people beside the place, out of the crowd's reach: extras.ts)
     let extras: Extras | null = null;
-    // the people's rim light: the place's light, a touch of its colour, stronger in the night market
-    setRim("#" + new THREE.Color(lightTint(palette)).lerp(new THREE.Color(palette.me), 0.35).getHexString(), RIM[props.arena]);
+    // (the people's rim light: the place's light, a touch of the gel's colour; how strong goes by the hour)
+    const rimColor = "#" + new THREE.Color(lightTint(palette)).lerp(new THREE.Color(palette.me), 0.35).getHexString();
     peopleKit()
       .then((loaded) => {
         if (disposed) return;
@@ -1385,6 +1113,7 @@ export function Arena3D(props: Props) {
     const visuals: Visual[] = [];
     // (the room is night only, like changle.ca: the colors are read once)
 
+    const composerRatio = () => Math.min(renderer.getPixelRatio(), Math.sqrt(GLOW_PIXELS / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
     const resize = () => {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -1396,7 +1125,7 @@ export function Arena3D(props: Props) {
       if (composer) {
         // (never more than a 1080p picture through the glow: a 4K screen's would be a quarter of a
         // gigabyte with its four samples; it's drawn at 1080p and scaled up)
-        composer.setPixelRatio(Math.min(renderer.getPixelRatio(), Math.sqrt(GLOW_PIXELS / (width * height))));
+        composer.setPixelRatio(composerRatio());
         composer.setSize(width, height);
       }
       camera.aspect = width / height;
@@ -1575,14 +1304,45 @@ export function Arena3D(props: Props) {
       }
       // the transit hall's lights going out: they flicker off, and on again (on this page's clock); at the
       // theatre the house lights go down while the follow spot sweeps
+      let out = 0;
       if (props.arena === "metro" || props.arena === "gallery") {
         const age = Math.max(0, Date.now() - receivedAt.current);
         const into = crowd?.endsInMs !== undefined ? (crowd.kind === "blackout" ? BLACKOUT_MS : SPOT_MS) - crowd.endsInMs + age : -1;
-        const out = crowd?.kind === "blackout" ? blackoutDark(into, reduced) : crowd?.kind === "spot" ? HOUSE_DOWN * Math.max(0, Math.min(1, into / 260, (SPOT_MS - into) / 260)) : 0;
-        ambient.intensity = lit.ambient * (1 - (1 - DARK_KEEPS.ambient) * out);
-        key.intensity = lit.key * (1 - (1 - DARK_KEEPS.key) * out);
-        fill.intensity = lit.fill * (1 - (1 - DARK_KEEPS.fill) * out);
+        out = crowd?.kind === "blackout" ? blackoutDark(into, reduced) : crowd?.kind === "spot" ? HOUSE_DOWN * Math.max(0, Math.min(1, into / 260, (SPOT_MS - into) / 260)) : 0;
       }
+      // the hour of the day, by the round's clock: the light, the sky, the lamps
+      const at = clockNow.current;
+      const ended = targets.current.some((avatar) => avatar.n !== undefined) && !replaying.current;
+      const hourWanted = hourAsked ?? roundHour(at ? at.leftMs - Math.max(0, Date.now() - receivedAt.current) : MATCH_MS, MATCH_MS, { last: at?.last, over: ended || !!at?.overtime });
+      // (a new round starts at its own hour; within one, the light follows)
+      if (hourShown === null || reduced || (hourEnded && !ended)) hourShown = hourWanted;
+      else hourShown += (hourWanted - hourShown) * (1 - Math.exp(-delta / (ended ? HOUR_EASE_MS.over : HOUR_EASE_MS.round)));
+      hourEnded = ended;
+      const hour = hourAt(props.arena, hourShown);
+      const burstLight = market?.burstLight(time, reduced) ?? null;
+      ambient.color.setRGB(...hour.sky);
+      if (burstLight) ambient.color.lerp(burstLight.color, burstLight.amount * 0.55);
+      ambient.groundColor.setRGB(...hour.ground);
+      ambient.intensity = (hour.ambient + (burstLight ? burstLight.amount * 1.6 : 0)) * (1 - (1 - DARK_KEEPS.ambient) * out);
+      key.color.setRGB(...hour.sun);
+      key.intensity = hour.power * (1 - (1 - DARK_KEEPS.key) * out);
+      const round = THREE.MathUtils.degToRad(hour.round);
+      const up = THREE.MathUtils.degToRad(hour.up);
+      key.position.set(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up)).multiplyScalar(SUN_DISTANCE);
+      fill.color.setRGB(...hour.back);
+      fill.intensity = hour.backPower * (1 - (1 - DARK_KEEPS.fill) * out);
+      haze.setRGB(...hour.horizon);
+      setRim(rimColor, hour.rim * (1 - 0.9 * out));
+      setShine(ambient.color.r * ambient.intensity, ambient.color.g * ambient.intensity, ambient.color.b * ambient.intensity);
+      night.lampsOn.value = hour.lamps;
+      night.lampsPower.value = 1 - out;
+      night.floorKeeps.value = FLOOR_BY_DAY[props.arena] * (1 - hour.lamps) + (1 - FLOOR_DIMS[props.arena]) * hour.lamps;
+      night.setKeeps.value = 1 - 0.3 * hour.lamps;
+      night.farKeeps.value = 1 - 0.72 * hour.lamps;
+      if (!reduced) night.nightTime.value = time / 1000;
+      if (bloom) bloom.strength = GLOW.day + (GLOW.night - GLOW.day) * hour.lamps;
+      night.pointScale.value = (canvas.clientHeight * (composer && glowing ? composerRatio() : renderer.getPixelRatio())) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      sky.update(hour, time, reduced);
       // the transit hall's switches: which one went, and how long ago (on this page's clock)
       switches?.update(lightsPulled.current, Date.now() - receivedAt.current, camera, reduced);
       // the theatre's follow spot: its sweep and how far along it is (on this page's clock)
@@ -1828,7 +1588,7 @@ export function Arena3D(props: Props) {
           tag.sprite.scale.set(TAG.wide * tagZoom, TAG.tall * tagZoom, 1);
           tag.winner = !!avatar.w;
           // (the results have the winner's name up, big: not twice)
-          tag.sprite.visible = !(avatar.w && aside.current);
+          tag.sprite.visible = !(avatar.w && aside.current) && !titled.current;
         }
         // whoever just tagged this phone's player: their name over them, in red, for a moment (room.ts)
         if (avatar.by !== undefined) {
@@ -1865,8 +1625,11 @@ export function Arena3D(props: Props) {
       }
       phones?.end();
       const star = over && !replay ? snapshot.find((avatar) => avatar.w) : undefined;
+      // (and light on their face, and on whoever dances near them)
+      if (star && winnerVisual) setSpotlight(winnerVisual.x, winnerVisual.z, 13 * Math.min(1, Math.max(0, (sinceEnd - CLOSE_AFTER_MS) / 700)));
+      else setSpotlight(0, 0, 0);
       if (star) partyLight.tint(dangoPaint(star.s ?? 0, palette.onMe).body);
-      partyLight.update(time, star && winnerVisual ? winnerVisual : null, PARTY_LIGHT[props.arena] * Math.min(1, Math.max(0, (sinceEnd - CLOSE_AFTER_MS) / 700)), camera.position, reduced);
+      partyLight.update(time, star && winnerVisual ? winnerVisual : null, PARTY_LIGHT * Math.min(1, Math.max(0, (sinceEnd - CLOSE_AFTER_MS) / 700)), camera.position, reduced);
       for (let index = tagCount; index < tags.length; index++) tags[index].sprite.visible = false;
       // names close together stack instead of covering each other (the winner's first, then front to
       // back: the others lift)
@@ -1894,7 +1657,7 @@ export function Arena3D(props: Props) {
         standInHeads.instanceMatrix.needsUpdate = true;
       }
       // this phone's own body (once the names are out, yours is among them)
-      const own = you.current;
+      const own = posing ? null : you.current;
       if (own && localVisual && !over && !replay) {
         if (!marker || markerSeat !== own.seat) {
           marker?.dispose();
@@ -1984,13 +1747,21 @@ export function Arena3D(props: Props) {
           opening = true;
         }
         wasOver = over;
-        if (over) cinema.ending(time, winnerVisual ? { x: winnerVisual.x, z: winnerVisual.z } : null, reduced);
+        if (over && !titled.current) cinema.ending(time, winnerVisual ? { x: winnerVisual.x, z: winnerVisual.z } : null, reduced);
       }
       const beside = aside.current;
       cinema.aside(beside?.x ?? 0, beside?.y ?? 0);
       cinema.replay(time, replay ? { x: sceneX(replay.focus.x), z: sceneZ(replay.focus.y), angle: replay.angle } : null);
       cinema.update(time, delta);
       cinema.shot(time, eye, look, reduced, viewEye, viewLook);
+      if (titled.current) {
+        titleShot(props.arena, time, reduced, viewEye, viewLook);
+        jolt.x = jolt.y = jolt.roll = 0;
+      }
+      if (posing) {
+        viewEye.set(lookAsked[0], lookAsked[1], lookAsked[2]);
+        viewLook.set(lookAsked[3], lookAsked[4], lookAsked[5]);
+      }
       camera.position.set(viewEye.x + jolt.x + (viewLook.x - viewEye.x) * kick, viewEye.y + jolt.y * 0.5 + (viewLook.y - viewEye.y) * kick, viewEye.z + (viewLook.z - viewEye.z) * kick);
       camera.lookAt(viewLook.x + jolt.x, viewLook.y + jolt.y, viewLook.z);
       if (jolt.roll) camera.rotateZ(jolt.roll);
@@ -1998,7 +1769,8 @@ export function Arena3D(props: Props) {
       extras?.update((delta * pace) / 1000, time, (x, z) => moodAt(x, z, time), reduced);
       bike?.update(time, delta / 1000, reduced);
       effects.update(time, delta * pace, camera, reduced);
-      ruleMarks.sea?.update(time, reduced);
+      ruleMarks.sea?.update(time, reduced, hour);
+      place?.update(time, reduced, viewEye, viewLook);
       steam?.update(time, camera, reduced);
       // (a screen that can't keep up draws the shadows every other frame: nobody sees them lag a frame)
       if (qualityState.level === "efficient") {
@@ -2101,6 +1873,8 @@ export function Arena3D(props: Props) {
       ruleMarks.dispose();
       steam?.dispose();
       market?.dispose();
+      sky.dispose();
+      place?.dispose();
       cinema.dispose();
       partyLight.dispose();
       effects.dispose();
