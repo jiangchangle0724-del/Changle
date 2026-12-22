@@ -66,8 +66,11 @@ export const W = {
   ledgerNameHint: { zh: "惠斯勒周末", en: "Whistler weekend" },
   yourName: { zh: "你的名字", en: "Your name" },
   nameHint: { zh: "名字或外号", en: "Name or nickname" },
-  whoElse: { zh: "还有谁", en: "Who else" },
-  whoElseHint: { zh: "一次加一个名字", en: "One name at a time" },
+  whoIn: { zh: "有谁", en: "Who's in" },
+  whoElseHint: { zh: "还有谁？如：小美、大伟", en: "Who else? Mia, Dave…" },
+  /** the faces of people in your other ledgers (read out, not seen), and everyone from the last one in one tap */
+  knownPeople: { zh: "你别的账本里的人", en: "People in your other ledgers" },
+  sameTable: { zh: "和上次一样", en: "Same as last time" },
   add: { zh: "加上", en: "Add" },
   moreLater: { zh: "可以先不写，朋友点开链接自己进来。", en: "Optional. Friends can add themselves from the link." },
   nameIdeas: { zh: "常用的名字", en: "Ready-made names" },

@@ -51,6 +51,9 @@
  *   npx tsx scripts/split_check.ts enter    the keyboard's 下一项 and 完成 (keys.ts): starting a ledger, 详情, the tip and
  *                                           tax, a reminder's phone and email; not while words are put together. And
  *                                           a phone just signed in with nothing on it: looking, couldn't, 重试
+ *   npx tsx scripts/split_check.ts begin    who is in a new ledger (Start.tsx): one name, then several at once by commas,
+ *                                           each a face in sight; one taken; your own behind your face; the next ledger
+ *                                           offers everyone from the last one in a tap, and each of them
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
  *                                           from 结清, and a new expense still comes into sight
  *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
@@ -95,7 +98,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "begin", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -447,7 +450,7 @@ async function walk(lang: Lang, width: number, height: number) {
     if (press) await button("start").click();
     const sheet = page.getByRole("dialog");
     await sheet.locator("input").nth(0).fill(name);
-    await sheet.locator("input").nth(1).fill(me);
+    await nameMe(sheet, me);
     for (const n of others) {
       await sheet.locator("#split-who-else").fill(n);
       await sheet.getByRole("button", { name: t("add"), exact: true }).click();
@@ -1396,11 +1399,17 @@ async function fits() {
 // ---------- what behave and gate share: a phone in 中文 ----------
 const t = (k: Word) => W[k].zh;
 const button = (page: Page, k: Word) => page.getByRole("button", { name: t(k), exact: true });
+/** Your own name in 开一个账本: asked for only when the site knows none, or behind your face. */
+const nameMe = async (sheet: Locator, name: string) => {
+  const field = sheet.locator("#split-who-me");
+  if (!(await field.count())) await sheet.locator(".split-party-me button").click();
+  await field.fill(name);
+};
 const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"]) => {
   await button(page, "start").click();
   const sheet = page.getByRole("dialog");
   await sheet.locator("input").nth(0).fill(name);
-  await sheet.locator("input").nth(1).fill("我");
+  await nameMe(sheet, "我");
   for (const n of people) {
     await sheet.locator("#split-who-else").fill(n);
     await sheet.getByRole("button", { name: t("add"), exact: true }).click();
@@ -2762,7 +2771,7 @@ async function behave() {
       const account = (await signedAs(pa)) ?? "";
       ok(!!account, "signed in through it, the sheet 开一个账本 was pressed for opens by itself");
       await sheet.locator("input").nth(0).fill("账号");
-      await sheet.locator("input").nth(1).fill("我");
+      await nameMe(sheet, "我");
       for (const n of ["阿甲", "阿乙"]) {
         await sheet.locator("#split-who-else").fill(n);
         await sheet.getByRole("button", { name: t("add"), exact: true }).click();
@@ -3281,7 +3290,7 @@ async function friends() {
   await button(page, "start").click();
   const starting = page.getByRole("dialog");
   await starting.locator("input").nth(0).fill("周五火锅");
-  await starting.locator("input").nth(1).fill("我");
+  await nameMe(starting, "我");
   await starting.locator("#split-who-else").fill("阿甲");
   await starting.getByRole("button", { name: t("add"), exact: true }).click();
   const pills = starting.locator("fieldset", { hasText: t("pickFriends") }).getByRole("button");
@@ -3289,7 +3298,7 @@ async function friends() {
   await starting.getByRole("button", { name: "阿美", exact: true, pressed: false }).click();
   await starting.getByRole("button", { name: "Mia", exact: true, pressed: false }).click();
   await starting.getByRole("button", { name: "Mia", exact: true, pressed: true }).click();
-  const chips = () => starting.locator(".split-chips .ui-roster-name").allTextContents();
+  const chips = () => starting.locator(".split-chips li:not(.split-party-me) .ui-roster-name").allTextContents();
   ok((await chips()).join(",") === "阿甲,阿美", `picked, a friend is one of the people; picked again, taken back (${(await chips()).join(",")})`);
   await starting.getByRole("button", { name: "Mia", exact: true, pressed: false }).click();
   await starting.getByText(t("pickedNote").split("\n")[0]).waitFor();
@@ -6731,6 +6740,73 @@ async function turning() {
  * just signed in with no ledgers on it says it is looking, then that it couldn't, with 重试, which finds
  * what there is.
  */
+async function beginning() {
+  if (!local) {
+    console.log("begin: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  const sheet = pa.locator("dialog[open]");
+  const field = sheet.locator("#split-who-else");
+  const names = () => sheet.locator(".split-party .ui-roster-name").allTextContents();
+  const said = () => sheet.locator("#split-who-else-note").innerText();
+  await button(pa, "start").click();
+  await field.waitFor();
+  ok((await names()).length === 1 && (await sheet.locator("#split-who-me").count()) === 0, `you are in it already, and your name isn't asked for (${(await names()).join()})`);
+  await sheet.locator("input").nth(0).fill("惠斯勒周末");
+  await field.fill("阿甲");
+  await field.press("Enter");
+  // (it can be seen where it was typed: over the button, and inside the sheet's own window)
+  const seen = async (who: string) => {
+    await pa.waitForTimeout(700);
+    return sheet.locator(".split-party li", { hasText: who }).evaluate((li) => {
+      const r = li.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!at && li.contains(at);
+    });
+  };
+  ok((await seen("阿甲")) && (await field.inputValue()) === "", "a name added is a face in the box, in sight, and the line is empty for the next one");
+  await field.pressSequentially("阿乙，");
+  ok((await names()).includes("阿乙") && (await field.inputValue()) === "", "a comma after a name puts it in");
+  await field.fill("阿丙、Mary Ann, 小丁 小戊");
+  await field.press("Enter");
+  ok((await names()).slice(1).join("|") === "阿甲|阿乙|阿丙|Mary Ann|小丁|小戊" && (await seen("小戊")), `several at once: ${(await names()).slice(1).join(", ")}`);
+  await pa.screenshot({ path: join(out, "begin-names.png") });
+  await field.fill("阿甲");
+  ok((await said()) === t("nameTaken") && (await sheet.getByRole("button", { name: t("add"), exact: true }).isDisabled()), "one who is in it already: said, and not added twice");
+  await field.fill("");
+  await sheet.locator(".split-party li", { hasText: "小丁" }).getByRole("button").click();
+  await sheet.locator(".split-party li", { hasText: "小戊" }).getByRole("button").click();
+  await nameMe(sheet, "阿甲");
+  ok((await said()) === t("nameTaken") && (await sheet.getByRole("button", { name: t("startIt"), exact: true }).isDisabled()), "your own name made someone else's: said, and the ledger can't start");
+  await nameMe(sheet, "我");
+  // a name typed and not added still counts
+  await field.fill("小己");
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await pastInvite(pa);
+  await button(pa, "addExpense").waitFor();
+  const first = (await keptBy(pa)).held[0].server;
+  ok(first.members.map((m) => m.name).join("|") === "我|阿甲|阿乙|阿丙|Mary Ann|小己", `the ledger has them, in that order (${first.members.map((m) => m.name).join(", ")})`);
+  await spend(pa, "60");
+
+  // the next one: everyone from the last in one tap, or one by one
+  await pa.goto(`${base}/split`);
+  await button(pa, "start").click();
+  await field.waitFor();
+  const known = sheet.locator(".split-known-one");
+  ok((await known.allTextContents()).map((x) => x.trim()).join("|") === [t("sameTable"), "甲阿甲", "乙阿乙", "丙阿丙", "MMary Ann", "己小己"].join("|"), `the next ledger offers them: ${(await known.allTextContents()).join(", ")}`);
+  await known.filter({ hasText: "阿乙" }).click();
+  ok((await names()).slice(1).join() === "阿乙" && (await known.filter({ hasText: "阿乙" }).count()) === 0, "one tapped is in, and no longer offered");
+  await known.first().click();
+  ok((await names()).slice(1).join("|") === "阿乙|阿甲|阿丙|Mary Ann|小己" && (await known.count()) === 0, "和上次一样: the rest of them at once, nobody twice, and nothing left to offer");
+  const axe = await new AxeBuilder({ page: pa }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  ok(!axe.violations.length, `axe finds nothing on it (${axe.violations.map((v) => v.id).join()})`);
+  await pa.screenshot({ path: join(out, "begin-same.png") });
+  await a.close();
+}
+
 async function entering() {
   if (!local) {
     console.log("enter: skipped (it starts a ledger, so it needs the server on this machine)");
@@ -6746,16 +6822,21 @@ async function entering() {
   await button(pa, "start").click();
   const sheet = pa.locator("dialog[open]");
   const name = sheet.locator("input").nth(0);
-  const mine = sheet.locator("input").nth(1);
+  const mine = sheet.locator("#split-who-me");
   await name.fill("回车");
   await composing(name);
   const stayed = await has(name);
   await name.press("Enter");
+  const past = await has(sheet.locator("#split-who-else"));
+  // (your own name is asked for only once your face is tapped)
+  await sheet.locator(".split-party-me button").click();
   const toMe = await has(mine);
+  await name.press("Enter");
+  const next = await has(mine);
   await mine.fill("我");
   await mine.press("Enter");
   const toElse = await has(sheet.locator("#split-who-else"));
-  ok(stayed && toMe && toElse, `开一个账本: 下一项 goes 账本名 → 你的名字 → 还有谁, and does nothing while words are put together (${stayed}, ${toMe}, ${toElse})`);
+  ok(stayed && past && toMe && next && toElse, `开一个账本: 下一项 goes 账本名 → 还有谁, by way of 你的名字 once your face is tapped, and does nothing while words are put together (${[stayed, past, toMe, next, toElse].join(", ")})`);
   await pa.keyboard.press("Escape");
   await closed(pa);
 
@@ -7496,6 +7577,7 @@ if (what === "all" || what === "keys") await keysing();
 if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
 if (what === "all" || what === "enter") await entering();
+if (what === "all" || what === "begin") await beginning();
 if (what === "all" || what === "place") await placing();
 if (what === "all" || what === "kept") await keeping();
 if (what === "all" || what === "tick") await ticking();
