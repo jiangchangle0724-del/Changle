@@ -507,7 +507,8 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   eq(removeMember(withNew, "c").members.length, 5, "someone no entry names can be taken off");
   eq(removeMember(withNew, "w") === withNew, true, "someone with entries can't");
   const two = startLedger("t", "t", "CAD", [{ id: "a", name: "A" }, { id: "b", name: "B" }]);
-  eq(removeMember(two, "b") === two, true, "and a ledger keeps at least two people");
+  const one = removeMember(two, "b");
+  eq([one.members.length, removeMember(one, "a") === one], [1, true], "and a ledger keeps at least one person");
   eq([renameLedger(l, "  新名字 ").name, renameLedger(l, "   ") === l], ["新名字", true], "a ledger renamed; not to nothing");
 }
 
