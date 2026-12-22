@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { API } from "../../config";
+import { reduced } from "../../lib/motion";
 import { sfx } from "../../lib/sfx";
 import { TOY_MOVES, type MoveId, type Toy } from "../../shared/toy";
 import { useStore } from "../../store";
@@ -129,7 +130,10 @@ export function ToyHero({ toy, color, still, label, greet = true, onStage, onIs,
           onReady={(s) => {
             stage.current = s;
             onStage?.(s);
-            if (now.current.greet && now.current.toy.move !== "idle") timer.current = window.setTimeout(() => s.play(now.current.toy.move, true), 1250);
+            if (!now.current.greet || now.current.toy.move === "idle") return;
+            // (who asked for less motion gets it standing in its move, not changing in and out of it)
+            if (reduced()) s.play(now.current.toy.move);
+            else timer.current = window.setTimeout(() => s.play(now.current.toy.move, true), 1250);
           }}
         />
       )}

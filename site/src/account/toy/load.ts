@@ -39,12 +39,20 @@ export function load(file: string): Promise<Item[]> {
 const ready = new Map<string, Item[]>();
 export const here = (file: string) => ready.get(file) ?? null;
 
-async function fetchItems(url: string): Promise<Item[]> {
-  const [r] = await Promise.all([fetch(url), MeshoptDecoder.ready]);
+const isToy = (b: ArrayBuffer) => b.byteLength > 8 && new DataView(b).getUint32(0, false) === 0x544f5931;
+async function bytes(url: string) {
+  const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  const buf = await r.arrayBuffer();
+  return r.arrayBuffer();
+}
+
+async function fetchItems(url: string): Promise<Item[]> {
+  let [buf] = await Promise.all([bytes(url), MeshoptDecoder.ready]);
+  // (asked for in the minute before it was there, an address answers with the home page, and Cloudflare
+  // keeps that answer for a year, docs/ART.md: asked again by another name, it's the file)
+  if (!isToy(buf)) buf = await bytes(`${url}?z=${Date.now().toString(36)}`);
+  if (!isToy(buf)) throw new Error(`${url}: not a toy`);
   const head = new DataView(buf);
-  if (head.getUint32(0, false) !== 0x544f5931) throw new Error(`${url}: not a toy`);
   const n = head.getUint32(4, true);
   const raw = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))) as Raw[];
   const at = ([o, l]: [number, number]) => new Uint8Array(buf, 8 + n + o, l);
