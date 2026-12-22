@@ -30,14 +30,24 @@ export function fairSeats(
 /* ---------- where a card's words may break ---------- */
 
 /** what belongs to the word before it: a line never starts with these */
-const CLINGS = /^[的地得了着过们吗呢吧啊嘛呀个次秒分圈口下遍张句件杯]/;
+const CLINGS = /^(?:[的地得了着过们吗呢吧啊嘛呀个次秒分圈口下遍张句件杯样式]|[里后时史]$)/;
 /** a bare number, an opening quote: a line never ends on these */
 const HANGS = /[\d〇一二两三四五六七八九十几半（“「《]$/;
+/** a word of one character (谁, 最, 和, half of a word the dictionary doesn't know): it goes with what follows */
+const ALONE = /^[\u4e00-\u9fff]$/;
+/** words of these cards that a browser's dictionary cuts in two */
+const KNOWN = /(见不得人|真心话|大冒险|下头|偶像剧|自我介绍|电影片段|开着开着|留下来|又长又深|想亲就亲)/;
 let segmenter: Intl.Segmenter | null = null;
+const wordsOf = (phrase: string): { segment: string; isWordLike?: boolean }[] =>
+  phrase
+    .split(KNOWN)
+    .flatMap((part, i): { segment: string; isWordLike?: boolean }[] => (i % 2 || !segmenter ? [{ segment: part, isWordLike: true }] : [...segmenter.segment(part)]))
+    .filter((w) => w.segment);
+const hanIn = (s: string) => s.replace(/[^\u4e00-\u9fff]/g, "").length;
 
 /**
  * Chinese runs on without spaces, so a browser breaks a line anywhere, mid-word too. This says where a
- * card's words had better break: phrases (up to a comma or a stop), each a list of words to keep whole.
+ * card's words had better break: phrases (up to a comma or a stop), each a list of pieces to keep whole.
  * Null for a text with no Chinese in it: spaces do that job.
  */
 export function phrasesOf(text: string): string[][] | null {
@@ -45,13 +55,19 @@ export function phrasesOf(text: string): string[][] | null {
   const phrases = text.match(/[，。！？；：]*[^，。！？；：]+[，。！？；：”」）]*/g) ?? [text];
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) segmenter ??= new Intl.Segmenter("zh", { granularity: "word" });
   return phrases.map((phrase) => {
-    const words: string[] = [];
-    for (const { segment, isWordLike } of segmenter?.segment(phrase) ?? [{ segment: phrase, isWordLike: true }]) {
-      const last = words[words.length - 1];
-      if (last !== undefined && (!isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)))) words[words.length - 1] = last + segment;
-      else words.push(segment);
+    const pieces: string[] = [];
+    let before = "";
+    for (const { segment, isWordLike } of wordsOf(phrase)) {
+      const last = pieces[pieces.length - 1];
+      const stays =
+        last !== undefined &&
+        (!isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)) || (ALONE.test(before) && hanIn(last) + hanIn(segment) <= 5));
+      if (stays) pieces[pieces.length - 1] = last + segment;
+      else pieces.push(segment);
+      // (something that clings to the word before is the end of it, not a start)
+      before = stays && CLINGS.test(segment) ? "" : segment;
     }
-    return words;
+    return pieces;
   });
 }
 

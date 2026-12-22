@@ -686,7 +686,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         ) : (
           <TruthSetup
             away={phase !== "spin" || table.spinning}
-            says={[heatName(heat, zh), zh ? `${players.length} 个人` : `${players.length} people`, extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add your own cards"]}
+            says={[heatName(heat, zh), zh ? `${players.length} 个人` : `${players.length} people`, extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
           >
             {!family && <HeatChoice heat={heat} onPick={setHeat} />}
             <div className="set-list">

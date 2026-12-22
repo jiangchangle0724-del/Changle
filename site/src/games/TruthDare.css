@@ -208,6 +208,7 @@
   height: 100%;
 }
 .td-glass canvas {
+  z-index: 1;
   opacity: 0;
 }
 .td-glass[data-by="gl"] canvas {
@@ -217,6 +218,14 @@
 .td-laid > img {
   height: auto;
   margin: auto;
+}
+/* the home page's dish, on its way out as the table comes */
+.td-dish {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 /* the game's light round its lip, as the glass one has it */
 .td-laid::before {
@@ -250,7 +259,7 @@
 .td-seat {
   /* how much room there is for a name: to the edge of the screen, and to the next person */
   --edge: calc((50cqw - max(var(--x), var(--x) * -1) * var(--d) * var(--out) / 2) * 2 - var(--space-1));
-  --near: calc(var(--d) * 3.6 / max(var(--n), 3));
+  --near: calc(var(--d) * 3.6 / max(var(--n), 3) + var(--space-2));
   position: absolute;
   left: calc(50% + var(--x) * var(--out) * 50%);
   top: calc(50% + var(--y) * var(--out) * 50%);

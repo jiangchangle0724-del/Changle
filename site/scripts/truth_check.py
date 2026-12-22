@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [screens] [small]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [screens] [small] [cards]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -19,7 +19,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "screens", "small"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "screens", "small", "cards"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -49,6 +49,11 @@ def phone(browser, lang="zh", w=390, h=844, players=PLAYERS, storage=None):
     pg.on("pageerror", lambda e: pg._errs.append(str(e)))
     pg.on("console", lambda m: pg._errs.append(m.text) if m.type == "error" and "WebSocket" not in m.text else None)
     return ctx, pg
+
+
+def says(pg):
+    """All a page holds, without the marks for where a card's lines may end."""
+    return pg.content().replace("\u200b", "")
 
 
 def shot(pg, tag):
@@ -248,7 +253,7 @@ def single(browser):
     ok(pg.locator(".td-hotter").count() == 0, "the word about turning it up comes and goes")
 
     # the table's own cards: written on the phone, dealt first, kept for next time
-    pg.get_by_role("button", name="加题").click()
+    TD.more(pg, "加题")
     pg.wait_for_selector(".own-form")
     own = pg.get_by_role("tab", name="自己写")
     if own.count():
@@ -259,9 +264,8 @@ def single(browser):
     pg.wait_for_timeout(300)
     ok(pg.locator(".own-row").count() == 1, "the card is on the list")
     shot(pg, "single-own-sheet")
-    pg.keyboard.press("Escape")
-    pg.wait_for_timeout(500)
-    ok("1" in pg.get_by_role("button", name=re.compile("加题")).inner_text(), "the button counts the table's cards")
+    TD.back(pg)
+    ok("加了 1 题" in pg.locator(".td-setup").inner_text(), f"the line counts the table's cards ({pg.locator('.td-setup').inner_text()!r})")
     spin(pg)
     pick(pg, "dare")
     ok(card_text(pg).startswith("学猫叫三声") and pg.locator(".td-tags .ui-pill", has_text="你们出的").count() == 1, f"the table's own card comes first ({card_text(pg)})")
@@ -479,14 +483,17 @@ def online(browser):
     by = {T.me(g): g for g in everyone}
     v = T.view(host)
     ok(v and v.get("slips") == {"truth": 0, "dare": 0, "mine": 0}, f"the rooms server sends the new fields ({v and v.get('slips')})")
-    ok(all(g.locator(".heat-tab").count() == 0 and g.locator(".td-heat").count() == 1 for g in guests), "only the host gets heat buttons; the others see the heat")
+    ok(all("温和" in g.locator(".td-setup").inner_text() for g in everyone), "every phone says how hot it is")
+    TD.setup(guests[0])
+    ok(guests[0].locator(".td-heat").count() == 0 and "由桌主定" in guests[0].locator(".game-setup-body").inner_text(), "only the host can change it")
+    TD.close(guests[0])
     for g in everyone:
         fits(g, f"online, {g._name}'s table")
     T.shot(guests[1], "online-guest")
 
     # every phone can drop in a card; nobody sees whose
     mia = guests[0]
-    mia.get_by_role("button", name=re.compile("加题")).click()
+    TD.more(mia, "加题")
     mia.wait_for_selector(".own-form")
     mia.get_by_role("radio", name="大冒险").click()
     mia.locator(".own-form input").fill("用 Steve 的语气夸自己十秒")
@@ -495,8 +502,8 @@ def online(browser):
     ok("Steve 的语气" not in json.dumps(T.view(host), ensure_ascii=False), "and its words reach nobody yet")
     ok(T.until(lambda: "1 张是你出的" in mia.locator(".own-count").inner_text()), "Mia's phone says one of them is hers")
     T.shot(mia, "online-own")
-    mia.keyboard.press("Escape")
-    mia.wait_for_timeout(400)
+    TD.back(mia)
+    ok("加了 1 题" in mia.locator(".td-setup").inner_text(), "and the line on every phone counts it")
 
     picks = []
     mia_id = T.me(mia)
@@ -562,24 +569,20 @@ def online(browser):
     T.shot(host, "online-end")
 
     # my limits: on my own phone, kept for next time, seen by nobody else
-    more = re.compile("我的底线和这局小结")
-    mia.get_by_role("button", name=more).click()
-    mia.get_by_role("button", name=re.compile("^我的底线( |$)")).click()
+    TD.more(mia, "我的底线")
     mia.wait_for_selector(".limits-form")
     mia.locator(".limits-form").get_by_role("button", name="不动手机").click()
     ok(T.until(lambda: (T.view(mia) or {}).get("limits") == ["phone"]), "Mia's limit reaches the table")
     ok(all((T.view(g) or {}).get("limits") == [] for g in everyone if g is not mia), "and nobody else sees it")
     T.shot(mia, "online-limits")
-    mia.keyboard.press("Escape")
-    mia.wait_for_timeout(400)
+    TD.back(mia)
     # the recap, for everyone
-    host.get_by_role("button", name=more).click()
-    host.get_by_role("button", name="这局小结", exact=True).click()
+    TD.more(host, "这局小结")
     host.wait_for_selector(".truth-recap")
     recap = host.locator(".truth-recap").inner_text()
     ok("瓶子最爱" in recap or "胆子最大" in recap, f"the recap: {recap[:90]!r}")
     T.shot(host, "online-recap")
-    host.keyboard.press("Escape")
+    TD.back(host)
     errs = [(g._name, e) for g in everyone + [TV] for e in g._errs if "favicon" not in e and "WebSocket" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
@@ -607,6 +610,50 @@ def whisper_small(browser):
         ctx.close()
 
 
+EVERY = """async (lang) => {
+  const { TRUTHS, DARES, SECRETS } = await import('/src/data/truthDare.ts');
+  const p = document.querySelector('.td-face .prompt-text'), box = p.parentElement, out = [];
+  for (const c of [...TRUTHS, ...DARES, ...SECRETS]) {
+    p.firstChild.data = c[lang];
+    await new Promise((r) => requestAnimationFrame(r));
+    const node = p.firstChild, t = node.data, size = parseFloat(getComputedStyle(p).fontSize), at = document.createRange();
+    let last = null, lines = 1, bad = '';
+    for (let i = 0; i < t.length; i++) {
+      if (/[\\s\\u200b]/.test(t[i])) continue;
+      at.setStart(node, i); at.setEnd(node, i + 1);
+      const b = at.getClientRects()[0];
+      if (last !== null && b.top - last > size * 0.6) {
+        lines++;
+        if (!(/[\\s\\u200b\\-、，。！？；：”」）》…]/.test(t[i - 1]) || /[“「（《]/.test(t[i])) || /[，。！？；：、”」）]/.test(t[i])) bad = t.slice(Math.max(0, i - 4), i) + '|' + t.slice(i, i + 4);
+      }
+      last = b.top;
+    }
+    const a = box.getBoundingClientRect(), q = p.getBoundingClientRect();
+    out.push({ t: c[lang], size, lines, bad, over: Math.max(a.top - q.top, q.bottom - a.bottom, a.left - q.left, q.right - a.right) });
+  }
+  return out;
+}"""
+
+
+def cards(browser):
+    """Every card there is, in a real card on three phones: inside it, big enough to read, no word cut at the end of a line."""
+    for lang in ("zh", "en"):
+        for w, h in ((390, 664), (320, 568), (568, 320)):
+            ctx, pg = phone(browser, lang, w, h)
+            open_single(pg)
+            ready(pg)
+            spin(pg)
+            pick(pg, "truth")
+            r = pg.evaluate(EVERY, lang)
+            sizes = sorted(x["size"] for x in r)
+            cut = [x["bad"] for x in r if x["bad"]]
+            over = [x["t"][:16] for x in r if x["over"] > 1.5]
+            ok(not cut, f"{lang} {w}x{h}: {len(r)} cards, no word cut in two {cut[:4]}")
+            ok(not over, f"{lang} {w}x{h}: every one inside its card {over[:3]}")
+            ok(sizes[0] >= 14, f"{lang} {w}x{h}: set from {sizes[0]:.0f} to {sizes[-1]:.0f}px, half at {sizes[len(sizes) // 2]:.0f} or more")
+            ctx.close()
+
+
 def english(browser):
     """In English on a small phone: the choices, the tags on the card, the sheet with two cards of your own."""
     ctx, pg = phone(browser, "en", 320, 568)
@@ -621,7 +668,7 @@ def english(browser):
     shot(pg, "en-320-card")
     pg.get_by_role("button", name=re.compile("Done it|Answered")).click()
     pg.wait_for_timeout(700)
-    pg.get_by_role("button", name=re.compile("Add cards")).click()
+    TD.more(pg, "Add cards")
     pg.wait_for_selector(".own-form")
     own = pg.get_by_role("tab", name="Write your own")
     if own.count():
@@ -648,6 +695,8 @@ if __name__ == "__main__":
         if "small" in ONLY:
             whisper_small(browser)
             english(browser)
+        if "cards" in ONLY:
+            cards(browser)
         if "online" in ONLY:
             online(browser)
         browser.close()

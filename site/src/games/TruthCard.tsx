@@ -207,7 +207,8 @@ function useFit(text: string) {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     let seen = "";
     const fit = () => {
-      const w = el.clientWidth;
+      const room = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(room.paddingLeft) - parseFloat(room.paddingRight);
       const h = el.clientHeight;
       const says = unmarked(words.textContent ?? "");
       const state = `${w}x${h} ${says}`;

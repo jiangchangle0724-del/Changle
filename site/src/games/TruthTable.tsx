@@ -2,6 +2,7 @@ import type { MotionValue } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
+import { art } from "../lib/art";
 import { landing } from "../lib/flight";
 import { EASE, play, reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
@@ -270,6 +271,14 @@ export function GlassTable({
     };
   }, [rotation, tries]);
 
+  // the picture of the table stays under the glass one until that has come up
+  const [laid, setLaid] = useState(true);
+  useEffect(() => {
+    if (by !== "gl") return setLaid(true);
+    const id = window.setTimeout(() => setLaid(false), 900);
+    return () => window.clearTimeout(id);
+  }, [by]);
+
   useEffect(() => glass.current?.look(), [heat, dry]);
   useEffect(() => glass.current?.pick(picked), [picked]);
   const popped = useRef(pop);
@@ -281,7 +290,7 @@ export function GlassTable({
 
   return (
     <div ref={host} className="td-glass" data-by={by} aria-hidden="true">
-      {by !== "gl" && <LaidTable />}
+      {laid && <LaidTable />}
       {by === "svg" && <DrawnBottle rotation={rotation} host={host} />}
     </div>
   );
@@ -425,15 +434,25 @@ export function TruthTable({
 }) {
   const n = Math.max(1, slots);
   const box = useRef<HTMLDivElement>(null);
-  // the dish that was tapped on the home page (or waited while this downloaded) grows into the table
+  // the dish that was tapped on the home page (or waited while this downloaded) grows into the table:
+  // both in the same place for a moment, one going as the other comes
   useLayoutEffect(() => {
     const from = landing();
     const el = box.current;
-    if (!from || !el) return;
+    if (!from?.width || !el) return;
     const to = el.getBoundingClientRect();
-    if (!to.width || !from.width) return;
+    if (!to.width) return;
     const start = `translate(${from.left + from.width / 2 - to.left - to.width / 2}px, ${from.top + from.height / 2 - to.top - to.height / 2}px) scale(${from.width / to.width})`;
-    play(el, [{ transform: start, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }], { duration: 560, easing: EASE.settle });
+    if (!play(el, [{ transform: start }, { transform: "none" }], { duration: 620, easing: EASE.settle })) return;
+    play(el.querySelector(".td-glass"), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });
+    const dish = new Image();
+    dish.src = art("dish", "truth");
+    dish.alt = "";
+    dish.className = "td-dish";
+    el.append(dish);
+    const gone = play(dish, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
+    if (gone) gone.onfinish = () => dish.remove();
+    else dish.remove();
   }, []);
   const els = useRef<(HTMLLIElement | null)[]>([]);
   const cork = useRef<HTMLElement>(null);

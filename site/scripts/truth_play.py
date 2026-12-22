@@ -45,6 +45,42 @@ def dock(pg):
     return pg.locator(".td-dock .ui-button")
 
 
+def setup(pg):
+    """这局怎么玩: the sheet behind the line over the button."""
+    pg.locator(".td-setup").click()
+    pg.wait_for_selector(".game-setup-body")
+    pg.wait_for_timeout(450)
+
+
+def close(pg):
+    """...and shut again."""
+    pg.locator(".game-setup-done button").click()
+    pg.wait_for_selector(".game-setup-body", state="detached")
+    pg.wait_for_timeout(100)
+
+
+def heat(pg, h):
+    """1 温和, 2 辣, 3 特辣"""
+    setup(pg)
+    pg.locator(".td-heat button").nth(h - 1).click()
+    close(pg)
+
+
+def more(pg, name):
+    """One of the ways on from that sheet: 这桌的人, 加题, 我的底线, 这局小结. It stays open underneath."""
+    setup(pg)
+    pg.locator(".set-more", has_text=name).click()
+    pg.wait_for_timeout(300)
+
+
+def back(pg):
+    """Both sheets shut."""
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(450)
+    if pg.locator(".game-setup-done button").count():
+        close(pg)
+
+
 def spin(pg):
     pg.wait_for_timeout(450)  # for 0.4 s after a change taps do nothing (a double tap): a person isn't faster
     dock(pg).last.click()

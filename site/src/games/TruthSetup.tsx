@@ -21,6 +21,10 @@ export function TruthSetup({ says, away, children }: { says: (string | false | u
   useEffect(() => {
     if (away) setOpen(false);
   }, [away]);
+  // (with 加题 or 这桌的人 open over it, Esc is theirs)
+  const shut = () => {
+    if (!document.querySelector("dialog[open]")) setOpen(false);
+  };
   return (
     <>
       <button type="button" className="game-setup td-setup" aria-haspopup="dialog" inert={away || undefined} onClick={() => setOpen(true)}>
@@ -28,7 +32,7 @@ export function TruthSetup({ says, away, children }: { says: (string | false | u
         <span className="game-setup-says">{says.filter(Boolean).join(" · ")}</span>
         <span className="game-setup-change">{zh ? "换" : "Change"}</span>
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={GAME_BY_ID.truth?.gel}>
+      <Sheet open={open} onClose={shut} title={zh ? "这局怎么玩" : "This game"} gel={GAME_BY_ID.truth?.gel}>
         <div className="game-setup-body">{children}</div>
         <div className="game-setup-done">
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setOpen(false)}>
