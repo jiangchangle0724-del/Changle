@@ -7,6 +7,7 @@ import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 import { TOOLS, type ToolId } from "./ids";
 import { FinanceCard } from "./FinanceCard";
+import { useGlance } from "./glance";
 import { loadSplit, Split as SplitCard } from "./Split";
 import { Suibian } from "./Suibian";
 import { Tuan } from "./Tuan";
@@ -14,24 +15,26 @@ import { WhatsOn } from "./WhatsOn";
 import { When as WhenCard, WHEN_ON_TAB } from "./When";
 // the tools' styles come with the tab, not with the home page
 import "../styles/tools.css";
-// a tool's page comes in the same file as the tab (one download for both, and none on the home page)
+import { loadPrice, loadTool } from "./ToolPage";
+// the frame of a tool's page comes in the same file as the tab; each tool itself is a file of its own, got ready once the tab has settled
 export { ToolPage } from "./ToolPage";
+const loadPages = () => Promise.allSettled([loadSplit(), loadTool.clock(), loadTool.currency(), loadPrice()]);
 
 // The home turntable imports URLs from these two cards. Bind the launcher here to keep it in the tab chunk.
 const When = () => <WhenCard launch={launchTile} />;
 const Split = () => <SplitCard launch={launchTile} />;
 
-/** The tools that open on a page of their own: their cards say what they do in one line. */
+/** The tools that open on a page of their own: their cards say something of the moment (glance.ts), or what they do. */
 const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T }[] = [
   {
     id: "currency",
     icon: Coins,
-    line: { zh: "加元、人民币、美元、港元，实时一起换算", en: "Dollars, yuan and more, converted together at live rates." },
+    line: { zh: "加元、人民币、美元，按几下就换好", en: "Dollars, yuan and more at live rates" },
   },
   {
     id: "clock",
     icon: Clock3,
-    line: { zh: "各地现在几点，拖一下尺子一起变", en: "The time in every city. Slide the ruler and they all move." },
+    line: { zh: "每个城市一扇窗，看那边天亮没亮", en: "A window on every city's sky" },
   },
   {
     id: "price",
@@ -49,8 +52,9 @@ const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T }[] = [
  */
 export function ToolsTab() {
   const { lang } = useStore();
-  useEffect(() => warmTools(loadSplit), []);
+  useEffect(() => warmTools(loadPages), []);
   const taps = useToolTaps();
+  const glance = useGlance(lang);
   return (
     <div className="tools" {...taps}>
       {WHEN_ON_TAB && <When />}
@@ -60,7 +64,7 @@ export function ToolsTab() {
       <Split />
       <FinanceCard />
       {ON_A_PAGE.map((t) => (
-        <Tile key={t.id} {...launchTile(t.id, TOOLS[t.id], t.icon)} lang={lang} category="tool" line={t.line[lang]} href={`/tools/${t.id}`} />
+        <Tile key={t.id} {...launchTile(t.id, TOOLS[t.id], t.icon)} lang={lang} category="tool" line={glance[t.id] ?? t.line[lang]} href={`/tools/${t.id}`} />
       ))}
     </div>
   );
