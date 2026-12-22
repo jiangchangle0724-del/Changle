@@ -117,7 +117,7 @@ function fly(row: HTMLElement | null) {
   };
 }
 
-export function SongBox({ v, g, zh, ask, shared = false, near = null }: { v: DjView; g: G; zh: boolean; ask: Ask; shared?: boolean; near?: Near | null }) {
+export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { v: DjView; g: G; zh: boolean; ask: Ask; shared?: boolean; near?: Near | null; plan?: () => void }) {
   const d = v.deck;
   const { code, me } = useRoom();
   const [q, setQ] = useState("");
@@ -363,6 +363,20 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null }: { v: DjV
       ) : (
         <>
           <div className="djr-moods" role="group" aria-label={zh ? "选一类歌" : "Pick a kind"}>
+            {plan && !ask.ended && (
+              <button
+                type="button"
+                className="djr-mood is-plan"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  haptic(8);
+                  plan();
+                }}
+              >
+                <Toy name="crate" />
+                <span>{zh ? "DJ 配歌" : "DJ picks"}</span>
+              </button>
+            )}
             {moods.map((m) => {
               const { toy, gel } = MOOD_LOOK[m.key];
               return (

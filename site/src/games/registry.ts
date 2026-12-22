@@ -83,7 +83,7 @@ export type GameMeta = {
   drinking?: boolean;
   /** its card says 新 / New until this day (YYYY-MM-DD), about a month after it went live */
   newUntil?: string;
-  /** one-phone play needs a different number of names, or works differently */
+  /** one-phone play needs a different number of names (0: none, the game asks for itself), or works differently */
   solo?: { min: number; hint: T };
 };
 
@@ -132,7 +132,8 @@ export const GAMES: GameMeta[] = [
     minutes: 45,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 1, hint: t("一台手机轮流玩，可以加电脑队", "Pass one phone round, with computer teams if you like") },
+    // (its own page has its own people, computer teams among them: nobody to seat here first)
+    solo: { min: 0, hint: t("一个人也能玩，电脑队陪你；也能传着玩", "Play alone against computer teams, or pass it round") },
   },
   {
     id: "superlatives",

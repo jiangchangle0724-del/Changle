@@ -1,72 +1,102 @@
-// The two pictures people pass around in the group chat: the invitation (what it is, which days,
-// a code to scan) and the result (when it is, who can make it, the same code). Drawn on a canvas
-// in the phone when someone asks for one, 1080 × 1440: the shape of the backgrounds in art/, whose
-// top and bottom fifths hold the drawing and whose middle is left dark for what is drawn here.
-// The words come from the page; the colors and fonts are changle.ca's, read off its tokens.
-// Nothing is sent anywhere.
+// The two pictures people pass around in the group chat, drawn in the phone when someone asks for
+// one, 1080 × 1440. The invitation is the round table from above with the code lying in its middle
+// and free places round it: scan it and take a seat. The result is the ticket on the table's amber:
+// the date, who is coming, and a code to its page. The words come from the page; the fonts and the
+// page's cream are read off its styles, the table is art/scene.ts. Nothing is sent anywhere.
 import qrcode from "qrcode-generator";
+import type { Activity } from "../engine/activity";
+import { dishArt, INKS, PLATE, WOOD } from "./art/dishes";
+import { faceArt, svgFile, tableArt, type Sitter } from "./art/scene";
+import { initialOf, shortName, toneOf } from "./people";
+import { HEAD_R, nameAt, seatPlan, TABLE_R, VIEW } from "./seats";
 
-export type Picture = {
-  kind: "invite" | "result";
-  /** the tool's name, small, over everything */
+/** Someone at the table, with their name. */
+export type Seated = Sitter & { name: string };
+type Common = {
+  /** the tool's name, small, at the foot */
   brand: string;
   /** the gathering's name, as typed */
   title: string;
-  /** the result only: the small line over the time ("the time is set") */
-  label?: string;
-  /** the invitation's question; the result's day and part */
-  headline: string;
-  /** which days (the invitation); who can make it (the result) */
-  detail: string;
-  /** the result only, where the forecast reaches its time: "天气预报：有雨 · 最低 4°，适合室内" */
-  weather?: string;
-  /** under the code: what scanning it does */
+  activity: Activity;
+  /** what scanning the code does */
   scan: string;
-  /** where the code leads, and the address printed under it */
+  /** where the code leads, and the address printed for anyone who would rather type it */
   url: string;
   site: string;
-  /** the background's address */
-  backdrop: string;
 };
+export type Invitation = Common & {
+  kind: "invite";
+  /** "哪天有空？" */
+  ask: string;
+  /** which days, and by when */
+  days: string;
+  guests: Seated[];
+};
+export type Result = Common & {
+  kind: "result";
+  /** "定了" */
+  tag: string;
+  /** the day of the month, as large as it goes */
+  num: string;
+  /** beside it, each on a line: the month, the weekday, the part of the day, the hours */
+  side: { text: string; small: boolean }[];
+  /** who can make it, in the page's words, and their heads */
+  who: string;
+  coming: Seated[];
+  weather?: string;
+};
+export type Picture = Invitation | Result;
 
 export const W = 1080;
 export const H = 1440;
 const PAD = 72;
-const INNER = W - PAD * 2;
-// The backgrounds keep y = 288 to 1151 empty: everything drawn here stays inside that.
-const BRAND_AT = 362;
-const TEXT_TOP = 404;
-const CARD_BOTTOM = 1040;
-const SCAN_AT = 1094;
-const SITE_AT = 1138;
-/** The side of the code's white card. The invitation is about the code; the result is about the time. */
-const CARD = { invite: 300, result: 240 } as const;
-/** Between the words and the card. */
-const CARD_GAP = 40;
+
+/** The ticket's card. */
+const TICKET = { x: 78, y: 236, w: W - 156, h: 742, r: 72 } as const;
+
+/** The white card a code lies on: its middle and its side. */
+export type Card = { x: number; y: number; side: number };
+const CORNER = 40;
+export const TICKET_CARD: Card = { x: 78 + 150, y: 1190, side: 300 };
+
+/** From the table's middle to the top of the name over whoever sits at the top, and to the foot of the one under whoever sits at the bottom. */
+const [ABOVE, BELOW] = [TABLE_R + 25 + HEAD_R + 18, TABLE_R + 25 + HEAD_R + 20];
+/** The turntable is wider here than on the page: it holds the code's card. */
+const SUSAN = 77;
+/** The invitation's table: as large as the words over it leave room for, with the card on its turntable. */
+export function tablePlace(wordsEnd: number): { x: number; y: number; scale: number; card: Card } {
+  const [top, foot] = [wordsEnd + 34, H - 134];
+  const scale = Math.min(2.9, (foot - top) / (ABOVE + BELOW));
+  const x = W / 2;
+  const y = Math.round((top + foot) / 2 + ((ABOVE - BELOW) / 2) * scale);
+  // the card's round corners stay on it
+  const side = Math.min(320, 2 * Math.floor((SUSAN * scale - 4 - CORNER) / Math.SQRT2 + CORNER));
+  return { x, y, scale, card: { x, y, side } };
+}
 
 /**
- * Where the code sits for a code of this many modules: its top left corner and the side of one
- * module. The card around it is the quiet white border a scanner needs (four modules or more).
+ * Where a code of this many modules sits on its card: its top left corner and the side of one
+ * module. What's left of the card is the quiet white border a scanner needs: three modules or more,
+ * on the light turntable or the amber.
  */
-export function codePlace(kind: Picture["kind"], modules: number): { left: number; top: number; cell: number } {
-  const card = CARD[kind];
-  const cell = Math.floor(card / (modules + 8));
-  const side = cell * modules;
-  return { cell, left: Math.round((W - side) / 2), top: CARD_BOTTOM - card + Math.round((card - side) / 2) };
+export function codePlace({ x, y, side }: Card, modules: number): { left: number; top: number; cell: number } {
+  const cell = Math.floor(side / (modules + 6));
+  const code = cell * modules;
+  return { cell, left: Math.round(x - code / 2), top: Math.round(y - code / 2) };
 }
 
 type Ctx = CanvasRenderingContext2D;
-type Block = { text: string; display: boolean; weight: number; size: number; min: number; lines: number; color: string; gap: number };
-type Colors = { night: string; paper: string; text: string; text2: string; gel: string };
 
 function load(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`picture: ${src}`));
+    img.onerror = () => reject(new Error("picture: the drawing didn't load"));
     img.src = src;
   });
 }
+/** Some of the table's art as a picture, `w` by `h`. */
+const drawn = (art: string, w: number, h: number, box: readonly [number, number, number, number]) => load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgFile(art, w, h, box))}`);
 
 function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -123,136 +153,210 @@ export function wrap(measure: (text: string) => number, text: string, max: numbe
   });
 }
 
+type Style = { family: string; weight: number; size: number; min: number; lines: number; max: number };
 /**
- * How a block is set: on one line as large as it goes (down to three quarters of its size), or
- * wrapped as large as its lines allow; text too long even at its smallest is cut with an ellipsis.
+ * How some words are set: on one line as large as it goes (down to three quarters of its size), or
+ * wrapped as large as its lines allow; words too long even at their smallest are cut with an ellipsis.
  */
-function set(ctx: Ctx, block: Block, family: string, scale: number): { size: number; lines: string[] } {
-  const start = Math.round(block.size * scale);
-  const min = Math.min(start, Math.round(block.min * scale));
-  const measure = (text: string) => ctx.measureText(text).width;
-  const at = (size: number) => (ctx.font = `${block.weight} ${size}px ${family}`);
-  for (let size = start; size >= Math.max(min, start * 0.75); size -= 2) {
-    at(size);
-    if (measure(block.text) <= INNER) return { size, lines: [block.text] };
+function fit(ctx: Ctx, text: string, { family, weight, size, min, lines: most, max }: Style): { size: number; lines: string[] } {
+  const measure = (words: string) => ctx.measureText(words).width;
+  const at = (px: number) => (ctx.font = `${weight} ${px}px ${family}`);
+  for (let px = size; px >= Math.max(min, size * 0.75); px -= 2) {
+    at(px);
+    if (measure(text) <= max) return { size: px, lines: [text] };
   }
-  for (let size = start; size >= min; size -= 2) {
-    at(size);
-    const lines = wrap(measure, block.text, INNER);
-    if (lines.length <= block.lines) return { size, lines };
+  for (let px = size; px >= min; px -= 2) {
+    at(px);
+    const lines = wrap(measure, text, max);
+    if (lines.length <= most) return { size: px, lines };
   }
   at(min);
-  const lines = wrap(measure, block.text, INNER).slice(0, block.lines);
+  const lines = wrap(measure, text, max).slice(0, most);
   const last = [...(lines.pop() ?? "")];
-  while (last.length && measure(`${last.join("")}…`) > INNER) last.pop();
+  while (last.length && measure(`${last.join("")}…`) > max) last.pop();
   return { size: min, lines: [...lines, `${last.join("").trimEnd()}…`] };
 }
+/** Set some words with their first line's middle at `y`; answers where the next block may start. */
+function write(ctx: Ctx, text: string, x: number, y: number, color: string, style: Style, leading = 1.22): number {
+  const { size, lines } = fit(ctx, text, style);
+  ctx.fillStyle = color;
+  ctx.font = `${style.weight} ${size}px ${style.family}`;
+  lines.forEach((line, i) => ctx.fillText(line, x, y + i * size * leading + size * 0.36));
+  return y + (lines.length - 1) * size * leading + size / 2;
+}
 
-const leading = (block: Block, size: number) => size * (block.display ? 1.24 : 1.4);
-
-/** The words between the name at the top and the code: what each says, and how big it may be. */
-function blocks(p: Picture, C: Colors): Block[] {
-  if (p.kind === "invite") {
-    return [
-      { text: p.title, display: true, weight: 800, size: 92, min: 54, lines: 2, color: C.text, gap: 34 },
-      { text: p.headline, display: false, weight: 700, size: 48, min: 36, lines: 2, color: C.gel, gap: 16 },
-      { text: p.detail, display: false, weight: 500, size: 38, min: 30, lines: 2, color: C.text2, gap: 0 },
-    ];
-  }
-  return [
-    { text: p.title, display: true, weight: 700, size: 56, min: 40, lines: 2, color: C.text, gap: 30 },
-    { text: p.label ?? "", display: false, weight: 600, size: 34, min: 28, lines: 1, color: C.text2, gap: 12 },
-    { text: p.headline, display: true, weight: 800, size: 92, min: 52, lines: 2, color: C.gel, gap: 26 },
-    { text: p.detail, display: false, weight: 500, size: 38, min: 30, lines: 3, color: C.text, gap: 18 },
-    { text: p.weather ?? "", display: false, weight: 500, size: 34, min: 26, lines: 2, color: C.text2, gap: 0 },
-  ].filter((block) => block.text);
+/** The code, dark on its white card, with the gathering's dish in the middle of it. */
+async function code(ctx: Ctx, p: Picture, card: Card) {
+  const qr = qrcode(0, "Q");
+  qr.addData(p.url);
+  qr.make();
+  const n = qr.getModuleCount();
+  const { left, top, cell } = codePlace(card, n);
+  const { x, y, side } = card;
+  ctx.fillStyle = INKS.paper;
+  rounded(ctx, x - side / 2, y - side / 2, side, side, CORNER);
+  ctx.fill();
+  ctx.fillStyle = INKS.ink;
+  for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.isDark(row, col)) ctx.fillRect(left + col * cell, top + row * cell, cell, cell);
+  const plate = Math.round(n * cell * 0.27);
+  ctx.fillStyle = INKS.paper;
+  ctx.beginPath();
+  ctx.arc(x, y, plate / 2 + 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.drawImage(await drawn(PLATE + dishArt(p.activity), plate * 2, plate * 2, [0, 0, 96, 96]), x - plate / 2, y - plate / 2, plate, plate);
 }
 
 export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
-  // the page's own colors and fonts (#app carries the tool's amber light)
-  const css = getComputedStyle(document.getElementById("app") ?? document.documentElement);
-  const tok = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const C: Colors = {
-    night: tok("--night", "#0e0c22"),
-    paper: tok("--color-paper", "#ffffff"),
-    text: tok("--color-text", "#f5f4fd"),
-    text2: tok("--color-text-2", "#b6b4d0"),
-    gel: tok("--gel", "#ffb82e"),
-  };
-  const display = tok("--font-display", "sans-serif");
-  const body = tok("--font-text", "sans-serif");
-
+  // the page's own fonts, and its cream
+  const css = getComputedStyle(document.documentElement);
+  const family = (name: string) => css.getPropertyValue(name).trim() || "sans-serif";
+  const display = family("--font-display");
+  const body = family("--font-text");
+  const words = JSON.stringify(p);
   // the fonts first, or the first picture comes out in the fallback
-  try {
-    await Promise.all([
-      document.fonts.load(`800 80px ${display}`, p.brand + p.title + p.headline),
-      document.fonts.load(`500 40px ${body}`, p.headline + p.detail + (p.weather ?? "") + p.scan + p.site),
-      document.fonts.load(`700 40px ${body}`, p.headline),
-    ]);
-  } catch {
-    /* the fallback fonts draw too */
-  }
-  // without its background (the phone is offline) the picture is still worth having
-  const backdrop = await load(p.backdrop).catch(() => null);
+  await Promise.all([document.fonts.load(`800 80px ${display}`, words), document.fonts.load(`700 40px ${body}`, words), document.fonts.load(`800 40px ${body}`, words)]).catch(() => undefined);
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("picture: no canvas");
-  ctx.fillStyle = C.night;
-  ctx.fillRect(0, 0, W, H);
-  if (backdrop) ctx.drawImage(backdrop, 0, 0, W, H);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
+  const [ink, soft] = [INKS.ink, "#5d5969"];
 
-  // the tool's name
-  ctx.fillStyle = C.gel;
-  ctx.font = `700 30px ${display}`;
-  ctx.fillText(p.brand, W / 2, BRAND_AT);
-
-  // the words, set to fit between the name and the code's card: smaller all round if they must be
-  const card = CARD[p.kind];
-  const room = CARD_BOTTOM - card - CARD_GAP - TEXT_TOP;
-  const all = blocks(p, C);
-  let scale = 1;
-  let setting = all.map((block) => set(ctx, block, block.display ? display : body, scale));
-  const height = () => all.reduce((sum, block, i) => sum + setting[i].lines.length * leading(block, setting[i].size) + (i < all.length - 1 ? block.gap * scale : 0), 0);
-  for (let tries = 0; tries < 4 && height() > room; tries++) {
-    scale *= room / height();
-    setting = all.map((block) => set(ctx, block, block.display ? display : body, scale));
+  if (p.kind === "invite") {
+    const cream = "#fffaf1";
+    ctx.fillStyle = cream;
+    ctx.fillRect(0, 0, W, H);
+    // the words first: the table takes the room they leave
+    let at = write(ctx, p.title, W / 2, 112, ink, { family: display, weight: 800, size: 116, min: 56, lines: 2, max: W - PAD * 2 }, 1.12);
+    at = write(ctx, p.ask, W / 2, at + 48, ink, { family: body, weight: 800, size: 52, min: 36, lines: 1, max: W - PAD * 2 });
+    at = write(ctx, p.days, W / 2, at + 38, soft, { family: body, weight: 600, size: 36, min: 28, lines: 1, max: W - PAD * 2 });
+    write(ctx, p.scan, W / 2, H - 92, ink, { family: body, weight: 700, size: 34, min: 26, lines: 1, max: W - PAD * 2 });
+    write(ctx, `${p.brand}  ·  ${p.site}`, W / 2, H - 46, soft, { family: body, weight: 600, size: 26, min: 20, lines: 1, max: W - PAD * 2 });
+    const { x, y, scale, card } = tablePlace(at);
+    const guests = p.guests.slice(0, 40);
+    const plan = seatPlan(guests.length);
+    // faces over the names; at a table too full for names, the initials instead
+    const faces = plan.names ? guests.map((guest, i) => (guest.at === "yes" || guest.at === "maybe" ? faceArt(plan.seats[i], guest.at, plan.scale) : "")).join("") : "";
+    const art = tableArt({ sitters: guests, dish: null, page: cream, susan: SUSAN, plus: true }) + faces;
+    const [w, h] = [VIEW.w * scale, VIEW.h * scale];
+    ctx.drawImage(await drawn(art, Math.round(w), Math.round(h), [-VIEW.w / 2, -VIEW.h / 2, VIEW.w, VIEW.h]), x - w / 2, y - h / 2, w, h);
+    guests.forEach((guest, i) => {
+      const seat = plan.seats[i];
+      const sits = guest.at === "yes" || guest.at === "maybe";
+      const [sx, sy] = sits ? [seat.x, seat.y] : [seat.awayX, seat.awayY];
+      ctx.fillStyle = sits ? ink : "#857c6d";
+      ctx.font = `800 ${Math.round(17 * plan.scale * scale)}px ${body}`;
+      if (!(plan.names && sits)) ctx.fillText(initialOf(guest.name), x + sx * scale, y + (sy + 6 * plan.scale) * scale);
+      if (!plan.names) return;
+      ctx.font = `700 ${Math.round(12.5 * scale)}px ${body}`;
+      ctx.fillText(shortName(guest.name), x + sx * scale, y + (sy + nameAt(seat, sits, plan.scale)) * scale);
+    });
+    await code(ctx, p, card);
+    return canvas;
   }
-  let y = TEXT_TOP + Math.max(0, (room - height()) / 2);
-  all.forEach((block, i) => {
-    const { size, lines } = setting[i];
-    const lh = leading(block, size);
-    ctx.fillStyle = block.color;
-    ctx.font = `${block.weight} ${size}px ${block.display ? display : body}`;
-    lines.forEach((line, k) => ctx.fillText(line, W / 2, y + k * lh + (lh - size) / 2 + size * 0.82));
-    y += lines.length * lh + block.gap * scale;
-  });
 
-  // the code, dark on white card stock
-  const qr = qrcode(0, "M");
-  qr.addData(p.url);
-  qr.make();
-  const n = qr.getModuleCount();
-  const { left, top, cell } = codePlace(p.kind, n);
-  ctx.fillStyle = C.paper;
-  rounded(ctx, (W - card) / 2, CARD_BOTTOM - card, card, card, 28);
+  // ---------- the ticket ----------
+  ctx.fillStyle = WOOD.top;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = WOOD.edge;
+  ctx.beginPath();
+  ctx.arc(W / 2, -330, 900, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = C.night;
-  for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.isDark(row, col)) ctx.fillRect(left + col * cell, top + row * cell, cell, cell);
+  const cut = TICKET.y + TICKET.h - 176;
+  ctx.save();
+  ctx.shadowColor = "rgba(122, 74, 0, 0.3)";
+  ctx.shadowBlur = 70;
+  ctx.shadowOffsetY = 34;
+  ctx.fillStyle = INKS.paper;
+  rounded(ctx, TICKET.x, TICKET.y, TICKET.w, TICKET.h, TICKET.r);
+  ctx.fill();
+  ctx.restore();
+  // the ticket's stub: two bites out of its sides, and the line to tear along
+  ctx.fillStyle = WOOD.top;
+  for (const x of [TICKET.x, TICKET.x + TICKET.w]) {
+    ctx.beginPath();
+    ctx.arc(x, cut, 30, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#e4dccd";
+  ctx.lineWidth = 5;
+  ctx.setLineDash([14, 12]);
+  ctx.beginPath();
+  ctx.moveTo(TICKET.x + 56, cut);
+  ctx.lineTo(TICKET.x + TICKET.w - 56, cut);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // the plate over its top edge
+  const plate = 300;
+  ctx.save();
+  ctx.shadowColor = "rgba(122, 74, 0, 0.32)";
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 18;
+  ctx.drawImage(await drawn(PLATE + dishArt(p.activity), plate, plate, [0, 0, 96, 96]), W / 2 - plate / 2, TICKET.y - 172, plate, plate);
+  ctx.restore();
 
-  // what the code is for, and the address for anyone who would rather type it
-  ctx.fillStyle = C.text;
-  ctx.font = `500 30px ${body}`;
-  const scan = set(ctx, { text: p.scan, display: false, weight: 500, size: 30, min: 22, lines: 1, color: C.text, gap: 0 }, body, 1);
-  ctx.font = `500 ${scan.size}px ${body}`;
-  ctx.fillText(scan.lines[0], W / 2, SCAN_AT);
-  ctx.fillStyle = C.text2;
-  const site = set(ctx, { text: p.site, display: false, weight: 500, size: 28, min: 20, lines: 1, color: C.text2, gap: 0 }, body, 1);
-  ctx.font = `500 ${site.size}px ${body}`;
-  ctx.fillText(site.lines[0], W / 2, SITE_AT);
+  const top = TICKET.y + 178;
+  const under = write(ctx, p.title, W / 2, top, ink, { family: display, weight: 800, size: 64, min: 38, lines: 1, max: TICKET.w - 120 });
+  // the date: the number as large as the lines beside it are tall, the two together in the middle
+  const lines = p.side.map((line) => ({ ...line, size: line.small ? 44 : 78 }));
+  const tall = lines.reduce((sum, line) => sum + line.size * 1.2, 0);
+  const middle = (under + 24 + (p.weather ? cut - 74 : cut - 16)) / 2;
+  const numSize = 300;
+  ctx.font = `800 ${numSize}px ${display}`;
+  const numWide = ctx.measureText(p.num).width;
+  const sideWide = Math.max(...lines.map((line) => ((ctx.font = `${line.small ? 700 : 800} ${line.size}px ${line.small ? body : display}`), ctx.measureText(line.text).width)));
+  const shrink = Math.min(1, (TICKET.w - 130) / (numWide + 46 + sideWide));
+  let left = W / 2 - ((numWide + 46 + sideWide) * shrink) / 2;
+  ctx.textAlign = "left";
+  ctx.fillStyle = ink;
+  ctx.font = `800 ${numSize * shrink}px ${display}`;
+  ctx.fillText(p.num, left, middle + numSize * shrink * 0.36);
+  left += (numWide + 46) * shrink;
+  let y = middle - (tall * shrink) / 2;
+  for (const line of lines) {
+    ctx.fillStyle = line.small ? soft : ink;
+    ctx.font = `${line.small ? 700 : 800} ${line.size * shrink}px ${line.small ? body : display}`;
+    ctx.fillText(line.text, left, y + line.size * shrink * 0.95);
+    y += line.size * shrink * 1.2;
+  }
+  ctx.textAlign = "center";
+  if (p.weather) write(ctx, p.weather, W / 2, cut - 52, soft, { family: body, weight: 600, size: 34, min: 24, lines: 1, max: TICKET.w - 100 });
+
+  // who's coming: their heads, a few of them, and the count
+  const heads = p.coming.length > 7 ? p.coming.slice(0, 6) : p.coming;
+  const [r, step] = [42, 64];
+  const row = cut + 88;
+  const more = p.coming.length - heads.length;
+  const count = heads.length + (more > 0 ? 1 : 0);
+  const from = TICKET.x + 60 + r;
+  for (let i = count - 1; i >= 0; i--) {
+    const guest = heads[i];
+    ctx.beginPath();
+    ctx.arc(from + i * step, row, r, 0, Math.PI * 2);
+    ctx.fillStyle = guest ? toneOf(guest.tone).head : "#f0e9dc";
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = INKS.paper;
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.font = `800 34px ${body}`;
+    ctx.fillText(guest ? initialOf(guest.name) : `+${more}`, from + i * step, row + 12);
+  }
+  ctx.textAlign = "right";
+  const room = TICKET.w - 120 - (count > 0 ? r * 2 + (count - 1) * step + 28 : 0);
+  const who = { family: body, weight: 800, size: 38, min: 24, lines: 2, max: room };
+  const set = fit(ctx, p.who, who);
+  write(ctx, p.who, TICKET.x + TICKET.w - 60, row - ((set.lines.length - 1) * set.size * 1.25) / 2, ink, who, 1.25);
+
+  await code(ctx, p, TICKET_CARD);
+  ctx.textAlign = "left";
+  const beside = TICKET_CARD.x + TICKET_CARD.side / 2 + 44;
+  const style = { family: body, weight: 800, size: 44, min: 30, lines: 3, max: W - PAD - beside };
+  const end = write(ctx, p.scan, beside, TICKET_CARD.y - 56, ink, style, 1.28);
+  write(ctx, p.site, beside, end + 40, ink, { family: body, weight: 600, size: 28, min: 20, lines: 1, max: W - PAD - beside });
+  write(ctx, p.brand, beside, end + 84, ink, { family: body, weight: 600, size: 28, min: 20, lines: 1, max: W - PAD - beside });
   return canvas;
 }

@@ -207,6 +207,8 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `first` `{ yt }` or `{ id }` | anyone | 跨年 (below): this player wants a song as the new year's first, one they put forward (`[video id, title, singer]`, word-filtered) or one that is already (its video's id). One vote each; a song nobody wants any more goes; 12 at most. `first.list` in the view. |
 | `newyear` `{ key, yt? }` | the speaker | Midnight, as it counted it (`nye2027`, `cny2027`; only near that date, once each): the song on now ends and the new year's first goes in (`first: key` on it): the most wanted, else the next on the 歌单, else the speaker's own (`yt`). `first.done` is the key. |
 | `midnight` `{ on }` | the host | The countdown on (the default) or off: `first.on`. |
+| `plan` `{ songs, name? }` | anyone, and the shared phone | DJ 配歌 (below): the DJ's list for tonight, `[video id, title, singer]` each (12 at most, checked and word-filtered as a song found on YouTube is; none twice, none heard tonight or waiting), `name` in both languages. In place of the one before, whose songs waiting go. One a second a phone; an `fx` `plan`. |
+| `unplan` `{ yt? }` | whoever had it picked, the host | One song off the list, or all of it (its songs waiting go too). |
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
 | `voice` `{ on }` | the host | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
 | `dancer` `{ on }` | the host | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
@@ -622,7 +624,8 @@ still to find (`find`). Once it's up next, the speaker searches YouTube for it b
 room waits `DECK.findMs` (8 s) for that before its switch, then it plays whole, or as the DJ's remix
 with nothing found. A word that comes after its switch has started is let go.
 
-**歌单空了自动续歌** (Steve on Dec 2). When the 歌单 runs out while the night plays (a song asked for
+**歌单空了自动续歌** (Steve on Dec 2; since Dec 21 from our own party songs first, `pickKnown`, whose
+videos are known: no search; and not while the DJ has a list for tonight, DJ 配歌 at the end). When the 歌单 runs out while the night plays (a song asked for
 heard tonight already: the DJ opens the night; not on a night of the host's own songs, not while
 paused), the screen playing the night's sound picks the next song like tonight's from the site's
 song list (`shared/dj/autonext.ts` `pickNext`: the language most of tonight's songs were in, else
@@ -1158,3 +1161,18 @@ why, for whoever works here next:
   night's record (2027 第一首). The host's switch is in 派对设置, that evening only. Local runs move a
   page's clock with `?now=` and start the rooms server with `--var DEV_ANY_DAY:1`;
   `scripts/dj_midnight_check.py` plays it through, both new years, both languages, `--calm`.
+- **DJ 配歌** (`shared/dj/plan.ts`; the phone's `PlanSheet.tsx`, the TV's `PlanCard.tsx`). Someone says a
+  few words about tonight, or taps a few ("爸妈也在，先吃饭再唱 K"), and gets eight songs with a name; what
+  they keep of them goes to the room (`plan`) and plays whenever no song asked for waits: `takePlanned`
+  makes each a request of the table's (`auto`, `plan`), so everything that puts asked-for songs first
+  holds for it. One of them asked for is that player's from then on. `plan` in the view is what's left;
+  its name stays after the last is taken, for the songs still on. The picking is `POST /api/ai/songs`
+  (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate, three free a day with the site's other AI): it gets
+  the words, our song list by number and the numbers heard tonight, and answers with numbers, so only
+  songs we know come back. Used up, off, slow or wrong: the rules on the phone do it (`planOf`), and the
+  sheet says so. The words are kept nowhere.
+- **The party songs** (`data/djSongs.ts`) are made by `scripts/dj_songs/make.ts` from `wanted.txt`: add a
+  line, run it, look at what it found. It also says which videos are gone: run it once a month.
+- **The page opened at /dj is the page at /tv/CODE** (`router.ts` `readdress`). Till Dec 21 the first
+  sheet closed on it (the shared phone's 点歌) took the page for another one and started it over, the
+  music with it.

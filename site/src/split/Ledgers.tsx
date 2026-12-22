@@ -18,7 +18,7 @@ import { change, timings } from "./reveal";
 import { FirstTime } from "./FirstTime";
 import { SAMPLE } from "./sample";
 import { money, signedMoney } from "./format";
-import { balanceLabel, lastChange } from "./glance";
+import { balanceLabel, lastChange, overall } from "./glance";
 import { mine } from "./lines";
 import { turn } from "./turns";
 import { Invitations, useInvitations } from "./Friends";
@@ -116,13 +116,16 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
       ) : unfound ? (
         <EmptyState tone="error" icon={WifiOff} title={say(lang, "ledgersUnfound")} body={say(lang, "ledgersUnfoundBody")} action={{ label: say(lang, "ledgersRetry"), onClick: () => void syncMine() }} />
       ) : shown.length ? (
-        <ul className="split-ledgers" ref={cards}>
-          {shown.map(({ ledger: l, held }, i) => (
-            <li key={l.id}>
-              <LedgerCard ledger={l} held={held} me={saved.me[l.id]} lang={lang} now={now} below={i > 4} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <Together shown={shown.map((s) => s.ledger)} me={saved.me} lang={lang} />
+          <ul className="split-ledgers" ref={cards}>
+            {shown.map(({ ledger: l, held }, i) => (
+              <li key={l.id}>
+                <LedgerCard ledger={l} held={held} me={saved.me[l.id]} lang={lang} now={now} below={i > 4} />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         empty && <FirstTime lang={lang} />
       )}
@@ -133,7 +136,8 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
       )}
       <div className={empty ? "split-first-actions" : "split-dock"}>
         {/* (while the page is still finding out who is signed in, it says what it will do, and does it once it knows) */}
-        <Button tone={unfound ? "quiet" : "primary"} size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
+        {/* (one main button: with an invitation waiting, that is its 加入) */}
+        <Button tone={unfound || invitations.waiting.length ? "quiet" : "primary"} size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
           {say(lang, account || status === "loading" ? "start" : "startSignIn")}
         </Button>
         {empty && (
@@ -144,6 +148,36 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
       </div>
       {sheet}
     </div>
+  );
+}
+
+/**
+ * Where you stand over all of them (2026-12-21): what you are owed, what you owe, each in the colour it
+ * has everywhere in 两清. Only once two of them have something to say (glance.ts, overall).
+ */
+function Together({ shown, me, lang }: { shown: Ledger[]; me: Record<string, string>; lang: Lang }) {
+  const sums = useMemo(() => overall(shown.map((ledger) => ({ ledger, me: me[ledger.id] }))), [shown, me]);
+  if (!sums.length) return null;
+  const side = (word: "youGet" | "youOwe", tone: string, of: "get" | "give") => {
+    const some = sums.filter((s) => s[of]);
+    if (!some.length) return null;
+    return (
+      <div className={tone}>
+        <span>{say(lang, word)}</span>
+        {some.map((s) => (
+          <strong key={s.currency}>{money(s[of], s.currency, lang)}</strong>
+        ))}
+      </div>
+    );
+  };
+  return (
+    <section className="split-together" aria-labelledby="split-together">
+      <h2 id="split-together">{say(lang, "overallHead")}</h2>
+      <div className="split-together-sums">
+        {side("youGet", "is-owed", "get")}
+        {side("youOwe", "is-owing", "give")}
+      </div>
+    </section>
   );
 }
 

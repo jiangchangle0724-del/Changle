@@ -3,7 +3,7 @@
 // (tests/e2e/pictures.spec.ts). Run with `npx tsx --test tests/picture.test.ts`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { H, W, codePlace, wrap } from "../src/client/picture";
+import { codePlace, H, tablePlace, TICKET_CARD, W, wrap } from "../src/client/picture";
 
 // a ruler that needs no font: a Chinese character is two wide, anything else one
 const measure = (text: string) => [...text].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1), 0);
@@ -42,19 +42,29 @@ test("no line is wider than asked, whatever the words (but for punctuation that 
   }
 });
 
-test("the code sits in the middle, whole modules, with white card all round, inside the backgrounds' empty band", () => {
-  for (const kind of ["invite", "result"] as const) {
-    for (const modules of [21, 25, 29, 33, 37, 41]) {
-      const { left, top, cell } = codePlace(kind, modules);
+test("the code sits in the middle of its card, in whole modules, with quiet white all round it", () => {
+  for (const card of [TICKET_CARD, tablePlace(296).card, tablePlace(420).card]) {
+    // 33 modules is what a gathering's address makes; the others are a shorter and a longer one
+    for (const modules of [29, 33, 37]) {
+      const { left, top, cell } = codePlace(card, modules);
       const side = cell * modules;
-      assert.ok(Number.isInteger(cell) && cell >= 4, `${kind} ${modules}: a module is ${cell}px`);
-      assert.ok(Math.abs(left + side / 2 - W / 2) <= 1, "centered");
-      // the card is the code plus an equal border: four modules or more of quiet white on every side
-      const card = kind === "invite" ? 300 : 240;
-      const border = (card - side) / 2;
-      assert.ok(border >= 4 * cell, `${kind} ${modules}: ${border}px of white for ${cell}px modules`);
-      assert.ok(top - border >= 288 && top + side + border <= 1151, "inside the band the backgrounds leave empty");
-      assert.ok(top + side < H);
+      assert.ok(Number.isInteger(cell) && cell >= 6, `${card.side}, ${modules}: a module is ${cell}px`);
+      assert.ok(Math.abs(left + side / 2 - card.x) <= 1 && Math.abs(top + side / 2 - card.y) <= 1, "centered");
+      assert.ok((card.side - side) / 2 >= 3 * cell, `${card.side}, ${modules}: three modules of white or more`);
     }
+  }
+  assert.equal(codePlace(tablePlace(296).card, 33).cell, 8, "as large as it was before the table");
+});
+
+test("the invitation's table takes the room its words leave: one line of title, or two", () => {
+  for (const end of [260, 296, 340, 420, 470]) {
+    const { x, y, scale, card } = tablePlace(end);
+    assert.equal(x, W / 2);
+    // the name over whoever sits at the top, and the one under whoever sits at the bottom
+    assert.ok(y - 176 * scale >= end + 20, `${end}: the top name keeps clear of the words`);
+    assert.ok(y + 178 * scale <= H - 120, `${end}: the bottom one of the line under it`);
+    assert.ok(scale > 2, `${end}: ${scale}`);
+    // the card's round corners stay on the turntable, clear of the plates round it
+    assert.ok((card.side / 2 - 40) * Math.SQRT2 + 40 <= 77 * scale, `${end}: a card of ${card.side}`);
   }
 });

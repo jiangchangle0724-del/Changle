@@ -219,7 +219,7 @@ export const DECOY_MS = PUNCH_WINDUP_MS + 220 + 420;
 export const GLANCE_MS = 1_500;
 /**
  * The transit hall's light switches (after the Steam game's light switches): one on each route sign
- * just off the floor's sides (the dressing's totems, scene x ±8.9, z -1.1, at SCENE_PER_WORLD 0.175).
+ * just off the floor's sides (the set's signs, scene x ±8.9, z -1.1, at SCENE_PER_WORLD 0.175).
  * A player standing by one can pull it, twice a round: the hall's lights go out for everyone, as when
  * they go by themselves, and every screen sees which switch went. Passers-by stop by the signs too.
  */
@@ -476,6 +476,8 @@ export interface MatchState {
   overtimeMs?: number;
   /** the latest pull of a light switch this round: which switch, when, whose */
   pull?: Pull | null;
+  /** the lobby's warm-up (createWarmUp): no clock, no moments, no side quest, nobody but players punches */
+  warmUp?: boolean;
 }
 
 /** A pull of the transit hall's light switch: the lights go out SWITCH_DELAY_MS after `at`, for BLACKOUT_MS. */
@@ -640,6 +642,11 @@ export function createMatch(
   options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number } = {}
 ): MatchState {
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
+  return gather(players, now, seed, arena, options);
+}
+
+/** The crowd on its floor, the players among it. */
+function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId, options: NonNullable<Parameters<typeof createMatch>[4]>): MatchState {
   const random = seeded(seed);
   const positions = slots();
   // the players take random spots on the grid (never at one of the side quest's spots: standing still
@@ -707,6 +714,53 @@ export function createMatch(
     events: [],
     nextEventId: 1,
     commotions: []
+  };
+}
+
+/**
+ * The lobby's warm-up, on the big screen while a table gathers (src/client/playground.ts): a crowd with
+ * nobody in it yet, and no clock. Whoever's in the lobby steps into one of its passers-by (`enterCrowd`),
+ * and out again as they leave. A punch that finds one of them knocks them into another body, as in a
+ * round; nothing is counted and nothing ends it. `from`: a round in the same place to take the crowd over
+ * from, everyone where they stand (its players walk on as passers-by).
+ */
+export function createWarmUp(now: number, seed: number, arena: ArenaId, from?: MatchState | null): MatchState {
+  const fresh: MatchState = { ...gather([], now, seed, arena, { scoreToWin: null }), endsAt: Number.MAX_SAFE_INTEGER, warmUp: true };
+  // (a round that's over, or whose crowd has begun to go home, has none to give)
+  if (!from || from.phase !== "playing" || from.arena !== arena || from.characters.some((body) => body.gone)) return fresh;
+  return from.characters
+    .filter((body) => body.kind === "player" && body.ownerId)
+    .reduce((state, body) => leaveCrowd(state, body.ownerId!), { ...fresh, characters: from.characters });
+}
+
+/** Someone steps into a passer-by in the middle of the floor, clear of the other players: the body stays as it is, its look too. */
+export function enterCrowd(state: MatchState, player: PlayerSeed, now: number): MatchState {
+  if (characterForOwner(state, player.id)) return state;
+  const others = state.characters.filter((body) => body.kind === "player");
+  const clear = (body: Character) => Math.min(...others.map((other) => Math.hypot(other.x - body.x, other.y - body.y)), 30);
+  // (how well a body suits: room round it, and near the middle, where a big screen shows it best)
+  const suits = (body: Character) => clear(body) - Math.abs(body.x - ARENA.width / 2) * 0.35 - Math.abs(body.y - ARENA.height / 2) * 0.5;
+  const pick = state.characters
+    .filter((body) => body.kind === "npc" && !body.gone && now >= body.stunnedUntil && body.attackResolveAt === null)
+    .reduce<Character | null>((best, body) => (!best || suits(body) > suits(best) ? body : best), null);
+  if (!pick) return state;
+  const { x, y, facing, velocity, pose } = pick;
+  const inside = { ...blankCharacter({ id: "human-" + player.id, ownerId: player.id, name: player.name, kind: "player", x, y, facing, npcStyle: pick.npcStyle, npcOffset: pick.npcOffset }), velocity, pose };
+  return { ...state, characters: state.characters.map((body) => (body === pick ? inside : body)) };
+}
+
+/** They're gone from the lobby: a passer-by walks on in the body they had. */
+export function leaveCrowd(state: MatchState, ownerId: string): MatchState {
+  const names = new Set(state.characters.map((body) => body.id));
+  let number = 1;
+  while (names.has("npc-" + String(number).padStart(2, "0"))) number++;
+  return {
+    ...state,
+    characters: state.characters.map((body) =>
+      body.ownerId === ownerId
+        ? { ...blankCharacter({ id: "npc-" + String(number).padStart(2, "0"), ownerId: null, name: "", kind: "npc", x: body.x, y: body.y, facing: body.facing, npcStyle: body.npcStyle, npcOffset: body.npcOffset }), velocity: body.velocity, stunnedUntil: body.stunnedUntil, recoil: body.recoil, pose: body.pose }
+        : body
+    )
   };
 }
 
@@ -979,7 +1033,8 @@ export function pulledDark(game: Pick<MatchState, "pull">): { from: number; to: 
  * The whole crowd's moment now: the lights a player pulled while they're out, else the place's own
  * (one due during the pulled lights, or just after them, doesn't come). Every rule asks this.
  */
-export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "overtimeAt">, now: number): CrowdMoment | null {
+export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "overtimeAt" | "warmUp">, now: number): CrowdMoment | null {
+  if (game.warmUp) return null;
   // (overtime: the crowd's leaving, the place's moments are over)
   if (game.overtimeAt !== undefined && now >= game.overtimeAt) return null;
   const dark = pulledDark(game);
@@ -990,7 +1045,9 @@ export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" |
 }
 
 /** The walkways' pull now: they stop while pulled lights are out (the power's off), as in their quiet spells. */
-export function driftAt(game: Pick<MatchState, "arena" | "startedAt" | "pull">, now: number): Vector {
+export function driftAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "warmUp">, now: number): Vector {
+  // (warming up: nobody's feet slide before they've learnt to walk)
+  if (game.warmUp) return { x: 0, y: 0 };
   const dark = pulledDark(game);
   if (dark && now >= dark.from && now < dark.to) return { x: 0, y: 0 };
   return environmentalDrift(game.arena, game.startedAt, now);
@@ -1316,6 +1373,7 @@ export function reachTo(attacker: { x: number; y: number; facing: number }, body
 }
 
 function startCrowdPunch(state: MatchState, now: number) {
+  if (state.warmUp) return;
   if (state.phase !== "playing" || state.overtimeAt !== undefined || now - state.startedAt < 8_000 || state.endsAt - now <= 10_000) return;
   if (momentAt(state, now) || momentAt(state, now + PUNCH_WINDUP_MS)) return;
   const since = (body: Character) => now - (body.lastCrowdPunchAt ?? -Infinity);
@@ -1435,12 +1493,6 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
   }
 }
 
-/**
- * A tagged player gets up as a passer-by and carries on in a passer-by's body far away: the two
- * swap who they are, and every body stays where it is, so no screen shows anyone jump. The new body
- * is picked from the passers-by at least HIDE_AWAY_DISTANCE from whoever tagged them (else the
- * farthest one), by the round's seed.
- */
 /** A passer-by on its way out at the end of a round (leavesAt). */
 function leavingNow(state: MatchState, character: Character, now: number): boolean {
   if (character.kind !== "npc") return false;
@@ -1448,6 +1500,12 @@ function leavingNow(state: MatchState, character: Character, now: number): boole
   return at !== null && now >= at;
 }
 
+/**
+ * A tagged player gets up as a passer-by and carries on in a passer-by's body far away: the two
+ * swap who they are, and every body stays where it is, so no screen shows anyone jump. The new body
+ * is picked from the passers-by at least HIDE_AWAY_DISTANCE from whoever tagged them (else the
+ * farthest one), by the round's seed.
+ */
 function hideAway(state: MatchState, index: number, now: number): void {
   const tagged = state.characters[index];
   const tag = [...state.events].reverse().find((event) => (event.t === "tag" || event.t === "fooled") && event.target === tagged.ownerId);
@@ -1712,7 +1770,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     if (character.x !== nextX) character.velocity.x = 0;
     if (character.y !== nextY) character.velocity.y = 0;
     // (a player standing at a stall tastes it however the crowd jostles them: it's the stick that counts)
-    if (character.kind === "player" && next.phase === "playing" && !gettingReady(next, now)) taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
+    if (character.kind === "player" && next.phase === "playing" && !next.warmUp && !gettingReady(next, now)) taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
     if (character.attackResolveAt !== null && now < character.attackResolveAt) character.pose = "windup";
     else if (character.attackResolveAt !== null && !character.attackResolved && now >= character.attackResolveAt) {
       character.attackResolved = true;

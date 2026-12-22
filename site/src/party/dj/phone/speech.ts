@@ -15,7 +15,8 @@ const earOf = (): (new () => Ear) | null => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 };
 
-export function useSpeech(zh: boolean, done: (words: string) => void) {
+/** `whole`: every word as it was said (DJ 配歌), not only the song's name in them. */
+export function useSpeech(zh: boolean, done: (words: string) => void, whole = false) {
   const [can] = useState(() => earOf() !== null);
   const [on, setOn] = useState(false);
   const [heard, setHeard] = useState("");
@@ -46,7 +47,7 @@ export function useSpeech(zh: boolean, done: (words: string) => void) {
     e.onend = () => {
       setOn(false);
       ear.current = null;
-      const song = saidSong(last.current);
+      const song = whole ? last.current.trim() : saidSong(last.current);
       if (song) tell.current(song);
     };
     e.onerror = () => {};

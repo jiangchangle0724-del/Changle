@@ -45,7 +45,7 @@ import {
   type RoundPenalty,
   type Vector
 } from "../engine";
-import type { AvatarView, ClientMsg, EventView, Lang, Role, RoomInfo, RoomView, TallyView } from "./protocol";
+import type { AvatarView, ClientMsg, EventView, Lang, Role, RoomInfo, RoomView, ServerMsg, TallyView } from "./protocol";
 
 const ROOM_TTL_MS = 3 * 60 * 60_000;
 /** a room nobody ever came into is let go sooner */
@@ -64,6 +64,7 @@ const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
  * passed the first round's).
  */
 export const EVENTS_A_ROUND = 100_000;
+const WARM_EVERY_MS = 25;
 const r2 = (value: number) => Math.round(value * 100) / 100;
 const r1 = (value: number) => Math.round(value * 10) / 10;
 
@@ -100,6 +101,8 @@ export interface Member {
   lastSeen: number;
   /** a big screen: its sound can be heard (it says so once it has been clicked, `ears`) */
   heard?: boolean;
+  /** a big screen: it has a warm-up for the lobby (it says so, `stage`) */
+  stage?: boolean;
   /** a player: their colour, which 团子 they are (0 to 7): given as they come in, theirs until they're gone */
   seat?: number;
 }
@@ -231,6 +234,12 @@ export interface RoomState {
 
 export type JoinResult = "ok" | "full" | "identity" | "noRoom";
 
+/** Something said on to some of the room at once, without a new view of it: to these members. */
+export interface Relay {
+  to: string[];
+  message: ServerMsg;
+}
+
 export function cleanName(value: unknown, fallback: string): string {
   const text = typeof value === "string" ? value.replace(/[<>\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16) : "";
   return text || fallback;
@@ -239,6 +248,10 @@ export function cleanName(value: unknown, fallback: string): string {
 export class Room {
   /** something that must be stored changed (not a frame of movement) */
   private dirty = false;
+  /** said on since the last `takeRelays` */
+  private relays: Relay[] = [];
+  /** the warm-up: when each phone's stick was last said on */
+  private readonly warmAt = new Map<string, number>();
 
   constructor(readonly st: RoomState) {
     this.st.arenaVotes ??= {};
@@ -289,6 +302,19 @@ export class Room {
     const dirty = this.dirty;
     this.dirty = false;
     return dirty;
+  }
+
+  /** The lobby's warm-up: a stick, a punch, a knock-out, to say on to whom it concerns (nothing to store, no view to send). */
+  takeRelays(): Relay[] {
+    const relays = this.relays;
+    this.relays = [];
+    return relays;
+  }
+
+  /** The big screens with a warm-up up, while everyone's in the lobby. */
+  private stages(): string[] {
+    if (this.st.game || this.st.ended) return [];
+    return this.st.members.filter((member) => member.role === "screen" && member.online && member.stage).map((member) => member.id);
   }
 
   get playing(): boolean {
@@ -349,8 +375,9 @@ export class Room {
       existing.lang = lang;
       existing.online = true;
       existing.lastSeen = now;
-      // (a big screen back after a reload starts silent again, until it says otherwise)
+      // (a big screen back after a reload starts silent again, with no warm-up, until it says otherwise)
       delete existing.heard;
+      delete existing.stage;
     } else {
       this.st.members.push({ id, name: safeName, role, lang, online: true, joinedAt: now, lastSeen: now, ...(role === "player" ? { seat: this.freeSeat() } : {}) });
     }
@@ -438,9 +465,45 @@ export class Room {
       }
       return;
     }
+    if (message.t === "stage") {
+      const stage = member.role === "screen" && message.on === true;
+      if (!!member.stage !== stage) {
+        member.stage = stage;
+        this.dirty = true;
+      }
+      return;
+    }
+    if (message.t === "bonk") {
+      // (a big screen says who knocked whom out in its warm-up: only those two phones hear of it. With two
+      // screens up each walks a crowd of its own: the first one's word counts)
+      if (this.stages()[0] !== id) return;
+      const of = (seat: unknown) => this.st.members.find((item) => item.role === "player" && item.online && item.seat === seat);
+      const by = of(message.by);
+      const who = of(message.who);
+      if (!by || !who || by === who) return;
+      this.relays.push({ to: [by.id], message: { t: "bonk", down: false, name: who.name, seat: who.seat ?? 0 } });
+      this.relays.push({ to: [who.id], message: { t: "bonk", down: true, name: by.name, seat: by.seat ?? 0 } });
+      return;
+    }
     if (member.role !== "player") return;
     const host = id === this.st.hostId;
     switch (message.t) {
+      case "warm":
+      case "warmPunch": {
+        const to = this.stages();
+        if (!to.length || member.seat === undefined) return;
+        if (message.t === "warmPunch") {
+          this.relays.push({ to, message: { t: "warmPunch", seat: member.seat } });
+          return;
+        }
+        if (typeof message.x === "object" || typeof message.y === "object") return;
+        const stick = normalizeVector({ x: Number(message.x), y: Number(message.y) });
+        // (a held stick is said on 40 times a second at the most; letting go of it always is)
+        if ((stick.x || stick.y) && now - (this.warmAt.get(id) ?? 0) < WARM_EVERY_MS) return;
+        this.warmAt.set(id, now);
+        this.relays.push({ to, message: { t: "warm", seat: member.seat, x: r2(stick.x), y: r2(stick.y) } });
+        return;
+      }
       case "move": {
         if (!this.playing || !this.inRound(id)) return;
         if (typeof message.x === "object" || typeof message.y === "object") return;
@@ -890,6 +953,7 @@ export class Room {
       players,
       screens: this.st.members.filter((member) => member.role === "screen" && member.online).length,
       speakers: this.st.members.filter((member) => member.role === "screen" && member.online && member.heard).length,
+      stage: this.st.members.some((member) => member.role === "screen" && member.online && !!member.stage),
       settings: { penalties: this.st.settings.penalties, custom: this.st.settings.custom, match: this.st.settings.match !== false },
       match: matchView,
       knockout: knockoutView,
