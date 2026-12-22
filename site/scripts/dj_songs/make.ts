@@ -26,6 +26,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "../../src/data/djSongs.ts");
 const KEPT = join(tmpdir(), "changle-dj-songs.json");
 const API = "https://rooms.changle.ca/api/yt/";
+/** (Cloudflare turns a script away that doesn't say its name) */
+const get = (what: string) => fetch(API + what, { headers: { "User-Agent": "changle-dj-songs (+https://changle.ca)" } });
 const at = process.argv.indexOf("--search");
 const SEARCHES = at < 0 ? 0 : Number(process.argv[at + 1] ?? 20);
 
@@ -43,7 +45,7 @@ const kept: Record<string, YtHit[]> = existsSync(KEPT) ? (JSON.parse(readFileSyn
 /** "quota" once the day's allowance is used up */
 async function ask(what: string): Promise<YtHit[] | "quota"> {
   if (kept[what]) return kept[what];
-  const d = (await (await fetch(API + what)).json().catch(() => null)) as { hits?: YtHit[]; quota?: boolean } | null;
+  const d = (await (await get(what)).json().catch(() => null)) as { hits?: YtHit[]; quota?: boolean } | null;
   if (d?.quota) return "quota";
   if (d?.hits) {
     kept[what] = d.hits;
@@ -108,7 +110,7 @@ if (missing().length) {
 const all = [...new Set([...found.values()].map((x) => x.yt))];
 let can: Map<string, number> | null = new Map();
 for (let i = 0; can && i < all.length; i += 50) {
-  const d = (await (await fetch(`${API}look?ids=${all.slice(i, i + 50).join(",")}`)).json().catch(() => null)) as { can?: Record<string, number> } | null;
+  const d = (await (await get(`look?ids=${all.slice(i, i + 50).join(",")}`)).json().catch(() => null)) as { can?: Record<string, number> } | null;
   if (d?.can) for (const [yt, s] of Object.entries(d.can)) can.set(yt, s);
   else can = null;
 }

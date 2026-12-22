@@ -3,11 +3,13 @@
 // them). Their faces follow the round: glad for a moment after a tag, dizzy after being spotted, asleep
 // while their phone is away; points fly up into whoever they go to. The best so far wears the crown.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { livesFor } from "../../engine";
 import type { EventView, GameView, PlayerView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { freshEvents } from "../fresh";
 import { t } from "../i18n";
 import { Dango, seatStyle } from "./Dango";
+import { Flame } from "./modes";
 
 /** how long a face lasts after what caused it */
 const FACE_MS = 1_900;
@@ -25,6 +27,13 @@ export function useFaces(events: readonly EventView[]): ReadonlyMap<number, Dang
         if (event.whoSeat !== undefined) now.push([event.whoSeat, "happy"]);
         if (event.whomSeat !== undefined) now.push([event.whomSeat, "dizzy"]);
       } else if (event.t === "fooled" && event.whoSeat !== undefined) now.push([event.whoSeat, "sly"]);
+      // (the other ways to play: handed on, taken, blown up, seen moving, home)
+      else if (event.t === "hot" || event.t === "crown") {
+        if (event.whoSeat !== undefined) now.push([event.whoSeat, "happy"]);
+        if (event.whomSeat !== undefined) now.push([event.whomSeat, event.t === "hot" ? "shock" : event.who ? "dizzy" : "happy"]);
+      } else if (event.t === "boom" && event.whomSeat !== undefined) now.push([event.whomSeat, "dizzy"]);
+      else if (event.t === "caught" && event.whoSeat !== undefined) now.push([event.whoSeat, "dizzy"]);
+      else if ((event.t === "lap" || event.t === "home") && event.whoSeat !== undefined) now.push([event.whoSeat, "happy"]);
     }
     if (!now.length) return;
     setFaces((before) => new Map([...before, ...now]));
@@ -77,23 +86,32 @@ export function Heads(props: { view: RoomView; game: GameView; names?: boolean; 
   const players = props.players ?? lineUp(view);
   const gains = useGains(players);
   const knockout = game.scoreToWin === null ? view.knockout : null;
-  const ahead = leader(view.players.filter((player) => player.inRound));
+  const { mode, hot, crown, beat } = game;
+  // (烫手团子: pips only when there's more than one life to lose)
+  const lives = mode === "hot" ? livesFor(view.players.filter((player) => player.inRound).length) : 0;
+  const ahead = mode === "classic" ? leader(view.players.filter((player) => player.inRound)) : null;
   return (
     <ol class={`heads${names ? " has-names" : ""}${players.length > 5 ? " is-many" : ""}`} aria-label={props.label ?? t("score")}>
       {players.flatMap((player, index) => {
-        const mood = faces.get(player.seat) ?? (player.online ? "calm" : "asleep");
+        const mood = faces.get(player.seat) ?? (player.fallen || !player.online ? "asleep" : "calm");
+        // (the dumpling's in their hands, with its fuse burning down round them; the crown's on their head)
+        const burning = !!hot?.name && hot.seat === player.seat && game.phase === "playing";
+        const wears = !!crown?.name && crown.seat === player.seat;
+        const goal = crown?.goalMs ? Math.min(1, ((player.kept ?? 0) * 100) / crown.goalMs) : 0;
+        const value = mode === "crown" ? Math.floor((player.kept ?? 0) / 10) : mode === "hot" ? player.lives ?? 0 : mode === "statues" ? player.laps ?? 0 : player.score;
         const behind = !!knockout && !knockout.final && !player.through;
         const gain = gains.get(player.seat);
         const head = (
           <li
             key={player.seat}
-            class={`head${player.you ? " is-you" : ""}${player.online ? "" : " is-away"}${behind ? " is-behind" : ""}`}
-            style={seatStyle(player.seat)}
-            aria-label={`${player.you ? t("you") : player.name} ${player.score}`}
+            class={`head${player.you ? " is-you" : ""}${player.online ? "" : " is-away"}${behind ? " is-behind" : ""}${burning ? " is-burning" : ""}${wears ? " is-crowned" : ""}${player.fallen ? " is-fallen" : ""}${player.home ? " is-home" : ""}`}
+            style={{ ...seatStyle(player.seat), ...(burning ? { "--left": hot!.lastsMs ? Math.min(1, hot!.leftMs / hot!.lastsMs) : 1 } : goal ? { "--left": goal } : {}) }}
+            aria-label={`${player.you ? t("you") : player.name} ${mode === "hot" ? (player.fallen ? t("koStampOut") : t("livesLeft", { n: value })) : mode === "crown" ? t("crownSeconds", { n: value }) : mode === "statues" ? t("lapsDone", { n: value }) : value}`}
           >
             {/* (keyed by the face: each new one lands with a bounce) */}
             <span class="head-face" key={mood}>
-              <Dango seat={player.seat} mood={mood} crown={player === ahead} />
+              {burning && <Flame />}
+              <Dango seat={player.seat} mood={mood} crown={player === ahead || wears} />
             </span>
             {names ? <span class="head-name">{player.name}</span> : player.you && <span class="head-you">{t("you")}</span>}
             {names && game.scoreToWin !== null && (
@@ -103,10 +121,23 @@ export function Heads(props: { view: RoomView; game: GameView; names?: boolean; 
                 ))}
               </span>
             )}
-            <b class="head-score tabular" key={`score-${player.score}`}>
-              {player.score}
-            </b>
-            {gain !== undefined && (
+            {mode === "hot" && lives < 2 ? null : mode === "hot" || (mode === "statues" && !player.home) ? (
+              <span class={`head-pips is-${mode}`} aria-hidden="true">
+                {/* (lives left; times across) */}
+                {Array.from({ length: mode === "hot" ? lives : beat?.laps ?? 1 }, (_, pip) => (
+                  <i key={pip} class={pip < value ? "is-on" : ""} />
+                ))}
+              </span>
+            ) : mode === "statues" ? (
+              <b class="head-score tabular" key={`home-${player.home}`}>
+                {player.home}
+              </b>
+            ) : (
+              <b class={`head-score tabular${mode === "crown" ? " is-seconds" : ""}`} key={mode === "crown" ? "kept" : `score-${player.score}`}>
+                {value}
+              </b>
+            )}
+            {gain !== undefined && mode === "classic" && (
               <i class="head-gain" key={`gain-${player.score}`} aria-hidden="true">
                 +{gain}
               </i>

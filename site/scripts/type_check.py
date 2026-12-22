@@ -164,7 +164,7 @@ def screens(browser, args, out):
                     pg.locator('.otp-input').wait_for(state="attached")
                     pg.locator('.otp-input').blur()
                 elif name == "postit":
-                    pg.locator('.game-body .btn-primary').tap()
+                    pg.get_by_role("button", name="开始" if lang == "zh" else "Start", exact=True).tap()
                     pg.locator('.pass-curtain').wait_for()
                 elif name == "profile-edit":
                     pg.locator('.topbar-right .icon-btn').tap()

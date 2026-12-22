@@ -1,173 +1,253 @@
-import { Shuffle } from "lucide-react";
+import { Shuffle, SlidersHorizontal, SmilePlus } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { seatColor } from "../../account/Avatar";
+import { Choice } from "../../games/Setup";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
-import { NetFrame } from "../../online/NetFrame";
-import { SeatFace } from "../../online/People";
-import { useRoom } from "../../online/RoomContext";
-import { useWatching } from "../../online/players";
 import { useYourTurn, Waiting } from "../../online/games/common";
-import { team } from "../../shared/euchre";
-import type { EuchreView } from "../../shared/protocol";
+import { NetFrame } from "../../online/NetFrame";
+import { useReactionLabel } from "../../online/Overlays";
+import { SeatFace } from "../../online/People";
+import { useWatching } from "../../online/players";
+import { useRoom, useRoomEvent } from "../../online/RoomContext";
+import { BOTS } from "../../shared/euchre";
+import { REACTIONS, type EuchreView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { BotFace, EuchreBoard, EuchreRules, type Who } from "./Board";
-import "../../styles/party.css";
-import { Moment } from "../../components/Figure";
+import { Button } from "../../ui/Button";
+import { Sheet } from "../../ui/Sheet";
+import "../../games/GameShell.css";
+import { useCoachOn } from "./coach";
+import { Finale } from "./Finale";
+import { EuchreRules } from "./Rules";
+import { seatOf } from "./scene";
+import { seen, type Layout, type Rel } from "./space";
+import { Table, type Who } from "./Board";
 
+/** The game is over: how long the last hand's points take to land before the end is shown. */
+const LAST_MS = 3400;
+
+/** 尤克牌 online: everyone at the same table, each from their own chair. */
 export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf } = useRoom();
-  const { lang, tr } = useStore();
+  const { lang } = useStore();
   const zh = lang === "zh";
-  const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
-  // (just watching: not at the card table, whether or not a seat is free)
   const watching = useWatching();
-
+  const [coach, setCoach] = useCoachOn();
   const who = (seat: number): Who => {
-    const s = v.seats[seat];
-    if (s?.pid) {
-      const pid = s.pid;
-      return { name: pid === me ? (zh ? "你" : "You") : nameOf(pid), face: (size) => <SeatFace seat={seatOf(pid)} size={size} />, mine: pid === me };
-    }
-    return { name: s?.bot ? tr(s.bot) : "?", face: (size) => <BotFace size={size} /> };
+    const pid = v.seats[seat]?.pid;
+    if (!pid) return { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
+    const s = room?.seats.find((x) => x.id === pid);
+    return { name: pid === me ? (zh ? "你" : "You") : nameOf(pid), face: (size) => <SeatFace seat={s} size={size} />, mine: pid === me, away: s ? !s.on : false };
   };
 
-  const acting = v.phase === "bid1" || v.phase === "bid2" || v.phase === "discard" || v.phase === "play";
-  useYourTurn(v.mySeat !== null && v.turn === v.mySeat && acting);
+  // what someone calls out comes from their own chair as well as floating by
+  const label = useReactionLabel();
+  const [shout, setShout] = useState<{ id: number; seat: number; text: string } | null>(null);
+  const shouts = useRef(0);
+  useRoomEvent((e) => {
+    if (e.k !== "react") return;
+    const seat = v.seats.findIndex((s) => s.pid === e.pid);
+    if (seat >= 0 && seat !== v.mySeat) setShout({ id: ++shouts.current, seat, text: label(e.r) });
+  });
 
-  const onNext = isHost ? (v.phase === "hand" ? () => g("next") : v.phase === "end" ? () => g("again") : undefined) : undefined;
-  const nextNote = v.phase === "hand" ? (zh ? "下一手马上发" : "Next hand coming up") : zh ? "等主人再开一局" : "Waiting for the host";
+  const acting = v.phase === "bid1" || v.phase === "bid2" || v.phase === "discard" || v.phase === "play";
+  // (not while the cards are still being dealt: the table speaks up when they are down)
+  const [quiet, setQuiet] = useState(false);
+  const fresh = v.phase === "bid1" && !v.bids.length;
+  useEffect(() => {
+    if (!fresh) return setQuiet(false);
+    setQuiet(true);
+    const id = window.setTimeout(() => setQuiet(false), 2000);
+    return () => window.clearTimeout(id);
+  }, [fresh, v.handNo]);
+  useYourTurn(v.mySeat !== null && v.turn === v.mySeat && acting && !quiet);
+
+  const over = v.phase === "end";
+  const [ended, setEnded] = useState(over);
+  const first = useRef(true);
+  useEffect(() => {
+    const now = first.current;
+    first.current = false;
+    if (!over) return setEnded(false);
+    // (arriving at a table whose game is already over: straight to how it ended)
+    if (now) return setEnded(true);
+    const id = window.setTimeout(() => {
+      setEnded(true);
+      if (v.mySeat === null || v.winner === v.mySeat % 2) sfx.win();
+    }, LAST_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
+
+  const players = [0, 1, 2, 3].map((seat) => {
+    const s = room?.seats.find((x) => x.id === v.seats[seat]?.pid);
+    return s ? { name: s.name, color: seatColor(s) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id, color: 0 };
+  });
+  const sides: [string, string] = v.mySeat === null ? (zh ? ["A 队", "B 队"] : ["Team A", "Team B"]) : zh ? ["我们", "对方"] : ["Us", "Them"];
+  const wait = v.mySeat === null && !watching ? (zh ? "座位满了，你这局在旁边看" : "The seats are full. You're watching this one.") : "";
 
   return (
-    <NetFrame title={GAME_BY_ID.euchre.name} rules={<EuchreRules />} onLeave={onLeave}>
-      {v.phase === "setup" ? (
-        <SeatMap v={v} who={who} />
-      ) : (
-        <>
-          {v.mySeat === null && !watching && <p className="eu-watching">{zh ? "座位满了，你这局在旁边看" : "The seats are full. You're watching this game."}</p>}
-          {v.phase === "end" && v.winner !== null && (
-            <div className="moment-row">
-              {[v.winner, v.winner + 2].map((i) => {
-                const pid = v.seats[i]?.pid;
-                const st = pid ? room?.seats.find((x) => x.id === pid) : undefined;
-                return st ? <Moment key={i} seat={st} kind="winner" small /> : null;
-              })}
-            </div>
-          )}
-          <EuchreBoard
-            v={v}
-            who={who}
-            onMove={(mv) => {
-              g("move", { mv });
-              haptic(8);
-            }}
-            onNext={onNext}
-            nextNote={nextNote}
-          />
-        </>
-      )}
+    <NetFrame title={GAME_BY_ID.euchre.name} rules={<EuchreRules />} onLeave={onLeave} dock={false}>
+      <Table
+        v={v}
+        who={who}
+        lang={lang}
+        sides={sides}
+        coach={coach}
+        onCoach={setCoach}
+        onMove={(mv) => g("move", { mv })}
+        next={isHost && v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: () => g("next") } : null}
+        waiting={zh ? "下一手马上发" : "Next hand coming up"}
+        shout={shout}
+        corner={v.phase === "setup" || ended ? null : <Reactions />}
+      >
+        {v.phase === "setup"
+          ? (L) => <Lobby v={v} L={L} who={who} />
+          : ended
+            ? (L) => (
+                <Finale
+                  v={v}
+                  who={who}
+                  L={L}
+                  lang={lang}
+                  sides={sides}
+                  players={players}
+                  mode="net"
+                  onAgain={isHost ? () => g("again") : undefined}
+                  note={isHost ? undefined : <Waiting>{zh ? "等主人再开一局" : "Waiting for the host to start another"}</Waiting>}
+                />
+              )
+            : undefined}
+      </Table>
+      {wait && v.phase !== "setup" && !ended && <p className="eu-note">{wait}</p>}
     </NetFrame>
   );
 }
 
-const POS = ["bottom", "left", "top", "right"] as const;
+/** One button for the four things anyone can call out: the hand needs the row they usually have. */
+function Reactions() {
+  const { act } = useRoom();
+  const { lang } = useStore();
+  const label = useReactionLabel();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("pointerdown", out, true);
+    window.addEventListener("keydown", esc);
+    const id = window.setTimeout(() => setOpen(false), 6000);
+    return () => {
+      window.removeEventListener("pointerdown", out, true);
+      window.removeEventListener("keydown", esc);
+      window.clearTimeout(id);
+    };
+  }, [open]);
+  return (
+    <div className={`eu-react ${open ? "is-open" : ""}`} ref={box}>
+      {open &&
+        REACTIONS.map((r, i) => (
+          <button
+            key={r}
+            type="button"
+            className={`react-btn react-${r}`}
+            style={{ ["--i" as string]: REACTIONS.length - i } as CSSProperties}
+            onClick={() => {
+              act({ a: "react", r });
+              haptic(8);
+              setOpen(false);
+            }}
+          >
+            {label(r)}
+          </button>
+        ))}
+      <button type="button" className="eu-react-open" aria-expanded={open} aria-label={lang === "zh" ? "喊一声" : "Call something out"} onClick={() => setOpen(!open)}>
+        <SmilePlus size={24} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
-/** Before the deal: who sits where. Partners sit across from each other. */
-function SeatMap({ v, who }: { v: EuchreView; who: (seat: number) => Who }) {
+/** Before the deal: who sits where. Partners sit across from each other; an empty chair has a computer in it, to be moved out of. */
+function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) => Who }) {
   const { isHost, g } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
   const watching = useWatching();
+  const [open, setOpen] = useState(false);
   const base = v.mySeat ?? 0;
-  const usTeam = team(base);
   const taken = v.seats.map((s, i) => (s.pid ? i : -1)).filter((i) => i >= 0);
-  const humans = taken.length;
-  const free = humans < 4;
-  const together = humans === 2 && taken[0] % 2 === taken[1] % 2;
-
-  const cell = (r: number) => {
-    const seat = (base + r) % 4;
-    const w = who(seat);
-    const bot = !v.seats[seat].pid;
-    const ours = team(seat) === usTeam;
-    const side = v.mySeat === null ? (team(seat) === 0 ? (zh ? "A 队" : "Team A") : zh ? "B 队" : "Team B") : ours ? (zh ? "我们" : "Us") : zh ? "对方" : "Them";
-    return (
-      <div className={`eu-seat eu-${POS[r]} is-setup ${ours ? "is-us" : "is-them"} ${w.mine ? "is-me" : ""}`}>
-        <span className="eu-face">{w.face(44)}</span>
-        <span className="eu-name">{w.name}</span>
-        <span className={`eu-chip ${ours && v.mySeat !== null ? "is-ours" : ""}`}>{side}</span>
-        <span className="eu-sit-slot">
-          {bot && !watching && (
+  const two = taken.length === 2;
+  const together = two && taken[0] % 2 === taken[1] % 2;
+  const free = taken.length < 4;
+  const says = [two ? (together ? (zh ? "你们俩一队" : "You two are partners") : zh ? "你们俩对打" : "You two are rivals") : free ? (zh ? "空位电脑补" : "Computers fill in") : zh ? "四个人都坐好了" : "All four seats taken", zh ? `先到 ${v.target} 分` : `First to ${v.target}`];
+  const chairs = ([1, 2, 3, 0] as Rel[]).filter((r) => (r !== 0 || v.mySeat === null) && !v.seats[seatOf(r, base)].pid);
+  const at: Record<Rel, [number, number]> = { 0: [0, 0.5], 1: [-0.6, -0.42], 2: [0, -0.62], 3: [0.6, -0.42] };
+  return (
+    <>
+      {!watching &&
+        chairs.map((r) => {
+          const seat = seatOf(r, base);
+          const p = seen(at[r][0], at[r][1], 0, L.R);
+          return (
             <button
+              key={seat}
               type="button"
               className="eu-sit"
+              style={{ left: L.cx + p.x, top: L.cy + p.y }}
+              aria-label={zh ? `坐到${who(seat).name}的位子` : `Take ${who(seat).name}'s chair`}
               onClick={() => {
                 g("sit", { seat });
                 sfx.pop();
+                haptic(8);
               }}
             >
-              {v.mySeat === null ? (zh ? "坐这里" : "Sit here") : zh ? "换到这里" : "Move here"}
+              {v.mySeat === null ? (zh ? "坐这里" : "Sit here") : zh ? "换到这" : "Move here"}
             </button>
-          )}
-        </span>
-      </div>
-    );
-  };
-
-  return (
-    <div className="eu eu-setup">
-      <p className="eu-setup-lead">{zh ? "对面坐的是队友。空位由电脑补上，点空位可以换座。" : "Partners sit across from each other. Bots fill the empty seats; tap one to sit there."}</p>
-      <div className="eu-table is-setup">
-        {cell(2)}
-        {cell(1)}
-        <div className="eu-center">
-          <span className="eu-deck" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-        </div>
-        {cell(3)}
-        {cell(0)}
-      </div>
-
-      {v.mySeat === null && !free && <p className="eu-watching">{zh ? "四个座位都有人了，你这局在旁边看" : "All four seats are taken. You're watching this game."}</p>}
-
-      {isHost ? (
-        <div className="eu-setup-controls">
-          {humans === 2 && (
-            <div className="seg" role="group" aria-label={zh ? "两个人怎么坐" : "Two players"}>
-              <button type="button" aria-pressed={together} onClick={() => g("seats", { mode: "partners" })}>
-                {zh ? "我们一队" : "Partners"}
-              </button>
-              <button type="button" aria-pressed={!together} onClick={() => g("seats", { mode: "rivals" })}>
-                {zh ? "我们对打" : "Rivals"}
-              </button>
-            </div>
-          )}
-          <div className="seg seg-sm" role="group" aria-label={zh ? "几分赢" : "Points to win"}>
-            {[5, 10].map((n) => (
-              <button key={n} type="button" aria-pressed={v.target === n} onClick={() => g("target", { n })}>
-                {zh ? `先到 ${n} 分` : `First to ${n}`}
-              </button>
-            ))}
-          </div>
-          <div className="eu-choice">
-            <button type="button" className="btn btn-ghost btn-lg" onClick={() => g("seats", { mode: "shuffle" })}>
-              <Shuffle size={17} />
-              {zh ? "打乱座位" : "Shuffle"}
+          );
+        })}
+      <div className="eu-lobby">
+        {v.mySeat === null && !free && <p>{zh ? "四个座位都有人了，你这局在旁边看" : "All four seats are taken. You're watching this one."}</p>}
+        {isHost ? (
+          <>
+            <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+              <SlidersHorizontal aria-hidden="true" />
+              <span className="game-setup-says">{says.join(" · ")}</span>
+              <span className="game-setup-change">{zh ? "换" : "Change"}</span>
             </button>
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => g("start")}>
+            <Button tone="primary" size="lg" block onClick={() => g("start")}>
               {zh ? "发牌" : "Deal"}
-            </button>
-          </div>
+            </Button>
+          </>
+        ) : (
+          <Waiting>{zh ? `等主人发牌，先到 ${v.target} 分赢` : `Waiting for the host to deal. First to ${v.target}.`}</Waiting>
+        )}
+        {v.mySeat !== null && taken.length > 1 && (
+          <button type="button" className="eu-stand" onClick={() => g("stand")}>
+            {zh ? "我不玩，在旁边看" : "Just watch"}
+          </button>
+        )}
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={zh ? "这局怎么玩" : "This game"} gel={GAME_BY_ID.euchre.gel}>
+        <div className="game-setup-body">
+          {two && (
+            <Choice
+              label={zh ? "你们两个人" : "The two of you"}
+              value={together ? "partners" : "rivals"}
+              onPick={(mode) => g("seats", { mode })}
+              options={[
+                { value: "partners", label: zh ? "一队" : "Partners" },
+                { value: "rivals", label: zh ? "对打" : "Rivals" },
+              ]}
+            />
+          )}
+          <Choice label={zh ? "几分赢" : "Points to win"} value={v.target} onPick={(n) => g("target", { n })} options={[5, 10].map((n) => ({ value: n, label: zh ? `${n} 分` : n }))} />
+          <Button tone="quiet" size="lg" block icon={Shuffle} onClick={() => g("seats", { mode: "shuffle" })}>
+            {zh ? "打乱座位" : "Shuffle the seats"}
+          </Button>
         </div>
-      ) : (
-        <Waiting>{zh ? `等主人发牌，先到 ${v.target} 分赢` : `Waiting for the host to deal. First to ${v.target}.`}</Waiting>
-      )}
-      {v.mySeat !== null && humans > 1 && (
-        <button type="button" className="btn btn-ghost btn-sm eu-stand" onClick={() => g("stand")}>
-          {zh ? "我不玩，在旁边看" : "Just watch"}
-        </button>
-      )}
-    </div>
+      </Sheet>
+    </>
   );
 }
