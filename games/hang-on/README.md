@@ -60,7 +60,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/link-check.mjs` | 联机检查：一台主机页加两个手柄页对着本地房间服务跑一遍（直连、绕路、掐线 5 秒内回来） |
 | `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
 | `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面；锁着竖屏开局画面自己转过来、摇杆跟着转 |
-| `scripts/safari-check.mjs` | iPhone 的引擎检查：用 Playwright 的 WebKit（Safari 的引擎）照三种 iPhone 的大小把每个界面走一遍，键不出画面、不被切、不被盖、不互相叠，页面不报错，大文件只下一遍；再装作网站刚更新、旧文件没了，看页面能不能自己好 |
+| `scripts/safari-check.mjs` | iPhone 的引擎检查：用 Playwright 的 WebKit（Safari 的引擎）照三种 iPhone 的大小、中英文各把每个界面走一遍，键不出画面、不被切、不被盖、不互相叠，招牌整个露着，页面不报错，大文件只下一遍；再装作网站刚更新、旧文件没了，看页面能不能自己好 |
 | `scripts/level-shots.mjs` | 给每一关拍小图（照录像跑到好看的地方拍一张，存 `art/shots/<关>.webp`）：新关、改了画法以后跑 `node scripts/level-shots.mjs [关的编号…]` |
 | `scripts/pictures.mjs` | 对外的图：发链接时的大图、主屏幕图标、主站游戏页「看图就会」的三张，全从游戏里拍。画法大改以后重跑（主站那三张已经上线的要换名字，见 `docs/ART.md`） |
 | `scripts/textures.py` | 台子的贴图：木板、青花瓷、钢板、茶布、冰、雪、青砖、舱壁、竹编，全是代码画的，存 `art/tex/`（要 cairocffi、numpy、opencv、pillow） |
@@ -130,6 +130,7 @@ iPhone 的 Safari 横着只有 750 × 342 左右（上下的栏占掉一截）�
 `npm run lobby-check`、`npm run phone-check` 按这个大小查。
 Safari 排版和 Chrome 不一样的地方只有它自己的引擎看得出来（12-22：「晒一下」的键被挤出纸外、二维码成了长条、913 KB 的物理下了两遍，
 Chrome 里都是好的）：改了界面跑一遍 `npm run safari-check`，CI 里也有。写样式时留心：图片放进 `auto` 宽的格子要写明宽，`svg` 的高不写 100%。
+中文一行放不下时在逗号、空格那儿断，不把词拆开（`ui.css` 里 `body:lang(zh)` 的 `keep-all`）；数字和「秒」「次」之间写不断开的空格（`\u00a0`），网址包一层 `.nb`。
 
 ## 画面是怎么画的（A3）
 
