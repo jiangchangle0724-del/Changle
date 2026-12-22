@@ -3,6 +3,8 @@ import { art } from "../../lib/art";
 import { SEAT_COLORS, TUCKED, type Hat } from "../../shared/looks";
 import "./guest.css";
 
+export { TUCKED };
+
 /** idle: smiling and blinking; left, right, down: looking that way; the rest are what they say. */
 export type Mood = "idle" | "left" | "right" | "down" | "happy" | "cheer" | "wave" | "wow" | "dizzy" | "squeeze" | "sleep";
 export const FACE: Record<Mood, string> = { idle: "smile", left: "left", right: "right", down: "down", happy: "happy", cheer: "happy", wave: "happy", wow: "wow", dizzy: "dizzy", squeeze: "squeeze", sleep: "blink" };

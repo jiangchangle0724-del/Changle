@@ -49,9 +49,8 @@ export function Sheet(props: SheetProps) {
     if (node.classList.contains("ui-sheet-leaving")) node.dispatchEvent(new Event("close"));
     node.classList.remove("ui-sheet-leaving");
     if (!node.open) node.showModal();
-    // The browser gives the focus to the first button, the handle, and Safari draws a ring round that even
-    // when it was a finger that opened the sheet. The sheet itself has it instead: a screen reader starts at
-    // its title, and Tab goes on from there
+    // (it hands the focus to its first button, the handle, and Safari draws a white line round that even
+    // when it was a finger that opened it: the sheet itself takes it. A field that asked for it keeps it)
     if (document.activeElement?.classList.contains("ui-sheet-handle")) node.focus({ preventScroll: true });
   }, [props.open]);
   // on an iPhone, stood on the bottom of the screen by its own numbers (ui/screenAnchor)

@@ -71,7 +71,6 @@
 
 ## 交给别的对话
 
-- 来自 游戏 · 真心话大冒险（2026-12-22，已改）：iPhone 上每次打开 `ui/Sheet` 的弹层，顶上都有一圈白线（浏览器把焦点给了把手，Safari 手指点开的也画框）。现在焦点给弹层自己（`ui/Sheet.tsx`），全站都好了。各处自己绕开的可以拿掉：一本正经的 `party/straightface/sheet.ts`、哪个更划算的 `price.css`、猜歌名 #1984 里 `Sheet.css` 那段。
 - 来自 游戏 · 真心话大冒险（2026-12-22，重要）：那天 11:55 到 13:55 全站一次都没发布成功。Cloudflare Pages 一次只做一个，每个分支的预览和 main 排同一条队；有人再合并，排着的那次 main 就被跳过、新的排到队尾，忙的时候永远轮不到。治本是关掉预览（Cloudflare → changle → Settings → Build → Branch control → Preview branch: None，要 Steve 同意）；在那之前，分支的提交说明以 `[CF-Pages-Skip]` 开头就不排队（合并进 main 的那条不能带）。查有没有真发布：合并提交上的「Cloudflare Pages」检查要变成 completed。
 - 游戏 · 一起跳：首页上线做完了（卡片、路由、`/g/dance-along/play` 跳到 `/party/screen`、手机的「用手机加入」到 `/party/join`）。合并上线后拿掉你档案「还剩什么」里「首页卡片还在即将上线」那条和「交给别的对话」里给这边的那条。
 

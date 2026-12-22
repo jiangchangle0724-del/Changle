@@ -91,7 +91,8 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
     const cw = R * 0.44;
     return { w, h, wide, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: 16, right: w - 16, top: h - safe - 72, h: 56 }, face: faces(R, p, false), top };
   }
-  const cw = wide ? clamp(64, h * 0.25, 112) : clamp(62, Math.min(w * 0.245, h * 0.15), 132);
+  // (held sideways, five cards leave room on their left for the whisper and on their right for the buttons)
+  const cw = wide ? clamp(60, Math.min(h * 0.25, w * 0.116), 112) : clamp(62, Math.min(w * 0.245, h * 0.15), 132);
   const ch = cw * 1.4;
   // the hand sits a little under the screen's edge; held sideways, about a third of it does
   const crop = wide ? 0.4 : 0.05;
@@ -146,6 +147,17 @@ function faces(R: number, p: number, wide: boolean): Layout["face"] {
 
 /** How far from the screen's edge a round button stands so that it sits on the near rail (never closer than 12). */
 export const besideRail = (L: Layout) => Math.max(12, L.w / 2 - L.R * 1.12 - 8);
+
+/**
+ * The scores: how far from the screen's sides they stand, and `low` on a short phone, where the heads
+ * at the sides come up to the lamps under the numbers: there the lamps go beside them.
+ */
+export function scoreAt(L: Layout) {
+  const edge = L.tv ? 48 : Math.max(16, L.cx - Math.max(L.R * 1.7, 272));
+  const f = L.face[1];
+  const low = !L.tv && L.cx + f.x - f.size / 2 < edge + 64 && L.cy + f.y - f.size / 2 < L.top + 84;
+  return { edge, low };
+}
 
 /* ------------------------------------------------------------------ places on the cloth */
 

@@ -265,7 +265,7 @@ def t_undercover(host, everyone):
 
 def ink(pg):
     """How many lines are on this phone's wall (the light board says so while developing)."""
-    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length : -1)")
+    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length + (window.__neon.live ? 1 : 0) : -1)")
 
 def say(pg, text):
     """Type a guess. Past halfway the pieces to tap are up instead of the field: their last key brings it back."""

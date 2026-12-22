@@ -4,9 +4,9 @@ import { Component, type ComponentChildren, type ComponentType, type JSX } from 
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { BASE } from "../../base";
 import type { AllergenId, Limits } from "../../engine";
-import { ALLERGENS } from "../../engine";
+import { ALLERGENS, foodName } from "../../engine";
 import type { MemberView, RoomView } from "../../room/protocol";
-import { CUSTOM_SUGGESTIONS, getLang, setLang, t, tx, type Key } from "../i18n";
+import { getLang, setLang, t, tx, type Key } from "../i18n";
 import { prefs } from "../prefs";
 import { getState, send, update, useApp } from "../store";
 import { AVATAR_GELS } from "./colors";
@@ -293,18 +293,12 @@ export function memberName(v: RoomView, m: MemberView): string {
   return t("friend", { n: v.members.indexOf(m) + 1 });
 }
 
-/** A one-tap suggestion reads in the reader's language, whichever language it was tapped in. */
-function customName(name: string): string {
-  const k = name.trim().toLowerCase();
-  for (const from of ["zh", "en"] as const) {
-    const i = CUSTOM_SUGGESTIONS[from].findIndex((x) => x.toLowerCase() === k);
-    if (i >= 0) return CUSTOM_SUGGESTIONS[getLang()][i];
-  }
-  return name;
+/** A food someone typed, said or tapped, in the reader's language when it's one we know (foods.ts), as it reads mid-sentence; anything else as typed. */
+export function foodWord(name: string): string {
+  const known = foodName(name);
+  if (!known) return name;
+  return getLang() === "en" ? known.en.toLowerCase() : known.zh;
 }
-
-/** Mid-sentence in English, a list's own words go lower case ("doesn't eat dairy"); typed words stay as typed. */
-const inSentence = (word: string) => (getLang() === "en" ? word.toLowerCase() : word);
 
 /** The allergens as they read mid-sentence in English ("severely allergic to peanuts"). */
 const EN_IN_SENTENCE: Record<AllergenId, string> = {
@@ -330,8 +324,7 @@ export function TableLimits({ l, quiet }: { l: Limits; quiet?: boolean }) {
   for (const [a, level] of Object.entries(l.allergies) as [AllergenId, string][]) items.push(t(level === "severe" ? "someoneSevere" : "someoneAvoids", { what: allergenWord(a) }));
   const custom = new Map<string, string>();
   for (const c of l.custom) {
-    const name = customName(c.name);
-    const what = CUSTOM_SUGGESTIONS[getLang()].includes(name) ? inSentence(name) : name;
+    const what = foodWord(c.name);
     // the same thing tapped in two languages is one line; a severe one wins
     if (c.level === "severe" || !custom.has(what)) custom.set(what, c.level === "severe" ? "someoneSevere" : "someoneAvoids");
   }

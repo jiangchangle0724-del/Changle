@@ -9,6 +9,7 @@ import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
 import { Serve, useCurtainFirst } from "../online/table/Serve";
+import { Fireworks } from "../online/fire/Fireworks";
 import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
@@ -155,6 +156,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room?.playing && room.playing !== "dj" && <TvCorner code={code} />}
         {room && <Shouts />}
+        {room && <Fireworks screen />}
         {room && <TvPenalties room={room} sound={audio} />}
         <TvControls gate={gate} full={full} game={!!room?.playing} ask={room ? ask : null} />
       </TablePenalty>

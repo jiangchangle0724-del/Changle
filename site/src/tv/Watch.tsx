@@ -20,6 +20,7 @@ import { BigScreen } from "../components/bigScreen";
 import { useStore } from "../store";
 import { useStage } from "./Frame";
 import { stageOf } from "./stageOf";
+import { Fireworks } from "../online/fire/Fireworks";
 import { Shouts } from "../online/table/Shouts";
 import { TvCorner } from "./corner";
 import { TvPenalties } from "./penalty";
@@ -97,6 +98,7 @@ export default function Watch({ v }: { v?: GameView }) {
             {body}
             {v && v.id !== "dj" && v.id !== "trip" && v.id !== "hide" && v.id !== "dance" && v.id !== "hangon" && <TvCorner code={code} />}
             <Shouts />
+            <Fireworks screen />
             {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}
             {room && <TvPenalties room={room} sound={false} />}
           </div>
