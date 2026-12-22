@@ -1,0 +1,436 @@
+/**
+ * Draws a city's window: its sky at that instant, the sun or tonight's moon on its way across, a few
+ * clouds, the hills and the skyline, windows that light up as people there come home and go dark as
+ * they turn in. The same picture on the page and in the one people send round (poster.ts).
+ *
+ * Canvas, because every color in it moves with the time: while a finger drags, all the windows are
+ * drawn again each frame. The shapes are built once for a width and kept.
+ */
+import type { City } from "../tz";
+import { palm, pine, poly, rect, SCENES, type Scene } from "./scenes";
+import { css, hex, litShare, mix, moonPhase, palette, smooth, sunAltitude, watchAt, type Rgb } from "./sky";
+
+/** The height the drawings are made for; a taller window is the same picture, larger. */
+const HIGH = 92;
+/** the strip at the bottom: water, grass or sand */
+const GROUND = 8;
+
+const WHITE: Rgb = [255, 255, 255];
+const LAMP: Rgb = hex("#ffd27a");
+const LAMP_PALE: Rgb = [255, 236, 190];
+const WALLS = ["#f3f8fc", "#d9e8f4", "#c3dcee", "#ffe9d6"];
+const GROUNDS: Record<Scene["ground"], Rgb> = { water: hex("#4b9fdc"), sand: hex("#e9cd97"), bushes: hex("#58b98c"), grass: hex("#58b98c") };
+const LEAF = hex("#3f9c76");
+const TRUNK = hex("#9a7350");
+/** the shade behind the white words, at its deepest */
+const SHADE = 0.42;
+/** how near the middle of town: 1 there, 0 at the window's edges, where the words are and everything stands lower */
+const inward = (x: number, w: number) => 1 - Math.min(1, Math.abs(x - w / 2) / (w / 2));
+/** a city with no drawing of its own yet: hills, trees and houses */
+const PLAIN: Scene = { far: "hills", ground: "bushes", half: 0, parts: [] };
+
+/** The same numbers every time for the same city, so its skyline is always its own. */
+function dice(name: string) {
+  let s = 2166136261;
+  for (const c of name) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------- the shapes ---------------- */
+
+type Light = [x: number, y: number, turn: number];
+type Built = {
+  scene: Scene;
+  middle: number;
+  far: Path2D;
+  snow: Path2D | null;
+  walls: { color: Rgb; path: Path2D }[];
+  roofs: Path2D | null;
+  roof: Rgb;
+  parts: { color: Rgb; path: Path2D; kind?: "tower" | "lamp"; rule: CanvasFillRule }[];
+  front: { color: Rgb; path: Path2D }[];
+  lights: Light[];
+  near: Path2D;
+  trees: Path2D | null;
+  trunks: Path2D | null;
+  waves: [number, number, number][];
+  stars: Light[];
+  clouds: { x: number; y: number; k: number; v: number; a: number; b: number }[];
+};
+
+function distant(kind: Scene["far"], w: number, r: () => number) {
+  const c = w / 2;
+  if (kind === "peaks") {
+    const count = Math.max(6, Math.round(w / 46));
+    const step = w / (count - 1);
+    const lift = (x: number) => 0.52 + 0.5 * inward(x, w);
+    const tops = Array.from({ length: count }, (_, i): [number, number] => {
+      const x = i * step + (r() - 0.5) * step * 0.3;
+      return [x, (27 + r() * 14) * lift(x)];
+    });
+    const ridge = tops.flatMap(([x, h], i): [number, number][] => [[x - step * 0.3, h * 0.66], [x - step * 0.13, h * 0.88], [x, h], [x + step * 0.16, h * 0.82], [x + step * 0.28, h * 0.7], [(i + 0.5) * step, (14 + r() * 7) * lift((i + 0.5) * step)]]);
+    // (the foothills have none)
+    const snow = tops.filter(([, h]) => h > 22).map(([x, h]) => poly([x, h], [x - step * 0.13, h * 0.88], [x - step * 0.22, h * 0.76], [x - step * 0.13, h * 0.79], [x - step * 0.07, h * 0.71], [x, h * 0.8], [x + step * 0.08, h * 0.7], [x + step * 0.13, h * 0.77], [x + step * 0.2, h * 0.77], [x + step * 0.16, h * 0.82]));
+    return { d: poly([-30, 0], [-30, 14], ...ridge, [w + 30, 12], [w + 30, 0]), snow: snow.join("") };
+  }
+  if (kind === "fuji" || kind === "rainier") {
+    const [h, half] = kind === "fuji" ? [45, 90] : [41, 76];
+    // in the gap beside the landmark, clear of the words
+    const x = c + w * (kind === "fuji" ? -0.17 : 0.15);
+    const top = `L${x - 3} ${h - 1.4}L${x + 3} ${h - 0.8}L${x + 8} ${h}`;
+    return {
+      d: `M${x - half} 0Q${x - half * 0.34} ${h * 0.3} ${x - 8} ${h}${top}Q${x + half * 0.34} ${h * 0.3} ${x + half} 0z`,
+      snow: `M${x - 8} ${h}${top}Q${x + 13.6} ${h * 0.79} ${x + 18.6} ${h * 0.67}L${x + 12} ${h * 0.72}L${x + 7.6} ${h * 0.59}L${x + 2} ${h * 0.71}L${x - 3.4} ${h * 0.58}L${x - 8.4} ${h * 0.72}L${x - 12.6} ${h * 0.61}L${x - 18.6} ${h * 0.67}Q${x - 13.6} ${h * 0.79} ${x - 8} ${h}z`,
+    };
+  }
+  if (kind === "diamond") {
+    const x = c + 26;
+    return { d: `M${x - 110} 0Q${x - 74} 9 ${x - 60} 17Q${x - 48} 21 ${x - 36} 20Q${x - 10} 17 ${x + 8} 24Q${x + 15} 30 ${x + 21} 31Q${x + 26} 26 ${x + 36} 16Q${x + 50} 6 ${x + 76} 0z`, snow: "" };
+  }
+  let x = -6;
+  let d = `M-6 0L-6 ${kind === "dunes" ? 6 : 9}`;
+  while (x < w + 6) {
+    if (kind === "hills") {
+      const [run, h] = [46 + r() * 40, 12 + r() * 11];
+      d += `Q${x + run / 2} ${h * 1.7} ${x + run} ${8 + r() * 4}`;
+      x += run;
+    } else if (kind === "dunes") {
+      const [run, h] = [70 + r() * 50, 7 + r() * 6];
+      d += `C${x + run * 0.3} ${h * 1.3} ${x + run * 0.6} ${h * 1.5} ${x + run} ${4 + r() * 3}`;
+      x += run;
+    } else {
+      // another part of town, too far off for its windows
+      const [run, h] = [6 + r() * 12, 9 + r() * 13];
+      d += `L${x} ${h}L${x + run} ${h}`;
+      x += run;
+    }
+  }
+  return { d: `${d}L${x} 0z`, snow: "" };
+}
+
+/** The ordinary buildings on both sides of the landmark. */
+function streets(w: number, s: Scene, r: () => number) {
+  const tones = (s.walls ?? WALLS).map(() => "");
+  const lights: Light[] = [];
+  let roofs = "";
+  const keep = s.half ? s.half + 2 : 0;
+  for (const [from, to] of [[-3, w / 2 - keep], [w / 2 + keep, w + 3]]) {
+    let x = from;
+    while (x < to - 5) {
+      const wide = s.roof ? 11 + r() * 8 : 7 + r() * 8;
+      const gap = r() < 0.35 ? 2 + r() * 4 : 0.5;
+      const h = s.roof ? 8 + r() * 6 : 7 + r() * 8 + 13 * inward(x + wide / 2, w);
+      const end = Math.min(x + wide, to);
+      const run = end - x;
+      if (run < 4) break;
+      const tone = Math.floor(r() * tones.length);
+      if (s.roof) {
+        tones[tone] += rect(x, 0, run, h);
+        roofs += poly([x - 0.4, h], [x + 1.8, h + 3.6], [end - 1.8, h + 3.6], [end + 0.4, h]) + (r() < 0.6 ? rect(x + 2.6 + r() * Math.max(1, run - 7), h + 3, 1.5, 2.6) : "");
+      } else {
+        const top = r();
+        tones[tone] += top < 0.18 ? poly([x, 0], [x, h], [end, h + 3.6], [end, 0]) : rect(x, 0, run, h) + (top < 0.34 ? rect(x + run * 0.25, h, run * 0.5, 2.6) : top < 0.5 ? rect(x + run * 0.5 - 0.35, h, 0.7, 5) : "");
+      }
+      for (let y = 3.8; y < h - 1.6; y += 3.3) for (let at = x + 1.5; at < end - 2.2; at += 2.7) if (r() < 0.7) lights.push([at, y, r()]);
+      x = end + gap;
+    }
+  }
+  return { tones, roofs, lights };
+}
+
+const kept = new Map<string, Built>();
+let ruler: CanvasRenderingContext2D | null = null;
+
+function build(name: string, width: number): Built {
+  const w = Math.round(width);
+  const key = `${name} ${w}`;
+  const had = kept.get(key);
+  if (had) return had;
+  if (kept.size > 60) kept.clear();
+  const s = SCENES[name] ?? PLAIN;
+  const r = dice(name);
+  const path = (d: string) => new Path2D(d);
+  const some = (d: string) => (d ? new Path2D(d) : null);
+  const far = distant(s.far, w, r);
+  const town = streets(w, s, r);
+  const parts = s.parts.map(([color, d, kind, rule]) => ({ color: hex(color), path: path(d), kind, rule: rule ?? ("nonzero" as CanvasFillRule) }));
+
+  // windows on the landmark's own towers: only where the whole window has wall round it
+  ruler ??= document.createElement("canvas").getContext("2d");
+  const lights = town.lights;
+  for (const p of parts) {
+    if (p.kind !== "tower" || !ruler) continue;
+    for (let y = 4; y < 42; y += 3.4)
+      for (let x = -s.half; x < s.half; x += 2.8)
+        if (r() < 0.62 && [[-0.9, 0], [2.1, 0], [0, 2.4], [1.3, 0]].every(([a, b]) => ruler!.isPointInPath(p.path, x + a, y + b, p.rule))) lights.push([w / 2 + x, y, r()]);
+  }
+
+  let near = "M-4 -9L-4 3.2";
+  if (s.ground === "bushes") {
+    let x = -4;
+    while (x < w + 4) {
+      const run = 9 + r() * 12;
+      near += `Q${x + run / 2} ${6 + r() * 7} ${x + run} ${2.6 + r() * 1.4}`;
+      x += run;
+    }
+  } else near += `L${w + 4} 3.2`;
+  near += `L${w + 4} -9z`;
+
+  const palms = s.plants === "palm" ? ([[16, 24, 4], [31, 17, -3], [w - 20, 26, -5], [w - 38, 18, 3]] as const).map(([x, h, lean]) => palm(x, h, lean)) : [];
+  const pines = s.plants === "pine" ? ([[7, 13], [15, 10], [w - 8, 14], [w - 17, 10], [w - 26, 8]] as const).map(([x, h]) => pine(x, h)) : [];
+  const out: Built = {
+    scene: s,
+    middle: w / 2,
+    far: path(far.d),
+    snow: some(far.snow),
+    walls: town.tones.map((d, i) => ({ color: hex((s.walls ?? WALLS)[i]), path: path(d) })),
+    roofs: some(town.roofs),
+    roof: hex(s.roof ?? "#8a9db5"),
+    parts,
+    front: (s.front ?? []).map(([color, d]) => ({ color: hex(color), path: path(d) })),
+    lights,
+    near: path(near),
+    trees: some(palms.map((p) => p.leaves).join("") + pines.join("")),
+    trunks: some(palms.map((p) => p.trunk).join("")),
+    waves: s.ground === "water" ? Array.from({ length: Math.round(w / 24) }, () => [r() * w, 1.6 - r() * 8, 4 + r() * 12]) : [],
+    stars: Array.from({ length: Math.round(w / 5) }, () => [r() * w, r(), r()]),
+    clouds: Array.from({ length: 3 }, () => ({ x: r() * (w + 130), y: 0.32 + r() * 0.26, k: 0.7 + r() * 0.7, v: 0.5 + r() * 0.6, a: r(), b: r() })),
+  };
+  kept.set(key, out);
+  return out;
+}
+
+/* ---------------- the picture ---------------- */
+
+export type View = {
+  /** whose drawing */
+  scene: string;
+  ms: number;
+  /** the hour there, 0 to 24 */
+  hour: number;
+  altitude: number;
+  /** the sun is climbing (or, by night, morning is nearer than evening) */
+  morning: boolean;
+  up: boolean;
+  /** how far the sun or the moon is across the sky, 0 to 1 */
+  across: number;
+  phase: number;
+  south: boolean;
+};
+
+/** What a city's window shows at an instant; `offset` is the minutes its clocks are ahead of UTC. */
+export function viewOf(city: City, ms: number, offset: number): View {
+  const watch = watchAt(city.at, ms);
+  const across = (ms - watch.from) / Math.max(1, watch.to - watch.from);
+  return {
+    scene: city.scene ?? city.id,
+    ms,
+    hour: (((ms / 60_000 + offset) / 60) % 24 + 24) % 24,
+    altitude: sunAltitude(city.at, ms),
+    morning: watch.up ? across < 0.5 : across > 0.5,
+    up: watch.up,
+    across,
+    phase: moonPhase(ms),
+    south: city.at[0] < 0,
+  };
+}
+
+function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: Rgb, stops: [number, number][]) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  for (const [at, a] of stops) g.addColorStop(at, css(color, a));
+  g.addColorStop(1, css(color, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+
+/** Fill the rectangle (0, 0, width, height) of the context with a city's window. */
+export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height: number, view: View) {
+  const size = height / HIGH;
+  const w = width / size;
+  const b = build(view.scene, w);
+  const { scene, middle } = b;
+  const { altitude: alt, up, across } = view;
+  const sky = palette(alt, view.morning);
+  const dark = smooth(1, -9, alt);
+  const night = smooth(-5, -14, alt);
+  const day = smooth(3, 15, alt);
+  const golden = smooth(-6, 0, alt) * (1 - smooth(4, 13, alt));
+  // the landmarks stand in floodlight through the evening, dimmer once the city is asleep
+  const flood = dark * (view.hour > 12 ? 1 : view.hour < 1 ? 1 - view.hour * 0.5 : view.hour < 5 ? 0.5 : 0.75);
+  /** a thing's own color by day, its outline against the sky by night */
+  const seen = (c: Rgb, lit = 0): Rgb => mix(mix(sky.city, lit ? mix(c, [255, 196, 128], 0.16 * dark) : c, 0.16 + 0.12 * (1 - dark) + 0.36 * lit), mix(c, sky.horizon, 0.1), day);
+
+  ctx.save();
+  ctx.scale(size, size);
+  const air = ctx.createLinearGradient(0, 0, 0, HIGH - GROUND + 2);
+  air.addColorStop(0, css(sky.top));
+  // deep down to where the words end; the glow of a low sun climbs a little higher
+  air.addColorStop(0.58 - 0.04 * golden, css(sky.middle));
+  air.addColorStop(0.84 - 0.06 * golden, css(sky.low));
+  air.addColorStop(1, css(sky.horizon));
+  ctx.fillStyle = air;
+  ctx.fillRect(0, 0, w, HIGH);
+
+  if (night > 0)
+    for (const [x, y, bright] of b.stars) {
+      ctx.fillStyle = css([226, 232, 255], night * (0.3 + 0.7 * bright) * (1 - y * 0.7));
+      ctx.beginPath();
+      ctx.arc(x, 3 + y * 58, 0.32 + bright ** 3 * 0.8, 0, 7);
+      ctx.fill();
+    }
+
+  /** the sky itself a little deeper at both sides, for the white words there; the sun, the clouds and the city stand in front of it */
+  const shade = () => {
+    const color = mix(sky.top, sky.near, 0.3);
+    const deep = (SHADE + 0.1 * golden) * (1 - 0.6 * night);
+    for (const [at, high, wide] of [[w * 0.08, 0.42, Math.min(150, w * 0.42)], [w * 0.9, 0.52, Math.min(166, w * 0.45)]]) {
+      ctx.save();
+      ctx.translate(at, HIGH * high);
+      ctx.scale(1, 62 / wide);
+      glow(ctx, 0, 0, wide, color, [[0, deep], [0.5, deep * 0.82]]);
+      ctx.restore();
+    }
+  };
+
+  // up on the left, down on the right, and highest in the gap between the name and the time
+  const x = w * (0.2 + 0.5 * across);
+  const y = HIGH - GROUND - 3 - Math.sin(Math.PI * across) * 60;
+  if (up) {
+    const low = 1 - smooth(2, 16, alt);
+    glow(ctx, x, y, 92 + 30 * low, mix([255, 246, 205], [255, 142, 78], low), [[0, 0.85], [0.16, 0.42 + 0.14 * low], [0.45, 0.14 + 0.08 * low]]);
+    shade();
+    ctx.fillStyle = css(mix([255, 252, 236], [255, 224, 158], low));
+    ctx.beginPath();
+    ctx.arc(x, y, 10.5, 0, 7);
+    ctx.fill();
+  } else {
+    const a = smooth(2, -5, alt);
+    glow(ctx, x, y, 52, [186, 200, 255], [[0, 0.38 * a], [0.35, 0.13 * a]]);
+    shade();
+    const r = 9.5;
+    ctx.save();
+    ctx.translate(x, y);
+    // south of the equator the moon is seen the other way up
+    ctx.rotate(view.south ? Math.PI - 0.4 : -0.4);
+    ctx.fillStyle = css(mix(sky.middle, [150, 165, 220], 0.34), a);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, 7);
+    ctx.fill();
+    // the part in sunlight: half a circle, and half an ellipse added to it or taken away
+    const k = Math.cos(2 * Math.PI * view.phase);
+    ctx.scale(view.phase < 0.5 ? 1 : -1, 1);
+    ctx.fillStyle = css([255, 246, 220], a);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+    ctx.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, Math.PI * 1.5, k > 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const puff = mix(mix(WHITE, sky.horizon, 0.25 + golden * 0.45), [120, 134, 190], dark);
+  const span = w + 130;
+  for (const c of b.clouds) {
+    const cx = ((((c.x + (view.ms / 3_600_000) * 34 * c.v) % span) + span) % span) - 65;
+    const cy = c.y * HIGH;
+    const k = c.k;
+    const g = ctx.createLinearGradient(0, cy - 9 * k, 0, cy + 4 * k);
+    // (thinner behind the words)
+    g.addColorStop(0, css(puff, (0.66 - dark * 0.46) * (0.3 + 0.7 * smooth(0.36, 0.72, inward(cx, w)))));
+    g.addColorStop(1, css(puff, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx - 26 * k, cy + 4 * k);
+    ctx.arc(cx - 16 * k, cy, 5 * k, Math.PI * 0.8, -Math.PI * 0.3);
+    ctx.arc(cx - 4 * k, cy - 3 * k, (6.5 + c.a * 2) * k, Math.PI, -Math.PI * 0.15);
+    ctx.arc(cx + 10 * k, cy - k, (4.6 + c.b * 2) * k, -Math.PI * 0.8, 0);
+    ctx.arc(cx + 20 * k, cy + 1.4 * k, 3.4 * k, -Math.PI * 0.7, Math.PI * 0.3);
+    ctx.lineTo(cx + 27 * k, cy + 4 * k);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // everything that stands on the ground: y goes up from here
+  ctx.translate(0, HIGH - GROUND);
+  ctx.scale(1, -1);
+  const fill = (path: Path2D, color: Rgb, rule?: CanvasFillRule) => {
+    ctx.fillStyle = css(color);
+    ctx.fill(path, rule);
+  };
+  fill(b.far, sky.far);
+  if (b.snow) fill(b.snow, mix(sky.far, mix(WHITE, sky.horizon, 0.3 + golden * 0.3), 0.85 - night * 0.62));
+  if (flood > 0) {
+    ctx.save();
+    ctx.translate(middle, 0);
+    ctx.scale(1, 0.2);
+    glow(ctx, 0, 0, w / 2, [255, 170, 96], [[0, 0.46 * flood]]);
+    ctx.restore();
+  }
+  for (const t of b.walls) fill(t.path, mix(seen(t.color), sky.far, 0.22 - day * 0.1));
+  if (b.roofs) fill(b.roofs, mix(seen(b.roof), sky.far, 0.15));
+
+  ctx.save();
+  ctx.translate(middle, 0);
+  for (const p of b.parts) fill(p.path, p.kind === "lamp" ? mix(seen(p.color), [255, 240, 200], dark * 0.9) : seen(p.color, p.kind === "tower" ? flood * 0.35 : flood), p.rule);
+  if (dark > 0.3)
+    for (const [bx, by] of scene.beacons ?? []) {
+      ctx.fillStyle = css([255, 92, 92], dark);
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.1, 0, 7);
+      ctx.fill();
+    }
+  ctx.restore();
+
+  fill(b.near, mix(sky.near, GROUNDS[scene.ground], day * 0.85));
+  if (b.trunks) fill(b.trunks, mix(sky.near, TRUNK, day * 0.8));
+  if (b.trees) fill(b.trees, mix(sky.near, LEAF, day * 0.85));
+
+  const share = litShare(view.hour);
+  const pane = css(sky.middle, 0.22 * day);
+  for (const [lx, ly, turn] of b.lights) {
+    const on = dark * smooth(-0.05, 0.05, share - turn);
+    if (on > 0.01) {
+      const c = mix(LAMP, LAMP_PALE, turn);
+      ctx.fillStyle = css(c, on * 0.95);
+      ctx.fillRect(lx, ly, 1.35, 1.6);
+      // and a streak of it on the water
+      if (scene.ground === "water" && ly < 7.4) {
+        ctx.fillStyle = css(c, on * 0.3);
+        ctx.fillRect(lx + 0.1, 0.4 - turn * 3, 1.1, 1.8 + turn * 2);
+      }
+    } else if (day > 0 && turn > 0.25) {
+      ctx.fillStyle = pane;
+      ctx.fillRect(lx, ly, 1.2, 1.5);
+    }
+  }
+  if (b.waves.length) {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = css(mix(mix(sky.near, sky.horizon, 0.5), WHITE, day * 0.5), 0.55);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const [wx, wy, run] of b.waves) {
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + run, wy);
+    }
+    ctx.stroke();
+    // the sun's or the moon's own path on the water
+    ctx.strokeStyle = css(up ? mix([255, 252, 236], [255, 200, 130], 1 - day) : [214, 222, 255], up ? 0.75 : 0.4 * night);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const run = 7 - i * 1.1 + (i % 2) * 2;
+      ctx.moveTo(x - run / 2 + (i % 2) - 0.5, 2 - i * 1.7);
+      ctx.lineTo(x + run / 2, 2 - i * 1.7);
+    }
+    ctx.stroke();
+  }
+  ctx.translate(middle, 0);
+  for (const p of b.front) fill(p.path, seen(p.color, flood * 0.4));
+  ctx.restore();
+
+}
