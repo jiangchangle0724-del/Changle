@@ -108,7 +108,13 @@ export function GameTally({
           )}
           {game && (
             <Button tone="quiet" icon={Share2} busy={sharing} onClick={share}>
-              {zh ? "分享战报" : "Share"}
+              {zh ? (
+                "分享战报"
+              ) : (
+                <>
+                  Share<span className="ui-visually-hidden"> the recap</span>
+                </>
+              )}
               {failed && <span role="status">{ui("tryAgain")}</span>}
             </Button>
           )}
