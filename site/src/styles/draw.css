@@ -147,34 +147,6 @@
   pointer-events: none;
 }
 
-/* the answer, once someone has got it (one phone) */
-.draw-reveal {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  border-radius: var(--r-panel);
-  background: var(--dusk-2);
-  box-shadow:
-    inset 0 0 0 2px var(--go),
-    0 10px 30px -12px color-mix(in oklab, var(--go) 70%, transparent);
-  text-align: center;
-}
-.draw-reveal p {
-  margin: 0;
-}
-.draw-reveal-word {
-  color: var(--go);
-  font-size: var(--text-2xl);
-}
-.draw-reveal-other {
-  color: var(--haze);
-  font-size: var(--text-sm);
-}
-.draw-reveal-who {
-  font-weight: 700;
-  line-height: var(--leading);
-}
 .cloche-content .draw-pick {
   padding: var(--space-3) var(--space-3) var(--space-4);
 }

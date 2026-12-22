@@ -10,9 +10,11 @@ export const AV_COLORS = SEAT_COLORS;
  */
 export const personColor = (i: number) => AV_COLORS[((i % AV_COLORS.length) + AV_COLORS.length) % AV_COLORS.length];
 
-/** What stands for a name on a round face: its first character, or its first letter. */
+/** What stands for a name on a round face: its first character, or its first letter; a numbered seat (Seat 3) its number. */
 export function initialOf(name: string) {
   const s = name.trim();
   if (!s) return "?";
+  const seat = /^Seat (\d{1,2})$/.exec(s);
+  if (seat) return seat[1];
   return /[㐀-鿿]/.test(s[0]) ? s[0] : s[0].toUpperCase();
 }

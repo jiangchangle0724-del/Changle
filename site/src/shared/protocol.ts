@@ -1224,7 +1224,9 @@ export type ServerMsg =
 export const LINE_ASK = "?";
 export const LINE_OK = "!";
 
-/** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
-export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];
+/** 你画我猜's inks, in the order the plate shows them: white, then the rainbow (red, orange, yellow, green, blue, violet). */
+export const INK_COLORS = ["#f5f4fd", "#ff4453", "#ff8c42", "#f5df3b", "#4be38f", "#31b9ff", "#b072ff"];
+/** The red and the pink of a page opened before 2026-12-22: still good ink. */
+export const INK_BEFORE = ["#ff4d6d", "#ff5fa2"];
 /** The eraser's "ink": a stroke drawn with it takes ink off the board instead of putting it on. */
 export const INK_ERASER = "erase";

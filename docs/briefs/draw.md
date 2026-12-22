@@ -11,9 +11,10 @@
 ## 文件
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/draw.ts`
-- 单机画面：`site/src/games/DrawGuess.tsx`
+- 单机画面：`site/src/games/DrawGuess.tsx`（一轮的七步写在文件开头：word、count、draw、show、dark、result、lap）
+- 霓虹墙（2026-12-22）：`site/src/party/draw/neon/`。`neon.ts` 是画灯管和砖墙的（WebGL 2），`glsl.ts` 是着色器，`curve.ts` 把手指的点变成顺滑的线，`snap.ts` 是停住不动自动变直变圆，`show.ts` 是断电、亮灯、短路这几段灯光（纯函数，测试能一毫秒一毫秒地走），`digits.ts` 是 3、2、1。`Wall.tsx` 把墙挂到整个屏幕后面，手机没有显卡或显卡被收走就用平面的画法
+- 画板（2026-11-05 起归这个对话）：`site/src/components/DrawingPlate.tsx`（单机，只管手指；画面是霓虹墙的）和 `site/src/online/NetPlate.tsx`（联机，大屏的 `TvDraw.tsx` 也用它）；笔刷粗细和读屏名字：`site/src/components/plateLabels.ts`。单机屏幕上的其他零件：`site/src/party/draw/` 里的 `Pens.tsx`（笔架和三个工具）、`People.tsx`（底下那排人）、`useFuse.ts`（烧着的计时灯管）、`tune.ts` 和 `sound.ts`（每幅画自己的曲子和所有声音）。样式：单机的在 `site/src/styles/draw-wall.css`，联机的还在共用的 `components.css`（`.plate-*`、`.swatch`、`.brush`、`.inks`）和 `landscape.css` 里
 - 联机画面：`site/src/online/games/NetDraw.tsx`；提示怎么显示（英文的空格、中文的字数，手机和大屏共用）：`site/src/online/games/drawHint.ts`；联机画面自己的样式：`site/src/styles/draw.css`（还有一些旧的在共用的 `online.css` 里：`.draw-*`、`.guess-*`、`.solved-line`）
-- 画板（2026-11-05 起归这个对话）：`site/src/components/DrawingPlate.tsx`（单机）和 `site/src/online/NetPlate.tsx`（联机，大屏的 `TvDraw.tsx` 也用它）；两个画板共用的笔刷粗细和读屏名字：`site/src/components/plateLabels.ts`。画板的样式在共用的 `components.css`（`.plate-*`、`.swatch`、`.brush`、`.inks`）和 `landscape.css`（手机横着拿时画板在左边；画画的人横着拿时，工具在画板右边排两列：联机总是这样，单机要手机宽是高的 2.05 倍以上）里
 - 内容：`site/src/data/drawGuess.ts`（150 个词：简单 50、中等 60、困难 40）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `draw` 的那一项（共用文件，只改这一项）
 - 共用文件里这个游戏自己的几行：`site/src/shared/protocol.ts` 的 `DrawView`、`DRAW_GUESS_MAX` 和 `DRAW_ROUND_MS`
@@ -27,7 +28,8 @@
 ## 测试
 
 - `site/tests/engine.test.ts` 里名字以 `draw` 开头的 6 个测试，还有「只看的座位」那个大测试里的你画我猜一段。新加的测试用了随机数的，用完要把 `seed` 还回去（像「点一下算对」和「没人可猜」那两个），不然排在后面的戏精大赏测试会因为抽到别的剧本挂掉
-- `site/scripts/local_check.py`（单机）
+- `site/tests/drawboard.test.ts`：线的形状、停住变成什么形状、曲子、灯光（一秒里不闪三下以上）、倒数的数字
+- `site/scripts/local_check.py`（单机，2026-12-22 以后你画我猜那一段要跟着新的按钮改）
 - `site/scripts/net_test.py draw`（联机，四台手机）
 - `site/scripts/watch_test.py zh draw`、`watch_test.py en draw`（大屏）。查泄密只看页面的 `<body>` 和标题（`<head>` 里网站简介写着「手机」），也不查屏幕在出词之前就写着的字（只看的手机上声音按钮写「这台手机」），所以抽到「手机 / Phone」也不再误报
 - `site/scripts/watch_players_check.py draw`（只看的座位）：Cat 那一条在 main 上就是红的，见「交给别的对话」
@@ -61,6 +63,8 @@
   3. 联机提示和庆祝：过了一半时间（30 秒）亮出这个词是哪一类（`site/src/data/drawKinds.ts`，16 类，每个词按中文归一类，测试管着新词也要归类），长英文词亮一个字母；最后 15 秒再亮一个汉字（一个字的词不亮）和一个字母。猜得接近（差一两个字母、是词的一部分、有一个相同的汉字，「子」这类常见字不算）只有猜的人和画的人看到「差一点」。有人猜中：他的手机撒彩带、显示 +分，画的人看到自己 +几分，其他人看到谁猜中了；电视上画板中间弹出名字和 +分，撒彩带。
   4. 联机一圈和画展：每人画一次算一圈（中途进来的人也排进这一圈，手机不在线的跳过，和原来轮流一样）。每轮公布答案时，手机和电视把这幅画按原来的笔顺重新画一遍（`site/src/party/draw/Replay.tsx`），可以再看一遍。一圈画完进入「这一圈画完了！」：领奖台（前三名）、奖项（神笔马良、火眼金睛、闪电手、差一点先生、抽象派大师，服务器按这一圈的记录算）、这一圈所有的画（点一下重画一遍，下载按钮存成 1080x1350 的图片，手机上走分享面板）。房主点「再来一圈」（分数接着算）或「不玩了」。电视上左边画墙依次重画，右边领奖台和奖项。画是每台手机自己在公布答案时留下的，中途刷新的手机看不到之前的画（卡片上会说）。
   5. 单机也有一圈：每人画一次（按玩家名单），最后一轮的按钮是「看这一圈的结果」，然后同样的「这一圈画完了！」：领奖台、奖（神笔马良、火眼金睛、闪电手、抽象派大师；单机不打字，没有差一点先生）、这一圈的画（点一下重画、存成图片），底下「再来一圈」。猜中的速度从「开始画」算到点「猜中了」。这一圈的记录存在进度里，画只在这台手机开着时留着。`DrawingPlate` 多了 `ink()`。
+- 2026-12-22 Steve：「用最新的模型对这个小程序进行完整的扫描……进行迭代大升级……我希望这是你见过世面的最惊艳的产品」。每一幅画都是一块霓虹招牌，分几个 PR 做：
+  1. 单机的画板和一轮的走法。整个屏幕是夜里的一面砖墙，每一笔是一根灯管，真的照亮旁边的砖。画板四周那圈灯管就是一分钟，像引信一样烧，最后十秒变红、一秒跳一下。一轮从头到尾不换地方：盖子、三个词、3 2 1、画、答案都在同一块画板上，每一排的高度不变，什么都不会跳。点一个词马上开始（倒数时可以「重新挑」）；玩家一直排在最底下，谁猜中就点谁，不用先点「猜中了」；点错了照样能退回去接着画。猜中：断电，灯沿着画的顺序跑一遍，同时弹出这幅画自己的曲子（高的地方音高，颜色是乐器），最后整块亮起来，房间变成画的颜色。没人猜中：短路、冒火花，再罚。画板：七种颜色（白和彩虹；联机的房间服务器还认旧的红和粉），一排放得下；手掌和第二根手指不再把线画坏，两根手指一起点是撤销，停住不动变直变圆，画出边再回来是一次撤销，垃圾桶也能撤销。这个游戏不再提示「横过来」。英文的「Seat 3」头像写 3，不写 S。
 
 ## 现在
 
