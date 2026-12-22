@@ -13,10 +13,12 @@ import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
+import { seatArt, warm as fetchArt } from "./rogueArt";
+import { Drinkers } from "./rogueDrinkers";
 import { More } from "./Setup";
 import { durationOf } from "../lib/duration";
 import { reduced } from "../lib/motion";
-import { personColor } from "../lib/people";
+import { AV_COLORS, personColor } from "../lib/people";
 import { UI } from "../i18n";
 import { Button, Pill } from "../ui";
 import { useTruthAi, type AiCard } from "./truthAi";
@@ -128,6 +130,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const hues = useRef<Record<string, number>>({});
   const hue = useMemo(() => (hues.current = keepHues(hues.current, people)), [people]);
   const colorOf = (id: string | undefined) => personColor((id && hue[id]) || 0);
+  const bodyOf = (id: string) => (hue[id] ?? 0) % AV_COLORS.length;
   // family mode keeps it mild, a game picked up from before included (its buttons for 辣 and 特辣 are hidden)
   const [heat, setHeatTo] = useState<Heat>(family ? 1 : (saved?.heat ?? 1));
   /** rounds played at this heat */
@@ -186,6 +189,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   /** whoever just answered or did it */
   const [cheer, setCheer] = useState<{ id: string; n: number } | null>(null);
   const penalty = usePenalty();
+  /** whoever is paying: on the stamp they're the ones drinking */
+  const [payer, setPayer] = useState<string | null>(null);
   const custom = usePenaltyText().isCustom;
   // the phone lies on the table through a whole evening of this: it mustn't go dark between spins
   useWakeLock(true);
@@ -400,6 +405,13 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gone]);
 
+  // (their picture for the stamp, in case they'd rather pay)
+  const upNow = who?.id;
+  useEffect(() => {
+    if (upNow) fetchArt(seatArt(bodyOf(upNow), custom ? "wow" : "drink"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upNow, custom]);
+
   /* ---------- the card ---------- */
   /** where the next card flies from: the one they tapped, or the pile under the table */
   const from = useRef<DOMRect | null>(null);
@@ -527,6 +539,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const pass = () => {
     if (!who) return;
     count(who.id, "p");
+    setPayer(who.id);
     penalty.show({ who: [who.name], kind: "sip" }, () => nextRound("hit"));
   };
   const done = () => {
@@ -600,6 +613,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 size="lg"
                 onClick={() => {
                   count(named, "p");
+                  setPayer(named);
                   penalty.show({ who: [namedName], kind: "sip" }, () => setCoin("open"));
                 }}
               >
@@ -654,6 +668,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
+      figure={payer ? <Drinkers colors={[bodyOf(payer)]} mood={custom ? "wow" : "drink"} /> : undefined}
       status={landings > 0 ? { kind: "round", current: phase === "spin" ? landings + 1 : landings } : undefined}
       right={{ icon: UsersRound, label: zh ? "这桌的人" : "People", onClick: () => setPeopleOpen(true) }}
       recap={<TruthRecap lang={lang} people={players.map((p) => ({ ...p, face: <Dumpling color={colorOf(p.id)} face="phew" /> }))} picked={picked} tally={tally} />}

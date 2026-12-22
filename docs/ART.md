@@ -18,6 +18,8 @@
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
   手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
+- `truth/`：没有脸的骰子团子（`site/scripts/art/truth.py`，真心话大冒险用）：每个人的颜色（0 到 14，和 `personColor` 一样的顺序）加白色 `m`，
+  三个姿势 `rest` `wow` `up`。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**，再改 `lib/art.ts` 里的版本号；
   往 `v1/` 里加一张新名字的图不用。
 - 看新图上线没有，在地址后面加 `?z=随机数`，别直接打开它的地址：没上线时网站拿首页顶替，Cloudflare 会把首页当成这张图存一年，

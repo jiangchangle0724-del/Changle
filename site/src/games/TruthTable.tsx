@@ -7,7 +7,7 @@ import { landing } from "../lib/flight";
 import { EASE, play, reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
 import { LaidBottle, LaidTable } from "./TruthBottle";
-import { Dumpling, type Face } from "./TruthDumpling";
+import { bringDumplings, Dumpling, type Face } from "./TruthDumpling";
 import { Sparks } from "./TruthReveal";
 import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
 import "./TruthDare.css";
@@ -102,6 +102,8 @@ export function GlassTable({
       } catch {
         /* private mode: found out again next time */
       }
+      // (gone at once: a canvas without its drawing is a pale square while it fades)
+      canvas.style.display = "none";
       setBy("svg");
       gl.dispose();
     };
@@ -246,6 +248,7 @@ export function GlassTable({
     void document.fonts?.ready.then(() => !gone && look());
     const lost = (e: Event) => {
       e.preventDefault();
+      canvas.style.display = "none";
       setBy("svg");
     };
     canvas.addEventListener("webglcontextlost", lost);
@@ -471,6 +474,9 @@ export function TruthTable({
   const wide = Math.max(0.86, ...spots.map((p) => p.x));
   const pickedAt = picked ? seats.findIndex((p) => p.id === picked) : -1;
 
+  // (and the white one on the two cards)
+  useEffect(() => bringDumplings([...seats.filter((p) => !p.avatar).map((p) => p.color), undefined]), [seats]);
+
   // the faces: written straight onto the page, a spin changes them many times a second
   const live = useRef({ pickedAt, pop });
   live.current = { pickedAt, pop };
@@ -499,12 +505,15 @@ export function TruthTable({
       const my = -Math.cos(a) * GLASS_MOUTH;
       spots.forEach(({ x, y }, i) => {
         const eyes = els.current[i]?.querySelector<SVGGElement>(".dp-look");
-        if (!eyes) return;
+        const mouth = els.current[i]?.querySelector<SVGGElement>(".dp-mouth");
+        if (!eyes || !mouth) return;
         const dx = mx - x;
         const dy = my - y;
         const far = Math.hypot(dx, dy) || 1;
         const reach = Math.min(1, far / 0.5) * 2.6;
+        // (the mouth goes along a little: the whole head turns)
         eyes.style.transform = `translate(${((dx / far) * reach).toFixed(1)}px, ${((dy / far) * reach).toFixed(1)}px)`;
+        mouth.style.transform = `translate(${((dx / far) * reach * 0.4).toFixed(1)}px, ${((dy / far) * reach * 0.3).toFixed(1)}px)`;
       });
     };
     const calm = () => {
@@ -779,7 +788,7 @@ export function TruthTable({
                     }
                   : {})}
               >
-                {p.avatar ?? <Dumpling />}
+                {p.avatar ?? <Dumpling color={p.color} />}
                 {!!p.dots && !moves?.on && (
                   <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
                     {p.dots}

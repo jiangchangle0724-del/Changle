@@ -14,22 +14,27 @@
 - 单机画面：`site/src/games/TruthDare.tsx`
 - 联机画面：`site/src/online/games/NetTruth.tsx`
 - 三处共用（2026-12-21 大升级以后）：
-  - 桌子：`site/src/games/TruthTable.tsx`（一圈骰子团子、瓶塞、换座位），瓶子用显卡画 `site/src/games/truthGlass.ts`（三个小程序：桌面、瓶子、合起来；慢的手机自动画粗一点，画不动就换 `TruthBottle.tsx` 里手画的瓶子），团子 `site/src/games/TruthDumpling.tsx`（七种表情，`data-face` 换）
+  - 桌子：`site/src/games/TruthTable.tsx`（一圈骰子团子、瓶塞、换座位、首页那盘菜长成桌子的开场），瓶子和桌面用显卡画 `site/src/games/truthGlass.ts`（桌面就是首页的转桌 `table.webp` 加 `inlay.svg`；三个小程序：桌面、瓶子、合起来；慢的手机自动画粗一点，画不动就换 `TruthBottle.tsx`：同一张桌子和瓶子的图片）
+  - 团子：`site/src/games/TruthDumpling.tsx`。身体是图片（`public/art/v1/truth/颜色-姿势.webp`，`site/scripts/art/truth.py` 画的：15 个人的颜色加白色 `m`，三个姿势 rest / wow / up，没有脸），脸是网页画在上面的七种表情，`data-face` 一换，姿势和脸一起换，眼睛和嘴跟着瓶口转。图还没到的时候是一个画出来的平面团子
+  - 按钮上面那一行（这局怎么玩）：`site/src/games/TruthSetup.tsx`（单机、联机都用全站的样子：一行字加一个弹层；尺度、加题、这桌的人都在里面）
   - 牌：`site/src/games/TruthCard.tsx`（两张大牌、翻开的题卡、左右滑、倒计时、题目字号），谁上场和火花 `site/src/games/TruthReveal.tsx`，悄悄话按住看题、点名、硬币 `site/src/games/TruthWhisper.tsx`
   - 弹层：加题 `site/src/games/TruthOwn.tsx`（AI 出题那一半在 `TruthAiSheet.tsx`），这桌的人 `site/src/games/TruthPeople.tsx`（单机：加人、先走了、改名、底线、换座位），我的底线 `site/src/games/TruthLimits.tsx`（联机），玩法 `site/src/games/TruthRules.tsx`，这局小结 `site/src/games/TruthRecap.tsx`
   - 房间的光和心跳 `site/src/games/TruthRoom.tsx`，音效 `site/src/games/truthSound.ts`，单机背景音乐 `site/src/games/truthMusic.ts`（开着音乐才下载）
-  - 公平规则、中文在哪里换行（`phrasesOf`、`layLines`、`fitLines`）、座位和颜色（`seatPeople`）、手机上存的题 `site/src/games/truthRules.ts`；样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
+  - 瓶子公平不公平：`site/src/shared/truthFair.ts`（`fairSeats` 谁能被指到，`headStart` 晚来的人从哪里算起；单机和房间服务器都用）
+  - 中文在哪里换行（`phrasesOf`、`marked`、`layLines`、`fitLines`）、座位（`seatPeople`）、颜色（`keepHues`）、手机上存的题 `site/src/games/truthRules.ts`；样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
 - 悄悄话的题 `SECRETS` 和底线标签 `limitsOf` 也在 `site/src/data/truthDare.ts`
 - 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌，翻开的那张扣着放，题不上屏。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
+- 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（照片、颜色、瓶子平时停在谁面前 `useBottleAt`）
 - 内容：`site/src/data/truthDare.ts`
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
+- 2026-12-22 在共用文件里改的：`site/src/lib/copyPatch.ts` 比较文字时不看 `U+200B`（题卡里标了哪里能换行，Steve 长按改过的字照样对得上）；`site/src/online/RoomContext.tsx` 的 `useReached` 时间变了会重新等；`site/src/online/useRest.ts`（新）：有人来有人走的时候，瓶子和转盘停回对的位置，`useNetSpin.ts` 和 `tv/spin.ts` 都用它，命运转盘也受益；`GameShell.tsx` 改名字时把认罚次数带过去；`Overlays.tsx` 和 `tv/moments.tsx`：这个游戏的认罚盖章也用流氓十三张那只喝酒的团子
 
 ## 测试
 
 - `site/tests/engine.test.ts` 里名字以 `truth` 开头的测试（计数、听天由命、换一张、自己出题）
 - `site/tests/truth.test.ts`（公平规则、换行、座位和颜色、手机上存的题和抽过的题；CI 里也跑）
-- `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分五段（single、seats、online、screens、small）：手指方向、滑牌、悄悄话、换座位、联机三部手机加大屏、七种屏幕、英文，截图放 `/tmp/truth-shots`
+- `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分六段（single、seats、online、screens、small、cards）：手指方向、滑牌、悄悄话、换座位（2 到 15 人，每张脸从中间都抓得住）、转到一半有人来有人走、联机三部手机加大屏、七种屏幕、英文、416 张题在三种大小里都不断词，截图放 `/tmp/truth-shots`。改了 `src/data/truthDare.ts` 要先重开 Vite 再跑
 - 别的脚本要玩这个游戏，用 `site/scripts/truth_play.py`（转、等停下、选牌、答完、认罚、瓶子指着第几个座位）；画面改了只改这一个文件
 - `keyboard_check.py`（只用键盘走一轮）、`dare_timer_check.py`（倒计时）、`net_test.py truth`、`watch_test.py zh truth`、`watch_players_check.py truth`
 
@@ -69,8 +74,9 @@
 - 2026-12-12 Steve：「很难去定义愿意，不如把它们都改成对面，左边或者旁边」。所有写“挑一个愿意的人”的大冒险（温和 2 张、辣 20 张、特辣 36 张）都改成点名座位：对面的人、左边的人、旁边的人，三种差不多一样多。被点到的人还是可以不做：这类题的卡片下面有一行小字「TA 不想，就问左边下一个；都不想，你认罚」（`SAY_NO`，`saysNo` 决定哪些题显示：碰到人、点了座位、题上自己没写不愿意怎么办的）。几张不按座位的：要大家悄悄挑人来猜是谁的（牵手、摸脸），在座每个人都可以亲或者不亲的，在座每个人都要亲一下、摇头就跳过的，第一张“左边第一个单身的”本来就按座位。“不碰身体”的底线以前靠“愿意”两个字认，现在按碰的动作认（亲、抱、牵、喂、咬、脖子、耳朵这些）；只是点了座位、不碰人的题（猜拳、聊天、演戏、交换衣服）不再算碰身体。
 - 2026-12-21 Steve：用最新的模型完整扫一遍，迭代大升级，要最惊艳、最好用。先把线上版从头玩了一遍、量了一遍（清单在「记录」里），然后重做了画面和操作，规则和题没动：
   - 一屏一件事，按钮永远在最下面拇指够得到的地方：转 → 选一张牌 → 读题 → 做到了 / 认罚。以前揭盖子那一下去掉了，一轮从四下变三下。任何手机都不用上下滑。
-  - 瓶子是真的玻璃（显卡画的）：里面的酒跟着晃，停下来瓶塞弹出去砸在被指到的人头上。标签上的度数跟着尺度变（5%、38%、66%，全家模式和自定义惩罚是 0%）。
-  - 每个人是一个骰子团子，颜色固定，眼睛跟着瓶口转，指到谁谁慌。
+  - 瓶子是真的玻璃（显卡画的），躺在首页那张转桌上：里面的酒跟着晃，停下来瓶塞弹出去砸在被指到的人头上，桌边的灯泡追着瓶口亮。标签上的度数跟着尺度变（5%、38%、66%，全家模式和自定义惩罚是 0%）。
+  - 每个人是一只 3D 骰子团子，用全站那个人今晚的颜色（`personColor`，和首页、别的游戏一样；联机用座位的颜色），眼睛和嘴跟着瓶口转，指到谁谁举手慌，没指到的举手欢呼。有人先走了，别人的颜色不变；新来的人拿没人用的颜色。认罚盖章上是 TA 的团子在喝（自定义惩罚是吓一跳）。
+  - 尺度、加题、这桌的人收进按钮上面那一行（设计对话 12-21 定的全站样子），默认就能玩，不用先选。
   - 真心话永远是蓝色，大冒险永远是黄色，悄悄话是紫色，红色只给认罚；三种屏幕都一样。
   - 题目占满整张卡，中文尽量在词和词之间换行。卡片往右滑是做到了，往左滑是认罚，按钮也一样。
   - 悄悄话按住才看得到，松手就盖上，不用记得自己盖。
@@ -78,7 +84,11 @@
   - 加题和 AI 出题合成一个按钮；玩法改成一条一句话。
 - 换座位（单机）：按住小人拖到真实坐的位置，瓶子就真的指着那个人。两个人互换，不会把别人挤开；颜色跟着人走；存在手机上。`players` 是按座位排的，店里（store）的顺序不动。
 - 这桌的人（单机，右上角菜单）：加人、先走了（关掉弹层之前能反悔）、改名、每人底线、换座位都在一处。被指到的人中途走了，直接回到转瓶子。
-- 连点两下不会多走一步：每次换画面后 0.3 秒内的点击不算（`useNoDoubleTap`）。
+- 连点两下不会多走一步：每次换画面后 0.4 秒内的点击不算，瓶子也不理（`useNoDoubleTap`）。
+- 有人来有人走（2026-12-22）：单机转到一半有人加入或离开，这一转作废，瓶子回到该转的人面前重转，谁也不算；联机等瓶子停了再对位。晚来的人、离开一阵又回来的人，从被指到最少的人那里算起，不会隔一轮就被指到一次来“补课”。悄悄话里被点名的人走了，直接下一轮。改名字，认罚次数跟着走。
+- 半路回来的手机和大屏不剧透：瓶子转着的时候重新打开，看到瓶子停在正在转的人面前，等大家的瓶子都停了才指过去。
+- 中文题卡的换行：`marked` 在能断的地方放看不见的记号（`U+200B`），词不会被切成两半，字号按能放下的最大算。读页面上的题目要先去掉这个记号（`truth_play.py` 的 `words`）。
+- 悄悄话点名用自己的一排名字（人少是“脸加名字”，人多才是一排排脸），不用全站的 `PlayerPicker`：点名的人是念出一个名字再点，名字要大过脸。
 - 说了自己名字的人不用认罚看题（TA 已经看过了），三种屏幕都不再给这个按钮。
 - 旧 iPhone：这个游戏的代码里不许用正则的后行断言（`(?<=`、`(?<!`），iOS 16.4 以前的手机读到就整个游戏打不开。没有容器单位和混色的手机走 `TruthDare.css` 末尾的两段 `@supports`。
 
@@ -92,6 +102,8 @@
 
 还可以做的：
 - 联机也能换座位（要改房间服务器，让大家的手机按真实座位排），排好以后「左边的人」可以直接写名字。
+- 没在真的 iPhone 上试过（这边只有模拟和 Safari 的引擎）；AI 出的题在换行和字号上没有一张张看过。
+- 联机抛到正面时，题目比硬币落地早最多 1.6 秒到手机（藏在数据里，画面上看不到）。要改就让房间服务器晚点发。
 - 把一张题卡发给朋友（图片加二维码），比整局小结更容易传开。
 - 底线按字认，新写的题如果说法很特别可能认不出来；`site/tests/truth.test.ts` 第 4 部分列了几张典型的题，加题时看一眼。
 
@@ -106,15 +118,16 @@
 - 游戏壳（GameShell / GameTally）：加了可选的 `recap`，游戏可以在这局小结里放自己的几行，别的游戏也能用。
 - 别的转瓶子、转盘游戏：`useTurntable` 和 `useNetSpin` 现在能传 `allow`，让转盘只停在允许的格子上（顺着转的方向多转一点），需要公平转的可以直接用。
 
+- 命运转盘：`useNetSpin` 和 `useScreenSpin` 现在用 `useRest.ts`，有人来有人走时停的位置会对；以前可能停在两个格子中间。
 - 设计：手机顶栏的游戏名放不下会截断（英文 320 宽「Truth or …」）；认罚盖章 `.stamp-layer` 是对话框但没有名字（读屏只念“对话框”，axe aria-dialog-name）；联机顶栏的 `.table-btn` 读出来的名字和写的字对不上（axe label-content-name-mismatch）。都是共用的，这边没动。
-- 旧 iPhone（iOS 16.4 以前）打不开的还有：两清（`src/split/sentence.ts`、`FirstTime.tsx`）、猜歌名（`src/shared/songs.ts`、`src/party/tune/charts.ts`）、颁奖那一块（`ceremony`）。原因是正则里的后行断言，那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。
+- 旧 iPhone（iOS 16.4 以前）打不开的还有：两清（`src/split/sentence.ts`、`FirstTime.tsx`）、猜歌名（`src/shared/songs.ts` 约 303 行、`src/party/tune/charts.ts` 30、31 行）、戏精大赏（`src/party/drama/puppetArt.ts` 约 517 行）、颁奖那一块（`ceremony`）。后三个文件联机的桌子一打开就会读到，所以那些手机整个联机都进不去，真心话大冒险联机也一样；单机没事。原因是正则里的后行断言，那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。
 - 首页下载量：`i18n.ts` 里四个没人用的词（again、penalty、seconds、used）这边删了，首页刚好在 115 KB 以内；谁再往首页加东西要先腾地方。
 
 ## 最近的改动
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-21 Truth or Dare, rebuilt: a glass bottle that points at the real person, two big cards, one thumb
+- 2026-12-22 Truth or Dare, rebuilt: a glass bottle on the site's own table that points at the real person, everyone a 3D dumpling, two big cards, one thumb
 - 2026-12-12 Truth or Dare: dares name a seat (across, left, next to you) instead of “someone willing”, and say they can say no
 - 2026-12-12 Truth or Dare: more extreme cards (13 truths, 11 dares, 7 whispers), reviewed by a second Claude
 - 2026-12-10 Truth or Dare: the sound no longer stutters after a while (the room stops redrawing under the spinning bottle)

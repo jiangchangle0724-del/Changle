@@ -26,9 +26,10 @@ const FEEDS: [store: string, lang: number, genre: string][] = [
   ["fr", -1, ""],
   ["in", -1, ""],
 ];
+// (no look-behind, `(?<![a-z])`, in either: an iPhone before iOS 16.4 can't read it, and every online table opens with this file)
 const SKIP =
-  /(?<![a-z])live(?![a-z])|現場|现场|演唱會|演唱会|金曲|\bin [a-g][b#]? (major|minor)\b|remix|\bmix\)|instrumental|伴奏|伴唱|純音樂|纯音乐|演奏|karaoke|\bdemo\b|acoustic|\bversion\)|\bver\.|medley|reprise|\bintro\b|\boutro\b|interlude|commentary|鋼琴版|钢琴版|\bedit\)|sped up|slowed|orchestral|unplugged|a cappella|cover\)/i;
-const LIVE_ALBUM = /(?<![a-z])live(?![a-z])|演唱會|演唱会/i;
+  /(?:^|[^a-z])live(?![a-z])|現場|现场|演唱會|演唱会|金曲|\bin [a-g][b#]? (major|minor)\b|remix|\bmix\)|instrumental|伴奏|伴唱|純音樂|纯音乐|演奏|karaoke|\bdemo\b|acoustic|\bversion\)|\bver\.|medley|reprise|\bintro\b|\boutro\b|interlude|commentary|鋼琴版|钢琴版|\bedit\)|sped up|slowed|orchestral|unplugged|a cappella|cover\)/i;
+const LIVE_ALBUM = /(?:^|[^a-z])live(?![a-z])|演唱會|演唱会/i;
 const CJK = /[㐀-鿿]/;
 const OTHER = /[가-힯぀-ヿ]/;
 const CJK_LANGS = [0, 2];

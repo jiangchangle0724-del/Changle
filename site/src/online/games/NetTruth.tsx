@@ -1,6 +1,7 @@
 import { AnimatePresence } from "motion/react";
 import { Dices, Ear, PenLine, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { seatColor } from "../../account/Avatar";
 import { SAY_NO, saysNo, type Limit } from "../../data/truthDare";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
@@ -10,6 +11,7 @@ import { useWakeLock } from "../../party/sensors";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
+import { seatArt, warm } from "../../games/rogueArt";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import { Dumpling, type Face } from "../../games/TruthDumpling";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
@@ -242,6 +244,11 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   }, [v.phase]);
 
   const chosenSeat = chosenAt >= 0 ? seats[chosenAt] : undefined;
+  // (their picture for the stamp, in case they'd rather pay: Overlays)
+  const upNow = chosenSeat && landed ? seatColor(chosenSeat) : -1;
+  useEffect(() => {
+    if (upNow >= 0) warm(seatArt(upNow, custom ? "wow" : "drink"));
+  }, [upNow, custom]);
   const name = chosenMe ? ui("yourTurnNow") : nameOf(v.chosen);
   const showing = up && !!v.chosen && (v.phase === "card" || choosing);
   const place = open ? "card" : "choose";

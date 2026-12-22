@@ -196,6 +196,8 @@
 .td-glass {
   position: absolute;
   inset: -15%;
+  /* (its layers are its own: everyone sits over all of them) */
+  isolation: isolate;
   pointer-events: none;
 }
 .td-glass canvas,
@@ -337,6 +339,11 @@
   font-size: var(--text-xs);
   font-weight: 800;
 }
+/* (their name is over their head: beside it, then) */
+.td-seat[data-up] .td-seat-dots {
+  top: 12%;
+  right: -22%;
+}
 .td-seat[data-face="away"] {
   opacity: 0.45;
 }
@@ -465,15 +472,73 @@
 }
 
 /* ---------- 骰子团子 (TruthDumpling) ---------- */
-.dumpling {
+/* (a finger belongs to the seat round it, never to a picture) */
+.td-doll {
   --dp: var(--moon);
+  position: relative;
   display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.td-seat .td-doll {
+  --dp: inherit;
+}
+.td-doll > svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-.td-seat .dumpling {
-  --dp: inherit;
+/* its body, as large and in the same place as the flat one: the arms reach past its box */
+.dp-body {
+  position: absolute;
+  top: -25.5%;
+  left: -21.43%;
+  width: 142.86%;
+  max-width: none;
+  height: 142.86%;
+  opacity: 0;
+}
+.td-doll[data-body] .dp-flat {
+  display: none;
+}
+.td-doll[data-body="rest"] .dp-rest {
+  opacity: 1;
+}
+.td-doll[data-body="all"] .dp-rest {
+  opacity: var(--dp-rest, 1);
+}
+.td-doll[data-body="all"] .dp-wow {
+  opacity: var(--dp-wow, 0);
+}
+.td-doll[data-body="all"] .dp-up {
+  opacity: var(--dp-up, 0);
+}
+/* hands come up as the bottle (or the cork) comes at them; hooray when it's somebody else */
+:is([data-face="near"], [data-face="hit"], [data-face="picked"]) {
+  --dp-rest: 0;
+  --dp-wow: 1;
+}
+[data-face="laugh"] {
+  --dp-rest: 0;
+  --dp-up: 1;
+}
+/* what it stands on: the table's lip shows through nobody's feet */
+.td-seat .td-doll::before {
+  content: "";
+  position: absolute;
+  right: 6%;
+  bottom: 0;
+  left: 6%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--night) 82%, transparent) 40%, transparent);
+}
+/* (the face changes many times a second, the body under it seldom) */
+.td-seat .dp-face {
+  will-change: transform;
 }
 .dp-skin {
   fill: var(--dp);
@@ -487,15 +552,12 @@
   opacity: 0.16;
 }
 .dp-pip,
-.dp-white {
-  fill: var(--color-paper);
-}
+.dp-white,
 .dp-glint {
   fill: var(--color-paper);
 }
 .dp-cheek {
-  fill: var(--stop);
-  opacity: 0.34;
+  fill: var(--gel-rose);
 }
 .dp-ink {
   fill: var(--night);
@@ -503,14 +565,14 @@
 .dp-line {
   fill: none;
   stroke: var(--night);
-  stroke-width: 3;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .dp-tongue {
   fill: var(--gel-coral);
 }
-.dp-sweat {
+.dp-drop {
   fill: var(--gel-aqua);
 }
 /* one face of them all: idle unless the table says otherwise */
@@ -585,9 +647,10 @@
   z-index: 1;
   display: flex;
   align-items: flex-end;
-  gap: var(--space-2);
+  /* (room for their arms) */
+  gap: var(--space-4);
   height: calc(var(--tap) + var(--space-1));
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-3) var(--space-2);
 }
 .td-who[data-place="card"] .td-who-face {
   flex: none;
@@ -1177,10 +1240,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.whisper-chip :is(.dumpling, .avatar) {
+.whisper-chip :is(.td-doll, .avatar) {
   width: var(--space-8) !important;
   height: var(--space-8) !important;
   flex: none;
+}
+/* (room for their arms) */
+.whisper-names:not([data-many]) .td-doll,
+.people-line > .td-doll {
+  margin-right: var(--space-1);
 }
 /* a full table: faces, their names under them, as round the bottle */
 .whisper-names[data-many] {
@@ -1243,10 +1311,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.whisper-whom > :is(.dumpling, .avatar) {
+.whisper-whom > :is(.td-doll, .avatar) {
   flex: none;
   width: var(--space-12) !important;
   height: var(--space-12) !important;
+}
+.whisper-whom > .td-doll {
+  margin-right: var(--space-2);
 }
 /* the coin: in the air, then the side it landed on */
 .whisper-coin-wrap {
@@ -1305,7 +1376,7 @@
   .whisper-whom {
     font: 900 var(--text-lg) / 1.25 var(--font-text);
   }
-  .whisper-whom > :is(.dumpling, .avatar) {
+  .whisper-whom > :is(.td-doll, .avatar) {
     width: var(--space-8) !important;
     height: var(--space-8) !important;
   }
@@ -1475,7 +1546,7 @@
   min-height: calc(var(--tap-crowded) + var(--space-2));
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
 }
-.people-line > .dumpling {
+.people-line > .td-doll {
   flex: none;
   width: var(--space-8);
   height: var(--space-8);
@@ -1897,10 +1968,10 @@ span.people-name {
   .td-seat {
     animation: td-sit 420ms var(--ease-pop) calc(var(--i, 0) * 240ms / var(--n, 1)) backwards;
   }
-  .td-seat[data-face="near"] .dumpling {
+  .td-seat[data-face="near"] .td-doll {
     animation: td-shiver 160ms linear infinite;
   }
-  .td-table[data-seating] .td-seat:not([data-held]) .dumpling {
+  .td-table[data-seating] .td-seat:not([data-held]) .td-doll {
     animation: td-wiggle 260ms ease-in-out calc(var(--i) * -90ms) infinite alternate;
   }
   .td-seat[data-face="laugh"] .td-seat-face {

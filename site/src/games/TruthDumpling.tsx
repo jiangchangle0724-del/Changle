@@ -1,51 +1,114 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { AV_COLORS } from "../lib/people";
 
 /**
- * 骰子团子 at this table: everyone's own, in the color they have all evening (lib/people.ts), with a face
- * that plays along (2026-12-21). Every face is drawn and the styles show one of
- * them (TruthDare.css, by `data-face` on the seat round it), so the table can change a face on every
- * tick of a spin without React drawing anything again.
+ * 骰子团子 at this table: everyone's own, in the color they have all evening (lib/people.ts), a toy like the
+ * site's others (docs/ART.md) with a face that plays along. The body is a picture in one of three poses
+ * (scripts/art/truth.py), without a face; every face is drawn over it, and the styles show one pose and one
+ * face (TruthDare.css, by `data-face` here or on the seat round it). So the table can change them on every
+ * tick of a spin, and their eyes follow the bottle, without React drawing anything again.
  *
  * idle: watching the bottle (its eyes move) · near: the bottle points at me · phew: it went past ·
  * hit: the cork got me · picked: it's me · laugh: it's not me · away: not here
  */
 export type Face = "idle" | "near" | "phew" | "hit" | "picked" | "laugh" | "away";
 
-export function Dumpling({ color, face, className = "" }: { color?: string; face?: Face; className?: string }) {
-  return (
-    <svg viewBox="0 0 56 56" className={`dumpling ${className}`} data-face={face} aria-hidden="true" style={color ? ({ "--dp": color } as CSSProperties) : undefined}>
-      <g className="dp-body">
-        <rect x="6" y="7" width="44" height="42" rx="15" className="dp-skin" />
-        {/* the light from above on a round shoulder, and the dark side underneath */}
-        <path d="M9 24V22A12 12 0 0 1 21 10H35A12 12 0 0 1 47 22V24C40 17.5 16 17.5 9 24Z" className="dp-shine" />
-        <path d="M6.6 38C9 45 14 49 21 49H35C42 49 47 45 49.4 38C44 45 36 46 28 46S12 45 6.6 38Z" className="dp-shade" />
-        <circle cx="28" cy="15.5" r="3" className="dp-pip" />
-        <ellipse cx="13.5" cy="34.5" rx="4" ry="2.5" className="dp-cheek" />
-        <ellipse cx="42.5" cy="34.5" rx="4" ry="2.5" className="dp-cheek" />
+/** rest: arms down; wow: hands come up; up: hooray, it's somebody else */
+const POSES = ["rest", "wow", "up"] as const;
+type Pose = (typeof POSES)[number];
+/** (without a color: the site's own, white) */
+const bodyOf = (color: string | undefined, pose: Pose) => {
+  const i = color ? AV_COLORS.indexOf(color) : "m";
+  return i === -1 ? undefined : `/art/v1/truth/${i}-${pose}.webp`;
+};
 
+/** Pictures asked for, held so the phone keeps them at hand; and those that have come. */
+const held = new Map<string, HTMLImageElement>();
+const here = new Set<string>();
+
+/** Everyone's pictures, before a face is needed: the bodies at rest first, they're what the table shows. */
+export function bringDumplings(colors: readonly (string | undefined)[]) {
+  for (const pose of POSES)
+    for (const color of colors) {
+      const src = bodyOf(color, pose);
+      if (!src || held.has(src)) continue;
+      const im = new Image();
+      im.onload = () => here.add(src);
+      im.src = src;
+      held.set(src, im);
+    }
+}
+
+export function Dumpling({ color, face, className = "" }: { color?: string; face?: Face; className?: string }) {
+  const [, again] = useState(0);
+  const bodies = POSES.map((pose) => ({ pose, src: bodyOf(color, pose) }));
+  const got = bodies.map(({ src }) => !!src && here.has(src));
+  return (
+    <span
+      className={`td-doll ${className}`}
+      data-face={face}
+      // (until its picture is here, and where one never comes: the body drawn flat)
+      data-body={got.every(Boolean) ? "all" : got[0] ? "rest" : undefined}
+      aria-hidden="true"
+      style={color ? ({ "--dp": color } as CSSProperties) : undefined}
+    >
+      <svg viewBox="0 0 56 56" className="dp-flat">
+        <rect x="6" y="5" width="44" height="45.5" rx="15" className="dp-skin" />
+        {/* the light from above on a round shoulder, and the dark side underneath */}
+        <path d="M9 22V20A12 12 0 0 1 21 8H35A12 12 0 0 1 47 20V22C40 15.5 16 15.5 9 22Z" className="dp-shine" />
+        <path d="M6.6 39.5C9 46.5 14 50.5 21 50.5H35C42 50.5 47 46.5 49.4 39.5C44 46.5 36 47.5 28 47.5S12 46.5 6.6 39.5Z" className="dp-shade" />
+        <circle cx="28" cy="23" r="2.7" className="dp-pip" />
+        <ellipse cx="11.6" cy="40.2" rx="3.6" ry="2.3" className="dp-cheek" />
+        <ellipse cx="44.4" cy="40.2" rx="3.6" ry="2.3" className="dp-cheek" />
+      </svg>
+      {bodies.map(
+        ({ pose, src }, i) =>
+          src && (
+            <img
+              key={src}
+              src={src}
+              className={`dp-body dp-${pose}`}
+              alt=""
+              draggable={false}
+              decoding="sync"
+              onLoad={() => {
+                here.add(src);
+                if (!got[i]) again((n) => n + 1);
+              }}
+            />
+          ),
+      )}
+      <svg viewBox="0 0 56 56" className="dp-face">
         <g className="dp-look">
-          <circle cx="20" cy="28" r="3.1" className="dp-ink" />
-          <circle cx="36" cy="28" r="3.1" className="dp-ink" />
-          <circle cx="21" cy="26.8" r="1" className="dp-glint" />
-          <circle cx="37" cy="26.8" r="1" className="dp-glint" />
+          <ellipse cx="18.2" cy="34.6" rx="3.2" ry="3.7" className="dp-ink" />
+          <ellipse cx="37.8" cy="34.6" rx="3.2" ry="3.7" className="dp-ink" />
+          <circle cx="17.2" cy="33.1" r="1.15" className="dp-glint" />
+          <circle cx="36.8" cy="33.1" r="1.15" className="dp-glint" />
         </g>
         <g className="dp-wide">
-          <circle cx="19.5" cy="27" r="6.2" className="dp-white" />
-          <circle cx="36.5" cy="27" r="6.2" className="dp-white" />
-          <circle cx="19.5" cy="27" r="2.5" className="dp-ink" />
-          <circle cx="36.5" cy="27" r="2.5" className="dp-ink" />
+          <circle cx="18" cy="33.2" r="6" className="dp-white" />
+          <circle cx="38" cy="33.2" r="6" className="dp-white" />
+          <circle cx="18.4" cy="33.6" r="2.9" className="dp-ink" />
+          <circle cx="37.6" cy="33.6" r="2.9" className="dp-ink" />
+          <circle cx="17.4" cy="32.4" r="1" className="dp-glint" />
+          <circle cx="36.6" cy="32.4" r="1" className="dp-glint" />
         </g>
-        <path d="M16 29.5Q20 23.5 24 29.5M32 29.5Q36 23.5 40 29.5" className="dp-line dp-glad" />
-        <path d="M16.5 24.5L23 28L16.5 31.5M39.5 24.5L33 28L39.5 31.5" className="dp-line dp-ouch" />
-        <path d="M16 28.5H24M32 28.5H40" className="dp-line dp-shut" />
+        <path d="M14.2 36.2Q18.2 30 22.2 36.2M33.8 36.2Q37.8 30 41.8 36.2" className="dp-line dp-glad" />
+        <path d="M14.8 31L21.4 34.6L14.8 38.2M41.2 31L34.6 34.6L41.2 38.2" className="dp-line dp-ouch" />
+        <path d="M14.2 34.6Q18.2 37 22.2 34.6M33.8 34.6Q37.8 37 41.8 34.6" className="dp-line dp-shut" />
 
-        <path d="M23.5 35.5Q28 39.5 32.5 35.5" className="dp-line dp-smile" />
-        <ellipse cx="28" cy="38" rx="3" ry="3.8" className="dp-ink dp-oh" />
-        <path d="M21 34.5H35Q35 43 28 43T21 34.5Z" className="dp-ink dp-grin" />
-        <path d="M23.8 41Q28 37.6 32.2 41Q30.6 43 28 43T23.8 41Z" className="dp-tongue dp-grin" />
-        <path d="M22 38Q24 35.5 26 38T30 38T34 38" className="dp-line dp-wobble" />
-        <path d="M46 14Q50.5 20 47.4 22.4A2.6 2.6 0 0 1 43.6 20Q43.8 17.4 46 14Z" className="dp-sweat" />
-      </g>
-    </svg>
+        <g className="dp-mouth">
+          <path d="M23.6 40Q28 44 32.4 40" className="dp-line dp-smile" />
+          <ellipse cx="28" cy="42" rx="2.8" ry="3.4" className="dp-ink dp-oh" />
+          <path d="M21.8 39.4H34.2Q34.2 47 28 47T21.8 39.4Z" className="dp-ink dp-grin" />
+          <path d="M24.2 45.1Q28 42 31.8 45.1Q30.4 47 28 47T24.2 45.1Z" className="dp-tongue dp-grin" />
+          <path d="M22 42.4Q24 39.9 26 42.4T30 42.4T34 42.4" className="dp-line dp-wobble" />
+        </g>
+        <g className="dp-sweat">
+          <path d="M45.6 9.5Q50.4 16 47.2 18.5A2.9 2.9 0 0 1 42.8 16Q43 13 45.6 9.5Z" className="dp-drop" />
+          <circle cx="45" cy="16.2" r="0.9" className="dp-glint" />
+        </g>
+      </svg>
+    </span>
   );
 }
