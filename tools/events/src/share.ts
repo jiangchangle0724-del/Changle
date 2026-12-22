@@ -5,23 +5,9 @@
 import { toIcs } from "./ics";
 import type { Lang } from "./labels";
 import type { Published } from "./types";
+import { slugOf } from "./view/slug";
 
-/**
- * An event's short name for its own page: FNV-1a of its id (32 bits) in base 36, at most 7 letters
- * and digits, the same every day the event is listed. The page's script works it out the same way
- * for the saved list's calendar (SLUG_JS; tests/share.test.ts checks that the two agree).
- */
-export function slugOf(id: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
-}
-
-/** slugOf, as the page's script has it. */
-export const SLUG_JS = "function slug(id){var h=2166136261;for(var i=0;i<id.length;i++){h^=id.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}";
+export { slugOf };
 
 /** An event's own page. */
 export const EVENT_PATH = /^\/go\/e\/([0-9a-z]{1,7})$/;

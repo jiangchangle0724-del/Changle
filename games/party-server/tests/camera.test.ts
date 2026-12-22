@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Euler, Object3D, Quaternion, Vector3 } from "three";
 import type { Difficulty } from "../../party-base/src/index";
-import { coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, playerBody, type Landmark } from "../src/client/camera/body";
+import { coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, playerBody, raised, type Landmark } from "../src/client/camera/body";
 import { ALIKE, CameraJudge, decidedAfter, targetOf } from "../src/client/camera/match";
 import { poseOf, type Doing } from "../src/client/coach/moves";
 import { BASE, type Pose } from "../src/client/coach/pose";
@@ -250,5 +250,25 @@ describe("camera: a dance", () => {
     const easy = dance({ noise: 0.04 }, "easy");
     const hard = dance({ noise: 0.04 }, "hard");
     assert.ok(hard.moved <= easy.moved, `easy ${easy.moved} hard ${hard.moved}`);
+  });
+});
+
+describe("the sign to start (one phone by itself)", () => {
+  const pose = (id: string, p: number) => coachLandmarks(poseOf({ kind: "move", id }, p, 0));
+  it("is both hands over the head", () => {
+    // (arms going up: at some point of the 8-count both are over the head)
+    const at = Array.from({ length: 32 }, (_, i) => raised(pose("raise-arms", i / 4)));
+    assert.ok(at.includes(true) && at.includes(false));
+  });
+  it("isn't standing, clapping or one hand up", () => {
+    assert.equal(raised(coachLandmarks(BASE)), false);
+    for (let p = 0; p < 8; p += 0.25) {
+      assert.equal(raised(pose("clap-2x", p)), false, `clap at ${p}`);
+      assert.equal(raised(pose("horse-lasso", p)), false, `lasso at ${p}`);
+    }
+  });
+  it("needs both wrists in sight", () => {
+    const up = Array.from({ length: 32 }, (_, i) => pose("raise-arms", i / 4)).find(raised)!;
+    assert.equal(raised(up.map((l, i) => (i === 15 ? { ...l, visibility: 0.1 } : l))), false);
   });
 });
