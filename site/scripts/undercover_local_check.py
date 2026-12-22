@@ -399,7 +399,12 @@ def main():
         pg.wait_for_timeout(250)
         got = press(pg, ".uc-card", 520, lambda: until(lambda: word_on(pg), 2500))
         ok(got in (civ, other), f"the first card says one of the two ({got})")
-        # they don't know it: back to Kevin, his words still there to change
+        # the page goes away and comes back; they don't know the word: back to Kevin, his words still there to change
+        pg.reload(wait_until="networkidle")
+        tap(pg, "继续这局", "Pick it up")
+        until(lambda: "Steve" in head(pg))
+        pg.wait_for_timeout(600)
+        press(pg, ".uc-card", 520, lambda: until(lambda: word_on(pg), 2500))
         tap(pg, "不认识这个词", "Don't know it")
         ok(until(lambda: "Kevin" in head(pg) and two.count() == 2 and two.nth(0).input_value() == civ), "not known: the phone goes back to Kevin, with his words as they were")
         two.nth(1).fill(better)
