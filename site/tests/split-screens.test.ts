@@ -842,9 +842,10 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
   }
   for (const p of source.filter((x) => x.endsWith(".css"))) {
     const css = bare(p);
-    // every length is a token, but for hairlines and rings (1 to 3px) and the heights a phone's screen is asked about
+    // every length is a token, but for hairlines and rings (1 to 3px), the heights a phone's screen is asked about,
+    // and the whole of that screen (100svh: like 100%, it is the phone's length and none of ours)
     const rules = css.replace(/@media[^{]*\{/g, "@media {");
-    const lengths = (rules.match(/(?<![\w.-])\d*\.?\d+(px|rem|em|vh|vw|dvh|svh|lvh|ch|pt)\b/g) ?? []).filter((v) => !/^[123]px$/.test(v));
+    const lengths = (rules.match(/(?<![\w.-])\d*\.?\d+(px|rem|em|vh|vw|dvh|svh|lvh|ch|pt)\b/g) ?? []).filter((v) => !/^[123]px$/.test(v) && v !== "100svh");
     ok(!lengths.length, `${p}: sizes and spacing come from tokens${lengths.length ? ` (found ${[...new Set(lengths)].slice(0, 5).join(", ")})` : ""}`);
     const times = rules.match(/(?<![\w.-])\d*\.?\d+m?s\b/g) ?? [];
     ok(!times.length, `${p}: timings come from tokens${times.length ? ` (found ${times.slice(0, 3).join(", ")})` : ""}`);
