@@ -1,0 +1,469 @@
+/*
+ * 一本正经 on a phone that hasn't the height, and on one held sideways: everything there is to press, and the
+ * scores, in sight without scrolling. `data-room` on `.sf` (room.ts) says how little there is: "less", then
+ * "close", "small" and "least", each on top of the one before. Only the phones' screens load this, never the big one's.
+ */
+
+/* ---------- less: most phones at a table, the smaller ones on their own ---------- */
+.sf[data-room~="less"] .sf-title-art {
+  font-size: var(--text-lg);
+}
+.sf[data-room~="less"] .sf-title-art img {
+  width: 70px;
+  margin: -8px 0 -10px;
+}
+.sf[data-room~="less"] .sf-result {
+  gap: var(--space-2);
+}
+.sf[data-room~="less"] .sf-result .entry {
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+}
+.sf[data-room~="less"] :is(.sf-result, .night-deck) .entry-word {
+  font-size: var(--text-2xl);
+}
+.sf[data-room~="less"] :is(.sf-result, .night-deck) .entry-def {
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+.sf[data-room~="less"] .sf-result .standings {
+  padding-top: var(--space-4);
+}
+/* the end: the winner in one line, and the slip in sight above the buttons */
+.sf[data-room~="less"] .night {
+  gap: var(--space-2);
+}
+.sf[data-room~="less"] .night-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding-top: var(--space-8);
+}
+.sf[data-room~="less"] .night-top .worn {
+  --ws: 56px !important;
+}
+.sf[data-room~="less"] .night-top .worn > .avatar {
+  width: 56px !important;
+  height: 56px !important;
+}
+/* (two or three in first place: their caps side by side, and the line a size smaller) */
+.sf[data-room~="less"] .night-top:has(.worn + .worn) h2 {
+  font-size: var(--text-lg);
+}
+.sf[data-room~="less"] .night-deck {
+  padding-block: var(--space-2);
+}
+
+/* ---------- close: an iPhone in Safari, between its bars ---------- */
+/* the word is on the page, so it needn't stand over the book too, and the book can be a big one */
+.sf[data-room~="close"] .sf-look > .wordline {
+  display: none;
+}
+.sf[data-room~="close"] .sf-look {
+  --peek-rest: 292px;
+}
+.sf-net[data-room~="close"]:has(.host-btn) .sf-look {
+  --peek-rest: 334px;
+}
+.sf[data-room~="close"] .lect {
+  --lect-rest: 488px;
+}
+.sf[data-room~="close"] .night-at {
+  display: none;
+}
+
+/* ---------- small: the same iPhone at a table, a small one on its own ---------- */
+.sf-one[data-room~="small"] .game-toy-art {
+  width: clamp(120px, 100svh - 404px, 300px);
+}
+/* (one's own word has the books' place) */
+.sf[data-room~="small"] .sf-lobby:has(.sf-handed) .sf-fan {
+  display: none;
+}
+.sf[data-room~="small"] .sf-lobby:has(.sf-handed) .game-toy-art {
+  width: clamp(80px, 100svh - 500px, 220px);
+}
+/* the word goes up: fewer bars and smaller books, so that the judge is in sight too */
+.sf[data-room~="small"] .sf-word {
+  gap: var(--space-3);
+}
+.sf[data-room~="small"] .sf-word .entry {
+  padding-block: var(--space-3);
+}
+.sf[data-room~="small"] .sf-word .entry.is-barred .entry-def {
+  max-height: 3lh;
+  overflow: hidden;
+}
+.sf[data-room~="small"] .sf-word .sf-fan {
+  height: 80px;
+}
+.sf[data-room~="small"] .sf-word .sf-fan > span {
+  width: 54px;
+}
+.sf[data-room~="small"] .sf-word .sf-fan .dict {
+  --dw: 54px;
+}
+/* somebody big is a bit less so */
+.sf[data-room~="small"] .sf-hand {
+  gap: var(--space-3);
+}
+.sf[data-room~="small"] .sf-hand-face {
+  --ws: 92px !important;
+  margin: 52px 0 var(--space-2);
+}
+.sf[data-room~="small"] .sf-hand-face .avatar {
+  width: 92px !important;
+  height: 92px !important;
+  font-size: 40px !important;
+}
+.sf[data-room~="small"] .sf-master {
+  width: min(38vw, 140px);
+}
+.sf[data-room~="small"] .sf-accuse {
+  gap: var(--space-4);
+}
+.sf[data-room~="small"] .sf-title-face {
+  padding-top: var(--space-4);
+}
+/* whoever explains is beside the lectern, not under it: the judge needs the faces above the button */
+.sf[data-room~="small"] .sf-talk {
+  --talk-rest: 428px;
+  gap: var(--space-3);
+}
+.sf-net[data-room~="small"] .sf-talk {
+  --talk-rest: 474px;
+}
+.sf-net[data-room~="small"] .sf-talk.is-plain {
+  --talk-rest: 392px;
+}
+.sf-net[data-room~="small"]:has(.host-btn) .sf-talk.is-plain {
+  --talk-rest: 436px;
+}
+.sf[data-room~="small"] .lect {
+  --lw: min(48vw, 196px, 100svh - var(--talk-rest));
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+.sf[data-room~="small"] .lect-lamp {
+  inset-inline: calc(-1 * var(--gutter)) 34%;
+}
+.sf[data-room~="small"] .lect-name {
+  justify-items: start;
+  margin: var(--space-8) 0 0;
+  text-align: start;
+}
+/* what it meant: the reading beside the word, and no line for the pack */
+.sf[data-room~="small"] .sf-result .entry-head {
+  display: none;
+}
+.sf[data-room~="small"] .sf-result .entry:has(.entry-read) {
+  grid-template-columns: fit-content(70%) 1fr;
+  column-gap: var(--space-3);
+}
+.sf[data-room~="small"] .sf-result .entry:has(.entry-read) > * {
+  grid-column: 1 / -1;
+}
+.sf[data-room~="small"] .sf-result .entry:has(.entry-read) > .entry-word {
+  grid-area: 1 / 1;
+}
+.sf[data-room~="small"] .sf-result .entry:has(.entry-read) > .entry-read {
+  grid-area: 1 / 2;
+  align-self: center;
+}
+.sf[data-room~="small"] .slip {
+  gap: var(--space-1);
+  min-height: 0;
+  padding-block: var(--space-3) var(--space-2);
+}
+.sf[data-room~="small"]:has(> .sf-phase[data-phase="finished"]) > .sf-foot {
+  gap: 0;
+}
+.sf[data-room~="small"]:has(> .sf-phase[data-phase="finished"]) .net-wait {
+  padding-block: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* ---------- least: a small iPhone at a table, Safari's bars and the reactions row and all ---------- */
+.sf[data-room~="least"] .sf-foot {
+  gap: var(--space-1);
+  padding-block: var(--space-2) var(--space-1);
+}
+.sf[data-room~="least"] .sf-foot .btn-lg {
+  min-height: var(--tap-crowded);
+}
+.sf[data-room~="least"] .sf-foot .net-wait {
+  padding-block: var(--space-2);
+}
+.sf[data-room~="least"] .sf-lobby {
+  gap: var(--space-3);
+}
+.sf[data-room~="least"] .sf-lobby .game-toy-art {
+  width: 84px;
+}
+.sf[data-room~="least"] .sf-lobby .sf-fan {
+  height: 80px;
+}
+.sf[data-room~="least"] .sf-lobby .sf-fan > span {
+  width: 58px;
+}
+.sf[data-room~="least"] .sf-lobby .sf-fan .dict {
+  --dw: 58px;
+}
+.sf[data-room~="least"] .sf-word .sf-fan {
+  display: none;
+}
+.sf[data-room~="least"] .sf-hand-face {
+  --ws: 60px !important;
+  margin: 34px 0 var(--space-1);
+}
+.sf[data-room~="least"] .sf-hand-face .avatar {
+  width: 60px !important;
+  height: 60px !important;
+  font-size: 28px !important;
+}
+.sf[data-room~="least"] .sf-hand .sf-title {
+  font-size: var(--text-xl);
+}
+.sf[data-room~="least"] .sf-master {
+  width: 104px;
+}
+.sf[data-room~="least"] .speakers-hint {
+  display: none;
+}
+.sf[data-room~="least"] .sf-talk:not(.is-plain) {
+  --talk-rest: 432px;
+}
+.sf[data-room~="least"] .sf-title-art img {
+  width: 48px;
+  margin: -6px 0;
+}
+.sf[data-room~="least"] .sf-result .entry {
+  padding-block: var(--space-2);
+}
+.sf[data-room~="least"] .night-top {
+  padding-top: var(--space-6);
+}
+.sf[data-room~="least"] .night-top .worn {
+  --ws: 40px !important;
+}
+.sf[data-room~="least"] .night-top .worn > .avatar {
+  width: 40px !important;
+  height: 40px !important;
+}
+.sf[data-room~="least"] .night-top h2 {
+  font-size: var(--text-lg);
+}
+
+/* over the whole screen, outside `.sf`: the pointing, and 骰子团子 on the penalty's stamp */
+@media (max-height: 600px) and (orientation: portrait) {
+  /* (nobody points up from where the line below stands) */
+  .countin-point:first-child {
+    display: none;
+  }
+  .sf-stamp-art {
+    width: min(38vw, 19svh);
+  }
+}
+
+/* ---------- a phone held sideways: the picture on the left half (styles/landscape.css), the rest beside it ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sf-word,
+  .sf-hand,
+  .sf-talk,
+  .sf-accuse,
+  .sf-look {
+    gap: var(--space-3);
+  }
+  .sf-title {
+    font-size: var(--text-xl);
+  }
+  /* the word on its slip, as big as the half allows; a long meaning scrolls inside it */
+  .sf-side .entry {
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .sf-result .entry-word {
+    font-size: var(--text-2xl);
+  }
+  .sf-result .entry-def {
+    font-size: var(--text-md);
+    line-height: 1.5;
+  }
+  .sf-title-art img {
+    width: 64px;
+    margin: -8px 0;
+  }
+  .sf-result .standings {
+    padding-top: var(--space-4);
+  }
+  .peek-hold {
+    --dw: min(38vw, calc((100svh - 84px) * 0.75));
+  }
+  .sf-hand-face {
+    margin: 40px 0 0;
+  }
+  .sf-hand-art > .dict {
+    --dw: min(30vw, calc((100svh - 100px) * 0.7));
+  }
+  .sf-master {
+    width: min(36vw, 60svh);
+  }
+  .lect {
+    --lw: min(40vw, calc(100svh - 118px));
+  }
+  .ask-card {
+    min-height: 60px;
+    padding-block: var(--space-2);
+  }
+  /* the end: tonight's pages at the right, who won at the left */
+  .night {
+    gap: var(--space-2);
+  }
+  .night-top {
+    padding-top: 0;
+  }
+  .night-tabs,
+  .night-at {
+    display: none;
+  }
+  .night-deck {
+    margin: 0;
+    padding: 0;
+  }
+  .night-deck .slip {
+    gap: var(--space-1);
+    min-height: 0;
+    padding-block: var(--space-3) var(--space-2);
+  }
+  .night-deck .slip .entry-word {
+    font-size: var(--text-2xl);
+  }
+  .night-deck .slip .entry-def {
+    font-size: var(--text-md);
+    line-height: 1.5;
+  }
+  /* one row of books, right across */
+  .show {
+    gap: var(--space-2);
+  }
+  .show .show-row {
+    --cols: var(--n) !important;
+    --dw: min(calc((100vw - 72px) / var(--n) - 14px), calc((100svh - 200px) * 0.68)) !important;
+    gap: var(--space-3);
+  }
+  /* everyone points in from the sides: there is no room over or under the word */
+  .countin {
+    gap: var(--space-2);
+    padding-block: var(--space-4);
+  }
+  .countin-stage {
+    width: 56svh;
+  }
+  .countin-go,
+  .countin-go:lang(en) {
+    font-size: min(13vw, 34svh);
+  }
+  .countin-point {
+    width: 66%;
+    transform: translate(calc(var(--x) * 38vw), calc(var(--y) * 32svh)) rotate(var(--a));
+  }
+  .countin-point:is(:nth-child(1), :nth-child(4)) {
+    display: none;
+  }
+  .sf-over {
+    padding-bottom: 0;
+  }
+  .sf-own {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2) var(--space-4);
+  }
+  .sf-own > :is(.sf-own-title, .hint) {
+    grid-column: 1 / -1;
+  }
+  .sf-own-actions {
+    align-self: end;
+  }
+
+  /* a table's phone: the reactions go under the right half, so the picture has the whole height */
+  .net-screen:has(.sf-net) > .react-dock {
+    margin: var(--space-1) -16px -6px 44%;
+    padding-block: var(--space-1) var(--space-2);
+    background: none;
+  }
+  .net-screen:has(.sf-net) > .react-dock::before {
+    content: none;
+  }
+  /* (nobody presses anything while the books open, or with a keyboard over half the screen) */
+  .net-screen:has(.sf-phase:is([data-phase="show"], [data-phase="write"])) > .react-dock {
+    display: none;
+  }
+  .net-body .sf-net .side-picture {
+    bottom: 0;
+  }
+  .sf-lobby {
+    gap: var(--space-3);
+  }
+  .sf-lobby .sf-fan {
+    height: 84px;
+  }
+  .sf-lobby .sf-fan > span {
+    width: 58px;
+  }
+  .sf-lobby .sf-fan .dict {
+    --dw: 58px;
+  }
+  .sf-lobby:has(.sf-handed) .sf-fan {
+    display: none;
+  }
+  .sf-foot {
+    bottom: 0;
+    gap: var(--space-1);
+    margin-bottom: 0;
+    padding-block: var(--space-2) var(--space-1);
+  }
+  .sf-foot .btn-lg {
+    min-height: var(--tap-crowded);
+  }
+  .sf-foot .net-wait {
+    padding-block: var(--space-1);
+  }
+  .sf-net .speakers-hint,
+  .sf-net .sf-note:has(.sf-report-link) {
+    display: none;
+  }
+  .sf-net .sf-title-art {
+    font-size: var(--text-lg);
+  }
+  .sf-net .sf-title-art img {
+    width: 52px;
+  }
+  /* what is being waited for beside the button, not over it */
+  .sf-net:has(> .sf-phase[data-phase="finished"]) > .sf-foot {
+    grid-auto-flow: column;
+    grid-auto-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space-4);
+  }
+}
+/* …with Safari's bars as well */
+@media (orientation: landscape) and (max-height: 360px) {
+  .sf-word .sf-fan {
+    height: 88px;
+  }
+  .sf-word .sf-fan > span {
+    width: 58px;
+  }
+  .sf-word .sf-fan .dict {
+    --dw: 58px;
+  }
+  .night-deck .slip-did {
+    display: none;
+  }
+  .sf-net .wordline span {
+    display: none;
+  }
+}

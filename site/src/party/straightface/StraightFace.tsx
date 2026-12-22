@@ -34,6 +34,7 @@ import { Decide, Moment, Result, ShutBook, Talk, WordUp, type Word } from "./Rou
 import { useSay } from "./say";
 import { BookShow, type Standing } from "./Show";
 import { NightPicture } from "./share";
+import { useRoomSize } from "./room";
 import { cue } from "./sounds";
 import { CountIn, GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
@@ -41,6 +42,7 @@ import { CAST, warmThings, warmVerdict } from "./things";
 import { usePhonePeople, type Who } from "./who";
 import "../../styles/party.css";
 import "./straightface.css";
+import "./short.css";
 
 const deps: Deps = { cards: CARDS };
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
@@ -64,6 +66,7 @@ const lookSeconds = (definition: string) => Math.min(9, Math.max(5, Math.round(3
 
 function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   const { players, lang } = useStore();
+  const room = useRoomSize("one");
   const say = useSay();
   const pen = usePenaltyText();
   const penalty = usePenalty();
@@ -505,7 +508,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
       setup={setup}
       right={game && pub?.phase !== "finished" ? { icon: Gauge, label: say(S.levelNow, { level: levelName(say, level) }), onClick: () => setLevelOpen(true) } : undefined}
     >
-      <div className="sf">
+      <div className="sf sf-one" data-room={room}>
         <div className="sf-phase" key={phase} data-phase={phase.split("-")[0]}>
           {body}
         </div>

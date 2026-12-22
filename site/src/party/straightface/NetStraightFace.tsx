@@ -31,6 +31,7 @@ import { OwnForm } from "./own";
 import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds, type Choices } from "./parts";
 import { PartPage } from "./PartPage";
 import { Decide, Fan, Moment, Result, Talk, WordUp, type Word } from "./Round";
+import { useRoomSize } from "./room";
 import { useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
 import { NightPicture } from "./share";
@@ -43,12 +44,14 @@ import type { Who } from "./who";
 import "../../games/GameShell.css";
 import "../../styles/party.css";
 import "./straightface.css";
+import "./short.css";
 
 /** The reveal on this phone: the gavel and the books, then (once nobody's drink is on the screen) what it all meant. */
 type Stage = "gavel" | "show" | "result";
 
 export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, offset, now, pens } = useRoom();
+  const size = useRoomSize("net");
   const { lang } = useStore();
   const say = useSay();
   const pen = usePenaltyText();
@@ -552,7 +555,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   );
   return (
     <NetFrame title={GAME_BY_ID.straightface.name} center={bar || undefined} rules={rules} onLeave={onLeave}>
-      <div className="sf sf-net">
+      <div className="sf sf-net" data-room={size}>
         <div className="sf-phase" key={`${screen}-${round}`} data-phase={screen}>
           {body}
         </div>

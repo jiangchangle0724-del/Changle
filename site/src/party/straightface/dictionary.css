@@ -186,15 +186,6 @@
 .peek-move {
   display: block;
 }
-/* a short screen: the word is on the page, so it needn't stand over the book too */
-@media (max-height: 700px) and (orientation: portrait) {
-  .sf-look > .wordline {
-    display: none;
-  }
-  .sf-look {
-    --peek-rest: 292px;
-  }
-}
 /* the button that holds it open: the finger may slide on it */
 .btn.peek-grip {
   touch-action: none;
