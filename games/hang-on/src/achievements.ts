@@ -31,7 +31,7 @@ export const ACHIEVEMENTS = [
   { id: 'escort', icon: '🪙', zh: '护送大元宝', en: 'Gold escort', howZh: '大厅里打开「护送大元宝」，把它扛到顶', howEn: 'Turn on Gold escort in the lobby and carry the ingot to the top' },
   { id: 'race', icon: '🏁', zh: '第一个到', en: 'First up', howZh: '比谁先赢一次', howEn: 'Win a Race' },
   { id: 'last', icon: '🪑', zh: '坐到最后', en: 'Last one hanging', howZh: '坐不住赢一次', howEn: 'Win Last one hanging' },
-  { id: 'gold', icon: '🪙', zh: '元宝到手', en: 'Gold rush', howZh: '抢元宝赢一局', howEn: 'Win a round of Grab the gold' },
+  { id: 'gold', icon: '👑', zh: '元宝到手', en: 'Gold rush', howZh: '抢元宝赢一局', howEn: 'Win a round of Grab the gold' },
 ] as const;
 
 export type AchvId = (typeof ACHIEVEMENTS)[number]['id'];

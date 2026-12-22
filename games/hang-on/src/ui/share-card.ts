@@ -17,6 +17,7 @@ import { h } from './dom';
 import { glove, star } from './glyphs';
 import { whatText } from './home';
 import { icon } from './icons';
+import { plain } from './pics';
 import { time, type ResultsModel } from './results';
 import { openSheet, type Sheet } from './sheet';
 import { shotUrl } from './shots';
@@ -297,7 +298,7 @@ export function cardOf(m: ResultsModel, o: { photo: HTMLCanvasElement | null; me
     photo: o.photo,
     id: l.id ?? '',
     world: o.world ?? /^(table|van|kitchen|snow|house|space)/.exec(l.id ?? '')?.[1] ?? (l.id === 'fest-xmas' ? 'xmas' : 'table'),
-    level: pickLang(l.title ?? l.name),
+    level: plain(pickLang(l.title ?? l.name)),
     what: whatText(o.menu),
     title: resultsTitle(r, name),
     time: r.time < 60 ? tr(`${time(r.time)} 秒`, `${time(r.time)} s`) : time(r.time),

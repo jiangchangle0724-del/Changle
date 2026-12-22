@@ -14,7 +14,7 @@ import type { SimView } from './view';
 import { DEFAULT_LOOK, type Look } from '../look';
 import { EMOTE_SHOW_S, emoteWords, FART_REACH, FART_STINK_S } from '../emotes';
 import { tr } from '../i18n';
-import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
+import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, picTexture, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
 import { Backdrop } from './backdrop';
 import { Darkness } from './dark';
 import { Depth } from './depth';
@@ -33,6 +33,7 @@ import { drawBoulder } from './boulder';
 import { chaseColors, drawChase, drawChaseHint } from './chase';
 import { drawChaseBarrel } from './chase-barrel';
 import { drawCrafts } from './crafts';
+import { FACES, tint } from '../ui/pics';
 import { drawClaw, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
 import { clawHead } from '../physics/mechanics-c';
 import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
@@ -558,7 +559,7 @@ export class Stage {
         case 'emote': {
           // 表情（11-25）：那个人头顶冒一句（各自的手机用各自的语言）
           const w = emoteWords(ev.emote);
-          this.dumplings[ev.player]?.emote(tr(w.zh, w.en), EMOTE_SHOW_S);
+          this.dumplings[ev.player]?.emote(tr(w.zh, w.en), EMOTE_SHOW_S, picTexture(tint(FACES[ev.emote], this.styles[ev.player]?.color ?? '')));
           break;
         }
         case 'achv': {

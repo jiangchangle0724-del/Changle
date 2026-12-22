@@ -23,6 +23,7 @@ import { goalText } from '../goal-text';
 import { goalTargets } from '../goals';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
+import { setRich } from '../ui/pics';
 import { hitCount, hudOf, type HudState } from '../ui/hud';
 import { handStates, type HandState } from '../ui/thumb';
 import { reportError } from '../report';
@@ -189,7 +190,7 @@ export class PhoneView {
     const m = this.menu_;
     if (m?.level.id === l.id && m.level.title) {
       const title = pickLang(m.level.title);
-      const label = m.holiday ? tr('节日', 'Holiday') : m.tiered ? tierName(m.tier) : '';
+      const label = m.daily?.on ? tr('每日一关', 'Daily level') : m.holiday ? tr('节日', 'Holiday') : m.tiered ? tierName(m.tier) : '';
       return label ? label + ' · ' + title : title;
     }
     // 按 id 找：按人数摆过的关卡是另一个对象
@@ -235,7 +236,7 @@ export class PhoneView {
 
   /** 倒数底下：这一关叫什么、三颗星怎么拿（和主机一样）。 */
   private countText(): void {
-    $('countLevel').textContent = this.levelName();
+    setRich($('countLevel'), this.levelName());
     $('countTeach').textContent = this.menu_ ? pickLang(this.menu_.level.teach) : '';
     const mode = this.cast_?.mode ?? 'climb';
     const l = this.sim.level;
@@ -344,7 +345,7 @@ export class PhoneView {
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private banner(text: string, kind: 'good' | 'bad' = 'good'): void {
     const el = $('banner');
-    el.textContent = text;
+    setRich(el, text);
     el.className = `banner on ${kind}`;
     if (this.bannerTimer) clearTimeout(this.bannerTimer);
     this.bannerTimer = setTimeout(() => {

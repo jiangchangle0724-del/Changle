@@ -340,7 +340,7 @@ function send(c: PadCmd): void {
   link?.command(c);
   buzz(15);
 }
-const say = { say: (e: EmoteId): void => link?.emote(e), toot: (): void => (link?.fart(), buzz(25)) };
+const say = { say: (e: EmoteId): void => link?.emote(e), toot: (): void => (link?.fart(), buzz(25)), color: (): string => myColor };
 /** 手指在大厅的场景上：自己的人往那儿伸手（手机局的画面里、电视上都看得到）。 */
 let reachAt: { x: number; y: number } | null = null;
 
