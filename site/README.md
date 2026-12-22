@@ -110,7 +110,7 @@ npx tsx tests/performer.test.ts     # 猜歌名台上两个小人：每个舞步
 npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token
 npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的旧链接
 npx tsx tests/duration.test.ts      # 带时间的大冒险和国王命令：读出几秒，中英文说的时间一样
-npx tsx tests/king.test.ts          # 国王游戏：150 道圣旨（三档、几个人、中英文、不许有的词）、发签（多一支是国王自己的）、三选一
+npx tsx tests/king.test.ts          # 国王游戏：150 道圣旨（三档、几个人、中英文、不许有的词）、发签（多一支是国王自己的）、三选一、留影图上的断行
 npx tsx tests/hide.test.ts          # 藏在人群里在桌上的替身规则：主人开局、只开一次
 npx tsx tests/split.test.ts         # 两清的算账：尾差、净额、最少转账，1 万个随机账本
 npx tsx tests/split-second.test.ts  # 两清的算账再算一遍：Codex 只照规则另写的一份（tests/split/second.ts），同一批 1 万个账本上和 core 逐项对比
@@ -124,7 +124,7 @@ npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
-python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签到造反再到下一轮、小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
+python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
 python3 scripts/ui_inventory.py     # 盘点裸写的颜色、字号、阴影（docs/ui-inventory.md），清理后再跑看数字
 python3 scripts/net_test.py         # 模拟几部手机把联机游戏玩一遍
 python3 scripts/watch_players_check.py # 三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人

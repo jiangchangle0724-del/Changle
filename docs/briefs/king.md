@@ -12,13 +12,14 @@
 - 圣旨：`site/src/data/king.ts`（150 道：温和 62、辣 52、特辣 36；`offerThree` 三选一）
 - 画面都在 `site/src/party/king/`：单机 `KingsGame.tsx`，联机手机 `NetKing.tsx`，大屏 `TvKing.tsx`，几台设备怎么对齐时间 `useKingShow.ts`，国王挑旨 `Choose.tsx`，圣旨、印章、倒计时 `Edict.tsx`，声音 `sound.ts`，样式 `king.css`（大屏的在 `site/src/styles/tv-king.css`）
 - 大殿：`Court.tsx` 把它放在页面后面，`.kg-window` 是页面空出来的那一块（手指在那里拔签，镜头照着它取景）。3D 在 `stage/`（`stage.ts` 是导演，`deal.ts` 是手指拔签，`people.ts` 是小人，`props.ts` 是签、皇冠、宝座，`court.ts` 是房间，`boot.ts` 管清晰度：画不动就降，再不行换图片版）；图片版 `Flat.tsx`，图在 `art/`，从 3D 截的。每次都先用图片版开玩，3D 准备好了，在没人拿着签的时候换上来
-- 人的颜色和帽子：`who.ts`、`colors.ts`。联机时是座位自己的颜色和帽子（`site/src/shared/looks.ts`），没选帽子的给一顶别人没有的
+- 人的颜色、帽子、额头上的字：`who.ts`、`colors.ts`。联机时是座位自己的颜色和帽子（`site/src/shared/looks.ts`），没选帽子的给一顶别人没有的；名字开头一样的（小明、小雨）额头上写分得开的那个字
+- 留影：`Keep.tsx` 是按钮和那张纸，`edictPicture.ts` 画图（1080×1440，用到才下载）。大殿由 `stage.ts` 的 `picture()` 当场拍一张，图片版手机用 `guestArt.ts` 画；「拍现场」换成手机刚拍的照片，只在本机合成。图上的二维码带 `?from=poster`
 - `site/src/games/KingsGame.tsx`、`site/src/online/games/NetKing.tsx`、`TvKing.tsx` 只剩一行转出去
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `king` 的那一项（共用文件，只改这一项）；玩法文字 `site/src/games/how.ts`，三格图 `site/src/games/rules/frames.ts`
 
 ## 测试
 
-- `site/tests/king.test.ts`（圣旨、发签、三选一），`site/tests/engine.test.ts` 里名字以 `king` 开头的四个（服务器规则、谁看得到什么、造反、旧牌局）
+- `site/tests/king.test.ts`（圣旨、发签、三选一、图上的断行、颜色帽子和字），`site/tests/engine.test.ts` 里名字以 `king` 开头的四个（服务器规则、谁看得到什么、造反、旧牌局）
 - `site/scripts/king_check.py`：浏览器里从头玩到下一轮，单机、小手机、横屏、联机加电视。`king_moves.py` 是拔签、下旨的几个动作，别的检查也用它
 - 真 iPhone 的 Safari：PR 上贴 `ios-look` 标签，模拟器里会自己玩一轮国王游戏并录像（`king-film.mp4`；动作在 `site/scripts/ios_look/king.js`，由 `ios_scenes.mjs` 放进去；左下角写着是 3D 还是图片版、一秒几帧）
 - 没有图形芯片的机器（CI）画的是图片版；想看 3D 加 `3d`，或者在页面里先设 `window.__kingAnyGl = true`（只在本地有）
@@ -30,13 +31,14 @@
 - 谁的号码只在自己手机上；国王手里的三道旨，别人和大屏都看不到；被点到的，追光找到才亮名字。
 - 皇冠落下来（声音和画面同一下）才写谁是国王。
 - 国王说自己的旨可以不打字，直接说，只点号码。
+- 留影在每个人自己的手机上都能按，大屏没有；图上写真名字，不写「你」。
 - 圣旨不碰真的危险、羞辱、陌生人、吃喝奇怪的东西，不用手机给别人发消息；全家模式只有温和；自定惩罚时不出现喝。
 - 国王的命令说了时长的，圣旨里出倒计时（#108）。
 
 ## 还剩什么
 
 - 真 iPhone 和安卓上看一遍：拔签的手感、流畅、声音。
-- 想法：AI 现写圣旨（要花钱，等 Steve 定）；一轮结束生成一张圣旨图可以存、可以发。
+- 想法：AI 现写圣旨（要花钱，等 Steve 定）。
 
 ## 交给别的对话
 
