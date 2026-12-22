@@ -51,6 +51,18 @@
   height: calc(var(--face) * 1.18);
   margin-block: -4px -3px;
 }
+/* (one with a hat: its box has room for it, so what hangs on it is measured from its body) */
+.pd-one-face {
+  --above: 0px;
+  --beside: 0px;
+}
+.pd-one-face.is-guest {
+  --above: calc(var(--face) * 0.5);
+  --beside: calc(var(--face) * 0.36);
+  width: calc(var(--face) * 1.8);
+  height: calc(var(--face) * 1.8);
+  margin: calc(var(--face) * -0.42) calc(var(--face) * -0.4) calc(var(--face) * -0.16);
+}
 /* the light it stands in once it's tapped */
 .pd-one-face.is-doll::before {
   content: "";
@@ -73,6 +85,12 @@
     0 0 0 6px var(--stop),
     0 14px 22px -8px var(--stop);
 }
+.pd-one-face.is-guest::before {
+  right: 8%;
+  bottom: -2%;
+  left: 8%;
+  height: 26%;
+}
 .pd-one.is-on .pd-one-face.is-doll::before {
   opacity: 0.85;
   translate: 0 5px;
@@ -89,12 +107,12 @@
 .pd-one.is-on .pd-one-name {
   color: var(--stop);
 }
-/* not in it: whoever a card names, everyone but the only one */
-.pd-one.is-back {
-  opacity: 0.38;
+/* not in it: whoever a card names; and a step back, everyone it missed */
+.pd-one.is-sat {
+  opacity: 0.45;
 }
-.pd-one.is-back:has(.is-doll [data-face="laugh"]) {
-  opacity: 0.74;
+.pd-one.is-back {
+  opacity: 0.72;
 }
 .pd-one.is-star .pd-one-face {
   scale: 1.14;
@@ -115,13 +133,14 @@
   filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--night) 55%, transparent));
 }
 .is-doll > .pd-one-cup {
-  right: calc(var(--face) * -0.2);
+  right: calc(var(--beside) + var(--face) * -0.2);
+  bottom: calc(var(--beside) * 0.3 - 9px);
 }
 /* sips so far */
 .pd-one-n {
   position: absolute;
-  top: -5px;
-  right: -7px;
+  top: calc(var(--above) - 5px);
+  right: calc(var(--beside) - 7px);
   display: grid;
   place-items: center;
   min-width: 21px;
@@ -138,8 +157,8 @@
 /* fingers still up */
 .pd-one-hand {
   position: absolute;
-  top: -14px;
-  right: -7px;
+  top: calc(var(--above) - 14px);
+  right: calc(var(--beside) - 7px);
 }
 .pd-one-hand img {
   display: block;
@@ -174,8 +193,8 @@
 }
 .pd-one-in {
   position: absolute;
-  right: -4px;
-  bottom: -3px;
+  right: calc(var(--beside) - 4px);
+  bottom: calc(var(--beside) * 0.3 - 3px);
   display: grid;
   place-items: center;
   width: 20px;
@@ -212,7 +231,7 @@
 .pd-one-gain {
   position: absolute;
   left: 50%;
-  top: -14px;
+  top: calc(var(--above) - 14px);
   translate: -50% 0;
   color: var(--stop);
   font-size: var(--text-lg);
@@ -237,6 +256,9 @@
       translate 260ms var(--ease-pop),
       scale 320ms var(--ease-pop),
       box-shadow var(--dur-enter) var(--ease-out);
+  }
+  .pd-one-face::before {
+    transition: opacity var(--dur-enter) var(--ease-out);
   }
   .pd-one {
     transition:
@@ -263,8 +285,13 @@
 }
 /* online: the answers turn over one by one, left to right, and what each came to lands with it */
 @media (prefers-reduced-motion: no-preference) {
-  .pd-people.is-flipping .pd-one {
+  .pd-people.is-flipping .pd-one,
+  .pd-people.is-flipping .pd-one-face::before {
     transition-delay: calc(260ms + var(--i) * var(--flip));
+  }
+  /* (nor does the name give it away before its turn) */
+  .pd-people.is-flipping .pd-one-name {
+    transition: color 0s linear calc(260ms + var(--i) * var(--flip));
   }
   .pd-people.is-flipping .pd-one-face {
     transition-delay: calc(260ms + var(--i) * var(--flip));

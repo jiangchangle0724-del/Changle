@@ -8,6 +8,7 @@ import { PromptAi, usePromptsAi } from "../../games/PromptAi";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, Stamp, toggled } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople, type One } from "../../games/PromptPeople";
+import type { Face } from "../../games/TruthDumpling";
 import { Choice, More, Toggle } from "../../games/Setup";
 import { UI } from "../../i18n";
 import { art } from "../../lib/art";
@@ -22,11 +23,14 @@ import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
+import { fetchFaces, Guest, type Mood } from "../table/Guest";
 import { photoOf } from "./truthSeat";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
 import "./NetPrompts.css";
 
+/** How the lobby's 骰子团子, hat and all, takes what the row under the card feels. */
+const MOOD: Record<Face, Mood> = { idle: "idle", near: "wow", picked: "wow", hit: "squeeze", laugh: "happy", phew: "happy", away: "sleep" };
 /** Taps on the button that deals closer together than this are one press. */
 const TAP_GAP = 600;
 
@@ -145,6 +149,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     setTold(false);
   }, [revealing]);
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
+  useEffect(fetchFaces, []);
 
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
   const deal = () => {
@@ -243,7 +248,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
 
   return (
     <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave} className="pn-screen">
-      <div className="pd-table pn">
+      <div className={`pd-table pn${players.length > 6 ? " is-many" : ""}`}>
         {line}
         <PromptDeck>
           <AnimatePresence initial={false}>
@@ -307,6 +312,10 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             lang={lang}
             face={face}
             photo={(pid, size) => photoOf(seatOf(pid), size)}
+            stand={(pid, mood) => {
+              const s = seatOf(pid);
+              return s && <Guest c={seatColor(s)} hat={s.h} crown={pid === room?.host} mood={s.on ? MOOD[mood] : "sleep"} />;
+            }}
             turned={revealing ? turned : undefined}
             me={me}
             answered={v.phase === "answer" ? v.answered : undefined}
