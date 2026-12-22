@@ -38,6 +38,11 @@
 
 环境：Python 3.11，`pip install -r requirements.txt`（bpy 就是 Blender 本体），加系统里的 Noto 中文字体。没有显卡也能跑，一张大约一分钟。
 
+## 神回复的舞台
+`site/scripts/art/show.py` 画神回复演出用的那一套，图在 `site/public/art/v1/show/`：两个对话气泡演员 `a-`、`b-`（idle、talk、wow、win、lose
+五个表情，同一个位置，网页换图就换表情）、金话筒 `mic`、王冠 `crown`、钩人下台的拐杖 `hook`、幕布 `curtain`（左右接得上，平铺用）、
+`vs`，还有立体字 `word-zh/en`（神回复！）和 `round-1/2/3-zh/en`。画一样：`python draw.py show:mic`，全部：`python draw.py show`。
+
 ## 谁是卧底的舞台
 
 `site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、15 种颜色的团子、手、帽子、笼子、词卡），图在

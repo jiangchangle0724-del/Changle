@@ -9,7 +9,37 @@ import { canSpeak, hush } from "../../drama/narrator";
  * phone). It keeps up with the picture (readMs in shared/punchline.ts), so it speaks a little quicker
  * than the voice would on its own.
  */
-export { canSpeak, hush, unlockSpeech } from "../../drama/narrator";
+export { canSpeak, hush } from "../../drama/narrator";
+
+let unlocked = false;
+let tries = 0;
+/**
+ * An iPhone speaks only once a tap has spoken, and what counts as a tap there is the finger coming up:
+ * the first ones say nothing, out loud, until the phone says it heard one.
+ */
+export function unlockSpeech() {
+  if (unlocked || !canSpeak()) return;
+  const taps = ["pointerup", "touchend", "click", "keydown"] as const;
+  const stop = () => taps.forEach((e) => window.removeEventListener(e, go, true));
+  const heard = () => {
+    unlocked = true;
+    stop();
+  };
+  const go = () => {
+    if (unlocked || ++tries > 6) return stop();
+    try {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      u.onstart = heard;
+      u.onend = heard;
+      window.speechSynthesis.speak(u);
+    } catch {
+      stop();
+    }
+  };
+  taps.forEach((e) => window.addEventListener(e, go, true));
+  return stop;
+}
 
 type Lang = "zh" | "en";
 
