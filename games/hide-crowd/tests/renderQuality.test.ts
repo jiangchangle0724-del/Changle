@@ -96,3 +96,43 @@ test("a step up that has to be taken straight back waits twice as long before th
   windows(1, 12);
   assert.equal(state.level, "balanced");
 });
+
+test("a screen held to 30 frames a second (a phone saving power) keeps a clear picture: going softer gained nothing", () => {
+  let state: RenderQualityState = { ...INITIAL_RENDER_QUALITY };
+  const windows = (count: number, p95: number, average: number) => {
+    for (let index = 0; index < count; index++) state = observeRenderQuality(state, p95, average);
+  };
+  // 33 ms a frame whatever is drawn: down to the bottom at first, as for a slow chip
+  windows(1, 40, 33.3);
+  assert.equal(state.level, "efficient");
+  // no faster there: back up to the middle, and it stays
+  windows(2, 40, 33.3);
+  assert.deepEqual([state.level, Math.round(state.cap!)], ["balanced", 33]);
+  windows(60, 40, 33.4);
+  assert.equal(state.level, "balanced");
+  // one hitch changes nothing; really slower than its own pace, it steps down
+  windows(1, 90, 48);
+  windows(5, 40, 33.3);
+  assert.equal(state.level, "balanced");
+  windows(2, 70, 50);
+  assert.equal(state.level, "efficient");
+  // (and that did help: it stays there)
+  windows(10, 40, 33.3);
+  assert.equal(state.level, "efficient");
+  // the power saving over: 60 a second again, and it climbs as any screen does
+  windows(5, 17, 16.7);
+  assert.equal(state.level, "balanced");
+  windows(5, 17, 16.7);
+  assert.equal(state.level, "high");
+});
+
+test("a chip that really is slow stays down: the softer picture was faster", () => {
+  let state: RenderQualityState = { ...INITIAL_RENDER_QUALITY };
+  for (const [p95, average] of [[52, 45], [30, 24], [28, 22], [27, 21], [26, 21]] as const) state = observeRenderQuality(state, p95, average);
+  assert.deepEqual([state.level, state.cap], ["efficient", undefined]);
+  // a stall while a round opens isn't a slow chip either: it was faster right after, and climbs back
+  state = { ...INITIAL_RENDER_QUALITY };
+  state = observeRenderQuality(state, 180, 40);
+  for (let index = 0; index < 12; index++) state = observeRenderQuality(state, 17, 16.7);
+  assert.equal(state.level, "high");
+});

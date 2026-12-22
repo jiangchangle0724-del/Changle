@@ -2,8 +2,9 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { GROUPS, STYLES, type Shape } from "../../engine";
 import type { RoomView, TeamView } from "../../room/protocol";
+import { en as enName, zh as zhName } from "../art/logo.json";
 import { CHARACTERS, CharacterArt, type Mood } from "../art/characters";
-import { BASE } from "../base";
+import { file } from "../base";
 import { world3dWanted } from "./want3d";
 import { getLang, money, other, t, tx, type Key } from "../i18n";
 import { getState, serverNow } from "../store";
@@ -119,7 +120,7 @@ export function TeamFace({ color, size = 26, mood }: { color: number; size?: num
         style={{
           "--size": `${size}px`,
           "--team": TEAM_COLORS[color],
-          "--pic": `url(${BASE}/3d/portrait-${key}${hero ? "-hero" : ""}.webp)`,
+          "--pic": `url(${file(`3d/portrait-${key}${hero ? "-hero" : ""}.webp`)})`,
           "--cell": PORTRAIT_CELL[mood ?? "idle"] ?? 0,
         }}
       />
@@ -230,11 +231,17 @@ export function HapticBtn(props: { onClick: () => void; children: ComponentChild
 }
 
 /** The game's name as changle.ca titles a game: the reader's language leads, the other rides along. */
+/** The game's name, drawn (scripts/logo.py): the reader's own language big, the other under it. It's the
+ * page's first picture's too (boot.html), so nothing changes shape as the fonts come in. */
 export function GameTitle() {
+  const lang = getLang();
+  const name = lang === "zh" ? zhName : enName;
   return (
-    <h1 class="bi">
-      <span>{t("title")}</span>
-      <small lang={getLang() === "zh" ? "en" : "zh-CN"}>{other("title")}</small>
+    <h1 class="logo" data-lang={lang} aria-label={`${t("title")} ${other("title")}`}>
+      <svg viewBox={`0 0 ${name.w} ${name.h}`} aria-hidden="true">
+        <path d={name.d} />
+      </svg>
+      <small aria-hidden="true">{other("title")}</small>
     </h1>
   );
 }

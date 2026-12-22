@@ -302,7 +302,7 @@ def t_rogue(host, everyone, watcher, names):
     T.start_game(host, everyone, "rogue")
     time.sleep(0.6)
     mirrors(watcher, "[rogue]")
-    ok(all(g.locator(".power-quiet").count() == 1 for g in everyone if g is not watcher), "[rogue] every player has")
+    ok(all(g.locator(".rgt-body").count() == len(everyone) - 1 for g in everyone), "[rogue] every player sits at the table, the watcher doesn't")
     shot(watcher, "rogue")
     end_game(host, everyone)
 

@@ -24,7 +24,7 @@ export function SurveyInvite({ask, imports, answer, signedOut}: {ask: Ask; impor
   if(!show) return null;
   return <section class="panel survey-invite" aria-labelledby="survey-invite-title">
     <h2 class="sub" id="survey-invite-title">{t("surveyTitle")}</h2><p>{t("surveyInvite")}</p>
-    <div class="row">{(["answer","later","never"] as const).map(c => <button class="btn btn-quiet" key={c} disabled={busy} onClick={() => void choose(c)}>{t(c === "answer" ? "surveyAnswer" : c === "later" ? "surveyLater" : "surveyNever")}</button>)}</div>
+    <div class="row">{(["answer","later","never"] as const).map(c => <button class="btn btn-quiet btn-small" key={c} disabled={busy} onClick={() => void choose(c)}>{t(c === "answer" ? "surveyAnswer" : c === "later" ? "surveyLater" : "surveyNever")}</button>)}</div>
     {failed && <Note tone="error">{t("surveyFailed")}</Note>}
   </section>;
 }
