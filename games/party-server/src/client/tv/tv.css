@@ -427,9 +427,13 @@ body.is-flat .star-of {
 .is-lobby .tag-word {
   display: none;
 }
+/* (over their chest: above the name it would go behind the move card) */
 .tag-word {
-  position: relative;
-  height: calc(52 * var(--u));
+  position: absolute;
+  left: calc(-200 * var(--u));
+  top: calc(var(--size, 80px) * 1.1);
+  width: calc(400 * var(--u));
+  text-align: center;
 }
 .word {
   display: block;
@@ -982,6 +986,11 @@ body.has-tube .lesson {
   align-items: baseline;
   justify-content: center;
   gap: calc(28 * var(--u));
+  width: fit-content;
+  margin: calc(6 * var(--u)) auto 0;
+  padding: calc(2 * var(--u)) calc(34 * var(--u)) calc(4 * var(--u));
+  border-radius: 999px;
+  background: rgba(14, 12, 34, 0.78);
 }
 .team-result-score {
   display: flex;
@@ -1220,6 +1229,11 @@ body.has-tube .veil {
 }
 .cal b {
   font-size: 2em;
+}
+/* (a list down the left: the star of the night stands in the middle of what's left, screen.ts sidesNow) */
+.results.has-list .results-head,
+.results.has-list .star-of {
+  left: calc(568 * var(--u));
 }
 .ask {
   position: absolute;

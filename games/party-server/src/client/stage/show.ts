@@ -167,6 +167,7 @@ export class Show {
   frame(m: Moment) {
     if (!this.host) return;
     const now = m.local;
+    if (this.patient && this.busy(now)) return;
     const gap = this.last ? now - this.last : 0;
     const dt = this.last ? Math.min(0.1, gap / 1000) : 0;
     this.last = now;
@@ -219,6 +220,24 @@ export class Show {
     this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);
     this.stickers.tick();
     this.fresh = false;
+    if (this.patient) this.drawing = { done: this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0), since: now };
+  }
+
+  /** Drawn in software: the last picture still being drawn, or as long a rest after it, so the browser's other pages get their turn. */
+  private busy(now: number): boolean {
+    const d = this.drawing;
+    if (d) {
+      if (d.done && this.gl.clientWaitSync(d.done, this.gl.SYNC_FLUSH_COMMANDS_BIT, 0) === this.gl.TIMEOUT_EXPIRED && now - d.since < 5000) return true;
+      this.gl.deleteSync(d.done);
+      this.restTill = now + Math.min(1500, now - d.since);
+      this.drawing = null;
+    }
+    return now < this.restTill;
+  }
+  private drawing: { done: WebGLSync | null; since: number } | null = null;
+  private restTill = 0;
+  private get gl(): WebGL2RenderingContext {
+    return this.world.renderer.getContext() as WebGL2RenderingContext;
   }
 
   private coachPose(m: Moment, dt: number): Pose {

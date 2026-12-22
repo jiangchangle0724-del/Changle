@@ -140,7 +140,10 @@ async function hold(page, name) {
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "results" && window.partyDebug.results());
   const results1 = await speaker.evaluate(() => window.partyDebug.results());
   const tvAwards = await speaker.evaluate(() => {
-    // (each award is over its winner's head; the star of the night's own are on their plaque)
+    // (a device that can't draw the stage, and a big party, have a list; else each award is over its
+    // winner's head, the star of the night's own on their plaque)
+    const rows = [...document.querySelectorAll(".star-row")];
+    if (rows.length) return rows.flatMap((t) => [...t.querySelectorAll(".award")].map(() => t.querySelector(".star-name").textContent));
     const over = [...document.querySelectorAll(".tag")].flatMap((t) => [...t.querySelectorAll(".award")].map(() => t.querySelector(".tag-name")?.textContent));
     const star = document.querySelector(".star-of");
     return [...over, ...[...(star?.querySelectorAll(".award") ?? [])].map(() => star.querySelector("b").textContent)];

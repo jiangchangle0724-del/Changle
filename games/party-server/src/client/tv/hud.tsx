@@ -261,7 +261,7 @@ function Dance({ v, from }: { v: HudView; from: Stickers | null }) {
           <p class="now-hint">{v.stage.hint}</p>
         </div>
       )}
-      <Pull v={v} />
+      {!learn && <Pull v={v} />}
       {learn && <Steps el={v.steps} />}
       {(v.card || v.next) && <MoveCard card={v.card} next={v.next} from={from} />}
       {v.countdown !== null && <p class="countdown" key={v.countdown}>{v.countdown === 0 ? tr("跳！", "Go!") : v.countdown}</p>}
@@ -310,7 +310,7 @@ function ResultsBoard({ v, r, fresh }: { v: HudView; r: Results; fresh: boolean 
   const side = (id: string) => r.teams?.of[id] ?? 2;
   const list = ranked ? [...r.players].sort((a, b) => b.participation - a.participation) : r.teams ? [...r.players].sort((a, b) => side(a.id) - side(b.id)) : r.players;
   return (
-    <div class="results">
+    <div class={`results${!v.flat && list.length > HEADS ? " has-list" : ""}`}>
       <div class="results-head">
         <p class="phase">{r.teams ? teamOutcome(r.teams) : tr("跳完啦！", "What a dance!")}</p>
         {r.teams && r.players.length > 0 ? (

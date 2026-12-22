@@ -74,7 +74,7 @@ export function bodyHint(m: Move): string {
 }
 
 export function awardName(k: keyof Results["awards"]): string {
-  return k === "steady" ? tr("最稳", "Steadiest") : k === "hype" ? tr("最嗨", "On fire") : tr("最努力", "Hardest worker");
+  return k === "steady" ? tr("最稳", "Steadiest") : k === "hype" ? tr("最嗨", "Wildest") : tr("最努力", "Hardest worker");
 }
 export function awardWhy(k: keyof Results["awards"]): string {
   return k === "steady" ? tr("离拍子最近", "closest to the beat") : k === "hype" ? tr("连着踩准最多拍", "the longest run on the beat") : tr("动得最多", "moved on the most beats");

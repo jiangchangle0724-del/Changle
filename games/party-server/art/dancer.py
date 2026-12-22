@@ -1,6 +1,6 @@
 """一起跳's dancer: 骰子团子 grown up. The mascot's soft white die for a head, a dancer's body under it, and
 a wardrobe. Everything is modelled here (clay.py's shapes), in the coach's own bones and sizes
-(src/client/coach/sizes.ts), and packed for the pages (pack.py) and for the covers (covers.py)."""
+(src/client/coach/sizes.ts), and packed for the pages (pack.py) and for the covers (covers.ts)."""
 import numpy as np
 from clay import V, ball, bend, cut, disc, ell, rbox, ring, rod, rx, ry, rz, smax, smin, turned
 

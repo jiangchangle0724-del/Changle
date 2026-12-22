@@ -20,7 +20,7 @@ const mark = (...parts) => {
 };
 
 // ---------- what ships as it is: the fonts, the dancer (art/pack.py), the songs' covers and the
-// players' portraits (art/covers.py), the camera mode's pose model (MediaPipe's Pose Landmarker, lite:
+// players' portraits (art/covers.ts), the camera mode's pose model (MediaPipe's Pose Landmarker, lite:
 // Apache 2.0) and the WebAssembly that runs it (with SIMD, and without for older phones)
 for (const f of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${f}`, `${out}/fonts/${f}`);
 const licences = await Promise.all(["Unbounded", "Figtree"].map(async (n) => `${n} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${n}-OFL.txt`, "utf8")}`));
@@ -66,9 +66,34 @@ async function finish() {
     await writeFile(file, text);
     marks[name.toUpperCase()] = mark(text);
   }
-  for (const [name, from] of Object.entries(pages)) await writeFile(`${out}/${name}`, marked(await readFile(from, "utf8")));
+  const inline = [];
+  for (const [name, from] of Object.entries(pages)) {
+    const html = marked(await readFile(from, "utf8"));
+    await writeFile(`${out}/${name}`, html);
+    for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) inline.push(`'sha256-${createHash("sha256").update(code).digest("base64")}'`);
+  }
+  // Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
+  // load and run (as site/scripts/csp.ts does): our own files, YouTube's player, Cloudflare's visitor
+  // statistics, our counter. Something new from outside has to be let in here.
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' ${[...new Set(inline)].join(" ")} 'wasm-unsafe-eval' https://www.youtube.com https://static.cloudflareinsights.com`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "font-src 'self' data:",
+    // (the rooms are on changle.ca itself, named because older iPhones don't count wss: as "self")
+    "connect-src 'self' wss://changle.ca https://rooms.changle.ca https://cloudflareinsights.com",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join("; ");
   const forGood = "  cache-control: public, max-age=31536000, immutable\n";
-  await writeFile(`${root}/_headers`, ["/party/fonts/*", "/party/covers/*", "/party/people/*", "/party/dancer.gz", "/party/stage.js", "/party/screen.js", "/party/join.js", "/party/moves.js", "/party/camera.js", "/party/tv.css", "/party/party.css", "/party/phone.css"].map((p) => `${p}\n${forGood}`).join("\n"));
+  const kept = ["fonts/*", "covers/*", "people/*", "dancer.gz", ...["stage", "screen", "join", "moves", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
+  await writeFile(`${root}/_headers`, [...["/party", "/party/*"].map((p) => `${p}\n  content-security-policy: ${policy}\n`), ...kept.map((p) => `/party/${p}\n${forGood}`)].join("\n"));
 }
 
 const ctx = await esbuild.context({
