@@ -86,9 +86,8 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   // (family mode switched on mid-game: a deck that isn't for it goes back to the first)
   const deck: HeadsDeck = decks.find((d) => d.id === deckId) ?? decks[0];
   const color = padOf(deck.id);
-  /** the one being written: on the shelf already, or a blank one until there is something on it */
+  /** the one being written, as it is now (one with nothing on it is on no shelf) */
   const [draft, setDraft] = useState<OwnDeck | null>(null);
-  const writing = draft && (own.decks.find((d) => d.id === draft.id) ?? draft);
   const [gift, setGift] = useState<Gift | null>(null);
   const [seconds, setSeconds] = useState(saved?.seconds ?? 60);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
@@ -157,6 +156,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
   const write = (id: string) => setDraft(own.decks.find((d) => d.id === id) ?? blank(own.decks));
   const written = (d: OwnDeck) => {
+    setDraft(d);
     own.put(d);
     // (the pad it is on is in the middle once the sheet is gone; one thrown away leaves the blank one there)
     pickDeck(d.words.length || d.name ? d.id : NEW.id);
@@ -517,7 +517,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </>
         )}
       </div>
-      <OwnSheet deck={writing} people={players.map((p) => p.name)} zh={zh} onChange={written} onClose={() => setDraft(null)} />
+      <OwnSheet deck={draft} people={players.map((p) => p.name)} zh={zh} onChange={written} onClose={() => setDraft(null)} />
       <GiftSheet gift={gift} room={own.decks.length < OWN.decks || (!!gift && gift !== "broken" && !!hasIt(own.decks, gift))} zh={zh} onTake={take} onClose={() => setGift(null)} />
       {watch && playable.length > 0 && (
         <Replay
