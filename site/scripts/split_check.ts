@@ -95,7 +95,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "worst", "faces", "push", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -7164,6 +7164,107 @@ const only = process.env.ONLY?.split(",");
  * faces come there from the ledger's table. A locked ledger has nothing to push; with less motion the
  * push works the same.
  */
+/**
+ * A ledger's little world, turned with a finger (TurningWorld.tsx): its front edge goes with the finger,
+ * thrown it runs on, and it always comes round to face you; what isn't a turn (a tap, a finger going up
+ * the page) is left alone; and with no sheet to turn it by, it is the still picture it was.
+ */
+async function turningWorld() {
+  if (!local) {
+    console.log("turn: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh", "no-preference");
+  const pa = await open(a, true);
+  const asked: number[] = [];
+  let since = Date.now();
+  pa.on("request", (r) => /-turn[-.][^/]*avif/.test(r.url()) && asked.push(Date.now() - since));
+  since = Date.now();
+  await start(pa, "惠斯勒周末", ["阿甲", "阿乙"]);
+  const world = pa.locator("#split-list .split-turning, .split-turning").first();
+  const side = async () => ((await world.getAttribute("class"))!.includes("is-turning") ? Number(await world.locator("canvas").getAttribute("data-side")) : 0);
+  const facing = async (ms: number) => {
+    for (const end = Date.now() + ms; Date.now() < end; await nap(50)) if (!(await world.getAttribute("class"))!.includes("is-turning")) return true;
+    return false;
+  };
+  // the first time a phone sees it, it gives a little by itself, and comes back
+  await pa.waitForFunction(() => document.querySelector(".split-turning")?.classList.contains("is-turning"), null, { timeout: 15_000 });
+  ok(asked.length === 1, `its other sides are fetched once, on one sheet, after the page has settled (${asked.length})`);
+  const seen = new Set<number>();
+  for (const end = Date.now() + 1500; Date.now() < end; await nap(30)) seen.add(await side());
+  ok((await facing(2500)) && [...seen].some((n) => n > 0 && n < 12) && ![...seen].some((n) => n > 12 && n < 47), `it says that it turns: a little way round and back (sides ${[...seen].sort((m, n) => m - n).join(", ")})`);
+  for (const sum of ["90", "30", "60", "45"]) await spend(pa, sum);
+  ok(await facing(4000), "an expense recorded: it turns once for it, and faces you again");
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await nap(300);
+  const f = await finger(pa);
+  const b = (await world.boundingBox())!;
+  const [x, y] = [b.x + b.width * 0.4, b.y + b.height * 0.72];
+  // with the finger: as far round as the edge under it has gone
+  await f.down(x, y);
+  await f.to(x + 8, y, 2, 16);
+  await f.to(x + 8 + 60, y, 10, 16);
+  const deg = (60 / (0.43 * b.width)) * (180 / Math.PI);
+  const at = await side();
+  ok(Math.abs(at * 7.5 - deg) <= 7.5, `60px to the right: ${deg.toFixed(0)}° round, as far as its front edge goes under the finger (side ${at}, ${at * 7.5}°)`);
+  await pa.screenshot({ path: join(out, "turn-zh-390x664.png") });
+  await f.to(x + 8 - 60, y, 14, 16);
+  const back = await side();
+  ok(Math.abs((48 - back) * 7.5 - deg) <= 7.5, `the other way: as far round to the left (side ${back})`);
+  await nap(150);
+  await f.up();
+  ok((await facing(3000)) && (await pa.locator("dialog[open]").count()) === 0, "let go: it comes round to face you, and turning it opened nothing");
+  // thrown: all the way round
+  await f.down(x, y);
+  await f.to(x + 110, y, 5, 8);
+  await f.up();
+  const round = new Set<number>();
+  for (const end = Date.now() + 2500; Date.now() < end; await nap(25)) round.add(await side());
+  ok(Math.max(...round) > 36 && [...round].filter((n) => n > 12 && n < 36).length >= 3 && (await facing(1500)), `thrown: right the way round (${round.size} sides seen), and it faces you again`);
+  // up the page is the page's; a tap is a tap
+  await f.down(x, y);
+  await f.to(x + 3, y - 90, 8, 16);
+  const scrolled = await pa.evaluate(() => window.scrollY);
+  const still = (await side()) === 0;
+  await f.up();
+  ok(scrolled > 20 && still, `a finger going up over it scrolls the page (${Math.round(scrolled)}px), and it doesn't turn`);
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await nap(500);
+  await f.down(x, y);
+  await nap(40);
+  await f.up();
+  await pa.getByRole("dialog").locator(".split-worlds").waitFor({ timeout: 3000 });
+  ok(true, "a tap on it still opens 换小世界");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // with less motion it goes with the finger, and is simply back; and nothing turns by itself
+  await pa.emulateMedia({ reducedMotion: "reduce" });
+  await pa.reload();
+  await world.waitFor();
+  await nap(2600);
+  ok((await side()) === 0, "with less motion it doesn't turn by itself");
+  await f.down(x, y);
+  await f.to(x + 60, y, 10, 16);
+  const held = await side();
+  await f.up();
+  await nap(60);
+  ok(held > 2 && (await side()) === 0, `but it goes with the finger (side ${held}), and is simply back when it's let go`);
+  // no sheet to be had: the still picture, and nothing amiss
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  await a.route(/-turn[-.][^/]*avif/, (r) => r.abort());
+  await pa.getByRole("button", { name: t("worldPick"), exact: true }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: t("worldSea"), exact: true }).click();
+  await closed(pa);
+  await nap(2500);
+  await f.down(x, y);
+  await f.to(x + 80, y, 8, 16);
+  const none = (await world.getAttribute("class"))!.includes("is-turning");
+  await f.up();
+  ok(!none && (await world.locator("img").evaluate((e) => (e as HTMLImageElement).naturalWidth > 0 && getComputedStyle(e).visibility === "visible")), "with no signal for its other sides, it is the still picture it was");
+  await a.close();
+}
+
 async function pushing() {
   if (!local) {
     console.log("push: skipped (it starts a ledger, so it needs the server on this machine)");
@@ -7344,6 +7445,7 @@ if (what === "all" || what === "hub") await hubbing();
 if (what === "all" || what === "worst") await worsting();
 if (what === "all" || what === "faces") await facing();
 if (what === "all" || what === "push") await pushing();
+if (what === "all" || what === "turn") await turningWorld();
 if (what === "speed") await speeding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();

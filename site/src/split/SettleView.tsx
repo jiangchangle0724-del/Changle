@@ -37,7 +37,7 @@ import { HubChoice } from "./Hub";
 import { isStale, type Made } from "./picture";
 import { Remind, remindedWhen } from "./Reminder";
 import { record } from "./syncing";
-import { WorldPicture } from "./World";
+import { TurningWorld } from "./TurningWorld";
 import { worldOf } from "./worldname";
 import { say, W } from "./words";
 
@@ -253,7 +253,7 @@ export function SettleView({
       {square && (
         <div className={`split-square${stamping ? " is-stamping" : ""}`}>
           <div className="split-square-world" ref={burst}>
-            <WorldPicture world={worldOf(ledger)} big />
+            <TurningWorld world={worldOf(ledger)} big turnFor={stamping} />
             <p className="split-seal" aria-hidden="true">
               <span lang="zh-CN">{W.name.zh}</span>
               <span lang="en">{W.name.en}</span>

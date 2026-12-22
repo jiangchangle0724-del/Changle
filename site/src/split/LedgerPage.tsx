@@ -60,7 +60,8 @@ import type { Held } from "./sync";
 import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
 import { matches, SEARCH_FROM } from "./search";
 import { ViewLinkSheet } from "./ViewLink";
-import { useWorldLight, WorldPicture, WorldSheet } from "./World";
+import { TurningWorld } from "./TurningWorld";
+import { useWorldLight, WorldSheet } from "./World";
 import { worldOf } from "./worldname";
 import { say } from "./words";
 
@@ -370,7 +371,7 @@ export function LedgerPage({ id }: { id: string }) {
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} onSignIn={sync.trouble === "signin" ? () => openSignIn() : undefined} />
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
+          <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
           {!locked && hasExpenses && (
             <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(null); setView("settle"); }} />
           )}
@@ -634,17 +635,17 @@ function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: bo
  * The top of a ledger: its little world (worlds.ts) on the turntable, and beside it where you stand
  * and who should pay next. With nothing recorded yet, a word to begin with.
  */
-export function Hero({ ledger, me, lang, rollFrom, onAdd, onWorld }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null; onAdd?: (who: string) => void; /** 换小世界: a tap on it (nothing, where it can't be changed) */ onWorld?: () => void }) {
+export function Hero({ ledger, me, lang, rollFrom, landed, onAdd, onWorld }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null; /** an expense just recorded: its world turns once for it */ landed?: string | null; onAdd?: (who: string) => void; /** 换小世界: a tap on it (nothing, where it can't be changed) */ onWorld?: () => void }) {
   const started = expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0;
   return (
     <div className="split-hero">
       {onWorld ? (
         <button type="button" className="split-hero-world" aria-label={say(lang, "worldPick")} onClick={onWorld}>
-          <WorldPicture world={worldOf(ledger)} />
+          <TurningWorld world={worldOf(ledger)} turnFor={landed} />
         </button>
       ) : (
         <span className="split-hero-world">
-          <WorldPicture world={worldOf(ledger)} />
+          <TurningWorld world={worldOf(ledger)} turnFor={landed} />
         </span>
       )}
       {started ? (
