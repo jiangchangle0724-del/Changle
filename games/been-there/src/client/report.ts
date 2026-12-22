@@ -120,6 +120,8 @@ export function installReports(ctx: () => ReportContext) {
     const stack = ownStack(err?.stack);
     // An Error from somebody else's code (no line of the game's in it) is theirs to report.
     if (err && !stack && !(typeof DOMException !== "undefined" && r instanceof DOMException)) return;
+    // (the browser's note that it didn't animate a change of page: harmless, and nobody's to catch)
+    if (err && !stack && /view ?transition|transition was/i.test(err.message)) return;
     const msg = err ? `${err.name}: ${err.message}` : typeof r === "string" ? r : "unhandled rejection";
     send("rejection", msg, stack);
   });
