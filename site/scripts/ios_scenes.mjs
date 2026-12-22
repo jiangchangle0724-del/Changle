@@ -25,6 +25,14 @@ function kept(phase, more = {}) {
   const data = { undercovers: null, withBlank: false, adult: false, phase, pair: { a: { zh: "珍珠奶茶", en: "Bubble tea" }, b: { zh: "杨枝甘露", en: "Mango pomelo sago" } }, flip: false, seats, dealIndex: 0, round: 2, order: seats.filter((s) => s.alive).map((s) => s.player.id), turn: 1, tied: [], eliminated: eliminated === undefined ? null : seats[eliminated], winner: null, guessed: null, redeals: 0, ...rest };
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
 }
+/** 最佳称号 with the night half way: everybody has voted, five envelopes sealed (party/superlatives/Superlatives.tsx `Kept`, version 2) */
+function night(n, more = {}) {
+  const p = people(n);
+  const slate = [["群里永远不回消息", "Leaves Everyone on Read"], ["半夜点外卖冠军", "Midnight Takeout Champion"], ["最可能被加拿大鹅追", "Most Likely to Be Chased by a Goose"], ["KTV 麦霸", "Karaoke Hog"], ["永远准时", "Always On Time"]].map(([zh, en]) => ({ t: { zh, en } }));
+  const vote = (i, k) => `p${[1, 3, 0, 4, 1][k] === i ? 2 : [1, 3, 0, 4, 1][k]}`;
+  const data = { mode: "secret", total: 5, round: 1, packs: ["daily", "table", "vancouver"], phase: { k: "open" }, title: slate[0], slate, first: 1, ballots: Object.fromEntries(p.map((x, i) => [x.id, slate.map((_, k) => vote(i, k))])), awards: {}, hits: {}, nods: {}, threw: {}, streak: null, cards: [], paid: false, ...more };
+  return { "changle.game.superlatives": { v: 2, at: "now", table: p.map((x) => `${x.id}:${x.name}`).join("|"), data } };
+}
 const main = ".game-actions .btn-primary";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 
@@ -43,6 +51,18 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  {
+    // 最佳称号: the sign comes down, three beats, a winner lands, things fly, the sip, and the next award
+    name: "superlatives-film",
+    path: "/g/superlatives/play",
+    players: 6,
+    steps: [["wait", 2200], ["click", main], ["wait", 2800], ["click", main], ["wait", 4600], ["click", ".aw-star", 1], ["wait", 2400], ...Array.from({ length: 7 }, () => [["hold", ".aw-fan", 90], ["wait", 160]]).flat(), ["wait", 1800], ["click", main], ["wait", 2200], ["click", ".stamp-layer button"]],
+    seconds: 24,
+    film: true,
+  },
+  // ...the card coming up out of its envelope, held up to be read, and whoever is on it dropping in
+  { name: "superlatives-envelope-film", path: "/g/superlatives/play", players: 6, store: night(6), steps: [goOn, ["wait", 2600], ["click", ".game-actions .btn-ghost"]], seconds: 13, film: true },
+  { name: "superlatives-photo", path: "/g/superlatives/play", players: 6, store: night(6, { round: 5, phase: { k: "win", winners: ["p1"], counts: { p1: 5 } }, paid: true, awards: { p1: [{ zh: "群里永远不回消息", en: "Leaves Everyone on Read", n: 5 }, { zh: "永远准时", en: "Always On Time", n: 5 }], p3: [{ zh: "半夜点外卖冠军", en: "Midnight Takeout Champion", n: 5 }], p4: [{ zh: "KTV 麦霸", en: "Karaoke Hog", n: 5 }] }, hits: { p0: 4, p5: 3 }, nods: { p1: 10, p3: 5, p4: 5, p0: 5 }, threw: { p2: 9 } }), steps: [goOn, ["wait", 1400], ["click", main]], seconds: 13 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];

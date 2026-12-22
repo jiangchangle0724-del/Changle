@@ -976,8 +976,12 @@ button.aw-star:disabled {
   inset: 0;
   width: 100%;
   height: 100%;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+}
+/* (one side or the other, said outright: Safari's engine drew the lining over a shut envelope when this was
+   left to backface-visibility) */
+.aw-env-flap:not(.is-back) > .is-in,
+.aw-env-flap.is-back > :not(.is-in) {
+  visibility: hidden;
 }
 .aw-env-flap > .is-in {
   /* the same flap from inside: over the edge it lies the right way up */
