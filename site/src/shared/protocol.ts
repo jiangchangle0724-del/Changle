@@ -1224,7 +1224,7 @@ export type DjView = {
   boil?: { at: number; n: number };
   /** 跨年 (shared/dj/midnight.ts, Dec 21): the songs wanted as the new year's first, the last midnight
    *  counted down to here, and whether the host has it on (left out by a server a moment behind) */
-  first?: { list: FirstSong[]; done: string | null; on: boolean };
+  first?: { list: FirstSong[]; done: string | null; on: boolean; /** what the table's clock is ahead of UTC, in minutes, once a phone has said */ off?: number };
   /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
   plan?: Plan | null;
 };
