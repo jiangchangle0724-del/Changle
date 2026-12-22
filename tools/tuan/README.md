@@ -1177,8 +1177,8 @@ across. With no picture at all, its color as before.
 
 A new group buy is written a step at a time, as the plan's bar asks ("a grandmother who can't use a
 computer can open one", Claude doc「温村好物 升级与赚钱方案」; Steve's "继续", 2026-12-12,
-`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page with
-every part of it there.
+`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page
+(改商品和团, below).
 
 - **The steps**, across the top, each a tap away, the one being written lit and those before it
   ticked: 商品 (its name, a note, the goods, or the last one to start from), 时间和取货 (when it
@@ -1192,6 +1192,25 @@ every part of it there.
   holds one step (`wiz`) for all of them; a sheet over a step adds its own, and back closes the sheet.
 - **Put up**, its page opens on sending it on (`/tuan/my/t/<id>?new`, which the address then
   loses): 「开团了！发到群里吧」 with the group-chat text to copy, the poster and the link.
+
+## 改商品和团
+
+Changing a shop's goods or a group buy that's up, on one page (`/tuan/my/t/<id>/edit`, `ui/Editor.tsx`; T95). It had
+every setting open one under another, 3,000 px of them with the save at the very end, and a good's sheet had how
+much there is of it, what changes most, near its foot.
+
+- **What changes most comes first**: a group buy's name and closing time, then the goods. The rest is a row each
+  (`Fold`): 取货和送货, 预约时间, 满减和优惠码, 说明, 接龙名单, each saying what's set in it, so nothing set is out of
+  sight. A row opens by itself when what's wrong is in it (`PART_OF`), and 取货和送货 starts open while there's
+  nowhere to pick up or bring to yet.
+- **A good's sheet** the same way: its picture and name, how it's sold, its price beside how much there is, a line
+  about it, allergens where the shop sells food (`sellsFood`); then 份量、分类、更多照片, 款式, 优惠, 套餐 and
+  限购、整箱、税. Once it's ordered how it's sold can't change, so nothing about that is asked.
+- **先不卖** takes a good off sale without taking it out: there's as much of it as is ordered already, so buyers see
+  卖完了. Tapped again, it has back what it had.
+- **The save stays under the thumb** once anything has changed, with 不要了 beside it. Changes are kept on the phone
+  until they're saved (`KeptChange`, for that version of it only), so a call or a closed page loses nothing; the way
+  back asks first. A draft has its 开始接单 there.
 
 ## 定时开团和开团提醒
 

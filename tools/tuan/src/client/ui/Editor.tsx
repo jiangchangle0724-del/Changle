@@ -1,14 +1,15 @@
-// Starting a group buy, and changing one, for its merchant. One page in three short steps: its
-// name, the goods, and when it closes and where the goods go. Each item, pickup point and delivery
-// area is a row; tapping one opens a sheet to write it in. Money is typed in dollars and amounts
-// in the item's unit, and kept the way the server keeps them (cents; thousandths of the unit).
+// Starting a group buy, and changing one, for its merchant. A new one is written in three short steps: its
+// name and goods, when it closes and where the goods go, and a last look. Changing one is a single page: what
+// changes most, the goods, first, and the rest folded to a row each that says what's set in it (T95). Each item,
+// pickup point and delivery area is a row; tapping one opens a sheet to write it in. Money is typed in dollars and
+// amounts in the item's unit, and kept the way the server keeps them (cents; thousandths of the unit).
 //
 // A new group buy can start from the shop's last one (its goods and places copied, its closing
-// time moved on by whole weeks), and what's typed is kept on the phone until it's sent. Changing
-// one sends the whole document back, each part that stays under its id (src/engine/edit.ts): a
+// time moved on by whole weeks), and what's typed is kept on the phone until it's sent, changes to one that's up
+// too. Changing one sends the whole document back, each part that stays under its id (src/engine/edit.ts): a
 // part an order names can change, but it can't go.
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
 import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
@@ -25,12 +26,12 @@ import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type Unit } from "../../engine/types";
-import { goodTaxes, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
+import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
-import { CopyButton, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
@@ -175,14 +176,37 @@ function amount(text: string): number | null {
   return m ? Number(m[1]) * MILLI + Number((m[2] ?? "").padEnd(3, "0")) : null;
 }
 
-/** A field with its label, and under it what's wrong with it, or a word of help. */
-function Field({ label, problem, hint, children }: { label: string; problem?: string | null; hint?: string; children: ComponentChildren }) {
+/** A field with its label (`said`: only read out, where a row's name over it says the same), and under it what's wrong with it, or a word of help. */
+function Field({ label, said, problem, hint, children }: { label: string; said?: boolean; problem?: string | null; hint?: string; children: ComponentChildren }) {
   return (
     <label class="field">
-      <span class="field-label">{label}</span>
+      <span class={said ? "hidden-words" : "field-label"}>{label}</span>
       {children}
       {problem ? <span class="problem">{problem}</span> : hint && <span class="hint">{hint}</span>}
     </label>
+  );
+}
+
+/**
+ * A part folded to one row: its name, and what's set in it (or what it's for), so nothing set is out of sight. It
+ * opens by itself when something in it is wrong.
+ */
+function Fold({ title, says, wrong, open, children }: { title: string; says: string; wrong?: boolean; open?: boolean; children: ComponentChildren }) {
+  const at = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    if (wrong && at.current) at.current.open = true;
+  }, [wrong]);
+  return (
+    <details ref={at} class="fold" open={open}>
+      <summary>
+        <span>
+          <strong>{title}</strong>
+          <span class="hint">{says}</span>
+        </span>
+        {svg(20, <path d="M6.5 9.5L12 15l5.5-5.5" />)}
+      </summary>
+      <div class="stack">{children}</div>
+    </details>
   );
 }
 
@@ -207,18 +231,20 @@ const spanText = (minutes: number): string => (minutes < 60 ? t("editSlotsMin", 
  * the week as toggles, the hours, then how long a time is, how many orders it takes, how much notice
  * and how far ahead; under them, the soonest time a buyer could book with what's set.
  */
-function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChange: (on: boolean, plan: SlotPlan) => void }) {
+const weekName = (day: number) => t("editSlotsWeek").split(" ")[day];
+/** 预约时间 in a line: its days, its hours. */
+function slotsLine(on: boolean, plan: SlotPlan): string {
+  if (!on) return t("fdSlotsOff");
+  const days = WEEK.filter((day) => plan.days.includes(day));
+  return `${days.length === 7 ? t("fdEveryDay") : days.map(weekName).join(" ")} · ${clockText(plan.from)}–${clockText(plan.to)}`;
+}
+function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChange: (on: boolean, plan: SlotPlan) => void }) {
   const set = (change: Partial<SlotPlan>) => onChange(on, { ...plan, ...change });
   const held = readSlotPlan(plan);
   const soon = held === "bad" || held === null ? null : (slotDays(held, Date.now(), new Map())[0]?.slots[0] ?? null);
   const perDay = Math.max(0, Math.floor((plan.to - plan.from) / plan.length));
-  const weekName = (day: number) => t("editSlotsWeek").split(" ")[day];
   return (
-    <section class="panel" aria-labelledby="slots-title">
-      <div class="stack">
-        <h2 class="panel-title" id="slots-title">
-          {t("editSlots")}
-        </h2>
+      <>
         <label class="choice choice-tick">
           <input type="checkbox" name="slots-on" checked={on} onChange={(event) => onChange(event.currentTarget.checked, plan)} />
           <span class="tick" aria-hidden="true">
@@ -300,8 +326,7 @@ function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onCha
             )}
           </>
         )}
-      </div>
-    </section>
+      </>
   );
 }
 
@@ -744,13 +769,25 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
   };
   const good = Object.values(wrong).every((one) => one === null);
 
-  const options = useRef<HTMLDetailsElement>(null);
-  const hasOptions = !!(from || was?.variant || was?.sale || was?.compareAt || was?.multi || was?.meal?.length ||
-    was?.stock != null || was?.case || was?.perBuyer || (was && was.least !== was.step));
-  const invalidOption = wrong.compareAt || wrong.salePrice || wrong.saleTimes || wrong.least || wrong.stock || wrong.perBuyer || wrong.case || wrong.meal || (noOption && !typed.variant.trim());
-  useLayoutEffect(() => {
-    if (invalidOption && options.current) options.current.open = true;
-  }, [invalidOption]);
+  // 先不卖: there's as much of it as is ordered already, so buyers see it sold out; what was typed comes back with it
+  const paused = !!item?.id && stock === sold;
+  const before = useRef(typed.stock);
+  function pause() {
+    if (!paused) before.current = typed.stock;
+    const back = readAmount(before.current);
+    set({ stock: !paused ? quantity(unit, sold) : back !== null && back > sold ? before.current : "" });
+  }
+  // what's set in each folded part, or what the part is for
+  const food = sellsFood(kind);
+  const list = (parts: (string | false | null | undefined)[], none: Key) => parts.filter(Boolean).join(" · ") || t(none);
+  const says = {
+    info: list([typed.pack.trim(), typed.section.trim(), !food && typed.allergens.trim(), more.length > 0 && t("gdPhotos", { n: more.length })], "gdInfoNone"),
+    kinds: list([typed.variant.trim()], "gdKindsNone"),
+    deals: list([compareAt !== null && t("editRowCompare", { m: money(compareAt) }), salePrice !== null && t("editRowSale", { m: money(salePrice) }), MULTI_CHOICES.some((one) => multiKey(one) === typed.multi) && multiText(MULTI_CHOICES.find((one) => multiKey(one) === typed.multi)!)], "gdDealsNone"),
+    meal: mealOn && mealLines ? t("gdMealOf", { n: mealLines.length }) : t("gdMealNone"),
+    limits: list([byWeight && least !== null && least !== step && t("gdLeast", { n: `${quantity(unit, least)} ${unit}` }), perBuyer !== null && t("gdMost", { n: qtyText(unit, perBuyer) }), size !== null && t("editRowCase", { n: qtyText(unit, size) }), !!(tax?.gst && taxBits & TAX_GST) && "GST", !!(tax?.pst && taxBits & TAX_PST) && "PST"], "gdLimitsNone"),
+  };
+  const folds = useRef<HTMLDivElement>(null);
   const target = unit === "lb" || unit === "kg" ? 1500 : 2000;
   const example = Math.min(perBuyer ?? QTY_MAX, Math.max(least ?? step, Math.ceil(target / step) * step));
 
@@ -758,8 +795,12 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
   function kept(): ItemDraft | null {
     if (!good || price === null || least === null) {
       setTried(true);
-      if (invalidOption && options.current) options.current.open = true;
-      requestAnimationFrame(() => options.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      requestAnimationFrame(() => {
+        const bad = folds.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        const fold = bad?.closest("details");
+        if (fold) fold.open = true;
+        bad?.focus();
+      });
       return null;
     }
     return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [], taxed };
@@ -780,6 +821,11 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
     saveItem(one, onAgain);
   }
 
+  const allergens = (
+    <Field label={t("editAllergens")} hint={t("editAllergensHint")}>
+      <input type="text" name="item-allergens" maxLength={120} autocomplete="off" value={typed.allergens} onInput={(event) => set({ allergens: event.currentTarget.value })} />
+    </Field>
+  );
   return (
     <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={() => done(onSave)} onNext={onNext && (() => done(onNext))} />}>
       {item?.used && <p class="hint">{t("editUsedItem", { sold: quantity(unit, sold) })}</p>}
@@ -791,50 +837,63 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
           <input type="text" name="item-name" maxLength={60} autocomplete="off" data-autofocus={item || from ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
         </Field>
       </PhotoField>
-      <fieldset class="choices" disabled={item?.used}>
-        <legend class="field-label">{t("soldHow")}</legend>
-        <div class="sell-modes">
-          <button type="button" class="btn btn-quiet" aria-pressed={unit === "box"} onClick={() => chooseUnit("box")}>{t("sellBox")}</button>
-          <button type="button" class="btn btn-quiet" aria-pressed={byWeight} onClick={() => !byWeight && chooseUnit("lb")}>{t("sellWeight")}</button>
-          <button type="button" class="btn btn-quiet" aria-pressed={!byWeight && unit !== "box"} onClick={() => (byWeight || unit === "box") && chooseUnit("each")}>{t("sellOther")}</button>
-        </div>
-      </fieldset>
-      {!byWeight && unit !== "box" && (
-        <Field label={t("editUnit")}>
-          <select name="item-unit" value={unit} disabled={item?.used} onChange={(event) => chooseUnit(event.currentTarget.value as Unit)}>
-            {UNITS.map(one => !weighed(one) && one !== "box" && <option key={one} value={one}>{soldBy(one)}</option>)}
-          </select>
+      {/* (once it's ordered, how it's sold stays: nothing to choose) */}
+      {!item?.used && (
+        <>
+          <fieldset class="choices">
+            <legend class="field-label">{t("soldHow")}</legend>
+            <div class="sell-modes">
+              <button type="button" class="btn btn-quiet" aria-pressed={unit === "box"} onClick={() => chooseUnit("box")}>{t("sellBox")}</button>
+              <button type="button" class="btn btn-quiet" aria-pressed={byWeight} onClick={() => !byWeight && chooseUnit("lb")}>{t("sellWeight")}</button>
+              <button type="button" class="btn btn-quiet" aria-pressed={!byWeight && unit !== "box"} onClick={() => (byWeight || unit === "box") && chooseUnit("each")}>{t("sellOther")}</button>
+            </div>
+          </fieldset>
+          {!byWeight && unit !== "box" && (
+            <Field label={t("editUnit")}>
+              <select name="item-unit" value={unit} onChange={(event) => chooseUnit(event.currentTarget.value as Unit)}>
+                {UNITS.map(one => !weighed(one) && one !== "box" && <option key={one} value={one}>{soldBy(one)}</option>)}
+              </select>
+            </Field>
+          )}
+          {byWeight && (
+            <fieldset class="choices sell-weights">
+              <legend class="field-label">{t("weightUnit")}</legend>
+              {UNITS.filter(weighed).map((one) => (
+                <label class="choice" key={one}>
+                  <input type="radio" name="weight-unit" value={one} checked={unit === one} onChange={() => chooseUnit(one)} />
+                  <span>{t(WEIGHT_LABEL[one])}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </>
+      )}
+      <div class="fields-two">
+        <Field label={unit === "g" ? t("priceGrams") : unit === "each" ? t("priceEach") : t("pricePer", { per: unitName(unit) })} problem={wrong.price}>
+          <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
         </Field>
-      )}
-      {byWeight && (
-        <fieldset class="choices sell-weights" disabled={item?.used}>
-          <legend class="field-label">{t("weightUnit")}</legend>
-          {UNITS.filter(weighed).map((one) => (
-            <label class="choice" key={one}>
-              <input type="radio" name="weight-unit" value={one} checked={unit === one} onChange={() => chooseUnit(one)} />
-              <span>{t(WEIGHT_LABEL[one])}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <Field label={unit === "g" ? t("priceGrams") : unit === "each" ? t("priceEach") : t("pricePer", { per: unitName(unit) })} problem={wrong.price}>
-        <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
-      </Field>
+        <Field label={unit === "each" ? t("gdStock") : t("editStock", { unit: unitName(unit) })} problem={wrong.stock} hint={t("editStockHint")}>
+          <input type="text" name="item-stock" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.stock} aria-invalid={wrong.stock ? "true" : undefined} onInput={(event) => set({ stock: event.currentTarget.value })} />
+        </Field>
+      </div>
       {price !== null && !wrong.least && !wrong.perBuyer && (
         <p class="hint sell-example" key={unit} aria-live="polite">
           {t(byWeight ? "weighExample" : "sellExample", { qty: quantity(unit, example), unit: unitName(unit), m: money(lineAmount(price, example)).replace(/\.00$/, "") })}
         </p>
       )}
-      <Field label={t("editPack")}>
-        <input type="text" name="item-pack" placeholder={t("packExample")} value={typed.pack} onInput={event => {
-          const pack = [...event.currentTarget.value].slice(0, 20).join("");
-          event.currentTarget.value = pack;
-          set({ pack });
-        }} />
-      </Field>
-      <Field label={t("editAllergens")} hint={t("editAllergensHint")}>
-        <input type="text" name="item-allergens" maxLength={120} autocomplete="off" value={typed.allergens} onInput={(event) => set({ allergens: event.currentTarget.value })} />
-      </Field>
+      {/* 先不卖, and on sale again: how a good is taken off the shelf without taking it out */}
+      {item?.id && (
+        <label class="choice choice-tick">
+          <input type="checkbox" name="item-paused" checked={paused} onChange={pause} />
+          <span class="tick" aria-hidden="true">
+            <IconCheck size={14} />
+          </span>
+          <span class="choice-what">
+            {t("gdPause")}
+            <span class="hint">{t("gdPauseHint")}</span>
+          </span>
+        </label>
+      )}
       {byWeight && <p class="hint">{t("editUnitWeighed")}</p>}
       {byWeight && (
         <Field label={t("editStep")}>
@@ -886,27 +945,38 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
           {writeProblem && <p class="problem" role="alert">{t(writeProblem)}</p>}
         </div>
       )}
-      <Field label={t("editSection")} hint={t("editSectionHint")}>
-        <input type="text" name="item-section" maxLength={30} autocomplete="off" list="edit-sections" value={typed.section} onInput={(event) => set({ section: event.currentTarget.value })} />
-        <datalist id="edit-sections">
-          {sections.map((one) => (
-            <option key={one} value={one} />
-          ))}
-        </datalist>
-      </Field>
       <Field label={t("editDetail")}>
         <textarea name="item-detail" rows={2} maxLength={300} value={typed.detail} onInput={(event) => set({ detail: event.currentTarget.value })} />
       </Field>
-      {/* its other pictures: buyers swipe through them all in its details */}
-      {photo && (
-        <div class="field">
-          <span class="field-label">{t("editMorePhotos", { n: PHOTOS_MORE })}</span>
-          <PhotoAlbum slug={slug} photos={more} max={PHOTOS_MORE} name="item-more-photo" onChange={setMore} />
-        </div>
-      )}
-      <details ref={options} class="sell-options" open={hasOptions}>
-        <summary class="field-label">{t("sellMore")}</summary>
-        <div class="stack">
+      {food && allergens}
+      {/* the rest, a row each: what's set in it, or what it's for */}
+      <div ref={folds} class="folds">
+        <Fold title={t("gdInfo")} says={says.info}>
+          <Field label={t("editPack")}>
+            <input type="text" name="item-pack" placeholder={t("packExample")} value={typed.pack} onInput={event => {
+              const pack = [...event.currentTarget.value].slice(0, 20).join("");
+              event.currentTarget.value = pack;
+              set({ pack });
+            }} />
+          </Field>
+          <Field label={t("editSection")} hint={t("editSectionHint")}>
+            <input type="text" name="item-section" maxLength={30} autocomplete="off" list="edit-sections" value={typed.section} onInput={(event) => set({ section: event.currentTarget.value })} />
+            <datalist id="edit-sections">
+              {sections.map((one) => (
+                <option key={one} value={one} />
+              ))}
+            </datalist>
+          </Field>
+          {!food && allergens}
+          {/* its other pictures: buyers swipe through them all in its details */}
+          {photo && (
+            <div class="field">
+              <span class="field-label">{t("editMorePhotos", { n: PHOTOS_MORE })}</span>
+              <PhotoAlbum slug={slug} photos={more} max={PHOTOS_MORE} name="item-more-photo" onChange={setMore} />
+            </div>
+          )}
+        </Fold>
+        <Fold title={t("gdKinds")} says={says.kinds} open={!!from} wrong={noOption && !typed.variant.trim()}>
           {/* its option: goods of one name with options are one good with a choice for buyers */}
           <Field label={t("editVariant")} problem={noOption && !typed.variant.trim() ? t("editErrVariant") : null} hint={t("editVariantHint")}>
             <input type="text" name="item-variant" maxLength={VARIANT_MAX} autocomplete="off" data-autofocus={from ? "" : undefined} value={typed.variant} aria-invalid={noOption && !typed.variant.trim() ? "true" : undefined} onInput={(event) => set({ variant: event.currentTarget.value })} />
@@ -915,6 +985,8 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
             <IconPlus />
             {t("editAgainOption")}
           </button>
+        </Fold>
+        <Fold title={t("gdDeals")} says={says.deals} wrong={!!(wrong.compareAt || wrong.salePrice || wrong.saleTimes)}>
           {/* its price before (划线价): buyers see it struck through, and what they save */}
           <Field label={t("editCompareAt")} problem={wrong.compareAt} hint={t("editCompareAtHint")}>
             <input type="text" name="item-compare" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.compareAt} aria-invalid={wrong.compareAt ? "true" : undefined} onInput={(event) => set({ compareAt: event.currentTarget.value })} />
@@ -960,26 +1032,12 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
               </select>
             </Field>
           )}
-          {/* 税 (T73): the taxes the shop charges, each ticked for this good or not (src/engine/tax.ts) */}
-          {(tax?.gst || tax?.pst) && (
-            <div class="field" role="group" aria-label={t("itemTaxes")}>
-              <span class="field-label">{t("itemTaxes")}</span>
-              {([[TAX_GST, tax.gst, "itemTaxGst", "item-gst"], [TAX_PST, tax.pst, "itemTaxPst", "item-pst"]] as const).map(([bit, charged, words, name]) => charged && (
-                <label key={name} class="choice choice-tick">
-                  <input type="checkbox" name={name} checked={!!(taxBits & bit)} onChange={() => setTaxed(taxBits ^ bit)} />
-                  <span class="tick" aria-hidden="true">
-                    <IconCheck size={14} />
-                  </span>
-                  <span class="choice-what">{t(words)}</span>
-                </label>
-              ))}
-              {taxed !== null && <button type="button" class="link-btn" onClick={() => setTaxed(null)}>{t("itemTaxShop")}</button>}
-            </div>
-          )}
-          {/* 套餐: what's in it, each a name and how many; whole things only (src/engine/meal.ts) */}
-          {!byWeight && (
+        </Fold>
+        {/* 套餐: what's in it, each a name and how many; whole things only (src/engine/meal.ts) */}
+        {!byWeight && (
+          <Fold title={t("gdMeal")} says={says.meal} wrong={!!wrong.meal && tried}>
             <div class="field meal-field">
-              <label class="choice">
+              <label class="choice choice-tick">
                 <input type="checkbox" name="item-meal" checked={mealOn} onChange={(event) => {
                   const on = event.currentTarget.checked;
                   setMealOn(on);
@@ -1041,23 +1099,38 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
                 </>
               )}
             </div>
-          )}
+          </Fold>
+        )}
+        <Fold title={t("gdLimits")} says={says.limits} wrong={!!(wrong.least || wrong.perBuyer || wrong.case)}>
           {byWeight && (
             <Field label={t("editLeast", { unit })} problem={wrong.least} hint={t("editOptional")}>
               <input type="text" name="item-least" inputMode="decimal" maxLength={7} autocomplete="off" placeholder={quantity(unit, step)} value={typed.least} aria-invalid={wrong.least ? "true" : undefined} onInput={(event) => set({ least: event.currentTarget.value })} />
             </Field>
           )}
-          <Field label={t("editStock", { unit: unitName(typed.unit) })} problem={wrong.stock} hint={t("editStockHint")}>
-            <input type="text" name="item-stock" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.stock} aria-invalid={wrong.stock ? "true" : undefined} onInput={(event) => set({ stock: event.currentTarget.value })} />
-          </Field>
           <Field label={t("editPerBuyer", { unit: unitName(typed.unit) })} problem={wrong.perBuyer} hint={t("editOptional")}>
             <input type="text" name="item-perbuyer" inputMode="decimal" maxLength={7} autocomplete="off" value={typed.perBuyer} aria-invalid={wrong.perBuyer ? "true" : undefined} onInput={(event) => set({ perBuyer: event.currentTarget.value })} />
           </Field>
           <Field label={t("editCase", { unit: unitName(typed.unit) })} problem={wrong.case} hint={t("editCaseHint")}>
             <input type="text" name="item-case" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.case} aria-invalid={wrong.case ? "true" : undefined} onInput={(event) => set({ case: event.currentTarget.value })} />
           </Field>
-        </div>
-      </details>
+          {/* 税 (T73): the taxes the shop charges, each ticked for this good or not (src/engine/tax.ts) */}
+          {(tax?.gst || tax?.pst) && (
+            <div class="field" role="group" aria-label={t("itemTaxes")}>
+              <span class="field-label">{t("itemTaxes")}</span>
+              {([[TAX_GST, tax.gst, "itemTaxGst", "item-gst"], [TAX_PST, tax.pst, "itemTaxPst", "item-pst"]] as const).map(([bit, charged, words, name]) => charged && (
+                <label key={name} class="choice choice-tick">
+                  <input type="checkbox" name={name} checked={!!(taxBits & bit)} onChange={() => setTaxed(taxBits ^ bit)} />
+                  <span class="tick" aria-hidden="true">
+                    <IconCheck size={14} />
+                  </span>
+                  <span class="choice-what">{t(words)}</span>
+                </label>
+              ))}
+              {taxed !== null && <button type="button" class="link-btn" onClick={() => setTaxed(null)}>{t("itemTaxShop")}</button>}
+            </div>
+          )}
+        </Fold>
+      </div>
       {item && (canUp || canDown) && (
         <div class="row">
           <button type="button" class="btn btn-quiet btn-sm" disabled={!canUp} onClick={() => onMove(-1)}>
@@ -1314,24 +1387,26 @@ function Rows<T>({ list, what, more, photo, empty, add, full, onOpen }: { list: 
 /** 开团三步: a new group buy is written a step at a time (the goods; when and where; one last look and put it up). */
 type Step = 1 | 2 | 3;
 /** The step each of the server's reasons for refusing a group buy belongs to (whyNot's codes). */
+const ROSTER_WORDS: Record<Roster, Key> = { names: "editRosterNames", anon: "editRosterAnon", off: "editRosterOff" };
 const STEP_OF: Partial<Record<string, Step>> = { title: 1, items: 1, item: 1, sold: 1, closes: 2, opens: 2, places: 2, place: 2, slots: 2, deal: 3 };
 const STEP_WORDS: Record<Step, Key> = { 1: "wizGoodsStep", 2: "wizTimeStep", 3: "wizSendStep" };
-
-/** A part of the page with its title; or, folded away (`folded`), behind one line saying what's in it. */
-function MaybeFolded({ folded, title, more, children }: { folded: boolean; title: string; more: string; children: ComponentChildren }) {
-  return folded ? (
-    <details class="panel wiz-more">
-      <summary>{more}</summary>
-      <div class="stack">{children}</div>
-    </details>
-  ) : (
-    <section class="panel">
-      <div class="stack">
-        <h2 class="panel-title">{title}</h2>
-        {children}
-      </div>
-    </section>
-  );
+/** The folded part of the single page that what's wrong is in, by what it's called there or by the server's answer. */
+type Part = "places" | "slots" | "deals";
+const PART_OF: Partial<Record<string, Part>> = { editErrPlaces: "places", editErrPlace: "places", editErrSlots: "slots", places: "places", place: "places", slots: "slots", deal: "deals" };
+/** Changes to one that's up, kept on this phone until they're saved: over which version of it. */
+interface KeptChange {
+  revision: number;
+  draft: Draft;
+}
+/** Those changes over the same version read again: what's ordered since then is as it is now. */
+function changesOver(change: KeptChange, now: Draft): Draft {
+  const at = <T extends { id?: string }>(list: T[], id?: string) => (id ? list.find((one) => one.id === id) : undefined);
+  return {
+    ...change.draft,
+    items: change.draft.items.map((item) => ({ ...item, used: at(now.items, item.id)?.used, sold: at(now.items, item.id)?.sold })),
+    points: change.draft.points.map((point) => ({ ...point, used: at(now.points, point.id)?.used })),
+    rules: change.draft.rules.map((rule) => ({ ...rule, used: at(now.rules, rule.id)?.used })),
+  };
 }
 
 /** Where a new one stands: its three steps across the top, the one being written lit, those before it ticked; each a tap away. */
@@ -1406,6 +1481,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [draft, setDraft] = useState<Draft | null>(null);
   const [other, setOther] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
+  /** changing one: the changes left here last time are on the page again */
+  const [again, setAgain] = useState(false);
+  /** …and going away with some not saved: asked first */
+  const [leaving, setLeaving] = useState(false);
+  /** the folded part what's wrong is in */
+  const [fault, setFault] = useState<Part | null>(null);
   const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
   // (`after`, `from`: a new item written from another, its next option, goes right after it)
   const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk" | "spend" | "code"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
@@ -1425,20 +1506,21 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [step, setStep] = useState<Step>(1);
   const saidAt = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (guided && said) saidAt.current?.scrollIntoView({ block: "center" });
+    if (said) saidAt.current?.scrollIntoView({ block: "center" });
+    else setFault(null);
   }, [said]);
   // the phone's back button takes a step back, as an app's would: one step in the page's history
   // stands for every step past the first (a sheet over it adds its own, and back closes the sheet)
   const at = useRef(step);
   at.current = step;
-  const leaving = useRef(false);
+  const leavingStep = useRef(false);
   const saving = useRef(false);
   saving.current = busy;
   useEffect(() => {
     if (!guided) return;
     const onBack = () => {
-      if (leaving.current) {
-        leaving.current = false;
+      if (leavingStep.current) {
+        leavingStep.current = false;
         return;
       }
       // (still on its step: a sheet over it went)
@@ -1460,7 +1542,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   function go(to: Step) {
     if (at.current === 1 && to > 1 && !history.state?.wiz) pushStep({ ...history.state, wiz: true });
     if (to === 1 && at.current > 1 && history.state?.wiz) {
-      leaving.current = true;
+      leavingStep.current = true;
       history.back();
     }
     setStep(to);
@@ -1486,6 +1568,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   // Refresh an untouched document, never one the merchant has already started changing.
   const first = useRef<Draft | null>(null);
   const revision = useRef(0);
+  /** (nowhere to pick up or bring to yet: that part starts open) */
+  const bare = useRef(false);
+  const changed = useMemo(() => !fresh && draft !== null && draft !== first.current && JSON.stringify(draft) !== JSON.stringify(first.current), [draft]);
   const [conflict, setConflict] = useState<{ current: MyOfferDoc; changes: string[]; open: boolean } | null>(null);
   useLayoutEffect(() => {
     if (offerId) {
@@ -1498,8 +1583,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       setStore(got.offer.kind === "store");
       setUses(got.uses);
       revision.current = got.revision;
-      first.current = draftFrom(got, false);
-      setDraft(first.current);
+      const now = (first.current = draftFrom(got, false));
+      bare.current = now.points.length + now.rules.length === 0;
+      const left = savedDraft<KeptChange>(`${offerId}.edit`);
+      const mine = left?.revision === got.revision && Array.isArray(left.draft?.items) ? changesOver(left, now) : null;
+      setAgain(mine !== null);
+      setDraft(mine ?? now);
       return;
     }
     if (!mine) return;
@@ -1525,10 +1614,28 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   // a new one is kept on the phone as it's typed: by the time a change shows, it is kept (a layout
   // effect), so closing the page the moment after loses nothing
   useLayoutEffect(() => {
-    if (!fresh || !draft || !shop) return;
-    if (written(draft)) saveDraft(shop.slug, draft);
+    if (!draft || !shop) return;
+    if (!fresh) {
+      if (changed) saveDraft(`${offerId}.edit`, { revision: revision.current, draft } satisfies KeptChange);
+      else dropDraft(`${offerId}.edit`);
+    } else if (written(draft)) saveDraft(shop.slug, draft);
     else dropDraft(shop.slug);
   }, [draft]);
+  /** 不要了: as it was read. */
+  function discard() {
+    setDraft(first.current);
+    setAgain(false);
+    setSaid(null);
+    setConflict(null);
+  }
+  const bar = useRef<HTMLElement>(null);
+  const gone = useRef(false);
+  /** 不保存，离开: on to where the way back leads. */
+  function leave() {
+    gone.current = true;
+    dropDraft(`${offerId}.edit`);
+    bar.current?.querySelector("a")?.click();
+  }
 
   async function likeLast() {
     if (!last) return;
@@ -1570,7 +1677,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   /** What would go: the group buy as the server takes it, or the first thing missing, in the steps' order, with its step. */
-  function check(draft: Draft, now: number, open: boolean, current?: MyOfferDoc): { problem: [Step, string] } | { doc: object } {
+  function check(draft: Draft, now: number, open: boolean, current?: MyOfferDoc): { problem: [Step, Key] } | { doc: object } {
     // left as it was read, it goes back exactly as it was (it may have passed)
     const closedAt = current?.offer.closesAt ?? originalClose;
     const openedAt = current ? current.offer.opensAt ?? null : originalOpen;
@@ -1581,9 +1688,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     const timed = current ? current.offer.status === "draft" || (openedAt !== null && openedAt > now) : mayTime(now);
     const opensAt = !timed ? openedAt : !draft.opens ? null : openedAt !== null && draft.opens === toField(openedAt) ? openedAt : fromField(draft.opens);
     const opensOk = !timed || !draft.opens || (opensAt !== null && opensAt > now && closesAt !== null && opensAt < closesAt);
-    const problem: [Step, Key] | null = !draft.title.trim() ? [1, "editErrTitle"] : draft.items.length === 0 ? [1, "editErrItems"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
-    if (problem || closesAt === null || slots === "bad") return { problem: problem ? [problem[0], t(problem[1])] : [2, t("editErrCloses")] };
-    if (draft.points.some((point) => !point.name.trim())) return { problem: [2, t("editErrPlace")] };
+    const missing: [Step, Key] | null = !draft.title.trim() ? [1, "editErrTitle"] : draft.items.length === 0 ? [1, "editErrItems"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
+    if (missing || closesAt === null || slots === "bad") return { problem: missing ?? [2, "editErrCloses"] };
+    if (draft.points.some((point) => !point.name.trim())) return { problem: [2, "editErrPlace"] };
     const doc = {
       title: draft.title.trim(),
       note: draft.note,
@@ -1606,7 +1713,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     const checked = check(draft, Date.now(), true);
     if ("problem" in checked && checked.problem[0] <= step) {
       if (checked.problem[0] !== step) go(checked.problem[0]);
-      return setSaid(checked.problem[1]);
+      return setSaid(t(checked.problem[1]));
     }
     go((step + 1) as Step);
   }
@@ -1625,12 +1732,14 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     const checked = check(next, Date.now(), open, current);
     if ("problem" in checked) {
       if (guided && checked.problem[0] !== step) go(checked.problem[0]);
-      return setSaid(checked.problem[1]);
+      setFault(PART_OF[checked.problem[1]] ?? null);
+      return setSaid(t(checked.problem[1]));
     }
     setPending(open ? "open" : "save");
     setSaid(null);
     try {
       const saved = offerId ? await saveMyDoc(offerId, { ...checked.doc, revision: current?.revision ?? revision.current }) : null;
+      if (saved) dropDraft(`${offerId}.edit`);
       if (saved && store && status === "draft" && open && saved.offer.status === "open" &&
           saved.items.some((item) => item.price > 0 && (item.stock === null || item.stock - item.sold >= item.least)) && (saved.points.length || saved.rules.length)) {
         setListed(true);
@@ -1658,7 +1767,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         const at = e instanceof ApiFail ? STEP_OF[e.code] : undefined;
         if (guided && at && at !== step) go(at);
         if (why === "network" || why === "down" || why === "limit") setToast(whyNot(e, draft));
-        else setSaid(whyNot(e, draft));
+        else {
+          setFault((e instanceof ApiFail && PART_OF[e.code]) || null);
+          setSaid(whyNot(e, draft));
+        }
       }
       setPending(null);
     }
@@ -1703,14 +1815,149 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   const sections = draft ? [...new Set(draft.items.map((item) => item.section).filter(Boolean))] : [];
-  const shows = (n: Step) => !guided || step === n;
-  // 接龙名单: with the closing time on the one page; while starting one, folded away with the deals
+  const shows = (n: Step) => guided && step === n;
+  // the parts, each written once: a new one shows them a step at a time, one put up already on one page
+  const titleField = draft && (
+    <Field label={t("editTitle")}>
+      <input type="text" name="title" maxLength={TITLE_MAX} autocomplete="off" placeholder={t("editTitleHint")} value={draft.title} onInput={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
+    </Field>
+  );
+  const note = draft && (
+    <Fold title={t("fdNote")} says={draft.note.trim() || t("fdNoteNone")}>
+      <Field said label={t("editNote")} hint={t("editNoteHint")}>
+        <textarea name="note" rows={3} maxLength={OFFER_NOTE_MAX} value={draft.note} onInput={(event) => setDraft({ ...draft, note: event.currentTarget.value })} />
+      </Field>
+    </Fold>
+  );
+  const goods = draft && (
+    <>
+      <Rows
+        list={draft.items}
+        what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
+        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: qtyText(item.unit, item.stock) }), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
+        photo={(item) => item.photo}
+        empty={t("editNoItems")}
+        add={t("editAddItem")}
+        full={draft.items.length >= ITEMS_MAX}
+        onOpen={(at) => setSheet({ kind: "item", at })}
+      />
+      {/* every price and how much there is, in one list */}
+      {draft.items.length >= 2 && (
+        <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "bulk", at: null })}>
+          {t("bulkOpen")}
+        </button>
+      )}
+    </>
+  );
+  const timing = draft && (
+    <>
+      {/* 定时开团: put up now, taking orders from a set time (src/engine/opens.ts); once it has opened, the time stays */}
+      {mayTime(Date.now()) && (
+        <>
+          <label class="choice choice-tick">
+            <input type="checkbox" name="opens-on" checked={!!draft.opens} onChange={(event) => setDraft({ ...draft, opens: event.currentTarget.checked ? opensStart(draft.closes) : "" })} />
+            <span class="tick" aria-hidden="true">
+              <IconCheck size={14} />
+            </span>
+            <span class="choice-what">
+              {t("opensSet")}
+              <span class="hint">{t("opensSetLine")}</span>
+            </span>
+          </label>
+          {draft.opens && (
+            <Field label={t("ownerOpensAt")}>
+              <input type="datetime-local" name="opens" value={draft.opens} onInput={(event) => setDraft({ ...draft, opens: event.currentTarget.value })} />
+            </Field>
+          )}
+        </>
+      )}
+      {!mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
+      <Field label={t("ownerCloses")}>
+        <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
+      </Field>
+    </>
+  );
+  const places = draft && (
+    <>
+      <h3 class="field-label">{t("editPoints")}</h3>
+      {draft.points.length <= 1 && !draft.points[0]?.id && sheet?.kind !== "point" ? (
+        <>
+          <PointFields
+            typed={draft.points[0] ?? emptyPoint}
+            invalid={!!draft.points.length && !draft.points[0].name.trim()}
+            setTyped={(point) => {
+              const started = point.name.trim() || point.address.trim() || point.hours.trim() || point.area;
+              setDraft({ ...draft, points: started ? [point] : [] });
+              setSaid(null);
+            }}
+          />
+          {draft.points[0]?.name.trim() && (
+            <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "point", at: null })}>
+              <IconPlus size={18} />
+              {t("editAddPoint")}
+            </button>
+          )}
+        </>
+      ) : (
+        <Rows
+          list={draft.points}
+          what={(point) => point.name}
+          more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
+          empty={t("editNoPoints")}
+          add={t("editAddPoint")}
+          full={draft.points.length >= PLACES_MAX}
+          onOpen={(at) => setSheet({ kind: "point", at })}
+        />
+      )}
+      <h3 class="field-label">{t("editRules")}</h3>
+      <Rows
+        list={draft.rules}
+        what={(rule) => (rule.kind === "post" ? `${t("post")} · ${rule.label}` : rule.label)}
+        more={(rule) => [rule.min ? t("editRowMin", { m: money(rule.min) }) : "", rule.fee ? t("editRowFee", { m: money(rule.fee) }) : t("editRowNoFee"), rule.freeFrom ? t("editRowFree", { m: money(rule.freeFrom) }) : "", rule.hours].filter(Boolean).join(" · ")}
+        empty={t("editNoRules")}
+        add={t("editAddRule")}
+        full={draft.rules.length >= PLACES_MAX}
+        onOpen={(at) => setSheet({ kind: "rule", at })}
+      />
+      {/* (mailed rather than brought: to a whole address, anywhere the merchant says) */}
+      <button type="button" class="btn btn-quiet btn-block" disabled={draft.rules.length >= PLACES_MAX} onClick={() => setSheet({ kind: "rule", at: null, post: true })}>
+        <IconPlus size={18} />
+        {t("editAddPost")}
+      </button>
+    </>
+  );
+  const slots = draft && <SlotsPart on={draft.slotsOn ?? false} plan={planOf(draft)} onChange={(on, plan) => setDraft({ ...draft, slotsOn: on, slotPlan: plan })} />;
+  /** 满减 and codes (src/engine/deals.ts) */
+  const deals = draft && (
+    <>
+      <p class="hint">{t("editDealsAbout")}</p>
+      <Rows
+        list={draft.deals}
+        what={(deal) => (deal.kind === "spend" ? spendText(deal) : deal.code)}
+        more={(deal) =>
+          deal.kind === "spend"
+            ? t("editSpend")
+            : [codeTerms(deal), deal.min ? t("editDealFrom", { m: money(deal.min) }) : "", deal.uses !== null ? t("editDealUses", { used: uses[deal.code] ?? 0, n: deal.uses }) : t("editDealUsed", { n: uses[deal.code] ?? 0 }), deal.once ? t("editDealOnce") : "", deal.shown ? t("editDealShown") : ""].filter(Boolean).join(" · ")
+        }
+        empty={t("editNoDeals")}
+        add={t("editAddSpend")}
+        full={draft.deals.length >= DEALS_MAX}
+        onOpen={(at) => setSheet({ kind: at === null ? "spend" : draft.deals[at].kind, at })}
+      />
+      <button type="button" class="btn btn-quiet btn-block" disabled={draft.deals.length >= DEALS_MAX} onClick={() => setSheet({ kind: "code", at: null })}>
+        <IconPlus size={18} />
+        {t("editAddCode")}
+      </button>
+    </>
+  );
   const rosterField = draft && (
-    <Field label={t("roster")} hint={t("editRosterHint")}>
+    <Field said={!guided} label={t("roster")} hint={t("editRosterHint")}>
       <select name="roster" value={draft.roster} onChange={(event) => setDraft({ ...draft, roster: event.currentTarget.value as Roster })}>
-        <option value="names">{t("editRosterNames")}</option>
-        <option value="anon">{t("editRosterAnon")}</option>
-        <option value="off">{t("editRosterOff")}</option>
+        {(["names", "anon", "off"] as const).map((one) => (
+          <option key={one} value={one}>
+            {t(ROSTER_WORDS[one])}
+          </option>
+        ))}
       </select>
     </Field>
   );
@@ -1730,9 +1977,24 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       </div>
     );
   }
+  /** the one thing to do next is under the thumb: always for one still to put up, once something's changed for one that's up */
+  const docked = guided || (draft !== null && (status === "draft" || changed));
+  const ways = draft && [
+    draft.points.length > 0 && t("fdPickAt", { names: draft.points.map((point) => point.name).join(", ") }),
+    draft.rules.length > 0 && t("fdBringTo", { names: draft.rules.map((rule) => (rule.kind === "post" ? `${t("post")} ${rule.label}` : rule.label)).join(", ") }),
+  ].filter(Boolean).join(" · ");
   return (
-    <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
-      <header class="bar">
+    <div inert={guided && busy} class={docked ? "page page-grouped page-with-dock" : "page page-grouped"}>
+      <header
+        ref={bar}
+        class="bar"
+        onClickCapture={(event) => {
+          if (!changed || busy || gone.current || !(event.target instanceof Element) || !event.target.closest("a")) return;
+          event.preventDefault();
+          event.stopPropagation();
+          setLeaving(true);
+        }}
+      >
         <BackLink or={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
       </header>
       <section class="hero">
@@ -1763,6 +2025,44 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             </p>
           )}
           {guided && <StepBar step={step} busy={busy} onGo={go} />}
+          {again && changed && <p class="hint">{t("editStillHere")}</p>}
+
+          {/* one put up already (or a draft), on one page: what changes most first, the rest a row each that says what's set in it */}
+          {!guided && (
+            <>
+              {!store && (
+                <section class="panel">
+                  <div class="stack">
+                    {titleField}
+                    {timing}
+                  </div>
+                </section>
+              )}
+              <section class="panel">
+                <div class="stack">
+                  <h2 class="panel-title">{t("wizGoodsStep")}</h2>
+                  {goods}
+                </div>
+              </section>
+              <section class="panel folds">
+                <Fold title={t("fdPlaces")} says={ways || t("fdPlacesNone")} open={bare.current} wrong={fault === "places"}>
+                  {places}
+                </Fold>
+                <Fold title={t("editSlots")} says={slotsLine(draft.slotsOn ?? false, planOf(draft))} wrong={fault === "slots"}>
+                  {slots}
+                </Fold>
+                <Fold title={t("editDeals")} says={draft.deals.map((deal) => (deal.kind === "spend" ? spendText(deal) : `${deal.code} ${codeTerms(deal)}`)).join(" · ") || t("editNoDeals")} wrong={fault === "deals"}>
+                  {deals}
+                </Fold>
+                {note}
+                {!store && (
+                  <Fold title={t("roster")} says={t(ROSTER_WORDS[draft.roster])}>
+                    {rosterField}
+                  </Fold>
+                )}
+              </section>
+            </>
+          )}
 
           {shows(1) && (
           <>
@@ -1787,38 +2087,16 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
           <section class="panel">
             <div class="stack">
-              {/* (a step at a time, the bar above says where: the name needs no heading of its own) */}
-              {!guided && <h2 class="panel-title">{t(store ? "storeStep1" : "editStep1")}</h2>}
-              {!store && (
-              <Field label={t("editTitle")}>
-                <input type="text" name="title" maxLength={TITLE_MAX} autocomplete="off" placeholder={t("editTitleHint")} value={draft.title} onInput={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
-              </Field>
-              )}
-              <Field label={t("editNote")} hint={t("editNoteHint")}>
-                <textarea name="note" rows={3} maxLength={OFFER_NOTE_MAX} value={draft.note} onInput={(event) => setDraft({ ...draft, note: event.currentTarget.value })} />
-              </Field>
+              {/* (the bar above says where: the name needs no heading of its own) */}
+              {titleField}
+              {note}
             </div>
           </section>
 
           <section class="panel">
             <div class="stack">
-              <h2 class="panel-title">{t(guided ? "wizGoodsStep" : "editStep2")}</h2>
-              <Rows
-                list={draft.items}
-                what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: qtyText(item.unit, item.stock) }), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
-                photo={(item) => item.photo}
-                empty={t("editNoItems")}
-                add={t("editAddItem")}
-                full={draft.items.length >= ITEMS_MAX}
-                onOpen={(at) => setSheet({ kind: "item", at })}
-              />
-              {/* every price and how much there is, in one list */}
-              {draft.items.length >= 2 && (
-                <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "bulk", at: null })}>
-                  {t("bulkOpen")}
-                </button>
-              )}
+              <h2 class="panel-title">{t("wizGoodsStep")}</h2>
+              {goods}
             </div>
           </section>
           </>
@@ -1826,86 +2104,21 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
           {shows(2) && (
           <>
-
           <section class="panel">
             <div class="stack">
-              <h2 class="panel-title">{t(store ? "storeStep3" : guided ? "wizWhenPanel" : "editStep3")}</h2>
-              {/* 定时开团: put up now, taking orders from a set time (src/engine/opens.ts); once it has opened, the time stays */}
-              {!store && mayTime(Date.now()) && (
-                <>
-                  <label class="choice choice-tick">
-                    <input type="checkbox" name="opens-on" checked={!!draft.opens} onChange={(event) => setDraft({ ...draft, opens: event.currentTarget.checked ? opensStart(draft.closes) : "" })} />
-                    <span class="tick" aria-hidden="true">
-                      <IconCheck size={14} />
-                    </span>
-                    <span class="choice-what">
-                      {t("opensSet")}
-                      <span class="hint">{t("opensSetLine")}</span>
-                    </span>
-                  </label>
-                  {draft.opens && (
-                    <Field label={t("ownerOpensAt")}>
-                      <input type="datetime-local" name="opens" value={draft.opens} onInput={(event) => setDraft({ ...draft, opens: event.currentTarget.value })} />
-                    </Field>
-                  )}
-                </>
-              )}
-              {!store && !mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
-              {!store && (
-                <Field label={t("ownerCloses")}>
-                  <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
-                </Field>
-              )}
-              <h3 class="field-label">{t("editPoints")}</h3>
-              {draft.points.length <= 1 && !draft.points[0]?.id && sheet?.kind !== "point" ? (
-                <>
-                  <PointFields
-                    typed={draft.points[0] ?? emptyPoint}
-                    invalid={!!draft.points.length && !draft.points[0].name.trim()}
-                    setTyped={(point) => {
-                      const started = point.name.trim() || point.address.trim() || point.hours.trim() || point.area;
-                      setDraft({ ...draft, points: started ? [point] : [] });
-                      setSaid(null);
-                    }}
-                  />
-                  {draft.points[0]?.name.trim() && (
-                    <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "point", at: null })}>
-                      <IconPlus size={18} />
-                      {t("editAddPoint")}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <Rows
-                  list={draft.points}
-                  what={(point) => point.name}
-                  more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
-                  empty={t("editNoPoints")}
-                  add={t("editAddPoint")}
-                  full={draft.points.length >= PLACES_MAX}
-                  onOpen={(at) => setSheet({ kind: "point", at })}
-                />
-              )}
-              <h3 class="field-label">{t("editRules")}</h3>
-              <Rows
-                list={draft.rules}
-                what={(rule) => (rule.kind === "post" ? `${t("post")} · ${rule.label}` : rule.label)}
-                more={(rule) => [rule.min ? t("editRowMin", { m: money(rule.min) }) : "", rule.fee ? t("editRowFee", { m: money(rule.fee) }) : t("editRowNoFee"), rule.freeFrom ? t("editRowFree", { m: money(rule.freeFrom) }) : "", rule.hours].filter(Boolean).join(" · ")}
-                empty={t("editNoRules")}
-                add={t("editAddRule")}
-                full={draft.rules.length >= PLACES_MAX}
-                onOpen={(at) => setSheet({ kind: "rule", at })}
-              />
-              {/* (mailed rather than brought: to a whole address, anywhere the merchant says) */}
-              <button type="button" class="btn btn-quiet btn-block" disabled={draft.rules.length >= PLACES_MAX} onClick={() => setSheet({ kind: "rule", at: null, post: true })}>
-                <IconPlus size={18} />
-                {t("editAddPost")}
-              </button>
-              {!store && !guided && rosterField}
+              <h2 class="panel-title">{t("wizWhenPanel")}</h2>
+              {timing}
+              {places}
             </div>
           </section>
-
-          <SlotsPanel on={draft.slotsOn ?? false} plan={planOf(draft)} onChange={(on, plan) => setDraft({ ...draft, slotsOn: on, slotPlan: plan })} />
+          <section class="panel" aria-labelledby="slots-title">
+            <div class="stack">
+              <h2 class="panel-title" id="slots-title">
+                {t("editSlots")}
+              </h2>
+              {slots}
+            </div>
+          </section>
           </>
           )}
 
@@ -1939,29 +2152,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             </section>
           )}
 
-          {/* 满减 and codes (src/engine/deals.ts); while starting one, folded away with who's in: none of it is needed */}
+          {/* 满减 and codes, and who's in: none of it is needed */}
           {shows(3) && (
-          <MaybeFolded folded={guided} title={t("editDeals")} more={t("wizMore")}>
-              {!store && guided && rosterField}
-              <p class="hint">{t("editDealsAbout")}</p>
-              <Rows
-                list={draft.deals}
-                what={(deal) => (deal.kind === "spend" ? spendText(deal) : deal.code)}
-                more={(deal) =>
-                  deal.kind === "spend"
-                    ? t("editSpend")
-                    : [codeTerms(deal), deal.min ? t("editDealFrom", { m: money(deal.min) }) : "", deal.uses !== null ? t("editDealUses", { used: uses[deal.code] ?? 0, n: deal.uses }) : t("editDealUsed", { n: uses[deal.code] ?? 0 }), deal.once ? t("editDealOnce") : "", deal.shown ? t("editDealShown") : ""].filter(Boolean).join(" · ")
-                }
-                empty={t("editNoDeals")}
-                add={t("editAddSpend")}
-                full={draft.deals.length >= DEALS_MAX}
-                onOpen={(at) => setSheet({ kind: at === null ? "spend" : draft.deals[at].kind, at })}
-              />
-              <button type="button" class="btn btn-quiet btn-block" disabled={draft.deals.length >= DEALS_MAX} onClick={() => setSheet({ kind: "code", at: null })}>
-                <IconPlus size={18} />
-                {t("editAddCode")}
-              </button>
-          </MaybeFolded>
+            <details class="panel wiz-more">
+              <summary>{t("wizMore")}</summary>
+              <div class="stack">
+                {rosterField}
+                {deals}
+              </div>
+            </details>
           )}
 
           {guided ? (
@@ -1995,41 +2194,75 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               </div>
             </>
           ) : (
-          <section class="panel">
-            <div class="stack">
-              <p class="hint">{t("editSummary", { n: draft.items.length, p: draft.points.length, r: draft.rules.length })}</p>
+            <>
               {said && (
-                <p class="problem" role="alert">
+                <p class="problem" role="alert" ref={saidAt}>
                   {said}
                 </p>
               )}
-              {conflict ? (
-                <>
-                  <p class="problem" role="alert">
-                    {t("editConflict", { fields: [...new Set(conflict.changes.map(changeName))].join(" / ") || t("editSettings") })}
-                  </p>
-                  <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(conflict.open, conflict.current)}>
-                    {t("editReplay")}
-                  </button>
-                </>
-              ) : fresh || status === "draft" ? (
-                <>
-                  <button type="button" class="btn btn-primary btn-block btn-lg" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
-                    {t(draft.opens ? "editAnnounce" : "openDraft")}
-                  </button>
-                  <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
-                    {t("editKeepDraft")}
-                  </button>
-                </>
-              ) : (
-                <button type="button" class="btn btn-primary btn-block btn-lg" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
-                  {t("editSave")}
+              {conflict && (
+                <section class="panel">
+                  <div class="stack">
+                    <p class="problem" role="alert">
+                      {t("editConflict", { fields: [...new Set(conflict.changes.map(changeName))].join(" / ") || t("editSettings") })}
+                    </p>
+                    <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(conflict.open, conflict.current)}>
+                      {t("editReplay")}
+                    </button>
+                  </div>
+                </section>
+              )}
+              {status === "draft" && !conflict && (
+                <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
+                  {t("editKeepDraft")}
                 </button>
               )}
-            </div>
-          </section>
+              {docked && !conflict && (
+                <div class="dock">
+                  {status === "draft" ? (
+                    <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
+                      {t(draft.opens ? "editAnnounce" : "openDraft")}
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" class="btn btn-quiet" disabled={busy} onClick={discard}>
+                        {t("editDiscard")}
+                      </button>
+                      <button type="button" class="btn btn-primary grow" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
+                        {t("editSave")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
           )}
 
+          {leaving && (
+            <Sheet
+              title={t("editLeave")}
+              onClose={() => setLeaving(false)}
+              footer={
+                <div class="row">
+                  <button type="button" class="btn btn-quiet" onClick={leave}>
+                    {t("editLeaveDrop")}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary grow"
+                    onClick={() => {
+                      setLeaving(false);
+                      void send(false);
+                    }}
+                  >
+                    {t("editSave")}
+                  </button>
+                </div>
+              }
+            >
+              <p>{t("editLeaveLine")}</p>
+            </Sheet>
+          )}
           {sheet?.kind === "item" && shop && (
             <ItemSheet
               slug={shop.slug}

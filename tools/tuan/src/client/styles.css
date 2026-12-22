@@ -254,6 +254,10 @@ h1[tabindex="-1"]:focus {
 .hero {
   padding: var(--space-4) 0 var(--space-2);
 }
+/* (a merchant's page starts right under its way back) */
+.page-grouped > .bar + .hero {
+  padding-top: 0;
+}
 .hero h1 {
   display: flex;
   flex-wrap: wrap;
@@ -633,6 +637,10 @@ html.has-sheet body {
 }
 .sheet-body:last-child {
   padding-bottom: calc(var(--safe-bottom) + var(--space-6));
+}
+/* (its least height is written, so a long sheet would press it down to that, its words over the next) */
+.sheet-body > .choice {
+  flex-shrink: 0;
 }
 .sheet-foot {
   padding: var(--space-3) var(--space-4) calc(var(--safe-bottom) + var(--space-4));
@@ -10555,10 +10563,62 @@ html[data-step="back"]::view-transition-new(apply-step) {
   background: var(--press);
   color: var(--color-paper);
 }
-.sell-options summary {
+/* parts folded to a row each (T95, Editor.tsx): the name, and what's set in it */
+.folds {
+  display: flex;
+  flex-direction: column;
+}
+.panel.folds {
+  gap: 0;
+  padding-block: var(--space-1);
+}
+.fold + .fold {
+  border-top: 1px solid var(--color-line-soft);
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   min-height: var(--tap-crowded);
   padding: var(--space-3) 0;
   cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fold > summary .hint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fold[open] > summary .hint {
+  display: none;
+}
+.fold > summary svg {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.fold[open] > summary svg {
+  transform: rotate(180deg);
+}
+.fold > .stack {
+  padding: var(--space-1) 0 var(--space-4);
+}
+.fold[open] > .stack {
+  animation: fold-in var(--dur-enter) var(--ease-out);
+}
+@keyframes fold-in {
+  from {
+    opacity: 0;
+  }
 }
 .ai-review {
   display: grid;
