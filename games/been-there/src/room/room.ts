@@ -212,8 +212,9 @@ interface Game {
   worldHold?: number;
   /** When every screen has played the last throw (its ride and stamp, or a first visit's landing scene). */
   playedAt?: number;
-  /** When its token is down on every screen and what came of it is showing (beats.ts): a computer
-   * team's next throw waits for it, so two moves never play on top of each other. */
+  /** When its token is down on every screen and what came of it is showing (beats.ts): computer teams
+   * decide nothing before it, so two moves never play on top of each other, and the turn (and every
+   * camera with it) never goes over to the next team in the middle of a walk. */
   movedAt?: number;
   /** When each human seat's last phone went away. */
   awaySince: Record<number, number>;
@@ -1652,7 +1653,7 @@ export class Room {
       } else if (tv) times.push(tv.revealUntil);
       const pd = s.pending;
       if (pd && pd.k !== "auction" && pd.k !== "quiz") {
-        const after = Math.max(g.pendingSince + this.ms("bot"), pd.k === "roll" ? (g.movedAt ?? 0) : 0, g.silenceUntil ?? 0, this.danceEnd(g));
+        const after = Math.max(g.pendingSince + this.ms("bot"), g.movedAt ?? 0, g.silenceUntil ?? 0, this.danceEnd(g));
         for (const seat of E.whoMustAct(s)) {
           const team = this.teamAt(seat);
           if (!team || team.bot || team.autoplay) times.push(after);
@@ -1807,8 +1808,9 @@ export class Room {
       return true;
     }
     if (now < g.pendingSince + this.ms("bot")) return false;
-    // (the last token is still walking: the next throw waits till it's down)
-    if (pd.k === "roll" && now < (g.movedAt ?? 0)) return false;
+    // (the last token is still walking: the computer decides once it's down, so nobody's turn comes, and
+    // no camera goes over to them, in the middle of a walk)
+    if (now < (g.movedAt ?? 0)) return false;
     // (every screen is showing a world event's card, or one is about to come)
     if (g.worldHold !== undefined && now < g.worldHold) return false;
     if (this.worldWaits(g)) return false;

@@ -356,7 +356,7 @@ fills the screen). The big screen always fits the whole board.
   computer teams play quickly) only dips it. By the clock, where frames come slowly too. Not at the
   size that shows the whole board, which stays still; not with reduced motion; a finger on the map
   ends it; this phone's own move takes the view over as pushed in as it is and gives it back at the
-  size's own. With the 3D board the camera is the map's, so the travelers and the table come closer
+  size's own (a turn that passed meanwhile gets its push then). With the 3D board the camera is the map's, so the travelers and the table come closer
   with it. (Under a test robot it's off, the tests measuring a map at rest, unless one asks:
   `window.__turnPush`.)
 * **Two fingers.** On a phone two fingers do what they do on a map app (`onSize`, `onTurn`, `onLean` in
@@ -570,9 +570,11 @@ A card that sends the token on pauses 300 ms on its space, then walks 230 ms a s
 on the board skips to the stamp, a second past it. Worst case, from the press to the question: 5.3 s
 (`tests/ride-oracle.test.ts`, 10,000 throws), against 1.7 s before the ride existed.
 
-The server waits by the same sums (`beats.ts` `playMs`): a computer team's next throw comes once the
-last token is down on every screen and what came of it is showing (`room.ts` `movedAt`), so two moves
-never play on top of each other; the waiting teams' question never comes sooner than 6 s after a throw.
+The server waits by the same sums (`beats.ts` `playMs`): computer teams decide nothing (a purchase, the
+end of their turn, the next throw) until the last token is down on every screen and what came of it is
+showing (`room.ts` `movedAt`), so two moves never play on top of each other, and nobody's turn comes,
+taking every camera over to them, while a computer's token is still walking. A computer's turn takes
+about 8 s. The waiting teams' question never comes sooner than 6 s after a throw.
 
 * **One camera move at a time** (motion sickness). On a phone the table rests with the team's own
   token at 9 o'clock. Push in and pull out without turning. In between, the 3D camera follows a
@@ -1174,8 +1176,8 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   gold as money comes in and dipping as it goes, the change floating off below it, with the till or
   the pay sound (a city bought or a building has its own). Several payments at once set off 0.28 s
   apart. With reduced motion the cash simply changes, with its sound. Each move's money shows with
-  its own token's stamp, even as the computer's teams throw one after another (each waits 0.9 s, a
-  move plays for 3 or so): `useHeld` keeps a step for each move, and the wallet's notes come in
+  its own token's stamp, even where one move comes before the last has played (a quick person's throw):
+  `useHeld` keeps a step for each move, and the wallet's notes come in
   batches the cash counts with, one each (`batchesAt`).
 * **A card** (`CardFace` in `ui/Moments.tsx`) comes off its deck: it lies face down on top of the pile
   (the deck's own backs: the journey cards' stripes, the postcards' in the gel), lifts off it at a

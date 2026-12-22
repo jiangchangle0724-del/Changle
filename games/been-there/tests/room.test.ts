@@ -1377,16 +1377,26 @@ test("turn clock: it stands still in a pause and a party forfeit", () => {
   assert.equal(t.view(other).game!.turnClock!.at, at + ms("forfeitMax") - 10);
 });
 
-test("a computer's next throw comes once the last token is down on every screen", () => {
+test("computers wait for the last token to be down on every screen: their next throw, and the end of their turn", () => {
   const t = new Table({ trivia: false, world: false }, 3);
   const ps = lobby(t, 1, 3);
   t.send(ps[0], { t: "start" });
   const g = t.game;
   const botAt = (seat: number) => !!t.room.st.teams.find((x) => x.id === g.seats[seat])?.bot;
   let waited = 0;
+  let passed = 0;
   let last: { at: number; ready: number } | null = null;
   let seen = 0;
+  let turn = { n: g.s.turns, seat: g.s.turn };
   t.playUntil(() => {
+    // (a computer's turn is over: not while its own token was still walking)
+    if (g.s.turns !== turn.n) {
+      if (last && botAt(turn.seat)) {
+        assert.ok(t.clock.t >= last.ready - 1e-6, `the turn passed ${last.ready - t.clock.t} ms too soon`);
+        passed++;
+      }
+      turn = { n: g.s.turns, seat: g.s.turn };
+    }
     for (const f of t.seen.slice(seen)) {
       if (f.t !== "game" || f.e.t !== "roll") continue;
       if (last && botAt(f.e.p)) {
@@ -1403,6 +1413,7 @@ test("a computer's next throw comes once the last token is down on every screen"
     return g.s.turns > 40 || g.s.over;
   });
   assert.ok(waited > 3, `${waited} throws came the moment the last token was down`);
+  assert.ok(passed > 10, `${passed} computers' turns ended`);
   // The clock stopped, the wait stops with it.
   t.playUntil(() => (g.movedAt ?? 0) > t.clock.t || g.s.over);
   if (!g.s.over) {
