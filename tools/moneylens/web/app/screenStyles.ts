@@ -11,6 +11,7 @@ export function screenStyles(file: string): string[] {
   if (file === "Ledger") return ["CategoryPick", "Snack", file];
   if (file === "Sort") return ["CategoryPick", file];
   if (file === "Budgets") return ["Snack", "Stepper", file];
+  if (file === "RulesNames") return ["CategoryPick", "Snack", file];
   if (file === "Goals") return ["Stepper", file];
   if (file === "Erase") return ["Stored"];
   if (file === "Privacy") return ["Stored", "Privacy"];

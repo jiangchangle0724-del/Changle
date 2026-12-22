@@ -353,6 +353,9 @@ One column of cards, each answering one question in the order a person asks it. 
 - What it did not understand it says, naming the word. It never answers part of a question as if it were all of it.
 - A category's name in the middle of an English sentence is in small letters ("mostly subscriptions"), one the person named as they wrote it (`inSentence`).
 
+### Rules and names (`RulesNames.tsx`)
+- Two sheets of lines, a rule or a name each: its category's swatch (a tag for a name), the words tidied, and under them what it does in facts ("外食 · 分好 12 笔"). A rule opens in place to the category tiles the transactions have, with taking it away under them; a name has a bin at its end. What was done, and its undo, sit over the bottom bar.
+
 ### Quick sort (`Sort.tsx`)
 - The lines nothing has filed (no choice, rule, name or dictionary word; not a split, not a move between the person's own accounts), one at a time, newest first. On the home under the wallet, and in the transactions under the count, a row says how many (the tray's swatch, the count at 700, why it matters at 14px Ink 2, a chevron); pressing it lays the quick sort over the screen, with the transactions as the current place.
 - Over the line: what was just done and how many are left (the done thing in ink at 600), and a 4px line in cobalt filled as far as the filing has come.
