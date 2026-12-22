@@ -119,6 +119,8 @@ jobs:
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts
       - run: npx tsx tests/dancer.test.ts
+      - run: npx tsx tests/wish-desk.test.ts
+      - run: npx tsx tests/wish-jar.test.ts
       - run: npm run build
       - run: npx tsx scripts/budget.ts
 
