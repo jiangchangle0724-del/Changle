@@ -9,18 +9,7 @@ after(() => {
   else Reflect.deleteProperty(globalThis, "document");
 });
 const { setLang } = await import("../web/app/i18n");
-const { walletIndex } = await import("../web/app/ui/gestures");
 const { byThen, daysIn, differenceText, scrubDay } = await import("../web/app/ui/pace");
-
-test("wallet: one step per flick, bounded by the total and the last account", () => {
-  assert.equal(walletIndex(0, -1, 4), 0);
-  assert.equal(walletIndex(0, 0.49, 4), 0);
-  assert.equal(walletIndex(0, 0.51, 4), 1);
-  assert.equal(walletIndex(1, 7.9, 4), 2);
-  assert.equal(walletIndex(3, 5, 4), 3);
-  assert.equal(walletIndex(3, -1, 4), 2);
-  assert.equal(walletIndex(0, 1, 1), 0);
-});
 
 test("scrubbing clamps at the first day, today, and the end of each calendar month", () => {
   for (const [month, length] of [["2026-02", 28], ["2024-02", 29], ["2026-11", 30], ["2026-12", 31]] as const) {

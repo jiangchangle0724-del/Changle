@@ -34,7 +34,12 @@ test("a dictionary name in the page's language, a Chinese one keeping its Englis
   assert.deepEqual(nameParts("Tim Hortons", "zh"), { name: "Tim Hortons" });
   assert.equal(shownName("T&T Supermarket", "en"), "T&T Supermarket");
   assert.equal(shownName("Tim Hortons", "zh"), "Tim Hortons");
-  assert.equal(shownName("CAFE MAPLE", "zh"), "CAFE MAPLE");
+  assert.equal(shownName("CAFE MAPLE", "zh"), "Cafe Maple", "a bank's capitals are shown as a name is written");
+  assert.equal(shownName("CAFE MAPLE", "en", new Set(["CAFE MAPLE"])), "CAFE MAPLE", "the person's own capitals stay");
+  assert.equal(shownName("IHOP", "en"), "IHOP", "and the dictionary's");
+  // a statement that names it in both languages: the two apart on a Chinese page, as it has them on an English one
+  assert.deepEqual(nameParts("枫叶小馆 MAPLE DINER", "zh"), { name: "枫叶小馆", english: "Maple Diner" });
+  assert.deepEqual(nameParts("枫叶小馆 MAPLE DINER", "en"), { name: "枫叶小馆 Maple Diner" });
   assert.equal(shownName("Costco", "zh", new Set(["Costco"])), "Costco", "a name the person gave stays as they wrote it");
 });
 

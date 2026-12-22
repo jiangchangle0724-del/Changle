@@ -30,9 +30,10 @@
   height: 640px;
 }
 .tvd-theatre.is-act {
+  top: 122px;
   width: 1500px;
-  /* room underneath for the story's steps */
-  height: 580px;
+  /* room underneath for the subtitles */
+  height: 562px;
 }
 /* the lines from the house, a screen's size (toss.tsx) */
 .tvd .dm-says {
@@ -378,48 +379,7 @@ li.is-ready .tvd-roster-state {
 }
 
 /* the scene's name at the top while it plays */
-.tvd-caption {
-  position: absolute;
-  top: 30px;
-  left: 420px;
-  right: 420px;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  text-align: center;
-}
-.tvd-caption span {
-  max-width: 100%;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tvd-caption small {
-  color: var(--gel);
-  font-size: 22px;
-  font-weight: 700;
-}
-
-/* while a scene plays: its name and the step the story should be at (clear of the code in the corner) */
-.tvd-script {
-  position: absolute;
-  top: 730px;
-  left: 50px;
-  width: 1190px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 22px;
-  row-gap: 8px;
-}
 .tvd-script-head {
-  grid-column: 1 / -1;
   display: flex;
   align-items: baseline;
   gap: 18px;
@@ -445,48 +405,196 @@ li.is-ready .tvd-roster-state {
   font-weight: 700;
   white-space: nowrap;
 }
-.tvd-script-steps {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* 跟读: the subtitles, under the stage and clear of the code to join (bottom right) */
+.tvd-sub,
+.tvd-turn {
+  position: absolute;
+  top: 700px;
+  left: 50px;
+  width: 1220px;
 }
-.tvd-script-steps li {
+.tvd-sub {
   display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: color-mix(in oklab, var(--dusk-2) 94%, transparent);
-  box-shadow: inset 0 0 0 2px var(--line-soft);
-  color: var(--haze);
-  font-size: 22px;
-  font-weight: 800;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 26px;
 }
-.tvd-script-steps li.is-done {
-  color: var(--gel);
-}
-.tvd-script-steps li.is-on {
-  background: var(--gel);
-  box-shadow: none;
+.tvd-sub-who {
+  display: grid;
+  justify-items: center;
+  min-width: 124px;
+  max-width: 230px;
+  margin-top: 6px;
+  padding: 10px 20px 12px;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--who, var(--gel)) 82%, var(--night));
   color: var(--night);
+  text-align: center;
 }
-.tvd-script-beat {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--moon);
-  font-size: 30px;
+.tvd-sub-who strong {
+  font-size: 32px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.tvd-sub-who small {
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.3;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  line-height: 1.25;
+}
+.tvd-sub-words {
+  display: grid;
+  gap: 4px;
+}
+/* the line before, one row of it */
+.tvd-sub-above {
+  overflow: hidden;
+  color: var(--haze);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvd-sub-say {
+  color: var(--moon);
+  font-size: 57px;
+  font-weight: 800;
+  line-height: 1.28;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
+}
+.tvd-sub-say.is-ask {
+  color: var(--gel);
+  font-size: 53px;
+}
+.tvd-sub-say.is-ask b {
+  display: inline-block;
+  margin-right: 14px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+  font-size: 28px;
+  line-height: 1.6;
+  text-shadow: none;
+  vertical-align: 0.18em;
+}
+.tvd-sub-say.is-beat {
+  font-size: 50px;
   animation: tvd-beat-in 0.6s var(--ease-out) both;
 }
-/* a reading: no steps, so how it's read takes the whole line */
-.tvd-script.is-read .tvd-script-beat {
-  grid-column: 1 / -1;
+.tvd-sub.is-free {
+  display: block;
+}
+.tvd-sub.is-free strong {
+  display: block;
+  color: var(--gel);
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1.2;
+}
+.tvd-sub.is-free span {
+  font-size: 32px;
+  font-weight: 700;
+}
+/* English runs longer: a size smaller, so two sentences still fit */
+html:lang(en) .tvd-sub-say {
+  font-size: 45px;
+}
+html:lang(en) .tvd-sub-say.is-ask {
+  font-size: 43px;
+}
+.tvd-turn {
+  display: grid;
+  gap: 6px;
+  padding: 18px 34px 22px;
+  border-radius: 28px;
+  background: radial-gradient(120% 120% at 20% 0%, #c21d48, var(--velvet) 60%, #5f0a22);
+  box-shadow: 0 24px 80px -20px var(--velvet);
+  transform: rotate(-0.6deg);
+}
+.tvd-turn strong {
+  color: var(--gel);
+  font-family: var(--font-display);
+  font-size: 46px;
+  line-height: 1.15;
+}
+.tvd-turn span {
+  color: var(--marquee);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+/* afterwards, a note on the valance */
+.tvd-turned {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  left: 50%;
+  max-width: 86%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--marquee);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.tvd-turned b {
+  margin-right: 14px;
+  padding: 3px 14px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+}
+/* along the top, between the sign and the act: the scene and what to look for */
+.tvd-now {
+  position: absolute;
+  top: 22px;
+  /* clear of the sign, which is wider in English */
+  left: 510px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 730px;
+}
+.tvd-now-hunt {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 0;
+}
+.tvd-now-hunt small {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gel);
+  font-size: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tvd-sub-steps {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+.tvd-sub-steps i {
+  width: 30px;
+  height: 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--moon) 22%, transparent);
+}
+.tvd-sub-steps i:nth-child(n + 9),
+.tvd-sub-steps:has(i:nth-child(9)) i {
+  width: 16px;
+}
+.tvd-sub-steps i.is-done {
+  background: color-mix(in oklab, var(--gel) 55%, transparent);
+}
+.tvd-sub-steps i.is-on {
+  background: var(--gel);
 }
 @keyframes tvd-beat-in {
   from {
@@ -743,7 +851,7 @@ li.is-ready .tvd-roster-state {
   .tvd-counts,
   .tvd-cards li,
   .tvd-outcome,
-  .tvd-script-beat {
+  .tvd-sub-say.is-beat {
     animation: none;
   }
 }

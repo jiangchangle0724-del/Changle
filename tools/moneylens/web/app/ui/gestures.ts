@@ -1,42 +1,19 @@
-/** A flick projects the last few pixels of travel. A single gesture can advance only one card. */
-export function walletIndex(start: number, position: number, count: number): number {
-  return Math.max(0, start - 1, Math.min(count - 1, start + 1, Math.round(position)));
-}
-
-/** Catch a snap at its displayed position. The deck still owns account selection. */
-export function snap(node: HTMLElement, frame: { current: number }, to: number, duration: number) {
-  const from = node.scrollLeft, start = performance.now();
-  const tick = (now: number) => {
-    const t = Math.min(1, Math.max(0, now - start) / duration);
-    node.scrollLeft = to + (from - to) * (1 - t) ** 3;
-    frame.current = t < 1 ? requestAnimationFrame(tick) : 0;
-  };
-  frame.current = requestAnimationFrame(tick);
-}
-
-/** Return the card to settle on, or undefined while the pointer is still moving. */
-export function swipe(node: HTMLElement, down: PointerEvent, width: number, count: number) {
-  const left = node.scrollLeft, start = Math.round(left / width);
-  let last = down, speed = 0, horizontal = false;
-  return (event: PointerEvent) => {
-    const dt = event.timeStamp - last.timeStamp;
-    if (event.type !== "pointermove") {
-      if (!horizontal || event.type !== "pointerup") return start;
-      const target = (node.scrollLeft + (dt < 90 ? speed * 130 : 0)) / width;
-      return walletIndex(start, target, count);
-    }
-    const dx = down.clientX - event.clientX;
-    // A pull may cancel native scrolling without cancelling the pointer. Give one axis the whole gesture.
-    if (!horizontal) {
-      const dy = Math.abs(event.clientY - down.clientY);
-      if (Math.max(Math.abs(dx), dy) < 4) return;
-      if (dy >= Math.abs(dx)) return start;
-      horizontal = true;
-    }
-    if (dt > 0) speed = (last.clientX - event.clientX) / dt;
-    last = event;
-    node.scrollLeft = Math.max((start - 1) * width, Math.min((start + 1) * width, left + dx));
-  };
+/**
+ * A tick under the finger as it passes from one thing to the next. Android's browsers buzz for a few milliseconds. An
+ * iPhone has no such call, but its own switch ticks when it is flipped: one is flipped out of sight. Where neither
+ * does anything, nothing happens.
+ */
+export function tick(): void {
+  if (typeof navigator.vibrate === "function") return void navigator.vibrate(6);
+  const label = document.createElement("label"), flip = document.createElement("input");
+  label.hidden = true;
+  label.setAttribute("aria-hidden", "true");
+  flip.type = "checkbox";
+  flip.setAttribute("switch", "");
+  label.append(flip);
+  document.head.append(label);
+  label.click();
+  label.remove();
 }
 
 // An amount is still a whole number of minor units, even between frames.
