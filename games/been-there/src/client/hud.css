@@ -1607,19 +1607,16 @@ html:has(.game) {
   pointer-events: none;
 }
 .lobby-card h1 {
-  margin: 0;
-  font-size: clamp(2.3rem, 12vw, 3.1rem);
-  line-height: 1;
-  text-align: center;
-  text-shadow: 0 2px 18px rgba(10, 8, 28, 0.9);
-}
-/* (the English name is three times as long: two lines of it on the narrowest phone) */
-.lobby-card h1:lang(en) {
-  font-size: clamp(1.8rem, 9.4vw, 2.5rem);
+  --logo: clamp(56px, 19vw, 82px);
+  filter: drop-shadow(0 2px 12px rgba(10, 8, 28, 0.85));
 }
 .lobby-card h1 small {
-  margin-top: 4px;
   color: #e4e1f6;
+}
+@media (max-height: 620px) and (max-aspect-ratio: 11/10) {
+  .lobby-card h1 {
+    --logo: 58px;
+  }
 }
 .lobby-goal {
   color: var(--gold);
@@ -1938,7 +1935,7 @@ html:has(.game) {
     margin: 0;
   }
   .lobby-card h1 {
-    font-size: clamp(2rem, 4.4vw, 3.4rem);
+    --logo: clamp(56px, 6.4vw, 96px);
   }
 }
 /* (a phone held sideways: everything a size down, the English name left out, so Start needs no scrolling) */
@@ -1955,7 +1952,7 @@ html:has(.game) {
     gap: 8px;
   }
   .lobby-card h1 {
-    font-size: 1.7rem;
+    --logo: 38px;
   }
   .lobby-card h1 small {
     display: none;

@@ -69,14 +69,16 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
   const pic = sheet.locator("img.report-pic");
   await expect(pic).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => pic.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1080);
-  expect(await pic.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+  expect(await pic.getAttribute("src")).toMatch(/^data:image\/jpeg;base64,/);
   await expect(sheet.getByText("长按图片存到相册")).toBeVisible();
   const link = sheet.getByRole("link", { name: "下载图片" });
   expect(await link.getAttribute("href")).toMatch(/^blob:/);
   const [download] = await Promise.all([a.page.waitForEvent("download"), link.click()]);
-  expect(download.suggestedFilename()).toBe("trip-report.png");
-  // (a PNG: its first eight bytes)
-  expect((await readFile(await download.path())).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  expect(download.suggestedFilename()).toBe("trip-report.jpg");
+  // (a JPEG: its first three bytes; and light enough to send)
+  const bytes = await readFile(await download.path());
+  expect(bytes.subarray(0, 3).toString("hex")).toBe("ffd8ff");
+  expect(bytes.length).toBeLessThan(600_000);
   await sheet.getByRole("button", { name: "关上" }).click();
 
   // An iPhone that can share: one button, the share sheet (whose 存储图像 puts it in Photos), no download.
@@ -92,7 +94,7 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
   await expect(sheet.getByText("存储图像")).toBeVisible({ timeout: 10_000 });
   await expect(sheet.getByRole("link", { name: "下载图片" })).toHaveCount(0);
   await sheet.getByRole("button", { name: "存到相册或分享" }).click();
-  await expect.poll(() => a.page.evaluate(() => (window as unknown as { shared?: string[] }).shared)).toEqual(["trip-report.png image/png"]);
+  await expect.poll(() => a.page.evaluate(() => (window as unknown as { shared?: string[] }).shared)).toEqual(["trip-report.jpg image/jpeg"]);
   await sheet.getByRole("button", { name: "关上" }).click();
 
   // The big screen: the standings first, then the report card in their place, beside the winners; the

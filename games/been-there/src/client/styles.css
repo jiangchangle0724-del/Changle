@@ -135,6 +135,34 @@ h3 {
   font-size: 1.05rem;
   line-height: 1.25;
 }
+/* The game's name (common.tsx GameTitle): the reader's language drawn big, the other under it. */
+.logo {
+  --logo: 74px;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  margin: 0;
+}
+.logo svg {
+  display: block;
+  width: auto;
+  height: var(--logo);
+  max-width: 100%;
+  overflow: visible;
+  fill: currentColor;
+}
+.logo[data-lang="en"] svg {
+  height: calc(var(--logo) * 1.08);
+}
+.logo small {
+  color: var(--haze);
+  font: 800 calc(var(--logo) * 0.34) / 1 var(--display);
+  letter-spacing: 0.01em;
+}
+.logo[data-lang="en"] small {
+  font: 400 calc(var(--logo) * 0.3) / 1.1 var(--display-zh);
+  letter-spacing: 0.12em;
+}
 /* A bilingual title, as on changle.ca: the reader's language leads, the other rides along smaller. */
 .bi {
   display: grid;
@@ -2891,8 +2919,7 @@ button.trivia-opt:active {
   text-align: center;
 }
 .lobby-tv h1 {
-  font-size: 4.5rem;
-  justify-items: center;
+  --logo: 130px;
 }
 .join-tv {
   display: flex;

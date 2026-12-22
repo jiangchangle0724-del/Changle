@@ -22,7 +22,7 @@ import { BOARD, CITIES, CITY_AT } from "../../engine";
 import { DUSK, MAP_FILES, lightDevice, mapUrl, sunNow } from "../art/satellite";
 import { COORDS } from "../art/geo";
 import { FLY_MS, GROUP_DOT, type Flight } from "../art/RouteMap";
-import { BASE } from "../base";
+import { file } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
 import { planMove, withTimes, type RidePlan } from "./ridePlan";
@@ -40,7 +40,7 @@ let loading: Promise<WorldModule> | null = null;
 export function loadWorld(): Promise<WorldModule> {
   loading ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `${BASE}/world3d.js`;
+    s.src = file("world3d.js");
     s.async = true;
     const fail = (why: string) => {
       loading = null;
@@ -543,7 +543,7 @@ export function World3D({
             svg: rig.current.svg, lang: getLang(),
             chips: TEAM_COLORS.map((color, i) => ({ color, path: OWNER_PATH[TEAM_LETTERS[i]] })),
           } : undefined,
-          assets: `${BASE}/3d/`,
+          assets: (name) => file(`3d/${name}`),
           read,
           light: lightDevice(),
           quality: (() => {

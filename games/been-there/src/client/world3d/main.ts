@@ -171,7 +171,7 @@ export interface FrameIn {
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
   /** Where the models are (ending in /). */
-  assets: string;
+  assets(name: string): string;
   /** `drew`: the frame before this one was drawn (a calm scene draws every other frame, and a probe
    * holds a few back: `WorldApi.probe`). */
   /** `drew`: whether the frame before this one was drawn; `ms`: the script time it took, all told. */
@@ -883,7 +883,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     let p = kits.get(kind);
     if (!p) {
       p = loader
-        .loadAsync(`${o.assets}${KEYS[kind] ?? KEYS[0]}.glb`)
+        .loadAsync(o.assets(`${KEYS[kind] ?? KEYS[0]}.glb`))
         .then((g: GLTF) => {
           const top = g.scene.children[0];
           return {
@@ -897,7 +897,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   };
   let clips: Map<string, AnimationClip> | null = null;
   let canonHipsY = 0.86;
-  const anims = loader.loadAsync(`${o.assets}anims.glb`).then((g: GLTF) => {
+  const anims = loader.loadAsync(o.assets("anims.glb")).then((g: GLTF) => {
     clips = new Map(g.animations.map((c) => [c.name, c]));
     canonHipsY = Number(g.scene.children[0]?.userData?.hipsY) || 0.86;
   });

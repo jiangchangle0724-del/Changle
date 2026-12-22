@@ -6,7 +6,7 @@ import type { Mood } from "../art/characters";
 import { Dice } from "../art/dice";
 import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
 import type { Flight } from "../art/RouteMap";
-import { BASE } from "../base";
+import { file } from "../base";
 import { getLang, money, t, tx, type Key } from "../i18n";
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
 import { TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
@@ -893,7 +893,7 @@ function Curtain({ up }: { up: boolean }) {
   }, [lifting]);
   if (gone) return null;
   return (
-    <div class={`curtain${lifting ? " lift" : ""}`} aria-hidden="true" style={{ "--tall": `url(${BASE}/3d/table-tall.webp)`, "--wide": `url(${BASE}/3d/table-wide.webp)` }}>
+    <div class={`curtain${lifting ? " lift" : ""}`} aria-hidden="true" style={{ "--tall": `url(${file("3d/table-tall.webp")})`, "--wide": `url(${file("3d/table-wide.webp")})` }}>
       <p>{t("layingTable")}</p>
     </div>
   );

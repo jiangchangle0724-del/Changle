@@ -8,6 +8,7 @@ import type { Mood } from "../art/characters";
 import { Stamp } from "../art/stamps";
 import { buzz } from "../controls";
 import { backToTable, tableFrom } from "../base";
+import { count } from "../count";
 import { getLang, money, t, type Key } from "../i18n";
 import { sfx } from "../sound";
 import { send, serverNow } from "../store";
@@ -130,6 +131,8 @@ export function PhoneFinale({ v }: { v: RoomView }) {
   const table = v.settings.hotseat ? null : tableFrom(v);
   const card = useRef<HTMLElement>(null);
   const report = useReport(v);
+  // (for our own count of the evening's games: one phone, a table, or a table with a big screen)
+  const mode = v.settings.hotseat ? "one" : v.members.some((m) => m.role === "screen" && m.online) ? "tv" : "net";
   useEffect(() => {
     const cheer = () => {
       sfx.win();
@@ -178,7 +181,7 @@ export function PhoneFinale({ v }: { v: RoomView }) {
             <ShareIcon size={20} /> {t("finShare")}
           </button>
           {v.you.host ? (
-            <Btn kind="primary" onClick={() => send({ t: "again" })}>
+            <Btn kind="primary" onClick={() => (count("again", mode), send({ t: "again" }))}>
               {t("again")}
             </Btn>
           ) : table ? (

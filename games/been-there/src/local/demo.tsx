@@ -5,6 +5,7 @@ import { WORLD_IDS, type WorldId } from "../engine/world";
 import type { ClientMsg } from "../room/protocol";
 import { Room, type RoomState } from "../room/room";
 import { triviaSources } from "../room/trivia";
+import { visit } from "../client/count";
 import { setLang } from "../client/i18n";
 import { identity, prefs, seenTrivia } from "../client/prefs";
 import { setTriviaSources } from "../client/triviaSources";
@@ -130,6 +131,7 @@ setConn({
   },
   close() {},
 });
+visit();
 update({ status: "open" });
 render(<App home={reset} demo />, document.getElementById("app")!);
 pump();

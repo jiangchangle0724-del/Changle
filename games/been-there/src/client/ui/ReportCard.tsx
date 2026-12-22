@@ -6,6 +6,7 @@
 // download in the Files app (from the Home Screen, nowhere). Its share sheet has 存储图像, which can.
 import { useEffect, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
+import { count } from "../count";
 import { isIPhone } from "../fullscreen";
 import { money, spaceName, t, type Key } from "../i18n";
 import { Btn, SeatChip, Sheet } from "./common";
@@ -57,6 +58,9 @@ function DiceChart({ totals, throws }: { totals: number[]; throws: number }) {
   );
 }
 
+/** (A photograph with a code on it: a JPEG a fifth of a PNG's size, quick to send, the code still sharp.) */
+const PIC = { name: "trip-report.jpg", type: "image/jpeg", quality: 0.92 };
+
 /** The report as a picture to send or keep, made when it's asked for: `open` draws it, `sheet` shows it. */
 export function useReport(v: RoomView) {
   const [pic, setPic] = useState<{ src: string; file: File | null; href: string | null } | null>(null);
@@ -68,19 +72,20 @@ export function useReport(v: RoomView) {
     try {
       const c = await drawReport(v, awardText);
       if (!c) return;
-      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
+      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, PIC.type, PIC.quality));
       setPic({
         // (a data address, not a blob one: WeChat's browser saves it on a long press too)
-        src: c.toDataURL("image/png"),
-        file: blob ? new File([blob], "trip-report.png", { type: "image/png" }) : null,
+        src: c.toDataURL(PIC.type, PIC.quality),
+        file: blob ? new File([blob], PIC.name, { type: PIC.type }) : null,
         // (the download, a blob address: a data one downloads nowhere on an iPhone or in Chrome there.
-        // As plain bytes, so Safari saves it instead of opening it as a picture; the name keeps .png.)
+        // As plain bytes, so Safari saves it instead of opening it as a picture; the name keeps .jpg.)
         href: blob ? URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" })) : null,
       });
     } finally {
       setBusy(false);
     }
   };
+  const sent = () => count("share", v.settings.hotseat ? "one" : "net");
   const file = pic?.file ?? null;
   const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   // (an iPhone that can share: one button, the share sheet, whose 存储图像 puts it in Photos)
@@ -91,12 +96,12 @@ export function useReport(v: RoomView) {
       <p class="hint">{t(iphone ? "reportSaveHintIPhone" : "reportSaveHint")}</p>
       <div class="choices">
         {canShare && (
-          <Btn kind="primary" onClick={() => void navigator.share({ files: [file!], title: t("title") }).catch(() => {})}>
+          <Btn kind="primary" onClick={() => void navigator.share({ files: [file!], title: t("title") }).then(sent, () => {})}>
             {t(iphone ? "reportSaveIPhone" : "reportShare")}
           </Btn>
         )}
         {!iphone && (
-          <a class="btn quiet" href={pic.href ?? pic.src} download="trip-report.png">
+          <a class="btn quiet" href={pic.href ?? pic.src} download={PIC.name} onClick={sent}>
             {t("reportDownload")}
           </a>
         )}

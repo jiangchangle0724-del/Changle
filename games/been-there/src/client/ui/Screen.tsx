@@ -50,7 +50,7 @@ export function Screen({ v }: { v: RoomView }) {
         </div>
         <GameTitle />
         <div class="join-tv">
-          <Qr text={joinUrl(v.code, table)} size={260} />
+          <Qr text={joinUrl(v.code, table, "qr")} size={260} />
           <div>
             <p class="muted">{table ? t("tableCode") : t("room")}</p>
             <p class={table ? "code tablecode" : "code num"}>{table ?? v.code}</p>
@@ -135,7 +135,7 @@ function TvGame({ v }: { v: RoomView }) {
           <span class={table ? "code tablecode" : "code num"}>
             {table ? t("tableCode") : t("room")} {table ?? v.code}
           </span>
-          <Qr text={joinUrl(v.code, table)} size={84} />
+          <Qr text={joinUrl(v.code, table, "qr")} size={84} />
         </div>
         {g.paused && <p class="banner">{t("paused")}</p>}
         {/* What's happening now, and the table (standings and log): side by side where the screen is
