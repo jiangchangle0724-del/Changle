@@ -211,21 +211,30 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   freeze: [
-    f("音乐一响就跳舞", "Dance while the music plays.", {
-      left: { prop: "music", motion: "bounce" },
-      center: { mascot: "dance", motion: "sway" },
-      right: { mascot: "dance", tint: 1, flip: true, motion: "sway" },
-    }),
-    f("音乐一停，全都定住", "When it stops, everyone freezes.", {
-      left: { prop: "music", mark: "cross" },
-      center: { mascot: "cheer" },
-      right: { mascot: "dance", tint: 1, flip: true },
-    }),
-    f(
-      "谁动了谁喝",
-      "Whoever moves, drinks.",
-      { center: { mascot: "dizzy", mark: "!" }, right: { prop: "glass" } },
-      { say: t("谁动了谁受罚", "Whoever moves takes the penalty."), scene: { center: { mascot: "dizzy", mark: "!" } } },
+    real(
+      "freeze-dance",
+      f("音乐一响就跳舞", "Dance while the music plays.", {
+        left: { prop: "music", motion: "bounce" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { mascot: "dance", tint: 1, flip: true, motion: "sway" },
+      }),
+    ),
+    real(
+      "freeze-wood",
+      f("音乐一停，全都变木头，别动", "When it stops, you're wood. Don't move.", {
+        left: { prop: "music", mark: "cross" },
+        center: { mascot: "cheer" },
+        right: { mascot: "dance", tint: 1, flip: true },
+      }),
+    ),
+    real(
+      "freeze-push",
+      f(
+        "谁动了，推倒谁，喝",
+        "Whoever moves goes over, and drinks.",
+        { center: { mascot: "dizzy", mark: "!" }, right: { prop: "glass" } },
+        { say: t("谁动了，推倒谁，受罚", "Whoever moves goes over, and takes the penalty."), scene: { center: { mascot: "dizzy", mark: "!" } } },
+      ),
     ),
   ],
   wheel: [
