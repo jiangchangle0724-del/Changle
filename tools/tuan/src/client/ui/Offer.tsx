@@ -38,7 +38,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Allergens, Announce, ArrivedNote, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -793,6 +793,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           </button>
         )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
+        <Translated of={[page.shop.name, page.offer.title, page.offer.note, ...page.items.map((item) => item.name)]} />
         <Slip points={page.points} rules={page.rules} slot={firstFree(page.slots)} now={now} onOpen={() => setHowOpen(true)} />
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
       </section>
@@ -983,7 +984,7 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
         </p>
         {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}
         {item.detail && <p class="item-detail">{item.detail}</p>}
-        {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
+        {item.allergens && <Allergens text={item.allergens} />}
         {!gone && <CaseBar item={item} qty={qty} before={before} />}
       </div>
       <div class="item-side">
@@ -1067,7 +1068,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
         )
       )}
       {item.detail && <Lines class="look-detail" text={item.detail} />}
-      {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
+      {item.allergens && <Allergens text={item.allergens} />}
       <SaleBand sale={item.sale} />
       <p class="item-price">
         <strong>
@@ -1797,7 +1798,7 @@ function Checkout({
         ) : (
           <div class="who-card" tabIndex={-1}>
             <span class="who-mark" aria-hidden="true">
-              {Array.from(name.trim())[0]}
+              {initial(name)}
             </span>
             <span class="who-what">
               <strong>{name.trim()}</strong>
@@ -1855,7 +1856,7 @@ function Checkout({
                   <img class="sum-pic" src={photoUrl(item.photo, true)} alt="" width={44} height={44} decoding="async" />
                 ) : (
                   <span class="sum-pic sum-pic-none" aria-hidden="true">
-                    {Array.from(item.name)[0]}
+                    {initial(item.name)}
                   </span>
                 )}
                 <span>
