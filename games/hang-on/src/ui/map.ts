@@ -38,7 +38,18 @@ function seg<T>(label: string, list: readonly T[], now: T, text: (v: T) => strin
   );
 }
 
-export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () => void): Sheet {
+/** 去编辑器自己做一关。房间里还有别人的时候开新的一页，不把大家扔下。 */
+function own(href: string, others: boolean): HTMLElement {
+  const a = h('a', { class: 'key small make', id: 'makeBtn', href }, icon('hammer'), tr('自己做一关', 'Make your own'));
+  if (others) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+  }
+  return a;
+}
+
+/** make：去编辑器自己做一关的地址（房主这台设备上才有）。 */
+export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () => void, make?: string): Sheet {
   return openSheet({
     title: () => tr('选一关', 'Pick a level'),
     class: 'map',
@@ -121,6 +132,7 @@ export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () =
           m.tiered
             ? seg(tr('难度', 'Difficulty'), tiers, tierNow as (typeof tiers)[number], (t) => (t === 'holiday' ? tr('节日', 'Holiday') : tierName(t)), (t) => cmd(t === 'holiday' ? { do: 'holiday' } : { do: 'tier', tier: t }), 'tiers')
             : null,
+          make ? own(make, m.players > 1) : null,
           all ? h('span', { class: 'map-stars' }, starsRow('★'), h('b', { text: `${got} / ${all}` })) : null,
         ),
         m.list
