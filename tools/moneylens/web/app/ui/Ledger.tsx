@@ -14,9 +14,9 @@ import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
-import { ownNames, shownName } from "../../../src/app/names";
+import { ownNames } from "../../../src/app/names";
 import { hold, lift } from "./lift";
-import { heldName, MerchantName } from "./MerchantName";
+import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { Snack } from "./Snack";
 import { lineMerchant } from "../../../src/app/overview";
 import { fold } from "../../../src/core/text";
@@ -382,7 +382,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           }}>{t("ledgerRemoveTwice")}</button>
         </div>
         {seeTwice && <ul class="copy-list">{copies.map(({ txn, account }) => <li key={txn.id}>
-          <span class="copy-name">{tidyName(txn.description)}</span><span class="amount">{moneyText(txn.amount, account.currency)}</span>
+          <span class="copy-name">{merchantText(tidyName(txn.description))}</span><span class="amount">{moneyText(txn.amount, account.currency)}</span>
           <span class="list-sub">{dayText(txn.posted, today)}</span>
         </li>)}</ul>}
       </div>}
@@ -639,7 +639,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
   made: (undo: Undo) => void;
 }) {
   const { txn, account, classified } = row;
-  const name = classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : tidyName(txn.description);
+  const said = classified.merchant ?? tidyName(txn.description), name = merchantText(said, own), worded = wording(txn.description);
   const [note, setNote] = useState(txn.note ?? "");
   const [words, setWords] = useState<string | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -724,10 +724,10 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
         {/* (its category's sign, beside what it is; the amount at the end of the first line, money in in green) */}
         {txn.splits?.length ? <Sign d={SIGN.split} class="line-key" /> : <Swatch category={current} class="line-key" />}
         <span class="list-main">
-          <span>{classified.merchant !== undefined ? <MerchantName name={classified.merchant} own={own} /> : name}</span>
+          <span><MerchantName name={said} own={own} /></span>
         </span>
-        {(classified.merchant !== undefined || name !== txn.description) && (open || !repeatsName(txn.description, name)) && (
-          <span class="list-sub line-words">{txn.description}</span>
+        {(classified.merchant !== undefined || name !== worded) && (open || !repeatsName(worded, name)) && (
+          <span class="list-sub line-words">{worded}</span>
         )}
         {/* (closed, what it is filed under and whose it is; who filed it is said once it is open) */}
         <span class="list-sub facts">
@@ -737,7 +737,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
           {open && txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
         </span>
         {part !== undefined && <span class="list-sub">{t("askPart", { amount: moneyText(part, account.currency) })}</span>}
-        {txn.note && <span class="list-sub">{txn.note}</span>}
+        {txn.note && <span class="list-sub">{heldName(txn.note)}</span>}
         {balance !== undefined && <span class="list-sub line-balance">{balance === null ? t("worthUnknown") : t("ledgerBalance", { amount: amountText(balance, account.currency) })}</span>}
         <span class={txn.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(txn.amount, account.currency)}</span>
       </button>
@@ -814,7 +814,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
             </div>
           </form>
           <div class="line-ways">
-            {merchantLines && <button type="button" class="way" onClick={merchantLines}><span>{t("ledgerMerchantLines", { merchant: shownName(lineMerchant(txn, classified), getLang(), own) })}</span><Chevron /></button>}
+            {merchantLines && <button type="button" class="way" onClick={merchantLines}><span>{t("ledgerMerchantLines", { merchant: merchantText(lineMerchant(txn, classified), own) })}</span><Chevron /></button>}
             <button type="button" class="way" aria-expanded={way === "rename"} onClick={() => setWay(way === "rename" ? null : "rename")}><span>{t("ledgerRename")}</span><Chevron /></button>
             {way === "rename" && <NameLine txn={txn} store={store} did={did} made={made} />}
             {txn.pair === undefined && <button type="button" class="way" aria-expanded={way === "split"} onClick={() => setWay(way === "split" ? null : "split")}><span>{t("ledgerSplit")}</span><Chevron /></button>}
@@ -841,7 +841,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
  */
 function NameLine({ txn, store, did, made }: { txn: Txn; store: Store; did: (outcome: { ok: true } | { ok: false; why: string }) => boolean; made: (undo: Undo) => void }) {
   const current = nameOf(store, txn);
-  const [name, setName] = useState(current.alias?.name ?? (current.name !== undefined ? shownName(current.name, getLang()) : ""));
+  const [name, setName] = useState(current.alias?.name ?? (current.name !== undefined ? merchantText(current.name) : ""));
   const [phrase, setPhrase] = useState(current.alias?.phrase ?? ruleWords(txn));
   const [offer, setOffer] = useState<NameOffer | null>(null);
   const [wrong, setWrong] = useState(false);
@@ -990,7 +990,7 @@ function why(classified: Classified, store: Store): string {
       return t("whyCard");
     case "alias":
     case "dictionary":
-      return t("whyMerchant", { name: shownName(classified.merchant ?? "", getLang(), ownNames(store)) });
+      return t("whyMerchant", { name: merchantText(classified.merchant ?? "", ownNames(store)) });
     case "ai":
       return t("whyAi", { pct: Math.round((classified.confidence ?? 0) * 100) });
     default:
@@ -1006,7 +1006,7 @@ function why(classified: Classified, store: Store): string {
 function AccountTools({ store, account, lines, did, joined, children }: { children?: ComponentChildren; store: Store; account: Account; lines: number; did: (outcome: { ok: true } | { ok: false; why: string }) => boolean; joined: (keep: string, name: string) => void }) {
   useLang();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState(account.name);
+  const [name, setName] = useState(heldName(account.name));
   const [into, setInto] = useState("");
   const [sure, setSure] = useState(false);
   const [said, setSaid] = useState<{ tone: "done" | "error"; text: string } | null>(null);
@@ -1037,7 +1037,7 @@ function AccountTools({ store, account, lines, did, joined, children }: { childr
   };
   return (
     <section class="panel account-tools" aria-labelledby="account-tools-title">
-      <h2 class="sub" id="account-tools-title">{account.name}</h2>
+      <h2 class="sub" id="account-tools-title">{heldName(account.name)}</h2>
       <form class="field" onSubmit={rename}>
         <label class="field-label" for="account-name">{t("accountName")}</label>
         <div class="row account-tools-row">
@@ -1056,13 +1056,13 @@ function AccountTools({ store, account, lines, did, joined, children }: { childr
             <div class="row account-tools-row">
               <select id="account-into" value={into} onChange={(e) => (setInto((e.currentTarget as HTMLSelectElement).value), setSure(false), setSaid(null))}>
                 <option value="">{t("accountJoinPick")}</option>
-                {others.map((a) => <option value={a.id} key={a.id}>{a.name}</option>)}
+                {others.map((a) => <option value={a.id} key={a.id}>{heldName(a.name)}</option>)}
               </select>
               {target && !sure && <button type="button" class="btn btn-quiet btn-small" onClick={() => setSure(true)}>{t("accountJoinButton")}</button>}
             </div>
             {target && sure && (
               <>
-                <p>{t("accountJoinSure", { from: account.name, to: target.name, n: lines })}</p>
+                <p>{t("accountJoinSure", { from: heldName(account.name), to: heldName(target.name), n: lines })}</p>
                 <div class="row">
                   <button type="button" class="btn btn-primary btn-small" onClick={join}>{t("accountJoinYes")}</button>
                   <button type="button" class="btn btn-quiet btn-small" onClick={() => setSure(false)}>{t("accountJoinNo")}</button>

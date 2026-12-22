@@ -53,7 +53,7 @@ with sync_playwright() as p:
     go(ctx, "#/g/dice", "dice", lambda pg: (pg.get_by_role("button", name="掷骰子").click(), pg.wait_for_timeout(1400)))
     go(ctx, "#/g/draw", "draw", lambda pg: (pg.locator(".setup-card .btn").first.click(), pg.wait_for_timeout(500), pg.locator(".cloche-dome").click(), pg.wait_for_timeout(1100), pg.get_by_role("button", name="开始画").click(), pg.wait_for_timeout(700)))
     go(ctx, "#/g/rogue", "rogue", lambda pg: (pg.locator(".game-actions .btn").first.click(), pg.wait_for_timeout(1300)))
-    go(ctx, "#/g/truth", "truth", lambda pg: (pg.get_by_role("button", name="转瓶子").click(), pg.wait_for_timeout(5200), pg.get_by_role("button", name="真心话").click(), pg.wait_for_timeout(500), pg.locator(".cloche-dome").click(), pg.wait_for_timeout(1000)))
+    go(ctx, "#/g/truth", "truth", lambda pg: (pg.locator(".td-dock .ui-button").last.click(), pg.wait_for_timeout(6500), pg.locator("button.td-pick[data-kind=truth]").click(), pg.wait_for_timeout(1500)))
     go(ctx, "#/g/undercover", "undercover")
     go(ctx, "#/g/king", "king")
     go(ctx, "#/g/prompts", "prompts")
@@ -65,7 +65,7 @@ with sync_playwright() as p:
     go(ctx, "#/g/limbo", "limbo", lambda pg: (pg.get_by_role("button", name="放音乐，开始").click(), pg.wait_for_timeout(800)))
     go(ctx, "#/g/tune", "tune-setup")
     go(ctx, "#/g/tune", "tune-play", lambda pg: (pg.locator(".game-actions .btn-primary").first.click(), pg.wait_for_timeout(1500)))
-    go(ctx, "#/g/euchre", "euchre", lambda pg: (pg.locator(".btn-primary").first.click(), pg.wait_for_timeout(1500)))
+    go(ctx, "#/g/euchre", "euchre", lambda pg: (pg.get_by_role("button", name="发牌").click(), pg.wait_for_timeout(2600)))
     go(ctx, "#/g/trip", "trip", wait=1500)
     b.close()
 

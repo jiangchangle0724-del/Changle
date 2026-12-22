@@ -15,7 +15,9 @@ import { ScreenHints } from "../ui/ScreenHints";
 import type { GameHeaderProps } from "../ui/types";
 import { useGameRun } from "./GameRun";
 import { GameTally } from "./GameTally";
+import { rememberPlayed } from "./played";
 import { useKeeping } from "./Resume";
+import type { GameId } from "./registry";
 import { clearSaved, writeSavedDots } from "./saved";
 import "../ui/base.css";
 import "./GameShell.css";
@@ -106,7 +108,13 @@ export function GameShell({
   const keeping = useKeeping();
   const game = keeping?.game ?? (run && gameFrom(location.pathname.split("/")[2] ?? ""));
   const counted = useRef(false);
-  useEffect(() => { if (game && !counted.current) track("start", game, "one"); counted.current = true; }, [game]);
+  useEffect(() => {
+    if (game && !counted.current) {
+      track("start", game, "one");
+      rememberPlayed(game);
+    }
+    counted.current = true;
+  }, [game]);
 
   // under way: someone's turn, a round, or a penalty so far; from then on leaving asks first
   const [started, setStarted] = useState(!!keeping?.dots);
@@ -126,6 +134,12 @@ export function GameShell({
     if (keeping) clearSaved(keeping.game);
     onBack();
   };
+  const next = run
+    ? (id: GameId) => {
+        if (keeping) clearSaved(keeping.game);
+        run.next(id);
+      }
+    : undefined;
   const again = run
     ? () => {
         if (keeping) clearSaved(keeping.game);
@@ -147,6 +161,22 @@ export function GameShell({
   useEffect(() => {
     if (keeping && Object.keys(dots).length) writeSavedDots(keeping.game, dots);
   }, [keeping, dots]);
+
+  // a name put right in the middle of a game keeps its penalties (they're counted by name, as the stamps say them)
+  const names = useRef(players);
+  useEffect(() => {
+    const was = names.current;
+    names.current = players;
+    for (const { id, name } of players) {
+      const old = was.find((p) => p.id === id)?.name;
+      if (old === undefined || old === name) continue;
+      setDots((d) => {
+        if (!(old in d)) return d;
+        const { [old]: mine, ...rest } = d;
+        return { ...rest, [name]: mine + (rest[name] ?? 0) };
+      });
+    }
+  }, [players]);
 
   // the row scrolls sideways when the table is long: bring whoever's turn it is into the middle
   const rosterRow = useRef<HTMLDivElement>(null);
@@ -216,7 +246,7 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onLeave={leave} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} />
       <ScreenHints lang={lang} />
     </div>

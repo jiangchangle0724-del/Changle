@@ -12,6 +12,8 @@ type Deal = { cards: Card[]; left: number | null } | { off: AiOff };
 /** Only this game holds these cards. They never go into the saved piles or the phone's seen list. */
 export function useTruthAi(family: boolean) {
   const pile = useRef<AiCard[]>([]);
+  /** how many of them are still to come */
+  const [waiting, setWaiting] = useState(0);
   const [status, setStatus] = useState<Status | null>(null);
   const [open, setOpen] = useState(false);
   const [off, setOff] = useState<AiOff | null>(null);
@@ -67,6 +69,7 @@ export function useTruthAi(family: boolean) {
         return;
       }
       pile.current.unshift(...result.cards.map((card) => ({ ...card, heat: level, family })));
+      setWaiting(pile.current.length);
       setStatus({ on: true, left: result.left });
       setOpen(false);
     } catch {
@@ -80,14 +83,18 @@ export function useTruthAi(family: boolean) {
 
   const take = (kind: Card["kind"], heat: Heat, clear: (text: string) => boolean) => {
     const at = pile.current.findIndex((c) => c.kind === kind && c.heat === heat && c.family === family && clear(c.zh) && clear(c.en));
-    return at < 0 ? null : pile.current.splice(at, 1)[0];
+    if (at < 0) return null;
+    const [card] = pile.current.splice(at, 1);
+    setWaiting(pile.current.length);
+    return card;
   };
 
   const report = ({ zh, en }: Card) => {
     // Even offline, remove any duplicates and let this player draw again for free.
     pile.current = pile.current.filter((c) => c.zh !== zh && c.en !== en);
+    setWaiting(pile.current.length);
     void api("/ai/flag", { body: { zh, en }, keepalive: true }).catch(() => {});
   };
 
-  return { status, open, show, close: () => setOpen(false), off, busy, deal, take, report };
+  return { status, open, show, close: () => setOpen(false), off, busy, waiting, deal, take, report };
 }

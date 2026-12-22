@@ -144,7 +144,52 @@ test("in English, a visitor reads an example shop's words translated, and its ow
   await expect(card(leader, "小林")).toContainText("黄小米 2lb");
 });
 
+test("on a computer the places stand down the side and a place's parts beside each other; a window made narrow is a phone's again", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  for (const n of [1, 2]) await order(request, id, who(`小林${n}`, `015${n}`), [["黄小米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 1280, height: 800 }, hasTouch: false });
+  const box = async (what: string, nth = 0) => (await page.locator(what).nth(nth).boundingBox())!;
+  await page.goto(`/tuan/my?shop=${slug}`);
+  await expect(page.locator(".wb-cols > .wb-col")).toHaveCount(2);
+  const [rail, first, second] = [await box(".tabbar"), await box(".wb-col"), await box(".wb-col", 1)];
+  expect(rail.x + rail.width).toBeLessThan(first.x);
+  expect(first.x + first.width).toBeLessThan(second.x);
+  // (it stays in sight however far down)
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator(".tabbar")).toBeInViewport({ ratio: 1 });
+  // the orders two in a row; every place in reach, and whole
+  await page.getByRole("link", { name: /^订单/ }).first().click();
+  await expect(page.locator(".wb-group", { hasText: "待确认" }).locator(".wb-order")).toHaveCount(2);
+  const [left, right] = [await box(".wb-order"), await box(".wb-order", 1)];
+  expect(Math.abs(left.y - right.y)).toBeLessThan(2);
+  expect(left.x + left.width).toBeLessThan(right.x);
+  for (const path of ["", "/orders", "/goods", "/shop"]) {
+    await page.goto(`/tuan/my${path}?shop=${slug}`);
+    await expect(page.locator(".tabbar-tab[aria-current]")).toBeVisible();
+    await fits(page, `wide my${path}`);
+  }
+  await page.goto(`/tuan/my?shop=${slug}`);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.locator(".wb-cols")).toHaveCount(0);
+  const bar = await box(".tabbar");
+  expect(Math.round(bar.y + bar.height)).toBe(800);
+});
+
 for (const lang of ["zh-CN", "en-CA"]) {
+  test(`what's behind 店铺 fits a small phone (${lang})`, async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    await order(request, id, who("Bartholomew Featherstonehaugh", "0163"), [["五常大米", 2000], ["土鸡蛋", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader, viewport: { width: 320, height: 640 }, locale: lang });
+    for (const path of ["/pay", "/report", "/customers", "/words", "/booking", "/custom", ""]) {
+      await page.goto(`/tuan/my/s/${slug}${path}`);
+      await expect(page.locator("h1")).toBeVisible();
+      await expect(page.locator(".loading, .skeleton")).toHaveCount(0);
+      await fits(page, `${lang} my/s${path}`);
+    }
+    await page.goto(`/tuan/my/t/${id}`);
+    await expect(page.locator(".order").first()).toBeVisible();
+    await fits(page, `${lang} my/t`);
+  });
   test(`every place of the back office fits a small phone (${lang})`, async ({ browser, request }) => {
     const { id, slug } = await start(request);
     await order(request, id, who("Bartholomew Featherstonehaugh", "0161"), [["五常大米", 2000], ["土鸡蛋", 1000]]);

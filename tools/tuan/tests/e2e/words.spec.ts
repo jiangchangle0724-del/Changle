@@ -120,6 +120,54 @@ test("a shop written in Chinese, read in English: home's search, its page, a goo
   await expect(zh.locator(".translated, .shop-own")).toHaveCount(0);
 });
 
+test("the page to book on, opened by its address (the code on a door), is read in English at once", async ({ browser, request }) => {
+  const slug = `hall-${word()}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "八号台球（测试）", kind: "play", contact: "微信 hall_88", members: ["leader@example.com"] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const plan = {
+    on: true, unit: "table", shared: 0, kinds: [{ id: "pool", name: "中式八球", note: "", count: 4, price: 1800, seats: 6, minutes: null }, { id: "snooker", name: "斯诺克", note: "请穿软底鞋", count: 1, price: 2500, seats: 4, minutes: null }],
+    week: Array.from({ length: 7 }, () => ({ from: 0, to: 1440 })), shut: [], step: 30, least: 60, most: 240, lead: 0, ahead: 14, hold: 15, gap: 0, ask: false, live: true, address: "列治文 No. 3 Road 附近", note: "可以自带球杆。",
+  };
+  expect((await request.post(`/tuan/api/my/shops/${slug}/booking`, { headers: as(SESSION.leader), data: plan })).ok()).toBe(true);
+  await sayAll(request, slug, { "中式八球": "Chinese eight-ball" });
+  const page = await phone(browser, { locale: "en-CA" });
+  await page.goto(`/tuan/s/${slug}/book`);
+  await expect(page.getByRole("button", { name: /^Chinese eight-ball/ })).toBeVisible();
+  expect(await chinese(page), "booking").toEqual([]);
+});
+
+test("定制 (T83): what a shop asks about something made to order is read in English, and what was asked for in English by whoever asked", async ({ browser, request }) => {
+  const slug = `cake-${word()}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "云朵烘焙（测试）", kind: "bakery", contact: "微信 cloud_88", members: ["leader@example.com"] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const plan = {
+    on: true, lead: 1, ahead: 60, week: Array.from({ length: 7 }, () => true), shut: [], most: 0, deposit: 50, pickup: true, delivery: false, address: "本拿比 Metrotown 附近", note: "取货前一天会联系你",
+    kinds: [{ id: "cake", name: "定制蛋糕", note: "图案可以照着你的图来做", from: 6800, photos: [], asks: [{ id: "size", kind: "one", name: "尺寸", must: true, choices: [{ name: "6 寸", add: 0 }, { name: "8 寸", add: 2000 }] }, { id: "extra", kind: "many", name: "加点什么", must: false, choices: [{ name: "蜡烛", add: 0 }, { name: "鲜花", add: 1200 }] }] }],
+  };
+  expect((await request.post(`/tuan/api/my/shops/${slug}/custom`, { headers: as(SESSION.leader), data: plan })).ok()).toBe(true);
+  await sayAll(request, slug, { "定制蛋糕": "Custom cake", "蜡烛": "Candles", "鲜花": "Fresh flowers", "8 寸": "8 inch" });
+  const page = await phone(browser, { locale: "en-CA" });
+  await page.goto(`/tuan/s/${slug}/custom`);
+  await page.getByRole("button", { name: /^8 inch/ }).click();
+  await page.getByRole("button", { name: /^Candles/ }).click();
+  await page.getByRole("button", { name: /^Fresh flowers/ }).click();
+  expect(await chinese(page), "asking").toEqual([]);
+  await page.locator('textarea[name="words"]').fill("A rabbit, in pink");
+  await page.locator('.cal-day[data-state="open"]').nth(2).click();
+  await page.locator('input[name="name"]').fill("Amy");
+  await page.locator('input[name="phone"]').fill("604 555 0164");
+  await page.getByRole("button", { name: "Ask for a price" }).click();
+  await expect(page.locator(".made-answers")).toContainText("Candles, Fresh flowers");
+  expect(await chinese(page), "its ticket").toEqual([]);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(page.locator(".book-has")).toContainText("Custom cake");
+  expect(await chinese(page), "a shop that makes to order").toEqual([]);
+  // (its people read it as it was written)
+  const merchant = await phone(browser, { locale: "en-CA", session: SESSION.leader });
+  await merchant.goto(`/tuan/my/s/${slug}/customs`);
+  await expect(merchant.locator(".wb-order")).toContainText("8 寸");
+});
+
 test("a shop written in English, read in Chinese", async ({ browser, request }) => {
   const { id, slug } = await start(request, { title: "Saturday bread run", note: "Order by Friday night.", items: [{ section: "Bread", name: "Sourdough loaf", detail: "Baked this morning", price: 900, unit: "each" }], points: [{ name: "Metrotown", address: "4500 Kingsway, Burnaby", hours: "Saturday 2–4pm" }], rules: [] });
   const at = `/tuan/api/my/shops/${slug}/words`;

@@ -14,7 +14,7 @@ import type { SimView } from './view';
 import { DEFAULT_LOOK, type Look } from '../look';
 import { EMOTE_SHOW_S, emoteWords, FART_REACH, FART_STINK_S } from '../emotes';
 import { tr } from '../i18n';
-import { CONFETTI, glow, hex, OUTLINE, PALETTES, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
+import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
 import { Backdrop } from './backdrop';
 import { Darkness } from './dark';
 import { Depth } from './depth';
@@ -26,11 +26,14 @@ import { moodOf } from './mood';
 import { Foreground } from './fore';
 import { FrameWatch } from './framewatch';
 import { Particles } from './fx';
-import { Terrain } from './terrain';
+import { paintsOf, Terrain } from './terrain';
 import { drawMechanics } from './mechanics';
 import { drawFogAndRings, drawGrillsAndBells } from './mechanics-b';
+import { drawBoulder } from './boulder';
+import { chaseColors, drawChase, drawChaseHint } from './chase';
 import { drawChaseBarrel } from './chase-barrel';
-import { drawClaw, drawCrafts, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
+import { drawCrafts } from './crafts';
+import { drawClaw, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
 import { clawHead } from '../physics/mechanics-c';
 import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
@@ -53,30 +56,8 @@ const PUNCH_ZOOM = 0.04;
 const PUNCH_DECAY = 4;
 /** 出事给镜头加多少抖（A14，三档：轻的落地、开门，中的被撞、台子塌、涨水，重的摔死）。 */
 const TRAUMA = { land: 0.3, key: 0.3, crumble: 0.4, tide: 0.4, bonk: 0.5, death: 0.75 } as const;
-/** 推大石头（11-26）的样子：底色、暗面、斑点；斑点在石头上的位置（角度、离圆心几成、半径几成）。 */
-const BOULDER_STYLE: Record<'table' | 'van' | 'kitchen' | 'snow' | 'house' | 'space', { fill: number; shade: number; spot: number }> = {
-  table: { fill: 0x9a5530, shade: 0x5e2f18, spot: 0x6b3419 },
-  van: { fill: 0x868e95, shade: 0x4f565c, spot: 0x6f8f4e },
-  kitchen: { fill: 0xf6efe4, shade: 0xc9bfb0, spot: 0xf28ca6 },
-  snow: { fill: 0xf4f8fc, shade: 0xb9cfe6, spot: 0xd6e5f4 },
-  house: { fill: 0xa1968c, shade: 0x6b625a, spot: 0x7c7168 },
-  space: { fill: 0x5f566c, shade: 0x2f2939, spot: 0x3f3749 },
-};
-const BOULDER_SPOTS: [number, number, number][] = [
-  [0.3, 0.5, 0.16],
-  [2.2, 0.55, 0.12],
-  [4.1, 0.45, 0.18],
-  [5.4, 0.7, 0.09],
-];
-/** 卷屏（11-26）追过来的那一片的颜色：整片、边上翻滚的团。 */
-const SCROLL_COLORS: Record<'table' | 'van' | 'kitchen' | 'snow' | 'house' | 'space', { fill: number; edge: number }> = {
-  table: { fill: 0x7a1f14, edge: 0xe8584a },
-  van: { fill: 0x2c3e52, edge: 0x9fb8c8 },
-  kitchen: { fill: 0xc9c4bb, edge: 0xffffff },
-  snow: { fill: 0xdfeaf6, edge: 0xffffff },
-  house: { fill: 0x140e1f, edge: 0x3a2a55 },
-  space: { fill: 0x123a5a, edge: 0x7fe3ff },
-};
+/** 洗衣房那关追人的是一只大木桶，不是一片雾。 */
+const rolls = (l: Level): boolean => l.id === 'house-220' && l.scroll?.dir === 'right';
 
 export interface PlayerStyle {
   name: string;
@@ -263,6 +244,9 @@ export class Stage {
     return stage;
   }
 
+  /** 这一关台子的贴图都到了没有（拍关卡图的时候要等它）。 */
+  painted: Promise<unknown> = Promise.resolve();
+
   /** 画面多宽（CSS 像素）：声音偏左偏右照它算。 */
   get width(): number {
     return this.W;
@@ -306,6 +290,7 @@ export class Stage {
 
   /** 换关：重建背景、关卡画面、深渊。 */
   setLevel(level: Level): void {
+    this.painted = loadPaint(paintsOf(level));
     this.world_ = worldOf(level.world);
     this.pal = PALETTES[this.world_];
     this.backdrop?.destroy();
@@ -669,60 +654,26 @@ export class Stage {
     this.fx.burst({ x, y: y - 10, n: 4, texture: 'puff', colors: [0xffffff], speed: [30, 80], angle: -Math.PI / 2, spread: 0.6, life: [0.8, 1.4], size: [40, 80], grow: 2.2, alpha: 0.35, drag: 1 });
   }
 
-  /**
-   * 推大石头（11-26）：年夜饭桌是一个大狮子头，温哥华是花岗岩，后厨是大汤圆，雪山是大雪球，老宅是石绣球，太空站是小行星。
-   * 身上的斑点跟着滚（看得出在滚），左上角的高光不转。
-   */
-  private drawBoulder(g: Graphics, x: number, y: number, angle: number, r: number): void {
-    const k = BOULDER_STYLE[this.world_ as keyof typeof BOULDER_STYLE] ?? BOULDER_STYLE.van;
-    g.circle(x, y, r).fill(k.fill).stroke({ width: 3, color: OUTLINE });
-    g.circle(x + r * 0.16, y + r * 0.2, r * 0.78).fill({ color: k.shade, alpha: 0.32 });
-    for (const [a, d, s] of BOULDER_SPOTS) g.circle(x + Math.cos(angle + a) * r * d, y + Math.sin(angle + a) * r * d, r * s).fill({ color: k.spot, alpha: 0.85 });
-    g.circle(x - r * 0.36, y - r * 0.4, r * 0.24).fill({ color: 0xffffff, alpha: 0.24 });
-    g.circle(x - r * 0.46, y - r * 0.5, r * 0.08).fill({ color: 0xffffff, alpha: 0.5 });
-  }
-
   /** 卷屏（11-26）：被屏幕甩掉的人在边上噗一团（追过来的那一片的颜色）。 */
   private scrollPoof(x: number, y: number): void {
-    const c = SCROLL_COLORS[this.world_ as keyof typeof SCROLL_COLORS] ?? SCROLL_COLORS.van;
-    this.fx.burst({ x, y, n: 5, texture: 'puff', colors: [c.fill, c.edge], speed: [40, 140], life: [0.7, 1.2], size: [40, 90], grow: 2.2, alpha: 0.5, drag: 1 });
-    this.fx.burst({ x, y, n: this.reduced ? 6 : 14, texture: 'circle', colors: [c.edge, 0xffffff], speed: [160, 380], life: [0.3, 0.6], size: [5, 10], drag: 3 });
+    const [mid, light] = chaseColors(this.world_);
+    this.fx.burst({ x, y, n: 5, texture: 'puff', colors: [mid, light], speed: [40, 140], life: [0.7, 1.2], size: [40, 90], grow: 2.2, alpha: 0.5, drag: 1 });
+    this.fx.burst({ x, y, n: this.reduced ? 6 : 14, texture: 'circle', colors: [light, 0xffffff], speed: [160, 380], life: [0.3, 0.6], size: [5, 10], drag: 3 });
   }
 
-  /**
-   * 卷屏（11-26）：屏幕后面那条边上追过来的一片（年夜饭桌是辣锅的红雾，温哥华是海雾，后厨是蒸汽，雪山是雪崩，
-   * 老宅是黑影，太空站是能量墙），边上一溜翻滚的团；少动画时不翻滚。
-   */
+  /** 卷屏（11-26）：屏幕后面那条边上追过来的一片（chase.ts）；洗衣房那关是一个滚筒。 */
   private drawScroll(sim: SimView): void {
     const g = this.scrollG.clear();
     const f = scrollFrame(sim.level, sim.time);
     const sc = sim.level.scroll;
     if (!f || !sc) return;
-    if (sim.level.id === 'house-220' && sc.dir === 'right') {
+    if (rolls(sim.level)) {
       drawChaseBarrel(g, f.x, sim.level.h, sim.level.spawn.y, this.reduced);
       return;
     }
-    const c = SCROLL_COLORS[this.world_ as keyof typeof SCROLL_COLORS] ?? SCROLL_COLORS.van;
-    const t = this.reduced ? 0 : this.t;
-    const up = sc.dir === 'up';
-    const deep = 900;
-    if (up) {
-      const y = f.y + f.h;
-      g.rect(0, y, sim.level.w, deep).fill({ color: c.fill, alpha: 0.9 });
-      for (let k = 0; k < 4; k++) g.rect(0, y - 18 * (k + 1), sim.level.w, 18).fill({ color: c.fill, alpha: 0.55 - k * 0.13 });
-      for (let x = 30; x < sim.level.w; x += 70) {
-        const r = 26 + 10 * Math.sin(x * 0.07 + t * 2.4);
-        g.circle(x, y - 6 + 8 * Math.sin(x * 0.05 + t * 3), r).fill({ color: c.edge, alpha: 0.5 });
-      }
-      return;
-    }
-    const x = f.x;
-    g.rect(x - deep, 0, deep, sim.level.h).fill({ color: c.fill, alpha: 0.9 });
-    for (let k = 0; k < 4; k++) g.rect(x + 18 * k, 0, 18, sim.level.h).fill({ color: c.fill, alpha: 0.55 - k * 0.13 });
-    for (let y = 30; y < sim.level.h; y += 70) {
-      const r = 26 + 10 * Math.sin(y * 0.07 + t * 2.4);
-      g.circle(x + 6 + 8 * Math.sin(y * 0.05 + t * 3), y, r).fill({ color: c.edge, alpha: 0.5 });
-    }
+    const hw = this.W / 2 / this.cam.z;
+    const hh = this.H / 2 / this.cam.z;
+    drawChase(g, this.world_, sc.dir === 'up', sc.dir === 'up' ? f.y + f.h : f.x, { x0: this.cam.x - hw, x1: this.cam.x + hw, y0: this.cam.y - hh, y1: this.cam.y + hh }, this.reduced ? 0 : this.t);
   }
 
   /** 碰到机关的死法：电是一团火花，烫是一股白气加几滴红油，扎是一圈白点。 */
@@ -802,7 +753,8 @@ export class Stage {
         y1 = Math.max(y1, tray.y);
       }
       // 卷屏（11-26）：镜头至少看得见整块屏幕（往右卷看得见后面那条边，跑到前头的人也看得见）
-      const f = scrollFrame(level, sim.time);
+      // 手机上只跟自己，近近地看：追兵在画面外面的时候边上有提示（drawEdges）
+      const f = phone ? null : scrollFrame(level, sim.time);
       if (f && level.scroll?.dir === 'up') {
         y0 = Math.min(y0, f.y + 60);
         y1 = Math.max(y1, f.y + f.h - 60);
@@ -1017,7 +969,9 @@ export class Stage {
   /** 手机局：队友跑到画面外面去了，在边上点一个他颜色的头，尖角指着他。 */
   private drawEdges(sim: SimView): void {
     const g = this.edgeG.clear();
-    if (this.meNow < 0 || sim.players.length < 2 || sim.level.arena) return;
+    if (this.meNow < 0 || sim.level.arena) return;
+    this.drawChaser(g, sim);
+    if (sim.players.length < 2) return;
     sim.players.forEach((p, i) => {
       if (i === this.meNow || p.dead || p.done) return;
       const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: 34, top: 84, bottom: 30 });
@@ -1034,6 +988,19 @@ export class Stage {
         g.circle(at.x + e + c * 1.1, at.y - 1.5 + s * 1.1, 1.6).fill(0x2a1f3a);
       }
     });
+  }
+
+  /** 手机局：卷屏的追兵还在画面外面，边上告诉你它在哪、多近。 */
+  private drawChaser(g: Graphics, sim: SimView): void {
+    const f = scrollFrame(sim.level, sim.time);
+    const me = sim.players[this.meNow];
+    if (!f || !me || me.dead || me.done) return;
+    const up = sim.level.scroll?.dir === 'up';
+    const at = this.toScreen({ x: f.x, y: f.y + f.h });
+    // 最前面那排团比边多出一截：看得见团了就不用提示
+    const ahead = 40 * this.cam.z;
+    if (up ? at.y - ahead < this.H - 10 : at.x + ahead > 10) return;
+    drawChaseHint(g, this.world_, up, up ? f.y + f.h - me.body.y : me.body.x - f.x, this.W, this.H, this.toScreen(me.body), this.reduced ? 0 : this.t, rolls(sim.level));
   }
 
   private lessDetail(): void {
@@ -1091,7 +1058,7 @@ export class Stage {
       const corner = (lx: number, ly: number): [number, number] => [prop.x + lx * c - ly * s, prop.y + lx * s + ly * c];
       const pts = [corner(-w / 2, -h / 2), corner(w / 2, -h / 2), corner(w / 2, h / 2), corner(-w / 2, h / 2)].flat();
       if (prop.kind === 'seesaw') {
-        g.poly(pts).fill({ texture: table ? this.tex.wood : this.tex.metal, textureSpace: 'global' });
+        g.poly(pts).fill(propFill(table ? this.tex.wood : this.tex.metal, prop));
         g.poly(pts).stroke({ width: 3, color: table ? 0x8a5a2b : 0x5a6676, join: 'round' });
         const [tx0, ty0] = corner(-w / 2 + 4, -h / 2 + 1);
         const [tx1, ty1] = corner(w / 2 - 4, -h / 2 + 1);
@@ -1126,10 +1093,10 @@ export class Stage {
       } else if (prop.kind === 'craft') {
         // C31: crafts are drawn with their handles and thrust in drawCrafts
       } else if (prop.kind === 'boulder') {
-        this.drawBoulder(g, prop.x, prop.y, prop.angle, w / 2);
+        drawBoulder(g, this.world_, prop.x, prop.y, prop.angle, w / 2);
       } else {
         // 箱子：年夜饭桌上是蒸笼，温哥华是货箱
-        g.poly(pts).fill({ texture: table ? this.tex.wood : this.tex.metal, textureSpace: 'global' });
+        g.poly(pts).fill(propFill(table ? this.tex.wood : this.tex.metal, prop));
         if (table) {
           for (const f of [0.3, 0.7]) {
             const [ax, ay] = corner(-w / 2, -h / 2 + h * f);
@@ -1345,6 +1312,8 @@ export class Stage {
    */
   private drawEnvelopes(sim: SimView): void {
     const g = this.envG.clear();
+    // 大厅里不画：飘在按钮旁边像个能点的东西
+    if (this.home) return;
     const list = sim.envelopes ?? [];
     list.forEach((e, k) => {
       if (e.got) return;
@@ -1509,15 +1478,24 @@ export class Stage {
     const x0 = Math.floor((this.cam.x - halfW - 80) / 40) * 40;
     const x1 = this.cam.x + halfW + 80;
     if (this.cam.y + this.H / 2 / this.cam.z < y - 60) return;
-    g.moveTo(x0, y + 400);
-    g.lineTo(x0, y);
-    for (let x = x0; x <= x1; x += 40) g.lineTo(x, y + Math.sin(x / 90 + this.t * 2.2) * 5 + Math.sin(x / 37 - this.t * 3.1) * 3);
-    g.lineTo(x1, y + 400);
-    g.closePath();
-    g.fill({ color: hex(this.pal.abyssTop), alpha: 0.93 });
-    g.moveTo(x0, y);
-    for (let x = x0; x <= x1; x += 40) g.lineTo(x, y + Math.sin(x / 90 + this.t * 2.2) * 5 + Math.sin(x / 37 - this.t * 3.1) * 3);
-    g.stroke({ width: 4, color: hex(this.pal.abyssLine), alpha: 0.55 });
+    const t = this.reduced ? 0 : this.t;
+    /** 往下 d 像素的那一道浪：越深越缓、越长。 */
+    const wave = (x: number, d: number): number => y + d + Math.sin(x / (90 + d * 0.8) + t * (2.2 - d * 0.005) + d) * (5 + d * 0.025) + Math.sin(x / 37 - t * 3.1 + d) * (d ? 1.6 : 3);
+    const sheet = (d: number, to: number): Graphics => {
+      g.moveTo(x0, to);
+      for (let x = x0; x <= x1 + 40; x += 40) g.lineTo(x, wave(x, d));
+      return g.lineTo(x1 + 40, to).closePath();
+    };
+    const deep = Math.max(y + 60, this.cam.y + this.H / 2 / this.cam.z + 20);
+    sheet(0, deep).fill({ color: hex(this.pal.abyssTop), alpha: 0.93 });
+    // 往下一层比一层深，不是平平的一片
+    for (const [d, a] of [[46, 0.2], [118, 0.24], [220, 0.3], [350, 0.34]] as const) if (y + d < deep) sheet(d, deep).fill({ color: hex(this.pal.abyssBottom), alpha: a });
+    g.moveTo(x0, wave(x0, 11));
+    for (let x = x0; x <= x1 + 40; x += 40) g.lineTo(x, wave(x, 0) + 9);
+    g.stroke({ width: 7, color: hex(this.pal.abyssLine), alpha: 0.2 });
+    g.moveTo(x0, wave(x0, 0));
+    for (let x = x0; x <= x1 + 40; x += 40) g.lineTo(x, wave(x, 0));
+    g.stroke({ width: 4.5, color: hex(this.pal.abyssLine), alpha: 0.75, join: 'round' });
     // 浮着的东西：辣椒圈和葱花 / 浪花
     for (let x = x0 + 20; x <= x1; x += 110) {
       const bob = Math.sin(x / 60 + this.t * 1.8) * 4;
