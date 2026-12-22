@@ -81,7 +81,7 @@ function Row({ r, n, me, host, zh, open, off }: { r: ReqView; n: number; me: str
         </span>
       )}
       <div ref={el} className="djr-q-row" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <button type="button" className="djr-q-main" disabled={!can} onClick={() => !moved.current && open(r)} >
+        <button type="button" className="djr-q-main" disabled={!can} onClick={() => !moved.current && open(r)}>
           <span className="djr-q-n tabular">{n === 0 ? <ListMusic size={18} aria-hidden="true" /> : n + 1}</span>
           <Cover yt={r.yt} name={nameOfSong(r, zh)} />
           <span className="djr-song-text">

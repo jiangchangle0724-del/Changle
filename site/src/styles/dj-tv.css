@@ -628,16 +628,14 @@
 
 /* ------------------------------------------------------------------ everyone, along the front */
 
-.tvx .dj-floor3d,
-.dj-stage.tvx.has-tube .dj-floor3d {
+.tvx .dj-floor3d {
   bottom: 0;
   left: 330px;
   z-index: 13;
   width: 1270px;
   height: 340px;
 }
-.tvx .dj-floor,
-.dj-stage.tvx.has-tube .dj-floor {
+.tvx .dj-floor {
   right: 8px;
   bottom: 16px;
   left: 330px;
