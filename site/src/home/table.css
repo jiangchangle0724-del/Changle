@@ -240,45 +240,6 @@
   background: color-mix(in oklab, var(--color-surface) 82%, transparent);
   box-shadow: var(--shadow-flat);
 }
-.seats-count {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: 800;
-  white-space: nowrap;
-}
-.seats-count output {
-  min-width: 3.2em;
-  text-align: center;
-  font-size: var(--text-lg);
-  font-variant-numeric: tabular-nums;
-}
-.seats-count button {
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-}
-.seats-count button:disabled {
-  color: var(--color-text-3);
-}
-.seats-names {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.seats-names svg {
-  width: 16px;
-  height: 16px;
-}
-
 /* ---------- a season's invitation, in the top bar ---------- */
 .season-tag {
   display: flex;
@@ -424,7 +385,6 @@
   }
   .pick-start,
   .pick-side,
-  .seats-count button,
   .season-tag {
     transition:
       transform var(--dur-exit) var(--ease-out),
@@ -432,7 +392,6 @@
   }
   .pick-start:active,
   .pick-side:active,
-  .seats-count button:active,
   .season-tag:active {
     transform: scale(0.95);
   }

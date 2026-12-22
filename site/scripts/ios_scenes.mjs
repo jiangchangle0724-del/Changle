@@ -59,6 +59,10 @@ const spun = [["wait", 2600], ["click", ".td-dock button"], ["click", "button.td
 const pay = ".td-dock .ui-button-danger";
 
 const scenes = [
+  // the front door's own: who is here (somebody chosen), what's next after a game, the settings
+  { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".crew-who"], ["wait", 1300], ["click", ".who-seat", 1]], seconds: 9 },
+  { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
+  { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
   { name: "truth-table", path: TRUTH, players: 5, seconds: 7 },
   { name: "truth-pick", path: TRUTH, players: 7, steps: spun, seconds: 13 },
   { name: "truth-card", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 0]], seconds: 14 },
