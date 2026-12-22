@@ -213,21 +213,36 @@ img {
   font-size: var(--text-lg);
   font-weight: 700;
 }
-.join-code input {
-  width: 100%;
-  min-width: 0;
+/* four slots, one letter each; the field itself lies over them, unseen */
+.code-slots {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.code-slots b {
+  display: grid;
+  place-content: center;
   height: 76px;
-  border: 0;
-  border-radius: var(--r-tile);
+  border-radius: 20px;
   background: #fff;
   color: var(--night);
   font-family: var(--font-display);
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 800;
-  letter-spacing: 0.22em;
-  text-indent: 0.22em;
-  text-align: center;
+}
+.code-slots input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  opacity: 0;
+  font-size: 18px;
   text-transform: uppercase;
+}
+.code-slots input:focus ~ .is-next {
+  box-shadow: 0 0 0 4px var(--c);
 }
 .chooser {
   position: relative;
@@ -247,11 +262,12 @@ img {
 .chooser::before {
   content: "";
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   bottom: 1%;
   width: min(280px, 74%);
   aspect-ratio: 4.4;
-  translate: -50% 0;
   border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in oklab, var(--c) 78%, white) 0%, color-mix(in oklab, var(--c) 60%, transparent) 55%, transparent 100%);
 }
@@ -260,6 +276,7 @@ img {
   display: grid;
   justify-items: center;
   align-items: end;
+  min-width: 0;
   height: 100%;
   max-height: 380px;
   aspect-ratio: 400 / 480;
@@ -282,7 +299,7 @@ img {
   position: relative;
   display: grid;
   place-items: center;
-  width: 52px;
+  flex: 0 0 52px;
   height: 52px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.13);
@@ -504,11 +521,13 @@ img {
 .btn.dice {
   position: absolute;
   right: var(--gutter);
-  top: 50%;
+  top: 0;
+  bottom: 0;
+  height: fit-content;
+  margin: auto 0;
   width: auto;
   min-height: 48px;
   padding: 0 18px;
-  translate: 0 -50%;
   background: var(--gel-lemon);
 }
 .shelves {
@@ -562,22 +581,24 @@ img {
 .pick::before {
   content: "";
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   top: 12%;
   width: 92%;
   aspect-ratio: 1;
-  translate: -50% 0;
   border: 3px solid var(--n);
   border-radius: 50%;
   opacity: 0.55;
 }
 .pick-art {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   bottom: 13%;
   width: 90%;
   height: auto;
-  translate: -50% 0;
 }
 .pick-text {
   position: absolute;
@@ -759,11 +780,12 @@ img {
 .sheet-grab {
   position: absolute;
   z-index: 1;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   top: 10px;
   width: 44px;
   height: 5px;
-  translate: -50% 0;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.42);
 }
@@ -1184,11 +1206,12 @@ img {
   content: "";
   position: absolute;
   z-index: -1;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   top: 0;
   width: min(300px, 78vw);
   aspect-ratio: 1;
-  translate: -50% 0;
   border: 7px solid color-mix(in oklab, var(--n) 74%, white);
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--a), color-mix(in oklab, var(--b) 80%, transparent) 88%);
@@ -1361,11 +1384,13 @@ img {
 .toast {
   position: fixed;
   z-index: 20;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   bottom: calc(24px + env(safe-area-inset-bottom));
   max-width: min(88vw, 420px);
   padding: 13px 20px;
-  translate: -50% 0;
   border-radius: 24px;
   background: #fff;
   color: var(--night);
@@ -1398,6 +1423,7 @@ img {
   color: #fff;
   font: 700 20px/1.2 ui-monospace, Menlo, monospace;
   white-space: pre;
+  pointer-events: none;
 }
 
 /* a small phone; a phone on its side */
@@ -1413,10 +1439,47 @@ img {
   .btn.dice {
     position: static;
     margin-top: 10px;
-    translate: none;
   }
 }
 @media (orientation: landscape) and (max-height: 480px) {
+  /* the dancer on the left, the words on the right */
+  .join {
+    position: relative;
+    display: block;
+    min-height: 0;
+    padding-left: calc(24px + 46%);
+  }
+  .chooser,
+  .chooser.is-small {
+    position: absolute;
+    left: 12px;
+    top: 0;
+    width: 44%;
+    height: calc(100vh - 120px);
+    height: calc(100dvh - 120px);
+    max-height: 300px;
+  }
+  .chosen-name {
+    position: absolute;
+    left: 12px;
+    top: min(calc(100vh - 118px), 302px);
+    width: 44%;
+    margin: 0;
+    text-align: center;
+  }
+  .join-title,
+  .join-code {
+    margin-bottom: 14px;
+  }
+  .code-slots b {
+    height: 60px;
+  }
+  .join-room {
+    text-align: center;
+  }
+  .sheet-hero {
+    min-height: 170px;
+  }
   .run-mid {
     flex-direction: row;
     gap: 18px;
@@ -1572,11 +1635,12 @@ img {
 }
 .room-song img {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   bottom: 14px;
   width: 88%;
   height: auto;
-  translate: -50% 0;
 }
 .room-song span {
   position: absolute;

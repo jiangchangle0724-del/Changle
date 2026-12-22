@@ -49,7 +49,12 @@ function Join({ v, d }: P) {
       {!v.codeKnown ? (
         <label class="join-code">
           <span>{tr("大屏上的房间码", "The code on the big screen")}</span>
-          <input id="code" value={v.code} maxLength={4} autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck={false} enterkeyhint="next" onInput={(e) => d.setCode(e.currentTarget.value)} />
+          <span class="code-slots">
+            <input id="code" value={v.code} maxLength={4} autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck={false} enterkeyhint="next" onInput={(e) => d.setCode(e.currentTarget.value)} />
+            {[0, 1, 2, 3].map((i) => (
+              <b key={i} class={i === Math.min(3, v.code.length) ? "is-next" : ""} aria-hidden="true">{v.code[i]}</b>
+            ))}
+          </span>
         </label>
       ) : (
         <h1 class="join-title">{tr("选好你的团子，上台！", "Pick your dancer and get on stage!")}</h1>

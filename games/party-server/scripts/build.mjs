@@ -38,11 +38,16 @@ const marks = { DANCER: mark(await readFile("assets/dancer/dancer.gz")), COVERS:
 const marked = (text) => Object.entries(marks).reduce((t, [k, v]) => t.replaceAll(`__${k}__`, v), text);
 
 // ---------- the styles: the fonts, changle.ca's tokens, then each kind of page's own
+/** For older browsers (a TV's own, a phone two years behind), before each line they can't read, one they
+    can: a color-mix() becomes its main color, a dvh a vh. */
+const mixes = /color-mix\(in oklab, ((?:[^(),]|\([^()]*\))+?) (\d+)%, ((?:[^(),]|\([^()]*\))+?)\)/g;
+const older = (css) =>
+  css.replace(/^( *)([\w-]+: )([^;{}]*(?:color-mix\(|\ddvh)[^;{}]*);/gm, (line, pad, prop, value) => `${pad}${prop}${value.replace(mixes, (_, a, part, b) => (Number(part) >= 50 ? a : b)).replace(/(\d)dvh/g, "$1vh")};\n${line}`);
 const sheets = { "tv.css": ["src/client/tv/tv.css"], "phone.css": ["src/client/phone/phone.css"], "party.css": ["src/client/party.css"] };
 async function styles() {
   for (const [name, own] of Object.entries(sheets)) {
     const css = (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", ...own].map((f) => readFile(f, "utf8")))).join("\n");
-    const { code } = await esbuild.transform(css, { loader: "css", minify: !watch, target });
+    const { code } = await esbuild.transform(older(css), { loader: "css", minify: !watch, target });
     await writeFile(`${out}/${name}`, code);
     marks[name.replace(".css", "css").toUpperCase()] = mark(code);
   }

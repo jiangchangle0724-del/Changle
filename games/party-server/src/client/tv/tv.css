@@ -108,7 +108,7 @@ body.has-tube .tube-box {
   display: block;
 }
 .tube-box > :first-child {
-  aspect-ratio: 16 / 9;
+  height: calc(max(calc(470 * var(--u)), 356px) * 0.5625);
   min-height: 200px;
   border-radius: calc(18 * var(--u));
   overflow: hidden;
@@ -178,9 +178,11 @@ body.has-tube .tube-box {
 .ticket {
   position: absolute;
   right: calc(64 * var(--u));
-  top: 50%;
+  top: 0;
+  bottom: 0;
+  height: fit-content;
+  margin: auto 0;
   width: calc(520 * var(--u));
-  translate: 0 -50%;
   filter: drop-shadow(0 0 calc(3 * var(--u)) color-mix(in oklab, var(--n) 85%, white)) drop-shadow(0 0 calc(44 * var(--u)) color-mix(in oklab, var(--n) 72%, transparent));
 }
 .ticket-in {
@@ -631,7 +633,7 @@ body.is-flat .star-of {
 .pic canvas {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
 }
 .dots {
   display: grid;
@@ -707,8 +709,10 @@ body.is-flat .star-of {
 .now {
   position: absolute;
   top: var(--edge);
-  left: 50%;
-  translate: -50% 0;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   padding: calc(12 * var(--u)) calc(44 * var(--u)) calc(14 * var(--u));
   border-radius: 999px;
   text-align: center;
@@ -789,9 +793,11 @@ body.has-tube .lesson {
 /* the middle of the screen: counting in, a gold move, a cheer */
 .countdown {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   top: 40%;
-  translate: -50% -50%;
+  margin-top: calc(-200 * var(--u));
+  text-align: center;
   font-size: calc(400 * var(--u));
   line-height: 1;
   color: #fff;
@@ -815,9 +821,11 @@ body.has-tube .lesson {
 .gold-soon,
 .gold-now {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   top: calc(40 * var(--u));
-  translate: -50% 0;
   display: flex;
   align-items: baseline;
   gap: calc(18 * var(--u));
@@ -839,9 +847,11 @@ body.has-tube .lesson {
 }
 .cheer {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   top: calc(150 * var(--u));
-  translate: -50% 0;
   white-space: nowrap;
   font-family: var(--font-display);
   font-size: calc(60 * var(--u));
@@ -852,9 +862,11 @@ body.has-tube .lesson {
 }
 .streak {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   bottom: calc(26 * var(--u));
-  translate: -50% 0;
   display: flex;
   align-items: baseline;
   gap: calc(14 * var(--u));
@@ -890,17 +902,19 @@ body.has-tube .lesson {
   color: var(--haze);
 }
 .room-pill.is-foot {
-  right: auto;
-  left: 50%;
-  translate: -50% 0;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   font-size: calc(26 * var(--u));
 }
 /* two teams pulling */
 .team-bar {
   position: absolute;
   top: calc(44 * var(--u));
-  left: 50%;
-  translate: -50% 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   width: calc(740 * var(--u));
   display: flex;
   align-items: center;
@@ -947,8 +961,10 @@ body.has-tube .lesson {
 .results-head {
   position: absolute;
   top: calc(26 * var(--u));
-  left: 50%;
-  translate: -50% 0;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   text-align: center;
   white-space: nowrap;
 }
@@ -1098,18 +1114,22 @@ body.has-tube .lesson {
 }
 .results-none {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   bottom: calc(110 * var(--u));
-  translate: -50% 0;
   white-space: nowrap;
   font-size: calc(34 * var(--u));
   font-weight: 700;
 }
 .star-of {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   bottom: calc(26 * var(--u));
-  translate: -50% 0;
   display: grid;
   justify-items: center;
   padding: calc(8 * var(--u)) calc(44 * var(--u)) calc(12 * var(--u));
@@ -1203,9 +1223,11 @@ body.has-tube .veil {
 }
 .ask {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   bottom: calc(130 * var(--u));
-  translate: -50% 0;
   display: grid;
   gap: calc(6 * var(--u));
   padding: calc(26 * var(--u)) calc(56 * var(--u));
@@ -1313,7 +1335,8 @@ body.has-tube .veil {
 @media (max-aspect-ratio: 3 / 2) {
   .ticket {
     right: calc(40 * var(--u));
-    scale: 0.92;
+    transform: scale(0.92);
+    transform-origin: 100% 50%;
   }
 }
 
