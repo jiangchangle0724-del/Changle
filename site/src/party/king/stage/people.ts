@@ -415,6 +415,10 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
     arms,
     /** where the hand is, for what it holds */
     hand: arms[1],
+    /** eyes open for a photograph (the next frame blinks on) */
+    look() {
+      paint(away ? "sleepy" : mood);
+    },
     set(letter: string, hex: string, gone: boolean) {
       color.set(hex);
       away = gone;

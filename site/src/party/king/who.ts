@@ -1,9 +1,41 @@
+import { UI, type Lang, type T } from "../../i18n";
+
 /** 国王游戏 · fifteen people, fifteen colours nobody mixes up: the site's own, far apart ones first. */
 export const PEOPLE = ["#ff5fa2", "#31b9ff", "#4be38f", "#ffb82e", "#b072ff", "#ff6b5e", "#2ed3d9", "#f5df3b", "#8c86ff", "#b6e83a", "#ff9cc5", "#ff8c42", "#5b9bff", "#e765f0", "#22d3a6"];
 
 /** What someone at court can have on their head (the 3D is in stage/people.ts, the pictures of it in art/hats.webp, in this order). */
 export const WEARS = ["bow", "cat", "bunny", "sprout", "beanie", "phones", "party", "flower", "bolt", "bun", "antenna", "leaf", "egg", "horns", "cherry", "chef", "steamer", "shades", "halo", "santa", "ram"] as const;
 export type Wear = (typeof WEARS)[number];
+
+/** What someone goes by who was seated by a number (马上开始: 1号, 2号…): numbers are for slips here, so it's what's on their head. */
+const CALLED: Record<Wear, T> = {
+  bow: { zh: "蝴蝶结", en: "Bow" },
+  cat: { zh: "小猫", en: "Kitty" },
+  bunny: { zh: "兔兔", en: "Bunny" },
+  sprout: { zh: "豆苗", en: "Sprout" },
+  beanie: { zh: "毛线帽", en: "Beanie" },
+  phones: { zh: "耳机", en: "DJ" },
+  party: { zh: "寿星", en: "Birthday" },
+  flower: { zh: "花花", en: "Daisy" },
+  bolt: { zh: "闪电", en: "Bolt" },
+  bun: { zh: "丸子头", en: "Topknot" },
+  antenna: { zh: "外星人", en: "Alien" },
+  leaf: { zh: "叶子", en: "Leaf" },
+  egg: { zh: "煎蛋", en: "Eggy" },
+  horns: { zh: "小恶魔", en: "Imp" },
+  cherry: { zh: "樱桃", en: "Cherry" },
+  chef: { zh: "大厨", en: "Chef" },
+  steamer: { zh: "小笼包", en: "Bao" },
+  shades: { zh: "墨镜", en: "Shades" },
+  halo: { zh: "天使", en: "Angel" },
+  santa: { zh: "圣诞老人", en: "Santa" },
+  ram: { zh: "小羊", en: "Ram" },
+};
+const BY_NUMBER = new RegExp(`^(${Object.values(UI.seatN).map((x) => x.replace("{n}", "\\d{1,2}")).join("|")})$`);
+export function byHat<P extends { id: string; name: string; h?: string }>(people: readonly P[], lang: Lang): P[] {
+  const wears = dress(people);
+  return people.map((p) => (BY_NUMBER.test(p.name.trim()) ? { ...p, name: CALLED[wears[p.id]][lang] } : p));
+}
 
 /** Everyone in what they chose for the table (shared/looks.ts); whoever chose nothing gets something nobody else has on. */
 export function dress(people: readonly { id: string; h?: string }[]): Record<string, Wear> {
