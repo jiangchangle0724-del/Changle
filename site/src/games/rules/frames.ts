@@ -138,18 +138,25 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       { say: t("最后一个没猜出的受罚", "Last one still guessing takes the penalty."), scene: { center: { mascot: "shy", wear: "note", mark: "!" } } },
     ),
   ],
+  // (the real 3D stage: scripts/art/limbo_how.py)
   limbo: [
-    f("手机贴胸口，屏幕朝外", "Phone on your chest, screen facing out.", {
-      left: { prop: "phone" },
-      center: { mascot: "idle" },
-      right: { prop: "bar" },
-    }),
-    f("往后仰，过了横杆再降", "Lean back under the bar. Then it drops.", { center: { mascot: "lean", motion: "sway" }, right: { prop: "bar" } }),
-    f(
-      "没过的出局，喝一口",
-      "Miss it and you're out: drink.",
-      { center: { mascot: "dizzy" }, right: { prop: "glass" } },
-      { say: t("没过的出局，受罚", "Miss it and you're out: penalty."), scene: { center: { mascot: "dizzy", mark: "cross" }, right: { prop: "bar" } } },
+    real(
+      "limbo-chest",
+      f("手机贴胸口，屏幕朝外", "Phone on your chest, screen facing out.", {
+        left: { prop: "phone" },
+        center: { mascot: "idle" },
+        right: { prop: "bar" },
+      }),
+    ),
+    real("limbo-under", f("往后仰，过了横杆再降", "Lean back under the bar. Then it drops.", { center: { mascot: "lean", motion: "sway" }, right: { prop: "bar" } })),
+    real(
+      "limbo-splash",
+      f(
+        "没过的出局，喝一口",
+        "Miss it and you're out: drink.",
+        { center: { mascot: "dizzy" }, right: { prop: "glass" } },
+        { say: t("没过的出局，受罚", "Miss it and you're out: penalty."), scene: { center: { mascot: "dizzy", mark: "cross" }, right: { prop: "bar" } } },
+      ),
     ),
   ],
   prompts: [
