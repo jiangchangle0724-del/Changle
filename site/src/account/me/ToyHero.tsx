@@ -79,6 +79,7 @@ export function ToyHero({ toy, color, still, label, greet = true, onStage, onIs,
   const [is, setIs] = useState<ToyIs>("loading");
   const [tall, setTall] = useState<number | null>(null);
   const [lost, setLost] = useState(false);
+  const [landed, setLanded] = useState(false);
   const stage = useRef<ToyStage | null>(null);
   const now = useRef({ toy, greet });
   now.current = { toy, greet };
@@ -99,9 +100,15 @@ export function ToyHero({ toy, color, still, label, greet = true, onStage, onIs,
     }
   };
   const alive = is === "on" || is === "still";
+  // (it fades in at the top only while it falls: a mask on a canvas that never stops drawing costs a phone too much to leave there)
+  useEffect(() => {
+    if (!alive) return setLanded(false);
+    const id = window.setTimeout(() => setLanded(true), 900);
+    return () => window.clearTimeout(id);
+  }, [alive]);
   const shown = still && !lost;
   return (
-    <div className={`hero-stage is-${is}`} style={{ "--av": color } as CSSProperties}>
+    <div className={`hero-stage is-${is}${landed ? " is-landed" : ""}`} style={{ "--av": color } as CSSProperties}>
       {children}
       {shown && (
         <img

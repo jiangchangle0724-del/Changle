@@ -90,6 +90,10 @@
 .hero-stage.is-still > .toy-canvas {
   opacity: 1;
 }
+.hero-stage.is-landed > .toy-canvas {
+  -webkit-mask: none;
+  mask: none;
+}
 .hero-still {
   position: absolute;
   left: 50%;
