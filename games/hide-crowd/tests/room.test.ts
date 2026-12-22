@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ARENA, BIKE_MS, BITE_MS, LIGHT_SWITCHES, MATCH_MS, SCORE_TO_WIN, SIMULATION_STEP_MS, STALLS, STUN_MS, SWITCH_DELAY_MS, TAGGER_SHOWN_MS, THIN_MS, characterForOwner, rideBike } from "../src/engine";
+import { ARENA, BIKE_MS, BITE_MS, LIGHT_SWITCHES, MATCH_MS, MAX_PLAYERS, READY_MS, SCORE_TO_WIN, SIMULATION_STEP_MS, STALLS, STUN_MS, SWITCH_DELAY_MS, TAGGER_SHOWN_MS, THIN_MS, characterForOwner, rideBike } from "../src/engine";
+import { FLAVOURS } from "../src/client/dango";
 import { HOST_GRACE, HOST_HOLD, Room } from "../src/room/room";
 
 const first = "player-one";
@@ -9,7 +10,7 @@ const third = "player-three";
 const screen = "screen-one";
 
 function twoPlayerRoom() {
-  const room = Room.create("1234", 0, 1);
+  const room = Room.create("1234", 0, 1, {}, {});
   assert.equal(room.join(first, "Ari", "en", "player", 1), "ok");
   assert.equal(room.join(second, "Bo", "zh", "player", 2), "ok");
   return room;
@@ -41,7 +42,7 @@ test("the first player becomes host, and a host who drops hands over after a gra
 });
 
 test("a room opened from a changle.ca table keeps the table's host, its code and its own penalty", () => {
-  const room = Room.create("5678", 0, 2, { host: "0123456789abcdef01234567", table: "ABCD", penalty: "10 squats" });
+  const room = Room.create("5678", 0, 2, { host: "0123456789abcdef01234567", table: "ABCD", penalty: "10 squats" }, {});
   assert.equal(room.join(second, "Bo", "zh", "player", 10), "ok");
   assert.equal(room.view(second, "player", 11).you.host, false, "the table's host has a while to arrive");
   assert.equal(room.join("0123456789abcdef01234567", "Steve", "zh", "player", 20), "ok");
@@ -62,7 +63,7 @@ test("a room opened from a changle.ca table keeps the table's host, its code and
 });
 
 test("only the host starts and the server requires at least two online players", () => {
-  const room = Room.create("4321", 0, 2);
+  const room = Room.create("4321", 0, 2, {}, {});
   room.join(first, "Ari", "en", "player", 1);
   room.handle(first, { t: "start" }, 2);
   assert.equal(room.st.game, null);
@@ -214,7 +215,8 @@ test("a tag scores, the tagged player slips into the crowd, and the round ends i
   assert.equal(view.phase, "over");
   assert.equal(view.result?.winner, "Ari");
   assert.equal(view.result?.youWon, true);
-  assert.deepEqual(view.result?.penalty, { kind: "sip", who: ["Bo"], times: SCORE_TO_WIN });
+  assert.deepEqual(view.result?.penalty, { kind: "sip", who: ["Bo"], seats: [1], times: SCORE_TO_WIN });
+  assert.equal(view.result?.winnerSeat, 0);
   // the titles: five in a row is a penta (ahead of the sharpest eye), the most spotted, the one never spotted
   const titles = Object.fromEntries(view.result!.awards.map((item) => [item.name, item.award]));
   assert.equal(titles.Ari, "penta");
@@ -382,9 +384,9 @@ test("the results tell each player who spotted them and whom they spotted; a big
   }
   room.advance(at + MATCH_MS);
   const mine = (viewer: string) => room.view(viewer, "player", at + MATCH_MS).result!.mine;
-  assert.deepEqual(mine(second), { by: [{ name: "Ari", n: 2 }, { name: "Cy", n: 1 }], got: [] });
-  assert.deepEqual(mine(first), { by: [], got: [{ name: "Bo", n: 2 }, { name: "Cy", n: 1 }] });
-  assert.deepEqual(mine(third), { by: [{ name: "Ari", n: 1 }], got: [{ name: "Bo", n: 1 }] });
+  assert.deepEqual(mine(second), { by: [{ name: "Ari", seat: 0, n: 2 }, { name: "Cy", seat: 2, n: 1 }], got: [] });
+  assert.deepEqual(mine(first), { by: [], got: [{ name: "Bo", seat: 1, n: 2 }, { name: "Cy", seat: 2, n: 1 }] });
+  assert.deepEqual(mine(third), { by: [{ name: "Ari", seat: 0, n: 1 }], got: [{ name: "Bo", seat: 1, n: 1 }] });
   assert.equal(room.view(screen, "screen", at + MATCH_MS).result!.mine, null);
 });
 
@@ -501,7 +503,7 @@ test("the transit hall's light switch: the phone by one can pull it, only it hea
 
 /** A room of `n` players (player-0, player-1...) and a big screen. */
 function bigRoom(n: number) {
-  const room = Room.create("5678", 0, 7);
+  const room = Room.create("5678", 0, 7, {}, {});
   for (let index = 0; index < n; index++) assert.equal(room.join(`player-${index}`, `P${index}`, "en", "player", 1 + index), "ok");
   assert.equal(room.join(screen, "TV", "en", "screen", 20), "ok");
   return room;
@@ -601,7 +603,7 @@ test("out of a knockout, you play on as a trickster: a punch you draw is named o
   Object.assign(characterForOwner(room.st.game!, "player-1")!, { score: 1, scoredAt: start + 2_000 });
   room.advance(final.endsAt);
   tv = room.view(screen, "screen", final.endsAt + 10);
-  assert.deepEqual(tv.result!.tricksters, [{ name: "P2", n: 1, you: false }, { name: "P3", n: 0, you: false }]);
+  assert.deepEqual(tv.result!.tricksters, [{ name: "P2", seat: 2, n: 1, you: false }, { name: "P3", seat: 3, n: 0, you: false }]);
   assert.equal(tv.game!.avatars.filter((avatar) => avatar.k).length, 2);
   assert.equal(tv.result!.knockout!.champion, "P1");
   assert.deepEqual(tv.result!.knockout!.awards.find((item) => item.name === "P2")?.award, "trickster");
@@ -700,7 +702,7 @@ test("the host takes everyone back to the table: the room says so to every page"
 });
 
 test("room rejects invalid identities and limits the game to eight players; a seat left behind frees up", () => {
-  const room = Room.create("6789", 0, 3);
+  const room = Room.create("6789", 0, 3, {}, {});
   assert.equal(room.join("bad", "Guest", "en", "player", 1), "identity");
   for (let i = 0; i < 8; i++) assert.equal(room.join("player-" + String(i).padStart(2, "0"), "P" + i, "en", "player", i + 2), "ok");
   assert.equal(room.join("player-08", "Extra", "en", "player", 20), "full");
@@ -710,7 +712,7 @@ test("room rejects invalid identities and limits the game to eight players; a se
 });
 
 test("screens don't take player seats, an id can't switch sides, and players can reconnect", () => {
-  const room = Room.create("9876", 0, 4);
+  const room = Room.create("9876", 0, 4, {}, {});
   assert.equal(room.join(screen, "TV", "en", "screen", 1), "ok");
   assert.equal(room.join(first, "Ari", "en", "player", 2), "ok");
   assert.equal(room.join(screen, "TV", "en", "player", 3), "identity");
@@ -721,7 +723,7 @@ test("screens don't take player seats, an id can't switch sides, and players can
 });
 
 test("names are tidied: no markup, no control characters, sixteen characters at most", () => {
-  const room = Room.create("1111", 0, 5);
+  const room = Room.create("1111", 0, 5, {}, {});
   room.join(first, "  <b>Ari</b>\u0007  the   Great Explorer  ", "en", "player", 1);
   const name = room.view(first, "player", 2).players[0].name;
   assert.ok(!/[<>\u0000-\u001f]/.test(name));
@@ -814,4 +816,67 @@ test("the seawall's bike goes out to every screen with its line, and a crash tel
   assert.ok(!crashes(second, "player").some((event) => event.onYou), "Two's isn't");
   assert.ok(!crashes(screen, "screen").some((event) => event.onYou));
   assert.equal(JSON.stringify(room.view(screen, "screen", at)).includes(first), false, "still no ids");
+});
+
+test("everyone in a room is a colour of their own, theirs until they're gone; a tap between rounds takes the next one free", () => {
+  assert.equal(FLAVOURS, MAX_PLAYERS, "as many 团子 as a room has players");
+  const room = Room.create("2468", 0, 1, {}, {});
+  const ids = Array.from({ length: MAX_PLAYERS }, (_, index) => `player-${index}`);
+  for (const [index, id] of ids.entries()) assert.equal(room.join(id, `P${index}`, "en", "player", index), "ok");
+  const seats = () => room.view(ids[0], "player", 20).players.map((player) => player.seat);
+  assert.deepEqual(seats(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  // away and back: the same one
+  room.presence(ids[3], false, 21);
+  room.join(ids[3], "P3", "en", "player", 22);
+  assert.equal(seats()[3], 3);
+  // a full room has none to change to
+  room.handle(ids[0], { t: "seat" }, 23);
+  assert.equal(new Set(seats()).size, MAX_PLAYERS);
+  // two leave: theirs are free, a tap takes the next one round, and a new player the lowest
+  room.handle(ids[2], { t: "leave" }, 24);
+  room.handle(ids[5], { t: "leave" }, 24);
+  room.handle(ids[0], { t: "seat" }, 25);
+  assert.deepEqual(seats(), [2, 1, 3, 4, 6, 7]);
+  room.join("player-new", "New", "en", "player", 26);
+  assert.equal(room.view(ids[0], "player", 27).players.at(-1)!.seat, 0);
+  // the votes say whose they are; not during a round
+  room.handle(ids[0], { t: "vote", arena: "market" }, 28);
+  assert.deepEqual(room.view("screen-one", "screen", 29).arenaVoters.market, [2]);
+  room.handle(ids[0], { t: "start" }, 30);
+  room.handle(ids[1], { t: "seat" }, 31);
+  assert.equal(seats()[1], 1);
+});
+
+test("a round opens with time to get ready: everyone can walk to find themselves, nothing else counts, and the clock starts full", () => {
+  const room = Room.create("1357", 0, 1);
+  room.join(first, "Ari", "en", "player", 0);
+  room.join(second, "Bo", "en", "player", 1);
+  room.handle(first, { t: "start" }, 1_000);
+  const game = () => room.view(first, "player", now).game!;
+  let now = 1_000;
+  assert.equal(game().readyMs, READY_MS);
+  assert.equal(game().remainingMs, MATCH_MS);
+  const [one, two] = [characterForOwner(room.st.game!, first)!, characterForOwner(room.st.game!, second)!];
+  Object.assign(one, { x: 40, y: 30, facing: 0 });
+  Object.assign(two, { x: 46, y: 30 });
+  for (const body of room.st.game!.characters) if (body !== one && body !== two) Object.assign(body, { x: 90, y: 50 });
+  // a punch, a look around, a distraction: none yet
+  for (const t of ["punch", "blend", "distract"] as const) room.handle(first, { t }, now + 50);
+  assert.equal(characterForOwner(room.st.game!, first)!.attackResolveAt, null);
+  assert.equal(characterForOwner(room.st.game!, first)!.distracts, 2);
+  // the stick works
+  room.setInput(first, { x: 0, y: 1 }, now + 100);
+  const from = characterForOwner(room.st.game!, first)!.y;
+  for (; now < 2_000; now += SIMULATION_STEP_MS) {
+    room.setInput(first, { x: 0, y: 1 }, now);
+    room.advance(now);
+  }
+  assert.ok(characterForOwner(room.st.game!, first)!.y > from + 2);
+  assert.equal(game().remainingMs, MATCH_MS, "the clock waits");
+  for (; now < 1_000 + READY_MS; now += SIMULATION_STEP_MS) room.advance(now);
+  now = 1_000 + READY_MS + 50;
+  assert.equal(game().readyMs, 0);
+  assert.equal(game().remainingMs, MATCH_MS - 50);
+  room.handle(first, { t: "punch" }, now);
+  assert.notEqual(characterForOwner(room.st.game!, first)!.attackResolveAt, null, "now a punch goes out");
 });

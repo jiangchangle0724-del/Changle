@@ -1,15 +1,14 @@
 // An iPhone can't make a web page full screen: Safari keeps its bars. Two ways round it: hide
 // Safari's toolbar (the page menu, two taps, any time), or open changle.ca from the Home Screen,
 // where the game gets the whole screen. This shows both, with a little iPhone that acts out the four
-// taps to the Home Screen: once by itself the first time an iPhone reaches a lobby, then from the
-// lobby's line, the menu and the full-screen button. In a round, while Safari's bars take part of
+// taps to the Home Screen: from the lobby's line, the menu and the full-screen button (it used to open
+// by itself over an iPhone's first lobby, before its owner had seen what they'd come to: 2026-12-21). In a round, while Safari's bars take part of
 // the screen, a line under the top bar says how to hide them.
 import { useEffect, useState } from "preact/hooks";
 import { browserBarsShowing, inAppBrowser, wantsHomeScreen } from "../device";
 import { t, type Key } from "../i18n";
 import { Icon, Sheet } from "./chrome";
 
-const SEEN = "hc.homeGuide";
 /** the round's line about Safari's bars, closed for good */
 const BARS_SEEN = "hc.barsTip";
 
@@ -21,31 +20,11 @@ export interface HomeGuide {
   close: () => void;
 }
 
-/** `auto`: may open by itself now (a lobby, not a round). It does so once per device. */
-export function useHomeGuide(auto: boolean): HomeGuide {
+/** The guide, opened by whoever asks for it: the lobby's line, the menu, the full-screen button. */
+export function useHomeGuide(): HomeGuide {
   const [wanted] = useState(wantsHomeScreen);
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!wanted || !auto) return;
-    let seen = true;
-    try {
-      seen = localStorage.getItem(SEEN) === "1";
-    } catch {
-      // (no storage: don't keep asking)
-    }
-    if (seen) return;
-    const timer = window.setTimeout(() => setOpen(true), 900);
-    return () => window.clearTimeout(timer);
-  }, [wanted, auto]);
-  const close = () => {
-    setOpen(false);
-    try {
-      localStorage.setItem(SEEN, "1");
-    } catch {
-      // fine
-    }
-  };
-  return { wanted, open, show: () => setOpen(true), close };
+  return { wanted, open, show: () => setOpen(true), close: () => setOpen(false) };
 }
 
 /** The little iPhone: Safari's menu, the share sheet, Open as Web App, the Home Screen. */
