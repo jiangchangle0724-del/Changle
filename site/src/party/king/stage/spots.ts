@@ -52,9 +52,9 @@ export const photoSize = (n: number, k: number) => {
 /** On the throne. */
 export const THRONE: Spot = { x: 0, y: DAIS.y + SEAT, z: DAIS.z + 0.12 };
 
-/** Called out to the front, side by side on the carpet (one alone stands aside, so the king shows). */
-export function front(n: number): Spot[] {
+/** Called out to the front, side by side on the carpet (one alone stands aside, so the king shows; a television has room to stand further apart). */
+export function front(n: number, k: number): Spot[] {
   if (n === 1) return [{ x: -0.62, y: 0, z: 2.5 }];
-  const gap = n > 2 ? 1.18 : 1.42;
+  const gap = n > 2 ? mix(1.18, 1.62, k) : mix(1.42, 1.62, k);
   return Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * gap, y: 0, z: 2.5 }));
 }
