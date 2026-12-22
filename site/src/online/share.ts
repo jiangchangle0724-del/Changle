@@ -16,7 +16,8 @@ export async function copyText(text: string) {
     ta.setAttribute("readonly", "");
     ta.style.position = "fixed";
     ta.style.opacity = "0";
-    document.body.appendChild(ta);
+    // (while a sheet of ui/Sheet is up, only what is inside it can be selected)
+    (document.querySelector("dialog[open]") ?? document.body).appendChild(ta);
     ta.select();
     let ok = false;
     try {

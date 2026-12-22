@@ -1,6 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
 
-
 /**
  * The people as large as the stage has room for. Names, titles and questions take the lines they need; the
  * 团子 get the rest: `--fit` comes down from 1 until the stage is no taller than the screen gives it, so
@@ -29,6 +28,8 @@ export function useRoom(ref: RefObject<HTMLElement | null>, { least, keep: [what
     };
     const fit = () => {
       delete el.dataset.tight;
+      // (the house is under the edge of the screen as it comes up: that isn't a stage short of room. night.css lifts it)
+      stage.dataset.measured = "";
       largest();
       for (const less of ["", "more"]) {
         const over = document.documentElement.scrollHeight > window.innerHeight + 1;
@@ -37,6 +38,7 @@ export function useRoom(ref: RefObject<HTMLElement | null>, { least, keep: [what
         el.dataset.tight = less;
         largest();
       }
+      delete stage.dataset.measured;
     };
     fit();
     let gone = false;

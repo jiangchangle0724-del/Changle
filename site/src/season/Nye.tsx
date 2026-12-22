@@ -1,119 +1,98 @@
-import { Tv, Users } from "lucide-react";
-import { useEffect } from "react";
-import { HOW } from "../games/how";
-import { GAME_BY_ID, type GameMeta } from "../games/registry";
-import { t, type Lang } from "../i18n";
+import { Tv } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { isNewGame, type GameMeta } from "../games/registry";
+import { ART } from "../lib/art";
 import { setLight } from "../lib/motion";
-import { back, go, nyeNow } from "../router";
+import { sfx } from "../lib/sfx";
+import { back, go } from "../router";
 import { usePenaltyText, useStore } from "../store";
-import { Art } from "../ui/Art";
-import { Button } from "../ui/Button";
 import { GameHeader } from "../ui/GameHeader";
-import { Countdown } from "./NyeTv";
-import { nye, tonight } from "./nyeText";
-import { posterCanvas, posterFile, Share } from "./shared";
+import { Tabs } from "../ui/Tabs";
+import { Tile } from "../ui/Tile";
+import { Countdown, newYear } from "./NyeClock";
+import { ANYONE, NyeSky } from "./NyeSky";
+import { nye, tonight, withKids } from "./nyeText";
+import { Share, useClock } from "./shared";
 import "./nye.css";
 
-const kids = [GAME_BY_ID.draw, GAME_BY_ID.postit, GAME_BY_ID.straightface];
 const link = "https://changle.ca/nye?from=";
+/** as many as stand on a phone's shore */
+const MOST = 8;
 
-function Pick({ game, small }: { game: GameMeta; small?: boolean }) {
-  const { lang, tr, ui } = useStore();
-  const { isCustom } = usePenaltyText();
-  const how = tr((isCustom && HOW[game.id].custom) || HOW[game.id].how);
-  const other = lang === "zh" ? "en" : "zh";
+/** The city, tonight's people on the shore, the sky and what is left of the year. (By itself: it changes every second.) */
+function Scene() {
+  const { lang, setLang, players } = useStore();
+  const year = newYear(useClock());
+  const crew = useMemo(() => (players.length ? players.slice(0, MOST).map((p, i) => ({ id: p.id, c: p.c ?? i, h: p.h })) : ANYONE.slice(0, 6)), [players]);
   return (
-    <article className={`nye-pick ui-category-${game.category}`}>
-      <Art name={game.id} className="nye-icon" />
-      <h3>
-        {tr(game.name)}
-        {!small && <small lang={other === "zh" ? "zh-CN" : "en"}>{game.name[other]}</small>}
-      </h3>
-      <span className="nye-min">
-        <Users aria-hidden="true" />
-        <span aria-hidden="true">{game.minPlayers}+</span>
-        <span className="ui-visually-hidden">{ui("playersCount", { n: `${game.minPlayers}+` })}</span>
-      </span>
-      <Button tone="quiet" onClick={() => go({ kind: "home", tab: "party", game: game.id })}>
-        {tr(nye.play)}<span className="ui-visually-hidden"> {tr(game.name)}</span>
-      </Button>
-      {!small && <p title={how}>{how}</p>}
-    </article>
+    <NyeSky crew={crew} grand={year.happy && year.left > -180} still={!year.happy && year.left <= 10}>
+      <GameHeader title={nye.title} lang={lang} onBack={back} onLang={() => setLang(lang === "zh" ? "en" : "zh")} />
+      <Countdown {...year} />
+    </NyeSky>
   );
 }
 
-// The artwork has its own 1080 × 1350 coordinate system. Use the room's ink, light,
-// kind colours and typefaces, with enough quiet space around the QR for a phone camera.
-async function makePoster(lang: Lang) {
-  const now = nyeNow();
-  const year = now.getFullYear() + (now.getMonth() === 0 && now.getDate() === 1 ? 0 : 1);
-  const { canvas, ctx, qr, token, night } = await posterCanvas(link);
-  const gold = token("gel-honey");
-  const text = (value: string, x: number, y: number, size: number, color: string, width: number) => {
-    ctx.fillStyle = color;
-    ctx.font = `800 ${size}px ${token("font-display")}`;
-    ctx.fillText(value, x, y, width);
-  };
-  const light = ctx.createRadialGradient(540, 0, 0, 540, 0, 900);
-  light.addColorStop(0, gold);
-  light.addColorStop(1, night);
-  ctx.fillStyle = night;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.globalAlpha = 0.25;
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.globalAlpha = 1;
-  ctx.textAlign = "center";
-  // Clock ticks framing the year, with longer marks on each hour.
-  ctx.save();
-  ctx.translate(540, 595);
-  ctx.fillStyle = gold;
-  for (let i = -12; i <= 12; i++) {
-    ctx.save();
-    ctx.rotate(i * Math.PI / 30);
-    ctx.fillRect(-3, -524, 6, i % 5 === 0 ? 50 : 20);
-    ctx.restore();
-  }
-  ctx.restore();
-  text(String(year), 540, 370, 204, gold, 710);
-  text(t(lang, nye.together), 540, 484, lang === "zh" ? 80 : 42, token("color-text"), 940);
-  tonight.forEach((game, i) => {
-    const y = 550 + 92 * i;
-    ctx.fillStyle = token(`type-${game.category}`);
-    ctx.beginPath();
-    ctx.roundRect(96, y, 888, 80, 40);
-    ctx.fill();
-    text(t(lang, game.name), 540, y + 56, 44, night, 800);
-  });
-  ctx.drawImage(qr, 96, 1052);
-  ctx.textAlign = "left";
-  text("changle.ca/nye", 400, 1158, 52, gold, 590);
-  text(t(lang, nye.scan), 400, 1236, 32, token("color-text"), 590);
-  return posterFile(canvas, `changle-${year}.png`);
-}
-
 export default function Nye() {
-  const { lang, tr, setLang } = useStore();
+  const { lang, tr, players, setFamily } = useStore();
+  const { isCustom } = usePenaltyText();
+  const [who, setWho] = useState<"adults" | "kids">("adults");
   useEffect(() => {
     setLight(getComputedStyle(document.documentElement).getPropertyValue("--gel-honey").trim());
   }, []);
+  const open = (g: GameMeta) => {
+    sfx.tap();
+    if (who === "kids") setFamily(true);
+    go({ kind: "home", tab: "party", game: g.id });
+  };
   return (
     <div className="nye">
-      <GameHeader title={nye.title} lang={lang} onBack={back} onLang={() => setLang(lang === "zh" ? "en" : "zh")} />
-      <Countdown />
-      <section className="nye-five">
-        <h2>{tr(nye.five)}</h2>
-        {tonight.map((game) => <Pick key={game.id} game={game} />)}
+      <Scene />
+      <section className="nye-games">
+        <h2>{tr(nye.games)}</h2>
+        <Tabs
+          variant="segmented"
+          label={tr(nye.games)}
+          value={who}
+          onChange={setWho}
+          items={[
+            { key: "adults", label: tr(nye.adults) },
+            { key: "kids", label: tr(nye.kids) },
+          ]}
+        />
+        <div className="nye-board">
+          {(who === "kids" ? withKids : tonight).map((g) => (
+            <Tile
+              key={g.id}
+              name={g.name}
+              lang={lang}
+              art={g.id}
+              category={g.category}
+              players={{ min: g.minPlayers, max: g.maxPlayers }}
+              minutes={g.minutes}
+              drinking={who === "adults" && g.drinking && !isCustom}
+              isNew={isNewGame(g)}
+              tag={g.id === "dj" ? tr(nye.midnight) : undefined}
+              onOpen={() => open(g)}
+            />
+          ))}
+        </div>
+        {who === "kids" && <p className="nye-note">{tr(nye.kidsNote)}</p>}
       </section>
-      <section className="nye-kids">
-        <h2>{tr(nye.kids)}</h2>
-        {kids.map((game) => <Pick key={game.id} game={game} small />)}
-      </section>
-      <div className="nye-tv-link">
-        <Button block icon={Tv} onClick={() => go({ kind: "nye", tv: true })}>{tr(nye.tv)}</Button>
-        <p>{tr(nye.tvHint)}</p>
-      </div>
-      <Share link={link} label={nye.poster} makePoster={makePoster} />
+      <button type="button" className="nye-tv-card" onClick={() => go({ kind: "nye", tv: true })}>
+        <span className="nye-set" aria-hidden="true">
+          <img src={`${ART}/tv/set.webp`} alt="" width={720} height={676} loading="lazy" draggable={false} />
+          <span>
+            <img src={`${ART}/tv/city.webp`} alt="" width={2160} height={640} loading="lazy" draggable={false} />
+            <b className="nye-gold">3</b>
+          </span>
+        </span>
+        <span>
+          <strong>{tr(nye.tv)}</strong>
+          <small>{tr(nye.tvHint)}</small>
+        </span>
+        <Tv size={20} aria-hidden="true" />
+      </button>
+      <Share link={link} label={nye.poster} makePoster={(l) => import("./nyePoster").then((m) => m.makePoster(l, players))} />
     </div>
   );
 }

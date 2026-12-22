@@ -43,6 +43,7 @@ import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GU
 import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NAME as DRAMA_CSET_NAME } from "../src/data/dramaClassics";
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
+import { MORE_SCRIPTS as DRAMA_MORE_SCRIPTS } from "../src/data/dramaScripts2";
 import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
 import { READ_DRESS as DRAMA_READ_DRESS, READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
@@ -56,7 +57,7 @@ import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistF
 import * as promptsTable from "../src/games/promptsTable";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
-import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
+import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
@@ -66,7 +67,7 @@ import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/dat
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
 import { SHOW as WHEEL_SHOW } from "../src/shared/wheelSpin";
 import { SONG_ROWS } from "../src/data/songs";
-import { CAT_BIT, decoysFor, DEFAULT_POOL, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
+import { CAT_BIT, decoysFor, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
 import { SPECIALS } from "../src/data/songPools";
 import { challengeCode, challengeScore, challengeUrl, readChallenge, seeded } from "../src/party/tune/challenge";
 import { canPlay, DECK_SIZE, FACES, faceOf, type LcColor, type LcKind } from "../src/shared/lastcard/cards";
@@ -2862,13 +2863,19 @@ test("buddy: penalized player calls the 2-holder", () => {
 
 type V<K extends GameView["id"]> = Extract<GameView, { id: K }>;
 
-/** The superlatives tests leave the shared dice as they found them: the deck they shuffle grows with every new title, and the tests after them must not feel it. */
-const ownDice = (fn: () => void) => () => {
+/**
+ * The superlatives tests leave the shared dice as they found them: the deck they shuffle grows with every new title, and the
+ * tests after them must not feel it. They are played on a day in July unless they say when (年终盘点 comes and goes).
+ */
+const ownDice = (fn: () => void, at = Date.UTC(2026, 6, 1, 20)) => () => {
   const was = seed;
+  const then = clock;
+  clock = at;
   try {
     fn();
   } finally {
     seed = was;
+    clock = then;
   }
 };
 
@@ -2885,6 +2892,8 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   ok(v.total === 12 && v.packs.join() === "spicy", "12 awards, the spicy pack (unknown and repeated names dropped)");
   t.g("p0", "config", { packs: [] });
   ok(t.view<V<"superlatives">>("p1").packs.join() === "spicy", "at least one pack stays on");
+  t.g("p0", "config", { packs: ["year"] });
+  ok(t.view<V<"superlatives">>("p1").packs.join() === "spicy", "nobody looks back on the year in July");
   t.g("p0", "config", { total: 7 });
   ok(t.view<V<"superlatives">>("p1").total === 12, "an award count that isn't offered changes nothing");
   ok(nothing(t.g("p1", "start")), "only the host starts");
@@ -2897,6 +2906,29 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   ok(spicy.includes(t.view<V<"superlatives">>("p1").title.zh), "and so does the next one");
   ok(nothing(t.g("p0", "config", { total: 5 })), "no setting up once started");
 }));
+
+test("superlatives: at the turn of the year a table starts with 年终盘点, and every other title is the year's", ownDice(() => {
+  const day = (s: string) => yearTurns(Date.parse(`${s}T20:00:00Z`));
+  ok(["2026-11-30", "2027-02-21", "2027-07-01"].every((s) => day(s) === ""), "out of season it isn't there");
+  ok(["2026-12-01", "2026-12-14", "2027-01-11", "2027-02-20"].every((s) => day(s) === "offered"), "from December to the Lunar New Year it can be picked");
+  ok(["2026-12-15", "2026-12-31", "2027-01-10"].every((s) => day(s) === "on"), "and from mid December to early January a table starts with it");
+  ok(yearTurns(Date.parse("2026-12-15T06:59:00Z")) === "offered" && yearTurns(Date.parse("2026-12-15T07:00:00Z")) === "on", "by the day in Vancouver");
+  const t = setup(3);
+  const see = () => t.view<V<"superlatives">>("p1");
+  t.act("p0", { a: "start", game: "superlatives" });
+  ok(see().packs.join() === "year,table,vancouver", "New Year's Eve: the year's in place of the everyday ones");
+  t.g("p0", "config", { family: true });
+  ok(see().packs.join() === "family,year,table", "with the family too");
+  t.g("p0", "config", { family: false });
+  t.g("p0", "start");
+  const year = new Set(deckFor(["year"]).map((i) => SUPER_TITLES[i].zh));
+  const met: boolean[] = [];
+  for (let i = 0; i < 8; i++) {
+    met.push(year.has(see().title.zh));
+    t.g("p0", "skip");
+  }
+  ok(year.size >= 30 && met.join() === "true,false,true,false,true,false,true,false", "the first title is the year's, then every other one");
+}, Date.UTC(2026, 11, 31, 20)));
 
 test("superlatives: the host's family mode: no 18+ pack, no titles about drinking", ownDice(() => {
   const t = setup(3);
@@ -4996,6 +5028,9 @@ tuneTest("tune: synced clips, buzz, wrong locks out, points by speed", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "tune" });
   t.g("p0", "mode", { mode: "melody" });
+  t.g("p1", "quiz", { on: false });
+  ok(t.view<V<"tune">>("p0").quiz, "only the host turns it into a race");
+  t.g("p0", "quiz", { on: false });
   t.g("p0", "total", { n: 5 });
   t.g("p0", "go");
   let v = t.view<V<"tune">>("p1");
@@ -5020,8 +5055,9 @@ tuneTest("tune: synced clips, buzz, wrong locks out, points by speed", () => {
   ok(v.phase === "reveal" && v.correct === "p2" && v.scores.p2 === 3, "right in the first clip: 3 points");
   ok(v.tune === right, "the reveal names the tune");
   t.advance(1000);
-  ok(t.pens().some((p) => p.who[0] === "p1"), "the wrong answer drank");
-  // DJ mode: host judges
+  ok(t.pens().some((p) => p.who[0] === "p1" && p.quiet), "the wrong answer drank, with no stamp over everyone's buzzers");
+  // DJ mode: host judges (a race whatever the table's setting: there are no titles to pick from)
+  t.g("p0", "quiz", { on: true });
   t.g("p0", "mode", { mode: "dj" });
   t.g("p0", "go");
   t.g("p0", "buzz");
@@ -5031,6 +5067,13 @@ tuneTest("tune: synced clips, buzz, wrong locks out, points by speed", () => {
   ok(t.view<V<"tune">>("p0").phase === "answer", "only the DJ judges");
   t.g("p0", "judge", { ok: true });
   ok(t.view<V<"tune">>("p0").scores.p2 === 4, "DJ said yes: a point");
+  // the end: last place's stamp, over the whole screen this time, once the podium has had its moment
+  t.g("p0", "end");
+  ok(t.view<V<"tune">>("p0").phase === "end", "the host ends it");
+  t.advance(2500);
+  ok(!t.pens().some((p) => p.kind === "two"), "the podium first");
+  t.advance(1500);
+  ok(t.pens().some((p) => p.kind === "two" && !p.quiet), "then last place's stamp");
 });
 
 tuneTest("tune: real songs play in sync, never twice, and the reveal names the song", () => {
@@ -5038,9 +5081,15 @@ tuneTest("tune: real songs play in sync, never twice, and the reveal names the s
   const t = setup(3);
   t.act("p0", { a: "start", game: "tune" });
   let v = t.view<V<"tune">>("p1");
-  ok(v.mode === "songs" && v.pool === "zh+en:any" && v.quiz === false, "real songs, both languages, buzzers, by default");
+  ok(v.mode === "songs" && v.pool === "#hits" && v.quiz === true, "real songs everyone knows, everyone answering, by default");
   t.g("p1", "pool", { pool: "zh:any" });
-  ok(t.view<V<"tune">>("p1").pool === "zh+en:any", "only the host picks the songs");
+  ok(t.view<V<"tune">>("p1").pool === "#hits", "only the host picks the songs");
+  t.g("p0", "pool", { pool: "#ktv" });
+  ok(t.view<V<"tune">>("p1").pool === "#ktv", "another record");
+  t.g("p0", "pool", { pool: "#nope" });
+  ok(t.view<V<"tune">>("p1").pool === "#ktv", "a record there isn't: turned away");
+  t.g("p0", "quiz", { on: false });
+  t.g("p0", "pool", { pool: "mix:any" });
   t.g("p0", "pool", { pool: "zh" });
   ok(t.view<V<"tune">>("p1").pool === "zh+en:any", "a pool has languages and categories");
   for (const bad of ["zh:nope", "klingon:any", ":any", "zh+:any", 7, "zh:any:rock"]) t.g("p0", "pool", { pool: bad });
@@ -5100,7 +5149,9 @@ tuneTest("tune: real songs play in sync, never twice, and the reveal names the s
   ok(new Set(s.played).size === s.played.length && s.played.length === 5, "five songs, no repeats");
   t.g("p0", "skip");
   t.advance(10_000);
-  ok(t.view<V<"tune">>("p0").phase === "end", "after five songs: the end");
+  v = t.view<V<"tune">>("p1");
+  ok(v.phase === "end", "after five songs: the end");
+  ok(v.cards?.length === v.log?.length && !!v.cards?.length && v.cards.every((c, i) => c?.id === v.log![i].id && !!c?.t && !!c?.url), "at the end every phone gets the songs' names, to look back at");
 });
 
 tuneTest("tune: the host's phone brings today's charts, and only good rows get in", () => {
@@ -5130,7 +5181,8 @@ tuneTest("tune: pools by language and category, and the quiz where everyone answ
   let v = t.view<V<"tune">>("p1");
   let s = t.eng.d.game!.s as SongS;
   ok(v.quiz && v.phase === "listen" && v.choices?.length === 4 && v.mine === null && v.answered.length === 0, "a quiz: four titles up from the start, nobody has answered");
-  ok(s.song.l === 1 && s.song.y < 2000, "an English song from before 2000");
+  ok(v.stageAt[1] - v.stageAt[0] === 6000 && v.stageAt[2] - v.stageAt[0] === 13_000 && v.endsAt - v.stageAt[0] === 20_000, "20 seconds: 3 points to 6, 2 to 13, then 1");
+  ok(s.song.l === 1 && (s.song.k & 1) === 1 && s.song.y < 2005, "an English song from the oldies");
   t.g("p1", "answer", { choice: s.choices[0].id });
   ok(t.view<V<"tune">>("p1").mine === null, "no answers before the song starts");
   t.advance(2600);
@@ -5202,6 +5254,7 @@ tuneTest("tune: one second: snippets from the spot the host's phone found, 3 2 1
   t.act("p0", { a: "start", game: "tune" });
   t.g("p1", "snap", { on: true });
   ok(!t.view<V<"tune">>("p0").snap, "only the host turns it on");
+  t.g("p0", "quiz", { on: false });
   t.g("p0", "snap", { on: true });
   t.g("p0", "total", { n: 5 });
   let v = t.view<V<"tune">>("p1");
@@ -5287,7 +5340,7 @@ tuneTest("tune: decades, and a singer special that plays only their songs, then 
   const t = setup(3);
   t.act("p0", { a: "start", game: "tune" });
   t.g("p1", "pool", { pool });
-  ok(t.view<V<"tune">>("p0").pool === DEFAULT_POOL, "only the host picks a singer");
+  ok(t.view<V<"tune">>("p0").pool === "#hits", "only the host picks a singer");
   t.g("p0", "pool", { pool });
   t.g("p0", "total", { n: 20 });
   t.g("p0", "quiz", { on: true });
@@ -5339,8 +5392,10 @@ tuneTest("tune: a small pool plays each title once a game, game after game, and 
   t.g("p0", "total", { n: 8 });
   const three = play(t);
   ok(three.length === 8 && new Set(titles(three)).size === 8, "game 3, set to 8: 8 titles");
-  // a decade in one category can be tiny: the game is as long as it is
-  const tiny = "zh:pop:80s";
+  // a decade in one category can be tiny: the game is as long as it is (whichever is tiny in today's list)
+  const tiny = ["zh", "en", "yue", "ko", "ja", "vi"]
+    .flatMap((l) => ["folk", "rap", "dance", "rock"].flatMap((c) => ["pre80", "80s", "90s"].map((d) => `${l}:${c}:${d}`)))
+    .find((p) => poolSize(all, p) >= 3 && poolSize(all, p) < 8)!;
   const size = poolSize(all, tiny);
   t.g("p0", "again");
   t.g("p0", "pool", { pool: tiny });
@@ -5552,7 +5607,8 @@ test("drama: scenes written at the table and from the public library", () => {
   ok(t.view<V>("p0").mine.length === 1, "a played scene can't be taken back");
   // the rest of the night: the library's scene comes up among the built-in ones
   let seen = false;
-  for (let r = 0; r < 30 && !seen; r++) {
+  // (a 新手 table plays every scene that has lines first, and since Dec 22 that's all of them it may play)
+  for (let r = 0; r < 90 && !seen; r++) {
     t.g("p0", "skip");
     seen = t.view<V>("p0").scene?.title.en === "Library cake";
   }
@@ -6559,6 +6615,9 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
   const ids = Object.keys(DRAMA_SCRIPTS);
   ok([...DRAMA_SCRIPTED].sort().join() === [...ids].sort().join(), "dramaScriptIds.ts lists the scenes with lines, no more and no fewer");
   ok(ids.length >= 10, `${ids.length} scenes have a 新手 script`);
+  // since Dec 22: a 新手 table that hasn't asked for spicy never has to make it up
+  const bare = DRAMA_SCENES.filter((x) => x.level === "all" && !(x.id in DRAMA_SCRIPTS)).map((x) => x.id);
+  ok(!bare.length, `every scene for everyone comes with its lines (${bare.join(", ")})`);
   ok(DRAMA_INNOCENT.length === 2 && DRAMA_INNOCENT.every((x) => fine(x, 60)), "and two things for everyone innocent, in both languages");
   for (const id of ids) {
     const sc = DRAMA_SCENES.find((x) => x.id === id);
@@ -6575,6 +6634,12 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
     const maybe = sc.roles.slice(min).map((r) => r.name.zh);
     const names = sp.roles.slice(0, min).flatMap((r) => [r.trait, ...r.steps.flatMap((st) => [st.say, st.ask])]).map((x) => x.zh);
     ok(maybe.every((n) => names.every((line) => !line.includes(n))), `${id}: the roles always on stage never name one that may not be`);
+    // whoever a question calls by name hears it, whether everyone is on stage or only some
+    if (id in DRAMA_MORE_SCRIPTS && sc.roles.length > 2) {
+      const cast = sc.roles.map((r, i) => ({ pid: `r${i}`, role: r.name })) as V<"drama">["cast"];
+      const lost = sp.roles.flatMap((r, i) => r.steps.slice(0, 3).filter((st) => [Math.max(min, i + 1), cast.length].some((n) => !dramaAskedOf(st.ask, cast.slice(0, n), `r${i}`))).map((st) => st.ask.zh));
+      ok(!lost.length, `${id}: each question in the first three steps finds the person it's for (${lost.join(" / ")})`);
+    }
   }
 });
 
