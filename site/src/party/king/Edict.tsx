@@ -4,6 +4,7 @@ import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type 
 import type { Lang, T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { useWakeLock } from "../sensors";
 import { CROWN_LINE } from "./slipArt";
 import { playUnroll } from "./sound";
@@ -179,6 +180,7 @@ export function OrderClock({ seconds, lang }: { seconds: number; lang: Lang }) {
       <Icon size={18} aria-hidden="true" />
       <span className="tabular">{done ? (zh ? "时间到" : "Time's up") : shown}</span>
       {!done && !on && <span>{zh ? "开始计时" : "Start"}</span>}
+      <Tick />
     </button>
   );
 }
@@ -193,6 +195,7 @@ export function Numbers({ count, picked, lang, onPick }: { count: number; picked
         return (
           <button key={n} type="button" className={`kg-coin is-pick${k >= 0 ? " is-on" : ""}`} aria-pressed={k >= 0} aria-label={zh ? `${n} 号` : `No. ${n}`} onClick={() => onPick(n)}>
             {n}
+            <Tick />
           </button>
         );
       })}

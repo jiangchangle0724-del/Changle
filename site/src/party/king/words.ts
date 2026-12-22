@@ -32,8 +32,8 @@ export function pieces(s: string): string[] {
   all.forEach((w, i) => {
     // (the last character before a comma doesn't start a line on its own: 一句|话，)
     const alone = i > 0 && w.length === 1 && han.test(w) && (i === all.length - 1 || /^[，。！？、：；”》）]/.test(all[i + 1])) && /[\u4e00-\u9fff]$/.test(all[i - 1]);
-    // (and a little word doesn't end one: 不|说, 全|桌)
-    const led = i > 0 && /^[不没别全每各第最很太再就都只也还才一两三]$/.test(all[i - 1]) && han.test(w);
+    // (and a little word doesn't end one: 不|说, 全|桌; nor does one that has only just begun the clause: ，举|一个例子)
+    const led = i > 0 && han.test(w) && (/^[不没别全每各第最很太再就都只也还才一两三]$/.test(all[i - 1]) || (/^[\u4e00-\u9fff]$/.test(all[i - 1]) && i > 1 && /[，。！？、：；]$/.test(all[i - 2])));
     if (alone || led) out[out.length - 1] += w;
     else out.push(w);
   });
