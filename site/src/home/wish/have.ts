@@ -32,13 +32,13 @@ const ALSO: Partial<Record<GameId, string>> = {
 const tool = (art: string, zh: string, en: string, href: string): Thing => ({ art, name: { zh, en }, href, game: false });
 const TOOLS: [string, Thing][] = [
   ["分账|平摊|算账|谁付了多少|split the bill|split bills|bill split|splitwise", tool("split", "两清", "All Square", "/split")],
-  ["约时间|哪天有空|找个时间|投票选时间|when are we free|find a time|scheduling", tool("when", "约时间", "When", "/when")],
-  ["吃什么|去哪吃|吃哪家|选餐厅|找餐厅|where to eat|what to eat|pick a restaurant", tool("eat", "随便", "Whatever", "/eat")],
+  ["约时间|哪天有空|找个时间|投票选时间|when are we free|find a time|scheduling", tool("when", "约时间", "When Works", "/when")],
+  ["吃什么|去哪吃|吃哪家|选餐厅|找餐厅|where to eat|what to eat|pick a restaurant", tool("eat", "随便", "Whatever's Fine", "/eat")],
   ["周末去哪|附近活动|本地活动|有什么活动|things to do|local events|what's on", tool("go", "玩什么", "What's On", "/go")],
   ["团购|跟团|跟单|接龙|group buy", tool("tuan", "温村好物", "Van Finds", "/tuan")],
   ["汇率|换算货币|exchange rate|currency", tool("currency", PAGES.currency.zh, PAGES.currency.en, "/tools/currency")],
   ["世界时间|时差|time zone|world clock", tool("clock", PAGES.clock.zh, PAGES.clock.en, "/tools/clock")],
-  ["单价|哪个划算|unit price|price per", tool("price", PAGES.price.zh, PAGES.price.en, "/tools/price")],
+  ["单价|划算|单位换算|换单位|unit price|price per|better buy|unit converter", tool("price", PAGES.price.zh, PAGES.price.en, "/tools/price")],
   ["记账|存钱|看账单|budgeting|track spending", tool("finance", "心里有数", "MoneyLens", "/tools/finance")],
 ];
 
