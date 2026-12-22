@@ -323,6 +323,9 @@ function Writer({
   );
 }
 
+/** The scene written at this table that's on next, if there is one. */
+export const onNext = (v: Pick<DramaView, "mine" | "mode">): T | null => (v.mode === "show" ? (v.mine.find((w) => !w.played)?.title ?? null) : null);
+
 /**
  * On the setup screen (and between scenes): the scenes written at this table, a button to write
  * one, and how many from the public library are mixed in. `few`: under three at the table, where

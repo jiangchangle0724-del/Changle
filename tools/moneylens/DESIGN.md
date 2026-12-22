@@ -295,7 +295,7 @@ Pills, plain and firm.
 
 ### Navigation
 - **Phone:** a bar along the bottom, five places (home, transactions, import, budgets, more), 64px plus the safe area; paper at 90% over `--blur-glass` with a hairline top. Icons are 22px line SVGs (stroke 1.9) in a 54 × 30px pill above 12px labels. Places are Ink 2; the current one is ink with a quiet-grey pill. Import is always the one filled pill (ink, white icon).
-- **The more screen:** the other places as rows of one sheet, each its icon in ink on a 36px quiet-grey swatch, its name in ink at 600 with what it is for under it (14px Ink 2; a description, so the button's name stays the place's name), and a chevron in Ink 2 at the end; then locking and signing out as quiet white buttons under it.
+- **The more screen:** the other places as rows of one sheet, each its icon in ink on a 36px quiet-grey swatch, its name in ink at 600 with what it is for under it (14px Ink 2; a description, so the button's name stays the place's name), and a chevron in Ink 2 at the end. Two shorter sheets of the same rows follow: what helps us make it better (feedback, the survey, the owner's own page), and the ways out (signing out; erasing, in danger ink). Nothing on it is a loose button or a link of its own.
 - **Computer (from 900px):** a white rail down the left with a hairline right edge; every place as a 44px row (14px text, 14px corners); the current place on quiet grey; import loses its fill. Locking and signing out sit at its foot above a hairline.
 
 ### The home (`Dashboard.tsx`; Steve's upgrade of 2026-12-21)
@@ -330,14 +330,20 @@ One column of cards, each answering one question in the order a person asks it. 
 - What was just done and its undo sit over the bottom bar (`Snack.tsx`), in sight wherever it was done, and go once the page is scrolled on.
 - Lines load on by themselves as they are scrolled; the button stays for the keyboard and screen readers.
 
-### The wallet as a picture (`art.tsx`)
-- Before a vault is open (signed out; opening it), the wallet stands as a picture: three account cards fanned behind a white front card that carries the name, a month's line, its categories' light and strip, and no figures. Opening the vault, it is smaller (so the field stays above a phone's keyboard) and a frosted pane lies over the front card with a lock on it. Drawn, its cards fan out from behind the front one and its line draws itself; with reduced motion it is simply there.
+### The first minutes (`art.tsx`, `App.tsx` `SignedOut`, `Dashboard.tsx` with nothing in it)
+- **The home as a picture** (`WalletArt`): the month's card as the home draws it, with its light and six months as bars of their categories, over three account cards fanned behind it. Its amount is dots ("$ ••••"), so nothing on it is anyone's money. It arrives as the home does (`.dash-arrive`): the cards fan out, the months grow. When the home's month card changes, this changes with it.
+- **Signed out**: the picture, what it is, the way in, then the demo as a quiet button of the same size (the test is by invitation: whoever has none should still see something); what it does under them, three lines with a sign each. The way in is in sight before any scrolling. From 900px the picture stands beside the words.
+- **An empty vault**: how to begin, numbered one to three, with the button that begins it clear of the tabs, and the demo; the picture under it, as what it comes to.
 
-### Making a vault (`first.tsx`, `Consent.tsx`)
-- Its three steps (agree, a passphrase, the recovery code) are a line each over the title, 4px, cobalt up to this screen's, line grey after; their names at 12px under them (this one ink at 800, a done one with a tick). This screen's line fills in from the left as it arrives. From one step to the next the screen moves on to the left (32px, faded, `--dur-enter`) while the bar at the top and the steps stay where they are; with reduced motion the screen simply changes.
-- What using it means, said first, is four lines each with its sign on a quiet swatch: a padlock, a key, a magnifying glass, a person.
-- A new passphrase has a gauge under its field: before anything is typed, what makes a good one; as it is typed, a mark for each character still needed (12, or 8 in Chinese), lit cobalt one by one, and how many are left; enough, and the marks close up into one line; once the typing stops (0.7 s), the line takes the colour of what the check says, success with a tick or warning with a sign and the check's own words. Pressed on too soon, it is judged at once and what is missing turns warning; the refusal is said to screen readers and not twice on the screen. Under the second field, a tick and "Both the same" once they are.
-- A recovery code is shown on a card of its own (paper, `--shadow-card`, the wallet's soft light in periwinkle and aqua in a corner, its name and the brand at the top), its groups in rows of three at 22px mono, each with its number at 12px over it, drawn only: not read out, not copied.
+### Agreeing first (`Consent.tsx`)
+- What using it means, said first, is four lines each with its sign on a quiet swatch: a padlock, a key, a magnifying glass, a person. Then a box for each thing agreed to, "agree to all" over them; the way on stays in sight at the bottom while the page scrolls.
+
+### Ask (`Ask.tsx`, `Answer.tsx`)
+- A sheet from the bottom on a phone, a dialog on a computer: the question's field, and under it six things worth asking of this book today, each a row with its sign. On a phone the keyboard does not come up by itself: most questions are asked with a tap.
+- **The answer is the home's own month card**: the question said back in a few words over the figure ("上个月外食花了"), one sentence on how it stands, then the picture that fits, and only one: where it went (spend rows), months (columns to choose between, a dashed line for the mean), two or three amounts against each other (`.ask-sides`: the one asked about in full ink, the others at 34%), the lines with a tile for each day, accounts, budgets, goals, what is due. A name, a month or a day can stand where the figure does (`.ask-word`). The button at its foot opens the lines, or the screen the answer is from.
+- **What to ask next**: up to three questions as white chips, each about what was just asked. What the question was narrowed to stands after them in faint cobalt, each with a ×, only when there are two or more.
+- What it did not understand it says, naming the word. It never answers part of a question as if it were all of it.
+- A category's name in the middle of an English sentence is in small letters ("mostly subscriptions"), one the person named as they wrote it (`inSentence`).
 
 ### Quick sort (`Sort.tsx`)
 - The lines nothing has filed (no choice, rule, name or dictionary word; not a split, not a move between the person's own accounts), one at a time, newest first. On the home under the wallet, and in the transactions under the count, a row says how many (the tray's swatch, the count at 700, why it matters at 14px Ink 2, a chevron); pressing it lays the quick sort over the screen, with the transactions as the current place.
@@ -382,6 +388,18 @@ One column of cards, each answering one question in the order a person asks it. 
 ### What the records show (insight cards)
 - Each insight a white sheet of its own, 20px corners: its sign (or the category's swatch), its figure large (`--text-xl`, 800; danger ink up, success ink down), and for the ones that set two amounts against each other, both as named bars; the sentence under them. Side by side and snapping under the finger on a phone, the row scrollable from the keyboard; two to a row beside the wallet on a wide screen.
 
+### Devices and activity (`Devices.tsx`)
+- The device in hand comes first, with its amber badge and no "last used" (it is now). Signing another out stands beside it, and under it where the letters are large for the page.
+- What has happened is grouped under its day (14px Ink 2 at 600), each line its sign, what it was, the time and the device. The latest ten, then a button for the rest: whoever comes to look is after something recent.
+
+### The survey (`Survey.tsx`)
+- Every question is optional and answered with a tap: a sheet each, its answers as chips (`aria-pressed`; pressed again takes the answer back), 0 to 10 as two rows of six and five. What helps the app most comes first (what is wanted, whether they would recommend it, the price), about the person last.
+- How many are answered, out of how many, and the button that saves them stay in reach at the bottom of the screen.
+
+### The owner's page (`Owner.tsx`, `Research.tsx`, `bars.tsx`)
+- Four figures first, then what people wrote, for that is what can be acted on; then usage, where people came from, the survey and the statistics.
+- **Named bars** (`BarList`): a name, its figure at the end of the line and a bar under them as long as its share of the largest, in cobalt or the category's ink. What nobody has used is one sentence, not a row of zeros. Whole tables and day-by-day counts are in a fold.
+
 ### Charts
 - The home's six months are bars split by category, the chosen one at full strength and the rest at 32%; the year report's months pair income (success ink at 26%) and spending (cobalt). The pace chart draws this month as a 3px cobalt line and last month as a 2px dashed Ink 2 line. The round chart uses 20px category segments on a quiet-grey track with the total in its centre.
 - Budget and goal meters are 8px pills. A budget uses the category ink until spending runs ahead (amber) or exceeds the limit (danger). An ink tick marks today's expected spending. Over budget, a paper notch separates the budget from the excess in lighter danger ink (78% into paper). A goal has a notch at each quarter and its share beside its name. Figures and labels convey the meaning of each colour.
@@ -390,7 +408,6 @@ One column of cards, each answering one question in the order a person asks it. 
 - Durations are tokens: enter 200ms, exit 150ms, emphasis 400ms, and a card's move `--dur-card` (0.85 of emphasis, 340ms), all on `--ease-out` (`cubic-bezier(0.16, 1, 0.3, 1)`). A screen arrives with a 200ms fade and a 12px rise (`--motion-shift`).
 - The wallet moves through the View Transitions API (`move.ts`): the front card moves as `wallet-front`, the first eight account cards as `wc-0` to `wc-7`, the navigation as `nav`; the page itself cross-fades over 200ms. Where the browser cannot, or the person asks for less motion, the change is made at once.
 - **The one authored moment:** the first time the home is drawn after the page opens, the wallet comes together (`.dash-arrive`, taken away after 1.6s): the front card rises, the account cards come down behind it one after another, the figure's characters rise in turn, the month's line draws itself and its fill, last month and today's dot follow, the light comes up and the bars of where the money went grow. After that the home is simply there.
-- **Opening the vault** (where the browser can move it, and the person has not asked for less motion): the locked card of the opening screen becomes the month's card (or, for an empty vault, the picture unlocked) and the cards fanned behind it become the accounts', under the wallet's own transition names, over 1.4 times the emphasis duration; the page stays as it was until the home has drawn its wallet (0.9s at most), and the home then does not come together a second time.
 - **Figures** (`figure.tsx`): a character that comes in place of another rises into it (drops, when the figure went down), with a little blur, over 400ms; the rest stay still. Read aloud, the figure is its plain text once.
 - The stylesheet ends with a `prefers-reduced-motion: reduce` block that stops every rule that animates or transitions (the arrival, the figures, the nav pill, the home's stepping back, the view transitions, the button press).
 

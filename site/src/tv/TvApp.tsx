@@ -141,7 +141,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   else body = <TvLobby room={room} audio={gate.armed} ask={ask && <FirstClick ask={ask} lobby />} onJoin={onJoin} onGel={setGel} />;
 
   return (
-    <Fit outside={<TvTurn />} behind={<Room gel={on ? GAME_BY_ID[on].gel : gel} soft={!!on || !room} />}>
+    <Fit outside={<TvTurn />} behind={<Room gel={on ? GAME_BY_ID[on].gel : gel} soft={!!on || !!stopped} />}>
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
         {room && <Serve room={room} />}

@@ -26,6 +26,15 @@ function isPeak(p: Place, dow: number, minutes: number): boolean {
   return between(705, 795) && (p.ratings ?? 0) >= 500;
 }
 
+/**
+ * Nobody queues at eleven at night or at four in the afternoon, however famous the place (Steve,
+ * 2026-12-21: a Denny's at 11:16 pm said 15–30 minutes). Weekend dim sum and brunch are never quiet.
+ */
+function isQuiet(p: Place, dow: number, minutes: number): boolean {
+  if ((dow === 0 || dow === 6) && (p.cuisine === "cantonese" || p.cuisine === "brunch") && minutes >= 570 && minutes < 870) return false;
+  return minutes < 11 * 60 || (minutes >= 14 * 60 + 30 && minutes < 17 * 60) || minutes >= 21 * 60 + 30;
+}
+
 export function estimateWait(p: Place, clock: { dow: number; minutes: number }): WaitEstimate {
   const peak = isPeak(p, clock.dow, clock.minutes);
   const waits = p.ours?.waits ?? [];
@@ -37,6 +46,7 @@ export function estimateWait(p: Place, clock: { dow: number; minutes: number }):
     if (!peak && level > 0) level = (level - 1) as WaitLevel;
     return { level, reasons: peak ? ["ours", "peak"] : ["ours"], ours: typical };
   }
+  if (isQuiet(p, clock.dow, clock.minutes)) return { level: 0, reasons: p.reservable ? ["reservable"] : [] };
   const reasons: WaitReason[] = [];
   let points = 0;
   if (peak) {

@@ -14,6 +14,7 @@ export function screenStyles(file: string): string[] {
   if (file === "Goals") return ["Stepper", file];
   if (file === "Erase") return ["Stored"];
   if (file === "Privacy") return ["Stored", "Privacy"];
+  if (file === "Owner") return ["Stored", "Owner"];
   return [file];
 }
 

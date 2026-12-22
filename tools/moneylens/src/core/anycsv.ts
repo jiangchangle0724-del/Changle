@@ -33,7 +33,7 @@ import { add, isCurrency, isMinor, parseAmount } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
 import { headerMark, plain, shown } from "./marks";
-import { lastFour, maskNumbers, tidy } from "./text";
+import { lastFour, tidy } from "./text";
 
 /**
  * What the caller knows before the file is read: the kind and currency of the account it is for,

@@ -42,6 +42,7 @@ jobs:
       - run: npx tsx tests/engine.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/tv-room.test.ts
+      - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
       - run: npx tsx tests/dj.test.ts
@@ -64,6 +65,7 @@ jobs:
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx tests/truth.test.ts
+      - run: npx tsx tests/wheel.test.ts
       - run: npx tsx tests/store.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/launch.test.ts
@@ -86,6 +88,7 @@ jobs:
       - run: npx tsx tests/figure.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-figure.test.ts
+      - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts

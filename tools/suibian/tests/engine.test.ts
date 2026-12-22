@@ -1,11 +1,20 @@
 // The rules on their own: limits, cuisines, waits, the ranked list, counting votes.
 import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import {
   PLANNED_FROM,
+  areaOf,
+  canGo,
+  cityOf,
   cleanAt,
   closingTime,
+  doorOf,
+  inReach,
   isOpen,
+  openingTime,
+  reachOf,
+  usualRange,
   mealSlots,
   mealTime,
   vancouverClock,
@@ -90,7 +99,7 @@ test("only the budget leaves a place out; a severe allergy puts its cuisines bel
       return { allergies, custom: [], halal: r() < 0.1, vegetarian: r() < 0.15, budget: ([0, 20, 35, 60] as const)[Math.floor(r() * 4)] };
     });
     const table = mergeLimits(people);
-    const ok = eligible(places, table, NOW);
+    const ok = eligible(places, table);
     // Everything within everyone's budget is in, nothing over it.
     const budget = Math.min(...people.map((l) => l.budget || Infinity));
     assert.deepEqual(ok.map((p) => p.id).sort(), places.filter((p) => p.price! <= budget).map((p) => p.id).sort());
@@ -136,14 +145,67 @@ test("vegetarian: Google's 'no' moves a place well down, 'nobody says' a little,
   assert.deepEqual(ranked([no, yes], { limits: l }), [yes.id, no.id]);
 });
 
-test("closed, and closing within 45 minutes, are not suggested", () => {
-  const open = place();
-  const closed = place({ openNow: false });
-  const closing = place({ closesAt: NOW + 30 * 60_000 });
-  assert.deepEqual(
-    eligible([open, closed, closing], cleanLimits({}), NOW).map((p) => p.id),
-    [open.id],
-  );
+test("what was asked for comes first even when it's closed, and what's closed stays after what's open (Steve, 2026-12-21)", () => {
+  // His table: 川菜 at 11:16 pm. Every Sichuan place had shut, so the list was Denny's, Tim Hortons and McDonald's.
+  const LATE = Date.parse("2026-12-22T06:16:00Z");
+  const day = (d: number, a: number, b: number): [number, number] => [vancouverMs({ y: 2026, m: 12, d }, a * 60), vancouverMs({ y: 2026, m: 12, d }, b * 60)];
+  const week = (a: number, b: number) => [21, 22, 23].map((d) => day(d, a, b));
+  const chuan = place({ cuisine: "sichuan", rating: 4.5, ratings: 900, hours: week(11, 21.5), openNow: false });
+  const xiang = place({ cuisine: "sichuan", rating: 4.0, ratings: 200, hours: week(11, 22) });
+  const nightOwl = place({ cuisine: "sichuan", rating: 3.8, ratings: 90, hours: week(17, 26) });
+  const soon = place({ cuisine: "sichuan", rating: 4.8, ratings: 900, hours: week(11, 23.75) });
+  const dennys = place({ cuisine: "western", rating: 4.6, ratings: 10683, hours: [[0, Number.MAX_SAFE_INTEGER]] });
+  const shutCafe = place({ cuisine: "cafe", rating: 4.9, ratings: 5000, hours: week(7, 17) });
+  const all = [dennys, shutCafe, chuan, xiang, nightOwl, soon];
+  const list = ranked(all, { likes: { sichuan: 1 }, now: LATE });
+  assert.deepEqual(list, [nightOwl.id, soon.id, chuan.id, xiang.id, dennys.id], "open, closing soon, closed, then something else that's open; a closed café nobody asked for is left off");
+  // Nothing asked for: everything, the open ones first.
+  assert.deepEqual(ranked([shutCafe, dennys, chuan], { now: LATE }), [dennys.id, shutCafe.id, chuan.id]);
+  // Nothing open at all: what was asked for, and nothing hidden.
+  assert.deepEqual(ranked([chuan, xiang], { likes: { sichuan: 1 }, now: LATE }), [chuan.id, xiang.id]);
+  assert.deepEqual(ranked([shutCafe], { likes: { sichuan: 1 }, now: LATE }), [shutCafe.id], "better a closed place than an empty page");
+  // Each says how it stands, and when it opens.
+  assert.deepEqual([nightOwl, soon, chuan, dennys].map((p) => doorOf(p, LATE)), ["open", "closing", "closed", "open"]);
+  assert.equal(openingTime(chuan, LATE), vancouverMs({ y: 2026, m: 12, d: 22 }, 11 * 60));
+  assert.equal(doorOf(place({ openNow: undefined }), LATE), "unknown");
+  assert.equal(openingTime(place({ openNow: false, opensNext: LATE + 3600_000 }), LATE), LATE + 3600_000, "without hours, what Google says");
+  // The clock moves on while the table sits: open when it was searched, closed an hour later.
+  assert.equal(doorOf(soon, LATE - 3600_000), "open");
+  assert.equal(doorOf(soon, LATE + 3600_000), "closed");
+});
+
+test("自助烤肉: all-you-can-eat Korean barbecue before the ones that are only half of it (Steve, 2026-12-21)", () => {
+  const both = place({ cuisine: "kbbq", also: ["ayce"], rating: 4.0 });
+  const grill = place({ cuisine: "kbbq", rating: 4.8, ratings: 4000 });
+  const sushi = place({ cuisine: "japanese", also: ["ayce"], rating: 4.7, ratings: 4000 });
+  const pho = place({ cuisine: "vietnamese", rating: 4.9, ratings: 4000 });
+  const wish = { likes: { kbbq: 1, ayce: 1 }, people: [["ayce", "kbbq"] as CuisineId[]] };
+  assert.deepEqual(ranked([pho, sushi, grill, both], wish), [both.id, grill.id, sushi.id, pho.id]);
+  // Two foods someone would eat either of are choices, not one thing.
+  const either = ranked([pho, sushi, grill], { likes: { kbbq: 1, japanese: 1 }, people: [["kbbq", "japanese"]] });
+  assert.equal(either[0], grill.id, "the better one, not the one that is more of them");
+  // Two people: a place both of them want comes before one that only one of them does.
+  const hotpotSkewers = place({ cuisine: "hotpot", also: ["chinese_bbq"], rating: 3.9 });
+  const hotpot = place({ cuisine: "hotpot", rating: 4.8, ratings: 4000 });
+  assert.equal(ranked([hotpot, hotpotSkewers], { likes: { hotpot: 1, chinese_bbq: 1 }, people: [["hotpot"], ["chinese_bbq"]] })[0], hotpotSkewers.id);
+  assert.equal(moodFor(hotpotSkewers, { likes: { hotpot: 1, chinese_bbq: 1 }, bans: {}, people: [["hotpot"], ["chinese_bbq"]] }).likes, 2);
+});
+
+test("a line's own words: what Google answers to them is what was meant, a place named in them first of all", () => {
+  const crawfish = place({ cuisine: "sichuan", asked: 2, rating: 4.0, lat: center.lat });
+  const cajun = place({ cuisine: "seafood", asked: 1, rating: 3.6, lat: center.lat });
+  const other = place({ cuisine: "thai", rating: 4.9, ratings: 5000 });
+  assert.deepEqual(ranked([other, crawfish, cajun], { words: true }), [cajun.id, crawfish.id, other.id]);
+  // With a cuisine to go by, that decides: past the last barbecue Google goes on to whatever is around.
+  const grill = place({ cuisine: "kbbq", rating: 4.0 });
+  const yakiniku = place({ cuisine: "izakaya", dishes: ["yakiniku"], rating: 4.9, ratings: 5000 });
+  const filler = place({ cuisine: "thai", asked: 3 });
+  const wish = { likes: { kbbq: 1 }, people: [["kbbq"] as CuisineId[]], words: true };
+  assert.deepEqual(ranked([other, filler, yakiniku, grill], wish).slice(0, 2), [grill.id, yakiniku.id], "Japanese barbecue right after the Korean");
+  assert.deepEqual([filler, yakiniku, grill].map((p) => moodFor(p, { bans: {}, ...wish }).wanted), [false, true, true]);
+  const haidilao = place({ cuisine: "hotpot", asked: 1, named: true, rating: 3.9, openNow: false });
+  const big = place({ cuisine: "hotpot", rating: 4.8, ratings: 5000 });
+  assert.equal(ranked([big, haidilao], { likes: { hotpot: 1 }, words: true })[0], haidilao.id, "海底捞 is 海底捞, closed or not");
 });
 
 test("cuisine guesses use Chinese and English names", () => {
@@ -307,7 +369,7 @@ test("cuisine guesses: names, types and Google's descriptions, for every cuisine
 });
 
 test("Metrotown is the mall: The Meat Up BBQ, all you can eat by Google's buffet type, is inside walking 15 minutes (Steve, 2026-11-26)", () => {
-  const metrotown = NEIGHBOURHOODS.find((n) => n.en === "Burnaby Metrotown")!;
+  const metrotown = areaOf("Burnaby Metrotown")!;
   const meatUpAt = { lat: 49.2256, lng: -122.99 }; // 5137 Kingsway, Google's point
   assert.ok(distanceMeters(metrotown, meatUpAt) < RANGES.walk15.meters, "the old point was 1.3 km from it, past the 1.2 km circle");
   const meatUp = cuisineGuess("The Meat Up BBQ", "barbecue_restaurant", ["barbecue_restaurant", "buffet_restaurant", "hot_pot_restaurant", "restaurant", "food"]);
@@ -374,7 +436,7 @@ test("a place that is two cuisines counts for whoever liked either, and is check
   const skewers = place({ cuisine: "chinese_bbq", rating: 4.2, ratings: 300 });
   const ids = rank({ places: [earls, cactus, meatUp, skewers], limits: NO_LIMITS, likes: { chinese_bbq: 1 }, bans: {}, center, range: "drive15", now: NOW, occasion: "family" });
   assert.deepEqual(ids.slice(0, 2).sort(), [meatUp.id, skewers.id].sort(), "both skewer places before Earls and Cactus");
-  assert.deepEqual(moodFor(meatUp, { chinese_bbq: 2, hotpot: 1 }, { hotpot: 1 }), { likes: 2, bans: 1, liked: ["chinese_bbq", "hotpot"] });
+  assert.deepEqual(moodFor(meatUp, { likes: { chinese_bbq: 2, hotpot: 1 }, bans: { hotpot: 1 } }), { likes: 2, bans: 1, liked: ["chinese_bbq", "hotpot"], match: 2, wanted: true });
   assert.deepEqual(counts([meatUp, skewers]), { hotpot: 1, chinese_bbq: 2 });
   // A Cantonese seafood restaurant is a seafood place too: fish is in most of its dishes.
   const kirin = place({ cuisine: "cantonese", also: ["seafood"] });
@@ -494,6 +556,14 @@ test("wait: dinner peak at a very popular place is red; quiet afternoon is green
   assert.equal(e.level, 2);
   assert.equal(e.ours, 30);
   assert.equal(estimateWait(ours, { dow: 2, minutes: 15 * 60 }).level, 1);
+});
+
+test("wait: late at night and between meals nobody queues, however famous the place (Steve, 2026-12-21: a Denny's at 11:16 pm)", () => {
+  const dennys = place({ ratings: 10683, waitQuote: { text: "waited 45 minutes", author: "x" } });
+  for (const minutes of [23 * 60 + 16, 15 * 60 + 30, 9 * 60]) assert.equal(estimateWait(dennys, { dow: 1, minutes }).level, 0, String(minutes));
+  assert.equal(estimateWait(dennys, { dow: 5, minutes: 19 * 60 }).level, 2);
+  const brunch = place({ cuisine: "brunch", ratings: 3000 });
+  assert.ok(estimateWait(brunch, { dow: 0, minutes: 10 * 60 + 30 }).level > 0, "weekend brunch is another matter");
 });
 
 test("wait: a green estimate doesn't list what would make a queue, only what helps", () => {
@@ -667,7 +737,56 @@ test("queue mentions in Chinese and English reviews", () => {
 });
 
 
-// ---- how far ----
+// ---- how far, and where ----
+
+test("areas: naming Richmond means in Richmond, by the city in the address (Steve, 2026-12-21)", () => {
+  const richmond = areaOf("Richmond")!;
+  const start = { lat: richmond.lat, lng: richmond.lng, label: "Richmond" };
+  const at = (lat: number, lng: number, address?: string) => ({ lat, lng, address });
+  assert.equal(inReach(at(49.1662, -123.1361, "8171 Ackroyd Rd #160, Richmond"), start, "area"), true);
+  assert.equal(inReach(at(49.1255, -123.1815, "3711 Bayview St, Richmond"), start, "area"), true, "Steveston is Richmond");
+  assert.equal(inReach(at(49.2094, -123.1165, "8415 Granville St, Vancouver"), start, "area"), false, "Marpole, across the river, isn't");
+  assert.equal(inReach(at(49.2273, -123.0, "4700 Kingsway, Burnaby"), start, "area"), false);
+  // No city in its address: by the city's edges.
+  assert.equal(inReach(at(49.17, -123.13, "Richmond Centre food court"), start, "area"), true);
+  assert.equal(inReach(at(49.2094, -123.1165), start, "area"), false);
+  // A neighbourhood is a circle; a range is a circle too, whatever city it runs into.
+  const kits = areaOf("Kitsilano")!;
+  assert.equal(inReach(at(49.2684, -123.15, "2000 W 4th Ave, Vancouver"), { ...kits, label: kits.en }, "area"), true);
+  assert.equal(inReach(at(49.2827, -123.1207, "800 Robson St, Vancouver"), { ...kits, label: kits.en }, "area"), false);
+  assert.equal(inReach(at(49.2094, -123.1165, "8415 Granville St, Vancouver"), start, "drive15"), true);
+  assert.equal(cityOf("5137 Kingsway, Burnaby"), "burnaby");
+  assert.equal(cityOf("1550 E 27th St, North Vancouver"), "north vancouver");
+  assert.equal(cityOf("Metropolis at Metrotown"), undefined);
+});
+
+test("areas: each knows its own middle, and names phones kept from before still mean something", () => {
+  for (const n of NEIGHBOURHOODS) {
+    assert.ok(inReach({ lat: n.lat, lng: n.lng }, { lat: n.lat, lng: n.lng, label: n.en }, "area"), n.en);
+    assert.ok(n.lat > 48.9 && n.lat < 49.6 && n.lng > -123.6 && n.lng < -122.2, `${n.en} is in Greater Vancouver`);
+    if (n.cities) assert.ok(n.box, `${n.en}: a city has edges`);
+    assert.ok(reachOf({ label: n.en }, "area").meters <= 50_000);
+  }
+  assert.equal(new Set(NEIGHBOURHOODS.map((n) => n.en)).size, NEIGHBOURHOODS.length);
+  assert.equal(areaOf("Richmond Centre / Aberdeen")?.en, "Richmond");
+  assert.equal(areaOf("North Van Lonsdale")?.en, "North Vancouver");
+  for (const bad of ["Atlantis", "constructor", 3, undefined]) assert.equal(areaOf(bad), undefined);
+  // "In the area" without an area is a drive around the phone.
+  assert.equal(usualRange("area", {}), "drive10");
+  assert.equal(usualRange("area", { label: "Richmond" }), "area");
+  assert.equal(usualRange("walk10", { label: "Richmond" }), "walk10");
+  assert.equal(reachOf({}, "area").meters, RANGES.drive10.meters);
+});
+
+test("areas: in one, how far a place is from its middle says nothing", () => {
+  const richmond = areaOf("Richmond")!;
+  const here = { lat: richmond.lat, lng: richmond.lng, label: "Richmond" };
+  const near = place({ lat: here.lat, lng: here.lng, rating: 4.3 });
+  const far = place({ lat: here.lat - 0.04, lng: here.lng - 0.04, rating: 4.4 });
+  assert.equal(ranked([near, far], { center: here, range: "area" })[0], far.id);
+  assert.equal(ranked([near, far], { center: here, range: "drive15" })[0], near.id);
+  assert.ok(!reasonsFor(near, { limits: none, center: here, range: "area", now: NOW }).includes("near"));
+});
 
 test("ranges: every range sits under one tab, nearer first; any distance is Google's widest circle", () => {
   const all = Object.keys(RANGES) as RangeId[];
@@ -773,7 +892,17 @@ test("the family: a bar goes last; kids' menus and family restaurants first", ()
 
 // ---- planning ahead ----
 
-test("Vancouver wall-clock times both ways, across the clock change", () => {
+test("Vancouver is UTC-7 all year, whatever a phone's time-zone table says: nothing asks one", async () => {
+  // Noon on 22 December 2026. A phone from before B.C. stopped changing its clocks says 11:00.
+  assert.equal(vancouverMs({ y: 2026, m: 12, d: 22 }, 12 * 60), Date.parse("2026-12-22T19:00:00Z"));
+  assert.deepEqual(vancouverClock(Date.parse("2026-12-23T06:59:00Z")), { dow: 2, minutes: 23 * 60 + 59 });
+  const src = new URL("../src/", import.meta.url);
+  for (const file of await readdir(src, { recursive: true })) {
+    if (/\.tsx?$/.test(file)) assert.ok(!/America\/|timeZone: (?!"UTC")/.test(await readFile(new URL(file, src), "utf8")), `${file} asks a time-zone table`);
+  }
+});
+
+test("Vancouver wall-clock times both ways, in every season", () => {
   for (const [day, minutes] of [[{ y: 2026, m: 3, d: 8 }, 12 * 60], [{ y: 2026, m: 7, d: 1 }, 18 * 60 + 30], [{ y: 2026, m: 11, d: 12 }, 18 * 60 + 30], [{ y: 2026, m: 12, d: 31 }, 23 * 60 + 30]] as const) {
     const ms = vancouverMs(day, minutes);
     assert.equal(vancouverClock(ms).minutes, minutes, JSON.stringify(day));
@@ -803,9 +932,9 @@ test("the quick choices are the lunches and dinners still ahead", () => {
   assert.equal(vancouverClock(mealSlots(morning)[1].at).minutes, 18 * 60 + 30);
 });
 
-test("planned: open by its hours that day, now by Google's 'open now'", () => {
+test("planned or now: open by its hours, or for a place without any, by Google's 'open now'", () => {
   const tomorrow = vancouverDay(NOW, 1);
-  const lunchOnly = place({ openNow: true, closesAt: NOW + 2 * 3600_000, hours: [[vancouverMs(tomorrow, 11 * 60), vancouverMs(tomorrow, 15 * 60)]] });
+  const lunchOnly = place({ openNow: false, hours: [[vancouverMs(tomorrow, 11 * 60), vancouverMs(tomorrow, 15 * 60)]] });
   const dinner = place({ openNow: false, hours: [[vancouverMs(tomorrow, 17 * 60), vancouverMs(tomorrow, 22 * 60)]] });
   const noHours = place({ openNow: true });
   const lunch = vancouverMs(tomorrow, 12 * 60);
@@ -813,14 +942,14 @@ test("planned: open by its hours that day, now by Google's 'open now'", () => {
   assert.equal(isOpen(lunchOnly, NOW, lunch), true);
   assert.equal(isOpen(dinner, NOW, lunch), false);
   assert.equal(isOpen(noHours, NOW, lunch), undefined, "no hours: can't tell");
-  assert.equal(isOpen(dinner, NOW), false, "now: Google's open-now");
+  assert.equal(isOpen(noHours, NOW), true, "now: Google's open-now");
   assert.equal(closingTime(lunchOnly, NOW, lunch), vancouverMs(tomorrow, 15 * 60));
   // Tomorrow's lunch: the lunch place and the one we can't tell about; not the dinner one. At 14:30
   // the lunch place closes too soon.
-  assert.deepEqual(eligible([lunchOnly, dinner, noHours], none, NOW, lunch).map((p) => p.id), [lunchOnly.id, noHours.id]);
-  assert.deepEqual(eligible([lunchOnly, dinner, noHours], none, NOW, tea).map((p) => p.id), [noHours.id]);
-  // And now, as before: Google's open-now.
-  assert.deepEqual(eligible([lunchOnly, dinner, noHours], none, NOW).map((p) => p.id), [lunchOnly.id, noHours.id]);
+  assert.deepEqual([lunchOnly, dinner, noHours].map((p) => doorOf(p, NOW, lunch)), ["open", "closed", "unknown"]);
+  assert.deepEqual([lunchOnly, dinner, noHours].map((p) => doorOf(p, NOW, tea)), ["closing", "closed", "unknown"]);
+  // And now: by its hours, or without any, Google's open-now.
+  assert.deepEqual([lunchOnly, dinner, noHours].map((p) => doorOf(p, NOW)), ["closed", "closed", "open"]);
   // A place we have hours for comes before one we don't.
   assert.deepEqual(ranked([noHours, lunchOnly], { at: lunch }), [lunchOnly.id, noHours.id]);
 });

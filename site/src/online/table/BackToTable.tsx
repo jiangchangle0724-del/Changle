@@ -1,10 +1,10 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GAME_BY_ID, isGameId } from "../../games/registry";
 import type { Lang } from "../../i18n";
-import { navigate } from "../../router";
 import { useStore } from "../../store";
 import { saveLastRoom, type RoomInfo } from "../config";
+import { goToTable, loadRoom } from "../door";
 import { useLastTable } from "../lastTable";
 import { Guest } from "./Guest";
 import "../sit.css";
@@ -34,10 +34,14 @@ export default function BackToTable() {
   const zh = lang === "zh";
   const last = useLastTable();
   const [no, setNo] = useState(false);
-  if (no || !last?.info.online) return null;
+  const there = !no && !!last?.info.online;
+  useEffect(() => {
+    if (there) loadRoom().catch(() => {});
+  }, [there]);
+  if (!there || !last) return null;
   return (
     <div className="back-pill" role="status">
-      <button type="button" className="back-go" onClick={() => navigate(`/t/${last.code}`)}>
+      <button type="button" className="back-go" onClick={() => void goToTable(last.code)}>
         <Seated info={last.info} />
         <span>
           <strong>{zh ? `回到 ${last.code} 桌` : `Back to table ${last.code}`}</strong>

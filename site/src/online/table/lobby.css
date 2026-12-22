@@ -272,8 +272,12 @@
 .join-card .link-btn {
   min-height: var(--tap);
 }
-.lobby-scene.is-quiet {
+/* nobody will come: the lights are down. (On each picture: a filter round the whole scene lays the turning top flat in WebKit.) */
+.lobby-scene.is-quiet :is(.susan-base, .susan-top img, .rt-sign) {
   filter: saturate(0.35) brightness(0.55);
+}
+.lobby-scene.is-quiet .lobby-light {
+  opacity: 0.14;
 }
 .lobby-scene.is-quiet .susan-dish {
   opacity: 0 !important;
@@ -601,7 +605,8 @@
   .lobby-screen .net-body {
     overflow: visible;
   }
-  .lobby-screen .net-body > .lobby {
+  .lobby-screen .net-body > .lobby,
+  .lobby-screen.door > .lobby {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto auto auto 1fr;

@@ -5,7 +5,7 @@
  * Chrome), a download on a computer, and in WeChat's own browser, which does neither, a long press.
  */
 import { Download, ImageDown, Share } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
@@ -28,7 +28,8 @@ const dataUrlOf = (blob: Blob): Promise<string> =>
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-export function Keepsake({ poster, block = false }: { poster: () => Poster; block?: boolean }) {
+/** `poster`: what goes on it. `onOpen`: the sheet is up (the stage behind goes back to the champion, who the picture is of), or away again. */
+export function Keepsake({ poster, onOpen }: { poster: () => Poster; onOpen?: (open: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
@@ -37,13 +38,17 @@ export function Keepsake({ poster, block = false }: { poster: () => Poster; bloc
   /** the phone said it could share the picture, then didn't */
   const [unshared, setUnshared] = useState(false);
 
+  const latest = useRef(poster);
+  latest.current = poster;
   const make = async () => {
     setOpen(true);
+    onOpen?.(true);
     setMade(undefined);
     setUnshared(false);
     try {
-      const { paintPoster, pictureOf } = await import("./poster");
-      const blob = await pictureOf(await paintPoster(poster()));
+      // (the champion back on the stage, with some paper in the air again)
+      const [{ paintPoster, pictureOf }] = await Promise.all([import("./poster"), new Promise((r) => setTimeout(r, 480))]);
+      const blob = await pictureOf(await paintPoster(latest.current()));
       const url = await dataUrlOf(blob);
       const d = new Date();
       setMade({ file: new File([blob], `changle-limbo-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.jpg`, { type: "image/jpeg" }), url });
@@ -67,13 +72,16 @@ export function Keepsake({ poster, block = false }: { poster: () => Poster; bloc
 
   return (
     <>
-      <button type="button" className={`btn btn-lg lb-quiet lb-keep ${block ? "btn-block" : ""}`} onClick={() => void make()}>
+      <button type="button" className="btn btn-lg lb-quiet lb-keep" onClick={() => void make()}>
         <ImageDown size={20} aria-hidden="true" />
         {zh ? "存海报" : "Poster"}
       </button>
       <Sheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          onOpen?.(false);
+        }}
         lang={lang}
         gel={GAME_BY_ID.limbo.gel}
         title={zh ? "今晚的海报" : "Tonight's poster"}

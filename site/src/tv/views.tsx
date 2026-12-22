@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
+import { fetchPictures } from "../online/games/pictures";
 import type { GameId, GameView } from "../shared/protocol";
 
 /** What a game's big-screen view is given: the game as the room sees it, and whether this screen plays the show's sounds. */
@@ -34,7 +35,10 @@ const FILES: { [K in GameId]?: () => Promise<{ default: View<K> }> } = {
 const VIEWS = Object.fromEntries(Object.entries(FILES).map(([id, file]) => [id, lazy(file as () => Promise<{ default: View }>)])) as { [K in GameId]?: LazyExoticComponent<View> };
 
 /** The file of the game at the front of the table, while the lobby is still up. */
-export const loadTvView = async (id: GameId) => FILES[id]?.();
+export const loadTvView = async (id: GameId) => {
+  fetchPictures(id);
+  return FILES[id]?.();
+};
 
 export const hasTvView = (id: GameId | null | undefined): boolean => !!id && !!VIEWS[id];
 

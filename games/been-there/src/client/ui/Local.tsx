@@ -197,7 +197,7 @@ export function CityNow({ city: id }: { city: string }) {
  * own on the big screen: NowPlaying.) On the big screen the money rides on the hello's line, to keep the
  * card short enough for the column without shrinking it.
  */
-export function ArrivalLocal({ v, city: id, land, seat, big }: { v: RoomView; city: string; land: number; seat: number; big?: boolean }) {
+export function ArrivalLocal({ v, city: id, land, seat }: { v: RoomView; city: string; land: number; seat: number }) {
   const city = CITIES.find((c) => c.id === id)!;
   const lang = getLang();
   const hello = HELLO[id];
@@ -205,24 +205,16 @@ export function ArrivalLocal({ v, city: id, land, seat, big }: { v: RoomView; ci
   const wx = useWeather(id);
   useMinute();
   const clock = localClock(id, serverNow());
-  const rate = rateLine(id, lang);
   // (money shows with the decision window, as everywhere: moveInPlay)
   const ready = moveInPlay(v)?.ready ?? 0;
   useAt(ready);
   const rent = serverNow() >= ready ? rentHere(v, land, seat) : null;
   const rentLocal = rent ? localMoney(id, rent, lang) : null;
-  const cur = (
-    <span class="arrival-cur">
-      {tx(city.currency)}
-      {rate && <small class="local-money">{rate}</small>}
-    </span>
-  );
   return (
     <>
       <p class="arrival-hello">
         <span lang="und">{city.greeting.text}</span>
         {city.greeting.roman && <i>{city.greeting.roman}</i>}
-        {big && <> · {cur}</>}
       </p>
       {hello && <p class="arrival-say">{say ? t("helloSay", { say, means: hello.means[lang] }) : t("helloMeans", { means: hello.means[lang] })}</p>}
       {(clock || wx) && (
@@ -232,7 +224,6 @@ export function ArrivalLocal({ v, city: id, land, seat, big }: { v: RoomView; ci
           {wx && <span class="arrival-wx">{t("wxNow", { wx: weatherLabel(wx) })}</span>}
         </p>
       )}
-      {!big && <p class="arrival-cur-line">{cur}</p>}
       {rent !== null && (
         <p class="arrival-rent">
           {t("rentPaidHere", { amount: money(rent) })}
@@ -243,7 +234,7 @@ export function ArrivalLocal({ v, city: id, land, seat, big }: { v: RoomView; ci
   );
 }
 
-/** The big screen's "Now playing", in the column beside the arrival card (under the standings). */
+/** The big screen's "Now playing", in the column beside the arrival card (over the log). */
 export function TvNowPlaying({ v }: { v: RoomView }) {
   const cue = cueNow(v);
   return cue ? <NowPlaying v={v} land={cue.key} big /> : null;

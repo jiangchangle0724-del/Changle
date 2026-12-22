@@ -380,14 +380,26 @@ export type DiceView = {
 };
 
 export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
-export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind };
+/** `w`: how wide it is next to the others (data/wheel.ts WIDTHS); left out, 1 */
+export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind; w?: number };
 export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
   result: number | null;
   revealAt: number;
+  /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
+  spin: { from: number; speed: number; at: number } | null;
+  /** the names on the disc's other side, in order, and their own spin (from 0) */
+  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer" } | null;
+  /** whose the card is, when a second spin picked someone other than the spinner */
+  doer: string | null;
+  /** who does what it says: the one who spun, or someone a second spin picks (the host sets it) */
+  who: "self" | "fate";
+  /** 再转一次: the same person spins again */
+  again: boolean;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */

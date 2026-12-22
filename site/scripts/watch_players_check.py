@@ -48,10 +48,11 @@ def mirrors(watcher, tag):
 
 
 def watching(pg, on):
-    """This phone's own seat just watches (or plays again): the switch in the table sheet."""
+    """This phone's own seat just watches (or plays again): from the table sheet to 投到电视."""
     pg.locator(".table-btn").click()
     pg.wait_for_timeout(400)
-    btn = pg.locator(".table-watch button")
+    pg.locator(".ts-tv").click()
+    btn = pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone"))
     if (btn.get_attribute("aria-pressed") == "true") != on:
         btn.click()
     mine = lambda: next(s for s in room(pg)["seats"] if s["id"] == me(pg))
@@ -311,10 +312,12 @@ def t_undercover(host, everyone, watcher, names):
     # it takes four players: Cat plays to start it, then sits down to watch before the deal
     watching(watcher, False)
     T.start_game(host, everyone, "undercover")
-    line = lambda: host.locator(".setup-card .hint-ink").first.inner_text()
-    ok(until(lambda: line().startswith("4 人在玩")), f"[undercover] four playing ({line()[:12]})")
+    line = lambda: host.locator(".game-setup-says").inner_text()
+    ok(until(lambda: line().startswith("4 人")), f"[undercover] four playing ({line()[:12]})")
+    ok(until(lambda: host.locator(".uc-p").count() == 4), "[undercover] and four round the table")
     watching(watcher, True)
-    ok(until(lambda: line().startswith("3 人在玩")), f"[undercover] the watcher isn't counted ({line()[:12]})")
+    ok(until(lambda: line().startswith("3 人")), f"[undercover] the watcher isn't counted ({line()[:12]})")
+    ok(until(lambda: host.locator(".uc-p").count() == 3), "[undercover] nor at the table")
     ok(host.get_by_role("button", name="发词").is_disabled(), "[undercover] three players can't be dealt in")
     shot(host, "undercover-setup")
     end_game(host, everyone)

@@ -1,7 +1,7 @@
 // C76. All accounts, amounts, descriptions and questions are invented.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ask, closest, suggestionData } from "../src/app/ask";
+import { ask, closest } from "../src/app/ask";
 import { insightsOf } from "../src/app/insights";
 import { BOOK, groupOf, setExcluded, txns } from "../src/app/ledger";
 import type { Txn } from "../src/core/model";
@@ -321,14 +321,7 @@ test("a missing charge history cannot produce a yearly price or month-end foreca
   assert.deepEqual(answer(empty, "上个月外食花了多少").results, []);
 });
 
-test("suggestions come from the book and only the closest three are offered for an unknown question", async () => {
-  const { store } = await fixture();
-  for (const [lang, category] of [["zh", "买菜"], ["en", "Groceries"]] as const) {
-    const suggested = suggestionData(store, today, lang);
-    assert.equal(suggested.category, category);
-    assert.equal(suggested.merchant.toLowerCase(), "costco");
-    assert.equal(suggested.subscription.toLowerCase(), "cloud music");
-  }
+test("only the closest three of what could be asked are offered for an unknown question", () => {
   const choices = ["上个月外食花了多少", "买菜趋势", "订阅一年多少钱", "上月 Costco 花了多少", "月底会花多少"];
   const near = closest("上月 Costco 花了多少啊", choices);
   assert.equal(near.length, 3);

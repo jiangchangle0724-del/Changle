@@ -2,7 +2,7 @@
 // src/client/media (photos/<id>.webp at 1280×720 and <id>-s.webp at 640×360, sounds/<id>.mp3) and
 // ship beside the game at /trip/photos and /trip/sounds; the credits page lists every one.
 // All are free to use: public domain or CC0, CC BY, or CC BY-SA (no NC, no ND).
-import { BASE } from "./base";
+import { file } from "./base";
 
 type Text = { zh: string; en: string };
 
@@ -86,7 +86,7 @@ export const PHOTOS: Record<string, Photo> = {
 
 /** A city's photo, at phone size or big-screen size (null if the city has none). */
 export function photoSrc(id: string, big?: boolean): string | null {
-  return PHOTOS[id] ? `${BASE}/photos/${id}${big ? "" : "-s"}.webp` : null;
+  return PHOTOS[id] ? file(`photos/${id}${big ? "" : "-s"}.webp`) : null;
 }
 
 /** "Wolfgang Moroder · CC BY-SA 3.0": the short credit that goes with a photo (its licence kept on one line). */

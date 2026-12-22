@@ -13,7 +13,7 @@ import type { Gathering } from "../gathering";
 import { t } from "../i18n";
 import { After } from "./After";
 import { AddToCalendar } from "./Calendar";
-import { Foot, still, useLang } from "./common";
+import { Foot, glued, still, useLang } from "./common";
 import { Faces } from "./Faces";
 import { Plate } from "./Plate";
 import { StartPoll } from "./Start";
@@ -179,7 +179,7 @@ export function Ticket({
           <button type="button" class="ticket-who" onClick={onPeople}>
             <Faces people={coming} tones={view.tones} most={6} mine={g.me?.id} freshOf={freshOf} />
             <span>
-              {reason(tally, view.people, lang)}
+              {glued(reason(tally, view.people, lang))}
               {/* who was asked and hasn't said: "everyone" above is everyone who has */}
               {!past && view.waiting.length > 0 && <small>{view.waiting.length > 3 ? t("notSaidMany", { n: view.waiting.length }) : t("notSaid", { names: view.waiting.join(lang === "zh" ? "、" : ", ") })}</small>}
             </span>

@@ -2,6 +2,7 @@
    bottom of the TV. Taps go through to the game. --s is their box, a third more than they look. */
 .shouts {
   --s: 92px;
+  --high: 176px;
   /* where the first and the last of them can stand */
   --from: 16%;
   --to: 84%;
@@ -9,10 +10,11 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(var(--safe-bottom) + 60px);
+  /* over the reaction buttons, or over the card that asks to turn the phone while it is up (ui/ScreenHints.tsx) */
+  bottom: min(calc(var(--safe-bottom) + max(60px, var(--space-3) + var(--hint-h, 0px))), calc(100% - var(--high)));
   z-index: 65;
   max-width: 560px;
-  height: 176px;
+  height: var(--high);
   margin: 0 auto;
   overflow: hidden;
   pointer-events: none;

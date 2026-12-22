@@ -181,6 +181,10 @@
     0 0 90px color-mix(in oklab, var(--gel) 48%, transparent),
     0 30px 60px rgba(0, 0, 0, 0.5);
 }
+/* (its place, while the table is on its way: TvLoading.tsx) */
+.tv-qr.is-coming {
+  background: color-mix(in oklab, var(--color-surface) 80%, transparent);
+}
 .tv-qr > div,
 .tv-qr svg {
   display: block;
@@ -239,9 +243,17 @@
   .tv-neon.is-lit h2 {
     animation: tv-neon-on calc(1.6 * var(--dur-emphasis)) steps(1) both;
   }
+  .tv-qr.is-coming {
+    animation: tv-coming calc(2 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
   .tv-cue > span,
   .tv-cue > i {
     animation: tv-line-in var(--dur-emphasis) var(--ease-out);
+  }
+}
+@keyframes tv-coming {
+  to {
+    opacity: 0.55;
   }
 }
 @keyframes tv-neon-on {

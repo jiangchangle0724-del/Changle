@@ -119,6 +119,8 @@ export interface SimView {
   /** 最新生效的检查点，没有是 -1。 */
   checkpoint: number;
   players: PlayerView[];
+  /** 每个人空着的手按下去会抓到哪（3.0，主机的物理开了 live 才有；别的手机只知道自己的）。 */
+  leads?: readonly (readonly (Pt | null)[] | undefined)[];
   ropes: RopeView[];
   props: PropView[];
   /** Live host projectiles (C22); launcher timing itself comes from level/time. */
