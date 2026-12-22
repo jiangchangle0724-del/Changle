@@ -25,8 +25,18 @@
   animation: dm-paper-in 0.75s cubic-bezier(0.2, 0.75, 0.35, 1) backwards;
   transition:
     transform var(--dur-emphasis) var(--ease-out),
+    translate var(--dur-emphasis) var(--ease-out),
+    rotate var(--dur-emphasis) var(--ease-out),
     opacity var(--dur-enter) linear,
     visibility 0s;
+  /* (a finger across it is a swipe; up and down still scrolls the page) */
+  touch-action: pan-y;
+}
+.dm-paper.is-held {
+  transition: none;
+}
+.dm-paper * {
+  touch-action: inherit;
 }
 /* folded up, into the corner it comes back from */
 .dm-paper.is-away {
@@ -35,6 +45,8 @@
   transform: translate(43%, -42%) rotate(12deg) scale(0.1);
   transition:
     transform var(--dur-emphasis) var(--ease-out),
+    translate var(--dur-emphasis) var(--ease-out),
+    rotate var(--dur-emphasis) var(--ease-out),
     opacity var(--dur-enter) linear 0.12s,
     visibility 0s var(--dur-emphasis);
 }
@@ -76,6 +88,12 @@
 .dm-paper header span {
   font-size: var(--fine);
   font-weight: 700;
+}
+.dm-paper-more {
+  width: 1.05em;
+  height: 1.05em;
+  margin-inline-start: 0.5em;
+  vertical-align: -0.12em;
 }
 .dm-paper h3 {
   display: grid;
@@ -209,7 +227,16 @@
   white-space: nowrap;
 }
 
-/* the corner of the page, turned up: tap it (or anywhere on the paper) and it folds away */
+/* anywhere on it: the whole page */
+.dm-paper-open {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* the corner of the page, turned up: tap it and the paper folds away */
 .dm-paper-ear {
   position: absolute;
   right: 0;
@@ -276,6 +303,22 @@
   scale: 0.94;
 }
 
+/* a squarer stage (a phone held sideways): a bigger picture, and more of what the critic said */
+@container (max-aspect-ratio: 5/4) {
+  .dm-paper-photo {
+    height: 43cqh;
+  }
+  .dm-paper-who {
+    --fig-h: 60cqh;
+    bottom: -17cqh;
+  }
+  .dm-paper blockquote {
+    font-size: max(var(--text-xs), 5cqw);
+  }
+  :lang(en) .dm-paper blockquote {
+    font-size: max(var(--text-xs), 4.7cqw);
+  }
+}
 /* the smallest phones */
 @container (max-width: 300px) {
   .dm-paper-by {
@@ -293,6 +336,65 @@
   :lang(en) .dm-paper blockquote {
     line-height: 1.18;
   }
+}
+
+/*
+ * The end of the night: its papers in a pile (Papers.tsx), a headline on each.
+ */
+.dm-pile {
+  display: grid;
+  gap: var(--space-2);
+}
+.dm-pile h3 {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+}
+.dm-pile ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dm-pile button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--moon) 58%, var(--marquee));
+  color: var(--night);
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", Georgia, "Times New Roman", serif;
+  text-align: start;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.8);
+}
+:lang(en) .dm-pile button {
+  font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+}
+.dm-pile li:nth-child(odd) button {
+  rotate: -0.7deg;
+}
+.dm-pile li:nth-child(even) button {
+  rotate: 0.6deg;
+}
+.dm-pile button:active {
+  scale: 0.98;
+}
+.dm-pile small {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dm-pile strong {
+  font-size: 1.1875rem;
+  font-weight: 900;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
 /* the big screen: over the stage, a moment to laugh, and off it goes */
