@@ -118,6 +118,8 @@
   flex: 1 1 var(--cell);
   align-self: stretch;
   container-type: inline-size;
+  /* (never one character alone on a line) */
+  text-wrap: balance;
 }
 @container (max-width: 210px) {
   .board-wish > .library-wish {
