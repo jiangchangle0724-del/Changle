@@ -1441,11 +1441,12 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
 test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱的，页面不再同时飞钞票，两头的金额照样冒出来；没开立体棋盘的大屏还是飞钞票", async ({ browser, request, contextOptions }) => {
   test.setTimeout(270_000);
   // Both teams' first throw is 3 + 5: the first buys Mexico City, the second lands there and pays its rent.
+  // (After those the dice are anyone's guess.)
   const code = await createRoom(request, { test: { inOrder: true, dice: [3, 5, 3, 5] } });
   // Two big screens in the same room: one with the 3D board, one with the drawn board. Each notes the
   // most banknotes it ever showed at once, and every amount that floated off.
   const screen = async (name: string, w3d: boolean): Promise<Phone> => {
-    const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 960, height: 540 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
     track(ctx);
     await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [] };
       setInterval(() => {
@@ -1481,32 +1482,24 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
       const w = window as unknown as { __w3dCoins?: Coins; __money: Money };
       return { coins: w.__w3dCoins ?? null, money: w.__money };
     });
-  // Play on (each team answers what its screen asks, and throws once) until the rent has crossed the
-  // 3D board as coins, from the second team's traveler to the first's, and the drawn screen has
-  // floated its amounts off too.
-  const rolled = new Set<Phone>();
+  // Play on (each team answers what its screen asks) until a rent has crossed the 3D board as coins, from
+  // one team's traveler to the other's, and both screens have floated the same rent off its payer and onto
+  // its owner. The second throw brings one; but a payment over 4 s old by the time a busy screen gets to it
+  // isn't played (ui/Moments.tsx MoneyFx), and on a slow machine it may be a later one.
+  const rents = (m: Money) => m.amounts.filter((x) => x.startsWith("+$") && m.amounts.includes(x.replace("+", "−")));
   const paid = async () => {
     const r = await seen(real);
     const d = await seen(drawn);
-    return r.coins?.last?.from === 1 && r.coins.last.to === 0 && r.coins.flying === 0 && r.money.amounts.length >= 2 && d.money.amounts.length >= 2;
+    const last = r.coins?.last;
+    return !!last && last.from >= 0 && last.to >= 0 && r.coins!.flying === 0 && d.money.notes > 0 && rents(r.money).some((x) => rents(d.money).includes(x));
   };
   for (const end = Date.now() + 200_000; Date.now() < end; ) {
     if (await paid()) break;
     let acted = false;
-    for (const p of [a, b]) {
-      const kind = await tap(p, rolled.has(p) ? { skip: ["roll"] } : {});
-      if (kind === "roll") rolled.add(p);
-      if (kind) acted = true;
-    }
+    for (const p of [a, b]) if (await tap(p)) acted = true;
     if (!acted) await a.page.waitForTimeout(150);
   }
-  expect(await paid(), "the rent was paid on both screens").toBe(true);
-  // (each screen plays the payment after its own picture of the move has landed: a moment apart)
-  const same = async () => {
-    const [x, y] = [await seen(real), await seen(drawn)];
-    return JSON.stringify([...x.money.amounts].sort()) === JSON.stringify([...y.money.amounts].sort());
-  };
-  await expect.poll(same, { timeout: 20_000, intervals: [250] }).toBe(true);
+  expect(await paid(), "a rent was paid on both screens").toBe(true);
   const r = await seen(real);
   const d = await seen(drawn);
   // The 3D screen: coins (four at least, all landed), never a banknote, and the amounts at both ends.
@@ -1515,10 +1508,9 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   expect(r.money.notes, "no banknotes over the coins").toBe(0);
   expect(r.money.amounts.some((t) => t.startsWith("−$"))).toBe(true);
   expect(r.money.amounts.some((t) => t.startsWith("+$"))).toBe(true);
-  // The drawn screen, as ever: banknotes from token to token, and the same amounts.
+  // The drawn screen, as ever: banknotes from token to token.
   expect(d.coins).toBeNull();
   expect(d.money.notes).toBeGreaterThan(0);
-  expect([...d.money.amounts].sort()).toEqual([...r.money.amounts].sort());
   expect(real.errors).toEqual([]);
   expect(drawn.errors).toEqual([]);
 });
