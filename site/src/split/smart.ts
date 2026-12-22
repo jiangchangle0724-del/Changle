@@ -27,6 +27,16 @@ export function settleTime(ledger: Ledger, now: number, clear = settlement(ledge
   return { wait: Math.max(0, last + 48 * 60 * 60_000 - now), expenses };
 }
 
+/** What someone recorded while they were alone in the ledger, once others have come in: every expense
+ * so far is theirs alone, paid and borne. Someone who starts a ledger, writes the dinner down and then
+ * sends the link means it for everyone, and it would be on them. Nothing once one is shared. */
+export function soloExpenses(ledger: Ledger, me: string | undefined): Expense[] {
+  if (!me || ledger.locked !== undefined || ledger.members.length < 2) return [];
+  const all = expensesOf(ledger);
+  const alone = (e: Expense) => e.payer === me && !e.payers && !e.items && !e.refund && e.split.how === "equal" && e.split.among.length === 1 && e.split.among[0] === me;
+  return all.length && all.every(alone) ? all : [];
+}
+
 // The title in ExpenseList. Keep the spelling of the latest use, but count different cases together.
 const title = (e: Pick<Expense, "note" | "merchant">) => (e.note.trim() || e.merchant?.trim() || "").replace(/\s+/g, " ");
 type Suggestion = { name: string; category: Category };
