@@ -170,7 +170,7 @@ function Modes({
               <strong>{tr(words.quickStart)}</strong>
               <small>
                 {need === (g.solo?.min ?? g.minPlayers)
-                  ? tr(g.unnamed ?? { zh: fill(words.quickStartHint.zh, { n: quickSeats(g, seats) }), en: fill(words.quickStartHint.en, { n: quickSeats(g, seats) }) })
+                  ? fill(tr(g.unnamed ?? words.quickStartHint), { n: quickSeats(g, seats) })
                   : fill(tr(words.quickStartFill), { k: quickSeats(g, seats) - ((g.solo?.min ?? g.minPlayers) - need) })}
               </small>
             </span>

@@ -286,6 +286,9 @@ export function makeStage(o: {
         p.hat("own", first);
         p.raise(null);
       }
+    } else if (s.total !== was.total) {
+      // one more sat down (or got up): the slips are for whoever's here now
+      deal.fill(s.total, s.gone, true, was.total);
     }
     // the ones already gone
     for (const g of s.gone) deal.take(g);
@@ -828,6 +831,7 @@ export function makeStage(o: {
       frame(shot, 0.9, at);
     },
     guests(list: Guest[]) {
+      const before = order.map((g) => g.id).join();
       order = list;
       const here = new Set(list.map((g) => g.id));
       for (const [id, p] of people)
@@ -846,6 +850,8 @@ export function makeStage(o: {
           scene.add(p.root);
           const q = lines(list.length, wide)[i];
           p.at(q.x, 0, q.z);
+          // (late: up it pops)
+          if (now && !calm) p.grow(0.05, true);
           const el = document.createElement("span");
           el.className = "kg-tag";
           o.tags.append(el);
@@ -856,6 +862,8 @@ export function makeStage(o: {
         el.textContent = g.name;
         el.style.setProperty("--who", g.color);
       });
+      // the lines close up, or make room
+      if (now?.at === "cup" && before !== list.map((g) => g.id).join()) setCup(now, now);
     },
     show(s: Show) {
       show(s);

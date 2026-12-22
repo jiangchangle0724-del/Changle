@@ -1,13 +1,15 @@
-import { ArrowRight, Drum, Eye, Flag, GlassWater, RefreshCw, ThumbsDown } from "lucide-react";
+import { ArrowRight, Drum, Eye, Flag, GlassWater, Minus, Plus, RefreshCw, ThumbsDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { COMMANDS, commandText, offerThree, ownText, type Heat } from "../../data/king";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { UI, type T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
+import { haptic } from "../../lib/sfx";
 import { Tick } from "../../lib/tick";
 import { PlayersAs, usePenaltyText, useStore } from "../../store";
 import { Choose, type Given } from "./Choose";
@@ -21,7 +23,7 @@ import { colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
-import { byHat, dress, letters } from "./who";
+import { byHat, dress, letters, unnamed } from "./who";
 import "./king.css";
 
 type Phase = "draw" | "drum" | "crown" | "order" | "call" | "judge" | "toss" | "cheer";
@@ -58,23 +60,27 @@ export function KingsGame({ onBack }: { onBack: () => void }) {
   return (
     <Resume<Kept> game="king" version={2}>
       {(saved) => (
-        <AtCourt>
-          <KingGame onBack={onBack} saved={saved} />
-        </AtCourt>
+        <AtCourt>{(heads) => <KingGame onBack={onBack} saved={saved} heads={heads} />}</AtCourt>
       )}
     </Resume>
   );
 }
 
+/** How many are playing, at a table that started without names: it can take one more, or one less. */
+type Heads = { more?: () => void; fewer?: () => void };
+
 /** Nobody's a number at court: 1号, 2号… go by what they wear, here and in the tally (in the language it was started in: the tally counts by name). */
-function AtCourt({ children }: { children: ReactNode }) {
-  const { players, lang } = useStore();
+function AtCourt({ children }: { children: (heads: Heads | null) => ReactNode }) {
+  const { players, lang, fillSeats, removePlayer } = useStore();
   const [said] = useState(lang);
   const named = useMemo(() => byHat(players, said), [players, said]);
-  return <PlayersAs players={named}>{children}</PlayersAs>;
+  const last = players.filter(unnamed).at(-1);
+  const { minPlayers, maxPlayers } = GAME_BY_ID.king;
+  const heads = last ? { more: players.length < maxPlayers ? () => fillSeats(players.length + 1) : undefined, fewer: players.length > minPlayers ? () => removePlayer(last.id) : undefined } : null;
+  return <PlayersAs players={named}>{children(heads)}</PlayersAs>;
 }
 
-function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
+function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | null; heads: Heads | null }) {
   const { players, lang, sound, family } = useStore();
   const pen = usePenaltyText();
   const penalty = usePenalty();
@@ -121,6 +127,18 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     };
   });
   const patch = useCallback((p: Partial<Kept> | ((g: Kept) => Partial<Kept>)) => setG((g) => ({ ...g, ...(typeof p === "function" ? p(g) : p) })), []);
+  // someone sat down, or got up, before the first slip was pulled: dealt again for whoever's here
+  const here = ids.join(" ");
+  const [dealt, setDealt] = useState(here);
+  if (dealt !== here) {
+    setDealt(here);
+    const still = (t: Record<string, number>) => Object.fromEntries(Object.entries(t).filter(([id]) => ids.includes(id)));
+    patch((g) => {
+      const from = Math.max(0, ids.indexOf(g.queue[0]));
+      const crowns = still(g.crowns);
+      return { hand: dealHand(ids, crowns), queue: ids.map((_, i) => ids[(from + i) % n]), slots: {}, crowns, calls: still(g.calls) };
+    });
+  }
   const [played, setPlayed] = useState(!!saved);
   useKeepProgress<Kept>({ ...g, owed: !!penalty.call }, played);
 
@@ -405,9 +423,12 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       {g.phase === "draw" &&
         inDock(
           out === null ? (
-            <button key="pull" type="button" className="btn btn-quiet btn-lg" onClick={() => court.current?.pull()}>
-              {zh ? "帮我拔一支" : "Pull one for me"}
-            </button>
+            <>
+              {heads && turn === 0 && <Headcount key="heads" n={n} zh={zh} {...heads} />}
+              <button key="pull" type="button" className="btn btn-quiet btn-lg" onClick={() => court.current?.pull()}>
+                {zh ? "帮我拔一支" : "Pull one for me"}
+              </button>
+            </>
           ) : (
             <>
               <HoldButton key="look" primary={!seen} label={zh ? "按住再看一眼" : "Hold to look again"} onHold={(on) => court.current?.peek(on)}>
@@ -454,6 +475,27 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         )}
       {keepsake}
     </GameShell>
+  );
+}
+
+/** 几个人: one more little character walks in, or one goes. */
+function Headcount({ n, zh, more, fewer }: Heads & { n: number; zh: boolean }) {
+  const tap = (go?: () => void) => () => {
+    haptic(6);
+    go?.();
+  };
+  return (
+    <div className="kg-heads" role="group" aria-label={zh ? "几个人玩" : "How many are playing"}>
+      <button type="button" onClick={tap(fewer)} disabled={!fewer} aria-label={zh ? "少一个人" : "One less"}>
+        <Minus size={20} aria-hidden="true" />
+        <Tick />
+      </button>
+      <span aria-live="polite">{zh ? `${n} 个人` : `${n} people`}</span>
+      <button type="button" onClick={tap(more)} disabled={!more} aria-label={zh ? "多一个人" : "One more"}>
+        <Plus size={20} aria-hidden="true" />
+        <Tick />
+      </button>
+    </div>
   );
 }
 

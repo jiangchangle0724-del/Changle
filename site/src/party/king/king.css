@@ -243,6 +243,40 @@
 .kg-dock .btn {
   padding-inline: var(--space-4);
 }
+/* how many are playing (a table without names, before anyone has pulled) */
+.kg-dock > .kg-heads {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 48px auto 48px;
+  align-items: center;
+  border-radius: var(--r-pill);
+  background: rgba(var(--kg-shade), 0.72);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--kg-gold) 34%, transparent);
+  color: var(--moon);
+  font-size: var(--text-md);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.kg-heads button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--kg-gold);
+  transition: transform 120ms var(--ease-out);
+}
+.kg-heads button:active {
+  transform: scale(0.86);
+}
+.kg-heads button:disabled {
+  color: var(--haze);
+  opacity: 0.4;
+}
 .kg-dock .btn-quiet {
   background: rgba(59, 53, 104, 0.92);
 }

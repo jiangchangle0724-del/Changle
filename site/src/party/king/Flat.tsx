@@ -219,6 +219,14 @@ export function Flat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cup?.key]);
 
+  // one more sat down: one more slip goes in
+  const had = useRef(total);
+  useEffect(() => {
+    if (had.current && total > had.current) cue("deal", 0.9);
+    had.current = total;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
+
   // nobody touches them: every so often one puts its head up and drops back, to say how it's done
   useEffect(() => {
     if (!open || calm || tv || !cup) return;
