@@ -9,7 +9,7 @@ import { useStore } from "../../store";
 import type { DramaCall } from "./calls";
 import { ASK_GAP_MS, extraAt, nextTurn, opener, type LiveCue } from "./cues";
 import { Ktv, ktvMs } from "./Ktv";
-import { canSpeak, speak } from "./narrator";
+import { canSpeak, speak, tongueOf } from "./narrator";
 import { clockText, dressOf, MiniMask, type Actor } from "./parts";
 import { colorOfSeat, Puppet } from "./Puppet";
 import { lookFor, type Mood } from "./puppetArt";
@@ -60,9 +60,9 @@ function Hear({ text, zh }: { text: string; zh: boolean }) {
   );
 }
 
-/** How big the line can be: short ones fill the card, long ones still fit it. */
+/** How big the line can be: short ones fill the card, long ones still fit it. (By its own letters: a scene may be in one language only.) */
 const sizeOf = (text: string, zh: boolean) => {
-  const n = zh ? Array.from(text).length : text.length / 2.4;
+  const n = tongueOf(text, zh ? "zh" : "en") === "zh" ? Array.from(text).length : text.length / 2.4;
   return n <= 18 ? "xl" : n <= 34 ? "lg" : "md";
 };
 
