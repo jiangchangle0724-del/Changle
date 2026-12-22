@@ -105,7 +105,7 @@ All merged into `main`:
 * changle.ca/eat runs `main`. Cloudflare Workers Builds deploys `suibian` on every merge that touches
   `tools/suibian/*` (root `tools/suibian`, build `npm run build`, deploy `npx wrangler deploy`).
   The site deploys from `site/*` the same way (Pages project `changle`, root `site`, output `dist`).
-* Google sign-in is on: OAuth app published ("In production"), scopes `openid` and `profile`,
+* Google sign-in is on: OAuth app published ("In production"), scopes `openid`, `email` and `profile`,
   redirect URI `https://changle.ca/eat/auth/callback`.
 * Google Cloud project `changle-ca`: billing linked (free trial), Places API (New) on, the key
   limited to Places API (New). Budget "changle-ca monthly CA$20", email at 50% and 90%, with

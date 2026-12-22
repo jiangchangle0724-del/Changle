@@ -3,7 +3,7 @@
 // pickers on the home page, the diet card, the filters, the poster, signing in.
 import { X } from "lucide-preact";
 import { render, type ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../i18n";
 import { reduced } from "../motion";
 import { Trail, reach, rubber, spring, type Run } from "../physics";
@@ -103,7 +103,8 @@ function Body({ title, close, children, foot, class: extra = "", leave }: Props)
       if (before?.isConnected) before.focus({ preventScroll: true });
     };
   }, []);
-  useEffect(() => {
+  // (a layout effect: heard as soon as the sheet is there, on a slow phone too)
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") return e.stopPropagation(), down();
       if (e.key !== "Tab" || !sheet.current) return;

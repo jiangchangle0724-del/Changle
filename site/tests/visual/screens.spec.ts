@@ -12,7 +12,8 @@ type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; d
  * build passed or failed on that one title. The title is hidden, not masked: a mask is drawn the size of
  * the title, and that changes with the award. The rest of the screen still counts.
  */
-const HIDE: Record<string, string[]> = { superlatives: ['.award-title'] };
+/* (我从来没有 lies face up under its cover: the edge of the next card peeks out in the color of whatever was drawn) */
+const HIDE: Record<string, string[]> = { superlatives: ['.award-title'], 'never-have-i-ever': ['.pd-layer.is-next'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
 /** an online table's. `seat`: the name this phone sits down with */

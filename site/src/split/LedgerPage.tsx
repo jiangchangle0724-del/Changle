@@ -11,7 +11,7 @@
  * after the # (invite.ts). The ledger is read from the server, the key comes off the address, and
  * the page asks which of the people in the ledger this phone's owner is.
  */
-import { ArrowRightLeft, Camera, CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, LogIn, MessageSquareText, Paperclip, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
+import { ArrowRightLeft, Camera, CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, MessageSquareText, Paperclip, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
@@ -368,7 +368,7 @@ export function LedgerPage({ id }: { id: string }) {
           setView(v);
         }}
       />
-      <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} onSignIn={sync.trouble === "signin" ? () => openSignIn() : undefined} />
+      <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} />
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
@@ -492,7 +492,6 @@ export function LedgerPage({ id }: { id: string }) {
         // (a ledger the server can't make now, whatever the reason, has no invitation to show either)
         away={sync.away || !!sync.trouble}
         mine={!!account && held.acct === account}
-        signIn={sync.trouble === "signin"}
         onDeleted={(erased) => {
           if (erased) tellList("erased");
           toList();
@@ -518,7 +517,7 @@ const LOST_NAMED = 3;
  * it, one line when what was recorded here hasn't gone up (quiet: it will) or can't (in the page's
  * strong voice, with a mark). Neither takes the light: that is for the one button and what is chosen.
  */
-function SyncNote({ ledger, lost, line, lang, onSignIn }: { ledger: Ledger; lost: Held["lost"]; line: ReturnType<typeof syncLine>; lang: Lang; onSignIn?: () => void }) {
+function SyncNote({ ledger, lost, line, lang }: { ledger: Ledger; lost: Held["lost"]; line: ReturnType<typeof syncLine>; lang: Lang }) {
   return (
     <>
       {lost.length > 0 && (
@@ -544,14 +543,6 @@ function SyncNote({ ledger, lost, line, lang, onSignIn }: { ledger: Ledger; lost
           {line.lock ? <Lock aria-hidden="true" /> : line.loud ? <CircleAlert aria-hidden="true" /> : <CloudOff aria-hidden="true" />}
           {line.text}
         </p>
-      )}
-      {/* the sign-in ran out before the ledger went up: what puts it right is one tap away */}
-      {line && onSignIn && (
-        <div className="split-sync-act">
-          <Button tone="quiet" size="sm" icon={LogIn} onClick={onSignIn}>
-            {say(lang, "signIn")}
-          </Button>
-        </div>
       )}
       {/* read out when it changes; the line itself comes and goes */}
       <span className="ui-visually-hidden" role="status">

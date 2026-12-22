@@ -11,6 +11,7 @@ import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
+import type { BestLine, TitleId } from "./punchline";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 
@@ -380,21 +381,34 @@ export type PromptsView = {
   packs?: Cat[];
   phase: "draw" | "answer" | "reveal";
   reader: string;
+  /** who reads the next one: from the reveal, their one tap deals it (12-22) */
+  next?: string;
+  /** cards dealt this game, with the one that's out (12-22) */
+  n?: number;
   card: (T & { cat?: Cat }) | null;
+  /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
+  own?: boolean;
+  ai?: boolean;
+  aiLeft?: number;
   /** 点名卡: the player the card names ({who} in its text); they sit it out */
   who?: string | null;
+  /** 加料卡 (12-22): two sips, or whoever hasn't (谁最有可能: the least likely); and whether they come at all */
+  twist?: "double" | "flip" | null;
+  twists?: boolean;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
   /**
    * `only`: the one player who had done it, asked to tell the story (three or more answered);
    * `all`: every player had; `out`: who just folded their last finger (数手指), so the next card
-   * starts a new game.
+   * starts a new game; `drink`: who this one lands on (with 反转 not those who had).
    */
   result:
-    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[] })
+    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[]; drink?: string[] })
     | null;
   left: number;
+  /** the table's own cards waiting, per game, and how many of them this phone wrote (12-22) */
+  slips?: { never: number; likely: number; mine: number };
   /** 数手指: how many each player started with (0: not counting) and how many each has folded */
   fingers?: 0 | 5 | 10;
   lost?: Record<string, number>;
@@ -537,6 +551,8 @@ export type PunchMatch = {
   sweep: number | null;
   /** one writer left it blank: the other took it without a vote */
   forfeit: boolean;
+  /** 开口说, on one phone: nobody writes, they say it. How many have had the stage before the one on it now (all of them from the vote on); an answer's text is then whose it is, or the stock line they read out */
+  turn?: number;
 };
 export type PunchView = {
   id: "punchline";
@@ -560,6 +576,9 @@ export type PunchView = {
   before: Record<string, number>;
   winners: string[] | null;
   last: string[] | null;
+  /** at the end: the night's best lines, best first, and what every writer goes home with (absent from a server not yet updated) */
+  best?: BestLine[];
+  titles?: Record<string, TitleId>;
 };
 
 export type PostitReply = "yes" | "no" | "maybe";
