@@ -145,10 +145,10 @@ function Lab() {
     return (
       <div className="tvx tvsf" style={{ width: 1600, position: "static" }}>
         {CARDS.map((c) => (
-          <div key={c.id} data-card={c.id} className="tvsf-scene tvsf-result" style={{ position: "relative", inset: "auto", height: 860 }}>
-            <Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className={isWordy(c.definition[q.get("lang") === "en" ? "en" : "zh"] + c.funFact[q.get("lang") === "en" ? "en" : "zh"]) ? "is-wordy" : ""}>
+          <div key={c.id} data-card={c.id} className={`tvsf-scene tvsf-${q.get("w") ?? "result"}`} style={{ position: "relative", inset: "auto", width: 1480, height: 860 }}>
+            {q.get("w") === "side" ? <div className="tvsf-side"><Entry term={c.term} pack={c.pack} level={c.level} /></div> : q.get("w") === "word" ? <Entry term={c.term} pack={c.pack} level={c.level} /> : <Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className={isWordy(c.definition[q.get("lang") === "en" ? "en" : "zh"] + c.funFact[q.get("lang") === "en" ? "en" : "zh"]) ? "is-wordy" : ""}>
               <p className="entry-fact">{c.funFact[q.get("lang") === "en" ? "en" : "zh"]}</p>
-            </Entry>
+            </Entry>}
           </div>
         ))}
       </div>
