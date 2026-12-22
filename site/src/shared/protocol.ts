@@ -184,9 +184,14 @@ export type RogueView = {
   house?: House;
   /** which deck of the night this is, from 1 */
   deck?: number;
+  /** the players in the order they sit (left and right are read off this) */
+  order?: string[];
+  /** whom the last deck landed on most: the crown is theirs for this one */
+  kings?: string[];
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
-  grab: { next: number; claimed: Record<string, number>; endsAt: number } | null;
+  /** `opens`: when the number may be tapped */
+  grab: { next: number; claimed: Record<string, number>; opens?: number; endsAt: number } | null;
   sevens: { n: number; speaker: string; endsAt: number; log: { pid: string; n: number; pass: boolean }[] } | null;
   interrupt: { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number } | { kind: "nose"; by: string; endsAt: number; tapped: string[] } | null;
 };
