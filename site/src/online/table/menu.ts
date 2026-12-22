@@ -1,4 +1,3 @@
-import { mod } from "../../home/round";
 import { GAME_BY_ID, type GameId, type GameMeta } from "../../games/registry";
 import { ONLINE_GAMES, ONLINE_MIN, type GameView, type SeatView } from "../../shared/protocol";
 
@@ -26,19 +25,18 @@ const kind = (g: GameMeta) => (g.category === "online" ? "brain" : g.category);
 
 /**
  * 下一道: what a table that has just finished `after` gets next. A dish somebody asked for, the most asked for
- * first; else the nearest one on that nobody has had tonight (`had`, oldest first), of another kind than the last;
- * and once everything has been round, the one it is longest ago.
+ * first; else the first one on the menu that nobody has had tonight (`had`, oldest first), of another kind than the
+ * last; and once everything has been round, the one it is longest ago.
  */
 export function nextDish(games: GameMeta[], seats: readonly SeatView[], had: readonly GameId[], after: GameId): GameMeta | undefined {
   const players = seats.filter((s) => !s.watch).length;
-  const from = games.findIndex((g) => g.id === after);
-  const round = games.map((_, i) => games[mod(from + 1 + i, games.length)]).filter((g) => g.id !== after && servable(g, players));
+  const can = games.filter((g) => g.id !== after && servable(g, players));
   const asked = (g: GameMeta) => seats.filter((s) => s.want === g.id).length;
-  const best = Math.max(0, ...round.map(asked));
-  if (best) return round.find((g) => asked(g) === best);
-  const fresh = round.filter((g) => !had.includes(g.id));
+  const most = Math.max(0, ...can.map(asked));
+  if (most) return can.find((g) => asked(g) === most);
+  const fresh = can.filter((g) => !had.includes(g.id));
   if (fresh.length) return fresh.find((g) => kind(g) !== kind(GAME_BY_ID[after])) ?? fresh[0];
-  return [...round].sort((a, b) => had.lastIndexOf(a.id) - had.lastIndexOf(b.id))[0];
+  return can.sort((a, b) => had.lastIndexOf(a.id) - had.lastIndexOf(b.id))[0];
 }
 
 const LAST = ["end", "ceremony", "final"];
