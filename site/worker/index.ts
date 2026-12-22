@@ -19,6 +19,7 @@ export { Hub };
 export { Mail } from "./mail";
 export { Handoff } from "./handoff";
 export { Member } from "./member";
+export { SignIn } from "./signIn";
 
 export interface Env extends LyriaEnv, SceneEnv {
   ROOMS: DurableObjectNamespace<Room>;
@@ -179,6 +180,7 @@ async function fetchRates(): Promise<Fx> {
 
 /** where the edge keeps the owner's edits to the site's words (GET /copy) */
 const copyKey = () => new Request("https://rooms.changle.ca/__copy/v1");
+const doorsKey = () => new Request("https://rooms.changle.ca/__doors/v1");
 
 async function fx(req: Request, ctx: ExecutionContext) {
   const cache = (caches as unknown as { default: Cache }).default;
@@ -253,6 +255,16 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     ctx.waitUntil(cache.put(copyKey(), keep));
     return cors(res, req, "public, max-age=60");
   }
+  // which tools ask for a sign-in at the door (src/shared/doors.ts): kept and dropped as the words are
+  if (path === "/doors" && req.method === "GET") {
+    const cache = (caches as unknown as { default: Cache }).default;
+    const hit = await cache.match(doorsKey());
+    if (hit) return cors(hit, req, "public, max-age=30");
+    const res = json(await hub.doors());
+    const keep = new Response(res.clone().body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
+    ctx.waitUntil(cache.put(doorsKey(), keep));
+    return cors(res, req, "public, max-age=30");
+  }
   // a sign-in kept in the cookie, for a phone whose storage was wiped (no body, no headers:
   // asked without a preflight)
   if (path === "/auth/restore" && req.method === "POST") {
@@ -300,7 +312,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   // signing out ends the session in the cookie too, even when the phone had lost its own copy
   const kept = path === "/auth/logout" ? cookieOf(req, SESSION_COOKIE) : "";
-  const signing = /^\/auth\/(code|verify|signup)$/.test(path);
+  const signing = /^\/auth\/(code|verify|google|signup)$/.test(path);
   const phone = signing ? phoneOf(req) : "";
   const r = (await hub.call({
     method: req.method,
@@ -323,10 +335,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
       r.status === 200 && /^\/(avatar|figure)\//.test(path),
     );
   if (path === "/admin/copy" && req.method === "POST" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(copyKey()));
+  if (path === "/admin/doors" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(doorsKey()));
   let res = json(r.json ?? {}, r.status);
   // a new session (signed in, or signed up) goes into the cookie as well; signing out clears it
   const fresh = (r.json as { token?: unknown } | undefined)?.token;
-  if ((path === "/auth/verify" || path === "/auth/signup") && typeof fresh === "string") res = withCookie(withSessionCookie(res, req, fresh), req, PHONE_COOKIE, phone);
+  if (/^\/auth\/(verify|google|signup)$/.test(path) && typeof fresh === "string") res = withCookie(withSessionCookie(res, req, fresh), req, PHONE_COOKIE, phone);
   if (path === "/auth/logout") res = withSessionCookie(res, req, null);
   return cors(res, req);
 }

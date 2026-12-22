@@ -249,6 +249,7 @@ export function didOf(path: string, b: Body, idOf: (email: string) => string): D
     typeof b.on === "boolean" ? (b.on ? "on" : "off") : "",
     b.end === true ? "end" : b.life === true ? "life" : Number(b.months) > 0 ? `${Number(b.months)}m` : "",
     word(b.status, 12),
+    word(b.door, 12),
     what === "copy" ? `${word(b.orig)} → ${word(b.text)}` : "",
   ];
   return { what, who, detail: detail.filter(Boolean).join(" · ") };
