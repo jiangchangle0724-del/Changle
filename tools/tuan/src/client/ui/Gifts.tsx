@@ -6,8 +6,9 @@ import { useEffect, useState } from "preact/hooks";
 import type { GiftsPage } from "../../api";
 import { GIFT_DAYS, GIFT_NOTE_MAX, GIFT_WHO, giftUntil, type GiftWho } from "../../engine/gifts";
 import { ApiFail, getMyGifts, sendMyGifts } from "../api";
+import { cents } from "../cents";
 import { dayText, t, type Key } from "../i18n";
-import { cents, submitOnce } from "./Editor";
+import { submitOnce } from "./Editor";
 import { GiftTicket } from "./Deals";
 import { IconCheck, money, Sheet } from "./common";
 

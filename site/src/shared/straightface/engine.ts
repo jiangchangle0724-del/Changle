@@ -459,15 +459,19 @@ export function phoneHolder(state: GameState): string | null {
   }
 }
 
+/** Which two of a card's four ideas each bluffer in turn is shown: the first two have none in common, and the first six have a pair of their own. */
+const PAIRS = [[0, 1], [2, 3], [1, 2], [3, 0], [0, 2], [3, 1], [2, 0], [1, 3]] as const;
+
 /**
- * The two ideas this bluffer is shown: everyone gets their own pair (the card's ideas, dealt round the
- * bluffers in the order they speak), so two of them don't stand up with the same story.
+ * The two ideas this bluffer is shown: everyone gets their own pair (dealt round the bluffers in the order
+ * they speak, from another place every round), so two of them don't stand up with the same story.
  */
 function seedsFor(card: Card, r: RoundState, playerId: string): T[] {
   const all = card.bluffSeeds.zh.map((zh, i) => ({ zh, en: card.bluffSeeds.en[i] ?? "" }));
   if (all.length < 2) return all;
   const at = Math.max(0, r.speakOrder.filter((id) => id !== r.honestId).indexOf(playerId));
-  return [all[at % all.length], all[(at + 1) % all.length]];
+  const [a, b] = all.length < 4 ? [at, at + 1] : PAIRS[at % PAIRS.length];
+  return [all[(a + r.index) % all.length], all[(b + r.index) % all.length]];
 }
 
 function isRevealed(state: GameState): boolean {

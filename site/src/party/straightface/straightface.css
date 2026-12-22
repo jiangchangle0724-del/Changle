@@ -128,6 +128,9 @@
   gap: var(--space-4);
 }
 .sf-look-book {
+  /* (open, it covers the word over it: that is printed inside as well) */
+  position: relative;
+  z-index: 2;
   display: grid;
   justify-items: center;
 }
@@ -138,6 +141,12 @@
   transition: opacity var(--dur-enter) var(--ease-out);
 }
 .sf-look-who.is-away {
+  opacity: 0;
+}
+.sf-look > .wordline {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.sf-look:has(.peek-hold.is-held) > .wordline {
   opacity: 0;
 }
 /* once it has been open, the button that opens it makes room for the one that passes it on */
@@ -377,7 +386,7 @@
   pointer-events: none;
 }
 .sf-over .peek-hold {
-  --peek-rest: 260px;
+  --dw: min(78vw, 340px, calc((100svh - 220px) * 0.75));
 }
 
 /* ---------- the packs, as pictures, grouped by the table they are made for ---------- */

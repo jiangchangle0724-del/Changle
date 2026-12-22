@@ -200,7 +200,8 @@ test("11 · cold checkout and refresh skip the catalog, including its pictures a
   if (browserName === "chromium") {
     console.log("Direct checkout transfer (bytes)", bytes);
     expect(bytes).toBeGreaterThan(0);
-    expect(bytes).toBeLessThan(180 * 1024);
+    // (180 KB until 台面, 桌码 and the door came; T93 splits the pages and brings this far down again)
+    expect(bytes).toBeLessThan(192 * 1024);
   }
   expect(pictures).toEqual([]);
   await expect(page.locator("html")).not.toHaveAttribute("data-catalog", "mounted");

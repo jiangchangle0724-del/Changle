@@ -3,10 +3,11 @@
 // stands (confirmed, paid, the goods in, posted, cancelled), and of the goods it kept: one that
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
-import { bookingClock, bookingWhen, type Booking } from "./booking";
+import { bookingClock, bookingWhen, labelOf, type Booking, type BookingPlan, type BookingUnit } from "./booking";
 import type { CustomRequest } from "./custom";
 import type { Issue } from "./issue";
 import type { Waiter } from "./line";
+import type { TableWant } from "./table";
 import { amountChanged } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
@@ -207,6 +208,24 @@ export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soo
 export function shopLineMessage(lang: PushLang, slug: string, one: Pick<Waiter, "no" | "what" | "people">): PushMessage {
   const zh = lang === "zh";
   return { t: zh ? `有人取号排队：${one.no} 号` : `In line: no. ${one.no}`, b: [one.what, one.people > 0 && (zh ? `${one.people} 人` : one.people === 1 ? "1 person" : `${one.people} people`)].filter(Boolean).join(" · "), u: `/tuan/my/s/${slug}/bookings`, g: `line-${slug}` };
+}
+
+/** A table as the shop calls it: "中式八球 3 号台", "Snooker, table 10". */
+const PLACE_WORDS: Record<BookingUnit, [string, string]> = { table: ["号台", "table"], desk: ["号桌", "table"], room: ["号房", "room"], court: ["号场", "court"], seat: ["号位", "seat"] };
+const tableSaid = (lang: PushLang, plan: BookingPlan, { kind, place }: Pick<TableWant, "kind" | "place">): string => {
+  const [what, label] = [plan.kinds.find((one) => one.id === kind)?.name, labelOf(plan, kind, place)];
+  return lang === "zh" ? `${what ? `${what} ` : ""}${label} ${PLACE_WORDS[plan.unit][0]}` : `${what ? `${what}, ` : ""}${PLACE_WORDS[plan.unit][1]} ${label}`;
+};
+/** 桌码 (T91): a shop's phones hear what a table asks for: which one and what, nobody's name. (One word a table: a newer one takes its place.) */
+export function shopTableMessage(lang: PushLang, slug: string, plan: BookingPlan, one: Pick<TableWant, "kind" | "place" | "what" | "lines">): PushMessage {
+  const zh = lang === "zh";
+  const b = {
+    order: () => one.lines.map((line) => `${line.name} ×${line.n}`).join(zh ? "、" : ", "),
+    help: () => (zh ? "想请人过去一下" : "They'd like someone to come"),
+    more: () => (zh ? "想多玩一会儿" : "They'd like more time"),
+    bill: () => (zh ? "想结账" : "They'd like the bill"),
+  }[one.what]();
+  return { t: tableSaid(lang, plan, one), b, u: `/tuan/my/s/${slug}/bookings`, g: `table-${slug}-${one.kind ?? "all"}-${one.place}` };
 }
 
 /** …and whoever took a number hears that they're next, and that it's their turn: said at once, whatever the hour. */

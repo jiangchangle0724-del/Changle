@@ -35,6 +35,7 @@ import { useReached, useRoom, useRoomEvent } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, useYourTurn } from "./common";
 import { useHostOnline, useOnlineTable } from "./rogueOnline";
+import "../../games/GameShell.css"; // (the line above the first card and its sheet: `.game-setup`)
 import "../../styles/rogue-play.css";
 import "../../styles/rogue-net.css";
 
