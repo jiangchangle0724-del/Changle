@@ -7,7 +7,6 @@ import type { AskFigure, AskLine, AskResult, Bar, Told } from "../../../src/app/
 import type { Then } from "../../../src/app/calendar";
 import { FRESH_DAYS } from "../../../src/app/reach";
 import type { HomeAccount } from "../../../src/app/home";
-import { shownName } from "../../../src/app/names";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../../../src/core/dates";
 import { getLang, t, type Key } from "../i18n";
 import { accountColour } from "./Accounts";
@@ -20,7 +19,7 @@ import { Figure } from "./figure";
 import { Chevron, Swatch } from "./glyphs";
 import type { LedgerPick } from "./ledger-shared";
 import { smoothPath, useSize } from "./line";
-import { heldName, MerchantName } from "./MerchantName";
+import { heldName, MerchantName, merchantText } from "./MerchantName";
 import { BudgetMeter, budgetWords, dayText, Dial, goalShare, goalWords, useSpendBars } from "./meters";
 import { Light, Story } from "./MonthCard";
 
@@ -168,7 +167,7 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
   const time = p.time || (when ? whenSaid(when, today) : ""), pieces = { ...p, time, name: p.name || (p.where ? "" : t("askAll")) };
   const cap = (key: Key, more: Record<string, string | number> = {}): string => tidied(t(key, { ...pieces, ...more }));
   const see = f.ids.length ? () => ways.see(f) : undefined;
-  const named = (label: string): string => shownName(label, getLang(), own);
+  const named = (label: string): string => merchantText(label, own);
   const only = result.chips.find((c) => c.kind === "category" && !c.not && c.ids?.length === 1)?.ids![0];
   const shares = f.shares && <Spend rows={f.shares} total={f.shares.reduce((n, s) => n + Math.max(0, s.amount), 0)} currency={currency} categoryText={categoryText} most={all ? 99 : 5}
     rest={() => setAll(true)} open={(category) => ways.see(f.shares!.find((s) => s.category === category)!)} />;
@@ -265,7 +264,7 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
     case "why": {
       const s = f.standing!, first = f.moved![0], told = first && (s.by < 0 ? -1 : 1) * first.by * 5 >= Math.abs(s.by) * 2 ? first : null, before = s.span === "today" ? t("askWhyThen") : t("askInMonth", { month: monthName(monthOf(addMonths(`${f.month}-01`, -1))) }), top = Math.max(1, ...f.moved!.map((m) => Math.abs(m.by)));
       return <Card said={tidied(t(s.by > 0 ? "askWhyMore" : "askWhyLess", { time, what: p.what + p.where, before }))} figure={money(Math.abs(s.by))} value={s.by} tone={s.by > 0 ? "up" : "down"} light={f.extreme ? only ?? null : f.moved?.[0]?.name ?? null} go={see}
-        story={told && amounts(t(told.by > 0 ? "askBecauseMore" : "askBecauseLess", { name: f.extreme ? named(told.name ?? "") : inSentence(told.name, categoryText(told.name)), amount: money(Math.abs(told.by)) }))}>
+        story={told && amounts(!f.extreme && told.name === null ? t("askBecauseUnfiled", { amount: money(Math.abs(told.by)) }) : t(told.by > 0 ? "askBecauseMore" : "askBecauseLess", { name: f.extreme ? named(told.name ?? "") : inSentence(told.name, categoryText(told.name)), amount: money(Math.abs(told.by)) }))}>
         <ul class="ask-rows">{f.moved!.slice(0, 6).map((m) => <li class="ask-row ask-moved" key={m.name ?? ""}>
           {f.extreme ? <Swatch category={only ?? null} /> : <Swatch category={m.name} />}
           <span class="ask-row-words"><strong>{f.extreme ? <MerchantName name={m.name ?? ""} own={own} /> : categoryText(m.name)}</strong>
@@ -356,7 +355,7 @@ function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; wor
         if (why === "enough") {
           const due = items.filter((d) => d.day === day && d.kind !== "pay").sort((a, b) => b.amount - a.amount)[0];
           return <Card key={currency} said={tidied(t(short ? "askMayShort" : "askEnough", { day: dayText(short ? day : on, today) }))} figure={money(Math.abs(daily[at]!))} value={daily[at]!} tone={short ? "up" : "down"} {...calendar(day)}
-            story={amounts(joined(together(short ? due && t(due.kind === "card" ? "askShortCard" : "askShortFor", { name: due.kind === "bill" ? shownName(due.name, getLang(), own) : heldName(due.name), amount: money(due.amount) }) : t("askLowOn", { day: dayText(day, today) }), old && basis, counted)))}>{picture}</Card>;
+            story={amounts(joined(together(short ? due && t(due.kind === "card" ? "askShortCard" : "askShortFor", { name: due.kind === "bill" ? merchantText(due.name, own) : heldName(due.name), amount: money(due.amount) }) : t("askLowOn", { day: dayText(day, today) }), old && basis, counted)))}>{picture}</Card>;
         }
         const card = bill && bill.kind !== "bill" ? heldName(bill.name) : null, figured = { figure: money(bill && short ? -balance : balance), value: balance, tone: bill ? (short ? "up" as const : "down" as const) : short ? "up" as const : undefined };
         return <Card key={currency} {...figured} {...calendar(on, !bill && whole)} story={amounts(joined(together(now, balance >= 0 && dip >= 0 && t("askDips", { day: dayText(addDays(today, dip), today), amount: money(-daily[dip]!) }), counted)))}

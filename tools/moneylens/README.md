@@ -375,7 +375,8 @@ and another's is new. So "nothing has come" is only ever said as far as the acco
 - `src/app/series.ts`: what keeps coming round, for every screen that says so (the calendar, the
   overview, the findings, Ask). Each series is judged as far as its own account is known
   (`seriesOf`), and the first charge or two at a new price belong to the series they carry on
-  (`comingRound`). A next day that a statement not in yet may hold is never told as a day gone by
+  (`comingRound`). A new price is what it takes next from then on; one more than twice the usual,
+  or less than half of it, only once it has come twice (`costNext`). A next day that a statement not in yet may hold is never told as a day gone by
   (`nextOf`).
 - Setting one time against another is like for like: each account over the days of the later time
   that it is known for, and the same days of the earlier (`standingOf` in `src/app/month.ts`,
