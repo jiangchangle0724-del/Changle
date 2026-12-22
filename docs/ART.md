@@ -10,6 +10,7 @@
   `split` `finance` `currency` `clock` `price`，另有 `wish`（星星罐）`tip`（啤酒）`join`（红凳子）`nye`（香槟）`cny`（灯笼）。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
 - `mascot/`：骰子团子的表情：idle blink left right wave cheer dizzy wow point。
+- `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**，再改 `lib/art.ts` 里的版本号；
   往 `v1/` 里加一张新名字的图不用。

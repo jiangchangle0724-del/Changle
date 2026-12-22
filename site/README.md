@@ -19,7 +19,7 @@
 | 尤克牌 Euchre | 你和三个电脑玩家 | 2+（空位电脑补） |
 | 七八九 Seven Eight Nine | 两颗骰子一个公杯 | 2+ |
 | 木头人蹦迪 Freeze Dance | 手机放音乐，一人当裁判 | 2+ |
-| 命运转盘 Wheel of Fate | 惩罚格可以自己改 | 1+ |
+| 命运转盘 Wheel of Fate | 3D 转盘，五套现成的，也能自己做一个发给朋友 | 1+ |
 | 谁是卧底 Undercover | 传手机看词 | 4+ |
 | 猜歌名 Name That Tune | 手机放旋律，或者当抢答器 | 2+ |
 | 神回复 Punchline | 两人对决，大家投票，手机上整场演出 | 3+（超过 8 人的当观众） |
@@ -54,7 +54,7 @@
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。演技 PK 的每个演法（`PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
-- `src/data/wheel.ts` 转盘默认的格子
+- `src/data/wheel.ts` 转盘默认的格子（现成的几套和「要做的事」在 `src/games/wheel/presets.ts`）
 - `src/data/superlatives.ts` 最佳称号的奖项
 - `src/data/punchline.ts` 神回复的题目
 - `src/data/postit.ts` 便利贴：联机时随机发的便利贴，和单机的 19 组词（`HEADS_DECKS`，分三类：经典、派对、世界）
