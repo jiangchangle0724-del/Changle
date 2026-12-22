@@ -15,7 +15,9 @@ const MOST = 9;
 
 /** `amount`: of the line a category is wanted for; only its sign counts. `most`: how many there is room for. */
 export function usualCategories(filed: Iterable<{ amount: number; category: string | null }>, categories: readonly Category[], amount: number, most: number): string[] {
-  const out = amount < 0, shown = categories.filter((c) => !c.hidden), known = new Set(shown.map((c) => c.id));
+  // (an income category on a line going out is a correction, a pay taken back: never what the next one is likely to be;
+  // money in is often a refund, which spending's categories are right for)
+  const out = amount < 0, shown = categories.filter((c) => !c.hidden), known = new Set(shown.filter((c) => !out || c.kind !== "income").map((c) => c.id));
   const times = new Map<string, number>();
   for (const line of filed) {
     if (line.category === null || line.amount < 0 !== out || !known.has(line.category)) continue;
