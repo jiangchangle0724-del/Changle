@@ -61,6 +61,7 @@ const pages: Route[] = [
   { kind: "emailCancel" },
   { kind: "deleteCancel" },
   { kind: "admin" },
+  { kind: "admin", desk: "content" },
   { kind: "signin" },
   { kind: "signin", next: "/tuan/t/abc?from=wx" },
   { kind: "privacy" },

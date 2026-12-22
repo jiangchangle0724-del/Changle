@@ -43,6 +43,9 @@ export const COLLECTION_TITLES = {
 export type CollectionId = keyof typeof COLLECTION_TITLES;
 const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
 
+/** a desk of the back office (account/AdminPage.tsx) */
+export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
+
 export type Route =
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login" }
   | { kind: "game"; id: GameId; c?: string }
@@ -60,7 +63,7 @@ export type Route =
   | { kind: "signin"; next?: string }
   | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
-  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string; desk?: AdminDesk }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -161,8 +164,10 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
   if (p === "/admin") {
-    const next = new URLSearchParams(search).get("next") ?? "";
-    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}) };
+    const q = new URLSearchParams(search);
+    const next = q.get("next") ?? "";
+    const desk = q.get("desk") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}), ...(/^(numbers|content|members|settings)$/.test(desk) ? { desk: desk as AdminDesk } : {}) };
   }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
@@ -215,7 +220,7 @@ export function pathOf(r: Route): string {
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return r.next ? `/admin?next=${r.next}` : "/admin";
+      return r.next ? `/admin?next=${r.next}` : r.desk && r.desk !== "now" ? `/admin?desk=${r.desk}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":

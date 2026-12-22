@@ -2476,6 +2476,13 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
         banned: { users: banned, devices },
         waiting: { deleting, moving, moved },
         mails,
+        // what waits for the owner, on top of the back office
+        todo: {
+          scenes: Number(this.one(`SELECT COUNT(*) AS n FROM scenes WHERE status = 'new'`)?.n ?? 0),
+          cards: Number(this.one(`SELECT COUNT(DISTINCT card) AS n FROM sf_reports WHERE status = 'new'`)?.n ?? 0),
+          unlocked: !hasKeys(this.sql, me.id),
+          pay: modeOf(this.env.STRIPE_SECRET_KEY?.trim()) ?? "none",
+        },
       });
     }
 
