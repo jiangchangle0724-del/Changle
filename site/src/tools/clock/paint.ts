@@ -13,7 +13,7 @@ import { paintFall } from "./fall";
 import { feastAt, type Kind } from "./feast";
 import { burstsAt, paintFireworks, paintGlints, stillBeat } from "./fireworks";
 import { palm, pine, poly, rect, SCENES, type Scene } from "./scenes";
-import { css, dull, hex, litShare, mix, moonPhase, palette, smooth, sunAltitude, watchAt, type Rgb } from "./sky";
+import { css, dull, hex, litShare, mix, moonPhase, palette, slate, smooth, sunAltitude, watchAt, type Rgb } from "./sky";
 
 /** The height the drawings are made for; a taller window is the same picture, larger. */
 const HIGH = 92;
@@ -33,6 +33,8 @@ const LEAF = hex("#3f9c76");
 const TRUNK = hex("#9a7350");
 /** how much of the sky is cloud where there's no forecast: a few, for company */
 const USUAL = 0.3;
+/** and at the least while something comes down: a shower out of a blue sky would look like a mistake */
+const CLOUDED: Partial<Record<Fall, number>> = { drizzle: 0.74, flurry: 0.74, rain: 0.9, sleet: 0.9, snow: 0.9, pour: 1, blizzard: 1, storm: 1 };
 /** how white the ground and the roofs are while it snows */
 const LYING: Partial<Record<Fall, number>> = { sleet: 0.3, flurry: 0.55, snow: 0.86, blizzard: 1 };
 /** the shade behind the white words, at its deepest */
@@ -53,6 +55,8 @@ type Built = {
   walls: { color: Rgb; path: Path2D }[];
   roofs: Path2D | null;
   roof: Rgb;
+  /** what lies on the flat ones when it has snowed */
+  caps: Path2D | null;
   parts: { color: Rgb; path: Path2D; kind?: "tower" | "lamp"; rule: CanvasFillRule }[];
   front: { color: Rgb; path: Path2D }[];
   /** the windows, by the tone of their lamps */
@@ -63,6 +67,8 @@ type Built = {
   waves: [number, number, number][];
   stars: Light[];
   clouds: { x: number; y: number; k: number; v: number; a: number; b: number }[];
+  /** what a foggy morning fills the streets with, the far bank and the near one */
+  fog: Path2D[];
 };
 
 function distant(kind: Scene["far"], w: number, r: () => number) {
@@ -120,6 +126,7 @@ function streets(w: number, s: Scene, r: () => number) {
   const tones = (s.walls ?? WALLS).map(() => "");
   const lights: Light[] = [];
   let roofs = "";
+  let caps = "";
   const keep = s.half ? s.half + 2 : 0;
   for (const [from, to] of [[-3, w / 2 - keep], [w / 2 + keep, w + 3]]) {
     let x = from;
@@ -136,13 +143,14 @@ function streets(w: number, s: Scene, r: () => number) {
         roofs += poly([x - 0.4, h], [x + 1.8, h + 3.6], [end - 1.8, h + 3.6], [end + 0.4, h]) + (r() < 0.6 ? rect(x + 2.6 + r() * Math.max(1, run - 7), h + 3, 1.5, 2.6) : "");
       } else {
         const top = r();
+        caps += top < 0.18 ? poly([x - 0.3, h - 0.3], [x - 0.3, h + 1.1], [end + 0.3, h + 4.7], [end + 0.3, h + 3.3]) : rect(x - 0.3, h - 0.4, run + 0.6, 1.5) + (top < 0.34 ? rect(x + run * 0.25 - 0.3, h + 2.3, run * 0.5 + 0.6, 1.2) : "");
         tones[tone] += top < 0.18 ? poly([x, 0], [x, h], [end, h + 3.6], [end, 0]) : rect(x, 0, run, h) + (top < 0.34 ? rect(x + run * 0.25, h, run * 0.5, 2.6) : top < 0.5 ? rect(x + run * 0.5 - 0.35, h, 0.7, 5) : "");
       }
       for (let y = 3.8; y < h - 1.6; y += 3.3) for (let at = x + 1.5; at < end - 2.2; at += 2.7) if (r() < 0.7) lights.push([at, y, r()]);
       x = end + gap;
     }
   }
-  return { tones, roofs, lights };
+  return { tones, roofs, caps, lights };
 }
 
 const kept = new Map<string, Built>();
@@ -193,6 +201,7 @@ function build(name: string, width: number): Built {
     walls: town.tones.map((d, i) => ({ color: hex((s.walls ?? WALLS)[i]), path: path(d) })),
     roofs: some(town.roofs),
     roof: hex(s.roof ?? "#8a9db5"),
+    caps: some(town.caps),
     parts,
     front: (s.front ?? []).map(([color, d]) => ({ color: hex(color), path: path(d) })),
     lights: Array.from({ length: TONES }, (_, i) => ({ color: mix(LAMP, LAMP_PALE, (i + 0.5) / TONES), at: lights.filter((l) => Math.floor(l[2] * TONES) === i) })),
@@ -202,6 +211,18 @@ function build(name: string, width: number): Built {
     waves: s.ground === "water" ? Array.from({ length: Math.round(w / 24) }, () => [r() * w, 1.6 - r() * 8, 4 + r() * 12]) : [],
     stars: Array.from({ length: Math.round(w / 5) }, () => [r() * w, r(), r()]),
     clouds: Array.from({ length: 11 }, () => ({ x: r() * (w + 130), y: 0.32 + r() * 0.26, k: 0.7 + r() * 0.7, v: 0.5 + r() * 0.6, a: r(), b: r() })),
+    fog: [1, 0.62].map((tall) => {
+      const bank = new Path2D();
+      for (let x = -14; x < w + 14; ) {
+        const round = (6 + r() * 6) * (0.7 + 0.3 * tall);
+        const top = GROUND + 2 + (8 + 23 * inward(x, w) ** 1.4) * tall * (0.84 + r() * 0.32);
+        bank.moveTo(x + round, round - top);
+        bank.arc(x, round - top, round, 0, 7);
+        bank.rect(x - round, round - top, 2 * round, top - round);
+        x += round * 1.3;
+      }
+      return bank;
+    }),
   };
   kept.set(key, out);
   return out;
@@ -256,6 +277,22 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
+/** A sea of it round the town, with the landmark's top standing out; at both sides it lies lower than the words. */
+function paintFog(ctx: CanvasRenderingContext2D, b: Built, floor: number, mist: Rgb, ms: number) {
+  b.fog.forEach((bank, i) => {
+    ctx.save();
+    // (it creeps along)
+    ctx.translate(Math.sin(ms / 5_400_000 + i * 2.4) * 9, floor + GROUND + 2);
+    const g = ctx.createLinearGradient(0, -38 + i * 10, 0, 0);
+    g.addColorStop(0, css(mist, 0.62));
+    g.addColorStop(0.55, css(mist, 0.7));
+    g.addColorStop(1, css(mist, 0.84));
+    ctx.fillStyle = g;
+    ctx.fill(bank);
+    ctx.restore();
+  });
+}
+
 /** Fill the rectangle (0, 0, width, height) of the context with a city's window. `beat`, in seconds, moves what moves by itself, the fireworks; without one the picture stands still. `falling`: rain and snow are drawn too (on the page they're a layer of their own: fall.ts). */
 export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height: number, view: View, { beat, falling }: { beat?: number; falling?: boolean } = {}) {
   const size = height / HIGH;
@@ -265,7 +302,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   const { scene, middle } = b;
   const { altitude: alt, up, across } = view;
   const wx = view.weather;
-  const cover = wx ? USUAL + (wx.cover - USUAL) * wx.sure : USUAL;
+  const cover = wx ? USUAL + (Math.max(wx.cover, CLOUDED[wx.fall] ?? 0) - USUAL) * wx.sure : USUAL;
   const fall: Fall = wx && wx.sure > 0.5 ? wx.fall : "";
   /** how grey the day is; and how much of the sun or the moon is behind it */
   const grey = smooth(0.42, 1, cover) * (fall && fall !== "fog" ? 0.94 : 0.8);
@@ -280,7 +317,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   // the landmarks stand in floodlight through the evening, dimmer once the city is asleep
   const flood = dark * (view.feast || view.hour > 12 ? 1 : view.hour < 1 ? 1 - view.hour * 0.5 : view.hour < 5 ? 0.5 : 0.75);
   /** a thing's own color by day, its outline against the sky by night */
-  const seen = (c: Rgb, lit = 0): Rgb => mix(mix(sky.city, lit ? mix(c, [255, 196, 128], 0.16 * dark) : c, 0.16 + 0.12 * (1 - dark) + 0.36 * lit), mix(c, sky.horizon, 0.1), day);
+  const seen = (c: Rgb, lit = 0): Rgb => mix(mix(sky.city, lit ? mix(c, [255, 196, 128], 0.16 * dark) : c, 0.16 + 0.12 * (1 - dark) + 0.36 * lit), mix(slate(c, grey * 0.4), sky.horizon, 0.1 + grey * 0.12), day);
 
   ctx.save();
   ctx.scale(size, size);
@@ -332,8 +369,10 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   } else if (view.feast) shade();
   // (the moon stands back for the fireworks)
   else {
-    const a = smooth(2, -5, alt) * (1 - veil * 0.94);
-    glow(ctx, x, y, 52, [186, 200, 255], [[0, 0.38 * a], [0.35, 0.13 * a]]);
+    const risen = smooth(2, -5, alt);
+    const a = risen * (1 - veil);
+    // (behind cloud there's only its light)
+    glow(ctx, x, y, 52, [186, 200, 255], [[0, 0.38 * risen * (1 - veil * 0.45)], [0.35, 0.13 * risen]]);
     shade();
     const r = 9.5;
     ctx.save();
@@ -367,8 +406,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     const k = c.k * (1 + 0.55 * grey);
     const cy = (c.y - 0.12 * grey * (i % 2)) * HIGH;
     const g = ctx.createLinearGradient(0, cy - 9 * k, 0, cy + 4 * k);
-    // (thinner behind the words)
-    g.addColorStop(0, css(under, (0.66 - dark * 0.46) * a * (0.3 + 0.7 * smooth(0.36, 0.72, inward(cx, w)))));
+    // (thinner behind the words, the more so when there are many)
+    const thin = i < 3 ? 0.3 - 0.12 * grey : 0.16;
+    g.addColorStop(0, css(under, (0.66 - dark * 0.46) * a * (thin + (1 - thin) * smooth(0.36, 0.72, inward(cx, w)))));
     g.addColorStop(1, css(under, 0));
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -394,8 +434,10 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   };
   /** fresh snow, in the light there is */
   const white = mix(mix([238, 244, 251], sky.horizon, 0.18), sky.near, dark * 0.62);
-  fill(b.far, mix(sky.far, white, roofed * 0.34));
-  if (b.snow) fill(b.snow, mix(sky.far, mix(WHITE, sky.horizon, 0.3 + golden * 0.3), 0.85 - night * 0.62));
+  // (in fog the hills are nearly gone)
+  const lost = fall === "fog" ? 0.5 : 0;
+  fill(b.far, mix(mix(sky.far, white, roofed * 0.34), sky.low, lost));
+  if (b.snow) fill(b.snow, mix(sky.far, mix(WHITE, sky.horizon, 0.3 + golden * 0.3), (0.85 - night * 0.62) * (1 - lost)));
   if (flood > 0) {
     ctx.save();
     ctx.translate(middle, 0);
@@ -405,6 +447,10 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   }
   for (const t of b.walls) fill(t.path, mix(seen(t.color), sky.far, 0.22 - day * 0.1));
   if (b.roofs) fill(b.roofs, mix(mix(seen(b.roof), sky.far, 0.15), white, roofed * 0.88));
+  if (b.caps && roofed) {
+    ctx.fillStyle = css(white, roofed);
+    ctx.fill(b.caps);
+  }
 
   ctx.save();
   ctx.translate(middle, 0);
@@ -418,9 +464,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     }
   ctx.restore();
 
-  fill(b.near, mix(mix(sky.near, GROUNDS[scene.ground], day * 0.85 * (1 - grey * 0.45)), white, lying * 0.94));
+  fill(b.near, mix(mix(sky.near, slate(GROUNDS[scene.ground], grey * 0.7), day * 0.85), white, lying * 0.94));
   if (b.trunks) fill(b.trunks, mix(sky.near, TRUNK, day * 0.8));
-  if (b.trees) fill(b.trees, mix(mix(sky.near, LEAF, day * 0.85 * (1 - grey * 0.35)), white, roofed * 0.6));
+  if (b.trees) fill(b.trees, mix(mix(sky.near, slate(LEAF, grey * 0.5), day * 0.85), white, roofed * 0.6));
 
   // (nobody goes to bed before the fireworks)
   const share = view.feast ? 0.9 : litShare(view.hour);
@@ -484,21 +530,12 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     paintGlints(ctx, bursts, floor);
   }
   ctx.restore();
-
   if (fall === "fog") {
-    // it lies along the ground and round the landmark, and leaves the words alone
-    const mist = mix(sky.low, sky.horizon, 0.5 - 0.3 * dark);
-    const low = ctx.createLinearGradient(0, height * 0.66, 0, height);
-    low.addColorStop(0, css(mist, 0));
-    low.addColorStop(0.45, css(mist, 0.7));
-    low.addColorStop(1, css(mist, 0.86));
-    ctx.fillStyle = low;
-    ctx.fillRect(0, height * 0.66, width, height * 0.34);
     ctx.save();
-    ctx.translate(width / 2, height * 0.64);
-    ctx.scale(1, (height * 0.42) / (width * 0.24));
-    glow(ctx, 0, 0, width * 0.24, mist, [[0, 0.74], [0.6, 0.5]]);
+    ctx.scale(size, size);
+    paintFog(ctx, b, floor, mix(sky.low, mix(sky.horizon, WHITE, 0.25 * day), 0.55 - 0.3 * dark), view.ms);
     ctx.restore();
   }
+
   if (falling && fall) paintFall(ctx, width, height, fall, size);
 }

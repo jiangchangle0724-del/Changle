@@ -109,14 +109,14 @@ export function palette(altitude: number, morning: boolean): Palette {
   return Object.fromEntries(NAMES.map((n, j) => [n, mix(a.c[j], b.c[j], t)])) as Palette;
 }
 
-/** The same sky under cloud: its colors run together into slate, a little darker, so white words stand on it as well as ever. */
-export function dull(p: Palette, much: number): Palette {
-  const slate = (c: Rgb): Rgb => {
-    const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-    return [l * 0.86, l * 0.95, l * 1.08];
-  };
-  return Object.fromEntries(NAMES.map((n) => [n, mix(p[n], slate(p[n]), much)])) as Palette;
+/** Any color under cloud: slate, blue rather than grey, and never so light that white words are lost on it. The night's own blue mostly stays. */
+export function slate(c: Rgb, much: number): Rgb {
+  const top = Math.max(...c);
+  const l = 0.72 * (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) + 0.28 * top;
+  return mix(c, [l * 0.71, l * 0.88, l * 1.1], much * (0.45 + 0.55 * smooth(40, 130, top)));
 }
+/** The same sky under cloud: its colors run together. */
+export const dull = (p: Palette, much: number) => Object.fromEntries(NAMES.map((n) => [n, slate(p[n], much)])) as Palette;
 
 /** How many of a city's windows are still lit at an hour of its own day (0 to 24): the evening's nearly all, one in twelve in the small hours. */
 export function litShare(hour: number) {

@@ -3,7 +3,7 @@
  * phone, and good for any moment the forecast reaches. Without it (no network, yesterday, in two
  * weeks) a window has its few clouds and says nothing about how warm it is.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../../config";
 import type { Lang } from "../../i18n";
 import { isSky, type Fall, type Sky } from "../../shared/sky";
@@ -31,49 +31,45 @@ function read(): Known {
 /** The forecast of each of these cities that has one. */
 export function useWeather(ids: string[]): SkyOf {
   const [known, setKnown] = useState(read);
-  const now = useRef(known);
-  now.current = known;
+  const latest = useRef(known);
   const want = ids.filter((id) => !CITY_BY_ID[id].whole).join();
   useEffect(() => {
     if (!want) return;
-    const ctl = new AbortController();
-    let going = false;
+    let asking: AbortController | null = null;
     const ask = async () => {
-      const need = want.split(",").filter((id) => !(Date.now() - (now.current[id]?.at ?? 0) < AGAIN));
-      if (!need.length || going || document.visibilityState === "hidden") return;
-      going = true;
+      const need = want.split(",").filter((id) => !(Date.now() - (latest.current[id]?.at ?? 0) < AGAIN));
+      if (!need.length || asking || document.visibilityState === "hidden") return;
+      const ctl = (asking = new AbortController());
       const timer = window.setTimeout(() => ctl.abort(), 12_000);
       try {
         const res = await fetch(`${API}/sky?c=${need.join(",")}`, { signal: ctl.signal });
         const got = (await res.json()) as { cities?: Record<string, unknown> };
         const at = Date.now();
-        const next = { ...now.current };
-        for (const [id, sky] of Object.entries(got.cities ?? {})) if (need.includes(id) && isSky(sky)) next[id] = { at, sky };
-        if (ctl.signal.aborted) return;
+        const next = { ...latest.current };
+        for (const id of need) if (isSky(got.cities?.[id])) next[id] = { at, sky: got.cities[id] };
+        latest.current = next;
         setKnown(next);
         localStorage.setItem(KEY, JSON.stringify(next));
       } catch {
-        /* the windows keep what they had */
+        /* the windows keep what they had, and it's asked again in a while */
       } finally {
         window.clearTimeout(timer);
-        going = false;
+        if (asking === ctl) asking = null;
       }
     };
-    void ask();
-    const id = window.setInterval(() => void ask(), 5 * 60_000);
     const again = () => void ask();
+    again();
+    const id = window.setInterval(again, 5 * 60_000);
     document.addEventListener("visibilitychange", again);
     window.addEventListener("online", again);
     return () => {
-      ctl.abort();
+      asking?.abort();
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", again);
       window.removeEventListener("online", again);
     };
   }, [want]);
-  const [skies, setSkies] = useState<SkyOf>({});
-  useEffect(() => setSkies(Object.fromEntries(Object.entries(known).map(([id, k]) => [id, k.sky]))), [known]);
-  return skies;
+  return useMemo(() => Object.fromEntries(Object.entries(known).map(([id, k]) => [id, k.sky])), [known]);
 }
 
 const WORDS: Record<Fall, { zh: string; en: string }> = {

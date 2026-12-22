@@ -389,23 +389,11 @@
   .fall[data-fall] i {
     animation: fall var(--pace) linear infinite;
   }
-  .fall[data-fall="rain"] i {
-    --pace: 0.62s;
-  }
-  .fall[data-fall="rain"] i:first-child {
-    --pace: 0.72s;
-  }
-  .fall[data-fall="sleet"] i {
-    --pace: 1.7s;
-  }
-  .fall[data-fall="snow"] i {
-    --pace: 7s;
-  }
-  .fall[data-fall="snow"] i:first-child {
-    --pace: 9s;
+  .fall[data-fall] i:first-child {
+    animation-duration: calc(var(--pace) * 1.2);
   }
   /* a storm's light, far off and slow: never a flash */
-  .fall.is-storm::after {
+  .fall[data-fall="storm"]::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -413,7 +401,7 @@
     opacity: 0;
     animation: storm-light 7s linear infinite;
   }
-  .window:nth-child(even) .fall.is-storm::after {
+  .window:nth-child(even) .fall[data-fall="storm"]::after {
     animation-delay: -3.4s;
   }
   .clock-hint.is-new svg {
@@ -578,6 +566,13 @@ input.arrange-name:focus {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.arrange-area {
+  flex: 0 0 100%;
+  margin-top: var(--space-4);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 .arrange-adds .day-chip {
   padding: 0 var(--space-3);

@@ -9,7 +9,7 @@ import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Arrange } from "./Arrange";
 import { feastAt, momentText, relayOf, some, stopText, untilText, wishText, type Relay } from "./clock/feast";
-import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames } from "./clock/list";
+import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames, toAdd } from "./clock/list";
 import { clockLink, MAX_CITIES, readLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
 import { Panes } from "./clock/panes";
@@ -323,7 +323,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
     const note = feast ? [wishText(feast, lang), zh ? ahead : ""] : [doingText(wall.hour + wall.minute / 60, lang), ahead];
     const wx = skies[id] ? skyAt(skies[id], shown) : null;
     const known = wx?.sure === 1 ? wx : null;
-    return { id, city: c, here, feast, name: nameOf(id), temp: known ? `${known.temp}°` : "", weather: known ? weatherText(known, lang) : "", day: dayText(wall, today, lang), time: digits, half, note: note.filter(Boolean).join(" · ") };
+    return { id, city: c, here, feast, name: nameOf(id), temp: known ? `${known.temp}°`.replace("-", "−") : "", weather: known ? weatherText(known, lang) : "", day: dayText(wall, today, lang), time: digits, half, note: note.filter(Boolean).join(" · ") };
   });
   /** where a year is beginning at the time on show */
   const party = lines.filter((l) => l.feast);
@@ -445,7 +445,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
                       <span className="ui-visually-hidden">{zh ? `，${l.weather}` : `, ${l.weather}`}</span>
                     </small>
                   )}
-                  {l.city.whole && Object.keys(skies).length > 0 && (
+                  {l.city.whole && !sent && Object.keys(skies).length > 0 && (
                     <button type="button" className="window-where" onClick={() => setSheet("home")}>
                       {zh ? "选城市" : "Pick a city"}
                       <ChevronRight size={14} aria-hidden="true" />
@@ -540,7 +540,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
         lang={lang}
         title={zh ? "城市" : "Cities"}
         kept={ids.map((id) => ({ id, name: nameOf(id), hint: names[id] ? CITY_BY_ID[id][lang] : clockLine(wallAt(CITY_BY_ID[id].tz, shown), lang) }))}
-        more={CITIES.filter((c) => !ids.includes(c.id)).map((c) => ({ id: c.id, name: c[lang], other: c[zh ? "en" : "zh"], find: `${c.zh} ${c.en}` }))}
+        more={toAdd(ids, lang)}
         full={ids.length >= MAX_CITIES}
         longest={NAME_LONG}
         onOrder={change}

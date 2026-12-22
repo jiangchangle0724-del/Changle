@@ -8,22 +8,19 @@ import type { Fall } from "../../shared/sky";
 import { dice } from "./dice";
 
 type Kind = "rain" | "snow" | "sleet";
-type Look = { kind: Kind; /** drops to a tile */ many: number; /** a drop's length, or a flake's size */ size: number; alpha: number };
+type Look = { kind: Kind; /** drops to a tile */ many: number; /** a drop's length, or a flake's size */ size: number; alpha: number; /** seconds a tile takes to go by */ pace: number };
 const LOOKS: Partial<Record<Fall, Look>> = {
-  drizzle: { kind: "rain", many: 9, size: 6.5, alpha: 0.42 },
-  rain: { kind: "rain", many: 15, size: 10, alpha: 0.5 },
-  pour: { kind: "rain", many: 24, size: 14, alpha: 0.56 },
-  storm: { kind: "rain", many: 22, size: 14, alpha: 0.54 },
-  sleet: { kind: "sleet", many: 18, size: 8, alpha: 0.6 },
-  flurry: { kind: "snow", many: 9, size: 1.05, alpha: 0.9 },
-  snow: { kind: "snow", many: 18, size: 1.3, alpha: 0.95 },
-  blizzard: { kind: "snow", many: 34, size: 1.45, alpha: 0.95 },
+  drizzle: { kind: "rain", many: 9, size: 6.5, alpha: 0.42, pace: 1.15 },
+  rain: { kind: "rain", many: 15, size: 10, alpha: 0.5, pace: 0.85 },
+  pour: { kind: "rain", many: 24, size: 14, alpha: 0.56, pace: 0.62 },
+  storm: { kind: "rain", many: 22, size: 14, alpha: 0.54, pace: 0.62 },
+  sleet: { kind: "sleet", many: 18, size: 8, alpha: 0.6, pace: 1.9 },
+  flurry: { kind: "snow", many: 9, size: 1.05, alpha: 0.9, pace: 11 },
+  snow: { kind: "snow", many: 18, size: 1.3, alpha: 0.95, pace: 8 },
+  blizzard: { kind: "snow", many: 34, size: 1.45, alpha: 0.95, pace: 5 },
 };
 /** a tile's sides, in the page's pixels: what falls goes one across for one down */
 export const SIDES: Record<Kind, readonly [wide: number, tall: number]> = { rain: [40, 160], sleet: [48, 160], snow: [80, 160] };
-
-/** What a window's weather looks like coming down; undefined when nothing does. */
-export const looks = (fall: Fall) => LOOKS[fall];
 
 const tiles = new Map<string, HTMLCanvasElement>();
 /** The tile, drawn `k` times as large. */
@@ -43,8 +40,8 @@ export function tile(fall: Fall, k: number): HTMLCanvasElement | null {
   ctx.lineCap = "round";
   const r = dice(fall);
   for (let i = 0; i < look.many; i++) {
-    // (spread down the tile, so there's never a bare stretch)
-    const [x, y, far] = [r() * w, ((i + r()) / look.many) * h, r()];
+    // (spread evenly both ways, so there's never a clump or a bare stretch)
+    const [x, y, far] = [((i * 0.618 + r() * 0.16) % 1) * w, ((i + r() * 0.8) / look.many) * h, r()];
     const flake = look.kind === "snow" || (look.kind === "sleet" && i % 2 === 0);
     const size = flake ? (look.kind === "sleet" ? 1.1 : look.size) * (0.55 + 0.75 * far) : look.size * (0.6 + 0.6 * far);
     const a = look.alpha * (0.5 + 0.5 * far);
@@ -101,6 +98,6 @@ export function dress(el: HTMLElement, fall: Fall) {
   el.style.setProperty("--tile", url);
   el.style.setProperty("--wide", `${w}px`);
   el.style.setProperty("--tall", `${h}px`);
-  el.dataset.fall = look.kind;
-  el.classList.toggle("is-storm", fall === "storm");
+  el.style.setProperty("--pace", `${look.pace}s`);
+  el.dataset.fall = fall;
 }
