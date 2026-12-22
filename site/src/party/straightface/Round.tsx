@@ -212,7 +212,7 @@ export function Result({
       <Standings rows={rows} pointed={pointed} onPoint={onPoint} />
       {children}
       {cardId && (
-        <p className="sf-note">
+        <p className="sf-note" data-follow="no">
           <ReportCard card={cardId} term={word.term} />
         </p>
       )}

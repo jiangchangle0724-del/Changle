@@ -392,6 +392,10 @@
 .tvsf-show .show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]) {
   font-size: 96px;
 }
+/* (in English the verdict is a sentence: in one line, so that the book under it keeps its place) */
+.tvsf-show .show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]):lang(en) {
+  font-size: 80px;
+}
 .tvsf-show .show-line .worn {
   --ws: 84px !important;
   margin-inline-start: 40px;
@@ -404,7 +408,7 @@
 .tvsf-show .show .show-row {
   --cols: var(--n) !important;
   --dw: min(250px, calc(1420px / var(--n) - 40px)) !important;
-  gap: 40px;
+  --across: 40px !important;
 }
 .tvsf-show .show-name {
   min-height: 84px;

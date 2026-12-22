@@ -422,6 +422,9 @@ def main():
             ok(until(lambda: phase(host) == ("finished" if last else "peek")), f"{at} {'the end' if last else 'straight on to the next word'}")
 
         ok(phase(host) == "finished" and rounds == 4, f"four rounds, then the end ({rounds})")
+        host.wait_for_timeout(900)
+        under = host.evaluate("() => { const d = document.querySelector('.react-dock').getBoundingClientRect(); return [...document.querySelectorAll('.sf-foot .btn')].filter((b) => b.getBoundingClientRect().bottom > d.top + 1).length; }")
+        ok(host.locator(".next-dish").count() == 1 and under == 0 and not any(g.locator(".next-dish").count() for g in phones if g is not host), f"the host alone has the way to the next game, over the reactions, and the game's own buttons over that ({under})")
         tv.wait_for_timeout(3500)
         for g in (host, phones[1]):
             shot(g, "11-finished")

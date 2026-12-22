@@ -13,19 +13,23 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PlayerPicker } from "../../components/PlayerPicker";
 import { CARDS, defaultPacks, PACKS, type Pack } from "../../data/straightface";
+import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty, type GameShellProps } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { cleanOwn, createGame, DEFAULT_OPTIONS, GameError, isOwn, leaderboard, MAX_PLAYERS, MIN_PLAYERS, nextJudge, OWN_LIMITS, OWN_PREFIX, privateView, publicView, reduce, type Deps } from "../../shared/straightface/engine";
 import type { GameEvent, GameState, Level, OwnCard, OwnDraft, PenaltyWhy } from "../../shared/straightface/types";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
+import { warmPacks } from "./art";
 import { PeekBook, usePeek, type Peek } from "./Dictionary";
 import { WordLine } from "./Entry";
 import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
+import { NextGame } from "./NextGame";
 import { Night, nightOf } from "./Night";
 import { OwnForm } from "./own";
 import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds } from "./parts";
@@ -33,12 +37,13 @@ import { PartPage } from "./PartPage";
 import { Decide, Moment, Result, ShutBook, Talk, WordUp, type Word } from "./Round";
 import { useSay } from "./say";
 import { BookShow, type Standing } from "./Show";
-import { NightPicture } from "./share";
+import { NightPicture, warmPicture } from "./share";
 import { useRoomSize } from "./room";
 import { cue } from "./sounds";
 import { CountIn, GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
 import { CAST, warmThings, warmVerdict } from "./things";
+import { useFromTheTop, useUpright } from "./upright";
 import { usePhonePeople, type Who } from "./who";
 import "../../styles/party.css";
 import "./straightface.css";
@@ -71,6 +76,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   const pen = usePenaltyText();
   const penalty = usePenalty();
   const who = usePhonePeople();
+  const run = useGameRun();
   const n = players.length;
 
   // what the host chose before the first round
@@ -114,7 +120,12 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   // whose face stands on the penalty stamp
   const [figure, setFigure] = useState<string | null>(null);
 
+  useUpright();
   useEffect(() => warmThings(), []);
+  useEffect(() => {
+    const id = window.setTimeout(() => warmPacks(packs), 1200);
+    return () => window.clearTimeout(id);
+  }, [packs]);
 
   /** One event through the rules. A tap that came twice, or one the rules refuse, changes nothing. */
   const act = (ev: GameEvent): GameState | null => {
@@ -211,7 +222,10 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     setLook(null);
     cue.handOff();
     haptic(10);
-    if (next.phase !== "peek") warmVerdict();
+    if (next.phase !== "peek") {
+      warmVerdict();
+      warmPicture();
+    }
   };
 
   const nextSpeaker = () => {
@@ -313,8 +327,9 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   let roster: GameShellProps["roster"];
   let phase = "setup";
   const main = (label: ReactNode, onClick: () => void, more: { disabled?: boolean; wait?: number; since?: number; key?: string } = {}) => (
-    <button key={more.key} type="button" className={`btn btn-primary btn-lg ${more.wait ? "sf-wait" : ""}`} style={more.wait ? vars({ "--wait": `${more.wait}s`, "--gone": `${Math.round((more.since ?? 0) - performance.now())}ms` }) : undefined} onClick={onClick} disabled={more.disabled}>
+    <button key={more.key} type="button" className={`btn btn-primary btn-lg ${more.wait ? "sf-wait" : ""}`} style={more.wait ? vars({ "--wait": `${more.wait}s`, "--gone": `${Math.round((more.since ?? 0) - performance.now())}ms` }) : undefined} onClick={() => afterTap(onClick)} disabled={more.disabled}>
       {label}
+      {!more.disabled && <Tick />}
     </button>
   );
 
@@ -478,7 +493,12 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     phase = "night";
     const board = leaderboard(game);
     const night = nightOf(game, deps);
-    body = <Night night={night} who={who} board={board} penalty={sips} />;
+    body = (
+      <>
+        <Night night={night} who={who} board={board} penalty={sips} />
+        {run && <NextGame onStart={run.next} />}
+      </>
+    );
     actions = (
       <>
         <NightPicture night={night} who={who} board={board} />
@@ -492,6 +512,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     );
   }
 
+  useFromTheTop(phase);
   const status = pub && pub.phase !== "lobby" && pub.phase !== "finished" ? ({ kind: "round", current: pub.roundNumber, total: pub.roundsPlanned } as const) : undefined;
 
   return (

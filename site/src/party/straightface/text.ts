@@ -134,6 +134,7 @@ export const S = {
   learned: t("今晚学到的 {n} 个词", "{n} words you learned tonight"),
   learnedOne: t("今晚学到的 1 个词", "One word you learned tonight"),
   playAgain: t("再来一局", "Play again"),
+  otherGame: t("换个游戏", "Another game"),
 
   // online: every phone its own
   roundOf: t("第 {n} / {m} 轮", "Round {n} / {m}"),
