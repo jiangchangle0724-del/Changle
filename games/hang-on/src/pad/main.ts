@@ -38,6 +38,8 @@ import type { PhoneView } from './view';
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+// 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
+addEventListener('beforeinstallprompt', (e) => e.preventDefault());
 
 // 闪退自动记录（11-25）：一打开就开始听；下面的变量还没有的时候只报哪种屏幕
 installReports(() => {

@@ -16,6 +16,7 @@ import { EMOTE_SHOW_S, emoteWords, FART_REACH, FART_STINK_S } from '../emotes';
 import { tr } from '../i18n';
 import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, picTexture, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
 import { Backdrop } from './backdrop';
+import { holding } from './cheer';
 import { Darkness } from './dark';
 import { Depth } from './depth';
 import { Dumpling, STINK } from './dumpling';
@@ -938,7 +939,10 @@ export class Stage {
     this.drawEdges(sim);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖
     const slips = sim.rules?.mode === 'last';
-    sim.players.forEach((p, i) => this.dumplings[i]?.update(p, dt, sim.won && p.face === 'win', this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead)));
+    sim.players.forEach((p, i) => {
+      const win = sim.won && p.face === 'win' ? { full: p.arms.map((a) => !!a.grip && holding(a.hand, sim.props)), floor: this.groundBelow(sim, p.body.x, p.body.y + CFG.bodyR - 6) } : null;
+      this.dumplings[i]?.update(p, dt, win, this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead));
+    });
     if (sim.sneezes?.length) drawSneezeMeters(this.holdG, sim, this.reduced);
     this.abyssBody.y = (sim.tideY ?? sim.level.deathY) - sim.level.deathY;
     this.drawAbyss(sim, dt);
@@ -1439,9 +1443,10 @@ export class Stage {
    */
   private drawShadows(sim: SimView): void {
     const g = this.shadowsG.clear();
-    for (const p of sim.players) {
+    for (const [i, p] of sim.players.entries()) {
       if (p.dead) continue;
-      const b = p.body;
+      // 赢了的在跳：影子跟着画出来的身子，不跟停住的物理
+      const b = sim.won && p.face === 'win' ? (this.dumplings[i]?.at ?? p.body) : p.body;
       const foot = b.y + CFG.bodyR;
       const gy = this.groundBelow(sim, b.x, foot - 6);
       if (gy === null) continue;

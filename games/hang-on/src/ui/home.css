@@ -30,7 +30,7 @@
 .logo i { font-style: normal; display: inline-block; }
 .logo i:nth-of-type(odd) { transform: rotate(-5deg) translateY(0.02em); }
 .logo i:nth-of-type(even) { transform: rotate(4deg) translateY(-0.03em); }
-.logo .gly { position: absolute; width: 0.5em; height: 0.5em; top: -0.3em; -webkit-text-stroke: 0; }
+.logo .gly { position: absolute; z-index: 1; width: 0.5em; height: 0.5em; top: -0.3em; -webkit-text-stroke: 0; }
 .logo .gly:first-child { left: 0.06em; transform: rotate(-14deg); }
 .logo .gly:last-child { right: 0.04em; transform: rotate(16deg); }
 .brand small { margin: 0.42em 0 0 0.35em; font: 800 0.27em/1 var(--fd); letter-spacing: 0.04em; color: var(--paper); -webkit-text-stroke: 5px var(--line); paint-order: stroke fill; }

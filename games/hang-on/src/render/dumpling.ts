@@ -10,6 +10,7 @@ import type { Pt } from '../physics/level';
 import type { PlayerView } from './view';
 import { ARM_COLORS, DEFAULT_LOOK, type Look } from '../look';
 import { CREAM, GLOVES, INK, OUTLINE, hex } from './art';
+import { cheerArm, HOP, hopAt, RAISE_S, type WinPose } from './cheer';
 import { pickExpression, type Expr, type Mood } from './mood';
 import { drawGachaFace, drawGachaGlasses, drawGachaHat, gachaHatHeight } from '../look-art';
 import { pixiPen } from './pen';
@@ -149,6 +150,10 @@ export class Dumpling {
   private blink = 0;
   /** 过关时一起跳的相位。 */
   private hop = 0;
+  /** 赢了以后手举了多少（0 到 1，cheer.ts）、往下落了多少、落得多快。 */
+  private raise = 0;
+  private fallen = 0;
+  private fallV = 0;
   /** 被摆锤撞晕还剩几秒、过检查点乐还剩几秒、在风里歪了多少（A14）。 */
   private dizzy = 0;
   private cheer = 0;
@@ -266,9 +271,14 @@ export class Dumpling {
     this.stink = Math.max(this.stink, seconds);
   }
 
+  /** 身子画在哪（赢了在跳的时候和物理停住的地方不一样）。 */
+  get at(): Pt {
+    return this.bodyC.position;
+  }
+
   /** 每帧：读玩家状态，摆位置，重画胳膊和脸。 */
-  /** won：这个人赢了（一起跳）；slips：坐不住，手抓久了要抖、圈变红。 */
-  update(p: PlayerView, dt: number, won: boolean, time: number, slips = false, mood: Mood = {}): void {
+  /** win：这个人赢了（落到脚下的台子上，一起跳、举手）；slips：坐不住，手抓久了要抖、圈变红。 */
+  update(p: PlayerView, dt: number, win: WinPose | null, time: number, slips = false, mood: Mood = {}): void {
     const b = p.body;
     this.dizzy = Math.max(0, this.dizzy - dt);
     this.cheer = Math.max(0, this.cheer - dt);
@@ -307,13 +317,22 @@ export class Dumpling {
       this.shadow.clear().ellipse(b.x, b.y + R - 2, R * (0.5 + 0.5 * k), R * (0.18 + 0.12 * k)).fill({ color: 0x000000, alpha: 0.25 * k });
     }
 
-    // 过关：一起跳
-    if (won) {
-      this.hop += dt * 7;
-      const h = Math.abs(Math.sin(this.hop + p.id * 0.9)) * 26;
-      this.bodyC.position.set(b.x, b.y - h + dropY);
+    // 过关：物理停了，还在半空的先落到脚下的台子上，再一起跳，手举起来（减弱动效时只举手，不跳）
+    if (win) {
+      const down = win.floor === null ? 0 : Math.max(0, win.floor - R - b.y);
+      this.fallV += dt * 2400;
+      this.fallen = this.reduced ? down : Math.min(down, this.fallen + this.fallV * dt);
+      this.hop += this.reduced ? 0 : dt * 7;
+      this.raise = this.reduced ? 1 : Math.min(1, this.raise + dt / RAISE_S);
+      const h = this.reduced ? 0 : hopAt(this.hop + p.id * 0.9);
+      // 一落地压扁一下
+      if (!this.reduced && this.fallen >= down) this.squash = Math.max(this.squash, (1 - h / HOP) ** 4 * 0.42);
+      this.bodyC.position.set(b.x, b.y + this.fallen - h + dropY);
     } else {
       this.hop = 0;
+      this.raise = 0;
+      this.fallen = 0;
+      this.fallV = 0;
       this.bodyC.position.set(b.x + this.pulseDir.x * 3 * this.pulse, b.y + this.pulseDir.y * 3 * this.pulse + dropY);
     }
 
@@ -363,7 +382,7 @@ export class Dumpling {
     }
 
     this.bodyC.rotation = this.lean;
-    this.drawArms(p, slips);
+    this.drawArms(p, slips, win?.full);
     this.drawFace(p, time, mood);
     this.drawMood(p, time);
     this.drawItem(p, time);
@@ -489,14 +508,18 @@ export class Dumpling {
     g.circle(14, 4, 4.2).fill({ color: 0xf05a6e, alpha: 0.35 });
   }
 
-  private drawArms(p: PlayerView, slips: boolean): void {
+  private drawArms(p: PlayerView, slips: boolean, full: readonly boolean[] = []): void {
     const g = this.arms;
     g.clear();
     // 手酸（A11）：力气剩不到 staminaWarn 时，抓着的手开始抖、圈变红，越少越厉害
     const stamina = p.stamina ?? 1;
     const tired = stamina < CFG.staminaWarn ? Math.min(1, (CFG.staminaWarn - stamina) / CFG.staminaWarn) : 0;
     if (tired > 0 && p.arms.some((a) => a.grip)) this.sweat = Math.max(this.sweat, 0.4);
-    p.arms.forEach((arm, i) => {
+    p.arms.forEach((held, i) => {
+      // 赢了：手举过头顶挥（拿着东西的那只照旧）
+      const up = this.raise > 0 && !full[i];
+      const wave = up ? cheerArm(held.pts, i === 0 ? -1 : 1, { x: this.bodyC.x, y: this.bodyC.y }, this.reduced ? 0 : this.hop + p.id * 0.9, this.raise) : null;
+      const arm = wave ? { ...held, pts: wave, hand: wave[wave.length - 1] ?? held.hand, grip: null } : held;
       // 坐不住、雪山的冰溜子：快到滑脱前 slipWarn 秒手开始抖、圈变红，到点就滑（减弱动效时只变红）
       const max = Math.min(slips ? CFG.lastGripMax : Infinity, arm.grip?.max ?? Infinity);
       const slipWarn = arm.grip && Number.isFinite(max) ? Math.min(1, Math.max(0, (arm.grip.t - (max - CFG.slipWarn)) / CFG.slipWarn)) : 0;
