@@ -146,7 +146,7 @@ type Figure = {
 };
 
 /** `drawn`: painted flat on an ordinary canvas (painter.ts) instead of in 3D by the graphics chip; everything else is the same. */
-export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean; drawn?: boolean; /** something just went into the water: a back, or the bar */ heard?: (what: "splash" | "plop") => void }): World {
+export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean; drawn?: boolean; /** Santa hats all round */ festive?: boolean; /** something just went into the water: a back, or the bar */ heard?: (what: "splash" | "plop") => void }): World {
   const { reduced } = opts;
   const painter = opts.drawn ? makePainter(canvas) : null;
   const renderer = painter ? null : new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -389,17 +389,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const n = figures.filter((g) => !g.leaving).length;
     // (standing people reach 1.8 m: from a little higher than that they are all under the horizon, and
     // the word has the sky to itself. The count's number is so big that a head in front only sets it back.)
+    // (a hat is a hand taller than hair, and the names go over it)
+    const hat = opts.festive ? 0.12 : 0;
     const shots: Record<ShotName, Omit<Shot, "sky"> & { sky?: number }> = {
-      photo: { yaw: 9, at: [0, 0.95], eye: 2.06, foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : 1.36, drift: 9, ease: 0.7 },
-      ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
+      photo: { yaw: 9, at: [0, 0.95], eye: 2.06 + hat * 1.9, foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : 1.36, drift: 9, ease: 0.7 },
+      ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95 + hat, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
       count: { yaw: 34, at: [x + 0.1, z], eye: 1.6, foot: 0.94, wide: 0.86, ease: 0.7 },
       // round to their side a little, and down with them as they go (more sky then): back is to the right of the picture
-      lean: { yaw: 32, at: [x + 0.16 + 0.04 * k, z - 0.36 * k], sky: SKY.lean + 0.14 * k, eye: 1.92 - 0.62 * k, foot: 0.95, wide: 0.98 - 0.08 * k, ease: 0.5 },
-      pass: { yaw: 14, at: [x - 0.5, 0.85], eye: 1.92, foot: 0.96, wide: 0.98, ease: 0.85, drift: 4 },
-      fail: { yaw: 34, at: [x + 0.14, z - 0.12], eye: 1.86, foot: 0.96, wide: 1.0, ease: 0.6, drift: 3 },
-      fall: { yaw: 40, at: [x + 0.2, z - 0.3], eye: 1.86, foot: 0.9, wide: 1.08, ease: 0.55, drift: 3 },
-      bar: { yaw: 26, at: [0, 0], eye: 1.95, foot: 0.96, wide: 1.3, ease: 0.7, drift: 4 },
-      table: { yaw: 27, at: [0, -0.1], eye: 1.95, foot: 0.96, wide: 1.5, ease: 0.7, drift: 3 },
+      lean: { yaw: 32, at: [x + 0.16 + 0.04 * k, z - 0.36 * k], sky: SKY.lean + 0.14 * k, eye: 1.92 + hat - 0.62 * k, foot: 0.95, wide: 0.98 - 0.08 * k, ease: 0.5 },
+      pass: { yaw: 14, at: [x - 0.5, 0.85], eye: 1.92 + hat, foot: 0.96, wide: 0.98, ease: 0.85, drift: 4 },
+      fail: { yaw: 34, at: [x + 0.14, z - 0.12], eye: 1.86 + hat, foot: 0.96, wide: 1.0, ease: 0.6, drift: 3 },
+      fall: { yaw: 40, at: [x + 0.2, z - 0.3], eye: 1.86 + hat, foot: 0.9, wide: 1.08, ease: 0.55, drift: 3 },
+      bar: { yaw: 26, at: [0, 0], eye: 1.95 + hat, foot: 0.96, wide: 1.3, ease: 0.7, drift: 4 },
+      table: { yaw: 27, at: [0, -0.1], eye: 1.95 + hat * 1.9, foot: 0.96, wide: 1.5, ease: 0.7, drift: 3 },
       top: { yaw: 3, at: [0, TOP.z], eye: 2.5, foot: 0.95, wide: 1.1, drift: 11, ease: 0.8 },
     };
     director.call({ sky: SKY[shotName], ...shots[shotName] }, cut);
@@ -654,8 +656,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         f.rig.tail.rotation.x = reduced ? Math.max(-0.35, hang) : f.swing;
       }
       f.rig.root.updateMatrixWorld(true);
-      if (painter) painter.person(f.rig, f.look, faceOf(f, since), !!f.state.phone, f.cur.scale);
-      else crew.put(f.rig, f.row, f.look.hair, faceOf(f, since), !!f.state.phone);
+      // (a champion has a crown to wear)
+      const hat = !!opts.festive && f.spec.at !== "top";
+      if (painter) painter.person(f.rig, f.look, faceOf(f, since), !!f.state.phone, f.cur.scale, hat);
+      else {
+        crew.put(f.rig, f.row, f.look.hair, faceOf(f, since), !!f.state.phone);
+        if (hat) crew.hat(f.rig.meshes[3].matrixWorld, f.row);
+      }
       // the patch under the feet: smaller and darker the lower the body
       const lift = clamp01((f.cur.hipY - 0.2) / 0.8);
       const wide = (0.66 + 0.26 * (1 - lift)) * f.cur.scale;
@@ -663,7 +670,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       if (f.lift < 0.05) shades.setMatrixAt(shade++, m4.makeScale(wide, 1, wide * 0.94).setPosition(tmp));
       if (named && !f.leaving && f.cur.scale > 0.6 && !(posing && f.spec.at === "top")) {
         const e = f.rig.head.matrixWorld.elements;
-        tags.put(f.row, e[12], e[13] + HEAD_Y + HEAD.y + 0.13, e[14]);
+        tags.put(f.row, e[12], e[13] + HEAD_Y + HEAD.y + (hat ? 0.27 : 0.13), e[14]);
       }
       if (f.spec.at === "top" && crown.group.visible) {
         // the crown comes down onto the head and stays there
@@ -677,6 +684,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     if (!fallen && stands.group.position.y > -0.05) shades.setMatrixAt(shade++, m4.makeScale(BAR_LEN + 0.2, 1, 0.24 + 0.18 * (y / 2)).setPosition(0, 0.004, 0));
     shades.count = shade;
     shades.instanceMatrix.needsUpdate = true;
+    if (opts.festive && !painter && float.group.visible && figures.length) crew.hat(float.brow(m4), figures[0].row);
     crew.end();
 
     // the plinth comes up out of the water for a champion, and goes down again
@@ -761,7 +769,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       stats.calls = renderer.info.render.calls;
       stats.tris = renderer.info.render.triangles;
     }
-    painter?.draw({ camera, t: now, horizon: director.horizon(), gel: gelHex, bar: barGroup, stands: stands.group, plinth, plinthH: PLINTH_H, crown: crown.group, bits: bits.group.children as THREE.InstancedMesh[], tags: tags.mesh, line, rings: water.rings, mirror: mirrored, still: reduced, float });
+    painter?.draw({ camera, t: now, horizon: director.horizon(), gel: gelHex, bar: barGroup, stands: stands.group, plinth, plinthH: PLINTH_H, crown: crown.group, bits: bits.group.children as THREE.InstancedMesh[], tags: tags.mesh, line, rings: water.rings, mirror: mirrored, still: reduced, float, festive: !!opts.festive });
     stats.figures = figures.filter((f) => f.spec.at !== "crowd").length;
     stats.crowd = figures.length - stats.figures;
     stats.bar = barAngle;
