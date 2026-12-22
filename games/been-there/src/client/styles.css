@@ -735,24 +735,6 @@ legend {
   color: var(--warn);
   font-weight: 600;
 }
-.peek {
-  margin: 0;
-  padding-left: 1.2em;
-  display: grid;
-  gap: 6px;
-}
-.peek li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.peek li span {
-  flex: 1;
-}
-.peek button {
-  min-width: 44px;
-  min-height: 44px;
-}
 .tag {
   border-radius: 999px;
   padding: 0 8px;

@@ -13,9 +13,8 @@ import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
 import { priceUnit, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
-import { getLang, packPrice, soldWords, t, unitName } from "../i18n";
-import { IconPlus, lineIn, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
-import { mealText } from "../../engine/meal";
+import { getLang, packPrice, said, soldWords, t, unitName } from "../i18n";
+import { IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
 import { SaleTag } from "./Sale";
@@ -93,24 +92,24 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
   // (what's said of it: cheaper since it was kept; else its 多件优惠, where it can be had and its options share one)
   const deal = note ?? (left && good.multi && all.every((one) => multiKey(one.multi) === multiKey(good.multi)) ? multiText(good.multi) : null);
   const rank = all.reduce((best, one) => (one.hot && (!best || one.hot < best) ? one.hot : best), 0);
-  const about = as !== "tile" && good.detail ? lineIn(good.detail, getLang()) : "";
+  const about = as !== "tile" && good.detail ? lineIn(said(good.detail), getLang()) : "";
   return (
     <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`}>
       <a class={left ? "good" : "good good-out"} href={details}>
         {/* (a row without a picture is its words alone, as on a menu) */}
         {(photo || !row) && (
           <span class="good-pic">
-            {photo ? <img src={photoUrl(photo, as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
+            {photo ? <img src={photoUrl(photo, as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
             {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
             {left && <SaleTag sale={lowest.sale} price={lowest.price} compareAt={lowest.compareAt} tile />}
           </span>
         )}
-        <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
+        <span class="good-name">{mark.length ? marked(said(good.name), mark) : good.name}</span>
         {/* 套餐: what's in it, on one line (src/engine/meal.ts) */}
         {good.meal?.length ? (
           <span class="good-meal">
             <span class="meal-tag">{t("mealTag")}</span>
-            {mealText(good.meal)}
+            {mealSaid(good.meal)}
           </span>
         ) : null}
         <span class="good-price">
@@ -160,7 +159,7 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
             <button
               type="button"
               class="add"
-              aria-label={addUnit ? `${addUnit} ${good.name}` : t("add", { name: good.name })}
+              aria-label={addUnit ? `${addUnit} ${said(good.name)}` : t("add", { name: good.name })}
               onClick={(event) => {
                 onMore(event.currentTarget);
                 tick();

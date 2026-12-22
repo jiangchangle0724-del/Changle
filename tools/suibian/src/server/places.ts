@@ -3,7 +3,10 @@
 // Google's terms: everything except the place id is fetched fresh for each room and dropped when
 // the room ends; we only keep place ids next to our own numbers. Field masks keep each request to
 // the fields we use (Google bills by the fields asked for).
-import { RANGES, cuisineGuess, distanceMeters, dishesFor, foundBy, mentionsQueue, searchPlan, vancouverDay, vancouverMs, type Center, type CuisineGuess, type CuisineId, type Lang, type OccasionId, type Place, type PlaceKind, type RangeId, type SearchCall, type Text, type Traits } from "../engine";
+import {
+  CUISINES, cuisineGuess, cuisinesNamed, cuisinesOf, distanceMeters, dishesFor, foundBy, furtherSearch, inReach, isFoodWord, mentionsQueue, reachOf, searchPlan, vancouverDay, vancouverMs,
+  type Center, type CuisineGuess, type CuisineId, type Lang, type OccasionId, type Place, type PlaceKind, type RangeId, type SearchCall, type Text, type Traits,
+} from "../engine";
 import { curatedFor } from "./curated";
 
 const SEARCH_FIELDS = [
@@ -75,7 +78,7 @@ interface GPlace {
   userRatingCount?: number;
   priceLevel?: string;
   priceRange?: { startPrice?: { units?: string; currencyCode?: string }; endPrice?: { units?: string; currencyCode?: string } };
-  currentOpeningHours?: { openNow?: boolean; nextCloseTime?: string; periods?: GPeriod[] };
+  currentOpeningHours?: { openNow?: boolean; nextCloseTime?: string; nextOpenTime?: string; periods?: GPeriod[] };
   businessStatus?: string;
   reservable?: boolean;
   servesVegetarianFood?: boolean;
@@ -183,7 +186,15 @@ export function hoursFrom(periods: GPeriod[] | undefined): Place["hours"] {
     const b = at(x.close);
     if (Number.isFinite(a) && Number.isFinite(b) && b > a) out.push([a, b]);
   }
-  return out.length ? out.sort((p, q) => p[0] - q[0]) : undefined;
+  out.sort((p, q) => p[0] - q[0]);
+  // Two stretches that meet (one to midnight, the next from it) are one: it doesn't close in between.
+  const joined: [number, number][] = [];
+  for (const [a, b] of out) {
+    const last = joined[joined.length - 1];
+    if (last && a - last[1] <= 60_000) last[1] = Math.max(last[1], b);
+    else joined.push([a, b]);
+  }
+  return joined.length ? joined : undefined;
 }
 
 /** Google's AI summary. Its docs spell the disclosure both ways. */
@@ -204,6 +215,21 @@ export function summaryFrom(g: GSummary | undefined): Place["summary"] {
 
 /** Hotels and the like that Google also tags as restaurants (their restaurant is inside). */
 const LODGING = /^(lodging|hotel|motel|resort_hotel|inn|bed_and_breakfast|extended_stay_hotel|hostel|guest_house|campground|rv_park|cottage|farmstay|japanese_inn|budget_japanese_inn|private_guest_room)$/;
+/** Google's main types for somewhere to eat or drink. */
+const EATS = /_restaurant$|^(restaurant|steak_house|diner|bistro|gastropub|brewpub|brewery|winery|bar|bar_and_grill|pub|irish_pub|sports_bar|cocktail_bar|lounge_bar|wine_bar|hookah_bar|beer_garden|night_club|noodle_shop|kebab_shop|sandwich_shop|salad_shop|bagel_shop|donut_shop|cake_shop|pastry_shop|dessert_shop|ice_cream_shop|juice_shop|acai_shop|candy_store|chocolate_shop|chocolate_factory|confectionery|bakery|deli|cafe|cat_cafe|dog_cafe|coffee_shop|coffee_stand|coffee_roastery|tea_house|cafeteria|food_court|snack_bar|hot_dog_stand|meal_takeaway|meal_delivery|pizza_delivery)$/;
+/** A name that says it's one, whatever Google calls it. */
+const EATS_NAME = /restaurant|eatery|kitchen|bistro|grill|diner|餐|酒家|酒[楼樓]|[饭飯](店|馆|館)|菜[馆館]|食[府堂]/i;
+
+/**
+ * Somewhere to go and eat. A bowling alley, a casino or a supermarket that Google also tags
+ * "restaurant" isn't one (Steve, 2026-12-21: REVS Bowling came fifth for 川菜).
+ */
+function isEatery(g: GPlace, name: string): boolean {
+  const main = g.primaryType;
+  if (!main || EATS.test(main)) return true;
+  if (LODGING.test(main)) return false;
+  return EATS_NAME.test(name) || cuisinesNamed(name).some((c) => CUISINES[c].group === "chinese" || CUISINES[c].group === "asian");
+}
 
 export function fromGoogle(g: GPlace): Place | null {
   return placeFrom(g)?.p ?? null;
@@ -216,8 +242,8 @@ const typesOf = (g: GPlace) => g.types ?? (g.primaryType ? [g.primaryType] : [])
 function placeFrom(g: GPlace): { p: Place; guess: CuisineGuess } | null {
   if (!g.id || !g.location || !g.displayName?.text) return null;
   if (g.businessStatus && g.businessStatus !== "OPERATIONAL") return null;
-  if (g.primaryType && LODGING.test(g.primaryType)) return null;
   const name = g.displayName.text;
+  if (!isEatery(g, name)) return null;
   const level = g.priceLevel ? LEVEL_PRICE[g.priceLevel] : undefined;
   const start = g.priceRange?.startPrice?.units ? Number(g.priceRange.startPrice.units) : undefined;
   const end = g.priceRange?.endPrice?.units ? Number(g.priceRange.endPrice.units) : undefined;
@@ -225,6 +251,7 @@ function placeFrom(g: GPlace): { p: Place; guess: CuisineGuess } | null {
   const guess = cuisineGuess(name, g.primaryType, g.types, `${g.editorialSummary?.text ?? ""} ${g.generativeSummary?.overview?.text ?? ""}`);
   const cuisine = guess.cuisine;
   const close = g.currentOpeningHours?.nextCloseTime ? Date.parse(g.currentOpeningHours.nextCloseTime) : NaN;
+  const opens = g.currentOpeningHours?.nextOpenTime ? Date.parse(g.currentOpeningHours.nextOpenTime) : NaN;
   const halalText = `${name} ${g.editorialSummary?.text ?? ""}`;
   const p: Place = {
     id: g.id,
@@ -242,6 +269,7 @@ function placeFrom(g: GPlace): { p: Place; guess: CuisineGuess } | null {
     dishes: orNone(dishesFor(name, typesOf(g), cuisine)),
     openNow: g.currentOpeningHours?.openNow,
     closesAt: Number.isFinite(close) ? close : undefined,
+    opensNext: Number.isFinite(opens) ? opens : undefined,
     hours: hoursFrom(g.currentOpeningHours?.periods),
     reservable: g.reservable,
     traits: traitsFrom(g),
@@ -287,10 +315,15 @@ export interface SearchOptions {
   random?: () => number;
   /** Someone at the table eats halal only: a search for halal places (see searchPlan). */
   halal?: boolean;
+  /** The food someone typed, in their own words. */
+  words?: string;
+  /** The meal is now, not planned. */
+  now?: boolean;
 }
 
-/** A Text Search can't take a circle: the square around it, and what lands outside the circle is dropped. */
+/** A Text Search can't take a circle: the city's own edges, or the square around the circle (what lands outside is dropped). */
 function square(c: SearchCall) {
+  if (c.box) return { low: { latitude: c.box[0], longitude: c.box[1] }, high: { latitude: c.box[2], longitude: c.box[3] } };
   const dLat = c.radius / 111_320;
   const dLng = c.radius / (111_320 * Math.cos((c.center.lat * Math.PI) / 180));
   return { low: { latitude: c.center.lat - dLat, longitude: c.center.lng - dLng }, high: { latitude: c.center.lat + dLat, longitude: c.center.lng + dLng } };
@@ -302,7 +335,7 @@ function call(key: string, c: SearchCall, lang: Lang): Promise<{ places?: GPlace
   if (c.text) {
     return google(key, "https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
-      body: JSON.stringify({ textQuery: c.text, pageSize: 20, rankPreference: "RELEVANCE", locationRestriction: { rectangle: square(c) }, ...common }),
+      body: JSON.stringify({ textQuery: c.text, pageSize: 20, rankPreference: "RELEVANCE", ...(c.openNow ? { openNow: true } : {}), locationRestriction: { rectangle: square(c) }, ...common }),
       fields: SEARCH_FIELDS,
     }) as Promise<{ places?: GPlace[] }>;
   }
@@ -320,47 +353,85 @@ function call(key: string, c: SearchCall, lang: Lang): Promise<{ places?: GPlace
   }) as Promise<{ places?: GPlace[] }>;
 }
 
+/** A name or some words with only their letters left, to look for one in the other. */
+const bare = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g, "");
+/** Words that are in more names than this are no one place's name. */
+const NAMED_MOST = 4;
+/** This far down its answer, Google's search for a cuisine is still about that cuisine. */
+const FOUND_SURE = 10;
+/** How many places to show from further away, when nothing wanted is inside. */
+const FAR_MOST = 8;
+
 /**
  * Restaurants for one pick: the searches searchPlan() lays out (at most four, Google returns 20 per
- * search), merged. A search that fails (a daily cap running out, a hiccup) doesn't lose the others;
- * all of them failing is thrown, for the room or the page to report.
+ * search), merged, and only the ones inside what the table asked for: in Richmond means in Richmond.
+ * When nothing it wants is inside, the nearest ones outside, marked `far`, with one more search if
+ * none came up already. A search that fails (a daily cap running out, a hiccup) doesn't lose the
+ * others; all of them failing is thrown, for the room or the page to report.
  */
 export async function searchGoogle(key: string, center: Center, range: RangeId, lang: Lang, opts: SearchOptions = {}): Promise<Place[]> {
-  const plan = searchPlan(center, range, { liked: opts.liked, occasion: opts.occasion, at: opts.at, halal: opts.halal }, opts.random ?? (() => 0));
+  const o = { liked: opts.liked, words: opts.words, now: opts.now, occasion: opts.occasion, at: opts.at, halal: opts.halal };
+  const plan = searchPlan(center, range, o, opts.random ?? (() => 0));
   const got = await Promise.allSettled(plan.map((c) => call(key, c, lang)));
   const failed = got.flatMap((g) => (g.status === "rejected" ? [g.reason] : []));
   if (failed.length === got.length) throw failed[0];
   if (failed.length) console.error("places", `${failed.length} of ${got.length} searches failed`, String(failed[0]));
+  const all = merge(plan.flatMap((c, i) => (got[i].status === "fulfilled" ? [{ c, places: (got[i] as PromiseFulfilledResult<{ places?: GPlace[] }>).value.places ?? [] }] : [])));
+  const inside = all.filter((p) => inReach(p, center, range));
+  // With a cuisine to go by, Google's answer to the words isn't enough: asked for 东北菜 where there is
+  // none, it lists whatever Chinese food there is.
+  const wants = (p: Place) => (opts.liked?.length ? !!p.named || cuisinesOf(p).some((c) => opts.liked!.includes(c)) : !!p.asked);
+  if (!(opts.liked?.length || opts.words) || inside.some(wants)) return inside;
+  let outside = all.filter((p) => wants(p) && !inside.includes(p));
+  if (!outside.length) {
+    const more = furtherSearch(center, range, o);
+    const places = more && (await call(key, more, lang).catch((e) => void console.error("places", "further", String(e))))?.places;
+    outside = places ? merge([{ c: more, places }]).filter((p) => wants(p) && !inside.some((x) => x.id === p.id)) : [];
+  }
+  const from = reachOf(center, range).area ?? center;
+  outside.sort((a, b) => distanceMeters(from, a) - distanceMeters(from, b));
+  return [...inside, ...outside.slice(0, FAR_MOST).map((p) => ({ ...p, far: true }))];
+}
+
+/** What several searches found, each place once, with everything those searches say about it. */
+function merge(results: { c: SearchCall; places: GPlace[] }[]): Place[] {
   const seen = new Map<string, { p: Place; guess: CuisineGuess; g: GPlace }>();
   /** Places a Text Search for a cuisine found ("Sichuan restaurant"), whichever search found them first. */
   const found: [string, CuisineId][] = [];
   /** Places the search for halal places found: likely halal, even where the name doesn't say. */
   const halal = new Set<string>();
-  got.forEach((r, i) => {
-    if (r.status !== "fulfilled") return;
-    const c = plan[i];
-    for (const x of r.value.places ?? []) {
+  /** Places the search for the table's own words found, in Google's order. */
+  const asked = new Map<string, number>();
+  let named = new Set<string>();
+  for (const { c, places } of results) {
+    places.forEach((x, i) => {
       const it = seen.get(x.id) ?? placeFrom(x);
-      if (!it) continue;
-      if (c.text && distanceMeters(c.center, it.p) > c.radius) continue;
+      if (!it) return;
       if (!seen.has(x.id)) seen.set(x.id, { ...it, g: x });
-      if (c.text && c.cuisine) found.push([x.id, c.cuisine]);
+      if (c.text && c.cuisine && i < FOUND_SURE) found.push([x.id, c.cuisine]);
       if (c.halal) halal.add(x.id);
+      if (c.words) asked.set(x.id, i + 1);
+    });
+    if (c.words && !isFoodWord(c.text!)) {
+      const said = bare(c.text!);
+      const same = said.length < 2 ? [] : places.filter((x) => bare(x.displayName?.text ?? "").includes(said));
+      if (same.length <= NAMED_MOST) named = new Set(same.map((x) => x.id));
     }
-  });
+  }
   // What those searches say about places nothing else said much about (foundBy).
   for (const [id, c] of found) {
     const it = seen.get(id)!;
     it.guess = foundBy(it.guess, c);
   }
-  for (const id of halal) {
-    const it = seen.get(id)!;
-    if (it.p.halal !== "yes") it.p = { ...it.p, halal: "maybe" };
-  }
   return [...seen.values()].map(({ p, guess, g }) => {
-    if (guess.cuisine === p.cuisine && guess.also.join() === (p.also ?? []).join()) return p;
+    const extra: Partial<Place> = {
+      ...(halal.has(p.id) && p.halal !== "yes" ? { halal: "maybe" as const } : {}),
+      ...(asked.has(p.id) ? { asked: asked.get(p.id) } : {}),
+      ...(named.has(p.id) ? { named: true } : {}),
+    };
+    if (guess.cuisine === p.cuisine && guess.also.join() === (p.also ?? []).join()) return { ...p, ...extra };
     const { also: _also, ...rest } = p;
-    return { ...rest, cuisine: guess.cuisine, ...(guess.also.length ? { also: guess.also } : {}), dishes: orNone(dishesFor(p.name, typesOf(g), guess.cuisine)) };
+    return { ...rest, ...extra, cuisine: guess.cuisine, ...(guess.also.length ? { also: guess.also } : {}), dishes: orNone(dishesFor(p.name, typesOf(g), guess.cuisine)) };
   });
 }
 
@@ -447,7 +518,12 @@ const DEMO: [string | [zh: string, en: string], string, number, number, string, 
   ["Santorini Taverna", "greek_restaurant", 4.4, 790, "PRICE_LEVEL_MODERATE", true],
   ["Sunrise Brunch Co.", "brunch_restaurant", 4.5, 1700, "PRICE_LEVEL_MODERATE"],
   ["Moonlight Dessert Café", "dessert_restaurant", 4.3, 560, "PRICE_LEVEL_INEXPENSIVE"],
+  [["巴蜀印象", "Bashu Sichuan Impressions"], "chinese_restaurant", 4.6, 1400, "PRICE_LEVEL_MODERATE", true],
+  ["Kopitiam Penang", "malaysian_restaurant", 4.4, 610, "PRICE_LEVEL_INEXPENSIVE"],
 ];
+
+/** The ones that are closed right now, whenever "now" is: a better Sichuan place than the open one, and a Penang café. */
+const DEMO_SHUT = new Set([16, 30, 31]);
 
 /** Made-up "atmosphere" for a few demo places, so the occasion shows in demo mode too. */
 const DEMO_TRAITS: Record<number, Partial<GPlace>> = {
@@ -467,28 +543,43 @@ const DEMO_TRAITS: Record<number, Partial<GPlace>> = {
 
 /**
  * Made-up opening hours for the coming week, so planning ahead works in demo mode too: most places
- * 11:00–22:00; the dim sum place 9:00–15:00 and 17:00–22:00; every fourth place shut on Mondays.
+ * 11:00–22:00; the dim sum place 9:00–15:00 and 17:00–22:00; every fourth place shut on Mondays. And
+ * whatever the time is now, open for the next few hours, but for the few that are shut until the next
+ * day (DEMO_SHUT).
  */
-function demoHours(i: number, now: number): GPeriod[] {
-  const out: GPeriod[] = [];
+function demoHours(i: number, now: number): [number, number][] {
+  const out: [number, number][] = [];
   for (let k = 0; k < 7; k++) {
     const day = vancouverDay(now, k);
-    const date = { year: day.y, month: day.m, day: day.d };
     const dow = new Date(Date.UTC(day.y, day.m - 1, day.d)).getUTCDay();
-    if (i % 4 === 3 && dow === 1) continue;
+    if (DEMO_SHUT.has(i) ? k === 0 : i % 4 === 3 && dow === 1) continue;
     const spans: [number, number][] = i === 0 ? [[9, 15], [17, 22]] : [[11, 22]];
-    for (const [a, b] of spans) out.push({ open: { date, hour: a, minute: 0 }, close: { date, hour: b, minute: 0 } });
+    for (const [a, b] of spans) out.push([vancouverMs(day, a * 60), vancouverMs(day, b * 60)]);
   }
+  if (!DEMO_SHUT.has(i)) out.push([now - 3600_000, Math.ceil(now / 3600_000) * 3600_000 + (2 + (i % 4)) * 3600_000]);
   return out;
 }
 
+/** The same as Google writes them. */
+function demoPeriods(i: number, now: number): GPeriod[] {
+  const point = (ms: number): GPoint => {
+    const { y, m, d } = vancouverDay(ms);
+    const minutes = Math.round((ms - vancouverMs({ y, m, d }, 0)) / 60_000);
+    return { date: { year: y, month: m, day: d }, hour: Math.floor(minutes / 60), minute: minutes % 60 };
+  };
+  return demoHours(i, now).map(([a, b]) => ({ open: point(a), close: point(b) }));
+}
+
 /**
- * Made-up restaurants scattered around the starting point, always open for the next few hours, in
- * the table's language like Google's: "示例 · 金满楼点心" for a Chinese-speaking host, "Demo · Golden
- * Bowl Dim Sum" otherwise.
+ * Made-up restaurants scattered around the starting point, or over the area the table eats in, open
+ * for the next few hours (but for a few), in the table's language like Google's: "示例 · 金满楼点心" for
+ * a Chinese-speaking host, "Demo · Golden Bowl Dim Sum" otherwise.
  */
 export function demoPlaces(center: Center, range: RangeId, now: number, lang: Lang = "zh"): Place[] {
-  const r = RANGES[range].meters;
+  const reach = reachOf(center, range);
+  const r = reach.area ? reach.meters * 0.55 : reach.meters;
+  const from = reach.area ?? center;
+  const city = reach.area?.cities ? reach.area.short.en : "Vancouver";
   return DEMO.map(([names, type, rating, count, level, reservable], i) => {
     const name = typeof names === "string" ? names : names[lang === "zh" ? 0 : 1];
     const angle = (i * 137.5 * Math.PI) / 180;
@@ -501,12 +592,13 @@ export function demoPlaces(center: Center, range: RangeId, now: number, lang: La
       displayName: { text: name },
       ...(about ? { editorialSummary: { text: about } } : {}),
       primaryType: type,
-      location: { latitude: center.lat + (dist * Math.cos(angle)) / 111_320, longitude: center.lng + (dist * Math.sin(angle)) / (111_320 * Math.cos((center.lat * Math.PI) / 180)) },
+      location: { latitude: from.lat + (dist * Math.cos(angle)) / 111_320, longitude: from.lng + (dist * Math.sin(angle)) / (111_320 * Math.cos((from.lat * Math.PI) / 180)) },
       rating,
       userRatingCount: count,
       priceLevel: level,
-      currentOpeningHours: { openNow: true, nextCloseTime: new Date(now + (2 + (i % 4)) * 3600_000).toISOString(), periods: demoHours(i, now) },
+      currentOpeningHours: { openNow: !DEMO_SHUT.has(i), periods: demoPeriods(i, now) },
       reservable: reservable ?? false,
+      shortFormattedAddress: `${1200 + i * 35} Demo St, ${city}`,
       servesVegetarianFood: type === "vegan_restaurant" || type === "indian_restaurant" || type === "italian_restaurant" ? true : undefined,
       ...DEMO_TRAITS[i],
     })!;

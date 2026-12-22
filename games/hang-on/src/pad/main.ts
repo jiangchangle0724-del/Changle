@@ -7,7 +7,6 @@
  */
 import { PadLink, seatId } from '../net/pad-link';
 import { emotePicker } from '../emote-picker';
-import { FART_GAP_MS } from '../emotes';
 import { rttLevel } from '../net/latency';
 import { CODE_RE, type Cast, type FatalKey, type Menu, type PadCmd, type PadStatus, type RoomView } from '../net/protocol';
 import { modeLabel, notReadyText, sideName, tierName } from '../mode-text';
@@ -21,9 +20,15 @@ import { applyStatic, getLang, langButton, onLang, pickLang, tr } from '../i18n'
 import { installReports, watchCanvas, type ReportContext } from '../report';
 import { achvCount, gotText, loadAchvs, renderAchvList, saveAchvs, trophyToast } from '../achv-ui';
 import type { AchvId } from '../achievements';
+import type { EmoteId } from '../emotes';
 import { sfx } from '../audio/sfx';
 import { drawLook } from './look-preview';
 import { bindControls } from './controls';
+import { mountHud } from '../ui/hud';
+import { mountThumb } from '../ui/thumb';
+import { openPause } from '../ui/pause';
+import { actionRow, canFullscreen, enterFullscreen, isFullscreen } from '../ui/settings';
+import { closeSheets, guardBack, onBack, sheetHost, type Sheet } from '../ui/sheet';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
@@ -175,7 +180,7 @@ function join(code: string, name: string): void {
   $('join').hidden = true;
   $('pad').hidden = false;
   $('turn').hidden = false;
-  void goFullscreen();
+  void enterFullscreen();
   void keepAwake();
   renderFs();
   fsFirstTip();
@@ -261,20 +266,6 @@ function renderMute(): void {
   b.setAttribute('aria-pressed', String(sfx.muted));
 }
 renderMute();
-
-async function goFullscreen(): Promise<void> {
-  try {
-    await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
-  } catch {
-    // iPhone 的 Safari 没有全屏，网页就这样
-  }
-  try {
-    const so = screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> };
-    await so.lock?.('landscape');
-  } catch {
-    // 锁不了就提示横过来
-  }
-}
 
 async function keepAwake(): Promise<void> {
   const wl = (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<unknown> } }).wakeLock;
@@ -423,9 +414,6 @@ function renderItem(): void {
   }
   $('itemIcon').textContent = ITEM_ICON[item];
   $('itemSummary').textContent = tr(`道具：${itemName(item)}`, `Item: ${itemName(item)}`);
-  $('itemUseIcon').textContent = ITEM_ICON[item];
-  $('itemUseName').textContent = itemName(item);
-  $('itemUse').setAttribute('aria-label', tr(`用道具：${itemName(item)}`, `Use item: ${itemName(item)}`));
 }
 function openItems(): void {
   renderItem();
@@ -476,23 +464,6 @@ renderAssist();
 onLang(renderAssist);
 // 慢一点（11-26）：全场慢到 0.8 倍，大厅里谁按都行
 $('slowBtn2').addEventListener('click', () => send({ do: 'slow', on: !lastMenu?.slow }));
-// 表情（11-25）：顶栏的 😀 打开一排，点一句发给主机，大屏上自己头顶冒出来
-emotePicker($<HTMLButtonElement>('emoteBtn'), (e) => link?.emote(e));
-// 放屁键（11-25）：两下至少隔 1.5 秒，太快那一下键抖一抖不发
-const fartBtn = $<HTMLButtonElement>('fartBtn');
-let fartAt = -Infinity;
-fartBtn.addEventListener('click', () => {
-  const now = performance.now();
-  if (now - fartAt < FART_GAP_MS) {
-    fartBtn.classList.remove('nope');
-    void fartBtn.offsetWidth;
-    fartBtn.classList.add('nope');
-    return;
-  }
-  fartAt = now;
-  link?.fart();
-  buzz(25);
-});
 $('itemDone').addEventListener('click', () => itemDlg.close());
 
 // ---------- 成就（11-25） ----------
@@ -580,7 +551,13 @@ function renderMenu(): void {
   pad.classList.toggle('menuing', show);
   $('mLobby').hidden = !lobby;
   $('mResults').hidden = !results;
-  $('backBtn').hidden = !m || (m.phase !== 'countdown' && m.phase !== 'playing');
+  const phase = m?.phase ?? 'lobby';
+  if (document.body.dataset.phase !== phase) {
+    // 换了一步：开着的纸收起来；开局把返回键垫好（src/ui/sheet.ts）
+    document.body.dataset.phase = phase;
+    closeSheets();
+    if (phase === 'countdown') guardBack();
+  }
   if (!m) return;
   // 护送大元宝（11-26）：闯关、大团队才有这个开关，按下去是开着
   const eb = $<HTMLButtonElement>('escortBtn2');
@@ -678,28 +655,6 @@ tableBtn2.addEventListener('click', () => {
     tableBtn2.textContent = tr('回桌上', 'Table');
   }, 3000);
 });
-// 玩的时候回大厅：按两下才算（第一下变红，3 秒内再按一下）
-const backBtn = $<HTMLButtonElement>('backBtn');
-let backArmedUntil = 0;
-let backTimer: ReturnType<typeof setTimeout> | null = null;
-function disarmBack(): void {
-  backArmedUntil = 0;
-  backBtn.classList.remove('armed');
-  backBtn.textContent = tr('回大厅', 'Lobby');
-}
-backBtn.addEventListener('click', () => {
-  if (performance.now() < backArmedUntil) {
-    disarmBack();
-    send({ do: 'lobby' });
-    return;
-  }
-  backArmedUntil = performance.now() + 3000;
-  backBtn.classList.add('armed');
-  backBtn.textContent = tr('再按一下回大厅', 'Tap again for lobby');
-  if (backTimer) clearTimeout(backTimer);
-  backTimer = setTimeout(disarmBack, 3000);
-});
-
 // ---------- 全屏：安卓、平板点了就全屏；iPhone 的 Safari 不让网页全屏，点了说怎么弄 ----------
 type FsDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null };
 const fsDoc = document as FsDoc;
@@ -712,7 +667,7 @@ function renderFs(): void {
   $('fsBtn').hidden = !touchy || standalone || full || $('pad').hidden;
 }
 $('fsBtn').addEventListener('click', () => {
-  if (fsAble) void goFullscreen();
+  if (fsAble) void enterFullscreen();
   else $<HTMLDialogElement>('fsDlg').showModal();
 });
 $('fsDone').addEventListener('click', () => $<HTMLDialogElement>('fsDlg').close());
@@ -730,38 +685,22 @@ function fsFirstTip(): void {
   itemTip(tr('想全屏？点上面的「全屏」看怎么弄', 'Want full screen? Tap Full screen at the top'));
 }
 
-// ---------- 召唤 ----------
 /** 召唤要连发几帧，不可靠通道丢一两条也送得到；主机 1 秒内只算一次。 */
 let actFrames = 0;
-const summonBtn = $<HTMLButtonElement>('summonBtn');
-summonBtn.addEventListener('click', () => {
-  actFrames = 12;
-  buzz(20);
-});
 
 // ---------- 状态 ----------
-let lastHands: [boolean, boolean] = [false, false];
 let lastDeaths = 0;
 let lastConn = { socket: false, direct: false, known: false };
+/** 主机最近一条小包（道具、召唤、电视局的手柄自己的牌子都从这里来）。 */
+let lastStatus: PadStatus | null = null;
 function status(s: PadStatus): void {
+  lastStatus = s;
   const color = COLORS[s.color] ?? COLORS[0]!;
   if (color !== myColor) {
     myColor = color;
     renderLook();
   }
   document.documentElement.style.setProperty('--mine', color);
-  // 没有队友可拉的玩法（比谁先各跑各的、坐不住）不出「召唤」键
-  summonBtn.hidden = s.mode === 'last' || s.mode === 'gold' || (s.mode === 'race' && s.team === undefined);
-  summonBtn.disabled = !(s.phase === 'playing' && (s.teamDead ?? 0) > 0);
-  // 道具键：这个玩法有道具才出；冷却着、正在起作用的时候按不了
-  const use = $<HTMLButtonElement>('itemUse');
-  use.hidden = s.item === undefined;
-  if (s.item !== undefined) {
-    const ready = Math.max(0, Math.min(1, s.itemReady ?? 1));
-    use.style.setProperty('--ready', String(ready));
-    use.disabled = s.phase !== 'playing' || ready < 1 || !!s.itemOn;
-    use.classList.toggle('on', !!s.itemOn);
-  }
   if ((s.itemFails ?? 0) > lastFails && s.item === 'noodle') {
     itemTip(tr('拉面要先抓住墙或台子', 'Grab a wall or ledge first, then drop the noodle'));
     buzz(15);
@@ -769,15 +708,7 @@ function status(s: PadStatus): void {
   lastFails = s.itemFails ?? 0;
   // 玩法的小牌子：哪一队、第几个到、出局了
   const tag = $('tag');
-  const text = s.out
-    ? tr('出局了', "You're out")
-    : s.place
-      ? tr(`第 ${s.place} 个到`, `#${s.place} at the top`)
-      : s.team !== undefined
-        ? s.team === 0
-          ? tr('甜队', 'Team Sweet')
-          : tr('咸队', 'Team Savory')
-        : '';
+  const text = tagText(s);
   tag.hidden = !text;
   tag.textContent = text;
   tag.classList.toggle('bad', !!s.out);
@@ -789,7 +720,6 @@ function status(s: PadStatus): void {
   rtt.className = `ms ${s.rttMs === null ? '' : rttLevel(s.rttMs)}`;
   lastConn = { socket: true, direct: s.direct, known: true };
   renderConn();
-  if ((s.hands[0] && !lastHands[0]) || (s.hands[1] && !lastHands[1])) buzz(30);
   if (s.deaths > lastDeaths) {
     buzz([60, 40, 60]);
     // 手机局里画面自己会闪、会抖，不用再整屏红一下
@@ -799,8 +729,15 @@ function status(s: PadStatus): void {
       setTimeout(() => f.classList.remove('on'), 120);
     }
   }
-  lastHands = [s.hands[0], s.hands[1]];
   lastDeaths = s.deaths;
+}
+
+function tagText(s: PadStatus | null): string {
+  if (!s) return '';
+  if (s.out) return tr('出局了', "You're out");
+  if (s.place) return tr(`第 ${s.place} 个到`, `#${s.place} at the top`);
+  if (s.team !== undefined) return s.team === 0 ? tr('甜队', 'Team Sweet') : tr('咸队', 'Team Savory');
+  return '';
 }
 
 function buzz(pattern: number | number[]): void {
@@ -838,7 +775,6 @@ onLang(() => {
   renderItem();
   renderAchvBtns();
   renderMenu();
-  disarmBack();
   renderConn();
   renderErr();
   renderMute();
@@ -864,7 +800,65 @@ document.addEventListener(
 document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
 // ---------- 摇杆（左半边）和抓键（右半边）----------
+const thumb = mountThumb(pad);
 const controls = bindControls(pad);
+const frameEl = $('frame');
+sheetHost(frameEl);
+const hud = mountHud(frameEl, { emote: true });
+const say = { host: frameEl, say: (e: EmoteId): void => link?.emote(e), toot: (): void => (link?.fart(), buzz(25)) };
+const emotes = emotePicker(hud.emote, say);
+emotePicker($<HTMLButtonElement>('emoteBtn2'), say);
+/** 菜单（左上角）：别的人还在玩，这部手机只是打开一张纸。 */
+let menuSheet: Sheet | null = null;
+function openMenu(): void {
+  const p = lastMenu?.phase;
+  if (menuSheet || (p !== 'playing' && p !== 'countdown')) return;
+  emotes.close();
+  controls.reset();
+  menuSheet = openPause({
+    stopped: () => false,
+    touch: true,
+    onClose: () => (menuSheet = null),
+    lobby: () => send({ do: 'lobby' }),
+    code: () => link?.code ?? '',
+    ...(tableNo ? { table: () => backToTable() } : {}),
+    more: () => {
+      const rows = [];
+      if (touchy && !canFullscreen() && !isFullscreen()) rows.push(actionRow('expand', tr('全屏', 'Full screen'), tr('怎么弄', 'How'), () => $<HTMLDialogElement>('fsDlg').showModal()));
+      const rtt = lastStatus?.rttMs;
+      rows.push(actionRow('signal', tr('连接', 'Connection'), `${lastConn.direct ? tr('直连', 'Direct') : tr('绕路', 'Relayed')}${rtt == null ? '' : ` · ${rtt.toFixed(0)} ms`}`, () => undefined));
+      return rows;
+    },
+  });
+}
+hud.pause.addEventListener('click', openMenu);
+onBack(() => {
+  const p = lastMenu?.phase;
+  if (p !== 'playing' && p !== 'countdown') return false;
+  openMenu();
+  return true;
+});
+/** 每帧：顶上那一条、手指底下的键跟着局面走。手机局从画面那边的快照来，电视局从主机的小包来。 */
+function showPlay(): void {
+  const s = lastStatus;
+  const p = lastMenu?.phase;
+  const on = !!link && !$('pad').hidden && (p === 'playing' || p === 'countdown');
+  const v = on ? view?.play() : null;
+  if (!on) hud.set({ show: false });
+  else if (v) hud.set(v.hud);
+  else {
+    const text = tagText(s);
+    hud.set({ show: true, who: { name: $('meName').textContent ?? '', color: myColor }, ...(s?.deaths ? { falls: s.deaths } : {}), ...(text ? { tag: { text, bad: !!s?.out } } : {}) });
+  }
+  if (!on || !s) return;
+  const hand = (k: 0 | 1): { hold: boolean; can: boolean; power?: number } => ({ hold: s.hands[k], can: !!s.can?.[k], ...(s.power && s.power[k] < 0.98 ? { power: s.power[k] } : {}) });
+  const ready = Math.max(0, Math.min(1, s.itemReady ?? 1));
+  thumb.set({
+    hands: v?.hands ?? [hand(0), hand(1)],
+    ...(s.item !== undefined ? { item: { id: item, ready, on: !!s.itemOn, can: s.phase === 'playing' && ready >= 1 && !s.itemOn } } : {}),
+    summon: s.phase === 'playing' && (s.teamDead ?? 0) > 0,
+  });
+}
 const { aim, grab } = controls;
 
 // 键盘也能开（电脑上调试）
@@ -887,12 +881,17 @@ function tick(): void {
       itemFrames = 12;
       buzz(20);
     }
+    if (controls.takeSummon()) {
+      actFrames = 12;
+      buzz(20);
+    }
     // 道具和召唤同时按：先发道具，召唤跟在后面
     const act = itemFrames > 0 ? 'item' : actFrames > 0 ? 'summon' : undefined;
     if (itemFrames > 0) itemFrames--;
     else if (actFrames > 0) actFrames--;
     link.send({ ax, ay, gl: grab.l || keys.has('KeyQ'), gr: grab.r || keys.has('KeyE'), act });
   }
+  showPlay();
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

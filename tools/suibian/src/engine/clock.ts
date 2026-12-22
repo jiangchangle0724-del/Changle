@@ -1,5 +1,5 @@
 // Time and distance in Vancouver terms.
-import type { Center, RangeId, RangeMode, Text } from "./types";
+import type { RangeId, RangeMode, Text } from "./types";
 
 export const RANGES: Record<RangeId, Text & { meters: number; drive: boolean; mode: RangeMode; minutes?: number }> = {
   walk5: { zh: "走路 5 分钟", en: "5 min walk", meters: 400, drive: false, mode: "walk", minutes: 5 },
@@ -14,6 +14,9 @@ export const RANGES: Record<RangeId, Text & { meters: number; drive: boolean; mo
   drive40: { zh: "开车 40 分钟", en: "40 min drive", meters: 20000, drive: true, mode: "drive", minutes: 40 },
   // Google's widest search circle (50 km): from anywhere in the city it covers Greater Vancouver.
   any: { zh: "不限距离", en: "Any distance", meters: 50000, drive: true, mode: "any" },
+  // Eating in an area that was named or picked (areas.ts): its size is the area's own (reachOf); this one
+  // is only what a page draws when it doesn't know the area.
+  area: { zh: "整个区", en: "Whole area", meters: 6000, drive: true, mode: "area" },
 };
 
 /** The ranges under each tab of the "how far" picker, nearest first. */
@@ -21,28 +24,10 @@ export const RANGE_MODES: Record<RangeMode, RangeId[]> = {
   walk: ["walk5", "walk10", "walk15", "walk20", "walk30"],
   drive: ["drive5", "drive10", "drive15", "drive25", "drive40"],
   any: ["any"],
+  area: ["area"],
 };
 
 export const isRange = (x: unknown): x is RangeId => typeof x === "string" && Object.prototype.hasOwnProperty.call(RANGES, x);
-
-/** Starting points for a host who doesn't share GPS. */
-export const NEIGHBOURHOODS: (Text & Center)[] = [
-  { zh: "市中心 Downtown", en: "Downtown", lat: 49.2827, lng: -123.1207 },
-  { zh: "唐人街 / 煤气镇", en: "Chinatown / Gastown", lat: 49.2799, lng: -123.1003 },
-  { zh: "Kitsilano", en: "Kitsilano", lat: 49.2684, lng: -123.1683 },
-  { zh: "Main St", en: "Main St", lat: 49.2496, lng: -123.1009 },
-  { zh: "Commercial Dr", en: "Commercial Dr", lat: 49.2697, lng: -123.0697 },
-  { zh: "Kerrisdale / Oakridge", en: "Kerrisdale / Oakridge", lat: 49.2297, lng: -123.1267 },
-  { zh: "UBC", en: "UBC", lat: 49.2606, lng: -123.246 },
-  { zh: "列治文 Richmond Centre / 时代坊", en: "Richmond Centre / Aberdeen", lat: 49.1724, lng: -123.1366 },
-  // Metropolis at Metrotown, the mall. The point used to sit 550 m west of it, which put The Meat Up
-  // BBQ (5137 Kingsway, 750 m from the mall) past walking 15 minutes (Steve, 2026-11-26).
-  { zh: "本拿比 Metrotown", en: "Burnaby Metrotown", lat: 49.2273, lng: -123.0 },
-  { zh: "本拿比 Brentwood", en: "Burnaby Brentwood", lat: 49.2665, lng: -123.0016 },
-  { zh: "高贵林 Coquitlam Centre", en: "Coquitlam Centre", lat: 49.2781, lng: -122.7969 },
-  { zh: "北温 Lonsdale", en: "North Van Lonsdale", lat: 49.3165, lng: -123.0723 },
-  { zh: "素里 Surrey Central", en: "Surrey Central", lat: 49.1897, lng: -122.849 },
-];
 
 /** Which way b lies from a: degrees clockwise from north, 0 to 359. */
 export function bearingDegrees(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -75,12 +60,21 @@ export function travelMinutes(meters: number, drive: boolean): number {
   return Math.max(1, Math.round(city / 500 + (m - city) / 1000 + 2));
 }
 
+/**
+ * Vancouver is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026. The offset is written once, here,
+ * as in 约时间 and 跟一单; nothing asks a phone's or the server's time-zone table. Some still say UTC-8 in winter:
+ * on such a phone every opening time showed an hour early, and a dinner planned for 18:30 was looked up for 19:30
+ * (found 2026-12-22, when GitHub's browsers had the old table).
+ */
+const OFFSET = -7 * 3600_000;
+
+/** Vancouver's clock at a moment, to be read as UTC: getUTCHours(), or a formatter whose time zone is UTC. */
+export const vancouverWall = (ms: number): Date => new Date(ms + OFFSET);
+
 /** Day of week (0 = Sunday) and minutes since midnight, in Vancouver. */
 export function vancouverClock(ms: number): { dow: number; minutes: number } {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(ms));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "0";
-  const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
-  return { dow, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
+  const w = vancouverWall(ms);
+  return { dow: w.getUTCDay(), minutes: w.getUTCHours() * 60 + w.getUTCMinutes() };
 }
 
 /** Kitchens usually stop taking orders about this long before closing. */
@@ -96,12 +90,6 @@ export const PLANNED_FROM = 15 * 60_000;
 export const LUNCH = 12 * 60;
 export const DINNER = 18 * 60 + 30;
 
-const parts = (ms: number) => {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(ms));
-  const get = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
-  return { y: get("year"), m: get("month"), d: get("day"), minutes: get("hour") * 60 + get("minute") };
-};
-
 /** A day in Vancouver: year, month (1–12), day of the month. */
 export interface Day {
   y: number;
@@ -111,22 +99,12 @@ export interface Day {
 
 /** The Vancouver date `days` after the one `ms` falls on. */
 export function vancouverDay(ms: number, days = 0): Day {
-  const { y, m, d } = parts(ms);
-  const x = new Date(Date.UTC(y, m - 1, d + days));
+  const x = vancouverWall(ms + days * 24 * 3600_000);
   return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate() };
 }
 
 /** A wall-clock time in Vancouver (minutes after midnight on `day`) as ms since epoch. */
-export function vancouverMs(day: Day, minutes: number): number {
-  const wall = Date.UTC(day.y, day.m - 1, day.d, 0, minutes);
-  // Vancouver is 7 or 8 hours behind UTC: try one, check what the clock says there, correct once.
-  let t = wall + 8 * 3600_000;
-  for (let i = 0; i < 2; i++) {
-    const seen = parts(t);
-    t += wall - Date.UTC(seen.y, seen.m - 1, seen.d, 0, seen.minutes);
-  }
-  return t;
-}
+export const vancouverMs = (day: Day, minutes: number): number => Date.UTC(day.y, day.m - 1, day.d, 0, minutes) - OFFSET;
 
 /** Google gives opening hours for today and the next six days: a meal can be planned up to the end of that. */
 export const planUntil = (now: number) => vancouverMs(vancouverDay(now, 7), 0);
