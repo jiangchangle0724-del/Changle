@@ -3,6 +3,7 @@
  * iPhone 的 Safari 是另一套引擎，有的排法只在它那儿坏（12-22：「晒一下」的键被挤出纸外、二维码成了长条、物理下了两遍，
  * Chrome 里都看不出来）。这里用同一个引擎（Playwright 的 WebKit），照 iPhone 的大小把每个界面走一遍：
  * 键不能出画面、不能被切掉、不能被别的东西盖住，页面不能报错，大文件只下一遍。
+ * 最后装作网站刚更新、旧文件没了：打不开的页面自己重开，晚下的那块（加入的手机的画面）自己再要一次。
  *
  *   npx playwright install webkit      # 头一次
  *   npm run dev                        # 另一个终端
@@ -12,6 +13,8 @@
  */
 import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
+import http from 'node:http';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -31,6 +34,16 @@ const trouble = () => {
   const top = [...document.querySelectorAll('.sheet')].pop();
   const bad = [];
   const seen = [];
+  // 招牌：整个露出来，不压着旁边的卡片
+  const sign = top ? null : [...document.querySelectorAll('.brand h1')].find((e) => e.getClientRects().length);
+  if (sign) {
+    const s = sign.getBoundingClientRect();
+    if (s.left < -2 || s.top < -2 || s.right > innerWidth + 2) bad.push(`招牌被切掉 ${[s.left, s.top, s.right].map(Math.round)}`);
+    for (const c of document.querySelectorAll('.join-card, .join-lang, .level-card, .joinbox')) {
+      const b = c.getBoundingClientRect();
+      if (b.width && s.right > b.left + 2 && s.left < b.right - 2 && s.bottom > b.top + 2 && s.top < b.bottom - 2) bad.push(`招牌压着 ${c.className}`);
+    }
+  }
   for (const e of (top ?? document.body).querySelectorAll('button, a[href], input')) {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height || r.right < -500 || e.closest('[hidden]') || getComputedStyle(e).visibility === 'hidden') continue;
@@ -69,8 +82,9 @@ const trouble = () => {
 const browser = await webkit.launch();
 console.log(`WebKit ${browser.version()}，截图在 ${out}`);
 /** full：每张纸都打开看；不是的话只看大厅、邀请、玩和结算。 */
-async function walk(device, full) {
-  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: 'zh-CN' });
+async function walk(device, full, lang = 'zh') {
+  const who = lang === 'zh' ? device : `${device} 英文`;
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
   await ctx.addInitScript(() => localStorage.setItem('hang-on:taught', '1'));
   const p = await ctx.newPage();
   const errors = [];
@@ -80,9 +94,9 @@ async function walk(device, full) {
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   p.on('request', (r) => asked.set(r.url(), (asked.get(r.url()) ?? 0) + 1));
   const see = async (name) => {
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${String(++shot).padStart(2, '0')}.png`) });
+    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-${String(++shot).padStart(2, '0')}.png`) });
     const bad = await p.evaluate(trouble);
-    check(`${device}：${name}`, !bad.length, bad.join('；'));
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
   };
   const tap = async (sel, wait = 600) => {
     await p.locator(sel).first().tap();
@@ -93,16 +107,16 @@ async function walk(device, full) {
     await p.waitForTimeout(350);
   };
   const picture = () => p.waitForFunction(() => document.querySelector('.card-img')?.naturalWidth > 1000, null, { timeout: 20000 });
-  await p.goto(`${BASE}/hang-on/?lang=zh&fest=none`);
+  await p.goto(`${BASE}/hang-on/?lang=${lang}&fest=none`);
   await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
   await p.waitForTimeout(1200);
   await see('大厅');
   const twice = [...asked].filter(([u, n]) => n > 1 && /\/assets\//.test(u)).map(([u]) => u.split('/').pop());
-  check(`${device}：打开的时候大文件只下一遍`, !twice.length, twice.join(' '));
+  check(`${who}：打开的时候大文件只下一遍`, !twice.length, twice.join(' '));
   await tap('#inviteBtn');
   await see('邀请');
   const qr = await p.evaluate(() => { const r = document.querySelector('.inv .qr').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
-  check(`${device}：二维码那一块是方的`, Math.abs(qr[0] - qr[1]) <= 2, qr.join('×'));
+  check(`${who}：二维码那一块是方的`, Math.abs(qr[0] - qr[1]) <= 2, qr.join('×'));
   await tap('#invitePic');
   await picture();
   await see('邀请图');
@@ -130,17 +144,83 @@ async function walk(device, full) {
   await tap('#cardBtn');
   await picture();
   await see('晒一下');
+  await p.goto(`${BASE}/hang-on/pad/?lang=${lang}`);
+  await p.waitForSelector('#joinBtn');
+  await p.waitForTimeout(900);
+  await see('加入那页');
   if (full) {
-    await p.goto(`${BASE}/hang-on/editor/?lang=zh`);
+    await p.goto(`${BASE}/hang-on/editor/?lang=${lang}`);
     await p.waitForTimeout(2500);
     await see('关卡编辑器');
   }
-  check(`${device}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
 await walk('iPhone 15 Pro landscape', true);
 await walk('iPhone SE landscape', false);
 await walk('iPhone 15 Pro', false);
+// 英文的字长，也走一遍
+await walk('iPhone 15 Pro landscape', true, 'en');
+await walk('iPhone SE landscape', false, 'en');
+await walk('iPhone 15 Pro', false, 'en');
+
+/** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
+async function updated() {
+  const miss = { re: /^$/, left: 0 };
+  const to = new URL(BASE);
+  const head = (q) => ({ ...q.headers, host: to.host, ...(q.headers.origin ? { origin: to.origin } : {}) });
+  const door = http.createServer((q, s) => {
+    if (miss.re.test(q.url) && miss.left > 0) {
+      miss.left--;
+      s.writeHead(404, { 'cache-control': 'no-store' });
+      return s.end();
+    }
+    const r = http.request({ host: to.hostname, port: to.port, path: q.url, method: q.method, headers: head(q) }, (a) => {
+      s.writeHead(a.statusCode, a.headers);
+      a.pipe(s);
+    });
+    r.on('error', () => s.destroy());
+    q.pipe(r);
+  });
+  door.on('upgrade', (q, sock, first) => {
+    const up = net.connect(Number(to.port), to.hostname, () => {
+      up.write(`${q.method} ${q.url} HTTP/1.1\r\n${Object.entries(head(q)).map(([k, v]) => `${k}: ${v}\r\n`).join('')}\r\n`);
+      up.write(first);
+      up.pipe(sock);
+      sock.pipe(up);
+    });
+    up.on('error', () => sock.destroy());
+    sock.on('error', () => up.destroy());
+  });
+  await new Promise((r) => door.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${door.address().port}`;
+  const ctx = await browser.newContext({ ...devices['iPhone 15 Pro landscape'], deviceScaleFactor: 1, locale: 'zh-CN' });
+  await ctx.addInitScript(() => localStorage.setItem('hang-on:taught', '1'));
+  const visit = async (url, re, left) => {
+    Object.assign(miss, { re, left });
+    const p = await ctx.newPage();
+    await p.goto(at + url);
+    return p;
+  };
+  const opens = (p) => p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 30000 }).then(() => true, () => false);
+  const host = await visit('/hang-on/?lang=zh&fest=none', /assets\/host-/, 1);
+  check('网站刚更新：主脚本没了，自己重开', await opens(host));
+  const part = await visit('/hang-on/?lang=zh&fest=none', /assets\/stage-/, 1);
+  check('网站刚更新：主脚本里的一块没了，自己重开', await opens(part));
+  await part.close();
+  const never = await visit('/hang-on/?lang=zh&fest=none', /assets\/host-/, 99);
+  check('一直没有：给「再试一次」，不会没完没了地重开', await never.waitForFunction(() => document.querySelector('#boot button')?.textContent === '再试一次', null, { timeout: 15000 }).then(() => true, () => false));
+  await never.close();
+  const pad = await visit(`/hang-on/pad/?code=${await host.evaluate(() => hangOn.link.code)}`, /assets\/view-/, 2);
+  await pad.waitForSelector('#joinBtn');
+  await pad.fill('#name', '小美');
+  await pad.locator('#joinBtn').tap();
+  check('加入的手机：画面那一块没了，自己再要，画面照样出来', await pad.waitForFunction(() => (window.hangOnPad?.view?.snaps ?? 0) > 3, null, { timeout: 30000 }).then(() => true, () => false));
+  await ctx.close();
+  door.closeAllConnections();
+  door.close();
+}
+await updated();
 await browser.close();
 console.log(failures.length ? `safari-check: FAIL\n  ${failures.join('\n  ')}` : 'safari-check: PASS');
 process.exit(failures.length ? 1 : 0);

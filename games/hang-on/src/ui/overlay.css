@@ -25,6 +25,9 @@
 .banner.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .banner.good { color: var(--sun); }
 .banner.bad { color: #ff9c90; }
+/* 和影子比：检查点后面跟的那句 */
+.banner .vs { margin-left: 0.55em; color: #a8efb2; font-size: 0.84em; white-space: nowrap; }
+.banner .vs.behind { color: #ff9c90; }
 
 /* 谁解锁了什么 */
 .trophies { position: absolute; left: max(14px, var(--sl)); top: calc(66px + var(--st)); z-index: 26; display: grid; justify-items: start; gap: 7px; pointer-events: none; max-width: min(520px, calc(100cqw - 28px)); }
@@ -50,6 +53,8 @@ body[data-phase='results'] .trophies { left: auto; right: max(14px, var(--sr)); 
 /* 断线、房主不在：底下一条 */
 .note { position: absolute; left: 50%; bottom: calc(14px + var(--sb)); z-index: 45; transform: translateX(-50%); max-width: min(620px, calc(100cqw - 32px)); box-sizing: border-box; padding: 9px 18px 11px; border: 3px solid var(--line); border-radius: 18px; background: var(--paper); color: var(--line); box-shadow: 0 4px 0 var(--line); font: 700 14.5px/1.5 var(--fb); text-align: center; }
 .note.bad { background: var(--coral); }
+/* 压在纸上面（纸是 60） */
+.note.over { z-index: 65; }
 .note.top { top: calc(64px + var(--st)); bottom: auto; }
 @container frame (orientation: portrait) { .note.top { top: 40cqh; } }
 .note kbd { padding: 0 7px 2px; border-radius: 7px; background: var(--paper-3); font: 800 14px/1.3 var(--fd); }

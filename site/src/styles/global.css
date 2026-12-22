@@ -711,6 +711,16 @@ p {
   align-items: flex-end;
   justify-content: center;
 }
+/* (Safari 26 lets the page show through its bar at the bottom, below the sheet: there is more of the sheet there) */
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 160px;
+  background: inherit;
+}
 .sheet {
   position: relative;
   width: 100%;
