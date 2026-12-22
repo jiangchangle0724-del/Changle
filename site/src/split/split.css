@@ -3733,19 +3733,19 @@ label.split-field:focus-within {
   border-radius: var(--r-panel);
   -webkit-touch-callout: default;
 }
-/* a short picture (两清时刻's, 4:5) is seen whole without scrolling on a short phone: narrower, so it is
+/* a short picture (两清图, 回顾图: 3 by 4) is seen whole without scrolling on a short phone: narrower, so it is
    no taller than what the sheet's bar, the hint and its buttons leave (U8 #16). A long plan still scrolls. */
 .split-picture.is-short img {
   justify-self: center;
 }
 @media (max-height: 620px) {
   .split-picture.is-short img {
-    width: 70%;
+    width: 65%;
   }
 }
 @media (min-height: 621px) and (max-height: 760px) {
   .split-picture.is-short img {
-    width: 78%;
+    width: 73%;
   }
 }
 .split-picture-hint {
