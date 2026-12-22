@@ -1976,6 +1976,10 @@ span.people-name {
   .td-fuse-bar {
     background: var(--night);
   }
+  .td-art-back {
+    fill: var(--color-paper);
+    opacity: 0.42;
+  }
 }
 
 /* ---------- motion at the table ---------- */
