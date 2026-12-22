@@ -1,7 +1,7 @@
 // A changle.ca account at 随便's table: its session is asked about at the rooms server, never trusted by itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sessionOf, whoIs, type Kept } from "../src/server/who";
+import { doorShut, sessionOf, whoIs, type Kept } from "../src/server/who";
 
 const TOKEN = "made-up-session-for-tests-0123456789";
 const ask = (auth?: string) => new Request("https://changle.ca/eat/api/me", { headers: auth ? { authorization: auth } : {} });
@@ -61,4 +61,19 @@ test("a cache that fails doesn't stop anyone signing in", async () => {
   const broken: Kept = { match: () => Promise.reject(new Error("no")), put: () => Promise.reject(new Error("no")) };
   const got = await whoIs(TOKEN, site(() => new Response(JSON.stringify({ user: { id: "uabc123def", name: "A" } }))), broken);
   assert.deepEqual(got, { ok: true, who: { id: "uabc123def", name: "A" } });
+});
+
+test("the door: the rooms server's word, asked once a minute; when it can't say, as it last was", async () => {
+  let says = () => new Response(JSON.stringify({ eat: true, go: false }));
+  const s = site(() => says());
+  assert.equal(await doorShut(undefined, 0), false, "no rooms server bound: open");
+  assert.equal(await doorShut(s, 1000), true);
+  says = () => new Response(JSON.stringify({ eat: false }));
+  assert.equal(await doorShut(s, 30_000), true, "within the minute it isn't asked again");
+  assert.equal(s.asked.length, 1);
+  assert.equal(await doorShut(s, 62_000), false);
+  says = () => new Response(JSON.stringify({ eat: true }));
+  assert.equal(await doorShut(s, 130_000), true);
+  says = () => new Response("down", { status: 503 });
+  assert.equal(await doorShut(s, 200_000), true, "as it last was");
 });

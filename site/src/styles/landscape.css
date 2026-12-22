@@ -32,6 +32,8 @@
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
+    /* (hidden can still be scrolled by a focused button, a few pixels, and the bar's title was cut at the top) */
+    overflow: clip;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
     padding-top: calc(var(--safe-top) + 4px);
@@ -330,11 +332,31 @@
   .screen .pass-note {
     margin-bottom: 0;
   }
-  /* the deck of cards: as tall as its card, in the middle of the left side */
+  /* a card fills the left side, clear of its toy above and the deck's edge below */
   .pd-deck.side-picture {
     display: block;
-    height: fit-content;
+    top: 74px;
+    bottom: 30px;
+    max-height: none;
+  }
+  .net-body .pd-deck.side-picture {
+    bottom: 84px;
+  }
+  .game-body > .pd-table {
+    justify-content: center;
+    padding-top: 0;
+  }
+  .game-body > .pd-table > .pd-side {
     margin-block: auto;
+  }
+  /* (the column scrolls when it must, so it cuts at its edge: the last face's ring stays inside) */
+  .pd-side > .pd-people {
+    width: 100%;
+    margin-inline: 0;
+  }
+  /* (a phone with no home bar: the buttons still stand clear of the screen's edge) */
+  .game-screen:has(.pd-table) > .game-foot {
+    padding-bottom: max(var(--space-2), var(--safe-bottom));
   }
   /* (a stage with a perspective or a place of its own would hold the picture inside it) */
   .sup:has(> .game-toy) {

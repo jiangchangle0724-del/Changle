@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type AnimationEvent, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type AnimationEvent, type CSSProperties, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
@@ -44,13 +44,55 @@ export const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
 /** Nobody says whose shadow that is. */
 const unnamed = (a: Actor): Actor => ({ ...a, role: { zh: "?", en: "?" }, dress: a.dress ?? a.role, name: "" });
 
+/** The most who step out for the last bow: every phone at the biggest table. */
+const COMPANY = 15;
+
+/**
+ * Before the awards: the curtain comes down, and tonight's cast steps out in front of it, in costume, to
+ * take a bow; then (`intro`) the trophy comes up where they stood. The curtain opens on the first award
+ * (AwardScene's `rise`): from here to the bows it's one stage, and nothing on the screen jumps.
+ */
+export function Opening({ v, ids, guest, intro, sound }: { v: DramaView; ids: string[]; guest: (pid: string) => Actor; intro: boolean; sound: boolean }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const parts = useMemo(() => tonightsParts(v), [v.acts]);
+  const cast = ids.filter((pid) => parts[pid]).slice(0, COMPANY).map(guest);
+  // (whoever comes in late finds it down already)
+  const [down, setDown] = useState(intro);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDown(true), 80);
+    return () => window.clearTimeout(id);
+  }, []);
+  const moods = Object.fromEntries(cast.map((a, i) => [a.pid, (["proud", "laugh", "love"] as const)[i % 3]])) as Record<string, Mood>;
+  return (
+    <div className={`dm-gala side-picture is-opening ${intro ? "is-intro" : ""}`}>
+      <Backdrop>
+        <Curtain open={!down} sound={sound} />
+        <div className="dm-gala-title" key={intro ? "intro" : "pre"}>
+          <small>{intro ? (zh ? "戏精大赏" : "Drama Queens") : zh ? "谢幕" : "Curtain call"}</small>
+          <strong>{intro ? (zh ? "颁奖典礼" : "The Awards") : zh ? "今晚的演出到此结束" : "That's the show"}</strong>
+        </div>
+        {intro ? (
+          <span className="dm-gala-trophy" aria-hidden="true">
+            <i />
+            <TrophyArt />
+          </span>
+        ) : (
+          <Cast actors={cast} moods={moods} />
+        )}
+      </Backdrop>
+    </div>
+  );
+}
+
 /**
  * One award, on the stage: whoever is up for it, the light running along them; then it stops on whoever
  * takes it. With only one name in the running that would give it away, so there they're a shadow (whose
  * costume is that?) until it opens. `cheer` (a phone, which has no screen-wide confetti of its own): a
- * handful for whoever wins; when it's this phone's own player ("mine"), a lot of it, and a buzz.
+ * handful for whoever wins; when it's this phone's own player ("mine"), a lot of it, and a buzz. `rise`:
+ * the curtain opens on this one (the first of the night, after Opening).
  */
-export function AwardScene({ a, i, n, open, guest, icon, cheer }: { a: Award; i: number; n: number; open: boolean; guest: (pid: string) => Actor; icon: ReactNode; cheer?: "table" | "mine" }) {
+export function AwardScene({ a, i, n, open, guest, icon, cheer, rise = false, sound = false }: { a: Award; i: number; n: number; open: boolean; guest: (pid: string) => Actor; icon: ReactNode; cheer?: "table" | "mine"; rise?: boolean; sound?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const secret = a.nominees.length <= a.winners.length;
@@ -70,14 +112,14 @@ export function AwardScene({ a, i, n, open, guest, icon, cheer }: { a: Award; i:
   const won: Mood = a.key === "tomato" ? "sad" : "proud";
   const moods = Object.fromEntries(people.map((p) => [p.pid, open ? (a.winners.includes(p.pid) ? won : "sly") : "shy"])) as Record<string, Mood>;
   return (
-    <div className={`dm-gala side-picture ${open ? "is-open" : ""} ${secret && !open ? "is-secret" : ""}`} data-award={a.key}>
+    <div className={`dm-gala side-picture ${open ? "is-open" : ""} ${secret && !open ? "is-secret" : ""} ${rise ? "is-rising" : ""}`} data-award={a.key}>
       <Backdrop live>
         <div className="dm-gala-title">
           <small>{awardCount(i, n, zh)}</small>
           <strong>{zh ? a.title.zh : a.title.en}</strong>
         </div>
         <Cast actors={secret && !open ? people.map(unnamed) : people} speaking={open ? (a.winners.length === 1 ? a.winners[0] : undefined) : swept} talking={false} best={open ? a.winners : []} prize={icon} moods={moods} />
-        <Curtain open sound={false} />
+        <Curtain open sound={rise && sound} rise={rise} />
         {cheer && <canvas className="dm-gala-paper" ref={paper} aria-hidden="true" />}
       </Backdrop>
     </div>
