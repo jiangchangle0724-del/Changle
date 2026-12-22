@@ -1,4 +1,4 @@
-import { Clapperboard, Play, SkipForward } from "lucide-react";
+import { Play, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -16,8 +16,10 @@ import { useLocalGame, type LocalEvent, type LocalKept } from "./local";
 import { useDramaMusic } from "./score";
 import { loadLibrary, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
 import { readKind } from "../../data/dramaReadings";
-import { ScriptBook, scriptFor, TablePrompter } from "./script";
-import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { ScriptBook, scriptFor } from "./script";
+import { StageBill, StageCut, useActCue, useLate, useTalking, useTopOf, useTwistHold } from "./Act";
+import { CueButtons, CueCard } from "./CueCard";
+import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
 import { PhoneFinale } from "./ceremony";
@@ -196,8 +198,11 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the phone lies on the table through the scene: the screen stays on until the curtain call
   useWakeLock(v.phase !== "setup" && v.phase !== "end");
   // the buttons all sit in one spot at the bottom: a double tap's second tap would press the next
-  // screen's (the next actor's card, the vote before the scene, the next act before the reveal)
-  const settle = useSettle(`${v.round}|${v.phase}|${step.k}|${"i" in step ? step.i : ""}|${v.ready.length}|${v.voted.length}|${v.cast.map((c) => c.pid).join(",")}`);
+  // screen's (the next actor's card, the next line, the vote before the scene, the next act before the reveal)
+  const cue = useActCue(v);
+  const hold = useTwistHold(v, cue, Date.now);
+  const talking = useTalking(v, cue, Date.now);
+  const settle = useSettle(`${v.round}|${v.phase}|${cue?.i ?? ""}|${hold.holding}|${step.k}|${"i" in step ? step.i : ""}|${v.ready.length}|${v.voted.length}|${v.cast.map((c) => c.pid).join(",")}`);
   // the game's theme off stage, the scene's own music on it
   useDramaMusic(v, sound);
   // 旁白: the phone reads the premise, the twist and the culprit to the room
@@ -215,15 +220,23 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const stampDue = useStampDue(v.stampAt, Date.now);
   const stageCall = <StageCall v={v} ids={ids} nameOf={nameOf} face={face} onWant={(want, who) => act(host, "want", { who, want })} />;
 
+  // a scene with lines has no clock to race: only its free minute
+  const clocked = !cue || cue.free || cue.kind === "beat";
+  const onStage = v.phase === "act";
+  const late = useLate(onStage && clocked ? v.endsAt - 30_000 : null);
   const stage = (open: boolean, live: boolean, extra?: ReactNode) => (
     <div className="dm-stagebox">
-      <Backdrop {...stageOf(v)} live={live}>
-        <Cast actors={actors} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
-        <Curtain open={open} />
+      <Backdrop {...stageOf(v)} live={live} twist={onStage && !!v.twist} late={onStage && late}>
+        <Cast actors={actors} speaking={onStage && !hold.holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
+        <Curtain open={open} rise={onStage && Date.now() - (v.endsAt - v.actMs) < 4000} />
+        {onStage && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} />}
         {extra}
+        {/* (its own moment on the card, unless it came on the clock) */}
+        {onStage && cue && v.cue?.twist != null && cue.i < v.cue.twist && <TwistBanner twist={v.twist} />}
       </Backdrop>
     </div>
   );
+  useTopOf(`${round}|${step.k}`);
 
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
   const privateActions = <div className="row" style={{ gap: "var(--space-3)" }} ref={setActionHost} />;
@@ -334,58 +347,25 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         }
       }
     }
-  } else if (v.phase === "act" && v.mode === "read" && v.read) {
-    // the reader holds the phone and reads from it
-    turn = v.cast[0]?.pid;
-    actions = (
-      <button type="button" className="btn btn-primary btn-lg" onClick={settle(() => act(host, "cut"))}>
-        <Clapperboard size={18} />
-        {zh ? "读完了，开始打星" : "Done: on to the stars"}
-      </button>
-    );
+  } else if (v.phase === "act" && cue) {
+    // 跟读: the phone lies on the table with the line on it, or goes from hand to hand; a tap, the next
+    const next = (back?: boolean) => act(host, "cue", { at: cue.i, ...(back ? { back: true } : {}) });
+    turn = cue.who ?? undefined;
+    actions = <CueButtons c={cue} role="table" talking={talking || Date.now() < cue.starts} crowd={!!v.crowd} nextName={cue.next ? nameOf(cue.next) : undefined} onNext={settle(() => next())} onBack={() => next(true)} onCut={settle(() => act(host, "cut"))} onSkip={hold.holding ? hold.skip : undefined} />;
     body = (
       <>
-        <ReadingHead r={v.read} clock={<SceneClock endsAt={v.endsAt} total={v.actMs} now={Date.now} />} />
-        <ReadingText r={v.read} big />
-      </>
-    );
-  } else if (v.phase === "act") {
-    actions = (
-      <button type="button" className="btn btn-primary btn-lg" onClick={settle(() => act(host, "cut"))}>
-        <Clapperboard size={18} />
-        {zh ? "演完了，开始投票" : "That's a wrap: vote"}
-      </button>
-    );
-    body = (
-      <>
-        {stage(
-          true,
-          true,
-          <>
-            <SceneClock endsAt={v.endsAt} total={v.actMs} now={Date.now} />
-            {slate && <Slate onDone={() => setSlate(false)} />}
-          </>,
-        )}
-        <TwistBanner twist={v.twist} />
-        <TablePrompter v={v} now={Date.now} />
-        <Playbill v={v} credit={credit} />
-        <p className="dm-wait-note">
-          {v.mode === "show"
-            ? zh
-              ? v.options
-                ? "手机放桌上，大家盯紧台上的人：TA 藏着哪个秘密？演到一半的剧情反转，要大声念出来！"
-                : "手机放桌上，演到一半会有剧情反转，大声念出来！"
-              : v.options
-                ? "Phone on the table, eyes on the actor: which secret are they hiding? Read the plot twist out loud when it lands!"
-                : "Phone on the table. Halfway through, a plot twist lands: read it out loud!"
-            : v.mode === "classic"
-              ? zh
-                ? "手机放桌上，照着剧情一步步演，记得说那句最有名的台词！"
-                : "Phone on the table. Follow the steps, and don't forget the famous line!"
-              : zh
-                ? "两人轮流用自己的状态说这句台词"
-                : "Each says the line in their own style"}
-        </p>
+        {/* (the reader holds the phone and reads from it: all words, no stage) */}
+        {v.mode !== "read" &&
+          stage(
+            true,
+            true,
+            <>
+              {cue.kind === "beat" && !cue.free && <SceneClock endsAt={v.endsAt} total={v.actMs} now={Date.now} />}
+              {!cue.free && <StageCut clock={cue.kind === "beat"} onCut={settle(() => act(host, "cut"))} />}
+              {slate && <Slate onDone={() => setSlate(false)} />}
+            </>,
+          )}
+        <CueCard v={v} c={cue} actors={actors} now={Date.now} hold={hold} onTap={() => next()} />
       </>
     );
   } else if (v.phase === "vote") {
@@ -500,11 +480,12 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         onBack={onBack}
         penalty={penalty.call}
         onPenaltyDone={penalty.done}
-        roster={{ turn }}
+        // (while an act plays the stage says who has the line: the row of names makes room for it)
+        roster={v.phase === "act" ? undefined : { turn }}
         status={v.round > 0 ? { kind: "round", current: v.round, total: v.total } : undefined}
         actions={actions}
       >
-        <div className="dm">{body}</div>
+        <div className={`dm ${v.phase === "act" ? "is-acting" : ""}`}>{body}</div>
         <SceneWriter open={writing} onClose={() => setWriting(false)} level={v.level} writers={players.map((p) => ({ id: p.id, name: p.name }))} onAdd={write} full={(by) => writeFull(v, by && ids.includes(by) ? by : host, zh)} />
       </GameShell>
     </DramaActionHost.Provider>
