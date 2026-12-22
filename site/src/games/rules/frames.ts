@@ -144,18 +144,25 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       { say: t("最后一个没猜出的受罚", "Last one still guessing takes the penalty."), scene: { center: { mascot: "shy", wear: "note", mark: "!" } } },
     ),
   ],
+  // (the real 3D stage: scripts/art/how_limbo.py)
   limbo: [
-    f("手机贴胸口，屏幕朝外", "Phone on your chest, screen facing out.", {
-      left: { prop: "phone" },
-      center: { mascot: "idle" },
-      right: { prop: "bar" },
-    }),
-    f("往后仰，过了横杆再降", "Lean back under the bar. Then it drops.", { center: { mascot: "lean", motion: "sway" }, right: { prop: "bar" } }),
-    f(
-      "没过的出局，喝一口",
-      "Miss it and you're out: drink.",
-      { center: { mascot: "dizzy" }, right: { prop: "glass" } },
-      { say: t("没过的出局，受罚", "Miss it and you're out: penalty."), scene: { center: { mascot: "dizzy", mark: "cross" }, right: { prop: "bar" } } },
+    real(
+      "limbo-chest",
+      f("手机贴胸口，屏幕朝外", "Phone on your chest, screen facing out.", {
+        left: { prop: "phone" },
+        center: { mascot: "idle" },
+        right: { prop: "bar" },
+      }),
+    ),
+    real("limbo-under", f("往后仰，过了横杆再降", "Lean back under the bar. Then it drops.", { center: { mascot: "lean", motion: "sway" }, right: { prop: "bar" } })),
+    real(
+      "limbo-splash",
+      f(
+        "没过的出局，喝一口",
+        "Miss it and you're out: drink.",
+        { center: { mascot: "dizzy" }, right: { prop: "glass" } },
+        { say: t("没过的出局，受罚", "Miss it and you're out: penalty."), scene: { center: { mascot: "dizzy", mark: "cross" }, right: { prop: "bar" } } },
+      ),
     ),
   ],
   prompts: [
@@ -183,22 +190,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { mascot: "point", tint: 2, flip: true },
     }),
   ],
+  // (its own table: scripts/art/euchre_how.py)
   euchre: [
-    f("24 张牌，两人一队，缺人电脑补", "24 cards, teams of two. Bots fill in.", {
+    real("euchre-seats", f("四个人两队，缺人电脑来坐", "Two teams of two. Computers fill empty chairs.", {
       left: { mascot: "idle", tint: 0 },
       center: { prop: "card", label: "J" },
       right: { mascot: "idle", tint: 1, flip: true },
-    }),
-    f("叫主、跟牌、抢墩", "Call trump, follow suit, take tricks.", {
+    })),
+    pages("euchre-trick", f("一人出一张，最大的拿走这一墩", "Each plays a card; the highest takes the trick.", {
       left: { prop: "card", label: "A" },
       center: { prop: "card", label: "J", mark: "star", motion: "flip" },
       right: { prop: "card", label: "K" },
-    }),
-    f("先到 10 分的队赢", "First team to 10 points wins.", {
+    })),
+    pages("euchre-three", f("叫主的一队抢到三墩就得分", "Name trump, then win three tricks to score.", {
       left: { mascot: "cheer", tint: 0 },
       center: { prop: "trophy", motion: "pop" },
       right: { mascot: "cheer", tint: 1 },
-    }),
+    })),
   ],
   // (the real 3D table: scripts/dice_still.py)
   dice: [

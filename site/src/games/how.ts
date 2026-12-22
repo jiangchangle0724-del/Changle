@@ -57,7 +57,7 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     custom: t("念一句“我曾经……”，做过的人受罚。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has takes the penalty. Switch to Most Likely To and everyone points at once."),
   },
   euchre: {
-    how: t("24 张牌，叫主、跟牌、抢墩，先到 10 分的队赢。人不够四个，电脑补位。", "24 cards. Call trump, follow suit, take tricks. First team to 10 wins. Short of four? Bots fill the seats."),
+    how: t("四个人两队，每人五张牌，一人出一张，最大的拿走这一墩，叫主的一队抢到三墩就得分，先到 10 分赢。人不够电脑来坐。不会也没关系，轮到你时队友悄悄教你。", "Two teams of two, five cards each. Everyone plays one and the highest takes the trick; the team that names trump needs three to score. First to 10 wins. Computers fill the empty chairs, and if you're new to it your partner whispers what to do."),
   },
   dice: {
     how: t("掷到七往公杯里倒酒，倒多少自己定，溢出来自己喝光。八喝一半，九全喝，双一点别人喝。谁喝了谁接着掷。", "Throw a seven and pour into the shared glass, as much as you dare: spill it, and you drink it all. Eight, drink half. Nine, drink it all. Snake eyes, pick who drinks. Whoever drank throws next."),
