@@ -149,6 +149,9 @@ function Reveal({ children, show, dish }: { children: ComponentChildren; show: b
       const stamp = move === "stamp";
       clean.push(play(part, move, stamp ? (name) => { if (name === "stamp-hit") buzz([20, 40, 30]); } : undefined, stamp ? "stamp-settle" : undefined));
     });
+    // The dome leaves the page when its animation ends; whatever happens to that, it's gone by then.
+    const late = setTimeout(() => setServed(true), 4000);
+    clean.push(() => clearTimeout(late));
     return () => clean.forEach((stop) => stop());
   }, []);
   return (

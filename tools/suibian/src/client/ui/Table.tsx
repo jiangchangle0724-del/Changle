@@ -6,6 +6,7 @@ import type { Phase, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
 import { t } from "../i18n";
 import { send, toast, useApp } from "../store";
+import { satDown } from "../track";
 import { Btn, DemoBanner, Message, MotionScreen, TopBar } from "./common";
 import { Cards } from "./Cards";
 import { Duel } from "./Duel";
@@ -24,15 +25,20 @@ const STEP: Record<Phase, number> = { lobby: 0, mood: 1, finding: 1, cards: 2, d
 
 export function Table({ home }: { home: () => void }) {
   const { view: v, status, fatal, me } = useApp();
-  // A saved diet card answers by itself, in the lobby or for someone who comes in later.
   // What you're saying about yourself, in a sheet: kept here, above the steps, so the host starting
   // the round doesn't throw away what's being typed.
   const [sheet, setSheet] = useState<Mine | null>(null);
   const answer = useDiet();
+  // A saved diet card answers by itself, in the lobby or for someone who comes in later.
   const unanswered = !!v && !v.you.limits;
   useEffect(() => {
     if (unanswered && me?.card) send({ t: "limits", limits: me.card });
   }, [unanswered, me?.card]);
+
+  const guest = v && !v.you.host ? v.code : null;
+  useEffect(() => {
+    if (guest) satDown(guest);
+  }, [guest]);
 
   if (fatal || !v) {
     return (

@@ -145,12 +145,18 @@ export function Late({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
 /** The one question for whoever just sat down; their name too, if the phone doesn't know it. */
 function Question({ named, late }: { named: boolean; late?: boolean }) {
   const [name, setName] = useState(prefs.name);
+  /** Only what was typed here counts: the account's own name may come in meanwhile. */
+  const typed = useRef(false);
   const say = () => {
     const n = name.trim();
-    if (n === prefs.name) return;
+    if (!typed.current || n === prefs.name) return;
     prefs.name = n;
     send({ t: "name", name: n });
   };
+  // Answered with the keyboard still up: the box goes before it says it lost the focus.
+  const latest = useRef(say);
+  latest.current = say;
+  useEffect(() => () => latest.current(), []);
   return (
     <section class="ask center">
       <h2>{t("askDiet")}</h2>
@@ -164,7 +170,10 @@ function Question({ named, late }: { named: boolean; late?: boolean }) {
           enterKeyHint="done"
           placeholder={t("nameOptional")}
           aria-label={t("yourName")}
-          onInput={(e) => setName((e.target as HTMLInputElement).value)}
+          onInput={(e) => {
+            typed.current = true;
+            setName((e.target as HTMLInputElement).value);
+          }}
           onBlur={say}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
         />
@@ -228,7 +237,7 @@ function InviteSheet({ code, close }: { code: string; close: () => void }) {
         <p class="muted small">{t("scan", { host: location.host + BASE })}</p>
       </div>
       <div class="two">
-        <Btn wide onClick={() => void copy()}><Copy aria-hidden="true" />{t("copyLink")}</Btn>
+        <Btn kind={"share" in navigator ? undefined : "primary"} wide onClick={() => void copy()}><Copy aria-hidden="true" />{t("copyLink")}</Btn>
         {"share" in navigator && <Btn kind="primary" wide onClick={() => void share()}><Send aria-hidden="true" />{t("sendLink")}</Btn>}
       </div>
     </Sheet>

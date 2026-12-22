@@ -14,7 +14,7 @@ import { api } from "../net";
 import { identity, prefs } from "../prefs";
 import { keepSession, signIn, siteSession } from "../session";
 import { loadMe, toast, update, useApp } from "../store";
-import { track } from "../track";
+import { track, typedCode } from "../track";
 import { dayLabel, timeLabel } from "../when";
 import { Btn, DemoBanner, Message, TopBar } from "./common";
 import { SayIt, keepLikes } from "./SayIt";
@@ -224,7 +224,7 @@ function Join({ go }: { go: (path: string) => void }) {
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   const enter = async (c: string) => {
     const res = await api<{ exists?: boolean }>(`/api/rooms/${c}`);
-    if (res.ok && res.data.exists) return go(`/r/${c}`);
+    if (res.ok && res.data.exists) return typedCode(), go(`/r/${c}`);
     setErr(t(res.status === 0 ? "offline" : "noRoom"));
     setCode("");
     if (boxes.current) play(boxes.current, "nope");

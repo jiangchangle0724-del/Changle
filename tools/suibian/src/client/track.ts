@@ -29,6 +29,9 @@ function sourceOf(url: URL): string {
 }
 
 let source = "";
+/** How this phone came to a table: its code scanned, its link opened, or its number typed. */
+let way: "scan" | "link" | "code" = "link";
+export const typedCode = () => void (way = "code");
 
 function send(e: Event | "visit", i: string, m: "net" | "-") {
   // (a plain, anonymous request: no id, no session, no address of the page)
@@ -52,6 +55,7 @@ export function arrived() {
   } catch {
     source ||= sourceOf(url);
   }
+  if (url.searchParams.get("from") === "qr") way = "scan";
   if (channels.includes(url.searchParams.get("from") ?? "")) {
     url.searchParams.delete("from");
     history.replaceState(history.state, "", url);
@@ -60,4 +64,15 @@ export function arrived() {
 
 export function track(e: Event, i = "eat") {
   if (counted()) send(e, i, "net");
+}
+
+/** Someone sat down at a table they didn't open: once for each table in this tab, however often it reconnects. */
+export function satDown(code: string) {
+  try {
+    if (sessionStorage.getItem("suibian.sat") === code) return;
+    sessionStorage.setItem("suibian.sat", code);
+  } catch {
+    return;
+  }
+  track("join", way);
 }

@@ -97,9 +97,10 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
   };
 
   // Back from a locked screen or another app: a socket often looks open and is dead. Ask at once, and
-  // without an answer in three seconds connect again (it used to take up to a minute to notice).
+  // without an answer in three seconds connect again (it used to take up to a minute to notice). In the
+  // middle of things a slow answer is more likely slow Wi-Fi than a dead socket: that one waits longer.
   let asking: ReturnType<typeof setTimeout> | undefined;
-  const ask = () => {
+  const ask = (wait: number) => {
     const sock = ws;
     if (!sock || sock.readyState !== 1) return;
     const before = lastMsg;
@@ -113,12 +114,12 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
       sock.close();
       tries = 0;
       open();
-    }, 3_000);
+    }, wait);
   };
 
   const wake = () => {
     if (closed) return;
-    if (ws && ws.readyState <= 1) return ask();
+    if (ws && ws.readyState <= 1) return ask(3_000);
     clearTimeout(retry);
     tries = Math.min(tries, 1);
     open();
@@ -129,7 +130,7 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
   window.addEventListener("online", wake);
   window.addEventListener("pageshow", wake);
   const pinger = setInterval(() => {
-    if (ws && ws.readyState === 1 && document.visibilityState === "visible") ask();
+    if (ws && ws.readyState === 1 && document.visibilityState === "visible") ask(9_000);
   }, 20_000);
 
   open();
