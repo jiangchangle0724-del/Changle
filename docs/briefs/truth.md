@@ -26,7 +26,7 @@
 - 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌，翻开的那张扣着放，题不上屏。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
 - 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（照片、颜色、瓶子平时停在谁面前 `useBottleAt`）
 - 内容：`site/src/data/truthDare.ts`
-- 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）
+- 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）；卡片里「看图就会」的三张图和发链接时的大图用 `site/scripts/art/truth_how.py` 拍（游戏自己的瓶子、人和牌；画面大改了就重拍，图要换新名字）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
 - 2026-12-22 在共用文件里改的：`site/src/lib/copyPatch.ts` 比较文字时不看 `U+200B`（题卡里标了哪里能换行，Steve 长按改过的字照样对得上）；`site/src/online/RoomContext.tsx` 的 `useReached` 时间变了会重新等；`site/src/online/useRest.ts`（新）：有人来有人走的时候，瓶子停回对的位置，`useNetSpin.ts` 和 `tv/spin.ts` 用它（命运转盘 12-22 起有自己的 `useNetWheel.ts`，这两个只剩这个游戏在用）；`GameShell.tsx` 改名字时把认罚次数带过去；`Overlays.tsx` 和 `tv/moments.tsx`：这个游戏的认罚盖章也用流氓十三张那只喝酒的团子
 
