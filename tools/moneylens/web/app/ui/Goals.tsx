@@ -209,7 +209,7 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
             <Ring share={goalShare(p)} tone={tone} label={p.state === "none" ? "" : percent(p.saved, p.target)} />
             <span class="goal-row-main">
               <span class="list-main">{heldName(g.name)}</span>
-              <span class="goal-row-amount">{p.state === "none" ? amountText(g.target, g.currency) : t("goalsSaved", { saved: amountText(p.saved, p.currency), target: amountText(p.target, p.currency) })}</span>
+              <span class="goal-row-amount">{p.state === "none" ? amountText(g.target, g.currency) : t("goalsSaved", { saved: amountText(p.saved, p.currency), target: amountText(p.target, p.currency) }).split(/(?<=，)/).map((part) => <span key={part}>{part}</span>)}</span>
               <span class="list-sub goal-row-account">{g.by ? t("goalsRowBy", { account: accountName(g.account), day: dayText(g.by, today) }) : accountName(g.account)}</span>
               <span class="list-sub goal-row-words">{p.state === "plan" ? t("goalsMonthly", { left: amountText(p.left, p.currency), perMonth: amountText(p.perMonth, p.currency) }) : goalWords(p, today)}</span>
             </span>

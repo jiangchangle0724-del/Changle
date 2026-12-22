@@ -20,7 +20,7 @@ import { accounts } from "./ledger";
 import { onceFor } from "./once";
 import { overviewData } from "./overview";
 import { FRESH_DAYS, inUse, reachOf } from "./reach";
-import { comingRound, eachKnown, following, type Known } from "./series";
+import { comingRound, costNext, eachKnown, following, type Known } from "./series";
 
 /** A line of money in or out, with its account (overviewData). */
 export type Line = Charge & { account: string };
@@ -156,8 +156,7 @@ export function billDays(r: Recurring, charges: readonly Line[], from: Day, to: 
   const mine = r.ids.map((id) => byId.get(id)!).filter(Boolean);
   const last = mine.at(-1);
   if (!last) return [];
-  // a fixed price that changed is better told by its newest charge; a bill that varies, by its usual one
-  const amount = r.varies ? r.typical : -last.amount;
+  const amount = costNext(r, mine.map((c) => -c.amount));
   const out: Due[] = [];
   for (const c of mine) if (c.posted >= from && c.posted <= to) out.push({ day: c.posted, name: r.merchant, amount: -c.amount, account: c.account, kind: "bill", landed: true });
   if (r.active) for (let day = r.next; day <= to; day = following(day, r.rhythm)) {

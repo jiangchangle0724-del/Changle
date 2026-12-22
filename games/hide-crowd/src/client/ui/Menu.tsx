@@ -5,9 +5,10 @@ import { useEffect, useState } from "preact/hooks";
 import type { Lang } from "../../room/protocol";
 import { t } from "../i18n";
 import { musicOn, setMusic, setSound, soundOn } from "../sound";
-import { Rules, Sheet, Switch } from "./chrome";
+import { Sheet, Switch } from "./chrome";
 import { CreditsText } from "./Credits";
 import { HomeGuideBody } from "./HomeScreen";
+import { Rules } from "./Rules";
 
 export interface MenuProps {
   open: boolean;
