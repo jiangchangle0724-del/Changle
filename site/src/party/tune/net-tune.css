@@ -206,13 +206,14 @@
   }
 }
 /* (room for them in two rows, and bigger) */
-@media (orientation: portrait) and (max-width: 719px) and (min-height: 760px) {
+@media (max-aspect-ratio: 47 / 100) and (max-width: 719px) and (min-height: 820px) {
   .tb.is-net.is-mid[data-told] .nt-crowd {
     --nt-cols: var(--nt-half);
+    --nt-cell: 130px;
     --nt-one: 68px;
   }
   .tb.is-net.is-mid[data-told] .nt-one {
-    height: 130px;
+    height: 142px;
   }
 }
 @media (orientation: portrait) and (min-width: 720px) and (max-width: 899px) {
@@ -367,15 +368,12 @@
   .tb.is-net[data-told] .tb-below:has(> .nt-next) {
     min-height: 170px;
   }
-  .net-body > .shf {
+  .net-screen .net-body > .shf {
+    width: auto;
     max-width: none;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  .net-body .shf-crate {
-    grid-row: 1 / 5;
+    margin-inline: 0;
   }
   .net-body .shf .nt-acts {
-    grid-column: 2;
     padding-top: 0;
   }
 }

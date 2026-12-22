@@ -92,8 +92,7 @@ def clear_stamps(pages, wait=True):
 
 def seat_table(browser, names, lang="zh"):
     host = phone(browser, names[0], lang)
-    # (from any game's card; the lobby then goes to whichever start_game asks for)
-    host.goto(BASE + "g/name-that-tune", wait_until="networkidle")
+    host.goto(BASE, wait_until="networkidle")
     host.wait_for_timeout(400)
     # (the bar's 入座: a name, and a table of your own)
     host.locator(".dock-join").click()
