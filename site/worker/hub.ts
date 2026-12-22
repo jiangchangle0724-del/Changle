@@ -18,7 +18,7 @@ import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession,
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
-import { aiCards, aiLine, aiReport, aiSchema, flagCard, type AiEnv } from "./ai";
+import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
@@ -915,6 +915,23 @@ export class Hub extends DurableObject<HubEnv> {
     const day = new Date().toISOString().slice(0, 10);
     for (const k of ["all", ...(g.ip ? [`ip:${g.ip}`] : [])]) this.sql.exec(`UPDATE draws SET n = MAX(0, n - 1) WHERE k = ? AND day = ?`, k, day);
     this.sql.exec(`UPDATE months SET n = MAX(0, n - 1) WHERE k = ? AND month = ?`, g.key, new Date().toISOString().slice(0, 7));
+  }
+
+  /**
+   * 现编一出 (aiScene.ts): may this phone's table have a scene written now? The Worker does the
+   * writing; until it settles up, this holds back enough of the month's money for it.
+   */
+  async aiSceneOpen(g: { token: string; device: string }): Promise<{ off: Off } | { uid: string; master: boolean }> {
+    const me = g.token ? await this.session(g.token) : null;
+    const master = !!me && this.isMaster(me);
+    if (!master && (this.paused || (g.device && this.isBanned(`d:${g.device}`)))) return { off: "error" };
+    const r = openCall(this.sql, this.env, me?.id, master, g.device, Date.now(), 8_000, 60_000);
+    return "off" in r ? r : { uid: r.uid, master };
+  }
+
+  /** What it came to: the cost, and a use of the day's if a scene arrived. */
+  async aiSceneClose(g: { uid: string; master: boolean; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }> {
+    return closeCall(this.sql, g.uid, g.usage, g.ok, g.master, Date.now());
   }
 
   /** The figure someone chose, to redraw from (the phone needn't fetch and send it back). */
