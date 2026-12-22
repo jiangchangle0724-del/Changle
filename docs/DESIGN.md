@@ -223,7 +223,7 @@
 | Tile | 网格里的一个游戏（`grid`，图在上字在下），或列表里的一个工具（`wide`，字在左图在右） | `site/src/ui/Tile.tsx` |
 | Art | 一个游戏或工具的 3D 图（docs/ART.md） | `site/src/ui/Art.tsx` |
 | Switch | 开和关：声音、音乐、全家模式 | `site/src/ui/Switch.tsx` |
-| Sheet | 从底下升起的弹层：菜单、玩家、设置、玩法、游戏介绍 | `site/src/ui/Sheet.tsx` |
+| Sheet | 从底下升起的弹层：菜单、玩家、设置、玩法、游戏介绍。跟着手指走（`ui/sheetdrag.ts`），里面自己要拖的部件写 `data-no-drag` | `site/src/ui/Sheet.tsx` |
 | Tabs | 同一页里切换视图，或者胶囊形的单选 | `site/src/ui/Tabs.tsx` |
 | Pill | 小标签（新、2 到 8 人），或能开关的筛选芯片 | `site/src/ui/Pill.tsx` |
 | RosterChip | 今晚在场的一个人：头像加名字 | `site/src/ui/RosterChip.tsx` |

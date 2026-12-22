@@ -120,7 +120,8 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      # (a mirror that stopped answering held this until the job ran out of time, three times: a minute and a half each, three tries)
+      - run: for i in 1 2 3; do sudo timeout 90 apt-get update && sudo timeout 90 apt-get install -y fonts-noto-cjk && exit 0; done; exit 1
       - run: npm run build
       - run: npx playwright test
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai.test.ts --screenshots
