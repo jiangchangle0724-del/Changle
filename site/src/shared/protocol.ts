@@ -1043,7 +1043,13 @@ export type DramaView = {
    * 现编一出, when it's what's on: the ideas thrown in so far, and while the AI is writing, since when
    * and what it has (the title, then the roles as they're named, then how many lines `of` how many)
    */
-  own?: { ideas: { n: number; by: string; text: string }[]; writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null } | null;
+  own?: {
+    ideas: { n: number; by: string; text: string }[];
+    writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null;
+    /** what this phone has said it reads (null: nothing yet), and the one language they all do (null: not all the same) */
+    tongue?: "zh" | "en" | null;
+    only?: "zh" | "en" | null;
+  } | null;
   /** who wants to act in the next scene, and who only wants to watch (no entry: either) */
   want?: Record<string, "act" | "watch">;
   /** the next scene's cast: `lo` to `hi` actors (one number once anyone volunteers); `ok` false when nobody can go on */
