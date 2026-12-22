@@ -360,11 +360,16 @@
   font-size: 22px;
 }
 .tvx-person.is-away {
+  --grey: grayscale(0.7);
   opacity: 0.45;
 }
 .tvx-person.is-away .tvx-fig {
-  filter: grayscale(0.7);
   animation: none;
+}
+/* (greyed out: the 骰子团子 itself. On a box round it, which its hat stands out of, WebKit cuts the hat off at the edge) */
+.tvx-person .fig-guest > .guest,
+.tvx-person .fig:not(.fig-guest) {
+  filter: var(--grey, none);
 }
 /* done their part (voted, read their card): the plate lights up in the gel */
 .tvx-person[data-state="voted"] .tvx-plate,
@@ -375,12 +380,12 @@
   box-shadow: 0 0 24px -4px var(--gel);
 }
 .tvx-person[data-state="dim"] {
+  --grey: saturate(0.4);
   opacity: 0.4;
-  filter: saturate(0.4);
 }
 .tvx-person[data-state="out"] {
+  --grey: grayscale(0.9);
   opacity: 0.38;
-  filter: grayscale(0.9);
 }
 .tvx-person[data-state="out"] .tvx-fig {
   animation: none;

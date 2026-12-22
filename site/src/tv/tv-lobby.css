@@ -3,9 +3,13 @@
  * The phones' round table (online/table) stands where the room was drawn round it: its middle at 580, 520,
  * one ring 236px (scripts/art/tv_room.py: HUB, U). Move one and the other has to be drawn again.
  */
+/* (in the middle of the stage, which has grown to the screen's shape by the time a dish is served: Frame.tsx, stageOf) */
 .tv-lobby {
   position: absolute;
   inset: 0;
+  width: 1600px;
+  height: 900px;
+  margin: auto;
 }
 .tv-table {
   position: absolute;

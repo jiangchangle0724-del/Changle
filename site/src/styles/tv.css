@@ -176,9 +176,10 @@ html.tv-mode.is-still * {
   box-shadow: inset 0 0 0 1px var(--line-soft);
   cursor: pointer;
 }
+/* in a game it takes the place of the buttons, which are there only while a hand is on the mouse: a game's title is right under it */
 .tv-gate {
   position: absolute;
-  top: 90px;
+  top: 18px;
   left: 0;
   right: 0;
   z-index: 30;
@@ -186,15 +187,23 @@ html.tv-mode.is-still * {
   align-items: center;
   gap: 12px;
   width: fit-content;
+  min-height: 54px;
   margin: 0 auto;
-  padding: 14px 26px;
+  padding: 0 24px;
   border-radius: 999px;
   background: var(--moon);
   color: var(--night);
   font-size: 22px;
   font-weight: 800;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.5s;
   animation: tv-nudge 2.4s ease-in-out infinite;
+}
+html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
+  opacity: 0;
+}
+.tv-gate:not(.is-lobby) .tv-gate-tip {
+  display: none;
 }
 /* in the lobby it is the line under the table: the first thing to do there */
 .tv-gate.is-lobby {

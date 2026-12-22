@@ -18,7 +18,7 @@ import { markWent, tripUrl } from "../party/trip/link";
 import type { DanceView, GameView, HangOnView, HideView, TripView } from "../shared/protocol";
 import { BigScreen } from "../components/bigScreen";
 import { useStore } from "../store";
-import { useStage } from "./Frame";
+import { stageOf, useStage } from "./Frame";
 import { Shouts } from "../online/table/Shouts";
 import { TvCorner, TvPenalties } from "./moments";
 import { siteHost } from "./parts";
@@ -71,7 +71,6 @@ export default function Watch({ v }: { v?: GameView }) {
   const turned = box.h > box.w;
   const W = turned ? box.h : box.w;
   const H = turned ? box.w : box.h;
-  const at = { transform: `translate(-50%, -50%) scale(${Math.min(W / 1600, H / 900)})` };
 
   const [front, setFront] = useState("#ff5fa2");
   const gel = v ? GAME_BY_ID[v.id].gel : front;
@@ -89,10 +88,10 @@ export default function Watch({ v }: { v?: GameView }) {
     <BigScreen.Provider value>
       <div className="watch" onPointerDown={wake} onKeyDown={wake}>
         <div className={`watch-turn ${turned ? "is-turned" : ""}`} style={{ width: W, height: H }}>
-          <div className="watch-behind" style={at}>
+          <div className="watch-behind" style={stageOf(W, H, false)}>
             <Room gel={gel} soft={!!v} />
           </div>
-          <div className="watch-canvas" style={{ ...at, ["--gel" as string]: gel } as CSSProperties}>
+          <div className="watch-canvas" style={{ ...stageOf(W, H, !!v), ["--gel" as string]: gel } as CSSProperties}>
             {body}
             {v && v.id !== "dj" && v.id !== "trip" && v.id !== "hide" && v.id !== "dance" && v.id !== "hangon" && <TvCorner code={code} />}
             <Shouts />

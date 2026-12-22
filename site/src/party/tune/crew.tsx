@@ -15,7 +15,7 @@ export type Mate = { seat: SeatView; state: MateState; me: boolean };
 const RAISED: MateState[] = ["spot", "win", "first", "second", "third"];
 
 /** Where each mate stands across the stage: the row spread out, the raised ones in the middle (the podium's on its steps). */
-function placeAll(mates: Mate[]): string[] {
+export function placeAll(mates: Mate[]): string[] {
   const out: string[] = new Array(mates.length).fill("50%");
   const row = mates.map((m, i) => ({ m, i })).filter(({ m }) => !RAISED.includes(m.state));
   const up = mates.map((m, i) => ({ m, i })).filter(({ m }) => RAISED.includes(m.state));
