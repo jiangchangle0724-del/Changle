@@ -87,7 +87,7 @@ export function Bids({ v, lang, alone, setAlone, onMove, advice, L }: { v: Euchr
       {v.phase === "bid1" ? (
         <button type="button" className={`eu-btn is-main ${say?.t === "order" && !solo ? "is-hint" : ""}`} onClick={() => onMove({ t: "order", alone })}>
           <Suit suit={up} />
-          {alone ? (zh ? `${suitWord(up, lang)}单干` : `${SuitWord(up, lang)}, alone`) : zh ? `要${suitWord(up, lang)}` : `Take ${suitWord(up, lang)}`}
+          {alone ? (zh ? `${suitWord(up, lang)}单干` : "Go alone") : zh ? `要${suitWord(up, lang)}` : `Take ${suitWord(up, lang)}`}
         </button>
       ) : (
         SUITS.filter((s) => s !== up).map((s) => (
