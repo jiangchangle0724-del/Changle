@@ -75,6 +75,8 @@ const KIND: Record<ShopKind, [zh: string, en: string]> = {
   care: ["手工皂和护肤", "soap and care"],
   farm: ["农场", "farm"],
   leader: ["团长", "group-buy leader"],
+  play: ["玩乐场地", "a place to play"],
+  salon: ["美容美发", "beauty and hair"],
   other: ["其他好物", "other finds"],
 };
 

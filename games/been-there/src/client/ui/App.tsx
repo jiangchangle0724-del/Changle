@@ -6,7 +6,6 @@ import { toast, useApp } from "../store";
 import { TABLE_LEAVE, followTable, followsTable } from "../table";
 import { Bgm } from "./Bgm";
 import { Btn } from "./common";
-import { Over } from "./Finale";
 import { Game } from "./Game";
 import { Lobby } from "./Lobby";
 import { Screen } from "./Screen";
@@ -47,7 +46,6 @@ export function App({ home, demo }: { home: () => void; demo?: boolean }) {
   else if (!v) body = <main class="center-msg">{st.status === "reconnecting" ? t("reconnecting") : t("connecting")}</main>;
   else if (v.you.role === "screen") body = <Screen v={v} />;
   else if (v.phase === "lobby") body = <Lobby v={v} demo={demo} />;
-  else if (v.phase === "over") body = <Over v={v} />;
   else body = <Game v={v} />;
   return (
     <>

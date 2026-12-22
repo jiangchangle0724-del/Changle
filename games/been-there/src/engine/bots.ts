@@ -412,3 +412,20 @@ export function botAcceptsTrade(s: GameState, p: number, give: Offer, get: Offer
   const gain = get.deeds.reduce((sum, at) => sum + valuation(s, p, at, style), get.cash + get.cards.length * 50);
   return gain > 0 && gain >= lose * style.accept;
 }
+
+/**
+ * The least cash (in tens) team `from` has to add to what it gives for computer team `to` to hand over
+ * `get`: none if it would do so already, null if not for all the cash `from` has.
+ */
+export function cashFor(s: GameState, from: number, to: number, give: Offer, get: Offer, style: Style): number | null {
+  const takes = (cash: number) => botAcceptsTrade(s, to, get, { ...give, cash }, style);
+  let hi = Math.floor(s.ps[from].cash / 10);
+  if (hi < 0 || !takes(hi * 10)) return null;
+  let lo = -1;
+  while (hi - lo > 1) {
+    const mid = (hi + lo) >> 1;
+    if (takes(mid * 10)) hi = mid;
+    else lo = mid;
+  }
+  return hi * 10;
+}

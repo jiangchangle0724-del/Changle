@@ -7,6 +7,8 @@
 //   /tuan/my/s/<shop>/customers  顾客名单: its customers, to find, sort, call, and send some a coupon
 //   /tuan/my/s/<shop>/report     销售报表: what came in a day, a week or a month at a time, and what sold
 //   /tuan/my/s/<shop>/pay        收款对账: the bank's notices pasted, matched to its orders, marked paid together
+//   /tuan/my/s/<shop>/bookings   预约和开台: a day's bookings and every table, for the desk
+//   /tuan/my/s/<shop>/booking    在线预约: what can be booked there, when, and by which rules
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
@@ -14,7 +16,7 @@ import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
 import { address, navigate, partsOf } from "./nav";
-import { getMy, getMyOffer, getMyDoc, myShopHere, prepareMerchant, restoreSession, session } from "./api";
+import { getBoard, getMy, getMyOffer, getMyDoc, myShopHere, prepareMerchant, restoreSession, session } from "./api";
 import { clearPacking, forget } from "./kept";
 import { t } from "./i18n";
 import { TopBar, useLang } from "./ui/common";
@@ -73,6 +75,14 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
       const { Payments } = await import("./ui/Payments");
       return <Payments slug={id} />;
     }
+    case "bookings": {
+      const { Board } = await import("./ui/Board");
+      return <Board slug={id} query={query} />;
+    }
+    case "booking": {
+      const { BookSetup } = await import("./ui/BookSetup");
+      return <BookSetup slug={id} />;
+    }
     default: {
       const { NotFound } = await import("./ui/Home");
       return <NotFound />;
@@ -110,6 +120,7 @@ const ready = signIn().then(token => {
     }
     const read = route === "orders" ? getMyOffer(parts[2])
       : route === "edit" ? getMyDoc(parts[2])
+      : route === "bookings" ? (query.has("see") ? null : getBoard(parts[2], query.get("day") ?? ""))
       : route === "home" || route === "create" || route === "weekly" ? getMy() : null;
     void read?.catch(() => {}); // the mounted page owns the error and retry
   }
@@ -167,7 +178,7 @@ function MyApp() {
   const [words, setWords] = useState(false);
   useLayoutEffect(() => { if (looking) void dictionary.then(() => setWords(true), () => {}); }, []);
   return <>
-    {looking && words && <LookBar slug={looking} />}
+    {looking && words && <LookBar slug={looking} play={merchantRoute(partsOf(path.split("?")[0])) === "bookings"} />}
     <MyPage key={path} path={path} />
   </>;
 }

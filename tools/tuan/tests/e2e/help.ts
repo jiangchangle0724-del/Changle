@@ -108,13 +108,15 @@ export async function still(page: Page): Promise<void> {
  * Every button, link and field in sight is at least 44 by 44 (a choice's whole row counts for its
  * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
  * its own strip: the section chips, this phone's orders on home, home's finds once there are more
- * than a few, demo shops, the cart's 凑单, checkout's days to book, and on a shop's page its chips, its
- * first shelf and its latest reviews).
+ * than a few, demo shops, the cart's 凑单, checkout's days to book, on a shop's page its chips, its
+ * first shelf, its latest reviews and its next times to book, and a hall's day across its tables).
  */
 export async function fits(page: Page, where: string): Promise<void> {
   // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
   await still(page);
-  const found = await page.evaluate(() => {
+  // (the phone's own width: on a phone, innerWidth grows with a page that's too wide)
+  const screen = page.viewportSize()!.width;
+  const found = await page.evaluate((screen) => {
     const name = (el: Element) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 20)}"`;
     const small: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>("a, button, input, textarea, select")) {
@@ -124,14 +126,14 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];
-    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days";
+    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();
-      if (box.left < -0.5 || box.right > window.innerWidth + 0.5) wide.push(`${name(el)} ${Math.round(box.left)}…${Math.round(box.right)}`);
+      if (box.left < -0.5 || box.right > screen + 0.5) wide.push(`${name(el)} ${Math.round(box.left)}…${Math.round(box.right)}`);
     }
-    return { small, wide, page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth };
-  });
+    return { small, wide, page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - screen };
+  }, screen);
   expect(found.small, `${where}: too small to tap`).toEqual([]);
   expect(found.wide, `${where}: past the screen's edge`).toEqual([]);
   expect(found.page, `${where}: the page is wider than the screen`).toBeLessThanOrEqual(0);

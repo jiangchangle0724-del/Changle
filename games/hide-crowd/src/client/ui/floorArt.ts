@@ -2,16 +2,17 @@
 // filled most of the screen and read as one flat colour). Drawn once on a canvas over the part of the
 // floor any screen sees, laid just over the floor and under the rules' marks; nothing on it moves.
 // * The seawall: its paved path along the railing (a cycling side and a walking side, as the real one
-//   has), a gravel footpath cutting across the lawn to it, grass worn pale where feet go, the cedars'
-//   dappled shade, and November's fallen leaves.
+//   has), a gravel footpath cutting across the lawn to it, grass worn pale where feet go, and
+//   November's fallen leaves.
 // * The transit hall: around the walkways, the way out painted on the floor (in both languages), the
 //   yellow guide strip with its bars, steel drain covers and scuffs.
 // * The courtyard: a path of big slabs from the gate to the stage, a carved lotus in the middle, moss
-//   in the joints by the side galleries, ginkgo leaves, drain grates and the stage's shadow.
+//   in the joints by the side galleries, ginkgo leaves and drain grates.
 // * The night market: puddles from the afternoon's rain holding the stalls' colours and their bulbs,
 //   the lot's repairs, its worn arrows and its "slow" (in both languages), oil stains, tyre marks,
 //   cracks, a manhole, and the litter of a good night.
-// Every mark comes from fixed dice, so every screen has the same floor.
+// The shadows of what stands round the place aren't here: they're in the place's own floor picture
+// (tools/places, ui/night.ts). Every mark comes from fixed dice, so every screen has the same floor.
 import * as THREE from "three";
 import type { ArenaId } from "../../engine";
 import { EXTRAS } from "./extras";
@@ -26,11 +27,10 @@ export interface FloorArtPalette {
   stone2: string;
   petal: string;
   daisy: string;
-  /** the seawall's paving, light and dark; the footpath's gravel; tree shade on the lawn */
+  /** the seawall's paving, light and dark; the footpath's gravel */
   path: string;
   path2: string;
   gravel: string;
-  shade: string;
   /** fallen leaves: the seawall's maples, the courtyard's ginkgo */
   leaves: readonly string[];
   ginkgo: string;
@@ -216,12 +216,6 @@ function seawall(context: Draw, palette: FloorArtPalette, random: () => number) 
     const lush = random() < 0.5;
     patch(context, -11 + random() * 22, -4.6 + random() * 9.6, 1.6 + random() * 2.2, 0.9 + random() * 1.2, lush ? palette.lawn2 : palette.lawnLight, 0.14 + random() * 0.1);
   }
-  // the cedars' shade, dappled, at both sides
-  for (const side of [-1, 1]) {
-    for (let index = 0; index < 16; index++) {
-      patch(context, side * (10.4 + random() * 3.4), -3.6 + random() * 8.4, 0.5 + random() * 0.9, 0.35 + random() * 0.6, palette.shade, 0.16 + random() * 0.12);
-    }
-  }
   // a gravel footpath across the lawn, from the bottom left up to the seawall's path
   const curve = [
     [left - 0.5, 2.9],
@@ -255,11 +249,6 @@ function seawall(context: Draw, palette: FloorArtPalette, random: () => number) 
     context.fillStyle = random() < 0.5 ? rgba(palette.path2, 0.8) : rgba(palette.daisy, 0.7);
     const grain = 2 + random() * 2.5;
     context.fillRect(cx(x + off * 0.55), cz(z + off * 0.55), grain, grain);
-  }
-  // the benches' and the planters' shadows on the grass
-  for (const side of [-1, 1]) {
-    patch(context, side * 10.0, -0.3, 1.05, 0.38, palette.dark, 0.3);
-    patch(context, side * 9.95, 2.05, 0.85, 0.55, palette.dark, 0.28);
   }
   // grass worn pale where people cut the corner, and in front of the benches
   patch(context, 2.0, -4.4, 1.6, 0.8, palette.lawnLight, 0.5);
@@ -373,10 +362,6 @@ function transit(context: Draw, palette: FloorArtPalette, random: () => number) 
 
 function courtyard(context: Draw, palette: FloorArtPalette, random: () => number) {
   const stageFront = -5.25;
-  // the stage's shadow on the courtyard
-  band(context, -10.6, 10.6, stageFront + 0.12, 0.5, palette.dark, 0.32);
-  // the stone blocks' shadows by the side galleries
-  for (const side of [-1, 1]) patch(context, side * 10.1, -1.0, 0.85, 0.6, palette.dark, 0.3);
   // a path of big slabs from the gate (the bottom) to the stage
   const half = 1.3;
   for (let z = AREA.z0 + AREA.depth; z > stageFront; z -= 0.96) {
@@ -470,11 +455,6 @@ function courtyard(context: Draw, palette: FloorArtPalette, random: () => number
 
 function nightMarket(context: Draw, palette: FloorArtPalette, random: () => number) {
   const stallX = [-5.25, -1.75, 1.75, 5.25];
-  // the stalls' and the tables' shadows
-  band(context, -6.9, 6.9, -4.05, 0.3, palette.dark, 0.35);
-  for (const side of [-1, 1]) {
-    for (const z of [-2.1, 1.3]) patch(context, side * 10.4, z, 1.3, 0.85, palette.dark, 0.32);
-  }
   // the lot's repairs: patches of newer asphalt, sealed at their seams
   for (const [x, z, width, depth] of [
     [-5.4, 3.5, 2.4, 1.3],
