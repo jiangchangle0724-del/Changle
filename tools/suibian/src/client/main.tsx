@@ -55,7 +55,7 @@ function route() {
   const path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) || "/" : location.pathname;
   const table = path.match(/^\/r\/(\d{4})\/?$/);
   const rate = path.match(/^\/r\/(\d{4})\/rate\/?$/);
-  if (table?.[1] !== opening.code) Object.assign(opening, { code: "", openOnly: false });
+  if (table?.[1] !== opening.code) Object.assign(opening, { code: "", openOnly: false, cant: false });
   if (table) {
     const { cid, key } = identity();
     update({ view: null, fatal: null, status: "connecting" });

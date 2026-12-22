@@ -39,6 +39,8 @@ interface Start {
   limits?: Limits;
   /** Without the closed ones. */
   open?: boolean;
+  /** It asked for something we can't pick by. */
+  cant?: boolean;
 }
 
 /** What 约时间 sends along with its 「去随便挑餐厅」: the day, the time and what it's for (docs/briefs/when.md). */
@@ -120,13 +122,13 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     prefs.start = { center: s.center, range: s.range };
     draft.set({ at: s.at, occasion: s.occasion, likes: s.likes, said: said.current });
     const { cid, key } = identity();
-    const { limits: theirs, open, ...rest } = s;
+    const { limits: theirs, open, cant, ...rest } = s;
     const card = { ...NO_LIMITS, ...me?.card };
     // A line adds to what I don't eat; what it says about money is about this meal.
     const limits = theirs ? { ...mergeLimits([card, theirs]), budget: theirs.budget || card.budget } : card;
     const body = JSON.stringify({ cid, key, go: true, name: prefs.name, lang: getLang(), limits, ...rest });
     const sit = (code: string) => {
-      Object.assign(opening, { code, openOnly: !!open });
+      Object.assign(opening, { code, openOnly: !!open, cant: !!cant });
       go(`/r/${code}`, true);
     };
     const mine = askedTable.get();
@@ -172,6 +174,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     for (const c of i.bans ?? []) words.push(t("dontEat", { what: dishName(c) }));
     if (i.limits) words.push(dietWords(i.limits));
     if (i.open) words.push(t("openOnly"));
+    if (i.any) words.push(t("sayAny"));
     if (!words.length) return { words };
 
     // What it doesn't say stays as the capsules have it, but the food: a line is about its own.
@@ -190,7 +193,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
       // A line that names how far means it; one that names an area means all of it.
       const range = i.range ?? (i.hood || !here ? "area" : i.near && where.hood !== "gps" ? AROUND : where.range);
       where.setRange(range);
-      void see({ center: c, range, likes: foods, bans: i.bans, words: i.words, limits: i.limits, open: i.open, ...next });
+      void see({ center: c, range, likes: foods, bans: i.bans, words: i.words, limits: i.limits, open: i.open, cant: i.cant, ...next });
     });
     requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(".home .wish").forEach((el) => play(el, "lit")));
     return { words };

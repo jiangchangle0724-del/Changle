@@ -155,7 +155,8 @@ name; the day by a weekday, a date or a holiday, and the time; the area; who wit
 we know or not (「不吃牛蛙」, "allergic to kiwi"); what they don't want tonight (「昨天刚吃过火锅」, "anywhere but downtown"); a price
 (「人均30以内」, "cheap"); how far; only what's open. Traditional characters and Cantonese are read as the same words
 (「聽日夜晚食火鍋」). What it can't do it says, and stays where it is: a day more than four weeks ahead, or a place that isn't
-one of the areas (「Whistler」, 「VGH附近」 before Broadway had an area). Five hundred lines with their answers are in
+one of the areas (「Whistler」, 「VGH附近」 before Broadway had an area). 「随便」, 「饿了」 and 「评分高的」 are answers too: the best
+nearby. So is 「安静一点」, with a line on the list that this can't be picked by yet (`Intent.any`, `cant`). Five hundred lines with their answers are in
 `tests/fixtures/`: add the one that was read wrong before changing a rule.
 
 **Where**: an area is that area and nowhere else (Steve, 2026-12-21: 「我都说了在richmond，结果出来的餐厅到处都是」).

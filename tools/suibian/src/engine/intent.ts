@@ -33,6 +33,10 @@ export interface Intent {
   limits?: Limits;
   /** "还开着的": without the closed ones. */
   open?: boolean;
+  /** They don't mind what ("随便", "饿了", "好吃的"): anywhere good will do. Only when the line says nothing else. */
+  any?: boolean;
+  /** … or what they want is something we can't tell about a place yet (安静, 好停车): said, not pretended. */
+  cant?: boolean;
 }
 
 /** The longest line we send. */
@@ -121,6 +125,7 @@ export function cleanIntent(x: unknown): Intent {
   const limits = cleanLimits(o.limits);
   if (!noLimits(limits)) out.limits = limits;
   if (o.open === true) out.open = true;
+  if (!Object.keys(out).length && o.any === true) Object.assign(out, { any: true }, o.cant === true ? { cant: true } : {});
   return out;
 }
 

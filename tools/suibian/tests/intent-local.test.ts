@@ -41,6 +41,15 @@ test(`local intent: ${december.length} lines, a Tuesday in December`, () => {
   }
 });
 
+test("local intent: 今天 by itself is the next meal, and at a mealtime it's now", () => {
+  const at = (h: number, m = 0) => readLine("今天吃什么", vancouverMs({ y: 2026, m: 12, d: 22 }, h * 60 + m));
+  assert.deepEqual(at(9), { day: 0, minutes: 12 * 60 });
+  assert.deepEqual(at(12), { any: true }, "noon: now, anywhere good");
+  assert.deepEqual(at(15), { day: 0, minutes: 18 * 60 + 30 });
+  assert.deepEqual(at(18, 10), { any: true });
+  assert.deepEqual(readLine("今晚吃什么", vancouverMs({ y: 2026, m: 12, d: 22 }, 12 * 60)), { day: 0, minutes: 18 * 60 + 30 }, "tonight is tonight");
+});
+
 test("local intent: all menu names and neighbourhoods are read from the engine", () => {
   for (const c of MENU) {
     for (const name of [CUISINES[c].zh, CUISINES[c].en]) assert.ok(readLine(name, NOW).likes?.includes(c), name);

@@ -6,13 +6,13 @@
 // What the table asked for is the list, closed places too, each saying when it opens; a switch takes
 // those away (Steve, 2026-12-21). Whatever else is around waits under it, folded up: someone who said
 // 川菜 doesn't want a Tim Hortons in the middle of it.
-import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Swords, TrendingUp, UserPlus } from "lucide-preact";
+import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Sparkles, Swords, TrendingUp, UserPlus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
-import { takeOpenOnly } from "../draft";
+import { take } from "../draft";
 import { dishName, getLang, hoodShort, t, tx } from "../i18n";
 import { buzz, play, reduced } from "../motion";
 import { radarEdge } from "../radar";
@@ -62,7 +62,9 @@ export function Cards({ v }: { v: RoomView }) {
   const [approve, setApprove] = useState<string[]>(v.you.ballot.approve);
   const [veto, setVeto] = useState<string | null>(v.you.ballot.veto);
   /** Closed places taken off this phone's list. */
-  const [openOnly, setOpenOnly] = useState(takeOpenOnly);
+  const [openOnly, setOpenOnly] = useState(() => take("openOnly"));
+  /** The line that opened this asked for something we can't pick by. */
+  const [cant] = useState(() => take("cant"));
   /** The rest of what's around, unfolded. */
   const [others, setOthers] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -198,6 +200,7 @@ export function Cards({ v }: { v: RoomView }) {
       </section>
       <Filters v={v} order={order} setOrder={setOrder} openOnly={openOnly} setOpenOnly={setOpenOnly} />
       {hours && <p class="hours-note small"><CalendarClock aria-hidden="true" />{hours}</p>}
+      {cant && <p class="hours-note small"><Sparkles aria-hidden="true" />{t("sayCant")}</p>}
       <Outlook v={v} wanted={wanted} main={main} open={rest.filter(isOpen).length} hidden={openOnly && !list.length ? main.length : 0} setOpenOnly={setOpenOnly} />
       {!looking.length ? null : view === "swipe" ? (
         <SwipeDeck
