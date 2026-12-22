@@ -36,8 +36,8 @@ export function EuchreRules() {
       <p>
         <b>{zh ? "出牌" : "Playing"}</b>
         {zh
-          ? "有同花色必须跟；没有，出什么都行，也可以用主牌压。点一下牌就出，往上一甩更有劲。不想等电脑，点一下桌子。"
-          : "Follow the suit that was led if you can. If you can't, play anything, trump included. Tap a card to play it, or flick it up for more bang. Tap the table to hurry the computers."}
+          ? "有同花色必须跟；没有，出什么都行，也可以用主牌压。点一下牌就出，往上一甩更有劲。不想等电脑，点一下桌子。没看清刚才谁出了什么，点写着“主”的圆牌。"
+          : "Follow the suit that was led if you can. If you can't, play anything, trump included. Tap a card to play it, or flick it up for more bang. Tap the table to hurry the computers. Missed what was played? Tap the round trump button."}
       </p>
       <p>
         <b>{zh ? "得分" : "Scoring"}</b>

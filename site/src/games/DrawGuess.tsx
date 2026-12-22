@@ -396,7 +396,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
 
   return (
     <GameShell title={UI.gameDraw} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: drawer?.id, hidden: true }}>
-      <Wall at={board} onNeon={setNeon} />
+      <Wall at={board} onNeon={setNeon} quiet={phase === "word" || phase === "result"} />
       <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
       <div className="dg" data-phase={phase} data-up={timeUp ? "" : undefined} style={won ? ({ "--ink": won.color } as CSSProperties) : undefined}>
         {/* one line above the board: whose word it is, then the clock and the tools, then the answer */}

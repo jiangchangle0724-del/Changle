@@ -128,7 +128,7 @@ python3 scripts/watch_players_check.py # three players and a seat that just watc
 python3 scripts/party_test.py      # the newer games, one phone and online
 python3 scripts/tv_test.py         # the big screen
 python3 scripts/watch_test.py      # every game's own big-screen view, on two TVs and a phone that only watches
-python3 scripts/account_check.py   # sign-in, profile, friends, chat
+npx tsx scripts/account_check.ts   # 公仔, signing up, 名片, friends, chat, faces
 python3 scripts/mail_door_check.py # the Mail entrypoint end to end (needs scripts/fake_mail.mjs and a stand-in Worker: see its header)
 python3 scripts/figure_check.py    # the 3D figure (/me/figure): loads, moves, props, faces, Zzz/tears/flash, turns; sculpting (sliders, skin, hair, the other body, kept after a reload); the owner's link
 python3 scripts/tune_quiz_check.py # Name That Tune's multiple choice, 20 songs, sound on, memory watched

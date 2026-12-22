@@ -5,8 +5,14 @@
 .mk {
   position: fixed;
   inset: 0;
-  z-index: 55;
   display: flex;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   justify-content: center;
   background: var(--night);
   color: var(--moon);
@@ -447,39 +453,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-}
-
-/* ---------- a profile's face, standing ---------- */
-.me-figure {
-  position: relative;
-  flex: none;
-  width: 104px;
-  border-radius: var(--r-field);
-  overflow: hidden;
-  box-shadow:
-    0 0 0 3px var(--night),
-    0 0 0 5px color-mix(in oklab, var(--av) 70%, transparent),
-    0 22px 46px -14px var(--av);
-}
-.me-figure > img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* the form's face: anime or photo */
-.pf-face > .pf-face-side {
-  flex: 1 1 auto;
-}
-.pf-kind {
-  align-self: stretch;
-  max-width: 260px;
-}
-.pf-kind > button {
-  flex: 1 1 auto;
-  gap: 5px;
-  padding: 0 10px;
-  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

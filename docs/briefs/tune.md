@@ -78,6 +78,7 @@
 - 共用的：`games/GameShell.tsx` 多了一个可以不写的 `gel`（游戏临时换一种颜色，按钮的光也跟着换）。
 - 共用的：两种弹层叠着开会出事。`ui/Sheet` 是系统的弹窗（最上层），`components/Sheet` 不是，从前者里直接打开后者（比如「谁来了」），它会藏在后面，看不见也点不到。先关自己，等 `--dur-exit` 过了再开下一个（见 `Who.tsx`）。
 - 共用的：罚酒事件多了 `quiet`（只记数，不盖章，`shared/protocol.ts`）；横过来的手机上，房间的灯光底下不再有一条硬边（`styles/landscape.css`）；`ui/Sheet` 打开时 iPhone 不再在最上面画一圈白线（焦点改成把小横条点亮，`ui/Sheet.css`）。
+- 来自 平台 · 房间与联机（12-22 下午）：一步几分那排小牌子的 `.stage`（`styles/party.css`，`party/tune/parts.tsx`）和舞台游戏的 `.stage`（`styles/stage.css`）同名。同一桌先玩抓紧了、木头人这类，再玩猜歌名，小牌子会变样。换个自己的名字就好。
 
 ## 最近的改动
 
