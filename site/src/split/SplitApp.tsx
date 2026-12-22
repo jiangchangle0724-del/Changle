@@ -26,7 +26,6 @@ import { SettleView } from "./SettleView";
 import "./split.css";
 import { useStartLedger } from "./Start";
 import { heldOf } from "./store";
-import { holdSheets } from "./sheetdrag";
 import { setAccount, startSyncing, syncMine } from "./syncing";
 import { Viewing } from "./ViewLink";
 import { arrive, turn } from "./turns";
@@ -44,8 +43,6 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   // a page turning (turns.ts) goes on once the new page is in: a ledger opened, the list back; or 两清 closed
   useLayoutEffect(() => arrive(), [id]);
   useLayoutEffect(() => () => arrive(), []);
-  // its sheets follow the finger: dragged down, thrown away, sprung back (sheetdrag.ts)
-  useEffect(() => holdSheets(), []);
   // Signed in, the account's ledgers and this phone's are made one: now, when the sign-in changes,
   // and whenever the page comes back to the front (another of the account's phones may have
   // started one, or taken one off).

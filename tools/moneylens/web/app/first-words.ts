@@ -44,7 +44,7 @@ export const FIRST = {
   chartMissing: { zh: "—", en: "—" },
   privacyTitle: { zh: "隐私和数据", en: "Privacy and data" },
   privacyLink: { zh: "隐私和数据", en: "Privacy and data" },
-  exportNone: { zh: "还没导出过。导出一份放在自己的地方，留一份自己保管的副本。", en: "You have not exported yet. Keep an export somewhere of your own, so you have your own copy." },
+  exportNone: { zh: "还没导出过。导出一份，自己存好。", en: "Not exported yet. Keep one somewhere of your own." },
   exportLast: { zh: "上次导出是 {n} 天前。", en: "Last export: {n} {n:day|days} ago." },
   brand: { zh: "心里有数", en: "MoneyLens" },
   brandOther: { zh: "MoneyLens", en: "心里有数" },
@@ -223,8 +223,8 @@ export const FIRST = {
   storyNear: { zh: "和{then}差不多", en: "about the same as {then}" },
   storyMore: { zh: "比{then}多花 {amount}", en: "{amount} more than {then}" },
   storyLess: { zh: "比{then}少花 {amount}", en: "{amount} less than {then}" },
-  storyWhyMore: { zh: "，主要是{category}多了 {amount}", en: ", mostly {category} (+{amount})" },
-  storyWhyLess: { zh: "，主要是{category}少了 {amount}", en: ", mostly {category} (−{amount})" },
+  storyWhyMore: { zh: "，主要是{category}多了\u00a0{amount}", en: ", mostly {category} (+{amount})" },
+  storyWhyLess: { zh: "，主要是{category}少了\u00a0{amount}", en: ", mostly {category} (−{amount})" },
   storyEnd: { zh: "。", en: "." },
   currencyPick: { zh: "看哪种货币", en: "Which currency" },
   whereTitle: { zh: "{month}花在哪", en: "Where {month} went" },
@@ -235,7 +235,8 @@ export const FIRST = {
   cardKnown: { zh: "账到 {day}", en: "Up to {day}" },
   todoTitle: { zh: "要做的", en: "To do" },
   todoStatements: { zh: "{n} 份账单可以导入了", en: "{n} {n:statement|statements} ready to import" },
-  todoSince: { zh: "{name} {day}起 {n} 份", en: "{name}, {n} since {day}" },
+  todoOne: { zh: "{name}（{day}）", en: "{name} ({day})" },
+  todoSince: { zh: "{name}（{day}起 {n} 份）", en: "{name} ({n} since {day})" },
   todoExport: { zh: "自己留一份备份", en: "Keep a copy of your own" },
   aheadTitle: { zh: "接下来两周", en: "The next two weeks" },
   aheadNone: { zh: "接下来两周没有固定的账单或工资。", en: "No regular bills or pay in the next two weeks." },
@@ -291,7 +292,7 @@ export const FIRST = {
   // ---------- quick sort: what nothing has filed, one line at a time (Sort.tsx) ----------
   sortTitle: { zh: "分一分", en: "Quick sort" },
   sortPrompt: { zh: "有 {n} 笔还没分类", en: "{n} {n:line isn't|lines aren't} filed yet" },
-  sortPromptWhy: { zh: "分好了，花在哪、预算才算得准。", en: "Filed, your spending and budgets add up." },
+  sortPromptWhy: { zh: "分好了，花在哪、预算才算得准。", en: "Filing them gets the totals right." },
 } as const;
 
 export type Key = keyof typeof FIRST;

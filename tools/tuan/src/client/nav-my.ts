@@ -1,0 +1,63 @@
+// The merchant's half of going from page to page (nav.ts): what each address of 商家后台 reads, asked for as a
+// finger comes down on a link to it, and whether this phone already has enough of it to draw it whole.
+import type { MyHome } from "../api";
+import { OFFER_RE, SLUG_RE } from "../engine/ids";
+import { deskPath, getDesk, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session, shopShown } from "./api";
+import { boardPath, getBoard, getBookSetup } from "./api-book";
+import { getCustoms, getCustomSetup, getShopCustom } from "./api-custom";
+import { kept } from "./kept";
+import { partsOf } from "./nav";
+
+export async function warmMerchant(url: URL) {
+  if (!session()) return;
+  const [, kind, id, sub, one] = partsOf(url.pathname);
+  if (kind === "new") {
+    const from = url.searchParams.get("from");
+    return from && OFFER_RE.test(from) ? Promise.all([getMy(), getMyDoc(from)]) : getMy();
+  }
+  if (kind === "orders") {
+    const home = await getMy();
+    const shop = shopShown(home.shops, url.searchParams.get("shop") ?? "");
+    return shop && getDesk(shop.slug);
+  }
+  if (!kind || kind === "apply" || kind === "goods" || kind === "shop" || (kind === "owner" && id !== "growth")) return getMy();
+  if (kind === "owner") return getGrowth("week");
+  if (kind === "t" && OFFER_RE.test(id)) return sub === "edit" ? getMyDoc(id) : getMyOffer(id);
+  if (kind !== "s" || !SLUG_RE.test(id)) return;
+  if (sub === "customers") return getMyCustomers(id);
+  if (sub === "report") return getMyReport(id, "week");
+  if (sub === "pay") return getMyPayments(id);
+  if (sub === "bookings") return url.searchParams.has("see") ? undefined : getBoard(id, url.searchParams.get("day") ?? "");
+  if (sub === "booking") return getBookSetup(id);
+  // (定制, T83: a made-up one comes out of its example shop's list)
+  if (sub === "customs") return one && !one.startsWith("S-") ? getShopCustom(one) : getCustoms(id);
+  if (sub === "custom") return getCustomSetup(id);
+  return url.searchParams.get("helpers") === "1" ? getHelpers(id) : getMyShop(id);
+}
+
+/** The merchant's reads behind an address (as warmMerchant asks for them). */
+function merchantReads(url: URL): string[] {
+  const [, kind, id, sub, one] = partsOf(url.pathname);
+  if (kind === "new") {
+    const from = url.searchParams.get("from");
+    return from && OFFER_RE.test(from) ? ["/my", `/my/offers/${from}/doc`] : ["/my"];
+  }
+  if (kind === "orders") {
+    const shop = shopShown(kept<MyHome>("/my")?.shops ?? [], url.searchParams.get("shop") ?? "");
+    return ["/my", ...(shop ? [deskPath(shop.slug)] : [])];
+  }
+  if (!kind || kind === "apply" || kind === "goods" || kind === "shop" || (kind === "owner" && id !== "growth")) return ["/my"];
+  if (kind === "owner") return ["/owner/growth?by=week"];
+  if (kind === "t" && OFFER_RE.test(id)) return [sub === "edit" ? `/my/offers/${id}/doc` : `/my/offers/${id}`];
+  if (kind !== "s" || !SLUG_RE.test(id)) return [];
+  if (sub === "customers") return [`/my/shops/${id}/customers`];
+  if (sub === "report") return [`/my/shops/${id}/report?by=week`];
+  if (sub === "pay") return [`/my/shops/${id}/payments`];
+  if (sub === "bookings") return [boardPath(id, url.searchParams.get("day") ?? "")];
+  if (sub === "booking") return [`/my/shops/${id}/booking`];
+  if (sub === "customs") return [one && !one.startsWith("S-") ? `/my/customs/${one}` : `/my/shops/${id}/customs`];
+  if (sub === "custom") return [`/my/shops/${id}/custom`];
+  return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
+}
+/** A merchant page draws whole at once from what this phone kept of it. */
+export const merchantDrawable = (url: URL) => !session() || merchantReads(url).every((path) => kept(path) !== null);
