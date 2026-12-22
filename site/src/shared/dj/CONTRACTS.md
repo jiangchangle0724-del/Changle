@@ -1176,8 +1176,13 @@ why, for whoever works here next:
   list and says it (`announce.ts` `usePlanLine`, the 报幕 switch); the list's first song then comes in
   without a 报幕 of its own.
 - **The party songs** (`data/djSongs.ts`) are made by `scripts/dj_songs/make.ts` from `wanted.txt`: add a
-  line, run it, look at what it found, and ask `lengths.py` how long it is. It also says which videos
-  are gone: run it once a month.
+  line, run it, look at what it found. It asks `/yt/look` about every one: gone, kept from Canada, not a
+  song's length. Run it once a month.
+- **A found video is asked about once more** (Dec 22; `worker/youtube.ts` `lookedAt`, one unit of YouTube's
+  day): `/yt/search`, `/yt/info` and `/yt/list` leave out what can't play in Canada, on another site or
+  without signing in, and say how long the rest are (`YtHit.s`, seconds). A search puts what's longer than
+  a song (`LONG_S`, ten minutes) after the songs; the phones show each one's length, a long one in amber,
+  and a pasted playlist's long ones start unticked. Answers kept from before have no lengths.
 - **The page opened at /dj is the page at /tv/CODE** (`router.ts` `readdress`). Till Dec 21 the first
   sheet closed on it (the shared phone's 点歌) took the page for another one and started it over, the
   music with it.
