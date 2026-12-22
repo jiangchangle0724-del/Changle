@@ -10,7 +10,7 @@ import { useStore } from "../store";
 import { watchable } from "../tv/views";
 import { InviteSheet } from "./Invite";
 import { ConnectionBanner, ReactionDock } from "./Edges";
-import { PersonSheet } from "./People";
+import { PersonSheet } from "./table/WhoSheet";
 import { DressUp } from "./table/DressUp";
 import { ScreenHints } from "../ui/ScreenHints";
 import { useRoom } from "./RoomContext";
