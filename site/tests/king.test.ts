@@ -12,7 +12,8 @@ import { existsSync } from "node:fs";
 import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor } from "../src/data/king";
 import { plainWords } from "../src/party/king/words";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
-import { PEOPLE, spread } from "../src/party/king/who";
+import { dress, PEOPLE, spread, WEARS } from "../src/party/king/who";
+import { HATS } from "../src/shared/looks";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -100,11 +101,16 @@ ok(plainWords(own, "zh", [1, 2]) === "1号、2号：站起来转一圈" && plain
 ok(plainWords(ownText("", 1), "en", [4]) === "No. 4, do as the king says", "nothing typed: he says it");
 ok(commandText(COMMANDS.find((c) => c.id === "s-one-two")!, true).zh === "{a}号受罚一次，{b}号受罚两次。", "a table with its own penalty reads its own words");
 
-// 6. colours
+// 6. colours and hats
 const crowd = people(15).map((id) => ({ id }));
 ok(new Set(PEOPLE).size === 15 && new Set(Object.values(spread(crowd, () => PEOPLE[3]))).size === 15, "fifteen people who'd all be one colour: fifteen colours");
 const two = spread([{ id: "x", c: PEOPLE[4] }, { id: "y", c: PEOPLE[7] }, { id: "z", c: PEOPLE[4] }], (p) => p.c);
 ok(two.x === PEOPLE[4] && two.y === PEOPLE[7] && two.z !== PEOPLE[4] && two.z !== PEOPLE[7], "someone keeps the colour their face has on the site; whoever would look like them gets another");
+
+ok(HATS.every((h) => (WEARS as readonly string[]).includes(h)), "every hat a guest can choose for a table is there at court");
+ok(new Set(Object.values(dress(crowd))).size === 15, "fifteen who chose nothing: fifteen hats");
+const hats = dress([{ id: "x" }, { id: "y", h: "bow" }, { id: "z", h: "santa" }, { id: "w", h: "no-such-hat" }]);
+ok(hats.y === "bow" && hats.z === "santa" && new Set(Object.values(hats)).size === 4, `whoever chose one wears it, and nobody else does ${JSON.stringify(hats)}`);
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

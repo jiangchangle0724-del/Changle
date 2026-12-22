@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref, type RefObject } from "react";
 import crownPic from "./art/crown.webp";
 import cupPic from "./art/cup.webp";
+import hatsPic from "./art/hats.webp";
 import litTall from "./art/lit-tall.webp";
 import litWide from "./art/lit-wide.webp";
 import tall from "./art/tall.webp";
@@ -9,6 +10,7 @@ import { FACE_BOX, paintFace, CELL_H, CELL_W, type Mood } from "./faceArt";
 import { paintSlip, PX, PY, SLIP_FACE, type SlipSide } from "./slipArt";
 import type { Cue, Guest, Show } from "./stage/stage";
 import type { Mark } from "./stage/deal";
+import { WEARS } from "./who";
 
 export type FlatRef = {
   pull: () => void;
@@ -88,7 +90,7 @@ export function Flat({
 
   const mid = { x: area.x + area.aw / 2, y: area.y + area.ah / 2 };
   const land = area.w / area.h > 0.9;
-  const lit = show.at === "order" || show.at === "call" || show.at === "cheer" || (show.at === "crown" && false);
+  const lit = show.at === "order" || show.at === "call" || show.at === "cheer";
 
   /* ——— the crown going round, and coming down ——— */
   const [over, setOver] = useState(0);
@@ -168,7 +170,13 @@ export function Flat({
       } else if (at === "toss") cue("toss");
       else cue("catch", 0.5);
       const long = calm ? 60 : at === "call" ? 1300 + lag : at === "toss" ? 2300 : 1100;
-      if (at === "toss") ids.push(window.setTimeout(() => cue("catch", show.wins ? 1 : 0), calm ? 40 : 1250));
+      if (at === "toss")
+        ids.push(
+          window.setTimeout(() => {
+            setLanded(true);
+            cue("catch", show.wins ? 1 : 0);
+          }, calm ? 40 : 1250),
+        );
       ids.push(window.setTimeout(() => onDone?.(at), long));
       return () => ids.forEach((id) => window.clearTimeout(id));
     }
@@ -467,7 +475,7 @@ export function Flat({
           {guests.map((g, i) => {
             const s = photoSpot(i);
             const it = landed && over === i;
-            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y} z={n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} />;
+            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y} z={n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} bare={it} />;
           })}
           <img
             className={`kf-crown${landed ? " is-down" : ""}`}
@@ -494,8 +502,9 @@ export function Flat({
 
       {show.at === "toss" && who(show.king) && who(show.rebel) && (
         <div className={`kf-toss${show.wins ? " is-won" : ""}`}>
-          <Person g={who(show.king)!} size={calledSize} x={mid.x - calledSize * 0.72} y={frontY} mood={show.wins ? "sad" : "happy"} name />
-          <Person g={who(show.rebel)!} size={calledSize} x={mid.x + calledSize * 0.72} y={frontY} mood={show.wins ? "happy" : "sad"} name />
+          {/* (both watch it go up; how it comes down is on their faces only once it has) */}
+          <Person g={who(show.king)!} size={calledSize} x={mid.x - calledSize * 0.72} y={frontY} mood={!landed ? "up" : show.wins ? "sad" : "happy"} bare={landed && !show.wins} name />
+          <Person g={who(show.rebel)!} size={calledSize} x={mid.x + calledSize * 0.72} y={frontY} mood={!landed ? "up" : show.wins ? "happy" : "sad"} bare={landed && show.wins} name />
           <img
             className="kf-tossed"
             src={crownPic}
@@ -504,7 +513,6 @@ export function Flat({
           />
         </div>
       )}
-      {show.at === "cheer" && !tv && null}
     </div>
   );
 }
@@ -536,8 +544,18 @@ function useSlipPics() {
   }, []);
 }
 
+/** The hats, cut from the 3D ones: a sheet of cells seven across, in the order of WEARS (people a unit tall, their heads' tops HAT.up from a cell's foot). */
+const HAT = { across: 7, down: 3, w: 1.5, h: 620 / 480, up: 320 / 480 };
+let sheet: Promise<HTMLImageElement> | null = null;
+const hatSheet = () =>
+  (sheet ??= new Promise((ok) => {
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.src = hatsPic;
+  }));
+
 /** One of them, drawn: feet at (x, y), `size` tall. */
-function Person({ g, size, x, y, z, mood, crowned = false, name = false }: { g: Guest; size: number; x: number; y: number; z?: number; mood: Mood; crowned?: boolean; /** its name under it, and how wide that may be */ name?: boolean | number }) {
+function Person({ g, size, x, y, z, mood, crowned = false, bare = crowned, name = false }: { g: Guest; size: number; x: number; y: number; z?: number; mood: Mood; crowned?: boolean; /** no hat: the crown's on it, or coming down */ bare?: boolean; /** its name under it, and how wide that may be */ name?: boolean | number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const px = Math.max(24, Math.round(size));
   useLayoutEffect(() => {
@@ -545,16 +563,36 @@ function Person({ g, size, x, y, z, mood, crowned = false, name = false }: { g: 
     if (!c) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(px * 1.5 * dpr);
-    c.height = Math.round(px * 1.12 * dpr);
-    paintGuest(c.getContext("2d")!, px * dpr, g, mood);
-  }, [px, g, mood]);
+    c.height = Math.round(px * TALL * dpr);
+    const pen = c.getContext("2d")!;
+    paintGuest(pen, px * dpr, g, mood);
+    if (bare) return;
+    let on = true;
+    void hatSheet().then((all) => on && paintHat(pen, px * dpr, all, g));
+    return () => {
+      on = false;
+    };
+  }, [px, g, mood, bare]);
   return (
     <div className="kf-person" style={{ transform: `translate(${x}px, ${y}px)`, zIndex: z }}>
-      <canvas ref={ref} style={{ width: px * 1.5, height: px * 1.12 }} />
+      <canvas ref={ref} style={{ width: px * 1.5, height: px * TALL }} />
       {crowned && <img src={crownPic} alt="" className="kf-worn" style={{ width: px * 0.86, bottom: px * 0.97 }} />}
       {name && <span className="kg-tag" data-on="1" style={{ "--who": g.color, maxWidth: typeof name === "number" ? name : undefined } as CSSProperties}>{g.name}</span>}
     </div>
   );
+}
+
+/** how much picture there is over someone's feet, hat and all */
+const TALL = 1.64;
+function paintHat(g: CanvasRenderingContext2D, s: number, all: HTMLImageElement, who: Guest) {
+  const i = WEARS.indexOf(who.wear);
+  if (i < 0) return;
+  const w = all.naturalWidth / HAT.across;
+  const h = all.naturalHeight / HAT.down;
+  const { width: W, height: H } = g.canvas;
+  g.globalAlpha = who.away ? 0.55 : 1;
+  g.drawImage(all, (i % HAT.across) * w, Math.floor(i / HAT.across) * h, w, h, W / 2 - (HAT.w / 2) * s, H - 0.02 * s - (0.985 + HAT.h - HAT.up) * s, HAT.w * s, HAT.h * s);
+  g.globalAlpha = 1;
 }
 
 function paintGuest(g: CanvasRenderingContext2D, s: number, who: Guest, mood: Mood) {

@@ -6,6 +6,7 @@ import type { KingView } from "../../shared/protocol";
 import type { Cue, Guest, Show } from "./Court";
 import { colorsOf } from "./colors";
 import { UNROLL } from "./Edict";
+import { dress } from "./who";
 
 /** From everyone having looked: this long to beat the drum, then the crown comes down (ms). */
 export const DRUM_MS = 3600;
@@ -24,7 +25,8 @@ export function useKingShow(v: KingView, me: string | null) {
   const { now } = useRoom();
   const players = usePlayers();
   const colors = useMemo(() => colorsOf(players), [players]);
-  const guests: Guest[] = useMemo(() => players.map((s) => ({ id: s.id, name: s.name, color: colors[s.id], away: !s.on })), [players, colors]);
+  const wears = useMemo(() => dress(players), [players]);
+  const guests: Guest[] = useMemo(() => players.map((s) => ({ id: s.id, name: s.name, color: colors[s.id], wear: wears[s.id], away: !s.on })), [players, colors, wears]);
   const colorOf = (id: string | null | undefined) => colors[id ?? ""];
 
   // when this moment began, as this phone sees it (an older server doesn't say: from now)

@@ -4,6 +4,7 @@
  * sounds hang on. One continuous room: nothing is ever cut to, except with reduced motion.
  */
 import * as THREE from "three";
+import type { Wear } from "../who";
 import { DAIS, makeBeam, makeConfetti, makeCourt, makeShocks } from "./court";
 import { makeDeal, type DealCue, type Mark } from "./deal";
 import { HUE, makeKit } from "./kit";
@@ -12,7 +13,7 @@ import { makeCrown, makeCup, makeThrone, type Slip } from "./props";
 import { CUP_Z, front, lines, photo, photoSize, THRONE } from "./spots";
 import { clamp, ease, mix, outCubic, Spring, Spring3 } from "./spring";
 
-export type Guest = { id: string; name: string; color: string; away?: boolean };
+export type Guest = { id: string; name: string; color: string; /** on their head */ wear: Wear; away?: boolean };
 export type Summoned = { id: string; n: number };
 export type Show =
   /** the cup and its slips: whose hand it is (null: everyone at once), who has one already */
@@ -834,7 +835,7 @@ export function makeStage(o: {
       list.forEach((g, i) => {
         let p = people.get(g.id);
         if (!p) {
-          p = makePerson(folk, g.id, i);
+          p = makePerson(folk, g.id, i, g.wear);
           people.set(g.id, p);
           scene.add(p.root);
           const q = lines(list.length, wide)[i];

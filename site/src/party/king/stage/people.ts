@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { Wear } from "../who";
 import { FACE_BOX, FACE_REPEAT, faceSheet, faceUv, type Mood } from "./faces";
 import { canvasTexture, FACE, slab, type Kit } from "./kit";
 import { SLIP, type Slip } from "./props";
@@ -84,8 +85,6 @@ function build(bits: Bit[]) {
   return out;
 }
 
-export const WEARS = ["bow", "cat", "bunny", "sprout", "beanie", "phones", "cone", "flower", "bolt", "bun", "antenna", "leaf", "egg", "horns", "cherry"] as const;
-export type Wear = (typeof WEARS)[number];
 
 function wearables() {
   const ball = new THREE.SphereGeometry(0.5, 18, 12);
@@ -153,7 +152,7 @@ function wearables() {
       [ring, 0xff5fa2, [-0.635, -0.43, 0], 0.21, [0, H, 0]],
       [ring, 0xff5fa2, [0.635, -0.43, 0], 0.21, [0, H, 0]],
     ]),
-    cone: build([
+    party: build([
       [cone, 0xb072ff, [0.08, 0.2, 0], [0.42, 0.5, 0.42], [0, 0, -0.14]],
       [ring, 0xf5df3b, [0.066, 0.09, 0], [0.32, 0.32, 0.34], [H, 0.14, 0]],
       [ring, 0xff5fa2, [0.09, 0.24, 0], [0.19, 0.19, 0.3], [H, 0.14, 0]],
@@ -195,6 +194,44 @@ function wearables() {
       [drum, 0x4bbf3a, [0.08, 0.16, 0], [0.028, 0.24, 0.028], [0, 0, 0.36]],
       [ball, 0xe8304a, [-0.11, 0.03, 0.05], 0.2],
       [ball, 0xe8304a, [0.13, 0.03, 0.05], 0.2],
+    ]),
+    // the rest of what a guest at an online table can choose (shared/looks.ts)
+    chef: build([
+      [drum, 0xffffff, [0, 0.06, -0.02], [0.62, 0.2, 0.58]],
+      [ball, 0xffffff, [-0.17, 0.24, 0], [0.38, 0.34, 0.4]],
+      [ball, 0xffffff, [0.17, 0.24, 0], [0.38, 0.34, 0.4]],
+      [ball, 0xffffff, [0, 0.29, 0.08], [0.4, 0.36, 0.38]],
+      [ball, 0xf1edff, [0, 0.27, -0.13], [0.4, 0.34, 0.34]],
+      [ring, 0xff5fa2, [0, 0.0, -0.02], [0.6, 0.56, 0.42], [H, 0, 0]],
+    ]),
+    steamer: build([
+      [drum, 0xd9a866, [0, 0.03, -0.02], [0.76, 0.2, 0.68]],
+      [ring, 0xa86f34, [0, -0.05, -0.02], [0.75, 0.67, 0.4], [H, 0, 0]],
+      [ring, 0xa86f34, [0, 0.13, -0.02], [0.75, 0.67, 0.46], [H, 0, 0]],
+      [dome, 0xeccb90, [0, 0.13, -0.02], [0.7, 0.26, 0.62]],
+      [ball, 0xa86f34, [0, 0.28, -0.02], 0.1],
+    ]),
+    shades: build([
+      [drum, 0x0b0918, [-0.2, 0.0, 0.32], [0.33, 0.06, 0.27], [1.22, 0, 0]],
+      [drum, 0x0b0918, [0.2, 0.0, 0.32], [0.33, 0.06, 0.27], [1.22, 0, 0]],
+      [drum, 0xffc24a, [0, 0.03, 0.33], [0.04, 0.16, 0.04], [0, 0, H]],
+      [ball, 0xbfe6ff, [-0.26, 0.035, 0.355], [0.1, 0.02, 0.05], [1.22, 0, 0.5]],
+      [ball, 0xbfe6ff, [0.14, 0.035, 0.355], [0.1, 0.02, 0.05], [1.22, 0, 0.5]],
+    ]),
+    halo: build([[ring, 0xffe27a, [0, 0.24, -0.02], [0.66, 0.58, 0.62], [H + 0.16, 0, 0]]]),
+    santa: build([
+      [cone, 0xe02440, [0.05, 0.23, -0.02], [0.62, 0.54, 0.58], [0, 0, -0.2]],
+      [ring, 0xffffff, [0, -0.01, -0.02], [0.72, 0.66, 0.95], [H, 0, 0]],
+      [ball, 0xffffff, [0.17, 0.49, -0.02], 0.18],
+    ]),
+    ram: build([
+      [ball, 0xfff6e6, [-0.13, 0.03, 0.12], [0.3, 0.2, 0.28]],
+      [ball, 0xfff6e6, [0.13, 0.03, 0.12], [0.3, 0.2, 0.28]],
+      [ball, 0xfff6e6, [0, 0.08, 0.02], [0.34, 0.24, 0.34]],
+      [ring, 0xd9a35c, [-0.45, -0.09, 0.08], [0.34, 0.34, 0.95], [0, 0.42, 0]],
+      [ring, 0xd9a35c, [0.45, -0.09, 0.08], [0.34, 0.34, 0.95], [0, -0.42, 0]],
+      [ball, 0xf2cf95, [-0.44, -0.09, 0.09], 0.12],
+      [ball, 0xf2cf95, [0.44, -0.09, 0.09], 0.12],
     ]),
     // 乌纱帽: what every minister at court wears, a wing out to each side
     minister: build([
@@ -272,7 +309,7 @@ type Way = { from: THREE.Vector3; to: THREE.Vector3; hops: number; high: number;
 
 export type Person = ReturnType<typeof makePerson>;
 
-export function makePerson(folk: Folk, id: string, k: number) {
+export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
   const { kit } = folk;
   const root = new THREE.Group();
   root.name = id;
@@ -311,7 +348,8 @@ export function makePerson(folk: Folk, id: string, k: number) {
   const top = new THREE.Group();
   top.position.y = 0.985;
   trunk.add(top);
-  const own = part(folk.wears[WEARS[k % WEARS.length]], folk.hat, top);
+  const own = part(folk.wears[wear], folk.hat, top);
+  own.name = "hat";
   const court = new THREE.Group();
   part(folk.wears.minister, folk.hat, court);
   const wings = [-1, 1].map((s) => {
