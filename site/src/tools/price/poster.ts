@@ -2,21 +2,21 @@ import QRCode from "qrcode";
 import { CURRENCY_BY_CODE, isCode } from "../money";
 import type { Picture } from "../PackCompare";
 import { basisOf, decimalsOf, level, roundMoney, sharedUnit, tagUnit } from "./compare";
+import { GELS, gelOf, shopCalled } from "./book";
 import { css, Jars, mix, pill, tokenColor, type Face, type JarSpec, type RGB } from "./jars";
-import { amountParts, headline, money, perWord, roundSum, say, sizeText, unitName } from "./words";
+import { aboutPoster, amountParts, dayText, headline, money, perWord, roundSum, say, sizeText, unitName } from "./words";
 
 /** 3:4, the shape 小红书 and a chat both show whole. Drawn in the phone's own measure and scaled up. */
 const W = 390;
 const H = 520;
 const SCALE = 1080 / W;
-const GELS = ["--gel-coral", "--gel-aqua", "--gel-violet", "--gel-lime", "--gel-rose", "--gel-blue"];
 export const LINK = "https://changle.ca/tools/price?from=poster";
 
 /**
  * The comparison as a picture to send: the shelf as it stands on the page, the answer over it, and a code
  * that opens the tool. Only what was typed is on it.
  */
-export async function paintPoster({ lang, packs, look, basis }: Picture, faces: Partial<Record<Face, string>>): Promise<HTMLCanvasElement> {
+export async function paintPoster({ lang, packs, look, basis, about }: Picture, faces: Partial<Record<Face, string>>): Promise<HTMLCanvasElement> {
   const style = getComputedStyle(document.documentElement);
   const display = style.getPropertyValue("--font-display").trim();
   const body = style.getPropertyValue("--font-text").trim();
@@ -31,7 +31,7 @@ export async function paintPoster({ lang, packs, look, basis }: Picture, faces: 
   const won = look.verdict === "win" ? look.best : [];
   const unit = basisOf(look.kind, basis, packs);
   const per = (i: number) => ({ price: money(lang, look.per[i]! * unit.size, look.cur), unit: unitName(lang, unit, 1) });
-  const words = headline(lang, look, packs, per);
+  const words = about ? aboutPoster(lang, about.name, about.shop, look, packs, per) : headline(lang, look, packs, per);
   const sum = roundMoney(packs.flatMap((_, i) => (look.per[i] === null ? [] : [look.per[i]! * look.total[i]])), decimalsOf(look.cur));
   const shared = sharedUnit(packs);
 
@@ -63,7 +63,9 @@ export async function paintPoster({ lang, packs, look, basis }: Picture, faces: 
   wall.addColorStop(1, css(mix(paper, amber, 0.09)));
   x.fillStyle = wall;
   x.fillRect(0, 0, W, H);
-  const floor = 322;
+  // (with the day and the shop on the tags, when it is one thing's prices, they are taller)
+  const day = about ? 15 : 0;
+  const floor = 322 - day;
 
   // the jars, as the page draws them
   const gap = n > 3 ? 8 : 12;
@@ -76,7 +78,7 @@ export async function paintPoster({ lang, packs, look, basis }: Picture, faces: 
     id: String(i),
     x: mid(i),
     w: Math.min(132, wide * 0.8),
-    color: tokenColor(GELS[i]),
+    color: tokenColor(about ? gelOf(about.name) : GELS[i]),
     kind: look.kinds[i],
     fill: level(look, i),
     short: look.verdict === "win" && look.per[i] !== null && !won.includes(i) && n < 5 ? say(lang, "less", { pct: Math.floor((1 - look.per[won[0]]! / look.per[i]!) * 100 + 1e-9) }) : undefined,
@@ -123,19 +125,24 @@ export async function paintPoster({ lang, packs, look, basis }: Picture, faces: 
   x.fillRect(0, floor + 8, W, 4);
   x.fillStyle = css(amber);
   x.fillRect(0, floor + 11, W, H);
-  const top = floor + 20;
   packs.forEach((p, i) => {
     const left = 20 + i * (wide + gap);
+    let top = floor + 20;
     const win = won.includes(i);
     const c = isCode(p.cur) ? p.cur : look.cur;
     x.save();
     x.shadowColor = css(ink, 0.3);
     x.shadowBlur = 12 * SCALE;
     x.shadowOffsetY = 5 * SCALE;
-    box(left, top, wide, 78, 13, win ? css(ink) : css(paper));
+    box(left, top, wide, 78 + day, 13, css(win ? ink : p.memo ? mix(paper, amber, 0.24) : paper));
     x.restore();
     const main = win ? css(paper) : css(ink);
     const pad = n > 3 ? 7 : 12;
+    if (about) {
+      const [at, where] = p.memo ? [dayText(lang, p.memo), p.where && shopCalled(p.where, lang)] : [say(lang, "today"), about.shop];
+      text(where ? `${at} ${where}` : at, left + pad, top + 17, 10.5, win ? css(mix(amber, paper, 0.38)) : soft, { most: wide - pad * 2 });
+      top += day;
+    }
     const symbol = CURRENCY_BY_CODE[c].symbol;
     const sw = text(symbol, left + pad, top + 21, n > 3 ? 9 : 13, main, { face: display });
     text(p.price, left + pad + sw + 1, top + 31, n > 3 ? 16 : 25, main, { face: display, most: wide - pad * 2 - sw });
@@ -146,7 +153,7 @@ export async function paintPoster({ lang, packs, look, basis }: Picture, faces: 
       font(12);
       const w = Math.min(x.measureText(t).width + 18, wide);
       x.save();
-      x.translate(left + wide - w / 2 + 5, top);
+      x.translate(left + wide - w / 2 + 5, top - day);
       x.rotate(0.085);
       box(-w / 2, -11.5, w, 23, 11.5, css(mint));
       x.textBaseline = "middle";

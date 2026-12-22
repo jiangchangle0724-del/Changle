@@ -22,8 +22,8 @@ export type Place =
   /** the three under it */
   | { at: "kitty"; i: number }
   | { at: "trick"; rel: Rel; k: number; won: boolean }
-  /** before the first deal: the seven trumps from the biggest down */
-  | { at: "show"; i: number; n: number };
+  /** before the first deal: the seven trumps from the biggest down (`low`: clear of the buttons at the empty chairs) */
+  | { at: "show"; i: number; n: number; low: boolean };
 
 export type Sprite = { key: string; card: ECard | null; place: Place };
 
@@ -42,8 +42,8 @@ export function takenUp(v: EuchreView): ECard | null {
 }
 
 /** `sent`: a card this phone has just thrown that the table hasn't answered for yet. */
-export function sceneOf(v: EuchreView, sent: ECard | null, winSeat: number | null): Sprite[] {
-  if (v.phase === "setup") return SHOWN.map((card, i) => ({ key: `show:${card}`, card, place: { at: "show", i, n: SHOWN.length } }));
+export function sceneOf(v: EuchreView, sent: ECard | null, winSeat: number | null, chairs = false): Sprite[] {
+  if (v.phase === "setup") return SHOWN.map((card, i) => ({ key: `show:${card}`, card, place: { at: "show", i, n: SHOWN.length, low: chairs } }));
   const base = v.mySeat ?? 0;
   const h = v.handNo;
   const out: Sprite[] = [];
@@ -133,7 +133,7 @@ export function poseOf(p: Place, L: Layout, tv: boolean): Pose {
     case "show": {
       const d = p.i - (p.n - 1) / 2;
       const big = p.i === 0 ? 1.22 : p.i === 1 ? 1.08 : 1;
-      return lying(L, d * 0.228 - (p.i === 0 ? 0.03 : 0), -0.04 + d * d * 0.012, 0.01 * (p.n - p.i), 0.3 * big, d * 3.6, 0);
+      return lying(L, d * 0.228 - (p.i === 0 ? 0.03 : 0), (p.low ? 0.13 : -0.04) + d * d * 0.012, 0.01 * (p.n - p.i), 0.3 * big, d * 3.6, 0);
     }
   }
 }

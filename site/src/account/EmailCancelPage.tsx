@@ -84,7 +84,7 @@ export function EmailCancelPage({ onBack, what = "email" }: { onBack(): void; wh
         <EmptyState
           icon={Icon}
           title={say(w.done)}
-          body={zh ? "不是你本人的话，可能有人用过你登录着的手机：到「我的」里点「退出其他手机」。" : 'If it wasn\'t you, someone may have used a phone you\'re signed in on: tap "Sign out other phones" on your account page.'}
+          body={zh ? "不是你本人的话，可能有人用过你登录着的手机：到「我的」最下面的「账号与安全」里点「退出其他手机」。" : 'If it wasn\'t you, someone may have used a phone you\'re signed in on: open Me, tap "Account and security" near the bottom, and sign out your other phones.'}
         />
       )}
       {state === "bad" && <EmptyState tone="error" title={zh ? "这个链接用不了" : "This link doesn't work"} body={say(w.bad)} />}

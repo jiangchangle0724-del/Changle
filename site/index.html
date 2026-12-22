@@ -3,9 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <!--
-      For a moment after every update a data centre can have the new page but not the app's files yet, and the page
-      would stay empty. It looks again shortly after, three times a minute at most. (Once the app runs, lib/freshness.ts
-      sees to files that are gone.)
+      While an update gets around (40 seconds or so) the old and the new version answer in turns: this page can be here
+      and the app's files not yet, and then it would stay empty. It looks again shortly after, for as long as that
+      takes and no longer: eight times in two minutes at most. (Once the app runs, lib/freshness.ts sees to files that
+      are gone.)
     -->
     <script>
       addEventListener("error", function (e) {
@@ -13,10 +14,18 @@
         // (once React has put a screen in #root the app is running: only the first picture and its script stand there before)
         if (window.early || !file || (file.type !== "module" && file.rel !== "stylesheet") || document.querySelector("#root > :not(#shell, script)")) return;
         try {
-          var times = JSON.parse(sessionStorage.getItem("changle:early") || "[]").filter(function (at) { return Date.now() - at < 60000; });
-          if (times.length > 2) return;
+          var times = JSON.parse(sessionStorage.getItem("changle:early") || "[]").filter(function (at) { return Date.now() - at < 120000; });
+          if (times.length > 7) return;
           sessionStorage.setItem("changle:early", JSON.stringify(times.concat(Date.now())));
-          window.early = setTimeout(function () { location.reload(); }, 1500 * (times.length + 1));
+          window.early = setTimeout(function () { location.reload(); }, Math.min(1500 * (times.length + 1), 6000));
+          // the second time it says so, where there is no first picture to look at
+          var say = function () {
+            if (document.getElementById("shell")) return;
+            var p = document.body.appendChild(document.createElement("p"));
+            p.textContent = /^zh/i.test(navigator.language) ? "网站刚更新，马上就好……" : "Just updated. One moment…";
+            p.style.cssText = "position:fixed;inset:44% 0 auto;margin:0;text-align:center;font:600 17px system-ui;color:#fff;mix-blend-mode:difference";
+          };
+          if (times.length) document.body ? say() : addEventListener("DOMContentLoaded", say);
         } catch (none) {}
       }, true);
     </script>

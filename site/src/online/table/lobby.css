@@ -108,6 +108,21 @@
 .emote-drink {
   background: var(--gel-amber);
 }
+/* 放烟花: over the shouts, with its rocket */
+.emote-fire {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-4) 0 var(--space-1);
+}
+.emote-fire img {
+  width: 48px;
+  height: 48px;
+  margin: -6px 0;
+}
 
 /* ---------- the game at the front ---------- */
 .lobby-pick {
@@ -613,7 +628,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto auto auto 1fr;
-    column-gap: var(--space-5);
+    column-gap: var(--space-6);
     width: 100%;
     max-width: none;
     margin-inline: 0;
