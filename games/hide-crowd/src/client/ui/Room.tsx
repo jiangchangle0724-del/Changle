@@ -2,11 +2,13 @@
 // penalty and the result. Back buttons lead to the changle.ca table the game came from; when the
 // host takes everyone back, every page follows by itself.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ARENAS } from "../../engine";
 import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/protocol";
 import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
 import { afterGap } from "../fresh";
 import { t } from "../i18n";
 import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
+import { usePlacesAhead } from "../placeFiles";
 import { openPractice } from "../practice";
 import { identity, savedName } from "../prefs";
 import { IconButton, Rules, Sheet, TopBar } from "./chrome";
@@ -231,6 +233,10 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   const { view } = session;
   const table = tableFrom(view);
   useWakeLock(props.role === "screen" || view?.phase === "playing");
+  // the next round's place, fetched while everyone's still in the lobby or on the results
+  const next = view?.result?.knockout?.next ?? view?.result?.match?.next ?? null;
+  const picked = view && view.phase === "lobby" ? ARENAS.filter((arena) => view.arenaVotes[arena] > 0).sort((a, b) => view.arenaVotes[b] - view.arenaVotes[a]) : [];
+  usePlacesAhead(!!view && view.phase !== "playing", next ? [next] : picked);
   // a big screen tells the room whether its sound can be heard (it has been clicked, and is on), now
   // and after every reconnection: the phones say the announcer's calls for one that can't
   const online = session.status === "online";

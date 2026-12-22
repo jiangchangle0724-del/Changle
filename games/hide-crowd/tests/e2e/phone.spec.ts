@@ -12,7 +12,9 @@ test("practice: pick a place, then one phone against three computer rivals hidde
   await me.goto("/hide/practice?flat=1");
   // it opens on the four places, and waits
   await expect(me.getByRole("heading", { name: "选个地方练手" })).toBeVisible();
-  await expect(me.locator(".pick-option")).toHaveCount(4);
+  await expect(me.locator(".pick-options .arena-option")).toHaveCount(4);
+  // (all four in sight at once, held sideways)
+  expect(await me.locator(".pick-options .arena-option").last().evaluate((card) => innerHeight - card.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
   await expect(me.locator(".practice-pick .hint")).toContainText("一局 3 分钟，先到 5 分的赢");
   await until(me, (v) => v.phase === "lobby" && v.players.length === 4);
   await noSideScroll(me);
