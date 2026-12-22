@@ -1047,10 +1047,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
       o.canvas.style.visibility = "hidden";
       return;
     }
-    if (f.w !== shownW || f.h !== shownH) {
+    // (a photograph of the table asks for its own: scripts/photo.cjs)
+    const asked = (window as unknown as { __w3dSharp?: number }).__w3dSharp;
+    if (f.w !== shownW || f.h !== shownH || (asked && asked !== dpr)) {
       shownW = f.w;
       shownH = f.h;
-      dpr = sharpness(level, f.w, f.h, window.devicePixelRatio || 1);
+      dpr = asked ?? sharpness(level, f.w, f.h, window.devicePixelRatio || 1);
       renderer.setPixelRatio(dpr);
       renderer.setSize(f.w, f.h, false);
       room?.size(f.w, f.h, dpr);

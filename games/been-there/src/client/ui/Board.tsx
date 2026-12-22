@@ -6,6 +6,7 @@ import type { Mood } from "../art/characters";
 import { Dice } from "../art/dice";
 import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
 import type { Flight } from "../art/RouteMap";
+import { BASE } from "../base";
 import { colon, getLang, groupName, money, spaceName, t, tx, type Key } from "../i18n";
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
 import { GroupIcon, Money, SeatChip, Sheet, TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
@@ -529,6 +530,8 @@ export function Board({
   // tokens step aside while they show.
   const w3dWanted = world3dWanted();
   const [w3d, setW3d] = useState(false);
+  // (until it's there, a photograph of the table stands in on a player's screen: Curtain)
+  const [no3d, setNo3d] = useState(false);
   // (with the 3D board up, a phone looks at the table from lower down, `LEAN.table3d`: people stand
   // on it, and the room shows beyond its far edge. It eases there as the 3D picture comes up.)
   const lean = tilt ?? (w3d && !big ? LEAN.table3d : boardLean(!!big));
@@ -774,7 +777,8 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={cheer} onShown={setW3d} onGlobe={setGlobe3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={cheer} onShown={setW3d} onGone={() => setNo3d(true)} onGlobe={setGlobe3d} />}
+      {zoomable && w3dWanted && <Curtain up={!w3d && !no3d && !ride && !throwing} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
         <div class="board-cam">
@@ -810,6 +814,35 @@ export function Board({
         </p>
       )}
       {open !== null && <SpaceSheet v={v} at={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/** How long the table's photograph waits for the 3D table at most (ms): on a very slow connection the
+ * drawn board is better than a picture. */
+const CURTAIN_MS = 9000;
+/**
+ * A photograph of the table while the 3D one is being laid (its files, its first frame): instead of the
+ * drawn board showing first and being swapped. It lifts as the table comes up, or at once when there's
+ * something to see on the board (a throw), and doesn't come back.
+ */
+function Curtain({ up }: { up: boolean }) {
+  const [gone, setGone] = useState(!up);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setLate(true), CURTAIN_MS);
+    return () => clearTimeout(id);
+  }, []);
+  const lifting = !up || late;
+  useEffect(() => {
+    if (!lifting) return;
+    const id = window.setTimeout(() => setGone(true), 900);
+    return () => clearTimeout(id);
+  }, [lifting]);
+  if (gone) return null;
+  return (
+    <div class={`curtain${lifting ? " lift" : ""}`} aria-hidden="true" style={{ "--tall": `url(${BASE}/3d/table-tall.webp)`, "--wide": `url(${BASE}/3d/table-wide.webp)` }}>
+      <p>{t("layingTable")}</p>
     </div>
   );
 }

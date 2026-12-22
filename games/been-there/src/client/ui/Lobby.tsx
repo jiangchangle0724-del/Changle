@@ -100,11 +100,12 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
       <div class="lobby-card">
         <GameTitle />
         <p class="lobby-goal">{t(v.settings.mode === "target" ? "goalLine_target" : "goalLine_time", targets(v))}</p>
+        {/* (the host's phone is the one held out to scan; the others can still pass the link on) */}
         {!demo && (
-          <div class="lobby-invite">
-            <Qr text={joinUrl(v.code, table)} size={104} />
+          <div class={`lobby-invite${host ? "" : " slim"}`}>
+            {host && <Qr text={joinUrl(v.code, table)} size={104} />}
             <div>
-              <p class="invite-say">{t("scanIn")}</p>
+              {host && <p class="invite-say">{t("scanIn")}</p>}
               <RoomCode code={v.code} table={table} />
             </div>
           </div>
@@ -112,9 +113,10 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
         <ul class="teams">
           {v.teams.map((x) => {
             const mine = v.you.team === x.id;
+            // (who's on it: you, and anyone the team's name doesn't already say; who's away)
             const who = x.members
               .map((id) => v.members.find((m) => m.id === id))
-              .map((m) => (m ? `${m.name}${m.id === v.you.id ? t("youTag") : ""}${m.online ? "" : ` · ${t("away")}`}` : ""))
+              .flatMap((m) => (!m ? [] : m.id === v.you.id ? [t("you")] : !m.online ? [`${m.name} · ${t("away")}`] : x.members.length > 1 || m.name !== x.name ? [m.name] : []))
               .join("、");
             return (
               <li key={x.id} class={`${mine ? "mine" : ""}${x.bot ? " bot" : ""}`}>
@@ -126,7 +128,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
                     </i>
                   )}
                   <b>{teamLabel(x)}</b>
-                  <small class="muted">{x.bot ? t("computerTeam") : who || t("onThisPhone")}</small>
+                  <small class="muted">{x.bot ? t("computerTeam") : who || (demo ? t("onThisPhone") : t("isIn"))}</small>
                 </button>
               </li>
             );
@@ -195,7 +197,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
           </p>
         )}
         {host ? (
-          <div class="lobby-go">
+          <div class={`lobby-go${ready ? " ready" : ""}`}>
             <Btn kind="primary" wide class="big" disabled={!ready} onClick={() => send({ t: "start" })}>
               {t("start")}
             </Btn>

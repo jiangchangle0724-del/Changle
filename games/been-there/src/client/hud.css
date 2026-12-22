@@ -63,6 +63,40 @@ html:has(.game) {
 .stage .board-pan {
   position: absolute;
 }
+/* A photograph of the table while the 3D one is being laid (ui/Board.tsx Curtain). */
+.curtain {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: #17132e var(--tall) 50% 0 / cover no-repeat;
+  pointer-events: none;
+}
+.curtain p {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: var(--glass-rim);
+  color: var(--moon);
+  font: 700 0.9rem/1.3 var(--font);
+  transform: translateX(-50%);
+  animation: said 0.4s ease 0.9s both;
+}
+.curtain.lift {
+  opacity: 0;
+  transform: scale(1.05);
+  transition:
+    opacity 0.8s ease,
+    transform 0.9s var(--ease-out);
+}
+@media (min-aspect-ratio: 11/10) and (min-width: 560px) {
+  .curtain {
+    background-image: var(--wide);
+    background-position: 50% 50%;
+  }
+}
 /* The picture darkens a little under the teams and under the bar, so what floats there reads. */
 .game::before,
 .game::after {
@@ -1447,7 +1481,9 @@ html:has(.game) {
   align-content: end;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: calc(var(--st) + 210px) calc(var(--pad) + var(--sr)) calc(var(--sb) + 14px) calc(var(--pad) + var(--sl));
+  /* (as much of the picture as the screen has room for over the card) */
+  padding: calc(var(--st) + clamp(96px, 100vh - 472px, 300px)) calc(var(--pad) + var(--sr)) calc(var(--sb) + 10px) calc(var(--pad) + var(--sl));
+  padding-top: calc(var(--st) + clamp(96px, 100dvh - 472px, 300px));
 }
 .lobby-pic {
   position: fixed;
@@ -1469,7 +1505,7 @@ html:has(.game) {
   inset: 0;
   background:
     linear-gradient(rgba(14, 12, 34, 0.5), transparent 16%),
-    linear-gradient(to top, #100d26 34%, rgba(16, 13, 38, 0.9) 50%, rgba(16, 13, 38, 0.32) 66%, transparent 78%);
+    linear-gradient(to top, #100d26 22%, transparent 60%);
 }
 /* (the camera comes slowly nearer, as if sitting down) */
 @keyframes come-in {
@@ -1493,11 +1529,26 @@ html:has(.game) {
   font-size: 0.875rem;
 }
 .lobby-card {
+  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   width: 100%;
   max-width: 460px;
   margin-inline: auto;
+}
+/* (the picture goes dark behind the card, wherever on the screen it starts) */
+.lobby-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -76px;
+  bottom: calc(-1 * (var(--sb) + 10px));
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: linear-gradient(transparent, rgba(16, 13, 38, 0.66) 84px, rgba(16, 13, 38, 0.9) 190px, #100d26 290px);
+  pointer-events: none;
 }
 .lobby-card h1 {
   margin: 0;
@@ -1505,6 +1556,10 @@ html:has(.game) {
   line-height: 1;
   text-align: center;
   text-shadow: 0 2px 18px rgba(10, 8, 28, 0.9);
+}
+/* (the English name is three times as long: two lines of it on the narrowest phone) */
+.lobby-card h1:lang(en) {
+  font-size: clamp(1.8rem, 9.4vw, 2.5rem);
 }
 .lobby-card h1 small {
   margin-top: 4px;
@@ -1517,17 +1572,18 @@ html:has(.game) {
   text-wrap: balance;
 }
 .lobby-card .teams {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  justify-items: center;
+  gap: 8px 2px;
   margin: 2px 0 0;
   padding: 0;
   list-style: none;
 }
 .lobby-card .teams li {
   display: block;
-  width: 84px;
+  width: 100%;
+  max-width: 96px;
   padding: 0;
   border-radius: 0;
   background: none;
@@ -1578,7 +1634,7 @@ html:has(.game) {
 }
 .lobby-card .teams .rival-bot {
   top: -1px;
-  left: 11px;
+  left: calc(50% - 32px);
   width: 21px;
   height: 21px;
   background: #cfcbe9;
@@ -1586,6 +1642,9 @@ html:has(.game) {
 }
 .lobby-card .teams .add {
   opacity: 0.86;
+}
+.lobby-card .teams .add b {
+  white-space: normal;
 }
 .add-face {
   display: grid;
@@ -1600,12 +1659,12 @@ html:has(.game) {
 }
 .counts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .count {
   display: grid;
-  grid-template-columns: 1fr 46px 26px 46px;
+  grid-template-columns: minmax(0, 1fr) 46px 22px 46px;
   align-items: center;
   height: 52px;
   padding: 0 3px 0 16px;
@@ -1614,6 +1673,26 @@ html:has(.game) {
   box-shadow: var(--glass-rim);
   font: 700 0.9rem/1 var(--font);
   white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .count {
+    grid-template-columns: minmax(0, 1fr) 44px 20px 44px;
+    padding-left: 13px;
+    font-size: 0.84rem;
+  }
+  .count:lang(en) {
+    font-size: 0.76rem;
+    letter-spacing: -0.02em;
+  }
+}
+@media (max-width: 359px) {
+  .count {
+    grid-template-columns: minmax(0, 1fr) 40px 18px 40px;
+    padding-left: 11px;
+  }
+  .count:lang(en) {
+    font-size: 0.68rem;
+  }
 }
 .count b {
   font: 700 1.1rem/1 var(--ui);
@@ -1655,6 +1734,20 @@ html:has(.game) {
   display: grid;
   gap: 6px;
   justify-items: start;
+}
+.lobby-invite.slim {
+  grid-template-columns: 1fr;
+  padding: 5px 6px 5px 20px;
+  border-radius: 999px;
+}
+.lobby-invite.slim > div,
+.lobby-invite.slim .roomcode {
+  width: 100%;
+  justify-items: stretch;
+  flex-wrap: nowrap;
+}
+.lobby-invite.slim .btn {
+  margin-left: auto;
 }
 .invite-say {
   font: 800 1.02rem/1.25 var(--font);
@@ -1699,9 +1792,23 @@ html:has(.game) {
 .btn.big:disabled {
   background: var(--dusk-3);
 }
+/* (Start is always in reach: with a long list over it, it stays at the foot of the screen) */
 .lobby-go {
   display: grid;
   gap: 8px;
+}
+.lobby-go.ready {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(var(--sb) + 10px);
+}
+.lobby-go.ready::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -26px -16px -24px;
+  background: linear-gradient(transparent, #100d26 40px);
+  pointer-events: none;
 }
 .lobby-wait {
   display: flex;
@@ -1766,12 +1873,74 @@ html:has(.game) {
       linear-gradient(rgba(14, 12, 34, 0.5), transparent 18%),
       linear-gradient(to left, #100d26 24%, rgba(16, 13, 38, 0.86) 42%, transparent 68%);
   }
+  .lobby-card::before,
+  .lobby-go.ready::before {
+    display: none;
+  }
   .lobby-card {
     width: min(430px, 46vw);
     margin: 0;
   }
   .lobby-card h1 {
     font-size: clamp(2rem, 4.4vw, 3.4rem);
+  }
+}
+/* (a phone held sideways: everything a size down, the English name left out, so Start needs no scrolling) */
+@media (min-aspect-ratio: 11/10) and (min-width: 560px) and (max-height: 500px) {
+  .lobby {
+    padding-top: calc(var(--st) + 8px);
+    padding-bottom: calc(var(--sb) + 4px);
+  }
+  .lobby-top {
+    right: auto;
+    gap: 8px;
+  }
+  .lobby-card {
+    gap: 8px;
+  }
+  .lobby-card h1 {
+    font-size: 1.7rem;
+  }
+  .lobby-card h1 small {
+    display: none;
+  }
+  .lobby-goal {
+    font-size: 0.86rem;
+  }
+  .lobby-card .teams {
+    margin: 0;
+  }
+  .lobby-card .teams button {
+    min-height: 82px;
+    gap: 2px;
+  }
+  .lobby-card .teams .face-ring,
+  .add-face {
+    --ring: 46px !important;
+    width: 46px;
+    height: 46px;
+  }
+  .lobby-card .teams b {
+    margin-top: 2px;
+  }
+  .count {
+    height: 46px;
+  }
+  .count button {
+    height: 42px;
+  }
+  .btn.big {
+    min-height: 54px;
+  }
+  /* (the code to scan goes on the picture, on the left, where there's room for a big one) */
+  .lobby-invite:not(.slim) {
+    position: fixed;
+    left: calc(var(--sl) + var(--pad));
+    bottom: calc(var(--sb) + 10px);
+    background: rgba(16, 13, 38, 0.86);
+  }
+  .lobby-go.ready {
+    position: static;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1790,8 +1959,13 @@ html:has(.game) {
 }
 .looks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px 6px;
+}
+@media (min-width: 520px) {
+  .looks {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 .looks button {
   display: grid;
@@ -1891,18 +2065,25 @@ input.switch:checked {
 input.switch:checked::after {
   transform: translateX(22px);
 }
+/* (a group in a sheet has its name over it and no box around it) */
+.team-sheet fieldset,
 .rules-sheet fieldset {
   display: grid;
   gap: 8px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
+.team-sheet legend,
 .rules-sheet legend {
   margin-bottom: 8px;
   padding: 0;
   color: var(--haze);
-  font: 700 0.85rem/1.2 var(--font);
+  font: 700 0.86rem/1.2 var(--font);
 }
 /* A choice of a few, each a card: the chosen one ringed. */
 .radio.card {

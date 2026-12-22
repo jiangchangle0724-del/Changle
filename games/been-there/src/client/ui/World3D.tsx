@@ -146,6 +146,7 @@ export function World3D({
   big,
   cheer,
   onShown,
+  onGone,
   onGlobe,
 }: {
   wrap: RefObject<HTMLDivElement>;
@@ -167,6 +168,8 @@ export function World3D({
    * team's, the set's), from `at` (Date.now() ms: as the set's spaces light up). */
   cheer?: { key: string; colors: string[]; at: number } | null;
   onShown: (on: boolean) => void;
+  /** The layer won't be coming after all (its files didn't arrive, the screen is too slow for it). */
+  onGone?: () => void;
   /** The globe has come up: the flat map steps aside. */
   onGlobe: (on: boolean) => void;
 }) {
@@ -185,6 +188,8 @@ export function World3D({
   scaleRef.current = scale;
   const shownRef = useRef(onShown);
   shownRef.current = onShown;
+  const goneRef = useRef(onGone);
+  goneRef.current = onGone;
   // Board also sets the wrapper's class (on-ride, zoom, globe) on a render.
   useLayoutEffect(() => {
     if (stage.print && stage.print.svg === rig.current?.svg) wrap.current?.classList.add("printed");
@@ -523,6 +528,7 @@ export function World3D({
       api = null;
       show(false);
       cv.style.display = "none";
+      goneRef.current?.();
       onGlobeRef.current(false);
       stage.room = null;
       stage.diceAt = null;
