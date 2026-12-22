@@ -10,7 +10,7 @@ import { Guest } from "./Guest";
 import { nightAwards, nightLength } from "./nightAwards";
 
 /** 今晚战绩: what the table has played, who won, who had it worst; and a picture of it to send. */
-export function NightSheet({ open, onClose, night, code }: { open: boolean; onClose: () => void; night: NightView; code: string }) {
+export function NightSheet({ open, onClose, night }: { open: boolean; onClose: () => void; night: NightView }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -23,7 +23,7 @@ export function NightSheet({ open, onClose, night, code }: { open: boolean; onCl
     setFailed(false);
     try {
       const { shareNight } = await import("./nightPoster");
-      await shareNight(night, { lang, custom, code });
+      await shareNight(night, { lang, custom });
     } catch {
       setFailed(true);
     } finally {

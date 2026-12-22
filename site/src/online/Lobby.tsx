@@ -18,6 +18,7 @@ import { Guest } from "./table/Guest";
 import { STOOL_UNTIL } from "./table/layout";
 import { NightSheet } from "./table/Night";
 import { RoundTable } from "./table/RoundTable";
+import { useLastLook } from "./table/Serve";
 import { TableSign } from "./table/TableSign";
 import { useCrowd } from "./table/useCrowd";
 import { useTurning } from "./table/useTurning";
@@ -36,6 +37,7 @@ const TELL_MS = 90;
  * shows over their head.
  */
 export function Lobby({ onLeave }: { onLeave: () => void }) {
+  useLastLook(".lobby-screen");
   return (
     <NetFrame center={null} onLeave={onLeave} className="lobby-screen" follow={false} dock={false}>
       <LobbyTable />
@@ -345,7 +347,7 @@ function LobbyTable() {
           <HowSheet open={how} onClose={() => setHow(false)} game={game} />
         </Suspense>
       )}
-      {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} code={code} />}
+      {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} />}
     </div>
   );
 }

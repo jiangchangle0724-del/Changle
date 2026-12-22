@@ -8,6 +8,8 @@ import { isCode, newCode } from "../online/config";
 import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
+import { Serve } from "../online/table/Serve";
+import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
 import type { GameView, RoomView, TripView } from "../shared/protocol";
@@ -17,7 +19,7 @@ import { DANCE } from "../party/dance/link";
 import { HANGON } from "../party/hangon/link";
 import { TvStage } from "../party/stage/TvStage";
 import "../styles/tv.css";
-import { TvCorner, TvPenalties, TvReactions, useScreenFx } from "./moments";
+import { TvCorner, TvPenalties, useScreenFx } from "./moments";
 import { Wordmark } from "./parts";
 import { hasTvView, TvView } from "./views";
 import { Art } from "../ui/Art";
@@ -133,9 +135,10 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
     <Fit outside={<TvTurn />}>
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
+        {room && <Serve room={room} />}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room?.playing && room.playing !== "dj" && <TvCorner code={code} />}
-        {room && <TvReactions />}
+        {room && <Shouts />}
         {room && <TvPenalties room={room} sound={audio} />}
         {/* the DJ booth asks for its own tap (it starts the speaker) */}
         <TvControls gate={gate} game={!!room?.playing} noGate={room?.playing === "dj"} />

@@ -18,22 +18,25 @@
   width: 980px;
 }
 .tv-table .round-table {
-  --u: 1.94px;
-  --hub: 222;
-  height: 780px;
+  --u: 1.55px;
+  --hub: 264;
+  height: 770px;
   margin: 0;
   cursor: default;
 }
 .tv-table .rt-tag {
-  min-height: 36px;
-  padding: 0 16px;
-  font-size: 23px;
-  line-height: 36px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 22px;
+  line-height: 34px;
 }
 .tv-table .rt-tag .avatar {
   width: 30px !important;
   height: 30px !important;
   margin-left: -12px;
+}
+.tv-table .rt-want {
+  --size: 80px;
 }
 .tv-table .rt-say {
   padding: 0 24px;
@@ -50,24 +53,24 @@
 .tv-up {
   position: absolute;
   left: 60px;
-  bottom: 34px;
+  top: 762px;
   width: 980px;
   text-align: center;
 }
 .tv-up h2 {
   margin: 0;
-  font: 900 62px / 1.15 var(--font-display);
+  font: 900 56px / 1.1 var(--font-display);
   letter-spacing: -0.02em;
 }
 .tv-up p {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  margin: 6px 0 0;
-  font-size: 27px;
+  gap: 16px;
+  margin: 2px 0 0;
+  font-size: 25px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 38px;
 }
 .tv-up b {
   padding: 0 18px;
@@ -82,10 +85,9 @@
   background: var(--color-success);
 }
 .tv-up .tv-up-line {
-  min-height: 34px;
-  margin-top: 8px;
   color: var(--color-text-2);
-  font-size: 23px;
+  font-size: 22px;
+  line-height: 32px;
 }
 .tv-side {
   position: absolute;

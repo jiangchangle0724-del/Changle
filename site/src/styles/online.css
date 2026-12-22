@@ -131,63 +131,6 @@
   color: var(--gel-amber);
 }
 
-.react-layer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--safe-bottom) + 80px);
-  height: 0;
-  pointer-events: none;
-  z-index: 65;
-  max-width: 560px;
-  margin: 0 auto;
-}
-.react-float {
-  position: absolute;
-  bottom: 0;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 9px 15px;
-  border-radius: var(--r-pill);
-  background: var(--moon);
-  color: var(--night);
-  white-space: nowrap;
-  box-shadow: var(--shadow-float);
-}
-.react-label {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 800;
-  line-height: 1;
-}
-.react-label.en-display {
-  font-size: var(--text-md);
-}
-.react-float.react-drink {
-  background: var(--gel-amber);
-}
-.react-float.react-cheers {
-  background: var(--gel-cyan);
-}
-.react-float.react-haha {
-  background: var(--gel-lemon);
-}
-.react-float.react-nice {
-  background: var(--gel-mint);
-}
-.react-float.is-mine {
-  box-shadow:
-    0 0 0 3px var(--night),
-    0 0 0 5px var(--moon),
-    0 16px 36px -12px rgba(0, 0, 0, 0.75);
-}
-.react-who {
-  font-weight: 700;
-  font-size: var(--text-sm);
-  opacity: 0.7;
-}
-
 /* ---------- penalty, online ---------- */
 .stamp-name-list {
   display: flex;

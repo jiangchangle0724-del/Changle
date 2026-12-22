@@ -25,6 +25,13 @@ export function nightAwards(night: NightView, custom: boolean): NightAward[] {
   if (l) out.push({ key: "loud", title: { zh: "气氛组组长", en: "Loudest at the table" }, line: { zh: `喊了 ${l.best} 声`, en: `${l.best} shouts` }, who: l.who, mood: "wave" });
   const p = top(night.people, (p) => p.pokes, 3);
   if (p) out.push({ key: "poker", title: { zh: "手最闲", en: "Can't keep still" }, line: { zh: `拍了别人 ${p.best} 下`, en: `${p.best} boops` }, who: p.who, mood: "squeeze" });
+  // on a tie, whoever hasn't had their picture shown yet stands for them
+  const shown = new Set<string>();
+  for (const a of out) {
+    const fresh = a.who.find((p) => !shown.has(p.id));
+    if (fresh) a.who = [fresh, ...a.who.filter((p) => p !== fresh)];
+    shown.add(a.who[0].id);
+  }
   return out;
 }
 

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
-import { REACTIONS, type Reaction } from "../shared/protocol";
+import { REACTIONS } from "../shared/protocol";
 import { useReactionLabel } from "./reactions";
 import { usePenaltyText, useStore } from "../store";
 import { useRoom, useRoomEvent } from "./RoomContext";
@@ -122,44 +122,6 @@ export function NetPenaltyLayer() {
 }
 
 /* ---------------- reactions ---------------- */
-
-type Float = { id: number; r: Reaction; name: string; x: number; mine: boolean };
-
-/** Reactions rise from the table edge on every phone, with who threw them. */
-export function ReactionLayer() {
-  const { me, nameOf, room } = useRoom();
-  const { lang } = useStore();
-  const label = useReactionLabel();
-  const [items, setItems] = useState<Float[]>([]);
-  const seq = useRef(0);
-  useRoomEvent((e) => {
-    // (in the lobby it is said over their own head)
-    if (e.k !== "react" || !room?.game) return;
-    const id = ++seq.current;
-    const x = 10 + Math.random() * 56;
-    setItems((list) => [...list.slice(-7), { id, r: e.r, name: nameOf(e.pid), x, mine: e.pid === me }]);
-    window.setTimeout(() => setItems((list) => list.filter((f) => f.id !== id)), 2600);
-  });
-  return (
-    <div className="react-layer" aria-live="polite">
-      <AnimatePresence>
-        {items.map((f) => (
-          <motion.div
-            key={f.id}
-            className={`react-float react-${f.r} ${f.mine ? "is-mine" : ""}`}
-            style={{ left: `${f.x}%` }}
-            initial={{ y: 24, opacity: 0, scale: 0.7 }}
-            animate={{ y: -220, opacity: [0, 1, 1, 0], scale: 1, rotate: f.x > 38 ? 3 : -3 }}
-            transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1], opacity: { duration: 2.4, times: [0, 0.12, 0.7, 1] } }}
-          >
-            <span className={`react-label ${lang === "zh" ? "zh-display" : "en-display"}`}>{label(f.r)}</span>
-            <span className="react-who">{f.name}</span>
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
-}
 
 /** Four things anyone can call out across the table, at any moment. */
 export function ReactionDock({ more = false }: { more?: boolean }) {

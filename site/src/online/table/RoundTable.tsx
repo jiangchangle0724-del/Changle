@@ -57,7 +57,7 @@ export const RoundTable = forwardRef<
     /** what stands on the hub: the table's number, or the big card with the QR code */
     hub: ReactNode;
     /** an empty stool at the end of the row, and what its label says */
-    stool?: { label: string; onTap: () => void };
+    stool?: { label: string; onTap?: () => void };
     /** a place kept for someone who hasn't sat down yet: their 团子 is only half there */
     ghost?: string;
     onBody?: (seat: SeatView) => void;
@@ -71,6 +71,7 @@ export const RoundTable = forwardRef<
   useEffect(fetchFaces, []);
   const leaving = useLeaving(seats);
   const free = !!stool;
+  const Stool = stool?.onTap ? "button" : "span";
   const { order, at: now, stool: empty } = useMemo(() => seating(seats, host, free), [seats, host, free]);
   // (someone leaving goes from where they sat)
   const where = useRef(new Map<string, Place>()).current;
@@ -94,10 +95,10 @@ export const RoundTable = forwardRef<
       behind={
         <>
           {stool && empty && (
-            <button type="button" data-tap="" className="rt-seat rt-stool" style={at(empty, { zIndex: empty.z })} onClick={stool.onTap} aria-label={stool.label}>
+            <Stool type={stool.onTap ? "button" : undefined} data-tap="" className="rt-seat rt-stool" style={at(empty, { zIndex: empty.z })} onClick={stool.onTap} aria-label={stool.onTap && stool.label}>
               <img src={art("thumb", "join")} alt="" width={288} height={288} draggable={false} />
               <span className="rt-hit" />
-            </button>
+            </Stool>
           )}
           {everyone.map((s) => {
             const p = where.get(s.id);

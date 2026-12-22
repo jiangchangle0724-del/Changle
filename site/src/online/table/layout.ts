@@ -10,6 +10,8 @@ export type Place = { x: number; y: number; k: number; z: number; w: number; bac
 const DEG = Math.PI / 180;
 /** how much lower than the table's top they sit: its rim hides their feet, never their faces */
 const SUNK = -9;
+/** the second row stands on something: their eyes come up over the heads in front */
+const TIPTOE = 24;
 /** an empty stool is offered until this many people are here */
 export const STOOL_UNTIL = 8;
 
@@ -28,7 +30,7 @@ function row(n: number, step: number, r: number, size: number, back = false, shi
     const from = (i - (n - 1) / 2 + shift) * step * DEG;
     const s = spot(Math.PI - from, r);
     const next = spot(Math.PI - from - (from < 0 ? -1 : 1) * step * DEG, r);
-    return { x: s.x, y: s.y + SUNK * s.k, k: s.k * size, z: Math.round(-45 - r * Math.cos(from) * 20), w: Math.min(120, Math.abs(next.x - s.x) + 2.4 * Math.abs(next.y - s.y)), ...(back ? { back } : {}) };
+    return { x: s.x, y: s.y + SUNK * s.k - (back ? TIPTOE : 0), k: s.k * size, z: Math.round(-45 - r * Math.cos(from) * 20), w: Math.min(120, Math.abs(next.x - s.x) + 2.4 * Math.abs(next.y - s.y)), ...(back ? { back } : {}) };
   });
 }
 

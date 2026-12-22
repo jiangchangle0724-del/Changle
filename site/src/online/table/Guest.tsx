@@ -5,11 +5,11 @@ import "./guest.css";
 
 /** idle: smiling and blinking; left, right, down: looking that way; the rest are what they say. */
 export type Mood = "idle" | "left" | "right" | "down" | "happy" | "cheer" | "wave" | "wow" | "dizzy" | "squeeze" | "sleep";
-const FACE: Record<Mood, string> = { idle: "smile", left: "left", right: "right", down: "down", happy: "happy", cheer: "happy", wave: "happy", wow: "wow", dizzy: "dizzy", squeeze: "squeeze", sleep: "blink" };
+export const FACE: Record<Mood, string> = { idle: "smile", left: "left", right: "right", down: "down", happy: "happy", cheer: "happy", wave: "happy", wow: "wow", dizzy: "dizzy", squeeze: "squeeze", sleep: "blink" };
 /** which arms are up (they only exist while they do something) */
 const ARMS: Partial<Record<Mood, "both" | "one">> = { cheer: "both", wow: "both", dizzy: "both", wave: "one" };
 /** hats that would poke out of the host's crown: they wait until it has gone to someone else */
-const TUCKED: Hat[] = ["party", "chef", "sprout", "halo"];
+export const TUCKED: Hat[] = ["party", "chef", "sprout", "halo"];
 
 const Layer = ({ name, className, later }: { name: string; className?: string; later?: boolean }) => <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} draggable={false} />;
 

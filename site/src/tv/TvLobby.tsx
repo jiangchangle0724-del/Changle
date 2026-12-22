@@ -7,6 +7,7 @@ import { useRoom, useRoomEvent } from "../online/RoomContext";
 import { useCrowd } from "../online/table/useCrowd";
 import { useTurning } from "../online/table/useTurning";
 import { RoundTable } from "../online/table/RoundTable";
+import { useLastLook } from "../online/table/Serve";
 import { TableSign } from "../online/table/TableSign";
 import { ONLINE_MIN, type RoomView } from "../shared/protocol";
 import { useStore } from "../store";
@@ -31,8 +32,10 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
   const { code } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
+  useLastLook(".tv-lobby");
   const qr = useQr(inviteLink(code, "qr"));
-  const { crowd, wave } = useCrowd(room.seats, room.host, false);
+  const nobody = !room.seats.length;
+  const { crowd, wave } = useCrowd(room.seats, room.host, nobody);
   const { table, games, at, game, still, onFront } = useTurning(wave);
   // (a seat that just watches isn't one of the players the game needs)
   const need = Math.max(0, ONLINE_MIN[game.id] - playersOf(room.seats).length);
@@ -53,7 +56,7 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
   }, []);
   const wishes = room.seats.filter((s) => s.want === game.id).map((s) => s.name);
   const note = noteOf(game.id, zh);
-  const lines = !room.seats.length
+  const lines = nobody
     ? [zh ? "第一个坐下的人当主人" : "The first to sit down hosts"]
     : [zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone", zh ? "想玩哪个，在手机上点一下" : "Tap the one you'd like on your phone", ...(note ? [note] : [])];
   return (
@@ -63,16 +66,16 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
         <Wordmark />
       </header>
       <div className="tv-table">
-        <RoundTable ref={table} seats={room.seats} host={room.host} crowd={crowd} watching={!still} games={games} first={at} onFront={onFront} hub={<TableSign code={code} label="" />} />
+        <RoundTable ref={table} seats={room.seats} host={room.host} crowd={crowd} watching={!still} games={games} first={at} onFront={onFront} hub={<TableSign code={code} label="" />} stool={nobody ? { label: zh ? "主人坐这里" : "The host's seat" } : undefined} />
       </div>
       <aside className="tv-side">
-        <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Grab your phone, scan, sit down"}</h1>
+        <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Scan to sit down"}</h1>
         <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
         <p className="tv-or">
           {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
           <strong aria-label={code.split("").join(" ")}>{code}</strong>
         </p>
-        {!room.seats.length &&
+        {nobody &&
           (joining ? (
             <JoinForm onJoin={onJoin} />
           ) : (
@@ -85,7 +88,7 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
         <h2 key={game.id}>{zh ? game.name.zh : game.name.en}</h2>
         <p>
           <span>{zh ? GAME_BY_ID[game.id].blurb.zh : GAME_BY_ID[game.id].blurb.en}</span>
-          {room.seats.length > 0 && <b className={need ? "" : "is-ready"}>{need ? (zh ? `还差 ${need} 人` : `${need} more to start`) : zh ? "人够了" : "Ready to start"}</b>}
+          {!nobody && <b className={need ? "" : "is-ready"}>{need ? (zh ? `还差 ${need} 人` : `${need} more to start`) : zh ? "人够了" : "Ready to start"}</b>}
         </p>
         <p className="tv-up-line" key={`${wishes.length}-${call % lines.length}`}>
           {wishes.length ? (zh ? `${wishes.slice(0, 4).join("、")}${wishes.length > 4 ? ` 等 ${wishes.length} 人` : ""}想玩这个` : `${wishes.slice(0, 4).join(", ")} ${wishes.length === 1 ? "wants" : "want"} this one`) : lines[call % lines.length]}

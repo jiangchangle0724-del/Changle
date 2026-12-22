@@ -4,10 +4,12 @@ import { TablePenalty, useStore } from "../store";
 import { isCode, newCode, readIntent, savedName, setIntent } from "./config";
 import { JoinScreen, NoTable } from "./JoinScreen";
 import { Lobby } from "./Lobby";
-import { NetPenaltyLayer, ReactionLayer, ToastLayer } from "./Overlays";
+import { NetPenaltyLayer, ToastLayer } from "./Overlays";
 import { RoomProvider, useRoom } from "./RoomContext";
 import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
+import { Serve } from "./table/Serve";
+import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
 import { siteNotice } from "../lib/api";
@@ -145,7 +147,8 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
         <ScreenGuard key={room.game?.id ?? "lobby"} compact>
           {room.game ? <NetGame view={room.game} onLeave={leave} /> : <Lobby onLeave={leave} />}
         </ScreenGuard>
-        <ReactionLayer />
+        <Serve room={room} />
+        <Shouts />
         <ToastLayer />
         <NetPenaltyLayer />
       </TablePenalty>

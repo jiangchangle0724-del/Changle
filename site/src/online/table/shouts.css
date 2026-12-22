@@ -1,0 +1,134 @@
+/* A shout during a game (Shouts.tsx): whoever it is peeks over the reaction buttons on a phone, over the
+   bottom of the TV. Taps go through to the game. --s is their box, a third more than they look. */
+.shouts {
+  --s: 92px;
+  /* where the first and the last of them can stand */
+  --from: 16%;
+  --to: 84%;
+  --word: var(--text-lg);
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-bottom) + 60px);
+  z-index: 65;
+  max-width: 560px;
+  height: 176px;
+  margin: 0 auto;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tv-canvas .shouts,
+.watch-canvas .shouts {
+  --s: 210px;
+  --word: 34px;
+  --from: 7%;
+  --to: 78%;
+  position: absolute;
+  bottom: 0;
+  z-index: 25;
+  max-width: none;
+  height: 360px;
+}
+.shout {
+  position: absolute;
+  left: calc(var(--from) + var(--x) * (var(--to) - var(--from)));
+  bottom: 0;
+  width: 0;
+  height: 0;
+}
+.shout-body {
+  position: absolute;
+  left: calc(var(--s) * -0.5);
+  bottom: calc(var(--s) * -0.18);
+  width: var(--s);
+  height: var(--s);
+}
+.shout-word {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--s) * 0.7);
+  display: grid;
+  justify-items: center;
+  padding: 0.35em 0.8em 0.3em;
+  border-radius: 0.9em;
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-size: var(--word);
+  line-height: 1.1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.shout-word::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 0.35em);
+  bottom: -0.28em;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 0.15em;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.shout-word b {
+  font-weight: 900;
+}
+.shout-word i {
+  margin-left: 0.25em;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.shout-word small {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  max-width: 9em;
+  font-size: max(0.55em, var(--text-xs));
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.shout-cheers {
+  background: var(--gel-cyan);
+}
+.shout-nice {
+  background: var(--gel-mint);
+}
+.shout-haha {
+  background: var(--gel-lemon);
+}
+.shout-drink {
+  background: var(--gel-amber);
+}
+.shout.is-going {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shout-body {
+    animation: shout-up var(--dur-emphasis) var(--ease-pop);
+  }
+  .shout-word {
+    animation: shout-word var(--dur-emphasis) var(--ease-pop) backwards;
+  }
+  .shout.is-going {
+    opacity: 1;
+  }
+  .shout.is-going .shout-body {
+    transform: translateY(96%);
+    transition: transform var(--dur-enter) ease-in;
+  }
+  .shout.is-going .shout-word {
+    opacity: 0;
+    transition: opacity var(--dur-exit);
+  }
+}
+@keyframes shout-up {
+  from {
+    transform: translateY(96%);
+  }
+}
+@keyframes shout-word {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 40%) scale(0.5);
+  }
+}
