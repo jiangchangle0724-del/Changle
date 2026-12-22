@@ -1007,6 +1007,8 @@ def t_rogue(t):
             break
         left, turn = v["left"], by_pid(t, up)
         until(lambda: turn.locator(".rgd-grab.is-on").count(), 6000)
+        # (the card before may have been for this very player: the stamp comes as that card leaves, and is answered first)
+        clear_stamps([turn])
         pull_deck(turn)
         ok(until(lambda: view(t.tv)["left"] == left - 1, 4000), f"rogue: draw {r}")
         t.tv.wait_for_timeout(1000)
