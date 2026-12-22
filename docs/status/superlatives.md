@@ -5,4 +5,4 @@
 - 招牌动作：手指把得奖卡从信封里拉出来。联机每轮换一个人开奖，别人的手机和大屏跟着他的手指动；名字先只有他看得到，他念出来，2.2 秒后全场才看到。
 - 决定：印章不自己落，主人（单机是大家）按「XX 喝一口」才落，联机 9 秒没人按就自己落；每个人最后都有一个称号；全家模式没有喝酒的题和 18+ 题库。
 - 测试：`site/tests/engine.test.ts`（superlatives 各段）、`scripts/party_test.py superlatives`、`scripts/watch_test.py zh superlatives`、`scripts/watch_players_check.py superlatives`。
-- 待办：主持人念题的声音（要 Steve 听过再定）；AI 按这桌人出称号（走现有的 AI 路由和每月上限）；座位小人的帽子上了以后舞台也换。
+- 待办：主持人念题的声音（要 Steve 听过再定）；AI 按这桌人出称号（只给会员，走现有的 AI 路由和每月上限）；座位小人的帽子上了以后舞台也换。

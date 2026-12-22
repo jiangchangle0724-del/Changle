@@ -1,7 +1,8 @@
 import { Check } from "lucide-react";
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { AV_COLORS } from "../../../account/Avatar";
 import { seatArt, warm, type Mood } from "../art";
+import { useRoom } from "./room";
 import "./night.css";
 
 /** Someone in tonight's show: `color` is their place in the gel palette, theirs all night. */
@@ -63,8 +64,10 @@ export function Cast({
 }) {
   const wide = across(people.length);
   const rows = Math.ceil(people.length / wide);
+  const root = useRef<HTMLDivElement>(null);
+  useRoom(root, { least: 0.5, whole: true, again: `${people.length} ${label}` });
   return (
-    <div className={`aw-cast ${picked.length ? "has-pick" : ""} ${className}`} data-rows={rows} data-n={people.length} style={{ "--up": wide, "--beside": people.length <= 8 ? people.length : Math.ceil(people.length / 2), "--rows": rows } as CSSProperties} role={onPick ? "group" : "list"} aria-label={label}>
+    <div ref={root} className={`aw-cast ${picked.length ? "has-pick" : ""} ${className}`} data-rows={rows} data-n={people.length} style={{ "--up": wide, "--beside": people.length <= 8 ? people.length : Math.ceil(people.length / 2), "--rows": rows } as CSSProperties} role={onPick ? "group" : "list"} aria-label={label}>
       {people.map((p, i) => {
         const on = picked.includes(p.id);
         const inside = (

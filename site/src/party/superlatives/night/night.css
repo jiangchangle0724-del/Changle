@@ -283,6 +283,8 @@
 .aw-sign-board {
   position: relative;
   container-type: inline-size;
+  width: calc(50% + 50% * var(--fit, 1));
+  margin-inline: auto;
   aspect-ratio: 1200 / 826;
   transform-origin: 50% -60%;
 }
@@ -412,7 +414,10 @@
   }
 }
 .aw-tags .btn {
+  /* (wider than a small sign: they stand out on both sides of it, never on two lines) */
+  flex: none;
   min-height: var(--tap);
+  white-space: nowrap;
   padding: 0 var(--space-4);
   background: color-mix(in oklab, var(--color-bg) 74%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--aw-gold) 42%, transparent);
@@ -422,8 +427,8 @@
 .aw-cast {
   --across: var(--up);
   --cell: calc(var(--room) / var(--across));
-  /* how tall each of them stands, head to foot */
-  --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 27) / var(--rows)), 96px);
+  /* how tall each of them may stand, head to foot (room.ts takes some off where the stage is short of room) */
+  --tall: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 27) / var(--rows)), 96px);
   position: relative;
   z-index: 2;
   display: flex;
@@ -432,6 +437,7 @@
   gap: var(--space-2) 0;
 }
 .aw-star {
+  --d: calc(var(--tall) * var(--fit, 1));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1122,7 +1128,8 @@ button.aw-star:disabled {
   bottom: 24%;
   display: flex;
   justify-content: center;
-  --size: 96cqw;
+  /* (every trophy whole inside the gold line, however many share the award) */
+  --size: 91cqw;
 }
 .aw-slip-who > span {
   position: relative;
@@ -1143,13 +1150,19 @@ button.aw-star:disabled {
   height: 100%;
 }
 .aw-slip-who[data-n="2"] {
-  --size: 66cqw;
-  gap: 38cqw;
+  --size: 62cqw;
+  gap: 35cqw;
+  translate: -2.5cqw 0;
 }
-.aw-slip-who[data-n="3"],
+.aw-slip-who[data-n="3"] {
+  --size: 46cqw;
+  gap: 25cqw;
+  translate: -2cqw 0;
+}
 .aw-slip-who[data-n="4"] {
-  --size: 50cqw;
-  gap: 27cqw;
+  --size: 38cqw;
+  gap: 19.5cqw;
+  translate: -2cqw 0;
 }
 .aw-slip-name {
   position: absolute;
@@ -1419,16 +1432,23 @@ button.aw-star:disabled {
 
 /* one row of people leaves the sign room to be larger */
 .aw:not(.is-tv):has(.aw-cast[data-rows="1"]) .aw-cast {
-  --d: min(calc(var(--cell) * 0.78), calc(var(--vh) * 24), 110px);
+  --tall: min(calc(var(--cell) * 0.78), calc(var(--vh) * 24), 110px);
 }
 .aw:not(.is-tv):has(.aw-finale[data-rows="1"]) .aw-sign.is-small {
   width: min(82%, calc(var(--vh) * 40), 320px);
 }
-/* four on a phone stand two by two: larger, and the stage isn't half empty */
+/* four on a phone stand two by two: larger, and the stage isn't half empty (on a short one the ballot, which has
+   more to say over them, keeps them in a row) */
 @media (min-height: 620px) and (max-aspect-ratio: 7/10) {
-  .aw:not(.is-tv) .aw-cast[data-n="4"] {
+  .aw:not(.is-tv):not([data-scene="ballot"]) .aw-cast[data-n="4"] {
     --across: 2;
-    --d: min(calc(var(--vh) * 12.6), 112px);
+    --tall: min(calc(var(--vh) * 12.6), 112px);
+  }
+}
+@media (min-height: 760px) and (max-aspect-ratio: 7/10) {
+  .aw:not(.is-tv)[data-scene="ballot"] .aw-cast[data-n="4"] {
+    --across: 2;
+    --tall: min(calc(var(--vh) * 12.6), 112px);
   }
 }
 /* a tall phone has room for a larger sign over the photograph */
@@ -1453,10 +1473,10 @@ button.aw-star:disabled {
     width: 340px;
   }
   :where(.aw:not(.is-tv)) .aw-cast {
-    --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 26) / var(--rows)), 136px);
+    --tall: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 26) / var(--rows)), 136px);
   }
   .aw:not(.is-tv) .aw-cast[data-n="4"] {
-    --d: min(calc(var(--vh) * 13), 148px);
+    --tall: min(calc(var(--vh) * 13), 148px);
   }
   :where(.aw:not(.is-tv)) .aw-win-scene {
     width: min(100%, calc(var(--vh) * 48), 500px);
@@ -1493,7 +1513,7 @@ button.aw-star:disabled {
     width: min(100%, calc(var(--vh) * 36), 380px);
   }
   :where(.aw:not(.is-tv)) .aw-cast {
-    --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 24) / var(--rows)), 96px);
+    --tall: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 24) / var(--rows)), 96px);
   }
   .aw:where(:not(.is-tv))[data-scene]:has(.aw-cast[data-rows="1"]) .aw-sign:not(.is-small) {
     width: min(100%, calc(var(--vh) * 47), 380px);
@@ -1672,6 +1692,9 @@ button.aw-last:active .aw-last-doll {
 .aw-finale:is([data-rows="3"], [data-rows="4"], [data-tight]) .aw-last-why {
   display: none;
 }
+.aw:has(> .aw-finale[data-tight="more"]) > .aw-sign {
+  display: none;
+}
 .aw-finale:is([data-rows="3"], [data-rows="4"]) .aw-last-title {
   font-size: var(--text-xs);
 }
@@ -1721,11 +1744,11 @@ button.aw-last:active .aw-last-doll {
     width: min(100%, calc(var(--vh) * 74));
   }
   :where(.aw:not(.is-tv)) .aw-cast {
-    --d: min(calc(var(--cell) * 0.6), calc(40 * var(--vh) / var(--rows)), 96px);
+    --tall: min(calc(var(--cell) * 0.6), calc(40 * var(--vh) / var(--rows)), 96px);
   }
   /* (a line over them takes its share) */
   .aw:where(:not(.is-tv)):is([data-scene="pick"], [data-scene="ballot"]) .aw-cast {
-    --d: min(calc(var(--cell) * 0.6), calc(33 * var(--vh) / var(--rows)), 96px);
+    --tall: min(calc(var(--cell) * 0.6), calc(33 * var(--vh) / var(--rows)), 96px);
   }
   /* before the show: the site's own picture on the left, line on the right (GameToy.css) */
   .aw:where(:not(.is-tv))[data-scene="wait"] {
@@ -1853,5 +1876,10 @@ button.aw-last:active .aw-last-doll {
   }
   .aw:where(:not(.is-tv)) > .aw-finale[data-beside="2"] .aw-last-why {
     display: none;
+  }
+  /* (their lamp hangs lower: the top bar is close over their heads) */
+  .aw:where(:not(.is-tv)) :is(.is-best .aw-last-doll, .aw-star.is-on)::before {
+    height: calc(var(--d) * 1.5);
+    clip-path: polygon(26% 0, 74% 0, 100% 100%, 0 100%);
   }
 }

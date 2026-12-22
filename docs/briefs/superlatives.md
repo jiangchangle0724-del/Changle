@@ -16,7 +16,7 @@
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/superlatives.ts`
 - 画面：`site/src/party/superlatives/`
   - 单机 `Superlatives.tsx`，联机 `NetSuper.tsx`，大屏 `TvSuper.tsx`（样式 `site/src/styles/tv-superlatives.css`）
-  - `night/`：舞台的零件，三处共用，样式都在 `night.css`：`Theatre`（剧场、灯、幕布、纸屑）`Sign`（灯牌）`Cast`（站成一排的团子）`Count`（三二一）`Envelope`（信封）`Slip`（卡片正面）`Winner`（领奖台）`House`（台下的人、扔东西）`Finale`（大合照）`Words`（称号按词换行）`place.ts`（东西在舞台里的位置，按版面算，不按屏幕算：大屏是缩放的，旁观的手机还会横过来）
+  - `night/`：舞台的零件，三处共用，样式都在 `night.css`：`Theatre`（剧场、灯、幕布、纸屑）`Sign`（灯牌）`Cast`（站成一排的团子）`Count`（三二一）`Envelope`（信封）`Slip`（卡片正面）`Winner`（领奖台）`House`（台下的人、扔东西）`Finale`（大合照）`Words`（称号按词换行）`place.ts`（东西在舞台里的位置，按版面算，不按屏幕算：大屏是缩放的，旁观的手机还会横过来）`room.ts`（舞台剩多少地方，人就画多大）
   - `parts.tsx`（几处共用的整段画面）、`last.ts`（每个人最后的称号、谁是全场最佳）、`flavor.ts`（揭晓时那一行花样）、`words.ts`（中文按词断行）、`sounds.ts`（自己合成的声音）、`art.ts`（图的名字）
   - `poster.ts`、`PosterSheet.tsx`：大合照和个人卡（1080×1440，带二维码 `?from=poster`）
   - `moment.ts`：每个画面开始时回到顶部；刚换上来的按钮 350 毫秒内不接受点击（防连点）
@@ -52,11 +52,13 @@
 - 单机存进度：私密的画面（选票、只给一个人看的题）存成它前面那道幕布。
 - 只看的手机把大屏画面缩小显示，横过来时手机的横屏排版不能套到它身上：`night.css` 里按屏幕大小写的规则都带 `:not(.is-tv)`。
 - 舞台高度用 `--vh` 算（iPhone 的 Safari 只有 664 高）；顶上有断网、旁观的横条时 `--vh` 变小，舞台让出位置。
+- **人画多大由剩下的地方定**（`room.ts` 的 `--fit`，2026-12-22）：名字、称号、问题先占它们要的行，团子拿剩下的，页面不滚、没人藏在按钮后面。选票上灯牌跟着让；大合照先省掉那行「拿了 2 个奖」，再不够就收起灯牌。大屏不用它，自己有尺寸。
+- 灯牌上的字按自己的框量（`Sign.tsx` 的 `over()`），不按灯牌内框量，不然会往右歪；中文行尾的「！」「？」只占半个字宽（`Words.tsx` 的 `Called`），居中才正。
 
 ## 还剩什么
 
 - 主持人念题的声音（中英文）：要 Steve 听过再定。iPhone 上浏览器自带的语音会停掉音乐，得用录好的。
-- AI 按这桌人出称号：走现有的 AI 路由（`/api/ai`），受每月上限管。
+- AI 按这桌人出称号：走现有的 AI 路由（`site/worker/ai.ts`），受每月上限管，**只给会员**（Steve 2026-12-22：「所有AI 做的都是VIP才有的功能」）。
 - iPhone 网页不能震动，信封的「咔哒」只有安卓有。
 
 ## 交给别的对话

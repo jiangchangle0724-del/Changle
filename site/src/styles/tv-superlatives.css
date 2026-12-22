@@ -65,12 +65,12 @@
 .aw.is-tv .aw-cast {
   --across: var(--beside);
   --cell: min(250px, calc(var(--room) / var(--across)));
-  --d: min(calc(var(--cell) * 0.78), 162px);
+  --tall: min(calc(var(--cell) * 0.78), 162px);
   gap: 8px 0;
 }
 /* (nine or more stand in two rows, smaller) */
 .aw.is-tv .aw-cast:has(> :nth-child(9)) {
-  --d: 104px;
+  --tall: 104px;
 }
 .aw.is-tv :is(.aw-star, .aw-last-cell) {
   width: var(--cell);
