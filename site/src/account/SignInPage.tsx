@@ -3,6 +3,7 @@ import { TopBar } from "../components/TopBar";
 import { PageLoading } from "../games/GameLoading";
 import { api, ApiError } from "../lib/api";
 import { LIGHTS, setLight } from "../lib/motion";
+import { ours } from "../router";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { ToastProvider } from "../ui/Toast";
@@ -34,7 +35,8 @@ function Page({ next, onBack }: { next?: string; onBack(): void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const back = backFromGoogle();
-  const to = (back && "next" in back ? back.next : next) || "/me";
+  // (what was kept on the phone is looked at again: only a page of ours)
+  const to = (back && "next" in back ? ours(back.next) : next) || "/me";
   const [first, setFirst] = useState<{ step?: Step; trouble?: string } | null>(back ? ("trouble" in back ? { trouble: back.trouble === "cancelled" ? "cancelled" : "google" } : null) : {});
   const [profile, setProfile] = useState(false);
   const [asked, setAsked] = useState(false);

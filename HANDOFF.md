@@ -212,6 +212,15 @@ page>`. Every key lost: the secret `PASSKEYS_OFF` = `1` on `changle-rooms` lets 
 old key off and add a new one; then delete the secret. What's changed in the back office is written
 down there (这里做过的事).
 
+Signing in is an emailed code, or Google (`GOOGLE_SIGN_IN` in `site/src/config.ts`). Google sends people
+back to one address, 随便's (`/eat/auth/callback`), whose Worker holds the key; it hands who they are to
+the rooms server (the `SignIn` entrypoint, `site/worker/signIn.ts`), and `/signin` gets a code good once
+(`site/worker/googleIn.ts`). An app sends someone to sign in with `/signin?next=<its page>`: a page of
+changle.ca, never another site. The tools whose doors Steve can shut (后台 → 工具的门) are in
+`site/src/shared/doors.ts`; which are shut now: `GET https://rooms.changle.ca/api/doors`. A new account
+gives a nickname, an age and a gender (`src/shared/profile.ts`; both can be 不想说), and a birthday if they
+like, told once.
+
 A file of the site's that isn't there answers 404 and nobody keeps the answer (`site/scripts/postbuild.ts`,
 "Missing files"; `node site/scripts/missing_files_check.mjs` asks, the live site too). Until 2026-12-22 it answered
 with the home page, to be kept for a year, so asking for a new file a moment before its update had arrived broke it

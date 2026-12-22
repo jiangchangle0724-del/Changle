@@ -10,7 +10,7 @@ import { cleanChoices, type Choices } from "../src/shared/draw";
 import { cleanScene } from "../src/shared/dramaScene";
 import { checkLook } from "../src/shared/figureLook";
 import { COPY_LIMIT, COPY_MAX, emptyCopy, type CopyEdit, type CopyMap } from "../src/shared/copy";
-import { giveCode, googleTables, takeCode, tie, TIE, tiedTo, untie, waitForMail, type Claims } from "./googleIn";
+import { giveCode, googleTables, printOf, take, tie, TIE, tieOf, tiedTo, untie, waitForMail, type Claims } from "./googleIn";
 import { goneTables, heldUntil, nextDue, noteGone, noteHeld, sendGone } from "./goneNotices";
 import { accountsThere, appsUsed, forgetHandoffs, giveHandoff, handoffTables, redeemHandoff } from "./handoffCodes";
 import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL_RE, emailTables, forgetEmail, makeEmail, nextPending, pendingOf, postponeDue, recentOld, startEmail, takeDue } from "./emailChange";
@@ -409,7 +409,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/auth/code" && m === "POST") return this.sendCode(b, c);
     if (path === "/auth/verify" && m === "POST") return this.verify(b, c);
     if (path === "/auth/google" && m === "POST") return this.googleIn(b, c);
-    if (path === "/auth/signup" && m === "POST") return this.signup(String(b.ticket ?? ""), b, c.phone);
+    if (path === "/auth/signup" && m === "POST") return this.signup(String(b.ticket ?? ""), b, c);
     // a deletion waiting its 7 days, cancelled by the link mailed to the account's address, and a
     // change waiting its three days, by the one mailed to the address the account has now (only a
     // link that matches nothing counts toward the limit: 20 an hour from one IP)
@@ -493,11 +493,16 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/me" && m === "GET") return ok({ user: this.selfView(me, master) });
     // the birthday month's free membership, asked for (one a year)
     if (path === "/me/birthday" && m === "POST") {
+      // (once a year for a mailbox too: an account made again with it that year has had it. What's kept
+      // of the address is a mark nobody can read, and it goes with the year)
+      const mark = `e:${await sha(`${this.pepper}|gift|${me.email}`)}`;
       const now = Date.now();
-      if (this.giftOf(me, now) !== "ready") return err(400, "not-now");
+      const year = monthNow(now)[0];
+      if (this.giftOf(me, now) !== "ready" || this.one(`SELECT 1 AS x FROM birthday_gifts WHERE user_id = ? AND year = ?`, mark, year)) return err(400, "not-now");
       const r = grant(this.sql, me.id, { months: 1 }, "生日", "birthday", now);
       if ("error" in r) return err(400, r.error);
-      this.sql.exec(`INSERT INTO birthday_gifts (user_id, year, at) VALUES (?, ?, ?)`, me.id, monthNow(now)[0], now);
+      this.sql.exec(`DELETE FROM birthday_gifts WHERE year < ?`, year);
+      for (const who of [me.id, mark]) this.sql.exec(`INSERT INTO birthday_gifts (user_id, year, at) VALUES (?, ?, ?)`, who, year, now);
       return ok({ user: this.selfView(me, master) });
     }
     // your membership and the free uses left of each counted tool
@@ -529,6 +534,8 @@ export class Hub extends DurableObject<HubEnv> {
     // the account's phones signed in before this one, signed out (this one stays; see signOutOlder)
     if (path === "/me/sessions/others" && m === "POST") {
       const r = this.signOutOlder(me.id, await sha(c.token));
+      // (nor does a Google account get in by an old tie: the next time with Google starts from the address)
+      untie(this.sql, me.id);
       return ok({ ...r, user: this.selfView(me, master) });
     }
     // (a sign-in alone can't take the owner's account away, and its keys with it)
@@ -1138,6 +1145,9 @@ export class Hub extends DurableObject<HubEnv> {
 
   /** Which tools ask for a sign-in at the door (src/shared/doors.ts). */
   async doors(): Promise<Doors> {
+    return this.doorsNow();
+  }
+  private doorsNow(): Doors {
     try {
       return doorsFrom(JSON.parse(String(this.one(`SELECT v FROM meta WHERE k = 'doors'`)?.v ?? "{}")));
     } catch {
@@ -1718,6 +1728,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const print = c.phone ? await sha(c.phone) : "";
     const ticket = randomToken(32);
     const ticketHash = await sha(ticket);
+    const tiePrint = await printOf(b.tie);
 
     // (nothing waits from here until the answer is known: codes tried alongside each other all count)
     const now = Date.now();
@@ -1737,6 +1748,9 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       return err(400, "wrong");
     }
     this.sql.exec(`DELETE FROM asks WHERE email = ?`, email);
+    // the Google account that led here: its mailbox has just answered
+    const google = take(this.sql, tiePrint, TIE, now);
+    const tied = google?.email === email ? google.sub : "";
     const found = this.one(`SELECT * FROM users WHERE email = ?`, email);
     if (found) {
       const user = asUser(found);
@@ -1744,40 +1758,36 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       // address of his, in case it wasn't him
       if (!known && this.isAdmin(user)) this.newPhoneNote(user, c.place ?? "");
       if (print) knowPhone(this.sql, user.id, print, now);
-      if (b.tie) await this.tieLater(b.tie, email, user.id);
+      if (tied) tie(this.sql, tied, user.id, now);
       return ok({ token: await this.newSession(user.id), user: this.selfView(user) });
     }
-    this.sql.exec(`INSERT INTO tickets (hash, email, expires) VALUES (?, ?, ?)`, ticketHash, email, now + TICKET_TTL);
-    if (b.tie) {
-      const g = await takeCode(this.sql, b.tie, TIE);
-      if (g?.email === email) this.sql.exec(`UPDATE tickets SET google = ? WHERE hash = ?`, g.sub, ticketHash);
-    }
+    this.sql.exec(`INSERT INTO tickets (hash, email, expires, google) VALUES (?, ?, ?, ?)`, ticketHash, email, now + TICKET_TTL, tied);
     return ok({ ticket, email });
-  }
-
-  /** The Google account that led here, tied to the account its mailbox just opened. */
-  private async tieLater(word: unknown, email: string, uid: string) {
-    const g = await takeCode(this.sql, word, TIE);
-    if (g?.email === email) tie(this.sql, g.sub, uid);
   }
 
   /** 随便's Worker, back from Google (signIn.ts): a code for the page that set out. */
   async googleCode(claims: Claims, nonce: string): Promise<string | null> {
+    if (!this.allow(`gc:${String(claims?.sub).slice(0, 40)}`, 30, 3600_000)) return null;
     return giveCode(this.sql, claims, nonce);
   }
 
-  /** Back on the site with that code: signed in, on to the profile, or (an address Google only checked once) a code to the mailbox first. */
+  /** Back on the site with that code: signed in, on to the profile, or (an address that isn't Google's own) a code to the mailbox first. */
   private async googleIn(b: Record<string, unknown>, c: Call): Promise<Reply> {
     if (!this.allow(`google:${c.ip}`, 120, 3600_000)) return err(429, "slow-down");
-    const g = await takeCode(this.sql, b.code, b.nonce);
-    if (!g) return err(400, "google");
+    const code = await printOf(b.code);
     const print = c.phone ? await sha(c.phone) : "";
     const ticket = randomToken(32);
     const ticketHash = await sha(ticket);
-    // (nothing waits from here until the answer is known)
+    const g = take(this.sql, code, b.nonce);
+    if (!g) return err(400, "google");
     const now = Date.now();
     const tied = tiedTo(this.sql, g.sub);
-    const user = (tied && this.userById(tied)) || (g.sure ? this.userByEmail(g.email) : null);
+    let user = tied ? this.userById(tied) : g.sure ? this.userByEmail(g.email) : null;
+    // (an account another Google account opens already: the mailbox decides, as for an address from elsewhere)
+    if (user && !tied && tieOf(this.sql, user.id)) {
+      user = null;
+      g.sure = false;
+    }
     if (this.isBanned(`e:${user?.email ?? g.email}`) || user?.banned) return err(403, "banned");
     if (user) {
       const known = !!print && knowsPhone(this.sql, user.id, print);
@@ -1813,8 +1823,10 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     this.kickNotices();
   }
 
-  private async signup(ticket: string, b: Record<string, unknown>, phone?: string): Promise<Reply> {
-    const t = this.one(`SELECT email, expires, google FROM tickets WHERE hash = ?`, await sha(ticket));
+  private async signup(ticket: string, b: Record<string, unknown>, c: Call): Promise<Reply> {
+    const ticketHash = await sha(ticket);
+    const print = c.phone ? await sha(c.phone) : "";
+    const t = this.one(`SELECT email, expires, google FROM tickets WHERE hash = ?`, ticketHash);
     if (!t || Number(t.expires) < Date.now()) return err(400, "ticket");
     if (b.adult !== true) return err(400, "adult");
     const p = profileFields(b);
@@ -1824,10 +1836,11 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const email = String(t.email);
     if (this.isBanned(`e:${email}`)) return err(403, "banned");
     if (this.one(`SELECT id FROM users WHERE email = ?`, email)) return err(400, "exists");
+    const now = Date.now();
+    if (!pass(this.sql, "joins", c.ip, now)) return err(429, "slow-down");
     const id = "u" + randomId(12);
     let handle = randomHandle();
     while (this.one(`SELECT id FROM users WHERE handle = ?`, handle)) handle = randomHandle();
-    const now = Date.now();
     this.sql.exec(
       `INSERT INTO users (id, email, name, phone, city, gender, bio, av, ac, handle, created_at, last_seen, age, birthday, birthday_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
       id,
@@ -1846,8 +1859,8 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       p.birthday ? now : 0,
     );
     if (t.google) tie(this.sql, String(t.google), id, now);
-    this.sql.exec(`DELETE FROM tickets WHERE hash = ?`, await sha(ticket));
-    if (phone) knowPhone(this.sql, id, await sha(phone));
+    this.sql.exec(`DELETE FROM tickets WHERE hash = ?`, ticketHash);
+    if (print) knowPhone(this.sql, id, print, now);
     return ok({ token: await this.newSession(id), user: this.selfView(this.userById(id)!) });
   }
 
@@ -2484,7 +2497,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     // a tool's door: a sign-in asked for there, or not
     if (path === "/admin/doors" && m === "POST") {
       if (!isDoor(b.door)) return err(400, "bad");
-      const doors = { ...(await this.doors()), [b.door]: b.on === true };
+      const doors = { ...this.doorsNow(), [b.door]: b.on === true };
       this.sql.exec(`INSERT INTO meta (k, v) VALUES ('doors', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, JSON.stringify(doors));
       return ok({ doors });
     }
