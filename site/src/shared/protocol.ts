@@ -514,7 +514,9 @@ export type FreezeView = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
+  /** what a page opened before Dec 21 plays; `song` is this round's (shared/engine/games/freezeRound.ts) */
   groove: string;
+  song?: string;
   musicAt: number;
   stopAt: number;
   judgeAt: number;
@@ -538,6 +540,15 @@ export type FreezeView = {
   slowEnd: number;
   /** caught moving fast in the slow stretch (they're in moved too) */
   fast: string[];
+  /** fake stops (假停) on; this round's: the music drops out and comes back, nobody is judged (server time; 0 when none) */
+  fakes?: boolean;
+  fakeAt?: number;
+  fakeEnd?: number;
+  /** the trick this round is the first to use, to be told about */
+  fresh?: "pose" | "slow" | "fake" | null;
+  /** how often each has been caught so far, and the round each went out in (knockout) */
+  falls?: Record<string, number>;
+  outAt?: Record<string, number>;
   /** the phone judging through its camera (someone not dancing), if any */
   cam: string | null;
   /** how many the camera saw move in this hold (-1 until it says) */
@@ -1169,7 +1180,8 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string } }
+  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   | { t: "ping"; c: number };
