@@ -357,7 +357,8 @@
 }
 .dm-cast.n3 .dm-plaque {
   width: max-content;
-  max-width: calc(125% - 6px);
+  max-width: calc(125% - 2px);
+  padding-inline: 6px;
 }
 /* a long role goes onto a second line before it is cut short */
 .dm-plaque strong {
@@ -369,8 +370,15 @@
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
+  hyphens: auto;
   text-wrap: balance;
   max-width: 100%;
+}
+@media (max-width: 359px) {
+  .dm-plaque strong {
+    font-size: 12px;
+    letter-spacing: -0.03em;
+  }
 }
 .dm-plaque small {
   font-size: var(--text-xs);
@@ -1196,6 +1204,7 @@ li.is-ready .dm-roster-state {
   gap: 8px;
 }
 .dm-truths li {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 11px;
@@ -1230,6 +1239,8 @@ li.is-ready .dm-roster-state {
   flex: 1;
 }
 .dm-truth-main strong {
+  /* (the stars stand at the end of this line; what it says under it has the whole width) */
+  padding-right: 58px;
   font-size: 15.5px;
 }
 .dm-truth-main strong small {
@@ -1254,6 +1265,9 @@ li.is-ready .dm-roster-state {
   translate: 0 2px;
 }
 .dm-truth-stars {
+  position: absolute;
+  top: 11px;
+  right: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;

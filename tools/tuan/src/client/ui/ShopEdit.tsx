@@ -21,7 +21,7 @@ import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "..
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, getHelpers, getMy, getMyShop, moveHelper, photoUrl, saveMyShop } from "../api";
 import { t, type Key } from "../i18n";
-import { Announce, brandStyle, IconBack, IconCheck, kindWord, payLabels, permitLabels, Sheet, Toast, svg, Skeleton, useLang, useTitle } from "./common";
+import { Announce, brandStyle, IconBack, IconCheck, IconNext, IconTongues, kindWord, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
@@ -572,6 +572,17 @@ export function ShopEdit({ slug }: { slug: string }) {
         <ShopSection title="helpersTitle" caption={String(helpers.length)} first={helpersOnly}>
           <HelpersPanel slug={slug} helpers={helpers} onChange={(next) => { dirty.current = true; setHelpers(next); }} />
         </ShopSection>
+      )}
+      {/* 中英对照 (T82): how what's written here reads in the other language */}
+      {typed && !trouble && (
+        <a class="panel words-door" href={`${BASE}/my/s/${slug}/words`}>
+          <IconTongues size={22} />
+          <span class="words-door-what">
+            <strong>{t("wordsTitle")}</strong>
+            <span class="hint">{t("wordsCard")}</span>
+          </span>
+          <IconNext size={16} />
+        </a>
       )}
       {typed && !trouble && (
         <a class="btn btn-quiet btn-block" href={`${BASE}/s/${slug}`}>

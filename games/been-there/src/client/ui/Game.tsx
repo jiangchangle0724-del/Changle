@@ -8,7 +8,7 @@ import { sfx } from "../sound";
 import { getState, send, serverNow } from "../store";
 import { Assets } from "./Assets";
 import { Board, moodOf, reducedMotion, thisGame } from "./Board";
-import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
+import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, TeamFace, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
 import { Decision, isBare } from "./Decision";
 import { useSheetDrag } from "./drag";
 import { feedText } from "./feedText";
@@ -202,12 +202,12 @@ export function Game({ v }: { v: RoomView }) {
         </div>
       </header>
       <div class="status">
-        {tip === "throw" ? (
+        {/* (one thing said at a time; several teams on this phone still hear whose throw it is) */}
+        {(tip !== "throw" || v.you.seats.length > 1) && <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />}
+        {tip === "throw" && (
           <Tip at="hero" onClick={hideTip}>
             {t("tip_throw")}
           </Tip>
-        ) : (
-          <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />
         )}
         <Feed v={v} n={side ? 3 : 1} said />
       </div>
@@ -406,14 +406,25 @@ function Banner({ v, onOpen }: { v: RoomView; onOpen?: () => void }) {
   // Another team's dice are rolling and its token is on the way.
   const move = mine ? null : planMove(v, [g.s.turn]);
   if (move && serverNow() < move.start + 3200) return <p class="banner">{t("rolling", { team: seatName(v, g.s.turn) })}</p>;
-  if (mine && onOpen)
-    return (
-      <button type="button" class="banner me" onClick={onOpen}>
-        {t("yourTurn")}
-      </button>
-    );
-  const who = mine && v.you.seats.length > 1 ? t("turnOf", { team: seatName(v, g.s.turn) }) : mine ? t("yourTurn") : t("turnOf", { team: seatName(v, g.s.turn) });
-  return <p class={`banner${mine ? " me" : ""}`}>{who}</p>;
+  if (!mine) return <p class="banner">{t("turnOf", { team: seatName(v, g.s.turn) })}</p>;
+  // (several teams on this phone: whose turn it is, with its face, so the phone gets to the right hands)
+  const shared = v.you.seats.length > 1;
+  const says = shared ? (
+    <>
+      <TeamFace color={teamOf(v, g.s.turn)?.color ?? 0} size={26} />
+      <span>{t("turnOf", { team: seatName(v, g.s.turn) })}</span>
+    </>
+  ) : (
+    t("yourTurn")
+  );
+  const look = `banner me${shared ? " who" : ""}`;
+  return onOpen ? (
+    <button type="button" class={look} onClick={onOpen}>
+      {says}
+    </button>
+  ) : (
+    <p class={look}>{says}</p>
+  );
 }
 
 /** Another team, tapped at the top of the screen: its money, how close it is, its cities; and a trade. */

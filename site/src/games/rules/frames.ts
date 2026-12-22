@@ -11,19 +11,21 @@ import type { Scene } from "./kit";
 export type RuleFrame = {
   say: T;
   scene: Scene;
-  /** A photograph of the game itself (a file under /art/v1/how, 1080 × 454), for one that looks like
-   * nothing drawn: it fills the stage, and the scene stands in until it has come. A frame with a
-   * `custom` keeps its photograph for the tables that drink; the other tables see `custom.photo`. */
-  photo?: string;
-  custom?: { say: T; scene?: Scene; photo?: string };
+  /** A photograph of the game itself (a file under /art/v1/how, 1080 × 454, in each language), for one
+   * that looks like nothing drawn: it fills the stage, and the scene stands in until it has come. One
+   * that shows a drink has another in `custom`, for the tables that don't. */
+  photo?: T;
+  custom?: { say: T; scene?: Scene; photo?: T };
 };
 type Three = [RuleFrame, RuleFrame, RuleFrame];
 
 const t = (zh: string, en: string): T => ({ zh, en });
 const f = (zh: string, en: string, scene: Scene, custom?: { say: T; scene?: Scene }): RuleFrame => ({ say: t(zh, en), scene, custom });
-const how = (photo: string) => `/art/v1/how/${photo}.webp`;
-/** A frame that shows the game itself (`dry`: at a table with a penalty of its own). */
+const how = (photo: string): T => t(`/art/v1/how/${photo}.webp`, `/art/v1/how/${photo}.webp`);
+/** A frame that shows the game itself (`dry`: the one for a table with a penalty of its own). */
 const real = (photo: string, frame: RuleFrame, dry?: string): RuleFrame => ({ ...frame, photo: how(photo), ...(frame.custom && dry ? { custom: { ...frame.custom, photo: how(dry) } } : {}) });
+/** One with the game's own words in it: a picture for each language. */
+const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`) });
 
 export const FRAMES: Partial<Record<GameId, Three>> = {
   truth: [
@@ -35,14 +37,18 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "dare", mark: "cross" },
     }),
   ],
+  // (the real table and its cards: scripts/art/rogue_how.py)
   rogue: [
-    f("轮流抽一张牌", "Take turns drawing a card.", { players: 4, center: { prop: "card", label: "?", motion: "flip" } }),
-    f("A 到 K，每张一条规矩", "Ace to King: every card has a rule.", {
-      left: { prop: "card", label: "A" },
-      center: { prop: "card", label: "7" },
-      right: { prop: "card", label: "K" },
-    }),
-    f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } }),
+    real("rogue-draw", f("轮到谁，谁往下拉一张牌", "On your turn, pull down a card.", { players: 4, center: { prop: "card", label: "?", motion: "flip" } })),
+    real(
+      "rogue-cards",
+      f("A 到 K，每张一条规矩", "Ace to King: every card has a rule.", {
+        left: { prop: "card", label: "A" },
+        center: { prop: "card", label: "7" },
+        right: { prop: "card", label: "K" },
+      }),
+    ),
+    real("rogue-do", f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } })),
   ],
   // (the real 3D table: games/been-there)
   trip: [
@@ -235,7 +241,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   ],
   wheel: [
     f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
-    f("惩罚可以自己改", "Change them to suit your table.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
+    f("换一套，或者自己写", "Swap the wheel, or write your own.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
     f("转到什么，就做什么", "Spin it. Do what it lands on.", {
       left: { prop: "wheel", motion: "spin" },
       center: { mascot: "point", flip: true, mark: "!" },
@@ -325,23 +331,11 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       },
     ),
   ],
+  // (its own pages on a TV and phones: scripts/art/how_dj.py)
   dj: [
-    f("电视当音箱，大家扫码进来", "The TV is the speaker. Everyone scans in.", {
-      left: { prop: "tv" },
-      center: { prop: "qr" },
-      right: { prop: "phone" },
-    }),
-    f("每台手机都能点歌", "Every phone can ask for songs.", {
-      players: 3,
-      left: { prop: "phone" },
-      center: { prop: "music", motion: "bounce" },
-      right: { prop: "phone" },
-    }),
-    f("一首接一首，谁都能切歌", "Songs play in turn. Anyone can skip.", {
-      left: { prop: "disc", motion: "spin" },
-      center: { prop: "skip" },
-      right: { mascot: "dance", motion: "sway" },
-    }),
+    pages("dj-1", f("电视当音箱，大家扫码进来", "The TV is the speaker. Everyone scans in.", { left: { prop: "tv" }, center: { prop: "qr" }, right: { prop: "phone" } })),
+    pages("dj-2", f("手机点一首，电视马上放整首", "Tap a song. The TV plays it whole.", { left: { prop: "phone" }, center: { prop: "music", motion: "bounce" }, right: { prop: "tv" } })),
+    pages("dj-3", f("表情往上一甩，飞到电视上", "Flick a face up. It lands on the TV.", { left: { prop: "phone" }, center: { mascot: "dance", motion: "sway" }, right: { prop: "tv" } })),
   ],
   hide: [
     f("用手机控制人群里的一个人", "Steer one person in a crowd from your phone.", {

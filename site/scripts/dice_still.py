@@ -45,7 +45,8 @@ GLASS = {"x": 0.9, "y": 2.55, "z": 4.62, "up": 11, "wide": 9, "tall": 6.2}
 FRONT = {"susan": 3.14159, "bottle": 0, "flow": 0, "lights": 0.8}
 PICTURES = {
     "dice/table": dict(w=WIDE * PX, h=TALL * PX, bare=True, eye=dict(wide=WIDE, tall=TALL), look=dict(level=0.5, lights=0.5)),
-    "how/dice-throw": dict(w=W, h=H, dice=dict(show=[5, 3], fling=dict(x=55, z=-60, seed=16), ms=610), eye=dict(x=0, y=0.7, z=-0.5, up=47, wide=8, tall=5), look=dict(level=0.62, lights=0.9)),
+    # (no beer in this one: every table sees it, whatever its penalty)
+    "how/dice-throw": dict(w=W, h=H, dice=dict(show=[5, 3], fling=dict(x=55, z=-60, seed=16), ms=610), eye=dict(x=0, y=0.7, z=0.15, up=52, wide=8, tall=4.7), look=dict(level=0, lights=0.9)),
     "how/dice-pour": dict(w=W, h=H, eye=dict(GLASS, x=1.5, y=3.05, tall=7.4), look=dict(FRONT, level=0.6, head=0.05, fizz=1, bottle=1, flow=1)),
     "how/dice-spill": dict(w=W, h=H, eye=dict(GLASS, x=0), look=dict(FRONT, level=1, head=0.1, fizz=0.6, spill=0.8, mood=0.7, tone="fire")),
     "how/dice-sweets": dict(w=W, h=H, eye=dict(GLASS, x=0), look=dict(FRONT, sweets=[1, 1, 1, 1, 0.38])),

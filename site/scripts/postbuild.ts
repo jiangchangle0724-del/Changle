@@ -4,7 +4,8 @@
  * description, canonical address and share-card tags, so search engines and chat apps that don't
  * run JavaScript see the right page. Cloudflare Pages serves dist/g/truth-or-dare.html at
  * /g/truth-or-dare; every other address falls back to index.html. (Never add a dist/404.html:
- * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break.)
+ * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break. The
+ * folders that hold only files each have one of their own: see "Missing files" below.)
  *
  * A share picture is used when there is one: public/og/<slug>.png, else public/og/default.png.
  */
@@ -17,6 +18,7 @@ import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
 import { RULES_TEXT } from "../src/lib/ahead";
 import { gameTitle, pathOf } from "../src/router";
+import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 
@@ -38,15 +40,15 @@ const homeDescription = /<meta name="description" content="([^"]*)"/.exec(html)!
 const SHELL = /<div id="root">[\s\S]*?<\/script>\s*<\/div>/;
 if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in #root: did index.html change?");
 
-/** index.html with this page's head: title, description, canonical, Open Graph and Twitter card. */
-function page(p: { title: string; description: string; path: string; image: string | null }) {
+/** index.html with this page's head: title, description, canonical, Open Graph and Twitter card. (`path` null: a page that stands in for many addresses says none, or a chat app reads the card off the one it says.) */
+function page(p: { title: string; description: string; path: string | null; image: string | null }) {
   const tags = [
-    `<link rel="canonical" href="${SITE}${p.path}" />`,
+    ...(p.path === null ? [] : [`<link rel="canonical" href="${SITE}${p.path}" />`]),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${esc(NAME)}" />`,
     `<meta property="og:title" content="${esc(p.title)}" />`,
     `<meta property="og:description" content="${esc(p.description)}" />`,
-    `<meta property="og:url" content="${SITE}${p.path}" />`,
+    ...(p.path === null ? [] : [`<meta property="og:url" content="${SITE}${p.path}" />`]),
     ...(p.image ? [`<meta property="og:image" content="${p.image}" />`, `<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`] : []),
     `<meta name="twitter:card" content="${p.image ? "summary_large_image" : "summary"}" />`,
   ];
@@ -95,7 +97,13 @@ for (const id of toolIds) {
 }
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
-write("split.html", page({ title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split", image: picture("default") }));
+const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split" };
+const splitCard = (world: World) => `${SITE}/og/split/${world}.jpg`;
+write("split.html", page({ ...SPLIT, image: splitCard("table") }));
+// (a link to a ledger names its little world, /split/<id>/snow, and a chat shows that world with it:
+// one page each, which nobody visits by its own address. The pictures: scripts/split_cards.ts)
+for (const world of WORLDS.filter((w) => w !== "table"))
+  write(`split-in/${world}.html`, page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world) }));
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
 write(
@@ -136,6 +144,13 @@ const local = (process.env.VITE_ROOMS_URL ?? "").trim().replace(/\/$/, "");
 write("_headers", headers.replace("{{csp}}", csp(inline, local ? `${local.replace(/^ws/, "http")} ${local.replace(/^http/, "ws")}` : undefined)));
 const long = readFileSync(join(dist, "_headers"), "utf8").split("\n").find((line) => line.length > 2000);
 if (long) throw new Error(`dist/_headers: a line of ${long.length} characters (Cloudflare Pages drops one over 2,000): ${long.slice(0, 80)}…`);
+
+// Missing files. A file under /assets/ or /art/ that isn't there used to answer with the home page, and with
+// public/_headers' year of caching: whoever asked for a new file a moment before an update had reached their
+// data centre left the home page there in its place, for everyone near it (an empty site on 2026-12-22, and a
+// broken picture the same day). With a 404.html in the folder Pages says 404 instead, and "no-store".
+for (const folder of ["assets", "art", "sounds", "media", "models", "drama", "icons", "og"]) write(`${folder}/404.html`, `<!doctype html><meta charset="utf-8"><title>404 · changle.ca</title><p>没有这个文件。There is no such file. <a href="/">changle.ca</a>\n`);
+if (existsSync(join(dist, "404.html"))) throw new Error("dist/404.html: with it, every address without a page of its own stops opening (see the top of this file)");
 
 // Include content revisions as well as names: changing only the HTML must also update the worker.
 const files = (dir: string): string[] => readdirSync(join(dist, dir), { withFileTypes: true }).flatMap((entry) => {

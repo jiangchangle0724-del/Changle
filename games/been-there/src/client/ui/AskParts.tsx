@@ -62,16 +62,20 @@ export function wouldComplete(s: GameState, seat: number, at: number): boolean {
   return grp !== null && GROUP_SPACES[grp].every((x) => x === at || s.deeds[x]!.owner === seat);
 }
 
-/** A team to pick: its face, its name, a word more. */
-export function TeamOption({ v, seat, sub, onClick }: { v: RoomView; seat: number; sub?: ComponentChildren; onClick: () => void }) {
+/** Teams to pick one from, all in one row (five at most): a face, a name, a word more. */
+export function TeamPick({ v, seats, sub, pick }: { v: RoomView; seats: number[]; sub?: (seat: number) => ComponentChildren; pick: (seat: number) => void }) {
   return (
-    <button type="button" class="btn opt" onClick={onClick}>
-      <FaceRing color={teamOf(v, seat)?.color ?? 0} size={46} p={null} />
-      <span class="opt-in">
-        <b>{seatName(v, seat)}</b>
-        {sub && <small>{sub}</small>}
-      </span>
-    </button>
+    <div class="choices teams">
+      {seats.map((seat) => (
+        <button key={seat} type="button" class="btn opt" title={seatName(v, seat)} onClick={() => pick(seat)}>
+          <FaceRing color={teamOf(v, seat)?.color ?? 0} size={seats.length > 4 ? 40 : 46} p={null} />
+          <span class="opt-in">
+            <b>{seatName(v, seat)}</b>
+            {sub && <small>{sub(seat)}</small>}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 

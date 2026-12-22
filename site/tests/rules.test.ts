@@ -46,10 +46,10 @@ for (const id of board) {
     checkWords(where, frame.say);
     checkScene(where, frame.scene);
     // a photograph is there, and light enough for a card on a phone's connection
-    for (const photo of [frame.photo, frame.custom?.photo]) {
-      if (!photo) continue;
-      const { size } = statSync(new URL(`../public${photo}`, import.meta.url));
-      assert(size > 5_000 && size < 80_000, `${where}: ${photo} is ${Math.round(size / 1024)} KB`);
+    const shots = [frame.photo, frame.custom?.photo].flatMap((p) => (p ? [p.zh, p.en] : []));
+    for (const file of new Set(shots)) {
+      const { size } = statSync(new URL(`../public${file}`, import.meta.url));
+      assert(size > 5_000 && size < 80_000, `${where}: ${file} is ${Math.round(size / 1024)} KB`);
     }
     const drinking = DRINK_ZH.test(frame.say.zh) || DRINK_EN.test(frame.say.en) || drinks(frame.scene);
     if (drinking) assert(frame.custom, `${where}: drinks, so it needs a penalty version`);

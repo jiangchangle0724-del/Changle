@@ -60,8 +60,8 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
     setAt((n + 3) % 3);
   };
 
-  const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene, photo: f.custom.photo } : f);
-  const { scene, photo: asked } = shown(frames[at]);
+  const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene, photo: f.custom.photo ?? f.photo } : f);
+  const { scene, photo: shot } = shown(frames[at]);
 
   // photographs of the game: all three are asked for as the card opens, so a step seldom waits for one
   const [here, setHere] = useState<readonly string[]>([]);
@@ -69,15 +69,17 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
     let open = true;
     for (const { photo } of frames.map(shown)) {
       if (!photo) continue;
+      const src = tr(photo);
       const img = new Image();
-      img.onload = () => open && setHere((all) => (all.includes(photo) ? all : [...all, photo]));
-      img.src = photo;
+      img.onload = () => open && setHere((all) => (all.includes(src) ? all : [...all, src]));
+      img.src = src;
     }
     return () => {
       open = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frames, isCustom]);
+  }, [frames, isCustom, tr]);
+  const asked = shot && tr(shot);
   const photo = asked && here.includes(asked) ? asked : undefined;
   // a frame that came on before its photograph shows its drawing, and keeps it under the photograph
   // while that fades in

@@ -29,3 +29,15 @@
   color: var(--danger-ink);
   background: color-mix(in oklab, var(--danger-ink) 10%, var(--color-paper));
 }
+
+/* a day of records, said once over them */
+.record-day + .record-day { margin-top: calc(-1 * var(--space-2)); }
+.record-head { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 600; }
+.record-day .list-item { padding-block: var(--space-2); }
+
+/* signing a device out stands beside it, or under it where the letters are large for the page */
+.list:has(> .device) { container-type: inline-size; }
+@container (min-width: 17rem) {
+  .device.has-sign { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .device.has-sign > .btn { grid-area: 1 / 3 / span 3 / auto; align-self: center; margin-top: 0; }
+}

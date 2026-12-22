@@ -11,7 +11,7 @@ import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
 import { dayText, pickupStage, slotDayWords, t } from "../i18n";
-import { brandStyle, Copyable, IconNext, IconPin, Lines, money } from "./common";
+import { brandStyle, Copyable, IconNext, IconPin, initial, Lines, money } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
 
@@ -37,7 +37,7 @@ export function TicketHead({ name, logo, end }: { name: string; logo?: string | 
   return (
     <>
       <span class="store-logo ticket-logo" aria-hidden="true">
-        {logo ? <img src={photoUrl(logo, true)} alt="" decoding="async" /> : ([...name.trim()][0] ?? "")}
+        {logo ? <img src={photoUrl(logo, true)} alt="" decoding="async" /> : initial(name)}
       </span>
       <strong class="ticket-shop">{name}</strong>
       {end}
