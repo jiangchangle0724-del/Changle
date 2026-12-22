@@ -35,9 +35,11 @@ type Report = {
   today: string;
   totals: Total[];
   rows: (Total & { i: string; m: "one" | "net" | "tv" | "-"; s: string })[];
+  /** each step's whole count, however long ago (a server from before this has none) */
+  steps?: { i: string; n: number }[];
 };
 
-function summarize({ today, totals, rows }: Report) {
+function summarize({ today, totals, rows, steps = [] }: Report) {
   // Use the server's Vancouver calendar dates. Subtracting hours in local time would cross DST.
   const first = new Date(today);
   first.setUTCDate(first.getUTCDate() - 6);
@@ -51,11 +53,11 @@ function summarize({ today, totals, rows }: Report) {
   }
   const starts = new Map<string, { total: number; one: number; net: number; tv: number }>();
   const visits = new Map<string, number>();
-  const steps = new Map<string, number>();
+  const stepped = new Map<string, number>();
   for (const { day, e, i, m, s, n } of rows) {
     if (day < week) continue;
     if (e === "visit") visits.set(s, (visits.get(s) ?? 0) + n);
-    if (e === "step") steps.set(i, (steps.get(i) ?? 0) + n);
+    if (e === "step") stepped.set(i, (stepped.get(i) ?? 0) + n);
     if (e === "start") {
       const game = starts.get(i) ?? { total: 0, one: 0, net: 0, tv: 0 };
       game.total += n;
@@ -67,7 +69,7 @@ function summarize({ today, totals, rows }: Report) {
     periods: [now, recent, prior],
     games: [...starts].sort((a, b) => b[1].total - a[1].total).slice(0, 10),
     traffic: [...visits].sort((a, b) => b[1] - a[1]),
-    steps: [...steps].sort(([a], [b]) => a.localeCompare(b)),
+    steps: steps.map(({ i, n }) => ({ id: i, recent: stepped.get(i) ?? 0, whole: n })),
   };
 }
 
@@ -139,12 +141,13 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
 
       {steps.length > 0 && (
         <>
-          <h3 style={heading}>{zh ? "工具里走到哪一步 · 近 7 天" : "Steps inside tools · Last 7 days"}</h3>
-          <NumbersTable headings={zh ? ["步子", "次数"] : ["Step", "Times"]} highlight={1}>
-            {steps.map(([id, n]) => (
+          <h3 style={heading}>{zh ? "工具里走到哪一步" : "Steps inside tools"}</h3>
+          <NumbersTable headings={zh ? ["步子", "近 7 天", "一共"] : ["Step", "Last 7 days", "In all"]} highlight={2}>
+            {steps.map(({ id, recent, whole }) => (
               <tr key={id}>
                 <th scope="row" style={label}>{id}</th>
-                <td style={accent}>{n}</td>
+                <td>{recent}</td>
+                <td style={accent}>{whole}</td>
               </tr>
             ))}
           </NumbersTable>

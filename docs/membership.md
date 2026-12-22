@@ -38,7 +38,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 - 给有自己网址的工具问 Claude 的门：`site/worker/tool.ts`，具名入口 `Tool`，也只能用 service binding 进来：
   `"services": [{ "binding": "SITE", "service": "changle-rooms", "entrypoint": "Tool" }]`
   - 先 `aiOpen(手机的随机号)`，再 `aiAsk({ system, content, schema, maxTokens })`，最后一定 `aiClose(turn, [usage], 能不能用)`。钥匙、每月上限和每天 3 次都在这边；问什么、答得能不能用，由工具自己定。写坏了只算钱，不算次数。问的和答的都不存、不进日志。
-  - `count(ip, { e, i, m, s })`：和全站一起计数。工具另外能记 `step`（走到哪一步，写成「工具-步子」），后台「数据」里单独一张表。
+  - `count(ip, { e, i, m, s })`：和全站一起计数。工具另外能记 `step`（走到哪一步，写成「工具-步子」），后台「数据」里单独一张表，有近 7 天和一共（留 400 天）。
 - 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员或还剩几次；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
 - 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员和还剩几次）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。
 - 测试：`site/tests/hub.test.ts` 的「会员」几条。

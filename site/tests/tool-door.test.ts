@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { eventReport } from "../worker/events";
 import { Hub } from "../worker/hub";
 import { Tool } from "../worker/tool";
 
@@ -119,6 +120,10 @@ try {
     { e: "visit", i: "teahouse", m: "-", s: "wx", n: 1 },
   ]);
   console.log("ok   Steps and a tool's own visits are counted through the door, and only through it.");
+
+  db.prepare("INSERT INTO events VALUES (date('now', '-300 days'), 'step', 'teahouse-poured', 'one', 'wx', 5)").run();
+  assert.deepEqual(eventReport(ctx.storage.sql as never, "14", Date.now()).steps, [{ i: "other", n: 1 }, { i: "teahouse-poured", n: 7 }]);
+  console.log("ok   The owner sees each step's whole count, however long ago.");
 } finally {
   globalThis.fetch = real;
   db.close();

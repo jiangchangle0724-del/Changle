@@ -72,5 +72,7 @@ export function eventReport(sql: SqlStorage, requested: unknown, now: number) {
   const args = [today, `-${days - 1} days`, today];
   const rows = sql.exec(`SELECT day, e, i, m, s, n FROM events ${range} ORDER BY day, e, i, m, s`, ...args).toArray();
   const totals = sql.exec(`SELECT day, e, SUM(n) AS n FROM events ${range} GROUP BY day, e ORDER BY day, e`, ...args).toArray();
-  return { today, rows, totals };
+  // How far people get inside the tools, over everything that is kept: there the whole is what counts.
+  const steps = sql.exec(`SELECT i, SUM(n) AS n FROM events WHERE e = 'step' GROUP BY i ORDER BY i`).toArray();
+  return { today, rows, totals, steps };
 }
