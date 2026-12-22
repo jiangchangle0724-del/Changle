@@ -12,7 +12,7 @@ import { Sheet } from "../../ui/Sheet";
 import { useToast } from "../../ui/Toast";
 import { AgePicker, birthdayDone, BirthdayPicker, GenderPicker } from "../AboutYou";
 import type { Gender, SelfUser } from "../AccountContext";
-import { AV_COLORS } from "../Avatar";
+import { AV_COLORS, Avatar } from "../Avatar";
 import { AvatarMaker } from "../avatar/Maker";
 import { figureBody, toAvatarBlob } from "../avatar/pics";
 import { ForMembers } from "./ForMembers";
@@ -95,7 +95,8 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
 
   const color = AV_COLORS[v.ac % AV_COLORS.length];
   const phoneOk = !v.phone.trim() || (v.phone.match(/\d/g) ?? []).length >= 7;
-  const now = `${API}/avatar/${me.id}?v=${me.av}`;
+  // (a picture that doesn't come: their letter, as everywhere else)
+  const now = <Avatar key={me.av} uid={me.id} name={me.name} av={me.av} ac={me.ac} size={74} />;
   const choice = (id: Face, label: string, pic: ReactNode) => (
     <button type="button" role="radio" aria-checked={face === id} className={`fc${turning === id ? " is-turning" : ""}`} onClick={() => pick(id)}>
       <span className="fc-pic" aria-hidden="true">{pic}</span>
@@ -128,9 +129,9 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
       >
         <div className="edit" style={{ "--av": color } as CSSProperties}>
           <div className="fc-row" role="radiogroup" aria-label={zh ? "大家看到你哪张脸" : "Which face people see"}>
-            {choice("toy", zh ? "公仔" : "Mini", face === "toy" ? <img src={now} alt="" /> : faces.toy ? <img src={faces.toy} alt="" /> : <Shirt aria-hidden="true" />)}
-            {choice("anime", zh ? "动漫" : "Anime", face === "anime" ? <img src={now} alt="" /> : faces.anime ? <img src={faces.anime} alt="" /> : <Sparkles aria-hidden="true" />)}
-            {choice("photo", zh ? "照片" : "Photo", face === "photo" ? <img src={now} alt="" /> : <Camera aria-hidden="true" />)}
+            {choice("toy", zh ? "公仔" : "Mini", face === "toy" ? now : faces.toy ? <img src={faces.toy} alt="" /> : <Shirt aria-hidden="true" />)}
+            {choice("anime", zh ? "动漫" : "Anime", face === "anime" ? now : faces.anime ? <img src={faces.anime} alt="" /> : <Sparkles aria-hidden="true" />)}
+            {choice("photo", zh ? "照片" : "Photo", face === "photo" ? now : <Camera aria-hidden="true" />)}
             {choice("none", zh ? "名字" : "Initial", <b>{initialOf(v.name || "?")}</b>)}
           </div>
           {more && (

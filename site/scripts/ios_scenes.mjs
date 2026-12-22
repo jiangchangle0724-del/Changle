@@ -9,10 +9,12 @@
  *                                         picture, and "film" when the whole of it is to be filmed
  *
  * Steps: ["wait", ms], ["click", selector, which] (and "look" after it: only wait until it's there), ["hold", selector, ms]
- * (0: and not let go). `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
+ * (0: and not let go), ["type", selector, words]. `api`: the rooms server's answers come from ios_look/account.mjs, and
+ * `raw` is what the phone has kept, word for word. `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ANSWERS, SCENES as ACCOUNT, stub } from "./ios_look/account.mjs";
 
 const dist = process.argv[2] ?? "dist";
 const NAMES = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
@@ -96,6 +98,8 @@ const scenes = [
   { name: "price-convert", path: "/tools/price", players: 0, steps: [["wait", 800], ["click", ".shop-modes button", 1]], seconds: 8 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
+  // 公仔, 我的, a chat's stickers, signing in and up
+  ...ACCOUNT,
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
@@ -123,6 +127,11 @@ const driver = async () => {
     const el = await find(a, what === "click" ? b : 0);
     if (!el) return;
     if (look) continue;
+    if (what === "type") {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, b);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      continue;
+    }
     const r = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", at));
@@ -135,13 +144,14 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
+writeFileSync(join(dist, "ios-api.js"), stub);
 writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
 // (a page with a file of its own opens from that file, not from index.html)
 for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
   const at = join(dist, file);
   if (!existsSync(at)) continue;
   const html = readFileSync(at, "utf8");
-  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace(/<head[^>]*>/, '$&<script src="/ios-api.js"></script>').replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
 }
 
 for (const s of scenes) {
@@ -150,11 +160,14 @@ for (const s of scenes) {
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));
     for (const [k, v] of Object.entries(SCENE.store ?? {})) localStorage.setItem(k, JSON.stringify({ ...v, at: Date.now() }));
+    for (const [k, v] of Object.entries(SCENE.raw ?? {})) localStorage.setItem(k, v);
+    if (SCENE.api) sessionStorage.setItem("ios.api", JSON.stringify(SCENE.api));
+    else sessionStorage.removeItem("ios.api");
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, drive: s.drive, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, api: s.api ? ANSWERS : undefined, steps: s.steps, drive: s.drive, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }
