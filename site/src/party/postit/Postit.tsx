@@ -18,7 +18,7 @@ import { useFilm } from "./film";
 import { Haul, type Answer } from "./Haul";
 import { NoteSays, Who } from "./notes";
 import type { Face } from "./paper/faces";
-import { asDeck, blank, giftIn, hasIt, NEW, OWN, useOwn, type Gift, type OwnDeck } from "./own";
+import { asDeck, blank, giftIn, hasIt, NEW, OWN, read, useOwn, type Gift, type OwnDeck } from "./own";
 import { GiftSheet, OwnRow, OwnSheet } from "./OwnSheet";
 import { marker, markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
@@ -26,7 +26,7 @@ import { PosterSheet } from "./PosterSheet";
 import { FilmCard, FilmsButton, FilmSwitch, Replay } from "./Replay";
 import { Shelf } from "./Shelf";
 import { HeadsStage, type StageHandle } from "./HeadsStage";
-import { markSeen, pileOf } from "./words";
+import { markSeen, NIGHT_MS, pileOf } from "./words";
 import "../../styles/party.css";
 import "./postit.css";
 
@@ -50,11 +50,13 @@ type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string,
 const COUNT_MS = 820;
 const TIME_MS = 1600;
 const LAST_DECK = "changle.postit.deck";
-const lastDeck = () => {
+/** The deck they last had, and whether that was tonight. */
+const lastDeck = (): { id?: string; tonight: boolean } => {
   try {
-    return localStorage.getItem(LAST_DECK);
+    const [id, at] = (localStorage.getItem(LAST_DECK) ?? "").split("|");
+    return { id: id || undefined, tonight: Date.now() - Number(at || 0) < NIGHT_MS };
   } catch {
-    return null;
+    return { tonight: false };
   }
 };
 
@@ -82,7 +84,11 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   }, []);
   const own = useOwn();
   const decks = useMemo(() => [...decksFor(family, day), ...own.decks.map(asDeck), ...(own.decks.length < OWN.decks ? [NEW] : [])], [family, day, own.decks]);
-  const [deckId, setDeckId] = useState(() => saved?.deck ?? (decks[0].season ? decks[0].id : (lastDeck() ?? decks[0].id)));
+  // (a holiday's deck is what they see first, until they have picked something else tonight)
+  const [deckId, setDeckId] = useState(() => {
+    const last = lastDeck();
+    return saved?.deck ?? (decks[0].season && !last.tonight ? decks[0].id : (last.id ?? decks[0].id));
+  });
   // (family mode switched on mid-game: a deck that isn't for it goes back to the first)
   const deck: HeadsDeck = decks.find((d) => d.id === deckId) ?? decks[0];
   const color = padOf(deck.id);
@@ -149,7 +155,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     pile.current = [];
     if (id === NEW.id) return;
     try {
-      localStorage.setItem(LAST_DECK, id);
+      localStorage.setItem(LAST_DECK, `${id}|${Date.now()}`);
     } catch {
       // private browsing: it opens on the first deck next time
     }
@@ -175,14 +181,21 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     return () => window.removeEventListener("hashchange", look);
   }, []);
   const take = (g: Exclude<Gift, "broken">) => {
-    const d = hasIt(own.decks, g) ?? { ...blank(own.decks), ...g };
+    // (what is on them stays face down: whoever opened the link is going to guess them)
+    const d = hasIt(own.decks, g) ?? { ...blank(own.decks), ...g, shut: g.words };
     own.put(d);
     if (phase.k === "setup") pickDeck(d.id);
     setGift(null);
   };
+  // what has been on a forehead is no secret any more: on a friend's pad those lie face up now
+  useEffect(() => {
+    const d = phase.k === "done" ? own.decks.find((x) => x.id === deck.id) : undefined;
+    if (d?.shut) own.put(read(d, myTurn.map((x) => x.word.zh)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase.k]);
   // (what people write may need characters the pen only fetches when they are asked for)
   useEffect(() => {
-    if (deck.group === "own" && deck.words.length) void document.fonts?.load(marker(40), deck.name.zh + deck.words.map((w) => w.zh).join("")).catch(() => {});
+    if (deck.group === "own" && deck.words.length) void document.fonts?.load(marker(40), deck.name.zh + deck.words.map((w) => w.zh + w.en).join("")).catch(() => {});
   }, [deck]);
 
   const begin = async () => {

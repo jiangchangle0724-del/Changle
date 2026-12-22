@@ -61,10 +61,13 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
       if (!card || Math.abs(d) > 2.5) return;
       const a = Math.max(-1.5, Math.min(1.5, d));
       const far = Math.abs(a);
-      card.style.transform = reduced() ? `scale(${1 - far * 0.12})` : `perspective(900px) translate3d(${-a * 15}%, ${far * 2}%, ${-far * 110}px) rotateY(${-a * 26}deg)`;
+      // (as if seen from 900px and pushed 110px back, but said as a size: Linux's WebKit draws a pad that is
+      // only pushed back as big as before, and lower)
+      const eye = 900 + far * 110;
+      card.style.transform = reduced() ? `scale(${1 - far * 0.12})` : `scale(${900 / eye}) perspective(${eye}px) translate(${-a * 15}%, ${far * 2}%) rotateY(${-a * 26}deg)`;
       card.style.opacity = String(1 - Math.min(1, far) * 0.42);
       const figure = card.lastElementChild as HTMLElement | null;
-      if (figure && !reduced()) figure.style.transform = `translate3d(${a * -9}%, ${far * 5}%, 0) scale(${1 - far * 0.1})`;
+      if (figure && !reduced()) figure.style.transform = `translate(${a * -9}%, ${far * 5}%) scale(${1 - far * 0.1})`;
     });
     if (near !== at.current) {
       paper.slide(near > at.current ? 1 : -1);
