@@ -52,8 +52,8 @@ const sharp = () => Math.max(1, Math.min(2, window.devicePixelRatio || 1));
 
 /* ---------- how it arrives ---------- */
 
-/** Where the wheel is in the picture of its toy on a plate (public/art/v1/dish/wheel.webp): its hub down the picture, its size across it. */
-const TOY = { y: 0.375, r: 0.29 };
+/** Where the wheel is in the picture of its toy on a plate (public/art/v2/dish/wheel.webp): its hub down the picture, its size across it. */
+const TOY = { y: 0.375, r: 0.3 };
 /** A spring that has all but arrived after half a second and goes 2% too far on the way. */
 const arrived = (s: number) => 1 - Math.exp(-8.2 * s) * (Math.cos(6.6 * s) + 1.24 * Math.sin(6.6 * s));
 
