@@ -2176,6 +2176,11 @@ try {
   await homeTitle(page).waitFor();
   await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
+  // (the latest ten, under the day each was; the rest a press away)
+  await page.locator(".record-day").first().waitFor();
+  assert.equal(await page.locator(".record-day li").count(), 10);
+  await page.getByRole("button", { name: /^看全部 \d+ 条$/ }).click();
+  assert.ok((await page.locator(".record-day li").count()) > 10);
   await page.getByText("导出了交易（CSV）", { exact: true }).first().waitFor();
   await page.getByText("导出了分类、规则、预算和目标（JSON）", { exact: true }).first().waitFor();
   await screen(page, "devices-exported");
@@ -2631,20 +2636,28 @@ try {
   await screen(page, "survey-invite-en");
   await page.locator(".survey-invite").getByRole("button", {name:"Answer",exact:true}).click();
   await title(page,"Help us improve").waitFor();
-  await page.locator("#survey-age").waitFor();
-  assert.equal(await page.locator("#survey-age").inputValue(),"");
-  assert.equal(await page.locator('input[name="wants"]:checked').count(),0);
+  /** One answer of one question, a chip under its heading. */
+  const surveyChip = (question: string, answer: string) => page.getByRole("group",{name:question,exact:true}).getByRole("button",{name:answer,exact:true});
+  const surveyWants = "What you'd want most (up to 3)", surveyPicked = page.locator('.survey-question [aria-pressed="true"]');
+  await surveyChip("Age","25–34").waitFor();
+  assert.equal(await page.locator(".survey-question").count(),10);
+  assert.equal(await surveyPicked.count(),0,"nothing is answered for the person");
+  // (taken back by pressing it again, and the save in sight all the way)
+  await surveyChip("Age","19–24").click();
+  assert.equal(await surveyPicked.count(),1);
+  await surveyChip("Age","19–24").click();
+  assert.equal(await surveyPicked.count(),0);
+  await page.getByText("0 of 10 answered. Any number will do.",{exact:true}).waitFor();
   await screen(page,"survey-en");
   await railLanguage(page, "中文");
   await screen(page,"survey-zh");
   await railLanguage(page, "English");
-  await page.locator("#survey-age").selectOption("25-34");
-  await page.locator("#survey-city").selectOption("vancouver");
-  await page.locator("#survey-recommend").selectOption("10");
-  await page.locator('input[name="wants"][value="ai"]').check();
-  await page.locator('input[name="wants"][value="bank"]').check();
-  await page.locator('input[name="wants"][value="other"]').check();
-  assert.equal(await page.locator('input[name="wants"][value="tax"]').isDisabled(),true);
+  await surveyChip("Age","25–34").click();
+  await surveyChip("City","Vancouver").click();
+  await page.locator(".survey-scale").getByRole("button",{name:"10",exact:true}).click();
+  for (const want of ["AI sorting","Bank connection","Other"]) await surveyChip(surveyWants,want).click();
+  assert.equal(await surveyChip(surveyWants,"Help at tax time").isDisabled(),true);
+  await page.getByText("4 of 10 answered. Any number will do.",{exact:true}).waitFor();
   await page.locator("#survey-other").fill("Invented C57 request: clearer help");
   await page.getByRole("button",{name:"Save answers",exact:true}).click();
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
@@ -2658,8 +2671,9 @@ try {
   await railLanguage(page, "English");
   await page.getByRole("button",{name:"Change survey answers",exact:true}).click();
   await title(page,"Help us improve").waitFor();
-  await page.waitForFunction(()=>document.querySelector<HTMLSelectElement>("#survey-age")?.value === "25-34");
-  await page.locator("#survey-age").selectOption("35-44");
+  await page.locator('.survey-question [aria-pressed="true"]').getByText("25–34",{exact:true}).waitFor();
+  await surveyChip("Age","35–44").click();
+  assert.equal(await surveyChip("Age","25–34").getAttribute("aria-pressed"),"false","one age at a time");
   await page.getByRole("button",{name:"Save answers",exact:true}).click();
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
   await seedResearch(server); // twenty invented complete contributors, before the first owner report
@@ -2708,7 +2722,13 @@ try {
   await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
   await place(page,"Owner");
   const reportSection=page.locator(".research-owner");
-  if(new Date().getUTCDate()>=8){await reportSection.locator("tbody tr").first().waitFor();assert.ok((await reportSection.locator("tbody").innerText()).includes("±"));await reportSection.locator("#research-dimension-0").selectOption("age");await reportSection.locator("tbody tr").first().waitFor();await reportSection.locator("#research-period").selectOption("12");await reportSection.locator("tbody tr").first().waitFor();}
+  if(new Date().getUTCDate()>=8){
+    // each group's bars, and the whole table a press away
+    const table=async()=>{await reportSection.locator(".spend-fill").first().waitFor();await reportSection.locator("summary").click();await reportSection.locator("tbody tr").first().waitFor();};
+    await table();assert.ok((await reportSection.locator("tbody").innerText()).includes("±"));
+    await reportSection.locator("#research-dimension-0").selectOption("age");await table();
+    await reportSection.locator("#research-period").selectOption("12");await table();
+  }
   else await reportSection.getByText("The first figures come out on the 8th.",{exact:true}).waitFor();
   await screen(page,"research-owner-en");
   await railLanguage(page, "中文");await screen(page,"research-owner-zh");
@@ -2732,8 +2752,8 @@ try {
   assert.equal(deletedSurvey.nps,null);
   await place(page,"Help us improve");
   await title(page,"Help us improve").waitFor();
-  await page.locator("#survey-age").waitFor();
-  assert.equal(await page.locator("#survey-age").inputValue(),"");
+  await surveyChip("Age","25–34").waitFor();
+  assert.equal(await surveyPicked.count(),0);
   await page.getByRole("button",{name:"Save answers",exact:true}).click(); // every question skipped
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
   await place(page,"Privacy and data");

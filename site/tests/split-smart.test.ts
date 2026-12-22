@@ -2,11 +2,14 @@
 import assert from "node:assert/strict";
 import { fromMinor, portions, toMinor, type Entry, type Expense, type Ledger } from "../src/split/core";
 import { blankDraft, draftOf, draftProblem, shareBy, spreadRest, typeFor, withRest, type Draft } from "../src/split/draft";
+import { familiar, namesIn } from "../src/split/familiar";
 import { money } from "../src/split/format";
+import { guessed } from "../src/split/kinds";
 import { localCurrency, looksOff, preview, settleTime, soloExpenses, suggestNames } from "../src/split/smart";
 import { CURRENCY_PLACES, say } from "../src/split/words";
 import { CURRENCIES, isCode } from "../src/tools/money";
 import { randomLedger } from "./split/ledgers";
+import { NOTES } from "./split/notes";
 
 const time = (hour: number, minute = 0) => new Date(2026, 5, 1, hour, minute).getTime();
 const now = time(12);
@@ -227,3 +230,42 @@ console.log("ok   what was recorded alone is offered to everyone, once others ar
   }
 }
 console.log("ok   by amounts: the ones left blank share the rest, and tax and tip spread in proportion, to the cent");
+
+// what kind an expense was, from its note alone (kinds.ts): notes as people write them, shops as receipts print them
+{
+  for (const [kind, notes] of Object.entries(NOTES)) {
+    const missed = notes.filter((note) => (guessed({ note }) ?? "none") !== kind);
+    assert.deepEqual(missed, [], kind);
+  }
+  // the last word is what it was; what comes before "at", 去 and 在 comes first
+  assert.equal(guessed({ note: "酒店早餐" }), "food");
+  assert.equal(guessed({ note: "打车去超市" }), "transport");
+  assert.equal(guessed({ note: "lunch at the mall" }), "food");
+  // the note goes before the shop: a coffee at a gas station is a coffee
+  assert.equal(guessed({ note: "咖啡", merchant: "Chevron" }), "food");
+  assert.equal(guessed({ note: "", merchant: "Chevron" }), "transport");
+  assert.equal(guessed({ note: "Jason", merchant: "Chevron" }), "transport");
+}
+console.log("ok   kinds: nine hundred notes and shops, each the kind it is");
+
+// who a new ledger offers: the people in the ledgers on this phone (familiar.ts), and several names typed at once
+{
+  const book = (id: string, names: string[], at: number): { ledger: Ledger; me: string } => ({
+    ledger: { id, name: id, currency: "CAD", members: names.map((name, i) => ({ id: `${id}${i}`, name })), entries: at ? [bill(`${id}x`, { at, payer: `${id}0`, split: { how: "equal", among: [`${id}0`] } })] : [] } as Ledger,
+    me: `${id}0`,
+  });
+  const trip = book("t", ["Steve", "Jason", "小美", "大伟"], 1000);
+  const home = book("h", ["Steve J", "jason", "Mia"], 3000);
+  const dinner = book("d", ["Steve", "小美", "Jason"], 2000);
+  const known = familiar([trip, home, dinner], "Steve");
+  assert.deepEqual(known.people, ["jason", "小美", "Mia", "大伟"], "whoever is in the most ledgers first, then whoever was in one last; one person however it's written");
+  assert.deepEqual(known.last, ["jason", "Mia"], "everyone else in the ledger last written in");
+  assert.ok(!known.people.some((n) => /steve/i.test(n)), "never you, by any of your names");
+  assert.deepEqual(familiar([book("a", ["我"], 0)], "我"), { people: [], last: [] }, "on your own so far: nobody");
+  assert.deepEqual(familiar([book("a", ["我", "阿甲"], 5)]).last, [], "one other is no table");
+  assert.deepEqual(familiar([], "Steve"), { people: [], last: [] });
+  assert.deepEqual(namesIn("小美、大伟, Mary Ann；Jason"), ["小美", "大伟", "Mary Ann", "Jason"]);
+  assert.deepEqual(namesIn("小美 大伟  老王"), ["小美", "大伟", "老王"], "short Chinese names are apart at spaces");
+  assert.deepEqual([namesIn("Mary Ann"), namesIn("小美 Ann"), namesIn(" ,， "), namesIn("")], [["Mary Ann"], ["小美 Ann"], [], []]);
+}
+console.log("ok   a new ledger offers who you know, and takes several names at once");
