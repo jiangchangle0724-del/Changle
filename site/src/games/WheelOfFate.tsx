@@ -85,7 +85,7 @@ export function WheelOfFate({ onBack, gift }: { onBack: () => void; gift?: strin
 }
 
 function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | null; sent?: string }) {
-  const { players, ui, tr, lang, sound, family } = useStore();
+  const { players, fillSeats, ui, tr, lang, sound, family } = useStore();
   const zh = lang === "zh";
   const still = useReducedMotion() ?? false;
   const custom = usePenaltyText().isCustom;
@@ -226,6 +226,11 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     const id = window.setTimeout(() => setNudged(0), 1800);
     return () => window.clearTimeout(id);
   }, [nudged]);
+
+  // a friend's wheel opens straight into the game, on a phone where nobody has written a name: numbered seats, as 马上开始 gives
+  useEffect(() => {
+    if (!players.length) fillSeats(4);
+  }, [players.length, fillSeats]);
 
   // it comes to life as it opens: a small turn of its own, a few clicks, and it settles
   useEffect(() => {
