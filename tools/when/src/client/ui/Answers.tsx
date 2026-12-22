@@ -5,6 +5,7 @@ import { applyReading, atTime, dateLabel, heardLine, partLabel, readSentence, re
 import type { Answer, Answers, EventState, Lang, Person, SentenceContext, SlotKey, Span, Tally, Times, Weather } from "../../engine";
 import { api, ApiFail, forget, type Recent } from "../api";
 import { t } from "../i18n";
+import { initialOf } from "../people";
 import { IconCheck, IconClose, IconStar, IconWave, Keep, Sheet, useLang } from "./common";
 import { Face } from "./Faces";
 import { RoundTable } from "./Table";
@@ -103,6 +104,23 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
               <Names ids={ids} view={view} slot={slot} />
             </section>
           ),
+      )}
+      {view.waiting.length > 0 && !view.over(x.day, x.part) && (
+        <section class="slot-group">
+          <h3 class="list-title">
+            {t("slotWaiting")} <small>{view.waiting.length}</small>
+          </h3>
+          <ul class="names">
+            {view.waiting.map((name) => (
+              <li key={name} data-waiting="">
+                <i class="face" aria-hidden="true" style={{ width: "28px", height: "28px" }}>
+                  {initialOf(name)}
+                </i>
+                {name}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </Sheet>
   );

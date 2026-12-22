@@ -200,6 +200,7 @@ const STRINGS = {
   slotFree: { zh: "有空", en: "Free" },
   slotMaybe: { zh: "尽量来", en: "Will try" },
   slotNo: { zh: "来不了", en: "Can't make it" },
+  slotWaiting: { zh: "还没说", en: "Yet to answer" },
   slotMine: { zh: "你呢？", en: "And you?" },
   outMust: { zh: "必到的人里有人来不了，所以不推荐。", en: "Someone who must be there can't make it, so it isn't suggested." },
   outFew: { zh: "不到 {n} 个人，所以不推荐。", en: "Fewer than {n} people, so it isn't suggested." },

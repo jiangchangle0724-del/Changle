@@ -304,7 +304,7 @@ test("an answer from the server that arrives late doesn't make the page forget w
 });
 
 test("inside WeChat the page says how to get out; an Android phone goes to Google Calendar", async ({ browser, request }) => {
-  const p = await plan(request, "生日饭", { people: { Steve: on(ahead(7), "afternoon:0") }, host: "Steve" });
+  const p = await plan(request, "生日饭", { people: { Steve: on(ahead(7), "afternoon:0"), 阿May: on(ahead(7), "afternoon:0") }, host: "Steve" });
   await act(request, p, { do: "settle", slot: `${p.days[0]}:afternoon` });
   // the host is in WeChat's own browser, where most gatherings start
   const host = await open(browser, p, "host", { userAgent: WECHAT });
@@ -321,7 +321,7 @@ test("inside WeChat the page says how to get out; an Android phone goes to Googl
   await expect(sheet(host).locator(".share-dots")).toContainText("右上角");
 
   // a guest on an Android phone: Google Calendar first, the file beside it
-  const android = await open(browser, p, undefined, { userAgent: ANDROID });
+  const android = await open(browser, p, "阿May", { userAgent: ANDROID });
   const main = android.getByRole("link", { name: "加到日历" });
   await expect(main).toHaveAttribute("target", "_blank");
   const google = new URL((await main.getAttribute("href"))!);

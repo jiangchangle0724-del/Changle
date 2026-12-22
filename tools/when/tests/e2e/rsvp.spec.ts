@@ -19,6 +19,10 @@ test("a friend who opens the link late taps 我也来 and their name, and is on 
   const [host, late] = [await open(browser, p, "host"), await open(browser, p)];
   await expect(main(host)).toHaveText("加到日历");
   await expect(who(host).locator("small")).toHaveText("佳佳 还没说");
+  await expect(who(host).locator(".face[data-mine]"), "my own head has a ring").toHaveText("S");
+  await who(host).click();
+  await expect(sheet(host).locator(".names li[data-waiting]")).toHaveText(["佳佳佳"]);
+  await closeSheet(host);
   await expect(who(host)).toContainText("2 个人都能来");
   // the words for the group ask the one who hasn't said
   await host.getByRole("button", { name: "发到群里" }).click();

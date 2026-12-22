@@ -137,9 +137,10 @@ export function Ticket({
   const long = hours.length > 8;
   // what changes on the ticket while it lies here pops; what was on it already is simply there
   const [asked] = useState(state.starts.length > 0);
-  const had = useRef(hours);
+  const span = `${settled.from}-${settled.to}`;
+  const had = useRef(span);
   const moved = useRef<"" | undefined>();
-  if (had.current !== hours) [had.current, moved.current] = [hours, ""];
+  if (had.current !== span) [had.current, moved.current] = [span, ""];
   return (
     <div class="set-page" data-fresh={fresh ? "" : undefined} data-asks={!past && !counts && !wide ? "" : undefined}>
       <div class="ticket" ref={card}>
@@ -160,23 +161,23 @@ export function Ticket({
               <b aria-hidden="true">{weekdayLabel(settled.day, lang)}</b>
               {settled.part !== "day" && <b>{partLabel(settled.part, lang)}</b>}
               {hours && !long && (
-                <small class="ticket-hours" key={hours} data-changed={moved.current}>
+                <small class="ticket-hours" key={span} data-changed={moved.current}>
                   {hours}
                 </small>
               )}
             </span>
           </p>
           {long && (
-            <p class="ticket-hours ticket-hours-line" key={hours} data-changed={moved.current}>
+            <p class="ticket-hours ticket-hours-line" key={span} data-changed={moved.current}>
               {hours}
             </p>
           )}
           <WeatherLine as="p" weather={weather} soon={!past && view.weatherSoon(settled.day)} />
-          {state.starts.length > 0 && (
+          {state.starts.length > 0 && !past && (
             <StartPoll arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => (g.me ? void g.vote(starts) : onCome(starts[0]))} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
           )}
           <button type="button" class="ticket-who" onClick={onPeople}>
-            <Faces people={coming} tones={view.tones} most={6} freshOf={freshOf} />
+            <Faces people={coming} tones={view.tones} most={6} mine={g.me?.id} freshOf={freshOf} />
             <span>
               {reason(tally, view.people, lang)}
               {/* who was asked and hasn't said: "everyone" above is everyone who has */}
