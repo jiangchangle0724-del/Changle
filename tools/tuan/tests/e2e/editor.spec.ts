@@ -664,23 +664,24 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
 
 test("a shop's page reads like a delivery app's store: how its goods reach you under its name, its goods by part with its best sellers first, and a row of the parts that follows the scroll", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
-  const id = await storeOf(request, slug);
+  // (enough goods for its best sellers to have a shelf, and for its own search)
+  const id = await storeOf(request, slug, 8);
   // two orders with the rice and the eggs in them make them its best sellers; a cancelled one doesn't count
   await order(request, id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000], ["土鸡蛋 30 枚", 1000]]);
   await order(request, id, { name: "李先生", phone: "604 555 0102" }, [["土鸡蛋 30 枚", 1000], ["五常大米 10kg", 2000]]);
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
   // how they get to the buyer, before the goods; all of it in a sheet
-  await expect(buyer.locator(".shop-head .how-chip")).toHaveText("3 处自提 · 3 区送货");
-  await buyer.locator(".shop-head .how-chip").click();
+  await expect(buyer.locator(".shop-head .slip-where")).toHaveText(/另有 2 处 · 也送货$/);
+  await buyer.locator(".shop-head .slip").click();
   await expect(buyer.locator(".sheet h2")).toHaveText("怎么拿");
   await expect(buyer.locator(".sheet .places li")).toHaveCount(6);
   await expect(buyer.locator(".sheet")).toContainText("满 $68.00 免运费");
   await buyer.keyboard.press("Escape");
   await expect(buyer.locator(".sheet")).toHaveCount(0);
   // its parts, its best sellers first, in a row
-  await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉"]);
-  await expect(buyer.locator(".shelf-title")).toHaveText(["热卖", "米面", "蛋肉"]);
+  await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉", "小料"]);
+  await expect(buyer.locator(".shelf-title")).toHaveText(["热卖", "米面", "蛋肉", "小料"]);
   await expect(buyer.locator(".shelf").first().locator(".good-name")).toHaveText(["五常大米 10kg", "土鸡蛋 30 枚"]);
   await expect(buyer.locator(".shelf").nth(2).locator(".good-name")).toHaveText(["土鸡蛋 30 枚", "手切羊肉片"]);
   // tapped, a part comes up under the row, which lights it; past its name, a slim bar says which shop this is
@@ -709,7 +710,7 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   await find.fill("榴莲");
   await expect(buyer.getByText("没找到，换个词试试")).toBeVisible();
   await find.fill("");
-  await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉"]);
+  await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉", "小料"]);
 });
 
 test("keeping a shop: a heart on its card on home and on its page, the kept ones in a row near the top of home; its card says how its goods reach you", async ({ browser, request }) => {
@@ -718,7 +719,7 @@ test("keeping a shop: a heart on its card on home and on its page, the kept ones
   const buyer = await phone(browser);
   await buyer.goto("/tuan/");
   const card = buyer.locator(".store-cell", { has: buyer.locator(".store-name", { hasText: name }) });
-  await expect(card.locator(".item-tag")).toHaveText(["3 个自提点", "送到 温哥华（Downtown 除外）、本拿比、列治文"]);
+  await expect(card.locator(".store-when")).toHaveText("3 处自提 · 也送货");
   await expect(buyer.locator("#home-kept")).toHaveCount(0);
   const heart = card.getByRole("button", { name: `收藏 ${name}` });
   await expect(heart).toHaveAttribute("aria-pressed", "false");
@@ -808,7 +809,8 @@ test("限时特价: the merchant gives a good a sale price for a while; buyers s
   const tile = buyer.locator(".good-cell", { hasText: "五常大米 10kg" });
   await expect(tile.locator(".good-price")).toContainText("$29.80");
   await expect(tile.locator(".was")).toHaveText("原价 $38.00");
-  await expect(tile.locator(".good-tag-sale")).toHaveText(/^限时 · 还剩 /);
+  // (no picture for it to sit on: under its price)
+  await expect(tile.locator(".item-tag-sale")).toHaveText(/^7\.8 折 · 剩 /);
   await fits(buyer, "a shop's page with a good on sale");
   await tile.locator("a.good").click();
   await expect(buyer.locator(".sale-band")).toHaveText(/限时特价\s*距结束 23:5\d:\d\d/);
@@ -858,7 +860,7 @@ test("限时特价 on home: what's on sale now in a row near the top, the next t
   const rice = ours.filter({ hasText: "五常大米 10kg" });
   await expect(rice.locator(".good-price")).toContainText("$29.80");
   await expect(rice.locator(".was")).toHaveText("原价 $38.00");
-  await expect(rice.locator(".good-tag-sale")).toHaveText(/^限时 · 还剩 /);
+  await expect(rice.locator(".good-tag-sale")).toHaveText(/^7\.8 折 · 剩 /);
   await expect(ours.filter({ hasText: "东北珍珠米" })).toHaveCount(1);
   await fits(buyer, "home with 限时特价");
   // the pearl rice's sale over: gone from the row, the rice still there
@@ -991,7 +993,7 @@ test("a good's own page: its price, options and what buyers say; added there it'
   await expect(buyer.locator(".detail-name")).toHaveText("淡水珍珠项链");
   await expect(buyer.locator(".detail-price strong")).toHaveText("$58.00");
   await expect(buyer.locator(".detail-price .was")).toHaveText("原价 $68.00");
-  await expect(buyer.locator(".panel", { hasText: "商品介绍" })).toContainText("每条附收纳袋");
+  await expect(buyer.locator(".detail-info .offer-note")).toContainText("每条附收纳袋");
   await expect(buyer.locator(".detail-meta")).toHaveText("1 条评价");
   await expect(buyer.locator("#good-reviews .review-words")).toHaveText("长度刚好");
   // the other length: chosen, its price, and the address follows it
@@ -1166,7 +1168,7 @@ test("满减 and codes: the merchant sets them in the editor; buyers see the 满
   // a buyer: the 满减 on the page, and in the cart what it gets and what a little more would
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/t/${id}`);
-  await expect(buyer.locator(".hero .save-tags")).toHaveText("满 $50.00 减 $5.00");
+  await expect(buyer.locator(".hero .perk-deal strong")).toHaveText("满 $50 减 $5");
   await buyer.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
   await buyer.locator(".dock-cart").click();
   await expect(buyer.locator(".sheet .save-nudge")).toHaveText("再买 $12.00 减 $5.00");
@@ -1235,9 +1237,9 @@ test("coupons: a code the merchant shows is claimed with a tap on the shop's pag
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
   const ticket = buyer.locator(".coupon");
-  await expect(ticket.locator(".coupon-off")).toHaveText("$5.00");
-  await expect(ticket.locator(".coupon-terms")).toHaveText("满 $30.00 可用");
-  await ticket.getByRole("button", { name: "领取优惠券：减 $5.00 · 满 $30.00 可用" }).click();
+  await expect(ticket.locator(".coupon-off")).toHaveText("$5");
+  await expect(ticket.locator(".coupon-terms")).toHaveText("满 $30 可用");
+  await ticket.getByRole("button", { name: "领取优惠券：减 $5 · 满 $30 可用" }).click();
   await expect(ticket.getByRole("button")).toHaveText("已领");
   await fits(buyer, "a coupon claimed");
   // claimed there, it's claimed on the goods' page too
@@ -1313,8 +1315,8 @@ test("我的券: the coupons claimed on this phone, each to use where it's from;
 
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
-  await buyer.getByRole("button", { name: "领取优惠券：减 $5.00 · 满 $30.00 可用" }).click();
-  await buyer.getByRole("button", { name: "领取优惠券：减 $3.00 · 无门槛" }).click();
+  await buyer.getByRole("button", { name: "领取优惠券：减 $5 · 满 $30 可用" }).click();
+  await buyer.getByRole("button", { name: "领取优惠券：减 $3 · 无门槛" }).click();
   // nothing claimed yet on another phone: no 我的券 there
   const other = await phone(browser);
   await other.goto("/tuan/me");
@@ -1328,7 +1330,7 @@ test("我的券: the coupons claimed on this phone, each to use where it's from;
   await expect(wallet.locator(".home-title")).toHaveText("我的券1");
   const tickets = wallet.locator(".coupon");
   await expect(tickets).toHaveCount(2);
-  await expect(tickets.nth(0).locator(".coupon-off")).toHaveText("$5.00");
+  await expect(tickets.nth(0).locator(".coupon-off")).toHaveText("$5");
   await expect(tickets.nth(0).locator(".coupon-where")).toHaveText(name);
   await expect(tickets.nth(1)).toHaveClass(/coupon-gone/);
   await expect(tickets.nth(1).locator(".coupon-take")).toHaveText("已抢光");
@@ -1339,9 +1341,9 @@ test("我的券: the coupons claimed on this phone, each to use where it's from;
   await expect(tickets).toHaveCount(1);
   await expect(wallet.locator(".hint")).toHaveCount(0);
   // used where it's from: the shop's page, claimed there
-  await wallet.getByRole("link", { name: `去使用优惠券：减 $5.00 · 满 $30.00 可用，${name}` }).click();
+  await wallet.getByRole("link", { name: `去使用优惠券：减 $5 · 满 $30 可用，${name}` }).click();
   await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
-  await expect(buyer.locator(".coupon", { hasText: "$5.00" }).locator(".coupon-take")).toHaveText("已领");
+  await expect(buyer.locator(".coupon", { hasText: "$5" }).locator(".coupon-take")).toHaveText("已领");
 });
 
 test("the app's three places along the bottom: home, the carts on this phone, and 我的 with its orders, kept shops and reviews", async ({ browser, request }) => {
@@ -1478,7 +1480,7 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
 
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/t/${id}`);
-  await expect(buyer.locator(".how-chip")).toHaveText("1 处自提 · 可邮寄");
+  await expect(buyer.locator(".slip-where")).toHaveText(/ · 可邮寄$/);
   await buyer.getByRole("button", { name: "加一份 淡水珍珠项链" }).click();
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
   await buyer.getByRole("button", { name: "邮寄" }).click();
@@ -1637,9 +1639,8 @@ test("定时开团 on home: the group buys put up ahead in a row of their own, e
   await buyer.goto("/tuan/");
   const coming = buyer.locator(".home-block", { has: buyer.locator("#home-soon") });
   await expect(coming.locator(".home-title")).toContainText("即将开团");
-  const card = coming.locator(".deck li", { hasText: title });
-  await expect(card.locator(".badge-soon")).toHaveText("即将开团");
-  await expect(card.locator(".deal-meta")).toHaveText(new RegExp(` ${vancouverClock(opensAt).slice(11)} 开团$`));
+  const card = coming.locator(".soon li", { hasText: title });
+  await expect(card.locator(".soon-when")).toHaveText(new RegExp(` ${vancouverClock(opensAt).slice(11)} 开团$`));
   // (not among the ones open now)
   await expect(buyer.locator(".home-block", { has: buyer.locator("#home-open") }).locator(".deck li", { hasText: title })).toHaveCount(0);
   await fits(buyer, "home with a group buy about to open");

@@ -36,19 +36,23 @@ test.describe("02 · pickup capacity is separate from stock", () => {
         const shop = `/tuan/s/${slug}`;
         await page.goto(shop);
         const tile = page.locator(".good-cell").first();
-        const time = zh ? "周日 11:00 可取" : "Sun 11:00 pickup";
+        // the pickup slip says it once for the whole shop: the first time free, and how many it takes once they're few
+        const slip = page.locator(".slip");
         const ask = zh ? "取货时间问店家" : "Ask the shop for pickup times";
-        const left = zh ? `还可约 ${cap} 单` : `${cap} slot${cap === 1 ? "" : "s"} left`;
-        await expect(tile.locator(".hint")).toHaveText(cap === null ? ask : cap ? `${time} · ${left}` : time);
+        const first = (time: string) => zh ? `最早 ${time} 可取` : `Pickup from ${time}`;
+        await expect(slip.locator(".slip-when")).toHaveText(cap === null ? ask : first("11:00"));
+        if (cap !== null) await expect(slip.locator(".slip-day")).toHaveText(zh ? /周日|今天|明天/ : /Sun|Today|Tomorrow/);
+        const few = slip.locator(".slip-few");
+        if (cap === 1) await expect(few).toHaveText(zh ? "还可约 1 单" : "1 slot left");
+        else await expect(few).toHaveCount(0);
         await tile.locator(".good-name").click();
-        const hint = page.locator(".detail-info > .hint").first();
-        await expect(hint).toContainText(cap === null ? ask : cap ? left : "11:00");
-        if (cap === 0) await expect(hint).not.toContainText(/还可约|slots? left/);
+        await expect(page.locator(".detail-info .slip .slip-when")).toHaveText(cap === null ? ask : first("11:00"));
         if (cap === 1) {
           // Fill the first time with a different good. Both boxes are still available.
           await order(request, offer.offer.id, { name: "Fern", phone: "6045550136" }, [["Pebbles", 1000]], { slot: offer.slots![0].slots[0].at });
           await page.goto(shop);
-          await expect(tile.locator(".hint")).toHaveText(zh ? "周日 11:30 可取 · 还可约 1 单" : "Sun 11:30 pickup · 1 slot left");
+          await expect(slip.locator(".slip-when")).toHaveText(first("11:30"));
+          await expect(few).toHaveText(zh ? "还可约 1 单" : "1 slot left");
         }
       }
     });
@@ -62,7 +66,7 @@ test.describe("02 · pickup capacity is separate from stock", () => {
       }, lang);
       await page.goto(`${group.url}/${offer.items[0].id}`);
       const info = page.locator(".detail-info");
-      await expect(info).toContainText(lang === "zh" ? "还可约 19 单" : "19 slots left");
+      await expect(info.locator(".slip-when")).toHaveText(lang === "zh" ? "最早 11:00 可取" : "Pickup from 11:00");
       expect((await info.innerText()).match(/下单截止|截单|Order by|Closes/g)).toEqual([lang === "zh" ? "下单截止" : "Order by"]);
     });
   }
@@ -123,7 +127,7 @@ test.describe("12 · slow reviews", () => {
       });
       const reply = count < 0 ? page.waitForEvent("requestfailed", r => r.url().includes("/goods/")) : page.waitForResponse(endpoint);
       await page.goto(urls[plain ? 1 : 0]);
-      const chip = page.locator(".detail-info .how-chip");
+      const chip = page.locator(".detail-info .slip");
       const meta = page.locator(".detail-meta");
       await expect(chip).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -180,7 +184,8 @@ test.describe("13 · the shop's first screen", () => {
         slots: { ...plan, days: [0, 1, 2, 3, 4, 5, 6] },
         items: [
           pictured ? { ...box, photo: first } : { name: "Loose tea", unit: "lb", price: 850 },
-          ...["Puff", "Cedar", "Elm", "Maple"].map(name => ({ ...box, name })),
+          // (enough of them for the shop's own search)
+          ...["Puff", "Cedar", "Elm", "Maple", "Birch", "Hazel", "Willow", "Aspen", "Alder", "Rowan", "Larch"].map(name => ({ ...box, name })),
         ],
       });
       if (pictured) shop = `/tuan/s/${slug}`;
@@ -200,15 +205,14 @@ test.describe("13 · the shop's first screen", () => {
       const first = page.locator(".good-cell").first();
       const add = first.locator("button.add");
       await expect(first.locator(".good-price")).toContainText("$12.50");
-      await expect(page.locator(".shop-head .how-chip")).toHaveText(zh ? "2 处自提 · 1 区送货" : "2 pickup points · 1 delivery area");
-      await expect(page.locator(".home-kinds .tab")).toHaveCount(3);
+      await expect(page.locator(".shop-head .slip-where")).toHaveText(zh ? "Mint 另有 1 处 · 也送货" : "Mint +1 more · delivery too");
+      await expect(page.locator(".home-kinds")).toHaveCount(0);
       await expect(page.locator(".cover-img")).toBeVisible();
       await expect(page.locator(".shop-logo img")).toBeVisible();
       for (const part of [first.locator(".good-pic"), first.locator(".good-price"), add]) {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
-      await expect(add).toHaveText(zh ? "加一盒" : "Add one box");
-      await expect(add).toHaveAccessibleName(new RegExp(box.name));
+      await expect(add).toHaveAccessibleName(`${zh ? "加一盒" : "Add one box"} ${box.name}`);
       await fits(page, "shop before adding");
       // The product link and the add button need distinct hit targets, including in WebKit.
       await first.locator("a.good").click({ trial: true, timeout: 3000 });
@@ -222,7 +226,7 @@ test.describe("13 · the shop's first screen", () => {
       if (zh) {
         expect(animation[0]).toBe("open-out");
         expect(parseFloat(animation[1])).toBeCloseTo(0.4);
-        expect(animation[2].replaceAll(" ", "")).toBe("cubic-bezier(0.34,1.56,0.64,1)");
+        expect(animation[2].replaceAll(" ", "")).toBe("cubic-bezier(0.16,1,0.3,1)");
         expect(animation[3]).toBe("1");
       } else expect(animation[0]).toBe("fade");
       await expect(page.locator(".dock-total")).toHaveText("$12.50");
@@ -232,7 +236,7 @@ test.describe("13 · the shop's first screen", () => {
       await expect(page.locator(".good-name")).toHaveText(["Maple"]);
     });
 
-    test(`${lang} · 320, long product names stay in two columns without horizontal scrolling`, async ({ page, request }) => {
+    test(`${lang} · 320, long product names wrap in their rows without horizontal scrolling`, async ({ page, request }) => {
       const name = zh ? "云朵柠檬饼".repeat(12) : "CloudBiscuit".repeat(5);
       const { slug } = await shopOnly(request);
       await store(request, slug, { items: [{ ...box, name }, box] });
@@ -246,12 +250,11 @@ test.describe("13 · the shop's first screen", () => {
       await fits(page, `320 ${lang} long product name`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
       const [first, next] = await cells.evaluateAll(tiles => tiles.map(tile => {
-        const { top, left, right, width } = tile.getBoundingClientRect();
+        const { top, bottom, right, width } = tile.getBoundingClientRect();
         const { position, minWidth } = getComputedStyle(tile);
-        return { top, left, right, width, position, minWidth };
+        return { top, bottom, right, width, position, minWidth };
       }));
-      expect(first.top).toBe(next.top);
-      expect(first.right).toBeLessThanOrEqual(next.left);
+      expect(first.bottom).toBeLessThanOrEqual(next.top + 1);
       expect(first.width).toBeCloseTo(next.width, 0);
       expect(next.right).toBeLessThanOrEqual(320);
       for (const cell of [first, next]) expect(cell).toMatchObject({ position: "relative", minWidth: "0px" });
@@ -264,7 +267,8 @@ test.describe("13 · the shop's first screen", () => {
       await expect(page.locator(".shop-title h1")).toHaveText(longName);
       await fits(page, "narrow shop");
       const first = page.locator(".good-cell").first();
-      await expect(first.locator(".good-initial")).toBeVisible();
+      // (no picture: a row is its words alone)
+      await expect(first.locator(".good-pic")).toHaveCount(0);
       await expect(first.locator(".good-price")).toContainText("$8.50");
       await first.locator("a.add").click();
       await page.locator(".dock .detail-add").click();
