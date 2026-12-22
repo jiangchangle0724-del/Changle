@@ -22,6 +22,7 @@
 // Real Google data needs both the Places key and Google login set up (so that what it costs can be
 // counted). Without them the server runs on made-up demo restaurants.
 import { DurableObject } from "cloudflare:workers";
+import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { BASE } from "../base";
 import { NEIGHBOURHOODS, areaOf, cleanAt, cleanIntent, cleanLimits, distanceMeters, isOccasion, isRange, vancouverWall, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
@@ -148,7 +149,7 @@ export default {
     if (path === "/auth/logout" && req.method === "POST") return logout(req);
 
     const parts = path.split("/").filter(Boolean);
-    if (parts[0] !== "api") return env.ASSETS.fetch(req);
+    if (parts[0] !== "api") return fileOf(env.ASSETS, req);
     // The guard at the door: before a table is woken, or a code tried.
     const net = doorOf(req);
     if (!(await mayPass(env.ASKS, net))) return tooFast();
