@@ -284,6 +284,42 @@ test("轮到谁，镜头推过去：回合一换，地图慢慢推近轮到的�
   expect(p.errors).toEqual([]);
 });
 
+test("我们的棋子还在走，回合就过去了：镜头等它走完，再推近轮到的那一队", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  // Our team throws first, 4 + 6: the passport corner asks nothing, so the turn can end while our token walks.
+  const code = await createRoom(request, { test: { inOrder: true, dice: [4, 6, 1, 2] } });
+  const p = await newPhone(browser, "等", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(() => {
+    (window as unknown as { __turnPush: boolean }).__turnPush = true;
+  });
+  await startWithComputer(p, code);
+  await untilOurThrow(p);
+  // (whether the turn went to the computer's team while our walk had the map, and the most the map has
+  // been pushed in on that team since)
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __after: { passed: boolean; most: number } };
+    w.__after = { passed: false, most: 0 };
+    const look = () => {
+      const theirs = !document.querySelector(".banner.me");
+      if (document.querySelector(".stage .ride")) w.__after.passed ||= theirs;
+      else if (w.__after.passed && theirs) {
+        const tf = document.querySelector<HTMLElement>(".stage .board-pan")?.style.transform ?? "";
+        w.__after.most = Math.max(w.__after.most, tf && tf !== "none" ? new DOMMatrixReadOnly(tf).a : 1);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const after = () => p.page.evaluate(() => (window as unknown as { __after: { passed: boolean; most: number } }).__after);
+  // (our throw, then the end of our turn, tapped the moment it's there: behind the walk)
+  await expect(async () => {
+    await tap(p, { bid: 0, declineBuys: true });
+    expect((await after()).passed, "the turn passed while our token was walking").toBe(true);
+  }).toPass({ timeout: 30_000, intervals: [100] });
+  await expect.poll(async () => (await after()).most, { timeout: 30_000, message: "in on the computer's team, once our token is down" }).toBeGreaterThan(ZOOM_M * 1.02);
+  expect(p.errors).toEqual([]);
+});
+
 test("慢的屏幕（一秒十帧）：回合一换，桌子转到轮到的那一队就停住，不来回抖；地图也跟着停下来", async ({ browser, request }) => {
   test.setTimeout(240_000);
   // Our team throws first, 1 + 2, and the computer's 2 + 3: the table turns a few spaces' worth each
