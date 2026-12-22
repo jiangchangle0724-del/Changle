@@ -75,8 +75,8 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   // a game's own forfeit (Drama's) comes first, as on the phones; then the host's own penalty
   const custom = cur ? (cur.say ? t(lang, cur.say) : room.penalty.trim()) : "";
   const safe = cur?.kind === "safe";
-  // 七八九 shows the drinking itself, behind the words
-  const scene = !!cur?.glass && !custom && room.playing === "dice";
+  // 七八九 shows it itself, behind the words
+  const scene = !!(cur?.glass || cur?.times) && room.playing === "dice";
   const glass = !!cur && !safe && !custom && !scene;
   useLayoutEffect(() => {
     if (!cur) return;

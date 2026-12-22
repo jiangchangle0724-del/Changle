@@ -26,9 +26,9 @@ export function NetDice({ v, onLeave }: { v: DiceView; onLeave: () => void }) {
   useYourTurn(mine && v.phase === "roll");
 
   /* the stamp that is up: this phone's own glass, or somebody else's going down */
-  const pen = pens[0]?.glass ? pens[0] : null;
+  const pen = pens[0]?.glass || pens[0]?.times ? pens[0] : null;
   const own = !!pen && pen.who.includes(me);
-  const sip: Sip | null = pen && !custom ? { id: pen.id, from: pen.glass![0], to: pen.glass![1], mine: own } : null;
+  const sip: Sip | null = pen ? { id: pen.id, from: pen.glass?.[0] ?? 1, to: pen.glass?.[1] ?? 0, take: pen.times, mine: own } : null;
 
   const throwIt = (f: DiceFling) => g("roll", { x1: f.x, z1: f.z, seed: f.seed });
   const dice = useDice({
@@ -42,7 +42,6 @@ export function NetDice({ v, onLeave }: { v: DiceView; onLeave: () => void }) {
     forThem: isHost && !mine ? { throwIt: () => throwIt(tossed()), skip: () => g("skip", { at: `${v.phase}:${v.turn}` }) } : undefined,
     many: players.length,
     sip,
-    covered: !!pen && custom,
     picker: (pick) => <SeatPicker exclude={[v.turn]} onPick={pick} />,
   });
 
@@ -51,7 +50,7 @@ export function NetDice({ v, onLeave }: { v: DiceView; onLeave: () => void }) {
     act({ a: "drank", pen: pen.id });
     dismissPen(pen.id);
   };
-  useOwnStamp(sip ? { pen: sip.id, button: own ? <DrinkButton table={dice.table} drunk={dice.drunk} onDone={drunk} /> : undefined } : null);
+  useOwnStamp(sip ? { pen: sip.id, button: own && !custom ? <DrinkButton table={dice.table} drunk={dice.drunk} onDone={drunk} /> : undefined } : null);
 
   // whoever drank says so by letting their stamp go: the dice are theirs again at once
   const had = useRef<string | null>(null);

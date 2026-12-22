@@ -1308,6 +1308,17 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           candy.setMatrixAt(i, m4.makeScale(0, 0, 0));
           continue;
         }
+        if (k > 1) {
+          // taken: up out of the glass, and past the eye to whoever it is
+          const up = 1 - (1 - Math.min(1, (k - 1) / 0.52)) ** 2;
+          const on = Math.max(0, (k - 1.34) / 0.66) ** 2;
+          const near = eye.near + 2.5;
+          v3b.set((i % 2 ? 1 : -1) * (0.7 + 0.3 * i), -Math.tan((FOV * DEG) / 2) * near * 1.5 - 1, -near).applyMatrix4(eye.matrixWorld);
+          glass.worldToLocal(v3b);
+          const top = G.tall + 1.5 + 0.35 * (i % 3);
+          candy.setMatrixAt(i, k >= 2 ? m4.makeScale(0, 0, 0) : m4.makeTranslation(x + (v3b.x - x) * on, (y + (top - y) * up) * (1 - on) + v3b.y * on, z + (v3b.z - z) * on));
+          continue;
+        }
         // falls in, two small bounces
         const h = k < 0.5 ? 1 - (k / 0.5) ** 2 : k < 0.8 ? 0.09 * (1 - ((k - 0.65) / 0.15) ** 2) : 0.02 * (1 - ((k - 0.9) / 0.1) ** 2);
         const gone = i >= 6 ? L.spill : 0;

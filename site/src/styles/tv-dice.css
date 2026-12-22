@@ -73,6 +73,11 @@
   text-shadow: 0 2px 22px var(--night), 0 0 5px var(--night);
   animation: tvx-enter 0.45s var(--ease-out) both;
 }
+/* (not on whoever stands there: their letter has a ground of its own) */
+.tvdc-side .tvx-line,
+.tv-stamp.is-scene .avatar {
+  text-shadow: none;
+}
 .tvdc [data-tone="pour"] {
   --dc-tone: var(--gel-amber);
 }
@@ -178,6 +183,18 @@
 }
 .tv-stamp.is-scene {
   background: none;
+}
+/* (the table's own penalty: its words on top, and under them, in the middle now, the glass the sweets jump out of) */
+.tvdc.is-sip.is-own .tvdc-box {
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 640px;
+}
+.tv-stamp.is-scene.is-custom {
+  justify-content: flex-start;
+  gap: 20px;
+  padding-top: 84px;
 }
 .tv-stamp.is-scene :is(.tv-stamp-names, .tv-stamp-second, .tv-stamp-note) {
   color: var(--moon);

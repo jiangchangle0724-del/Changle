@@ -65,7 +65,9 @@ export type GameShellProps = {
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
-  /** the drinking is the game's own picture, on the whole screen behind the stamp, and this is its button in place of Continue (七八九: hold to drink) */
+  /** the game shows the penalty itself, on the whole screen behind the stamp's words (七八九) */
+  scene?: boolean;
+  /** and its own button there in place of Continue (hold to drink) */
   drink?: ReactNode;
 };
 
@@ -93,6 +95,7 @@ export function GameShell({
   recap,
   bleed,
   figure,
+  scene = false,
   drink,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
@@ -220,7 +223,7 @@ export function GameShell({
         <div className="rules-text">{rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onLeave={leave} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={!!drink} actions={drink} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
       <ScreenHints lang={lang} />
     </div>
     </MotionConfig>

@@ -36,7 +36,7 @@ function DiceGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const name = (id: string) => players.find((p) => p.id === id)?.name ?? "";
 
   const game = useLocalDice(saved, players, custom, (p, done) => {
-    if (!custom && p.glass) setSip({ id: String(++sips.current), from: p.glass[0], to: p.glass[1], mine: true });
+    setSip({ id: String(++sips.current), from: p.glass?.[0] ?? 1, to: p.glass?.[1] ?? 0, take: p.times, mine: true });
     penalty.show({ who: p.who.map(name), kind: p.kind, note: p.note && tr(p.note), much: p.much && tr(p.much), glass: p.glass, times: p.times }, () => {
       setSip(null);
       done();
@@ -55,7 +55,6 @@ function DiceGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     mine: true,
     many: players.length,
     sip,
-    covered: !!penalty.call && custom,
     picker: (pick) => <PlayerPicker players={players} exclude={[v.turn]} onPick={(p) => pick(p.id)} />,
   });
 
@@ -91,6 +90,7 @@ function DiceGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       actions={dice.actions}
       setup={setup}
       recap={<DiceRecap told={told} name={name} custom={custom} />}
+      scene={!!sip}
       drink={sip && !custom ? <DrinkButton table={dice.table} drunk={dice.drunk} onDone={penalty.done} /> : undefined}
       bleed
     >

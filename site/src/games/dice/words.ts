@@ -21,15 +21,22 @@ export type Says = { big: string; line: T; sub?: T };
 /** The light in the room for each. */
 export const TONE: Record<DiceOutcome, Tone> = { safe: "calm", seven: "pour", eight: "drink", nine: "drink", ones: "fire", double: "turn" };
 
-/** What the dice have just said. `custom`: the glass holds the table's own penalty (a sweet for each time) and nobody is told to drink. */
-export function saysOf(v: DiceView, o: { custom: boolean; name: (id: string) => string; two: boolean }): Says {
-  const { custom, name, two } = o;
+/**
+ * What the dice have just said. `custom`: the glass holds the table's own penalty (a sweet for each time) and
+ * nobody is told to drink. `theirs`: whoever reads it isn't the one who threw (the other phones, the big screen).
+ */
+export function saysOf(v: DiceView, o: { custom: boolean; name: (id: string) => string; two: boolean; theirs?: boolean }): Says {
+  const { custom, name, two, theirs = false } = o;
   const [a, b] = v.dice;
   const sum = String(a + b);
   switch (v.outcome) {
     case "seven":
       if (v.phase === "result" && v.full !== false) return pouredSays(v, o);
       if (v.full === false) return custom ? { big: "7", line: t("多放一颗", "One more in") } : { big: "7", line: t("加酒", "Pour some more in") };
+      if (theirs)
+        return custom
+          ? { big: "7", line: t("放糖，放几颗 TA 说了算", "They drop some in: how many is up to them"), sub: t("装不下了，全归 TA", "Too many, and they're all theirs") }
+          : { big: "7", line: t("倒酒，倒多少 TA 说了算", "They pour, as much as they dare"), sub: t("溢出来，TA 自己喝", "Spill it, and they drink it") };
       return custom
         ? { big: "7", line: t("放糖，放几颗你说了算", "Drop some in. How many is up to you."), sub: t("装不下了，全归你", "Too many, and they're all yours") }
         : { big: "7", line: t("倒酒，倒多少你说了算", "Pour. As much as you dare."), sub: t("溢出来，自己喝", "Spill it, and you drink it") };
@@ -38,6 +45,7 @@ export function saysOf(v: DiceView, o: { custom: boolean; name: (id: string) => 
     case "nine":
       return { big: "9", line: custom ? t("全罚", "Take them all") : t("全喝", "Drink it all") };
     case "ones":
+      if (theirs) return { big: "1+1", line: custom ? t("TA 点一个人，全罚", "They pick who takes them all") : t("TA 点一个人，喝光", "They pick who drinks it all") };
       return { big: "1+1", line: custom ? t("点一个人，全罚", "Pick who takes them all") : t("点一个人，喝光", "Pick who drinks it all") };
     case "double":
       return { big: `${a}+${b}`, line: two ? t("对子，再掷一次", "A pair: throw again") : t("对子，反转", "A pair: the other way round"), sub: two || !v.next ? undefined : t(`${name(v.next)} 掷`, `${name(v.next)} throws`) };

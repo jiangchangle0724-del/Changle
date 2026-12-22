@@ -291,10 +291,16 @@ test("the words", () => {
   const v: DiceView = { id: "dice", turn: "a", level: 0.5, pot: 3, phase: "result", dice: [3, 4], roll: 1, rolledAt: 0, outcome: "seven", dir: 1, full: true, next: "b" };
   for (const [a, b] of [[3, 4], [4, 4], [4, 5], [1, 1], [2, 2], [1, 3]] as const)
     for (const phase of ["result", "pour"] as const)
-      for (const over of [false, true]) {
-        const s = saysOf({ ...v, dice: [a, b], outcome: outcomeOf(a, b), phase, over }, { custom: true, name: (id) => id, two: false });
-        ok(!drinks.test(s.line.zh + s.line.en + (s.sub?.zh ?? "") + (s.sub?.en ?? "")), `${a}+${b}: ${s.line.zh} ${s.sub?.zh ?? ""}`);
-      }
+      for (const over of [false, true])
+        for (const theirs of [false, true]) {
+          const now = { ...v, dice: [a, b] as [number, number], outcome: outcomeOf(a, b), phase, over };
+          const said = (custom: boolean) => {
+            const s = saysOf(now, { custom, name: (id) => id, two: false, theirs });
+            return `${s.line.zh} ${s.line.en} ${s.sub?.zh ?? ""} ${s.sub?.en ?? ""}`;
+          };
+          ok(!drinks.test(said(true)), `${a}+${b}: ${said(true)}`);
+          ok(!theirs || !/你|\byou/i.test(said(true) + said(false)), `on the others' screens nobody is taken for the one who threw: ${said(false)}`);
+        }
 });
 
 /* ---------------- the throw ---------------- */
@@ -319,6 +325,33 @@ test("the bottle is out for every pour, and stays until its last drop has left i
     t.go("table");
     run(1500);
   }
+});
+
+test("sweets: dropped in one by one, taken from the top, and a fresh one after the last", () => {
+  const t = new Table();
+  let now = 1000;
+  let L = t.frame(now);
+  const heard: number[] = [];
+  const run = (ms: number) => {
+    for (const end = now + ms; now < end; ) {
+      L = t.frame((now += 16));
+      for (const h of t.happenings()) if (h.kind === "sweet") heard.push(h.n);
+    }
+    return L.sweets!;
+  };
+  t.sweets(1, now);
+  t.sweets(5, now);
+  ok(run(1200).join() === "1,1,1,1,1" && heard.join() === "2,3,4,5", `five lie in the glass (${L.sweets})`);
+  heard.length = 0;
+  t.take(3, now);
+  ok(run(700).slice(0, 2).join() === "1,1" && L.sweets![4] > 1 && L.sweets![4] < 2, "an eight: the last in is the first on its way out");
+  ok(run(1600).join() === "1,1,2,2,2" && heard.join() === "5,4,3", `three are gone, two stay (${L.sweets})`);
+  t.sweets(2, now);
+  ok(run(200).join() === "1,1", "and the two that stay don't stir");
+  t.take(7, now);
+  run(2000);
+  t.sweets(1, now);
+  ok(run(100).length === 1 && L.sweets![0] < 1, "all of them taken: a fresh one drops in");
 });
 
 test("the dice land on what was decided, flat, inside the bowl, in good time", () => {

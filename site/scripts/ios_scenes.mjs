@@ -10,7 +10,8 @@
  *
  * Steps: ["wait", ms], ["until", selector], ["click", selector, which], ["hold", selector, ms] (0: and
  * not let go), ["flick", selector, [x, y], ms] (taken by its middle and thrown that far, in points).
- * `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
+ * `drive`: a script of the game's own instead (ios_look/), for one that takes more than that. `penalty`:
+ * the table's own, in place of drinking.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,6 +45,7 @@ const scenes = [
   { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
   { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
   { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
+  { name: "dice-own", ...dice, penalty: "做 5 个深蹲", store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", pot: 5 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
   {
     // poured too much, drunk to the bottom, and thrown again by hand
     name: "dice-film",
@@ -125,7 +127,7 @@ const html = readFileSync(index, "utf8");
 if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
 
 for (const s of scenes) {
-  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };
+  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: s.penalty ?? "" };
   const page = () => {
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));

@@ -52,11 +52,9 @@ export type DiceOptions = {
   sip: Sip | null;
   /** the people to pick from, for double ones */
   picker: (onPick: (id: string) => void) => ReactNode;
-  /** a stamp that covers everything is up */
-  covered?: boolean;
 };
 
-export function useDice({ v, at, send, name, custom, mine, me = false, forThem, many, sip, picker, covered }: DiceOptions) {
+export function useDice({ v, at, send, name, custom, mine, me = false, forThem, many, sip, picker }: DiceOptions) {
   const { lang, tr, sound } = useStore();
   const zh = lang === "zh";
   const two = many < 3;
@@ -142,7 +140,7 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
     if (settled) setMouthfuls(sipsOf(v.level));
   }, [settled, v.level]);
 
-  const says = v.roll > 0 && landed && v.phase !== "roll" && v.outcome ? saysOf(v, { custom, name, two }) : null;
+  const says = v.roll > 0 && landed && v.phase !== "roll" && v.outcome ? saysOf(v, { custom, name, two, theirs: !mine }) : null;
   const tone = says && v.outcome ? TONE[v.outcome] : "calm";
   const again = (v.again ?? 0) > 0 && v.phase === "roll";
   const who = name(v.turn);
@@ -153,7 +151,7 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
     : `Two dice in the bowl: ${v.dice[0]} and ${v.dice[1]}. ${custom ? `${v.pot} sweets in the glass` : `About ${sipsOf(v.level)} sips in the glass`}`;
 
   const body = (
-    <div className="dc" data-phase={rolling ? "rolling" : v.phase} data-tone={tone} data-out={says ? v.outcome : undefined} data-sip={sip && !custom ? "" : undefined}>
+    <div className="dc" data-phase={rolling ? "rolling" : v.phase} data-tone={tone} data-out={says ? v.outcome : undefined} data-sip={sip ? "" : undefined}>
       <div className="dc-turn" key={`${v.turn}-${again}`}>
         <span className="dc-turn-lead">{me ? (zh ? "轮到" : "Up now") : again ? (custom ? (zh ? "受罚的接着掷" : "Took it, throws again") : zh ? "喝了的接着掷" : "Drank, so throws again") : zh ? "轮到" : "Up now"}</span>
         <strong className="dc-turn-name">{me ? (zh ? "你" : "You") : who}</strong>
@@ -172,7 +170,6 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
         onPress={pour}
         onTap={() => send("next")}
         onNews={t.hear}
-        covered={covered}
         label={label}
         dice={v.dice}
         sweets={t.sweets}

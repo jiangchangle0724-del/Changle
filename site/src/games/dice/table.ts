@@ -13,8 +13,8 @@ import { bowlAt, LIFT_MS, OPENING, poseAt, RIM, throwOf, type Hit, type Throw } 
  */
 
 export type Pose = { p: { x: number; y: number; z: number }; q: { x: number; y: number; z: number; w: number } };
-/** Where the eye goes: the whole table, over the bowl once they land, down to the glass to pour, into it to drink. */
-export type Shot = "table" | "bowl" | "glass" | "drink";
+/** Where the eye goes: the whole table, over the bowl once they land, down to the glass to pour, into it to drink; and with the glass at its feet, to have the sweets jump out of it. */
+export type Shot = "table" | "bowl" | "glass" | "drink" | "taken";
 export type Eye = { x: number; y: number; z: number; /** degrees up from the table, and round it */ up: number; round: number; /** what has to fit across and down, in sides of a die */ wide: number; tall: number };
 
 export type Look = {
@@ -38,7 +38,7 @@ export type Look = {
   spill: number;
   /** how close to the rim: 0 to 1, the ring round the glass goes from gold to red */
   danger: number;
-  /** the table's own penalty: how many sweets the glass holds, each with how far it has fallen in (1: lies there) */
+  /** the table's own penalty: how many sweets the glass holds, each with how far it has fallen in (1: lies there), and how far out again it is (1 to 2: gone) */
   sweets: number[] | null;
   /** the lights round the bowl: how far they have run, which way (−1…1, through 0 as they turn), and how bright they are */
   run: number;
@@ -65,6 +65,7 @@ const EYES: Record<Shot, Eye> = {
   bowl: { x: 0, y: 0.5, z: 0.05, up: 63, round: 0, wide: 5.1, tall: 4.5 },
   glass: { x: 0.15, y: 2.2, z: 5.1, up: 13, round: 0, wide: 4.5, tall: 6.3 },
   drink: { x: 0, y: 1.8, z: 5.1, up: 5, round: 0, wide: 1.5, tall: 2.5 },
+  taken: { x: 0, y: 4.7, z: 5.1, up: 13, round: 0, wide: 5, tall: 7 },
 };
 
 /** A value on its way somewhere: starts from where it is, at the speed it has, and never jumps. */
@@ -128,6 +129,8 @@ export const HAND = 2.35;
 const REACH = 2.5;
 /** how long the beer takes from the bottle's mouth to the glass */
 const FALL = 190;
+/** how long a sweet is on its way out of the glass */
+const FLY = 780;
 
 export class Table {
   /** reduced motion: nothing flies, the eye cuts */
@@ -167,7 +170,10 @@ export class Table {
   private swellAt = -1;
   private spillGone = new Spring(0, 0.6);
   private sip: { from: number; to: number; ms: number; done: number; hold: boolean; auto: boolean; gulp: number } | null = null;
+  /** Goes up with everything that is done to it. With reduced motion nothing moves by itself: this is when it is drawn again. */
+  done = 0;
   private sweetsAt: number[] | null = null;
+  private leaving: { i: number; at: number; said: boolean }[] = [];
 
   private dir = new Spring(1, 0.7);
   private susan = new Spring(0, 0.95);
@@ -218,6 +224,7 @@ export class Table {
 
   /** The dice as this throw leaves them, thrown at `at` (long ago: they just lie there). */
   throw(dice: readonly [number, number], fling: DiceFling, at: number) {
+    this.done++;
     this.now = throwOf(dice, fling);
     this.thrownAt = this.still ? -1e9 : at;
     for (const i of [0, 1] as const) copy(this.from[i], this.dice[i]);
@@ -291,6 +298,7 @@ export class Table {
   }
   /** Put back where they lay (a call came in, the finger slid off the phone). */
   putBack(now: number) {
+    this.done++;
     if (!this.hand) return;
     for (const i of [0, 1] as const) copy(this.from[i], this.dice[i]);
     this.hand = null;
@@ -303,22 +311,33 @@ export class Table {
 
   /** What is in the glass now, when nothing in particular is happening to it. */
   fill(level: number, now: boolean = false) {
+    this.done++;
     this.level.to = level;
     if (now || this.still) this.level.set(level);
   }
   /** The table's own penalty: this many sweets lie in the glass instead of beer. */
   sweets(n: number | null, now: number) {
+    this.done++;
+    // (what somebody has taken isn't there any more)
+    const was = (this.sweetsAt ?? []).slice(0, (this.sweetsAt?.length ?? 0) - this.leaving.length);
+    this.leaving = [];
     if (n === null) {
       this.sweetsAt = null;
       return;
     }
-    const was = this.sweetsAt ?? [];
     const next = was.slice(0, n);
     while (next.length < n) next.push(this.sweetsAt && !this.still ? now + (next.length - was.length) * 90 : -1e9);
     if (this.sweetsAt) for (let i = was.length; i < n; i++) this.news.push({ kind: "sweet", n: i + 1 });
     this.sweetsAt = next;
   }
+  /** Somebody takes so many of them: out they jump, the last in first. */
+  take(n: number, now: number) {
+    this.done++;
+    const all = this.sweetsAt?.length ?? 0;
+    this.leaving = Array.from({ length: Math.min(n, all) }, (_, k) => ({ i: all - 1 - k, at: now + 520 + k * 150, said: false }));
+  }
   startPour(from: number, at: number) {
+    this.done++;
     this.pour = { from, at, brim: false };
     this.ran = [at, 0];
     this.swellAt = -1;
@@ -334,6 +353,7 @@ export class Table {
   }
   /** The bottle is up. The head goes on rising a little: over the rim, or not quite. */
   endPour(level: number, over: boolean, now: number) {
+    this.done++;
     if (this.pour) this.ran[1] = now;
     this.pour = null;
     this.level.to = Math.min(1, level);
@@ -342,10 +362,12 @@ export class Table {
   }
   /** One sweet too many: it rolls off. */
   tip(now: number) {
+    this.done++;
     this.spilledAt = now + 330;
   }
   /** The glass goes to somebody's mouth: from here down to there. */
   startSip(from: number, to: number) {
+    this.done++;
     this.sip = { from, to, ms: 650 + Math.max(0, from - to) * 1700, done: 0, hold: false, auto: false, gulp: 0 };
     this.level.set(from);
     this.pour = null;
@@ -360,9 +382,11 @@ export class Table {
     return !!this.sip;
   }
   endSip() {
+    this.done++;
     this.sip = null;
   }
   dry() {
+    this.done++;
     this.spilledAt = -1;
   }
   /** Which way is down, across and into the screen (−1…1), from the phone's sensors; and a knock of the glass. */
@@ -377,6 +401,7 @@ export class Table {
   /* ---------------- the eye, the lights ---------------- */
 
   go(shot: Shot) {
+    this.done++;
     if (shot === this.shot) return;
     const was = this.shot;
     this.shot = shot;
@@ -388,8 +413,9 @@ export class Table {
       if (this.still) s.set(e[k]);
     }
     // the table brings the glass round, the way the game goes, and on round again to put it back
-    const front = shot === "glass" || shot === "drink";
-    if (front !== (was === "glass" || was === "drink")) {
+    const at = (x: Shot) => x === "glass" || x === "drink" || x === "taken";
+    const front = at(shot);
+    if (front !== at(was)) {
       this.susan.response = 0.95;
       this.susan.to += Math.PI * (this.dir.to < 0 ? -1 : 1);
       if (this.still) this.susan.set(this.susan.to);
@@ -413,6 +439,7 @@ export class Table {
   }
   /** Which way round the lights run (they slow, stop and turn when it changes). */
   way(dir: 1 | -1, now = false) {
+    this.done++;
     if (this.dir.to !== dir && !this.still && !now) this.lights.x = 1;
     this.dir.to = dir;
     if (now || this.still) this.dir.set(dir);
@@ -427,6 +454,7 @@ export class Table {
   }
   /** What the dice said, as light. */
   feel(tone: Tone) {
+    this.done++;
     if (tone !== "calm") this.tone = tone;
     this.mood.to = tone === "calm" ? 0 : 1;
     if (this.still) this.mood.set(this.mood.to);
@@ -505,6 +533,15 @@ export class Table {
     L.spill = this.spillGone.step(dt);
 
     L.sweets = this.sweetsAt ? this.sweetsAt.map((at) => (now < at ? 0 : Math.min(1, (now - at) / 620))) : null;
+    for (const g of this.leaving) {
+      if (now < g.at) continue;
+      if (!g.said) {
+        this.news.push({ kind: "sweet", n: g.i + 1 });
+        this.done++;
+      }
+      g.said = true;
+      L.sweets![g.i] = this.still ? 2 : 1 + Math.min(1, (now - g.at) / FLY);
+    }
 
     /* the lights */
     const d = this.dir.step(dt);
@@ -539,7 +576,7 @@ export class Table {
       !this.dir.resting ||
       !this.susan.resting ||
       Math.abs(this.lean[0].v) + Math.abs(this.lean[1].v) > 0.04 ||
-      !!L.sweets?.some((x) => x < 1);
+      !!L.sweets?.some((x) => x < 1 || (x > 1 && x < 2));
     return L;
   }
 

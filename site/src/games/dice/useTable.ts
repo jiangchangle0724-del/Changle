@@ -8,8 +8,8 @@ import { Table, type Happening, type Shot } from "./table";
 import { OPENING } from "./throw";
 import { TONE } from "./words";
 
-/** Somebody is drinking (or taking the table's own penalty) on this screen: what the glass held and will hold. */
-export type Sip = { id: string; from: number; to: number; /** this phone's own person: they hold the button themselves */ mine: boolean };
+/** Somebody is drinking on this screen: what the glass held and will hold (or, with the table's own penalty, how many sweets they take). */
+export type Sip = { id: string; from: number; to: number; take?: number; /** this phone's own person: they hold the button themselves */ mine: boolean };
 
 /** Whether the page's clock has got to `at` yet; draws again when it does. */
 export function useAt(at: number) {
@@ -109,7 +109,7 @@ export function useTable({
 
   /* the eye */
   const glassNow = v.outcome === "seven" && v.full !== false && landed && (looked || !!v.pour) && (v.phase === "pour" || v.phase === "result");
-  const shot: Shot = sip && !custom ? "drink" : glassNow ? "glass" : v.phase === "roll" || !landed ? "table" : "bowl";
+  const shot: Shot = sip ? (custom ? "taken" : "drink") : glassNow ? "glass" : v.phase === "roll" || !landed ? "table" : "bowl";
   useEffect(() => {
     // (on its way down to the bowl by itself while the dice are in the air: table.ts)
     if (shot === "table" && !landed) return;
@@ -249,7 +249,8 @@ export function useTable({
   useEffect(() => {
     if (!sip) return;
     setGone(null);
-    if (custom) return;
+    // (one too many, and every one of them goes: the one that rolled off as well)
+    if (custom) return table.take(v.over ? POT_MAX + 1 : (sip.take ?? 1), performance.now());
     table.dry();
     table.startSip(sip.from, sip.to);
     if (sip.mine) return;
@@ -269,6 +270,7 @@ export function useTable({
       if (sip?.mine) haptic(12);
     } else if (h.kind === "sweet") {
       if (on) diceSfx.sweet(h.n, k);
+      if (sip?.mine) haptic(10);
     } else if (h.kind === "drunk") setGone(sipId);
     else if (mine.current) brim.current?.();
   };

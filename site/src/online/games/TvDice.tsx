@@ -26,7 +26,7 @@ export default function TvDice({ v, sound }: TvViewProps<DiceView>) {
   /* somebody drinks: the screen is the glass, behind the stamp's words */
   const [sip, setSip] = useState<Sip | null>(null);
   useRoomEvent((e) => {
-    if (e.k === "penalty" && e.glass && !custom) setSip({ id: e.id, from: e.glass[0], to: e.glass[1], mine: false });
+    if (e.k === "penalty" && (e.glass || e.times)) setSip({ id: e.id, from: e.glass?.[0] ?? 1, to: e.glass?.[1] ?? 0, take: e.times, mine: false });
   });
   const sipId = sip?.id;
   useEffect(() => {
@@ -51,13 +51,13 @@ export default function TvDice({ v, sound }: TvViewProps<DiceView>) {
   }, [settled, v.level]);
 
   const out = v.roll > 0 && t.landed && v.phase !== "roll" ? v.outcome : null;
-  const says = out ? saysOf(v, { custom, name, two: players.length < 3 }) : null;
+  const says = out ? saysOf(v, { custom, name, two: players.length < 3, theirs: true }) : null;
   const hot = out === "eight" || out === "nine" || out === "ones" || !!v.over;
   const who = seat(v.turn);
   const next = v.next && v.next !== v.turn ? name(v.next) : "";
 
   return (
-    <TvShow game="dice" className={`tvdc is-${v.phase} ${hot ? "is-hot" : ""} ${sip ? "is-sip" : ""}`} phase={v.phase}>
+    <TvShow game="dice" className={`tvdc is-${v.phase} ${hot ? "is-hot" : ""} ${sip ? "is-sip" : ""} ${custom ? "is-own" : ""}`} phase={v.phase}>
       <DiceStage table={t.table} hand={null} onThrow={() => {}} onNews={t.hear} label={tx("碗里两颗骰子", "Two dice in the bowl")} dice={v.dice} sweets={t.sweets} tag={tag} tv className="tvdc-box">
         <div ref={tag} className="tvdc-tag" data-on={(!out || out === "seven") && !sip ? "" : undefined}>
           <b className="tabular">{tr(tagOf(level, t.sweets))}</b>

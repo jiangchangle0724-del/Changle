@@ -39,8 +39,6 @@ export type StageProps = {
   onPress?: (on: boolean) => void;
   onTap?: () => void;
   onNews: (h: Happening) => void;
-  /** nobody can see it (a stamp covers the screen): stop drawing */
-  covered?: boolean;
   /** what a screen reader says it is */
   label: string;
   /** for the still picture: what the dice show, and the sweets in the glass (null: beer) */
@@ -61,12 +59,12 @@ const newSeed = () => Math.floor(Math.random() * 0xffffff);
 /** Thrown without a hand on it (the button, a shake): up the screen, a little to one side. */
 export const tossed = (): DiceFling => ({ x: Math.round(Math.random() * 90 - 45), z: -55 - Math.round(Math.random() * 40), seed: newSeed() });
 
-export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covered = false, label, dice, sweets, tag, tv = false, className = "", children }: StageProps) {
+export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label, dice, sweets, tag, tv = false, className = "", children }: StageProps) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const still = useReducedMotion() ?? false;
-  const live = useRef({ covered, onNews, tag });
-  live.current = { covered, onNews, tag };
+  const live = useRef({ onNews, tag });
+  live.current = { onNews, tag };
   const world = useRef<World | null>(null);
   table.still = still;
 
@@ -181,12 +179,16 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
 
     let flatAt = 0;
     let shot = "";
+    let seen = -1;
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const now = performance.now();
-      if (live.current.covered && !table.sipping) return;
       const L = table.frame(now);
       for (const h of table.happenings()) live.current.onNews(h);
+      if (seen !== table.done) {
+        seen = table.done;
+        dirty = true;
+      }
       if (L.busy || dirty) quietFrom = now;
       // (what is dimmed for the words depends on where the eye is: stage.css)
       if (shot !== table.at) el.dataset.shot = shot = table.at;

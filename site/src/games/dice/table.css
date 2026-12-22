@@ -428,6 +428,10 @@
     0 0 10px color-mix(in oklab, var(--night) 82%, transparent),
     0 0 22px color-mix(in oklab, var(--night) 60%, transparent);
 }
+/* (not on what has a ground of its own) */
+.is-scene .stamp-names :is(.avatar, .stamp-you) {
+  text-shadow: none;
+}
 .is-scene .stamp-note {
   font-weight: 700;
 }
@@ -444,8 +448,48 @@
     4px 0 0 var(--moon),
     0 10px 26px color-mix(in oklab, var(--night) 72%, transparent);
 }
+/* (smaller letters: a thinner edge, and all the way round) */
+.is-scene .stamp-custom .stamp-big {
+  text-shadow:
+    3px 0 0 var(--moon),
+    2.6px 1.5px 0 var(--moon),
+    1.5px 2.6px 0 var(--moon),
+    0 3px 0 var(--moon),
+    -1.5px 2.6px 0 var(--moon),
+    -2.6px 1.5px 0 var(--moon),
+    -3px 0 0 var(--moon),
+    -2.6px -1.5px 0 var(--moon),
+    -1.5px -2.6px 0 var(--moon),
+    0 -3px 0 var(--moon),
+    1.5px -2.6px 0 var(--moon),
+    2.6px -1.5px 0 var(--moon),
+    0 8px 20px color-mix(in oklab, var(--night) 72%, transparent);
+}
 .is-scene .stamp-foot {
   margin-top: var(--space-6);
+}
+/* (the table's own penalty: its words on top, under them the glass the sweets jump out of, the button by the thumb) */
+@media not ((orientation: landscape) and (max-height: 520px)) {
+  .stamp-layer.is-scene:has(.stamp-custom) {
+    padding-top: calc(var(--safe-top) + clamp(24px, 13vh, 130px));
+    padding-bottom: calc(var(--safe-bottom) + var(--space-4));
+  }
+  .is-scene .stamp-stage:has(.stamp-custom) {
+    align-self: stretch;
+    margin-block: 0;
+  }
+  .is-scene .stamp-stage:has(.stamp-custom) .stamp-foot {
+    margin-top: auto;
+  }
+  .is-scene .stamp-custom .stamp-big {
+    font-size: clamp(36px, 12vw, 60px);
+  }
+  .is-scene .stamp-custom .stamp-second {
+    font-size: clamp(24px, 8vw, 38px);
+  }
+  .is-scene .stamp-custom {
+    min-height: 0;
+  }
 }
 .dc-drink {
   min-width: min(300px, 100%);

@@ -12,7 +12,7 @@
 - 谁喝了谁接着掷。
 - 开局前可以换成「只玩七八九」：7 加固定的一点，对子不算，掷完就传。
 
-杯子是屏幕上的，满杯算 6 口，每次都说「约几口」，大家照着喝自己杯里的。桌上换了自定义惩罚（含全家模式）时，杯里是糖：几颗糖惩罚就做几次，最多装 6 颗，第 7 颗装不下就全归放的人；一个「喝」字都不出现。
+杯子是屏幕上的，满杯算 6 口，每次都说「约几口」，大家照着喝自己杯里的。桌上换了自定义惩罚（含全家模式）时，杯里是糖：几颗糖惩罚就做几次，最多装 6 颗，第 7 颗装不下就全归放的人；受罚时那几颗糖从杯里一颗颗跳出来；一个「喝」字都不出现。
 
 ## 文件
 
@@ -30,7 +30,7 @@
 - `site/src/games/dice/sound.ts`：声音全是合成的。碰碗的每一声在出手时就排进音频时钟，和画面同一帧。
 - `site/src/games/dice/words.ts`：所有的字，大屏也用。
 - 套框：`site/src/games/Dice789.tsx`（单机）、`site/src/online/games/NetDice.tsx`（联机）、`site/src/online/games/TvDice.tsx` + `styles/tv-dice.css`（大屏）。
-- `site/src/online/ownStamp.ts`：游戏自己演「喝」（手机就是杯子）时，告诉印章让出背景和按钮。别的游戏也能用。
+- `site/src/online/ownStamp.ts`：游戏自己演惩罚（手机就是酒杯，糖跳出来）时，告诉印章让出背景和按钮。别的游戏也能用。
 - 图：`site/public/art/v1/dice/table.webp`（没有 3D 时的桌子）和 `how/dice-*.webp`（卡片上怎么玩），都是 `site/scripts/dice_still.py` 从 3D 里拍的；改了桌子就重跑一次。
 
 ## 测试

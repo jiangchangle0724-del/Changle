@@ -179,6 +179,10 @@
 .dc-box[data-shot="glass"] .dc-still {
   transform: translateY(calc(var(--u) * 3.6)) scale(1.5);
 }
+/* (under the words of the stamp) */
+.dc-box[data-shot="taken"] .dc-still {
+  transform: translateY(calc(var(--u) * 5)) scale(1.35);
+}
 .dc-box[data-shot="glass"] .dc-still-dice {
   opacity: 0.25;
 }
