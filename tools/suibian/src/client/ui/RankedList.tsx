@@ -62,7 +62,8 @@ export function RankedList(p: {
   }, [arranged]);
   return (
     <>
-      <div class="places" ref={list}>
+      {/* Busy while the rest are on their way, a few a frame. */}
+      <div class="places" ref={list} aria-busy={drawn < wanted || undefined}>
         {cards.slice(0, Math.min(shown, drawn)).map((c, i) => (
           <Fragment key={c.place.id}>
             {/* Nearest first, the rank numbers would jump about: they're the best-match order. */}
