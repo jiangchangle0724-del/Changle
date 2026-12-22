@@ -5,14 +5,14 @@ import { TopBar } from "../components/TopBar";
 import { api, ApiError } from "../lib/api";
 import { track } from "../lib/track";
 import { go as goTo } from "../router";
-import { AI_LIVE, LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
+import { LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { ToastProvider, useToast } from "../ui/Toast";
 import { PERKS } from "./perks";
-import { cad, leftText, payWhy, renewText, tierName, untilText } from "./words";
+import { cad, freeText, payWhy, renewText, tierName, untilText } from "./words";
 import "./member.css";
 
 type Plan = "month" | "year" | "life";
@@ -25,7 +25,7 @@ type Back = "checking" | "paid" | "pending" | "slow" | null;
 
 /**
  * changle.ca/member (docs/membership.md, Steve 2026-11-26): what a member gets, the three ways to
- * pay, how the free uses are counted, and where you stand. Paying goes to Stripe's own pages
+ * pay, what stays free, and where you stand. Paying goes to Stripe's own pages
  * (worker/stripe.ts): Checkout to buy, the billing page to change a card, switch or cancel.
  */
 export function MemberPage({ onBack, paid }: { onBack: () => void; paid?: string }) {
@@ -43,7 +43,6 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
   const toast = useToast();
   const { me, status, openSignIn, refresh } = useAccount();
   const [lifeLeft, setLifeLeft] = useState<number | null>(null);
-  const [standing, setStanding] = useState<Standing | null>(null);
   const [pay, setPay] = useState<PayMode>(null);
   const [mine, setMine] = useState<Mine | null>(null);
   const [busy, setBusy] = useState<Plan | "portal" | null>(null);
@@ -51,7 +50,6 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
 
   const took = (r: Mine) => {
     setMine(r);
-    setStanding(r.standing);
     setLifeLeft(r.lifeLeft);
     setPay(r.pay);
   };
@@ -66,7 +64,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
     return () => stop.abort();
   }, []);
   useEffect(() => {
-    if (!me) return setStanding(null);
+    if (!me) return;
     const stop = new AbortController();
     api<Mine>("/me/member", { signal: stop.signal })
       .then(took)
@@ -194,7 +192,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
       <section className="member-you" aria-live="polite">
         {status === "loading" ? null : !me ? (
           <>
-            <p>{AI_LIVE ? (zh ? "登录以后，能看到今天还剩几次。" : "Sign in to see the free uses you have left today.") : zh ? "登录以后就能开会员。" : "Sign in to become a member."}</p>
+            <p>{zh ? "登录以后就能开会员。" : "Sign in to become a member."}</p>
             <Button tone="quiet" size="sm" icon={UserRound} onClick={() => openSignIn()}>
               {zh ? "登录 / 注册" : "Sign in or sign up"}
             </Button>
@@ -219,17 +217,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
         ) : (
           <>
             <p>
-              {sub?.status === "past_due"
-                ? renewText(sub, lang)
-                : !AI_LIVE
-                  ? zh
-                    ? "你用的是免费版：游戏和工具都不限次。"
-                    : "You're on the free plan: every game and tool without limit."
-                  : standing
-                    ? leftText(standing.left, lang)
-                    : zh
-                      ? "正在看你还剩几次"
-                      : "Checking your free uses"}
+              {sub?.status === "past_due" ? renewText(sub, lang) : freeText(lang)}
             </p>
             {manage}
           </>

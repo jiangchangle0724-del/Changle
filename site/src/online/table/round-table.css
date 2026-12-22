@@ -163,6 +163,9 @@ button.rt-tag::after {
   background: var(--color-text);
   pointer-events: auto;
 }
+.rt-want:not([data-here]) {
+  visibility: hidden;
+}
 .rt-want::before,
 .rt-want::after {
   content: "";
@@ -243,10 +246,6 @@ button.rt-tag::after {
   /* any moment now: the bulbs round the rim are on the go */
   .round-table.is-waiting .susan-bulbs {
     animation: bulbs calc(1.5 * var(--dur-emphasis)) steps(2, jump-none) infinite;
-  }
-  /* (they hop up once their picture is here, not before anyone can see it) */
-  .rt-drop:has(.guest:not([data-whole])) {
-    animation: none;
   }
   .rt-seat.is-gone .rt-drop {
     animation: rt-go calc(0.9 * var(--dur-emphasis)) var(--ease-out) forwards;

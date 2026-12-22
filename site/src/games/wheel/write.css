@@ -1,0 +1,282 @@
+/*
+ * 命运转盘 · 大家来写 (wheel/Write.tsx): putting a slice on the wheel, on every phone at the table or on
+ * the one that goes round, and whose it was once it has landed.
+ */
+.wheel-put {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.wheel-put-head {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+.wheel-put-head h2 {
+  margin: 0;
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
+}
+.wheel-put-head p {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+
+.wheel-put-head.is-small h2 {
+  font-size: var(--text-lg);
+}
+
+/* ---------- the line to write: a slip of paper, and the button that puts it in ---------- */
+.wheel-put-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap-crowded);
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, #ffffff, #efeafc);
+  box-shadow: 0 0 0 3px var(--gel), 0 0 44px -10px var(--gel);
+}
+.wheel-put-form input {
+  width: 100%;
+  min-width: 0;
+  height: var(--tap-crowded);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--night);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.wheel-put-form input::placeholder {
+  color: color-mix(in oklab, var(--night) 62%, transparent);
+  font-weight: 600;
+  opacity: 1;
+}
+.wheel-put-form:focus-within {
+  box-shadow: 0 0 0 4px var(--gel), 0 0 60px -6px var(--gel);
+}
+.wheel-put-form button {
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gel);
+  color: var(--night);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.wheel-put-form button:active {
+  transform: scale(0.9);
+}
+.wheel-put-form button:disabled {
+  background: color-mix(in oklab, var(--night) 12%, transparent);
+  color: color-mix(in oklab, var(--night) 60%, transparent);
+}
+
+/* ---------- ready-made: one tap each ---------- */
+.wheel-put-ideas {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.wheel-put-ideas::-webkit-scrollbar {
+  display: none;
+}
+.wheel-put-ideas button,
+.wheel-put-mine button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.wheel-put-ideas button:active,
+.wheel-put-mine button:active {
+  transform: scale(0.94);
+}
+.wheel-put-ideas .wheel-put-dice {
+  justify-content: center;
+  width: var(--tap);
+  padding: 0;
+  color: var(--gel);
+}
+
+/* ---------- this person's, in already ---------- */
+.wheel-put-mine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wheel-put-mine button {
+  background: color-mix(in oklab, var(--gel) 24%, var(--color-surface));
+}
+.wheel-put-mine svg {
+  color: var(--color-text-2);
+}
+
+/* on its way up into the wheel */
+.wheel-put-fly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, #ffffff, #efeafc);
+  color: var(--night);
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- whose it was ---------- */
+/* (where the button was: the toy and 骰子团子 stay in sight) */
+.wheel-by {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, #ffffff, #efeafc);
+  box-shadow: 0 18px 40px -16px rgba(6, 3, 20, 0.9);
+  color: var(--night);
+  font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
+  pointer-events: none;
+}
+/* (on one phone the button's own row is empty for the moment: right down there) */
+.game-body:not(.net-body) > .wheel-by {
+  bottom: -62px;
+}
+.wheel-by strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wheel-by > span {
+  display: grid;
+  flex: none;
+}
+
+/* ---------- one may go in: in the line where the wheel's name was ---------- */
+.wheel-put-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap);
+  align-items: center;
+  gap: var(--space-1);
+}
+.wheel-put-ask .game-setup {
+  background: color-mix(in oklab, var(--gel) 26%, var(--color-surface));
+}
+.wheel-put-no {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-2);
+}
+
+/* ---------- the screen while everyone writes ---------- */
+.wheel-writing {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+/* (the wheel may be smaller for it: a small phone with the keyboard up) */
+:is(.net-body, .game-body):has(> .wheel-writing) > .wheel-stage {
+  min-height: 150px;
+}
+.wheel-writing-wait {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.wheel-writing > .btn,
+.wheel-put > .btn {
+  width: 100%;
+}
+.wheel-writing-off {
+  justify-self: center;
+}
+
+/* a short phone: everyone's name is on the wheel already, so the row of faces makes way for it */
+@media (max-height: 640px) and (orientation: portrait) {
+  .game-screen:has(.wheel-writing) > .game-roster {
+    display: none;
+  }
+  :is(.net-body, .game-body):has(> .wheel-writing) > .wheel-stage {
+    min-height: 120px;
+  }
+  .wheel-writing,
+  .wheel-put {
+    gap: var(--space-2);
+  }
+}
+
+/* sideways: the wheel on the left, the writing on the right */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .wheel-writing {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+  .wheel-put-ideas {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-put-fly {
+    display: none;
+  }
+}

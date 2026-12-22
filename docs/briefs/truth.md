@@ -22,7 +22,7 @@
   - 存图（2026-12-22）：`site/src/games/TruthShot.tsx`（卡片上的「存图」、桌上那张刚打完的牌、弹层），画图的 `site/src/games/truthPicture.ts`（点了才下载，全在手机上画，1080×1440）。桌子和瓶子是一张 3D 图 `public/art/v1/truth/shot-{truth,dare}.webp`（`site/scripts/art/truth_shot.py`，卡片的位置写在 `PLACE`，和 `truthPicture.ts` 的 `CARD` 要一样），喝酒的团子是 `颜色-sip.webp`（`truth.py`）
   - 房间的光和心跳 `site/src/games/TruthRoom.tsx`，音效 `site/src/games/truthSound.ts`，单机背景音乐 `site/src/games/truthMusic.ts`（开着音乐才下载）
   - 瓶子公平不公平：`site/src/shared/truthFair.ts`（`fairSeats` 谁能被指到，`headStart` 晚来的人从哪里算起；单机和房间服务器都用）
-  - 中文在哪里换行（`phrasesOf`、`marked`、`layLines`、`fitLines`）、座位（`seatPeople`）、颜色（`keepHues`）、手机上存的题 `site/src/games/truthRules.ts`；样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
+  - 中文在哪里换行（`phrasesOf`、`marked`、`layLines`、`fitLines`）、手机上存的题 `site/src/games/truthRules.ts`；样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
 - 悄悄话的题 `SECRETS` 和底线标签 `limitsOf` 也在 `site/src/data/truthDare.ts`
 - 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌，翻开的那张扣着放，题不上屏。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
 - 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（照片、颜色、瓶子平时停在谁面前 `useBottleAt`）
@@ -77,7 +77,7 @@
 - 2026-12-21 Steve：用最新的模型完整扫一遍，迭代大升级，要最惊艳、最好用。先把线上版从头玩了一遍、量了一遍（清单在「记录」里），然后重做了画面和操作，规则和题没动：
   - 一屏一件事，按钮永远在最下面拇指够得到的地方：转 → 选一张牌 → 读题 → 做到了 / 认罚。以前揭盖子那一下去掉了，一轮从四下变三下。任何手机都不用上下滑。
   - 瓶子是真的玻璃（显卡画的），躺在首页那张转桌上：里面的酒跟着晃，停下来瓶塞弹出去砸在被指到的人头上，桌边的灯泡追着瓶口亮。标签上的度数跟着尺度变（5%、38%、66%，全家模式和自定义惩罚是 0%）。
-  - 每个人是一只 3D 骰子团子，用全站那个人今晚的颜色（`personColor`，和首页、别的游戏一样；联机用座位的颜色），眼睛和嘴跟着瓶口转，指到谁谁举手慌，没指到的举手欢呼。有人先走了，别人的颜色不变；新来的人拿没人用的颜色。认罚盖章上是 TA 的团子在喝（自定义惩罚是吓一跳）。
+  - 每个人是一只 3D 骰子团子，用全站那个人今晚的颜色（`personColor`，和首页、别的游戏一样；联机用座位的颜色），眼睛和嘴跟着瓶口转，指到谁谁举手慌，没指到的举手欢呼。有人先走了，别人的颜色不变；新来的人拿没人用的颜色（颜色和座位顺序从 2026-12-22 起存在全站的名单里，`lib/crowd.ts`；这里换了座位，首页和别的游戏也跟着换）。认罚盖章上是 TA 的团子在喝（自定义惩罚是吓一跳）。
   - 尺度、加题、这桌的人收进按钮上面那一行（设计对话 12-21 定的全站样子），默认就能玩，不用先选。
   - 真心话永远是蓝色，大冒险永远是黄色，悄悄话是紫色，红色只给认罚；三种屏幕都一样。
   - 题目占满整张卡，中文尽量在词和词之间换行。卡片往右滑是做到了，往左滑是认罚，按钮也一样。

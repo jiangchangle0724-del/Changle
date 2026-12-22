@@ -517,6 +517,7 @@ export const Table = forwardRef<
               className="susan-toy"
               src={art("dish", g.id)}
               alt=""
+              fetchPriority={here ? "high" : undefined}
               draggable={false}
               // a dish comes round with its picture on it, never a frame later
               decoding="sync"
@@ -553,6 +554,8 @@ function loadAll(games: GameMeta[]) {
   for (const g of games)
     if (!arrived.has(g.id)) {
       const img = new Image();
+      // (after whatever is on the screen: who sits round the table comes before a dish at its back)
+      img.fetchPriority = "low";
       img.onload = () => arrived.set(g.id, img);
       img.src = art("dish", g.id);
     }
