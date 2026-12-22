@@ -4,7 +4,7 @@
 
 ## 它是什么
 
-电视上一个 3D 老师按拍子跳，大家手里拿着手机跟着跳，手机的体感（或者点手机）判每一拍。一首歌分学、跳、结算三段；20 个 8 拍基础动作拼成 6 套练习舞，每套配一首我们自己写的曲子（音箱端现场合成）；另外有 20 首热歌（电视上用 YouTube 放原版；14 首跳原版舞，6 首配我们自己的简单舞；每首的拍子都在视频里量好了，手机上选了就跳）。投屏到电视的那台设备不用碰：开头点一下出声（iPhone 再点一下视频），之后选歌、开始、暂停都在主人的手机上。电视下面一排是每个人的霓虹小人，跟着你动。两首之间老师在大厅里站着等（偶尔挥手），跳完欢呼；每跳 3 首提醒喝水，跳了半小时提醒歇一会儿。打碟原计划也用这个底座，后来做在主站里（`site/src/party/dj/`），没用它。
+电视上是一个 3D 舞台：老师在中间的转台上按拍子跳，每个人自己的 3D 团子站在两边，手里的手机（体感）或者手机的摄像头带着它动，每一拍头上蹦出评价，跳完大家站成一排亮星星。一首歌分学、跳、结算三段；20 个 8 拍基础动作拼成 6 套练习舞，每套配一首我们自己写的曲子（电视现场合成）；另外有 25 首热歌（电视上用 YouTube 官方播放器放原版；14 首跳原版舞，5 首新年舞照歌词编，6 首配简单舞；每首的拍子都在视频里量好了，手机上选了就跳）。投屏到电视的那台设备不用碰：开头点一下出声（iPhone 再点一下视频），之后选歌、开始、暂停都在主人的手机上。大厅里老师轮流穿每首歌的衣服跳两下招牌动作，客人在手机上点想跳的歌，电视和主人都看得到。每跳 3 首提醒喝水，跳了半小时提醒歇一会儿。打碟原计划也用这个底座，后来做在主站里（`site/src/party/dj/`）。
 
 ## 文件
 
@@ -12,7 +12,8 @@
   - 一支舞怎么排：`src/shared/show.ts`；舞和动作从哪来：`src/shared/catalog.ts`
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；六套练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
-  - 3D 老师：`src/client/coach/`（`moves.ts` 每个动作的关键帧，`rig.ts` 身体和 IK，`stage.ts` 舞台和特效，`crowd.ts` 电视下面每个人的小人）；动作页 `src/client/moves.ts`（changle.ca/party/moves）
+  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`dancer.ts` 老师和每个人的身体，`troupe.ts` 玩家，`dress.ts` 衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`moves.ts` 每个动作的关键帧）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
+  - 电视画面：`src/client/screen.ts`（算什么时候显示什么）、`src/client/tv/`（字和卡片）；手机画面：`src/client/join.ts`（时钟、体感、判拍）、`src/client/phone/`（样子）；歌的封面和 16 个团子的头像：`scripts/covers.cjs` 用舞台自己画
   - 手机体感：`src/client/motion.ts`、`src/shared/peaks.ts`
   - 电视延迟：主人在大厅点「校准电视延迟」量（party-base 的 `calibrateFromTaps`）；没量过的房间每跳完一首从大家的动作学（`src/server/tally.ts` 的 `learnedShift`，`session.ts` 的 `learnDelay`，party-base 的 `DELAY_LEARNED`）
   - 两首之间的老师：`src/client/screen.ts` 的 `frameLobby`；喝水、休息的提醒：`session.ts` 的 `finish()`，`Results.remind`，`words.ts` 的 `remindBox`
@@ -30,7 +31,7 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（110 个）、`npm run build`；`games/dance`：`npm test`（138 个）；CI `.github/workflows/party.yml`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（193 个）、`npm run build`；`games/dance`：`npm test`（138 个）；CI `.github/workflows/party.yml`
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
 - 对时：`games/party-server/scripts/timing-check.cjs`（本地，或 `BASE=https://changle.ca` 测线上）
 - 体感和电视小人：`scripts/motion-check.cjs`（一台手机用假手跳）；热歌和电视的设置：`scripts/song-yt-check.cjs`（假的 YouTube 播放器：云端的浏览器里真 YouTube 不让放，错误 150；也查电视自己开房间、没有按钮、要声音时请人点一下、跟着主人的语言）。都要本地 Worker 带 `ALLOW_TEST_SETTINGS`。
@@ -166,6 +167,17 @@
   - Celebration 是乐队现场打的鼓，后半首慢下来，到结尾整整晚一拍。加了 `Song.drift`（每 8 拍量一次晚多少毫秒，连成折线），电视报拍子位置（`songAt`）时把它加上，房间的拍子就跟着乐队慢下来。其他四首是机器鼓，不用。
   - 用了哪些 AI：Codex 写了 C10、审了 #1392（它的审查找出 5 个真问题，比 Gemini 那次准）；豆包找了歌。Gemini 网页被自动模式拦下（Steve 说名单外的先问他），DeepSeek、豆包、Kimi 的网页在 Claude 应用的浏览器里没登录（豆包网页提示区域限制要登录），这次用的是豆包的桌面应用；电脑使用权有一阵被别的对话占着。
 
+- 12-21 晚上 Steve：「用最新的模型对这个小程序进行完整的扫描，找出问题以及可以优化的地方，对这个程序进行迭代大升级……设计美观，触摸交互，用户体验，是否使用简单轻松易懂……我希望这是你见过世面的最惊艳的产品」。/party 的新样子由这个对话做（以前写的是等 C3、C4 两张卡）。
+  - 扫出来的问题：电视像后台管理页（字和框比人大，老师只有三分之一屏高）；跟着跳的人常被判「错过」；手机上摆着给开发者看的读数；二维码在沙发上扫不到；暂停和结算几乎空白；「接下来」只有字没有图；选歌是 3300 像素长的文字列表；客人在大厅里没事做；跳的时候手机上的字看不清；页面和主站的卡片对不上；没有电视就完全玩不了。
+  - #1839（12-21）：先修了玩起来的毛病。每人一个团子（`src/shared/looks.ts`，16 个），「上台」那一下顺手打开体感，手机说自己怎么跟人（`how`），没动不再写「错过」，读数拿掉，客人能点想跳的歌（`want`）。
+  - 电视（12-22）：整个换成一个连续的 3D 舞台（`src/client/stage/`）。老师和 16 个团子是同一个身体，用代码在 Blender 里建模、绑骨头、做衣服帽子（`art/`），是主站骰子团子长大了跳舞的样子；每首歌一套衣服和一套灯光颜色。画面上只留跳舞要的字：右上一张动作卡（名字、四格图、8 拍、脚上写接下来是什么和倒数），左下歌名和进度。学的时候每一拍做什么写在视频下面。跳完大家站到前面，星星亮在每个人头上，中间转台上是今晚的明星（有摄像头的回放高光）。
+  - 手机（12-22）：样子重写（`src/client/phone/`），时钟和判拍没动。进来先选团子，一个按钮上台；大厅里自己的团子跟着手动，歌是一排排封面（`assets/covers`，舞台自己画的）；跳的时候整个手机是一根荧光棒，每拍亮一下；弹出的那张跟手指，往下拖、返回键、Esc 都能关；战报卡换成自己的团子站在歌的舞台上。
+  - 没显卡或太慢的电视：先自己减画质，还慢就换成字、动作卡和星星列表（`goFlat`）。老一点的浏览器看不懂的颜色和高度，构建时自动在前面补一行它看得懂的（`scripts/build.mjs` 的 `older()`）。
+  - 页面有了自己的安全规矩（Content-Security-Policy，照主站 12-22 的做法，写在 `scripts/build.mjs`）：只能放自己的文件、YouTube 播放器、Cloudflare 统计和我们自己的计数。以后要用外面的东西先在那里放行。
+  - 顺手查出一个老毛病：电视忙的时候（网页的视频时钟来得慢，隔 0.25 秒以上才更新一次），电视一直量不出视频的拍子，歌和动作会差 0.15 秒不改。重写成 `src/shared/videoclock.ts`（取最近 3 秒里最早的那个，真的跳了才重来），有测试。
+  - 发了产品记录（grow-C1）：`src/client/track.ts`，电视记开一首、再来一首，手机记加入和分享。
+  - 原来的老师和小人（`src/client/coach/` 的 `rig.ts`、`stage.ts`、`lights.ts`、`replay.ts`）没人用了，文件先留着，删要 Steve 点头。
+
 ## 现在
 
 - 已合并：A1 对时、C1 动作库（#95）、C5 学跳流程（#107），动作库有自己的 CI（#106）；11-05 一支舞从学到跳到结算，手机按钮代替传感器（#202）；这份档案和三张 Codex 卡：C2 重写，新写 C3 电视画面、C4 手机画面（#203）。
@@ -216,8 +228,7 @@
   - 两首之间的老师在 Mac 或 iPad 上流不流畅（太慢它自己不放）；喝水的提醒跳到第 3 首会出来。
   - 分两队比赛：四五个人分两队跳一首，看电视上的拉锯条和跳完的比分合不合理，iPad 横着时结算是不是一屏放得下。
   - 战报卡：跳完点「保存战报」，在微信里长按图片能不能保存、发给朋友；iPhone 的「分享」能不能发到小红书；扫图上的二维码是不是到 changle.ca 的一起跳页。
-- C3、C4 两张卡先别发：电视和手机现在有老师、小人、体感、YouTube，卡要按新页面重写（这个对话来写）。C2（动捕流水线）暂时用不上：老师是代码写的动画，以后要换真人动捕或者 AI 角色时再说。
-- 产品记录（`docs/codex-tasks/design/grow-C1-events.md`）上线后：一起跳是独立应用，发 `POST /api/ev`（start：电视开始一首，m 是 tv；again：再跳一遍；join：手机加入，扫码进来的是 scan；share：保存或分享了战报）。这个对话来做。
+- C3、C4 两张卡不用发了：电视和手机的新样子 12-22 做好了。C2（动捕流水线）暂时用不上：老师是代码写的动画，以后要换真人动捕或者 AI 角色时再说。
 - 新年五首（12-12 晚上）要 Steve 真跳：哪首哪段动作换得早了晚了告诉我是第几句；欢乐中国年和 Celebration 是按音乐分段的，最可能差几拍。Celebration 后半首看老师是不是跟得上乐队（`Song.drift`），不跟就告诉我大概第几分钟。
 - 以后可以做：新加一首歌要先在浏览器里量拍子（`games/party-server/scripts/beats/` 两个脚本，README 写了怎么用）；歌的副歌换一个招牌动作（要标出副歌在哪）；点歌（像打碟那样搜 YouTube：拍子要先量，现在做不到选了就跳）；困难模式（A3）。
 - 方案里还没做的：电视的「背面跟随」视角和镜子提示（等 3D 教练）；困难模式比对动作形状（A3）；打分黄金集（C7）。
