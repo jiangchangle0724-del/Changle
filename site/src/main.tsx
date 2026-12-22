@@ -16,6 +16,13 @@ import { loadNewVersion } from "./lib/freshness";
 // only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
 
+// The ring round what has the focus is for a keyboard. An iPhone also draws it on the first button of
+// every sheet and card that opens; while it's a finger that's used there's none (global.css).
+const finger = (on: boolean) => document.documentElement.toggleAttribute("data-finger", on);
+finger(window.matchMedia("(pointer: coarse)").matches);
+window.addEventListener("pointerdown", (e) => finger(e.pointerType === "touch"), true);
+window.addEventListener("keydown", (e) => /^(Tab|Arrow)/.test(e.key) && finger(false), true);
+
 // A game's file failed to load: the site has been updated since this page opened. Open the new
 // version. (Vite says so for every screen loaded on demand; ScreenGuard catches the rest.)
 window.addEventListener("vite:preloadError", () => {
