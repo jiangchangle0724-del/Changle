@@ -19,6 +19,7 @@ import { UI } from "../i18n";
 import { Button, Pill } from "../ui";
 import { useTruthAi, type AiCard } from "./truthAi";
 import { TruthAiSheet } from "./TruthAiSheet";
+import { NameFace } from "../party/common";
 import { TruthBottle } from "./TruthBottle";
 import { TruthLimits, readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
@@ -497,7 +498,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
-      roster={{ turn: phase !== "spin" ? who?.id : undefined }}
+      // (round the bottle everyone is already there)
+      roster={phase === "card" ? { turn: who?.id } : undefined}
       actions={actions}
       right={{ icon: ShieldCheck, label: zh ? "每人底线" : "Limits", onClick: () => setLimitsOpen(true) }}
       setup={setup}
@@ -509,6 +511,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           <motion.div key="bottle" className="bottle-stage" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
             <TruthBottle
               seats={players}
+              face={(s, size) => <NameFace name={s.name} size={size} />}
               count={players.length}
               rotation={table.rotation}
               lit={(id) => phase === "choose" && who?.id === id}

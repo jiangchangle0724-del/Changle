@@ -167,6 +167,8 @@ function DiceGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         </div>
       </div>
 
+      {/* (its room is kept, so the dice stay where they landed when the words come) */}
+      <div className="dice-under">
       <AnimatePresence mode="wait">
         {assigning ? (
           <motion.div key="assign" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -194,6 +196,7 @@ function DiceGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           </motion.div>
         ) : null}
       </AnimatePresence>
+      </div>
     </GameShell>
   );
 }

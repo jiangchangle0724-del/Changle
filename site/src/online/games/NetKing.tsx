@@ -1,7 +1,7 @@
 import { Crown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { PorcelainDefs } from "../../components/Dish";
+import { StickCup } from "../../games/StickCup";
 import { DareTimer } from "../../components/DareTimer";
 import { durationOf } from "../../lib/duration";
 import { UI } from "../../i18n";
@@ -60,11 +60,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
   const [refusing, setRefusing] = useState(false);
   useEffect(() => setRefusing(false), [v.phase, v.round]);
 
-  const sticks = useMemo(
-    () => Array.from({ length: v.count }, (_, i) => ({ i, h: 150 + ((i * 37) % 5) * 6, x: 60 + (240 / Math.max(1, v.count - 1)) * i })),
-    [v.count],
-  );
-  const hit = Math.min(24, 120 / Math.max(1, v.count - 1));
+  /** who holds a stick: a drawn one leaves every phone's cup */
+  const ownerOf = (i: number) => [...stickOf.entries()].find(([, n]) => n === i)?.[0];
 
   const pull = (i: number) => {
     if (v.phase !== "deal" || v.pulled || !inRound) return;
@@ -125,64 +122,13 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
                     : "\u00a0"}
             </p>
 
-            <svg viewBox="0 0 360 300" className="holder-svg">
-              <PorcelainDefs />
-              <ellipse cx={180} cy={170} rx={140} ry={16} fill="var(--dusk-3)" />
-              <ellipse cx={180} cy={170} rx={132} ry={11} fill="var(--night)" />
-              {sticks.map((s) => {
-                const owner = [...stickOf.entries()].find(([, i]) => i === s.i)?.[0];
-                const isMine = owner === me && v.pulled;
-                const goneOther = !!owner && owner !== me;
-                const canPull = inRound && !v.pulled && !owner;
-                return (
-                  <motion.g
-                    key={s.i}
-                    style={{ cursor: canPull ? "pointer" : "default" }}
-                    initial={false}
-                    animate={{ y: isMine ? -150 : goneOther ? -90 : 0, opacity: goneOther ? 0 : 1, rotate: isMine ? -3 : 0 }}
-                    transition={{ type: "spring", stiffness: 220, damping: 20 }}
-                    onClick={() => canPull && pull(s.i)}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Enter" && e.key !== " ") return;
-                      e.preventDefault();
-                      canPull && pull(s.i);
-                    }}
-                    role="button"
-                    tabIndex={canPull ? 0 : -1}
-                    aria-label={lang === "zh" ? `第 ${s.i + 1} 支签` : `Stick ${s.i + 1}`}
-                    aria-disabled={!canPull}
-                  >
-                    {/* a finger-wide target round the thin stick (as wide as the gap to the next one allows) */}
-                    <rect x={s.x - hit} y={170 - s.h - 12} width={hit * 2} height={s.h + 122} fill="transparent" />
-                    <rect x={s.x - 5} y={170 - s.h} width={10} height={s.h + 110} rx={4} fill="url(#bamboo)" />
-                    <AnimatePresence>
-                      {isMine && revealed && token !== null && (
-                        <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                          <rect x={s.x - 9} y={170 + 60} width={18} height={46} rx={5} fill={token === "K" ? "var(--gel)" : "var(--moon)"} />
-                          <text
-                            x={s.x}
-                            y={170 + 84}
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fontSize={token === "K" ? 14 : 15}
-                            fontWeight={800}
-                            fill="var(--night)"
-                            style={{ fontFamily: "var(--font-display)" }}
-                          >
-                            {token === "K" ? "♛" : token}
-                          </text>
-                        </motion.g>
-                      )}
-                    </AnimatePresence>
-                  </motion.g>
-                );
-              })}
-              <path d="M 40 170 L 320 170 L 300 290 L 60 290 Z" fill="url(#plate)" filter="url(#dishShadow)" />
-              <path d="M 40 170 A 140 16 0 0 0 320 170" fill="var(--dusk-3)" />
-              <path d="M 52 184 L 308 184" stroke="var(--gel)" strokeWidth={2} opacity={0.9} />
-              <path d="M 56 196 L 304 196" stroke="var(--gel)" strokeWidth={1} opacity={0.5} />
-              <path d="M 70 276 L 290 276" stroke="var(--line)" strokeWidth={1} opacity={0.7} />
-            </svg>
+            <StickCup
+              count={v.count}
+              gone={(i) => ownerOf(i) !== undefined}
+              pulled={v.pulled ? (stickOf.get(me ?? "") ?? null) : null}
+              token={revealed ? token : null}
+              onPull={inRound ? pull : undefined}
+            />
 
             <AnimatePresence>
               {v.pulled && revealed && !ready && token !== null && (

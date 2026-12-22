@@ -8,6 +8,7 @@ import { DEFAULT_SLICES, sliceLabel, type Slice } from "../data/wheel";
 import type { Heat } from "../data/truthDare";
 import type { T } from "../i18n";
 import { polar } from "../lib/geom";
+import { prop } from "../ui/props";
 import { usePenaltyText, useStore } from "../store";
 import "./wheel.css";
 
@@ -68,6 +69,10 @@ type Handlers = {
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 /** The flapper's pivot, under the disc. */
 const PIVOT = { x: 180, y: 366 };
+/** Half the side of each picture (scripts/art/props.py): the rim's holds slices 150 out, 1.19 of that to its edge. */
+const RIM = 150 * 1.19;
+const HUB = 46;
+const FLAP = 50;
 /** How far the flapper bends when a peg pushes it, and how close a peg has to be to touch it. */
 const BEND = 26;
 const TOUCH = 7;
@@ -208,7 +213,8 @@ export function WheelDisc<S extends WheelSliceLike>({
       <PorcelainDefs />
       <WheelDefs />
       <circle className="wheel-pool" cx={180} cy={180} r={172} fill="url(#lampPool)" />
-      <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" filter="url(#dishShadow)" />
+      <ellipse cx={180} cy={188} rx={176} ry={174} fill="var(--night)" opacity={0.55} />
+      <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" />
       <g ref={wheelRef}>
         {wedges.map((w) => {
           const fit = fitLabel(labelOf(w.s), slices.length);
@@ -246,10 +252,8 @@ export function WheelDisc<S extends WheelSliceLike>({
       </g>
       <circle cx={180} cy={180} r={150} fill="url(#wheelShade)" pointerEvents="none" />
       {landed !== null && <circle key={`flash-${landed}`} className="wheel-flash" cx={180} cy={180} r={150} fill={WHEEL_COLORS[landed % WHEEL_COLORS.length]} pointerEvents="none" />}
-      <circle cx={180} cy={180} r={160} fill="none" stroke="url(#wheelRim)" strokeWidth={4} />
-      <circle cx={180} cy={180} r={157} fill="none" stroke="var(--night)" strokeWidth={1} opacity={0.55} />
-      <circle cx={180} cy={180} r={30} fill="url(#plate)" filter="url(#softShadow)" />
-      <circle cx={180} cy={180} r={10} fill="var(--moon)" />
+      <image href={prop("wheel")} x={180 - RIM} y={180 - RIM} width={RIM * 2} height={RIM * 2} pointerEvents="none" />
+      <image href={prop("hub")} x={180 - HUB} y={180 - HUB} width={HUB * 2} height={HUB * 2} pointerEvents="none" />
       {hint && (
         <g className="wheel-hint" aria-hidden="true">
           <path d={arc.d} fill="none" stroke="var(--moon)" strokeWidth={3} strokeLinecap="round" />
@@ -258,9 +262,8 @@ export function WheelDisc<S extends WheelSliceLike>({
       )}
       {/* the flapper: pinned under the disc, its tip reaching the pegs */}
       <g ref={flapRef}>
-        <path d={`M 180 327 L 167 ${PIVOT.y} Q 180 ${PIVOT.y - 5} 193 ${PIVOT.y} Z`} fill="var(--moon)" filter="url(#softShadow)" />
+        <image href={prop("flap")} x={PIVOT.x - FLAP} y={PIVOT.y - FLAP} width={FLAP * 2} height={FLAP * 2} pointerEvents="none" />
       </g>
-      <circle cx={PIVOT.x} cy={PIVOT.y} r={5} fill="url(#plate)" stroke="var(--moon)" strokeWidth={1.5} />
     </svg>
   );
 }

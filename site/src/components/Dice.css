@@ -1,0 +1,107 @@
+.die {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+.die-toss {
+  position: absolute;
+  inset: 0;
+}
+/* the cube is about seven tenths of its picture */
+.die-face,
+.die-tumble {
+  position: absolute;
+  top: -19%;
+  left: -19%;
+  width: 138%;
+  max-width: none;
+  height: 138%;
+  pointer-events: none;
+}
+.die-tumble {
+  display: none;
+  background-size: 1200% 100%;
+}
+.die-shade {
+  position: absolute;
+  inset: 66% 2% -10%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-bg) 85%, transparent), transparent);
+}
+.die.is-rolling .die-face {
+  visibility: hidden;
+}
+.die.is-rolling .die-tumble {
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .die-face {
+    animation: die-land 280ms var(--ease-pop);
+  }
+  .die.is-rolling .die-tumble {
+    animation: die-tumble 430ms steps(12) var(--die-delay) infinite;
+  }
+  .die.is-rolling .die-toss {
+    animation: die-toss 950ms var(--die-delay) both;
+  }
+  .die.is-rolling .die-shade {
+    animation: die-shade 950ms var(--die-delay) both;
+  }
+}
+@keyframes die-tumble {
+  to {
+    /* twelve pictures along: a strip twelve wide moves eleven of them at 100% */
+    background-position-x: 109.0909%;
+  }
+}
+@keyframes die-toss {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  24% {
+    transform: translate(-16%, -92%);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  46% {
+    transform: translate(9%, 3%);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  60% {
+    transform: translate(17%, -36%);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  75% {
+    transform: translate(6%, 2%);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  85% {
+    transform: translate(3%, -11%);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes die-shade {
+  0%,
+  46%,
+  75%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+  24% {
+    opacity: 0.25;
+    scale: 0.6;
+  }
+  60% {
+    opacity: 0.55;
+    scale: 0.8;
+  }
+}
+@keyframes die-land {
+  from {
+    transform: scale(1.08) rotate(-9deg);
+  }
+}

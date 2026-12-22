@@ -264,8 +264,11 @@
   font-family: var(--font-display);
 }
 .holder-svg {
-  width: 100%;
+  /* the cup and the stick held up over it, all of it on the screen */
+  width: min(100%, 46dvh);
   height: auto;
+  margin: 0 auto;
+  overflow: visible;
   display: block;
   user-select: none;
   -webkit-user-select: none;
@@ -297,23 +300,50 @@
   border-radius: var(--r-panel);
   color: var(--night);
   background:
-    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--color-paper) 14%, transparent) 0 14px, transparent 14px 28px),
-    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--color-paper) 35%, transparent), transparent 60%),
-    var(--gel);
-  box-shadow: var(--glow);
+    radial-gradient(70% 62% at 50% 44%, color-mix(in oklab, var(--color-paper) 46%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in oklab, var(--color-paper) 16%, var(--gel)), var(--gel) 42%, color-mix(in oklab, var(--gel) 82%, var(--color-bg)));
+  box-shadow: var(--glow), inset 0 1.5px 0 color-mix(in oklab, var(--color-paper) 60%, transparent);
   transform-origin: 50% 100%;
 }
 .cloche-dome:active {
   filter: brightness(1.05);
 }
-.cover-mark {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--r-pill);
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-  color: var(--gel);
+/* the dish under its lid (both pictures are square and share one middle) */
+.cover-dish {
+  position: relative;
+  width: min(196px, 58%);
+  aspect-ratio: 1.6;
+}
+.cover-dish > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 118%;
+  height: auto;
+  margin: -61% 0 0 -59%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* now and then the lid lifts a crack: something is under there */
+  .cloche-dome:not(:disabled) .cover-dish > :last-child {
+    animation: lid-peek 5.2s var(--ease-out) 1.6s infinite;
+  }
+  .cloche-dome:active .cover-dish {
+    scale: 0.96;
+  }
+}
+@keyframes lid-peek {
+  0%,
+  12%,
+  100% {
+    transform: none;
+  }
+  4% {
+    transform: translateY(-4%) rotate(-3deg);
+  }
+  8% {
+    transform: translateY(-3%) rotate(3deg);
+  }
 }
 .cloche-hint {
   padding: 7px 18px;
@@ -538,19 +568,23 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 35%, var(--dusk-3) 0%, var(--dusk-2) 55%, var(--dusk) 100%);
+  /* a lacquer tray with a gold lip, its bottom in the game's light */
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--gel) 34%, transparent), transparent 66%),
+    radial-gradient(circle at 50% 38%, var(--dusk-3), var(--dusk) 78%);
   box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--gel) 70%, transparent),
-    inset 0 0 40px color-mix(in oklab, var(--gel) 22%, transparent),
-    0 20px 50px -20px color-mix(in oklab, var(--gel) 60%, transparent);
+    inset 0 0 0 5px var(--gel-honey),
+    inset 0 0 0 7px color-mix(in oklab, var(--gel-tangerine) 70%, var(--night)),
+    inset 0 16px 34px 4px color-mix(in oklab, var(--night) 80%, transparent),
+    0 22px 50px -18px color-mix(in oklab, var(--gel) 60%, transparent);
 }
 .bowl-dice {
   display: flex;
   gap: 10px;
   align-items: center;
 }
-.die {
-  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45));
+.dice-under {
+  min-height: 124px;
 }
 .dice-sum {
   font-family: var(--font-display);
@@ -677,7 +711,9 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  min-height: 96px;
+  /* the same height for the hint and for who it picked, so the table stays where it is */
+  min-height: 118px;
+  padding-top: 14px;
 }
 .choose-box {
   width: 100%;
