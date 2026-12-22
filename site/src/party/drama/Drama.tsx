@@ -179,7 +179,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [writing, setWriting] = useState(false);
   const credit = creditOf(v, nameOf, zh, false);
   // 现编一出: the AI writes the next act from the table's ideas
-  const ai = useSceneWriter({ v, send: (x, data) => act(host, x, data), zh, family, on: !!v.own });
+  const ai = useSceneWriter({ v, send: (x, data) => act(host, x, data), zh, family, on: !!v.own, only: true });
   // a dozen scenes from the public library, whenever the setup screen has none
   const libAsked = useRef(-1);
   const [libraryLoading, setLibraryLoading] = useState(false);

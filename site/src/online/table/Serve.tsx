@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { seatColor } from "../../account/Avatar";
 import { GAME_BY_ID, type GameId } from "../../games/registry";
 import { art } from "../../lib/art";
@@ -23,21 +23,44 @@ export function useLastLook(selector: string) {
   );
 }
 
+/**
+ * Whether the game's own screen may mount yet: the curtain gets two frames to itself first. A game with a 3D
+ * stage keeps a slower phone busy for most of a second as it mounts, and until it had, nothing moved after
+ * 开始 was pressed; once under way, the curtain's movements go on by themselves.
+ */
+export function useCurtainFirst(game: GameId | null): boolean {
+  const [on, setOn] = useState(game);
+  useEffect(() => {
+    if (on === game) return;
+    if (!game || on) return setOn(game);
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => setOn(game));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [game, on]);
+  return on === game;
+}
+
 const UP = 340;
 const LIFT = 930;
-const DONE = 1300;
+const OFF = 370;
+/** a game whose file is slow in coming: after so long the curtain says so, and after so long it goes up all the same (the game says how far it is) */
+const HOLD = 2200;
+const MOST = 9000;
 
 /**
  * 上菜: the host starts a game, and on every screen at the table its dish jumps off the lazy Susan and
- * everyone cheers, before the game is there. The game itself is up from the first moment, underneath, so
+ * everyone cheers, before the game is there. The game itself is up almost from the first moment, underneath, so
  * nothing in it waits for this. Only for whoever was looking at the table; never with reduced motion.
+ * `ready`: when the game's own files are here, if the caller knows.
  */
-export function Serve({ room }: { room: RoomView }) {
+export function Serve({ room, ready }: { room: RoomView; ready?: (id: GameId) => Promise<unknown> }) {
   const { lang } = useStore();
   const game = room.playing;
   const was = useRef(game);
   const from = useRef<typeof last>(null);
   const [up, setUp] = useState<GameId | null>(null);
+  const [late, setLate] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const before = useRef<HTMLDivElement>(null);
   const lid = useRef<HTMLDivElement>(null);
@@ -50,9 +73,8 @@ export function Serve({ room }: { room: RoomView }) {
     last = null;
     if (!idle || !game || !seen || Date.now() - seen.at > 1000) return setUp(null);
     from.current = seen;
+    setLate(false);
     setUp(game);
-    const id = window.setTimeout(() => setUp(null), DONE);
-    return () => window.clearTimeout(id);
   }, [game]);
 
   useLayoutEffect(() => {
@@ -79,9 +101,29 @@ export function Serve({ room }: { room: RoomView }) {
       ],
       { duration: 620 },
     );
-    play(lid.current, [{ transform: "none", easing: EASE.leave }, { transform: "translateY(-125%)" }], { duration: DONE - LIFT, delay: LIFT, fill: "forwards" });
-    const id = window.setTimeout(() => before.current?.replaceChildren(), UP + 20);
-    return () => window.clearTimeout(id);
+    // (gone behind the cloth without asking this page's program, which the game underneath may be keeping busy)
+    play(before.current, [{ opacity: 1 }, { opacity: 1, offset: 0.98 }, { opacity: 0 }], { duration: UP + 20, fill: "forwards" });
+    // the curtain never goes up on an empty stage: it is this program that lifts it, once the game has had its turn
+    let live = true;
+    const gone = () => live && setUp(null);
+    const lift = () => {
+      if (!live) return;
+      const off = play(lid.current, [{ transform: "none", easing: EASE.leave }, { transform: "translateY(-125%)" }], { duration: OFF, fill: "forwards" });
+      if (off) off.onfinish = gone;
+      else gone();
+    };
+    const waits = [
+      window.setTimeout(() => {
+        before.current?.replaceChildren();
+        void Promise.race([ready?.(up), new Promise((ok) => waits.push(window.setTimeout(ok, MOST - LIFT)))]).then(lift, lift);
+      }, LIFT),
+      window.setTimeout(() => live && setLate(true), HOLD),
+    ];
+    return () => {
+      live = false;
+      waits.forEach((id) => window.clearTimeout(id));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up]);
 
   if (!up) return null;
@@ -93,7 +135,10 @@ export function Serve({ room }: { room: RoomView }) {
       <div className="serve-lid" ref={lid}>
         <div className="serve-cloth" />
         <img className="serve-dish" ref={dish} src={art("dish", up)} alt="" decoding="sync" draggable={false} />
-        <strong className="serve-name">{meta.name[lang]}</strong>
+        <strong className="serve-name">
+          {meta.name[lang]}
+          {late && <small>{lang === "zh" ? "网有点慢，马上就好" : "Slow connection, nearly there"}</small>}
+        </strong>
         <div className="serve-crowd" style={{ ["--n" as string]: here.length }}>
           {here.map((s, i) => (
             <span key={s.id} style={{ ["--i" as string]: i }}>

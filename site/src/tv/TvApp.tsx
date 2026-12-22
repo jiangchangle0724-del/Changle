@@ -8,7 +8,7 @@ import { isCode, newCode } from "../online/config";
 import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
-import { Serve } from "../online/table/Serve";
+import { Serve, useCurtainFirst } from "../online/table/Serve";
 import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
@@ -25,7 +25,7 @@ import { useScreenFx } from "./moments";
 import { TvPenalties } from "./penalty";
 import { Wordmark } from "./parts";
 import { Room } from "./Room";
-import { hasTvView, TvView } from "./views";
+import { hasTvView, loadTvView, TvView } from "./views";
 import { Art } from "../ui/Art";
 import { Fit } from "./Frame";
 import { useFullscreen } from "./fullscreen";
@@ -104,6 +104,9 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
     if (up) readdress(`/tv/${code}`);
   }, [up, code]);
 
+  // the game mounts once the curtain is under way: a stage that takes a while to set up doesn't hold it back
+  const served = useCurtainFirst(room?.game?.id ?? null);
+
   let body: ReactNode;
   if (stopped?.kind === "error" && (stopped.code === "paused" || stopped.code === "banned"))
     body = <TvNotice title={stopped.code === "paused" ? (zh ? "changle 暂停中" : "changle is closed for now") : (zh ? "这台设备已被停用" : "This device has been blocked")}>
@@ -127,6 +130,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
       </TvNotice>
     );
   else if (!room) body = <TvLoadingStage />;
+  else if (room.game && !served) body = null;
   else if (room.game && own) body = <TvView v={room.game} sound={audio} fallback={<TvNotice title={zh ? GAME_BY_ID[room.game.id].name.zh : GAME_BY_ID[room.game.id].name.en} spinning />} />;
   else if (room.game?.id === "trip") body = <TvTrip v={room.game} table={code} />;
   else if (room.game?.id === "hide") body = <TvHide v={room.game} table={code} Notice={TvNotice} />;
@@ -147,7 +151,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
     <Fit outside={<TvTurn />} behind={<Room gel={on ? GAME_BY_ID[on].gel : gel} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped}>
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
-        {room && <Serve room={room} />}
+        {room && <Serve room={room} ready={loadTvView} />}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room?.playing && room.playing !== "dj" && <TvCorner code={code} />}
         {room && <Shouts />}

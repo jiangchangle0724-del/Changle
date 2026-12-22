@@ -21,6 +21,8 @@
     { "pattern": "changle.ca/when/*", "zone_name": "changle.ca" }
   ],
   // One gathering, one Durable Object; and one small one per network for the daily allowances.
+  // The guard at the door (site/worker/guard.ts): how often one network may ask.
+  "ratelimits": [{ "name": "ASKS", "namespace_id": "7515", "simple": { "limit": 600, "period": 60 } }],
   "durable_objects": {
     "bindings": [
       { "name": "EVENTS", "class_name": "EventDO" },

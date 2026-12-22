@@ -12,6 +12,8 @@ import { InviteSheet } from "./Invite";
 import { ConnectionBanner, ReactionDock } from "./Edges";
 import { PersonSheet } from "./table/WhoSheet";
 import { DressUp } from "./table/DressUp";
+import { isOver } from "./table/menu";
+import { NextDish } from "./table/NextDish";
 import { ScreenHints } from "../ui/ScreenHints";
 import { useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
@@ -139,7 +141,8 @@ export function NetFrame({
         <div ref={bodyRef} className="game-body net-body">
           {children}
         </div>
-        {dock && <ReactionDock more={more} />}
+        {/* (你画我猜 has its own way back to the table on its last screen) */}
+        {dock && <ReactionDock more={more} next={isHost && !bigScreen && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} />}
         {/* in a game, on a phone: turn it sideways, hide the toolbar (a watching seat's big-screen view says turn it itself) */}
         {gid && !bigScreen && <ScreenHints lang={lang} rotate={!watching} />}
       </div>

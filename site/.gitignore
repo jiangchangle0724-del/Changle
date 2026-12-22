@@ -11,3 +11,5 @@ build/
 worker/.dev.vars
 __pycache__/
 dist-xhs/
+# 一本正经 checks write their screenshots here
+local-shots/straightface*/

@@ -1,13 +1,16 @@
 /* 额头便利贴: the end of a round, everyone with their notes piled on their head (Podium.tsx). */
 .pi-podium {
+  /* (on a phone on its side, no wider than leaves room for the pile) */
+  --one: min(var(--wide, 124px), 32dvh);
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, var(--wide, 124px)));
+  grid-template-columns: repeat(var(--cols), minmax(0, var(--one)));
   justify-content: center;
   align-items: end;
   gap: var(--space-4) var(--space-2);
   width: 100%;
   margin: 0;
-  padding: 0;
+  /* (the crown is a head taller than the tallest pile) */
+  padding: calc(var(--one) * 0.3) 0 0;
   list-style: none;
 }
 .pi-podium > li {
@@ -83,6 +86,17 @@
 }
 .pi-podium > .is-low .pi-podium-who {
   filter: saturate(0.8);
+}
+/* a short phone: a little smaller, so what there is to do next shows under them */
+@media (max-height: 740px) and (orientation: portrait) {
+  .pi-podium {
+    --one: min(var(--wide, 124px), 21dvh);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-podium {
+    grid-template-columns: repeat(var(--across), minmax(0, var(--one)));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pi-podium-pile > img,

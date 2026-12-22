@@ -6,7 +6,12 @@ import { Neon } from "./neon/neon";
  * drawn flat (components/DrawingPlate.tsx), which any browser can. (The checks' browsers draw in software only; they get
  * the wall anyway, a picture at a time.)
  */
-function glows(): boolean {
+let known: boolean | null = null;
+export function glows(): boolean {
+  known ??= look();
+  return known;
+}
+function look(): boolean {
   try {
     if (navigator.webdriver) return true;
     const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
