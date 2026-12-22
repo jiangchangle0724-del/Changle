@@ -276,6 +276,27 @@ test("tonight's record: games, penalties, wins, whoever left since", () => {
   ok(n.games.map((g) => g.g).join() === "dice,wheel,rogue" && of("p0").games === 3, "one game straight into the next counts too");
 });
 
+test("叫人 opened on a phone is passed on for the big screens, and closed again; nothing is kept", () => {
+  const t = setup(3);
+  const said = () => t.events.flatMap((e) => (e.k === "call" ? [`${e.pid}${e.on ? "+" : "-"}`] : [])).join(" ");
+  t.act("p1", { a: "call", on: false });
+  ok(said() === "", "closed without having been opened: nothing to say");
+  t.act("p1", { a: "call", on: true });
+  t.act("p1", { a: "call", on: true });
+  ok(said() === "p1+", "opened: said once, however often the phone says it");
+  t.act("p2", { a: "call", on: true });
+  t.act("p1", { a: "call", on: false });
+  t.act("p1", { a: "call", on: false });
+  ok(said() === "p1+ p2+ p1-", "each phone for itself, and closed once");
+  clock += 5_000;
+  t.act("p2", { a: "call", on: true });
+  ok(said() === "p1+ p2+ p1- p2+", "a phone back from a dropped line says so again");
+  t.act("p1", { a: "call", on: "yes" as unknown as boolean });
+  t.act("somebody", { a: "call", on: true });
+  ok(said() === "p1+ p2+ p1- p2+", "nonsense, and people who aren't at the table: nothing");
+  ok(!JSON.stringify(t.eng.d).includes("call"), "nothing of it stays with the table");
+});
+
 test("a player back on a phone the table doesn't know gets their own seat, not a second one", () => {
   const t = setup(3);
   t.eng.hello("ash", "Ashley", false);
