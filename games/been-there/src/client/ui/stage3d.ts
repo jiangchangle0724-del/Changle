@@ -73,6 +73,23 @@ export interface PayNow {
   at: number;
 }
 
+/** The latest landing, for the 3D layer to stamp (world3d/stamp.ts): a move this screen plays
+ * (ui/Ride.tsx), or another team's on a phone (ui/Board.tsx OtherStamp). */
+export interface StampNow {
+  /** The landing (the move's throw). */
+  key: number;
+  /** Where the token lands (board units, the table unturned). */
+  x: number;
+  y: number;
+  /** When it does (the performance clock, ms). */
+  land: number;
+  /** What's printed, painted (ui/stampPaint.ts), and the ink's colour. */
+  art: HTMLCanvasElement;
+  color: string;
+  /** Only the ink, no stamp coming down: motion's reduced, or the move was cut short. */
+  quiet?: boolean;
+}
+
 export const stage: {
   /** Only while this board's own print is showing. A ride turns the camera past the
    * table's drawn angle, standing up only the labels in its near window. */
@@ -109,6 +126,8 @@ export const stage: {
   hand: { seat: number } | null;
   /** The card being drawn now. Written by the page, read by the layer. */
   draw: DrawNow | null;
+  /** The latest landing's stamp. Written by the board, read by the layer. */
+  stamp: StampNow | null;
   /** The part of the board's box nothing of the page is over (px: ui/floats.ts): a card is held up in the
    * middle of it. Written by the board, read by the layer. */
   free?: Free;
@@ -116,7 +135,7 @@ export const stage: {
    * plays each on the board at the same moment, as coins from traveler to traveler (world3d/coins.ts).
    * Written by the page, read by the layer. */
   pays: PayNow[];
-} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, pays: [] };
+} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, stamp: null, pays: [] };
 
 /** The page is about to play these payments, at `at` (the performance clock). Old ones are dropped. */
 export function notePays(list: Omit<PayNow, "at">[], at: number): void {
@@ -134,6 +153,10 @@ export const realCards = (): boolean => !!stage.room?.walls;
  * plays every payment noted in `stage.pays`): the big screen's banknotes, which fly the same way from
  * token to token, then stay away (ui/Moments.tsx). Read as a payment comes in, not watched. */
 export const realCoins = (): boolean => stage.room !== null;
+
+/** Whether a landing is stamped with a real stamp on this screen now (world3d/stamp.ts): the drawn one,
+ * laid over the board, then stays away. Read as a token lands, not watched. */
+export const realStamp = (key: number): boolean => stage.room !== null && stage.stamp?.key === key;
 
 /** Whether throws are thrown with real dice on this screen now (the 3D layer is drawing its room):
  * the drawn pairs then stay away (ui/Moments.tsx). Read as a throw comes in, not watched. */

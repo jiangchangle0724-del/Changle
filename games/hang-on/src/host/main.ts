@@ -45,6 +45,7 @@ import { star } from '../ui/glyphs';
 import { hitCount, hudOf, mountHud } from '../ui/hud';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
+import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
 import { mountFront } from '../ui/front';
 import type { HomeModel } from '../ui/home';
@@ -307,6 +308,14 @@ function openMenu(): void {
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
     lobby: () => link?.act({ type: 'LOBBY' }),
+    ...(localOn()
+      ? {
+          teach: () => {
+            teachAgain();
+            if (phase === 'playing') startCoach();
+          },
+        }
+      : {}),
     ...(tableNo ? { table: () => backToTable(true) } : {}),
     ...(alone() ? {} : { code: () => link?.code ?? '' }),
   });
@@ -1082,6 +1091,8 @@ function onPhase(next: Phase): void {
   // 手机局：倒数和玩的时候房主的摇杆、抓键压在画面上；页面的样式（横过来的提示）按阶段走
   $('touch').hidden = !phoneMode || (next !== 'countdown' && next !== 'playing');
   document.body.dataset.phase = next;
+  if (next === 'playing' && !taught()) startCoach();
+  else if (next !== 'playing') coach?.close();
   castDirty = true;
   menuDirty = true;
   // 红包雨（11-26）完了回大厅：先换回闯关
@@ -1120,6 +1131,7 @@ function countdown(): void {
   lastGoals = null;
   hitCount($('countNum'), n);
   $('countLevel').textContent = countLabel();
+  $('countTeach').textContent = mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
   const goals = goalTexts();
   $('countGoals').hidden = !goals.length;
   $('countGoals').replaceChildren(...goals.map((t) => h('span', {}, star(true), t)));
@@ -1285,6 +1297,8 @@ $('replaySkip').addEventListener('click', endReplay);
 // 表情、放屁（11-25）：这台设备上玩的人（手机局的房主、电视局里键盘加入的）点右上角的笑脸；键盘按 P 放屁
 const sayMine = { host: $('frame'), say: (e: EmoteId): void => void (localIndex() >= 0 && emoteFrom(localIndex(), e)), toot: (): void => void (localIndex() >= 0 && fartFrom(localIndex())) };
 const emotes = emotePicker(hud.emote, sayMine);
+/** 有鼠标的多半是电脑，也就有键盘；电视、平板没有。 */
+const mouse = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 function toggleKeyboard(): void {
   keyboard = !keyboard;
   hud.emote.hidden = !localOn();
@@ -1410,9 +1424,10 @@ async function resetSim(): Promise<void> {
 }
 /** 大厅里已经站着的人；不在里面的是刚进来的，从上面掉下来。 */
 let stood = new Set<string>();
+let spots: { x: number; y: number }[] = [];
 function standUp(): void {
   const who = sim.players.map((_, i) => seatOrder[i] ?? 'me');
-  const spots = standSpots(level, who.length);
+  spots = standSpots(level, who.length);
   who.forEach((id, i) => {
     const p = spots[i];
     if (p) sim.teleport(i, p.x, !stage.reduced && !stood.has(id) && clearAbove(level, p) ? p.y - DROP : p.y);
@@ -1605,6 +1620,7 @@ const front = mountFront($('frame'), {
   options: {
     ...(phoneMode ? { easy: { on: localAssist, set: setLocalAssist } } : {}),
     touch: phoneMode,
+    ...(phoneMode ? { teach: true } : {}),
     ...(needsFullHelp() ? { fullHelp: () => void openFullHelp() } : {}),
     links: () =>
       [...(link?.peers.values() ?? [])].map((p) => {
@@ -1679,7 +1695,7 @@ function homeModel(): HomeModel | null {
     ...(socketDown ? { offline: true } : {}),
     ...(resetting || !link ? { busy: true } : {}),
     ...(rotation.on ? { turned: true } : {}),
-    ...(touchHost || phoneMode ? {} : { keyboard }),
+    ...(touchHost || phoneMode ? {} : { keyboard, keys: mouse.matches }),
   };
 }
 
@@ -1709,6 +1725,7 @@ function lobbyStep(dt: number, now: number): void {
     sim.setInput(i, (i === me ? reachInput(i) : theirs) ?? (stage.reduced ? { ax: 0, ay: 0, gl: false, gr: false } : idleInput(i, t)));
   });
   while (acc >= DT) {
+    spots.forEach((p, i) => sim.stayNear(i, p.x, DT));
     sim.step(DT);
     sim.time = 0;
     stage.handleEvents(sim, sim.events);
@@ -1745,7 +1762,11 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyP' && !e.repeat && !typing && localOn()) fartFrom(localIndex());
   if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented) openMenu();
-  if (e.code === 'Enter' && !e.repeat && phase === 'lobby' && !sheetOpen() && !(e.target instanceof HTMLButtonElement)) startGame();
+  if (e.repeat || typing || phase !== 'lobby' || sheetOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  // 还没人的时候，按游戏用的键就进来，再按回车开始
+  const joins = /^(Key[WASDQEF]|Arrow\w+|Space|Enter)$/.test(e.code) && !(e.target instanceof HTMLButtonElement);
+  if (joins && !keyboard && !phoneMode && !touchHost && !peopleNow().length) toggleKeyboard();
+  else if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) startGame();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -1841,6 +1862,18 @@ function padHands(i: number): Pick<PadStatus, 'can' | 'power'> {
   return { can: [hs[0].can, hs[1].can], ...(hs.some((h) => h.power !== undefined) ? { power: [r2(hs[0].power ?? 1), r2(hs[1].power ?? 1)] } : {}) };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100;
+/** 第一次玩的人：开局手把手教（src/ui/coach.ts），这台设备上玩的人才教；加入的手机各教各的。 */
+let coach: Coach | null = null;
+function startCoach(): void {
+  if (coach?.open || !localOn() || mode === 'rain') return;
+  const { spawn, goal } = sim.level;
+  coach = openCoach($('frame'), { root: $('touch'), keys: !phoneMode, dir: goal.x + goal.w / 2 >= spawn.x ? 1 : -1 });
+}
+function coachFrame(dt: number): void {
+  const p = sim.players[localIndex()];
+  if (coach?.open && sim.won) return coach.pass();
+  if (coach?.open && p && !paused()) coach.frame({ ax: p.aim.x, ay: p.aim.y, hold: [!!p.arms[0].grip, !!p.arms[1].grip] }, dt);
+}
 /** 房主自己手指底下的键：每帧跟着局面换样子。 */
 function showThumb(): void {
   const me = localIndex();
@@ -2263,6 +2296,7 @@ function frameBody(now: number): void {
   trayHint(now);
   showHud();
   if (phoneMode) showThumb();
+  if (phase === 'playing') coachFrame(dt);
   if (now - statusAt >= STATUS_MS) {
     statusAt = now;
     sendStatus();

@@ -126,15 +126,16 @@ export function StampArt({ id, lang = "zh", ink: inkOver }: { id: string; lang?:
       {value}
     </text>
   );
+  // (the code goes with it only where the outline is as wide down there as in the middle)
   const footer = `${CODE[id]} · 到此一游`;
   let body;
   switch (city.group) {
     case 1: // triangle: narrow at the top
       body = (
         <>
-          {text(-24, 8, CODE[id], 20, false, MONO)}
-          <CityGlyph id={id} x={-8} y={-21} size={16} color={ink} width={2} />
-          {text(12, zh ? 15 : 13, big, 54, zh)}
+          {text(-20.5, 6.5, CODE[id], 20, false, MONO)}
+          <CityGlyph id={id} x={-7.5} y={-18.5} size={15} color={ink} width={2} />
+          {text(zh ? 13 : 12.5, zh ? 15 : 12, big, zh ? 54 : 47, zh)}
           {text(25, 6.5, "到此一游", 40, true, MONO)}
         </>
       );
@@ -162,7 +163,7 @@ export function StampArt({ id, lang = "zh", ink: inkOver }: { id: string; lang?:
           </text>
           <CityGlyph id={id} x={-9} y={-12} size={18} color={ink} width={2} />
           {text(21, zh ? 18 : 15, big, 62, zh)}
-          {text(33, 7, footer, 52, false, MONO, { "letter-spacing": 0.6 })}
+          {text(33, 7, "到此一游", 40, true, MONO, { "letter-spacing": 0.6 })}
         </>
       );
       break;
@@ -172,7 +173,7 @@ export function StampArt({ id, lang = "zh", ink: inkOver }: { id: string; lang?:
           {text(-20, 10, small, 76, !zh, DISPLAY, { "letter-spacing": 1.2 })}
           <CityGlyph id={id} x={-9} y={-15} size={18} color={ink} width={2} />
           {text(18, zh ? 18 : 15, big, 76, zh)}
-          {text(30, 7, footer, 70, false, MONO, { "letter-spacing": 0.6 })}
+          {text(30, 7, city.group === 6 ? "到此一游" : footer, 70, false, MONO, { "letter-spacing": 0.6 })}
         </>
       );
   }

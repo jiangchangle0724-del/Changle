@@ -6,6 +6,7 @@ import type { Heat } from "../../data/king";
 import { UI } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
+import { Tick } from "../../lib/tick";
 import { HostButton, HostRow, joinNames, useYourTurn } from "../../online/games/common";
 import { NetFrame } from "../../online/NetFrame";
 import { useWatching } from "../../online/players";
@@ -19,6 +20,7 @@ import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
 import { Peek } from "./Peek";
 import { Rules } from "./Rules";
+import { Say } from "./Say";
 import { useKingShow } from "./useKingShow";
 import { useWakeLock } from "../sensors";
 import "./king.css";
@@ -177,7 +179,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
         <div className="kg-says" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: big ? 0.42 : 0.12 }}>
-              <h2 className={`kg-say${big ? " is-big" : ""}`}>{say}</h2>
+              <Say className={`kg-say${big ? " is-big" : ""}`}>{say}</Say>
               {hint && <p className="kg-hint">{hint}</p>}
             </motion.div>
           </AnimatePresence>
@@ -261,6 +263,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
                   <button key="pass" type="button" className="btn btn-primary btn-lg kg-wide" onClick={pass}>
                     {zh ? "记住了" : "Got it"}
                     <ArrowRight size={20} aria-hidden="true" />
+                    <Tick />
                   </button>
                 )}
               </>
@@ -272,6 +275,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
             <button key="drum" type="button" className="btn btn-primary btn-lg kg-drumbtn" onPointerDown={(e) => { e.preventDefault(); court.current?.drum(); }} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && court.current?.drum()}>
               <Drum size={22} aria-hidden="true" />
               {zh ? "敲！" : "Drum!"}
+              <Tick />
             </button>,
           )}
         {s.beat === "order" && amKing && !choosing && inDock(<button type="button" className="btn btn-primary btn-lg" onClick={() => g("command")}>{zh ? "下旨" : "Give an order"}</button>)}
