@@ -15,7 +15,7 @@ import { addKey, canUseKeys, keyTrouble, refusal, useKey } from "./passkey";
  */
 type Key = { id: string; name: string; at: number; used: number };
 type Line = { at: number; what: string; who: string; email: string; gone: boolean; detail: string; place: string };
-type Reply = { keys: Key[]; locked: boolean; open: boolean; until: number; phones: number; log: Line[] };
+type Reply = { keys: Key[]; locked: boolean; open: boolean; phones: number; log: Line[] };
 
 const when = (at: number, zh: boolean) => new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 
@@ -31,7 +31,7 @@ export function AdminLocked() {
     setBusy(true);
     setError("");
     try {
-      setMe(await useKey());
+      setMe((await useKey()).user);
     } catch (e) {
       setError(keyTrouble(e, zh));
     } finally {
@@ -81,7 +81,7 @@ export function AdminLocked() {
   );
 }
 
-type Step = { k: "idle" } | { k: "code"; ask: string; dev?: string } | { k: "ready" };
+type Step = { k: "idle" } | { k: "code"; ask: string; dev?: string } | { k: "ready"; ticket?: string };
 
 export function AdminSecurity() {
   const { me, setMe, signedIn } = useAccount();
@@ -123,7 +123,7 @@ export function AdminSecurity() {
   const add = () =>
     during(async () => {
       try {
-        const user = await addKey();
+        const user = await addKey(step.k === "ready" ? step.ticket : undefined);
         setMe(user);
         setStep({ k: "idle" });
         toast(zh ? "加好了" : "Added", { tone: "success" });
@@ -132,8 +132,9 @@ export function AdminSecurity() {
         // the first key: right after a code from the mailbox. The next ones: right after one was used.
         if (refusal(e) === "fresh") return send();
         if (refusal(e) !== "again") throw e;
-        setMe(await useKey());
-        setStep({ k: "ready" });
+        const r = await useKey(true);
+        setMe(r.user);
+        setStep({ k: "ready", ticket: r.ticket });
       }
     });
   const confirm = (typed: string) =>
@@ -148,15 +149,14 @@ export function AdminSecurity() {
     during(async () => {
       if (sure !== id) return setSure(id);
       setSure("");
-      const go = () => api<{ user: SelfUser }>("/me/passkeys/remove", { body: { id } });
+      const go = (ticket?: string) => api<{ user: SelfUser }>("/me/passkeys/remove", { body: { id, ticket } });
       const r = await go().catch(async (e) => {
         if (refusal(e) === "fresh") {
           await send();
           return null;
         }
         if (refusal(e) !== "again") throw e;
-        await useKey();
-        return go();
+        return go((await useKey(true)).ticket);
       });
       if (!r) return;
       setMe(r.user);

@@ -15,28 +15,31 @@ export const canUseKeys = () => typeof window.PublicKeyCredential === "function"
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const text = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const list = (keys: Named[]) => keys.map((k) => ({ ...k, id: bytes(k.id) }));
-const ask = <Q>(what: "add" | "use") => api<Q>("/me/passkeys/ask", { body: { what, site: location.origin } });
+const ask = <Q>(what: "add" | "use", ticket?: string) => api<Q>("/me/passkeys/ask", { body: { what, ticket, site: location.origin } });
 
-/** A new key on this phone. Refused with "fresh" (sign in again first) or "again" (use a key first). */
-export async function addKey(): Promise<SelfUser> {
-  const q = await ask<MakeQuestion>("add");
+/**
+ * A new key on this phone. Refused with "fresh" (sign in again first), or "again" once there are keys:
+ * use one first (`useKey(true)`), and hand over the ticket that comes back.
+ */
+export async function addKey(ticket?: string): Promise<SelfUser> {
+  const q = await ask<MakeQuestion>("add", ticket);
   const made = (await navigator.credentials.create({
     publicKey: { ...q, challenge: bytes(q.challenge), user: { ...q.user, id: bytes(q.user.id) }, excludeCredentials: list(q.excludeCredentials) },
   })) as PublicKeyCredential;
   const r = made.response as AuthenticatorAttestationResponse;
   const spki = r.getPublicKey?.();
   if (!spki) throw new Error("old");
-  const body = { id: text(made.rawId), client: text(r.clientDataJSON), auth: text(r.getAuthenticatorData()), spki: text(spki), alg: r.getPublicKeyAlgorithm() };
+  const body = { ticket, id: text(made.rawId), client: text(r.clientDataJSON), auth: text(r.getAuthenticatorData()), spki: text(spki), alg: r.getPublicKeyAlgorithm() };
   return (await api<{ user: SelfUser }>("/me/passkeys/add", { body })).user;
 }
 
-/** A key used: the owner's rights open on this phone for a day. */
-export async function useKey(): Promise<SelfUser> {
+/** A key used: the owner's rights open on this phone for a day. `change`: and a ticket to add a key or take one off, once. */
+export async function useKey(change = false): Promise<{ user: SelfUser; ticket?: string }> {
   const q = await ask<UseQuestion>("use");
   const used = (await navigator.credentials.get({ publicKey: { ...q, challenge: bytes(q.challenge), allowCredentials: list(q.allowCredentials) } })) as PublicKeyCredential;
   const r = used.response as AuthenticatorAssertionResponse;
-  const body = { id: text(used.rawId), client: text(r.clientDataJSON), auth: text(r.authenticatorData), signature: text(r.signature) };
-  return (await api<{ user: SelfUser }>("/me/passkeys/use", { body })).user;
+  const body = { change, id: text(used.rawId), client: text(r.clientDataJSON), auth: text(r.authenticatorData), signature: text(r.signature) };
+  return api<{ user: SelfUser; ticket?: string }>("/me/passkeys/use", { body });
 }
 
 /** The server's own word for why not, "" when it was something else. */

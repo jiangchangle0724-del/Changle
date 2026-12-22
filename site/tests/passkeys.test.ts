@@ -33,14 +33,19 @@ class Phone {
     count.writeUInt32BE(this.count);
     return Buffer.concat([sha(rp), Buffer.from([flags]), count, more]);
   }
+  /** the public half as the phone itself writes it (COSE), after its id */
+  private cose() {
+    if (this.rs) return Buffer.concat([Buffer.from("a401030339010020590100", "hex"), this.spki.subarray(-261, -5), Buffer.from("2143010001", "hex")]);
+    return Buffer.concat([Buffer.from("a5010203262001215820", "hex"), this.spki.subarray(-64, -32), Buffer.from("225820", "hex"), this.spki.subarray(-32)]);
+  }
   private client(type: string, challenge: unknown, origin: string, more = {}) {
     return Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false, ...more }));
   }
   /** what a browser sends for a new key */
-  make(q: Row, o: { origin?: string; rp?: string; flags?: number } = {}) {
+  make(q: Row, o: { origin?: string; rp?: string; flags?: number; cose?: Buffer } = {}) {
     const len = Buffer.alloc(2);
     len.writeUInt16BE(this.id.length);
-    const auth = this.auth(o.rp ?? "changle.ca", o.flags ?? 0x45, Buffer.concat([Buffer.alloc(16), len, this.id, Buffer.from("a COSE key")]));
+    const auth = this.auth(o.rp ?? "changle.ca", o.flags ?? 0x45, Buffer.concat([Buffer.alloc(16), len, this.id, o.cose ?? this.cose()]));
     return { id: b64(this.id), client: b64(this.client("webauthn.create", q.challenge, o.origin ?? "https://changle.ca")), auth: b64(auth), spki: b64(this.spki), alg: this.rs ? -257 : -7 };
   }
   /** what it sends for a question answered */
@@ -65,12 +70,18 @@ async function signIn(hub: Hub, email: string) {
   if (v.token) return String(v.token);
   return String((await req(hub, "POST", "/auth/signup", { ticket: v.ticket, name: email.split("@")[0], phone: "+1 604 555 0199", city: "Vancouver", gender: "private", bio: "", agree: true, adult: true })).json.token);
 }
-const ask = async (hub: Hub, token: string, what: "add" | "use") => {
+const ask = async (hub: Hub, token: string, what: "add" | "use", ticket?: unknown) => {
   // (the limit on tries, which a whole test's worth would use up)
   (hub as unknown as { limits: Map<string, unknown> }).limits.clear();
-  const r = await req(hub, "POST", "/me/passkeys/ask", { what }, token);
+  const r = await req(hub, "POST", "/me/passkeys/ask", { what, ticket }, token);
   assert.equal(r.status, 200, JSON.stringify(r.json));
   return r.json;
+};
+/** a key used to change the keys: the word that lets this phone do it, once */
+const ticketFor = async (hub: Hub, token: string, phone: Phone) => {
+  const r = await req(hub, "POST", "/me/passkeys/use", { ...phone.answer(await ask(hub, token, "use")), change: true }, token);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  return String(r.json.ticket);
 };
 const me = async (hub: Hub, token: string) => (await req(hub, "GET", "/me", undefined, token)).json.user as Row;
 const why = (r: { status: number; json: Row }) => [r.status, r.json.error];
@@ -107,13 +118,14 @@ const fresh = await signIn(hub, BOSS);
     ["a key for another address", phone.make(await ask(hub, fresh, "add"), { rp: "evil.test" })],
     ["a phone that didn't check who held it", phone.make(await ask(hub, fresh, "add"), { flags: 0x41 })],
     ["an answer to nothing asked", phone.make({ challenge: b64(randomBytes(32)) })],
+    ["a key that isn't the one the phone says it made", { ...phone.make(await ask(hub, fresh, "add")), spki: b64(new Phone().spki) }],
   ] as const)
     assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/add", body, fresh)), [400, "refused"], what);
   assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM passkeys").get() as Row).n, 0);
   const good = phone.make(await ask(hub, fresh, "add"));
   const r = await req(hub, "POST", "/me/passkeys/add", good, fresh);
   assert.deepEqual([r.status, (r.json.user as Row).master], [200, true]);
-  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/add", good, fresh)), [400, "refused"], "the same answer again");
+  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/add", good, fresh)), [403, "again"], "the same answer again");
   assert.deepEqual(mails(s), [`${BOSS} [changle 安全] 后台多了一把钥匙`, "boss-too@example.test [changle 安全] 后台多了一把钥匙"]);
   ok("a phone signed in just now adds one: our question, our page, our address, a phone that knew its owner; he's mailed at every address");
 }
@@ -131,10 +143,8 @@ const fresh = await signIn(hub, BOSS);
   assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/ask", { what: "add" }, thief)), [403, "locked"]);
   const theirs = new Phone();
   assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/use", theirs.answer(await ask(hub, thief, "use")), thief)), [403, "refused"]);
-  const seen = (await req(hub, "GET", "/me/passkeys", undefined, thief)).json;
-  const keyId = (seen.keys as Row[])[0].id;
-  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/remove", { id: keyId }, thief)), [403, "locked"]);
-  assert.deepEqual([seen.locked, seen.open, seen.log], [true, false, []]);
+  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/remove", { id: b64(phone.id) }, thief)), [403, "locked"]);
+  assert.deepEqual((await req(hub, "GET", "/me/passkeys", undefined, thief)).json, { keys: [], locked: true, open: false, phones: 0, log: [] });
   ok("someone in his mailbox signs in and is still outside: no key of their own, none taken off, no look at what he did");
 }
 {
@@ -182,18 +192,37 @@ const fresh = await signIn(hub, BOSS);
 }
 const laptop = new Phone(true);
 {
-  s.db.prepare("UPDATE sessions SET strong = strong - ? WHERE strong > 0").run(11 * 60_000);
+  // his session taken off his open phone, a second after he used his key: everything but his key
   assert.equal((await me(hub, boss)).master, true);
-  const [{ id }] = (await req(hub, "GET", "/me/passkeys", undefined, boss)).json.keys as Row[];
+  const theirs = new Phone();
   assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/ask", { what: "add" }, boss)), [403, "again"]);
-  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/add", {}, boss)), [403, "again"]);
-  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/remove", { id }, boss)), [403, "again"]);
+  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/add", theirs.make({ challenge: "x" }), boss)), [403, "again"]);
+  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/remove", { id: b64(phone.id) }, boss)), [403, "again"]);
   phone.count = 9;
-  await req(hub, "POST", "/me/passkeys/use", phone.answer(await ask(hub, boss, "use")), boss);
-  ok("a phone opened a while ago is asked for its key again before a key is added or taken off");
+  const word = await ticketFor(hub, boss, phone);
+  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/remove", { id: b64(phone.id), ticket: word }, fresh)), [403, "locked"], "another phone's word");
+  const made = theirs.make(await ask(hub, boss, "add", word));
+  s.db.prepare("UPDATE passkey_asks SET expires = expires - 400000 WHERE what = 'ticket'").run();
+  assert.deepEqual(why(await req(hub, "POST", "/me/passkeys/add", { ...made, ticket: word }, boss)), [403, "again"], "after five minutes");
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM passkeys").get() as Row).n, 1);
+  ok("an open phone's session alone changes no key: that takes his key again, each time, on that phone");
 }
 {
-  const r = await req(hub, "POST", "/me/passkeys/add", laptop.make(await ask(hub, boss, "add")), boss);
+  phone.count = 10;
+  const word = await ticketFor(hub, boss, phone);
+  // locked from another phone, and that session ended, while the new key was being checked
+  const q = await ask(hub, boss, "add", word);
+  const body = { ...laptop.make(q), ticket: word };
+  const both = await Promise.all([req(hub, "POST", "/me/passkeys/add", body, boss), req(hub, "POST", "/me/passkeys/add", body, boss)]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM passkeys").get() as Row).n, 2);
+  s.db.prepare("DELETE FROM passkeys WHERE id = ?").run(b64(laptop.id));
+  ok("one word and one answer add one key, however they're raced");
+}
+{
+  phone.count = 11;
+  const word = await ticketFor(hub, boss, phone);
+  const r = await req(hub, "POST", "/me/passkeys/add", { ...laptop.make(await ask(hub, boss, "add", word)), ticket: word }, boss);
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal((await req(hub, "POST", "/me/passkeys/use", laptop.answer(await ask(hub, fresh, "use")), fresh)).status, 200);
   const all = (await req(hub, "GET", "/me/passkeys", undefined, boss)).json;
@@ -226,10 +255,18 @@ const laptop = new Phone(true);
   ok("the site paused and his phone locked: he's still let in, and his key opens the switch");
 }
 {
-  const ids = ((await req(hub, "GET", "/me/passkeys", undefined, boss)).json.keys as Row[]).map((k) => k.id);
-  for (const id of ids) assert.equal((await req(hub, "POST", "/me/passkeys/remove", { id }, boss)).status, 200);
-  assert.deepEqual([(await me(hub, boss)).master, (await me(hub, fresh)).master], [true, true]);
-  ok("the last key taken off: back to the sign-in alone");
+  assert.deepEqual(why(await req(hub, "DELETE", "/me", undefined, fresh)), [403, "locked"]);
+  assert.deepEqual(why(await req(hub, "DELETE", "/wishes/1", undefined, fresh)), [403, "locked"]);
+  ok("a sign-in alone can't take his account away either (and its keys with it), nor clear the wishes");
+}
+{
+  for (const key of [phone, laptop]) {
+    if (key === phone) phone.count++;
+    assert.equal((await req(hub, "POST", "/me/passkeys/remove", { id: b64(key.id), ticket: await ticketFor(hub, boss, key) }, boss)).status, 200);
+  }
+  assert.equal((await me(hub, boss)).master, true);
+  assert.equal((await req(hub, "GET", "/me", undefined, fresh)).status, 401);
+  ok("the last key taken off: back to the sign-in alone, and only this phone still has one");
 }
 {
   const one = await hubOn();
@@ -250,9 +287,11 @@ const laptop = new Phone(true);
 }
 {
   let last = 200;
-  for (let i = 0; i < 70; i++) last = (await req(hub, "POST", "/me/passkeys/use", {}, boss)).status;
+  for (let i = 0; i < 50; i++) last = (await req(hub, "POST", "/me/passkeys/use", {}, boss)).status;
   assert.equal(last, 429);
-  ok("tried over and over, it stops answering for a while");
+  const his = await signIn(hub, BOSS);
+  assert.equal((await req(hub, "POST", "/me/passkeys/use", {}, his)).status, 403);
+  ok("tried over and over, that phone gets no answer for a while; his others still do");
 }
 {
   const pad = (hex: string) => Buffer.from(hex, "hex");

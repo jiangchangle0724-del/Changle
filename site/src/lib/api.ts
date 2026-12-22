@@ -55,7 +55,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     // the whole site paused by its owner, or this phone banned: the app shows it, wherever it was asked
     if (code === "paused" || code === "banned") siteNotice(code);
     // the owner's rights closed on this phone (account/AdminSecurity.tsx)
-    if (code === "locked" && path.startsWith("/admin/")) window.dispatchEvent(new Event("changle:locked"));
+    if (code === "locked" && /^\/(admin|wishes)\//.test(path)) window.dispatchEvent(new Event("changle:locked"));
     throw new ApiError(res.status, code);
   }
   return data as T;

@@ -12,6 +12,9 @@
  * what's checked is what the standard asks of a server: the question was ours and asked once, the
  * answer was given on our own page, for our own address, by a phone that checked who held it, and the
  * signature fits. Plain functions on the hub's SQL (tests/passkeys.test.ts signs as a phone would).
+ *
+ * Checking waits (crypto.subtle is asynchronous), and the hub answers others meanwhile: whatever a
+ * change rests on is read again after the wait, in the same breath as the change.
  */
 import type { Sql } from "./handoffCodes";
 
@@ -29,6 +32,8 @@ export const UNLOCKED_FOR = 24 * 3600_000;
 /** adding the first key takes a sign-in this fresh: a code from the mailbox, just now */
 export const FRESH = 10 * 60_000;
 const KEYS_MAX = 6;
+/** questions one phone may have open */
+const ASKS_MAX = 10;
 
 const ES256 = -7;
 const RS256 = -257;
@@ -59,15 +64,33 @@ export const hasKeys = (sql: Sql, uid: string): boolean => sql.exec(`SELECT 1 AS
 export type Asking = "add" | "use";
 type Refused = { error: "slow-down" | "full" | "no-key" };
 
+/** 32 bytes nobody can guess, good once, on that phone, for five minutes. */
+function once(sql: Sql, uid: string, session: string, what: Asking | "ticket", now: number): string {
+  const word = b64(crypto.getRandomValues(new Uint8Array(32)));
+  sql.exec(`INSERT INTO passkey_asks (challenge, user_id, session, what, expires) VALUES (?, ?, ?, ?, ?)`, word, uid, session, what, now + ASK_TTL);
+  return word;
+}
+
+/**
+ * Leave to change the keys, once: given to whoever just used one, in the answer to that alone. So a
+ * session taken off a phone that's open can't plant a key of its own, however soon it tries.
+ */
+export const ticket = (sql: Sql, uid: string, session: string, now = Date.now()): string => once(sql, uid, session, "ticket", now);
+/** Whether it's good (`spend`: used up by this). */
+export function holds(sql: Sql, uid: string, session: string, word: unknown, spend: boolean, now = Date.now()): boolean {
+  const where = `FROM passkey_asks WHERE challenge = ? AND user_id = ? AND session = ? AND what = 'ticket' AND expires >= ?`;
+  return sql.exec(spend ? `DELETE ${where} RETURNING challenge` : `SELECT challenge ${where}`, String(word ?? ""), uid, session, now).toArray().length > 0;
+}
+
 /** A question for this phone, and what the browser needs to answer it. */
 export function ask(sql: Sql, me: { id: string; email: string; name: string }, session: string, what: Asking, rpId: string, now = Date.now()): Row | Refused {
   sql.exec(`DELETE FROM passkey_asks WHERE expires < ?`, now);
-  if (Number(sql.exec(`SELECT COUNT(*) AS n FROM passkey_asks WHERE user_id = ?`, me.id).toArray()[0]?.n ?? 0) >= 20) return { error: "slow-down" };
+  // (counted by phone, so one that's been taken can't use up the questions of the owner's own)
+  if (Number(sql.exec(`SELECT COUNT(*) AS n FROM passkey_asks WHERE session = ?`, session).toArray()[0]?.n ?? 0) >= ASKS_MAX) return { error: "slow-down" };
   const keys = keysOf(sql, me.id);
   if (what === "add" && keys.length >= KEYS_MAX) return { error: "full" };
   if (what === "use" && !keys.length) return { error: "no-key" };
-  const challenge = b64(crypto.getRandomValues(new Uint8Array(32)));
-  sql.exec(`INSERT INTO passkey_asks (challenge, user_id, session, what, expires) VALUES (?, ?, ?, ?, ?)`, challenge, me.id, session, what, now + ASK_TTL);
+  const challenge = once(sql, me.id, session, what, now);
   const list = keys.map((k) => ({ type: "public-key", id: k.id }));
   if (what === "use") return { challenge, rpId, allowCredentials: list, userVerification: "required", timeout: ASK_TTL };
   return {
@@ -132,8 +155,15 @@ export function rawSignature(der: Uint8Array): Uint8Array<ArrayBuffer> | null {
 
 type Body = Record<string, unknown>;
 
-/** A new key (`name`: what the list calls it): kept if the phone answered our question. Its view, or null. */
-export async function add(sql: Sql, uid: string, session: string, b: Body, name: string, local: boolean, now = Date.now()): Promise<KeyView | null> {
+/** whether these bytes are somewhere in those */
+function within(all: Uint8Array, part: Uint8Array): boolean {
+  for (let i = 0; i + part.length <= all.length; i++) if (part.every((x, j) => all[i + j] === x)) return true;
+  return false;
+}
+
+export type Checked = { id: string; spki: string; alg: number; count: number };
+/** A new key, checked and not yet kept (`keep`): the phone answered our question, and the key is the one it says it made. */
+export async function check(sql: Sql, uid: string, session: string, b: Body, local: boolean, now = Date.now()): Promise<Checked | null> {
   const [client, auth, spki, id] = [unb64(b.client), unb64(b.auth), unb64(b.spki), unb64(b.id, 1024)];
   const alg = Number(b.alg);
   if (!client || !auth || !spki || !id || ![ES256, RS256].includes(alg)) return null;
@@ -144,11 +174,21 @@ export async function add(sql: Sql, uid: string, session: string, b: Body, name:
   const n = (auth[53] << 8) | auth[54];
   if (!same(auth.slice(55, 55 + n), id)) return null;
   const key = await importKey(spki, alg).catch(() => null);
-  if (!key || (alg === RS256 && (key.algorithm as unknown as { modulusLength: number }).modulusLength < 2048)) return null;
-  const view: KeyView = { id: b64(id), name: name.slice(0, 40), at: now, used: now };
-  if (sql.exec(`SELECT 1 AS x FROM passkeys WHERE id = ?`, view.id).toArray().length) return null;
-  sql.exec(`INSERT INTO passkeys (id, user_id, spki, alg, count, name, at, used) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, view.id, uid, b64(spki), alg, by.count, view.name, now, now);
-  return view;
+  if (!key) return null;
+  // (the browser hands the key over twice, ready to import and in the phone's own words: the same one.
+  // ES256: its two halves are the last 64 bytes. RS256: its number, before the usual 65537)
+  const size = ((key.algorithm as unknown as { modulusLength?: number }).modulusLength ?? 0) / 8;
+  if (alg === RS256 && size < 256) return null;
+  const own = alg === ES256 ? [spki.slice(-64, -32), spki.slice(-32)] : [spki.slice(-5 - size, -5)];
+  if (!own.every((part) => within(auth.slice(55 + n), part))) return null;
+  return { id: b64(id), spki: b64(spki), alg, count: by.count };
+}
+
+/** A checked key, kept under this name. False if it's there already, or there's no room. */
+export function keep(sql: Sql, uid: string, key: Checked, name: string, now = Date.now()): boolean {
+  if (keysOf(sql, uid).length >= KEYS_MAX || sql.exec(`SELECT 1 AS x FROM passkeys WHERE id = ?`, key.id).toArray().length) return false;
+  sql.exec(`INSERT INTO passkeys (id, user_id, spki, alg, count, name, at, used) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, key.id, uid, key.spki, key.alg, key.count, name.slice(0, 40), now, now);
+  return true;
 }
 
 /** A key used: true if it's one of theirs and the signature fits. */
@@ -158,7 +198,7 @@ export async function use(sql: Sql, uid: string, session: string, b: Body, local
   const origin = await answered(sql, uid, session, "use", client, local, now);
   const by = origin && (await held(auth, origin));
   if (!by) return false;
-  const row = sql.exec(`SELECT spki, alg, count FROM passkeys WHERE id = ? AND user_id = ?`, b64(id), uid).toArray()[0];
+  const row = sql.exec(`SELECT spki, alg FROM passkeys WHERE id = ? AND user_id = ?`, b64(id), uid).toArray()[0];
   const spki = row && unb64(row.spki);
   if (!row || !spki) return false;
   const alg = Number(row.alg);
@@ -167,10 +207,9 @@ export async function use(sql: Sql, uid: string, session: string, b: Body, local
   const signed = new Uint8Array([...auth, ...(await sha256(client))]);
   const fits = await crypto.subtle.verify(alg === ES256 ? { name: "ECDSA", hash: "SHA-256" } : "RSASSA-PKCS1-v1_5", await importKey(spki, alg), sig, signed);
   if (!fits) return false;
-  // a phone that counts its uses never counts backwards: a copy of the key would
-  if (by.count && Number(row.count) && by.count <= Number(row.count)) return false;
-  sql.exec(`UPDATE passkeys SET count = ?, used = ? WHERE id = ?`, by.count, now, b64(id));
-  return true;
+  // a phone that counts its uses never counts backwards: a copy of the key would (and most don't
+  // count at all: 0 every time). Nothing's changed for a key taken off while this was checked.
+  return sql.exec(`UPDATE passkeys SET count = ?1, used = ?2 WHERE id = ?3 AND user_id = ?4 AND (count < ?1 OR (count = 0 AND ?1 = 0)) RETURNING id`, by.count, now, b64(id), uid).toArray().length > 0;
 }
 
 export const remove = (sql: Sql, uid: string, id: unknown): boolean => typeof id === "string" && sql.exec(`DELETE FROM passkeys WHERE id = ? AND user_id = ? RETURNING id`, id, uid).toArray().length > 0;

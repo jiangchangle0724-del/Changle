@@ -17,7 +17,7 @@ import { eraseArgs, eraseFull, eraseSent, eraseTables, forgetErase, noteErase, t
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
-import { add as addPasskey, ask as askPasskey, didOf, FRESH, hasKeys, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
+import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds, keep as keepPasskey, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, ticket, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { aiSongs } from "./aiSongs";
@@ -341,7 +341,8 @@ export class Hub extends DurableObject<HubEnv> {
     const b = (c.body ?? {}) as Record<string, unknown>;
     if (path === "/ev" && m === "POST") return recordEvent(this.sql, c.ip, b);
     const me = c.token ? await this.session(c.token) : null;
-    // `owner`: it's his account. `master`: and his rights are open on this phone (see `unlocked`)
+    // `owner`: it's his account (let in while the site is paused, no limits on the AI). `master`: and
+    // his rights are open on this phone (see `unlocked`): nobody else's data or pages without that
     const owner = !!me && this.isMaster(me);
     const master = owner && (await this.unlocked(me, c.token));
     // signing in, the pictures of people's faces, and cancelling a waiting email change or deletion
@@ -373,6 +374,7 @@ export class Hub extends DurableObject<HubEnv> {
     mm = /^\/wishes\/(\d+)$/.exec(path);
     if (mm && (m === "PUT" || m === "DELETE")) {
       if (!me || !this.isAdmin(me)) return err(403, "forbidden");
+      if (owner && !master) return err(403, "locked");
       const id = Number(mm[1]);
       if (m === "DELETE") this.sql.exec(`UPDATE wishes SET hidden = 1 WHERE id = ?`, id);
       else {
@@ -501,6 +503,8 @@ export class Hub extends DurableObject<HubEnv> {
       const r = this.signOutOlder(me.id, await sha(c.token));
       return ok({ ...r, user: this.selfView(me, master) });
     }
+    // (a sign-in alone can't take the owner's account away, and its keys with it)
+    if (path === "/me" && m === "DELETE" && owner && !master) return err(403, "locked");
     if (path === "/me" && m === "DELETE") {
       // an account that has used MoneyLens waits 7 days (deleteWait.ts): its address hears at once,
       // with a link that cancels it, and every phone signed in to it shows it; any other goes now
@@ -810,41 +814,46 @@ export class Hub extends DurableObject<HubEnv> {
 
   /**
    * The keys to the back office. The first is added right after signing in with a code from the
-   * mailbox (a stolen session can't lock him out); the next ones, and taking one off, right after a
-   * key was used on this phone (nor can one taken from a phone that's open plant a key of its own).
+   * mailbox (a stolen session can't lock him out); the next ones, and taking one off, with the word a
+   * key just used was answered with (`ticket`).
    */
   private async passkeyRoute(me: U, open: boolean, c: Call, path: string, b: Record<string, unknown>): Promise<Reply> {
     const what = path.slice("/me/passkeys".length);
     const now = Date.now();
     const h = await sha(c.token);
-    const locked = this.locks(me.id);
-    const s = this.one(`SELECT created_at, strong FROM sessions WHERE hash = ?`, h);
     if (what === "" && c.method === "GET") {
+      const locked = this.locks(me.id);
+      // (a phone still locked learns only that)
+      if (!open) return ok({ keys: [], locked, open, phones: 0, log: [] });
       const phones = Number(this.one(`SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires > ?`, me.id, now)?.n ?? 0);
-      // (what he did, only on a phone that's open)
-      return ok({ keys: keysOf(this.sql, me.id), locked, open, until: Number(s?.strong ?? 0), phones, log: open ? this.ownerLog() : [] });
+      return ok({ keys: keysOf(this.sql, me.id), locked, open, phones, log: this.ownerLog() });
     }
     if (c.method !== "POST") return err(404, "none");
-    if (!this.allow(`pk:${me.id}`, 60, 600_000)) return err(429, "slow-down");
-    const mayChange = now - (locked ? Number(s?.strong ?? 0) - UNLOCKED_FOR : Number(s?.created_at ?? 0)) < FRESH;
-    const refused = () => err(403, !locked ? "fresh" : open ? "again" : "locked");
+    // (each phone on its own, so one that's been taken can't use up the tries of the others)
+    if (!this.allow(`pk:${h}`, 40, 600_000)) return err(429, "slow-down");
+    /** may this phone change the keys, as things are now? */
+    const mayChange = (spend: boolean) => (this.locks(me.id) ? holds(this.sql, me.id, h, b.ticket, spend) : Date.now() - Number(this.one(`SELECT created_at FROM sessions WHERE hash = ?`, h)?.created_at ?? 0) < FRESH);
+    const refused = () => err(403, !this.locks(me.id) ? "fresh" : open ? "again" : "locked");
     const unlock = () => this.sql.exec(`UPDATE sessions SET strong = ? WHERE hash = ?`, now + UNLOCKED_FOR, h);
     // (a page on this computer only when the server runs on it too)
     const local = this.env.DEV_SHOW_CODES === "1";
     if (what === "/ask") {
       const adding = b.what === "add";
-      if (adding && !mayChange) return refused();
+      if (adding && !mayChange(false)) return refused();
       const rp = local && typeof b.site === "string" && LOCAL_PAGES.test(b.site) ? new URL(b.site).hostname : RP_ID;
       const r = askPasskey(this.sql, me, h, adding ? "add" : "use", rp, now);
       return "error" in r ? err(r.error === "slow-down" ? 429 : 400, String(r.error)) : ok(r);
     }
     if (what === "/add") {
-      if (!mayChange) return refused();
-      // (named after the phone it's made on: the last part of "Vancouver, CA · iPhone Safari")
-      const key = await addPasskey(this.sql, me.id, h, b, (c.place ?? "").split(" · ").at(-1) ?? "", local, now);
+      if (!mayChange(false)) return refused();
+      const key = await checkPasskey(this.sql, me.id, h, b, local, now);
       if (!key) return err(400, "refused");
+      if (!mayChange(true)) return refused();
+      // (named after the phone it's made on: the last part of "Vancouver, CA · iPhone Safari")
+      const name = (c.place ?? "").split(" · ").at(-1) ?? "";
+      if (!keepPasskey(this.sql, me.id, key, name, now)) return err(400, "refused");
       unlock();
-      this.keyNote(me, "add", key.name, c.place ?? "");
+      this.keyNote(me, "add", name, c.place ?? "");
       this.push(me.id, { t: "me" });
       return ok({ user: this.selfView(me, true) });
     }
@@ -852,7 +861,7 @@ export class Hub extends DurableObject<HubEnv> {
       if (!(await usePasskey(this.sql, me.id, h, b, local, now))) return err(403, "refused");
       unlock();
       note(this.sql, { what: "unlock", place: c.place });
-      return ok({ user: this.selfView(me, true) });
+      return ok({ user: this.selfView(me, true), ...(b.change === true ? { ticket: ticket(this.sql, me.id, h, now) } : {}) });
     }
     // every phone of his locked again, this one too
     if (what === "/lock") {
@@ -861,10 +870,15 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ user: this.selfView(me) });
     }
     if (what === "/remove") {
-      if (!mayChange) return refused();
+      if (!mayChange(false)) return refused();
       const gone = keysOf(this.sql, me.id).find((k) => k.id === b.id);
-      if (!gone || !removePasskey(this.sql, me.id, b.id)) return err(404, "none");
+      if (!gone) return err(404, "none");
+      mayChange(true);
+      removePasskey(this.sql, me.id, gone.id);
       this.keyNote(me, "remove", gone.name, c.place ?? "");
+      // the last one: a sign-in is enough again, so only this phone stays signed in (one taken from
+      // him while there was a lock mustn't come back to life)
+      if (!hasKeys(this.sql, me.id)) this.endSessions(me.id, this.sql.exec(`SELECT hash FROM sessions WHERE user_id = ? AND hash != ?`, me.id, h).toArray().map((r) => String(r.hash)));
       this.push(me.id, { t: "me" });
       return ok({ user: this.selfView(me, open || !this.locks(me.id)) });
     }

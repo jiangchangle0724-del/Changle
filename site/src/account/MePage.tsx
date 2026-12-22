@@ -341,10 +341,11 @@ function Profile() {
             type="button"
             className="btn btn-penalty btn-block"
             onClick={async () => {
-              const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch(() => null);
+              let locked = false;
+              const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch((e) => ((locked = e instanceof ApiError && e.code === "locked"), null));
               // (nothing deleted or asked: the phone stays signed in, and says so)
               if (!r) {
-                toast(zh ? "没删成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
+                toast(locked ? (zh ? "站长的账号要先去后台用面容打开" : "The owner's account: unlock the back office first") : zh ? "没删成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
                 return;
               }
               setDeleting(false);
