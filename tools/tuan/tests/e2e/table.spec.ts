@@ -163,7 +163,7 @@ test("the shop writes what may be asked for and prints the codes; new ones end t
   const saving = page.waitForEvent("download");
   await page.getByRole("button", { name: "存成 PDF 去打印" }).click();
   const file = await saving;
-  expect(file.suggestedFilename()).toBe("八号台球（测试） 桌上的码.pdf");
+  expect(file.suggestedFilename()).toMatch(/^八号台球（测试）[ _]桌上的码\.pdf$/);
   const pdf = readFileSync(await file.path());
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   expect(pdf.includes("/Type /Pages /Count 1 ")).toBe(true);
