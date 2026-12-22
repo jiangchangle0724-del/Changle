@@ -1429,7 +1429,17 @@ def t_euchre(t):
 # ------------------------------------------------------------------ draw
 
 def ink(pg):
-    return pg.evaluate("""() => { const c = document.querySelector('.plate-canvas'); if (!c || !c.width) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }""")
+    """How much is drawn: pieces of light on the neon wall (party/draw/Wall.tsx leaves it here for the checks), or points on the flat plate of a machine that can't light one."""
+    return pg.evaluate("""() => { const n = window.__neon; if (n) return n.count - n.framed; const c = document.querySelector('.plate-canvas'); if (!c || !c.width) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) k++; return k; }""")
+
+
+def say_word(pg, word):
+    """A guess, typed: from half-time on the pieces to tap are there first, with a way back to the keyboard."""
+    keys = pg.get_by_role("button", name=L("打字猜", "Type instead"))
+    if keys.count():
+        keys.first.click()
+    pg.get_by_placeholder(L("猜是什么", "Your guess")).fill(word)
+    pg.keyboard.press("Enter")
 
 
 def t_draw(t):
@@ -1446,7 +1456,7 @@ def t_draw(t):
     w = view(drawer)["word"]
     secret = [w["zh"], w["en"]]
     ok(all((view(pg) or {}).get("word") is None for pg in t.screens), "draw: the word isn't in the screens' copy of the game")
-    box = drawer.locator(".plate-canvas").bounding_box()
+    box = drawer.locator(".dg-board").bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     drawer.mouse.move(cx - 70, cy - 30)
     drawer.mouse.down()
@@ -1454,27 +1464,21 @@ def t_draw(t):
         drawer.mouse.move(cx - 70 + i * 9, cy - 30 + ((i % 4) - 2) * 12)
         drawer.wait_for_timeout(16)
     drawer.mouse.up()
-    ok(until(lambda: all(ink(pg) > 200 for pg in t.screens), 4000), f"draw: the stroke shows on the screens as it's drawn {[ink(pg) for pg in t.screens]}")
-    guessers[0].get_by_placeholder(L("猜是什么", "Your guess")).fill(L("完全不对", "nothing like it"))
-    guessers[0].get_by_role("button", name=L("猜", "Guess"), exact=True).click()
-    ok(until(lambda: L("完全不对", "nothing like it") in t.tv.locator(".tvdr-guesses").inner_text(), 3000), "draw: a wrong guess shows as it comes in")
+    ok(until(lambda: all(ink(pg) > 8 for pg in t.screens), 4000), f"draw: the stroke shows on the screens as it's drawn {[ink(pg) for pg in t.screens]}")
     no_secrets(t, secret, "draw: drawing", before)
-    t.tv.wait_for_timeout(600)
-    shot(t.screens, "dr-02-draw")
-    guessers[1].get_by_placeholder(L("猜是什么", "Your guess")).fill(w["zh"] if ZH else w["en"])
-    guessers[1].get_by_role("button", name=L("猜", "Guess"), exact=True).click()
-    ok(until(lambda: t.tv.locator(".tvdr-guesses li.is-ok").count() == 1, 3000), "draw: a right guess says who, not what")
+    # (the wall is drawn in software here, slowly, and the round lasts a minute: the guesses first, the pictures after)
+    say_word(guessers[1], w["zh"] if ZH else w["en"])
+    ok(until(lambda: t.tv.locator(".tvdr-guesses li.is-ok").count() == 1, 6000), "draw: a right guess says who, not what")
     ok(t.tv.locator(".tvdr-solved .tvx-face-in").count() == 1, "draw: who has it")
     no_secrets(t, secret, "draw: after a right guess", before)
-    t.tv.wait_for_timeout(500)
-    shot([t.tv, t.watcher], "dr-03-solved")
+    say_word(guessers[0], L("完全不对", "nothing like it"))
+    ok(until(lambda: L("完全不对", "nothing like it") in t.tv.locator(".tvdr-guesses").inner_text(), 6000), "draw: a wrong guess shows as it comes in")
+    shot([t.tv], "dr-02-draw")
     t.watcher.set_viewport_size({"width": 390, "height": 844})
-    ok(until(lambda: t.watcher.locator(".watch-turn.is-turned").count() == 1, 3000), "draw: the upright watching phone turns the drawing")
-    t.watcher.wait_for_timeout(500)
-    shot([t.watcher], "dr-03b-upright")
+    ok(until(lambda: t.watcher.locator(".watch-turn.is-turned").count() == 1, 6000), "draw: the upright watching phone turns the drawing")
+    shot([t.watcher], "dr-03-upright")
     t.watcher.set_viewport_size({"width": 844, "height": 390})
-    drawer.get_by_role("button", name=re.compile(L("结束这轮", "End this round"))).click()
-    ok(t.wait_phase("result"), "draw: the round's over")
+    ok(t.wait_phase("result", 70000), "draw: the round's over")
     ok(until(lambda: w["zh"] in t.tv.locator(".tvdr-word").inner_text() and w["en"] in t.tv.locator(".tvdr-word").inner_text(), 3000), "draw: now the word, in both languages")
     ok(t.tv.locator(".tvdr-scores li").count() == 3, "draw: everyone's score")
     t.tv.wait_for_timeout(900)

@@ -123,7 +123,8 @@ def start_game(host, everyone, gid):
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
         host.wait_for_timeout(300)
-    host.locator(".lobby-actions .btn-primary").click()
+    # (.is-short: 还差 1 人，叫人来, while the table turns past a game that needs more people)
+    host.locator(".lobby-actions .btn-primary:not(.is-short)").click()
     ok(all(until(lambda g=g: (view(g) or {}).get("id") == gid) for g in everyone), f"[{gid}] every phone is in the game")
     host.wait_for_timeout(600)
 
