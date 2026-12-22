@@ -28,7 +28,6 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { GAMES, GAME_BY_ID, isGameId, type GameId } from "./games/registry";
-import { lag } from "./lib/here";
 import type { HomeTab } from "./home/Home";
 import type { Lang } from "./i18n";
 import { TOOLS, isToolId, type ToolId } from "./tools/ids";
@@ -100,19 +99,12 @@ export function gameFrom(s: string): GameId | undefined {
 // development only: /dev/show (the Punchline show with made-up data). Undefined under tests.
 const DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV;
 // Take the local preview time before current() canonicalises the URL. Keep ticking from there.
-/** local runs: how far ?now= moves the page's clock, in ms; nothing on the site */
-export const PREVIEW_MS = DEV ? previewMs() : 0;
-function previewMs() {
-  const now = new URLSearchParams(location.search).get("now") ?? "";
-  const start = Date.parse(now);
-  // (…-07:00 or …Z is one moment everywhere; without, it's this device's own time of day)
-  return Number.isFinite(start) ? start - (/(Z|[+-]\d\d:\d\d)$/.test(now) ? 0 : lag(start)) - Date.now() : 0;
+export const nyeNow = DEV ? previewClock() : () => new Date();
+function previewClock() {
+  const start = Date.parse(new URLSearchParams(location.search).get("now") ?? "");
+  const offset = Number.isFinite(start) ? start - Date.now() : 0;
+  return () => new Date(Date.now() + offset);
 }
-/** Now, for this device's own date functions to read the right time of day where it stands (lib/here.ts). */
-export const nyeNow = () => {
-  const t = Date.now() + PREVIEW_MS;
-  return new Date(t + lag(t));
-};
 
 // The Lunar New Year invitation stays up through Lantern Festival. Keep the game list off home.
 export function homeSeason(now: Date) {

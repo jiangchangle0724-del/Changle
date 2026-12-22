@@ -217,7 +217,7 @@
   - **零点按这桌人手机上的时间算**。B.C. 从 2026 年起全年 UTC-7，冬天不再拨慢；时区表没更新的电视、盒子、旧手机会慢一小时，跨年倒数要到半夜 1 点才结束；
     国内买的电视盒子默认北京时间，根本不倒数。现在每台手机进桌时报自己比 UTC 快多少（B.C. 和 Alberta 的旧表先纠正，`src/lib/here.ts`），
     房间取多数（`first.off`，`shared/dj/midnight.ts` 的 `mostSay`），电视和每台手机都数到同一个零点。春节也一样。
-    `/nye/tv` 和 `/cny/tv` 的倒数也用同一套纠正（`router.ts` 的 `nyeNow`；电视设成洛杉矶时间的，问一下 Cloudflare 是不是在加拿大）。
+    `/nye/tv` 和 `/cny/tv` 的倒数也用同一套纠正（`here.ts` 的 `hereNow`；电视设成洛杉矶时间的，问一下 Cloudflare 是不是在加拿大）。
     走流程的 `dj_midnight_check.py` 现在就是一台北京时间的电视、一台洛杉矶时间的手机。
   - **按歌手点**：分类里多一格「歌手」（戴墨镜的星星，`star`，新画的玩具），一屏 16 张脸，点一个就是我们有的 TA 的所有歌。脸是 TA 某首歌的视频封面，
     前几页一个个挑过（`phone/faces.ts`）。`phone/Singers.tsx`。

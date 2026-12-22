@@ -8,8 +8,11 @@
 import { useEffect, useState } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { hereOffset } from "../../../lib/here";
-import { PREVIEW_MS } from "../../../router";
+import { nyeNow } from "../../../router";
 import { midnightNear, type Midnight } from "../../../shared/dj/midnight";
+
+/** (local runs: the page's ?now= moves its clock; nothing on the site) */
+export const PREVIEW_MS = nyeNow().getTime() - Date.now();
 
 export type Near = { on: Midnight; /** whole seconds to go; 0 and less: since midnight */ left: number };
 
