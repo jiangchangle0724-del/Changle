@@ -111,11 +111,8 @@ test.describe('who is here', () => {
     };
     const [from, to, top] = [await middle(2), await middle(4), (await sheet.boundingBox())!.y];
     await touch('touchStart', from);
-    for (let i = 1; i <= 24; i++) {
-      await page.waitForTimeout(16);
-      // round the front of the table
-      await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 24, y: from.y + ((to.y - from.y) * i) / 24 + 70 * Math.sin((Math.PI * i) / 24) });
-    }
+    // round the front of the table
+    for (let i = 1; i <= 16; i++) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 16, y: from.y + ((to.y - from.y) * i) / 16 + 70 * Math.sin((Math.PI * i) / 16) });
     expect((await sheet.boundingBox())!.y, 'the sheet stays where it is').toBe(top);
     await touch('touchEnd');
     await expect.poll(() => names(page)).toEqual(['1号', '阿美', '大刘', '小明']);
@@ -145,7 +142,7 @@ test.describe('who is here', () => {
 
 test.describe('a sheet follows the finger', () => {
   test.use({ reducedMotion: 'no-preference' });
-  test('down with it, back when it is put down, away when it is thrown', async ({ page, context }) => {
+  test('down with it, back when it is put down, away when it is pulled far enough', async ({ page, context }) => {
     await open(page, 'zh', players);
     await page.locator('.crew-who').click();
     const sheet = page.locator('.sheet');
@@ -156,13 +153,9 @@ test.describe('a sheet follows the finger', () => {
     const cdp = await context.newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y, id: 1 }] });
-    const drag = async (from: number, by: number, steps: number) => {
-      await touch('touchStart', from);
-      for (let i = 1; i <= steps; i++) {
-        await page.waitForTimeout(16);
-        await touch('touchMove', from + (by * i) / steps);
-      }
-    };
+    // (sent all at once: waiting for each, a busy machine takes so long that the finger seems to rest first, and that is a press)
+    const drag = (from: number, by: number, steps: number) =>
+      Promise.all([touch('touchStart', from), ...Array.from({ length: steps }, (_, i) => touch('touchMove', from + (by * (i + 1)) / steps))]);
     const top = (await sheet.boundingBox())!.y;
     // from the middle of it, not only by its handle
     const middle = (await box(page, '.who-hint')).y + 6;
@@ -172,7 +165,8 @@ test.describe('a sheet follows the finger', () => {
     await touch('touchEnd');
     await still();
     expect(Math.round((await sheet.boundingBox())!.y - top)).toBe(0);
-    await drag(middle, 110, 4);
+    // (how fast it goes counts too: that is arithmetic, in tests/split-gesture.test.ts)
+    await drag(top + 14, 330, 6);
     await touch('touchEnd');
     await expect(sheet).toHaveCount(0);
   });
