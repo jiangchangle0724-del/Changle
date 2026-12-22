@@ -1,6 +1,8 @@
 /** The banknotes as they stand on the page, as a picture to send. */
 import type { Lang } from "../../i18n";
 import type { Code } from "../money";
+import { LOCAL_TZ } from "../clock/list";
+import { clockLine, dateText, wallAt } from "../clock/words";
 import { EDGE, poster, say, strips, WIDE } from "../posterKit";
 import { round } from "../round";
 import { paintNote } from "./note";
@@ -8,7 +10,9 @@ import { paintNote } from "./note";
 export function cashPoster({ lang, lines, at, link }: { lang: Lang; lines: { code: Code; name: string; amount: string; on: boolean }[]; at: number; link: string }) {
   const zh = lang === "zh";
   const first = lines.find((l) => l.on) ?? lines[0];
-  const when = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(at || Date.now());
+  // (by our own table: an older phone's is an hour out in Vancouver all winter)
+  const wall = wallAt(LOCAL_TZ, at || Date.now());
+  const when = `${dateText(wall, lang)} ${clockLine(wall, lang)}`;
   return poster({
     lang,
     title: zh ? `${first.amount} ${first.name}` : `${first.code} ${first.amount}`,

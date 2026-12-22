@@ -1,11 +1,18 @@
 import { GripVertical, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Sheet } from "../components/Sheet";
 import type { Lang } from "../i18n";
+import { EASE, play } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 
 /** One row of a list someone keeps: a city, a currency. */
 export type Kept = { id: string; name: string; hint?: string; mark?: ReactNode };
+/** What a finger has hold of: which row, where it was and where it would go, how far the finger and the sheet under it have moved. */
+type Hold = { id: number; from: number; to: number; y0: number; y: number; dy: number; high: number; box: HTMLElement | null; scroll0: number; frame: number };
+/** this close to the sheet's top or bottom, the list scrolls by itself */
+const BRINK = 64;
+
 /** One more they could add. */
 export type More = { id: string; name: string; other: string; find: string };
 
@@ -25,6 +32,7 @@ export function Arrange({
   onRemove,
   onAdd,
   onRename,
+  longest,
   words,
   full,
 }: {
@@ -39,6 +47,8 @@ export function Arrange({
   onAdd: (id: string) => void;
   /** a new name, or "" for the usual one */
   onRename?: (id: string, name: string) => void;
+  /** the longest name a row can be given */
+  longest?: number;
   words: { hint: string; add: string; find: string; none: string; full: string };
   /** the list takes no more */
   full: boolean;
@@ -55,51 +65,88 @@ export function Arrange({
 
   // dragging a row: it follows the finger, the others make room, and the new order is kept as it's let go
   const list = useRef<HTMLUListElement>(null);
-  const hold = useRef<{ from: number; to: number; y: number; high: number } | null>(null);
-  const lay = (dy: number) => {
+  const hold = useRef<Hold | null>(null);
+  const lay = () => {
     const h = hold.current;
     if (!h || !list.current) return;
-    Array.from(list.current.children).forEach((el, i) => {
-      const row = el as HTMLElement;
-      const shift = i === h.from ? dy : i > h.from && i <= h.to ? -h.high : i < h.from && i >= h.to ? h.high : 0;
-      row.style.transform = shift ? `translateY(${shift}px)` : "";
-    });
-  };
-  const grab = (i: number) => (e: React.PointerEvent) => {
-    const row = list.current?.children[i] as HTMLElement | undefined;
-    if (!row || e.button) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    hold.current = { from: i, to: i, y: e.clientY, high: row.offsetHeight + 8 };
-    row.classList.add("is-held");
-    haptic(8);
-  };
-  const move = (e: React.PointerEvent) => {
-    const h = hold.current;
-    if (!h) return;
-    const dy = e.clientY - h.y;
-    const to = Math.max(0, Math.min(kept.length - 1, h.from + Math.round(dy / h.high)));
+    // past either end of the list it gives, but little
+    const [top, bottom] = [-h.from * h.high, (kept.length - 1 - h.from) * h.high];
+    const want = h.y - h.y0 + (h.box ? h.box.scrollTop - h.scroll0 : 0);
+    const end = Math.max(top, Math.min(bottom, want));
+    h.dy = end + (want - end) * 0.2;
+    const to = h.from + Math.round(end / h.high);
     if (to !== h.to) {
       h.to = to;
       sfx.tick(0.6);
       haptic(5);
     }
-    lay(dy);
+    Array.from(list.current.children).forEach((el, i) => {
+      const row = el as HTMLElement;
+      const shift = i === h.from ? h.dy : i > h.from && i <= h.to ? -h.high : i < h.from && i >= h.to ? h.high : 0;
+      row.style.transform = shift ? `translateY(${shift}px)` : "";
+    });
   };
-  const letGo = () => {
+  /** near the sheet's own top or bottom, a long list goes on by itself under the finger */
+  const glide = () => {
     const h = hold.current;
+    if (!h?.box) return;
+    const r = h.box.getBoundingClientRect();
+    const over = Math.max(0, h.y - (r.bottom - BRINK)) - Math.max(0, r.top + BRINK - h.y);
+    if (over) {
+      h.box.scrollTop += Math.max(-1, Math.min(1, over / BRINK)) * 9;
+      lay();
+    }
+    h.frame = requestAnimationFrame(glide);
+  };
+  useEffect(() => () => cancelAnimationFrame(hold.current?.frame ?? 0), []);
+  const grab = (i: number) => (e: React.PointerEvent) => {
+    const row = list.current?.children[i] as HTMLElement | undefined;
+    if (!row || e.button || hold.current) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    // caught while it was still sliding into its place, it goes on from where it is
+    const at = new DOMMatrixReadOnly(getComputedStyle(row).transform).m42;
+    row.getAnimations?.().forEach((a) => a.cancel());
+    const box = row.closest<HTMLElement>(".sheet-body");
+    hold.current = { id: e.pointerId, from: i, to: i, y0: e.clientY - at, y: e.clientY, dy: at, high: row.offsetHeight + 8, box, scroll0: box?.scrollTop ?? 0, frame: 0 };
+    row.classList.add("is-held");
+    lay();
+    glide();
+    haptic(8);
+  };
+  const move = (e: React.PointerEvent) => {
+    const h = hold.current;
+    if (h?.id !== e.pointerId) return;
+    h.y = e.clientY;
+    lay();
+  };
+  const letGo = (e: React.PointerEvent) => {
+    const h = hold.current;
+    if (h?.id !== e.pointerId) return;
+    cancelAnimationFrame(h.frame);
     hold.current = null;
-    if (!list.current) return;
-    for (const el of list.current.children) {
-      (el as HTMLElement).style.transform = "";
+    const ul = list.current;
+    if (!ul) return;
+    const rows = Array.from(ul.children) as HTMLElement[];
+    const held = rows[h.from];
+    // the others already stand where they belong, so the new order takes over without a move of theirs
+    ul.classList.add("is-still");
+    for (const el of rows) {
+      el.style.transform = "";
       el.classList.remove("is-held");
     }
-    if (h && h.to !== h.from) swap(h.from, h.to);
+    if (h.to !== h.from) flushSync(() => swap(h.from, h.to));
+    void ul.offsetHeight;
+    ul.classList.remove("is-still");
+    // and the one let go slides the last bit into its place
+    play(held, [{ transform: `translateY(${h.dy - (h.to - h.from) * h.high}px)` }, { transform: "none" }], { duration: 320, easing: EASE.settle });
   };
   const swap = (from: number, to: number) => {
     const ids = kept.map((k) => k.id);
     ids.splice(to, 0, ...ids.splice(from, 1));
     onOrder(ids);
   };
+  /** where a row moved by the keyboard has got to, for a screen reader */
+  const [said, setSaid] = useState("");
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
@@ -120,6 +167,7 @@ export function Arrange({
                 if (!by || i + by < 0 || i + by >= kept.length) return;
                 e.preventDefault();
                 swap(i, i + by);
+                setSaid(zh ? `${k.name}，第 ${i + by + 1} 个，共 ${kept.length} 个` : `${k.name}, ${i + by + 1} of ${kept.length}`);
               }}
             >
               <GripVertical size={20} aria-hidden="true" />
@@ -130,7 +178,7 @@ export function Arrange({
                 className="arrange-name"
                 defaultValue={k.name}
                 key={k.name}
-                maxLength={12}
+                maxLength={longest}
                 enterKeyHint="done"
                 aria-label={zh ? `${k.name}的名字` : `Name of ${k.name}`}
                 onKeyDown={(e) => {
@@ -152,6 +200,9 @@ export function Arrange({
           </li>
         ))}
       </ul>
+      <p className="ui-visually-hidden" role="status">
+        {said}
+      </p>
       <h3 className="arrange-more">{full ? words.full : words.add}</h3>
       {!full && more.length > 14 && (
         <label className="arrange-find">

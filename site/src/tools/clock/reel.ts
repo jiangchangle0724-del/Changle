@@ -6,8 +6,11 @@
 export const QUARTER = 15 * 60_000;
 /** two minutes to a pixel: an hour is 30 pixels, a swipe across a phone about half a day */
 export const PER_PIXEL = 2 * 60_000;
-/** as far as it goes from now, either way */
+/** as far as a finger takes it from now, either way */
 export const REACH = 7 * 24 * 60 * 60_000;
+const DAY = 24 * 60 * 60_000;
+/** the most of a long way that's shown */
+const SHOWN = 36 * 60 * 60_000;
 /** this close to now is now */
 const NOW = 8 * 60_000;
 /** a throw carries this many milliseconds of its own speed */
@@ -31,6 +34,9 @@ export class Reel {
   private at: number | null;
   private base = 0;
   private running = 0;
+  /** how far this hold can take it */
+  private first = -Infinity;
+  private last = Infinity;
 
   constructor(
     private host: ReelHost,
@@ -51,15 +57,18 @@ export class Reel {
   grab() {
     this.halt();
     this.base = this.shown;
+    // (a time somebody sent, or the year's end, can lie further off: it isn't pulled back from there)
+    const now = this.host.now();
+    this.first = Math.min(now - REACH, this.base);
+    this.last = Math.max(now + REACH, this.base);
   }
 
   /** The finger is this many pixels from where it took hold. */
   drag(px: number) {
-    const now = this.host.now();
     const want = this.base + px * PER_PIXEL;
-    const end = now + Math.sign(want - now) * REACH;
-    // past the end it gives less and less
-    this.at = Math.abs(want - now) > REACH ? end + (want - end) * 0.22 : want;
+    const end = Math.max(this.first, Math.min(this.last, want));
+    // past the end it gives, but little
+    this.at = end + (want - end) * 0.22;
     this.host.show(this.at, true);
   }
 
@@ -67,7 +76,7 @@ export class Reel {
   drop(speed: number) {
     const now = this.host.now();
     const from = this.shown;
-    const aim = Math.max(now - REACH, Math.min(now + REACH, from + speed * CARRY * PER_PIXEL));
+    const aim = Math.max(this.first, Math.min(this.last, from + speed * CARRY * PER_PIXEL));
     const to = Math.abs(aim - now) < NOW ? null : snap(aim);
     const far = (to ?? now) - from;
     if (this.host.calm() || far === 0) return this.land(to);
@@ -81,9 +90,13 @@ export class Reel {
 
   /** Go to an instant, or (null) back to now. */
   to(target: number | null) {
-    const from = this.shown;
-    const far = (target ?? this.host.now()) - from;
-    if (this.host.calm() || far === 0) return this.land(target);
+    const end = target ?? this.host.now();
+    const all = end - this.shown;
+    if (this.host.calm() || all === 0) return this.land(target);
+    // from days away, the whole days go unseen: the sky is the same a day on, and a week of nights
+    // and mornings in one second would flash
+    const far = all - Math.sign(all) * Math.max(0, Math.ceil((Math.abs(all) - SHOWN) / DAY)) * DAY;
+    const from = end - far;
     const ms = Math.min(1300, 520 + (Math.abs(far) / 3_600_000) * 45);
     this.run((t) => {
       if (t >= ms) return null;

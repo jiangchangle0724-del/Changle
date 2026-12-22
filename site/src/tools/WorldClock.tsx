@@ -1,4 +1,4 @@
-import { ListTree, MapPin, MoveHorizontal, RotateCcw, Send, Users } from "lucide-react";
+import { ListTree, MapPin, MoveHorizontal, PartyPopper, RotateCcw, Send, Users } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import { reduced } from "../lib/motion";
@@ -6,7 +6,8 @@ import { haptic, sfx } from "../lib/sfx";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Arrange } from "./Arrange";
-import { cityIn, keepCities, keepNames, LOCAL_TZ, readCities, readNames } from "./clock/list";
+import { feastAt, momentText, relayOf, some, stopText, untilText, wishText, type Relay } from "./clock/feast";
+import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames } from "./clock/list";
 import { clockLink, MAX_CITIES, readLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
 import { Panes } from "./clock/panes";
@@ -77,6 +78,10 @@ export function WorldClock({ q = "" }: { q?: string }) {
         setAt(ms);
         setAim(ms);
         setMoving(false);
+        if (ms === null) setShows(false);
+        const then = there.current;
+        there.current = null;
+        then?.();
       },
     },
     link.at,
@@ -102,16 +107,28 @@ export function WorldClock({ q = "" }: { q?: string }) {
   }, [now, time]);
   useEffect(() => () => time.halt(), [time]);
 
-  const go = (to: number | null) => {
+  /** what to do once it's there (nothing, if it's caught on the way) */
+  const there = useRef<(() => void) | null>(null);
+  const turn = (to: number | null) => {
     setMoving(true);
     setAim(to);
     time.to(to);
+  };
+  /** The same, because someone asked for it. */
+  const go = (to: number | null, then: (() => void) | null = null) => {
+    endShow();
+    there.current = then;
+    turn(to);
+  };
+  const grab = () => {
+    there.current = null;
+    time.grab();
   };
 
   /* ---------- the windows ---------- */
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
-    const p = new Panes();
+    const p = new Panes(reduced);
     panes.current = p;
     p.paint(time.shown);
     return () => {
@@ -128,7 +145,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
     dragged.current = false;
     // a touch stops it where it is
     const caught = time.moving;
-    if (caught) time.grab();
+    if (caught) grab();
     hold.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, caught, trail: [[e.timeStamp, e.clientX]] };
   };
   const drag = (e: React.PointerEvent) => {
@@ -141,7 +158,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
       h.x = e.clientX;
       dragged.current = true;
       e.currentTarget.setPointerCapture(e.pointerId);
-      time.grab();
+      grab();
       setMoving(true);
       setOffer(null);
       learnt();
@@ -172,9 +189,10 @@ export function WorldClock({ q = "" }: { q?: string }) {
       e.preventDefault();
       if (!quiet) {
         pushed = 0;
-        time.grab();
+        grab();
         setMoving(true);
         setOffer(null);
+        learnt();
       }
       window.clearTimeout(quiet);
       quiet = window.setTimeout(() => {
@@ -199,7 +217,16 @@ export function WorldClock({ q = "" }: { q?: string }) {
       return false;
     }
   });
+  /** the show is on: its timers, and what stands over the windows meanwhile */
+  const showing = useRef<number[]>([]);
+  const [shows, setShows] = useState(false);
+  const endShow = () => {
+    showing.current.forEach((id) => window.clearTimeout(id));
+    showing.current = [];
+    setShows(false);
+  };
   const learnt = () => {
+    endShow();
     setHint(false);
     try {
       localStorage.setItem(SHOWN_HOW, "1");
@@ -209,35 +236,59 @@ export function WorldClock({ q = "" }: { q?: string }) {
   };
   useEffect(() => {
     if (!hint || link.at !== null || reduced()) return;
-    const go1 = window.setTimeout(() => !hold.current && go(Date.now() + 100 * PER_PIXEL), 900);
-    const go2 = window.setTimeout(() => !hold.current && go(null), 2300);
-    return () => {
-      window.clearTimeout(go1);
-      window.clearTimeout(go2);
-    };
+    // (a finger that's down by then has it: whatever anyone does themselves ends the show for good)
+    const at = (ms: number, f: () => void) => showing.current.push(window.setTimeout(() => (hold.current ? endShow() : f()), ms));
+    at(900, () => {
+      setShows(true);
+      turn(Date.now() + 100 * PER_PIXEL);
+    });
+    at(2300, () => turn(null));
+    return () => showing.current.forEach((id) => window.clearTimeout(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ---------- a time that suits everyone ---------- */
-  const [offer, setOffer] = useState<{ all: Slot[]; i: number } | null>(null);
+  /* ---------- a time that suits everyone, or the midnights a year begins at ---------- */
+  const [offer, setOffer] = useState<{ kind: "call"; all: Slot[]; i: number } | { kind: "feast"; relay: Relay; i: number } | null>(null);
   const [sheet, setSheet] = useState<"cities" | "share" | null>(null);
-  const [setting, setSetting] = useState<City | null>(null);
+  const [setting, setSetting] = useState<{ city: City; at: number } | null>(null);
+  /** a sheet opens on the time someone chose, never on one the show is passing through */
+  const sober = () => {
+    if (!shows) return shown;
+    endShow();
+    turn(null);
+    return now;
+  };
   const suggest = () => {
     if (ids.length < 2) return setSheet("cities");
     const all = slots(ids.map((id) => CITY_BY_ID[id].tz), Date.now());
     if (!all.length) return;
-    setOffer({ all, i: 0 });
-    go(all[0].best);
+    setOffer({ kind: "call", all, i: 0 });
     learnt();
+    go(all[0].best);
     sfx.settle();
     haptic(12);
   };
+  // the window whose midnight it is comes into sight, wherever on the list it stands
+  const star = offer?.kind === "feast" ? offer.relay.stops[offer.i].ids[0] : "";
+  useEffect(() => {
+    if (star) list.current?.children[ids.indexOf(star)]?.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [star]);
+  const next = useMemo(() => relayOf(ids.map((id) => CITY_BY_ID[id]), now, LOCAL_TZ), [ids, now]);
+  const stopAt = (relay: Relay, i: number) => {
+    setOffer({ kind: "feast", relay, i });
+    go(relay.stops[i].at, () => {
+      sfx.firecrackers(1.1, 0.5);
+      haptic([10, 60, 10, 90, 14]);
+    });
+  };
   const another = () => {
     if (!offer) return;
+    sfx.pop();
+    if (offer.kind === "feast") return stopAt(offer.relay, (offer.i + 1) % offer.relay.stops.length);
     const i = (offer.i + 1) % offer.all.length;
     setOffer({ ...offer, i });
     go(offer.all[i].best);
-    sfx.pop();
   };
 
   /* ---------- the words ---------- */
@@ -247,21 +298,40 @@ export function WorldClock({ q = "" }: { q?: string }) {
     const c = CITY_BY_ID[id];
     const wall = wallAt(c.tz, shown);
     const { time: digits, half } = clockText(wall, lang);
-    const doing = doingText(wall.hour + wall.minute / 60, lang);
     const here = id === hereId;
-    return { id, city: c, here, name: nameOf(id), day: dayText(wall, today, lang), time: digits, half, note: [doing, here ? "" : aheadText(offsetAt(c.tz, shown) - offsetAt(LOCAL_TZ, shown), lang)].filter(Boolean).join(" · ") };
+    const feast = feastAt(c, shown);
+    const ahead = here ? "" : aheadText(offsetAt(c.tz, shown) - offsetAt(LOCAL_TZ, shown), lang);
+    // (a wish leaves no room for the rest in English)
+    const note = feast ? [wishText(feast, lang), zh ? ahead : ""] : [doingText(wall.hour + wall.minute / 60, lang), ahead];
+    return { id, city: c, here, feast, name: nameOf(id), day: dayText(wall, today, lang), time: digits, half, note: note.filter(Boolean).join(" · ") };
   });
+  /** where a year is beginning at the time on show */
+  const party = lines.filter((l) => l.feast);
   const local = wallAt(LOCAL_TZ, shown);
-  const list3 = (names: string[]) => names.join(zh ? "、" : ", ");
-  const slot = offer?.all[offer.i];
   const offerWords = () => {
-    if (!slot) return null;
+    if (!offer) return null;
+    if (offer.kind === "feast") {
+      const { relay, i } = offer;
+      const stop = relay.stops[i];
+      const w = wallAt(LOCAL_TZ, stop.at);
+      const last = i === relay.stops.length - 1;
+      return {
+        face: "cheer",
+        title: stopText(relay, i, stop.ids.map(nameOf), stop.ids.includes(hereId ?? "") ? nameOf(hereId!) : undefined, lang),
+        range: zh ? `你这里 ${dayText(w, today, lang)} ${clockLine(w, lang)}` : `${dayText(w, today, lang)}, ${clockLine(w, lang).replace(":00", "")}, your time`,
+        more: relay.stops.length < 2 ? "" : zh ? (last ? "从头看" : "下一站") : last ? "Again" : "Next",
+      };
+    }
+    const slot = offer.all[offer.i];
     const [a, b] = [wallAt(LOCAL_TZ, slot.from), wallAt(LOCAL_TZ, slot.to)];
+    const asleep = slot.asleep.map((i) => nameOf(ids[i]));
     return {
+      face: slot.asleep.length ? "blink" : "cheer",
+      more: offer.all.length < 2 ? "" : zh ? "换一个" : "Another",
       title: slot.asleep.length
         ? zh
-          ? `只有${list3(slot.asleep.map((i) => nameOf(ids[i])))}在睡觉`
-          : `Only ${list3(slot.asleep.map((i) => nameOf(ids[i])))} asleep`
+          ? `只有${some(asleep, lang, 3)}在睡觉`
+          : `Only ${some(asleep, lang, 3)} asleep`
         : zh
           ? "大家都醒着"
           : "Everyone's awake",
@@ -269,15 +339,18 @@ export function WorldClock({ q = "" }: { q?: string }) {
     };
   };
   const words = offerWords();
+  /** how far the keyboard's drag goes, in minutes: two days either way, and past wherever it is */
+  const far = Math.max(2880, Math.ceil(Math.abs((aim ?? now) - now) / 86_400_000 + 1) * 1440);
 
   const url = clockLink(at, ids, "friend");
+  const moment = party.length ? momentText(party[0].feast!, party.map((l) => l.name), lang) : "";
   const shareText = () => {
-    const head = at === null ? (zh ? "各地现在几点：" : "The time right now:") : zh ? "这个时间聊，行吗？" : "Does this time work?";
+    const head = moment ? (zh ? `${moment}，各地几点：` : `${moment}:`) : at === null ? (zh ? "各地现在几点：" : "The time right now:") : zh ? "这个时间聊，行吗？" : "Does this time work?";
     return [head, ...lines.map((l) => `${l.name} ${dateText(wallAt(l.city.tz, shown), lang)} ${l.time}${l.half ? ` ${l.half}` : ""}`), url].join("\n");
   };
 
   return (
-    <section className="clock" aria-labelledby="clock-title">
+    <section className={`clock ${words ? "has-card" : ""}`} aria-labelledby="clock-title">
       <h2 id="clock-title" className="ui-visually-hidden">
         {zh ? "各地的时间" : "The time in every city"}
       </h2>
@@ -294,7 +367,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
             {sent && <small>{zh ? "朋友发来的时间" : "a time a friend sent"}</small>}
           </span>
         )}
-        {at !== null ? (
+        {at !== null && !shows ? (
           <button
             type="button"
             className="day-chip"
@@ -306,6 +379,11 @@ export function WorldClock({ q = "" }: { q?: string }) {
           >
             <RotateCcw size={16} aria-hidden="true" />
             {zh ? "回到现在" : "Back to now"}
+          </button>
+        ) : next && !hint ? (
+          <button type="button" className="day-chip clock-feast" onClick={() => stopAt(next, 0)}>
+            <PartyPopper size={18} aria-hidden="true" />
+            {untilText(next, lang)}
           </button>
         ) : (
           <span className={`clock-hint ${hint ? "is-new" : ""}`}>
@@ -345,7 +423,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
                 </span>
               </div>
               <div className="window-when">
-                <button type="button" className="window-time tabular" onClick={() => setSetting(l.city)}>
+                <button type="button" className="window-time tabular" onClick={() => setSetting({ city: l.city, at: sober() })}>
                   {l.time}
                   {l.half && <small>{l.half}</small>}
                   <span className="ui-visually-hidden">{zh ? `，设置${l.name}的时间` : `, set the time in ${l.name}`}</span>
@@ -360,10 +438,10 @@ export function WorldClock({ q = "" }: { q?: string }) {
       <input
         type="range"
         className="ui-visually-hidden clock-keys"
-        min={-2880}
-        max={2880}
+        min={-far}
+        max={far}
         step={15}
-        value={aim === null ? 0 : Math.max(-2880, Math.min(2880, Math.round((aim - now) / 900_000) * 15))}
+        value={aim === null ? 0 : Math.round((aim - now) / 900_000) * 15}
         aria-label={zh ? "调整时间，每下一刻钟" : "Shift the time, a quarter of an hour a step"}
         aria-valuetext={aim === null ? (zh ? "现在" : "now") : `${dayText(wallAt(LOCAL_TZ, aim), today, lang)} ${clockLine(wallAt(LOCAL_TZ, aim), lang)}`}
         onChange={(e) => {
@@ -376,28 +454,29 @@ export function WorldClock({ q = "" }: { q?: string }) {
       <div className="day-dock">
         {words && (
           <div className="clock-offer" role="status">
-            <Art set="mascot" name={slot?.asleep.length ? "blink" : "cheer"} eager />
+            <Art set="mascot" name={words.face} eager />
             <span>
               <strong>{words.title}</strong>
               <small className="tabular">{words.range}</small>
             </span>
-            {offer!.all.length > 1 && (
+            {words.more && (
               <button type="button" className="day-chip" onClick={another}>
-                {zh ? "换一个" : "Another"}
+                {words.more}
               </button>
             )}
           </div>
         )}
         <div className="day-bar">
-          <button type="button" className="btn btn-primary day-main" onClick={suggest}>
-            <Users size={20} aria-hidden="true" />
-            {zh ? "找个都醒着的时间" : "When is everyone up?"}
+          {/* found one, the same place sends it: tap, tap */}
+          <button type="button" className="btn btn-primary day-main" onClick={words ? () => setSheet("share") : suggest}>
+            {words ? <Send size={20} aria-hidden="true" /> : <Users size={20} aria-hidden="true" />}
+            {words ? (offer?.kind === "feast" ? (zh ? "把这一刻发给他们" : "Send them this moment") : zh ? "把这个时间发给他们" : "Send them this time") : zh ? "找个都醒着的时间" : "When is everyone up?"}
           </button>
-          <button type="button" className="day-tool" onClick={() => setSheet("cities")}>
+          <button type="button" className="day-tool" onClick={() => (sober(), setSheet("cities"))}>
             <ListTree size={22} aria-hidden="true" />
             {zh ? "城市" : "Cities"}
           </button>
-          <button type="button" className="day-tool" onClick={() => setSheet("share")}>
+          <button type="button" className="day-tool" onClick={() => (sober(), setSheet("share"))}>
             <Send size={22} aria-hidden="true" />
             {zh ? "分享" : "Share"}
           </button>
@@ -405,9 +484,9 @@ export function WorldClock({ q = "" }: { q?: string }) {
       </div>
 
       <TimeSheet
-        city={setting}
-        name={setting ? nameOf(setting.id) : ""}
-        at={shown}
+        city={setting?.city ?? null}
+        name={setting ? nameOf(setting.city.id) : ""}
+        at={setting?.at ?? now}
         today={today}
         lang={lang}
         onClose={() => setSetting(null)}
@@ -426,6 +505,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
         kept={ids.map((id) => ({ id, name: nameOf(id), hint: names[id] ? CITY_BY_ID[id][lang] : clockLine(wallAt(CITY_BY_ID[id].tz, shown), lang) }))}
         more={CITIES.filter((c) => !ids.includes(c.id)).map((c) => ({ id: c.id, name: c[lang], other: c[zh ? "en" : "zh"], find: `${c.zh} ${c.en}` }))}
         full={ids.length >= MAX_CITIES}
+        longest={NAME_LONG}
         onOrder={change}
         onRemove={(id) => change(ids.filter((x) => x !== id))}
         onAdd={(id) => change([...ids, id])}
@@ -455,7 +535,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
           (await import("./clock/poster")).clockPoster({
             lang,
             ms: shown,
-            title: at === null ? (zh ? "各地现在的天空" : "The sky right now") : zh ? "这个时间聊，行吗？" : "Does this time work?",
+            title: moment || (at === null ? (zh ? "各地现在的天空" : "The sky right now") : zh ? "这个时间聊，行吗？" : "Does this time work?"),
             under: `${hereId ? nameOf(hereId) : zh ? "我这里" : "My time"} ${dateText(local, lang)} ${clockLine(local, lang)}`,
             lines,
             link: clockLink(at, ids, "poster"),

@@ -7,9 +7,9 @@ const format = (key: string, o: Intl.NumberFormatOptions) => {
   if (!f) formats.set(key, (f = new Intl.NumberFormat("en-CA", o)));
   return f;
 };
-/** An amount with its currency's own decimals: 1,465.18, or 15,872 yen */
+/** An amount with its currency's own decimals: 1,465.18, or 15,872 yen (nobody counts the cents of a billion) */
 export const money = (v: number, code: Code) => {
-  const d = CURRENCY_BY_CODE[code].decimals;
+  const d = Math.abs(v) < 1e9 ? CURRENCY_BY_CODE[code].decimals : 0;
   return Number.isFinite(v) ? format(`m${d}`, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v) : "";
 };
 /** A rate: five figures of it */

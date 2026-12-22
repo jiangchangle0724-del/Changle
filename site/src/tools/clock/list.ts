@@ -3,6 +3,8 @@ import { CITIES, CITY_BY_ID, DEFAULT_CITIES } from "../tz";
 
 const IDS = "changle.clock.cities";
 const NAMES = "changle.clock.names";
+/** the longest of them: "Mum and Dad's", 爷爷奶奶家 and then some */
+export const NAME_LONG = 16;
 
 export const LOCAL_TZ = (() => {
   try {
@@ -36,7 +38,7 @@ export function readCities(): string[] {
 export function readNames(): Record<string, string> {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(NAMES) ?? "null");
-    if (raw && typeof raw === "object") return Object.fromEntries(Object.entries(raw).filter(([id, v]) => known(id) && typeof v === "string" && v.trim()).map(([id, v]) => [id, String(v).slice(0, 12)]));
+    if (raw && typeof raw === "object") return Object.fromEntries(Object.entries(raw).filter(([id, v]) => known(id) && typeof v === "string" && v.trim()).map(([id, v]) => [id, String(v).slice(0, NAME_LONG)]));
   } catch {
     /* fine */
   }

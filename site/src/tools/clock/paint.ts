@@ -7,6 +7,9 @@
  * drawn again each frame. The shapes are built once for a width and kept.
  */
 import type { City } from "../tz";
+import { dice } from "./dice";
+import { feastAt, type Kind } from "./feast";
+import { burstsAt, paintFireworks, paintGlints, stillBeat } from "./fireworks";
 import { palm, pine, poly, rect, SCENES, type Scene } from "./scenes";
 import { css, hex, litShare, mix, moonPhase, palette, smooth, sunAltitude, watchAt, type Rgb } from "./sky";
 
@@ -14,10 +17,14 @@ import { css, hex, litShare, mix, moonPhase, palette, smooth, sunAltitude, watch
 const HIGH = 92;
 /** the strip at the bottom: water, grass or sand */
 const GROUND = 8;
+/** a window shorter than this, in pixels, has less of that strip, so the city stands clear of the words */
+const ROOMY = 94;
 
 const WHITE: Rgb = [255, 255, 255];
 const LAMP: Rgb = hex("#ffd27a");
 const LAMP_PALE: Rgb = [255, 236, 190];
+/** lamplight comes in this many tones, so a city's lit windows are a few fills and not two hundred */
+const TONES = 5;
 const WALLS = ["#f3f8fc", "#d9e8f4", "#c3dcee", "#ffe9d6"];
 const GROUNDS: Record<Scene["ground"], Rgb> = { water: hex("#4b9fdc"), sand: hex("#e9cd97"), bushes: hex("#58b98c"), grass: hex("#58b98c") };
 const LEAF = hex("#3f9c76");
@@ -28,18 +35,6 @@ const SHADE = 0.42;
 const inward = (x: number, w: number) => 1 - Math.min(1, Math.abs(x - w / 2) / (w / 2));
 /** a city with no drawing of its own yet: hills, trees and houses */
 const PLAIN: Scene = { far: "hills", ground: "bushes", half: 0, parts: [] };
-
-/** The same numbers every time for the same city, so its skyline is always its own. */
-function dice(name: string) {
-  let s = 2166136261;
-  for (const c of name) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /* ---------------- the shapes ---------------- */
 
@@ -54,7 +49,8 @@ type Built = {
   roof: Rgb;
   parts: { color: Rgb; path: Path2D; kind?: "tower" | "lamp"; rule: CanvasFillRule }[];
   front: { color: Rgb; path: Path2D }[];
-  lights: Light[];
+  /** the windows, by the tone of their lamps */
+  lights: { color: Rgb; at: Light[] }[];
   near: Path2D;
   trees: Path2D | null;
   trunks: Path2D | null;
@@ -193,7 +189,7 @@ function build(name: string, width: number): Built {
     roof: hex(s.roof ?? "#8a9db5"),
     parts,
     front: (s.front ?? []).map(([color, d]) => ({ color: hex(color), path: path(d) })),
-    lights,
+    lights: Array.from({ length: TONES }, (_, i) => ({ color: mix(LAMP, LAMP_PALE, (i + 0.5) / TONES), at: lights.filter((l) => Math.floor(l[2] * TONES) === i) })),
     near: path(near),
     trees: some(palms.map((p) => p.leaves).join("") + pines.join("")),
     trunks: some(palms.map((p) => p.trunk).join("")),
@@ -221,6 +217,8 @@ export type View = {
   across: number;
   phase: number;
   south: boolean;
+  /** a year is beginning there: fireworks */
+  feast: Kind | null;
 };
 
 /** What a city's window shows at an instant; `offset` is the minutes its clocks are ahead of UTC. */
@@ -237,6 +235,7 @@ export function viewOf(city: City, ms: number, offset: number): View {
     across,
     phase: moonPhase(ms),
     south: city.at[0] < 0,
+    feast: feastAt(city, ms)?.kind ?? null,
   };
 }
 
@@ -248,10 +247,11 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
-/** Fill the rectangle (0, 0, width, height) of the context with a city's window. */
-export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height: number, view: View) {
+/** Fill the rectangle (0, 0, width, height) of the context with a city's window. `beat`, in seconds, moves what moves by itself, the fireworks; without one the picture stands still. */
+export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height: number, view: View, beat?: number) {
   const size = height / HIGH;
   const w = width / size;
+  const floor = HIGH - GROUND + Math.min(5.5, Math.max(0, ROOMY - height) * 0.4);
   const b = build(view.scene, w);
   const { scene, middle } = b;
   const { altitude: alt, up, across } = view;
@@ -261,13 +261,13 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   const day = smooth(3, 15, alt);
   const golden = smooth(-6, 0, alt) * (1 - smooth(4, 13, alt));
   // the landmarks stand in floodlight through the evening, dimmer once the city is asleep
-  const flood = dark * (view.hour > 12 ? 1 : view.hour < 1 ? 1 - view.hour * 0.5 : view.hour < 5 ? 0.5 : 0.75);
+  const flood = dark * (view.feast || view.hour > 12 ? 1 : view.hour < 1 ? 1 - view.hour * 0.5 : view.hour < 5 ? 0.5 : 0.75);
   /** a thing's own color by day, its outline against the sky by night */
   const seen = (c: Rgb, lit = 0): Rgb => mix(mix(sky.city, lit ? mix(c, [255, 196, 128], 0.16 * dark) : c, 0.16 + 0.12 * (1 - dark) + 0.36 * lit), mix(c, sky.horizon, 0.1), day);
 
   ctx.save();
   ctx.scale(size, size);
-  const air = ctx.createLinearGradient(0, 0, 0, HIGH - GROUND + 2);
+  const air = ctx.createLinearGradient(0, 0, 0, floor + 2);
   air.addColorStop(0, css(sky.top));
   // deep down to where the words end; the glow of a low sun climbs a little higher
   air.addColorStop(0.58 - 0.04 * golden, css(sky.middle));
@@ -299,7 +299,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
 
   // up on the left, down on the right, and highest in the gap between the name and the time; clear of both at either end
   const x = w * (0.3 + 0.35 * across);
-  const y = HIGH - GROUND - 3 - Math.sin(Math.PI * across) * 60;
+  const y = floor - 3 - Math.sin(Math.PI * across) * 60;
   if (up) {
     const low = 1 - smooth(2, 16, alt);
     glow(ctx, x, y, 92 + 30 * low, mix([255, 246, 205], [255, 142, 78], low), [[0, 0.85], [0.16, 0.42 + 0.14 * low], [0.45, 0.14 + 0.08 * low]]);
@@ -308,7 +308,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     ctx.beginPath();
     ctx.arc(x, y, 10.5, 0, 7);
     ctx.fill();
-  } else {
+  } else if (view.feast) shade();
+  // (the moon stands back for the fireworks)
+  else {
     const a = smooth(2, -5, alt);
     glow(ctx, x, y, 52, [186, 200, 255], [[0, 0.38 * a], [0.35, 0.13 * a]]);
     shade();
@@ -355,8 +357,11 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     ctx.fill();
   }
 
+  const bursts = view.feast ? burstsAt(view.scene, w, view.feast, beat ?? stillBeat(view.scene, w, view.feast)) : null;
+  if (bursts) paintFireworks(ctx, bursts, floor);
+
   // everything that stands on the ground: y goes up from here
-  ctx.translate(0, HIGH - GROUND);
+  ctx.translate(0, floor);
   ctx.scale(1, -1);
   const fill = (path: Path2D, color: Rgb, rule?: CanvasFillRule) => {
     ctx.fillStyle = css(color);
@@ -390,23 +395,35 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   if (b.trunks) fill(b.trunks, mix(sky.near, TRUNK, day * 0.8));
   if (b.trees) fill(b.trees, mix(sky.near, LEAF, day * 0.85));
 
-  const share = litShare(view.hour);
-  const pane = css(sky.middle, 0.22 * day);
-  for (const [lx, ly, turn] of b.lights) {
-    const on = dark * smooth(-0.05, 0.05, share - turn);
-    if (on > 0.01) {
-      const c = mix(LAMP, LAMP_PALE, turn);
-      ctx.fillStyle = css(c, on * 0.95);
-      ctx.fillRect(lx, ly, 1.35, 1.6);
-      // and a streak of it on the water
-      if (scene.ground === "water" && ly < 7.4) {
-        ctx.fillStyle = css(c, on * 0.3);
-        ctx.fillRect(lx + 0.1, 0.4 - turn * 3, 1.1, 1.8 + turn * 2);
-      }
-    } else if (day > 0 && turn > 0.25) {
-      ctx.fillStyle = pane;
-      ctx.fillRect(lx, ly, 1.2, 1.5);
+  // (nobody goes to bed before the fireworks)
+  const share = view.feast ? 0.9 : litShare(view.hour);
+  const water = scene.ground === "water";
+  const wide = share + 0.05;
+  for (const { color, at } of b.lights) {
+    if (dark <= 0.01) break;
+    // the ones that are on, all at once; the few just coming on or going out, each as bright as it is
+    ctx.beginPath();
+    for (const [lx, ly, turn] of at) if (turn <= share - 0.05) ctx.rect(lx, ly, 1.35, 1.6);
+    ctx.fillStyle = css(color, dark * 0.95);
+    ctx.fill();
+    if (water) {
+      // and a streak of each on the water
+      ctx.beginPath();
+      for (const [lx, ly, turn] of at) if (ly < 7.4 && turn <= share) ctx.rect(lx + 0.1, 0.4 - turn * 3, 1.1, 1.8 + turn * 2);
+      ctx.fillStyle = css(color, dark * 0.3);
+      ctx.fill();
     }
+    for (const [lx, ly, turn] of at)
+      if (turn > share - 0.05 && turn < wide) {
+        ctx.fillStyle = css(color, dark * smooth(-0.05, 0.05, share - turn) * 0.95);
+        ctx.fillRect(lx, ly, 1.35, 1.6);
+      }
+  }
+  if (day > 0) {
+    ctx.beginPath();
+    for (const { at } of b.lights) for (const [lx, ly, turn] of at) if (turn > 0.25 && (dark <= 0.01 || turn >= wide)) ctx.rect(lx, ly, 1.2, 1.5);
+    ctx.fillStyle = css(sky.middle, 0.22 * day);
+    ctx.fill();
   }
   if (b.waves.length) {
     ctx.lineCap = "round";
@@ -418,7 +435,10 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
       ctx.lineTo(wx + run, wy);
     }
     ctx.stroke();
-    // the sun's or the moon's own path on the water
+  }
+  // the sun's or the moon's own path on the water
+  if (b.waves.length && !view.feast) {
+    ctx.lineCap = "round";
     ctx.strokeStyle = css(up ? mix([255, 252, 236], [255, 200, 130], 1 - day) : [214, 222, 255], up ? 0.75 : 0.4 * night);
     ctx.lineWidth = 0.9;
     ctx.beginPath();
@@ -431,6 +451,10 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   }
   ctx.translate(middle, 0);
   for (const p of b.front) fill(p.path, seen(p.color, flood * 0.4));
+  if (bursts && scene.ground === "water") {
+    ctx.translate(-middle, floor);
+    ctx.scale(1, -1);
+    paintGlints(ctx, bursts, floor);
+  }
   ctx.restore();
-
 }

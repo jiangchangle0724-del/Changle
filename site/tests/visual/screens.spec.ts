@@ -31,6 +31,8 @@ const screens: Screen[] = [
   { name: 'price-answer', path: '/tools/price', ready: '.tag-sticker', action: 'price-answer' },
   { name: 'price-desktop', path: '/tools/price', ready: '.shop-main', desktop: true },
   { name: 'clock-meet', path: '/tools/clock', ready: '.clock-offer', action: 'clock-meet' },
+  // the New Year reaching China: fireworks over it (a still of them, as for anyone who asks for less motion)
+  { name: 'clock-newyear', path: '/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney', ready: '.window canvas' },
   { name: 'clock-cities', path: '/tools/clock', ready: '.arrange', action: 'clock-cities' },
   { name: 'clock-desktop', path: '/tools/clock', ready: '.window canvas', desktop: true },
   { name: 'currency-till', path: '/tools/currency', ready: '.till-total', action: 'currency-till' },

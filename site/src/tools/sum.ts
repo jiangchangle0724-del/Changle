@@ -8,6 +8,8 @@ export type Key = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "0
 
 /** the most amounts in one sum */
 const MOST = 9;
+/** the most a sum may come to: a thousand trillion, which still fits on a note */
+export const TOP = 1e15;
 const isOp = (c: string | undefined) => c === "+" || c === "×";
 
 /** What a sum comes to: × before +, a sign still waiting for its number left out. NaN never comes out. */
@@ -38,7 +40,8 @@ export function pressKey(text: string, key: Key, { fresh = false, decimals = 2, 
     if (now.replace(".", "").length >= digits) break;
     now = now === "0" ? d : now + d;
   }
-  return head + (now === "00" ? "0" : now);
+  const next = head + (now === "00" ? "0" : now);
+  return sumOf(next) > TOP ? text : next;
 }
 
 /** A sum as it's read: 1,299 + 35.5 × 2 */

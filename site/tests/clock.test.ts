@@ -8,7 +8,10 @@
  *  6. Links: a time and its cities, there and back; nonsense is dropped.
  *  7. The words: which day it is there, how far ahead, whether they're up.
  *  8. The reel: it follows the finger, coasts to a quarter of an hour, can be caught, comes back to now.
+ *  9. 跨年 and 除夕: the dates, who gets there first, when it's offered, its words, and the fireworks.
  */
+import { feastAt, LUNAR, momentText, PARTY, relayOf, stopText, untilText, wishText } from "../src/tools/clock/feast";
+import { burstsAt, stillBeat } from "../src/tools/clock/fireworks";
 import { clockLink, readLink, readStamp, stamp } from "../src/tools/clock/link";
 import { ease, slots } from "../src/tools/clock/meet";
 import { PER_PIXEL, QUARTER, REACH, Reel } from "../src/tools/clock/reel";
@@ -232,6 +235,85 @@ eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [] }), "no link
   const e = drive(true);
   e.reel.to(NOW + HOUR);
   eq(e.rests.length, 1, "with less motion asked for, it's simply there");
+
+  // a long way: whole days go unseen, or a week of nights and mornings would flash by in a second
+  const DAY = 24 * HOUR;
+  for (const days of [1.4, 3, 9.2, -6.5]) {
+    const f = drive();
+    f.reel.to(NOW + days * DAY);
+    const seen = f.play();
+    const way = f.seen.slice(1);
+    const shown = Math.abs(way[way.length - 1] - way[0]) / DAY;
+    ok(f.rests.at(-1) === NOW + days * DAY && seen > 30 && shown <= 1.5 && shown > 0.4 && (days > 0 ? way[0] >= NOW : way[0] <= NOW), `${days} days away, ${shown.toFixed(2)} of them are seen going by`);
+    ok(Math.abs((((way[0] - NOW) % DAY) + 1.5 * DAY) % DAY - 0.5 * DAY) < 2 * HOUR, "starting from the hour it was");
+  }
+  // a time further off than a finger reaches: it's taken from there, not pulled back
+  const g = drive(false, NOW + 9 * DAY);
+  g.reel.grab();
+  g.reel.drag(-30);
+  eq(g.reel.shown, NOW + 9 * DAY - HOUR, "nine days off, thirty pixels back is an hour back");
+  g.reel.drag(30);
+  ok(g.reel.shown > NOW + 9 * DAY && g.reel.shown < NOW + 9 * DAY + 0.3 * HOUR, "and further on it only gives a little");
+  g.reel.drop(0);
+  g.play();
+  eq(g.rests.at(-1), NOW + 9 * DAY - (NOW % QUARTER) + (NOW % QUARTER > QUARTER / 2 ? QUARTER : 0), "let go, it rests where it was");
+}
+
+// 9. 跨年 and 除夕
+{
+  const list = (s: string) => s.split(" ").map((id) => CITY_BY_ID[id]);
+  const mine = list("vancouver toronto paris china london tokyo sydney");
+  const V = "America/Vancouver";
+  const now = Date.UTC(2026, 11, 22, 19);
+  const r = relayOf(mine, now, V)!;
+  eq(r.stops.map((s) => s.ids.join("+")).join(" "), "sydney tokyo china paris london toronto vancouver", "the New Year goes round from Sydney to Vancouver");
+  eq(new Date(r.stops[2].at).toISOString(), "2026-12-31T16:00:00.000Z", "China's midnight is nine in the morning in Vancouver");
+  eq(new Date(r.stops[6].at).toISOString(), "2027-01-01T07:00:00.000Z", "Vancouver's own, on the time it keeps all year now");
+  eq([relayOf(mine, Date.UTC(2026, 11, 16, 19), V), relayOf(mine, Date.UTC(2026, 11, 17, 19), V)?.days].join("|"), "|14", "offered from two weeks before");
+  eq(relayOf(mine, Date.UTC(2026, 11, 31, 16, 30), V)!.stops[0].ids[0], "china", "half an hour into China's year it's still China's turn");
+  eq(relayOf(mine, Date.UTC(2026, 11, 31, 17), V)!.stops.map((s) => s.ids[0]).join(" "), "paris london toronto vancouver", "an hour in, Paris is next");
+  eq(relayOf(mine, Date.UTC(2027, 0, 1, 7, 50), V), null, "and when all of them have had it, it's over");
+  eq(relayOf([], now, V), null, "no cities, no New Year");
+
+  const l = relayOf(list("vancouver china hongkong singapore paris seoul"), Date.UTC(2027, 0, 28, 18), V)!;
+  eq(`${l.kind} ${l.year} ${l.days} ${l.stops.map((s) => s.ids.join("+")).join(" ")}`, "lunar 2027 8 china+hongkong+singapore vancouver", "then Lunar New Year, where it's kept");
+  eq(new Date(l.stops[0].at).toISOString(), "2027-02-05T16:00:00.000Z", "at midnight in Beijing on February 6");
+  // the browser's own Chinese calendar agrees, except in the two years when the new moon comes minutes from midnight in Beijing
+  const chinese = new Intl.DateTimeFormat("en-u-ca-chinese", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric" });
+  const isFirst = (y: number, m: number, d: number) => {
+    const p = Object.fromEntries(chinese.formatToParts(Date.UTC(y, m - 1, d, 4)).map((x) => [x.type, x.value]));
+    return p.month === "1" && p.day === "1";
+  };
+  const out = Object.entries(LUNAR).filter(([y, [m, d]]) => !isFirst(Number(y), m, d)).map(([y]) => y);
+  ok(out.every((y) => y === "2027" || y === "2030"), `the dates hold against the browser's calendar, but for 2027 and 2030 → ${out.join() || "none"}`);
+  // the moon says so in every one of them: new within the day
+  ok(Object.entries(LUNAR).every(([y, [m, d]]) => {
+    const p = moonPhase(Date.UTC(Number(y), m - 1, d, 4));
+    return Math.min(p, 1 - p) < 0.045;
+  }), "and the moon is new on each");
+
+  const cn = CITY_BY_ID.china;
+  const mid = Date.UTC(2026, 11, 31, 16);
+  eq([-1, 0, PARTY - 1, PARTY].map((m) => feastAt(cn, mid + m * 60_000)?.kind ?? "-").join(), "-,year,year,-", "fireworks from midnight on, for three quarters of an hour");
+  eq([feastAt(cn, Date.UTC(2027, 1, 5, 16))?.kind, feastAt(CITY_BY_ID.seoul, Date.UTC(2027, 1, 5, 15))?.kind, feastAt(CITY_BY_ID.paris, Date.UTC(2027, 1, 5, 23))?.kind].join(), "lunar,,", "on 除夕 over China, not over Seoul or Paris");
+
+  eq([9, 0, -1].map((days) => untilText({ kind: "year", days }, "zh")).join("|") + "|" + [5, 0, -1].map((days) => untilText({ kind: "lunar", days }, "zh")).join("|"), "跨年还有 9 天|今天跨年|正在跨年|除夕还有 5 天|今天除夕|正在过年", "the words on the button");
+  eq([9, 1, 0, -1].map((days) => untilText({ kind: "year", days }, "en")).join("|") + "|" + untilText({ kind: "lunar", days: 5 }, "en"), "New Year in 10 days|New Year in 2 days|New Year's Eve|Happy New Year|Lunar New Year in 6 days", "in English too");
+  eq([stopText(r, 0, ["悉尼"], undefined, "zh"), stopText(r, 2, ["中国"], undefined, "zh"), stopText(r, 6, ["温哥华"], "温哥华", "zh"), stopText(r, 6, ["檀香山"], undefined, "zh"), stopText(l, 0, ["中国", "香港", "新加坡"], undefined, "zh")].join("|"), "悉尼最先跨年|中国跨年了|轮到你了，温哥华|檀香山最后跨年|中国、香港等 3 地过年了", "at each stop");
+  eq([stopText(r, 0, ["Sydney"], undefined, "en"), stopText(r, 2, ["China"], undefined, "en"), stopText(r, 6, ["Vancouver"], "Vancouver", "en"), stopText(l, 0, ["China", "Hong Kong", "Singapore"], undefined, "en")].join("|"), "Sydney, first into 2027|It's 2027 in China|Your turn, Vancouver|New Year in China, Hong Kong + 1 more", "in English too");
+  eq([wishText({ kind: "year", year: 2027 }, "zh"), wishText({ kind: "lunar", year: 2027 }, "zh"), wishText({ kind: "lunar", year: 2028 }, "zh"), momentText({ kind: "year", year: 2027 }, ["中国"], "zh"), momentText({ kind: "lunar", year: 2027 }, ["China"], "en")].join("|"), "新年快乐|羊年大吉|猴年大吉|中国跨年的那一刻|Lunar New Year arrives in China", "the wish and the picture's title");
+
+  // the fireworks keep to the gap between the words, high enough to be seen and low enough to be whole
+  let astray = 0;
+  let least = 99;
+  for (const c of CITIES)
+    for (const w of [300, 340, 470, 1080]) {
+      for (let beat = 0; beat < 40; beat += 0.7) for (const b of burstsAt(c.scene ?? c.id, w, "year", beat)) if (b.x < w * 0.36 || b.x > w * 0.58 || b.y - b.size < 0 || b.y + b.size > 60) astray++;
+      const still = burstsAt(c.scene ?? c.id, w, "year", stillBeat(c.scene ?? c.id, w, "year"));
+      least = Math.min(least, still.filter((b) => b.open > 0.12 && b.open < 0.55).length);
+    }
+  eq(astray, 0, "every firework opens in the gap between the name and the time");
+  ok(least >= 2, `a picture that stands still has at least ${least} in bloom`);
 }
 
 console.log(failed ? `\n${failed} failed` : "\nall good");

@@ -110,6 +110,18 @@
   font-weight: 800;
   line-height: 1.2;
 }
+.clock-live {
+  white-space: nowrap;
+}
+.clock-live .live-dot {
+  flex: none;
+}
+/* (on the narrowest phones the button takes the date's place: every window says its own) */
+@media (max-width: 350px) {
+  .clock-live:has(~ .clock-feast) small {
+    display: none;
+  }
+}
 .clock-live small,
 .clock-hint {
   color: var(--color-text-2);
@@ -128,7 +140,9 @@
 .windows {
   /* as tall as the page has room for, never too small to tell what's in it */
   --rows: var(--n);
-  --high: clamp(84px, calc((100svh - var(--safe-top) - var(--safe-bottom) - var(--rest) - (var(--rows) - 1) * 10px) / var(--rows)), var(--tallest));
+  --high: clamp(var(--least), calc((100svh - var(--safe-top) - var(--safe-bottom) - var(--rest) - var(--card) - (var(--rows) - 1) * 10px) / var(--rows)), var(--tallest));
+  --card: 0px;
+  --least: 84px;
   --tallest: 148px;
   /* the header, the line over the windows and the dock */
   --rest: 204px;
@@ -140,6 +154,11 @@
   list-style: none;
   cursor: grab;
 }
+/* a card on the dock: the windows make room for it, down to what their words need */
+.clock.has-card .windows {
+  --card: 76px;
+  --least: 70px;
+}
 .windows,
 .windows * {
   touch-action: pan-y;
@@ -150,6 +169,8 @@
 .window {
   position: relative;
   height: var(--high);
+  /* brought into sight, it stands clear of the dock */
+  scroll-margin: var(--space-3) 0 240px;
   overflow: hidden;
   border-radius: var(--r-tile);
   background: var(--night);
@@ -182,7 +203,8 @@
   justify-content: space-between;
   gap: var(--space-3);
   height: 100%;
-  padding: 11px var(--space-4) 0;
+  /* (a short window's words stand a little higher, clear of its city) */
+  padding: clamp(7px, calc((var(--high) - 62px) / 2), 11px) var(--space-4) 0;
   color: var(--color-paper);
   text-shadow: 0 0 2px color-mix(in oklab, var(--night) 30%, transparent), 0 1px 5px color-mix(in oklab, var(--night) 52%, transparent);
 }
@@ -247,7 +269,7 @@
   letter-spacing: 0;
 }
 .window-note {
-  margin-top: 3px;
+  margin-top: 1px;
 }
 .window-time:focus-visible {
   outline-color: var(--color-paper);
@@ -278,6 +300,10 @@
   min-width: 0;
   display: grid;
   line-height: 1.35;
+  /* a date never breaks in the middle: 周/四 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .clock-offer strong {
   font-size: var(--text-md);
@@ -293,6 +319,12 @@
   box-shadow: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .window,
+  .window-words {
+    transition:
+      height var(--dur-emphasis) var(--ease-out),
+      padding var(--dur-emphasis) var(--ease-out);
+  }
   .clock-offer {
     animation: day-rise var(--dur-emphasis) var(--ease-out);
   }
@@ -452,7 +484,7 @@ input.arrange-name:focus {
   font-size: var(--text-sm);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .arrange > li:not(.is-held) {
+  .arrange:not(.is-still) > li:not(.is-held) {
     transition: transform var(--dur-enter) var(--ease-out);
   }
 }
@@ -710,11 +742,35 @@ img.share-pic {
 .note-figure.is-longer {
   font-size: var(--text-lg);
 }
+/* (a long sum shows its end, where it's being typed, and fades out to the left) */
 .note-sum small {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 56vw;
+  padding-left: var(--space-4);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black var(--space-4));
+  mask-image: linear-gradient(90deg, transparent, black var(--space-4));
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
+}
+/* the figures are as large as the longest of them has room for beside the names */
+@supports (width: 1cqw) {
+  .notes {
+    --room: calc(100cqw - var(--sides) - var(--who) * var(--text-lg));
+    --sides: 108px;
+    container-type: inline-size;
+  }
+  .note-figure,
+  .note-figure.is-long,
+  .note-figure.is-longer {
+    font-size: clamp(11px, calc(var(--room) / (var(--len) * 0.64)), var(--text-2xl));
+  }
+  .note-sum small {
+    max-width: calc(var(--room) + var(--space-4));
+  }
 }
 .note-caret {
   width: 3px;
@@ -765,14 +821,19 @@ img.share-pic {
     padding: 0 var(--space-3) 0 68px;
     gap: var(--space-2);
   }
-  .note-figure {
-    font-size: var(--text-xl);
+  .notes {
+    --sides: 94px;
   }
-  .note-figure.is-long {
-    font-size: var(--text-lg);
-  }
-  .note-figure.is-longer {
-    font-size: var(--text-md);
+  @supports not (width: 1cqw) {
+    .note-figure {
+      font-size: var(--text-xl);
+    }
+    .note-figure.is-long {
+      font-size: var(--text-lg);
+    }
+    .note-figure.is-longer {
+      font-size: var(--text-md);
+    }
   }
 }
 
@@ -1024,8 +1085,12 @@ img.share-pic {
 }
 /* and with the height for it, larger words on the glass */
 @media (min-width: 900px) and (min-height: 700px) {
+  .windows,
+  .clock.has-card .windows {
+    --least: 98px;
+  }
   .window-words {
-    padding: var(--space-4) var(--space-6) 0;
+    padding: clamp(7px, calc((var(--high) - 82px) / 2), var(--space-4)) var(--space-6) 0;
   }
   .window-name {
     font-size: var(--text-xl);

@@ -14,7 +14,7 @@ import { money, nameOf, rateText, saidAs } from "./notes/words";
 import { updatedText } from "./RateStatus";
 import { Roll } from "./Roll";
 import { ShareSheet } from "./ShareSheet";
-import { prettySum, pressKey, sumOf, type Key } from "./sum";
+import { prettySum, pressKey, sumOf, TOP, type Key } from "./sum";
 
 const CODES_KEY = "changle.fx.codes";
 const BASE_KEY = "changle.fx.base";
@@ -59,6 +59,9 @@ function useRoomy() {
   return roomy;
 }
 
+/** the refresh arrow goes round once in this long, in ms */
+const TURN = 900;
+
 const ORDER: Key[] = ["1", "2", "3", "back", "4", "5", "6", "×", "7", "8", "9", "+", ".", "0", "00", "clear"];
 
 /**
@@ -79,7 +82,8 @@ export function Currency({ q = "" }: { q?: string }) {
           BASE_KEY,
           (raw) => {
             const b = raw as { code?: unknown; text?: unknown } | null;
-            return isCode(b?.code) && typeof b?.text === "string" ? { code: b.code, text: b.text.replace(/[^\d.+×]/g, "").slice(0, 60) } : null;
+            const text = typeof b?.text === "string" ? b.text.replace(/[^\d.+×]/g, "").slice(0, 120) : null;
+            return isCode(b?.code) && text !== null && sumOf(text) <= TOP ? { code: b.code, text } : null;
           },
           { code: "CAD", text: "100" },
         ),
@@ -139,7 +143,10 @@ export function Currency({ q = "" }: { q?: string }) {
 
   const digits = CURRENCY_BY_CODE[on].decimals;
   const shown = (code: Code) => (code === on ? (sum || more ? money(price, code) : prettySum(text) || "0") : money(worth(code), code));
-  const size = sizeClass(codes.map(shown).reduce((a, b) => (b.length > a.length ? b : a), ""), [9, 12]);
+  // every figure is the same size: what the longest of them has room for beside the names (tools-day.css; an older browser goes by the class)
+  const longest = codes.map(shown).reduce((a, b) => (b.length > a.length ? b : a), "");
+  const size = sizeClass(longest, [9, 12]);
+  const names = zh ? Math.max(...codes.map((c) => nameOf(c, lang).length)) : 2.8;
   const under = (code: Code) => {
     if (code === on) {
       if (more) return `${zh ? "加上税和小费，实付" : "With tax and tip:"} ${money(amount, code)}`;
@@ -153,8 +160,9 @@ export function Currency({ q = "" }: { q?: string }) {
   const spinner = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (!fx.loading) return;
-    const turn = play(spinner.current, [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 900, iterations: Infinity });
-    return () => turn?.cancel();
+    const turn = play(spinner.current, [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: TURN, iterations: Infinity });
+    // (it finishes the turn it's in, rather than jump back)
+    return () => turn?.effect?.updateTiming({ iterations: Math.ceil((Number(turn.currentTime) || 1) / TURN) });
   }, [fx.loading]);
 
   const url = (from: string) => `https://changle.ca/tools/currency?a=${typedAs(amount, on) || "0"}&f=${on}&c=${codes.join(",")}&from=${from}`;
@@ -190,7 +198,7 @@ export function Currency({ q = "" }: { q?: string }) {
         {!fx.error && <span className="cash-mid">{zh ? "市场中间价，银行会差一点" : "Mid-market. Banks differ a little"}</span>}
       </div>
 
-      <div className="notes" data-copy-off="" ref={strip} role="radiogroup" aria-label={zh ? "在哪种钱里输入" : "Which currency to type in"} style={{ ["--n" as string]: codes.length }} onKeyDown={walk}>
+      <div className="notes" data-copy-off="" ref={strip} role="radiogroup" aria-label={zh ? "在哪种钱里输入" : "Which currency to type in"} style={{ ["--n" as string]: codes.length, ["--len" as string]: longest.length || 1, ["--who" as string]: names }} onKeyDown={walk}>
         {codes.map((code) => (
           <button key={code} type="button" role="radio" aria-checked={code === on} data-code={code} tabIndex={code === on ? 0 : -1} className={`note ${code === on ? "is-on" : ""}`} onClick={() => pick(code)}>
             <Paper code={code} />
