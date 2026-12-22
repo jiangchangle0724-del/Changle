@@ -16,7 +16,8 @@ const loaded = new Map<string, AudioBuffer | Promise<AudioBuffer | null>>();
 
 async function fetchVoice(b: Bus, lang: Lang): Promise<AudioBuffer | null> {
   try {
-    const res = await fetch(VOICE[lang].file);
+    // (280 KB, first heard ten seconds in: after what the first screen needs)
+    const res = await fetch(VOICE[lang].file, { priority: "low" });
     if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
     return await b.c.decodeAudioData(await res.arrayBuffer());
   } catch {

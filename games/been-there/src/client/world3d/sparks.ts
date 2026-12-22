@@ -84,7 +84,7 @@ export class Sparks {
   private r = rand(977);
   private c = new Color();
   /** For tests: how many bursts have gone off, of each kind. */
-  count = { pin: 0, coin: 0, shell: 0 };
+  count = { pin: 0, coin: 0, shell: 0, stamp: 0 };
 
   constructor() {
     const geo = new BufferGeometry();
@@ -158,6 +158,21 @@ export class Sparks {
       this.put(x, 26 + r() * 10, z, Math.cos(a) * out, 240 + r() * 340, Math.sin(a) * out, 0.6 + r() * 0.5, 10 + r() * 8, 0.5, c);
     }
     this.count[of]++;
+    this.wrote();
+  }
+
+  /** Out from under a stamp as it's pressed onto the board at (x, z), its rim `rim` out: a low ring of
+   * drops in the ink's colour. */
+  stamp(x: number, z: number, rim: number, color: Color) {
+    const r = this.r;
+    const n = 26;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + r() * 0.8) / n) * Math.PI * 2;
+      const out = 90 + r() * 210;
+      this.put(x + Math.cos(a) * rim, 3, z + Math.sin(a) * rim, Math.cos(a) * out, 60 + r() * 130, Math.sin(a) * out, 0.4 + r() * 0.35, 7 + r() * 7, 0.1, this.c.copy(color).lerp(WHITE, r() * 0.25));
+    }
+    this.count.stamp++;
+    this.points.visible = true;
     this.wrote();
   }
 

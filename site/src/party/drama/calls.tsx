@@ -1,9 +1,9 @@
 import { Drama, Eye, Lock, Repeat2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MOODS } from "../../data/drama";
+import { MOODS } from "../../data/dramaKit";
 import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
-import { CALL_GAP, CALLS_EACH } from "../../shared/engine/games/drama";
+import { CALL_GAP, CALLS_EACH } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";

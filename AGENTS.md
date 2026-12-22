@@ -89,11 +89,13 @@ anywhere else (Codex's cloud, GitHub, a phone-shaped Playwright page) blocks
 Our own counter (grow-C1, live 2026-12-19) keeps daily totals and nothing about any person; Steve
 reads them in the back office (数据). In the main site call `track(e, i, m)` from
 `site/src/lib/track.ts`: `e` is start, again, join, share or pay, `i` the game id (or what
-`docs/codex-tasks/design/grow-C1-events.md` lists), `m` one, net, tv or `-`. Visits and where they
-came from count by themselves. A standalone app on changle.ca sends
-`POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no credentials (the card has
-the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr, poster, venue,
-friend). Never send a name, an id, an email or anything else about a person.
+`docs/codex-tasks/design/grow-C1-events.md` lists), `m` one, net, tv or `-`. A tool can count its
+own steps too, with its id as `i`: open (a friend opens the shared link for the first time), fill
+(does their part), set (it's decided); the back office then shows them in a row, so you see where
+people drop out. Visits and where they came from count by themselves. A standalone app on changle.ca
+sends `POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no credentials (the
+card has the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr,
+poster, venue, friend). Never send a name, an id, an email or anything else about a person.
 
 ## Design
 
@@ -103,8 +105,9 @@ friend). Never send a name, an id, an email or anything else about a person.
 * New screens use `site/src/ui/`; interfaces are in `types.ts`, previews in `site/ui-preview.html`.
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
   The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
-  since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), and 约时间
-  (`tools/when`), bright since its 2026-12-21 upgrade: see their READMEs.
+  since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), 约时间 (`tools/when`),
+  bright since its 2026-12-21 upgrade, and 哪个更划算 (`/tools/price` in the site itself), bright since
+  its 2026-12-22 upgrade: see their READMEs and docs/briefs/price.md.
   玩什么 (`tools/events`) is paper by day and night after dusk, by the hour its turntable is at (2026-12-21).
 * A game, a tool or an occasion is shown by its 3D toy (`<Art name="king" />`, [docs/ART.md](docs/ART.md)),
   never by a stock picture or a line icon; line icons are for what a button does.

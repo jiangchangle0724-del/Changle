@@ -1,5 +1,5 @@
 import type { T } from "../i18n";
-import type { DramaGroup, DramaRole, DramaScene } from "./drama";
+import type { DramaGroup, DramaRole, DramaScene } from "./dramaKit";
 
 /**
  * 戏精大赏 · scenes set in one community's everyday life, for the tables that pick it (the host picks
