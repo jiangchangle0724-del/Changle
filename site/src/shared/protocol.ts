@@ -166,6 +166,8 @@ export type RoomEvent =
   | { k: "spark"; pid: string; x: number; y: number }
   /** 拍一拍: `by` tapped `pid` on the head */
   | { k: "poke"; by: string; pid: string }
+  /** `pid` has 叫人 open on their phone, or has closed it */
+  | { k: "call"; pid: string; on: boolean }
   /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
   | { k: "turn"; by: string; g: GameId; f: number; v: number }
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
@@ -1072,6 +1074,8 @@ export type DramaView = {
     framed?: { pid: string; votes: number };
     /** roses and tomatoes by the end of the act, before the bows add theirs */
     thrown?: Record<string, [number, number]>;
+    /** 客厅日报: which one this is, counted from a number of the night's own (it says which jokes are in it) */
+    paper?: number;
   } | null;
   /**
    * 台下喊一嗓子, this act (everyone sees who called what): `again`, whoever just spoke says it again
@@ -1116,9 +1120,20 @@ export type DramaView = {
     by: string | null;
     credit: string | null;
     quiet?: boolean;
-    /** what the culprit was called, and an innocent with most of the votes: for the paper (party/drama/frontPage.ts) */
+    /**
+     * for its front page, all over again (party/drama/frontPage.ts, bigPage.ts): what the culprit was called, an
+     * innocent with most of the votes, how everyone voted, what was thrown before the bows, which paper it was;
+     * the premise, the twist once it had landed, the film; and the set
+     */
     label?: T;
     framed?: { pid: string; votes: number };
+    counts?: Record<string, number>;
+    thrown?: Record<string, [number, number]>;
+    paper?: number;
+    setup?: T;
+    twist?: T;
+    show?: T;
+    set?: { scene?: string; kind?: string; group?: string };
   }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
@@ -1341,6 +1356,8 @@ export type Action =
   | { a: "want"; game: GameId | null }
   /** 拍一拍: tap someone on the head */
   | { a: "poke"; pid: string }
+  /** 叫人 is open on this phone (or closed again): the big screens hold the table's code up for whoever is coming (RoomEvent "call") */
+  | { a: "call"; on: boolean }
   /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }

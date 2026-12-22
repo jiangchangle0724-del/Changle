@@ -122,22 +122,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (the game's own sets, curtain, puppets and tomatoes: scripts/art/drama_how.py)
   drama: [
-    f("几个人上台演狗血剧", "A few players act out a soap opera.", {
+    pages("drama-act", f("照着手机念台词，就是一出狗血剧", "Read your lines off the phone. Instant drama.", {
       left: { mascot: "dance", tint: 0 },
       center: { prop: "masks", motion: "pop" },
       right: { mascot: "shy", tint: 1 },
-    }),
-    f("其中一个偷偷是凶手", "One of them is secretly the culprit.", {
+    })),
+    real("drama-mask", f("台上有一个人在撒谎", "One person on stage is lying.", {
       left: { mascot: "idle", tint: 0 },
       center: { mascot: "hide", tint: 1, mark: "?" },
       right: { mascot: "idle", tint: 2, flip: true },
-    }),
-    f("观众猜，被猜中的受罚", "The audience guesses. Caught? You pay.", {
+    })),
+    pages("drama-caught", f("全桌一起指，被揪出来的受罚", "Everyone points. Get caught, and you pay.", {
       left: { mascot: "point" },
       center: { mascot: "dizzy", tint: 1, mark: "!" },
       right: { prop: "masks" },
-    }),
+    })),
   ],
   postit: [
     f("额头贴个词，只有自己看不到", "A word on your forehead. Only you can't see it.", {

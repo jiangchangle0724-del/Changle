@@ -14,7 +14,7 @@ import { getLang, t, tx, type Key } from "../i18n";
 import { buzz, enter, fillFrom, flyTo, play } from "../motion";
 import { serverNow } from "../store";
 import { clockLabel, opensLabel, timeLabel } from "../when";
-import { Message, allergenWord, kept } from "./common";
+import { Message, allergenWord, foodWord, kept } from "./common";
 import { Delivery } from "./Delivery";
 
 export function waitKey(level: number): Key {
@@ -71,7 +71,8 @@ function notes(c: CardView, occasion?: OccasionId): { text: string; severe: bool
       const what = allergenWord(x.allergen);
       if (x.level === "severe") out.push({ text: t("note_severe", { what }), severe: true });
       else out.push({ text: t("note_avoid", { what, tip: tx(avoidTip(x.allergen, cuisinesOf(c.place))) }), severe: false });
-    } else if (x.k === "halal") out.push({ text: t(x.likely ? "note_halalLikely" : "note_halal"), severe: false });
+    } else if (x.k === "food") out.push({ text: t(x.level === "severe" ? "note_foodSevere" : "note_food", { what: foodWord(x.name) }), severe: x.level === "severe" });
+    else if (x.k === "halal") out.push({ text: t(x.likely ? "note_halalLikely" : "note_halal"), severe: false });
     else out.push({ text: t(x.known ? "note_vegNone" : "note_vegUnsure"), severe: false });
   }
   if (c.bans > 0) out.push({ text: c.bans === 1 ? t("note_ban1") : t("note_banN", { n: c.bans }), severe: false });
