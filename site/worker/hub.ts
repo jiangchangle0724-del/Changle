@@ -238,6 +238,8 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE INDEX IF NOT EXISTS messages_pair ON messages (a, b, id)`);
     q(`CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, game TEXT NOT NULL, mode TEXT NOT NULL, room TEXT NOT NULL DEFAULT '', players TEXT NOT NULL, drinks INTEGER NOT NULL DEFAULT 0, minutes INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`);
     q(`CREATE INDEX IF NOT EXISTS history_user ON history (user_id, id)`);
+    // (who was at a table that finished a game: everyone's line about it has the same room and moment)
+    q(`CREATE INDEX IF NOT EXISTS history_table ON history (room, created_at)`);
     q(`CREATE TABLE IF NOT EXISTS blocks (user_id TEXT NOT NULL, blocked TEXT NOT NULL, PRIMARY KEY (user_id, blocked))`);
     // the owner's back office: who is banned (k: e:<email> or d:<phone id>), the phones each
     // account used, and every table with people at it right now
@@ -441,6 +443,16 @@ export class Hub extends DurableObject<HubEnv> {
       return { status: 200, bytes: r.cut as ArrayBuffer, type: String(r.cut_mime) || "image/png", cache: "public, max-age=31536000, immutable" };
     }
 
+    // who someone is, for whoever has their link (the friend code's QR): the name and face they'd see at
+    // a table anyway. An id is 12 random letters, so there's no walking through them
+    mm = /^\/hello\/(u[a-z0-9]{6,20})$/.exec(path);
+    if (mm && m === "GET") {
+      if (!this.allow(`hello:${c.ip}`, 240, 3600_000)) return err(429, "slow-down");
+      const u = this.userById(mm[1]);
+      if (!u) return err(404, "none");
+      return ok({ user: { id: u.id, name: u.name, av: u.av, ac: u.ac, ...this.faceOf(u.id) } });
+    }
+
     // ---- 戏精大赏's public library: approved scenes, in the table's language ----
     if (path === "/scenes" && m === "GET") return ok({ scenes: this.liveScenes(String(b.lang ?? ""), Number(b.n ?? 12)) });
 
@@ -633,7 +645,7 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ ok: true });
     }
 
-    if (path === "/me/history" && m === "GET") return ok({ history: this.history(me.id), stats: this.stats(me.id) });
+    if (path === "/me/history" && m === "GET") return ok({ history: this.history(me.id, 120), stats: this.stats(me.id), games: this.shelf(me.id) });
     if (path === "/me/history" && m === "POST") {
       if (!this.allow(`h:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       const game = String(b.game ?? "").slice(0, 20);
@@ -661,6 +673,8 @@ export class Hub extends DurableObject<HubEnv> {
 
     // ---- friends ----
     if (path === "/friends" && m === "GET") return ok(this.friendList(me.id));
+    // who you've been at a table with lately and aren't friends with yet
+    if (path === "/friends/met" && m === "GET") return ok({ people: this.met(me.id) });
     mm = /^\/friends\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "POST") return this.befriend(me, mm[1]);
     if (mm && m === "DELETE") {
@@ -1958,6 +1972,28 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     return rows.map((r) => ({ id: Number(r.id), game: String(r.game), mode: String(r.mode), room: String(r.room), players: safeJson(String(r.players)), drinks: Number(r.drinks), minutes: Number(r.minutes), at: Number(r.created_at) }));
   }
 
+  /** how often each game was played, for the toy shelf on /me */
+  private shelf(uid: string): Record<string, number> {
+    const rows = this.sql.exec(`SELECT game, COUNT(*) AS n FROM history WHERE user_id = ? GROUP BY game`, uid).toArray() as Row[];
+    return Object.fromEntries(rows.map((r) => [String(r.game), Number(r.n)]));
+  }
+
+  /** People who finished an online game at the same table in the last two months, the latest first: not friends yet, nobody blocked. */
+  private met(uid: string) {
+    const rows = this.sql
+      .exec(
+        `SELECT o.user_id AS uid, MAX(o.created_at) AS at, COUNT(*) AS n FROM history m JOIN history o ON o.room = m.room AND o.created_at = m.created_at AND o.user_id != m.user_id WHERE m.user_id = ? AND m.mode = 'online' AND m.room != '' AND m.created_at > ? GROUP BY o.user_id ORDER BY at DESC LIMIT 30`,
+        uid,
+        Date.now() - 60 * 86400_000,
+      )
+      .toArray() as Row[];
+    return rows
+      .map((r) => ({ r, relation: this.relation(uid, String(r.uid)), u: this.userById(String(r.uid)) }))
+      .filter((x) => x.u && !x.u.banned && (x.relation === "none" || x.relation === "received"))
+      .slice(0, 12)
+      .map(({ r, relation, u }) => ({ ...this.publicView(u!), relation, at: Number(r.at), n: Number(r.n) }));
+  }
+
   private stats(uid: string) {
     const total = Number(this.one(`SELECT COUNT(*) AS n FROM history WHERE user_id = ?`, uid)?.n ?? 0);
     const drinks = Number(this.one(`SELECT COALESCE(SUM(drinks), 0) AS n FROM history WHERE user_id = ?`, uid)?.n ?? 0);
@@ -2492,10 +2528,10 @@ function profileFields(b: Record<string, unknown>): { name: string; phone: strin
   const bio = clean(b.bio, 200);
   const ac = Math.max(0, Math.min(14, Math.round(Number(b.ac) || 0)));
   if (!name) return { error: "name" };
-  if (!/^[+()\d\s.-]{7,24}$/.test(phone) || (phone.match(/\d/g) ?? []).length < 7) return { error: "phone" };
-  if (!city) return { error: "city" };
-  if (!GENDERS.includes(gender)) return { error: "gender" };
-  return { name, phone, city, gender, bio, ac };
+  // (only the name is asked for; the rest is theirs to give, now or later. A phone number given has to look like one)
+  if (phone && (!/^[+()\d\s.-]{7,24}$/.test(phone) || (phone.match(/\d/g) ?? []).length < 7)) return { error: "phone" };
+  if (gender && !GENDERS.includes(gender)) return { error: "gender" };
+  return { name, phone, city, gender: gender || "private", bio, ac };
 }
 
 function safeJson(s: string) {

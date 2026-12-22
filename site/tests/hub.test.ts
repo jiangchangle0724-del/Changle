@@ -1604,6 +1604,52 @@ function fakeStripe(live: boolean) {
   ok("deleting the account deletes its toy");
 }
 
+// ---- signing up asks for a name; friends come from the table and from a link ----
+{
+  const { hub, s } = await hubOn();
+  const sign = async (email: string, extra: Row, device: string) => {
+    const code = (await req(hub, "POST", "/auth/code", { email, lang: "zh" }, "", device)).json.dev;
+    const v = await req(hub, "POST", "/auth/verify", { email, code }, "", device);
+    return req(hub, "POST", "/auth/signup", { ticket: v.json.ticket, adult: true, ...extra }, "", device);
+  };
+  let r = await sign("cat@example.test", { name: "小猫" }, "easy-phone-0001");
+  const cat = { token: String(r.json.token), id: String((r.json.user as Row).id) };
+  assert.ok(r.status === 200 && (r.json.user as Row).gender === "private" && (r.json.user as Row).phone === "" && (r.json.user as Row).city === "");
+  assert.equal((await sign("nobody@example.test", { name: "  " }, "easy-phone-0002")).json.error, "name");
+  assert.equal((await sign("bad@example.test", { name: "x", phone: "12" }, "easy-phone-0003")).json.error, "phone");
+  assert.equal((await sign("kid@example.test", { name: "x", adult: false }, "easy-phone-0004")).json.error, "adult");
+  r = await req(hub, "PUT", "/me", { name: "小猫", city: "Burnaby", gender: "", bio: "", phone: "", ac: 3 }, cat.token);
+  assert.ok(r.status === 200 && (r.json.user as Row).city === "Burnaby");
+  ok("a name and being 19 is enough; what else is given is still checked");
+
+  const dog = await join(hub, "dog@example.test", "easy-phone-0005");
+  const eel = await join(hub, "eel@example.test", "easy-phone-0006");
+  const fox = await join(hub, "fox@example.test", "easy-phone-0007");
+  const played = (room: string, ended: number, who: { id: string }[]) => hub.recordGame({ game: "punchline", room, started: ended - 600_000, ended, players: who.map((w, i) => ({ pid: `p${i}`, uid: w.id, name: `n${i}`, drinks: i })) });
+  const now = Date.now();
+  played("AB12", now - 5000, [cat, dog, eel]);
+  played("AB12", now - 1000, [cat, dog]);
+  played("ZZ99", now - 1000, [fox]);
+  played("CD34", now - 90 * 86400_000, [cat, fox]);
+  const met = async () => ((await req(hub, "GET", "/friends/met", undefined, cat.token)).json.people as Row[]).map((p) => `${p.name}:${p.n}`);
+  assert.deepEqual(await met(), ["dog:2", "eel:1"]);
+  await req(hub, "POST", `/friends/${dog.id}`, {}, cat.token);
+  await req(hub, "POST", `/blocks/${eel.id}`, {}, cat.token);
+  assert.deepEqual(await met(), []);
+  assert.equal((await req(hub, "GET", "/friends/met")).status, 401);
+  ok("people from the same table lately, until they're friends, asked, or blocked");
+
+  const mine = (await req(hub, "GET", "/me/history", undefined, cat.token)).json;
+  assert.deepEqual(mine.games, { punchline: 3 });
+  ok("how often each game was played, for the shelf");
+
+  const hello = await req(hub, "GET", `/hello/${cat.id}`);
+  assert.deepEqual(Object.keys(hello.json.user as Row).sort(), ["ac", "av", "figure", "id", "name"]);
+  assert.equal((await req(hub, "GET", "/hello/uaaaaaaaaaaaa")).status, 404);
+  ok("a link says who it's from: the name and the face, nothing else");
+  void s;
+}
+
 console.log(`\nall ${n} passed`);
 // (the first hub in "stopped mid-try" still has its never-answered send on a 30-second timer)
 process.exit(0);
