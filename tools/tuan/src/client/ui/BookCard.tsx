@@ -15,25 +15,13 @@ import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { getBook, keepBookings, LINE_MOVED, lookBookings, myBookings, numbersNow } from "../api";
 import { getLang, slotDayWords, t } from "../i18n";
+import { aboutText, longText, useClock, whenIn, whenShort } from "./clock";
 import { brandStyle, IconClock, IconNext } from "./common";
+
+export { aboutText, longText, spanText, useClock, whenIn, whenShort } from "./clock";
 
 /** "3 张台", "1 table" */
 export const unitCount = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "unitDesk" : unit === "room" ? "unitRoom" : unit === "court" ? "unitCourt" : unit === "seat" ? "unitSeat" : "unitTable", { n });
-/** "1.5 小时", "45 minutes" */
-export const longText = (minutes: number): string => (minutes >= 60 && minutes % 30 === 0 ? t("longHours", { n: minutes / 60 }) : t("longMinutes", { n: minutes }));
-/** To the minute: "1 小时 24 分钟" */
-export const spanText = (minutes: number): string => (minutes < 60 ? t("longMinutes", { n: minutes }) : minutes % 60 ? `${t("longHours", { n: Math.floor(minutes / 60) })} ${t("longMinutes", { n: minutes % 60 })}` : t("longHours", { n: minutes / 60 }));
-/** About so long, as people say it: past an hour, to the next half. */
-export const aboutText = (minutes: number): string => longText(minutes < 60 ? minutes : Math.ceil(minutes / 30) * 30);
-/** "今天 19:00", "明天 14:00", "周六 12月26日 14:00" */
-export function whenShort(at: number, now: number): string {
-  const { top, date } = slotDayWords(vancouverDay(at), vancouverDay(now));
-  const near = at - now < 2 * 86_400_000;
-  return near ? `${top} ${clockOf(at)}` : `${top} ${date} ${clockOf(at)}`;
-}
-/** …said inside a sentence: "opens tomorrow 10:00" */
-export const whenIn = (at: number, now: number): string => (getLang() === "en" ? whenShort(at, now).replace(/^T(oday|omorrow)\b/, "t$1") : whenShort(at, now));
-
 /** Facts in a line, each kept whole when the line breaks: never "2 号" and then "台". */
 export function Facts({ parts, class: more = "hint" }: { parts: readonly (string | false | null | undefined)[]; class?: string }) {
   const said = parts.filter((part): part is string => !!part);
@@ -57,21 +45,6 @@ export function priceLine({ price, minutes, rates = [] }: Pick<BookingKind, "pri
   const all = [price, ...rates.map((one) => one.price)];
   const [least, most] = [Math.min(...all), Math.max(...all)];
   return t(minutes === null ? "bookPerHour" : "bookPerTime", { m: least === most ? plainDollars(least) : `${plainDollars(least)}–${plainDollars(most)}` });
-}
-
-/** The server's clock as this page goes on: read once, then this phone's own hand moves it. */
-export function useClock(now: number, every = 30_000): number {
-  const ahead = useRef(now - Date.now());
-  const [at, setAt] = useState(now);
-  useEffect(() => {
-    ahead.current = now - Date.now();
-    setAt(now);
-  }, [now]);
-  useEffect(() => {
-    const timer = setInterval(() => setAt(Date.now() + ahead.current), every);
-    return () => clearInterval(timer);
-  }, [every]);
-  return at;
 }
 
 /** One kind's tables, a mark each: lit ones are free. */

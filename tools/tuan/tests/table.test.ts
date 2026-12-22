@@ -331,4 +331,22 @@ describe("a code on a table", () => {
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM wants WHERE shop_id = (SELECT id FROM shops WHERE slug = ?)").bind(slug).first<{ n: number }>())!.n).toBe(0);
     expect(said(await call("POST", `/my/shops/${slug}/codes`, { on: false, menu: [] }, `tuan-look--${slug}`))).toBe("409 demo");
   });
+
+  it("is a tap away from the halls' page (T94) at an example hall, and nowhere else", async () => {
+    const go = async (slug: string) => {
+      const res = await worker.fetch(new Request(`https://changle.ca/tuan/s/${slug}/table`, { redirect: "manual" }), env);
+      return [res.status, res.headers.get("location")];
+    };
+    const { slug, mark } = await hall({ demo: true });
+    const [status, to] = await go(slug);
+    expect(status).toBe(302);
+    // (a table somebody plays at: its page has a clock to show)
+    const ref = String(to).replace(`https://changle.ca/tuan/s/${slug}/`, "");
+    expect(ref).toMatch(new RegExp(`^${mark}-(pool|snooker)-\\d$`));
+    expect((await see(slug, ref)).data.stay).not.toBeNull();
+    const none = await hall({ demo: true, codes: false });
+    expect(await go(none.slug)).toEqual([302, `https://changle.ca/tuan/s/${none.slug}`]);
+    expect(await go((await hall()).slug)).toEqual([404, null]);
+    expect(await go("nobody-here")).toEqual([404, null]);
+  });
 });

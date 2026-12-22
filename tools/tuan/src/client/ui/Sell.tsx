@@ -161,6 +161,14 @@ export function Sell() {
         </ul>
       </section>
 
+      <a class="sell-hall" href={`${BASE}/hall`}>
+        <span>
+          <strong>{t("sellHall")}</strong>
+          <span>{t("sellHallLine")}</span>
+        </span>
+        <IconNext />
+      </a>
+
       <section class="sell-money" aria-labelledby="sell-money">
         <h2 id="sell-money">{t("sellMoneyTitle")}</h2>
         <p>{t("sellMoneyLine")}</p>
