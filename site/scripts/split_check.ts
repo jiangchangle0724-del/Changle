@@ -134,8 +134,10 @@ const errors: string[] = [];
 const noSignal = /Failed to load resource|WebSocket connection to|ERR_INTERNET_DISCONNECTED/;
 const watch = (page: Page, signalMayGo = !local) => {
   page.on("console", (m) => m.type() === "error" && !(signalMayGo && noSignal.test(m.text())) && errors.push(`${page.url()}: ${m.text()}`));
-  page.on("pageerror", (e) => errors.push(`${page.url()}: ${e}`));
+  page.on("pageerror", (e) => !notOurs(page, `${e}`) && errors.push(`${page.url()}: ${e}`));
 };
+/** Going back to the site's home page, the browser gives up its own turn between two pages (global.css, @view-transition) and says so there: nothing of 两清's, and nothing anyone sees. */
+const notOurs = (page: Page, said: string) => !new URL(page.url()).pathname.startsWith("/split") && said.includes("ViewTransition opt-in disabled");
 /** The site's own address: anything a page asks for at /api/ anywhere else is the rooms server's. */
 const site = new URL(base).origin;
 /**
