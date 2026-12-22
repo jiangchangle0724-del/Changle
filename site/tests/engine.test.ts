@@ -7,6 +7,7 @@ import { limboLift, limboStyle } from "../src/party/limbo/music";
 import { GROOVES } from "../src/lib/music";
 import { styleForRequest, trackFor } from "../src/shared/dj/requests";
 import { CHEER, DECK, GIFT, MIX_FX, MIXER, SHARED_BY, SONG_SENT } from "../src/shared/dj/types";
+import { BOIL, fillOf, meterAt, TOSS } from "../src/shared/dj/boil";
 import { DANMU, DANMU_READY } from "../src/shared/dj/danmu";
 import { SFX, SFX_CATS, SFX_TIMES } from "../src/shared/dj/sfx";
 import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
@@ -6067,7 +6068,7 @@ test("dj: the beginner deck: picks wait for a drop; one screen speaks, said agai
   ok(!deck().drop && last.bar === dr.bar && last.to === "b" && last.style === "latin" && last.hits.length === 2, "and lands on latin");
 });
 
-test("dj: songs asked for by name: up next on the deck off the air, the drop plays its remix, the DJ drops it itself; a typed name shows only to its player", () => {
+test("dj: songs asked for by name: up next on the deck off the air, the drop plays its remix, the DJ drops it itself; a typed name, word-filtered, for everyone", () => {
   const e = new RoomEngine(freshRoom("DJRQ", clock), host);
   const events: RoomEvent[] = [];
   e.screenHello("tv-rq", true, "dj");
@@ -6113,9 +6114,9 @@ test("dj: songs asked for by name: up next on the deck off the air, the drop pla
   ok(nothing(g("p3", "req", { text: "   " })) && nothing(g("p3", "req", {})), "an empty name isn't a song");
   g("p3", "req", { text: "  reggaeton para\nmi prima‮ ", song: 12 });
   r = deck().reqs[1];
-  ok(r.by === "p3" && r.song === undefined && r.style === "latin" && r.text === null, "a name typed in (a number that isn't on the list is ignored): its style from its words; another phone doesn't read it");
+  ok(r.by === "p3" && r.song === undefined && r.style === "latin" && r.text === "reggaeton para mi prima", "a name typed in (a number that isn't on the list is ignored): its style from its words; the whole table reads it (word-filtered, since Dec 21)");
   ok(dv("p3").deck.reqs[1].text === "reggaeton para mi prima" && dv("p1").deck.reqs[1].text === "reggaeton para mi prima", "its player reads it, on one line without the invisible characters, and so does the host");
-  ok((e.view("tv-rq").game as V<"dj">).deck.reqs[1].text === null && (e.view("tv-rq").game as V<"dj">).deck.reqs[0].text === "晴天", "the big screen shows the listed song by name, the typed one as a song asked for");
+  ok((e.view("tv-rq").game as V<"dj">).deck.reqs[1].text === "reggaeton para mi prima" && (e.view("tv-rq").game as V<"dj">).deck.reqs[0].text === "晴天", "the big screen shows both by name");
   ok(!("reqAt" in deck()), "the room's bookkeeping stays in the room");
   advance(6000);
   g("p4", "req", { text: "流".repeat(80) });
@@ -6495,7 +6496,7 @@ test("dj: 导入歌单 from another app (Steve on Dec 2): songs by name, word-fi
   ok(!sc("found", { id: next.id }), "a late word: let go");
 });
 
-test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {
+test("dj: a song found on YouTube: every field checked, its name word-filtered for everyone, played whole on the big screen, the deck waiting", () => {
   const e = new RoomEngine(freshRoom("DJYT", clock), host);
   e.screenHello("tv-yt", true, "dj");
   dropMode(e, "tv-yt");
@@ -6530,7 +6531,7 @@ test("dj: a song found on YouTube: every field checked, its name only for its pl
   ok(r.text === "Despacito" && r.artist === "Luis Fonsi" && r.yt === ID && r.ytT === "Despacito" && r.p === undefined, "a song found on YouTube: its title (cleaned), channel and video");
   ok(r.style === styleForRequest("Despacito Luis Fonsi"), `in a style from its title and channel (${r.style})`);
   const other = dv("p3").deck.reqs[0];
-  ok(other.text === null && other.artist === undefined && other.ytT === undefined && other.yt === ID, "another phone reads neither its title nor its channel (the video is the big screen's to play)");
+  ok(other.text === "Despacito" && other.artist === "Luis Fonsi" && other.yt === ID, "every phone reads its title and channel (since Dec 21; till then only its player and the host)");
   ok(dv("p1").deck.reqs[0].text === "Despacito", "the host reads it");
   // the drop into it: the song plays whole from the drop's bar, the deck waiting
   sc("live", { source: "fake" });
@@ -7012,6 +7013,7 @@ test("dj: the shared phone (公用手机): the big screen itself asks for songs 
     ok(sc("req", { yt: [id, `Song ${id.slice(-1)}`, "Chan"] }), `the shared phone's song ${id.slice(-1)}`);
   }
   // (its first comes on by itself a few seconds after it went up)
+  advance(DECK.jukeWaitMs);
   const sw0 = tv().deck.drop;
   if (sw0) advance(sw0.at - clock + 5);
   ok(tv().deck.song?.by === SHARED_BY && tv().deck.song?.yt === "kJQP7kiw5Fk", "its first plays whole meanwhile, one after another (点歌模式)");
@@ -7358,7 +7360,7 @@ test("dj: the plan's floor: ❄️ and reading the room (读场), one person's t
   const aired = deck().aired;
   ok(aired.map((a) => a.style).join() === "house,latin,techno,afro,trance" && aired.every((a, k) => k === 0 || a.style !== aired[k - 1].style), "the styles on the air, as they changed");
   ok(deck().heard.map((r) => r.by).join() === "p2,p3,p1,p2", "the four songs that played, in order");
-  ok(dv("p3").deck.heard[0].text === null && dv("p2").deck.heard[0].text === "reggaeton uno" && dv("p1").deck.heard[0].text === "reggaeton uno", "a typed song's name stays its player's (and the host's) in the recap too");
+  ok(["p1", "p2", "p3"].every((p) => dv(p).deck.heard[0].text === "reggaeton uno"), "a typed song's name in the recap, for everyone");
   ok(nothing(g("p2", "voice", { on: false })) && dv("p1").voice === true, "报幕: only the host switches it");
   g("p1", "voice", { on: false });
   ok(dv("p3").voice === false, "the host turns it off");
@@ -9079,3 +9081,165 @@ test("dj: the shared phone's own 音效 (Steve on Nov 14: \"投屏的手机也�
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passed");
 process.exit(failures ? 1 : 0);
+
+/** A booth with a TV playing and some players, for the tests of Dec 21. */
+function dec21(code: string, names: string[]) {
+  const e = new RoomEngine(freshRoom(code, clock), host);
+  const tv = `tv-${code}`;
+  e.screenHello(tv, true, "dj");
+  names.forEach((n, i) => e.hello(`p${i + 1}`, n, false));
+  e.flush();
+  const g = (pid: string, x: string, rest: Record<string, unknown> = {}) => {
+    e.act(pid, { a: "g", g: { x, ...rest } });
+    return e.flush();
+  };
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct(tv, { x, ...rest });
+    e.flush();
+    return took;
+  };
+  const v = (p = "p1") => e.view(p).game as V<"dj">;
+  const deck = (p?: string) => v(p).deck;
+  const advance = (ms: number) => {
+    clock += ms;
+    e.due();
+    e.flush();
+  };
+  /** the song up next comes on */
+  const land = () => {
+    for (let k = 0; k < 12 && !deck().drop; k++) advance(1000);
+    if (deck().drop) advance(deck().drop!.at - clock + 5);
+  };
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const fxs = (o: Output, fx: string) => o.events.filter((x) => x.k === "fx" && x.fx === fx) as { pid?: string; data?: number[] }[];
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  return { e, tv, g, sc, v, deck, advance, land, nothing, fxs };
+}
+const vid = (n: number) => `abcdefgh${String(n).padStart(3, "0")}`;
+
+test("dj: a tap puts a song on the 歌单, the rest after (Dec 21): the phone's own mark on it, 点给谁, 🎂 and 我来唱 on a song waiting, its own player's only; names word-filtered for everyone", () => {
+  const { g, deck, nothing, land, advance } = dec21("DR21", ["Amy", "Ben", "Cat"]);
+  g("p1", "req", { yt: [vid(1), "First", "A"], key: "k1" });
+  ok(deck().up?.key === "k1", "the phone's mark comes back on its song");
+  g("p2", "req", { yt: [vid(2), "Second", "B"], key: "NOT OK!" });
+  ok(deck().reqs[0].key === undefined, "a mark that isn't one: left off");
+  const id = deck().reqs[0].id;
+  ok(nothing(g("p3", "dress", { id, to: "Ben" })) && nothing(g("p1", "dress", { id, to: "Ben" })), "only its own player dresses it (not the host either)");
+  g("p2", "dress", { id, to: " Cat\n", note: "傻逼 love" });
+  ok(deck("p3").reqs[0].to === "Cat" && deck("p3").reqs[0].note === "** love", "who it's for and the line, word-filtered, for everyone");
+  g("p2", "dress", { id, note: "生日快乐" });
+  ok(deck().reqs[0].bday === true && deck().reqs[0].to === "Cat", "a birthday's words make it a birthday song; what's left out stays");
+  g("p2", "dress", { id, bday: false, note: "", to: "" });
+  ok(deck().reqs[0].bday === undefined && deck().reqs[0].note === undefined && deck().reqs[0].to === undefined, "taken off again");
+  ok(nothing(g("p2", "dress", { id, to: "" })), "nothing changed: nothing said");
+  g("p2", "dress", { id, sing: true, yt: [vid(9), "Second KTV", "K"] });
+  ok(deck().reqs[0].sing === true && deck().reqs[0].yt === vid(9), "我来唱: its karaoke video");
+  ok(deck().reqs[0].text === "Second", "still named as it was asked for");
+  land();
+  ok(deck().song?.yt === vid(1) && deck().up?.id === id, "the first plays; his is up next");
+  g("p2", "dress", { id, sing: false, yt: [vid(2), "Second", "B"] });
+  ok(deck().up?.sing === undefined && deck().up?.yt === vid(2), "not singing after all: the song's own video back");
+  advance(1000);
+  ok(nothing(g("p1", "dress", { id: deck().song!.id, to: "Ben" })), "the one playing: too late");
+  g("p3", "req", { yt: [vid(3), "fuck this", "操你 band"] });
+  ok(deck("p2").reqs[0].text === "**** this" && deck("p2").reqs[0].artist === "** band", "a video's title and channel, word-filtered");
+});
+
+test("dj: the host moves a song up, and a song played tonight is asked for again (Dec 21)", () => {
+  const { g, deck, nothing, land, sc, advance } = dec21("BU21", ["Amy", "Ben", "Cat"]);
+  for (let i = 1; i <= 4; i++) {
+    g(i % 2 ? "p2" : "p3", "req", { yt: [vid(i), `Song ${i}`, "A"] });
+    advance(DECK.reqGapMs);
+  }
+  land();
+  ok(deck().song?.yt === vid(1) && deck().up?.yt === vid(3 - 1), "the first plays, the second is up");
+  const last = deck().reqs.find((r) => r.yt === vid(4))!;
+  ok(nothing(g("p3", "bump", { id: last.id })), "only the host");
+  g("p1", "bump", { id: last.id });
+  ok(deck().up?.id === last.id && reqOrder(deck().reqs, deck().reqOn, clock)[0].yt === vid(2), "it's up next; the one that was waits right after it");
+  ok(nothing(g("p1", "bump", { id: "nope" })), "no such song: nothing");
+  sc("songdone", { id: deck().song!.id });
+  land();
+  ok(deck().song?.yt === vid(4), "and it plays next");
+  const old = deck().heard[0];
+  const o = g("p3", "redo", { id: old.id, key: "again1" });
+  const again = deck().reqs.at(-1)!;
+  ok(o.events.some((x) => x.k === "fx" && x.fx === "req") && again.yt === vid(1) && again.by === "p3" && again.text === "Song 1" && again.key === "again1" && again.id !== old.id, "a song played tonight, again, as hers");
+  ok(nothing(g("p3", "redo", { id: old.id })), "not twice in the same moment");
+  ok(nothing(g("p2", "redo", { id: "nope" })), "one that didn't play: nothing");
+});
+
+test("dj: how long the song is, and the bar dragged (Dec 21): the speaker says, any phone jumps to a place in it", () => {
+  const { e, g, sc, deck, land, nothing, advance } = dec21("LN21", ["Amy", "Ben"]);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  ok(!sc("len", { id: "x", s: 200 }), "no song playing: nothing");
+  land();
+  const id = deck().song!.id;
+  e.screenHello("tv-other", true, "dj");
+  ok(!e.screenAct("tv-other", { x: "len", id, s: 200 }), "another screen can't say it");
+  ok(sc("len", { id, s: 200.4 }) && deck().song!.len === 200, "the speaker: 200 seconds");
+  ok(!sc("len", { id, s: 200 }) && !sc("len", { id, s: 1 }) && !sc("len", { id, s: "long" }), "said again, or nonsense: nothing");
+  advance(10_000);
+  g("p2", "seek", { to: 90 });
+  ok(Math.abs(clock - deck().song!.at - 90_000) < 5, "the bar dragged to 1:30");
+  g("p1", "seek", { to: 9999 });
+  ok(Math.abs(clock - deck().song!.at - 198_000) < 5, "never past its last moments");
+  g("p1", "seek", { by: -30 });
+  ok(Math.abs(clock - deck().song!.at - 168_000) < 5, "快退 30 秒 still");
+  ok(nothing(g("p1", "seek", { to: "x" })) && nothing(g("p1", "seek", {})), "nonsense: nothing");
+});
+
+test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once, nothing stored; they count for the night, for a singer, and fill one meter with everyone's; full, the stage goes off, then it rests", () => {
+  const { g, v, deck, advance, nothing, fxs, land } = dec21("TO21", ["Amy", "Ben", "Cat"]);
+  const o = g("p2", "toss", { k: 0, n: 3, px: 0.25, v: 0.9 });
+  ok(!o.changed && !o.light && !o.persist && fxs(o, "toss").length === 1 && fxs(o, "toss")[0].pid === "p2" && fxs(o, "toss")[0].data!.join() === "0,3,25,90", "thrown: an event for the screens, no view, nothing stored");
+  ok(nothing(g("p2", "toss", { k: 0 })), "another message straight after: not taken");
+  ok(nothing(g("p3", "toss", { k: 99 })) && nothing(g("p3", "toss", { k: 1.5 })) && nothing(g("p3", "toss", {})), "no such face: nothing");
+  ok(fxs(g("p3", "toss", { k: 2, n: 500, px: -4, v: 7 }), "toss")[0].data!.join() === `2,${TOSS.most},0,100`, "as many as a message takes, inside the screen");
+  g("p1", "shuffle", { on: true });
+  ok(v().total.p2 === 3 && v().total.p3 === TOSS.most, "counted for the night");
+  // the meter: one phone alone can't, everyone together can
+  const fill = fillOf(3);
+  let n = 0;
+  let boiled = false;
+  for (let k = 0; k < 12; k++) {
+    advance(TOSS.gapMs);
+    if (fxs(g("p2", "toss", { k: 0, n: 1 }), "boil").length) boiled = true;
+  }
+  ok(!boiled && v().boil?.n === 0, "one phone, slowly: no");
+  for (let k = 0; k < 200 && !boiled; k++) {
+    advance(TOSS.gapMs);
+    for (const p of ["p1", "p2", "p3"]) {
+      const r = g(p, "toss", { k: k % 7, n: 3 });
+      n += 3;
+      if (fxs(r, "boil").length) {
+        boiled = true;
+        ok(r.changed, "全场沸腾: a change, for everyone");
+      }
+    }
+  }
+  ok(boiled && n < fill * 2 && v().boil?.n === 1 && v().boil!.at === clock, `everyone at it: full after ${n} (${fill} fills it)`);
+  // it rests
+  boiled = false;
+  for (let k = 0; k < 40; k++) {
+    advance(TOSS.gapMs);
+    for (const p of ["p1", "p2", "p3"]) if (fxs(g(p, "toss", { k: 0, n: 4 }), "boil").length) boiled = true;
+  }
+  ok(!boiled, "straight after: it rests");
+  // ❄️ is heard, and doesn't count
+  const was = v().total.p1;
+  advance(1000);
+  g("p1", "toss", { k: TOSS.cold, n: 2 });
+  g("p1", "shuffle", { on: false });
+  ok(v().total.p1 === was && v().colds.at(-1)?.pid === "p1", "🥶: the floor's dragging, not a 🔥");
+  // a singer's cheers
+  g("p3", "req", { yt: [vid(1), "KTV", "A"], sing: true });
+  land();
+  advance(1000);
+  g("p1", "toss", { k: 1, n: 4 });
+  g("p2", "toss", { k: 1, n: 2 });
+  g("p1", "shuffle", { on: true });
+  ok(deck().song?.cheers === 6, "while someone sings: cheers for them");
+  ok(meterAt({ m: 30, at: 0 }, BOIL.tauMs) > 11 && meterAt({ m: 30, at: 0 }, BOIL.tauMs) < 11.1, "it falls to a third in tauMs");
+});
