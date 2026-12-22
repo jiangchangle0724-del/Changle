@@ -54,7 +54,7 @@
   - 一个人练习破了纪录，也上台子戴皇冠。
   - 联机每部手机也记自己主人最深的一杆，破了写「你的新纪录」，自己手机上放烟花；声音只有冠军的手机响。电视上冠军每次都有烟花。
   - 12 月 27 日到 1 月 1 日，圣诞帽换成纸帽子（自己衣服的颜色加金条，`season.ts` 的 `festiveOn`，团子也戴），这几天每局冠军都有烟花。开发时加 `?now=2026-12-31T20:00` 可以预览。
-  - 同一天收尾补的两处：骰子团子被浪抛起来时帽子跟着头走（以前晚一帧，会离开头，`world.ts` 里先走 `float.step` 再放帽子，#1974）；合影里挥手改成手举在自己脸边左右摆（以前整条手臂从侧面举上去，会扫过旁边人的脸和帽子，`figure.ts` 的 `wave`，测试第 10 段）。
+  - 同一天收尾补的两处：骰子团子被浪抛起来时帽子跟着头走（以前晚一帧，会离开头，`world.ts` 里先走 `float.step` 再放帽子）；合影里挥手改成手举在自己脸边左右摆（以前整条手臂从侧面举上去，会扫过旁边人的脸和帽子，`figure.ts` 的 `wave`，测试第 10 段）（#1974）。
   - 帽子不穿杆（`scene3d/hats.ts`）：杆从头上过的时候帽子被压扁，过去以后弹起来；圣诞帽的毛边压不扁，戴着它的人多蹲 5 厘米。之前圣诞帽在 20° 那几杆会从横杆里穿过去。`limbo-figure.test.ts` 第 9 段一帧一帧量帽子的每个点。
 - **精彩回放、看得到自己的成绩、全过降两格（2026-12-22，大改版的第三批）**
   - 精彩回放（`replay.ts`）：仰的人自己从来看不到自己仰的样子（手机在胸口）。手机测到的每一下都留着（40 毫秒一个点，留最后三秒，只在这一页里，不上传），冠军出来 4 秒后舞台重放这局最好看的几段：最惨的一摔、就差一点（写「差 3°」）、最抖的一杆，最后是最深的一杆；最多三段，尽量是不同的人，段与段之间横杆的条纹扫过去；放三轮就停在冠军。单机、联机、电视都有（联机别人的那几段用桌子上每秒三次的读数补）。跟着动的杆和盲仰没有回放；「减少动态效果」打开时没有。点「存海报」时回放停下，画面回到冠军。
@@ -174,6 +174,7 @@
 ## 交给别的对话
 
 - 平台 · 全站设计（2026-12-22）：英文界面点首页的 Start now（不写名字，Seat 1 到 Seat 4），每个游戏顶上那排人的圆牌全是「S」，分不出谁是谁；中文 10 号以后也都是「1」。改 `site/src/lib/people.ts` 的 `initialOf` 就行，在取第一个字之前加：`const seat = /^(?:Seat )?(\d{1,2})号?$/.exec(s); if (seat) return seat[1];`。
+- 平台 · 首页与上线（2026-12-22）：CI 的 `visual` 有一条会偶尔红，和改了什么无关：`tests/visual/early.spec.ts` 的 `/t/ABCD`，页面开得快的时候会问 `https://rooms.changle.ca/room/ABCD/info`（`src/online/config.ts` 的 `infoUrl`），`fixtures.ts` 没给它回答，就算「没有准备的外部请求」。给 `/room/*/info` 加一个回答就好。先重跑（`gh api -X POST repos/…/actions/runs/<id>/rerun-failed-jobs`）能过。
 - 平台 · 首页与上线（2026-12-22）：线上每页的控制台有一条「Executing inline script violates … Content Security Policy」。被拦的不是我们的脚本，是 Cloudflare 自己插进页面的机器人检测（`(function(){function c(){var b=a.contentDocument…`，每次内容不同，没法写进白名单）。页面不受影响；要消掉的话，在 Cloudflare 后台关掉 JavaScript Detections，或者不管它。
 
 - 首页与上线（2026-12-21）：新首页没有 `.online-btn` 了，联机入口是底栏的 `.dock-join`（填名字，再点 `.join-open` 开一桌）。`party_test.py` 的 `seat_table` 已经改好（`watch_test.py`、`limbo3d_check.py` 用的也是它）；`net_test.py`、`live_check.py`、`routes_check.py`、`account_*`、`moments*_check.py`、`admin_check.py`、`tune_quiz_check.py` 里还是旧的，跑之前要照样改。另外首页的转盘自己转进来时会震动，浏览器在有人点过之前不让震，控制台报「Blocked call to navigator.vibrate」（没有坏处，`party_test.py` 已经不算它）。
