@@ -77,7 +77,8 @@ jobs:
         with:
           name: ios-look-dist-${{ github.run_id }}
           path: site/dist/
-      - run: ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-look: *//p' | head -1) bash scripts/ios_look.sh
+      - run: |
+          ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-look: *//p' | head -1) bash scripts/ios_look.sh
         env:
           TEXT: ${{ github.event.pull_request.body }}
       - uses: actions/upload-artifact@v4
