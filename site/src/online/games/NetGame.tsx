@@ -7,6 +7,7 @@ import { watchable } from "../../tv/views";
 import { Skeleton } from "../../ui/Skeleton";
 import { NetFrame } from "../NetFrame";
 import { useRoom } from "../RoomContext";
+import { leaving } from "../table/menu";
 import { loadScreen, screenOf } from "./screens";
 
 // a phone that only watches shows the big screen's view (src/tv): loaded only when one does
@@ -16,6 +17,8 @@ const Watch = lazy(() => import("../../tv/Watch"));
 export function NetGame({ view, onLeave }: { view: GameView; onLeave: () => void }) {
   const { room, me } = useRoom();
   const { lang } = useStore();
+  // (what this phone has been playing, for the table it goes back to: 下一道)
+  useEffect(() => () => void leaving(view.id), [view.id]);
   // a seat that only watches sees the game as the big screen does, to mirror to a TV (the game's
   // own phone screen doesn't run under it: its music and its jumps elsewhere are the screen's now);
   // not the host's, though: the game waits on the host's buttons (NetFrame says so)

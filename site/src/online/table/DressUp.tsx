@@ -4,6 +4,7 @@ import { useAccount } from "../../account/AccountContext";
 import { Sheet } from "../../components/Sheet";
 import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import { useStore } from "../../store";
 import { first } from "../names";
@@ -83,6 +84,7 @@ export function DressUp({ open, onClose }: { open: boolean; onClose: () => void 
               <Shuffle aria-hidden="true" />
             </i>
             <span>{zh ? "随便换" : "Shuffle"}</span>
+            <Tick />
           </button>
         </div>
         <form

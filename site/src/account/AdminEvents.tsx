@@ -12,6 +12,8 @@ const metrics = {
   visit: { zh: "访问", en: "Visits" },
   start: { zh: "开局", en: "Starts" },
   again: { zh: "再来一局", en: "Replays" },
+  // (part of the line above: they went on to another game from 下一道, games/NextUp.tsx)
+  next: { zh: "其中点「下一道」", en: "of those, Next up" },
   join: { zh: "入桌", en: "Joins" },
   share: { zh: "分享", en: "Shares" },
   pay: { zh: "付款", en: "Payments" },
@@ -41,7 +43,8 @@ const steps = {
   set: { zh: "定了", en: "Settled" },
   share: { zh: "发出去", en: "Passed on" },
 };
-type EventName = keyof typeof metrics;
+type MetricName = keyof typeof metrics;
+type EventName = Exclude<MetricName, "next">;
 type StepName = keyof typeof steps;
 /** "step": how far people get inside a tool on its own address (worker/tool.ts); it has its own list below. */
 type Total = { day: string; e: EventName | StepName | "step"; n: number };
@@ -58,7 +61,7 @@ function summarize({ today, totals, rows, steps: inside = [] }: Report) {
   const first = new Date(today);
   first.setUTCDate(first.getUTCDate() - 6);
   const week = first.toISOString().slice(0, 10);
-  const counts = () => ({ visit: 0, start: 0, again: 0, join: 0, share: 0, pay: 0 });
+  const counts = () => ({ visit: 0, start: 0, again: 0, next: 0, join: 0, share: 0, pay: 0 });
   const now = counts(), recent = counts(), prior = counts();
   for (const { day, e, n } of totals) {
     if (e === "open" || e === "fill" || e === "set" || e === "step") continue; // a tool's own steps: their place is further down
@@ -71,6 +74,10 @@ function summarize({ today, totals, rows, steps: inside = [] }: Report) {
   const walks = new Map<string, Record<StepName, number>>();
   for (const { e, i } of rows) if (e === "open" || e === "fill" || e === "set") walks.set(i, { start: 0, open: 0, fill: 0, set: 0, share: 0 });
   for (const { day, e, i, m, s, n } of rows) {
+    if (e === "again" && i === "next") {
+      if (day === today) now.next += n;
+      (day >= week ? recent : prior).next += n;
+    }
     if (day < week) continue;
     const walk = walks.get(i);
     // made again with the same people is made, too
@@ -138,7 +145,7 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
   return (
     <>
       <NumbersTable headings={zh ? ["次数", "今天", "近 7 天", "前 7 天"] : ["Activity", "Today", "Last 7 days", "Prior 7 days"]} highlight={2}>
-        {(Object.keys(metrics) as EventName[]).map((e) => (
+        {(Object.keys(metrics) as MetricName[]).map((e) => (
           <tr key={e}>
             <th scope="row" style={label}>{metrics[e][lang]}</th>
             {periods.map((counts, i) => <td key={i} style={i === 1 ? accent : undefined}>{counts[e]}</td>)}

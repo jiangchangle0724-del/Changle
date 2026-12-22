@@ -5,6 +5,7 @@
 import { pickCard } from "./cards";
 import { mulberry32, type Rng } from "./rng";
 import { scoreRound } from "./scoring";
+import type { T } from "../../i18n";
 import type { Awards, Card, GameEvent, GameOptions, GameState, Level, OwnCard, Player, PrivateView, PublicView, Role, RoundState } from "./types";
 
 export const MIN_PLAYERS = 3;
@@ -15,6 +16,7 @@ export const HONEST_CATCHUP_WEIGHT = 3;
 export const DEFAULT_OPTIONS: GameOptions = {
   mode: "pass",
   roundsPerPlayer: 1,
+  maxRounds: 0,
   bluffSeeds: true,
   sideBets: true,
   penalties: true,
@@ -68,6 +70,9 @@ export function cardOf(state: GameState, deps: Deps, id: string, level: Level = 
   const own = state.ownCards?.find((o) => o.id === id);
   return own ? ownAsCard(own, level) : null;
 }
+
+/** A game's rounds, unless its options ask for a shorter one. */
+const capped = (rounds: number, o: GameOptions) => (o.maxRounds > 0 ? Math.min(rounds, o.maxRounds) : rounds);
 
 /** The judges of the rounds after this one, as nextJudge will name them. */
 function laterJudges(state: GameState, judgeId: string): string[] {
@@ -142,7 +147,7 @@ export function createGame(players: Player[], options: Partial<GameOptions> = {}
     phase: "lobby",
     scores: Object.fromEntries(bySeat.map((p) => [p.id, 0])),
     usedCardIds: [],
-    roundsPlanned: bySeat.length * opts.roundsPerPlayer,
+    roundsPlanned: capped(bySeat.length * opts.roundsPerPlayer, opts),
     rounds: [],
     current: null,
     judgeOrder,
@@ -311,12 +316,32 @@ export function reduce(state: GameState, ev: GameEvent, deps: Deps): GameState {
       const r = need(state, ["accuse", "bets"], ev.type);
       if (ev.byPlayerId !== r.judgeId) throw new GameError("not_judge", "only the judge accuses");
       if (ev.targetId === r.judgeId || !r.speakOrder.includes(ev.targetId)) throw new GameError("bad_target", "accuse a speaker");
-      if (ev.targetId === r.suspectId) throw new GameError("tagged_target", "贴了疑点的人不能再被指认 / the tagged player cannot be accused");
+      if (ev.targetId === r.suspectId) throw new GameError("tagged_target", "贴了问号的人不能再被指认 / the tagged player cannot be accused");
       const accused = { ...r, accusedId: ev.targetId, betQueue: [] };
       const result = scoreRound(accused, state.players, state.options);
       const scores = { ...state.scores };
       for (const [id, d] of Object.entries(result.deltas)) scores[id] = (scores[id] ?? 0) + d;
       return { ...state, phase: "reveal", scores, current: { ...accused, result } };
+    }
+
+    case "POINTED": {
+      // After the reveal, as often as faces are tapped: the round is scored again with these right, and
+      // the board is put right by the difference. Kept as bets: the lines and the titles read them.
+      const r = need(state, ["reveal"], ev.type);
+      if (state.options.mode !== "pass") throw new GameError("not_here", "online, everyone bets on their own phone");
+      const may = r.speakOrder.filter((id) => id !== r.honestId && id !== r.authorId);
+      const right = may.filter((id) => ev.playerIds.includes(id));
+      const next = { ...r, bets: Object.fromEntries(right.map((id) => [id, r.honestId])) };
+      const result = scoreRound(next, state.players, state.options);
+      const scores = { ...state.scores };
+      for (const id of Object.keys(scores)) scores[id] += (result.deltas[id] ?? 0) - (r.result?.deltas[id] ?? 0);
+      return { ...state, scores, current: { ...next, result } };
+    }
+
+    case "FINISH": {
+      const r = need(state, ["reveal", "between"], ev.type);
+      const rounds = state.phase === "reveal" ? [...state.rounds, r] : state.rounds;
+      return { ...state, phase: "finished", rounds, roundsPlanned: rounds.length };
     }
 
     case "NEXT_ROUND": {
@@ -363,7 +388,7 @@ function plannedRounds(state: GameState): number {
   const judged: Record<string, number> = Object.fromEntries(state.players.map((p) => [p.id, 0]));
   for (const r of state.rounds) if (r.judgeId in judged) judged[r.judgeId] += 1;
   if (playing && state.current!.judgeId in judged) judged[state.current!.judgeId] += 1;
-  return state.rounds.length + (playing ? 1 : 0) + state.players.reduce((n, p) => n + Math.max(0, per - judged[p.id]), 0);
+  return capped(state.rounds.length + (playing ? 1 : 0) + state.players.reduce((n, p) => n + Math.max(0, per - judged[p.id]), 0), state.options);
 }
 
 /**
@@ -434,6 +459,17 @@ export function phoneHolder(state: GameState): string | null {
   }
 }
 
+/**
+ * The two ideas this bluffer is shown: everyone gets their own pair (the card's ideas, dealt round the
+ * bluffers in the order they speak), so two of them don't stand up with the same story.
+ */
+function seedsFor(card: Card, r: RoundState, playerId: string): T[] {
+  const all = card.bluffSeeds.zh.map((zh, i) => ({ zh, en: card.bluffSeeds.en[i] ?? "" }));
+  if (all.length < 2) return all;
+  const at = Math.max(0, r.speakOrder.filter((id) => id !== r.honestId).indexOf(playerId));
+  return [all[at % all.length], all[(at + 1) % all.length]];
+}
+
 function isRevealed(state: GameState): boolean {
   return state.phase === "reveal" || state.phase === "between" || state.phase === "finished";
 }
@@ -457,7 +493,7 @@ export function privateView(state: GameState, playerId: string, deps: Deps): Pri
     term: inRound && card ? card.term : null,
     level: inRound && r ? r.level : null,
     definition: card && ((role === "honest" && seen) || revealed) ? card.definition : null,
-    bluffSeeds: card && role === "bluffer" && seen && state.options.bluffSeeds && !revealed ? card.bluffSeeds.zh.map((zh, i) => ({ zh, en: card.bluffSeeds.en[i] ?? "" })) : null,
+    bluffSeeds: card && r && role === "bluffer" && seen && state.options.bluffSeeds && !revealed ? seedsFor(card, r, playerId) : null,
     mayPeekNow,
     mayBetNow: state.phase === "bets" && !!r && (state.options.mode === "pass" ? r.betQueue[0] === playerId : r.betQueue.includes(playerId)),
     isSpeaking: currentSpeaker(state) === playerId,
@@ -497,16 +533,6 @@ export function publicView(state: GameState, deps: Deps): PublicView {
     authorId: isRevealed(state) && r?.authorId ? r.authorId : null,
   };
 }
-
-/** Question prompts the judge's phone can show when the room goes quiet. */
-export const JUDGE_PROMPTS: { zh: string; en: string }[] = [
-  { zh: "它大概是什么时候出现的？", en: "Roughly when did this come about?" },
-  { zh: "举一个用到它的例子。", en: "Give me one example of it in use." },
-  { zh: "它和什么东西最容易搞混？", en: "What is it most often confused with?" },
-  { zh: "你第一次听说它是在哪？", en: "Where did you first hear of it?" },
-  { zh: "用一句话给小孩解释。", en: "Explain it to a child in one sentence." },
-  { zh: "它是好事还是坏事？", en: "Is it a good thing or a bad thing?" },
-];
 
 /** How many times each player fooled a judge (accused while bluffing). Used as the tie-break. */
 export function foolCounts(state: GameState): Record<string, number> {

@@ -20,8 +20,10 @@ import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut"
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
 import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds, keep as keepPasskey, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, ticket, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
+import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { aiSongs } from "./aiSongs";
+import { aiWheel } from "./aiWheel";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
@@ -69,8 +71,6 @@ export type HubEnv = AiEnv & {
 export type Call = { method: string; path: string; token: string; device: string; ip: string; body?: unknown; bytes?: ArrayBuffer; type?: string; phone?: string; place?: string };
 export type Reply = { status: number; json?: unknown; bytes?: ArrayBuffer; type?: string; cache?: string };
 
-/** `text`: the game's (or feature's) name; `desc`: what it is; `rules`: how it's played (both "" on wishes from before they were asked for). */
-export type WishRow = { id: number; text: string; desc: string; rules: string; kind: "game" | "feature"; name: string; votes: number; status: "new" | "planned" | "done"; at: number; voted: boolean; mine: boolean };
 export type GameRecord = { game: string; room: string; started: number; ended: number; players: { pid: string; uid?: string; name: string; drinks: number }[] };
 /** `fg`: their figure cut out for the games' stages (its version), 0 for none. */
 export type Who = { uid: string; name: string; av: number; ac: number; fg: number; fr?: string };
@@ -78,20 +78,6 @@ export type Who = { uid: string; name: string; av: number; ac: number; fg: numbe
 export type RoomReport = { code: string; game: string; screens: number; seats: { pid: string; name: string; on: boolean; uid?: string }[] };
 /** May this phone sit down? `block` says why not. `owner`: one of the site owner's accounts. */
 export type Admit = { who: Who | null; block?: "paused" | "banned"; owner?: boolean };
-
-// the first wishes; every one of these games is on the site now, so they count as made
-const SEEDS: [string, string][] = [
-  ["Punchline 神回复", "game"],
-  ["Euchre 尤克牌", "game"],
-  ["Freeze Dance 木头人蹦迪", "game"],
-  ["Limbo 林波舞", "game"],
-  ["Name That Tune 猜歌名", "game"],
-  ["Post-it Note 额头便利贴", "game"],
-  ["Superlatives 最佳称号", "game"],
-];
-/** How long a wish's description and rules may be, in characters after tidying (the form in WishlistTab.tsx says the same). */
-const WISH_DESC: [number, number] = [10, 300];
-const WISH_RULES: [number, number] = [10, 600];
 
 const CODE_TTL = 10 * 60_000;
 // (an hour: the sign-up form now includes drawing an avatar)
@@ -195,15 +181,7 @@ export class Hub extends DurableObject<HubEnv> {
   private migrate() {
     const q = (s: string) => this.sql.exec(s);
     q(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
-    q(`CREATE TABLE IF NOT EXISTS wishes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'new', created_at INTEGER NOT NULL, device TEXT NOT NULL DEFAULT '', user_id TEXT,
-      votes INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)`);
-    q(`CREATE TABLE IF NOT EXISTS wish_votes (wish_id INTEGER NOT NULL, voter TEXT NOT NULL, PRIMARY KEY (wish_id, voter))`);
-    // a wish also says what the game is and how it's played (wishes from before have neither)
-    const wcols = this.sql.exec(`PRAGMA table_info(wishes)`).toArray().map((c) => String(c.name));
-    if (!wcols.includes("description")) q(`ALTER TABLE wishes ADD COLUMN description TEXT NOT NULL DEFAULT ''`);
-    if (!wcols.includes("rules")) q(`ALTER TABLE wishes ADD COLUMN rules TEXT NOT NULL DEFAULT ''`);
+    wishTables(this.sql);
     q(`CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT NOT NULL, city TEXT NOT NULL,
       gender TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', av INTEGER NOT NULL DEFAULT 0, ac INTEGER NOT NULL DEFAULT 0,
@@ -294,19 +272,6 @@ export class Hub extends DurableObject<HubEnv> {
     if (!fcols.includes("ver")) q(`ALTER TABLE figures ADD COLUMN ver INTEGER NOT NULL DEFAULT 0`);
     this.paused = this.sql.exec(`SELECT v FROM meta WHERE k = 'paused'`).toArray()[0]?.v === "1";
 
-    const seeded = this.sql.exec(`SELECT v FROM meta WHERE k = 'seeded'`).toArray();
-    if (!seeded.length) {
-      const now = Date.now();
-      SEEDS.forEach(([text, kind], i) => {
-        this.sql.exec(`INSERT INTO wishes (text, kind, name, status, created_at, device) VALUES (?, ?, 'Steve', 'done', ?, 'seed')`, text, kind, now - (SEEDS.length - i) * 1000);
-      });
-      this.sql.exec(`INSERT INTO meta (k, v) VALUES ('seeded', '1')`);
-    }
-    // seeded back when these games were still being built: made now (once, so the owner can still change them)
-    if (!this.sql.exec(`SELECT v FROM meta WHERE k = 'seeds-made'`).toArray().length) {
-      this.sql.exec(`UPDATE wishes SET status = 'done' WHERE device = 'seed' AND text IN (${SEEDS.map(() => "?").join(", ")})`, ...SEEDS.map(([text]) => text));
-      this.sql.exec(`INSERT INTO meta (k, v) VALUES ('seeds-made', '1')`);
-    }
     const p = this.sql.exec(`SELECT v FROM meta WHERE k = 'pepper'`).toArray();
     if (p.length) this.pepper = String(p[0].v);
     else {
@@ -373,37 +338,11 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
-    if (path === "/wishes" && m === "GET") return ok({ wishes: this.listWishes(c.device, me?.id ?? "") });
-    if (path === "/wishes" && m === "POST") {
-      const r = this.addWish(c.device, c.ip, { text: b.text, desc: b.desc, rules: b.rules, kind: b.kind, name: b.name }, me?.id ?? null);
-      return "error" in r ? err(r.error === "slow-down" ? 429 : 400, r.error) : ok({ wish: r });
-    }
-    let mm = /^\/wishes\/(\d+)\/vote$/.exec(path);
-    if (mm && m === "POST") {
-      const r = this.vote(c.device, c.ip, Number(mm[1]), b.up !== false);
-      return "error" in r ? err(r.error === "slow-down" ? 429 : 400, r.error) : ok(r);
-    }
-    mm = /^\/wishes\/(\d+)$/.exec(path);
-    if (mm && (m === "PUT" || m === "DELETE")) {
-      if (!me || !this.isAdmin(me)) return err(403, "forbidden");
-      if (owner && !master) return err(403, "locked");
-      const id = Number(mm[1]);
-      if (m === "DELETE") this.sql.exec(`UPDATE wishes SET hidden = 1 WHERE id = ?`, id);
-      else {
-        const st = String(b.status ?? "");
-        if (!["new", "planned", "done"].includes(st)) return err(400, "bad");
-        this.sql.exec(`UPDATE wishes SET status = ? WHERE id = ?`, st, id);
-        // a wish that came true: whoever made it (signed in) gets the gold frame and the limited outfits
-        if (st === "done") {
-          const w = this.one(`SELECT user_id, text FROM wishes WHERE id = ?`, id);
-          if (w?.user_id) this.grantPerk(String(w.user_id), "wish", String(w.text));
-        }
-      }
-      return ok({ ok: true });
-    }
+    if (path === "/wishes" || path.startsWith("/wishes/")) return wishRoute(this.wishDesk(), c, { device: c.device, ip: c.ip, uid: me?.id ?? "", admin: !!me && this.isAdmin(me), locked: owner && !master }, b);
 
     // ---- sign in ----
     if (path === "/auth/code" && m === "POST") return this.sendCode(b, c);
@@ -436,7 +375,7 @@ export class Hub extends DurableObject<HubEnv> {
     }
 
     // ---- public ----
-    mm = /^\/avatar\/(u[a-z0-9]{6,20})$/.exec(path);
+    let mm = /^\/avatar\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "GET") {
       const r = this.one(`SELECT mime, data FROM avatars WHERE user_id = ?`, mm[1]);
       if (!r) return err(404, "none");
@@ -987,7 +926,7 @@ export class Hub extends DurableObject<HubEnv> {
   private selfView(u: U, open = !this.locks(u.id)) {
     const f = this.figure(u.id);
     const owner = this.isMaster(u);
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown, hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown, hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, wish: wishNews(this.sql, u.id), age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
   }
 
   /**
@@ -1896,7 +1835,9 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       `DELETE FROM friends WHERE a = ? OR b = ?`,
       `DELETE FROM messages WHERE a = ? OR b = ?`,
       `DELETE FROM blocks WHERE user_id = ? OR blocked = ?`,
-      `UPDATE wishes SET user_id = NULL WHERE user_id = ?`,
+      // (the wishes stay, nobody's; how many wanted each stays a number)
+      `UPDATE wishes SET user_id = NULL, mail = 0 WHERE user_id = ?`,
+      `DELETE FROM wish_votes WHERE voter = ?`,
       `DELETE FROM scenes WHERE user_id = ?`,
       `UPDATE sf_reports SET user_id = NULL WHERE user_id = ?`,
       `DELETE FROM members WHERE uid = ?`,
@@ -2599,66 +2540,25 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     }
   }
 
-  /* ================= wishlist ================= */
+  /* ================= wishlist (worker/wishes.ts) ================= */
 
-  private listWishes(device: string, uid: string): WishRow[] {
-    const voter = uid || device;
-    const rows = this.sql
-      .exec(
-        `SELECT w.id, w.text, w.description, w.rules, w.kind, w.name, w.status, w.created_at, w.votes, w.device, w.user_id,
-           EXISTS(SELECT 1 FROM wish_votes v WHERE v.wish_id = w.id AND (v.voter = ? OR v.voter = ?)) AS voted
-         FROM wishes w WHERE w.hidden = 0 ORDER BY w.created_at DESC LIMIT 300`,
-        voter,
-        device,
-      )
-      .toArray() as Row[];
-    return rows.map((r) => ({
-      id: Number(r.id),
-      text: String(r.text),
-      desc: String(r.description ?? ""),
-      rules: String(r.rules ?? ""),
-      kind: r.kind === "feature" ? "feature" : "game",
-      name: String(r.name ?? ""),
-      votes: Number(r.votes),
-      status: (r.status === "planned" || r.status === "done" ? r.status : "new") as WishRow["status"],
-      at: Number(r.created_at),
-      voted: !!r.voted,
-      mine: (device !== "" && r.device === device) || (!!uid && r.user_id === uid),
-    }));
-  }
-
-  /** A new wish: its name, what it is and how it's played (each checked here, whatever the phone said). */
-  private addWish(device: string, ip: string, w: { text: unknown; desc: unknown; rules: unknown; kind: unknown; name: unknown }, uid: string | null): WishRow | { error: string } {
-    const t = clean(w.text, 200);
-    // (two characters make a name: 掼蛋, 猜拳)
-    if (t.length < 2) return { error: "too-short" };
-    const desc = cleanLines(w.desc);
-    if (desc.length < WISH_DESC[0]) return { error: "desc-short" };
-    if (desc.length > WISH_DESC[1]) return { error: "desc-long" };
-    const rules = cleanLines(w.rules);
-    if (rules.length < WISH_RULES[0]) return { error: "rules-short" };
-    if (rules.length > WISH_RULES[1]) return { error: "rules-long" };
-    if (!this.allow(`w:${device}`, 6, 3600_000) || !this.allow(`wip:${ip}`, 20, 3600_000)) return { error: "slow-down" };
-    const k = w.kind === "feature" ? "feature" : "game";
-    const n = clean(w.name, 14);
-    const now = Date.now();
-    const row = this.sql.exec(`INSERT INTO wishes (text, description, rules, kind, name, created_at, device, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, t, desc, rules, k, n, now, device, uid).one();
-    return { id: Number(row.id), text: t, desc, rules, kind: k, name: n, votes: 0, status: "new", at: now, voted: false, mine: true };
-  }
-
-  private vote(device: string, ip: string, id: number, up: boolean): { votes: number; voted: boolean } | { error: string } {
-    if (!device) return { error: "no-device" };
-    if (!this.allow(`v:${device}`, 120, 3600_000) || !this.allow(`vip:${ip}`, 400, 3600_000)) return { error: "slow-down" };
-    if (!this.one(`SELECT id FROM wishes WHERE id = ? AND hidden = 0`, id)) return { error: "not-found" };
-    const had = !!this.one(`SELECT 1 AS x FROM wish_votes WHERE wish_id = ? AND voter = ?`, id, device);
-    if (up && !had) {
-      this.sql.exec(`INSERT INTO wish_votes (wish_id, voter) VALUES (?, ?)`, id, device);
-      this.sql.exec(`UPDATE wishes SET votes = votes + 1 WHERE id = ?`, id);
-    } else if (!up && had) {
-      this.sql.exec(`DELETE FROM wish_votes WHERE wish_id = ? AND voter = ?`, id, device);
-      this.sql.exec(`UPDATE wishes SET votes = MAX(0, votes - 1) WHERE id = ?`, id);
-    }
-    return { votes: Number(this.one(`SELECT votes FROM wishes WHERE id = ?`, id)?.votes ?? 0), voted: up };
+  private wishDesk(): Desk {
+    const mail = (to: string | undefined, subject: string, lines: string[], link: { href: string; label: string }) => {
+      if (!to) return;
+      queueMail(this.sql, { to, subject, html: this.frame(lines, "", link), text: [...lines, `${link.label}: ${link.href}`].join("\n\n"), ...this.replyTo() });
+      this.kickNotices();
+    };
+    return {
+      sql: this.sql,
+      env: this.env,
+      now: Date.now,
+      allow: (key, max, ms) => this.allow(key, max, ms),
+      later: (work) => this.ctx.waitUntil(work.catch((e) => console.error("hub: a wish", e))),
+      tellOwner: (subject, lines, link) => mail(this.ownerMail()[0], subject, lines, link),
+      tellUser: (uid, subject, lines, link) => mail(this.userById(uid)?.email, subject, lines, link),
+      reward: (uid, about) => this.grantPerk(uid, "wish", about),
+      nudge: (uid) => this.push(uid, { t: "me" }),
+    };
   }
 }
 
@@ -2675,20 +2575,6 @@ export function clean(s: unknown, max: number) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
-}
-
-/**
- * clean() for a wish's description and rules, keeping line breaks (at most one empty line in a
- * row). Not cut short: addWish turns away what is too long. The wish form tidies the same way.
- */
-function cleanLines(s: unknown) {
-  return (typeof s === "string" ? s : "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/ ?\n ?/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 /** (a phone number and a city are up to them since Dec 22, 2026; `age` and `birthday` "" when not told) */

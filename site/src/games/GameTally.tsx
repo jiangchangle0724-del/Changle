@@ -5,6 +5,7 @@ import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
+import { MembersAiLine } from "../member/MembersAi";
 import { fillLine, useRecapLine } from "./recapAi";
 import { NextUp } from "./NextUp";
 import type { GameId } from "./registry";
@@ -56,6 +57,8 @@ export function GameTally({
   const names = rows.map((r) => r.p.name);
   const quote = ai.line && { zh: fillLine(ai.line.zh, names), en: fillLine(ai.line.en, names) };
   const canAsk = !!game && top > 0 && !!ai.status?.on && ai.status.left !== 0;
+  /** what an AI does is the members' (docs/membership.md): anyone else sees the way in */
+  const members = !!game && top > 0 && !!ai.status?.on && ai.status.left === 0 && !quote;
   const share = async () => {
     if (!game || sharing) return;
     setSharing(true);
@@ -141,7 +144,8 @@ export function GameTally({
           <figcaption>{zh ? "AI 点评，会印在战报上" : "AI's line, printed on the recap"}</figcaption>
         </figure>
       )}
-      {(canAsk || ai.off) && (
+      {members && <MembersAiLine>{zh ? "会员可以让 AI 点评一句" : "Members get a line from the AI"}</MembersAiLine>}
+      {!members && (canAsk || ai.off) && (
         <div className="game-tally-ask">
           {canAsk && (
             <Button
@@ -154,17 +158,13 @@ export function GameTally({
             </Button>
           )}
           <span className="game-tally-ask-note" role="status">
-            {ai.off === "limit"
-              ? zh
-                ? "今天的免费次数用完了"
-                : "No free AI uses left today"
-              : ai.off
-                ? ui("tryAgain")
-                : ai.status?.left != null
-                  ? zh
-                    ? `今天还剩 ${ai.status.left} 次`
-                    : `${ai.status.left} left today`
-                  : ""}
+            {ai.off
+              ? ui("tryAgain")
+              : ai.status?.left != null
+                ? zh
+                  ? `今天还剩 ${ai.status.left} 次`
+                  : `${ai.status.left} left today`
+                : ""}
           </span>
         </div>
       )}

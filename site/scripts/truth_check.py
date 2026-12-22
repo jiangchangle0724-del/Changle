@@ -1,16 +1,17 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [screens] [small] [cards]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [screens] [small] [cards] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
-phone; online: anonymous, never dealt to their writer); a whisper shows only while it's held; people put where they
+phone; online: anonymous, never dealt to their writer); a whisper shows only while it's held; a card kept as a picture (its code read back
+when OpenCV is here); people put where they
 really sit, coming, leaving and renamed mid-game; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
-import json, math, os, re, sys, time
+import base64, json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -19,7 +20,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "screens", "small", "cards"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "screens", "small", "cards", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -754,6 +755,249 @@ def cards(browser):
             ctx.close()
 
 
+# ---------- a card kept as a picture ----------
+LINK = "https://changle.ca/g/truth-or-dare?from=poster"
+# a share sheet that keeps what it's given, and a list of anything sent anywhere
+SHARES = """
+  window.__shared = [];
+  navigator.canShare = (d) => !!d.files?.length;
+  navigator.share = (d) => { window.__shared.push({ keys: Object.keys(d), files: d.files.map((f) => [f.name, f.type, f.size]) }); return Promise.resolve(); };
+"""
+
+
+def picture(pg):
+    """The picture in the sheet, as its owner would get it."""
+    import io
+    from PIL import Image
+    pg.wait_for_selector(".td-shot-frame img", timeout=20000)
+    pg.wait_for_timeout(150)
+    data = base64.b64decode(pg.locator(".td-shot-frame img").get_attribute("src").split(",")[1])
+    return Image.open(io.BytesIO(data)).convert("RGB")
+
+
+def code_on(im):
+    """What the code on a picture says, seen as small as a chat shows it ("" for none; None without OpenCV)."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return None
+    for k in (1, 0.6):
+        small = im.resize((int(im.width * k), int(im.height * k)))
+        said = cv2.QRCodeDetector().detectAndDecode(cv2.cvtColor(np.asarray(small), cv2.COLOR_RGB2BGR))[0]
+        if said:
+            return said
+    return ""
+
+
+def has(im, rgb, box, near=26):
+    """How much of a part of it (left, top, right, bottom) is this color."""
+    part = im.crop(box)
+    px = part.tobytes()
+    n = len(px) // 3
+    return sum(all(abs(px[i * 3 + c] - rgb[c]) <= near for c in range(3)) for i in range(n)) / n
+
+
+GO, STOP = (0x4B, 0xE3, 0x8F), (0xFF, 0x4D, 0x6D)
+STAMPED = (520, 800, 1080, 1020)
+
+
+def round_with_picture(pg, kind, lang="zh"):
+    spin(pg)
+    pick(pg, kind)
+    pg.locator(".td-keep").click()
+    return picture(pg)
+
+
+def pictures(browser):
+    ctx, pg = phone(browser)
+    pg.add_init_script(SHARES)
+    sent = []
+    pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" and "/api/ev" not in r.url else None)
+    open_single(pg)
+    ok(pg.locator(".td-lastcard").count() == 0, "before the first card, none lies there")
+    sent.clear()  # (the site's own hello when it opens)
+    im = round_with_picture(pg, "truth")
+    shot(pg, "picture-friends")
+    ok(im.size == (1080, 1440), f"a card is kept as a picture {im.size}")
+    ok(code_on(im) in (LINK, None), f"for friends, its code leads to the game ({code_on(im)})")
+    ok(has(im, GO, STAMPED) < 0.01 and has(im, STOP, STAMPED) < 0.01, "nothing stamped on it while it's being answered")
+    pg.locator(".td-shot-foot button").last.click()
+    got = pg.evaluate("() => window.__shared")
+    ok(len(got) == 1 and got[0]["keys"] == ["files"] and got[0]["files"][0][1] == "image/jpeg" and 40_000 < got[0]["files"][0][2] < 900_000, f"the phone's share sheet gets the picture and nothing beside it {got}")
+    pg.locator(".td-shot .seg button").nth(1).click()
+    pg.wait_for_timeout(120)
+    open_im = picture(pg)
+    shot(pg, "picture-public")
+    ok(code_on(open_im) in ("", None), "for 小红书, no code on it")
+    ok(open_im.tobytes() != im.tobytes(), "(another picture)")
+
+    # a photo, wide and tall
+    from PIL import Image
+    for tag, size, at in (("tall", (900, 1200), (540, 300)), ("wide", (1600, 1000), (540, 420))):
+        path = os.path.join(OUT, f"photo-{tag}.jpg")
+        Image.new("RGB", size, (24, 160, 96)).save(path, quality=92)
+        pg.locator(".td-shot input[type=file]").set_input_files(path)
+        pg.wait_for_function("() => document.querySelector('.td-shot-frame')?.getAttribute('aria-busy') === 'false' && [...document.querySelectorAll('.td-shot-foot button')].some((b) => /不要照片/.test(b.textContent))", timeout=20000)
+        ph = picture(pg)
+        r, g, b = ph.getpixel(at)
+        ok(g > 120 and g > r + 60 and ph.size == (1080, 1440), f"with a {tag} photo behind it {(r, g, b)}")
+        shot(pg, f"picture-photo-{tag}")
+        pg.locator(".td-shot-foot button").first.click()
+        pg.wait_for_function("() => [...document.querySelectorAll('.td-shot-foot button')].some((b) => /加照片/.test(b.textContent))")
+    # (one more, kept for when the round is over)
+    pg.locator(".td-shot input[type=file]").set_input_files(os.path.join(OUT, "photo-tall.jpg"))
+    pg.wait_for_function("() => [...document.querySelectorAll('.td-shot-foot button')].some((b) => /不要照片/.test(b.textContent))", timeout=20000)
+    not_one = os.path.join(OUT, "not-a-photo.jpg")
+    open(not_one, "w").write("no")
+    pg.locator(".td-shot input[type=file]").set_input_files(not_one)
+    pg.wait_for_timeout(500)
+    ok(pg.locator(".td-shot-frame img").count() == 1, "a file that isn't a picture changes nothing")
+
+    # the game goes on where it was; the card lies there until the next one
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector("dialog[open]", state="detached")
+    ok(pg.locator(".td-cardbox").count() == 1, "the card is still up behind it")
+    pg.wait_for_timeout(450)
+    TD.done(pg)
+    pg.wait_for_selector(".td-lastcard")
+    pg.wait_for_timeout(700)
+    fits(pg, "the card left lying")
+    shot(pg, "picture-lying")
+    pg.locator(".td-lastcard").click()
+    im = picture(pg)
+    r, g, b = im.getpixel((540, 300))
+    ok(g > 120 and g > r + 60, f"the photo taken while they answered is still on it {(r, g, b)}")
+    pg.locator(".td-shot-foot button").first.click()
+    pg.wait_for_function("() => [...document.querySelectorAll('.td-shot-foot button')].some((b) => /加照片/.test(b.textContent))")
+    im = picture(pg)
+    ok(has(im, GO, STAMPED) > 0.02 and has(im, STOP, STAMPED) < 0.01, "answered: stamped so")
+    shot(pg, "picture-done")
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector("dialog[open]", state="detached")
+    spin(pg)
+    pick(pg, "dare")
+    pg.wait_for_timeout(450)
+    dock(pg).first.click()
+    T.clear_stamps([pg])
+    pg.wait_for_selector(".td-lastcard[data-kind=dare]")
+    pg.wait_for_timeout(700)
+    pg.locator(".td-lastcard").click()
+    im = picture(pg)
+    ok(has(im, STOP, STAMPED) > 0.02 and has(im, GO, STAMPED) < 0.01, "paid for: stamped so")
+    shot(pg, "picture-paid")
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector("dialog[open]", state="detached")
+
+    # a whisper is nobody else's business
+    who = spin(pg)
+    dock(pg).nth(0).click()
+    landed(pg)
+    ok(pg.locator(".td-keep").count() == 0, "no picture of a whisper")
+    dock(pg).first.click()
+    T.clear_stamps([pg])
+    pg.wait_for_selector(".td-setup:not([inert])")
+    pg.wait_for_timeout(400)
+    ok(pg.locator(".td-lastcard").count() == 0, "...nor afterwards, and the card before it is gone")
+    ok(not sent, f"nothing was sent anywhere {sent[:3]}")
+    ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+    ctx.close()
+
+    # WeChat's own browser: nothing to press but the picture itself
+    ctx = browser.new_context(viewport={"width": 390, "height": 664}, is_mobile=True, has_touch=True, locale="zh-CN", user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.54")
+    ctx.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s); sessionStorage.setItem('changle.entered', '1');" % json.dumps(json.dumps({"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS})))
+    pg = ctx.new_page()
+    pg._errs = []
+    pg.on("pageerror", lambda e: pg._errs.append(str(e)))
+    open_single(pg)
+    round_with_picture(pg, "dare")
+    ok(pg.locator(".td-shot-foot button").count() == 1 and "长按图片" in pg.locator(".td-shot .is-loud").inner_text(), "in WeChat: press and hold the picture")
+    hold = pg.evaluate("() => { const c = getComputedStyle(document.querySelector('.td-shot-frame img')); return [c.userSelect || c.webkitUserSelect, c.pointerEvents]; }")
+    ok(hold == ["auto", "auto"], f"(which the page lets a finger do {hold})")
+    shot(pg, "picture-wechat")
+    ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+    ctx.close()
+
+    # every size of phone: the whole sheet at once, and the lying card beside the settings line
+    for lang, w, h in (("en", 320, 568), ("zh", 375, 553), ("en", 390, 664), ("zh", 430, 932), ("en", 844, 390), ("zh", 667, 331), ("en", 768, 1024)):
+        ctx, pg = phone(browser, lang, w, h)
+        open_single(pg)
+        at = f"{lang} {w}x{h}"
+        round_with_picture(pg, "truth", lang)
+        bad = pg.evaluate("""() => {
+          const out = [], q = (s) => document.querySelector(s).getBoundingClientRect(), body = document.querySelector('dialog[open] .ui-sheet-body');
+          const foot = q('dialog[open] .ui-sheet-footer'), pic = q('.td-shot-frame'), seg = q('.td-shot .seg');
+          // (on its side in a browser with its bars up, a phone hasn't the height: there the picture's foot scrolls into view)
+          const low = innerHeight < 360;
+          if (!low && body.scrollHeight > body.clientHeight + 6) out.push('scrolls by ' + (body.scrollHeight - body.clientHeight));
+          if ((!low && pic.bottom > foot.top + 1) || seg.bottom > foot.top + 1) out.push('under the foot');
+          if (pic.width < 90) out.push('a stamp of a picture: ' + pic.width);
+          for (const b of document.querySelectorAll('.td-shot-foot button')) if (b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().height > 60) out.push('its name is cut: ' + b.textContent);
+          return out;
+        }""")
+        ok(not bad, f"{at}: the sheet in one piece {bad}")
+        shot(pg, f"picture-{lang}-{w}x{h}")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("dialog[open]", state="detached")
+        pg.wait_for_timeout(450)
+        TD.done(pg)
+        pg.wait_for_selector(".td-lastcard")
+        pg.wait_for_timeout(700)
+        fits(pg, f"{at}, with the last card lying there")
+        over = pg.evaluate("""() => {
+          const a = document.querySelector('.td-lastcard').getBoundingClientRect(), out = [];
+          if (a.width < 44 || a.height < 44) out.push('small');
+          for (const e of document.querySelectorAll('.td-setup, .td-dock button, .td-seat-name, .td-hint button')) {
+            const b = e.getBoundingClientRect();
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(e.className + ' ' + e.textContent.slice(0, 12));
+          }
+          return out;
+        }""")
+        ok(not over, f"{at}: it lies clear of the rest {over}")
+        shot(pg, f"picture-{lang}-{w}x{h}-lying")
+        ok(not pg._errs, f"{at}: no page errors {pg._errs[:3]}")
+        ctx.close()
+
+    # online: anyone at the table can keep the card, and how it went
+    host, guests, code = T.seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    T.start_game(host, everyone, "truth")
+    for g in everyone:
+        ready(g)
+    for kind, how in (("truth", GO), ("dare", STOP)):
+        by = {T.me(g): g for g in everyone}
+        spin(by[T.view(host)["spinner"]])
+        ok(T.until(lambda: all((T.view(g) or {}).get("phase") == "choose" for g in everyone), 15000), "online: it stops")
+        up = by[T.view(host)["chosen"]]
+        T.until(lambda: TD.may_pick(up), 9000)
+        up.wait_for_timeout(500)
+        pick(up, kind)
+        for g in everyone:
+            landed(g)
+        ok(all(g.locator(".td-keep").count() == 1 for g in everyone), "online: every phone can keep the card")
+        other = next(g for g in everyone if g is not up)
+        other.locator(".td-keep").click()
+        im = picture(other)
+        ok(im.size == (1080, 1440) and code_on(im) in (LINK, None), "online: ...as the same picture")
+        T.shot(other, f"picture-online-{kind}")
+        up.wait_for_timeout(450)
+        (dock(up).last if how is GO else dock(up).first).click()
+        ok(T.until(lambda: all((T.view(g) or {}).get("phase") == "spin" for g in everyone), 8000), "online: the round goes on without waiting for it")
+        ok(other.locator(".td-shot-frame img").count() == 1, "online: and the picture stays up")
+        other.keyboard.press("Escape")
+        T.clear_stamps(everyone)
+        ok(T.until(lambda: all(g.locator(f".td-lastcard[data-kind={kind}]").count() == 1 for g in everyone), 6000), "online: the card lies on every phone")
+        other.wait_for_timeout(700)
+        other.locator(".td-lastcard").click()
+        im = picture(other)
+        ok(has(im, how, STAMPED) > 0.02, f"online: stamped with how it went ({kind})")
+        T.shot(other, f"picture-online-{kind}-after")
+        other.keyboard.press("Escape")
+        other.wait_for_timeout(500)
+    for g in everyone:
+        ok(not g._errs, f"online {g._name}: no page errors {g._errs[:3]}")
+
+
 def english(browser):
     """In English on a small phone: the choices, the tags on the card, the sheet with two cards of your own."""
     ctx, pg = phone(browser, "en", 320, 568)
@@ -797,6 +1041,8 @@ if __name__ == "__main__":
             english(browser)
         if "cards" in ONLY:
             cards(browser)
+        if "pictures" in ONLY:
+            pictures(browser)
         if "online" in ONLY:
             online(browser)
         browser.close()

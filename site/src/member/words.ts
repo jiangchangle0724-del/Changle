@@ -1,11 +1,6 @@
 /** The words membership shows in both languages (the member page, the account page, the back office). */
 import type { Lang } from "../i18n";
-import { COUNTED, type Counted, type Tier } from "../shared/member";
-
-/** what is counted (src/shared/member.ts COUNTED), by name */
-export const COUNTED_NAMES: Record<Counted, { zh: string; en: string }> = {
-  ai: { zh: "AI", en: "AI" },
-};
+import type { Tier } from "../shared/member";
 
 export function tierName(t: Tier, lang: Lang): string {
   const zh = lang === "zh";
@@ -24,12 +19,8 @@ export function untilText(until: number | null, lang: Lang): string {
   return lang === "zh" ? `到 ${dayText(until, lang)}` : `Until ${dayText(until, lang)}`;
 }
 
-/** free uses left today, in one line */
-export function leftText(left: Record<Counted, number>, lang: Lang): string {
-  const zh = lang === "zh";
-  const parts = COUNTED.map((t) => (zh ? `${COUNTED_NAMES[t].zh} ${left[t]} 次` : `${COUNTED_NAMES[t].en} ${left[t]}`));
-  return zh ? `今天免费还剩：${parts.join("，")}` : `Free uses left today: ${parts.join(", ")}`;
-}
+/** what someone who isn't a member has, in one line (docs/membership.md; Steve, 2026-12-22) */
+export const freeText = (lang: Lang) => (lang === "zh" ? "游戏和工具都免费；AI 功能会员专用" : "Games and tools are free; AI is for members");
 
 export function cad(n: number): string {
   return `C$${Number.isInteger(n) ? n : n.toFixed(2)}`;

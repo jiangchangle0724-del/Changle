@@ -2,7 +2,7 @@
 
 英文名 2026-11-05 从 Straight Face 改成 In All Seriousness（Straight Face 已有同名的憋笑小游戏和桌游），网址 changle.ca/g/in-all-seriousness。代码里的 id、文件夹和这份文件的文件名还叫 straightface / straight-face，玩家看不到，不改。
 
-2026-11-02 定稿，2026-11-04 按仓库结构落地 · Steve Jiang · 完整版见 Claude 文档「一本正经 · Straight Face 游戏方案」（含同日审稿记录）。对话档案：`docs/briefs/straightface.md`。
+2026-11-02 定稿，2026-11-04 按仓库结构落地 · Steve Jiang · 完整版见 Claude 文档「一本正经 · Straight Face 游戏方案」（含同日审稿记录）。对话档案：`docs/briefs/straightface.md`。画面和流程 2026-12-22 整个重做过，以档案为准；这里留着规则、法律线和当初为什么这样设计。
 
 ## 法律线
 

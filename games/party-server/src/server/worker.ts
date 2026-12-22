@@ -4,16 +4,20 @@
 //   POST /party/api/rooms                 open a room: { speakerAt } -> { code }
 //   GET  /party/api/rooms/CODE            how the room is going: { exists, phase: lobby | playing | over }
 //                                         (a changle.ca table that sent its players here asks every 8 s)
-//   GET  /party/api/rooms/CODE/ws         the room's WebSocket: ?role=speaker, or ?id=…&name=…&look=…&lang=… for a phone
+//   GET  /party/api/rooms/CODE/ws         the room's WebSocket: ?role=speaker, or ?id=…&key=…&name=…&look=…&lang=… for a phone
 //   GET  /party/r/CODE                    the QR code's link: the phone page with the code filled in
 //   /party/screen, /party/join            the pages (dist/client/party, built by scripts/build.mjs)
 import { DurableObject } from "cloudflare:workers";
+import { cutOff, doorOf, mayPass, Pace, sealed, SeatKeys, smallBody, tooFast } from "../../../../site/worker/guard";
 import { CODE_ALPHABET, CODE_RE, type ClientMsg, type ServerMsg } from "../shared/protocol";
 import { makeCode, Session, validPlayerId, type From, type Out, type SessionData } from "./session";
 import { emptyScores, type Scores } from "./tally";
 
 /** The beats of the dance being danced are stored at most this often (they change with every bar). */
 const SCORES_EVERY_MS = 3_000;
+/** What one page may send: a burst, then this many a second (a camera player sends its pose 12 times a second). */
+const BURST = 240;
+const PER_SECOND = 50;
 
 /**
  * "1" only for the local checks (`--var ALLOW_TEST_SETTINGS:1`, scripts/song-check.cjs): a room may
@@ -30,9 +34,13 @@ export class PartyRoom extends DurableObject<Env> {
   /** When the dance's beats were last stored, and whether some came in since. */
   private scoresAt = 0;
   private scoresDirty = false;
+  private readonly pace = new Pace(BURST, PER_SECOND);
+  /** The phones' keys to their places: an id alone (everyone in the room is sent it) opens none. */
+  private readonly keys: SeatKeys;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.keys = new SeatKeys(ctx.storage);
     ctx.blockConcurrencyWhile(async () => {
       const d = await ctx.storage.get<SessionData>("s");
       if (d) {
@@ -63,6 +71,7 @@ export class PartyRoom extends DurableObject<Env> {
     this.s = new Session(Session.create(code, Date.now(), speakerAt), () => Date.now(), emptyScores(), { testRoutines: testing(this.env) });
     await this.ctx.storage.put("s", this.s.d);
     await this.ctx.storage.delete("scores");
+    await this.keys.forget();
     this.storedOffset = this.s.d.speakerOffset;
     await this.wake();
     return true;
@@ -84,6 +93,8 @@ export class PartyRoom extends DurableObject<Env> {
     const role = q.get("role") === "speaker" ? "speaker" : "player";
     const playerId = role === "player" ? (q.get("id") ?? "") : null;
     if (role === "player" && !validPlayerId(playerId ?? "")) return refuse("badRequest");
+    const key = q.get("key");
+    if (playerId && !(await this.keys.opens(playerId, key))) return refuse("badRequest");
     const from: From = { role, playerId };
     const look = q.get("look");
     s.connect(from, q.get("name") ?? undefined, { ...(look !== null && /^\d{1,2}$/.test(look) ? { look: Number(look) } : {}), lang: q.get("lang") ?? undefined });
@@ -92,6 +103,7 @@ export class PartyRoom extends DurableObject<Env> {
       return refuse("full");
     }
     server.serializeAttachment(from);
+    if (playerId) await this.keys.keep(playerId, key, (seat) => s.d.state.players.some((p) => p.id === seat));
     server.send(JSON.stringify({ t: "welcome", role, you: playerId } satisfies ServerMsg));
     server.send(JSON.stringify(s.stateMsg()));
     await this.commit();
@@ -99,8 +111,10 @@ export class PartyRoom extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    const how = this.pace.next(ws);
+    if (how === "cut") return cutOff(ws);
     const from = ws.deserializeAttachment() as From | null;
-    if (!this.s || !from || typeof message !== "string" || message.length > 4096) return;
+    if (how === "skip" || !this.s || !from || typeof message !== "string" || message.length > 4096) return;
     let msg: ClientMsg;
     try {
       msg = JSON.parse(message) as ClientMsg;
@@ -226,33 +240,46 @@ function randomInt(n: number): number {
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
-    const path = url.pathname;
-    if (path === "/party/api/rooms") {
-      if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
-      const body = (await req.json().catch(() => ({}))) as { speakerAt?: unknown };
-      const speakerAt = typeof body.speakerAt === "number" && Number.isFinite(body.speakerAt) ? body.speakerAt : undefined;
-      for (let i = 0; i < 20; i++) {
-        const code = makeCode(CODE_ALPHABET, randomInt);
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).open(code, speakerAt)) return json({ code });
-      }
-      return json({ error: "busy" }, 503);
-    }
-    const st = /^\/party\/api\/rooms\/([A-Za-z0-9]{4})$/.exec(path);
-    if (st) {
-      if (req.method !== "GET") return json({ error: "method not allowed" }, 405);
-      const code = st[1]!.toUpperCase();
-      if (!CODE_RE.test(code)) return json({ exists: false, phase: "over" });
-      return json(await env.ROOMS.get(env.ROOMS.idFromName(code)).status());
-    }
-    const ws = /^\/party\/api\/rooms\/([A-Za-z0-9]{4})\/ws$/.exec(path);
-    if (ws) {
-      const code = ws[1]!.toUpperCase();
-      if (!CODE_RE.test(code)) return json({ error: "no such room" }, 404);
-      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
-    }
-    const r = /^\/party\/r\/([A-Za-z0-9]{4})\/?$/.exec(path);
-    if (r) return Response.redirect(new URL(`/party/join?code=${r[1]!.toUpperCase()}`, url).toString(), 302);
-    return env.ASSETS.fetch(req);
+    const path = new URL(req.url).pathname;
+    if (!path.startsWith("/party/api/")) return page(req, env, path);
+    // The guard at the door: before a room is woken, or a code tried.
+    const net = doorOf(req);
+    if (!(await mayPass(env.ASKS, net))) return tooFast();
+    if (path === "/party/api/rooms" && req.method === "POST" && !(await mayPass(env.OPENS, net))) return tooFast();
+    return sealed(await answer(req, env, path));
   },
 } satisfies ExportedHandler<Env>;
+
+/** The pages, and the QR code's link to a phone's. */
+function page(req: Request, env: Env, path: string): Response | Promise<Response> {
+  const r = /^\/party\/r\/([A-Za-z0-9]{4})\/?$/.exec(path);
+  return r ? Response.redirect(new URL(`/party/join?code=${r[1]!.toUpperCase()}`, req.url).toString(), 302) : env.ASSETS.fetch(req);
+}
+
+/** Everything under /party/api. */
+async function answer(req: Request, env: Env, path: string): Promise<Response> {
+  if (path === "/party/api/rooms") {
+    if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+    const body = ((await smallBody(req)) ?? {}) as { speakerAt?: unknown };
+    const speakerAt = typeof body.speakerAt === "number" && Number.isFinite(body.speakerAt) ? body.speakerAt : undefined;
+    for (let i = 0; i < 20; i++) {
+      const code = makeCode(CODE_ALPHABET, randomInt);
+      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).open(code, speakerAt)) return json({ code });
+    }
+    return json({ error: "busy" }, 503);
+  }
+  const st = /^\/party\/api\/rooms\/([A-Za-z0-9]{4})$/.exec(path);
+  if (st) {
+    if (req.method !== "GET") return json({ error: "method not allowed" }, 405);
+    const code = st[1]!.toUpperCase();
+    if (!CODE_RE.test(code)) return json({ exists: false, phase: "over" });
+    return json(await env.ROOMS.get(env.ROOMS.idFromName(code)).status());
+  }
+  const ws = /^\/party\/api\/rooms\/([A-Za-z0-9]{4})\/ws$/.exec(path);
+  if (ws) {
+    const code = ws[1]!.toUpperCase();
+    if (!CODE_RE.test(code)) return json({ error: "no such room" }, 404);
+    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
+  }
+  return json({ error: "not found" }, 404);
+}

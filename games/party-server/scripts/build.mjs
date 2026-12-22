@@ -4,8 +4,11 @@
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
+// (LOOK=1, only where scripts/ios-look.mjs photographs the pages: each carries the script that plays it)
+const LOOK = process.env.LOOK ? '<script src="/party/look.js"></script>' : "";
 // Everything the Worker serves sits under /party, so the files do too (dist/client is the root).
 const root = "dist/client";
 const out = `${root}/party`;
@@ -66,34 +69,23 @@ async function finish() {
     await writeFile(file, text);
     marks[name.toUpperCase()] = mark(text);
   }
-  const inline = [];
+  const html = [];
+  if (LOOK) await copyFile("scripts/ios-look-page.js", `${out}/look.js`);
   for (const [name, from] of Object.entries(pages)) {
-    const html = marked(await readFile(from, "utf8"));
-    await writeFile(`${out}/${name}`, html);
-    for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) inline.push(`'sha256-${createHash("sha256").update(code).digest("base64")}'`);
+    html.push(marked(await readFile(from, "utf8")).replace("</body>", `${LOOK}</body>`));
+    await writeFile(`${out}/${name}`, html.at(-1));
   }
-  // Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
-  // load and run (as site/scripts/csp.ts does): our own files, YouTube's player, Cloudflare's visitor
-  // statistics, our counter. Something new from outside has to be let in here.
-  const policy = [
-    "default-src 'self'",
-    `script-src 'self' ${[...new Set(inline)].join(" ")} 'wasm-unsafe-eval' https://www.youtube.com https://static.cloudflareinsights.com`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "media-src 'self' data: blob:",
-    "font-src 'self' data:",
-    // (the rooms are on changle.ca itself, named because older iPhones don't count wss: as "self")
-    "connect-src 'self' wss://changle.ca https://rooms.changle.ca https://cloudflareinsights.com",
-    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
-    "worker-src 'self' blob:",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'self'",
-  ].join("; ");
+  // What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only.
+  // From elsewhere: YouTube's player; and WebAssembly, for the camera's motion model.
+  const say = (path) =>
+    pageHeaders(path, {
+      pages: html,
+      more: { "script-src": ["'wasm-unsafe-eval'", "https://www.youtube.com"], "frame-src": ["'self'", "https://www.youtube.com", "https://www.youtube-nocookie.com"], "worker-src": ["blob:"] },
+      may: ["camera", "microphone", "gyroscope", "accelerometer"],
+    });
   const forGood = "  cache-control: public, max-age=31536000, immutable\n";
   const kept = ["fonts/*", "covers/*", "people/*", "dancer.gz", ...["stage", "screen", "join", "moves", "start", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
-  await writeFile(`${root}/_headers`, [...["/party", "/party/*"].map((p) => `${p}\n  content-security-policy: ${policy}\n`), ...kept.map((p) => `/party/${p}\n${forGood}`)].join("\n"));
+  await writeFile(`${root}/_headers`, [...["/party", "/party/*"].map(say), ...kept.map((p) => `/party/${p}\n${forGood}`)].join("\n"));
 }
 
 const ctx = await esbuild.context({

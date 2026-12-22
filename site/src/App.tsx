@@ -4,43 +4,23 @@ import { setSoundEnabled } from "./lib/sound";
 import { initAudio, startMusic, stopMusic } from "./lib/sfx";
 import { EASE, play, setLight } from "./lib/motion";
 import { Dock, type Place } from "./home/Dock";
-import { Home, loadTools } from "./home/Home";
+import { Home } from "./home/Home";
 import { toPlace } from "./home/places";
 import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
+import { loadScreens } from "./elsewhere";
 import { back, go, titleOf, useRoute, type Route } from "./router";
 import { AccountProvider, useAccount } from "./account/AccountContext";
 import { ScreenGuard } from "./components/ScreenGuard";
 import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
 import { api } from "./lib/api";
-// each game loads when it is opened: the front door stays light
-const Rogue13 = lazy(() => import("./games/Rogue13").then((m) => ({ default: m.Rogue13 })));
-const TruthDare = lazy(() => import("./games/TruthDare").then((m) => ({ default: m.TruthDare })));
-const Undercover = lazy(() => import("./games/Undercover").then((m) => ({ default: m.Undercover })));
-const StraightFace = lazy(() => import("./party/straightface/StraightFace").then((m) => ({ default: m.StraightFace })));
-const DrawGuess = lazy(() => import("./games/DrawGuess").then((m) => ({ default: m.DrawGuess })));
-const KingsGame = lazy(() => import("./games/KingsGame").then((m) => ({ default: m.KingsGame })));
-const PromptDecks = lazy(() => import("./games/PromptDecks").then((m) => ({ default: m.PromptDecks })));
-const Dice789 = lazy(() => import("./games/Dice789").then((m) => ({ default: m.Dice789 })));
-const WheelOfFate = lazy(() => import("./games/WheelOfFate").then((m) => ({ default: m.WheelOfFate })));
-const Superlatives = lazy(() => import("./party/superlatives/Superlatives").then((m) => ({ default: m.Superlatives })));
-const Drama = lazy(() => import("./party/drama/Drama").then((m) => ({ default: m.Drama })));
-const Punchline = lazy(() => import("./party/punchline/Punchline").then((m) => ({ default: m.Punchline })));
-const Postit = lazy(() => import("./party/postit/Postit").then((m) => ({ default: m.Postit })));
-const Freeze = lazy(() => import("./party/freeze/Freeze").then((m) => ({ default: m.Freeze })));
-const Limbo = lazy(() => import("./party/limbo/Limbo").then((m) => ({ default: m.Limbo })));
-const Tune = lazy(() => import("./party/tune/Tune").then((m) => ({ default: m.Tune })));
-const Euchre = lazy(() => import("./party/euchre/Euchre").then((m) => ({ default: m.Euchre })));
-const TripSolo = lazy(() => import("./party/trip/TripSolo").then((m) => ({ default: m.TripSolo })));
-const HideSolo = lazy(() => import("./party/hide/HideSolo").then((m) => ({ default: m.HideSolo })));
-// 最后一张 plays only online: its own address opens a table for it
-const LastCardStart = lazy(() => import("./party/lastcard/Start").then((m) => ({ default: m.LastCardStart })));
+// every screen that isn't the front door, an online table or the big screen (screens.tsx): the list of them is
+// a file too, or this one would grow by every file of every game
+const Screen = lazy(() => loadScreens().then((m) => ({ default: m.Screen })));
 // the big screen (a TV or computer showing a table) lives outside the phone frame
 const TvApp = lazy(() => import("./tv/TvApp").then((m) => ({ default: m.TvApp })));
-const DjTestPage = lazy(() => import("./party/dj/TestPage").then((m) => ({ default: m.DjTestPage })));
-const ShowPreview = import.meta.env.DEV ? lazy(() => import("./party/punchline/show/Preview").then((m) => ({ default: m.ShowPreview }))) : null;
 // online tables load only when someone sits at one: the front door stays light
 const LateRoom = lazy(() => loadRoom().then((Room) => ({ default: Room })));
 /** An online table: at once if its file is here already (online/door.ts), and the same one for as long as it's open. */
@@ -48,29 +28,8 @@ function OnlineRoom(props: ComponentProps<typeof LateRoom>) {
   const [Room] = useState(() => roomHere() ?? LateRoom);
   return <Room {...props} />;
 }
-// accounts: profile, someone else's page, chat, and the sign-in sheet
-const MePage = lazy(() => import("./account/MePage").then((m) => ({ default: m.MePage })));
-const UserPage = lazy(() => import("./account/UserPage").then((m) => ({ default: m.UserPage })));
-const ChatPage = lazy(() => import("./account/ChatPage").then((m) => ({ default: m.ChatPage })));
-const AdminPage = lazy(() => import("./account/AdminPage").then((m) => ({ default: m.AdminPage })));
-const MemberPage = lazy(() => import("./member/MemberPage").then((m) => ({ default: m.MemberPage })));
-// the 3D figure's prototype (/me/figure): its page here, three.js and the model once it opens
-const FigurePage = lazy(() => import("./account/figure/FigurePage").then((m) => ({ default: m.FigurePage })));
-const EmailCancelPage = lazy(() => import("./account/EmailCancelPage").then((m) => ({ default: m.EmailCancelPage })));
+// the sign-in sheet
 const SignInSheet = lazy(() => import("./account/SignIn").then((m) => ({ default: m.SignInSheet })));
-const SignInPage = lazy(() => import("./account/SignInPage").then((m) => ({ default: m.SignInPage })));
-const LegalPage = lazy(() => import("./account/LegalPage").then((m) => ({ default: m.LegalPage })));
-// 两清 (changle.ca/split): its screens and its arithmetic load when someone opens it
-const SplitApp = lazy(() => import("./split/SplitApp").then((m) => ({ default: m.SplitApp })));
-// a tool on its page (/tools/currency, /tools/clock, /tools/price): it and the tools' styles load when it opens
-const ToolPage = lazy(() => loadTools().then((m) => ({ default: m.ToolPage })));
-const CollectionPage = lazy(() => import("./collections/CollectionPage"));
-// 心里有数 · MoneyLens's page here (/tools/finance): the way in to money.changle.ca. Loads when it opens
-const Finance = lazy(() => import("./tools/Finance").then((m) => ({ default: m.Finance })));
-// Keep the front door light: the seasonal pages load on their own routes.
-const Nye = lazy(() => import("./season/Nye"));
-const NyeTv = lazy(() => import("./season/NyeTv"));
-const Cny = lazy(() => import("./season/Cny"));
 // Only signed-in accounts receive wish rewards. Guests don't need that sheet on the first download.
 const PerkNews = lazy(() => import("./account/PerkNews").then((m) => ({ default: m.PerkNews })));
 
@@ -127,7 +86,11 @@ function Shell() {
   const [restarts, setRestarts] = useState(0);
   const gel = route.kind === "game" ? GAME_BY_ID[route.id].gel : "";
   // (and 下一道: the next game takes this one's place, so ‹ in it goes home as from any other)
-  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1), next: (id: GameId) => go({ kind: "game", id }, true) }), [gel]);
+  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1), next: (id: GameId) => {
+    // (counted with 再来一局, as going on at an online table is; as "next", so the back office can tell them apart)
+    void import("./lib/track").then((m) => m.track("again", "next", "one"), () => {});
+    go({ kind: "game", id }, true);
+  } }), [gel]);
   // a game's or a page's shape while its own file downloads (GameLoading, PageLoading): a small file of
   // its own, fetched once this page has settled (at once when it opens on a game or a page of its own in
   // the phone frame; the big screen and an online table never show it), so the front door doesn't carry it; if even that
@@ -155,6 +118,9 @@ function Shell() {
   }, [short, route]);
   // changle.ca/login: the sign-in sheet over home, once
   const wantsLogin = route.kind === "home" && route.open === "login";
+  // (only an account with news needs the sheet it comes in; it stays to be closed)
+  const hadNews = useRef(false);
+  if (me?.wish) hadNews.current = true;
   const loginShown = useRef(false);
   useEffect(() => {
     if (!wantsLogin || loginShown.current) return;
@@ -193,6 +159,7 @@ function Shell() {
       <Home
         tab={route.kind === "home" ? route.tab : "party"}
         game={route.kind === "home" ? route.game : route.kind === "game" ? route.id : undefined}
+        wish={route.kind === "home" ? route.wish : undefined}
         openSettings={route.kind === "home" && route.open === "settings"}
         onTab={(tab) => go({ kind: "home", tab }, true)}
         onCard={(id) => (id ? go({ kind: "home", tab: "party", game: id }) : back())}
@@ -201,88 +168,7 @@ function Shell() {
       />
     );
   else if (route.kind === "room") screen = <OnlineRoom key={route.code} code={route.code} onExit={() => go({ kind: "home", tab: "party" }, true)} />;
-  else if (route.kind === "me") screen = <MePage />;
-  else if (route.kind === "admin") screen = <AdminPage next={route.next} onBack={back} />;
-  else if (route.kind === "member") screen = <MemberPage onBack={back} paid={route.paid} />;
-  else if (route.kind === "figure") screen = <FigurePage onBack={back} />;
-  else if (route.kind === "signin") screen = <SignInPage next={route.next} onBack={back} />;
-  else if (route.kind === "privacy" || route.kind === "terms") screen = <LegalPage what={route.kind} onBack={back} />;
-  else if (route.kind === "emailCancel") screen = <EmailCancelPage onBack={back} />;
-  else if (route.kind === "deleteCancel") screen = <EmailCancelPage onBack={back} what="delete" />;
-  else if (route.kind === "user") screen = <UserPage key={route.id} id={route.id} onBack={back} />;
-  else if (route.kind === "chat") screen = <ChatPage key={route.id} id={route.id} onBack={back} />;
-  else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
-  else if (route.kind === "tool") screen = <ToolPage key={route.id} id={route.id} q={route.q} />;
-  else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
-  else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
-  else if (route.kind === "cny") screen = <Cny tv={route.tv} />;
-  else if (route.kind === "nye") screen = route.tv ? <NyeTv /> : <Nye />;
-  else if (route.kind === "game") {
-    switch (route.id) {
-      case "rogue":
-        screen = <Rogue13 onBack={back} />;
-        break;
-      case "truth":
-        screen = <TruthDare onBack={back} />;
-        break;
-      case "undercover":
-        screen = <Undercover onBack={back} />;
-        break;
-      case "straightface":
-        screen = <StraightFace onBack={back} />;
-        break;
-      case "draw":
-        screen = <DrawGuess onBack={back} />;
-        break;
-      case "king":
-        screen = <KingsGame onBack={back} />;
-        break;
-      case "prompts":
-        screen = <PromptDecks onBack={back} />;
-        break;
-      case "dice":
-        screen = <Dice789 onBack={back} />;
-        break;
-      case "wheel":
-        screen = <WheelOfFate onBack={back} gift={route.c} />;
-        break;
-      case "superlatives":
-        screen = <Superlatives onBack={back} />;
-        break;
-      case "drama":
-        screen = <Drama onBack={back} />;
-        break;
-      case "punchline":
-        screen = <Punchline onBack={back} />;
-        break;
-      case "postit":
-        screen = <Postit onBack={back} />;
-        break;
-      case "freeze":
-        screen = <Freeze onBack={back} />;
-        break;
-      case "limbo":
-        screen = <Limbo onBack={back} />;
-        break;
-      case "tune":
-        screen = <Tune onBack={back} challenge={route.c} />;
-        break;
-      case "euchre":
-        screen = <Euchre onBack={back} />;
-        break;
-      case "trip":
-        screen = <TripSolo onBack={back} />;
-        break;
-      case "hide":
-        screen = <HideSolo onBack={back} />;
-        break;
-      case "lastcard":
-        screen = <LastCardStart onBack={back} />;
-        break;
-      default:
-        screen = null;
-    }
-  }
+  else screen = <Screen route={route} />;
 
   // the four places of the front door have the bar at the bottom; anywhere else has its own way back
   const place: Place | null = route.kind === "home" ? route.tab : short ? "party" : route.kind === "me" ? "me" : null;
@@ -308,7 +194,8 @@ function Shell() {
     return (
       <SiteGate signIn={null}>
         <Suspense fallback={null}>
-          {route.kind === "djtest" ? <DjTestPage /> : <><CopyEditing />{screen}</>}
+          {route.kind !== "djtest" && <CopyEditing />}
+          {screen}
         </Suspense>
       </SiteGate>
     );
@@ -323,13 +210,8 @@ function Shell() {
         </main>
       </>
     );
-  // development only: the Punchline show with made-up data
-  if (ShowPreview && route.kind === "dev")
-    return (
-      <Suspense fallback={null}>
-        <ShowPreview key={route.search} />
-      </Suspense>
-    );
+  // development only: the Punchline show with made-up data (screens.tsx)
+  if (import.meta.env.DEV && route.kind === "dev") return <Suspense fallback={null}>{screen}</Suspense>;
   return (
     <SiteGate
       signIn={
@@ -341,7 +223,7 @@ function Shell() {
       }
     >
       <div className="room-light" aria-hidden="true" />
-      {me && <Suspense fallback={null}><PerkNews /></Suspense>}
+      {hadNews.current && <Suspense fallback={null}><PerkNews /></Suspense>}
       <CopyEditing />
       <main className="app" style={route.kind === "game" ? ({ ["--gel" as string]: GAME_BY_ID[route.id].gel } as React.CSSProperties) : undefined}>
         <Scene sceneKey={key}>
