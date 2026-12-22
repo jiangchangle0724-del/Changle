@@ -7,14 +7,16 @@ import { Mascot } from "../art/mascot";
 import { t } from "../i18n";
 import { send, toast, useApp } from "../store";
 import { satDown } from "../track";
-import { Btn, DemoBanner, Message, MotionScreen, TopBar } from "./common";
+import { Btn, DemoBanner, Message, MotionScreen, TopBar, atTable } from "./common";
 import { Cards } from "./Cards";
 import { Duel } from "./Duel";
-import { Finding } from "./Finding";
+import { Finding, Looking } from "./Finding";
 import { DietSheet } from "./DietCard";
 import { Late, Lobby, NameSheet, leads, useDiet } from "./Lobby";
 import { Mood } from "./Mood";
 import { Result } from "./Result";
+import { askedTable, draft } from "./SayIt";
+import { Across } from "./Seats";
 import { Spin } from "./Spin";
 
 /** The two sheets about yourself: what you don't eat, and your name. */
@@ -40,6 +42,15 @@ export function Table({ home }: { home: () => void }) {
     if (guest) satDown(guest);
   }, [guest]);
 
+  // Straight from the home page's line: it's looking already, whatever the connection is doing.
+  if (!v && !fatal && askedTable.get() === location.pathname.match(/\/r\/(\d{4})/)?.[1]) {
+    return (
+      <main class="page phase-finding">
+        <TopBar title="table" vars={{ code: askedTable.get()! }} noBack step={STEP.finding} />
+        <Looking liked={draft.get()?.likes ?? []} at={draft.get()?.at ?? null}><Across face="think" /></Looking>
+      </main>
+    );
+  }
   if (fatal || !v) {
     return (
       <main class="page">
@@ -59,7 +70,10 @@ export function Table({ home }: { home: () => void }) {
   // In the rounds, the bar's back is the step before, for the whole table (Steve, 2026-11-26); only
   // whoever leads it can take it there.
   const round = !late && (v.phase === "mood" || v.phase === "cards" || v.phase === "duel");
-  const back = () => (leads(v) ? send({ t: "back", phase: v.phase }) : toast(t("backHostOnly")));
+  // Straight here from the home page's line, and nobody else at the table: the step before is the line,
+  // still there to change.
+  const said = v.direct && v.phase === "cards" && v.you.host && atTable(v).length < 2;
+  const back = () => (said ? home() : leads(v) ? send({ t: "back", phase: v.phase }) : toast(t("backHostOnly")));
   return (
     <main class={`page phase-${late ? "late" : v.phase}`}>
       <TopBar

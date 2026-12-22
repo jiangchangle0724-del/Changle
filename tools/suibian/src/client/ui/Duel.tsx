@@ -10,7 +10,7 @@ import { buzz, duration, play, reduced } from "../motion";
 import { send } from "../store";
 import { Dock, Faces, memberName } from "./common";
 import { leads } from "./Lobby";
-import { Cover, Stars, distance, price } from "./PlaceCard";
+import { Cover, DoorTag, Stars, price, whereIs } from "./PlaceCard";
 import { NextRound } from "./Waiting";
 
 /** The stage's name, by how many places are left in it: 8, 4 or 2. */
@@ -103,16 +103,17 @@ function lastLine(m: DuelMatch & { winner: string }, winner: string, by: string)
 /** One side of the match: the whole card is the button. */
 function DuelCard({ c, side, mine, result, onPick }: { c: CardView; side: "a" | "b"; mine: boolean; result?: "won" | "lost"; onPick: () => void }) {
   const p = c.place;
-  const info = [price(p), c.drive ? t("driveMin", { n: c.driveMin }) : distance(c.meters)].filter(Boolean).join(" · ");
+  const info = [price(p), c.drive && !c.area ? t("driveMin", { n: c.driveMin }) : whereIs(c)].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
-      class={`duel-card press side-${side}${mine ? " mine" : ""}${result ? ` ${result}` : ""}`}
+      class={`duel-card press side-${side}${mine ? " mine" : ""}${result ? ` ${result}` : ""}${c.door === "closed" ? " shut" : ""}`}
       aria-pressed={mine}
       disabled={!!result}
       onClick={onPick}
     >
       <Cover c={c} eager links={false}>
+        <DoorTag c={c} />
         {mine && <span class="duel-mine"><Heart aria-hidden="true" />{t("duelYours")}</span>}
       </Cover>
       <span class="duel-words">

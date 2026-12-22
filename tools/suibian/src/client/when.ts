@@ -1,5 +1,5 @@
 // A planned meal's time in words, in Vancouver time and the reader's language: "明天 18:30",
-// "Fri, Nov 13 6:30 p.m.", or "现在".
+// "Fri 6:30 p.m.", or "现在".
 import { vancouverDay } from "../engine";
 import { getLang, t } from "./i18n";
 
@@ -18,13 +18,19 @@ export function clockLabel(ms: number): string {
   return parts.filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
 }
 
-/** "今天", "明天", "11月13日周五". */
-export function dayLabel(ms: number, now = Date.now()): string {
+/** "今天", "明天", and within the week only its day: "周六". Further on, or `full`, the date too: "12月26日周六". */
+export function dayLabel(ms: number, now = Date.now(), full = false): string {
   const d = vancouverDay(ms);
-  if (sameDay(d, vancouverDay(now))) return t("today");
-  if (sameDay(d, vancouverDay(now, 1))) return t("tomorrow");
-  return new Intl.DateTimeFormat(locale(), { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }).format(ms);
+  if (!full) {
+    if (sameDay(d, vancouverDay(now))) return t("today");
+    if (sameDay(d, vancouverDay(now, 1))) return t("tomorrow");
+  }
+  const week = !full && [2, 3, 4, 5, 6].some((k) => sameDay(d, vancouverDay(now, k)));
+  return new Intl.DateTimeFormat(locale(), { timeZone: TZ, weekday: "short", ...(week ? {} : { month: "short", day: "numeric" }) }).format(ms);
 }
 
-/** The meal's time, or "now". */
-export const whenLabel = (at: number | null | undefined, now = Date.now()) => (at ? `${dayLabel(at, now)} ${timeLabel(at)}` : t("whenNow"));
+/** The meal's time, or "now". `full`: with its date, for words that someone reads another day. */
+export const whenLabel = (at: number | null | undefined, now = Date.now(), full = false) => (at ? `${dayLabel(at, now, full)} ${timeLabel(at)}` : t("whenNow"));
+
+/** When a place opens next: "11:00", "明天 11:00". */
+export const opensLabel = (ms: number, now = Date.now()) => (sameDay(vancouverDay(ms), vancouverDay(now)) ? timeLabel(ms) : whenLabel(ms, now));

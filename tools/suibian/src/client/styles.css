@@ -60,7 +60,10 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 html {
-  background: var(--color-bg);
+  /* The sun's color, not the page's white: it's what an iPhone paints behind the clock and the battery, in
+     Safari and on the home screen, and what shows when the page is pulled past its end (Steve's
+     screenshots, 2026-12-21: a white strip over a cream page). The white is body::before's. */
+  background: var(--color-sun);
   color-scheme: light;
   /* Pulling past the end bounces the page, never reloads it: a table is live. */
   overscroll-behavior-y: none;
@@ -80,14 +83,15 @@ body {
   user-select: none;
   touch-action: manipulation;
 }
-/* The sun, from above. (theme-color in index.html is its color at the very top.) */
+/* The page: the sun from above, then white. The same all the way across behind the bar, so the bar can be
+   solid and still not be seen until something scrolls under it. (theme-color in index.html is its color
+   at the very top.) */
 body::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 auto;
-  height: 70vh;
-  background: radial-gradient(130% 100% at 50% 0, var(--color-sun), transparent 78%);
+  inset: 0;
+  background: linear-gradient(var(--color-sun) calc(var(--bar-h) + var(--safe-top)), color-mix(in oklab, var(--color-sun) 40%, var(--color-bg)) 38vh, var(--color-bg) 68vh);
   pointer-events: none;
 }
 input,
@@ -171,17 +175,23 @@ svg.lucide { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
   padding: var(--safe-top) var(--space-2) 0;
   view-transition-name: topbar;
 }
-/* Glass once something scrolls under it. Its edge fades out instead of ending in a line. */
-.topbar::before {
+/* Solid, in the sun's color: nothing that scrolls shows through it. Only its lower edge fades, and only
+   once something is under it. */
+.topbar { background: var(--color-sun); }
+.topbar::after {
   content: "";
   position: absolute;
-  inset: 0 0 calc(var(--space-2) * -1);
   z-index: -1;
-  background: linear-gradient(var(--color-bg) 55%, transparent);
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--space-4);
+  background: linear-gradient(var(--color-sun), transparent);
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--dur-enter) var(--ease-out);
 }
-.topbar.scrolled::before { opacity: 0.94; }
+.topbar.scrolled::after { opacity: 1; }
 .topbar-title { min-width: 0; text-align: center; line-height: var(--leading-tight); }
 .topbar-title h1 { overflow: hidden; font-size: var(--text-md); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-title small { display: block; overflow: hidden; color: var(--color-text-2); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }

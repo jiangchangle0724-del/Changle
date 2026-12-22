@@ -15,9 +15,9 @@ import { directionsUrl } from "../maps";
 import { buzz, play, reduced } from "../motion";
 import { api } from "../net";
 import { prefs } from "../prefs";
-import { send, useApp } from "../store";
+import { send, serverNow, useApp } from "../store";
 import { track } from "../track";
-import { whenLabel } from "../when";
+import { opensLabel, whenLabel } from "../when";
 import { Btn, Dock, Message, TableLimits, atTable, colorOf, memberName } from "./common";
 import { leads } from "./Lobby";
 import { PlaceCard } from "./PlaceCard";
@@ -53,13 +53,18 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
   const votes = atTable(v).length > 1 ? r.scores.find((x) => x.id === r.winner) : undefined;
   const p = win.place;
   const lead = leads(v);
-  const meal: MealEvent | null = v.at
-    ? { uid: `${v.code}-${v.at}@changle.ca`, title: t("calendarTitle", { name: p.name }), at: v.at, minutes: 90, address: p.address, url: p.mapsUrl, note: t("table", { code: v.code }) }
+  // Closed at the meal's time (they were told, and like it anyway): the meal is when it opens.
+  const shut = win.door === "closed";
+  const mealAt = shut ? win.opensAt : v.at;
+  const meal: MealEvent | null = mealAt
+    ? { uid: `${v.code}-${mealAt}@changle.ca`, title: t("calendarTitle", { name: p.name }), at: mealAt, minutes: 90, address: p.address, url: p.mapsUrl, note: t("table", { code: v.code }) }
     : null;
+  const opens = shut && win.opensAt ? opensLabel(win.opensAt, serverNow()) : "";
   return (
     <Reveal key={r.winner} show={first} dish={r.tied.length > 1 ? null : win.cuisines[0] ?? p.cuisine}>
       <section class="ask center" data-reveal-move="headline">
-        <h2 class="won-title">{v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
+        <h2 class="won-title">{shut ? t("winnerShut") : v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
+        {shut && <p class="won-shut">{!opens ? t("winnerShutAsk") : v.at ? t("winnerShutThen", { when: whenLabel(v.at), next: opens }) : t("winnerShutNow", { when: opens })}</p>}
       </section>
       {/* What could hurt someone comes before anything nice about the place. */}
       {v.winner?.unsafe === "severe" && <Message error>{t("winnerUnsafe")}</Message>}

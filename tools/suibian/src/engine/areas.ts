@@ -117,6 +117,12 @@ export function cityOf(address: string | undefined): string | undefined {
   return last && CITIES.has(last) ? last : undefined;
 }
 
+/** The street in it, without the city: in an area, that's what tells one place from another ("8171 Ackroyd Rd #160"). */
+export function streetOf(address: string | undefined): string | undefined {
+  const parts = address?.split(/[,，]/).map((x) => x.trim()).filter(Boolean) ?? [];
+  return (cityOf(address) ? parts.slice(0, -1) : parts).join(", ") || undefined;
+}
+
 const inBox = (p: { lat: number; lng: number }, [s, w, n, e]: Box) => p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e;
 
 /** Is it within what the table asked for: in the area, or inside the range's circle? */

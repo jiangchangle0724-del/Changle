@@ -1,11 +1,12 @@
 // The home page: one table and one button (2026-12-21). 「吃什么？」「随便。」 — so turn the table. Tap a
 // dish you'd like, or throw the table and take what stops in front of 骰子团子; then 开一桌 in the
-// middle. Nothing has to be filled in or signed in to: when, where, how far and what for are already
-// chosen, in four capsules that say so and can be changed.
-import { KeyRound, RotateCw } from "lucide-preact";
+// middle, for friends to sit down at, or straight to the places when it's just you. Nothing has to be
+// filled in or signed in to: when, where, how far and what for are already chosen, in four capsules that
+// say so and can be changed. Or say it all in a line, and the arrow goes straight to the places too.
+import { KeyRound, RotateCw, Search } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { CUISINES, NEIGHBOURHOODS, OCCASIONS, RANGES, cleanAt, intentAt, isOccasion, vancouverMs, type CuisineId, type Intent, type OccasionId } from "../../engine";
+import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, vancouverMs, type Center, type CuisineId, type Intent, type OccasionId, type RangeId } from "../../engine";
 import { Chopsticks, Mascot, type Face } from "../art/mascot";
 import { dishName, getLang, hoodShort, t, tx, type Key } from "../i18n";
 import { laid } from "../laid";
@@ -17,14 +18,26 @@ import { loadMe, toast, update, useApp } from "../store";
 import { track, typedCode } from "../track";
 import { dayLabel, timeLabel } from "../when";
 import { Btn, DemoBanner, Message, TopBar } from "./common";
-import { SayIt, keepLikes } from "./SayIt";
+import { SayIt, askedTable, draft, keepLikes } from "./SayIt";
 import { SignIn } from "./SignIn";
 import { Susan, type How, type SusanHandle } from "./Susan";
 import { Wishes } from "./Wishes";
-import { useWhere } from "./Where";
+import { AROUND, useWhere } from "./Where";
 
 /** Dishes on the table at once. */
 const PLATES = 8;
+
+/** Everything a table starts with. A line changes some of it, and goes on with that at once, before the page has drawn it. */
+interface Start {
+  center: Center;
+  range: RangeId;
+  at: number | null;
+  occasion: OccasionId;
+  likes: CuisineId[];
+  bans?: CuisineId[];
+  words?: string;
+  halal?: boolean;
+}
 
 /** What 约时间 sends along with its 「去随便挑餐厅」: the day, the time and what it's for (docs/briefs/when.md). */
 function fromLink(): { at: number | null; occasion: OccasionId } {
@@ -39,26 +52,36 @@ function fromLink(): { at: number | null; occasion: OccasionId } {
 export function Home({ go }: { go: (path: string) => void }) {
   const { me } = useApp();
   const link = useMemo(fromLink, []);
+  /** Back from the places: what was chosen is still chosen. */
+  const was = useMemo(() => {
+    const d = draft.get();
+    return d && { ...d, at: cleanAt(d.at, Date.now()), likes: d.likes.filter((c) => c in CUISINES).slice(0, PLATES) };
+  }, []);
   const [err, setErr] = useState(new URLSearchParams(location.search).get("login") === "failed" ? t("loginFailed") : "");
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const where = useWhere((text, error = false) => setNote(text ? { text, error } : null));
-  const [busy, setBusy] = useState(false);
-  const [at, setAt] = useState<number | null>(link.at);
-  const [occasion, setOccasion] = useState<OccasionId>(link.occasion);
+  /** Opening a table, or looking for places. */
+  const [busy, setBusy] = useState<"table" | "places" | null>(null);
+  const [at, setAt] = useState<number | null>(link.at ?? was?.at ?? null);
+  const [occasion, setOccasion] = useState<OccasionId>(link.occasion !== "casual" ? link.occasion : (was?.occasion ?? "casual"));
   const [signing, setSigning] = useState<Key | null>(null);
 
   // A phone that never chose a place starts from the area it seems to be in (by its network, as the
   // server sees it; nothing is kept), instead of always Downtown.
   const touched = useRef(!!prefs.start);
   useEffect(() => {
-    if (!touched.current && me?.near && NEIGHBOURHOODS.some((n) => n.en === me.near)) where.pick(me.near);
+    if (!touched.current && areaOf(me?.near)) where.pick(me!.near!);
   }, [me?.near]);
 
   // ---- the table ----
-  const all = useMemo(() => laid(Date.now()), []);
+  const all = useMemo(() => {
+    const dishes = laid(Date.now());
+    const mine = was?.likes ?? [];
+    return [...mine, ...dishes.filter((c) => !mine.includes(c))];
+  }, []);
   const table = useRef<CuisineId[]>(all.slice(0, PLATES));
   const kitchen = useRef<CuisineId[]>(all.slice(PLATES));
-  const [picks, setPicks] = useState<CuisineId[]>([]);
+  const [picks, setPicks] = useState<CuisineId[]>(was?.likes ?? []);
   const picked = useRef(picks);
   picked.current = picks;
   const [front, setFront] = useState(0);
@@ -96,61 +119,104 @@ export function Home({ go }: { go: (path: string) => void }) {
   const says = state === "turning" ? `${dishName(table.current[front])}?` : picks.length ? t("sayWant", { what: names }) : t("sayHello");
   const face: Face = state === "turning" ? "look" : picks.length ? "yum" : "hi";
 
-  /** The line said: the capsules take it, and its foods come to the table. */
-  const fill = (i: Intent): string[] => {
+  /** The server's no, in words: today's tables used up, signed out, no connection. */
+  const refused = (res: { status: number; data: { error?: string } }) => {
+    if (res.data.error === "login") return setSigning("signNeeded");
+    setErr(res.data.error === "quota" ? t("quota") : t("offline"));
+  };
+
+  /** A table for friends to sit down at: the lobby, with its code. */
+  const create = async () => {
+    const c = where.center();
+    if (!c) return setErr(t("noLocation"));
+    setBusy("table");
+    setErr("");
+    prefs.start = { center: c, range: where.range };
+    const res = await api<{ code?: string; error?: string }>("/api/rooms", { method: "POST", body: JSON.stringify({ cid: identity().cid, center: c, range: where.range, lang: getLang(), at, occasion }) });
+    setBusy(null);
+    if (!res.ok || !res.data.code) return refused(res);
+    keepLikes(picks);
+    track("start");
+    go(`/r/${res.data.code}`);
+  };
+
+  /**
+   * Straight to the places: the table opens with its search already running. The one the last line opened
+   * is asked again while it's still only mine, so changing a word doesn't use up another table.
+   */
+  const see = async (s: Start) => {
+    setBusy("places");
+    setErr("");
+    prefs.start = { center: s.center, range: s.range };
+    draft.set({ at: s.at, occasion: s.occasion, likes: s.likes });
+    const { cid, key } = identity();
+    const { halal, ...rest } = s;
+    const limits = { ...NO_LIMITS, ...me?.card, ...(halal ? { halal: true } : {}) };
+    const body = JSON.stringify({ cid, key, go: true, name: prefs.name, lang: getLang(), limits, ...rest });
+    const mine = askedTable.get();
+    if (mine && (await api(`/api/rooms/${mine}/ask`, { method: "POST", body })).ok) return go(`/r/${mine}`);
+    const res = await api<{ code?: string; error?: string }>("/api/rooms", { method: "POST", body });
+    setBusy(null);
+    if (!res.ok || !res.data.code) return refused(res);
+    askedTable.set(res.data.code);
+    track("start");
+    go(`/r/${res.data.code}`);
+  };
+
+  /** The dishes picked on the table, and what the capsules say: straight to the places. */
+  const seePicked = () => {
+    const c = where.center();
+    if (c) void see({ center: c, range: where.range, at, occasion, likes: picks });
+    else setErr(t("noLocation"));
+  };
+
+  /** The line said: the capsules take it, its foods come to the table, and it goes on to the places. */
+  const say = (i: Intent): string[] => {
     const words: string[] = [];
-    if (i.occasion) {
-      setOccasion(i.occasion);
-      words.push(tx(OCCASIONS[i.occasion]));
-    }
     if (i.day !== undefined) {
       const when = intentAt(i, Date.now());
-      setAt(when);
       words.push(when === null ? t("whenNow") : `${dayLabel(when)} ${timeLabel(when)}`);
     }
-    const hood = NEIGHBOURHOODS.find((n) => n.en === i.hood);
-    if (hood) {
-      where.pick(hood.en);
-      words.push(hoodShort(hood.en));
-    }
-    if (i.range) {
-      where.setRange(i.range);
-      words.push(tx(RANGES[i.range]));
-    }
-    const foods = (i.likes ?? []).filter((c): c is CuisineId => c in CUISINES).slice(0, PLATES);
-    if (foods.length) {
-      const missing = foods.filter((c) => !table.current.includes(c));
-      const keep = table.current.filter((c) => !foods.includes(c));
-      // The new ones take the places of dishes nobody asked for.
-      for (const c of missing) {
-        const out = keep.shift()!;
-        table.current = table.current.map((x) => (x === out ? c : x));
-        kitchen.current = [...kitchen.current.filter((x) => x !== c), out];
-      }
-      setPicks(foods);
-      setState("landed");
-      susan.current?.turnTo(table.current.indexOf(foods[0]));
-      for (const c of foods) words.push(dishName(c));
-    }
+    if (i.hood) words.push(hoodShort(i.hood));
+    else if (i.near) words.push(t("nearMe"));
+    if (i.range) words.push(tx(RANGES[i.range]));
+    if (i.occasion) words.push(tx(OCCASIONS[i.occasion]));
+    const foods = (i.likes ?? []).filter((c): c is CuisineId => c in CUISINES);
+    if (i.words) words.push(i.words);
+    else for (const c of foods.slice(0, 3)) words.push(dishName(c));
+    for (const c of i.bans ?? []) words.push(t("dontEat", { what: dishName(c) }));
+    if (!words.length) return words;
+
+    // What it doesn't say stays as the capsules have it, but the food: a line is about its own.
+    const next = { at: i.day === undefined ? at : intentAt(i, Date.now()), occasion: i.occasion ?? occasion };
+    setAt(next.at);
+    setOccasion(next.occasion);
+    if (foods.length) serve(foods.slice(0, PLATES));
+    else setPicks([]);
+    const hood = i.hood ?? (i.near ? "gps" : where.hood);
+    setBusy("places");
+    void where.settle(hood).then((c) => {
+      if (!c) return setBusy(null);
+      // A line that names how far means it; one that names an area means all of it.
+      const range = i.range ?? (i.hood ? "area" : i.near && where.hood !== "gps" ? AROUND : where.range);
+      where.setRange(range);
+      void see({ center: c, range, likes: foods, bans: i.bans, words: i.words, halal: i.halal, ...next });
+    });
     requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(".home .wish").forEach((el) => play(el, "lit")));
     return words;
   };
 
-  const create = async () => {
-    const c = where.center();
-    if (!c) return setErr(t("noLocation"));
-    setBusy(true);
-    setErr("");
-    prefs.start = { center: c, range: where.range };
-    const res = await api<{ code?: string; error?: string }>("/api/rooms", { method: "POST", body: JSON.stringify({ cid: identity().cid, center: c, range: where.range, lang: getLang(), at, occasion }) });
-    setBusy(false);
-    if (res.ok && res.data.code) {
-      keepLikes(picks);
-      track("start");
-      return go(`/r/${res.data.code}`);
+  /** Foods brought to the table and picked: the new ones take the places of dishes nobody asked for. */
+  const serve = (foods: CuisineId[]) => {
+    const keep = table.current.filter((c) => !foods.includes(c));
+    for (const c of foods.filter((c) => !table.current.includes(c))) {
+      const out = keep.shift()!;
+      table.current = table.current.map((x) => (x === out ? c : x));
+      kitchen.current = [...kitchen.current.filter((x) => x !== c), out];
     }
-    if (res.data.error === "login") return setSigning("signNeeded");
-    setErr(res.data.error === "quota" ? t("quota") : t("offline"));
+    setPicks(foods);
+    setState("landed");
+    susan.current?.turnTo(table.current.indexOf(foods[0]));
   };
 
   // The last table, within three days: rated on its own page.
@@ -176,20 +242,26 @@ export function Home({ go }: { go: (path: string) => void }) {
           onLand={onLand}
           handle={susan}
           hub={
-            <button type="button" class="start press" disabled={busy || where.waiting} onClick={() => void create()}>
-              <strong>{t(busy ? "starting" : where.waiting ? "locatingShort" : "startTable")}</strong>
+            <button type="button" class="start press" disabled={!!busy || where.waiting} onClick={() => void create()}>
+              <strong>{t(busy === "table" ? "starting" : where.waiting ? "locatingShort" : "startTable")}</strong>
             </button>
           }
         >
           <Chopsticks />
         </Susan>
-        <button type="button" class="btn spin-it press" onClick={() => susan.current?.spin()}><RotateCw aria-hidden="true" />{t("spinIt")}</button>
+        <div class="table-foot">
+          <button type="button" class="btn spin-it press" onClick={() => susan.current?.spin()}><RotateCw aria-hidden="true" />{t("spinIt")}</button>
+          {/* Something picked, and nobody to wait for: its restaurants, one tap away. */}
+          {picks.length > 0 && state !== "turning" && (
+            <button type="button" class="btn see-places press" disabled={!!busy || where.waiting} onClick={seePicked}><Search aria-hidden="true" />{t(busy === "places" ? "sayBusy" : "seePlaces")}</button>
+          )}
+        </div>
       </section>
 
       <Wishes at={at} setAt={setAt} where={where} range={where.range} setRange={where.setRange} occasion={occasion} setOccasion={setOccasion} note={note} />
       {note && <p class={`small center ${note.error ? "error-text" : "muted"}`} role="status">{note.text}</p>}
       {err && <Message error>{err}</Message>}
-      <SayIt fill={fill} ai={!!me?.ai} />
+      <SayIt ask={say} ai={!!me?.ai} busy={busy === "places"} />
 
       {askRating && (
         <a class="nudge press" href={`${BASE}/r/${askRating.code}/rate`}>

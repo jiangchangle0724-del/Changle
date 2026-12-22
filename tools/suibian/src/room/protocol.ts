@@ -165,6 +165,8 @@ export interface CardView {
   driveMin: number;
   /** The table chose a driving range (or any distance), so the drive comes first. */
   drive: boolean;
+  /** The table eats in an area: the card says its street. How far it is from the area's middle is nobody's question. */
+  area?: true;
   wait: WaitEstimate;
   /** A planned meal (ms since epoch): the card is about then. Absent for now. */
   at?: number;
@@ -206,6 +208,8 @@ export interface CardContext {
   at?: number;
   /** What the meal is for: a card says when a place suits it. */
   occasion?: OccasionId;
+  /** One person at the table: nobody has to be told that someone wants this. */
+  alone?: boolean;
 }
 
 /** A place as a card at `rank` on the list, seen from the starting point, for the people whose limits are `limits`. */
@@ -227,6 +231,7 @@ export function cardView(p: Place, rank: number, ctx: CardContext, extra: Partia
     walkMin: travelMinutes(meters, false),
     driveMin: travelMinutes(meters, true),
     drive: reach.drive,
+    ...(reach.area ? { area: true as const } : {}),
     wait: estimateWait(p, vancouverClock(at ?? ctx.now)),
     at,
     door,
@@ -240,7 +245,7 @@ export function cardView(p: Place, rank: number, ctx: CardContext, extra: Partia
     ...(extra.wanted ? { wanted: true } : {}),
     bans: extra.bans ?? 0,
     cuisines: [...liked, ...cuisinesOf(p).filter((c) => !liked.includes(c))].slice(0, 2),
-    reasons: extra.reasons ?? reasonsFor(p, { limits: ctx.limits, center: ctx.center, range: ctx.range, liked: likes > 0, occasion: ctx.occasion, now: ctx.now, at }),
+    reasons: extra.reasons ?? reasonsFor(p, { limits: ctx.limits, center: ctx.center, range: ctx.range, liked: likes > 0 && !ctx.alone, occasion: ctx.occasion, now: ctx.now, at }),
     ...fitView(p, ctx, at),
   };
 }

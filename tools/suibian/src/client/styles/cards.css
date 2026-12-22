@@ -3,6 +3,17 @@
 .filters::-webkit-scrollbar { display: none; }
 .filters .wish { flex: none; touch-action: pan-x; }
 .duel-open { background: var(--color-sun); }
+/* When the list isn't what they hoped (all closed, none here): why, and the next thing to tap. */
+.outlook { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3); border-radius: var(--r-tile); background: var(--color-sun); }
+.outlook .mascot { flex: none; width: calc(var(--tap) * 1.2); }
+.outlook-words { flex: 1; display: grid; gap: var(--space-1); min-width: 0; line-height: var(--leading-tight); }
+.outlook-words p { color: var(--color-text-2); line-height: var(--leading); }
+.outlook-act { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.outlook-act:not(:empty) { margin-top: var(--space-1); }
+/* The rest of what's around, folded up under what was asked for. */
+.others { display: grid; gap: var(--space-4); padding-top: var(--space-2); }
+.others > h2 { font-size: var(--text-lg); font-weight: 800; }
+.others-show svg.lucide { color: var(--color-text-2); }
 .phase-cards { gap: var(--space-3); }
 
 .places { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -69,6 +80,10 @@
 .heat svg.lucide { width: var(--space-4); height: var(--space-4); color: var(--color-seal); fill: currentColor; }
 .heat.all { background: var(--color-success); color: var(--color-on-accent); }
 .heat.all svg.lucide { color: inherit; }
+/* Closed then: said on the picture, which steps back. */
+.door { position: absolute; bottom: var(--space-3); left: var(--space-3); display: inline-flex; align-items: center; min-height: var(--space-8); padding: 0 var(--space-3); border-radius: var(--r-pill); background: var(--color-text); color: var(--color-surface); font-size: var(--text-sm); font-weight: 800; line-height: var(--leading-tight); white-space: nowrap; }
+.door.closing { background: var(--color-surface); box-shadow: var(--shadow-glass); color: var(--color-warning-ink); }
+.shut .cover > .dish, .shut .cover img.seen { opacity: 0.5; }
 
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) var(--space-4) 0; }
 .body p { line-height: var(--leading); }
@@ -79,6 +94,7 @@
 .stars small { color: var(--color-text-2); font-size: var(--text-xs); }
 .intro { color: var(--color-text-2); font-size: var(--text-sm); text-wrap: pretty; }
 /* One line until the card is opened: on an iPhone the first card's two answers have to be on the screen. */
+.intro .whole { white-space: nowrap; }
 .place.opened .intro span { display: inline-block; max-width: 100%; }
 .place:not(.opened):not(.compact) .intro { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; white-space: nowrap; }
 .facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); font-weight: 600; line-height: var(--leading); }
@@ -90,8 +106,10 @@
 .facts .wait-2, .facts .wait-2 svg.lucide { color: var(--color-danger-ink); }
 .reasons, .badges { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); }
 .reason { color: var(--color-gel-ink); font-weight: 600; }
-.reason:not(:last-child)::after { content: " ·"; }
+.reason:not(:first-child)::before { content: "· "; }
+/* One line of them, the best first: what doesn't fit is there once the card is opened. */
 .reasons { gap: 0 var(--space-1); }
+.place:not(.opened) .reasons { height: calc(1em * var(--leading)); overflow: hidden; line-height: var(--leading); }
 .badge { display: inline-flex; align-items: center; min-height: var(--space-6); padding: 0 var(--space-2); border-radius: var(--r-pill); background: var(--color-sun); color: var(--color-text); font-size: var(--text-xs); font-weight: 700; text-decoration: none; }
 a.badge { position: relative; }
 a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -1) 0; }
@@ -177,6 +195,8 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .place.compact .cover figcaption, .place.compact .reasons, .place.compact .badges, .place.compact .note, .place.compact .warn { display: none; }
 .place.compact .cover .rank { top: var(--space-2); left: var(--space-2); min-width: var(--space-6); height: var(--space-6); font-size: var(--text-sm); }
 .place.compact .heat { top: auto; right: var(--space-1); bottom: var(--space-1); left: var(--space-1); justify-content: center; min-height: var(--space-6); font-size: var(--text-xs); }
+.place.compact .door { bottom: var(--space-1); left: 50%; min-height: var(--space-6); padding: 0 var(--space-2); font-size: var(--text-xs); transform: translateX(-50%); }
+.place.compact .door + .heat, .place.compact:has(.door) .heat { bottom: calc(var(--space-6) + var(--space-2)); }
 .place.compact .body { gap: var(--space-1); padding: var(--space-3); }
 .place.compact .head h3 { display: -webkit-box; overflow: hidden; font-size: var(--text-md); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .place.compact .stars small { display: none; }
@@ -295,6 +315,9 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .blip-mine path { fill: none; stroke: var(--color-on-accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .blip.out { opacity: 0.6; }
 .blip.vetoed { opacity: 0.3; }
+.blip.shut .blip-dot { fill: var(--color-surface); stroke: var(--color-text-2); }
+.blip.shut .blip-num { fill: var(--color-text-2); }
+.radar-where { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .radar-here-dot { fill: var(--gel); stroke: var(--color-surface); stroke-width: 2; }
 .radar-here-ring { fill: color-mix(in oklab, var(--gel) 40%, transparent); }
 .radar-beam { position: absolute; inset: 4.400%; border-radius: var(--r-pill); background: conic-gradient(from 0turn, transparent 0turn, color-mix(in oklab, var(--gel) 60%, transparent) 0.11turn, transparent 0.112turn); opacity: 0; pointer-events: none; }

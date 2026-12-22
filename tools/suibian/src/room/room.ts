@@ -952,10 +952,11 @@ export class Room {
   private cardList(table: E.Limits, now: number): { rev: string; cards: CardView[] } {
     const st = this.st;
     const at = this.when(now);
-    const rev = `${st.cardsVersion ?? 0}.${fingerprint(JSON.stringify(table))}.${Math.floor(now / CARDS_REFRESH)}.${at === now ? "now" : at}`;
+    const alone = this.alone();
+    const rev = `${st.cardsVersion ?? 0}.${fingerprint(JSON.stringify(table))}.${Math.floor(now / CARDS_REFRESH)}.${at === now ? "now" : at}.${alone ? 1 : 2}`;
     if (this.cache?.rev === rev) return this.cache;
     const wishes = this.wishes();
-    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion };
+    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion, alone };
     const cards = this.liveCards().map((cid, i) => {
       const p = st.places.find((x) => x.id === cid)!;
       return cardView(p, i + 1, ctx, E.moodFor(p, wishes));
@@ -967,7 +968,7 @@ export class Room {
   /** The winner's card, kept even if someone who joined afterwards can't eat there, flagged then. */
   private winnerCard(won: E.Place, table: E.Limits, now: number): NonNullable<RoomView["winner"]> {
     const st = this.st;
-    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion }, E.moodFor(won, this.wishes()));
+    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, alone: this.alone() }, E.moodFor(won, this.wishes()));
     const v = E.check(won, table);
     const severe = v.concerns.some((c) => c.k === "allergy" && c.level === "severe");
     return { ...card, unsafe: !v.ok ? "budget" : severe ? "severe" : false };

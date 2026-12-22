@@ -90,6 +90,7 @@ export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
       {answered && <Wishes
         at={v.at}
         range={v.range}
+        area={v.area}
         occasion={v.occasion}
         setAt={lead ? (at) => send({ t: "when", at }) : undefined}
         setRange={lead ? (range: RangeId) => send({ t: "again", range }) : undefined}
@@ -214,7 +215,7 @@ export function NameSheet({ now, close }: { now: string; close: () => void }) {
 }
 
 /** The invite, big enough to scan across a table, and to send. */
-function InviteSheet({ code, close }: { code: string; close: () => void }) {
+export function InviteSheet({ code, close }: { code: string; close: () => void }) {
   const url = joinUrl(code, "friend");
   const copy = async () => {
     const ok = await copyText(url);
@@ -258,7 +259,7 @@ function NoLuck({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
       </section>
       {again && (
         <>
-          <RangePicker value={range} onChange={setRange} />
+          <RangePicker value={range} onChange={setRange} area={v.area} />
           <Wishes at={v.at} occasion={v.occasion} setAt={(at) => send({ t: "when", at })} setOccasion={(occasion) => send({ t: "occasion", occasion })}>
             <Wish icon={Salad} say="diet" ask={t("editCard")} label={dietWords(v.you.limits)} onClick={() => ask("diet")} />
           </Wishes>

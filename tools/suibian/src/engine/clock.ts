@@ -16,7 +16,7 @@ export const RANGES: Record<RangeId, Text & { meters: number; drive: boolean; mo
   any: { zh: "不限距离", en: "Any distance", meters: 50000, drive: true, mode: "any" },
   // Eating in an area that was named or picked (areas.ts): its size is the area's own (reachOf); this one
   // is only what a page draws when it doesn't know the area.
-  area: { zh: "就在这一带", en: "In this area", meters: 6000, drive: true, mode: "area" },
+  area: { zh: "整个区", en: "Whole area", meters: 6000, drive: true, mode: "area" },
 };
 
 /** The ranges under each tab of the "how far" picker, nearest first. */
