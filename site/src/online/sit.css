@@ -1,0 +1,191 @@
+/* Sitting down: the table's number in four boxes (CodeBoxes.tsx), the way back to a table you dropped
+   out of (table/BackToTable.tsx), on the home page and in its 入座 sheet (OnlineSheet.tsx). */
+.sit-code {
+  display: grid;
+  gap: var(--space-2);
+}
+.sit-code .field-label {
+  margin: 0;
+}
+.sit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.sit-row > .code-boxes:only-child {
+  grid-column: 1 / -1;
+}
+.sit-row > .code-ime {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.code-boxes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+/* the real field lies over the boxes, unseen: a tap anywhere on them brings the keyboard, a long press pastes */
+.code-boxes input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+  /* (under 16px iPhones zoom the page) */
+  font-size: var(--text-lg);
+  opacity: 0.01;
+  outline: none;
+}
+.code-boxes span {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 800 var(--text-2xl) / 1 var(--font-display);
+}
+.code-boxes input:focus ~ .is-next {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+.code-boxes input:focus-visible ~ .is-next::before {
+  content: "";
+  width: 3px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+}
+.sit-row .join-scan {
+  height: 64px;
+}
+
+/* ---------- pressed, and the table's own file isn't here yet: a slow line (door.ts) ---------- */
+.join[data-going="code"] .code-boxes span,
+.join[data-going="new"] .join-open,
+.join[data-going="back"] .sit-back {
+  opacity: 0.6;
+  transition: opacity var(--dur-enter) var(--dur-emphasis);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .join[data-going="code"] .code-boxes span,
+  .join[data-going="new"] .join-open,
+  .join[data-going="back"] .sit-back {
+    animation: sit-wait calc(2 * var(--dur-emphasis)) ease-in-out var(--dur-emphasis) infinite alternate;
+  }
+}
+@keyframes sit-wait {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- who is there ---------- */
+.seated {
+  display: flex;
+  flex: none;
+  padding-right: 14px;
+}
+.seated .guest {
+  width: 52px;
+  margin: -12px -18px -4px -4px;
+}
+.sit-back,
+.back-go {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-on-accent);
+  text-align: left;
+}
+.sit-back {
+  min-height: 68px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-warning);
+}
+.sit-back > span:not(.seated),
+.back-go > span:not(.seated) {
+  flex: 1;
+  min-width: 0;
+}
+.sit-back strong,
+.back-go strong {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: 900;
+  line-height: 1.3;
+}
+.sit-back small,
+.back-go small {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* at the top of the home page, as a phone's own notices come: nothing there is a button */
+.back-pill {
+  position: fixed;
+  z-index: 29;
+  left: 50%;
+  top: calc(var(--safe-top) + var(--bar-h) + var(--space-1));
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-3));
+  border-radius: var(--r-panel);
+  background: var(--color-warning);
+  box-shadow: var(--shadow-float);
+  color: var(--color-on-accent);
+  transform: translateX(-50%);
+}
+.back-go {
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+}
+.back-no {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-crowded);
+  color: var(--color-on-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .code-boxes .is-in {
+    animation: code-in var(--dur-enter) var(--ease-pop);
+  }
+  .code-boxes .is-next::before {
+    animation: code-caret 1.1s steps(1) infinite;
+  }
+  .back-pill {
+    animation: back-in var(--dur-emphasis) var(--ease-pop);
+  }
+}
+@keyframes code-in {
+  from {
+    transform: scale(0.8);
+  }
+}
+@keyframes code-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes back-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -70%) scale(0.8);
+  }
+}

@@ -479,6 +479,22 @@ def cup():
     for i in range(16): a = i * 2.39996; r = 0.60 * math.sqrt((i + 0.5) / 16); ball(0.12 + 0.03 * rs.random(), (r * math.cos(a), -0.30 + r * math.sin(a), 1.06), m=f, seg=24)
 
 
+@scene("cupAll", pitch=8, lens=44, width=2.75, target=(0, 0, 0.98))
+def cup_all():
+    """国王杯, the deck's last king: all of it gone, and the cup on its head to prove it (干了！)"""
+    from rogue_table import BREW, royal
+    doll((0, 0.14, 0), 1.0, arms=[[(-0.55, -0.04, 0.54), (-0.92, -0.18, 0.72), (-0.68, -0.34, 1.10)], [(0.55, -0.04, 0.54), (0.96, -0.16, 0.76), (0.72, -0.30, 1.16)]], mood="tipsy+tongue", rot=(0, 3, 0))
+    # upside down, a little to one side
+    put(lambda: royal(0, 0.86, 0.80), (0.05, 0.10, 1.93), (180, 9, 0))
+    wet, lime = mat("brewed", BREW[3][0], rough=0.07, coat=1.0, sss=0, emit=0.42), mat("limey", BREW[3][1], rough=0.12, coat=1, sss=0, emit=0.5)
+    # what missed: it runs down the face
+    for x, top, end, r in ((-0.44, 1.00, 0.86, 0.050), (-0.26, 1.02, 0.74, 0.060), (0.02, 1.04, 0.92, 0.045), (0.36, 1.06, 0.80, 0.055)):
+        capsule((x, -0.375, top), (x, -0.385, end), r * 0.9, wet); ball(r * 1.14, (x, -0.392, end), (1, 0.8, 1.2), wet, 24)
+    ball(0.020, (-0.27, -0.45, 0.80), m=lime, seg=16); ball(0.016, (0.35, -0.44, 0.88), m=lime, seg=16)
+    # and a hiccup
+    for x, z, r in ((0.84, 1.42, 0.046), (0.92, 1.62, 0.068), (0.80, 1.84, 0.040), (-0.80, 1.46, 0.042), (-0.88, 1.66, 0.060)): ball(r, (x, -0.30, z), m=lime, seg=24)
+
+
 # ---------------------------------------------------------------- everyone at the table
 # the site's own faces' colours, in their order (AV_COLORS in src/account/Avatar.tsx)
 COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"]
@@ -492,6 +508,7 @@ SEATS = {
     "tipsy": dict(arms=DOWN, mood="tipsy+smirk", rot=(0, 4, 0)),
     "drunk": dict(arms=[[(-0.55, -0.02, 0.56), (-0.80, -0.06, 0.60), (-0.86, -0.08, 0.86)], [(0.55, -0.02, 0.50), (0.78, -0.12, 0.34), (0.86, -0.20, 0.12)]], mood="dizzy+wavy", rot=(0, -7, 0)),
     "drink": dict(arms=[[(-0.55, -0.10, 0.48), (-0.70, -0.52, 0.40), (-0.30, -0.80, 0.40)], [(0.55, -0.10, 0.48), (0.70, -0.52, 0.40), (0.30, -0.80, 0.40)]], mood="blink+none", glass=True),
+    "cup": dict(arms=[[(-0.55, -0.10, 0.46), (-0.76, -0.50, 0.36), (-0.36, -0.86, 0.34)], [(0.55, -0.10, 0.46), (0.76, -0.50, 0.36), (0.36, -0.86, 0.34)]], mood="blink+none", cup=True),
     "nose": dict(arms=[[(0.55, -0.06, 0.48), (0.74, -0.56, 0.40), (0.10, -0.70, 0.44)], DOWN[0]], mood="googly+none", look=((1.0, -0.9), (-1.0, -0.9)), pip="white"),
 }
 
@@ -566,11 +583,15 @@ def places(name, place, under):
 
 
 def draw_seat(i, mood, draft):
-    pose = dict(SEATS[mood]); glass = pose.pop("glass", False)
+    pose = dict(SEATS[mood]); glass = pose.pop("glass", False); cup = pose.pop("cup", False)
     reset(); studio(key=430, rim=430); bounce(color="#8f86c8"); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 30, "#ffffff", 4.0)
     doll(color=COLORS[i], **{"pip": "white", "shoes": "#f7f5ff", **pose})
     # drinking: the mug tipped up over the mouth, the eyes shut above it
     if glass: stein(0.50, (0.0, -0.66, 0.24), (24, 0, 0), foam=False, side=1)
+    # 国王杯, all of it: the king's own cup in both hands
+    if cup:
+        from rogue_table import royal
+        put(lambda: royal(3, 0.52, 0.47), (0.0, -0.82, 0.03), (20, 0, 0))
     camera(24, 2.14, (0, 0, 0.64)); png = f"{OUT}/seat-{i}-{mood}{'-draft' if draft else ''}.png"; quick(12 if draft else 28, 160 if draft else 400, png)
     im = clear(Image.open(png).convert("RGBA")).resize((280, 280), Image.LANCZOS); webp(im, os.path.join(ART, "seat", f"{i}-{mood}.webp"), 60 if draft else 80)
 

@@ -7,9 +7,9 @@
  * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break. The
  * folders that hold only files each have one of their own: see "Missing files" below.)
  *
- * A share picture is used when there is one: public/og/<slug>.png, else public/og/default.png.
+ * A share picture is used when there is one: public/og/<slug>.png or .jpg, else public/og/default.png.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,7 @@ import { gameTitle, pathOf } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
+import { type Built, openings, withOpening } from "./openings";
 
 const SITE = "https://changle.ca";
 const NAME = "开席 Lazy Susan";
@@ -29,24 +30,28 @@ const dist = join(root, "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const picture = (name: string) => (existsSync(join(root, "public/og", `${name}.png`)) ? `${SITE}/og/${name}.png` : null);
+const picture = (name: string) => {
+  const file = [`${name}.png`, `${name}.jpg`].find((f) => existsSync(join(root, "public/og", f)));
+  return file ? `${SITE}/og/${file}` : null;
+};
 
 if (!/<title>[^<]*<\/title>/.test(html) || !/<meta name="description" content="[^"]*"/.test(html)) {
   throw new Error("dist/index.html has no <title> or description to replace: did index.html change?");
 }
 const homeDescription = /<meta name="description" content="([^"]*)"/.exec(html)![1];
 
-/** Only the home page opens on the table drawn in index.html: every other page starts from an empty root. */
+/** Only the home page opens on the table drawn in index.html: every other page starts from an empty root (an online table and the big screen have one of their own: openings.ts). */
 const SHELL = /<div id="root">[\s\S]*?<\/script>\s*<\/div>/;
 if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in #root: did index.html change?");
 
 /**
- * index.html with this page's head: title, description, canonical, Open Graph and Twitter card.
+ * index.html with this page's head: title, description, canonical, Open Graph and Twitter card, after whatever tags of its own it has (`head`).
  * (`path` null: a page that stands in for many addresses says none, or a chat app reads the card off the one it says.)
- * `bright`: a page in daylight (/tools/price), marked so its wall and the phone's status bar are right from the first paint.
+ * `bright`: a page in daylight (/tools/clock), marked so its wall and the phone's status bar are right from the first paint.
  */
-function page(p: { title: string; description: string; path: string | null; image: string | null; bright?: { mark: string; bar: string } }) {
+function page(p: { title: string; description: string; path: string | null; image: string | null; head?: string[]; bright?: { mark: string; bar: string } }) {
   const tags = [
+    ...(p.head ?? []),
     ...(p.path === null ? [] : [`<link rel="canonical" href="${SITE}${p.path}" />`]),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${esc(NAME)}" />`,
@@ -93,13 +98,15 @@ for (const g of GAMES.filter((g) => !g.hidden)) {
 }
 write("tools.html", page({ title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", path: "/tools", image: picture("default") }));
 const TOOL_WORDS: Record<ToolId, string> = {
-  currency: "实时汇率：加元、人民币、美元、港元一起换算。Live exchange rates: dollars, yuan and more, converted together.",
-  clock: "世界时间：各地现在几点，拖一下尺子一起变。World clock: the time in every city, all moving together.",
+  currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
+  clock: "世界时间：每个城市一扇窗，看得到那边的天和灯。拖一下全世界一起转，一键找出大家都醒着的时间。World clock: a window on every city's sky. Drag to turn the world, or find when everyone is awake.",
   price: "两样东西哪个更划算：照着价签打数字，或者拍一张，马上知道买哪个、省多少。斤、磅、公斤、毫升的单价也能换。Type two price tags, or snap them, and see which is the better buy. Any price per kg, lb, jin or litre too.",
 };
 const toolIds = Object.keys(TOOLS) as ToolId[];
+// (their walls: src/styles/day.css, and src/tools/price/price.css for 哪个更划算)
+const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark: "day", bar: "#fffaf1" }, clock: { mark: "day", bar: "#fffaf1" }, price: { mark: "price", bar: "#fff9ee" } };
 for (const id of toolIds) {
-  write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), ...(id === "price" ? { bright: { mark: "price", bar: "#fff9ee" } } : {}) }));
+  write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id] }));
 }
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
@@ -112,6 +119,37 @@ write("split.html", page({ ...SPLIT, image: splitCard("table") }));
 // one page each, which nobody visits by its own address. The pictures: scripts/split_cards.ts)
 for (const world of WORLDS.filter((w) => w !== "table"))
   write(`split-in/${world}.html`, page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world) }));
+// An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
+// picture of its own (openings.ts), and a link to one says what it is in a chat.
+const MANIFEST = join(dist, ".vite/manifest.json");
+const opening = openings(html, JSON.parse(readFileSync(MANIFEST, "utf8")) as Built);
+rmSync(dirname(MANIFEST), { recursive: true });
+write(
+  "t.html",
+  withOpening(
+    page({
+      title: "来坐，就差你了 · We saved you a seat",
+      description: "点开就能坐下，不用注册，不用下载。每人用自己的手机，一起玩。Open it and sit down: no account, no download. Everyone plays on their own phone.",
+      path: null,
+      image: picture("table"),
+      head: opening.table.head,
+    }),
+    opening.table,
+  ),
+);
+write(
+  "tv.html",
+  withOpening(
+    page({
+      title: `大屏幕 Big screen · ${NAME}`,
+      description: "在电视或电脑上打开，大家拿手机扫码坐下，一起玩。Open it on a TV or a computer. Everyone scans the code and sits down with their phone.",
+      path: null,
+      image: picture("table"),
+      head: opening.tv.head,
+    }),
+    opening.tv,
+  ),
+);
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
 write(
@@ -142,9 +180,9 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprints of the script written in index.html itself and of the
-// Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html and tv.html themselves and
+// of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)
