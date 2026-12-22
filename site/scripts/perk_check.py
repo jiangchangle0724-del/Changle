@@ -67,17 +67,17 @@ def main():
         v.goto(wc.BASE + "/")
         v.wait_for_timeout(3000)
         check(v.locator(".true").count() == 0, "and it isn't told twice")
-        # at a table the frame shows on their seat
-        v.goto(wc.BASE + "/g/last-card/play")
-        v.wait_for_selector(".sheet #online-name", timeout=10000)
-        v.wait_for_timeout(600)
-        v.locator(".sheet").get_by_role("button", name="开一桌", exact=True).tap()
+        # at a table their seat carries the frame (it goes round their own face: this one is still a 骰子团子)
+        v.goto(wc.BASE + "/")
+        v.locator(".dock-join").tap()
+        v.locator(".join-open").tap()
         v.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=10000)
         try:
-            v.wait_for_selector(".avatar.avatar-gold", timeout=15000)
+            v.wait_for_function("window.__room?.seats?.some((s) => s.fr === 'gold')", timeout=15000)
+            ok = True
         except Exception:
-            pass
-        check(v.locator(".avatar.avatar-gold").count() >= 1, "at a table their face wears the gold frame too")
+            ok = False
+        check(ok, "at a table their seat has the gold frame too")
         shot(v, "perk-table")
         browser.close()
 

@@ -316,6 +316,21 @@ ok("two ways of asking for the same thing are found alike, two different things 
   ok("hidden by the owner and put back; its writer can take it out until it's being built");
 }
 
+// ---- the owner's rights not open on this phone (hub.ts, `unlocked`) ----
+{
+  const j = jar();
+  const shut: Asker = { ...BOSS, locked: true };
+  const { wish } = j.wish(ANN, "桌上冰球");
+  const own = j.wish(shut, "给站长自己的愿望").wish;
+  for (const [m, b] of [["PUT", { status: "done" }], ["PUT", { hide: true }], ["DELETE", {}]] as const) assert.deepEqual(j.call(shut, m, `/wishes/${wish.id}`, b), { status: 403, json: { error: "locked" } });
+  assert.deepEqual([j.list(ANN).find((w) => w.id === wish.id)?.status, j.rewards.length], ["new", 0]);
+  assert.equal(j.call(shut, "DELETE", `/wishes/${own.id}`).status, 200);
+  assert.ok(j.list(shut, true).some((w) => w.id === own.id && w.hidden));
+  assert.equal(j.call(BOSS, "PUT", `/wishes/${wish.id}`, { status: "planned" }).status, 200);
+  assert.deepEqual(j.call(ANN, "PUT", `/wishes/${wish.id}`, { status: "done" }).json, { error: "forbidden" });
+  ok("with his lock on, the owner reads the jar and changes nothing in it but his own wish");
+}
+
 // ---- somebody who only knows a phone's id ----
 {
   const j = jar();

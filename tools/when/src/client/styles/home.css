@@ -78,6 +78,7 @@
   max-width: 76%;
 }
 .mine a {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -106,6 +107,28 @@
 .mine small {
   color: var(--color-text-2);
   font-size: var(--text-xs);
+}
+/* more have filled in since this phone last looked, or a time can be set: a dot on the plate, as on an app's icon */
+.mine [data-news]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 36px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--gel-coral);
+  animation: news var(--dur-enter) var(--ease-out);
+}
+.mine [data-news] small {
+  color: var(--color-text);
+  font-weight: 700;
+}
+@keyframes news {
+  from {
+    transform: scale(0);
+  }
 }
 
 /* ---------- the turntable ---------- */

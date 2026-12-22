@@ -6,11 +6,13 @@ import { GAME_BY_ID, isGameId } from "../games/registry";
 import { api, ApiError, siteNotice } from "../lib/api";
 import { setLight } from "../lib/motion";
 import { useStore } from "../store";
-import { useAccount, type PublicUser } from "./AccountContext";
+import { isOwner, useAccount, type PublicUser } from "./AccountContext";
 import { AdminCopy } from "./AdminCopy";
 import { AdminEventsWithAi as AdminEvents } from "./AdminAi";
+import { AdminDoors } from "./AdminDoors";
 import { AdminMembers } from "./AdminMembers";
 import { AdminScenes } from "./AdminScenes";
+import { AdminLocked, AdminSecurity } from "./AdminSecurity";
 import { AdminCards } from "../party/straightface/AdminCards";
 import { Avatar, colorFor } from "./Avatar";
 import "../styles/admin.css";
@@ -50,11 +52,11 @@ type Ask =
 const CONTROL = "#31b9ff";
 
 /** #/admin: the owner's back office. Who is on, at which table; sign someone out, ban them; pause the whole site. */
-export function AdminPage({ onBack }: { onBack: () => void }) {
-  return <ToastProvider><BackOffice onBack={onBack} /></ToastProvider>;
+export function AdminPage(props: { next?: string; onBack: () => void }) {
+  return <ToastProvider><BackOffice {...props} /></ToastProvider>;
 }
 
-function BackOffice({ onBack }: { onBack: () => void }) {
+function BackOffice({ next, onBack }: { next?: string; onBack: () => void }) {
   const toast = useToast();
   const { me, status, openSignIn } = useAccount();
   const { lang } = useStore();
@@ -78,6 +80,11 @@ function BackOffice({ onBack }: { onBack: () => void }) {
       setError(e instanceof ApiError && e.code === "forbidden" ? "forbidden" : "network");
     }
   }, []);
+
+  // (another tool's page for the owner sent him here to open the lock)
+  useEffect(() => {
+    if (next && me?.master) location.replace(next);
+  }, [next, me?.master]);
 
   // kept fresh while the page is open
   useEffect(() => {
@@ -130,6 +137,13 @@ function BackOffice({ onBack }: { onBack: () => void }) {
   const whereText = (w: Where) => (w ? `${gameName(w.game)} ${w.code}` : zh ? "在逛首页" : "Browsing");
 
   if (status === "loading") return <PageLoading lang={lang} />;
+  if (isOwner(me) && !me?.master)
+    return (
+      <div className="screen adm">
+        <TopBar onBack={onBack} title={{ zh: "后台", en: "Back office" }} />
+        <AdminLocked />
+      </div>
+    );
   if (!me?.master)
     return (
       <div className="screen adm">
@@ -238,6 +252,8 @@ function BackOffice({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
+      <AdminSecurity />
+      <AdminDoors />
       <AdminEvents />
       <AdminMembers />
       <AdminScenes />

@@ -14,6 +14,8 @@ import sys
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
+from sign_up import fill_in, online_sheet, sign_up
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp/stage-shots"
 import os
@@ -68,30 +70,15 @@ def phone(browser):
 
 
 def signup_anime(page, email, name, pic):
-    page.goto(BASE)
-    page.wait_for_selector(".acct-signin", timeout=15000)
-    page.click(".acct-signin")
-    page.wait_for_selector("#si-email")
-    page.fill("#si-email", email)
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".otp-input")
-    page.wait_for_function("document.querySelector('.otp-input').value.length === 6")
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".profile-form", timeout=10000)
-    page.click(".pf-kind button:has-text('动漫头像')")
-    page.wait_for_selector(".mk-start", timeout=5000)
-    page.set_input_files(".mk input[type=file]:not([capture])", files=[{"name": "me.png", "mimeType": "image/png", "buffer": pic}])
-    page.wait_for_selector(".mk-acts .btn-primary", timeout=20000)
-    page.click(".mk-acts .btn-primary")
-    page.wait_for_selector(".mk", state="detached", timeout=8000)
-    page.fill("#pf-name", name)
-    page.fill("#pf-phone", "+1 604 555 01" + str(random.randint(10, 99)))
-    page.fill("#pf-city", "Vancouver")
-    page.click(".pf-genders .chip:text-is('女')")
-    page.fill("#pf-bio", "周末组局。")
-    page.check(".pf-check input")
-    page.click(".profile-form button[type=submit]")
-    page.wait_for_selector(".acct-me", timeout=10000)
+    def draw():
+        page.wait_for_selector(".mk-start", timeout=5000)
+        page.set_input_files(".mk input[type=file]:not([capture])", files=[{"name": "me.png", "mimeType": "image/png", "buffer": pic}])
+        page.wait_for_selector(".mk-acts .btn-primary", timeout=20000)
+        page.click(".mk-acts .btn-primary")
+        page.wait_for_selector(".mk", state="detached", timeout=8000)
+
+    sign_up(page, BASE, email, name)
+    fill_in(page, BASE, draw=draw)
 
 
 def main():
@@ -112,8 +99,7 @@ def main():
 
         # a table: Ann hosts, Ben and a guest sit down
         a.goto(BASE)
-        a.wait_for_selector(".online-btn")
-        a.click(".online-btn")
+        online_sheet(a, BASE, "name-that-tune")
         a.wait_for_selector("#online-name")
         a.get_by_role("button", name="开一桌", exact=True).click()
         a.wait_for_selector(".lobby .faces", timeout=10000)

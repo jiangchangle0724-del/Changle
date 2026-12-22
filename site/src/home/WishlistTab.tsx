@@ -1,6 +1,6 @@
 import { ArrowDownWideNarrow, ChevronRight, Dices, EyeOff, Share2, Vibrate, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useAccount } from "../account/AccountContext";
+import { isOwner, useAccount } from "../account/AccountContext";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
 import { nyeNow, readdress } from "../router";
@@ -594,6 +594,7 @@ function Wishes({ first }: { first?: number }) {
             wish={byId(detail)}
             lang={lang}
             admin={admin}
+            locked={isOwner(me) && !me?.master}
             signedIn={!!me}
             onClose={() => setDetail(null)}
             onWant={want}

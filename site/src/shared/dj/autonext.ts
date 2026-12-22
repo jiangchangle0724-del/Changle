@@ -6,7 +6,7 @@
  * best dozen, so a night doesn't go the same way twice. Never one already heard tonight.
  */
 import type { DjSong } from "../../data/djSongs";
-import { inSeason, DJ_MOODS } from "./moods";
+import { DJ_MOODS, inChinese, inSeason } from "./moods";
 import type { SongRow } from "../songs";
 
 /** what's known of a song heard tonight: its id in the song list (picked from it), its singer or channel */
@@ -89,7 +89,7 @@ export function pickKnown(songs: readonly DjSong[], heard: readonly Played[], zh
     if (heard.some((h) => same(s, h)) || of.some((k) => off.includes(k))) continue;
     const who = fold(s[2]);
     if (just && who === just) continue;
-    let n = rand() * 1.5 + (HAN.test(s[1] + s[2]) === han ? 2.5 : 0) + (singers.has(who) ? 1 : 0) + (of.includes("hot") ? 0.4 : 0);
+    let n = rand() * 1.5 + (inChinese(s[1], s[2]) === han ? 2.5 : 0) + (singers.has(who) ? 1 : 0) + (of.includes("hot") ? 0.4 : 0);
     n += Math.min(3, of.reduce((x, k) => x + (kinds.get(k) ?? 0) * 2, 0));
     scored.push({ s, n });
   }

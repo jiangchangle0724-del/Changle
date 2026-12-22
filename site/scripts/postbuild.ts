@@ -47,7 +47,7 @@ if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in 
 /**
  * index.html with this page's head: title, description, canonical, Open Graph and Twitter card, after whatever tags of its own it has (`head`).
  * (`path` null: a page that stands in for many addresses says none, or a chat app reads the card off the one it says.)
- * `bright`: a page in daylight (/tools/price), marked so its wall and the phone's status bar are right from the first paint.
+ * `bright`: a page in daylight (/tools/clock), marked so its wall and the phone's status bar are right from the first paint.
  */
 function page(p: { title: string; description: string; path: string | null; image: string | null; head?: string[]; bright?: { mark: string; bar: string } }) {
   const tags = [
@@ -98,13 +98,15 @@ for (const g of GAMES.filter((g) => !g.hidden)) {
 }
 write("tools.html", page({ title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", path: "/tools", image: picture("default") }));
 const TOOL_WORDS: Record<ToolId, string> = {
-  currency: "实时汇率：加元、人民币、美元、港元一起换算。Live exchange rates: dollars, yuan and more, converted together.",
-  clock: "世界时间：各地现在几点，拖一下尺子一起变。World clock: the time in every city, all moving together.",
+  currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
+  clock: "世界时间：每个城市一扇窗，看得到那边的天和灯。拖一下全世界一起转，一键找出大家都醒着的时间。World clock: a window on every city's sky. Drag to turn the world, or find when everyone is awake.",
   price: "两样东西哪个更划算：照着价签打数字，或者拍一张，马上知道买哪个、省多少。斤、磅、公斤、毫升的单价也能换。Type two price tags, or snap them, and see which is the better buy. Any price per kg, lb, jin or litre too.",
 };
 const toolIds = Object.keys(TOOLS) as ToolId[];
+// (their walls: src/styles/day.css, and src/tools/price/price.css for 哪个更划算)
+const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark: "day", bar: "#fffaf1" }, clock: { mark: "day", bar: "#fffaf1" }, price: { mark: "price", bar: "#fff9ee" } };
 for (const id of toolIds) {
-  write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), ...(id === "price" ? { bright: { mark: "price", bar: "#fff9ee" } } : {}) }));
+  write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id] }));
 }
 // 许愿罐 at /wish (one wish's address, /wish/<id>, is this page too, so a shared one previews as the jar: public/_redirects)
 write("wish.html", page({ title: `许愿罐 The Wish Jar · ${NAME}`, description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.", path: "/wish", image: picture("wish") ?? picture("default") }));

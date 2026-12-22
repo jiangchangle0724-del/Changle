@@ -628,8 +628,22 @@ def _lantern():
         text("福", 1.05, 0.02, (0, -0.655, 0.86), (90, 0, 0), mat("fu", "#ffd86b", rough=0.25, metal=0.4, coat=0.8, sss=0, emit=0.5), SERIF, b=0.006)
     group(c.objs, (0, 0, 0.04))
 
+def vip():
+    # 骰子团子 in a gold crown, on a cushion: a member's place at the table (changle.ca/member)
+    from undercover import w_crown
+    red = mat("cush", "#7a4dff", rough=0.42, coat=0.35, sss=0.1); trim = mat("cusht", "gold", rough=0.2, metal=0.85, coat=0.5, sss=0)
+    box((1.72, 1.50, 0.34), (0, 0.02, 0.17), r=0.17, m=red, seg=12)
+    tube([(0.80 * math.copysign(abs(math.cos(t)) ** 0.45, math.cos(t)), 0.02 + 0.69 * math.copysign(abs(math.sin(t)) ** 0.45, math.sin(t)), 0.17) for t in [2 * math.pi * i / 72 for i in range(73)]], 0.028, trim)
+    for x in (-1, 1):
+        for y in (-1, 1): ball(0.075, (0.82 * x, 0.02 + 0.71 * y, 0.17), m=trim)
+    with Collect() as c:
+        dumpling(arms="cheer", mood="happy"); w_crown()
+    group([o for o in c.objs if o.parent is None], (0, 0, 0.29), (0, 0, 0), 0.98)
+    for x, z, k in ((-1.02, 1.72, 0.13), (1.04, 1.40, 0.10), (0.92, 0.72, 0.07)): shape(star(k, k * 0.42), 0.05, 0.015, (x, -0.10, z), (90, 0, 0), mat("sp%.1f" % z, "gold", rough=0.2, metal=0.6, coat=0.6, sss=0))
+
+
 GAMES = dict(truth=(truth, "pink"), rogue=(rogue, "coral"), trip=(trip, "vermilion"), superlatives=(superlatives, "tangerine"), king=(king, "amber"), drama=(drama, "honey"), postit=(postit, "lemon"), limbo=(limbo, "lime"), prompts=(prompts, "mint"), euchre=(euchre, "jade"), dice=(dice, "aqua"), freeze=(freeze, "cyan"), wheel=(wheel, "blue"), undercover=(undercover, "periwinkle"), straightface=(straightface, "#9d7bff"), tune=(tune, "violet"), punchline=(punchline, "orchid"), draw=(draw, "rose"), dj=(dj, "#ff5ad8"), hide=(hide, "green"), dance=(dance, "#8f7bff"), hangon=(hangon, "#ff9f43"), lastcard=(lastcard, "#d36cff"))
-TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"))
+TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"), vip=(vip, "gold"))
 ALL = {**GAMES, **TOOLS}
 
 def cloche():

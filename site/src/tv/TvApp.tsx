@@ -1,4 +1,4 @@
-import { Crown, Smartphone, Volume2, VolumeX } from "lucide-react";
+import { Crown, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GAME_BY_ID, type GameId } from "../games/registry";
 import { track } from "../lib/track";
@@ -20,11 +20,15 @@ import { DANCE } from "../party/dance/link";
 import { HANGON } from "../party/hangon/link";
 import { TvStage } from "../party/stage/TvStage";
 import "../styles/tv.css";
-import { TvCorner, TvPenalties, useScreenFx } from "./moments";
+import { TvCorner } from "./corner";
+import { useScreenFx } from "./moments";
+import { TvPenalties } from "./penalty";
 import { Wordmark } from "./parts";
+import { Room } from "./Room";
 import { hasTvView, TvView } from "./views";
 import { Art } from "../ui/Art";
 import { Fit } from "./Frame";
+import { useFullscreen } from "./fullscreen";
 import { JoinForm } from "./JoinForm";
 import { TvLoadingStage } from "./TvLoading";
 import { TvLobby } from "./TvLobby";
@@ -68,6 +72,12 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   const zh = lang === "zh";
   const gate = useSoundGate();
   const audio = gate.armed && sound;
+  const full = useFullscreen();
+  // (the DJ booth asks for its own tap: it starts the speaker)
+  const ask = askFor(gate, full, room?.playing === "dj");
+  // the room's light: the dish at the front of the table, or the game that is on
+  const [gel, setGel] = useState("#ff5fa2");
+  const on = room?.game?.id ?? room?.playing;
   // a game with a view of its own sounds its moments here too (a card dealt, a reveal, the win)
   const own = hasTvView(room?.game?.id);
   useScreenFx(audio && own);
@@ -130,10 +140,11 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
     );
   else if (room.game) body = <TvGame room={room} v={room.game} />;
   else if (room.playing) body = <TvNowPlaying room={room} id={room.playing} />;
-  else body = <TvLobby room={room} audio={gate.armed} onJoin={onJoin} />;
+  else body = <TvLobby room={room} audio={gate.armed} ask={ask && <FirstClick ask={ask} lobby />} onJoin={onJoin} onGel={setGel} />;
 
+  // (the DJ booth is drawn round a 16:9 video: its stage stays as it is)
   return (
-    <Fit outside={<TvTurn />}>
+    <Fit outside={<TvTurn />} behind={<Room gel={on ? GAME_BY_ID[on].gel : gel} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped}>
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
         {room && <Serve room={room} />}
@@ -141,8 +152,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
         {room?.playing && room.playing !== "dj" && <TvCorner code={code} />}
         {room && <Shouts />}
         {room && <TvPenalties room={room} sound={audio} />}
-        {/* the DJ booth asks for its own tap (it starts the speaker) */}
-        <TvControls gate={gate} game={!!room?.playing} noGate={room?.playing === "dj"} />
+        <TvControls gate={gate} full={full} game={!!room?.playing} ask={room ? ask : null} />
       </TablePenalty>
     </Fit>
   );
@@ -216,50 +226,81 @@ function useSoundGate(): Gate {
 /** Safari on a Mac, which can be told to let a site play sound by itself (its per-site auto-play setting). */
 const macSafari = () => /Macintosh/.test(navigator.userAgent) && /Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox|OPR/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
 
-function TvControls({ gate, game, noGate }: { gate: Gate; game: boolean; noGate?: boolean }) {
-  const { lang, setLang } = useStore();
-  const zh = lang === "zh";
-  // during a game the buttons sit low in a corner and fade out until the mouse moves
-  const [idle, setIdle] = useState(false);
+type Full = ReturnType<typeof useFullscreen>;
+
+/** What the first click on this screen would do: nothing left to ask for, or the sound, full screen, or both. */
+const askFor = (gate: Gate, full: Full, noGate?: boolean) => {
+  const sound = !gate.armed && gate.sound && !noGate;
+  return sound && full.waiting ? "both" : sound ? "sound" : full.waiting ? "full" : null;
+};
+
+/** Whether anyone has moved the mouse (or pressed a key of a remote) in the last few seconds. */
+function useAwake(ms: number) {
+  const [awake, setAwake] = useState(true);
   useEffect(() => {
-    if (!game) return;
     let id = 0;
     const wake = () => {
-      setIdle(false);
+      setAwake(true);
       window.clearTimeout(id);
-      id = window.setTimeout(() => setIdle(true), 2600);
+      id = window.setTimeout(() => setAwake(false), ms);
     };
     wake();
-    window.addEventListener("pointermove", wake);
-    window.addEventListener("keydown", wake);
+    const events = ["pointermove", "pointerdown", "keydown"] as const;
+    events.forEach((e) => window.addEventListener(e, wake));
     return () => {
       window.clearTimeout(id);
-      window.removeEventListener("pointermove", wake);
-      window.removeEventListener("keydown", wake);
+      events.forEach((e) => window.removeEventListener(e, wake));
     };
-  }, [game]);
+  }, [ms]);
+  return awake;
+}
+
+/** The one thing this screen itself needs from whoever put it up. In the lobby it takes the line under the table (TvLobby). */
+function FirstClick({ ask, lobby }: { ask: "both" | "sound" | "full"; lobby?: boolean }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <div className={`tv-gate ${lobby ? "is-lobby" : ""}`} role="status">
+      {ask === "sound" ? <Volume2 size={30} /> : <Maximize size={28} strokeWidth={2.6} />}
+      {ask === "both"
+        ? zh ? "点一下屏幕：全屏，打开声音" : "Click anywhere for full screen and sound"
+        : ask === "sound"
+          ? zh ? "点一下屏幕，打开声音" : "Click anywhere to turn the sound on"
+          : zh ? "点一下屏幕，进入全屏" : "Click anywhere for full screen"}
+      {ask !== "full" && macSafari() && (
+        <span className="tv-gate-tip">
+          {zh ? "想以后一打开就有声音：Safari 设置 > 网站 > 自动播放，changle.ca 选「允许全部自动播放」" : "For sound without the click next time: Safari Settings > Websites > Auto-Play, set changle.ca to Allow All Auto-Play"}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Language, sound, full screen: top right in the lobby, bottom left in a game, gone while nobody touches the mouse. */
+function TvControls({ gate, full, game, ask }: { gate: Gate; full: Full; game: boolean; ask: ReturnType<typeof askFor> }) {
+  const { lang, setLang } = useStore();
+  const zh = lang === "zh";
+  const awake = useAwake(game ? 2600 : 15000);
+  useEffect(() => {
+    document.documentElement.classList.toggle("is-still", !awake);
+    return () => document.documentElement.classList.remove("is-still");
+  }, [awake]);
   return (
     <>
-      <div className={`tv-controls ${game ? "is-game" : ""} ${game && idle ? "is-idle" : ""}`}>
+      <div className={`tv-controls ${game ? "is-game" : ""} ${awake ? "" : "is-idle"}`}>
         <button type="button" className="tv-ctl" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
           {zh ? "EN" : "中"}
         </button>
         <button type="button" className="tv-ctl" onClick={() => gate.setSound(!gate.sound)} aria-label={gate.sound ? (zh ? "静音（M）" : "Mute (M)") : zh ? "打开声音（M）" : "Sound on (M)"}>
-          {gate.sound ? <Volume2 size={22} /> : <VolumeX size={22} />}
+          {gate.sound ? <Volume2 size={24} /> : <VolumeX size={24} />}
         </button>
+        {full.can && (
+          <button type="button" className="tv-ctl" onClick={full.toggle} aria-label={full.full ? (zh ? "退出全屏（F）" : "Leave full screen (F)") : zh ? "全屏（F）" : "Full screen (F)"}>
+            {full.full ? <Minimize size={24} /> : <Maximize size={24} />}
+          </button>
+        )}
       </div>
-      {!gate.armed && gate.sound && !noGate && (
-        <div className="tv-gate" role="status">
-          <Volume2 size={22} />
-          {zh ? "点一下屏幕，打开声音" : "Click anywhere to turn the sound on"}
-          <span className="tv-gate-key">{zh ? "按 M 静音" : "M mutes"}</span>
-          {macSafari() && (
-            <span className="tv-gate-tip">
-              {zh ? "想以后一打开就有声音：Safari 设置 > 网站 > 自动播放，changle.ca 选「允许全部自动播放」" : "For sound without the click next time: Safari Settings > Websites > Auto-Play, set changle.ca to Allow All Auto-Play"}
-            </span>
-          )}
-        </div>
-      )}
+      {game && ask && <FirstClick ask={ask} />}
     </>
   );
 }

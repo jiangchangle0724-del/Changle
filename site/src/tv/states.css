@@ -1,3 +1,7 @@
+/* these stand in the room (Room.tsx), not on a wall of their own */
+.tv-canvas.has-room :is(.tv-notice, .tv-game, .tv-now) {
+  background: none;
+}
 .tv-reconnecting {
   position: absolute;
   z-index: 5;

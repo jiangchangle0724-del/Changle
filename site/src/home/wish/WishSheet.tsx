@@ -19,6 +19,7 @@ export function WishSheet({
   wish,
   lang,
   admin,
+  locked,
   signedIn,
   onClose,
   onWant,
@@ -30,6 +31,8 @@ export function WishSheet({
   wish: Wish | null;
   lang: Lang;
   admin: boolean;
+  /** the owner's rights aren't open on this phone */
+  locked: boolean;
   signedIn: boolean;
   onClose: () => void;
   onWant: (w: Wish) => void;
@@ -110,7 +113,7 @@ export function WishSheet({
         )}
         {admin && (
           <Suspense fallback={null}>
-            <Owner wish={w} lang={lang} onChanged={onChanged} onClose={onClose} />
+            <Owner wish={w} lang={lang} locked={locked} onChanged={onChanged} onClose={onClose} />
           </Suspense>
         )}
       </div>

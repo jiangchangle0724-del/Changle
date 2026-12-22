@@ -8,7 +8,7 @@ import { changeWish, sorry } from "./send";
 import { W } from "./words";
 
 /** The site owner's part of a wish: how far it has come, what it became, and whether others see it. */
-export function Owner({ wish: w, lang, onChanged, onClose }: { wish: Wish; lang: Lang; onChanged: () => void; onClose: () => void }) {
+export function Owner({ wish: w, lang, locked, onChanged, onClose }: { wish: Wish; lang: Lang; /** his rights aren't open on this phone (account/AdminSecurity.tsx) */ locked: boolean; onChanged: () => void; onClose: () => void }) {
   const zh = lang === "zh";
   const [made, setMade] = useState(w.made ?? "");
   const [error, setError] = useState("");
@@ -26,6 +26,15 @@ export function Owner({ wish: w, lang, onChanged, onClose }: { wish: Wish; lang:
       setBusy(false);
     }
   };
+  if (locked)
+    return (
+      <section className="wish-owner" aria-label={zh ? "站长" : "Owner"}>
+        <p className="hint">{zh ? "后台锁着。先用你的钥匙打开，再回来改这个愿望。" : "The back office is locked. Open it with your key, then come back to this wish."}</p>
+        <a className="btn btn-ghost btn-block" href="/admin">
+          {zh ? "去后台打开" : "Open the back office"}
+        </a>
+      </section>
+    );
   return (
     <section className="wish-owner" aria-label={zh ? "站长" : "Owner"}>
       <p className="hint">{zh ? "只有你看得到这一块" : "Only you see this part"}</p>

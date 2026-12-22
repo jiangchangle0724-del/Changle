@@ -37,7 +37,7 @@ export type Desk = {
  * wishes (src/home/wish/send.ts). The phone's id is no secret (a table sends everyone everyone's), so
  * it only says which wishes are shown as yours; taking one back, or onto an account, needs the key.
  */
-export type Asker = { device: string; ip: string; uid: string; admin: boolean; key?: string };
+export type Asker = { device: string; ip: string; uid: string; admin: boolean; key?: string; /** the owner, his rights not open on this phone (hub.ts, `unlocked`): he reads as ever, and changes only his own */ locked?: boolean };
 
 const SITE = "https://changle.ca";
 const HOUR = 3600_000;
@@ -370,7 +370,7 @@ function cameTrue(desk: Desk, id: number) {
 /* ---------------- the routes ---------------- */
 
 const ok = (json: unknown): Reply => ({ status: 200, json });
-const no = (error: string): Reply => ({ status: error === "slow-down" ? 429 : error === "not-found" ? 404 : error === "forbidden" ? 403 : error === "signin" ? 401 : 400, json: { error } });
+const no = (error: string): Reply => ({ status: error === "slow-down" ? 429 : error === "not-found" ? 404 : error === "forbidden" || error === "locked" ? 403 : error === "signin" ? 401 : 400, json: { error } });
 
 /** Everything under /api/wishes. */
 export function wishRoute(desk: Desk, c: Pick<Call, "method" | "path">, asker: Asker, b: Record<string, unknown>): Reply {
@@ -420,8 +420,8 @@ export function wishRoute(desk: Desk, c: Pick<Call, "method" | "path">, asker: A
   if (what) return no("not-found");
   if (m === "PUT" || m === "DELETE") {
     // its writer takes it back out of the jar, while nobody is building it yet
-    if (!who.admin) {
-      if (m !== "DELETE" || !owns(w, who) || w.status !== "new") return no("forbidden");
+    if (!who.admin || who.locked) {
+      if (m !== "DELETE" || !owns(w, who) || w.status !== "new") return no(who.admin ? "locked" : "forbidden");
       sql.exec(`UPDATE wishes SET hidden = 1 WHERE id = ?`, id);
       return ok({ ok: true });
     }
