@@ -23,8 +23,9 @@
 ## 测试
 
 - 进了 CI：`tests/wish-desk.test.ts`（服务器的规则）、`tests/wish-jar.test.ts`（一到 96 颗都能躺稳、怎么摇都不出罐子；22 个游戏都认得出来；中英都有）、`tests/routes.test.ts`、截图两张（`wishlist`、`wishlist-star-en`）。
-- 本地从头走到尾：`python3 scripts/wish_check.py`（40 项：摇、点亮、拎走、扔回去、许愿、登录领走、站长放行、成真、邮件、断网、没有 WebGL、减少动态）和
+- 本地从头走到尾：`python3 scripts/wish_check.py`（41 项：摇、点亮、拎走、扔回去、许愿、登录领走、站长放行、成真、邮件、断网、没有 WebGL、减少动态）和
   `python3 scripts/perk_check.py`（金色头像框和限量服饰）。要先跑 `node scripts/fake_mail.mjs`，`worker/.dev.vars` 里要写什么在两个文件开头。
+- Safari：`python3 scripts/webkit.py http://127.0.0.1:5173/wish /tmp/wish.png`（同一个引擎，在 Linux 上跑）。它抓到过两处只有 Safari 或只有一帧的毛病：罐子背后的光被切出两条硬边，纸条打开和收起的最后一帧散成一堆。真 iPhone 的样子：PR 加 `ios-look` 标签，场景叫 `wish-*`，但苹果的机器常常排不到。
 
 ## 定过的事
 
@@ -50,6 +51,7 @@
 - 首页或设计：手机横着的时候，每一页顶上的光在三分之一屏高的地方断成一条线：`styles/landscape.css` 里 `.room-light { height: 30vh }` 是老写法，删掉就好。`/wish` 自己先绕开了（`wish.css`）。
 - 设计：待办里的「心愿单先看后写」做完了。
 - 账号：成真的消息改成跟着账号走（`/me` 里的 `wish`），以前手机没开着就收不到；`PerkNews.tsx` 用新样子重写了。许愿的人想收邮件要先注册，以前要填手机、城市、性别、简介，多半会在这里走掉；你们正在做的短注册（#1927）正好解决。
+- 每个对话：想看 Safari 里什么样，不用等苹果的机器，`site/scripts/webkit.py` 在云端就能开（README 的测试那一节有一行）。两条经验：盒子上写 `overflow: clip visible`，Safari 会把上下也切掉，要切左右就写在外层整页上；动画结束时别自己 `cancel()`，等 React 换好画面再放手，不然中间会露出一帧没动画的样子。
 - 加新游戏的对话：不用改这里，名字自动认得；有别名（「大富翁」这种）可以加进 `home/wish/have.ts`。
 
 ## 记录

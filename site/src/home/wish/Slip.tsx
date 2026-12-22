@@ -77,13 +77,20 @@ export function Slip({ wish, open, lang, onMore, onWant, onClose }: { wish: Wish
     // out of the star, and back into it
     const star = { transform: "translateY(-34%) scale(0.88)", opacity: 0.4 };
     runs.push(root.current.animate(shut ? [{ transform: "none", opacity: 1 }, star] : [star, { transform: "none", opacity: 1, offset: 0.7 }, { transform: "none", opacity: 1 }], { duration: ms, easing: shut ? "ease-in" : "cubic-bezier(0.16, 1, 0.3, 1)", fill: "both" }));
-    // (another star may have come out, or this one left, in the moment between the end and here)
+    // (another star may have come out, or this one left, in the moment between the end and here. The last
+    // frame stays until the page is drawn anew: let go of here, the pieces would lie in a heap for a frame)
     runs[runs.length - 1].onfinish = () => {
       if (!shut) setWay((w) => (w === "opening" ? "flat" : w));
       else if (last.current === null) setShown(null);
+    };
+    // (the sheet itself is back under its pieces just before they go: Safari may take a frame to draw what was hidden)
+    const sheet = flat.current;
+    sheet.style.visibility = "hidden";
+    const back = shut ? 0 : window.setTimeout(() => (sheet.style.visibility = "visible"), ms * 0.8);
+    return () => {
+      window.clearTimeout(back);
       runs.forEach((r) => r.cancel());
     };
-    return () => runs.forEach((r) => r.cancel());
   }, [way, shown?.id]);
 
   if (!live || !shown) return null;

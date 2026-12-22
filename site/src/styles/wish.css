@@ -74,9 +74,16 @@
   isolation: isolate;
   height: calc(var(--u) * 414);
   margin: 0 calc(-1 * var(--gutter));
-  overflow: hidden;
-  overflow: visible clip;
-  overflow: clip visible;
+}
+/* The table and its light are wider than a phone: the page cuts them off at its sides. (Not the jar's own
+   box: Safari would cut the light off above and below it too, whatever the other axis says.) */
+#root:has(.jar) {
+  overflow-x: clip;
+}
+@supports not (overflow: clip) {
+  .jar {
+    overflow: hidden;
+  }
 }
 .jar-scene,
 .jar-mascot,
@@ -970,14 +977,6 @@
 }
 
 /* ---------- a computer: the jar on the left, the wishes on the right ---------- */
-@media (min-width: 720px) {
-  .jar {
-    overflow: visible;
-  }
-  #root:has(.jar) {
-    overflow-x: clip;
-  }
-}
 @media (min-width: 900px) and (min-height: 521px) {
   .wish {
     display: grid;
