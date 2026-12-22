@@ -1,5 +1,6 @@
 import type { T } from "../../i18n";
 import { useStore } from "../../store";
+import { Word } from "./Word";
 
 export type Choice = T & { d: 1 | 2 | 3 };
 
@@ -20,7 +21,7 @@ export function WordCards({ choices, chosen = null, onChoose, worth }: { choices
     <div className="draw-choices">
       {choices.map((c, k) => (
         <button key={`${k}-${c.zh}`} type="button" className={`draw-choice is-d${c.d} ${chosen === k ? "is-on" : ""}`} aria-pressed={chosen === null ? undefined : chosen === k} onClick={() => onChoose(k)}>
-          <span className={`draw-choice-word ${lang === "zh" ? "zh-display" : "en-display"}`}>{tr(c)}</span>
+          <Word text={tr(c)} most={11} className={`draw-choice-word ${lang === "zh" ? "zh-display" : "en-display"}`} />
           <span className="draw-choice-other">{lang === "zh" ? c.en : c.zh}</span>
           <span className="draw-choice-tag">
             {tr(DIFF_NAMES[c.d])} · {worth(c.d)}

@@ -229,6 +229,23 @@ test("a table's link says so in a chat: its number, that it's an invitation, a p
   expect((await request.get(app)).headers()["cache-control"]).toContain("immutable");
 });
 
+test("a new version's file that isn't there yet is asked for again, and nobody keeps the 404", async ({ browser, request }) => {
+  const none = await request.get("/eat/app.00000000.js");
+  expect(none.status()).toBe(404);
+  expect(none.headers()["cache-control"]).toBe("no-store");
+  const page = await phone(browser, "early");
+  const asked: string[] = [];
+  await page.route(/\/eat\/app\.\w+\.(js|css)/, (route) => {
+    const url = route.request().url();
+    asked.push(url.replace(/^.*\/app\.\w+\./, ""));
+    return /again=2/.test(url) ? route.continue() : route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto("/eat/");
+  await expect(page.locator(".susan .plate").first()).toBeVisible();
+  expect(asked.sort()).toEqual(["css", "css?again=1", "css?again=2", "js", "js?again=1", "js?again=2"]);
+  await expect(page.locator(".susan-disc")).toHaveCSS("will-change", "transform");
+});
+
 test("three phones pick a restaurant", async ({ browser }) => {
   const host = await signedIn(browser, "小明");
   await expect(host.getByText("你好，小明")).toBeVisible();
@@ -1087,6 +1104,25 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await expect(page.locator(".nudge")).toContainText("看看");
   await expect(page.locator(".nudge")).toHaveAttribute("href", /\/eat\/r\/\d{4}$/);
   await page.context().close();
+});
+
+test("a line asks for parking: the places that have it come first and say which kind, and the list says how many", async ({ browser }) => {
+  const page = await signedIn(browser, "line-has", HERE);
+  await say(page, "市中心 好停车的日料");
+  await expect(page.locator(".has-note")).toHaveText("写明能停车的 1 家排在前面");
+  const first = page.locator(".place").first();
+  await expect(first.locator("h3")).toContainText("Sushi Kaze");
+  await expect(first.locator(".facts .has")).toHaveText("免费停车场");
+  await first.locator(".more").click();
+  await expect(first.locator(".details .parking")).toHaveText("停车：免费停车场、路边收费停");
+  // Asked without it, its details still say where to park; the facts don't.
+  await page.locator(".topbar .back").click();
+  await say(page, "市中心的日料");
+  await expect(page.locator(".hours-note")).toHaveCount(0);
+  const kaze = page.locator(".place", { hasText: "Sushi Kaze" });
+  await expect(kaze.locator(".facts .has")).toHaveCount(0);
+  await kaze.locator(".more").click();
+  await expect(kaze.locator(".details .parking")).toContainText("免费停车场");
 });
 
 test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {

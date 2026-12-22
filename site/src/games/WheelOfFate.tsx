@@ -12,7 +12,7 @@ import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { NameFace } from "../party/common";
 import { UI } from "../i18n";
-import { countLanding, emptyStats, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
+import { countLanding, emptyStats, someDid, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
 import { Wheel } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
 import { GoButton, spinWords, WheelAsk, WheelCard, WheelName, WheelToast } from "./wheel/parts";
@@ -524,6 +524,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       // (nobody's turn yet until the first spin: whoever only came to look leaves without a tally; the button has the name)
       roster={{ turn: writing ? writer?.id : played ? me?.id : undefined }}
       actions={actions}
+      acts={someDid(stats)}
       recap={<WheelRecap stats={stats} lang={lang} />}
     >
       <WheelPulse color={tint} on={showing && result?.id === "all" && !names && !still} />

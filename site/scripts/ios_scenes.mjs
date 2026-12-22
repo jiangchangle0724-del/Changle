@@ -12,8 +12,10 @@
  * it's there), ["hold", selector, ms] (0: and not let go), ["flick", selector, [x, y], ms] (taken by its middle
  * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
  * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
- * those, what draws 3D here, and every error so far across the top of the page). `drive`: a script of the game's
- * own instead (ios_look/), for one that takes more than that. `penalty`: the table's own, in place of drinking.
+ * those, what draws 3D here, and every error so far across the top of the page), ["type", selector, words],
+ * ["scroll", px]. `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
+ * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
+ * (ios_look/wishes.js).
  *
  * `member`: a member's account on the phone (made up: only this page thinks so).
  *
@@ -301,6 +303,20 @@ const scenes = [
     steps: [["see", ".fz-club.is-ready", ""], ["click", ".fz-mirror"], ["see", ".fz-mirror-hint", "看到你们了"], ["click", main], ["wait", 6000], ["click", ".fz-cut"], ["wait", 1500], ["camera", 1], ["see", ".fz-cam-view.is-held", ""], ["wait", 600], ["click", ".fz-pick", 0], ["click", ".fz-pick", 1], ["wait", 300], ["click", main], ["wait", 1800], ["click", stamp], ["wait", 6000], ["report"]],
     seconds: 55,
   },
+  // 许愿罐: its heap at rest, a star out with its paper open, and from the rain of stars to a wish of one's own
+  { name: "wish-jar", path: "/wish", players: 0, wishes: true, steps: [["wait", 6000], ["fps", "still"], ["report"]], seconds: 12 },
+  { name: "wish-star", path: "/wish/11", players: 0, wishes: true, seconds: 12 },
+  { name: "wish-star-en", path: "/wish/11", players: 0, lang: "en", wishes: true, seconds: 12 },
+  { name: "wish-write", path: "/wish", players: 0, wishes: true, steps: [["wait", 2500], ["click", ".pick-start"], ["wait", 1200], ["type", "#wish-text", "海龟汤，十个人一起玩"]], seconds: 9 },
+  {
+    name: "wish-film",
+    path: "/wish",
+    players: 0,
+    wishes: true,
+    steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"], ["wait", 1500], ["report"]],
+    seconds: 29,
+    film: true,
+  },
   // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
   { name: "price-example", path: "/tools/price", players: 0, seconds: 8 },
   { name: "price-typing", path: "/tools/price", players: 0, steps: [["wait", 1500], ["click", ".shop-main"], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21")], seconds: 10 },
@@ -373,6 +389,10 @@ const driver = async () => {
       await sleep(a);
       continue;
     }
+    if (what === "scroll") {
+      window.scrollTo(0, a);
+      continue;
+    }
     if (what === "until") {
       if (!(await find(a))) return;
       continue;
@@ -409,6 +429,12 @@ const driver = async () => {
     const el = await find(a, what === "click" ? b : 0);
     if (!el) return;
     if (more === "look") continue;
+    if (what === "type") {
+      // (the page hears of it as it does of a keyboard)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, b);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      continue;
+    }
     const r = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", at));
@@ -454,7 +480,7 @@ for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("
   const at = join(dist, file);
   if (!existsSync(at)) continue;
   const html = readFileSync(at, "utf8");
-  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script><script src="/ios-wishes.js"></script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
 }
 
 // the made-up camera's pictures, and the outline model's engine, which changle.ca gets from another part of the site (/party)
@@ -479,6 +505,8 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
+    if (SCENE.wishes) sessionStorage.setItem("ios.wishes", "1");
+    else sessionStorage.removeItem("ios.wishes");
     if (SCENE.me) {
       localStorage.setItem("changle.session", "nobody");
       localStorage.setItem("changle.me", JSON.stringify(SCENE.me));
@@ -486,6 +514,6 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     }
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, wishes: s.wishes, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

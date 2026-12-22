@@ -166,6 +166,8 @@ export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
   private lastPoke = new Map<string, number>();
+  /** phones with 叫人 open, and since when */
+  private calling = new Map<string, number>();
   private lastSpark = new Map<string, number>();
   /** when the next fireworks may start (kept in memory only: nothing is lost with it) */
   private nextFire = 0;
@@ -537,6 +539,16 @@ export class RoomEngine {
         this.event({ k: "poke", by: pid, pid: a.pid });
         return;
       }
+      case "call": {
+        // 叫人, opened or closed on a phone: passed on for the big screens, nothing kept
+        const now = this.h.now();
+        const since = this.calling.get(pid);
+        if (a.on === true && (since === undefined || now - since > 600)) this.calling.set(pid, now);
+        else if (a.on === false && since !== undefined) this.calling.delete(pid);
+        else return;
+        this.event({ k: "call", pid, on: a.on });
+        return;
+      }
       case "fire": {
         const now = this.h.now();
         if (d.game || now < this.nextFire || !FIRE_SAYS.includes(a.say) || (a.pid !== undefined && !d.seats.some((s) => s.id === a.pid))) return;
@@ -751,8 +763,8 @@ export class RoomEngine {
         continue;
       }
       if (ready.key.startsWith("pen:")) {
-        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number] };
-        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass });
+        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
+        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
         continue;
       }
       if (ready.key.startsWith("g:")) {
@@ -904,23 +916,23 @@ export class RoomEngine {
     this.d.timers = this.d.timers.filter((x) => !x.key.startsWith("g:") && !x.key.startsWith("pen:"));
   }
 
-  private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number] }) {
+  private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }) {
     const d = this.d;
     // (only players: someone just watching never drinks)
     const ids = new Set(this.players().map((s) => s.id));
     const list = [...new Set(who)].filter((id) => ids.has(id));
     if (!list.length) return;
     if (opts?.delay && opts.delay > 0) {
-      this.setTimer(`pen:${++d.seq}`, this.h.now() + opts.delay, { who: list, kind, note, buddy: opts.buddy, say: opts.say, times: opts.times, much: opts.much, glass: opts.glass });
+      this.setTimer(`pen:${++d.seq}`, this.h.now() + opts.delay, { who: list, kind, note, buddy: opts.buddy, say: opts.say, times: opts.times, much: opts.much, glass: opts.glass, quiet: opts.quiet });
       this.out.changed = true;
       return;
     }
     if (kind !== "safe" && d.play) for (const pid of list) d.play.tally[pid] = (d.play.tally[pid] ?? 0) + 1;
     const id = `p${++d.seq}`;
     const buddy = opts?.buddy && ids.has(opts.buddy) && !list.includes(opts.buddy) && kind !== "safe" ? opts.buddy : undefined;
-    d.pens.push({ id, who: list, buddy, drank: [], at: this.h.now() });
+    if (!opts?.quiet) d.pens.push({ id, who: list, buddy, drank: [], at: this.h.now() });
     if (d.pens.length > 30) d.pens = d.pens.slice(-30);
-    this.event({ k: "penalty", id, who: list, kind, note, buddy, ...(opts?.say ? { say: opts.say } : {}), ...(opts?.times && opts.times >= 1 ? { times: Math.floor(opts.times) } : {}), ...(opts?.much ? { much: opts.much } : {}), ...(opts?.glass ? { glass: opts.glass } : {}) });
+    this.event({ k: "penalty", id, who: list, kind, note, buddy, ...(opts?.say ? { say: opts.say } : {}), ...(opts?.times && opts.times >= 1 ? { times: Math.floor(opts.times) } : {}), ...(opts?.much ? { much: opts.much } : {}), ...(opts?.glass ? { glass: opts.glass } : {}), ...(opts?.quiet ? { quiet: true } : {}) });
     this.out.persist = true;
   }
 

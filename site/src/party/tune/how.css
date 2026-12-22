@@ -1,0 +1,46 @@
+/* 猜歌名: how it's played (How.tsx). The line and its sheet are every game's (games/GameShell.css,
+   games/Setup.css); here only what this game adds. */
+
+/* a table's guests read it, the host changes it */
+.hw-still {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+/* what a record of its own asks for (whose songs, what's in the mix), under its sleeve */
+.hw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hw-pill svg {
+  flex: none;
+  color: var(--color-text-2);
+}
+.hw-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hw-pill em {
+  flex: none;
+  color: var(--gel);
+  font-size: var(--text-sm);
+  font-style: normal;
+}
+.hw-pill:active {
+  background: var(--color-raised);
+}

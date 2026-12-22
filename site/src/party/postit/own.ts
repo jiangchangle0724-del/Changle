@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { HeadsDeck } from "../../data/postit";
+import type { T } from "../../i18n";
 import type { PaperColor } from "./art";
 
 /*
@@ -7,7 +8,14 @@ import type { PaperColor } from "./art";
  * friend as a link: the words travel after the link's #, which browsers never send to a server.
  */
 
-export type OwnDeck = { id: string; name: string; words: string[] };
+export type OwnDeck = {
+  id: string;
+  name: string;
+  /** a word is what was written, or both languages as 中文=English */
+  words: string[];
+  /** the ones nobody here has read yet: a friend sent them. They lie face down until somebody turns them */
+  shut?: string[];
+};
 
 /** `least`: fewer than that is no game (the pad shows three sheets at a time) */
 export const OWN = { decks: 12, words: 120, chars: 24, name: 12, least: 6 };
@@ -24,7 +32,23 @@ const tidy = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 export const nameOf = (s: string) => cut(tidy(s), OWN.name);
-const same = (w: string) => w.toLowerCase().replace(/\s/g, "");
+const HAN = /[㐀-鿿]/;
+/** 中文=English, either way round: one word in both languages. (1+1=2 is just a word.) */
+const two = (w: string): T | null => {
+  const m = /^([^=＝]+)[=＝]([^=＝]+)$/.exec(w);
+  if (!m || HAN.test(m[1]) === HAN.test(m[2])) return null;
+  const [a, b] = [m[1].trim(), m[2].trim()];
+  return HAN.test(a) ? { zh: a, en: b } : { zh: b, en: a };
+};
+/** A word as a note says it. */
+export const said = (w: string): T => two(w) ?? { zh: w, en: w };
+/** what makes two the same word: neither spaces nor capitals */
+export const same = (w: string) => said(w).zh.toLowerCase().replace(/\s/g, "");
+/** one word, tidied, and no longer than a note takes */
+const word = (p: string) => {
+  const t = two(tidy(p));
+  return t ? `${cut(t.zh, OWN.chars)}=${cut(t.en, OWN.chars + 8)}` : cut(tidy(p), OWN.chars);
+};
 
 /**
  * What somebody typed or pasted, as words: one a line, or with commas between. Chinese names in a row
@@ -37,8 +61,8 @@ export function wordsIn(text: string, have: readonly string[] = []): string[] {
     // (a list's own numbers first: in "2、奶茶店" the comma belongs to the number)
     for (const bit of line.replace(MARK, "").split(/[\t,，、;；|｜]+/)) {
       const row = bit.trim().split(/[ \u3000]+/);
-      for (const p of row.length > 2 && row.every((x) => /[㐀-鿿]/.test(x)) ? row : [bit]) {
-        const w = cut(tidy(p), OWN.chars);
+      for (const p of row.length > 2 && row.every((x) => HAN.test(x)) ? row : [bit]) {
+        const w = word(p);
         if (!w || seen.has(same(w))) continue;
         seen.add(same(w));
         out.push(w);
@@ -52,7 +76,8 @@ const good = (d: unknown): OwnDeck | null => {
   const o = d as Partial<OwnDeck> | null;
   if (!o || typeof o.id !== "string" || !/^own-[a-z]+-[a-z0-9]{4,12}$/.test(o.id) || !Array.isArray(o.words)) return null;
   const words = wordsIn(o.words.filter((w) => typeof w === "string").join("\n")).slice(0, OWN.words);
-  return { id: o.id, name: typeof o.name === "string" ? nameOf(o.name) : "", words };
+  const shut = Array.isArray(o.shut) ? words.filter((w) => o.shut!.includes(w)) : [];
+  return { id: o.id, name: typeof o.name === "string" ? nameOf(o.name) : "", words, ...(shut.length ? { shut } : {}) };
 };
 
 export function readOwn(): OwnDeck[] {
@@ -80,13 +105,23 @@ export function blank(all: readonly OwnDeck[]): OwnDeck {
   return { id: `own-${color}-${Math.random().toString(36).slice(2, 10).padEnd(6, "0")}`, name: "", words: [] };
 }
 
-/** As the shelf and the pad know a deck. What people write is in one language: theirs. */
+/** As the shelf and the pad know a deck. */
 export const asDeck = (d: OwnDeck): HeadsDeck => ({
   id: d.id,
   group: "own",
   name: d.name ? { zh: d.name, en: d.name } : { zh: "我们的词", en: "Our words" },
-  words: d.words.map((w) => ({ zh: w, en: w })),
+  words: d.words.map(said),
 });
+/** A deck with these words on it and no others; what is no longer there can't lie face down. */
+export const withWords = (d: OwnDeck, words: string[], shut: readonly string[] = d.shut ?? []): OwnDeck => {
+  const left = words.filter((w) => shut.includes(w));
+  return { id: d.id, name: d.name, words, ...(left.length ? { shut: left } : {}) };
+};
+/** What the table has read, whoever wrote it, is face up from now on. */
+export const read = (d: OwnDeck, seen: readonly string[]): OwnDeck => {
+  const known = new Set(seen.map(same));
+  return withWords(d, d.words, (d.shut ?? []).filter((w) => !known.has(same(w))));
+};
 
 /** The blank pad at the end of the shelf: a tap on it starts a new one. */
 export const NEW: HeadsDeck = { id: "own-new", group: "own", name: { zh: "自己写一本", en: "Write your own" }, words: [] };

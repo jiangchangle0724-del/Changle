@@ -1,14 +1,17 @@
 import { ImageDown, Share2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { dataUrlOf } from "../../lib/handOut";
 import { trackShare } from "../../lib/track";
+import { inWeChat } from "../../split/share";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
 
 /*
  * A picture the phone draws for people to keep: the night's poster (ceremony.tsx), 客厅日报's front page
- * (Paper.tsx). Drawn when it's asked for, shared or saved from here; on WeChat, a long press saves it.
+ * (Paper.tsx). Drawn when it's asked for, shared or saved from here; in WeChat, whose browser has no share
+ * sheet and downloads nothing, it is pressed and held instead.
  */
 
 /** A picture's address to show, and the file to share or save. */
@@ -17,7 +20,8 @@ export type Made = { src: string; file: File };
 export async function madeOf(canvas: HTMLCanvasElement, name: string): Promise<Made> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
   if (!blob) throw new Error("no picture");
-  return { src: URL.createObjectURL(blob), file: new File([blob], name, { type: "image/png" }) };
+  // (WeChat's long press doesn't take a blob: address)
+  return { src: inWeChat() ? await dataUrlOf(blob) : URL.createObjectURL(blob), file: new File([blob], name, { type: "image/png" }) };
 }
 
 /** `failed`: what to say when it couldn't be drawn. */
@@ -71,7 +75,7 @@ export function PictureSheet({ open, onClose, title, alt, failed, make }: Pictur
       gel={GAME_BY_ID.drama.gel}
       title={title}
       footer={
-        done && file ? (
+        done && file && !inWeChat() ? (
           <div className="row dm-poster-actions">
             {canShare && (
               <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
@@ -99,7 +103,7 @@ export function PictureSheet({ open, onClose, title, alt, failed, make }: Pictur
         )}
         {done && (
           <>
-            <p className="hint">{zh ? "在微信里，长按图片就能保存。" : "In WeChat, press and hold the picture to save it."}</p>
+            <p className="hint">{inWeChat() ? (zh ? "长按图片，发给朋友或者存下来。存不了的话，截个屏也行。" : "Press and hold the picture to send it or save it. If it won't save, take a screenshot.") : zh ? "长按图片也能保存。" : "You can also press and hold it to save."}</p>
             <img className="dm-poster-img" src={done.src} alt={alt} />
           </>
         )}

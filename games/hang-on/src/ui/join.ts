@@ -144,7 +144,7 @@ export function mountJoin(parent: HTMLElement, o: JoinOptions): JoinPage {
 
   const draw = (): void => {
     lang.textContent = getLang() === 'zh' ? 'EN' : '中文';
-    lang.setAttribute('aria-label', getLang() === 'zh' ? 'English' : '中文');
+    lang.setAttribute('aria-label', getLang() === 'zh' ? 'EN（换成英文）' : '中文 (switch to Chinese)');
     codeWord.textContent = tr('房间', 'Room');
     codeIn.setAttribute('aria-label', tr('房间码，4 个字', 'Room code, 4 characters'));
     nameIn.placeholder = given;
