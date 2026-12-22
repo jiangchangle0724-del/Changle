@@ -1,11 +1,11 @@
 #!/bin/bash
-# 约时间 in Safari on Apple's iPhone simulator, going through itself (drive.js): a film of it, one more with
-# what flies between the pages at a fifth of its speed, and what the pages noted. macOS with Xcode only;
-# .github/workflows/when-ios.yml runs it.
-# Usage: bash run.sh OUT          (npm ci and npm run build done in tools/when)
+# 约时间 in Safari on Apple's iPhone simulator, going through itself (drive.js): a film of it at a fifth of its
+# speed (a Mac without a graphics card draws a few frames a second, so at full speed there is little to see),
+# and what the pages noted. macOS with Xcode only; .github/workflows/when-ios.yml runs it.
+# Usage: bash run.sh OUT [speed …]          (npm ci and npm run build done in tools/when)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-mkdir -p "$1"; OUT=$(cd "$1" && pwd)
+mkdir -p "$1"; OUT=$(cd "$1" && pwd); shift; [ $# -gt 0 ] || set -- 0.2
 STATE=$(mktemp -d)
 trap 'pkill -P $$ 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
 
@@ -33,20 +33,21 @@ curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0
 
 # Safari's first start shows its own welcome; get that over with on a picture
 xcrun simctl openurl "$ID" http://127.0.0.1:8890/when/share/apple-touch-icon.png; sleep 25
-for speed in 1 0.2; do
+for speed in "$@"; do
   rm -f "$OUT/report.json"
-  xcrun simctl openurl "$ID" "http://127.0.0.1:8890/when?drive=$speed"
   xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/film-$speed.mp4" & film=$!
-  for i in $(seq 1 180); do [ -s "$OUT/report.json" ] && break; sleep 1; done
+  sleep 5
+  xcrun simctl openurl "$ID" "http://127.0.0.1:8890/when?drive=$speed"
+  for i in $(seq 1 420); do [ -s "$OUT/report.json" ] && break; sleep 1; done
   # (it gave up on the way: what is on the screen says why)
   [ -s "$OUT/report.json" ] || xcrun simctl io "$ID" screenshot "$OUT/stuck-$speed.png"
   sleep 1; kill -INT $film; wait $film 2>/dev/null
   mv "$OUT/report.json" "$OUT/notes-$speed.json" 2>/dev/null
 done
-python3 - "$OUT" <<'P'
+python3 - "$OUT" "$@" <<'P'
 import json, os, sys
 out, lines = sys.argv[1], []
-for speed in ("1", "0.2"):
+for speed in sys.argv[2:]:
     path = f"{out}/notes-{speed}.json"
     if not os.path.exists(path): lines.append(f"speed {speed}: it never came to the end"); continue
     r = json.load(open(path))

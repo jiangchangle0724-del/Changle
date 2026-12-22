@@ -1,22 +1,31 @@
 // Goes through 约时间 by itself, inside its pages (proxy.mjs puts it there): a gathering made, filled in by two,
 // its time set, another like it, and the home page between them. Each page notes how it came: whether things
 // were carried across to it, whether it was whole in its first frame, how long after the tap, and the longest
-// it went without a new frame. `?drive=0.2` plays what flies between the pages at a fifth of its speed, to
-// be looked at. Only ever on a test server.
+// it went without a new frame. `?drive=0.2` plays everything at a fifth of its speed, to be looked at. Only
+// ever on a test server.
 (() => {
   const asked = new URLSearchParams(location.search).get("drive");
   const kept = (name, value) => (value === undefined ? JSON.parse(sessionStorage.getItem(`drive.${name}`) ?? "null") : sessionStorage.setItem(`drive.${name}`, JSON.stringify(value)));
   if (asked) kept("speed", Number(asked)), kept("step", 0), kept("notes", []), kept("left", null);
   if (kept("step") === null) return;
-  // slowed down, the sheet that waits for a new gathering's dish to land would come before it has
-  if (kept("speed") !== 1) for (const name of Object.keys(sessionStorage)) if (name.startsWith("when.fresh.")) sessionStorage.removeItem(name);
+  const speed = kept("speed");
+  if (speed !== 1) {
+    const slower = new CSSStyleSheet();
+    slower.replaceSync(`:root { --dur-emphasis: ${400 / speed}ms; --dur-enter: ${200 / speed}ms; --dur-exit: ${150 / speed}ms; }`);
+    document.adoptedStyleSheets = [slower];
+    // the sheet that waits for a new gathering's dish to land would come before it has
+    for (const name of Object.keys(sessionStorage)) if (name.startsWith("when.fresh.")) sessionStorage.removeItem(name);
+    // and the table is a while being set
+    const ask = window.fetch;
+    window.fetch = async (to, how) => (/\/api\/events$/.test(String(to)) && (await wait(1500)), ask(to, how));
+  }
   const note = (what) => kept("notes", [...kept("notes"), what]);
   addEventListener("error", (e) => note({ error: `${e.message} (${location.pathname})` }));
   addEventListener("unhandledrejection", (e) => note({ error: `${e.reason?.stack ?? e.reason} (${location.pathname})` }));
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const q = (s) => document.querySelector(s);
-  const there = async (s, ms = 15000) => {
+  const there = async (s, ms = 60000) => {
     for (const end = performance.now() + ms; performance.now() < end; await wait(20)) if (q(s)) return q(s);
     throw new Error(`no ${s}`);
   };
@@ -26,7 +35,6 @@
   addEventListener("pagereveal", (e) => {
     const shown = performance.now();
     const left = kept("left");
-    const speed = kept("speed");
     const came = { page: location.pathname.replace(/[a-z0-9]{8}$/, "<code>"), carried: !!e.viewTransition, afterTap: left ? Math.round(Date.now() - left) : null, height: innerHeight };
     kept("left", null);
     requestAnimationFrame(() => Object.assign(came, { whole: !q("#boot, .skeleton"), title: q("h1, .bar-title")?.textContent }));
@@ -34,7 +42,6 @@
       () => {
         const flying = document.getAnimations().filter((a) => a.effect?.pseudoElement?.startsWith("::view-transition"));
         came.flew = [...new Set(flying.map((a) => /group\((dish|title|disc)\)/.exec(a.effect.pseudoElement)?.[1]).filter(Boolean))].sort().join(" ");
-        if (speed !== 1) for (const a of flying) a.playbackRate = speed;
       },
       (why) => (came.notCarried = String(why)),
     );
@@ -54,7 +61,7 @@
 
   /** On to the next page by a tap; the step after this one is that page's. */
   const leave = async (how) => {
-    await wait(700 / kept("speed"));
+    await wait(700 / speed);
     kept("step", kept("step") + 1);
     kept("left", Date.now());
     how();
@@ -67,7 +74,7 @@
     async () => (await there(".home .wheel"), await wait(2000), await leave(() => q(".home-go .btn").click())),
     // its page: the sheet to send it on, then the list on the home page
     async () => {
-      if (kept("speed") === 1) await there(".sheet .sheet-head"), await wait(1800), await tap(".sheet .sheet-head .icon-btn");
+      if (speed === 1) await there(".sheet .sheet-head"), await wait(1800), await tap(".sheet .sheet-head .icon-btn");
       await there(".grid .cell");
       await wait(900);
       await back();
@@ -104,7 +111,7 @@
     },
     first,
     async () => (await there(".ticket"), await wait(1500), await leave(() => location.assign(`/when/?again=${code()}`))),
-    async () => (await there(".home .wheel"), await wait(2500)),
+    async () => (await there(".home .wheel"), await wait(1500 + 1000 / speed)),
   ];
   addEventListener("load", async () => {
     const step = kept("step");

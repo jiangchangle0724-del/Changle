@@ -77,10 +77,12 @@
   animation-duration: var(--crossing);
   animation-timing-function: var(--ease-glide);
 }
+/* the dishes on the disc, and over it all what flies and what stays */
+::view-transition-group(dishes) { z-index: 1; }
 ::view-transition-group(back),
 ::view-transition-group(lang),
 ::view-transition-group(dish),
-::view-transition-group(title) { z-index: 1; }
+::view-transition-group(title) { z-index: 2; }
 ::view-transition-old(dish),
 ::view-transition-new(dish) { animation-duration: var(--crossing); }
 /* the same words in two sizes, one in the middle of the other */
@@ -98,18 +100,23 @@ html:not([data-carry="to-home"])::view-transition-old(disc),
 html[data-carry="to-gathering"][data-drawn]::view-transition-old(dish) { animation: var(--crossing) both drawn-in; }
 @keyframes drawn-in { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 html[data-carry="to-home"]::view-transition-new(disc) { animation: var(--crossing) both drawn-out; }
-@keyframes drawn-out { 0% { opacity: 0; } 20% { opacity: 1; } }
+@keyframes drawn-out { 0% { opacity: 0; } 20%, 100% { opacity: 1; } }
 /* the ticket is laid on it, and taken off it */
 ::view-transition-new(ticket) { animation: calc(var(--crossing) * 0.85) var(--ease-glide) calc(var(--crossing) * 0.15) both laid; }
 ::view-transition-old(ticket) { animation: calc(var(--dur-exit) * 0.7) both laid reverse; }
-@keyframes laid { from { opacity: 0; transform: translateY(calc(var(--space-12) * 2)); } }
-/* back at the turntable: its dishes are put on it one after another, then the days come up */
-::view-transition-new(.stands) { animation: var(--crossing) var(--ease-pop) both stood; }
-@keyframes stood { 0%, 25% { opacity: 0; transform: scale(0.5); } 55% { opacity: 1; } }
-::view-transition-new(.lies) { animation: calc(var(--crossing) * 0.5) calc(var(--crossing) * 0.5) both lies; }
-@keyframes lies { from { opacity: 0; } }
+@keyframes laid { from { opacity: 0; transform: translateY(calc(var(--space-12) * 2)); } to { opacity: 1; transform: none; } }
+/* back at the turntable: it grows out of the gathering's table with its dishes round the edge, then the days come up */
+::view-transition-new(dishes) { transform-origin: var(--table-at, center); animation: var(--crossing) var(--ease-glide) both grown; }
+@keyframes grown { 0% { opacity: 0; transform: var(--from-table, scale(0.5)); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+::view-transition-new(words),
+::view-transition-new(days),
+::view-transition-new(go) { animation: calc(var(--crossing) * 0.5) calc(var(--crossing) * 0.5) both lies; }
+@keyframes lies { from { opacity: 0; } to { opacity: 1; } }
 .carry-ghost { position: fixed; border-radius: 50%; pointer-events: none; }
-html[data-carry="from-home"] :is(.home-table, .home-go) { background: none; }
+/* (while it is small, the ones past the edges of the screen are seen too) */
+html[data-carry="to-home"] .wheel { overflow: visible; }
+/* Safari shows what's past the page's end behind its toolbar meanwhile: amber there, as the page itself is */
+html[data-carry="to-home"] { background: linear-gradient(var(--color-bg), var(--color-bg)) 0 calc(var(--space-12) * -4) / 100% calc(100% + var(--space-12) * 4) no-repeat, var(--table); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

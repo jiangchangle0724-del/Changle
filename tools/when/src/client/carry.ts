@@ -22,11 +22,10 @@ const root = document.documentElement;
 /** Everything named for this one crossing, to be let go of after it. */
 const named = new Set<HTMLElement | SVGElement>();
 const ghosts = new Set<HTMLElement>();
-/** The name the browser knows something by, on this page and the next: `dish`, `title`, `disc`, the bar's `back` and `lang`; and what comes or goes on its own. */
-function name(el: Element | null | undefined, as: string, kind?: string): void {
+/** The name the browser knows something by, on this page and the next: `dish`, `title`, `disc`, the bar's `back` and `lang`; and what comes or goes on its own. One picture is taken of each, so there are few. */
+function name(el: Element | null | undefined, as: string): void {
   if (!el) return;
   (el as HTMLElement).style.setProperty("view-transition-name", as);
-  if (kind) (el as HTMLElement).style.setProperty("view-transition-class", kind);
   named.add(el as HTMLElement);
 }
 /** Nothing to look at, in a place something flies to or from: what stands there is part of a drawing, or nothing does. */
@@ -39,14 +38,14 @@ function ghost({ x, y, r }: Spot, as: string): void {
   name(el, as);
 }
 function letGo(): void {
-  for (const el of named) for (const what of ["view-transition-name", "view-transition-class"]) el.style.removeProperty(what);
+  for (const el of named) el.style.removeProperty("view-transition-name");
   for (const el of ghosts) el.remove();
   named.clear();
   ghosts.clear();
   tap(null);
   $(".home-table")?.style.removeProperty("clip-path");
-  root.removeAttribute("data-carry");
-  root.removeAttribute("data-drawn");
+  for (const what of ["data-carry", "data-drawn"]) root.removeAttribute(what);
+  for (const what of ["--from-table", "--table-at"]) root.style.removeProperty(what);
 }
 
 const spotOf = (el: Element, share = 1): Spot => {
@@ -56,8 +55,12 @@ const spotOf = (el: Element, share = 1): Spot => {
 /** On one line, words can shrink and grow into each other; over two they'd be squeezed. */
 const oneLine = (el: Element | null): Element | null => (el && el.getBoundingClientRect().height < parseFloat(getComputedStyle(el).fontSize) * 2 ? el : null);
 
-/** What the page left was about, for the next to know whether the same thing stands there: a dish turns into itself, words into the same words. `code`: the gathering it was. */
-type Left = { code?: string; title: string };
+/**
+ * What the page left was about, for the next to know whether the same thing stands there: a dish
+ * turns into itself, words into the same words. A gathering's: which it was, and where its table
+ * stood.
+ */
+type Left = { code?: string; title: string; table?: Spot };
 const LEFT = "when.left";
 /** Twice what a crossing takes and more. */
 const LONGEST_MS = 1200;
@@ -80,12 +83,21 @@ function home(page: HTMLElement, left: Left | null): Left {
   const title = (tapped ? $("b", tapped)!.textContent! : field.value).trim();
   if (sameDish(left, title)) name(tapped ? $(".plate", tapped) : $('.wheel-dish[aria-pressed="true"]', page), "dish");
   if (sameWords(left, title)) name(tapped ? $("b", tapped) : field, "title");
-  name($(".wheel-top", page), "disc");
-  let n = 0;
-  for (const el of page.querySelectorAll<HTMLElement>(".wheel-dish, .home-table, .home-go, .what input, .what svg"))
-    if (!named.has(el) && el.style.visibility !== "hidden") name(el, `on-${n++}`, el.classList.contains("wheel-dish") ? "stands" : "lies");
+  const top = $(".wheel-top", page)!;
+  name(top, "disc");
+  // the other dishes go with it: round the edge of the table that grows out of the gathering's
+  const wheel = $(".wheel", page)!;
+  name(wheel, "dishes");
+  if (left?.table) {
+    const [there, box] = [spotOf(top), wheel.getBoundingClientRect()];
+    root.style.setProperty("--table-at", `${there.x - box.left}px ${there.y - box.top}px`);
+    root.style.setProperty("--from-table", `translate(${left.table.x - there.x}px, ${left.table.y - there.y}px) scale(${left.table.r / there.r})`);
+  }
+  const [words, days, go] = [".home-name", ".home-table", ".home-go"].map((part) => $(part, page)!);
+  name(words, "words");
+  name(days, "days");
+  name(go, "go");
   // the days are cut off where the button's part covers them: the two come and go each on their own
-  const [days, go] = [$(".home-table", page)!, $(".home-go", page)!];
   const under = days.getBoundingClientRect().bottom - go.getBoundingClientRect().top - parseFloat(getComputedStyle(go).paddingTop);
   if (getComputedStyle(go).position === "sticky" && under > 0) days.style.clipPath = `inset(0 0 ${under}px 0)`;
   return { title };
@@ -96,7 +108,7 @@ function gathering(left: Left | null): Left {
   const title = ($("h1") ?? $(".bar-title"))?.textContent?.trim() ?? "";
   const ticket = $(".ticket-plate");
   const plate = $(".head-plate") ?? ticket;
-  const table = $<SVGSVGElement>(".hero .table");
+  const round = $<SVGSVGElement>(".hero .table");
   // on the ticket the title is printed: it comes and goes with it
   const words = ticket ? null : oneLine($(".head h1") ?? $(".bar-title[data-shown]"));
   if (sameWords(left, title)) name(words, "title");
@@ -107,28 +119,29 @@ function gathering(left: Left | null): Left {
     ghost(spot, "dish");
     root.setAttribute("data-drawn", "");
   };
+  let table: Spot;
   if (ticket) {
     // the amber comes up over the whole page, and the ticket is laid on it
     name($(".ticket"), "ticket");
-    ghost({ x: innerWidth / 2, y: innerHeight / 2, r: Math.hypot(innerWidth, innerHeight) / 2 }, "disc");
-  } else if (table) {
-    const spot = spotOf(table, (2 * TABLE_R) / VIEW.w);
-    ghost(spot, "disc");
+    table = { x: innerWidth / 2, y: innerHeight / 2, r: Math.hypot(innerWidth, innerHeight) / 2 };
+  } else if (round) {
+    table = spotOf(round, (2 * TABLE_R) / VIEW.w);
     // the dish in the middle of the table is a part of the drawing
-    drawn({ ...spot, r: (spot.r * DISH_R) / TABLE_R });
-  } else if (plate) ghost(spotOf(plate), "disc");
+    drawn({ ...table, r: (table.r * DISH_R) / TABLE_R });
+  } else if (plate) table = spotOf(plate);
   else {
     // a low screen has room for neither: the table goes down out of the page, and its dish up into the bar with the words
     const r = innerWidth * 0.8;
-    ghost({ x: innerWidth / 2, y: innerHeight + r + 8, r }, "disc");
+    table = { x: innerWidth / 2, y: innerHeight + r + 8, r };
     const box = words?.getBoundingClientRect();
     if (box) {
       // before them, as large as a long title leaves room for
-      const r = Math.max(1, Math.min(14, (box.left - $(".bar-back")!.getBoundingClientRect().right - 8) / 2));
-      drawn({ x: box.left - 4 - r, y: box.top + box.height / 2, r });
+      const room = Math.max(1, Math.min(14, (box.left - $(".bar-back")!.getBoundingClientRect().right - 8) / 2));
+      drawn({ x: box.left - 4 - room, y: box.top + box.height / 2, r: room });
     }
   }
-  return { code: location.pathname.slice(BASE.length + 1), title };
+  ghost(table, "disc");
+  return { code: location.pathname.slice(BASE.length + 1), title, table };
 }
 
 /** Everything on this page that goes across, under its name. */
