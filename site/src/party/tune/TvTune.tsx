@@ -417,7 +417,7 @@ function End({ r, zh, sound, burst }: { r: Result; zh: boolean; sound: boolean; 
               const who = x.got.map((g) => r.people.find((p) => p.id === g.id)).filter((p) => !!p);
               return (
                 <li key={x.key} style={{ ["--k" as string]: i } as CSSProperties}>
-                  <img src={x.art} alt="" />
+                  <img src={x.art || labelArt(r.rec)} alt="" onError={(e) => ((e.currentTarget.onerror = null), (e.currentTarget.src = labelArt(r.rec)))} />
                   <span>
                     <strong>{x.t}</strong>
                     <small>{x.by}</small>

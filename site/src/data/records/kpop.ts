@@ -2,7 +2,7 @@
 import type { SongRow } from "../../shared/songs";
 
 const rows: SongRow[] = [
-  [1867654215,"Golden","HUNTR/X, EJAE, AUDREY NUNA, REI AMI & KPop Demon Hunters Cast","",1,2025,"AudioPreview221/v4/16/0e/20/160e2080-8a54-106b-52a7-fbd885d951d9/mzaf_16747568840528092359","1|Music211/v4/28/9d/f9/289df90a-7fea-415a-0dae-ec59893f2e70/26UMGIM01354.rgb.jpg","gb",1,0,0],
+  [1867654215,"Golden","HUNTR/X, EJAE, AUDREY NUNA, REI AMI & KPop Demon Hunters Cast","",1,2025,"AudioPreview221/v4/16/0e/20/160e2080-8a54-106b-52a7-fbd885d951d9/mzaf_16747568840528092359","1|Music211/v4/e1/15/42/e1154273-8ecd-5702-e6e6-597f28001681/25UMGIM82363.rgb.jpg","gb",1,0,0],
   [1771105929,"toxic till the end","ROSÉ","",1,2024,"AudioPreview211/v4/45/15/49/451549d8-ddd7-dad4-0f3d-588a0c9d1b98/mzaf_17766988925119316702","1|Music221/v4/2d/14/66/2d14661b-345b-d0f3-4e86-56ef626e68aa/075679629203.jpg","us",1,2,2],
   [1773452221,"APT.","ROSÉ & Bruno Mars","",1,2024,"AudioPreview221/v4/7a/15/38/7a1538f3-f41a-a2eb-0f24-8eb6712ee043/mzaf_7740628412097685267","1|Music221/v4/2d/1a/7d/2d1a7d91-587e-0ceb-d434-327bd66d9e86/075679628312.jpg","us",1,2,2],
   [1339060468,"Fire","2NE1","",3,2009,"AudioPreview221/v4/d8/7c/cf/d87ccf14-2a5c-d59c-9ee5-c8567042e3ac/mzaf_4855774095911635485","1|Music115/v4/ad/54/17/ad54177e-3f63-2e84-67f0-640627feeb97/8806384562958.jpg","us",0,34,2],

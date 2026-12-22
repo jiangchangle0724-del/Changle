@@ -43,7 +43,7 @@ export function WhoSheet({ open, onClose, alone, onAlone, gel }: { open: boolean
           <div className="wh-foot">
             {n > 1 && (
               <Button tone="quiet" size="lg" icon={PenLine} onClick={() => setNaming(true)}>
-                {zh ? "写上名字" : "Add names"}
+                {zh ? "写上名字" : "Names"}
               </Button>
             )}
             <Button size="lg" onClick={onClose}>
@@ -59,7 +59,7 @@ export function WhoSheet({ open, onClose, alone, onAlone, gel }: { open: boolean
               : "On your own: the four titles stay up, a miss costs a point"
             : zh
               ? `${n} 个人抢答：听出来就拍自己的团子`
-              : `${n} of you, one phone: know it, slap your own dumpling`}
+              : `${n} of you, one phone. Know it? Slap your own dumpling`}
         </p>
         <div className="wh-grid" role="radiogroup" aria-label={zh ? "几个人" : "How many people"}>
           {ids.map((id, i) => (
