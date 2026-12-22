@@ -6,7 +6,7 @@
  */
 import QRCode from "qrcode";
 import { sleeveArt, type Rec } from "../../data/records";
-import { PTS_COLOR, type Cut } from "./ScoreDisc";
+import { bandsOf, type Cut } from "./ScoreDisc";
 
 /** three by four: how 小红书 and 朋友圈 show a picture whole */
 export const POSTER_W = 1080;
@@ -140,12 +140,13 @@ export async function drawPoster(o: PosterOf): Promise<Blob | null> {
   cuts.forEach((k, i) => {
     const a0 = (i / n) * 2 * Math.PI - Math.PI / 2 + gap / 2;
     const a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2 - gap / 2;
-    const w = (k.pts ? 9 + k.pts * 6 : 5) * (R / 100);
-    c.beginPath();
-    c.arc(X, Y, R * 0.9 - w / 2, a0, a1);
-    c.lineWidth = w;
-    c.strokeStyle = k.color ?? PTS_COLOR[0];
-    c.stroke();
+    for (const b of bandsOf(k)) {
+      c.beginPath();
+      c.arc(X, Y, R * 0.9 * b.r, a0, a1);
+      c.lineWidth = R * 0.9 * b.w;
+      c.strokeStyle = b.color;
+      c.stroke();
+    }
   });
   const L = R * 0.46;
   const label = c.createRadialGradient(X - L * 0.34, Y - L * 0.44, 0, X, Y, L * 1.2);

@@ -13,7 +13,8 @@ import { DEFAULT_POOL } from "../../shared/songs";
 import { go } from "../../router";
 import { usePenaltyText, useStore } from "../../store";
 import { ToastProvider } from "../../ui/Toast";
-import { newSeed, readChallenge, type Challenge } from "./challenge";
+import { looksOf } from "./Buzzers";
+import { challengeFrom, newSeed, readChallenge, type Challenge } from "./challenge";
 import { ChallengeIntro, ChallengeResult } from "./ChallengeParts";
 import { Sleeve } from "./Crate";
 import { DAILY_SONGS, dailyIds, dailyPool, dailySeed, dayKey, keepDaily, readDaily, type DailyDone } from "./daily";
@@ -22,6 +23,8 @@ import { Finale } from "./Finale";
 import { boxOf, leaveBehind, type From } from "./flight";
 import { keepHow, readHow, type How } from "./How";
 import { Own, type OwnKept } from "./Own";
+import { tuneChoice } from "./parts";
+import type { Result } from "./result";
 import { ShareButton } from "./Share";
 import { Shelf } from "./Shelf";
 import { TuneAction, TuneActionHost } from "./ShellActions";
@@ -206,6 +209,47 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
 
   const rec = REC[game?.rec ?? at];
   const special = game?.pool.startsWith("@") ? specialBy(game.pool.slice(1)) : null;
+  const you = zh ? "你" : "You";
+  /** the game as the last screen and the poster tell it (today's record, opened again: only its score) */
+  const result = (): Result => {
+    const looks = looksOf(playing.map((p) => p.id));
+    const people = playing.map((p) => ({ id: p.id, name: p.name, look: looks.get(p.id)!, score: scores[p.id] ?? 0 })).sort((a, b) => b.score - a.score);
+    const got = (r: RoundLog) => (r.pid && r.pts ? [{ id: r.pid, pts: r.pts }] : []);
+    const best = people[0];
+    return {
+      rec,
+      title: special ? specialName(special, zh) : zh ? rec.zh : rec.en,
+      people,
+      solo: playing.length < 2,
+      songs: log.flatMap((r, i) => {
+        const t = tracks.find((x) => x.id === r.id);
+        if (!t) return [];
+        const c = t.url ? { t: t.t, a: t.by, ae: t.byEn } : tuneChoice(t.id, zh);
+        return [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: t.art, link: t.link, got: got(r) }];
+      }),
+      worth: log.map((r) => ({ got: got(r) })),
+      day: game?.day ?? "",
+      challenge:
+        game && game.way !== "tune"
+          ? challengeFrom(
+              { pool: game.pool, hard: game.hard, snap: game.way === "snap", seed: game.seed },
+              { id: best.id, name: best.id === "me" ? "" : best.name },
+              log.map((r) => ({ id: r.id, pts: r.pid ? { [r.pid]: r.pts } : {}, b: !!tracks.find((t) => t.id === r.id)?.base })),
+            )
+          : null,
+    };
+  };
+  const lookedAgain = (d: DailyDone): Result => ({
+    rec: REC.daily,
+    title: zh ? REC.daily.zh : REC.daily.en,
+    people: [{ id: "me", name: you, look: looksOf(["me"]).get("me")!, score: sum(d.pts) }],
+    solo: true,
+    songs: [],
+    worth: d.pts.map((pts) => ({ got: pts ? [{ id: "me", pts }] : [] })),
+    day: d.day,
+    challenge: null,
+  });
+  const ended = phase === "end" ? (game ? result() : daily ? lookedAgain(daily) : null) : null;
   const keepWith = (part: Partial<Kept>): Kept => ({ game: game!, tracks, scores, ...part });
 
   const rules = (
@@ -300,28 +344,14 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
 
         {phase === "end" && (
           <>
-            {game ? (
+            {ended && (
               <Finale
                 key={run}
-                rec={rec}
-                people={playing}
-                scores={scores}
-                log={log}
-                tracks={tracks}
-                note={
-                  game.challenge && log.length > 0 ? (
-                    <ChallengeResult c={game.challenge} ids={log.map((r) => r.id)} best={bestOf(playing, scores)} />
-                  ) : game.day && daily ? (
-                    <DailyNote done={daily} zh={zh} />
-                  ) : null
-                }
+                r={ended}
+                note={game?.challenge && log.length > 0 ? <ChallengeResult c={game.challenge} ids={log.map((r) => r.id)} best={bestOf(playing, scores)} /> : ended.day && daily ? <DailyNote done={daily} zh={zh} /> : null}
               />
-            ) : (
-              daily && <Finale rec={REC.daily} people={[{ id: "me", name: "" }]} scores={{ me: sum(daily.pts) }} log={daily.pts.map((pts, i) => ({ id: -1 - i, pid: "me", pts }))} tracks={[]} note={<DailyNote done={daily} zh={zh} />} />
             )}
-            <TuneAction>
-              {game?.rec !== "own" && <ShareButton rec={game ? rec : REC.daily} title={game && special ? specialName(special, zh) : zh ? (game ? rec : REC.daily).zh : (game ? rec : REC.daily).en} people={game ? playing : [{ id: "me", name: "" }]} scores={game ? scores : { me: sum(daily?.pts ?? []) }} log={game ? log : (daily?.pts ?? []).map((pts, i) => ({ id: -1 - i, pid: "me", pts }))} tracks={tracks} day={game ? game.day : (daily?.day ?? "")} game={game} />}
-            </TuneAction>
+            <TuneAction>{ended && game?.rec !== "own" && <ShareButton r={ended} />}</TuneAction>
             <TuneAction>
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={toShelf}>
                 {zh ? "再来一张" : "Another record"}

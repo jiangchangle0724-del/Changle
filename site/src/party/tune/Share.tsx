@@ -1,6 +1,5 @@
 import { Download, Link2, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Rec } from "../../data/records";
 import { recapDate, recapLink } from "../../games/recapPoster";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic } from "../../lib/sfx";
@@ -11,42 +10,15 @@ import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
 import { useToast } from "../../ui/Toast";
 import { DumplingArt } from "../dj/crowd/Dumpling";
-import { useLooks } from "./Buzzers";
-import { CHALLENGE_MAX, challengeScore, challengeUrl, type Challenge } from "./challenge";
-import { headline } from "./Finale";
+import { challengeScore, challengeUrl } from "./challenge";
 import { drawPoster, POSTER_H, POSTER_W } from "./poster";
-import { PTS_COLOR, type Cut } from "./ScoreDisc";
-import type { RoundLog } from "./Table";
-import type { Track } from "./tracks";
+import { cutsOf, headline, mostOf, type Result } from "./result";
 import "./share.css";
-
-type Person = { id: string; name: string };
-type Props = {
-  rec: Rec;
-  /** the record's name, or the singer's */
-  title: string;
-  people: Person[];
-  scores: Record<string, number>;
-  log: RoundLog[];
-  tracks: Track[];
-  /** today's record: the day it was */
-  day: string;
-  game: { pool: string; way: string; hard: boolean; seed: number } | null;
-};
-
-/** The game as a challenge: its songs that every phone has, and the best score on them. */
-export function challengeOf({ people, scores, log, tracks, game }: Pick<Props, "people" | "scores" | "log" | "tracks" | "game">): Challenge | null {
-  if (!game || game.way === "tune" || !log.length) return null;
-  const top = people.reduce((b, p) => ((scores[p.id] ?? 0) > (scores[b.id] ?? 0) ? p : b), people[0]);
-  const mine = log.filter((r, i) => tracks.find((t) => t.id === r.id)?.base && log.findIndex((x) => x.id === r.id) === i).slice(0, CHALLENGE_MAX);
-  if (!mine.length) return null;
-  return { pool: game.pool, quiz: true, hard: game.hard, snap: game.way === "snap", seed: game.seed, name: people.length < 2 && top.id === "me" ? "" : top.name, pts: mine.map((r) => (r.pid === top.id ? r.pts : 0)), ids: mine.map((r) => r.id) };
-}
 
 const from = (url: string, by: "friend" | "poster") => `${url}${url.includes("?") ? "&" : "?"}from=${by}`;
 
 /** 分享: the poster, and the same songs as a link. */
-export function ShareButton(p: Props) {
+export function ShareButton({ r }: { r: Result }) {
   const { lang } = useStore();
   const [open, setOpen] = useState(false);
   return (
@@ -55,22 +27,19 @@ export function ShareButton(p: Props) {
         <Share2 size={18} aria-hidden="true" />
         {lang === "zh" ? "分享" : "Share"}
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={lang === "zh" ? "发给朋友" : "Send it on"} gel={p.rec.gel}>
-        {open && <ShareBody {...p} />}
+      <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={lang === "zh" ? "发给朋友" : "Send it on"} gel={r.rec.gel}>
+        {open && <ShareBody r={r} />}
       </Sheet>
     </>
   );
 }
 
-function ShareBody(p: Props) {
-  const { rec, title, people, scores, log, day } = p;
+function ShareBody({ r }: { r: Result }) {
+  const { title, people: ranked, solo, day, challenge: c } = r;
   const { lang } = useStore();
   const zh = lang === "zh";
   const toast = useToast();
-  const looks = useLooks(people);
-  const solo = people.length < 2;
-  const c = challengeOf(p);
-  const ranked = people.map((x) => ({ ...x, score: scores[x.id] ?? 0 })).sort((a, b) => b.score - a.score);
+  const line = headline(r, zh);
   const box = useRef<HTMLDivElement>(null);
   const [made, setMade] = useState<{ url: string; blob: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -83,17 +52,16 @@ function ShareBody(p: Props) {
     let made = "";
     const id = window.setTimeout(async () => {
       const art = box.current ? Array.from(box.current.querySelectorAll<SVGSVGElement>("svg")) : [];
-      const cuts: Cut[] = log.map((r) => ({ pts: r.pts, color: r.pts ? (solo ? PTS_COLOR[r.pts] : (looks.get(r.pid ?? "")?.color ?? null)) : null }));
       const blob = await drawPoster({
         zh,
-        rec,
+        rec: r.rec,
         title,
         when: day ? `${zh ? "今日唱片" : "Today's Record"} ${day.slice(5).replace("-", ".")}` : recapDate(Date.now()).replaceAll("-", "."),
-        cuts,
-        line: headline(ranked, log.length, zh),
+        cuts: cutsOf(r),
+        line,
         score: ranked[0]?.score ?? 0,
-        most: log.length * 3,
-        guests: solo ? [] : ranked.map((x, i) => ({ name: x.name, score: x.score, color: looks.get(x.id)!.color, art: art[i] ?? null })),
+        most: mostOf(r),
+        guests: solo ? [] : ranked.map((x, i) => ({ name: x.name, score: x.score, color: x.look.color, art: art[i] ?? null })),
         link: c ? from(challengeUrl(c, "https://changle.ca"), "poster") : recapLink(GAME_BY_ID.tune.slug),
         same: !!c,
       }).catch(() => null);
@@ -135,14 +103,15 @@ function ShareBody(p: Props) {
 
   const best = c ? challengeScore(c) : (ranked[0]?.score ?? 0);
   const who = solo || !ranked.length ? "" : ranked[0].name;
-  const squares = log.map((r) => ["⬛", "🟧", "🟨", "🟩"][r.pts]).join("");
+  const squares = r.worth.map(({ got }) => ["⬛", "🟧", "🟨", "🟩"][Math.max(0, ...got.map((g) => g.pts))]).join("");
+  const songs = c?.ids.length ?? r.worth.length;
   const words = day
     ? zh
-      ? `猜歌名 · 今日唱片 ${day.slice(5).replace("-", "/")}\n${squares} ${best}/${log.length * 3}\n同样的五首歌，你能拿几分？`
-      : `Name That Tune · Today's Record ${day.slice(5).replace("-", "/")}\n${squares} ${best}/${log.length * 3}\nSame five songs. Your score?`
+      ? `猜歌名 · 今日唱片 ${day.slice(5).replace("-", "/")}\n${squares} ${best}/${mostOf(r)}\n同样的五首歌，你能拿几分？`
+      : `Name That Tune · Today's Record ${day.slice(5).replace("-", "/")}\n${squares} ${best}/${mostOf(r)}\nSame five songs. Your score?`
     : zh
-      ? `猜歌名「${title}」：${c?.ids.length ?? log.length} 首歌，${who || "我"}拿了 ${best} 分。同样的歌，你来试试：`
-      : `Name That Tune, "${title}": ${who || "I"} got ${best} on ${c?.ids.length ?? log.length} songs. Same songs, your turn:`;
+      ? `猜歌名「${title}」：${songs} 首歌，${who || "我"}拿了 ${best} 分。同样的歌，你来试试：`
+      : `Name That Tune, "${title}": ${who || "I"} got ${best} on ${songs} songs. Same songs, your turn:`;
   const send = async () => {
     const to = from(url, "friend");
     haptic(15);
@@ -167,11 +136,11 @@ function ShareBody(p: Props) {
   return (
     <div className="shr">
       <div ref={box} hidden>
-        {!solo && ranked.map((x) => <DumplingArt key={x.id} prop={looks.get(x.id)!.prop} />)}
+        {!solo && ranked.map((x) => <DumplingArt key={x.id} prop={x.look.prop} />)}
       </div>
       <div className="shr-pic">
         {made ? (
-          <img src={made.url} width={POSTER_W} height={POSTER_H} alt={`${title}: ${headline(ranked, log.length, zh)}`} />
+          <img src={made.url} width={POSTER_W} height={POSTER_H} alt={`${title}: ${line}`} />
         ) : failed ? (
           <p>{zh ? "这台手机画不了海报，链接还能发" : "This phone can't draw the poster. The link still works"}</p>
         ) : (
