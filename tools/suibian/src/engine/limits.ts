@@ -3,6 +3,7 @@
 // show everything in range and budget, ranked). The table's limits are the union of everyone's,
 // and nobody's name is attached.
 import { cuisinesOf } from "./cuisines";
+import { builtOn } from "./foods";
 import type { AllergenId, AllergyLevel, Budget, CuisineId, CustomItem, Limits, Place, Text } from "./types";
 
 export const ALLERGENS: Record<AllergenId, Text> = {
@@ -90,7 +91,13 @@ export const HALAL_LIKELY: CuisineId[] = ["middle_eastern", "indian", "sea", "no
 /** Cuisines where vegetarians usually find plenty even when Google doesn't say. */
 export const VEG_FRIENDLY: CuisineId[] = ["vegetarian", "indian", "middle_eastern", "mediterranean", "italian"];
 
+/** What the diet card offers. */
 export const BUDGETS: Budget[] = [0, 20, 35, 60];
+/** Any whole number of dollars a person in here is a budget ("人均30以内"). */
+export const isBudget = (x: unknown): x is Budget => typeof x === "number" && Number.isInteger(x) && (x === 0 || (x >= 5 && x <= 500));
+
+/** Eats anything, spends anything. */
+export const noLimits = (l: Limits): boolean => !Object.keys(l.allergies).length && !l.custom.length && !l.halal && !l.vegetarian && !l.budget;
 
 /** Everyone's limits merged: the strictest of each. */
 export function mergeLimits(all: Limits[]): Limits {
@@ -122,6 +129,8 @@ export type Warning =
 export type Concern =
   /** Someone doesn't eat, or is severely allergic to, something common in this cuisine. */
   | { k: "allergy"; allergen: AllergenId; level: AllergyLevel }
+  /** Something they typed or said (牛肉), and this place is built on it (foods.ts). */
+  | { k: "food"; name: string; level: AllergyLevel }
   /** Someone eats halal and the place doesn't say it is. `likely`: a cuisine that often has halal options. */
   | { k: "halal"; likely: boolean }
   /** Someone is vegetarian. `known`: Google says it has no vegetarian food; otherwise nobody says. */
@@ -149,7 +158,10 @@ export function check(place: Place, l: Limits): Verdict {
     warnings.push({ k: "allergy", allergen: a, level });
     if (served.some((c) => COMMON_IN[a]?.includes(c))) concerns.push({ k: "allergy", allergen: a, level });
   }
-  for (const c of l.custom) warnings.push({ k: "custom", name: c.name, level: c.level });
+  for (const c of l.custom) {
+    warnings.push({ k: "custom", name: c.name, level: c.level });
+    if (builtOn(place, c.name)) concerns.push({ k: "food", name: c.name, level: c.level });
+  }
   if (place.cuisine === "other" && Object.values(l.allergies).includes("severe")) warnings.push({ k: "unknownCuisine" });
   // "maybe": the search for halal places found it, but its name and description don't say.
   if (l.halal && place.halal !== "yes") concerns.push({ k: "halal", likely: place.halal === "maybe" || kinds.some((c) => HALAL_LIKELY.includes(c)) });
@@ -163,6 +175,9 @@ export function check(place: Place, l: Limits): Verdict {
   }
   return { ok: true, warnings, concerns };
 }
+
+/** Someone at the table is severely allergic to what this place is about. */
+export const severeIn = (concerns: readonly Concern[]): boolean => concerns.some((c) => (c.k === "allergy" || c.k === "food") && c.level === "severe");
 
 /** Anything that would make a person's limits nonsense (from a phone we don't trust). */
 export function cleanLimits(x: unknown): Limits {
@@ -178,6 +193,6 @@ export function cleanLimits(x: unknown): Limits {
     custom.push({ name, level: x.level === "severe" ? "severe" : "avoid" });
     if (custom.length >= MAX_CUSTOM) break;
   }
-  const budget = BUDGETS.includes(o.budget as Budget) ? (o.budget as Budget) : 0;
+  const budget = isBudget(o.budget) ? o.budget : 0;
   return { allergies, custom, halal: o.halal === true, vegetarian: o.vegetarian === true, budget };
 }

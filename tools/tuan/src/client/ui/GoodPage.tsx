@@ -17,7 +17,7 @@ import { keptToo } from "./push";
 import { leftText, packPrice, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
-import { DemoBanner, SmallPicture } from "./Shop";
+import { DemoBanner, SmallPicture } from "./ShopParts";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";

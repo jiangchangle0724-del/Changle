@@ -7,7 +7,7 @@
  * slide to open it wider or narrower, let go and it shuts. What is inside is on the page only while it is open.
  */
 import { motion, useMotionValue, useMotionValueEvent, useSpring, useTransform, type MotionValue } from "motion/react";
-import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
 import { displayEms } from "./fit";
@@ -228,13 +228,55 @@ export function usePeek(id: string, onFirst?: () => void): Peek {
   };
 }
 
-/** The book in your hands: its cover can be held, like the button that says so. */
+/** Where something lies on the page, whatever is moving it there. */
+function topOf(el: HTMLElement): number {
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+  return y;
+}
+
+/**
+ * How near the eyes a book can come: as wide as there is room for between the bar at the top and the button
+ * that holds it open. `w`: its width there; `k`: how much smaller it lies on the table; `y`: how far up or
+ * down it has to come. (Sideways the button is beside it, and it is as large as it gets already.)
+ */
+function useNear() {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [near, setNear] = useState({ w: 0, k: 1, y: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const w0 = el.offsetWidth;
+      const mid = topOf(el) + el.offsetHeight / 2;
+      const grip = document.querySelector<HTMLElement>(".btn.peek-grip");
+      const top = (document.querySelector("header")?.getBoundingClientRect().bottom ?? 56) + window.scrollY + 8;
+      const end = grip ? topOf(grip) - 14 : 0;
+      const w = Math.min(window.innerWidth * 0.8, 360, (end - top) * 0.75);
+      if (!w0 || end < mid || w < w0 * 1.04) return setNear({ w: w0, k: 1, y: 0 });
+      const h = (w * 2) / 3;
+      setNear({ w, k: w0 / w, y: Math.max(top + h, Math.min(end - h, mid)) - mid });
+    };
+    measure();
+    const eye = new ResizeObserver(measure);
+    eye.observe(el);
+    eye.observe(document.documentElement);
+    return () => eye.disconnect();
+  }, []);
+  return { ref, ...near };
+}
+
+/** The book in your hands: its cover can be held, like the button that says so. Open, it comes up to your eyes. */
 export function PeekBook({ peek, color, face, title, sub, label, children }: { peek: Peek; color: string; face?: ReactNode; title?: ReactNode; sub?: ReactNode; /** for a screen reader */ label: string; children: ReactNode }) {
   // it moves over a little as it opens, so there is an open cover to see at the left
   const x = useTransform(peek.p, [0, FLAT], [0, 16]);
+  // (laid out at the size it is read at, and small while it lies there: drawn the other way round, the words would be soft)
+  const near = useNear();
+  const scale = useTransform(peek.p, [0, FLAT], [near.k, 1]);
+  const y = useTransform(peek.p, [0, FLAT], [0, near.y]);
   return (
-    <button type="button" className={`peek-hold ${peek.held ? "is-held" : ""}`} aria-pressed={peek.held} aria-label={label} {...peek.bind}>
-      <motion.span className="peek-move" style={{ x }}>
+    <button ref={near.ref} type="button" className={`peek-hold ${peek.held ? "is-held" : ""}`} aria-pressed={peek.held} aria-label={label} {...peek.bind}>
+      <motion.span className="peek-move" style={{ x, y, scale, ...(near.w ? vars({ "--near": `${near.w}px` }) : {}) }}>
         <DictBook p={peek.p} color={color} face={face} title={title} sub={sub}>
           {children}
         </DictBook>

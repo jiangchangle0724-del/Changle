@@ -139,6 +139,27 @@ test("a full hall: a number taken at the door, called while they look around, an
   expect(await lineOf(request, slug)).toEqual(["1 seated", "2 waiting"]);
 });
 
+test("a long line: on the desk's phone the next few are over the tables, the rest a tap away", async ({ browser, request }) => {
+  const slug = await hall(request);
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) await take(request, slug, `客人${n}`, `016${n}`);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 } });
+  await page.goto(`/tuan/my/s/${slug}/bookings`);
+  const rows = page.locator(".board-line > ul > li");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText("客人1");
+  await fits(page, "a long line at the desk");
+  await page.getByRole("button", { name: "后面还有 4 组" }).click();
+  await expect(rows).toHaveCount(7);
+  await page.getByRole("button", { name: "只看前几组" }).click();
+  await expect(rows).toHaveCount(3);
+  // one called stays up beside the next three
+  await row(page, "客人1").getByRole("button", { name: "叫号" }).click();
+  await expect(rows).toHaveCount(4);
+  // on a computer the line stands beside the tables: all of it
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(rows).toHaveCount(7);
+});
+
 test("passed over and put back, given up, and written down at the desk", async ({ browser, request }) => {
   const slug = await hall(request);
   const buyer = await phone(browser, { extraHTTPHeaders: NET });
@@ -256,6 +277,9 @@ test("every page of it fits the narrowest phone, in both languages", async ({ br
 
     const page = await phone(browser, { viewport: { width: 320, height: 640 }, locale: lang, session: SESSION.leader });
     await page.goto(`/tuan/my/s/${slug}/bookings`);
+    // (whoever comes after the next three is a tap away)
+    await expect(page.locator(".board-line > ul > li").first()).toBeVisible();
+    if (await page.locator(".board-line-more").count()) await page.locator(".board-line-more").click();
     await row(page, "Alexandria").locator(".minding-acts .btn").click();
     await expect(row(page, "Alexandria").locator(".btn-primary")).toBeVisible();
     await fits(page, where("the board's line"));

@@ -109,6 +109,10 @@ instead, `site/src/party/dj/`.)
   reaching the coach's poses by IK (`bones.ts`), its glowing hand the one to follow. `troupe.ts` is
   the players: each one's 团子 in their colour, moving as hard as their phone does. `stickers.ts`
   photographs the coach's own poses for the card of moves.
+  It starts without holding the page up (`Show.warm`): every shader it will ever want, a firework's and
+  the lanterns' too, is started on before the first picture and waited for while the page goes on
+  (`World.prime`; `scripts/shaders-check.cjs` checks that none is made later), and the light everything
+  shines with comes worked out (`assets/dancer/env.gz`, 52 KB, `scripts/env.cjs`).
   It watches its own speed and leaves things out when a TV is slow (`Show.pace`: the mirror first,
   then the glow, then sharpness); a device without a graphics chip gets the words, the move card's
   drawings and the list of results on a plain neon background (`goFlat` in `screen.ts`). `?gl=any`
@@ -396,6 +400,9 @@ starts the next song, the one offered; the kept stars on the covers; a slow netw
 counts), a next song that won't play here (another one), a room that takes its time (the songs are up
 all the same), no YouTube at all (it says so); Safari's one tap on the video asked for before the first
 song, with its player still by the phone; no page errors. About three minutes.
+
+`scripts/shaders-check.cjs` (no Worker: `npm run build` first) draws the stage through every scene, in
+software, with everything it has and with the least: no shader is made after the first picture.
 
 `scripts/share.cjs` draws the picture a shared link shows (`assets/share.jpg`, every page's `og:image`)
 with the TV's own stage (`art/share.ts`): run it again after a costume, the dancer or the stage changes.

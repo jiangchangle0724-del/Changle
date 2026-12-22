@@ -14,13 +14,26 @@ export const dataUrl = (code: string) => `${ROOMS_URL.replace(/^ws/, "http")}/ro
 /** The DJ booth's Lyria stream for a table, asked for by one of its big screens (`sid`). */
 export const lyriaUrl = (code: string, sid: string) => `${ROOMS_URL.replace(/^http/, "ws")}/room/${code}/lyria?sid=${encodeURIComponent(sid)}`;
 
-/** `table`: who is there as they look, without their names (an older rooms server sends none). */
-export type RoomInfo = { exists: boolean; seated: number; online: number; host: string; game: string | null; full: boolean; table?: { c: number; h?: Hat; on: boolean; host?: boolean }[] };
+/** `table`: who is there as they look, without their names (an older rooms server sends none). `screens`: big screens showing it. */
+export type RoomInfo = { exists: boolean; seated: number; online: number; host: string; game: string | null; full: boolean; screens?: number; table?: { c: number; h?: Hat; on: boolean; host?: boolean }[] };
 
 export async function fetchInfo(code: string, signal?: AbortSignal): Promise<RoomInfo> {
   const res = await fetch(infoUrl(code), { signal, cache: "no-store" });
   if (!res.ok) throw new Error(String(res.status));
   return (await res.json()) as RoomInfo;
+}
+
+/**
+ * This table goes up on a big screen: `screen` is the code that screen shows, `table` the one people are at.
+ * "taken": somebody is sitting at the screen's own table; "none": no screen shows that code; "lost": no answer.
+ */
+export async function showOn(screen: string, table: string): Promise<"ok" | "taken" | "none" | "lost"> {
+  try {
+    const res = await fetch(`${ROOMS_URL.replace(/^ws/, "http")}/room/${screen}/show?table=${table}`, { method: "POST", signal: AbortSignal.timeout?.(8000) });
+    return res.ok ? "ok" : res.status === 409 ? "taken" : res.status === 404 ? "none" : "lost";
+  } catch {
+    return "lost";
+  }
 }
 
 export function newCode(): string {

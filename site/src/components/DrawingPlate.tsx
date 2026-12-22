@@ -45,6 +45,11 @@ export type Wire = {
 const NEAR = 0.0022;
 /** held this long at the end of a line, it becomes the shape it was meant to be */
 const HOLD_MS = 460;
+/**
+ * Counted in so many short beats, not in one go: a phone that stops for half a second says where the finger
+ * went only afterwards, and a line in full swing would have turned into a shape.
+ */
+const BEATS = 8;
 
 type Stroke = {
   id: number;
@@ -292,7 +297,13 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
     const holdOn = (s: Stroke, x: number, y: number) => {
       s.held = [x, y];
       window.clearTimeout(hold);
-      if (!s.tool.erasing && !s.goal) hold = window.setTimeout(snap, HOLD_MS);
+      if (s.tool.erasing || s.goal) return;
+      let beats = 0;
+      const beat = () => {
+        if (++beats === BEATS) snap();
+        else hold = window.setTimeout(beat, HOLD_MS / BEATS);
+      };
+      hold = window.setTimeout(beat, HOLD_MS / BEATS);
     };
 
     const down = (e: PointerEvent) => {

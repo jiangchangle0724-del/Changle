@@ -9,7 +9,7 @@
  *  6. Fifteen people, fifteen colours.
  */
 import { existsSync } from "node:fs";
-import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor } from "../src/data/king";
+import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor, seasonOf, type Season } from "../src/data/king";
 import { bitsOf, linesOf, plainWords } from "../src/party/king/words";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
 import { byHat, dress, letters, PEOPLE, spread, WEARS } from "../src/party/king/who";
@@ -65,6 +65,8 @@ ok(words.every(({ t }) => t.zh.length <= 52 && t.en.length <= 125), "short enoug
 ok(COMMANDS.filter((c) => c.heat === 1).every((c) => !c.custom && !/喝|酒|杯|抱|牵手|按摩|捏肩/.test(c.zh)), "a mild order has nobody drink or hold anybody");
 ok(COMMANDS.every((c) => !/憋气|一口干|干杯|蒙眼|背着|公主抱|脱/.test(c.zh) && !/hold (their|your) breath|down(s|ed)? (it|the)|blindfold|piggyback|strip/i.test(c.en)), "nothing with held breath, a downed glass, a blindfold, lifting or undressing");
 ok(COMMANDS.every((c) => existsSync(new URL(`../public/art/v1/thumb/${c.toy}.webp`, import.meta.url))), "every order's picture is there");
+// (a picture of somebody else's phone is as far as it goes: nobody outside the room hears from them)
+ok(COMMANDS.every((c) => !/给.{0,6}(发|打电话)|群发|发朋友圈/.test(c.zh.replace(/发给暗恋对象的开场白|假装打给/, "")) && !/\b(texts?|sends?|calls?|posts?) (them|him|her|their|a friend)\b/i.test(c.en.replace("pretends to call their crush", ""))), "and nobody outside the room gets a message");
 
 // 4. three to choose from
 let fine = true;
@@ -82,6 +84,32 @@ for (let k = 0; k < 240; k++) {
   used.splice(0, Math.max(0, used.length - 60));
 }
 ok(fine, `always three, no two alike, one for a single number, at least two at the table's heat (${Math.round((hot / 720) * 100)}% of them)`);
+// a night with orders of its own: one of the three is the night's, as long as there are any new ones
+const at = (date: string) => seasonOf(Date.parse(`${date}:00-07:00`));
+ok(
+  [at("2026-12-18T23:59"), at("2026-12-19T00:00"), at("2026-12-26T23:59"), at("2026-12-27T00:00"), at("2026-12-28T00:00"), at("2027-01-02T23:59"), at("2027-01-03T00:00"), at("2027-01-29T23:59"), at("2027-01-30T00:00"), at("2027-02-20T23:59"), at("2027-02-21T00:00"), at("2028-01-26T12:00"), at("2027-07-01T12:00")].join() ===
+    ",xmas,xmas,,nye,nye,,,cny,cny,,cny,",
+  "which night it is, by the date in B.C.",
+);
+for (const night of ["xmas", "nye", "cny"] as Season[]) {
+  const own = COMMANDS.filter((c) => c.season === night);
+  let good = own.length >= 12 && HEATS.every((h) => own.filter((c) => c.heat === h).length >= 3);
+  for (const heat of HEATS) {
+    const had: string[] = [];
+    const his = new Set(poolFor(heat, 3, night).filter((c) => c.season).map((c) => c.id));
+    for (let k = 0; k < 40; k++) {
+      const three = offerThree(heat, 3, had, rand, night);
+      const those = three.filter((c) => c.season);
+      const left = [...his].some((id) => !had.includes(id));
+      if (three.length !== 3 || those.length !== (left ? 1 : 0) || those.some((c) => c.season !== night || had.includes(c.id))) good = false;
+      if (!three.some((c) => c.people === 1) || !three.some((c) => c.people > 1) || (heat === 1 && three.some((c) => c.heat !== 1))) good = false;
+      had.push(...three.map((c) => c.id));
+    }
+    if (![...his].every((id) => had.includes(id))) good = false;
+  }
+  ok(good, `${night}: ${own.length} orders of its own, one in every three until they've all been seen`);
+}
+ok(!HEATS.some((h) => poolFor(h, 3).some((c) => c.season)) && offerThree(2, 3, [], rand).every((c) => !c.season), "and none of them on any other night");
 const small = offerThree(3, 1, [], rand);
 ok(small.length === 3 && small.every((c) => c.people === 1), "a table with one number to call gets orders for one");
 

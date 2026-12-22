@@ -4,7 +4,9 @@
  * wishes, a vote, and a wish of one's own.
  */
 (() => {
-  if (!sessionStorage.getItem("ios.wishes")) return;
+  // (first thing on the page, before the app asks for anything; the other scripts of this folder come after it, this one too)
+  if (!sessionStorage.getItem("ios.wishes") || window.iosWishes) return;
+  window.iosWishes = true;
   const now = Date.now();
   const words = [
     ["海龟汤：只能问「是」或「不是」", "Strange stories, yes-or-no questions only"],
