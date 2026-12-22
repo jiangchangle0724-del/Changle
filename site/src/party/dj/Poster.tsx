@@ -14,7 +14,7 @@ import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { useQr } from "../../tv/parts";
 import { albumOf, drawAlbum, groovesOf, labelOf, type Groove } from "./album";
-import { AUTO_BY } from "./deck/words";
+import { djBy } from "./deck/words";
 import { useDjNames } from "./names";
 import type { Photo } from "./PhotoWall";
 import { honorsOf, posterOf, statsOf } from "./poster";
@@ -89,7 +89,7 @@ export function PosterCard({ v, photos }: { v: DjView; photos: Photo[] }) {
               <li key={r.id}>
                 <i style={{ background: color.get(r.id) ?? "transparent" }} aria-hidden="true" />
                 <b>{r.text ?? (zh ? "一首歌" : "A song")}</b>
-                {r.first ? <em>{firstName(r.first, zh)}</em> : <span>{r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : nameOf(r.by)}</span>}
+                {r.first ? <em>{firstName(r.first, zh)}</em> : <span>{r.auto ? djBy(r, zh) : nameOf(r.by)}</span>}
               </li>
             ))}
           </ol>

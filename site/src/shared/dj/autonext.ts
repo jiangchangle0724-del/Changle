@@ -5,6 +5,8 @@
  * ones that were on the charts, the same kinds of song, the same years; a little chance among the
  * best dozen, so a night doesn't go the same way twice. Never one already heard tonight.
  */
+import type { DjSong } from "../../data/djSongs";
+import { inSeason, DJ_MOODS } from "./moods";
 import type { SongRow } from "../songs";
 
 /** what's known of a song heard tonight: its id in the song list (picked from it), its singer or channel */
@@ -55,4 +57,44 @@ export function pickNext(rows: readonly SongRow[], heard: readonly Heard[], lang
   scored.sort((a, b) => b.s - a.s);
   const best = scored.slice(0, 12);
   return best[Math.floor(rand() * best.length)].r;
+}
+
+/** a song heard tonight, as the 歌单 knows it */
+type Played = { yt?: string; text?: string | null; artist?: string; auto?: true };
+/** kinds that are for a day, not for a taste */
+const DAYS = ["bday", "xmas", "nye", "cny"];
+const HAN = /\p{Script=Han}/u;
+
+/**
+ * (Dec 21) The next song from our own party songs (data/djSongs.ts), whose videos are known: no search
+ * spent, and nothing to wait for. Like the last few heard: their kinds, their language, their singers
+ * (never the one just heard); a holiday's songs only while it's on; a little chance among the best few.
+ * Null once they've all been heard: `pickNext`, and a search, after that.
+ */
+export function pickKnown(songs: readonly DjSong[], heard: readonly Played[], zh: boolean, month: number, day: number, rand: () => number = Math.random): DjSong | null {
+  const same = (s: DjSong, h: Played) => h.yt === s[0] || (!!h.text && fold(h.text) === fold(s[1]));
+  const lately = heard.slice(-6);
+  const known = lately.map((h) => songs.find((s) => same(s, h))).filter((s): s is DjSong => !!s);
+  const kinds = new Map<string, number>();
+  for (const s of known) for (const k of s[3].split(" ")) if (!DAYS.includes(k)) kinds.set(k, (kinds.get(k) ?? 0) + 1 / known.length);
+  // the language: most of the last few's, else the screen's
+  const names = lately.map((h) => `${h.text ?? ""}${h.artist ?? ""}`).filter(Boolean);
+  const han = names.length ? names.filter((n) => HAN.test(n)).length * 2 >= names.length : zh;
+  const singers = new Set(lately.map((h) => fold(h.artist ?? "")).filter(Boolean));
+  const just = fold(heard.at(-1)?.artist ?? "");
+  const off = DAYS.filter((k) => k === "bday" || !inSeason(DJ_MOODS.find((m) => m.key === k)!, month, day));
+  const scored: { s: DjSong; n: number }[] = [];
+  for (const s of songs) {
+    const of = s[3].split(" ");
+    if (heard.some((h) => same(s, h)) || of.some((k) => off.includes(k))) continue;
+    const who = fold(s[2]);
+    if (just && who === just) continue;
+    let n = rand() * 1.5 + (HAN.test(s[1] + s[2]) === han ? 2.5 : 0) + (singers.has(who) ? 1 : 0) + (of.includes("hot") ? 0.4 : 0);
+    n += Math.min(3, of.reduce((x, k) => x + (kinds.get(k) ?? 0) * 2, 0));
+    scored.push({ s, n });
+  }
+  if (!scored.length) return null;
+  scored.sort((a, b) => b.n - a.n);
+  const best = scored.slice(0, 8);
+  return best[Math.floor(rand() * best.length)].s;
 }

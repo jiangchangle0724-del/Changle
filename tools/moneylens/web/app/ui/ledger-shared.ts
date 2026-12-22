@@ -16,6 +16,29 @@ type AnswerLines = {
 };
 export const answerLines = new WeakMap<OpenVault, Map<string, AnswerLines>>();
 
+/**
+ * The question whose answer was left for the lines behind it: Back from them, to the screen it was asked on, finds the
+ * answer again (Dashboard.tsx, `AskEntry`). Any other way off them, and it is let go of. Never on a history step.
+ */
+let asked: { vault: OpenVault; question: string; depth: number; laid: boolean } | null = null;
+const depth = (): number => (typeof history.state?.depth === "number" ? history.state.depth : 0);
+export const askedLast = {
+  /** Before its lines are laid over the screen it was asked on. */
+  keep(vault: OpenVault, question: string): void { asked = { vault, question, depth: depth(), laid: false }; },
+  /** A screen is laid over another: the first is the lines it was kept for; after any other it is let go of. */
+  laid(): void {
+    if (asked?.laid === false) asked.laid = true;
+    else asked = null;
+  },
+  drop(): void { asked = null; },
+  take(vault: OpenVault): string | undefined {
+    if (asked?.vault !== vault || asked.depth !== depth()) return undefined;
+    const { question } = asked;
+    asked = null;
+    return question;
+  },
+};
+
 /** How many lines are drawn at first: a few screens of them. More come as their end is neared (Ledger.tsx, `MoreLines`). */
 export const PAGE = 40;
 /** How many come at a time after that. */

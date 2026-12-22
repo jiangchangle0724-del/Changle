@@ -21,6 +21,7 @@ type Probes = Window & {
   __w3dLook?: [number, number][];
   __w3dSeen?: number[][];
   __ridePrint?: { done: boolean; attributes: number; transforms: number; sample?: Print };
+  __still?: { at: string; since: number };
 };
 
 async function game(browser: Browser, mode: "on" | "off" | "fail") {
@@ -53,7 +54,22 @@ async function game(browser: Browser, mode: "on" | "off" | "fail") {
 // Two cities, two ordinary stops and two corners. Use the SVG to locate the open patch of paper
 // just inside each label, including the page's tilt and turn, independently of the 3D camera.
 const spaces = { "Cape Town": 3, Mumbai: 13, Journey: 7, Postcard: 17, Immigration: 10, Lounge: 20 };
+/** The table at rest: the opening shot over, the view where a card coming up or going has moved it. (What
+ * the page says and the picture drawn a frame later are only the same place then.) */
+const atRest = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const w = window as Probes;
+      const r = document.querySelector('.roundboard .sp[data-at="13"]')!.getBoundingClientRect();
+      const at = [r.left, r.top, r.width, r.height].map((n) => n.toFixed(1)).join(" ");
+      if (w.__still?.at !== at) w.__still = { at, since: performance.now() };
+      return performance.now() - w.__still!.since > 700;
+    },
+    undefined,
+    { polling: 100, timeout: 45_000 },
+  );
 async function paper(page: Page) {
+  await atRest(page);
   const spots = await page.evaluate((spaces) => {
     const box = document.querySelector("canvas.world3d")!.getBoundingClientRect();
     const spots = Object.entries(spaces).map(([name, at]) => {

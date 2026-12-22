@@ -187,9 +187,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     let retry = 0;
     const open = () => {
       if (dead || !sessionToken()) return;
-      const url = `${SERVER.replace(/^http/, "ws")}/api/live?token=${encodeURIComponent(sessionToken())}`;
+      // (the session goes as a second protocol name, not in the address: addresses are written down in logs)
       try {
-        ws = new WebSocket(url);
+        ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/api/live`, ["changle", sessionToken()]);
       } catch {
         schedule();
         return;

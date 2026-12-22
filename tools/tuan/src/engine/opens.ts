@@ -37,11 +37,11 @@ export function opensAfterEdit(was: Pick<Offer, "status" | "opensAt">, sent: num
 
 // ---------- 加到日历: the opening as a calendar file (RFC 5545) ----------
 
-const icsText = (text: string): string => text.replace(/\\/g, "\\\\").replace(/([;,])/g, "\\$1").replace(/\r?\n/g, "\\n");
-const icsTime = (ms: number): string => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+export const icsText = (text: string): string => text.replace(/\\/g, "\\\\").replace(/([;,])/g, "\\$1").replace(/\r?\n/g, "\\n");
+export const icsTime = (ms: number): string => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 const utf8 = new TextEncoder();
 /** One line, folded where it would run past 75 bytes (each next piece starts with a space), never inside a character. */
-function fold(line: string): string {
+export function icsFold(line: string): string {
   const out: string[] = [];
   let piece = "";
   let bytes = 0;
@@ -99,5 +99,5 @@ export function opensIcs(event: OpensEvent, lang: "zh" | "en", now: number): str
     "END:VEVENT",
     "END:VCALENDAR",
   ];
-  return `${lines.map(fold).join("\r\n")}\r\n`;
+  return `${lines.map(icsFold).join("\r\n")}\r\n`;
 }

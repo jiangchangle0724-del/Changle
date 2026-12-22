@@ -23,7 +23,7 @@ const words: XhsWords = {
   },
   tags: {
     always: ["Vancouver", "Van Finds"],
-    kind: { kitchen: [], bakery: [], handmade: [], care: [], farm: ["Fresh", "Farm"], leader: ["GroupBuy"], other: [] },
+    kind: { kitchen: [], bakery: [], handmade: [], care: [], farm: ["Fresh", "Farm"], leader: ["GroupBuy"], play: [], salon: [], other: [] },
     groupBuy: ["GroupBuy"],
   },
 };

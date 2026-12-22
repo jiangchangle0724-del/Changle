@@ -5,7 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { monthBefore, namedOf, stackOf, type MonthSum, type Standing } from "../../../src/app/month";
 import { getLang, t, type Key } from "../first-words";
-import { categoryClass } from "./category";
+import { categoryClass, inSentence } from "./category";
 import { bar, monthName, monthText, shortMonth } from "./charts";
 import { amountText, moneyText } from "./common";
 import { Figure } from "./figure";
@@ -33,7 +33,7 @@ export function Story({ standing, month, currency, categoryText }: { standing: S
     {span === "reach" && t("storyReach")}
     {near ? t("storyNear", { then }) : <>
       {set(by > 0 ? "storyMore" : "storyLess", { then }, "amount", <strong class={way}>{amountText(Math.abs(by), currency)}</strong>)}
-      {why && t(why.by > 0 ? "storyWhyMore" : "storyWhyLess", { category: categoryText(why.category), amount: amountText(Math.abs(why.by), currency) })}
+      {why && t(why.by > 0 ? "storyWhyMore" : "storyWhyLess", { category: inSentence(why.category, categoryText(why.category)), amount: amountText(Math.abs(why.by), currency) })}
     </>}
     {t("storyEnd")}
   </p>;

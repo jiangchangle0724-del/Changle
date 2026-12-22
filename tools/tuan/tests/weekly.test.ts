@@ -56,7 +56,7 @@ const words: WeeklyWords = {
   tags: {
     always: ["温哥华美食", "温哥华团购", "大温", "温村好物"],
     kind: {
-      farm: ["农场", "蔬果"], bakery: ["烘焙"], kitchen: ["温哥华美食"], handmade: ["手作"],
+      play: ["玩乐"], salon: ["美甲"], farm: ["农场", "蔬果"], bakery: ["烘焙"], kitchen: ["温哥华美食"], handmade: ["手作"],
       care: ["手工皂"], leader: ["温哥华团购"], other: ["好物"],
     },
   },

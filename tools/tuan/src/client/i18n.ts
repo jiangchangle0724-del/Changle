@@ -16,6 +16,7 @@ import type { BuyerOrder } from "../api";
 import type { InviteTerms } from "../engine/invite";
 import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
+import type { BOOK_STRINGS } from "./i18n-book";
 import { lookingAt } from "./look";
 
 export type Lang = "zh" | "en";
@@ -264,6 +265,8 @@ const STRINGS = {
   kindBakery: { zh: "烘焙甜点", en: "Bakes & sweets" },
   kindHandmade: { zh: "手作饰品", en: "Handmade" },
   kindCare: { zh: "手工皂·护肤", en: "Soap & care" },
+  kindPlay: { zh: "玩乐场地", en: "Places to play" },
+  kindSalon: { zh: "美容美发", en: "Beauty & hair" },
   kindOther: { zh: "其他好物", en: "Other finds" },
   shopGoods: { zh: "店里的商品", en: "Our goods" },
   shopHot: { zh: "热卖", en: "Popular" },
@@ -433,7 +436,8 @@ const STRINGS = {
   storePausedLine: { zh: "这家店暂时不接单，过几天再来看看。", en: "This shop isn't taking orders just now. Come back in a few days." },
   homeSales: { zh: "限时特价", en: "Limited-time deals" },
   demoChip: { zh: "示例店", en: "Example" },
-  demoBanner: { zh: "示例店 · 下单只是演示", en: "Example shop · orders are a demo" },
+  demoBanner: { zh: "示例店 · 下单只是演示", en: "Example · demo orders only" },
+  demoBannerBook: { zh: "示例店 · 预约只是演示", en: "Example · demo bookings only" },
   gstLine: { zh: "GST {r}", en: "GST {r}" },
   pstLine: { zh: "PST {r}", en: "PST {r}" },
   tipLine: { zh: "小费", en: "Tip" },
@@ -805,15 +809,40 @@ const STRINGS = {
   buyHowInvites: { zh: "朋友用你分享的下单链接下单。", en: "Friends order through the link you shared." },
   buyHowEarly: { zh: "在开张 30 天内的新店下单。", en: "Order at a shop in its first 30 days." },
 
+  // ---------- 在线预约 (T80): on a shop's page, home and 我的 (its own pages' words: i18n-book.ts) ----------
+  bookTitle: { zh: "在线预约", en: "Book ahead" },
+  bookChip: { zh: "可预约", en: "Bookable" },
+  bookTimes: { zh: "选时间预约", en: "Choose a time" },
+  bookFreeNow: { zh: "现在空 {what}", en: "{what} free now" },
+  bookFullNow: { zh: "现在满了", en: "Full right now" },
+  bookTill: { zh: "营业到 {time}", en: "Open until {time}" },
+  bookOpens: { zh: "{when} 开门", en: "Opens {when}" },
+  bookSoonest: { zh: "最近能约", en: "Next free" },
+  bookFreeOf: { zh: "{name}：空 {n}，共 {of}", en: "{name}: {n} of {of} free" },
+  bookPerHour: { zh: "{m} / 小时", en: "{m} an hour" },
+  bookPerTime: { zh: "{m} / 次", en: "{m} each" },
+  unitTable: { zh: "{n} 张台", en: "{n} table(s)" },
+  unitDesk: { zh: "{n} 张桌", en: "{n} table(s)" },
+  unitRoom: { zh: "{n} 间房", en: "{n} room(s)" },
+  unitCourt: { zh: "{n} 个场地", en: "{n} court(s)" },
+  unitSeat: { zh: "{n} 个位子", en: "{n} place(s)" },
+  longHours: { zh: "{n} 小时", en: "{n} hour(s)" },
+  longMinutes: { zh: "{n} 分钟", en: "{n} minutes" },
+  bkChipWait: { zh: "等确认", en: "To confirm" },
+  bkChipOk: { zh: "已约好", en: "Booked" },
+  bkChipHere: { zh: "进行中", en: "On now" },
+  meBookings: { zh: "预约", en: "Bookings" },
+  pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
+
   // ---------- a merchant ----------
   myLink: { zh: "商家入口：我的团", en: "Merchants: my group buys" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS;
 export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyPhotos", "privacyPromo"];
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so does the 开店 page (src/client/i18n-sell.ts). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts). */
 export function addStrings(more: Record<string, Line>): void {
   Object.assign(lines, more);
 }

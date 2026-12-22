@@ -1,6 +1,7 @@
 // 约时间 · When Works: the server. One Worker at changle.ca/when.
 //   /when/                 the home page (a file)
-//   /when/<8-char code>    a gathering's page: the same file, with the gathering's name as its title
+//   /when/<8-char code>    a gathering's page: the same file, with what its link says in a chat filled in
+//   /when/share/…          the icon, and the pictures links show (files)
 //   /when/api/…            making a gathering, reading it, saving answers, the host's moves, the live feed,
 //                          Vancouver's weather
 // Each gathering is one Durable Object (EventDO) with its own small SQLite database. It keeps the
@@ -8,6 +9,7 @@
 // itself 60 days after it was made.
 import { DurableObject } from "cloudflare:workers";
 import { BASE } from "../base";
+import { linkCard, type LinkCard } from "../engine/card";
 import { toIcs } from "../engine/ics";
 import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/ids";
 import { vancouverDay } from "../engine/time";
@@ -73,25 +75,29 @@ const CALENDAR_FILE = "calendar.ics";
  * one thing of Cloudflare's: the visitor statistics it adds to every page of changle.ca (Web
  * Analytics). That script comes from static.cloudflareinsights.com and reports to this site's own
  * /cdn-cgi/rum, or to cloudflareinsights.com when it was put in by hand. The inline bot check
- * Cloudflare also adds is still turned away.
+ * Cloudflare also adds is still turned away. rooms.changle.ca keeps the site's own daily totals
+ * (src/client/track.ts).
  */
 const PAGE_HEADERS: Record<string, string> = {
   "cache-control": "no-store",
-  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com wss://changle.ca ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://rooms.changle.ca https://cloudflareinsights.com wss://changle.ca ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
 };
 
-async function page(req: Request, env: Env, url: URL, title: string | null, status: number): Promise<Response> {
+async function page(req: Request, env: Env, url: URL, card: LinkCard | null, status: number): Promise<Response> {
   const file = await env.ASSETS.fetch(new Request(new URL(`${BASE}/`, url), { headers: req.headers }));
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   const res = new Response(file.body, { status: file.ok ? status : file.status, headers });
-  if (!title) return res;
-  const named = `${title} · 约时间 When Works`;
+  if (!card) return res;
+  const say = (content: string) => ({ element: (el: Element) => void el.setAttribute("content", content) });
   return new HTMLRewriter()
-    .on("title", { element: (el) => void el.setInnerContent(named) })
-    .on('meta[property="og:title"]', { element: (el) => void el.setAttribute("content", named) })
+    .on("title", { element: (el) => void el.setInnerContent(card.title) })
+    .on('meta[property="og:title"]', say(card.title))
+    .on('meta[name="description"]', say(card.line))
+    .on('meta[property="og:description"]', say(card.line))
+    .on('meta[property="og:image"]', say(`https://changle.ca${BASE}/share/${card.picture}.jpg`))
     .transform(res);
 }
 
@@ -130,8 +136,8 @@ export default {
 
     if (parts.length === 0) return page(req, env, url, null, 200);
     if (parts.length === 1 && CODE_RE.test(parts[0])) {
-      const title = await env.EVENTS.get(env.EVENTS.idFromName(parts[0])).title();
-      return page(req, env, url, title, title === null ? 404 : 200);
+      const card = await env.EVENTS.get(env.EVENTS.idFromName(parts[0])).card();
+      return page(req, env, url, card, card ? 200 : 404);
     }
     if (parts[0] !== "api") return env.ASSETS.fetch(req);
 
@@ -376,8 +382,9 @@ export class EventDO extends DurableObject<Env> {
     if (set === null || set > soon) await this.ctx.storage.setAlarm(soon);
   }
 
-  async title(): Promise<string | null> {
-    return (await this.live()) ? this.room.title : null;
+  /** What its link says in a chat; null when there's no such gathering. */
+  async card(): Promise<LinkCard | null> {
+    return (await this.live()) ? linkCard(this.room.state()!) : null;
   }
 
   async create(input: Parameters<EventRoom["create"]>[0]): Promise<WithState | Fail> {

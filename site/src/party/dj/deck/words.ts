@@ -46,8 +46,10 @@ export function songName(r: { text: string | null; artist?: string }, zh: boolea
   return r.artist ? `${r.text} (${r.artist})` : `"${r.text}"`;
 }
 
-/** 歌单空了自动续歌 (Dec 2): whose a song the speaker picked is */
+/** 歌单空了自动续歌 (Dec 2): whose a song the speaker picked is; one of the DJ's list for tonight (DJ 配歌, Dec 21) */
 export const AUTO_BY = t("DJ 猜你喜欢", "The DJ's pick");
+const PLAN_BY = t("DJ 配的", "The DJ's list");
+export const djBy = (r: { plan?: true }, zh: boolean) => (zh ? (r.plan ? PLAN_BY : AUTO_BY).zh : (r.plan ? PLAN_BY : AUTO_BY).en);
 
 /** 唱歌模式 (Dec 2): the cheers a phone sends the singer, in CHEER's order, by their toys (the big screen flies them) */
 export const CHEERS = ["clap", "fire", "heart", "popper"] as const;

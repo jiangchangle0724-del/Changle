@@ -625,7 +625,7 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   await search.fill(farmName);
   await expect(titles).toHaveText([`菜园的团 ${w}`]);
   // (just opened: 新店 beside its name)
-  await expect(page.locator(".stores .store-name")).toHaveText([`${farmName}新店`]);
+  await expect(page.locator(".stores .store-name")).toHaveText([`${farmName} 新店`]);
   await expect(page.locator(".stores .store-when")).toHaveText("自家种的菜，周六自提。");
   await expect(page.locator(".stores .store-kind")).toHaveText("农场");
   await search.fill(`没有这个 ${w}`);
