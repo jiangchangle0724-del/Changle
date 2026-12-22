@@ -1,8 +1,10 @@
-import { Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { lazy, Suspense } from "react";
+import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { fill } from "../i18n";
+import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
 import { FRAMES } from "../games/rules/frames";
@@ -199,6 +201,18 @@ function Modes({
           <span>
             <strong>{tr(words.everyonePhone)}</strong>
             <small>{tr(words.everyonePhoneHint)}</small>
+          </span>
+        </button>
+      )}
+      {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx) */}
+      {g.id === "draw" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", c: "solo" }))}>
+          <Bot size={22} />
+          <span>
+            <strong>
+              {zh ? "一个人：画给团子猜" : "Solo: draw for Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
+            </strong>
+            <small>{zh ? "六个词，每个 20 秒，它一边看一边猜" : "Six words, 20 seconds each. It guesses as you draw"}</small>
           </span>
         </button>
       )}

@@ -70,7 +70,7 @@ function Room() {
         <a class="chip" href="/party">{tr("一起跳", "Dance Along")}</a>
         <button type="button" class="chip" onClick={() => (setLang(getLang() === "zh" ? "en" : "zh"), render())}>{getLang() === "zh" ? "EN" : "中文"}</button>
       </header>
-      <div class="room-main">
+      <main class="room-main">
         <section class="room-view" ref={slot}>
           <div class="room-name">
             <h2>{moveName(move)}</h2>
@@ -101,7 +101,7 @@ function Room() {
           {steps.el ? <div ref={words} /> : <p class="room-how">{moveHow(move)}</p>}
           <p class="hint">{`${bodyHint(move)} · ${bpm()} BPM`}</p>
         </section>
-      </div>
+      </main>
       <nav class="room-songs" aria-label={tr("歌", "Songs")}>
         {[...SONGS.filter((s) => s.dance).map((s) => s.id), null].map((id) => {
           const c = themeOf(id);

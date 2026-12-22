@@ -9,6 +9,7 @@ import { Button } from "../../ui/Button";
 import { paperHex, paperRgb, warm, type PaperColor } from "./art";
 import { BUZZ, buzz, paper as sound } from "./feel";
 import { ASK, NoteCard, NoteSays, Who } from "./notes";
+import { useOver } from "./over";
 import { Paper, type Ink, type Sheet } from "./paper/engine";
 import { line, sheetInk } from "./paper/ink";
 import { markerReady } from "./paper/marker";
@@ -166,6 +167,7 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
     };
   }, [plain, note, ink, zh, draw]);
 
+  useOver();
   // a keyboard, or a screen reader, is on the one button there is; Escape puts the whole thing away
   const press = useRef<HTMLButtonElement>(null);
   useEffect(() => {

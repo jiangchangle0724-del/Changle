@@ -19,8 +19,57 @@ const BASS = [
   [130.81, 98],
 ];
 
+const IPHONE = typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+/** A tenth of a second of nothing, as a sound file. */
+function silence(): string {
+  const n = 800;
+  const v = new DataView(new ArrayBuffer(44 + n));
+  const say = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  say(0, "RIFF");
+  v.setUint32(4, 36 + n, true);
+  say(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true);
+  v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  say(36, "data");
+  v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return `data:audio/wav;base64,${btoa(String.fromCharCode(...new Uint8Array(v.buffer)))}`;
+}
+let hush: HTMLAudioElement | null = null;
+/**
+ * An iPhone set to silent mutes a page's own sounds (though not a video's) unless the page says it's
+ * there to play music; one too old to be told so (before iOS 16.4) goes by a file playing, which this
+ * silence is. (As the site's own sound does: site/src/lib/audio/core.ts.)
+ */
+function asMusic() {
+  if (!IPHONE) return;
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  try {
+    if (session) {
+      if (session.type !== "playback") session.type = "playback";
+      return;
+    }
+    if (!hush) {
+      hush = new Audio(silence());
+      hush.loop = true;
+      hush.setAttribute("playsinline", "");
+      hush.setAttribute("x-webkit-airplay", "deny");
+    }
+    if (hush.paused) void hush.play().catch(() => {});
+  } catch {
+    // it can't: with the switch on silent, only the songs' videos are heard
+  }
+}
+
 /** Inside a tap: the audio clock going, and a silent sound played (what unlocks audio on iOS). */
 function unlock(ctx: AudioContext) {
+  asMusic();
   void ctx.resume();
   const s = ctx.createBufferSource();
   s.buffer = ctx.createBuffer(1, 1, 22050);
@@ -97,13 +146,41 @@ export class Synth {
   }
 
   get running(): boolean {
-    return this.ctx?.state === "running";
+    return this.ctx?.state === "running" && !this.stuck;
   }
 
   /** The sound on, inside a tap: the first time, or again after the page went to the background. */
   resume(): void {
-    if (this.ctx && !this.offlineClock) unlock(this.ctx as AudioContext);
+    if (this.stuck) {
+      // (this one's clock stands still for good: a new one, made in this tap)
+      this.stuck = false;
+      void (this.ctx as AudioContext).close().catch(() => {});
+      this.live.clear();
+      this.start();
+    } else if (this.ctx && !this.offlineClock) unlock(this.ctx as AudioContext);
     else if (!this.ctx) this.start();
+  }
+
+  /**
+   * An iPhone that keeps a page's sound going out of sight (another app, the lock screen) can hand it
+   * back silent for good, though it says it's running (WebKit bugs 276687, 263627, 281955). So it
+   * stops there, and once back its clock is looked at: one that stands still is replaced at the next tap.
+   */
+  private stuck = false;
+  outOfSight(away: boolean): void {
+    const ctx = this.ctx as AudioContext | null;
+    if (!IPHONE || !ctx || this.offlineClock) return;
+    if (away) {
+      void ctx.suspend().catch(() => {});
+      return;
+    }
+    void ctx.resume().catch(() => {});
+    setTimeout(() => {
+      const was = ctx.currentTime;
+      setTimeout(() => {
+        if (ctx === this.ctx && ctx.state === "running" && ctx.currentTime === was) this.stuck = true;
+      }, 400);
+    }, 400);
   }
 
   /** The audio clock's time at which a sound comes out of this device at speaker time t. */

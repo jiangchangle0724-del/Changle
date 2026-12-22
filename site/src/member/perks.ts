@@ -20,6 +20,13 @@ export const PERKS: Perk[] = [
     en: ["A crown by your name", "Friends see it on your page."],
   },
   {
+    // (你画我猜 for one: party/draw/Solo.tsx)
+    id: "draw",
+    art: "draw",
+    zh: ["画给团子猜", "一个人也能玩你画我猜：六个词，它一边看一边猜。"],
+    en: ["Draw for Dumpling", "Draw & Guess on your own: six words, and it guesses as you draw."],
+  },
+  {
     id: "birthday",
     art: "cake",
     zh: ["生日那个月免费", "填了生日，那个月到「我的」领一个月会员。"],

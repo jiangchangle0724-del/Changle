@@ -13,6 +13,7 @@
 // under way goes by the stick as it is now. (A second opinion on this from GPT, 2026-12-12: see the
 // brief.)
 import { ARENA, INPUT_STALE_MS, normalizeVector, PLAYER_ACCELERATION, PLAYER_BRAKING, SIMULATION_STEP_MS, steerVelocity } from "../engine";
+import { wallNow } from "./now";
 
 type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
@@ -39,7 +40,7 @@ export function holdStick(v: Vec): void {
 }
 
 /** The stick as it went out to the room just now (Controls: only what was really sent, resends too). */
-export function noteSent(v: Vec, at = Date.now()): void {
+export function noteSent(v: Vec, at = wallNow()): void {
   const last = sent[sent.length - 1];
   // (the same stick again, in time: the room still holds it. Too late, and the room let go meanwhile:
   // from here it holds it anew)
