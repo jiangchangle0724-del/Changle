@@ -12,7 +12,7 @@
 - 共用部件：`site/src/components/`（惩罚印章、计时、设置、选人等）、`site/src/ui/`（弹层跟手在 `sheetdrag.ts`，算术在 `gesture.ts`、`move.ts`）
 - 今晚的人：`site/src/lib/crowd.ts`（几个人、号码位、每人的颜色和帽子，首页第一次下载就带着）、`lib/roster.ts`（名单弹层里改名、换座、加人、先走了）、`lib/regulars.ts`（来过的人，只存在这台手机上）、`lib/people.ts`（`personColor(第几个)`）；画面是 `home/Crew.tsx`（人数栏）、`components/PlayersSheet.tsx`（谁来了）、`components/WhoRing.tsx` 和 `ring.ts`（小圆桌）；团子是联机桌的 `online/table/Guest.tsx`
 - 哪桌人适合玩什么：`site/src/games/menu.ts`（首页转桌的顺序和「下一道」都从这里来）；玩过的几个在 `games/played.ts`；「下一道」是 `games/NextUp.tsx`
-- 网址：`site/src/router.ts`；页面分发：`site/src/App.tsx`
+- 网址：`site/src/router.ts`；页面分发：`site/src/App.tsx`（外壳、首页、联机桌、大屏）和 `site/src/screens.tsx`（别的每一个画面，加游戏加页面都在这里；它自己也是按需下载的，首页不用背着 340 个文件的名单）
 - 共用文案：`site/src/i18n.ts`
 - 搜索和分享卡片：`site/scripts/postbuild.ts`
 - CI：`.github/workflows/`

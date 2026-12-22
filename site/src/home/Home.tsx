@@ -1,5 +1,6 @@
 import { Music } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { loadScreens } from "../elsewhere";
 import type { GameId } from "../games/registry";
 import { EASE, LIGHTS, play, setLight } from "../lib/motion";
 import { unlockAudio } from "../lib/sfx";
@@ -80,7 +81,7 @@ export function Home({
     const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
       idle(() => live && load && void load().then(() => next(rest), () => {}));
     // what a tap on the table needs first
-    const id = window.setTimeout(() => next([() => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadSheetDrag, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
+    const id = window.setTimeout(() => next([loadScreens, () => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadSheetDrag, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
     return () => {
       live = false;
       window.clearTimeout(id);
