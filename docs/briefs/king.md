@@ -22,6 +22,7 @@
 - `site/tests/king.test.ts`（圣旨、发签、三选一、图上的断行、颜色帽子和字），`site/tests/engine.test.ts` 里名字以 `king` 开头的四个（服务器规则、谁看得到什么、造反、旧牌局）
 - `site/scripts/king_check.py`：浏览器里从头玩到下一轮，单机、小手机、横屏、联机加电视。`king_moves.py` 是拔签、下旨的几个动作，别的检查也用它
 - 真 iPhone 的 Safari：PR 上贴 `ios-look` 标签，模拟器里会自己玩一轮国王游戏并录像（`king-film.mp4`；动作在 `site/scripts/ios_look/king.js`，由 `ios_scenes.mjs` 放进去；左下角写着是 3D 还是图片版、一秒几帧）
+- GitHub 的 Mac 排不上时，本机也能用 Safari 的内核（WebKit）看：装 `webkit2gtk-driver` 和 `xvfb`，用 selenium 打开 `ios_scenes.mjs` 生成的 `/ios-king-film.html`，它自己玩一轮（2026-12-22 这样看过，3D 大殿和留影都正常）
 - 没有图形芯片的机器（CI）画的是图片版；想看 3D 加 `3d`，或者在页面里先设 `window.__kingAnyGl = true`（只在本地有）
 
 ## 定过的事
@@ -43,6 +44,7 @@
 ## 交给别的对话
 
 - 设计：`site/src/games/StickCup.tsx`（12-22 上线的 3D 签筒）只有老的国王游戏在用，现在没人用了，要不要留由设计对话定。
+- 命运转盘：`site/scripts/dare_timer_check.py` 第 6 段还在找老转盘的「转一个」按钮，新转盘上线后找不到了（前 5 段包括国王游戏都过）。
 
 ## 记录
 
