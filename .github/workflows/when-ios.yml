@@ -1,0 +1,93 @@
+# 约时间 in a real iPhone's Safari: put the label `ios-when` on a pull request and this opens the tool in
+# Apple's iPhone simulator, where its pages go through themselves (tools/when/scripts/ios): a gathering made,
+# filled in, set, and the home page between them. The run's summary says how each page came (carried across,
+# whole in its first frame, how long after the tap); its artifact has a film of the screen, and one with what
+# flies between the pages at a fifth of its speed (`gh run download`). Chromium and WebKit on Linux can't show
+# what only an iPhone does. Free on a public repository. On an Intel Mac: every chat waits for the others,
+# and on 2026-12-22 none came for 25 minutes, so the run was given up. The label `webkit-when` asks for the
+# second half alone: the same way through in WebKit on Linux, which starts within minutes. Nothing here
+# blocks a merge.
+name: when ios
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+# (by label too: another label put on meanwhile is another run, and mustn't stop this one)
+concurrency:
+  group: when-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    if: github.event.label.name == 'ios-when' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-when" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/when/package-lock.json
+      - run: npm ci
+        working-directory: tools/when
+      - run: npm run build
+        working-directory: tools/when
+      - run: bash tools/when/scripts/ios/run.sh ios-when
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: when-ios-${{ github.run_id }}
+          path: ios-when/
+          retention-days: 14
+
+  # the same way through in WebKit on Linux: a Mac can be a long time coming
+  webkit:
+    if: contains(fromJSON('["ios-when", "webkit-when"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/when
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/webkit-when" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/when/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run build
+      - run: node scripts/ios/webkit.mjs webkit-out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: when-webkit-${{ github.run_id }}
+          path: tools/when/webkit-out/
+          retention-days: 14

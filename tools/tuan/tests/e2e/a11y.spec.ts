@@ -114,6 +114,10 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await buyer.getByRole("button", { name: "卖出第一单", exact: true }).click();
   await buyer.locator(".sell-q summary").first().click();
   await scan("开店");
+  // and the halls' page (T94)
+  await buyer.goto("/tuan/hall");
+  await expect(buyer.locator(".hall-step")).toHaveCount(7);
+  await scan("台球厅的页");
 });
 
 test("a merchant's shop skeleton has no serious accessibility findings", async ({ browser, request }) => {

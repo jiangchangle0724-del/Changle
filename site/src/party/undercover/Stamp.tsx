@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { reduced } from "../../lib/motion";
-import { wordEms } from "./SecretCard";
+import { wordEms } from "./fit";
 
 /** Who they were, stamped on. */
 export function Stamp({ side, children }: { side: "uc" | "civ" | "blank"; children: string }) {

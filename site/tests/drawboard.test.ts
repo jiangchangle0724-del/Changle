@@ -6,6 +6,9 @@ import { digit } from "../src/party/draw/neon/digits";
 import { FULL_MS, lightsOff, lightsOn, lit, mainColor, OFF_MS, ON_MS, RUN, written } from "../src/party/draw/neon/show";
 import { snapShape } from "../src/party/draw/neon/snap";
 import { STEPS, TOP, tuneOf } from "../src/party/draw/tune";
+import { DRAW_WORDS } from "../src/data/drawGuess";
+import { EYE_WORDS } from "../src/data/drawEye";
+import { inLines, wide } from "../src/party/draw/Word";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -159,6 +162,20 @@ ok(mainColor([], "#123456") === "#123456", "or the game's own");
   ok(!bad, "every moment of every show is a real picture");
 }
 for (const n of [1, 2, 3] as const) ok(digit(n, "#ff5fa2").every((l) => l.p.length >= 4 && l.p.length % 2 === 0 && l.p.every((v) => v > 0.1 && v < 0.9)), `the countdown's ${n} is on the board`);
+
+/* how a word is written where there isn't much room */
+{
+  const all = [...DRAW_WORDS, ...EYE_WORDS].flatMap((w) => [w.zh, w.en]);
+  ok(Math.abs(wide("Remote control") - 9.5) < 0.3 && wide("灵魂出窍") === 4, "a word's width, in heights of its letters");
+  const lines = all.flatMap((t) => [9, 11, 13].map((most) => ({ t, ...inLines(t, most) })));
+  ok(lines.every((l) => l.lines.join("") === l.t && l.lines.length <= 2), "a word goes on one line or two, with nothing of it lost");
+  ok(lines.every((l) => l.lines.length === 1 || l.w < wide(l.t) * 0.75), "on two only where that makes it a good deal bigger");
+  ok(`${inLines("Long-distance relationship", 11).lines}|${inLines("Mid-Autumn Festival", 9).lines}` === "Long-distance ,relationship|Mid-Autumn ,Festival", "broken where both come out about as long");
+  // (the board of an SE in Safari has 160 px for a word, the chip over it 100, the line of the answer 267)
+  const least = (most: number, room: number) => Math.min(...all.map((t) => room / inLines(t, most).w));
+  const px = [least(11, 160), least(9, 100 / 0.8), least(13, 267)];
+  ok(px[0] > 13 && px[1] > 11 && px[2] > 18, `never too small to read on a small phone (${px.map((n) => n.toFixed(1)).join(", ")} px)`);
+}
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

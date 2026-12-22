@@ -1,7 +1,8 @@
 import { motion } from "motion/react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AV_COLORS } from "../../account/Avatar";
-import { wordEms } from "./SecretCard";
+import { wordEms } from "./fit";
+import { WordText } from "./WordText";
 import "../../games/Undercover.css";
 
 /** A phone on its side: the words go in a column on the right, as in every other game (styles/landscape.css). */
@@ -101,7 +102,9 @@ export function WordPairCards({ civ, uc, lang, delay = 0 }: { civ: { zh: string;
       ).map(([side, title, w], i) => (
         <motion.div key={side} className={`uc-paper is-${side}`} initial={{ rotateX: -92, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22, delay: delay + i * 0.22 }}>
           <small>{title}</small>
-          <strong style={{ "--ems": wordEms(zh ? w.zh : w.en).toFixed(2) } as CSSProperties}>{zh ? w.zh : w.en}</strong>
+          <strong style={{ "--ems": wordEms(zh ? w.zh : w.en).toFixed(2) } as CSSProperties}>
+            <WordText>{zh ? w.zh : w.en}</WordText>
+          </strong>
           {w.zh !== w.en && <em>{zh ? w.en : w.zh}</em>}
         </motion.div>
       ))}

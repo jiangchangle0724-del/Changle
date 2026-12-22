@@ -8,14 +8,31 @@
 // plainly isn't for them comes after the ones that are, with a line on its card too.
 import { reachOf } from "./areas";
 import { cuisinesOf } from "./cuisines";
-import { LAST_ORDER_BEFORE_CLOSE, MIN_MINUTES_BEFORE_CLOSE, PLANNED_FROM, distanceMeters, travelMinutes, vancouverClock } from "./clock";
-import { check, type Concern } from "./limits";
+import { LAST_ORDER_BEFORE_CLOSE, MIN_MINUTES_BEFORE_CLOSE, PLANNED_FROM, distanceMeters, travelMinutes, vancouverClock, vancouverDay, vancouverMs } from "./clock";
+import { hasPoints, type HasId } from "./has";
+import { check, severeIn, type Concern } from "./limits";
 import { occasionFit, type Fit, type OccasionId } from "./occasion";
 import { NO_LIMITS, type Center, type CuisineId, type Limits, type Place, type RangeId } from "./types";
 import { estimateWait } from "./wait";
 
+/** A week, in minutes: how `Place.week` says open around the clock. */
+export const WEEK_MINUTES = 7 * 24 * 60;
+
+/**
+ * Its opening hours around a moment: day by day, holidays and all, for as long as Google gives them (the
+ * coming week); its usual week laid over the calendar after that. Undefined when nobody says.
+ */
+function hoursAt(p: Place, at: number): [number, number][] | undefined {
+  if (p.hours && at < (p.hoursTo ?? Infinity)) return p.hours;
+  if (!p.week) return undefined;
+  if (p.week.some(([a, b]) => b - a >= WEEK_MINUTES)) return [[0, Number.MAX_SAFE_INTEGER]];
+  const sunday = vancouverMs(vancouverDay(at, -vancouverClock(at).dow), 0);
+  // The week before, for a Saturday night that runs into Sunday; the week after, for when it opens next.
+  return [-1, 0, 1].flatMap((k) => p.week!.map(([a, b]): [number, number] => [sunday + (k * WEEK_MINUTES + a) * 60_000, sunday + (k * WEEK_MINUTES + b) * 60_000]));
+}
+
 /** The stretch of its opening hours that `at` falls in, if any. */
-const openSpan = (p: Place, at: number) => p.hours?.find(([a, b]) => a <= at && at < b);
+const openSpan = (p: Place, at: number) => hoursAt(p, at)?.find(([a, b]) => a <= at && at < b);
 
 /** The moment a card is about: a planned meal's time, or now. */
 const then = (now: number, at: number) => (at - now < PLANNED_FROM ? now : at);
@@ -26,20 +43,20 @@ const then = (now: number, at: number) => (at - now < PLANNED_FROM ? now : at);
  * Undefined when we can't tell.
  */
 export function isOpen(p: Place, now: number, at = now): boolean | undefined {
-  if (p.hours) return !!openSpan(p, then(now, at));
+  if (hoursAt(p, then(now, at))) return !!openSpan(p, then(now, at));
   return at - now < PLANNED_FROM ? p.openNow : undefined;
 }
 
 /** When it closes after `at`, if we know. */
 export function closingTime(p: Place, now: number, at = now): number | undefined {
-  if (p.hours) return openSpan(p, then(now, at))?.[1];
+  if (hoursAt(p, then(now, at))) return openSpan(p, then(now, at))?.[1];
   return at - now < PLANNED_FROM && p.openNow !== false ? p.closesAt : undefined;
 }
 
 /** When a place that is closed at `at` opens again, if we know. */
 export function openingTime(p: Place, now: number, at = now): number | undefined {
   const t = then(now, at);
-  const next = p.hours?.find(([a]) => a > t)?.[0] ?? p.opensNext;
+  const next = hoursAt(p, t)?.find(([a]) => a > t)?.[0] ?? p.opensNext;
   return next !== undefined && next > t ? next : undefined;
 }
 
@@ -57,6 +74,13 @@ export function doorOf(p: Place, now: number, at = now): Door {
 /** You can go and eat there: it's open, or nothing says it isn't. */
 export const canGo = (d: Door) => d === "open" || d === "unknown";
 const DOOR_ORDER: Record<Door, number> = { open: 0, unknown: 0, closing: 1, closed: 2 };
+/** Closed, and it opens again within this long: the same day, or the morning after a late night. */
+const SOON_AGAIN = 16 * 3600_000;
+/** A place's turn by its door. Of the closed ones, those that stay shut the whole next day come last. */
+function doorTurn(p: Place, now: number, at: number): number {
+  const d = doorOf(p, now, at);
+  return d === "closed" && (openingTime(p, now, at) ?? Infinity) - then(now, at) > SOON_AGAIN ? 3 : DOOR_ORDER[d];
+}
 
 /** Places within everyone's budget: the only thing that leaves one off the list. */
 export const eligible = (places: Place[], limits: Limits): Place[] => places.filter((p) => check(p, limits).ok);
@@ -158,7 +182,7 @@ export const wantsSomething = (w: Wishes): boolean => !!w.words || (Object.keys(
 
 /** Is someone at the table severely allergic to something this cuisine often uses? */
 export const severeFor = (c: CuisineId, limits: Limits) =>
-  check({ id: "", name: "", cuisine: c, lat: 0, lng: 0 }, limits ?? NO_LIMITS).concerns.some((x) => x.k === "allergy" && x.level === "severe");
+  severeIn(check({ id: "", name: "", cuisine: c, lat: 0, lng: 0 }, limits ?? NO_LIMITS).concerns);
 
 /** Starting weights for the score. To be tuned against post-meal ratings (decision 10). */
 export const WEIGHTS = {
@@ -177,6 +201,8 @@ export const WEIGHTS = {
   fewRatings: 0.4,
   /** High in Google's answer to the table's own words. */
   asked: 0.6,
+  /** It has what the line asked of the place (好停车: has.ts): a good deal, but not more than the food. */
+  has: 0.7,
 };
 const PRIOR_RATING = 4.2;
 const PRIOR_COUNT = 80;
@@ -190,6 +216,8 @@ export interface ScoreContext {
   at?: number;
   /** What the meal is for (occasion.ts). */
   occasion?: OccasionId;
+  /** What the place should have (has.ts). */
+  has?: readonly HasId[];
 }
 
 /** How well a place suits the table's occasion and meal (occasion.ts). */
@@ -218,7 +246,7 @@ export function score(p: Place, ctx: ScoreContext): number {
   if (p.badges?.length) s += WEIGHTS.badges;
   if (n < FEW_RATINGS && !p.recommend) s -= WEIGHTS.fewRatings;
   if (p.asked) s += WEIGHTS.asked * Math.max(0, 1 - (p.asked - 1) / 20);
-  s += fitFor(p, ctx).points;
+  s += fitFor(p, ctx).points + WEIGHTS.has * hasPoints(p, ctx.has);
   return s;
 }
 
@@ -231,6 +259,8 @@ export const DEMOTE = {
   /** Someone doesn't eat something most dishes of this cuisine use; each such thing, at most `avoidMax`. */
   avoid: 0.5,
   avoidMax: 1,
+  /** The place is built on something someone doesn't eat: beef noodles, for who doesn't eat beef. */
+  food: 1.5,
   /** Someone eats halal and the place doesn't say it is: a little for cuisines that often are. */
   halalLikely: 0.3,
   halal: 1.5,
@@ -242,15 +272,17 @@ export const DEMOTE = {
 /** Points off for the diet, but a severe allergy (see DEMOTE). */
 export function demotion(concerns: readonly Concern[]): number {
   let avoid = 0;
+  let food = 0;
   let d = 0;
   for (const c of concerns) {
     if (c.k === "allergy") {
       if (c.level === "avoid") avoid += DEMOTE.avoid;
+    } else if (c.k === "food") {
+      if (c.level === "avoid") food = DEMOTE.food;
     } else if (c.k === "halal") d += c.likely ? DEMOTE.halalLikely : DEMOTE.halal;
     else d += c.known ? DEMOTE.vegNone : DEMOTE.vegUnsure;
   }
-  d += Math.min(DEMOTE.avoidMax, avoid);
-  return d;
+  return d + Math.min(DEMOTE.avoidMax, avoid) + food;
 }
 
 /** The top of a table's list: full cards with photos; the rest are shorter rows. */
@@ -271,7 +303,7 @@ interface Scored {
   p: Place;
   /** 0: what the table wants; 1: the rest; 2: more refused than liked; 3: a severe allergy. */
   tier: number;
-  /** Open then, closing soon, closed. */
+  /** Open then, closing soon, closed, closed the next day too (doorTurn()). */
   door: number;
   /** What the table wants (moodFor's match) minus refusals. */
   net: number;
@@ -306,12 +338,12 @@ export function rank(input: RankInput): string[] {
   let scored: Scored[] = input.places
     .map((p) => {
       const concerns = check(p, input.limits).concerns;
-      const severe = concerns.some((c) => c.k === "allergy" && c.level === "severe");
+      const severe = severeIn(concerns);
       const mood = moodFor(p, input);
       const down = demotion(concerns);
       const off = !!fitFor(p, input).off;
       const tier = severe ? 3 : mood.wanted ? 0 : mood.bans > mood.likes ? 2 : 1;
-      return { p, tier, door: DOOR_ORDER[doorOf(p, input.now, at)], net: mood.match - mood.bans, down, off, s: score(p, input) - down };
+      return { p, tier, door: doorTurn(p, input.now, at), net: mood.match - mood.bans, down, off, s: score(p, input) - down };
     })
     .sort(better);
   if (wantsSomething(input)) {
