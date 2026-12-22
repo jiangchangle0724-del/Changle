@@ -11,7 +11,7 @@
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
-/* the room light is a color, so a transition can glide between two of them (lib/motion.ts setLight);
+/* the room light is a color, so it can glide between two of them (.room-light, lib/motion.ts setLight);
    a browser without @property just switches */
 @property --light {
   syntax: "<color>";
@@ -117,6 +117,10 @@ body {
 }
 
 /* the room light: a colored wash spilling down from the top of the screen */
+.room-light,
+.wordmark-dot {
+  transition: --light var(--light-glide, 0s) cubic-bezier(0.65, 0.05, 0.36, 1);
+}
 .room-light {
   position: fixed;
   inset: 0;
@@ -265,6 +269,16 @@ p {
 .row {
   display: flex;
   align-items: center;
+}
+
+/* --glow is worked out where it is declared, so on :root (tokens.css) it was the root's own --gel, a
+   plain white: whatever carries a game's color says it again */
+.app,
+.hero,
+.sheet,
+.game-card,
+.tv {
+  --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
 }
 
 /* ---------- buttons ---------- */
@@ -678,6 +692,7 @@ p {
   justify-content: center;
 }
 .sheet {
+  position: relative;
   width: 100%;
   max-width: 560px;
   /* no taller than its backdrop, which on an iPhone is the screen above the keyboard (ui/screenAnchor) */

@@ -6,6 +6,7 @@ import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { degreesApart, leanAndSide, leanOf, upOf, useTilt } from "../sensors";
 import { BOW_DEG, FALL_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, followGapAfter, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
+import "../../styles/figures.css";
 
 /** How long you hold the lean before it counts. */
 export const HOLD_MS = 1200;

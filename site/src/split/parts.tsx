@@ -104,6 +104,21 @@ export function Rolling({ value, from, currency, lang }: { value: number; from?:
   );
 }
 
+/** Whether a row that slides sideways has more in it than fits: then its edge says so. */
+export function useLong(row: { current: HTMLElement | null }, changes: readonly unknown[]): boolean {
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const fit = () => setLong(el.scrollWidth > el.clientWidth + 1);
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, changes);
+  return long;
+}
+
 /** Put text on the clipboard. True when it got there. (The site's text can't be long-pressed, so anything worth copying has a button.) */
 export async function copyText(text: string): Promise<boolean> {
   try {

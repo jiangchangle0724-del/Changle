@@ -39,7 +39,7 @@ for (const lang of ['zh', 'en'] as const) {
     await expect(titles).toHaveText(familyBoard.map(g => g.name[lang]));
     await expect(marked.locator('.ui-tile-title > span'))
       .toHaveText(familyBoard.filter(g => allAges.includes(g.id)).map(g => g.name[lang]));
-    await expect(page.locator('.now .ui-tile')).toBeVisible();
+    await expect(page.locator('.susan-dish[data-front]')).toBeVisible();
     await expect(page.locator('.party .ui-category-drink')).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     await expect.soft(page).toHaveScreenshot(`home-family-${lang}.png`);

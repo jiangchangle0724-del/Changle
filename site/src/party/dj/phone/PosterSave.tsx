@@ -1,179 +1,300 @@
 /**
- * 今晚回顾海报 on a phone (Steve on Dec 2): the night's poster (poster.ts, the TV's numbers) drawn as a
- * picture on this phone, with the photos this phone put on the wall, to keep or share (the phone's own
- * share sheet where it has one, else a download). Drawn here: nothing goes anywhere.
+ * 今晚这张唱片 on a phone (Dec 21; 今晚回顾海报, Dec 2, made over): the night as a picture to keep, there
+ * as soon as the set is over, nothing to press for it: the record with a groove for each song in its own
+ * colours (album.ts, the TV's), everyone at the table as their 团子 with what they were tonight over
+ * their heads (麦霸, 点歌王, 气氛担当), what played and whose, this phone's photos, and the code for
+ * someone else's night. Drawn here: nothing goes anywhere till its owner sends it.
  */
-import { Download } from "lucide-react";
-import { useState } from "react";
-import { useRoom } from "../../../online/RoomContext";
-import type { DjView } from "../../../shared/protocol";
+import { Download, Share2 } from "lucide-react";
+import QRCode from "qrcode";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { GAME_BY_ID } from "../../../games/registry";
+import { recapLink } from "../../../games/recapPoster";
 import { haptic } from "../../../lib/sfx";
 import { trackShare } from "../../../lib/track";
+import { playersOf } from "../../../online/players";
+import { useRoom } from "../../../online/RoomContext";
+import type { DjView, ReqView, SeatView } from "../../../shared/protocol";
+import { Button } from "../../../ui/Button";
+import { Skeleton } from "../../../ui/Skeleton";
+import { albumOf, DISPLAY, drawAlbum, fit, groovesOf, labelOf, TEXT, type Groove } from "../album";
+import { DumplingArt } from "../crowd/Dumpling";
+import { isXmas, propsOf } from "../crowd/moves";
+import { colorOf } from "../crowd/who";
+import { AUTO_BY } from "../deck/words";
 import { useDjNames } from "../names";
-import { posterOf, type Poster } from "../poster";
+import { honorsOf, posterOf, statsOf, type Poster } from "../poster";
 import { myPhotos } from "./SendPhotos";
 
+/** three by four: how 小红书 and 朋友圈 show a picture whole */
 const W = 1080;
-const H = 1350;
+const H = 1440;
+/** the 团子 on it at most, and the songs named */
+const CROWD = 7;
+const SONGS = 5;
 
-/** the page's colors (tokens.css), read off the page so the picture matches it */
-function colors(el: Element | null) {
-  const cs = getComputedStyle(el ?? document.documentElement);
-  const v = (name: string, or: string) => cs.getPropertyValue(name).trim() || or;
-  return { night: v("--night", "#0e0c22"), dusk: v("--dusk-2", "#221f44"), moon: v("--moon", "#f5f4fd"), haze: v("--haze", "#b6b4d0"), gel: v("--gel", "#ff5fa2"), paper: v("--color-paper", "#ffffff") };
-}
-
-const DISPLAY = '"Unbounded Variable", "Unbounded", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
-const TEXT = '"Figtree Variable", "Figtree", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
-
-/** a color with some of it showing through (the page's colors are #rrggbb) */
-function alpha(hex: string, a: number): string {
+const alpha = (hex: string, a: number) => {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
   return m ? `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})` : hex;
+};
+
+/** A drawn 团子 off the page (DumplingArt) as a picture: arms up, singing out. */
+async function pictureOf(svg: SVGSVGElement, color: string): Promise<HTMLImageElement | null> {
+  const s = svg.cloneNode(true) as SVGSVGElement;
+  s.querySelectorAll(".du-shut, .du-smile").forEach((x) => x.remove());
+  s.querySelector(".du-arm.is-left")?.setAttribute("transform", "rotate(126 15 88)");
+  s.querySelector(".du-arm.is-right")?.setAttribute("transform", "rotate(-126 105 88)");
+  s.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  s.setAttribute("width", "480");
+  s.setAttribute("height", "608");
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(s).replaceAll("var(--tc)", color))}`;
+  try {
+    await img.decode();
+    return img;
+  } catch {
+    return null;
+  }
 }
 
-function round(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  c.beginPath();
-  if (c.roundRect) c.roundRect(x, y, w, h, r);
-  else c.rect(x, y, w, h);
-}
+type Guest = { name: string; color: string; art: SVGSVGElement | null; badge: string | null };
 
-async function draw(p: Poster, names: { star: string | null; asker: string | null }, zh: boolean, el: Element | null): Promise<Blob | null> {
-  const k = colors(el);
-  await Promise.all([document.fonts.load(`900 100px ${DISPLAY}`), document.fonts.load(`700 40px ${TEXT}`)]).catch(() => undefined);
+async function draw(o: { p: Poster; zh: boolean; host: string | null; songs: ReqView[]; grooves: Groove[]; guests: Guest[]; by: (r: ReqView) => string }): Promise<Blob | null> {
+  const { p, zh, songs, grooves, guests } = o;
+  await Promise.all([document.fonts.load(`900 100px ${DISPLAY}`, "changle 0123456789"), document.fonts.load(`700 40px ${TEXT}`)]).catch(() => undefined);
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
   const c = cv.getContext("2d");
   if (!c) return null;
-  // the night, lit from a corner in the room's light
-  c.fillStyle = k.night;
+  const main = grooves[0]?.main ?? "#ff5fa2";
+  const last = grooves.at(-1)?.second ?? "#b072ff";
+  c.fillStyle = "#0e0c22";
   c.fillRect(0, 0, W, H);
-  const glow = c.createRadialGradient(0, 0, 0, 0, 0, 900);
-  glow.addColorStop(0, alpha(k.gel, 0.45));
-  glow.addColorStop(1, alpha(k.gel, 0));
-  c.fillStyle = glow;
-  c.fillRect(0, 0, W, H);
+  for (const [x, y, r, color, a] of [
+    [100, 0, 900, main, 0.42],
+    [W, 900, 900, last, 0.3],
+  ] as const) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, alpha(color, a));
+    g.addColorStop(1, alpha(color, 0));
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+  }
   c.textBaseline = "alphabetic";
-  c.fillStyle = k.moon;
-  c.font = `900 44px ${DISPLAY}`;
-  c.fillText("changle.", 72, 110);
-  c.fillStyle = k.haze;
-  c.font = `700 30px ${TEXT}`;
-  c.fillText(zh ? "打碟 · DJ Booth" : "DJ Booth · 打碟", 72, 156);
-  c.fillStyle = k.moon;
-  c.font = `900 104px ${DISPLAY}`;
-  c.fillText(zh ? "今晚回顾" : "Tonight", 72, 300);
-  c.fillStyle = k.gel;
-  c.font = `800 40px ${DISPLAY}`;
-  c.fillText(p.date, 72, 360);
-  // the numbers, two by two
-  const tiles: [number, string][] = [
-    [p.songs, zh ? "首歌" : p.songs === 1 ? "song" : "songs"],
-    [p.minutes, zh ? "分钟" : p.minutes === 1 ? "minute" : "minutes"],
-    [p.fires, zh ? "次 🔥" : "🔥"],
-    p.cheers > 0 ? [p.cheers, zh ? "次喝彩" : "cheers"] : [p.photos, zh ? "张照片" : "photos"],
-  ];
-  tiles.forEach(([n, label], i) => {
-    const x = 72 + (i % 2) * 480;
-    const y = 410 + Math.floor(i / 2) * 200;
-    round(c, x, y, 456, 176, 36);
-    c.fillStyle = alpha(k.moon, 0.08);
-    c.fill();
-    c.fillStyle = k.moon;
-    c.font = `900 84px ${DISPLAY}`;
-    c.fillText(String(n), x + 36, y + 106);
-    c.fillStyle = k.haze;
-    c.font = `700 34px ${TEXT}`;
-    c.fillText(label, x + 36, y + 150);
-  });
-  // the honors
-  let y = 880;
-  const line = (icon: string, tag: string, who: string) => {
-    c.font = `800 30px ${TEXT}`;
-    const tw = c.measureText(tag).width + 40;
-    round(c, 118, y - 40, tw, 54, 27);
-    c.fillStyle = k.gel;
-    c.fill();
-    c.fillStyle = k.night;
-    c.fillText(tag, 138, y - 3);
-    c.font = `900 40px ${DISPLAY}`;
-    c.fillStyle = k.moon;
-    c.fillText(icon, 64, y);
-    c.fillText(who, 138 + tw, y);
-    y += 82;
+  const say = (text: string, x: number, y: number, size: number, color: string, font: string, weight = 800) => {
+    c.font = `${weight} ${size}px ${font}`;
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+    return c.measureText(text).width;
   };
-  if (names.star) line("🎤", zh ? "今晚麦霸" : "Star of the mic", names.star);
-  if (names.asker && y < 1080) line("🎵", zh ? "点歌王" : "Most songs", names.asker);
-  if (p.bdays.length && y < 1080) line("🎂", zh ? "生日快乐" : "Happy birthday", p.bdays.join(zh ? "、" : ", "));
-  // this phone's photos, as polaroids along the bottom
-  const pics = myPhotos.slice(-3);
+  say([p.date, o.host && (zh ? `${o.host} 的派对` : `${o.host}'s party`)].filter(Boolean).join(" · "), 64, 100, 34, main, DISPLAY);
+  say(zh ? "今晚这张唱片" : "Tonight's record", 60, zh ? 226 : 206, zh ? 116 : 84, "#f5f4fd", DISPLAY, 900);
+
+  // the record, standing behind everyone
+  c.save();
+  c.shadowColor = "rgba(4, 3, 12, 0.8)";
+  c.shadowBlur = 70;
+  c.shadowOffsetY = 30;
+  c.beginPath();
+  c.arc(W / 2, 626, 360, 0, Math.PI * 2);
+  c.fillStyle = "#0b0a13";
+  c.fill();
+  c.restore();
+  const count = zh ? `${songs.length} 首歌` : `${songs.length} ${songs.length === 1 ? "song" : "songs"}`;
+  drawAlbum(c, W / 2, 626, 360, grooves, labelOf(p.date, count, main)(c));
+
+  // this phone's photos, pinned at the record's sides
+  const pins = [
+    { x: 906, y: 420, r: 0.1 },
+    { x: 176, y: 470, r: -0.12 },
+    { x: 900, y: 700, r: -0.07 },
+  ];
+  const pics = myPhotos.slice(-pins.length);
   for (let i = 0; i < pics.length; i++) {
     const bmp = await createImageBitmap(pics[i]).catch(() => null);
     if (!bmp) continue;
     c.save();
-    const px = 600 + i * 80;
-    const py = 860 + i * 36;
-    c.translate(px + 150, py + 180);
-    c.rotate(((i % 2 ? 7 : -6) * Math.PI) / 180);
-    c.fillStyle = k.paper;
-    c.shadowColor = alpha(k.night, 0.7);
+    c.translate(pins[i].x, pins[i].y);
+    c.rotate(pins[i].r);
+    c.fillStyle = "#ffffff";
+    c.shadowColor = "rgba(4, 3, 12, 0.7)";
     c.shadowBlur = 30;
-    c.fillRect(-150, -180, 300, 360);
+    c.fillRect(-116, -140, 232, 290);
     c.shadowBlur = 0;
-    const s = Math.max(276 / bmp.width, 300 / bmp.height);
-    const sw = 276 / s;
-    const sh = 300 / s;
-    c.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, -138, -168, 276, 300);
+    const s = Math.max(208 / bmp.width, 240 / bmp.height);
+    c.drawImage(bmp, (bmp.width - 208 / s) / 2, (bmp.height - 240 / s) / 2, 208 / s, 240 / s, -104, -128, 208, 240);
     bmp.close();
     c.restore();
   }
-  c.fillStyle = k.haze;
-  c.font = `700 32px ${TEXT}`;
-  c.fillText("changle.ca/dj", 72, H - 64);
-  return new Promise((ok) => cv.toBlob(ok, "image/png"));
+
+  // everyone, along its foot
+  const n = guests.length;
+  if (n) {
+    const gap = Math.min(186, (W - 90) / n);
+    const tall = Math.min(222, gap * 1.36);
+    const foot = 1040;
+    const art = await Promise.all(guests.map((g) => (g.art ? pictureOf(g.art, g.color) : null)));
+    guests.forEach((g, i) => {
+      const x = W / 2 + (i - (n - 1) / 2) * gap;
+      const f = c.createRadialGradient(x, foot - 4, 0, x, foot - 4, gap * 0.6);
+      f.addColorStop(0, alpha(g.color, 0.55));
+      f.addColorStop(1, alpha(g.color, 0));
+      c.save();
+      c.translate(0, (foot - 4) * 0.72);
+      c.scale(1, 0.28);
+      c.fillStyle = f;
+      c.fillRect(x - gap, foot - 4 - gap, gap * 2, gap * 2);
+      c.restore();
+      const img = art[i];
+      if (img) c.drawImage(img, x - (tall * 120) / 152 / 2, foot - tall, (tall * 120) / 152, tall);
+      c.textAlign = "center";
+      c.font = `800 25px ${TEXT}`;
+      c.fillStyle = "#f5f4fd";
+      c.fillText(fit(c, g.name, gap - 12), x, foot + 34);
+      if (g.badge) {
+        c.font = `900 ${zh ? 24 : 23}px ${zh ? DISPLAY : TEXT}`;
+        const w = c.measureText(g.badge).width + 34;
+        const y = foot - tall - 30;
+        c.beginPath();
+        c.roundRect(x - w / 2, y - 24, w, 46, 23);
+        c.fillStyle = main;
+        c.fill();
+        c.beginPath();
+        c.moveTo(x - 10, y + 20);
+        c.lineTo(x, y + 34);
+        c.lineTo(x + 10, y + 20);
+        c.fill();
+        c.fillStyle = "#0e0c22";
+        c.fillText(g.badge, x, y + 8);
+      }
+      c.textAlign = "left";
+    });
+  }
+
+  // the night in numbers
+  let x = 64;
+  for (const [k, what] of statsOf(p, zh).slice(0, 4)) {
+    x += say(String(k), x, 1134, 44, "#f5f4fd", DISPLAY, 900) + 10;
+    x += say(what, x, 1132, 27, "#b6b4d0", TEXT, 700) + 34;
+  }
+  // what played, and whose
+  songs.slice(0, SONGS).forEach((r, i) => {
+    const y = 1194 + i * 43;
+    c.beginPath();
+    c.arc(76, y - 10, 12, 0, Math.PI * 2);
+    c.fillStyle = grooves[i]?.main ?? main;
+    c.fill();
+    c.beginPath();
+    c.arc(76, y - 10, 5, 0, Math.PI * 2);
+    c.fillStyle = "#0e0c22";
+    c.fill();
+    c.font = `800 30px ${TEXT}`;
+    const t = fit(c, r.text ?? (zh ? "一首歌" : "A song"), 420);
+    const w = say(t, 104, y, 30, "#f5f4fd", TEXT, 800);
+    c.font = `700 24px ${TEXT}`;
+    say(fit(c, o.by(r), 700 - w - 130), 104 + w + 16, y, 24, "#b6b4d0", TEXT, 700);
+  });
+  if (songs.length > SONGS) say(zh ? `还有 ${songs.length - SONGS} 首` : `and ${songs.length - SONGS} more`, 104, 1194 + SONGS * 43 - 6, 24, "#b6b4d0", TEXT, 700);
+
+  // the code
+  const code = QRCode.create(recapLink(GAME_BY_ID.dj.slug), { errorCorrectionLevel: "M" }).modules;
+  const side = 196;
+  c.beginPath();
+  c.roundRect(W - 64 - side - 24, 1156, side + 24, side + 24, 26);
+  c.fillStyle = "#ffffff";
+  c.fill();
+  c.fillStyle = "#0e0c22";
+  const unit = side / code.size;
+  for (let row = 0; row < code.size; row++) for (let col = 0; col < code.size; col++) if (code.data[row * code.size + col]) c.fillRect(W - 64 - side - 12 + col * unit, 1168 + row * unit, unit + 0.4, unit + 0.4);
+  c.textAlign = "right";
+  say(zh ? "扫码，你家也开一场" : "Scan for your own night", W - 64, 1410, 23, "#f5f4fd", TEXT, 800);
+  c.textAlign = "left";
+  return new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.93));
 }
 
 export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
-  const { now } = useRoom();
+  const { now, room } = useRoom();
   const nameOf = useDjNames(zh);
-  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const [made, setMade] = useState<{ url: string; blob: Blob } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
-  const save = async (el: Element | null) => {
-    setBusy(true);
-    setSaid(null);
-    const p = posterOf(v, now(), zh);
-    const blob = await draw(p, { star: p.star ? nameOf(p.star.pid) : null, asker: p.asker ? `${nameOf(p.asker.pid)} · ${p.asker.n}` : null }, zh, el).catch(() => null);
-    setBusy(false);
-    if (!blob) return setSaid(zh ? "这台手机画不了海报" : "This phone couldn't draw the poster");
+  const p = posterOf(v, now(), zh);
+  const songs = useMemo(() => albumOf(v), [v.deck?.heard]); // eslint-disable-line react-hooks/exhaustive-deps
+  // everyone who was here, whoever was something tonight first; what each was, over their head
+  const badges = new Map<string, string>();
+  if (p.spark) badges.set(p.spark.pid, zh ? "气氛担当" : "Hype");
+  if (p.asker) badges.set(p.asker.pid, zh ? "点歌王" : "Top picker");
+  if (p.star) badges.set(p.star.pid, zh ? "麦霸" : "Top singer");
+  const seats: SeatView[] = playersOf(room?.seats ?? []);
+  const crowd = [...seats.filter((s) => badges.has(s.id)), ...seats.filter((s) => !badges.has(s.id))].slice(0, CROWD).sort((a, b) => seats.indexOf(a) - seats.indexOf(b));
+  const props = propsOf(
+    seats.map((s) => s.id),
+    room?.host,
+    isXmas(new Date()),
+  );
+  const host = room?.host ? nameOf(room.host) : null;
+
+  // drawn once, by itself, a moment after the page is in
+  const key = `${v.phaseAt}|${zh}`;
+  useEffect(() => {
+    let gone = false;
+    let url = "";
+    const t = window.setTimeout(async () => {
+      const art = box.current ? Array.from(box.current.querySelectorAll<SVGSVGElement>("svg")) : [];
+      const guests: Guest[] = crowd.map((s, i) => ({ name: s.name, color: colorOf(s), art: art[i] ?? null, badge: badges.get(s.id) ?? null }));
+      const grooves = await groovesOf(songs);
+      const blob = await draw({ p, zh, host, songs, grooves, guests, by: (r) => (r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : nameOf(r.by)) }).catch(() => null);
+      if (gone) return;
+      if (!blob) return setFailed(true);
+      url = URL.createObjectURL(blob);
+      setMade({ url, blob });
+    }, 60);
+    return () => {
+      gone = true;
+      window.clearTimeout(t);
+      if (url) URL.revokeObjectURL(url);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const file = made ? new File([made.blob], `changle-dj-${p.date.replace(/\s+/g, "")}.jpg`, { type: "image/jpeg" }) : null;
+  const canShare = !!file && !!navigator.canShare?.({ files: [file] });
+  const save = async () => {
+    if (!made || !file) return;
     haptic(15);
-    const file = new File([blob], `changle-dj-${p.date.replace(/\s+/g, "")}.png`, { type: "image/png" });
-    try {
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: zh ? "今晚回顾" : "Tonight's recap" });
+    if (canShare) {
+      try {
+        await navigator.share({ files: [file], title: zh ? "今晚这张唱片" : "Tonight's record" });
         trackShare("dj");
-        return setSaid(zh ? "海报好了" : "Poster ready");
+        return;
+      } catch (e) {
+        // (the share sheet closed without a pick: nothing more to do)
+        if ((e as { name?: string }).name === "AbortError") return;
       }
-    } catch {
-      /* the share sheet closed: the download below instead */
     }
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = made.url;
     a.download = file.name;
     a.click();
     trackShare("dj");
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-    setSaid(zh ? "海报存好了" : "Poster saved");
+    setSaid(zh ? "存好了" : "Saved");
   };
+  const words = [zh ? "今晚这张唱片" : "Tonight's record", p.date, ...statsOf(p, zh).map(([n, what]) => `${n} ${what}`), ...honorsOf(p, zh, nameOf).map((h) => `${h.what}: ${h.who}`)].join(zh ? "，" : ", ");
   return (
-    <div className="djp-poster">
-      <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={(e) => void save(e.currentTarget.closest(".djp"))}>
-        <Download size={18} aria-hidden="true" />
-        {busy ? (zh ? "正在画…" : "Drawing…") : zh ? "存下今晚的海报" : "Keep tonight's poster"}
-      </button>
-      <p className="djp-recap-note" aria-live="polite">
-        {said ?? (zh ? "和电视上那张一样的数字，加上你上墙的照片" : "The TV's numbers, with the photos you put on the wall")}
-      </p>
-    </div>
+    <section className="djr-end-poster" aria-label={zh ? "今晚的海报" : "Tonight's poster"}>
+      <div ref={box} hidden>
+        {crowd.map((s) => (
+          <DumplingArt key={s.id} prop={props.get(s.id) ?? "sprout"} />
+        ))}
+      </div>
+      {made ? <img src={made.url} width={W} height={H} alt={words} /> : <div className="djr-end-wait">{failed ? <p>{zh ? "这台手机画不了海报，电视上那张可以拍下来" : "This phone couldn't draw it. Take a photo of the TV's"}</p> : <Skeleton lang={zh ? "zh" : "en"} lines={1} height="100%" />}</div>}
+      {!failed && (
+        <Button tone="primary" size="lg" block disabled={!made} icon={canShare ? Share2 : Download} onClick={() => void save()}>
+          {said ?? (canShare ? (zh ? "发给朋友，或者存下来" : "Send it or save it") : zh ? "存下这张海报" : "Save the poster")}
+        </Button>
+      )}
+    </section>
   );
 }

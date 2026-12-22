@@ -3,6 +3,7 @@ import { useWakeLock } from "../party/sensors";
 import { useStore } from "../store";
 import { Fit } from "../tv/Frame";
 import { useQr, Wordmark } from "../tv/parts";
+import { Art } from "../ui/Art";
 import "../ui/base.css";
 import { cny, cnyClock, cnyLink, dinnerGames } from "./cnyText";
 import { Confetti, FullScreen, Units, useClock, useGameIndex } from "./shared";
@@ -47,7 +48,7 @@ const Scan = memo(function Scan() {
     <div className="cny-scan">
       <div>
         <h1>{tr(cny.title)}</h1>
-        {game && <strong><game.icon aria-hidden="true" />{tr(game.name)}</strong>}
+        {game && <strong><Art name={game.id} />{tr(game.name)}</strong>}
       </div>
       <div>
         {qr ? <div className="cny-qr" role="img" aria-label={tr(cny.scan)} dangerouslySetInnerHTML={{ __html: qr }} /> : <b>changle.ca/cny</b>}

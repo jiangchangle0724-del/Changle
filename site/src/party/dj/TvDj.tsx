@@ -1,20 +1,20 @@
-import { Disc3, Flame as FlameIcon, Loader2, Play, Snowflake } from "lucide-react";
+import { Loader2, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { lyriaUrl } from "../../online/config";
 import { useRoom, useRoomEvent, useTicker } from "../../online/RoomContext";
-import { SeatFace } from "../../online/People";
 import { playersOf } from "../../online/players";
-import { ENERGY, heatLean } from "../../shared/dj/curve";
+import { BOIL } from "../../shared/dj/boil";
+import { ENERGY } from "../../shared/dj/curve";
 import { decodePiece } from "../../shared/dj/songwire";
 import { SONG_SENT, type DjPhase } from "../../shared/dj/types";
 import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { joinLink, useQr, Wordmark } from "../../tv/parts";
+import { Wordmark } from "../../tv/parts";
 import { Floor, useFloorLoop, type Flame } from "./Floor";
 import { Floor3D } from "./Floor3D";
-import { Countdown, DropParty, HintLine, PadChips, SongSweep, UpNext, usePadEvents } from "./deck/TvDeck";
+import { Countdown, DropParty, PadChips, SongSweep, usePadEvents } from "./deck/TvDeck";
 import { LocalPanel } from "./local/LocalPanel";
-import { FloorGrid, phaseName, useHeardPhase, useHeat } from "./parts";
+import { FloorGrid, useHeardPhase } from "./parts";
 import { SharedPhone } from "./SharedPhone";
 import { useBooth } from "./useBooth";
 import { takePrimed } from "../../lib/primeAudio";
@@ -36,7 +36,12 @@ import { useFindVideo } from "./find";
 import { PhoneSong } from "./PhoneSong";
 import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
+import "../../styles/dj-remote.css";
+import "../../styles/dj-tv.css";
 import { useDjNames } from "./names";
+import { useTint } from "./tint";
+import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, OverVideo, tintStyle } from "./tv/Stage";
+import { TossLayer } from "./tv/Toss";
 import { appleTouch } from "./device";
 import { holdNewVersion } from "../../lib/freshness";
 
@@ -247,18 +252,22 @@ export default function TvDj({ v }: { v: DjView }) {
   const file = song?.local ? booth.crate.find((c) => c.id === song.local) : undefined;
   const own = file ? file.beat.bpm : tempo && tempo.yt === yt ? tempo.bpm : null;
   const beat: SongBeat | null = !song ? null : { off: file ? Math.round(file.beat.first * 1000) : 0, bpm: danceBpm(own ?? v.deck?.grid?.bpm ?? 120), slow: slowSong(own) };
+  // (the night over: they take their bow to a beat of their own)
+  const over = useRef(false);
+  over.current = v.phase === "end";
   const songBeat = useRef<{ at: number; bpm: number } | null>(null);
   songBeat.current = song && beat ? { at: song.at + beat.off, bpm: beat.bpm } : null;
   const clock = useMemo(
     () => ({
       beat: () => {
+        if (over.current) return performance.now() / 640;
         if (held.current) return NaN;
         const sb = songBeat.current;
         if (sb) return (now() - sb.at) / (60_000 / sb.bpm);
         return speaker && speaker.stats().state === "playing" ? dj.beat() : NaN;
       },
       energy: () => {
-        if (held.current) return 0;
+        if (held.current || over.current) return 0;
         const sb = songBeat.current;
         // (a song's own sound isn't heard here: a kick on each of its beats, for the lights)
         if (sb) {
@@ -280,7 +289,9 @@ export default function TvDj({ v }: { v: DjView }) {
   const look = lookOf(song ? own : null, mood);
   // (her outfit: one of the look's, the same one for the same song; Steve on Nov 21: "不同的歌曲搭配不同的衣服和舞蹈")
   const outfit = outfitFor(look, song?.id ?? null);
-  useFloorLoop(root, clock, ENERGY[stage].density, fires);
+  // (a whole song: how much they give it follows the song, not the DJ's stretch of the night)
+  const slowNow = !!song && look === "sweet";
+  const levelNow = song ? (look === "club" ? 0.85 : look === "party" ? 0.6 : 0.4) : ENERGY[stage].density;
   // the dancer dances on the same clock, at the speaker's tempo (a song's, while one plays)
   const bpmNow = useRef(125);
   bpmNow.current = songBeat.current?.bpm ?? v.deck?.grid?.bpm ?? 125;
@@ -297,12 +308,6 @@ export default function TvDj({ v }: { v: DjView }) {
   const seats = room?.seats ?? [];
   // the dance floor is the players' (a seat that just watches doesn't dance); the join card counts everyone in the room
   const dancers = playersOf(seats);
-  const h = useHeat(v);
-  const heat = h.minute;
-  const fans = h.top
-    .map((pid) => ({ seat: seats.find((s) => s.id === pid), n: h.total(pid) }))
-    .filter((f) => f.seat && f.n > 0)
-    .slice(0, 3);
   const live = booth.status === "on";
   // (while it's the speaker, playing: no reloading for a new version of the site; lib/freshness.ts)
   useEffect(() => {
@@ -310,11 +315,6 @@ export default function TvDj({ v }: { v: DjView }) {
     return () => holdNewVersion(false);
   }, [live]);
   const silent = live && (v.phase === "wait" || state !== "playing") && v.phase !== "end";
-  const tonight = Object.values(v.total).reduce((a, b) => a + b, 0);
-  // ❄️ this minute, and the DJ reading the floor (读场: Lyria leans its energy with it)
-  const chills = v.colds.filter((c) => now() - c.at < 60_000).length;
-  const lean = heatLean(v.fires, v.colds, now());
-  const reads = v.source === "lyria" && Math.abs(lean) >= 0.2 ? (lean > 0 ? (zh ? "DJ 读到了：大家很嗨，加劲" : "The DJ reads the floor: hot, pushing on") : zh ? "DJ 读到了：有点冷，收一收" : "The DJ reads the floor: cold, easing off") : null;
   // a song from YouTube up next or playing: its video in the middle, the floor to its right
   const tubeUp = live && !!(v.deck?.song?.yt || v.deck?.up?.yt);
   // (真歌时间: TubePlayer tells the speaker when to give way to a whole song from YouTube, on its
@@ -326,31 +326,40 @@ export default function TvDj({ v }: { v: DjView }) {
     },
     [dj, speaker],
   );
-  // 报幕: who the song coming in is from, as its countdown starts (said, and shown)
-  const say = useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false);
+  // 报幕: who the song coming in is from, as its switch starts (said out loud; TitleCard shows it)
+  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false);
 
-  // the moment the music itself reaches a new stretch of the night (not the host's tap, which can
-  // come up to a phrase earlier): its name, big, on the beat it lands
-  const [banner, setBanner] = useState<{ phase: DjPhase; n: number } | null>(null);
-  const lastHeard = useRef<DjPhase | null>(null);
-  useEffect(() => {
-    if (!heard || heard === lastHeard.current) return;
-    lastHeard.current = heard;
-    setBanner((b) => ({ phase: heard, n: (b?.n ?? 0) + 1 }));
-  }, [heard]);
-  useEffect(() => {
-    if (!banner) return;
-    const id = window.setTimeout(() => setBanner(null), 2800);
-    return () => window.clearTimeout(id);
-  }, [banner]);
-  useEffect(() => {
-    // a new set announces its warm-up again
-    if (v.phase === "wait" || v.phase === "end") lastHeard.current = null;
-  }, [v.phase]);
+  // the room in the song's colours, from its picture (tint.ts)
+  // (a rooms server a moment behind the site, mid-deploy, sends no deck yet)
+  const head = v.deck ? headOf(v, zh) : null;
+  const tint = useTint(live && v.phase !== "end" ? head?.yt : null);
+  // 全场沸腾: everyone on the floor jumps, the lights run wild for a few seconds
+  const [boiling, setBoiling] = useState(false);
+  const boilTimer = useRef(0);
+  const onBoil = () => {
+    setBoiling(true);
+    const t = performance.now();
+    for (const s of seats) fires.current.set(s.id, t + Math.random() * 300);
+    window.clearTimeout(boilTimer.current);
+    boilTimer.current = window.setTimeout(() => setBoiling(false), BOIL.showMs);
+  };
+  useEffect(() => () => window.clearTimeout(boilTimer.current), []);
+  useFloorLoop(root, clock, levelNow, fires, slowNow, boiling);
+  // a song on, or coming on: the screen's scene; none, the record's
+  const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
+  const scene = live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
+  const roomy = scene === "idle" && v.phase !== "end";
+  const tools = useTools();
+  const says = chips.map((c) => ({ id: c.id, pid: c.pid, text: c.what, kind: c.kind, icon: c.icon }));
 
   return (
-    <div className={`dj-stage is-${stage} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`} ref={root}>
+    <div
+      className={`dj-stage tvx is-${stage} is-scene-${scene} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
+      style={tintStyle(tint)}
+      ref={root}
+    >
       <div className="dj-sky" data-lit aria-hidden="true" />
+      {scene === "song" && <Ambient yt={head?.yt ?? null} />}
       <div className="dj-beams" data-lit aria-hidden="true">
         {[0, 1, 2, 3, 4].map((k) => (
           <span key={k} style={{ ["--k" as string]: k }} />
@@ -360,27 +369,48 @@ export default function TvDj({ v }: { v: DjView }) {
 
       <header className="dj-head">
         <Wordmark />
-        <span className="dj-title">
-          <Disc3 size={30} strokeWidth={2} />
-          <span>{zh ? "打碟" : "DJ Booth"}</span>
-          <small>{zh ? "DJ Booth" : "打碟"}</small>
-        </span>
       </header>
 
-      {/* (a rooms server a moment behind the site, mid-deploy, sends no deck yet) */}
-      {v.deck && <UpNext v={v} clip={booth.clipOn} />}
-      <JoinCard code={code} big={!seats.length && !tubeUp} />
+      {v.phase !== "end" && scene === "idle" && (
+        <IdleScene
+          v={v}
+          code={code}
+          zh={zh}
+          players={dancers.length}
+          nameOf={nameOf}
+          start={
+            live
+              ? null
+              : {
+                  status: booth.status,
+                  midSet: v.phase !== "wait",
+                  go: () => {
+                    primeVoice();
+                    booth.start();
+                  },
+                }
+          }
+        />
+      )}
+      {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
+      {scene === "song" && (v.deck?.song?.local ? !v.deck.tap : fileOn && !tubeUp) && <FileScreen v={v} zh={zh} />}
+      {v.deck && scene === "song" && <Line v={v} code={code} zh={zh} nameOf={nameOf} />}
+      {v.deck && scene === "song" && <NowStrip v={v} zh={zh} nameOf={nameOf} />}
 
-      {/* the floor: the robots once they're dancing (a graphics chip that keeps up), the drawn one till then or instead */}
-      {floor3d !== "on" && <Floor seats={dancers} flames={flames} host={room?.host} narrow={tubeUp} />}
+      {/* the floor: everyone at the table along the front of the stage, in 3D (a graphics chip that keeps up), drawn till then or instead */}
+      {floor3d !== "on" && <Floor seats={dancers} flames={flames} says={says} host={room?.host} roomy={roomy} />}
       {floor3d !== "off" && (
         <Floor3D
           seats={dancers}
           flames={flames}
+          says={says}
           host={room?.host}
           clock={clock}
-          level={ENERGY[stage].density}
-          singing={!!song && !v.deck?.paused}
+          level={levelNow}
+          slow={slowNow}
+          boiling={boiling}
+          roomy={roomy}
+          tint={tint}
           fires={fires}
           shown={floor3d === "on"}
           covered={covered}
@@ -388,13 +418,27 @@ export default function TvDj({ v }: { v: DjView }) {
           onFail={() => setFloor3d("off")}
         />
       )}
-      {/* (all night, whole songs too: over the video when it's over the whole TV) */}
-      {/* (the host can turn her off from their phone) */}
-      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} roam={!tubeUp && seats.length > 0} light={light} over={covered} />}
-      {live && v.deck && <TubePlayer v={v} zh={zh} nameOf={nameOf} now={now} speaker={speaker} barTime={barTime} done={(id) => g("songdone", { id })} nosong={(id) => g("nosong", { id })} tap={(on) => g("tap", { on })} stopped={booth.stopped} />}
+      {/* (all night, whole songs too: over the video when it's over the whole TV; the host can turn her off from their phone) */}
+      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} light={light} over={covered} />}
+      {live && v.deck && (
+        <TubePlayer
+          v={v}
+          zh={zh}
+          now={now}
+          speaker={speaker}
+          barTime={barTime}
+          done={(id) => g("songdone", { id })}
+          nosong={(id) => g("nosong", { id })}
+          tap={(on) => g("tap", { on })}
+          len={(id, s) => g("len", { id, s })}
+          stopped={booth.stopped}
+        />
+      )}
       {/* a song file a phone sent, whole, in this page's own sound */}
-      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} zh={zh} nameOf={nameOf} done={(id) => g("songdone", { id })} />}
-      {!dancers.length && <p className="dj-empty">{zh ? "舞池空着，扫码上来" : "The floor's empty. Scan in."}</p>}
+      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {live && v.deck && v.phase !== "end" && covered && <OverVideo v={v} code={code} zh={zh} nameOf={nameOf} />}
+      {/* 甩表情 and 全场沸腾 (Dec 21) */}
+      {v.phase !== "end" && <TossLayer v={v} zh={zh} nameOf={nameOf} fires={fires} light={light} covered={covered} onBoil={onBoil} />}
       {/* 弹幕 from the phones, across everything (the video too) */}
       <DanmuLayer v={v} zh={zh} />
       {/* 照片墙: the phones' photos, each big for a moment, then a little stack */}
@@ -404,46 +448,10 @@ export default function TvDj({ v }: { v: DjView }) {
       {/* 点给谁: a dedicated song coming on, big over everything for a few seconds */}
       {live && v.deck && <GiftCard v={v} zh={zh} nameOf={nameOf} />}
 
-      {banner && <DropBanner key={banner.n} phase={banner.phase} />}
-      {say && !banner && (
-        <div key={say.n} className="dj-drop is-say" role="status">
-          <span className="dj-drop-name">{say.text}</span>
-        </div>
-      )}
-      <PadChips chips={chips} />
+      {covered && <PadChips chips={chips} />}
       {v.deck && <Countdown v={v} />}
       {v.deck && <DropParty v={v} />}
       {live && v.deck && <SongSweep v={v} />}
-      {live && v.deck && <HintLine v={v} />}
-
-      <footer className="dj-foot">
-        <div className="dj-heat">
-          <span className="dj-heat-n tabular">
-            <FlameIcon size={30} strokeWidth={2.4} />
-            {v.phase === "end" ? tonight : heat}
-          </span>
-          {v.phase !== "end" && chills > 0 && (
-            <span className="dj-heat-n is-cold tabular">
-              <Snowflake size={26} strokeWidth={2.4} />
-              {chills}
-            </span>
-          )}
-          <span className="dj-heat-label">
-            {v.phase === "end" ? (zh ? "今晚的 🔥" : "🔥 tonight") : zh ? "这一分钟" : "this minute"}
-            {reads && <span className="dj-heat-read">{reads}</span>}
-          </span>
-          {fans.length > 0 && (
-            <span className="dj-fans">
-              {fans.map((f) => (
-                <span key={f.seat!.id} className="dj-fan">
-                  <SeatFace seat={f.seat!} size={30} />
-                  <span className="tabular">{f.n}</span>
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
-      </footer>
 
       <div className="dj-flash" data-lit aria-hidden="true" />
       <KeepAwake on={live && v.phase !== "end"} />
@@ -459,18 +467,8 @@ export default function TvDj({ v }: { v: DjView }) {
       {v.phase === "end" && <PosterCard v={v} photos={wall.photos} />}
 
       <LocalPanel booth={booth} v={v} />
-      {!live && (
-        <StartCard
-          status={booth.status}
-          midSet={v.phase !== "wait" && v.phase !== "end"}
-          onStart={() => {
-            primeVoice();
-            booth.start();
-          }}
-        />
-      )}
       {/* the big screen's own 点歌 (the shared phone), and a phone held upright asked to turn sideways */}
-      <SharedPhone v={v} />
+      <SharedPhone v={v} shown={tools} />
       {live && booth.stopped && (
         <button type="button" className="dj-wake" onClick={() => booth.wake()}>
           <Play size={30} strokeWidth={2.6} />
@@ -481,40 +479,31 @@ export default function TvDj({ v }: { v: DjView }) {
   );
 }
 
-const DROP_LINES: Record<DjPhase, { zh: string; en: string }> = {
-  wait: { zh: "", en: "" },
-  warm: { zh: "先热热身", en: "Ease into it" },
-  build: { zh: "往上走", en: "Here it comes" },
-  peak: { zh: "全场跳起来", en: "Everybody up" },
-  cool: { zh: "慢慢放下来", en: "Bring it home" },
-  end: { zh: "", en: "" },
-};
+/** how long this screen's own buttons stay after the mouse last moved */
+const TOOLS_MS = 5000;
 
-/** The name of the stretch the music has just reached, across the floor for a moment. */
-function DropBanner({ phase }: { phase: DjPhase }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <div className={`dj-drop is-${phase}`} role="status">
-      <span className="dj-drop-name">{phaseName(phase, zh)}</span>
-      <span className="dj-drop-line">{zh ? DROP_LINES[phase].zh : DROP_LINES[phase].en}</span>
-    </div>
-  );
-}
-
-function JoinCard({ code, big }: { code: string; big: boolean }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const qr = useQr(joinLink(code), "#0e0c22");
-  return (
-    <div className={`dj-join ${big ? "is-big" : ""}`}>
-      <span className="dj-join-qr">{qr && <span dangerouslySetInnerHTML={{ __html: qr }} />}</span>
-      <span className="dj-join-text">
-        <span className="dj-join-label">{big ? (zh ? "拿出手机，扫码进舞池" : "Scan to get on the floor") : zh ? "扫码加入" : "Scan to join"}</span>
-        <span className="dj-join-code tabular">{code}</span>
-      </span>
-    </div>
-  );
+/**
+ * Whether this screen's own buttons show (Dec 21: a TV nobody touches keeps them out of the picture):
+ * always on a touch screen (the shared phone), elsewhere for a moment after the mouse moves.
+ */
+function useTools(): boolean {
+  const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (touch) return;
+    let t = 0;
+    const move = () => {
+      setOn(true);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setOn(false), TOOLS_MS);
+    };
+    window.addEventListener("mousemove", move);
+    return () => {
+      window.removeEventListener("mousemove", move);
+      window.clearTimeout(t);
+    };
+  }, [touch]);
+  return touch || on;
 }
 
 /**
@@ -537,34 +526,3 @@ function KeepAwake({ on }: { on: boolean }) {
   if (asks) return null;
   return <video ref={vid} className="dj-awake" src="/media/awake.mp4" muted loop playsInline aria-hidden="true" />;
 }
-
-/** Before any sound: one tap turns this screen into the speaker. */
-function StartCard({ status, midSet, onStart }: { status: string; midSet: boolean; onStart: () => void }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <div className="dj-start">
-      <div className="dj-start-card">
-        <h1 className="dj-start-title">{zh ? "这台设备当音箱" : "This screen is the speaker"}</h1>
-        <p className="dj-start-text">
-          {zh
-            ? "接上电视或音响，点下面的按钮开始放歌。手机都不出声，声音只从这里出来。放歌的时候别锁屏，也别关这个页面。"
-            : "Hook it up to the TV or a sound system and press the button. The phones stay quiet: the music only comes out of here. Keep the screen on and this page open while it plays."}
-        </p>
-        {appleTouch() && (
-          <p className="dj-start-text">
-            {zh
-              ? "iPhone、iPad：先到「设置 › 显示与亮度 › 自动锁定」选「永不」，不然屏幕一锁歌就停了。"
-              : "On an iPhone or iPad, first set Settings › Display & Brightness › Auto-Lock to Never, or the music stops when the screen locks."}
-          </p>
-        )}
-        <button type="button" className="tv-btn tv-btn-main dj-start-btn" onClick={onStart} disabled={status === "starting"}>
-          {status === "starting" ? <Loader2 size={30} className="dj-spin" /> : <Play size={30} strokeWidth={2.6} />}
-          {midSet ? (zh ? "接着放" : "Keep the music going") : zh ? "开始派对" : "Start the party"}
-        </button>
-        {status === "error" && <p className="dj-start-error">{zh ? "这个浏览器放不了，换 Safari 或 Chrome 试试。" : "This browser can't play it. Try Safari or Chrome."}</p>}
-      </div>
-    </div>
-  );
-}
-

@@ -10,7 +10,9 @@ import type { Store } from "../vault/sync";
 import { budgetsOf, progressOf, type Progress } from "./budgets";
 import { insightsOf, type Insight } from "./insights";
 import { accounts, txns } from "./ledger";
+import { standingOf, type Standing } from "./month";
 import { overviewData, paceOf, type Share } from "./overview";
+import { reachOf } from "./reach";
 
 export type Change = Extract<Insight, { kind: "rise" | "fall" }>;
 export type MonthReview = {
@@ -20,6 +22,8 @@ export type MonthReview = {
   net: number;
   /** The month before's spending, when it had any (otherwise there is nothing to set this month against). */
   before: number | null;
+  /** How the month stands against the one before it, as the home says it. */
+  standing: Standing | null;
   /** Where the money went, the most first; what nothing filed is under null. */
   shares: Share[];
   /** Spending day by day, added up as the days go (the home's month line), and the month before's the same way. */
@@ -44,9 +48,13 @@ const daysOf = (month: string): { first: Day; last: Day } => {
   return { first, last: addDays(addMonths(first, 1), -1) };
 };
 
-/** The month's review in each currency it has lines in, the busiest currency first; none for a month with no lines. */
-export function reviewOf(store: Store, month: string): MonthReview[] {
+/**
+ * The month's review in each currency it has lines in, the busiest currency first; none for a month with no lines.
+ * `today`: the day it is read, which says how far each account is known by now.
+ */
+export function reviewOf(store: Store, month: string, today: Day = daysOf(month).last): MonthReview[] {
   const { first, last } = daysOf(month);
+  const reach = reachOf(store, today);
   const before = addMonths(first, -1);
   const { entries, charges, kindOf } = overviewData(store, { from: addMonths(first, -14), to: last, asOf: last });
   const now = summarize(entries, kindOf, { from: first, to: last });
@@ -88,6 +96,7 @@ export function reviewOf(store: Store, month: string): MonthReview[] {
       income: totals.income,
       net: totals.net,
       before: (then[currency]?.spending ?? 0) > 0 ? then[currency]!.spending : null,
+      standing: standingOf({ entries, kindOf }, currency, month, today, reach),
       shares,
       pace,
       previous: paceOf(entries, kindOf, currency, before, addDays(first, -1)),

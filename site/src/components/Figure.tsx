@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { AV_COLORS, Avatar, colorFor } from "../account/Avatar";
 import { API } from "../config";
 import type { SeatView } from "../shared/protocol";
+// (with whoever draws a person, not with the home page)
+import "../styles/figures.css";
 
 /**
  * Someone at the table, standing: their AI-drawn figure (lifted off its backdrop), or, without

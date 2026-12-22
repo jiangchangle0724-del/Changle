@@ -1,25 +1,30 @@
 // The result poster (Steve, 2026-12-02: 最惊艳的): one picture of where the table is eating, to save
-// or send to the group chat. Drawn on a canvas in the page's own tokens and fonts; the place's photo
+// or send to the group chat. Since 2026-12-21 it's the table itself, seen from above as on every screen:
+// the place on the plate in the middle, everyone around it, 骰子团子 at the head, and a code that opens
+// 随便 for whoever sees it. Drawn on a canvas in the page's own tokens and fonts; the place's photo
 // comes through /api/photo, from this site, so the canvas can still be saved.
 import qrcode from "qrcode-generator";
+import type { ComponentChild } from "preact";
+import type { DishId } from "./art/dishes";
+import { HEAD, MINE, seating } from "./seats";
 import { AVATAR_GELS } from "./ui/colors";
 
 export interface PosterInput {
   /** "今天就吃这家！", or the planned day and time. */
   title: string;
-  /** "第 5446 桌". */
-  table: string;
+  /** 「吃什么？」「随便。」 over it, when nobody else is at the table. */
+  ask: string;
   /** "随便 · changle.ca/eat". */
   brand: string;
   name: string;
-  /** The cuisine's emoji, drawn big when there's no photo. */
-  emoji: string;
-  /** "🍜 日料 · $$ · ★ 4.6 · 🚶 约 6 分钟". */
+  /** Its dish, on the plate when there's no photo. */
+  dish: DishId;
+  /** "日料 · $$ · ★ 4.6 · 走路约 6 分钟". */
   info: string;
   address?: string;
-  /** Who's eating: names, the first letter of each drawn in a dot. */
+  /** Who's eating: names, the first letter of each on a seat. */
   members: string[];
-  /** "小王、小李一起". */
+  /** "小王、小李 一起吃"; empty for one. */
   together: string;
   /** The photo, from this site (/api/photo?u=…). */
   photo?: string;
@@ -27,13 +32,14 @@ export interface PosterInput {
   photoBy?: string;
   /** "数据来自 Google Maps". */
   credit: string;
-  /** What the code opens (the place on Google Maps). */
-  qr?: string;
+  /** What the code opens. */
+  qr: string;
   qrLabel: string;
   /** "就它了！". */
   stamp: string;
 }
 
+/** 3:4, as 小红书 and a phone's photo have it. */
 const W = 1080;
 const H = 1440;
 const PAD = 72;
@@ -45,12 +51,12 @@ function tokens() {
   const color = (name: string, other: string) => solid(get(name), other);
   return {
     bg: color("--color-bg", "white"),
-    surface: color("--color-surface", "white"),
+    sun: color("--color-sun", "moccasin"),
     text: color("--color-text", "black"),
     text2: color("--color-text-2", "gray"),
-    gel: color("--gel", "orange"),
-    // The pass's far end, as the result's Wallet pass mixes it (styles.css .place.win).
-    passEnd: solid(`color-mix(in oklab, ${get("--gel", "orange")} 70%, ${get("--gel-tangerine", "orangered")})`, "orange"),
+    wood: color("--color-wood", "moccasin"),
+    woodDeep: color("--color-wood-deep", "burlywood"),
+    woodLine: color("--color-wood-line", "peru"),
     onGel: color("--color-on-accent", "black"),
     seal: color("--color-seal", "red"),
     // Each face as the lobby and the result color it (Codex's review, 2026-12-03).
@@ -164,10 +170,28 @@ function loadImage(src: string, ms = 6000): Promise<HTMLImageElement | null> {
   });
 }
 
+/** One of the page's own drawings (a dish, 骰子团子) as a picture the canvas can take. */
+async function drawing(what: ComponentChild): Promise<HTMLImageElement | null> {
+  const { render } = await import("preact");
+  const box = document.createElement("div");
+  render(what, box);
+  const svg = box.querySelector("svg");
+  if (!svg) return null;
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  svg.setAttribute("width", "600");
+  svg.setAttribute("height", "600");
+  const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+  render(null, box);
+  return loadImage(src);
+}
+
 export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement> {
   const k = tokens();
   await document.fonts?.ready;
-  const photo = input.photo ? await loadImage(input.photo) : null;
+  const { h } = await import("preact");
+  const { Dish } = await import("./art/dishes");
+  const { Mascot } = await import("./art/mascot");
+  const [photo, dish, host] = await Promise.all([input.photo ? loadImage(input.photo) : null, drawing(h(Dish, { id: input.dish })), drawing(h(Mascot, { face: "yum", arms: false }))]);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -178,191 +202,164 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
     ctx.textAlign = align;
     ctx.fillText(s, x, y);
   };
+  const lines = (weight: number, size: number, s: string, width: number, max: number) => (font(weight, size), wrap((x) => ctx.measureText(x).width, s, width, max));
+  const circle = (x: number, y: number, r: number) => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+  };
+  const lifted = (blur: number, down: number, dark: number, draw: () => void) => {
+    ctx.save();
+    ctx.shadowColor = `rgba(14, 12, 34, ${dark})`;
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetY = down;
+    draw();
+    ctx.restore();
+  };
 
-  // The page, with the room's light from above.
+  // The page, with the morning sun on it.
   ctx.fillStyle = k.bg;
   ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W / 2, -H * 0.1, 0, W / 2, -H * 0.1, H * 0.8);
-  glow.addColorStop(0, k.gel);
-  glow.addColorStop(1, k.bg);
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = glow;
+  const sun = ctx.createRadialGradient(W / 2, 0, 0, W / 2, 0, H * 0.8);
+  sun.addColorStop(0, k.sun);
+  sun.addColorStop(1, k.bg);
+  ctx.fillStyle = sun;
   ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = 1;
   ctx.textBaseline = "alphabetic";
 
-  // Where it's from.
-  font(700, 30);
-  text(input.brand, PAD, PAD + 30, k.text2);
-  text(input.table, W - PAD, PAD + 30, k.text2, "right");
+  // Who, and what it says.
+  const width = W - PAD * 2;
+  const who = lines(600, 32, input.together || input.ask, width, 1);
+  who.forEach((l) => text(l, W / 2, 84, k.text2, "center"));
+  const title = lines(900, 64, input.title, width, 1);
+  title.forEach((l) => text(l, W / 2, 164, k.text, "center"));
 
-  // A ticket, as the result's Wallet pass (Codex's review, 2026-12-03: an invitation, not a screen):
-  // the photo on top, the place on the pass's amber, and under a torn line the stub with who's
-  // coming and the code to the map.
-  const T = { x: PAD, y: PAD + 72, w: W - PAD * 2, h: H - PAD * 2 - 72, r: 44 };
-  const STUB = 270;
-  const perf = T.y + T.h - STUB;
-  const inset = 56;
+  // The words at the foot first, so the table takes the rest of the picture and nothing is left empty.
+  const foot = { x: PAD, y: H - PAD - 212, w: width, h: 212 };
+  const name = lines(900, 78, input.name, width, 2);
+  const info = lines(600, 34, input.info, width, 1);
+  const address = input.address ? lines(500, 30, input.address, width, 1) : [];
+  const words = name.length * 88 + info.length * 56 + address.length * 46;
+  let y = foot.y - 44 - words;
+
+  // The table, as big as what's left allows: wood, the white turntable, the place on its plate.
+  const top = 196;
+  const room = y - 18 - top;
+  const seat = 46;
+  const R = Math.min(400, (room - seat * 2 - 12) / 2);
+  const cx = W / 2;
+  const cy = top + seat + 12 + R;
+  const wood = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  wood.addColorStop(0, k.wood);
+  wood.addColorStop(1, k.woodDeep);
+  lifted(70, 26, 0.26, () => {
+    ctx.fillStyle = wood;
+    circle(cx, cy, R);
+    ctx.fill();
+  });
+  ctx.strokeStyle = k.woodLine;
+  ctx.lineWidth = 2;
+  circle(cx, cy, R * 0.955);
+  ctx.stroke();
+  lifted(30, 10, 0.2, () => {
+    ctx.fillStyle = k.bg;
+    circle(cx, cy, R * 0.86);
+    ctx.fill();
+  });
   ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.16)";
-  ctx.shadowBlur = 48;
-  ctx.shadowOffsetY = 18;
-  const pass = ctx.createLinearGradient(T.x, T.y, T.x + T.w * 0.4, T.y + T.h);
-  pass.addColorStop(0, k.gel);
-  pass.addColorStop(1, k.passEnd);
-  ctx.fillStyle = pass;
-  roundRect(ctx, T.x, T.y, T.w, T.h, T.r);
-  ctx.fill();
+  ctx.setLineDash([1, 13]);
+  ctx.lineCap = "round";
+  ctx.lineWidth = 5;
+  circle(cx, cy, R * 0.815);
+  ctx.stroke();
   ctx.restore();
-
-  // The words first, so the photo takes the rest of the pass and nothing is left empty.
-  const left = T.x + inset;
-  const width = T.w - inset * 2;
-  font(800, 76, k.display);
-  const nameLines = wrap((s) => ctx.measureText(s).width, input.name, width, 2);
-  font(500, 28);
-  const addressLines = input.address ? wrap((s) => ctx.measureText(s).width, `📍 ${input.address}`, width, nameLines.length > 1 ? 1 : 2) : [];
-  const words = 76 + 96 + (nameLines.length - 1) * 88 + 70 + addressLines.length * 46 + 72;
-
-  // The photo, or the cuisine's emoji on white, across the ticket's top.
-  const box = { x: T.x, y: T.y, w: T.w, h: Math.max(380, Math.min(640, perf - T.y - words)) };
-  ctx.save();
-  roundRect(ctx, T.x, T.y, T.w, T.h, T.r);
-  ctx.clip();
-  ctx.beginPath();
-  ctx.rect(box.x, box.y, box.w, box.h);
-  ctx.clip();
+  const plate = R * 0.755;
   if (photo) {
-    const scale = Math.max(box.w / photo.width, box.h / photo.height);
-    const w = photo.width * scale;
-    const h = photo.height * scale;
-    ctx.drawImage(photo, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h);
-    if (input.photoBy) {
-      // Google asks for the photo's author with it: white on a soft shade at its foot.
-      const shade = ctx.createLinearGradient(0, box.y + box.h - 110, 0, box.y + box.h);
-      shade.addColorStop(0, "rgba(0, 0, 0, 0)");
-      shade.addColorStop(1, "rgba(0, 0, 0, 0.5)");
-      ctx.fillStyle = shade;
-      ctx.fillRect(box.x, box.y + box.h - 110, box.w, 110);
-      font(600, 24);
-      text(input.photoBy, box.x + box.w - 32, box.y + box.h - 26, "#ffffff", "right");
-    }
-  } else {
-    ctx.fillStyle = k.surface;
-    ctx.fillRect(box.x, box.y, box.w, box.h);
-    ctx.globalAlpha = 0.3;
-    ctx.fillStyle = k.gel;
-    ctx.beginPath();
-    ctx.arc(box.x + box.w / 2, box.y + box.h / 2, 180, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.font = `190px ${k.body}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(input.emoji, box.x + box.w / 2, box.y + box.h / 2 + 10);
-    ctx.textBaseline = "alphabetic";
-  }
-  ctx.restore();
-
-  // The stamp, tilted on the photo's corner.
-  ctx.save();
-  ctx.translate(box.x + box.w - 160, box.y + 96);
-  ctx.rotate((-12 * Math.PI) / 180);
-  font(900, 54, k.display);
-  const sw = ctx.measureText(input.stamp).width + 56;
-  ctx.fillStyle = k.surface;
-  ctx.globalAlpha = 0.86;
-  roundRect(ctx, -sw / 2, -50, sw, 92, 22);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = k.seal;
-  roundRect(ctx, -sw / 2, -50, sw, 92, 22);
-  ctx.stroke();
-  text(input.stamp, 0, 18, k.seal, "center");
-  ctx.restore();
-
-  // The place, in ink on the amber: when, the name big, then what it is and where.
-  let y = box.y + box.h + 76;
-  font(800, 38);
-  ctx.globalAlpha = 0.7;
-  for (const l of wrap((s) => ctx.measureText(s).width, input.title, width, 1)) text(l, left, y, k.text);
-  ctx.globalAlpha = 1;
-  y += 96;
-  font(800, 76, k.display);
-  nameLines.forEach((l, i) => text(l, left, y + i * 88, k.text));
-  y += (nameLines.length - 1) * 88 + 70;
-  font(600, 32);
-  ctx.globalAlpha = 0.78;
-  for (const l of wrap((s) => ctx.measureText(s).width, input.info, width, 1)) text(l, left, y, k.text);
-  font(500, 28);
-  for (const l of addressLines) {
-    y += 46;
-    text(l, left, y, k.text);
-  }
-  ctx.globalAlpha = 1;
-
-  // The torn line: a dashed rule, and a bite out of each side in the page's color.
-  ctx.save();
-  ctx.setLineDash([16, 14]);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = k.text;
-  ctx.globalAlpha = 0.28;
-  ctx.beginPath();
-  ctx.moveTo(T.x + 44, perf);
-  ctx.lineTo(T.x + T.w - 44, perf);
-  ctx.stroke();
-  ctx.restore();
-  ctx.fillStyle = k.bg;
-  for (const x of [T.x, T.x + T.w]) {
-    ctx.beginPath();
-    ctx.arc(x, perf, 26, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.save();
+    circle(cx, cy, plate);
+    ctx.clip();
+    const scale = Math.max((plate * 2) / photo.width, (plate * 2) / photo.height);
+    ctx.drawImage(photo, cx - (photo.width * scale) / 2, cy - (photo.height * scale) / 2, photo.width * scale, photo.height * scale);
+    ctx.restore();
+  } else if (dish) {
+    ctx.drawImage(dish, cx - plate, cy - plate, plate * 2, plate * 2);
   }
 
-  // The stub: who's coming on the left, the code to the map on the right.
-  const qrSize = input.qr ? 198 : 0;
-  const stubLeft = left;
-  const stubWidth = width - (qrSize ? qrSize + 40 : 0);
-  const people = input.members.slice(0, 7);
+  // Everyone around it, as they sat: 骰子团子 at the head.
+  const at = (deg: number) => ({ x: cx + R * Math.cos((deg * Math.PI) / 180), y: cy + R * Math.sin((deg * Math.PI) / 180) });
+  if (host) {
+    const p = at(HEAD);
+    ctx.drawImage(host, p.x - 66, p.y - 70, 132, 132);
+  }
+  const people = input.members.length > 1 ? input.members.slice(0, 11) : [];
+  const seats = [MINE, ...seating(Math.max(0, people.length - 1)).taken];
   people.forEach((m, i) => {
-    const cx = stubLeft + 32 + i * 54;
-    const cy = perf + 78;
-    ctx.fillStyle = k.faces[i % k.faces.length];
-    ctx.beginPath();
-    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = k.surface;
+    const p = at(seats[i]);
+    lifted(20, 8, 0.24, () => {
+      ctx.fillStyle = k.faces[i % k.faces.length];
+      circle(p.x, p.y, seat);
+      ctx.fill();
+    });
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = k.bg;
+    circle(p.x, p.y, seat - 3);
     ctx.stroke();
-    font(800, 28);
+    font(800, 38);
     ctx.textBaseline = "middle";
-    text(Array.from(m)[0] ?? "", cx, cy + 1, k.onGel, "center");
+    text(Array.from(m)[0] ?? "", p.x, p.y + 2, k.onGel, "center");
     ctx.textBaseline = "alphabetic";
   });
-  font(700, 30);
-  const togetherLines = wrap((s) => ctx.measureText(s).width, input.together, stubWidth, 2);
-  togetherLines.forEach((l, i) => text(l, stubLeft, perf + 162 + i * 40, k.text));
-  font(500, 24);
-  ctx.globalAlpha = 0.7;
-  const foot = input.qr ? `${input.qrLabel} · ${input.credit}` : input.credit;
-  const footLines = wrap((s) => ctx.measureText(s).width, foot, stubWidth, togetherLines.length > 1 ? 1 : 2);
-  footLines.forEach((l, i) => text(l, stubLeft, T.y + T.h - 34 - (footLines.length - 1 - i) * 32, k.text));
+
+  // The seal, tilted over the plate's foot, clear of every face.
+  ctx.save();
+  ctx.translate(cx, cy + plate * 0.62);
+  ctx.rotate((-7 * Math.PI) / 180);
+  font(900, 62, k.display);
+  const sw = ctx.measureText(input.stamp).width + 60;
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = k.bg;
+  roundRect(ctx, -sw / 2, -58, sw, 106, 24);
+  ctx.fill();
   ctx.globalAlpha = 1;
-  if (input.qr) {
-    const qr = qrcode(0, "M");
-    qr.addData(input.qr);
-    qr.make();
-    const n = qr.getModuleCount();
-    const qx = T.x + T.w - inset - qrSize;
-    const qy = perf + (STUB - qrSize) / 2;
-    ctx.fillStyle = k.surface;
-    roundRect(ctx, qx, qy, qrSize, qrSize, 22);
-    ctx.fill();
-    const cell = (qrSize - 28) / n;
-    ctx.fillStyle = k.text;
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(qx + 14 + c * cell, qy + 14 + r * cell, Math.ceil(cell), Math.ceil(cell));
-  }
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = k.seal;
+  roundRect(ctx, -sw / 2, -58, sw, 106, 24);
+  ctx.stroke();
+  text(input.stamp, 0, 19, k.seal, "center");
+  ctx.restore();
+
+  // The place: its name big, what it is, where.
+  font(900, 78, k.display);
+  for (const l of name) text(l, W / 2, (y += 88) - 14, k.text, "center");
+  font(600, 34);
+  for (const l of info) text(l, W / 2, (y += 56) - 12, k.text2, "center");
+  font(500, 30);
+  for (const l of address) text(l, W / 2, (y += 46) - 12, k.text2, "center");
+
+  // The foot: a code that opens 随便, and what it is.
+  ctx.fillStyle = k.sun;
+  roundRect(ctx, foot.x, foot.y, foot.w, foot.h, 44);
+  ctx.fill();
+  const qr = qrcode(0, "M");
+  qr.addData(input.qr);
+  qr.make();
+  const n = qr.getModuleCount();
+  const size = foot.h - 48;
+  const qx = foot.x + foot.w - size - 24;
+  const qy = foot.y + 24;
+  ctx.fillStyle = k.bg;
+  roundRect(ctx, qx, qy, size, size, 24);
+  ctx.fill();
+  const cell = (size - 28) / n;
+  ctx.fillStyle = k.text;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(qx + 14 + c * cell, qy + 14 + r * cell, Math.ceil(cell), Math.ceil(cell));
+  const left = foot.x + 36;
+  const wide = qx - left - 28;
+  const says = lines(800, 40, input.qrLabel, wide, 2);
+  const from = foot.y + (foot.h - says.length * 50 - 74) / 2;
+  says.forEach((l, i) => text(l, left, from + 40 + i * 50, k.text));
+  lines(700, 28, input.brand, wide, 1).forEach((l) => text(l, left, from + says.length * 50 + 36, k.text2));
+  // (Google asks for the photo's author and its own name on the same picture.)
+  lines(500, 22, [photo && input.photoBy, input.credit].filter(Boolean).join(" · "), wide, 1).forEach((l) => text(l, left, from + says.length * 50 + 70, k.text2));
   return canvas;
 }
 

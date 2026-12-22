@@ -3091,6 +3091,16 @@ describe("T50 · Chinese noun endings in home search", () => {
     expect(said(saved)).toBe("ok");
     expect(await find("肉粽子")).toEqual(names);
   });
+
+  it("puts the goods named for what's typed before the rest of a shop named for it", async () => {
+    const at = await start({ items: ["葱油饼", "卤牛腱", "韭菜水饺", "Honey garlic ribs", "Ribs, garlic"].map(name => ({ name, price: 680, unit: "box" })) });
+    expect(said(await post(`/my/shops/${at.slug}`, { name: "星湾饺子 garlic", pay: "现金" }, { session: SESSION.leader }))).toBe("ok");
+    const find = async (q: string) => (await get<SearchPage>(`/search?q=${encodeURIComponent(q)}`)).data.goods.filter(g => g.offerId === at.id).map(g => g.name);
+    expect(await find("饺子")).toEqual(["韭菜水饺", "葱油饼", "卤牛腱", "Honey garlic ribs", "Ribs, garlic"]);
+    // (two words: a name with both before one with neither)
+    expect(await find("garlic ribs")).toEqual(["Honey garlic ribs", "Ribs, garlic"]);
+    expect((await find("garlic")).slice(0, 2)).toEqual(["Honey garlic ribs", "Ribs, garlic"]);
+  });
 });
 
 describe("a shop's own goods (to order any day)", () => {

@@ -73,6 +73,13 @@ export const prefs = {
   set start(v: { center: Center; range: RangeId } | null) {
     set("sb.start", JSON.stringify(v));
   },
+  /** The last table this phone ate with, to ask how it was (a signed-in phone's is kept with the account). */
+  get last(): { code: string; name: string; at: number } | null {
+    return json("sb.last");
+  },
+  set last(v: { code: string; name: string; at: number } | null) {
+    set("sb.last", JSON.stringify(v));
+  },
   /**
    * Meals this phone has rated (so the home page stops asking): a table and its winner, since a
    * table can eat twice ("start over") and a code is given out again once its table is gone.

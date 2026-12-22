@@ -23,10 +23,12 @@ import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { Head, kindText, moneyText, Note, StepBar, Title, useLang } from "./common";
+import { Head, kindText, moneyText, Note, Title, useLang } from "./common";
+import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 import { InboxPanel } from "./Inbox";
+import { Statements } from "./Statements";
 import { deleteDrops } from "../../../src/app/inbox";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
@@ -337,6 +339,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               setStep({ at: "reading", pdf: false });
               void choose(file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
             }} />
+            {step.at === "file" && <Statements store={store} />}
             {step.at === "file" && !isDemo() && <InboxPanel ask={ask} store={store} open={(file, drop) => {
               fromDrop.current = drop;
               setStep({ at: "reading", pdf: true });

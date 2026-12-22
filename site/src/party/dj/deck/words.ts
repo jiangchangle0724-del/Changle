@@ -1,10 +1,9 @@
 /**
- * 打碟 · DJ Booth: the beginner deck's words, in both languages, for the phones and the big screen.
+ * 打碟 · DJ Booth: the words the phones and the big screen share, in both languages.
  */
 import { Activity, AudioLines, AudioWaveform, Binary, Bomb, Disc, Disc2, Megaphone, OctagonPause, Repeat2, Rewind, Siren, Undo2, Waves, Wind, Zap, type LucideIcon } from "lucide-react";
 import type { T } from "../../../i18n";
-import type { Hint } from "../../../shared/dj/deck";
-import { MIX_FX, type DeckSide, type MixFx, type PadId } from "../../../shared/dj/types";
+import { MIX_FX, type MixFx, type PadId } from "../../../shared/dj/types";
 
 const t = (zh: string, en: string): T => ({ zh, en });
 
@@ -40,51 +39,11 @@ export function mixSaid(who: string, data: number[] | undefined, zh: boolean): s
   return zh ? `${who} · ${name} ${on ? "开" : "关"}` : `${who} · ${name} ${on ? "on" : "off"}`;
 }
 
-/** What a beginner could do now, for the hint line (`side`: the deck off the air). */
-export function hintText(h: Hint, side: DeckSide, zh: boolean, local = false): string {
-  const deck = side.toUpperCase();
-  switch (h) {
-    case "countdown":
-      return zh ? "跟着倒数，到 DROP 那一下按" : "Follow the count and press on DROP";
-    case "charging":
-      return zh ? "一起狂点蓄力，满了就能 Drop" : "Everyone tap Build up. Full means drop";
-    case "charge":
-      return zh ? `蓄满力再 Drop，直接换到 ${deck} 那首` : `Build up, then drop straight into deck ${deck}`;
-    case "fade":
-      return zh ? `也可以慢慢把推子推向 ${deck}` : `Or slide the crossfader over to ${deck}`;
-    case "loading":
-      return zh ? `${deck} 碟正在准备下一首，几秒钟` : `Deck ${deck} is getting the next one ready. A few seconds`;
-    case "pick":
-      return zh ? "在下面选下一首放什么" : "Pick what plays next, below";
-    case "ask":
-      return zh ? "在下面点歌，点中了下一首就放" : "Ask for a song below. It plays next";
-    case "pads":
-      return zh ? "试试效果键：警笛、搓碟、倒带……" : "Try the pads: siren, scratch, rewind and more";
-    case "dropped":
-      return zh ? "Drop 了" : "Dropped";
-    case "cold":
-      return local
-        ? zh
-          ? "有点冷场：点一首大家都爱听的"
-          : "The floor's dragging: ask for a song everyone loves"
-        : zh
-          ? "有点冷场：换个风格，蓄力 Drop 过去"
-          : "The floor's dragging: pick another style and drop into it";
-  }
-}
-
 /** A song asked for, named: the artist and title the song list gives, or what its player typed; null when it's hidden from this screen. */
 export function songName(r: { text: string | null; artist?: string }, zh: boolean): string | null {
   if (r.text === null) return null;
   if (zh) return `${r.artist ? `${r.artist} ` : ""}《${r.text}》`;
   return r.artist ? `${r.text} (${r.artist})` : `"${r.text}"`;
-}
-
-/** "Amy 点的 周杰伦《晴天》", or "Amy 点了一首歌" when the name is hidden here. */
-export function reqLine(r: { text: string | null; artist?: string }, who: string, zh: boolean): string {
-  const song = songName(r, zh);
-  if (zh) return song ? `${who} 点的 ${song}` : `${who} 点了一首歌`;
-  return song ? `${who} asked for ${song}` : `${who} asked for a song`;
 }
 
 /** 歌单空了自动续歌 (Dec 2): whose a song the speaker picked is */
@@ -105,18 +64,4 @@ export const singTag = (who: string, zh: boolean) => (zh ? `🎤 ${who} 来唱` 
 export function giftTag(r: { to?: string; bday?: true }, zh: boolean): string {
   if (r.bday) return zh ? `🎂 ${r.to ? `给 ${r.to} 的` : ""}生日歌` : `🎂 a birthday song${r.to ? ` for ${r.to}` : ""}`;
   return r.to ? (zh ? `🎁 点给 ${r.to}` : `🎁 for ${r.to}`) : "";
-}
-
-/** Under a song asked for that brings its clip: whose 30 seconds they are, and what comes after. */
-export const CLIP_CREDIT = t("原曲片段来自 Apple Music，之后接 DJ 的 Remix", "Clip courtesy of Apple Music, then the DJ's remix");
-
-/**
- * 点歌模式's line under the floor (no build-up, no DROP): what happens next. `song`: one plays on
- * the TV now; `up`: one's next; `paused`: someone pressed 暂停 on a phone.
- */
-export function jukeText(song: boolean, up: boolean, zh: boolean, paused = false): string {
-  if (paused) return zh ? "暂停了：手机上点「播放」接着放" : "Paused. Press Play on a phone to carry on";
-  if (song) return zh ? "放完马上接下一首。手机上可以暂停、快进快退、切歌、上一曲" : "The next song follows right after. Pause, jump 30s, skip or go back from any phone";
-  if (up) return zh ? "下一首几秒后开始" : "The next song starts in a moment";
-  return zh ? "在手机上点歌，一首接一首放" : "Ask for songs on your phone: they play one after another";
 }

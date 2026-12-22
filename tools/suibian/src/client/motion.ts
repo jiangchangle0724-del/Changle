@@ -95,3 +95,32 @@ export function slideFrom(before: Map<string, DOMRect>, els: HTMLElement[]) {
     el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: duration("emphasis"), easing });
   }
 }
+
+/**
+ * A copy of `from` flies to `to` and is gone: where a pick went (2026-12-21). It says nothing the
+ * page doesn't say already, so with less motion there's no flight, only the button's little nod.
+ */
+export function flyTo(from: Element, to: HTMLElement | null) {
+  if (!to) return;
+  const nod = () => { if (to.isConnected) play(to, "nod"); };
+  if (reduced()) return nod();
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const copy = document.createElement("span");
+  copy.className = "flying";
+  copy.setAttribute("aria-hidden", "true");
+  copy.appendChild(from.cloneNode(true));
+  copy.style.left = `${a.left}px`;
+  copy.style.top = `${a.top}px`;
+  document.body.appendChild(copy);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  // Up a little and over, then down into the button: thrown, not dragged.
+  const steps = Array.from({ length: 9 }, (_, i) => {
+    const k = i / 8;
+    return { transform: `translate(${dx * k}px, ${dy * k * k - 46 * k * (1 - k) * 4 * 0.6}px) scale(${1.25 - 0.55 * k})`, opacity: k > 0.9 ? 0.4 : 1 };
+  });
+  const flight = copy.animate(steps, { duration: duration("emphasis") * 1.2, easing: "cubic-bezier(0.4, 0.1, 0.6, 1)" });
+  flight.onfinish = () => (copy.remove(), nod());
+  flight.oncancel = () => copy.remove();
+}
