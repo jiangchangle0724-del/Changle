@@ -76,7 +76,8 @@ export function layLines(text: string, k: number): { lines: number; bad: number 
     let n = 0;
     for (const w of words) ends.add((n += [...w].length));
     let at = 0;
-    phrase.split(/(?<=\s)/).forEach((piece, i, pieces) => {
+    // (in pieces, each up to and with its space)
+    (phrase.match(/\S*\s|\S+$/g) ?? []).forEach((piece, i, pieces) => {
       const chars = [...piece];
       const wide = chars.reduce((w, c) => w + emOf(c), 0) - (/\s$/.test(piece) ? 0.3 : 0);
       if (x > 0 && x + wide > k) {

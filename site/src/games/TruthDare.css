@@ -1646,6 +1646,59 @@
   }
 }
 
+/* ---------- iPhones before iOS 16.2: no sizes by container, no mixed colors; plainer, and it plays ---------- */
+@supports not (width: 1cqw) {
+  .td-table {
+    --seat: 40px;
+    --d: min(calc(100vw - 100px), calc(100vh - 420px));
+  }
+  .td-seat {
+    --edge: 160px;
+  }
+  .td-slot {
+    width: min(calc(50vw - 24px), 38vh, 260px);
+  }
+  .td-art {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--space-2);
+  }
+  .td-art-pic,
+  .td-art-name,
+  .td-art-ask {
+    position: relative;
+    inset: auto;
+  }
+  .td-art-pic {
+    width: 100px;
+    height: 84px;
+  }
+  .td-art-me {
+    width: 58px;
+    height: 58px;
+  }
+  .td-art-name,
+  :lang(en) .td-art-name {
+    font: 900 var(--text-2xl) / 1.1 var(--font-display);
+  }
+  .td-art-ask {
+    padding-inline: var(--space-3);
+    font-size: var(--text-xs);
+  }
+}
+@supports not (color: color-mix(in oklab, red, blue)) {
+  .td-card,
+  .td-hush-cover,
+  .td-hold {
+    background: var(--k);
+  }
+  .td-hold,
+  .td-fuse-bar {
+    background: var(--night);
+  }
+}
+
 /* ---------- motion at the table ---------- */
 @media (prefers-reduced-motion: no-preference) {
   .td-glass canvas,
