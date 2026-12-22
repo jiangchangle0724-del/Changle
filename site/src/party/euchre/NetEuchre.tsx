@@ -6,7 +6,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
 import { useYourTurn, Waiting } from "../../online/games/common";
 import { NetFrame } from "../../online/NetFrame";
-import { useReactionLabel } from "../../online/Overlays";
+import { useReactionLabel } from "../../online/reactions";
 import { SeatFace } from "../../online/People";
 import { useWatching } from "../../online/players";
 import { useRoom, useRoomEvent } from "../../online/RoomContext";

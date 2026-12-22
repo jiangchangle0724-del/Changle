@@ -12,10 +12,12 @@ import { LOOKS, lookAt, lookName } from "../shared/looks";
 import type { HostAction, How, Person, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
 import { SONGS, festiveSeason, songById } from "../shared/songs";
+import { starsOf } from "../shared/stars";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import type { PhoneCamera } from "./camera";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
 import { MotionSense } from "./motion";
+import { bestScore, keepBest } from "./phone/best";
 import { Phone } from "./phone/ui";
 import { live, type Do, type Mate, type PhoneView, type SheetOf, type Solo } from "./phone/view";
 import { makeCard } from "./share";
@@ -147,7 +149,16 @@ function wakeMotion() {
 }
 // (a phone that needn't ask starts by itself; one that must, with whatever tap comes first, a reload's too)
 // (one phone by itself isn't held: the tap turns the stage's sound on instead)
-for (const type of ["pointerup", "touchend", "click"]) document.addEventListener(type, () => (SOLO ? stage()?.wake() : sock && wakeMotion()), { capture: true, passive: true });
+for (const type of ["pointerup", "touchend", "click"])
+  document.addEventListener(
+    type,
+    () => {
+      if (!SOLO) return void (sock && wakeMotion());
+      stage()?.wake();
+      mayTalk();
+    },
+    { capture: true, passive: true },
+  );
 
 /**
  * The camera mode (as Just Dance's: the phone stands in front of its player and watches the whole
@@ -303,12 +314,17 @@ function onMsg(m: ServerMsg) {
       }
       if (SOLO && state.phase !== before) {
         phaseAt = performance.now();
+        saidAfter = false;
         if (state.phase === "learning" || state.phase === "dancing") {
           ready = null;
           stage()?.need(null);
         }
       }
-      if (state.phase === "results" && results) danced(results.routineId);
+      if (state.phase === "results" && results) {
+        // (once a dance: what's offered next stays put while the last bars come in)
+        if (before !== "results") danced(results.routineId);
+        if (songById(results.routineId)) keepBest(results.routineId, scoreNow());
+      }
       if (state.phase === "ended") leaveForTable();
       track();
       // (bars sent while the connection was down never got there; the room keeps the newest of
@@ -377,7 +393,7 @@ function errorText(code: string, message: string): string {
     case "song_blocked":
       return tr("YouTube 不让这首歌在别的网站放，换一首吧", "YouTube won't play this song outside YouTube: pick another");
     case "song_offline":
-      return tr("电视连不上 YouTube", "The TV can't reach YouTube");
+      return SOLO ? tr("连不上 YouTube，看看网络再试", "Can't reach YouTube: check the connection and try again") : tr("电视连不上 YouTube", "The TV can't reach YouTube");
     case "not_for_songs":
       return tr("跳歌的时候不能回到上一段", "A song can't go back a part");
     default:
@@ -462,21 +478,24 @@ function judgeBeats(now: number) {
 
 // ---------- songs to offer
 
-/** The dances this phone's room has done tonight, so the next ones offered are others. */
+/** The dances this phone's room has done tonight, so the next ones offered are others; and the songs whose video can't be had here. */
 const done: string[] = [];
-let doneKey = "";
+const gone = new Set<string>();
 let after: string[] = [];
+/** This phone's best at the dance just done, before it. */
+let bestBefore = 0;
+/** This player's score in the results that are up (0: none). */
+const scoreNow = () => results?.players.find((p) => p.id === myId)?.participation ?? 0;
+const isRecord = () => bestBefore > 0 && scoreNow() > bestBefore;
 function danced(id: string) {
-  const key = `${id}|${state?.updatedAt ?? 0}`;
-  if (key === doneKey) return;
-  doneKey = key;
   if (!done.includes(id)) done.push(id);
   after = [];
+  bestBefore = bestScore(id);
 }
 /** Any song, but not one they've just danced: in the season a New Year one as likely as a famous one. */
 function anySong(but: readonly string[]): string {
   const season = festiveSeason(new Date().getMonth());
-  const fit = SONGS.filter((s) => (s.festive ? season : s.aligned) && !but.includes(s.id));
+  const fit = SONGS.filter((s) => (s.festive ? season : s.aligned) && !but.includes(s.id) && !gone.has(s.id));
   const from = fit.length ? fit : SONGS;
   return from[Math.floor(Math.random() * from.length)]!.id;
 }
@@ -534,18 +553,24 @@ addEventListener("popstate", () => {
 
 // ---------- one phone by itself: getting ready for the song picked
 
-/** The song picked, while its player stands the phone up and steps back. */
-let ready: { id: string; mode: Mode } | null = null;
+/**
+ * The song picked, while its player stands the phone up and steps back. `auto`: the word's been given
+ * (both hands, or the button), so it starts by itself once its video is there. `next`: the one offered
+ * after a dance, taken with a raised hand, so its player is back there already.
+ */
+let ready: { id: string; mode: Mode; auto: boolean; next: boolean } | null = null;
 /** They'd rather not be watched (kept): the dance starts by itself, and nothing is scored. */
 let noCam = kept("party:solo-cam") === "0";
 /** When the room's phase last changed (page clock). */
 let phaseAt = 0;
-/** Both hands over the head this long (ms): start. After a dance a little longer, and not at once: people cheer. */
+/** Both hands over the head this long (ms): start. After a dance a little longer (both: again; one hand: the next song), and not at once: people cheer. */
 const UP_MS = 900;
 const AGAIN_MS = 1500;
 const CHEER_MS = 5000;
 /** The camera rests when nothing needs it for this long (ms). */
 const REST_MS = 30000;
+/** The song's video still isn't here after this long: it's said that the connection is slow. */
+const SLOW_MS = 8000;
 
 function kept(key: string): string | null {
   try {
@@ -566,30 +591,58 @@ const scoring = () => !noCam && camSupported();
 const videoNow = (): VideoIs => stage()?.video() ?? "none";
 function stepNow(video: VideoIs): "ask" | "tap" | "look" | "wait" {
   if (scoring() && !cam?.on) return "ask";
-  if (video === "tap") return "tap";
-  return cam?.on ? "look" : "wait";
+  // (its player stays by the phone till that's done, rather than being called back for it)
+  if (video === "tap" || video === "soon") return "tap";
+  return cam?.on && !ready?.auto ? "look" : "wait";
+}
+/** Out loud, in the browser's own voice; where there's none, the words are on the screen as well. */
+function talk(words: string, volume = 1) {
+  if (typeof speechSynthesis === "undefined") return;
+  const u = new SpeechSynthesisUtterance(words);
+  u.lang = getLang() === "zh" ? "zh-CN" : "en-CA";
+  u.rate = 1.05;
+  u.volume = volume;
+  // (only when there's something to stop: some browsers drop what follows a needless cancel)
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+/** (an iPhone lets a page talk only once it has in a tap: the first one says nothing, quietly) */
+let talks = false;
+function mayTalk() {
+  if (talks) return;
+  talks = true;
+  talk(" ", 0);
 }
 /**
  * Getting ready, its player is across the room: what the camera sees is said out loud too, once each
- * time it changes and holds (the browser's own voice; where there's none, the words and the frame's
- * colour are there).
+ * time it changes and holds.
  */
 let told = { what: "", at: 0 };
 let sees = { what: "", since: 0 };
 function sayOut() {
-  if (!ready || !cam?.on || typeof speechSynthesis === "undefined") return;
+  // (not while the video wants its tap: they're at the phone still)
+  if (!ready || !cam?.on || stepNow(videoNow()) !== "look") return;
   const local = performance.now();
   const what = cam.status === "ok" ? "ok" : cam.status === "feet" ? "feet" : cam.status === "nobody" ? "nobody" : "";
   if (what !== sees.what) sees = { what, since: local };
   const holds = what === "ok" ? 500 : 2600;
   if (!what || what === told.what || local - sees.since < holds || local - told.at < 2500) return;
   told = { what, at: local };
-  const words = what === "ok" ? tr("看到你了，举起双手开始", "Got you. Raise both hands to start") : what === "feet" ? tr("再退后一点，让我看到你的脚", "A little further back, so I can see your feet") : tr("站到镜头前面来", "Come and stand in front of the camera");
-  const u = new SpeechSynthesisUtterance(words);
-  u.lang = getLang() === "zh" ? "zh-CN" : "en-CA";
-  u.rate = 1.05;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  talk(what === "ok" ? tr("看到你了，举起双手开始", "Got you. Raise both hands to start") : what === "feet" ? tr("再退后一点，让我看到你的脚", "A little further back, so I can see your feet") : tr("站到镜头前面来", "Come and stand in front of the camera"));
+}
+/** After a dance, once the stars are out: how it went, and the two signs for what's next. */
+let saidAfter = false;
+function sayAfter() {
+  if (saidAfter || !cam?.on) return;
+  saidAfter = true;
+  const n = starsOf(scoreNow()).stars;
+  const next = danceName(afterNow()[0]!) ?? "";
+  talk(
+    tr(
+      `${n ? `${["一", "两", "三", "四", "五"][n - 1]}颗星！` : "跳完啦！"}${isRecord() ? "新纪录！" : ""}再跳一遍，举双手。下一首${next}，举一只手。`,
+      `${n ? `${["One star", "Two stars", "Three stars", "Four stars", "Five stars"][n - 1]}!` : "What a dance!"} ${isRecord() ? "A new best! " : ""}Again: both hands up. Next, ${next}: one hand up.`,
+    ),
+  );
 }
 /** The page the sheet left in the history goes. */
 function leaveHistory() {
@@ -606,25 +659,50 @@ function unready() {
 function go() {
   const r = ready;
   const video = videoNow();
-  if (!r || video === "loading" || video === "tap") return;
+  if (!r || video === "tap" || video === "soon") return;
+  if (!r.auto) stage()?.chime();
+  if (video === "loading") {
+    // (the word's been given and the song isn't here yet: it starts by itself once it is)
+    if (!r.auto) {
+      r.auto = true;
+      render();
+    }
+    return;
+  }
   ready = null;
   told = { what: "", at: 0 };
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-  stage()?.chime();
   leaveHistory();
   act({ type: "START_LEARNING", routineId: r.id, mode: r.mode });
   render();
 }
-/** How far along the raised hands are, 0 to 1. */
-const upNow = (ms: number) => (cam?.on ? Math.min(1, cam.handsUp() / ms) : 0);
+/** How far along the signs are, 0 to 1 (not from the first moment: a hand on its way past the head is none). `up` starts a dance; after one, `both` and `one`: arms really up, as hands on the head to catch a breath aren't. */
+function signsNow(ms: number): { up: number; both: number; one: number } {
+  if (!cam?.on) return { up: 0, both: 0, one: 0 };
+  const s = cam.signs();
+  const part = (held: number) => Math.min(1, Math.max(0, held - 200) / (ms - 200));
+  return { up: part(s.up), both: part(s.both), one: part(s.one) };
+}
+/** The next song, or the picked one, got ready on the stage: the camera, the video, its player. */
+function startSolo(id: string, mode: Mode, next = false) {
+  // (the sheet's place in the history is getting ready's now: back returns to the songs)
+  sheet = null;
+  ready = { id, mode, auto: next, next };
+  phaseAt = performance.now();
+  stage()?.need(id);
+  // (let in before: on again in this same tap)
+  if (scoring() && !cam?.on && kept("party:solo-cam") === "1") doing.camera(true);
+  render();
+}
 function soloNow(): Solo {
   const video = ready ? videoNow() : "none";
   const seen = cam?.on === true && (cam.status === "ok" || cam.status === "feet");
   const round = (x: number) => Math.round(x * 20) / 20;
+  const after = state?.phase === "results" && cam?.on && !ready ? (performance.now() - phaseAt > CHEER_MS ? signsNow(AGAIN_MS) : { both: 0, one: 0 }) : null;
   return {
     demo: stage()?.demo() ?? null,
-    ready: ready ? { ...ready, step: stepNow(video), video, seen, up: round(upNow(UP_MS)) } : null,
-    up: state?.phase === "results" && cam?.on && !ready ? (performance.now() - phaseAt > CHEER_MS ? round(upNow(AGAIN_MS)) : 0) : null,
+    ready: ready ? { id: ready.id, mode: ready.mode, step: stepNow(video), video, slow: (video === "loading" || video === "soon") && performance.now() - phaseAt > SLOW_MS, seen, up: round(signsNow(UP_MS).up) } : null,
+    signs: after && { both: round(after.both), one: round(after.one) },
     scoring: scoring(),
   };
 }
@@ -635,17 +713,35 @@ if (SOLO)
     sayOut();
     if (ready) {
       const video = videoNow();
-      if (video === "bad") {
-        say(errorText("song_blocked", ""));
-        unready();
+      if (video === "bad" || video === "offline") {
+        const { id, next } = ready;
+        // (a song that won't play here isn't offered again tonight, and a player across the room who
+        // asked for the next one gets another. No YouTube at all: another wouldn't come either)
+        if (video === "bad") {
+          gone.add(id);
+          after = after.filter((x) => x !== id);
+        }
+        if (video === "bad" && next && gone.size <= 3) startSolo(afterNow()[0]!, "dance", true);
+        else {
+          const why = errorText(video === "bad" ? "song_blocked" : "song_offline", "");
+          if (cam?.on) talk(why);
+          say(why);
+          unready();
+        }
       } else {
         const step = stepNow(video);
-        if (step === "wait" || (step === "look" && upNow(UP_MS) >= 1)) go();
+        if (step === "wait" || (step === "look" && signsNow(UP_MS).up >= 1)) go();
       }
-    } else if (state?.phase === "results" && local - phaseAt > CHEER_MS && upNow(AGAIN_MS) >= 1) {
-      phaseAt = local;
-      stage()?.chime();
-      act({ type: "START_DANCING" });
+    } else if (state?.phase === "results" && !sheet && local - phaseAt > CHEER_MS) {
+      sayAfter();
+      const up = signsNow(AGAIN_MS);
+      if (up.both >= 1 || up.one >= 1) {
+        phaseAt = local;
+        stage()?.chime();
+        if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+        if (up.both >= 1) act({ type: "START_DANCING" });
+        else startSolo(afterNow()[0]!, "dance", true);
+      }
     }
     // (the camera isn't left watching a room where nobody's dancing)
     if (cam?.on && !ready && (state?.phase === "lobby" || state?.phase === "results") && local - phaseAt > REST_MS) doing.camera(false);
@@ -694,17 +790,7 @@ const doing: Do = {
   },
   act,
   start(id, mode) {
-    if (SOLO) {
-      // (the sheet's place in the history is getting ready's now: back returns to the songs)
-      sheet = null;
-      ready = { id, mode };
-      phaseAt = performance.now();
-      stage()?.need(id);
-      // (let in before: on again in this same tap)
-      if (scoring() && !cam?.on && kept("party:solo-cam") === "1") doing.camera(true);
-      render();
-      return;
-    }
+    if (SOLO) return startSolo(id, mode);
     act({ type: "START_LEARNING", routineId: id, mode });
     openSheet(null);
   },
@@ -721,9 +807,11 @@ const doing: Do = {
   },
   pick(id) {
     openSheet({ kind: "dance", id });
+    // (one phone by itself: the camera is next, so its files start coming)
+    if (SOLO && scoring() && !cam?.on) void loadCamera().then((c) => c?.prepare());
   },
   surprise() {
-    openSheet({ kind: "dance", id: anySong(done) });
+    doing.pick(anySong(done));
   },
   open: openSheet,
   motion() {
@@ -898,6 +986,7 @@ function viewNow(): PhoneView {
           }
         : null,
     results: phase === "results" ? results : null,
+    record: phase === "results" && isRecord(),
     after: phase === "results" ? afterNow() : [],
     over: fatal ? fatal.key : phase === "ended" ? "ended" : null,
     calTaps,
@@ -916,6 +1005,7 @@ function render() {
   }
   paint(h(Phone, { v, d: doing }), app);
   coverStage();
+  if (SOLO && v.screen !== "join" && v.screen !== "joining") stage()?.here();
   // (a new screen's lines start empty: filled at the next frame)
   if (live.stage && !live.stage.dataset.on) {
     live.stage.dataset.on = "1";
@@ -971,6 +1061,19 @@ function showVerdict(j: Judged) {
   );
 }
 
+/**
+ * One phone by itself: a practice dance winds down for a minute after its last beat (a song ends with
+ * its own music). Its player is across the room, so a few seconds in, the results come by themselves.
+ */
+const WIND_DOWN_MS = 9000;
+let wound: number | null = null;
+function windDown(t: number) {
+  const { zero, show } = tracking;
+  if (zero === null || !show?.tailMs || wound === zero || t < zero + show.danceMs + WIND_DOWN_MS) return;
+  wound = zero;
+  act({ type: "FINISH_NOW" });
+}
+
 /** Every frame: on each beat the room hears, a pulse of light; the move and the count; the judge; your 团子. */
 function frame() {
   const t = speakerNow();
@@ -997,6 +1100,7 @@ function frame() {
     // (with the camera on, a beat is settled once the camera has seen enough to judge it)
     judgeBeats(cam?.on && state?.difficulty && tracking.show ? t - cam.lagMs(state.difficulty, tracking.show.beatMs) : t);
     showBeat(t);
+    if (SOLO) windDown(t);
   } else {
     lastBeat = null;
     // (paused, or stuck with the TV's video, or picked and not on yet)
@@ -1037,7 +1141,7 @@ function showCamera() {
     if (e && e.textContent !== text) e.textContent = text;
   };
   const st = cam.status;
-  put(live.camStatus, st === "ok" ? tr("看到你了：头到脚都在", "Got you: head to toe") : st === "feet" ? tr("往后退一点：要看到你的脚", "Step back a little: it needs to see your feet") : st === "loading" ? tr("正在打开摄像头……", "Opening the camera…") : tr("看不到你：站到手机前面 2 到 3 米", "Can't see you: stand 2 to 3 m in front of the phone"));
+  put(live.camStatus, st === "ok" ? tr("看到你了：头到脚都在", "Got you: head to toe") : st === "feet" ? tr("往后退一点：要看到你的脚", "Step back a little: it needs to see your feet") : st === "loading" ? (cam.part > 0.02 ? tr(`摄像头正在准备 ${Math.round(cam.part * 100)}%`, `Getting the camera ready: ${Math.round(cam.part * 100)}%`) : tr("正在打开摄像头……", "Opening the camera…")) : tr("看不到你：站到手机前面 2 到 3 米", "Can't see you: stand 2 to 3 m in front of the phone"));
   live.camStatus?.classList.toggle("is-ok", st === "ok");
   if (document.body.dataset.sees !== st) document.body.dataset.sees = st;
   // (by itself: the bar has one line, so what stops it seeing you goes first)

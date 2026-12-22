@@ -98,6 +98,8 @@ npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
 npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
+npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
+npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
 npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
@@ -155,7 +157,7 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    shows the game's toy. People are picked with `PlayerPicker`, colored by `personColor`. What stands on
    the table is a drawn 3D prop (`ui/props.ts`, docs/ART.md); add the class `side-picture` to the big
    one and a phone held sideways puts it on the left.
-5. **Online screen**: `Net<Name>.tsx` beside it; add a `case` in `site/src/online/games/NetGame.tsx`.
+5. **Online screen**: `Net<Name>.tsx` beside it; add a line in `site/src/online/games/screens.ts` (each game is a file of its own there, fetched while its dish is at the front of the table: never import one from the lobby).
 6. **Content**: `site/src/data/<id>.ts`, every line as `{ zh, en }`; buttons and hints in
    `site/src/i18n.ts`.
 7. **Tests**: a `test("<id>: ...")` block in `site/tests/engine.test.ts`. The browser scripts find
@@ -205,10 +207,12 @@ a D1 database (and KV for pictures), like 玩什么, and pages built like 约时
 Worker with one Durable Object per ledger; its brief is `docs/briefs/split.md`. Tools
 without a Worker of their own (exchange rates, world clock, 哪个更划算) live in `site/src/tools/`;
 each is an amber card on the Tools tab that opens its page inside the site, /tools/<id>
-(`ToolPage.tsx`, under the games' header). A new one: its id and names in `tools/ids.ts`, its card's
+(`ToolPage.tsx`, under the games' header; 汇率 and 世界时间 are bright, `styles/day.css`, and each tool is a
+file of its own that loads when its page opens). A new one: its id and names in `tools/ids.ts`, its card's
 line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description in
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
-with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+with open.er-api.com as the browser's fallback; the year behind a rate comes from the Bank of Canada, straight
+to the browser, when 走势 is shown. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 

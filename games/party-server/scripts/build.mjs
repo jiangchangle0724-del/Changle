@@ -7,6 +7,8 @@ import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/p
 import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
+// (LOOK=1, only where scripts/ios-look.mjs photographs the pages: each carries the script that plays it)
+const LOOK = process.env.LOOK ? '<script src="/party/look.js"></script>' : "";
 // Everything the Worker serves sits under /party, so the files do too (dist/client is the root).
 const root = "dist/client";
 const out = `${root}/party`;
@@ -68,8 +70,9 @@ async function finish() {
     marks[name.toUpperCase()] = mark(text);
   }
   const html = [];
+  if (LOOK) await copyFile("scripts/ios-look-page.js", `${out}/look.js`);
   for (const [name, from] of Object.entries(pages)) {
-    html.push(marked(await readFile(from, "utf8")));
+    html.push(marked(await readFile(from, "utf8")).replace("</body>", `${LOOK}</body>`));
     await writeFile(`${out}/${name}`, html.at(-1));
   }
   // What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only.

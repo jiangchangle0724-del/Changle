@@ -18,6 +18,10 @@ export type PenaltyCall = {
   say?: string;
   /** With a penalty of the table's own: how many times (7-8-9's pot). Two sips is twice anyway. */
   times?: number;
+  /** How much of it, in the game's own words (七八九: 喝一半，约 2 口), under the big word. */
+  much?: string;
+  /** The glass it's drunk from, before and after (0 to 1), when the game knows. */
+  glass?: [number, number];
 };
 
 /**
@@ -33,6 +37,7 @@ export function PenaltyStamp({
   volume = 1,
   emptied = false,
   figure,
+  scene = false,
 }: {
   call: PenaltyCall | null;
   onDone: () => void;
@@ -48,6 +53,8 @@ export function PenaltyStamp({
   emptied?: boolean;
   /** The game's own picture over the names, in place of the glass (流氓十三张: whoever it landed on, drinking). */
   figure?: ReactNode;
+  /** The game shows the drinking itself, on the whole screen behind these words (七八九: the phone is the glass). */
+  scene?: boolean;
 }) {
   const { ui, lang, sound } = useStore();
   const local = usePenaltyText();
@@ -59,19 +66,19 @@ export function PenaltyStamp({
 
   useEffect(() => {
     if (!call) return;
-    setLevel(1);
+    const [from, to] = call.glass ?? [1, call.kind === "safe" ? 1 : call.kind === "full" ? 0.02 : call.kind === "two" ? 0.5 : 0.72];
+    setLevel(from);
     haptic([20, 40, 30]);
-    const target = call.kind === "safe" ? 1 : call.kind === "full" ? 0.02 : call.kind === "two" ? 0.5 : 0.72;
     const timers: number[] = [];
     if (sound) {
       if (call.kind === "safe") timers.push(window.setTimeout(() => sfx.safe(), 120));
       else {
         timers.push(window.setTimeout(() => sfx.stamp(volume), 90));
         if (call.kind === "everyone") timers.push(window.setTimeout(() => sfx.clink(volume), 560));
-        timers.push(window.setTimeout(() => sfx.pour(call.kind === "full" ? 1.2 : call.kind === "two" ? 0.8 : 0.55, volume), 760));
+        if (!scene) timers.push(window.setTimeout(() => sfx.pour(call.kind === "full" ? 1.2 : call.kind === "two" ? 0.8 : 0.55, volume), 760));
       }
     }
-    timers.push(window.setTimeout(() => setLevel(target), 700));
+    timers.push(window.setTimeout(() => setLevel(to), 700));
     return () => timers.forEach((t) => window.clearTimeout(t));
     // volume is fixed for a given call
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,7 +144,7 @@ export function PenaltyStamp({
   // without covering a word of the stamp, and whatever comes next (the note, the buttons) moves down
   // until it is clear of the glass. Held sideways the stamp is laid out in columns instead (see
   // landscape.css) and none of this applies.
-  const glassShown = !!call && call.kind !== "safe" && !penalty.isCustom && !figure;
+  const glassShown = !!call && call.kind !== "safe" && !penalty.isCustom && !figure && !scene;
   useLayoutEffect(() => {
     const root = layer.current;
     if (!glassShown || !root) return;
@@ -192,7 +199,9 @@ export function PenaltyStamp({
         timesOf(call) > 1
         ? `×${timesOf(call)}`
         : ""
-      : call.kind === "full"
+      : call.much
+        ? call.much
+        : call.kind === "full"
         ? ui("finish")
         : call.kind === "everyone"
           ? ui("everyoneDrinks")
@@ -203,7 +212,7 @@ export function PenaltyStamp({
   const names = call.who.length ? call.who.join(lang === "zh" ? "、" : ", ") : penalty.isCustom ? ui("everyone") : ui("everyoneDrinks");
 
   return createPortal(
-    <div className={`stamp-layer ${safe ? "is-safe" : ""}`} ref={layer} role="alertdialog" aria-live="assertive">
+    <div className={`stamp-layer ${safe ? "is-safe" : ""} ${scene ? "is-scene" : ""}`} ref={layer} role="alertdialog" aria-live="assertive">
       <div className="stamp-flash" aria-hidden="true" />
       <div className="stamp-stage">
         {figure && !safe && <div className="stamp-figure">{figure}</div>}
@@ -212,7 +221,7 @@ export function PenaltyStamp({
           <span className={`stamp-big ${lang === "zh" && !penalty.isCustom ? "zh-display" : "en-display"}`}>{big}</span>
           {second && <span className="stamp-second">{second}</span>}
         </div>
-        {!safe && !penalty.isCustom && !figure && (
+        {glassShown && (
           <div className="stamp-glass">
             <Glass level={level} size={84} />
           </div>

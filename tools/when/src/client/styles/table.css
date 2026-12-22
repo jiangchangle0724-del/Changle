@@ -62,6 +62,17 @@
 .seat[data-sits] .seat-away {
   opacity: 0;
 }
+/* a chair nobody has taken yet: they go round the table one after another, once the sheet that asked how many is out of the way */
+.seat-chair {
+  animation: chair var(--dur-emphasis) var(--ease-pop) both;
+  animation-delay: calc(var(--dur-enter) + var(--i) * var(--dur-enter) / 4);
+}
+@keyframes chair {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
 .seat[data-out] > * {
   opacity: 0;
 }
@@ -219,6 +230,10 @@
 }
 :lang(zh) .hero-who {
   word-break: keep-all;
+}
+/* the question to the host over a table nobody has come to yet: how many chairs */
+.hero-ask {
+  margin-top: var(--space-2);
 }
 .hero-page .wx,
 .hero-page .wx-soon {

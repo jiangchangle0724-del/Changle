@@ -1466,21 +1466,35 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   expect(p.errors).toEqual([]);
 });
 
-test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱的，页面不再同时飞钞票，两头的金额照样冒出来；没开立体棋盘的大屏还是飞钞票", async ({ browser, request, contextOptions }) => {
+test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱的，页面不再同时飞钞票，两头的金额照样冒出来，桌子转向下一队时跟着自己的队走；没开立体棋盘的大屏还是飞钞票", async ({ browser, request, contextOptions }) => {
   test.setTimeout(270_000);
   // Both teams' first throw is 3 + 5: the first buys Mexico City, the second lands there and pays its rent.
   // (After those the dice are anyone's guess.)
   const code = await createRoom(request, { test: { inOrder: true, dice: [3, 5, 3, 5] } });
   // Two big screens in the same room: one with the 3D board, one with the drawn board. Each notes the
-  // most banknotes it ever showed at once, and every amount that floated off.
+  // most banknotes it ever showed at once, every amount that floated off, and how well one that began
+  // beside a team went along as the table turned that team away (`along`: 1, still beside it; 0, left behind).
   const screen = async (name: string, w3d: boolean): Promise<Phone> => {
     const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 960, height: 540 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
     track(ctx);
-    await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [] };
+    await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [], along: 0 };
+      const began = new Map();
       setInterval(() => {
         const m = window.__money;
         m.notes = Math.max(m.notes, document.querySelectorAll(".money-fx .note").length);
-        for (const e of document.querySelectorAll(".money-fx .money-amount")) if (!m.amounts.includes(e.textContent)) m.amounts.push(e.textContent);
+        for (const e of document.querySelectorAll(".money-fx .money-amount")) {
+          if (!m.amounts.includes(e.textContent)) m.amounts.push(e.textContent);
+          const token = document.querySelector('.tv-board .roundboard [data-seat="' + e.dataset.seat + '"]');
+          if (!token) continue;
+          const r = token.getBoundingClientRect();
+          const at = [r.left + r.width / 2, r.top + r.height / 2];
+          if (!began.has(e)) began.set(e, at);
+          const gone = Math.hypot(at[0] - began.get(e)[0], at[1] - began.get(e)[1]);
+          if (gone < 60) continue;
+          const moved = (e.style.translate || "0px 0px").split(" ").map(parseFloat);
+          const off = Math.hypot(+e.dataset.x + moved[0] - at[0], +e.dataset.y + (moved[1] || 0) - at[1]);
+          m.along = Math.max(m.along, 1 - off / gone);
+        }
       }, 40);
       try { localStorage.setItem("bt.w3d", "${w3d ? 1 : 0}"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
     const tv: Phone = { name, ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
@@ -1504,7 +1518,7 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   await expect(real.page.locator(".screen .boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
   await expect(drawn.page.locator(".screen .boardwrap")).toBeVisible();
   type Coins = { flying: number; landed: number; last: { from: number; to: number; n: number } | null };
-  type Money = { notes: number; amounts: string[] };
+  type Money = { notes: number; amounts: string[]; along: number };
   const seen = (tv: Phone) =>
     tv.page.evaluate(() => {
       const w = window as unknown as { __w3dCoins?: Coins; __money: Money };
@@ -1530,6 +1544,13 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
     if (!acted) await a.page.waitForTimeout(150);
   }
   expect(both, "a rent was paid on both screens").toBe(true);
+  // (played on, till the table has turned with an amount still up)
+  for (const end = Date.now() + 60_000; Date.now() < end && (await seen(drawn)).money.along < 0.6; ) {
+    let acted = false;
+    for (const p of [a, b]) if (await tap(p)) acted = true;
+    if (!acted) await a.page.waitForTimeout(150);
+  }
+  expect((await seen(drawn)).money.along, "an amount goes along with its team").toBeGreaterThan(0.6);
   const r = await seen(real);
   const d = await seen(drawn);
   // The 3D screen: coins (four at least, all landed), never a banknote, and the amounts at both ends.

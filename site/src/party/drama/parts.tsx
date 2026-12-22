@@ -18,6 +18,7 @@ import { Both } from "../common";
 import { Pill } from "../../ui/Pill";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
+import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
 import type { Mood } from "./puppetArt";
@@ -391,7 +392,9 @@ export function StoryCard({ v, credit }: { v: DramaView; credit?: string | null 
         {v.classic && ` · ${tx(v.classic.show)}`}
         {kind && ` · ${tx(kind.name)}`}
       </p>
-      <h2>{title ? tx(title) : v.pk ? (zh ? `「${v.pk.line.zh}」` : `“${v.pk.line.en}”`) : ""}</h2>
+      <h2>
+        <Words text={title ? tx(title) : v.pk ? (zh ? `「${v.pk.line.zh}」` : `“${v.pk.line.en}”`) : ""} />
+      </h2>
       {credit && (
         <p className="dm-credit">
           <Feather size={14} strokeWidth={2.4} aria-hidden="true" />
@@ -399,7 +402,7 @@ export function StoryCard({ v, credit }: { v: DramaView; credit?: string | null 
         </p>
       )}
       <p className="dm-story-text">
-        {v.scene ? tx(v.scene.setup) : v.classic ? tx(v.classic.setup) : v.read ? tx(v.read.how) : zh ? "同一句台词，两种演法。谁演得更像？" : "Same line, two ways. Who sells it?"}
+        <Words text={v.scene ? tx(v.scene.setup) : v.classic ? tx(v.classic.setup) : v.read ? tx(v.read.how) : zh ? "同一句台词，两种演法。谁演得更像？" : "Same line, two ways. Who sells it?"} />
       </p>
       {v.scene && !v.options && (
         <p className="dm-hunt">
@@ -659,6 +662,9 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
   const opens = classic ? first! : guide?.first;
   const title = pk ? card.secret : role;
   const [flipped, setFlipped] = useState(false);
+  // the side that's towards you; the other isn't there at all, whatever the browser makes of
+  // backface-visibility (WebKit showed the secret, mirrored, before anyone had turned the card)
+  const [front, setFront] = useState(false);
   const [backOk, setBackOk] = useState(true);
   const inner = useRef<HTMLDivElement>(null);
   const flip = () => {
@@ -666,13 +672,15 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
     setFlipped(true);
     sfx.flip();
     haptic(12);
-    if (inner.current && !reduced()) gsap.fromTo(inner.current, { rotateY: 0 }, { rotateY: 180, duration: 0.7, ease: "back.out(1.4)" });
+    const el = inner.current;
+    if (!el || reduced()) return setFront(true);
+    gsap.fromTo(el, { rotateY: 0 }, { rotateY: 180, duration: 0.7, ease: "back.out(1.4)", onUpdate: () => setFront(Number(gsap.getProperty(el, "rotateY")) > 90), onComplete: () => setFront(true) });
   };
   const tx = (x: T) => (zh ? x.zh : x.en);
   return (
     <div className="dm-cardwrap">
       <div className={`dm-card ${flipped ? "is-flipped" : ""}`}>
-        <div className="dm-card-inner" ref={inner} style={reduced() && flipped ? { transform: "rotateY(180deg)" } : undefined}>
+        <div className={`dm-card-inner ${front ? "is-front" : ""}`} ref={inner} style={reduced() && flipped ? { transform: "rotateY(180deg)" } : undefined}>
           <button type="button" className={`dm-card-back ${holder ? "is-handed" : ""}`} onClick={flip}>
             {backOk ? <img src={art("card-back")} alt="" onError={() => setBackOk(false)} /> : <DramaIcon size={64} strokeWidth={1.6} />}
             {holder && (
@@ -706,7 +714,9 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                       ? zh ? `你就是「${culprit ? culprit.zh : ""}」` : `You are ${culprit ? culprit.en.replace(/^The /, "the ") : ""}`
                       : zh ? "你是好人，但有个小秘密" : "You're innocent, with a little secret"}
                 </p>
-                <p>{tx(card.secret)}</p>
+                <p>
+                  <Words text={tx(card.secret)} />
+                </p>
                 <p className="dm-card-aim">
                   {solo
                     ? zh ? "别直说，让大家猜。" : "Never say it. Let them guess."

@@ -122,7 +122,7 @@ def main():
             phones.append(join(browser, code, n))
             tv.wait_for_timeout(250)
         host = phones[0]
-        ok(until(lambda: tv.locator(".tv-seat").count() == len(names)), "the TV shows every phone that sat down")
+        ok(until(lambda: tv.locator(".tv-lobby .rt-seat:not(.rt-stool)").count() == len(names)), "the TV shows every phone that sat down")
         ok(room(host)["host"] == me(host), "the first phone to sit down hosts")
         ok(room(host)["screens"] == 1, "the phones know a big screen is watching")
         tv.wait_for_timeout(700)
