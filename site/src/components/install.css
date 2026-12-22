@@ -1,0 +1,185 @@
+/* The site on the phone's home screen (InstallSheet.tsx), and the card that offers it (home/InstallCard.tsx). */
+.install {
+  display: grid;
+  gap: var(--space-4);
+}
+/* a home screen at night: other people's icons are only shapes */
+.install-screen {
+  --cell: clamp(48px, 15vw, 60px);
+  display: grid;
+  grid-template-columns: repeat(4, var(--cell));
+  justify-content: space-evenly;
+  row-gap: var(--space-6);
+  padding: var(--space-6) var(--space-4) var(--space-8);
+  border-radius: var(--r-panel);
+  background:
+    radial-gradient(60% 90% at 38% 78%, color-mix(in oklab, var(--gel-pink) 46%, transparent), transparent),
+    radial-gradient(70% 90% at 88% 6%, color-mix(in oklab, var(--gel-cyan) 34%, transparent), transparent),
+    linear-gradient(color-mix(in oklab, var(--gel-violet) 34%, var(--night)), var(--night));
+  overflow: hidden;
+}
+.install-ghost,
+.install-app img {
+  display: block;
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 23%;
+}
+.install-ghost {
+  background: color-mix(in oklab, var(--color-paper) 13%, transparent);
+}
+.install-app {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  height: var(--cell);
+}
+.install-app img {
+  position: relative;
+}
+/* where it will stand: its shadow while it comes down, then the light it throws */
+.install-app i {
+  position: absolute;
+  inset: -34%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel-pink) 70%, transparent), transparent);
+}
+.install-app b {
+  position: absolute;
+  top: calc(100% + 5px);
+  color: var(--color-paper);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.install-why {
+  margin: 0;
+  text-wrap: balance;
+  word-break: keep-all; /* (Chinese breaks after its commas and stops) */
+  line-height: var(--leading);
+}
+.install-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.install-steps li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 700;
+  line-height: var(--leading);
+  counter-increment: step;
+}
+.install-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-raised);
+  font: 800 var(--text-md) / 1 var(--font-display);
+}
+/* a button as it looks there */
+.install-glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -6px 2px;
+  border-radius: var(--r-small);
+  background: var(--color-text);
+  color: var(--color-bg);
+  vertical-align: middle;
+}
+.install-glyph svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* the offer on the home page, for someone who came back */
+.home-offer {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 80px;
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.home-offer img {
+  width: 56px;
+  height: 56px;
+  border-radius: 23%;
+}
+.home-offer strong,
+.home-offer small {
+  display: block;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.home-offer strong {
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+.home-offer small {
+  margin-top: 2px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+/* the narrowest phones: the button under the words */
+@media (max-width: 359px) {
+  .home-offer {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-right: var(--space-3);
+  }
+  .home-offer .ui-button-icon {
+    grid-area: 1 / 3;
+  }
+  .home-offer .ui-button-primary {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .install-app img {
+    animation: install-land calc(var(--dur-emphasis) * 2) var(--ease-pop) var(--dur-emphasis) backwards;
+  }
+  .install-app i {
+    animation: install-light calc(var(--dur-emphasis) * 2) var(--ease-out) var(--dur-emphasis) backwards;
+  }
+  .install-app b {
+    animation: install-name var(--dur-enter) var(--ease-out) calc(var(--dur-emphasis) * 2.4) backwards;
+  }
+}
+@keyframes install-land {
+  from {
+    opacity: 0;
+    transform: translateY(-120px) scale(2.1) rotate(-14deg);
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes install-light {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+@keyframes install-name {
+  from {
+    opacity: 0;
+  }
+}
