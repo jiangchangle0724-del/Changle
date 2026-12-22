@@ -5,6 +5,7 @@ import { initAudio, startMusic, stopMusic } from "./lib/sfx";
 import { EASE, play, setLight } from "./lib/motion";
 import { Dock, type Place } from "./home/Dock";
 import { Home, loadTools } from "./home/Home";
+import { toPlace } from "./home/places";
 import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
@@ -371,7 +372,7 @@ function Scene({ sceneKey, children }: { sceneKey: string; children: React.React
       return;
     }
     if (!ref.current) return;
-    window.scrollTo(0, 0);
+    toPlace();
     // no transform may stay behind (play() leaves none): it would pin every full-screen layer in the game to this box
     play(ref.current, [{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 450, easing: EASE.settle });
   }, [sceneKey]);

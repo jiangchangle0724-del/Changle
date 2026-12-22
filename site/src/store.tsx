@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { UI, fill, t, type Lang, type T, type UIKey } from "./i18n";
+import { seatNumber } from "./lib/people";
 
 export type Player = { id: string; name: string };
 
@@ -55,6 +56,16 @@ function save(s: Settings) {
   }
 }
 
+/** The same people, with the numbered seats (3号, Seat 3) called what this language calls them. The same list when nothing changes. */
+export function seatsIn(lang: Lang, players: Player[]): Player[] {
+  const said = players.map((p) => {
+    const n = seatNumber(p.name);
+    const name = n && fill(t(lang, UI.seatN), { n });
+    return name && name !== p.name ? { ...p, name } : p;
+  });
+  return said.some((p, i) => p !== players[i]) ? said : players;
+}
+
 type Store = Settings & {
   setLang: (l: Lang) => void;
   setSound: (on: boolean) => void;
@@ -68,6 +79,8 @@ type Store = Settings & {
   /** Keep the names already there and add numbered seats until there are `n` (马上开始). */
   fillSeats: (n: number) => void;
   clearPlayers: () => void;
+  /** Numbered seats take the names they have in the language on now. For the home page: a game under way keeps people by name. */
+  nameSeats: () => void;
   /** two people change places (games that go round the table: 流氓十三张) */
   swapPlayers: (a: string, b: string) => void;
   /** Translate a UI key with optional variables. */
@@ -132,6 +145,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...s, players: [...s.players, ...added] };
         }),
       clearPlayers: () => setState((s) => ({ ...s, players: [] })),
+      nameSeats: () =>
+        setState((s) => {
+          const players = seatsIn(s.lang, s.players);
+          return players === s.players ? s : { ...s, players };
+        }),
       swapPlayers: (a, b) =>
         setState((s) => {
           const [i, j] = [s.players.findIndex((p) => p.id === a), s.players.findIndex((p) => p.id === b)];

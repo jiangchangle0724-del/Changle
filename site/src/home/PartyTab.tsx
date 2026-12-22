@@ -13,6 +13,7 @@ import { Tile } from "../ui/Tile";
 import "../ui/base.css";
 import { fits, Hero } from "./Hero";
 import { GameSheet, quickSeats } from "./GameSheet";
+import { placeLeft } from "./places";
 
 const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
@@ -151,12 +152,23 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
   const active: Filter = filters.some((f) => f.key === filter) ? filter : "all";
   const useFit = fit && n >= 2;
   // the first two rows with the page, the rest a moment later: laying out 22 names at once held up the table
-  const [all, setAll] = useState(false);
+  // (all of them at once for someone coming back to where they were on the board)
+  const [all, setAll] = useState(() => placeLeft() > 0);
   useEffect(() => {
+    if (all) return;
     const id = window.setTimeout(() => startTransition(() => setAll(true)), 350);
     return () => window.clearTimeout(id);
   }, []);
   const shown = board.filter((g) => passes(g, active) && (!useFit || fits(g, n)));
+  const wish = (
+    <button type="button" className="mode-btn library-wish" onClick={onWishlist}>
+      <img className="ui-art" src="/art/v1/thumb/wish.webp" alt="" width={288} height={288} loading="lazy" draggable={false} />
+      <span>
+        <strong>{zh ? "没有想玩的？" : "Missing one?"}</strong>
+        <small>{zh ? "许个愿，票多的先做" : "Wish for it. The most wanted get built first."}</small>
+      </span>
+    </button>
+  );
   return (
     <section className="library" id="games" aria-labelledby="all-games">
       <div className="library-head">
@@ -207,19 +219,17 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
               />
             </div>
           ))}
+          {/* it fills the last row, wherever the games stop in it */}
+          {(all || shown.length <= 6) && <div className="board-cell board-wish">{wish}</div>}
         </div>
       ) : (
-        <p className="hint board-empty" role="status">
-          {ui("noGames")}
-        </p>
+        <>
+          <p className="hint board-empty" role="status">
+            {ui("noGames")}
+          </p>
+          {wish}
+        </>
       )}
-      <button type="button" className="mode-btn library-wish" onClick={onWishlist}>
-        <img className="ui-art" src="/art/v1/thumb/wish.webp" alt="" width={288} height={288} loading="lazy" draggable={false} />
-        <span>
-          <strong>{zh ? "没有想玩的？" : "Missing one?"}</strong>
-          <small>{zh ? "许个愿，票多的先做" : "Wish for it. The most wanted get built first."}</small>
-        </span>
-      </button>
       <nav className="occasions" aria-label={zh ? "按场合挑" : "By occasion"}>
         {(Object.keys(COLLECTION_TITLES) as CollectionId[]).map((id) => (
           <a key={id} href={pathOf({ kind: "collection", id })}>
