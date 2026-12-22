@@ -11,7 +11,8 @@
 //   5. a slow network: the sign given before the song is there counts, and it starts once it is
 //   6. a next song whose video won't play here: another one, by itself; YouTube not to be reached at
 //      all: it says so, and it's back to the songs
-//   7. a browser that wants a tap on the video first (Safari) asks for it, once
+//   7. a room that takes its time: the songs are up all the same, and one picked starts once it's there
+//   8. a browser that wants a tap on the video first (Safari) asks for it, once
 // Usage: BASE=http://127.0.0.1:8787 node scripts/solo-check.cjs [folder for the screenshots]
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -140,6 +141,25 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   said.instead = await p.evaluate(() => (window.partyDebug.state().phase === "learning" ? window.partyDebug.routine().routineId : null));
   await p.context().close();
 
+  // ---- a room that takes its time: the songs are up all the same, and one picked starts once it's there
+  const slow = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: "zh-CN" });
+  let letIn;
+  const roomComes = new Promise((r) => (letIn = r));
+  await slow.route("**/party/api/rooms", async (r) => (await roomComes, r.continue()));
+  await slow.addInitScript(FAKE_YT);
+  const sp = await slow.newPage();
+  sp.on("pageerror", (e) => errors.push(String(e)));
+  await sp.goto(`${BASE}/party/solo`);
+  const sf = sp.frames().find((f) => /\/party\/join/.test(f.url()));
+  await sf.locator('.pick[data-id="square-easy"]').first().click();
+  await sf.getByRole("button", { name: /直接跳/ }).click();
+  await sf.getByRole("button", { name: "不打分，直接跟着跳" }).click();
+  await sp.waitForTimeout(700);
+  said.beforeRoom = await sp.evaluate(() => window.partyDebug.state() === null && document.documentElement.classList.contains("is-here"));
+  letIn();
+  await sp.waitForFunction(() => window.partyDebug.state() && window.partyDebug.state().phase !== "lobby", null, { timeout: 15000 }).then(() => (said.onceRoom = true), () => (said.onceRoom = false));
+  await slow.close();
+
   // ---- no YouTube at all
   const n = await open(undefined, true);
   await n.phone.locator('.pick[data-id="song-ymca"]').first().click();
@@ -176,6 +196,7 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     "one hand up: the next song, the one offered, by itself": !!said.offered && said.next === said.offered,
     "the stars each song has had are on its cover, and counted": JSON.stringify(said.kept) === JSON.stringify([5, 2, 0, "7"]),
     "a slow network: the sign counts before the song is there": said.early === true && said.startsWhenHere === true,
+    "the songs are up before the room; one picked starts once it's there": said.beforeRoom === true && said.onceRoom === true,
     "a next song that won't play here: another, by itself": !!said.instead && said.instead !== said.refused,
     "no YouTube: it says so, back to the songs": said.offline === true && said.offlineBack === true,
     "Safari: a tap on the video first, then it starts": said.staysForTap === true && said.asksForTap === true && said.startsAfterTap === true,

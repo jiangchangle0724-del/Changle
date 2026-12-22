@@ -8,6 +8,8 @@ import { costumeOf, lookFor, moodMarks, puppetFace, puppetLayers, puppetSvg, typ
 import { moodFaces } from "../src/party/drama/moods";
 import { bitsOf } from "../src/party/drama/cues";
 import { byWord, phrases } from "../src/party/drama/Words";
+import { CAPTIONS, FILLERS, HEADS, QUOTES } from "../src/data/dramaPaper";
+import { beatOf, frontPage, type Story } from "../src/party/drama/frontPage";
 
 /** a few of the site's player colours (account/Avatar.tsx) */
 const AV_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e"];
@@ -113,6 +115,49 @@ test("every feeling has a face, shut and talking, and every mood the house can c
   const faces = moodFaces(calls);
   ok(MOODS.every((_, i) => !!faces[`a${i}`]), "each of the house's moods is on a face");
   ok(Object.values(puppetLayers(l)).every(drawn), "each piece is whole by itself");
+});
+
+test("the paper has a front page for every act that was seen to the end, in both languages, and never the same joke twice running", () => {
+  const names: Record<string, string> = { a: "小美", b: "Kelly", c: "老王" };
+  const nameOf = (p: string) => names[p];
+  const scene = SCENES.find((x) => x.roles.length === 3 && !x.secrets)!;
+  const cast = scene.roles.map((r, j) => ({ pid: "abc"[j], role: r.name }));
+  const act = (more: Partial<Story>, no = 1): Story => ({ no, mode: "show", cast, culprit: "b", label: scene.culprit, caught: true, best: ["a"], stars: { a: 4.8, b: 3.6, c: 2.5 }, ...more });
+  const told = (s: Story) => beatOf(s) && `${beatOf(s)!.beat} ${beatOf(s)!.pid}`;
+  ok(told(act({})) === "caught b", "the culprit, caught");
+  ok(told(act({ caught: false })) === "escaped b", "or away with it");
+  const framed = { caught: false, framed: { pid: "c", votes: 3 } };
+  ok(told(act(framed, 2)) === "framed c" && told(act(framed, 3)) === "escaped b", "an innocent with all the votes, every other time");
+  ok(told(act({ quiet: true })) === "quiet b", "nobody voted: the truth is news enough");
+  const alone = { cast: cast.slice(1, 2) };
+  ok(told(act(alone)) === "guessed b" && told(act({ ...alone, caught: false })) === "kept b", "a monologue's secret, out or safe");
+  const pk = { mode: "pk" as const, culprit: null, cast: cast.slice(0, 2) };
+  ok(told(act(pk)) === "pk a" && told(act({ ...pk, best: ["a", "b"] })) === "tie a" && told(act({ ...pk, best: [] })) === "tie a", "a duel, won or drawn");
+  ok(told(act({ ...pk, mode: "classic" })) === "classic a", "a famous scene, stolen");
+  ok(told(act({ ...pk, mode: "read", cast: cast.slice(0, 1) })) === "read a" && told(act({ ...pk, mode: "read", cast: cast.slice(2) })) === "polite c", "a reading, moving or not");
+  ok(told(act({ cast: [] })) === null && frontPage(act({ culprit: "gone" }), "t", nameOf) === null, "nobody left to photograph: no paper");
+
+  const stories: Partial<Story>[] = [{}, { caught: false }, framed, { quiet: true }, alone, { ...alone, caught: false }, pk, { ...pk, best: ["a", "b"] }, { ...pk, mode: "classic" }, { ...pk, mode: "read", cast: cast.slice(0, 1) }, { ...pk, mode: "read", cast: cast.slice(2) }, { ...pk, thrown: { a: [7, 1] } }, { ...pk, thrown: { a: [0, 6] } }];
+  const seen = new Set<string>();
+  for (const more of stories)
+    for (let no = 1; no <= 20; no++) {
+      const page = frontPage(act(more, no), "a,b,c", nameOf)!;
+      const texts = [page.head, page.caption, page.quote, page.critic, page.filler];
+      for (const t of texts) for (const x of [t.zh, t.en]) ok(!!x && !/[{}]|undefined|NaN|\bthe the\b|  /i.test(x), `something's missing: ${x}`);
+      ok(!/\b(the|a) [a-z]/.test(page.head.en), `a headline in capitals: ${page.head.en}`);
+      ok(!/[㐀-鿿]/.test(page.quote.en.replaceAll("小美", "").replaceAll("老王", "")) && !/[㐀-鿿]/.test(page.filler.en), page.quote.en);
+      // two lines of headline, three or four of what the critic says, one along the bottom
+      ok(Array.from(page.head.zh).length <= 28 && page.head.en.length <= 58, `a long headline: ${page.head.zh} / ${page.head.en}`);
+      ok(Array.from(page.quote.zh).length <= 36 && page.quote.en.length <= 96, `a long quote: ${page.quote.zh} / ${page.quote.en}`);
+      ok(Array.from(page.filler.zh).length <= 24 && page.filler.en.length <= 54, `a long line at the bottom: ${page.filler.zh} / ${page.filler.en}`);
+      const next = frontPage(act(more, no + 1), "a,b,c", nameOf)!;
+      ok(JSON.stringify(page) === JSON.stringify(frontPage(act(more, no), "a,b,c", nameOf)), "the same on every screen");
+      if (beatOf(act(more, no))!.beat === beatOf(act(more, no + 1))!.beat) ok(page.head.zh !== next.head.zh, `twice running: ${page.head.zh}`);
+      ok(page.filler.zh !== next.filler.zh, `twice running: ${page.filler.zh}`);
+      seen.add(page.head.zh);
+    }
+  ok(seen.size >= 30, `${seen.size} different headlines`);
+  for (const list of [...Object.values(HEADS), ...Object.values(QUOTES), ...Object.values(CAPTIONS), FILLERS]) ok(list.every((t) => t.zh && t.en), "in both languages");
 });
 
 if (failed) {

@@ -163,8 +163,8 @@ address), and keeps the answer five minutes under the session's fingerprint. The
 
 ### Reading a receipt
 
-`POST …/ledgers/<id>/files/<file>/read`, signed in, with the key: one of the ledger's photos (or a
-PDF) is sent to Google's Gemini (`src/server/read.ts`), which says what was paid in all, in what
+`POST …/ledgers/<id>/files/<file>/read`, signed in as a member of changle.ca (or its owner), with the
+key: one of the ledger's photos (or a PDF) is sent to Google's Gemini (`src/server/read.ts`), which says what was paid in all, in what
 currency and at which shop, in JSON of a shape it is given. The answer is `{ "read": { "total":
 "42.50", "currency": "CAD", "merchant": "Tim Hortons" } }` (the total as digits with a dot; the
 currency only when it is one a ledger can be in; either of the other two can be null; with the tip,
@@ -182,6 +182,10 @@ person to check; nothing is kept here or by Google beyond the answer.
   Flash-Lite, then 3.5 Flash-Lite if Google no longer serves the first), and counted on a Durable
   Object of its own (`GateDO` "read-budget"); once the month has spent its `READ_BUDGET`, nothing is
   read until the next month (429 `budget`). About half a cent buys ten readings.
+- It is the members' (Steve, 2026-12-22: what an AI does is theirs, `docs/membership.md`): before each
+  one the rooms server is asked (`src/server/member.ts`, its `Member` entrypoint). For anyone else it
+  is 403 `member`, and the phone keeps the photo, says whose the reading is, and has the amount typed;
+  when the rooms server can't say, 503 `down`.
 - 30 a day for one account (429 `limit`).
 - Without the secret `GEMINI_API_KEY` (Steve adds it in Cloudflare) nothing is read (403 `off`),
   and the phone shows nothing of it. Google failing or not answering is 502 `failed`.

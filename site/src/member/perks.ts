@@ -8,8 +8,8 @@ export const PERKS: Perk[] = [
   {
     id: "ai",
     art: "rocket",
-    zh: ["AI 随便用", "出题、做转盘、写剧本、配歌、点评、读价签，不限次；动漫头像一个月画 20 张。只给会员。"],
-    en: ["AI, as much as you like", "Questions, party wheels, plays, playlists, comments, price tags read for you, and 20 anime avatars a month. For members only."],
+    zh: ["AI 随便用", "出题、做转盘、写剧本、配歌、点评、读价签和小票，不限次；动漫头像一个月画 20 张。只给会员。"],
+    en: ["AI, as much as you like", "Questions, party wheels, plays, playlists, comments, price tags and receipts read for you, and 20 anime avatars a month. For members only."],
   },
   {
     id: "crown",

@@ -67,6 +67,7 @@ export class PhoneView {
   private constructor(
     private readonly stage: Stage | null,
     private readonly home: () => HomeBox,
+    private readonly podium: () => HomeBox,
   ) {
     this.sim = new RemoteSim((id) => levelById(id), LEVELS[0] as Level);
     sfx.attach(document);
@@ -75,11 +76,12 @@ export class PhoneView {
     requestAnimationFrame(() => this.frame());
   }
 
-  static async create(canvas: HTMLCanvasElement, opts: { render: boolean; home: () => HomeBox }): Promise<PhoneView> {
+  /** podium：结算的时候到顶的人站在哪一块（results.ts 的 scene()）。 */
+  static async create(canvas: HTMLCanvasElement, opts: { render: boolean; home: () => HomeBox; podium: () => HomeBox }): Promise<PhoneView> {
     // 节日装饰（11-26）：按这部手机的日期（节日关自己带节日）
     const fest = festNow(new Date(), new URLSearchParams(location.search).get('fest'));
     const stage = opts.render ? await Stage.create(canvas, { plates: PLATES, compact: true, fest }) : null;
-    return new PhoneView(stage, opts.home);
+    return new PhoneView(stage, opts.home, opts.podium);
   }
 
   /** 换了个房间：从头收（新房主的快照序号从 1 开始）。 */
@@ -280,6 +282,7 @@ export class PhoneView {
     }
     if (this.stage) {
       this.stage.home = this.phase === 'lobby' ? this.home() : null;
+      this.stage.podium = this.phase === 'results' ? this.podium() : null;
       this.stage.updateCamera(this.sim, dt, this.me);
       this.stage.draw(this.sim, dt);
     }
