@@ -143,6 +143,19 @@ check(await soon(a, () => a.locator(".chat-line.is-theirs", { hasText: "两瓶�
 await a.waitForTimeout(500);
 await shot(a, "chat");
 
+// ---- her toy says it ----
+await button(a, "公仔表情").click();
+check(await soon(a, async () => (await a.locator(".tray-pick canvas").count()) > 20, 40_000), "A: her toy is in the tray, in every move");
+await shot(a, "stickers");
+await button(a, "发送干杯").click();
+check(await soon(a, () => a.locator(".is-mine .sticker.is-live .sticker-live").isVisible(), 30_000), "A: the one she sent comes alive");
+await a.waitForTimeout(900);
+await shot(a, "sticker-sent");
+check(await soon(b, () => b.getByRole("button", { name: /公仔：干杯/ }).isVisible()), "B: and arrives on his phone, live");
+check(await soon(b, async () => (await b.locator(".is-theirs .sticker-pic canvas").count()) === 1, 30_000), "B: with her toy, as she dressed it");
+await b.goto(`${SITE}/me/friends`);
+check(await soon(b, () => b.locator(".person-main small", { hasText: "[干杯]" }).isVisible()), "B: the list says it in a word");
+
 // ---- B has no toy: one is waiting; he keeps it ----
 await b.goto(`${SITE}/me`);
 await b.waitForSelector(".hero-stage.is-on", { timeout: 40_000 });
@@ -168,6 +181,20 @@ await a.fill("#ed-bio", "猜歌名没输过");
 await a.fill("#ed-city", "Burnaby");
 await button(a, "保存").click();
 check(await soon(a, async () => (await a.locator(".hero-bio").innerText()) === "猜歌名没输过" && (await meOf(a)).city === "Burnaby"), "A: what she wrote is on her page");
+
+// ---- an evening, and its photo ----
+for (const game of ["king", "dice", "king"])
+  await a.evaluate(([api, g]) => fetch(`${api}/me/history`, { method: "POST", headers: { Authorization: `Bearer ${localStorage.getItem("changle.session")}`, "Content-Type": "application/json" }, body: JSON.stringify({ game: g, players: ["Annie", "小王", "Ben"], minutes: 12 }) }).then((r) => r.status), [API, game]);
+await a.goto(`${SITE}/me`);
+await a.waitForSelector(".night", { timeout: 20_000 });
+check((await a.locator(".night").count()) === 1 && (await a.locator(".night").innerText()).includes("3 局"), "A: three games in one evening are one ticket");
+check((await a.locator(".cab.is-lit").count()) === 2, "A: two toys on the shelf are lit");
+await a.locator(".night").click();
+await button(a, "拍张合照").click();
+await a.waitForSelector('img.card-pic[alt*="合照"]', { timeout: 60_000 });
+await a.waitForTimeout(500);
+await shot(a, "photo");
+check(await a.locator('img.card-pic[alt*="合照"]').evaluate((i: HTMLImageElement) => i.naturalWidth === 1080 && i.naturalHeight === 1440 && i.src.length > 200_000), "A: everyone's in the photo");
 
 // ---- A blocks B and takes it back ----
 await a.goto(`${SITE}/u/${ben.id}`);

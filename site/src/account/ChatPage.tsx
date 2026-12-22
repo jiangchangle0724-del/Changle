@@ -11,7 +11,7 @@ import { PageLoading } from "../games/GameLoading";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
 import { readSticker, stickerOf, type MoveId } from "../shared/toy";
-import { Sticker } from "./toy/Sticker";
+import { curtain, Sticker } from "./toy/Sticker";
 import { StickerTray } from "./toy/StickerTray";
 
 /** `k`: the number it had while it was on its way (it stays the same line on the page); `fresh`: it came while you were here */
@@ -214,7 +214,7 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
     }
   };
 
-  useEffect(() => () => void import("./toy/theatre").then((t) => t.dark()), []);
+  useEffect(() => curtain, []);
   const sendMove = (move: MoveId) => me?.toy && void send(stickerOf(me.toy, move));
   const openTray = () => {
     sfx.tap();
@@ -364,28 +364,28 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
               <button type="button" className="chat-mini" aria-expanded={tray} aria-label={tray ? (zh ? "收起公仔表情" : "Close the stickers") : zh ? "公仔表情" : "Mini stickers"} onClick={openTray}>
                 {tray ? <Keyboard aria-hidden="true" /> : me?.face === "toy" ? <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={44} /> : <Smile aria-hidden="true" />}
               </button>
-            <div className="field chat-field">
-              <textarea
-                ref={box}
-                rows={1}
-                value={text}
-                maxLength={1000}
-                onChange={(e) => setText(e.target.value)}
-                onFocus={() => setTray(false)}
-                onKeyDown={(e) => {
-                  if (fine && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void send(text);
-                  }
-                }}
-                placeholder={zh ? "发消息" : "Message"}
-                aria-label={zh ? "消息" : "Message"}
-                enterKeyHint="send"
-              />
-              <button type="submit" className="chat-send" disabled={!text.trim()} aria-label={zh ? "发送" : "Send"}>
-                <ArrowUp size={20} strokeWidth={2.6} />
-              </button>
-            </div>
+              <div className="field chat-field">
+                <textarea
+                  ref={box}
+                  rows={1}
+                  value={text}
+                  maxLength={1000}
+                  onChange={(e) => setText(e.target.value)}
+                  onFocus={() => setTray(false)}
+                  onKeyDown={(e) => {
+                    if (fine && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      void send(text);
+                    }
+                  }}
+                  placeholder={zh ? "发消息" : "Message"}
+                  aria-label={zh ? "消息" : "Message"}
+                  enterKeyHint="send"
+                />
+                <button type="submit" className="chat-send" disabled={!text.trim()} aria-label={zh ? "发送" : "Send"}>
+                  <ArrowUp size={20} strokeWidth={2.6} />
+                </button>
+              </div>
             </div>
           </form>
         </>

@@ -9,6 +9,11 @@ import "../../styles/toy.css";
 
 const chip = () => (import.meta.env.DEV && (window as unknown as { __toyChip?: boolean }).__toyChip ? "chip" : glOf());
 
+// (the stage they come alive on, once one has)
+let theatre: typeof import("./theatre") | null = null;
+/** leaving the chat: whatever is playing stops */
+export const curtain = () => theatre?.dark();
+
 /** what a move is called, for whoever can't see it */
 export const moveName = (m: MoveId, lang: Lang) => MOVE[m][lang];
 
@@ -25,7 +30,10 @@ export function Sticker({ toy, move, lang, fresh }: { toy: Toy; move: MoveId; la
   const play = useCallback(() => {
     if (!box.current || reduced() || chip() === "none") return;
     const host = box.current;
-    void import("./theatre").then((t) => t.perform(host, toy, move, chip() === "software", () => setIs("live"), () => setIs("here")));
+    void import("./theatre").then((t) => {
+      theatre = t;
+      if (host.isConnected) void t.perform(host, toy, move, chip() === "software", () => setIs("live"), () => setIs("here"));
+    }, () => {});
   }, [toy, move]);
 
   // its picture, when it's about to be seen

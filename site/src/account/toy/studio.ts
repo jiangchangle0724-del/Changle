@@ -68,5 +68,13 @@ export function stillOf(toy: Toy, move: MoveId): Promise<HTMLCanvasElement> {
   return p;
 }
 
-/** Your own toy in every move, for the tray. */
-export const everyMove = (toy: Toy, moves: readonly MoveId[], px: number) => inStudio(toy, (s) => s.sheet(moves.map((move) => ({ toy, move })), "full", px));
+let tray: { key: string; pics: Promise<HTMLCanvasElement[]> } | null = null;
+/** Your own toy in every move, for the tray (kept until it's dressed differently). */
+export function everyMove(toy: Toy, moves: readonly MoveId[], px: number): Promise<HTMLCanvasElement[]> {
+  const key = `${packToy({ ...toy, move: "idle" })}.${px}.${moves.join()}`;
+  if (tray?.key === key) return tray.pics;
+  const pics = inStudio(toy, (s) => s.sheet(moves.map((move) => ({ toy, move })), "full", px));
+  tray = { key, pics };
+  pics.catch(() => tray?.key === key && (tray = null));
+  return pics;
+}

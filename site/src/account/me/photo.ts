@@ -1,14 +1,13 @@
 /**
  * 合照: one evening as a picture. Everyone with an account stands there as their own 公仔, each in a
- * pose of their own, drawn on this phone; a drawn figure or a photo where that's the face they show; a
- * guest as a little figure in a colour. Under them, what was played, and a code to the site.
+ * pose of their own, drawn on this phone; a drawn figure where that's the face they show; anyone else as a
+ * 骰子团子 in a colour. Under them, what was played, and a code to the site.
  */
 import QRCode from "qrcode";
 import { API } from "../../config";
 import { GAME_BY_ID, isGameId } from "../../games/registry";
 import type { Lang } from "../../i18n";
 import { art } from "../../lib/art";
-import { initialOf } from "../../lib/people";
 import type { MoveId, Toy } from "../../shared/toy";
 import type { SelfUser } from "../AccountContext";
 import { AV_COLORS } from "../Avatar";
@@ -22,7 +21,7 @@ export const PHOTO = { w: 1080, h: 1440 };
 const MOST = 9;
 
 type Someone = { name: string; color: string; toy?: Toy; pictures: string[] };
-type Standing = { pic: CanvasImageSource; w: number; h: number } | null;
+type Standing = { pic: CanvasImageSource; w: number; h: number; /** a dumpling: as big as a toy's head */ small?: boolean } | null;
 
 const poses: MoveId[] = ["cheer", "cheers", "heart", "wave", "dance", "photo", "kungfu", "laugh", "bless"];
 
@@ -48,28 +47,14 @@ const load = async (url: string) => {
 async function pose(people: Someone[], drinks: boolean): Promise<(HTMLCanvasElement | null)[]> {
   const out: (HTMLCanvasElement | null)[] = people.map(() => null);
   if (!people.some((p) => p.toy)) return out;
-  try {
-    const [{ ToyStage }, { MOVE }, { glOf }] = await Promise.all([import("../toy/stage"), import("../toy/moves"), import("../../party/dj/robot3d")]);
-    if (glOf() === "none") return out;
-    const first = people.find((p) => p.toy)!;
-    const s = new ToyStage({ canvas: document.createElement("canvas"), toy: first.toy!, color: first.color, still: true });
-    try {
-      await s.ready;
-      s.stop();
-      await s.readyProps();
-      let n = drinks ? 1 : 0;
-      for (const [i, p] of people.entries()) {
-        if (!p.toy) continue;
-        await s.dress(p.toy);
-        const move = poses[n++ % poses.length];
-        const pic = s.shot({ w: 720, h: 760, view: "full", yaw: i === 0 ? 6 : i % 2 ? -18 : 18, move, at: s.stillOf(move) * MOVE[move].loop });
-        out[i] = trimmed(pic);
-      }
-    } finally {
-      s.dispose();
-    }
-  } catch {
-    /* their saved pictures will do */
+  const [{ inStudio }, { MOVE }, { glOf }] = await Promise.all([import("../toy/studio"), import("../toy/moves"), import("../../party/dj/robot3d")]);
+  if (glOf() === "none") return out;
+  let n = drinks ? 1 : 0;
+  for (const [i, p] of people.entries()) {
+    if (!p.toy) continue;
+    const move = poses[n++ % poses.length];
+    // (one that doesn't come out leaves its saved picture)
+    out[i] = await inStudio(p.toy, (s) => trimmed(s.shot({ w: 720, h: 760, view: "full", yaw: i === 0 ? 6 : i % 2 ? -18 : 18, move, at: s.stillOf(move) * MOVE[move].loop }))).catch(() => null);
   }
   return out;
 }
@@ -95,7 +80,7 @@ export async function drawPhoto(n: Night, me: SelfUser, crew: readonly There[], 
       const b = cut ? await load(cut) : null;
       if (b) return { pic: b, w: b.width, h: b.height };
       const face = p.pictures.find((u) => u.includes("/avatar/"));
-      return token_(p, face ? await load(face) : null, night, display);
+      return dumpling(p, face ? await load(face) : null, i, night);
     }),
   );
 
@@ -198,11 +183,19 @@ export async function drawPhoto(n: Night, me: SelfUser, crew: readonly There[], 
   const all = people.length;
   const front = all <= 3 ? all : all <= 5 ? 3 : all <= 7 ? 4 : 5;
   const tall = [620, 620, 580, 500, 430, 385][front];
+  const gap = Math.min(tall * 0.62, 850 / front);
   const step_ = floor - 36 - tall * 0.44;
-  const rows = [
-    { who: Array.from({ length: all - front }, (_, i) => front + i), y: step_, tall: tall * 0.88 },
-    { who: Array.from({ length: front }, (_, i) => i), y: floor + 30, tall },
-  ];
+  // (the short ones go in front, and one who can't stands on a box)
+  const order = [0, ...people.map((_, i) => i).slice(1).sort((a, b) => Number(!!stand[b]?.small) - Number(!!stand[a]?.small))];
+  const rows: { y: number; tall: number; who: { i: number; x: number }[] }[] = [];
+  if (all > front) {
+    // between the heads in front of them, evenly to both sides
+    const behind = order.slice(front);
+    let slots = Array.from({ length: front - 1 }, (_, j) => (j - (front - 2) / 2) * gap).sort((a, b) => Math.abs(a) - Math.abs(b));
+    if (behind.length % 2 === 0) slots = slots.filter((x) => x !== 0);
+    rows.push({ y: step_, tall: tall * 0.88, who: behind.map((i, j) => ({ i, x: w / 2 + slots[j] })) });
+  }
+  rows.push({ y: floor + 30, tall, who: order.slice(0, front).map((i, j) => ({ i, x: w / 2 + (front % 2 ? spot(j) : spot(j) - 0.5) * gap })) });
   if (all > front) {
     // the step itself
     const [rx, ry] = [360, 50];
@@ -228,20 +221,28 @@ export async function drawPhoto(n: Night, me: SelfUser, crew: readonly There[], 
     g.globalAlpha = 1;
   }
   for (const row of rows) {
-    const k = row.who.length;
-    if (!k) continue;
-    // (0 in the middle, then one to each side)
-    const order = [...row.who].sort((a, b) => spot(row.who.indexOf(a)) - spot(row.who.indexOf(b)));
-    const gap = Math.min(row.tall * 0.62, 850 / k);
     // whoever is at the ends stands a little behind
-    const draw = order.map((i, at) => ({ i, x: w / 2 + (at - (k - 1) / 2) * gap })).sort((a, b) => Math.abs(b.x - w / 2) - Math.abs(a.x - w / 2));
-    for (const { i, x } of draw) {
+    for (const { i, x } of [...row.who].sort((a, b) => Math.abs(b.x - w / 2) - Math.abs(a.x - w / 2))) {
       const p = stand[i];
       if (!p) continue;
       // (a tall hat doesn't make the rest of it small)
-      const size = row.tall * Math.min(1.16, Math.max(0.9, p.h / p.w / 1.72));
+      const size = p.small ? row.tall * 0.56 : row.tall * Math.min(1.16, Math.max(0.9, p.h / p.w / 1.72));
       const wide = (size * p.w) / p.h;
-      const y = row.y - Math.abs(x - w / 2) * 0.05;
+      let y = row.y - Math.abs(x - w / 2) * 0.05;
+      if (p.small && row.y === step_) {
+        const box = size * 0.62;
+        g.fillStyle = token("color-surface");
+        g.beginPath();
+        g.roundRect(x - size * 0.42, y - box, size * 0.84, box + 14, 16);
+        g.fill();
+        g.fillStyle = gel;
+        g.globalAlpha = 0.75;
+        g.beginPath();
+        g.roundRect(x - size * 0.42, y - box, size * 0.84, 9, 5);
+        g.fill();
+        g.globalAlpha = 1;
+        y -= box - 8;
+      }
       glow(x, y - 6, row.tall * 0.3, "rgba(6,5,18,1)", 0.62, 0.16);
       g.drawImage(p.pic, x - wide / 2, y - size, wide, size);
     }
@@ -269,45 +270,64 @@ export async function drawPhoto(n: Night, me: SelfUser, crew: readonly There[], 
   const step = Math.min(116, room / Math.max(1, thumbs.length));
   thumbs.forEach((t, i) => t && g.drawImage(t, box.x + 40 + i * step, box.y + 24, 122, 122));
   g.textAlign = "left";
-  fit(people.map((p) => p.name).join(zh ? "、" : ", "), box.y + 194, 36, moon, body, 800, room, box.x + 46);
-  fit(zh ? "changle.ca · 扫码也开一桌" : "changle.ca · scan to start a table", box.y + 240, 30, haze, body, 700, room, box.x + 46);
+  // (a big table's names take two lines rather than small letters)
+  const sep = zh ? "、" : ", ";
+  const names = people.map((p) => p.name);
+  g.font = `800 36px ${body}`;
+  const long = g.measureText(names.join(sep)).width > room * 1.18;
+  const half = long ? names.findIndex((_, i) => g.measureText(names.slice(0, i + 1).join(sep)).width > g.measureText(names.join(sep)).width / 2) : names.length;
+  if (long) {
+    fit(names.slice(0, half).join(sep) + sep.trimEnd(), box.y + 180, 32, moon, body, 800, room, box.x + 46);
+    fit(names.slice(half).join(sep), box.y + 217, 32, moon, body, 800, room, box.x + 46);
+  } else fit(names.join(sep), box.y + 194, 36, moon, body, 800, room, box.x + 46);
+  fit(zh ? "changle.ca · 扫码也开一桌" : "changle.ca · scan to start a table", box.y + (long ? 252 : 240), long ? 27 : 30, haze, body, 700, room, box.x + 46);
   return c;
 }
 /** 0, 1, -1, 2, -2…: the first in the middle */
 const spot = (i: number) => (i % 2 ? (i + 1) / 2 : -i / 2);
 
-/** no figure: a round face (or a letter) on a little body in their colour, as the tables show it */
-function token_(p: Someone, face: ImageBitmap | null, night: string, display: string): Standing {
+/**
+ * No toy and no figure: 骰子团子 in their colour (the pictures 真心话大冒险 puts round its table, which come
+ * without a face), with a photo for a face where there is one, and a smile where there isn't.
+ */
+async function dumpling(p: Someone, face: ImageBitmap | null, i: number, night: string): Promise<Standing> {
   const c = document.createElement("canvas");
-  c.width = 300;
-  c.height = 480;
+  c.width = c.height = 400;
   const g = c.getContext("2d")!;
-  g.fillStyle = p.color;
-  for (const x of [46, 226]) (g.beginPath(), g.roundRect(x - 18, 258, 46, 128, 23), g.fill());
-  g.beginPath();
-  g.roundRect(70, 226, 160, 214, 74);
-  g.fill();
-  g.fillStyle = "#f5f4fd";
-  for (const x of [112, 188]) (g.beginPath(), g.ellipse(x, 456, 36, 22, 0, 0, 7), g.fill());
-  g.save();
-  g.beginPath();
-  g.arc(150, 142, 128, 0, 7);
-  g.fillStyle = p.color;
-  g.fill();
-  g.clip();
-  if (face) g.drawImage(face, 22, 14, 256, 256);
+  const n = AV_COLORS.indexOf(p.color);
+  const body = await load(`/art/v1/truth/${n < 0 ? "m" : n}-${face ? "rest" : ["up", "wow"][i % 2]}.webp`);
+  if (body) g.drawImage(body, 0, 0, 400, 400);
   else {
-    g.fillStyle = night;
-    g.font = `900 132px ${display}`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(initialOf(p.name), 150, 150);
+    g.fillStyle = p.color;
+    g.beginPath();
+    g.roundRect(91, 95, 218, 225, 74);
+    g.fill();
   }
-  g.restore();
-  g.lineWidth = 8;
-  g.strokeStyle = "rgba(245,244,253,.85)";
-  g.beginPath();
-  g.arc(150, 142, 128, 0, 7);
-  g.stroke();
-  return { pic: c, w: 300, h: 480 };
+  if (face) {
+    g.save();
+    g.beginPath();
+    g.arc(200, 208, 94, 0, 7);
+    g.clip();
+    g.drawImage(face, 106, 114, 188, 188);
+    g.restore();
+    g.lineWidth = 8;
+    g.strokeStyle = "rgba(245,244,253,.92)";
+    g.beginPath();
+    g.arc(200, 208, 94, 0, 7);
+    g.stroke();
+  } else {
+    // (its eyes and mouth, in the picture's own measure)
+    const at = (x: number, y: number): [number, number] => [61 + x * 4.95, 70 + y * 4.95];
+    g.fillStyle = night;
+    for (const x of [18.2, 37.8]) (g.beginPath(), g.ellipse(...at(x, 34.6), 16, 19, 0, 0, 7), g.fill());
+    g.beginPath();
+    g.moveTo(...at(23.4, 38.6));
+    g.quadraticCurveTo(...at(28, 40.2), ...at(32.6, 38.6));
+    g.quadraticCurveTo(...at(28, 49), ...at(23.4, 38.6));
+    g.fill();
+    g.fillStyle = "#fff";
+    for (const x of [17.2, 36.8]) (g.beginPath(), g.arc(...at(x, 33.1), 6, 0, 7), g.fill());
+  }
+  const pic = trimmed(c);
+  return { pic, w: pic.width, h: pic.height, small: true };
 }

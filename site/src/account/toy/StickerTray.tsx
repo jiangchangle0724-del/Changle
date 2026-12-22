@@ -43,7 +43,7 @@ export function StickerTray({ toy, lang, onPick }: { toy?: Toy; lang: Lang; onPi
     <div className="tray" role="group" aria-label={zh ? "公仔表情" : "Mini stickers"}>
       {LIST.map((m, i) => (
         <button key={m} type="button" className="tray-pick" aria-label={zh ? `发送${MOVE[m].zh}` : `Send ${MOVE[m].en}`} onClick={() => onPick(m)}>
-          <Pic c={pics?.[i]} />
+          {!none && <Pic c={pics?.[i]} />}
           <span>{MOVE[m][lang]}</span>
         </button>
       ))}
