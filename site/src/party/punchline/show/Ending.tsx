@@ -44,7 +44,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     const el = root.current;
     if (!el || !box.ready) return;
     const name = el.querySelector<HTMLElement>(".pn-won-name");
-    if (name) fit(name, open ? (tv ? 400 : wide ? 180 : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : Math.min(110, room * 0.19), tv ? 34 : 20, open ? (tv ? 72 : 34) : tv ? 170 : 84);
+    if (name) fit(name, open ? (tv ? 400 : wide ? 180 : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : Math.min(110, room * 0.19), tv ? 34 : 20, open ? (tv ? 72 : 34) : tv ? 148 : 84);
     const line = el.querySelector<HTMLElement>(".pn-best-line");
     const card = el.querySelector<HTMLElement>(".pn-best");
     if (line && card) fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) : wide ? 92 : 124, tv ? 40 : 18, tv ? (ranked.length > 4 ? 100 : 124) : 44, 0.8);
@@ -99,7 +99,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     flip.current = null;
   }, [open]);
 
-  const face = open ? (tv ? 150 : 64) : tv ? 220 : Math.round(Math.min(116, room * 0.21));
+  const face = open ? (tv ? 150 : 64) : tv ? 196 : Math.round(Math.min(116, room * 0.21));
   return (
     <div className={`pn-end ${open ? "is-open" : ""} ${wide ? "is-wide" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : roof, paddingBottom: tv ? 0 : box.h - box.bottom, ["--room" as string]: `${room}px` } as React.CSSProperties}>
       <section className="pn-won">

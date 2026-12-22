@@ -72,7 +72,7 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
       <RoundTitle v={v} lang={lang} tx={tx} />
       <div className={`pn-back ${tight ? "is-tight" : ""}`}>
         <header className="pn-back-head">
-          <h2>{tv ? tx("看手机，写下你的神回复", "On your phone: write your punchline") : tx("等大家写完", "Waiting for the writers")}</h2>
+          <h2>{tv ? tx("看手机，写下你的神回复", "Write it on your phone") : tx("等大家写完", "Waiting for the writers")}</h2>
           <span className="tabular">{tx(`${done}/${v.players.length} 写好了`, `${done} of ${v.players.length} ready`)}</span>
           {left > 0 && (
             <b className={`pn-clock tabular ${left <= 10 ? "is-late" : ""}`} role="timer" aria-label={tx(`还剩 ${left} 秒`, `${left} seconds left`)}>

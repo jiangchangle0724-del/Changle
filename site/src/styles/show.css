@@ -363,11 +363,11 @@ button.pn-band:focus-visible {
   font-size: 56px;
 }
 
-/* (the code to join by, in the TV's corner, steps aside while the votes are read out there) */
+/* (the code to join by, in the TV's corner, steps aside while the answers are up: they go to the edge) */
 .tv-canvas .tv-corner {
   transition: opacity var(--dur-emphasis);
 }
-.tv-canvas:has(.pn-stage[data-phase="result"]) .tv-corner {
+.tv-canvas:has(.pn-stage[data-lit="1"]) .tv-corner {
   opacity: 0;
 }
 
@@ -735,7 +735,7 @@ button.pn-row:active .pn-row-fill::after {
   gap: 12px;
   height: 0;
   opacity: 0;
-  font-size: var(--text-sm);
+  font-size: min(var(--text-sm), calc(var(--mini, 27px) * 0.72));
   font-weight: 800;
   text-align: start;
   white-space: nowrap;
@@ -879,7 +879,11 @@ button.pn-row:active .pn-row-fill::after {
 }
 .pn-bubble > .pn-call.is-left {
   right: auto;
-  left: 54px;
+  left: 12px;
+}
+/* (a short prompt: room under it for how many you have picked, and how many have voted) */
+.is-phone .pn-final > .pn-bubble {
+  min-width: min(100cqw - 28px, 316px);
 }
 .pn-bubble > .pn-call.is-how {
   right: 50%;
@@ -1178,6 +1182,7 @@ button.pn-row:active .pn-row-fill::after {
   width: 190px;
 }
 .is-tv .pn-tip p {
+  max-width: 880px;
   padding: 22px 38px;
   border-radius: 38px;
   font-size: 40px;
@@ -1536,27 +1541,27 @@ button.pn-row:active .pn-row-fill::after {
 }
 
 /* a phone on its side: the winner on the left, the rest scrolls beside */
-.pn-end.is-wide.is-open {
+.is-phone > .pn-end.is-wide.is-open {
   display: grid;
   grid-template-columns: minmax(150px, 24%) minmax(0, 1fr);
 }
-.pn-end.is-wide.is-open .pn-won {
+.is-phone > .pn-end.is-wide.is-open .pn-won {
   flex-direction: column;
   justify-content: center;
   height: auto;
   min-height: 0;
 }
-.pn-end.is-wide.is-open .pn-mic {
+.is-phone > .pn-end.is-wide.is-open .pn-mic {
   width: 44px;
 }
-.pn-end.is-wide.is-open .pn-won-who {
+.is-phone > .pn-end.is-wide.is-open .pn-won-who {
   grid-auto-flow: row;
   gap: 2px;
 }
-.pn-end.is-wide.is-open .pn-won-faces {
+.is-phone > .pn-end.is-wide.is-open .pn-won-faces {
   margin-top: -26px;
 }
-.pn-end.is-wide.is-open .pn-won-words {
+.is-phone > .pn-end.is-wide.is-open .pn-won-words {
   justify-items: center;
   text-align: center;
 }
@@ -1569,7 +1574,7 @@ button.pn-row:active .pn-row-fill::after {
   font-size: 50px;
 }
 .is-tv .pn-mic {
-  width: 210px;
+  width: 176px;
 }
 .is-tv .pn-won-faces {
   margin-top: -80px;
@@ -1724,6 +1729,7 @@ button.pn-row:active .pn-row-fill::after {
   --moon: #0e0c22;
   --haze: #0e0c22;
   --gel: var(--night);
+  color: var(--night);
 }
 /* (the language switch keeps its own colors: it has a dark ground of its own) */
 .screen:has(.pn-stage[data-lit="1"]) .ui-lang {
@@ -2373,6 +2379,10 @@ span.pn-pad-toy {
 .screen:has(.pn-pad.is-flood) > .topbar {
   --moon: #0e0c22;
   --haze: #0e0c22;
+  color: var(--night);
+}
+.screen:has(.pn-pad.is-flood) > .topbar .ui-lang {
+  color: #f5f4fd;
 }
 .screen:has(.pn-pad.is-flood) > .topbar .table-btn {
   background: color-mix(in oklab, #0e0c22 14%, transparent);

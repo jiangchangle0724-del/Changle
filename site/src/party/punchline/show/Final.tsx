@@ -124,7 +124,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const ask = el.querySelector<HTMLElement>(".pn-ask");
     const wide = w > h * 1.15;
     const pad = tv ? 70 : 16;
-    const lean = tv ? 13 : 6;
+    const lean = tv ? 13 : low ? 2 : 6;
     // (the big screen's votes are faces, and only come in at the end: till then the words have the whole width)
     const votes = tv ? 330 : 62;
     const end = tv && !shown ? 0 : votes;
@@ -197,6 +197,8 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     el.style.setProperty("--lean", `${lean}px`);
     el.style.setProperty("--floor", `${h - bottom}px`);
     el.style.setProperty("--top", `${top}px`);
+    // (how tall a stripe down to one line is: its type goes by it)
+    el.style.setProperty("--mini", `${Math.min(...lineup(area))}px`);
   }, [box, tv, n, m.prompt.zh, lang, v.phase, shown, !!tally]);
 
   /** Heights for these weights, top to bottom in this order. */

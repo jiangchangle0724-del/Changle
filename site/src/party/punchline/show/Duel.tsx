@@ -133,7 +133,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         const ax = slot ? x1 - p.pad * 0.6 - act : x0 + p.pad * 0.6;
         move(`.pn-act[data-slot="${slot}"]`, ax, y1 - act + slope - (slot || wide ? 2 : 4), kf);
         // (side by side, the handle on the line stands between the two counts)
-        const clear = p.pad + (wide ? 44 : 0);
+        const clear = p.pad + (wide ? 58 : 0);
         move(`.pn-votes[data-slot="${slot}"]`, slot ? x0 + clear : x1 - clear, y1 - foot / 2 - (slot || wide ? 0 : lean * 0.5), kf);
       }
     }
@@ -248,7 +248,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const a = m.answers[slot];
     const picked = m.myVotes.includes(slot);
     const can = (voting && m.mine !== slot && !!a.text) || (!!tally && v.phase === "vote");
-    const cls = `pn-band ${tally ? "is-pull" : ""} ${picked ? "is-picked" : ""} ${m.myVotes.length && !picked ? "is-passed" : ""}`;
+    const cls = `pn-band ${tally ? "is-pull" : ""} ${picked ? "is-picked" : ""} ${v.phase === "vote" && m.myVotes.length && !picked ? "is-passed" : ""}`;
     const style = { ["--side" as string]: SIDES[slot] } as React.CSSProperties;
     if (!can) return <div className={cls} data-slot={slot} style={style} />;
     return (
