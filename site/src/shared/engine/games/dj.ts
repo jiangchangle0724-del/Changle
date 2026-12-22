@@ -481,6 +481,9 @@ function fromYt(v: unknown): { id: string; t: string; a: string } | null {
 
 /** The phone's own mark on what it asks for. */
 const KEY = /^[a-z0-9]{1,12}$/;
+const keyOf = (v: unknown) => (typeof v === "string" && KEY.test(v) ? v : undefined);
+/** Whether the room has that very tap already (a phone that didn't hear back says it again). */
+const taken = (d: RoomState["deck"], by: string, key: string | undefined) => !!key && [d.up, d.now, ...d.reqs, ...d.heard.slice(-5)].some((r) => r?.by === by && r.key === key);
 
 /**
  * A song asked for (`by`: a player, or the big screen's own 点歌, `SHARED_BY`): its remix goes on
@@ -493,7 +496,8 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   const now = api.now;
   if (s.phase === "end" || (gap && (d.reqAt[by] ?? -Infinity) > now - DECK.reqGapMs)) return false;
   const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
-  if (d.reqs.length >= DECK.reqMax || theirs >= each) return false;
+  const key = keyOf(g.key);
+  if (d.reqs.length >= DECK.reqMax || theirs >= each || taken(d, by, key)) return false;
   let r: SongReq;
   const c = typeof g.local === "string" ? s.crate.find((x) => x.id === g.local) : undefined;
   if (d.local || c) {
@@ -523,7 +527,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   if (note) r.note = note;
   if (g.bday === true || (note && BDAY_WORDS.test(note))) r.bday = true;
   if (g.sing === true) r.sing = true;
-  if (typeof g.key === "string" && KEY.test(g.key)) r.key = g.key;
+  if (key) r.key = key;
   if (g.auto === true) {
     // 歌单空了自动续歌: the speaker's pick, with its video, one at a time, while the host has it on
     if (by !== SHARED_BY || !s.autoNext || !r.yt || d.reqs.some((x) => x.auto) || d.up?.auto) return false;
@@ -774,11 +778,12 @@ function redo(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api): 
   const old = d.heard.find((r) => r.id === g.id);
   if (!old || s.phase === "end" || (d.reqAt[by] ?? -Infinity) > api.now - DECK.reqGapMs) return false;
   const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
-  if (d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach) return false;
+  const key = keyOf(g.key);
+  if (d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach || taken(d, by, key)) return false;
   if (old.local && !s.crate.some((x) => x.id === old.local)) return false;
   const { to: _to, note: _note, bday: _bday, sing: _sing, auto: _auto, back: _back, cheers: _cheers, key: _key, ...song } = old;
   d.reqAt[by] = api.now;
-  d.reqs.push({ ...song, id: trackId(s, api), by, at: api.now, ...(typeof g.key === "string" && KEY.test(g.key) ? { key: g.key } : {}) });
+  d.reqs.push({ ...song, id: trackId(s, api), by, at: api.now, ...(key ? { key } : {}) });
   api.fx("req", by);
   nextReq(s, api);
   return true;

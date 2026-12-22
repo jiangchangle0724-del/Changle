@@ -1,0 +1,373 @@
+/**
+ * 打碟 · 点歌台 on a phone (Dec 21): party songs by mood, one tap each; a search that finds as it's
+ * typed or said; a link or a playlist pasted in the same box; a song file from this phone. A song's
+ * + turns to ✓ and its place in the line, and what else to do with it comes after (AskedCard.tsx).
+ * Also on the shared phone's sheet (`me`: the table's own, SHARED_BY).
+ */
+import { Baby, Cake, Check, ChevronRight, Clapperboard, Disc3, Flame, Globe, Heart, Landmark, ListPlus, Loader2, Mic, MicVocal, PartyPopper, Plus, RotateCw, Search, Sparkles, Star, Users, X, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useRoom } from "../../../online/RoomContext";
+import { DECK } from "../../../shared/dj/types";
+import { moodsOn, songsOf, type MoodKey } from "../../../shared/dj/moods";
+import { listLinkOf } from "../../../shared/dj/playlists";
+import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
+import type { DjView } from "../../../shared/protocol";
+import type { DjSong } from "../../../data/djSongs";
+import { EmptyState } from "../../../ui/EmptyState";
+import { Skeleton } from "../../../ui/Skeleton";
+import { haptic } from "../../../lib/sfx";
+import { Cover } from "../art";
+import { loadBook, loadCrate, pickId, pickOf, searchBook, tidy, type Ask, type Book, type G, type Pick } from "./ask";
+import { ImportList, type ListSource } from "./ImportList";
+import { SendSongs } from "./SendSongs";
+import { useSpeech } from "./speech";
+import { ytInfo, ytSearch } from "./youtube";
+
+const MOOD_LOOK: Record<MoodKey, { icon: LucideIcon; gel: string }> = {
+  hot: { icon: Flame, gel: "--gel-coral" },
+  xmas: { icon: Star, gel: "--gel-mint" },
+  nye: { icon: Sparkles, gel: "--gel-lemon" },
+  cny: { icon: Landmark, gel: "--gel-vermilion" },
+  bday: { icon: Cake, gel: "--gel-rose" },
+  ktv: { icon: MicVocal, gel: "--gel-violet" },
+  party: { icon: PartyPopper, gel: "--gel-amber" },
+  en: { icon: Globe, gel: "--gel-cyan" },
+  yue: { icon: Clapperboard, gel: "--gel-jade" },
+  kpop: { icon: Heart, gel: "--gel-orchid" },
+  duet: { icon: Users, gel: "--gel-tangerine" },
+  old: { icon: Disc3, gel: "--gel-honey" },
+  kids: { icon: Baby, gel: "--gel-lime" },
+};
+/** songs a mood shows at once */
+const SHELF = 12;
+
+/** One song, its picture and its +: a tap on the row asks for it. */
+export function SongRow({ p, ask, zh, note }: { p: Pick; ask: Ask; zh: boolean; note?: string }) {
+  const id = pickId(p);
+  const busy = ask.busy[id];
+  const at = ask.inLine(p);
+  const row = useRef<HTMLButtonElement>(null);
+  const press = () => {
+    if (at || busy === "finding" || busy === "sending" || ask.shut) return;
+    fly(row.current);
+    ask.add(p);
+  };
+  const place = at ? (at.n === 0 ? (zh ? "下一首" : "Up next") : zh ? `第 ${at.n + 1} 首` : `No. ${at.n + 1}`) : null;
+  return (
+    <li>
+      <button ref={row} type="button" className={`djr-song${at ? " is-in" : ""}`} onClick={press} disabled={ask.shut && !at} aria-label={at ? `${p.t}, ${place}` : zh ? `点 ${p.a} 的《${p.t}》` : `Ask for ${p.t} by ${p.a}`}>
+        <Cover yt={p.yt} name={p.t} />
+        <span className="djr-song-text">
+          <span className="djr-song-t">{p.t}</span>
+          <span className="djr-song-a">{busy === "failed" ? (zh ? "没点上，再点一次" : "That didn't go through. Tap again") : (note ?? p.a)}</span>
+        </span>
+        {at ? (
+          <span className="djr-song-in">
+            <Check size={16} strokeWidth={3} aria-hidden="true" />
+            {place}
+          </span>
+        ) : (
+          <span className={`djr-plus${busy === "finding" || busy === "sending" ? " is-busy" : ""}`} aria-hidden="true">
+            {busy === "finding" || busy === "sending" ? <Loader2 size={22} /> : <Plus size={24} strokeWidth={2.6} />}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/** The song's picture flies into 歌单 at the bottom of the page (nothing flies with reduced motion). */
+function fly(row: HTMLElement | null) {
+  const from = row?.querySelector<HTMLElement>(".djx-cover");
+  const to = document.querySelector<HTMLElement>("[data-fly-to]");
+  if (!from || !to || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !from.animate) return;
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const c = from.cloneNode(true) as HTMLElement;
+  c.classList.add("djr-fly");
+  Object.assign(c.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
+  document.body.append(c);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  c.animate(
+    [
+      { transform: "translate(0,0) scale(1)", opacity: 1, easing: "cubic-bezier(0.33,0,0.4,1)" },
+      { transform: `translate(${dx * 0.25}px, ${Math.min(-36, dy * 0.12 - 40)}px) scale(1.12)`, opacity: 1, offset: 0.32, easing: "cubic-bezier(0.5,0,0.8,0.5)" },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.28)`, opacity: 0.25 },
+    ],
+    { duration: 560 },
+  ).onfinish = () => {
+    c.remove();
+    to.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.28)" }, { transform: "scale(1)" }], { duration: 260, easing: "cubic-bezier(0.34,1.56,0.64,1)" });
+  };
+}
+
+export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh: boolean; ask: Ask; shared?: boolean }) {
+  const d = v.deck;
+  const { code } = useRoom();
+  const [q, setQ] = useState("");
+  const typed = q.trim();
+  const box = useRef<HTMLInputElement>(null);
+  const [date] = useState(() => new Date());
+  const moods = useMemo(() => moodsOn(date.getMonth() + 1, date.getDate(), zh), [date, zh]);
+  const [mood, setMood] = useState<MoodKey>("hot");
+  const [turn, setTurn] = useState(0);
+  const [songs, setSongs] = useState<DjSong[] | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void import("../../../data/djSongs").then(
+      (m) => !gone && setSongs(m.DJ_SONGS),
+      () => !gone && setSongs([]),
+    );
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const shelf = useMemo(() => (songs ? songsOf(songs, mood, zh, turn, SHELF) : []), [songs, mood, zh, turn]);
+
+  // the site's own list, or on a night of the big screen's own files, those
+  const [book, setBook] = useState<Book | null>(null);
+  const [crate, setCrate] = useState<{ v: number; book: Book } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const open = () => {
+    if (d.local) {
+      if (!crate || crate.v !== v.crateV) loadCrate(code, v.crateV).then(setCrate, () => setFailed(true));
+    } else if (!book) loadBook().then(setBook, () => setFailed(true));
+  };
+  useEffect(() => {
+    if (d.local) open();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.local, v.crateV]);
+  const using = d.local ? (crate?.book ?? null) : book;
+  const hits = useMemo(() => (using && typed ? searchBook(using, typed) : []), [using, typed]);
+
+  const link = ytIdOf(typed);
+  const list: ListSource | null = useMemo(() => {
+    if (d.local) return null;
+    const id = ytListOf(typed);
+    if (id) return { kind: "yt", id };
+    const other = listLinkOf(typed);
+    return other ? { kind: "other", url: other.url, from: other.from } : null;
+  }, [d.local, typed]);
+
+  // YouTube: a pasted link's video at once; a search by itself only when the list has nothing (each
+  // one costs the day's allowance), or when asked for with its own button
+  const [tube, setTube] = useState<{ q: string; hits: YtHit[] } | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [trouble, setTrouble] = useState<"nokey" | "quota" | "network" | null>(null);
+  const seq = useRef(0);
+  const searchTube = (words: string, isLink = false) => {
+    const n = ++seq.current;
+    setLooking(true);
+    setTrouble(null);
+    const job = isLink ? ytInfo(words).then((h) => (h ? [h] : [])) : ytSearch(words);
+    void job
+      .then((r) => {
+        if (n !== seq.current) return;
+        if (typeof r === "string") setTrouble(r);
+        else setTube({ q: isLink ? typed : words, hits: r });
+      })
+      .catch(() => n === seq.current && setTrouble("network"))
+      .finally(() => n === seq.current && setLooking(false));
+  };
+  useEffect(() => {
+    seq.current++;
+    setLooking(false);
+    setTrouble(null);
+    if (d.local || list || !typed) return;
+    if (link) {
+      searchTube(link, true);
+      return;
+    }
+    if (!book || hits.length || Array.from(typed).length < 2) return;
+    const id = window.setTimeout(() => searchTube(typed), 900);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed, link, !!list, d.local, !!book, hits.length > 0]);
+  const tubeRows = tube && tube.q === typed ? tube.hits.map((h) => ({ h, ...tidy(h) })) : [];
+
+  const speech = useSpeech(zh, (words) => {
+    open();
+    setQ(words);
+  });
+  const clear = () => {
+    setQ("");
+    box.current?.focus();
+  };
+  const paste = () => {
+    haptic(8);
+    box.current?.focus();
+    navigator.clipboard
+      ?.readText?.()
+      .then((t) => t && setQ(t.trim()))
+      .catch(() => {});
+  };
+
+  return (
+    <div className="djr-box">
+      <form
+        className="djr-search"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          box.current?.blur();
+          if (typed && !d.local && !list && !link && !tubeRows.length && !looking) searchTube(typed);
+        }}
+      >
+        <Search size={22} aria-hidden="true" />
+        <input
+          ref={box}
+          type="search"
+          value={q}
+          maxLength={480}
+          placeholder={d.local ? (zh ? "搜电视上的歌" : "Search the TV's songs") : zh ? "歌名、歌手，或者贴链接" : "A song, an artist or a link"}
+          aria-label={zh ? "找歌" : "Find a song"}
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          onFocus={open}
+          onChange={(e) => {
+            open();
+            setQ(e.target.value);
+          }}
+          disabled={ask.ended}
+        />
+        {typed ? (
+          <button type="button" className="djr-search-btn" onClick={clear} aria-label={zh ? "清掉" : "Clear"}>
+            <X size={20} aria-hidden="true" />
+          </button>
+        ) : (
+          speech.can && (
+            <button type="button" className={`djr-search-btn is-mic${speech.on ? " is-on" : ""}`} onClick={speech.toggle} aria-pressed={speech.on} aria-label={zh ? "说歌名" : "Say the song"}>
+              <Mic size={22} aria-hidden="true" />
+            </button>
+          )
+        )}
+      </form>
+      {speech.on && (
+        <p className="djr-hear" role="status">
+          <i aria-hidden="true" />
+          {speech.heard || (zh ? "说吧：歌名，或者歌手加歌名" : "Go on: a song, or an artist and a song")}
+        </p>
+      )}
+      {(ask.enough || ask.full) && !ask.ended && (
+        <p className="djr-note" role="status">
+          {ask.enough ? (zh ? `你在歌单里有 ${DECK.reqEach} 首了，放掉一首再点` : `You have ${DECK.reqEach} on the playlist. Ask again once one has played`) : zh ? "歌单排满了，放掉几首再点" : "The playlist is full. Try again in a bit"}
+        </p>
+      )}
+
+      {typed ? (
+        <div className="djr-found" aria-live="polite">
+          {list ? (
+            <ImportList
+              key={list.kind === "yt" ? list.id : list.url}
+              src={list}
+              zh={zh}
+              room={Math.max(0, DECK.reqEach - ask.mine)}
+              send={(p) => {
+                haptic(15);
+                if ("yt" in p) g("import", { yt: p.yt.map((h) => [h.id, h.t, h.a]) });
+                else g("import", { from: p.from, names: p.names.map((x) => [x.t, x.a]) });
+                setQ("");
+              }}
+              cancel={() => setQ("")}
+            />
+          ) : (
+            <>
+              {hits.length + tubeRows.length > 0 && (
+                <ul className="djr-songs">
+                  {!link && hits.map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} />)}
+                  {tubeRows.map(({ h, t, a }) => (
+                    <SongRow key={h.id} p={{ t, a, yt: h.id }} ask={ask} zh={zh} />
+                  ))}
+                </ul>
+              )}
+              {looking && <Skeleton lang={zh ? "zh" : "en"} lines={3} height="64px" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />}
+              {!looking && !link && !d.local && !tubeRows.length && hits.length > 0 && !trouble && (
+                <button type="button" className="djr-more" onClick={() => searchTube(typed)}>
+                  <Search size={20} aria-hidden="true" />
+                  <span>{zh ? `不是这些？去 YouTube 搜「${typed}」` : `Not these? Search YouTube for "${typed}"`}</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              )}
+              {!looking && trouble === "network" && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => searchTube(link ?? typed, !!link) }} />}
+              {!looking && (trouble === "quota" || trouble === "nokey") && (
+                <EmptyState
+                  title={zh ? "今天的 YouTube 搜索用完了" : "Today's YouTube searches are used up"}
+                  body={zh ? "去 YouTube 找到这首，复制链接贴到上面，照样放。下面的热门歌也都能点。" : "Find it on YouTube, copy its link and paste it above: it still plays. The songs below work too."}
+                  action={{ label: zh ? "去 YouTube 找" : "Open YouTube", onClick: () => window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(typed)}`, "_blank", "noopener") }}
+                />
+              )}
+              {!looking && !trouble && !hits.length && tube?.q === typed && !tube.hits.length && <EmptyState title={link ? (zh ? "这个视频放不了，换一个链接试试" : "That video can't play here. Try another link") : zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />}
+              {failed && !using && <p className="djr-note">{zh ? "曲库没加载出来，等一下再试" : "The song list didn't load. Try again in a moment"}</p>}
+            </>
+          )}
+        </div>
+      ) : d.local ? (
+        <ul className="djr-songs">
+          {(crate?.book.list ?? []).slice(0, 60).map((e) => (
+            <SongRow key={e.local} p={pickOf(e)} ask={ask} zh={zh} />
+          ))}
+        </ul>
+      ) : (
+        <>
+          <div className="djr-moods" role="group" aria-label={zh ? "选一类歌" : "Pick a kind"}>
+            {moods.map((m) => {
+              const { icon: Icon, gel } = MOOD_LOOK[m.key];
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  className="djr-mood"
+                  aria-pressed={mood === m.key}
+                  style={{ "--m": `var(${gel})` } as CSSProperties}
+                  onClick={(e) => {
+                    haptic(8);
+                    setMood(m.key);
+                    setTurn(0);
+                    e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+                  }}
+                >
+                  <Icon size={26} strokeWidth={2.2} aria-hidden="true" />
+                  <span>{zh ? m.zh : m.en}</span>
+                </button>
+              );
+            })}
+          </div>
+          {songs === null ? (
+            <Skeleton lang={zh ? "zh" : "en"} lines={6} height="64px" />
+          ) : (
+            <ul key={`${mood}:${turn}`} className="djr-songs is-shelf">
+              {shelf.map(([yt, t, a]) => (
+                <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} />
+              ))}
+            </ul>
+          )}
+          {songs && songs.filter((s) => s[3].split(" ").includes(mood)).length > SHELF && (
+            <button
+              type="button"
+              className="djr-turn"
+              onClick={() => {
+                haptic(8);
+                setTurn((n) => n + 1);
+              }}
+            >
+              <RotateCw size={18} aria-hidden="true" />
+              {zh ? "换一批" : "Show others"}
+            </button>
+          )}
+          <div className="djr-ways">
+            <button type="button" className="djr-way" onClick={paste}>
+              <ListPlus size={22} aria-hidden="true" />
+              <span>
+                {zh ? "导入歌单" : "Bring a playlist"}
+                <small>{zh ? "贴网易云、QQ 音乐、Spotify 或 YouTube 的歌单链接" : "Paste a link from Spotify, YouTube, NetEase or QQ Music"}</small>
+              </span>
+            </button>
+            {!shared && <SendSongs v={v} zh={zh} />}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -9122,6 +9122,8 @@ test("dj: a tap puts a song on the 歌单, the rest after (Dec 21): the phone's 
   const { g, deck, nothing, land, advance } = dec21("DR21", ["Amy", "Ben", "Cat"]);
   g("p1", "req", { yt: [vid(1), "First", "A"], key: "k1" });
   ok(deck().up?.key === "k1", "the phone's mark comes back on its song");
+  advance(DECK.reqGapMs);
+  ok(nothing(g("p1", "req", { yt: [vid(1), "First", "A"], key: "k1" })), "the same tap said again: taken once");
   g("p2", "req", { yt: [vid(2), "Second", "B"], key: "NOT OK!" });
   ok(deck().reqs[0].key === undefined, "a mark that isn't one: left off");
   const id = deck().reqs[0].id;

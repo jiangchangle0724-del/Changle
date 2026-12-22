@@ -5,6 +5,7 @@
  */
 
 .djk,
+.djr,
 .dj-stage {
   /* the sound board's categories (phone/SoundBoard.tsx, and the TV's chips) */
   --sfx-dj: var(--gel-violet);

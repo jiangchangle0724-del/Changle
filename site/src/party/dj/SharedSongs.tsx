@@ -1,26 +1,41 @@
+import { useState } from "react";
 import { useRoom } from "../../online/RoomContext";
 import { DECK, SHARED_BY } from "../../shared/dj/types";
 import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { useDjNames } from "./names";
-import { Playlist, Requests } from "./phone/DeckPad";
-import { Player } from "./phone/Player";
+import { AskedCard, SongSheet } from "./phone/AskedCard";
+import { useAsk } from "./phone/ask";
+import { GiftSheet } from "./phone/GiftFields";
+import { NeedSheet } from "./phone/NeedSheet";
+import { NowBody } from "./phone/Player";
+import { QueueList } from "./phone/QueueList";
+import { SongBox } from "./phone/SongBox";
+import "../../styles/dj-remote.css";
 
 /**
- * What the shared phone's 点歌 sheet holds (SharedPhone.tsx): the phones' own player, song box and
- * playlist, as the big screen's (SHARED_BY): 暂停, 播放, 切歌, 上一曲, 快退 and 快进, its songs the table's (up to
- * the table's thirty, not three), its own taken back, 随机 switched.
+ * What the shared phone's 点歌 sheet holds (SharedPhone.tsx): the phones' own songs, playlist and
+ * player, as the big screen's (SHARED_BY): its songs the table's (up to the table's limit), its own
+ * taken back, 随机 switched.
  */
 export default function SharedSongs({ v }: { v: DjView }) {
   const { g } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
   const nameOf = useDjNames(zh);
+  const ask = useAsk({ v, me: SHARED_BY, g, each: DECK.reqMax });
+  const [pick, setPick] = useState<string | null>(null);
+  const [gift, setGift] = useState<string | null>(null);
+  const find = (id: string | null) => (id ? (ask.line.find((r) => r.id === id) ?? null) : null);
   return (
-    <div className="djk dj-share">
-      <Player v={v} me={SHARED_BY} g={g} zh={zh} nameOf={nameOf} />
-      <Requests v={v} me={SHARED_BY} g={g} zh={zh} each={DECK.reqMax} />
-      <Playlist v={v} me={SHARED_BY} g={g} zh={zh} boss />
+    <div className="djr is-shared">
+      <AskedCard ask={ask} g={g} zh={zh} gift={(r) => setGift(r.id)} />
+      <SongBox v={v} g={g} zh={zh} ask={ask} shared />
+      <QueueList v={v} me={SHARED_BY} g={g} zh={zh} ask={ask} host open={(r) => setPick(r.id)} />
+      <NowBody v={v} me={SHARED_BY} g={g} zh={zh} nameOf={nameOf} />
+      <SongSheet r={find(pick)} mine={find(pick)?.by === SHARED_BY} host g={g} zh={zh} close={() => setPick(null)} gift={(r) => setGift(r.id)} />
+      <GiftSheet r={find(gift)} g={g} zh={zh} close={() => setGift(null)} />
+      <NeedSheet ask={ask} zh={zh} />
     </div>
   );
 }
