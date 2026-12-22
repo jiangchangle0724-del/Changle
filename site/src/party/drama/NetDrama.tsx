@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
+import { track } from "../../lib/track";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
@@ -501,7 +502,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             {isHost && elsewhere}
             <Dock>
               {isHost ? (
-                <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => g(v.own ? "setup" : "more"))} />
+                <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => { track("again", "drama", room?.screens ? "tv" : "net"); g(v.own ? "setup" : "more"); })} />
               ) : (
                 <Waiting>{zh ? "等主人决定接下来玩什么" : "Waiting for the host"}</Waiting>
               )}

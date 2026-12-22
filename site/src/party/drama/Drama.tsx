@@ -5,6 +5,7 @@ import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
+import { track } from "../../lib/track";
 import { BRIEF_MS, drama as rules } from "../../shared/engine/games/drama";
 import type { T } from "../../i18n";
 import type { DramaView } from "../../shared/protocol";
@@ -468,7 +469,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         <button type="button" className="btn btn-lg btn-ghost" disabled={stampDue} onClick={settle(() => act(host, "setup"))}>
           {zh ? "换玩法" : "Change it"}
         </button>
-        <NextButton v={v} now={Date.now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => act(host, v.own ? "setup" : "more"))} />
+        <NextButton v={v} now={Date.now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => { track("again", "drama", "one"); act(host, v.own ? "setup" : "more"); })} />
       </>
     );
     // the curtain call: the awards one by one on this phone, then the podium, the credits and the poster
