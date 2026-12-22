@@ -1,14 +1,14 @@
 /**
- * Draws the three pictures 两清 sends to a group chat, each on a canvas 1080 pixels wide: 结清图 (who
- * pays whom: picture.ts), 两清图 (the ledger squared: moment.ts) and 回顾图 (its story: review.ts). Those
- * say what is on each; how it looks is here, in the page's own night, its own type and its people's
+ * Draws the four pictures 两清 sends to a group chat, each on a canvas 1080 pixels wide: 邀请图 (a
+ * ticket to the ledger: ticket.ts), 结清图 (who pays whom: picture.ts), 两清图 (the ledger squared:
+ * moment.ts) and 回顾图 (its story: review.ts). Those say what is on each; how it looks is here, in the page's own night, its own type and its people's
  * colours, read from the design tokens (src/styles/tokens.css) where the picture is made. Sizes are
  * the page's, three times over: a phone's screen is about 360 wide, a chat app shows the picture
  * about that wide, and the words on it read at the size they do in 两清.
  *
  * They are one family (2026-12-21): the ledger's little world stands on each, large, and the night
- * takes its light; money goes from face to face as it does on 结清; and each ends in the code that
- * opens 两清. They are what people who have never opened it see first.
+ * takes its light; money goes from face to face as it does on 结清; and each ends in a code, which
+ * opens 两清, and on the ticket the ledger. They are what people who have never opened it see first.
  *
  * Checked in a browser (scripts/split_check.ts): each picture is saved beside the screens it is shown on.
  */
@@ -17,6 +17,7 @@ import { qrPath } from "./invite";
 import type { Moment } from "./moment";
 import { POSTER_URL, type Picture, type PictureFace, type PictureRow } from "./picture";
 import type { ReviewPicture, Told } from "./review";
+import type { TicketPicture } from "./ticket";
 import { W } from "./words";
 import { large } from "./worldart";
 import type { World } from "./worlds";
@@ -159,10 +160,29 @@ function set(ctx: Ctx, text: string, weight: number, family: string, from: numbe
   }
 }
 
+/** The same words on as many lines, evenly long, and apart at a space where they can be: never a word or two left over on the last. */
+function balanced(ctx: Ctx, text: string, lines: string[], width: number): string[] {
+  if (lines.length < 2 || lines.at(-1)?.endsWith("…")) return lines;
+  const long = (l: string) => ctx.measureText(l).width;
+  if (lines.length === 2) {
+    const apart = [...text.matchAll(/\s+/g)].map((m) => [text.slice(0, m.index), text.slice(m.index + m[0].length)]).filter((two) => two.every((l) => l && long(l) <= width));
+    const even = apart.sort((a, b) => Math.max(...a.map(long)) - Math.max(...b.map(long)))[0];
+    if (even && Math.min(...even.map(long)) > width * 0.3) return even;
+  }
+  let best = lines;
+  for (let narrow = width * 0.97; narrow > width * 0.4; narrow -= width * 0.03) {
+    const tried = broken(ctx, text, narrow);
+    if (tried.length > lines.length) break;
+    best = tried;
+  }
+  return best;
+}
+
 /** The ledger's name, as large as it goes whole: on so many lines, or, smaller, on one more. Cut only past that. */
 function named(ctx: Ctx, look: Look, name: string, from: number, width: number, most: number): { size: number; lines: string[] } {
   const large = set(ctx, name, 800, look.display, from, 20, width, most);
-  return large.lines.at(-1)?.endsWith("…") && !name.endsWith("…") ? set(ctx, name, 800, look.display, 19, 15, width, most + 1) : large;
+  const it = large.lines.at(-1)?.endsWith("…") && !name.endsWith("…") ? set(ctx, name, 800, look.display, 19, 15, width, most + 1) : large;
+  return { ...it, lines: balanced(ctx, name, it.lines, width) };
 }
 
 // ---------- what they are all made of ----------
@@ -333,25 +353,29 @@ function top(ctx: Ctx, look: Look, t: Top, world: HTMLImageElement | null, stand
 
 const CODE = 72 * U;
 
-/** The end of a picture: the code that opens 两清, on its own paper (four modules of it on every side; whole pixels, so it stays crisp when a chat resizes it), and what scanning it is for. */
+/** A code to scan, on its own paper: four modules of it on every side, and whole pixels, so it stays crisp when a chat resizes it. How large it came out; 0 when it can't be drawn. */
+function code(ctx: Ctx, look: Look, text: string, x: number, y: number, size: number): number {
+  const qr = qrPath(text);
+  if (!qr || typeof Path2D === "undefined") return 0;
+  const unit = Math.round(size / (qr.size + 8));
+  const side = (qr.size + 8) * unit;
+  rounded(ctx, x, y, side, side, 5 * U);
+  ctx.fillStyle = look.paper;
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x + 4 * unit, y + 4 * unit);
+  ctx.scale(unit, unit);
+  ctx.fillStyle = look.bg;
+  ctx.fill(new Path2D(qr.d));
+  ctx.restore();
+  return side;
+}
+
+/** The end of a picture: the code that opens 两清, and what scanning it is for. */
 function foot(ctx: Ctx, look: Look, scan: string, site: string, y: number, size = CODE) {
-  const qr = qrPath(POSTER_URL);
-  let x = PAD;
-  let side = size;
-  if (qr && typeof Path2D !== "undefined") {
-    const unit = Math.round(size / (qr.size + 8));
-    side = (qr.size + 8) * unit;
-    rounded(ctx, x, y, side, side, 5 * U);
-    ctx.fillStyle = look.paper;
-    ctx.fill();
-    ctx.save();
-    ctx.translate(x + 4 * unit, y + 4 * unit);
-    ctx.scale(unit, unit);
-    ctx.fillStyle = look.bg;
-    ctx.fill(new Path2D(qr.d));
-    ctx.restore();
-    x += side + 16 * U;
-  }
+  const drawn = code(ctx, look, POSTER_URL, PAD, y, size);
+  const side = drawn || size;
+  const x = PAD + (drawn ? drawn + 16 * U : 0);
   const said = set(ctx, scan, 700, look.body, 17, 11, WIDTH - PAD - x);
   write(ctx, said.lines[0], x, y + side / 2 - 12 * U, look.text);
   ctx.font = font(700, 13, look.display);
@@ -704,5 +728,99 @@ export async function paintReview(p: ReviewPicture, look: Look): Promise<HTMLCan
     told(p.payer, x + inset + 33 * U, half - 2 * inset - 33 * U);
   }
   foot(ctx, look, p.scan, p.site, end, code);
+  return canvas;
+}
+
+// ---------- 邀请图 ----------
+
+/** The ticket: where it starts, where it tears, and the half circles the tear runs between. */
+const TICKET = { x: 16 * U, y: 58 * U, tear: 316 * U, end: POSTER_HEIGHT - 16 * U, r: 20 * U, notch: 10 * U };
+
+/** Its outline, a half circle out of either side at the tear. */
+function ticketEdge(ctx: Ctx) {
+  const { x, y, tear, end, r, notch } = TICKET;
+  const far = WIDTH - x;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(far, y, far, y + r, r);
+  ctx.arc(far, tear, notch, -Math.PI / 2, Math.PI / 2, true);
+  ctx.arcTo(far, end, far - r, end, r);
+  ctx.arcTo(x, end, x, end - r, r);
+  ctx.arc(x, tear, notch, Math.PI / 2, -Math.PI / 2, true);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+/** 邀请图: a ticket to the ledger, its world standing out over the top of it, and the code to come in by on the stub. */
+export async function paintTicket(t: TicketPicture, look: Look): Promise<HTMLCanvasElement> {
+  const [world] = await Promise.all([worldPicture(t.world), fontsFor(look, `${t.name} ${t.by}`)]);
+  const [canvas, ctx] = canvasOf(POSTER_HEIGHT);
+  const mid = WIDTH / 2;
+  const inner = WIDTH - 2 * TICKET.x - 2 * 18 * U;
+  const name = named(ctx, look, t.name, 30, inner, 1);
+  const two = name.lines.length > 1;
+  const stand = (two ? 206 : 222) * U;
+  const at = 0;
+  night(ctx, look, mid, at + stand * DISC, WIDTH * 0.8);
+  // the card, in the light of what stands on it
+  ctx.save();
+  ticketEdge(ctx);
+  ctx.fillStyle = look.surface;
+  ctx.fill();
+  ctx.clip();
+  const light = ctx.createRadialGradient(mid, at + stand * DISC, 0, mid, at + stand * DISC, WIDTH * 0.62);
+  for (const [out, part] of [[0, 0.42], [0.4, 0.2], [1, 0]]) light.addColorStop(out, `${look.world}${Math.round(part * 255).toString(16).padStart(2, "0")}`);
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, WIDTH, POSTER_HEIGHT);
+  ctx.restore();
+  ticketEdge(ctx);
+  ctx.strokeStyle = look.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // where it tears
+  ctx.save();
+  ctx.strokeStyle = look.text3;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 1.6 * U;
+  ctx.lineCap = "round";
+  ctx.setLineDash([5 * U, 6 * U]);
+  ctx.beginPath();
+  ctx.moveTo(TICKET.x + TICKET.notch + 7 * U, TICKET.tear);
+  ctx.lineTo(WIDTH - TICKET.x - TICKET.notch - 4 * U, TICKET.tear);
+  ctx.stroke();
+  ctx.restore();
+
+  if (world) ctx.drawImage(world, mid - stand / 2, at, stand, stand);
+  let y = at + stand + 9 * U;
+  ctx.font = font(800, name.size, look.display);
+  name.lines.forEach((line, i) => {
+    if (i) y += name.size * U * 1.16;
+    write(ctx, line, mid, y, look.text, "center");
+  });
+  y += (two ? 21 : 26) * U;
+  const by = set(ctx, t.by, 600, look.body, 15, 11, inner);
+  write(ctx, by.lines[0], mid, y, look.text2, "center");
+  pile(ctx, look, t.faces, mid, (y + 8 * U + TICKET.tear) / 2, 14 * U, 9);
+
+  // the stub: the code as large as it goes, and what to do with it
+  const tall = TICKET.end - TICKET.tear;
+  const x = TICKET.x + 16 * U;
+  const side = code(ctx, look, t.link, x, TICKET.tear + (tall - 122 * U) / 2, 122 * U) || 122 * U;
+  const from = x + side + 16 * U;
+  const wide = WIDTH - TICKET.x - 16 * U - from;
+  const scan = set(ctx, t.scan, 800, look.display, 22, 14, wide, 2);
+  const LINE = scan.size * U * 1.28;
+  let row = TICKET.tear + (tall - (scan.lines.length * LINE + 72 * U)) / 2;
+  for (const line of scan.lines) {
+    write(ctx, line, from, row + LINE / 2, look.text);
+    row += LINE;
+  }
+  const how = set(ctx, t.how, 500, look.body, 14, 10, wide);
+  write(ctx, how.lines[0], from, row + 14 * U, look.text2);
+  // whose ticket it is, for someone who has never heard of it
+  ctx.font = font(700, 13, look.display);
+  write(ctx, t.mark, from, row + 47 * U, look.amber);
+  const site = set(ctx, t.site, 500, look.body, 12, 9, wide);
+  write(ctx, site.lines[0], from, row + 65 * U, look.text2);
   return canvas;
 }

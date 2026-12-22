@@ -1,13 +1,23 @@
-.owner-section { margin-block-start: var(--space-6); }
-.owner-section summary { min-height: var(--tap); padding-block: var(--space-3); cursor: pointer; }
+/* the owner's page: sheets of totals, each amount with a bar of its part of the largest */
+.owner-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amount" "bar bar"; }
+.owner-bar:not(.has-key) { color: var(--cobalt); }
+.owner-bar.has-key { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "key name amount" "key bar bar"; }
+.owner-bar :is(.spend-name, .spend-amount) { color: var(--color-text); }
+.owner-group { display: grid; gap: var(--space-1); }
+.owner-group h3 { font-size: var(--text-md); line-height: 1.4; }
+.owner-group h3 .hint { font-weight: 400; }
+/* what people wrote: their words, then when and from which version */
+.owner-feedback { display: grid; padding: 0; margin: 0; list-style: none; }
+.owner-feedback > li { display: grid; gap: var(--space-1); padding-block: var(--space-3); line-height: var(--leading); }
+.owner-feedback > li + li { border-top: 1px solid var(--color-line-soft); }
+.owner-days { display: grid; margin: var(--space-2) 0 0; }
+.owner-days > div { padding-block: var(--space-2); }
+.owner-days > div + div { border-top: 1px solid var(--color-line-soft); }
+.owner-days dt { font-weight: 600; }
+.owner-days dd { margin: 0; color: var(--color-text-2); font-size: var(--text-sm); line-height: var(--leading); }
+.owner-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-3); }
 .owner-table th, .owner-table td { white-space: normal; text-wrap: balance; }
 .owner-table td:first-child, .owner-table th[scope="col"]:last-child,
 .research-owner .owner-table :is(th, td):lang(zh) { white-space: nowrap; }
-.owner-feedback { display: grid; gap: var(--space-4); padding: 0; list-style: none; }
-
-.survey-total-question { margin-block: var(--space-6); }
-
-/* Owner report controls share space on narrow screens. */
-.research-owner .btn, .research-owner select { min-height: var(--tap-crowded); }
-
+.research-owner :is(.btn, select) { min-height: var(--tap-crowded); }
 .research-owner td:last-child { white-space: nowrap; }

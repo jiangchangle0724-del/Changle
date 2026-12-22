@@ -152,13 +152,16 @@ export function Dock({ children, status, side, reveal }: {
   const dock = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = dock.current;
-    const page = el?.closest<HTMLElement>("main");
-    if (!el || !page) return;
-    const measure = () => page.style.setProperty("--dock-space", `${el.getBoundingClientRect().height}px`);
+    // On <html>, which is what scrolls: its scroll padding needs it too.
+    const root = document.documentElement;
+    if (!el) return;
+    let mine = "";
+    const measure = () => root.style.setProperty("--dock-space", (mine = `${el.getBoundingClientRect().height}px`));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => { observer.disconnect(); page.style.removeProperty("--dock-space"); };
+    // (The next screen's dock may have measured itself already.)
+    return () => { observer.disconnect(); if (root.style.getPropertyValue("--dock-space") === mine) root.style.removeProperty("--dock-space"); };
   }, []);
   return <footer class="dock" ref={dock}>
     <div class="dock-content" data-reveal-move={reveal ? "tail" : undefined}>

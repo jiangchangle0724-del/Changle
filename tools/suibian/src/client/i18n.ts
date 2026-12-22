@@ -1,5 +1,5 @@
 // Every word on screen, written separately in Chinese and English.
-import type { CuisineId, Lang, Text } from "../engine";
+import { areaOf, type CuisineId, type Lang, type Text } from "../engine";
 
 const S = {
   title: ["随便", "Whatever's Fine"],
@@ -34,7 +34,7 @@ const S = {
   forgetSure: ["确定删除？忌口和吃过的记录都会清掉", "Delete? What you don't eat and your last meal will be erased"],
   yourName: ["你的名字", "Your name"],
   startTable: ["开一桌", "Start a table"],
-  where: ["从哪里出发", "Starting from"],
+  where: ["在哪吃", "Where"],
   myLocation: ["我现在的位置", "Where I am now"],
   locating: ["正在定位…", "Finding you…"],
   noLocation: ["拿不到定位，请从列表里选一个区", "Couldn't get your location. Pick an area from the list"],
@@ -120,12 +120,13 @@ const S = {
   wider: ["再找一次", "Search again"],
   // round 1
   round1: ["想吃什么？", "Cravings?"],
-  sayLabel: ["一句话开桌", "Say it in one line"],
-  sayHint: ["说一句：周六晚上和朋友吃火锅", "Try: hot pot with friends Saturday night"],
-  sayGo: ["帮我填", "Fill it in"],
-  sayBusy: ["在想…", "Thinking…"],
+  sayLabel: ["说一句，直接找店", "Say it in a line, see the places"],
+  sayHint: ["说一句：周六晚上列治文吃火锅", "Try: hot pot in Richmond Saturday night"],
+  sayGo: ["找店", "Find places"],
+  sayBusy: ["正在找…", "Looking…"],
+  seePlaces: ["直接看店", "Show places"],
   sayDone: ["听懂了：{what}", "Got it: {what}"],
-  sayNothing: ["没听出时间、地方或想吃什么，换个说法试试", "No time, place or food in there that I could use. Try other words."],
+  sayNothing: ["没听出想吃什么、在哪吃或什么时候，换个说法试试", "I couldn't tell what, where or when. Try other words"],
   stepsLabel: ["进度", "Progress"],
   stepGather: ["等人", "Gather"],
   stepCravings: ["口味", "Cravings"],
@@ -167,7 +168,7 @@ const S = {
   vetoUsed: ["否决卡已用", "Veto used"],
   ratings: ["{n} 条评价", "{n} reviews"],
   // the ranked list
-  listCount: ["共 {n} 家，都在范围和预算以内", "{n} places, all within range and budget"],
+  listCount: ["共 {n} 家", "{n} places"],
   rank: ["第 {n} 名", "Number {n}"],
   showMore: ["再看 {n} 家", "Show {n} more"],
   moreInfo: ["更多", "More"],
@@ -228,10 +229,15 @@ const S = {
   spinning: ["打平了，转一下！", "It's a tie. Spin it!"],
   winner: ["今天就吃这家！", "This is the one!"],
   winnerAt: ["{when}，就吃这家！", "{when}: this one!"],
+  winnerShut: ["想吃这家，等它开门", "This one, once it opens"],
+  winnerShutNow: ["现在关门了，{when} 开。", "It's closed now. It opens {when}."],
+  winnerShutThen: ["{when}它没开，{next} 开。", "It's closed {when}. It opens {next}."],
+  winnerShutAsk: ["它现在没开，去之前先打个电话。", "It's closed now: call before you go."],
   votes: ["{yes} 票想去 · {veto} 张否决", "{yes} yes · {veto} vetoes"],
   share: ["发到群里", "Send to the group"],
   shareText: ["今天吃「{name}」！\n地图：{map}\n吃完点这里打分：{rate}", "We're eating at {name}!\nMap: {map}\nRate it after: {rate}"],
   shareTextAt: ["{when} 吃「{name}」！\n地图：{map}\n吃完点这里打分：{rate}", "{when}: we're eating at {name}!\nMap: {map}\nRate it after: {rate}"],
+  shareTextShut: ["想吃「{name}」！{when} 开门\n地图：{map}\n吃完点这里打分：{rate}", "Let's eat at {name}! It opens {when}\nMap: {map}\nRate it after: {rate}"],
   tellServer: ["点菜时记得把过敏和忌口告诉店员。", "Remember to tell your server about allergies and what people don't eat."],
   again: ["重新来一轮", "Start over"],
   rateAfter: ["吃完来打个分", "Rate it after you eat"],
@@ -293,7 +299,9 @@ const S = {
   rangeWalk: ["走路", "Walk"],
   rangeDrive: ["开车", "Drive"],
   rangeAny: ["不限", "Any"],
+  rangeArea: ["全区", "Whole area"],
   rangeAnyHint: ["整个大温都算，按人气和远近挑", "All of Greater Vancouver, picked by popularity and distance"],
+  rangeAreaHint: ["只看{area}的店", "Only places in {area}"],
   minutesN: ["{n} 分钟", "{n} min"],
   minutesUnit: ["分钟", "min"],
   // more on each card
@@ -341,6 +349,36 @@ const S = {
   off_noLunch: ["这家不做午饭，排在后面。", "Doesn't serve lunch, so further down."],
   off_early: ["那时快关门了，宵夜排在后面。", "Closes soon after, so further down for late night."],
   listOver: ["，另有 {n} 家超出预算", "; {n} more are over budget"],
+  listOpen: ["，{n} 家开着", "; {n} open"],
+  openOnly: ["只看开着的", "Open only"],
+  hoursNone: ["营业时间不明", "Hours unknown"],
+  radarArea: ["{area}的 {n} 家店都在哪，上面是北。", "Where the {n} places in {area} are, north up."],
+  shutNow: ["已关门", "Closed"],
+  shutThen: ["那时没开", "Closed then"],
+  closingSoon: ["快关门了", "Closing soon"],
+  opensAt: ["{when} 开", "Opens {when}"],
+  closesAt: ["{time} 关门", "Closes {time}"],
+  allShutAny: ["这会儿都关门了", "Everything's closed now"],
+  allShutAnyThen: ["那时候都没开门", "Nothing's open then"],
+  allShut: ["{what}这会儿都关门了", "{what}: all closed now"],
+  allShutThen: ["{what}那时候都没开", "{what}: all closed then"],
+  shutHint: ["先排出来给你看，也可以改个时间", "They're all here to see, or eat another time"],
+  eatThen: ["改成{when}", "{when} instead"],
+  othersShow: ["看别的店（{n} 家）", "Other places ({n})"],
+  othersOpen: ["看别的开着的（{n} 家）", "Others that are open ({n})"],
+  othersTitle: ["别的店", "Other places"],
+  noneInside: ["{where}没有{what}，这几家在外面", "{what}: none {where}. These are just outside"],
+  noneFound: ["{where}没找到{what}", "{what}: none found {where}"],
+  noneHint: ["下面是别的店，也可以找远一点", "Here's what else there is, or look further"],
+  lookFurther: ["找远一点", "Look further"],
+  openNone: ["{what}没有开着的", "{what}: none open"],
+  openNoneAny: ["一家开着的也没有", "Nothing is open"],
+  openNoneShow: ["看关着的（{n} 家）", "Show the closed ones ({n})"],
+  inArea: ["{area}", "in {area}"],
+  inCity: ["大温", "in Greater Vancouver"],
+  withinRange: ["{range}以内", "within a {range}"],
+  changeWish: ["想吃的：{what}。点一下改", "You feel like {what}. Tap to change"],
+  changeWhen: ["{when}。点一下换时间", "{when}. Tap for another time"],
   budgetLow: ["你填的预算是人均 ${n} 以内。{occasion}合适的店大多更贵，会被去掉。", "You said up to ${n} a person. Most places right for {occasion} cost more and would be left out."],
   budgetChange: ["改预算", "Change budget"],
   // ---- 2026-12-21: one table, one button ----
@@ -455,19 +493,8 @@ export function t(key: Key, vars: Record<string, string | number> = {}, language
 
 export const has = (key: string): key is Key => key in S;
 
-/** An area in one word, for the home page's capsule. */
-const HOOD: Record<string, [string, string]> = {
-  Downtown: ["市中心", "Downtown"],
-  "Chinatown / Gastown": ["唐人街", "Chinatown"],
-  "Kerrisdale / Oakridge": ["Kerrisdale", "Kerrisdale"],
-  "Richmond Centre / Aberdeen": ["列治文", "Richmond"],
-  "Burnaby Metrotown": ["Metrotown", "Metrotown"],
-  "Burnaby Brentwood": ["Brentwood", "Brentwood"],
-  "Coquitlam Centre": ["高贵林", "Coquitlam"],
-  "North Van Lonsdale": ["北温", "North Van"],
-  "Surrey Central": ["素里", "Surrey"],
-};
-export const hoodShort = (en: string) => HOOD[en]?.[lang === "zh" ? 0 : 1] ?? en;
+/** An area in one word, for a capsule. */
+export const hoodShort = (en: string) => areaOf(en)?.short[lang] ?? en;
 
 /** What each dish on the table is, in a word or two: what its picture shows. */
 const DISH: Record<CuisineId, [string, string]> = {

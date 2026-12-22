@@ -1,0 +1,88 @@
+/**
+ * Notes as people write them, and shops as receipts print them, with the kind of spending each one is
+ * (kinds.ts, guessed). Written before the words it is guessed by, not from them. The ones under none
+ * say no kind, and 其他 is right.
+ */
+import type { Category } from "../../src/split/categories";
+
+export const NOTES: Record<Exclude<Category, "other"> | "none", string[]> = {
+  food: [
+    "晚饭", "午饭", "早餐", "火锅", "昨晚火锅", "海底捞", "烤肉", "韩国烤肉", "烧烤", "撸串", "小龙虾", "麻辣烫", "麻辣香锅", "酸菜鱼", "烤鱼", "日料", "寿司", "拉面", "兰州拉面", "牛肉面", "螺蛳粉", "越南粉", "肠粉", "米线", "早茶", "点心", "夜宵",
+    "宵夜", "奶茶", "喜茶", "咖啡", "星巴克", "蛋糕", "生日蛋糕", "甜品", "冰淇淋", "面包", "披萨", "汉堡", "麦当劳", "肯德基", "炸鸡", "啤酒", "喝酒", "酒吧", "喝的", "饮料", "外卖", "饭团外卖", "聚餐", "自助餐", "海鲜大餐", "生蚝", "牛排", "小吃",
+    "夜市", "酒店早餐", "滑雪场午饭", "机场吃的", "给小美买的生日蛋糕", "晚饭在酒店吃的", "午饭，Costco旁边那家", "饺子", "烤鸭", "鸡煲", "潮汕牛肉", "泰餐", "麻辣火锅", "糖水", "请客吃饭", "烧腊", "煎饼果子", "早点", "豆浆油条", "dinner", "Lunch",
+    "brunch", "breakfast", "hotel breakfast", "airport lunch", "lunch at the mall", "dinner @ Cactus Club", "pizza night", "burgers", "sushi", "ramen", "pho", "tacos", "wings",
+    "steak", "steakhouse", "bubble tea", "boba", "coffees", "ice cream", "gelato", "donuts", "beers", "drinks", "cocktails", "round of drinks", "happy hour", "korean bbq", "hotpot",
+    "hot pot last night", "dim sum", "snacks", "takeout", "food", "food court", "gas station snacks", "poutine", "fish and chips", "dessert", "cheesecake", "wine tasting dinner",
+    "birthday cake", "Thai food", "noodles", "sandwiches", "DoorDash", "TIM HORTONS #1234", "Starbucks Coffee", "McDonald's", "A&W", "The Keg Steakhouse + Bar", "Cactus Club Cafe",
+    "JOEY Burrard", "White Spot", "Earls Kitchen + Bar", "Haidilao Hot Pot", "Chatime", "Gong Cha", "Uber Eats", "KFC", "Subway", "Five Guys", "Peaceful Restaurant",
+    "Kirin Seafood Restaurant", "Breka Bakery & Cafe", "Steamworks Brew Pub", "Japadog", "Marutama Ramen", "Nando's", "Popeyes", "Domino's Pizza", "老干妈拌面", "第一天晚饭", "周六晚上吃的烤全羊",
+    "大家一起喝的酒", "炸酱面", "葱油拌面", "热干面", "吃吃喝喝", "下午茶", "楼下奶茶", "酒吧两轮", "辣火锅 三个人", "日式居酒屋", "omakase", "粤式早茶", "羊肉串", "三文鱼刺身", "潮汕牛肉火锅", "蒸饺", "鸳鸯锅", "鱼香肉丝盖饭", "椰子鸡", "韩式炸鸡啤酒", "牛杂",
+    "钵钵鸡", "烤冷面", "臭豆腐", "煲汤", "柴火鸡", "Lunch day 2", "late night eats", "Dinner w/ Jason", "team dinner", "post-hike burgers", "coffee run", "Friday drinks", "wings and beer",
+    "brunch spot in Kits", "fried chicken", "Tacofino", "Meat & Bread", "Phnom Penh", "Miku Restaurant", "Ramen Danbo", "Marutama", "Triple O's", "Church's Chicken",
+    "Freshslice Pizza", "Panago", "Boston Pizza", "Browns Socialhouse", "Craft Beer Market", "Local Public Eatery", "Sun Sui Wah Seafood Restaurant", "Dinesty Dumpling House",
+    "Sushi California", "Rain or Shine Ice Cream", "Matchstick Coffee", "49th Parallel Cafe", "Cinnabon", "Panda Express", "Mary Brown's Chicken", "开胃菜和酒", "周日brunch两个人", "请大家喝奶茶",
+    "生日大餐", "跨年夜饭", "小肥羊", "旺角烧味", "粤菜馆", "砂锅粥", "麻辣小面", "热汤面", "鳗鱼饭", "天妇罗", "芝士蛋糕", "可丽饼", "冷饮", "一轮shots", "深夜食堂", "烤生蚝", "鱼丸", "包子豆浆", "Dinner day 3", "Thanksgiving turkey",
+    "Jason's birthday dinner", "tapas", "charcuterie", "wine bar", "soju", "matcha lattes", "fish tacos", "Vietnamese subs", "food delivery", "Medina Cafe", "La Taqueria",
+    "Tap & Barrel", "Red Robin", "Swiss Chalet", "Cora Breakfast", "Second Cup",
+  ],
+  groceries: [
+    "买菜", "超市", "大统华", "超市买菜", "食材", "火锅食材", "火锅底料", "水果", "牛奶鸡蛋", "日用品", "纸巾", "卫生纸", "洗衣液", "垃圾袋", "药店", "感冒药", "矿泉水", "烧烤的肉和菜", "便利店", "调料", "大米", "Costco 买肉", "山姆", "沃尔玛",
+    "在大统华买菜", "蔬菜", "洗洁精", "买水", "木炭", "生活用品", "groceries", "Grocery run", "Costco", "costco run", "Walmart", "T&T", "Safeway", "Save-On-Foods", "Superstore", "Whole Foods", "H Mart",
+    "toilet paper", "paper towels", "dish soap", "laundry detergent", "fruit", "veggies", "milk and eggs", "bottled water", "ice", "charcoal", "pharmacy", "Shoppers Drug Mart",
+    "London Drugs", "7-Eleven", "BC Liquor Store", "booze run", "farmers market", "supermarket", "No Frills", "Trader Joe's", "PriceSmart Foods", "Hannam Supermarket",
+    "Real Canadian Superstore", "FreshCo", "IGA", "Osaka Supermarket", "Sungiven Foods", "大统华买的火锅料", "去Costco", "水果牛奶", "BBQ的食材", "一箱水", "备用药", "晕车药", "创可贴", "Urban Fare",
+    "Choices Markets", "Kin's Farm Market", "City Market", "Buy-Low Foods", "Donald's Market", "Persia Foods", "BCLIQUOR", "BC LIQUOR #123", "Liquor Depot", "FamilyMart",
+    "7-ELEVEN 34512", "Walmart Supercentre", "Safeway Fuel & Grocery", "Costco Wholesale W53", "露营食材", "酸奶和水果", "垃圾袋和纸巾", "洗碗布", "电池", "Metro grocery", "Asian supermarket",
+    "BBQ meat and charcoal", "snack run Costco", "Fresh St. Market", "Langley Farm Market", "Meinhardt Fine Foods", "Stong's Market",
+  ],
+  transport: [
+    "加油", "油费", "油钱", "打车", "打车去机场", "打车去超市", "滴滴", "停车费", "停车", "酒店停车费", "机票", "回程机票", "火车票", "高铁", "地铁", "公交卡", "大巴", "租车", "租车押金", "过路费", "过桥费", "船票", "渡轮", "车票", "充电", "特斯拉充电",
+    "Uber去酒店", "包车", "行李费", "托运行李", "洗车", "天车", "天车票", "车费", "路费", "机场大巴", "顺风车", "拼车", "轮渡票", "摩托车租赁", "违章停车罚单", "gas", "gas for the trip", "fuel", "petrol", "parking",
+    "hotel parking", "parking for the concert", "Uber", "uber to airport", "Lyft", "taxi", "cab home", "train tickets", "bus tickets", "bus fare", "flights", "flight to Tokyo",
+    "ferry", "BC Ferries", "SkyTrain", "Compass Card", "car rental", "rental car", "Rental car insurance", "toll", "tolls", "EV charging", "checked bags", "baggage fee",
+    "airport shuttle", "metro", "JR Pass", "Evo", "Turo", "car wash", "oil change", "parking ticket", "subway tickets", "Amtrak", "PETRO-CANADA", "Shell", "ESSO", "Chevron", "Husky",
+    "Impark", "EasyPark", "PayByPhone Parking", "Air Canada", "WestJet", "Costco Gas", "Hertz", "Enterprise Rent-A-Car", "Tesla Supercharger", "Yellow Cab", "Mobil", "Flair Airlines",
+    "Via Rail", "Translink", "回家的车钱", "去机场打的", "机场停车三天", "加满油", "油", "Uber x2", "ubers", "return flights", "YVR parking", "Horseshoe Bay ferry", "boat to Bowen", "seat selection fee",
+    "gas (Hope)", "taxi back", "Budget Car Rental", "National Car Rental", "BCF - Tsawwassen", "Canada Line", "Diamond Parking", "Advanced Parking", "Circle K / Esso",
+    "Super Save Gas", "Harbour Air", "Porter Airlines", "Cathay Pacific", "United Airlines", "新干线", "西瓜卡", "过海隧道", "高速", "停车场", "泊车", "来回油钱", "加了两次油", "从机场打车回家", "停车场过夜", "缴停车罚款",
+    "租车保险", "换轮胎", "雪链", "高铁票 北京到上海", "行李超重费", "airport taxi", "2 way ferry", "gas & tolls", "Lyft to stadium", "airport parking 4 days", "snow chains", "tire change",
+    "Sky Harbour parkade", "Avis Budget", "Shell Canada #55", "Greyhound",
+  ],
+  lodging: [
+    "酒店", "住宿", "民宿", "机场酒店", "滑雪酒店", "温泉酒店", "房费", "Airbnb", "青旅", "宾馆", "别墅", "小木屋", "营地", "度假村", "房租", "十二月房租", "水电费", "电费", "网费", "煤气费", "三晚酒店", "客栈", "酒店押金", "酒店两晚", "hotel",
+    "airport hotel", "airbnb", "2 nights hotel", "hostel", "motel", "cabin", "Whistler cabin", "campsite", "campground", "resort fee", "rent", "December rent", "utilities",
+    "BC Hydro", "electricity bill", "internet", "wifi bill", "water bill", "gas bill", "villa", "chalet", "Vrbo", "Booking.com", "Hilton Whistler", "Fairmont Chateau Whistler",
+    "Marriott", "Holiday Inn Express", "Best Western Plus", "The Westin Bayshore", "Sandman Hotel", "Pan Pacific Vancouver", "FortisBC", "Telus Internet", "第二晚住宿", "酒店城市税", "温泉旅馆",
+    "Airbnb 清洁费", "露营营位", "租房押金", "Condo rental", "Airbnb cleaning fee", "hotel tax", "Listel Hotel", "Pinnacle Hotel", "Delta Hotels", "Coast Coal Harbour Hotel",
+    "Tofino Resort + Marina", "Pacific Sands Beach Resort", "Crystal Lodge", "Best Western", "Days Inn", "HI Whistler hostel", "一月份房租", "Shaw internet", "wifi", "第一晚的酒店", "民宿尾款",
+    "酒店度假村费", "公寓短租", "房子水电煤", "Hydro + internet", "Airbnb deposit", "hotel 3 nights", "January rent + utilities", "ski cabin", "Hotel Zed", "Moda Hotel", "Embassy Suites",
+  ],
+  fun: [
+    "门票", "电影", "看电影", "电影票", "周五去看电影", "KTV", "唱歌", "唱K", "滑雪", "雪票", "缆车票", "缆车", "租雪板", "雪具租赁", "温泉", "泡温泉", "按摩", "足疗", "密室逃脱", "剧本杀", "桌游", "麻将", "台球", "保龄球", "演唱会", "音乐节", "话剧",
+    "博物馆", "水族馆", "动物园", "迪士尼", "迪士尼门票", "环球影城", "羽毛球场地", "羽毛球", "篮球场地费", "高尔夫", "皮划艇", "观鲸", "冲浪课", "潜水", "骑马", "卡丁车", "一日游", "导游", "跟团费", "活动报名费", "球票", "密室", "夜店", "蹦迪", "游乐园",
+    "看展", "攀岩", "健身房", "游船", "tickets", "movie", "movie tickets", "concert", "concert tickets", "lift tickets", "lift passes", "ski rental", "ski passes", "snowboard rental",
+    "karaoke", "bowling", "arcade", "museum", "aquarium", "zoo", "escape room", "mini golf", "golf", "kayak rental", "surf lesson", "whale watching", "zipline", "spa", "massage",
+    "hot springs", "badminton court", "hockey tickets", "Canucks game", "casino", "club entry", "nightclub", "board games", "theme park", "Disneyland", "park admission",
+    "guided tour", "yoga class", "gym", "Cineplex Cinemas", "Whistler Blackcomb", "Grouse Mountain", "Playland", "Vancouver Aquarium", "Science World", "Rogers Arena", "Ticketmaster",
+    "Scandinave Spa", "Museum of Anthropology", "雪场租装备", "缆车+雪票", "狼人杀店", "打羽毛球", "打台球", "唱卡拉OK", "漂流票", "热气球", "滑翔伞", "看秀", "赏枫一日游", "跳蚤市场门票", "电影 阿凡达", "乐高乐园", "冰球票",
+    "Lift ticket x3", "Snowboard lesson", "Sewell's boat rental", "Capilano Suspension Bridge", "VanDusen Garden tickets", "Sea to Sky Gondola", "Cypress Mountain",
+    "The Lanes bowling", "Hive Climbing", "Golden Ears hike", "Exit Escape Rooms", "K1 Speed karting", "Pantages theatre", "PNE tickets", "看冰球", "夜场电影", "租滑雪板", "单板课", "滑雪教练", "唱歌包房",
+    "泡吧", "跳舞课", "摩天轮", "水上乐园", "赛车", "骑行", "公园门票", "看日落游船", "movie night", "axe throwing", "ski lessons", "paddleboards", "boat tour", "skating", "ice skating", "trampoline park",
+    "pottery class", "comedy show", "Dave & Buster's", "Rec Room", "Sun Peaks", "Mt Seymour lift",
+  ],
+  shopping: [
+    "购物", "逛街", "衣服", "买鞋", "礼物", "生日礼物", "给小美的生日礼物", "纪念品", "伴手礼", "特产", "商场", "奥特莱斯", "免税店", "化妆品", "面膜", "宜家", "优衣库", "无印良品", "家具", "沙发", "床垫", "雨伞", "手套", "帽子", "电话卡", "花束", "鲜花",
+    "淘宝", "玩具", "锅", "茶几", "shopping", "gift", "birthday gift", "present for Mia", "souvenirs", "clothes", "shoes", "jacket", "IKEA", "Uniqlo", "Amazon", "mall", "outlet", "outlets",
+    "duty free", "sim card", "eSIM", "furniture", "sofa", "flowers", "phone charger", "sunglasses", "Christmas presents", "Lululemon", "Best Buy", "Canadian Tire", "Home Depot",
+    "Dollarama", "Winners", "Sephora", "MUJI", "Daiso", "MEC", "Sport Chek", "Nike", "H&M", "Zara", "Metrotown Mall", "McArthurGlen Designer Outlet", "Hudson's Bay", "Apple Store",
+    "买衣服", "给爸妈带的礼物", "手机壳", "行李箱", "雪镜", "滑雪手套", "买了双鞋", "圣诞礼物交换", "Tax free shopping", "Aritzia", "The Bay", "Old Navy", "Costume", "decorations", "party supplies", "Michaels",
+    "Indigo books", "Urban Outfitters", "Oomomo", "Pacific Centre", "Seattle Premium Outlets", "买外套", "靴子", "生日花束", "香薰蜡烛", "游泳衣", "泳镜", "手表", "相机", "蓝牙耳机", "圣诞树", "wedding gift",
+    "swimsuit", "ski goggles", "camping gear", "tent", "headphones", "Christmas tree", "farewell present", "Roots", "Simons", "Staples", "Walmart toys",
+  ],
+  none: [
+    "还钱", "Joe's", "", "上次欠的", "小费", "保险", "签证", "看医生", "红包", "押金", "AA", "Steve", "12月", "misc", "stuff", "deposit", "insurance", "visa", "loan", "地面", "见面", "平面图", "发票",
+    "Deer Garden Signature", "周末", "小美买的", "Jason付的", "剩下的钱", "tip", "上次的", "剩余", "转账", "测试", "test", "asdf", "一些东西", "杂费", "换汇手续费", "手续费", "服务费", "Mia owes", "for Steve",
+    "the usual", "????", "给司机的小费", "生日", "春节", "补差价", "多退少补", "上周的账", "借的钱", "汇率差", "随便", "opening balance", "correction", "old debt", "from last trip", "refund", "Venmo",
+    "e-transfer",
+  ],
+};

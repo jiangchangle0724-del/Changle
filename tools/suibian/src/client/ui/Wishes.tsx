@@ -5,7 +5,7 @@
 import { Car, Clock, Footprints, Globe, LocateFixed, MapPin, type LucideIcon } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { NEIGHBOURHOODS, OCCASIONS, RANGES, type OccasionId, type RangeId } from "../../engine";
+import { AREA_GROUPS, NEIGHBOURHOODS, OCCASIONS, RANGES, type AreaGroup, type OccasionId, type RangeId } from "../../engine";
 import { hoodShort, t, tx } from "../i18n";
 import { whenLabel } from "../when";
 import { Message } from "./common";
@@ -29,10 +29,10 @@ export function Wish({ icon: Icon, say, ask, label, full = label, onClick }: { i
   );
 }
 
-export const rangeIcon = (r: RangeId): LucideIcon => (RANGES[r].mode === "walk" ? Footprints : RANGES[r].mode === "drive" ? Car : Globe);
+export const rangeIcon = (r: RangeId): LucideIcon => ({ walk: Footprints, drive: Car, any: Globe, area: MapPin })[RANGES[r].mode];
 
-/** "20 分钟": the icon beside it says on foot or by car. */
-const rangeShort = (r: RangeId) => (RANGES[r].minutes ? t("minutesN", { n: RANGES[r].minutes! }) : tx(RANGES[r]));
+/** "20 分钟": the icon beside it says on foot or by car. In an area it's that area ("列治文"). */
+export const rangeShort = (r: RangeId, area?: string | null) => (RANGES[r].minutes ? t("minutesN", { n: RANGES[r].minutes! }) : r === "area" ? (area ? hoodShort(area) : t("rangeArea")) : tx(RANGES[r]));
 
 type Open = "when" | "where" | "range" | "occasion" | null;
 
@@ -40,6 +40,8 @@ export function Wishes(p: {
   at: number | null;
   /** Missing: how far is asked somewhere else on the page. */
   range?: RangeId;
+  /** The area the table eats in or starts from, where that can't be changed any more. */
+  area?: string | null;
   occasion: OccasionId;
   /** Where from: only the home page knows and asks. */
   where?: Where;
@@ -60,11 +62,13 @@ export function Wishes(p: {
   };
   const sheet = { close: () => setOpen(null), leave };
   const w = p.where;
+  const area = w ? (w.hood === "gps" ? null : w.hood) : p.area;
   return (
     <div class="wishes">
       <Wish icon={Clock} say="when" ask={t("when")} label={whenLabel(p.at)} onClick={p.setAt && (() => setOpen("when"))} />
       {w && <Wish icon={MapPin} say="where" ask={t("where")} label={w.hood === "gps" ? t("nearMe") : hoodShort(w.hood)} onClick={() => setOpen("where")} />}
-      {p.range && <Wish icon={rangeIcon(p.range)} say="range" ask={t("range")} label={rangeShort(p.range)} full={tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />}
+      {/* On the home page the capsule before it says which area, and an area is all of it: nothing to add. */}
+      {p.range && !(w && p.range === "area") && <Wish icon={rangeIcon(p.range)} say="range" ask={t("range")} label={rangeShort(p.range, area)} full={p.range === "area" && area ? hoodShort(area) : tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />}
       <Wish icon={OCCASION_ICON[p.occasion][0]} say="occasion" ask={t("occasion")} label={p.occasion === "casual" ? t("occShort_casual") : tx(OCCASIONS[p.occasion])} onClick={p.setOccasion && (() => setOpen("occasion"))} />
       {p.children}
       {open === "when" && p.setAt && (
@@ -73,23 +77,28 @@ export function Wishes(p: {
         </Sheet>
       )}
       {open === "where" && w && (
-        <Sheet title={t("where")} {...sheet}>
-          <div class="hoods" role="group" aria-label={t("where")}>
-            <button type="button" class="hood gps press" data-hood="gps" aria-pressed={w.hood === "gps"} onClick={() => w.pick("gps", () => leave.current?.())}>
-              <LocateFixed aria-hidden="true" />{t("myLocation")}
-            </button>
-            {NEIGHBOURHOODS.map((n) => (
-              <button key={n.en} type="button" class="hood press" data-hood={n.en} aria-pressed={w.hood === n.en} onClick={() => chosen(w.pick)(n.en)}>
-                {tx(n)}
-              </button>
-            ))}
-          </div>
+        <Sheet title={t("where")} class="where-sheet" {...sheet}>
+          <button type="button" class="hood gps press" data-hood="gps" aria-pressed={w.hood === "gps"} onClick={() => w.pick("gps", () => leave.current?.())}>
+            <LocateFixed aria-hidden="true" />{t("myLocation")}
+          </button>
           {p.note && (p.note.error ? <Message error>{p.note.text}</Message> : <p class="muted small center">{p.note.text}</p>)}
+          {(Object.keys(AREA_GROUPS) as AreaGroup[]).map((g) => (
+            <section key={g} class="hood-group">
+              <h3>{tx(AREA_GROUPS[g])}</h3>
+              <div class="hoods" role="group" aria-label={tx(AREA_GROUPS[g])}>
+                {NEIGHBOURHOODS.filter((n) => n.group === g).map((n) => (
+                  <button key={n.en} type="button" class="hood press" data-hood={n.en} aria-pressed={w.hood === n.en} onClick={() => chosen(w.pick)(n.en)}>
+                    {tx(n)}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
         </Sheet>
       )}
       {open === "range" && p.range && p.setRange && (
         <Sheet title={t("range")} {...sheet}>
-          <RangePicker value={p.range} onChange={p.setRange} onPick={() => leave.current?.()} />
+          <RangePicker value={p.range} onChange={p.setRange} onPick={() => leave.current?.()} area={area} />
         </Sheet>
       )}
       {open === "occasion" && p.setOccasion && (

@@ -113,6 +113,7 @@ export const GAMES: GameMeta[] = [
     blurb: t("抽一张牌，牌面说了算", "Draw a card. The card is the law."),
     minPlayers: 2,
     maxPlayers: 15,
+    solo: { min: 2, hint: t("手机放桌子中间，轮流抽牌", "Phone in the middle, take turns drawing") },
     gel: "#ff6b5e",
     category: "drink",
     minutes: 20,

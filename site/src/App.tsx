@@ -232,7 +232,7 @@ function Shell() {
         screen = <Dice789 onBack={back} />;
         break;
       case "wheel":
-        screen = <WheelOfFate onBack={back} />;
+        screen = <WheelOfFate onBack={back} gift={route.c} />;
         break;
       case "superlatives":
         screen = <Superlatives onBack={back} />;
