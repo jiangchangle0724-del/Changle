@@ -1,4 +1,4 @@
-import { READ_DRESS, READ_KINDS } from "../../data/dramaReadings";
+import { READ_DRESS, READ_KINDS } from "../../data/dramaReadingKinds";
 import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
 import type { DramaView } from "../../shared/protocol";

@@ -13,6 +13,7 @@ export const WORD_KINDS = [
   "section", "good", "option", "pack", "set", "detail", "allergens", // its goods
   "place", "address", "when", "area", // how they get to the buyer
   "booking", "bookingnote", // 在线预约
+  "custom", "customask", "customnote", // 定制
   "coupon", "reply", "answer", "review", "question", // between a shop and its buyers
 ] as const;
 export type WordKind = (typeof WORD_KINDS)[number];

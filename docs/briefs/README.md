@@ -26,7 +26,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 游戏 · 额头便利贴 | [postit.md](postit.md) | changle.ca/g/post-it |
 | 游戏 · 林波舞 | [limbo.md](limbo.md) | changle.ca/g/limbo |
 | 游戏 · 我从来没有 | [prompts.md](prompts.md) | changle.ca/g/never-have-i-ever |
-| 游戏 · 尤克牌 | [euchre.md](euchre.md) | changle.ca/g/euchre |
+| 游戏 · 尤克牌 | [euchre.md](euchre.md) | changle.ca/g/euchre（简短状态在 `docs/status/euchre.md`） |
 | 游戏 · 七八九 | [dice.md](dice.md) | changle.ca/g/seven-eight-nine |
 | 游戏 · 木头人蹦迪 | [freeze.md](freeze.md) | changle.ca/g/freeze-dance |
 | 游戏 · 命运转盘 | [wheel.md](wheel.md) | changle.ca/g/wheel-of-fate |
@@ -49,7 +49,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 工具 · 随便 | [suibian.md](suibian.md) | changle.ca/eat |
 | 工具 · 玩什么 | [events.md](events.md) | changle.ca/go |
 | 工具 · 生活小工具 | [tools.md](tools.md) | changle.ca/tools |
-| 工具 · 单位换算 | [tools.md](tools.md)（单价换算那部分） | changle.ca/tools/price（简短状态在 `docs/status/price.md`） |
+| 工具 · 单位换算 | [price.md](price.md) | changle.ca/tools/price（哪个更划算 · Better Buy；2026-12-22 整个重做成货架，简短状态在 `docs/status/price.md`） |
 | 工具 · 心愿单与打赏 | [wishlist.md](wishlist.md) | changle.ca/wish |
 | 工具 · 跟一单 | [tuan.md](tuan.md) | changle.ca/tuan（上线了，主站工具页有卡片；买家的页面、店铺主页、商家的 `/tuan/my`：开团改团、订单、导出表格、申请开店；11-19 加了商品照片；线上有一家测试店和一个测试团，还差三个朋友各下一单。简短状态在 `docs/status/tuan.md`） |
 | 工具 · 约时间 | [when.md](when.md) | changle.ca/when（上线了，工具页的第一张卡片；2026-12-21 整个前端重做成圆桌） |

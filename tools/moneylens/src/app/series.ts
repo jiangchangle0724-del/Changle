@@ -1,0 +1,120 @@
+/**
+ * What keeps coming round, in one place for every screen that says so (the calendar, the overview, the findings, Ask),
+ * so that they agree. findRecurring (core/recurring.ts) finds it by its price; here the first charge at a new price
+ * joins the series it carries on, and each series is judged as far as its own account is known: statements end on days
+ * of their own, and a charge whose statement is not in yet has neither stopped nor failed to come.
+ */
+import { addDays, addMonths, daysBetween, type Day } from "../core/dates";
+import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
+import { fold } from "../core/text";
+
+/** A charge this near its day has come on it. */
+const POSTING_DRIFT = 3;
+/** Still going while the last one is no older than a period and a half. */
+const ACTIVE_PERIODS = 1.5;
+
+/** How far an account is known. */
+export type Known = (account: string) => Day;
+/** `through`: the day its account is known to. */
+export type Series = Recurring & { through: Day };
+
+/** The day a rhythm comes round to after this one. */
+export const following = (day: Day, rhythm: Rhythm): Day => (rhythm === "weekly" || rhythm === "fortnightly" ? addDays(day, rhythm === "weekly" ? 7 : 14)
+  : addMonths(day, rhythm === "monthly" ? 1 : rhythm === "quarterly" ? 3 : 12));
+
+/** Charges at a new price that a series can be short of: with a third, they are a price group of their own. */
+const REPRICED = 2;
+
+/** findRecurring splits fixed-price groups before it looks for variable bills. The first
+ * higher (or lower) charge can therefore be outside the series. Match only an unclaimed
+ * payment at the expected time, never another recognized subscription; and not where there
+ * are many more of them since: that is a shop often gone to, whose visits will always fit. */
+export function comingRound(charges: readonly Charge[], through: Day): Recurring[] {
+  const found = findRecurring(charges, through);
+  if (!found.length) return found;
+  const claimed = new Set(found.flatMap((r) => r.ids));
+  const spare = new Map<string, Charge[]>();
+  for (const c of charges) if (!claimed.has(c.id)) {
+    const key = fold(c.merchant);
+    if (!spare.has(key)) spare.set(key, []);
+    spare.get(key)!.push(c);
+  }
+  for (const r of found) {
+    const rest = spare.get(fold(r.merchant))?.filter((c) => c.posted > r.last && !claimed.has(c.id));
+    if (!rest || rest.length > REPRICED) continue;
+    for (const c of rest.sort((a, b) => a.posted.localeCompare(b.posted) || a.id.localeCompare(b.id))) {
+      if (claimed.has(c.id) || Math.abs(daysBetween(r.next, c.posted)) > POSTING_DRIFT) continue;
+      claimed.add(c.id);
+      r.ids.push(c.id);
+      r.count++;
+      r.last = c.posted;
+      r.next = following(c.posted, r.rhythm);
+      r.active = daysBetween(r.last, through) <= ACTIVE_PERIODS * daysBetween(r.last, r.next);
+    }
+  }
+  // After enough payments at the new price, both price groups can be recognizable.
+  // Join only consecutive runs with a single plausible predecessor. Concurrent plans
+  // from the same store must keep their own amounts and due dates.
+  const runs = new Map<string, Set<Recurring>>();
+  for (const r of found.sort((a, b) => a.first.localeCompare(b.first))) {
+    const key = r.rhythm + "|" + fold(r.merchant);
+    if (!runs.has(key)) runs.set(key, new Set());
+    const group = runs.get(key)!;
+    const prior = [...group].filter((p) => Math.abs(daysBetween(p.next, r.first)) <= POSTING_DRIFT);
+    if (prior.length === 1) {
+      const previous = prior[0]!;
+      group.delete(previous);
+      r.first = previous.first;
+      r.ids = previous.ids.concat(r.ids);
+      r.count = r.ids.length;
+    }
+    group.add(r);
+  }
+  return [...runs.values()].flatMap((group) => [...group]);
+}
+
+/** What `find` finds among some lines, one name at a time: each as far as the account its last line is in is known, and that day. */
+export function eachKnown<L extends Charge & { account: string }, T>(lines: readonly L[], known: Known, find: (lines: readonly L[], through: Day) => T[]): [T, Day][] {
+  const last = new Map<string, L>(), by = new Map<Day, L[]>();
+  for (const l of lines) if (l.posted >= (last.get(fold(l.merchant))?.posted ?? "")) last.set(fold(l.merchant), l);
+  for (const l of lines) {
+    const through = known(last.get(fold(l.merchant))!.account), list = by.get(through);
+    if (list) list.push(l);
+    else by.set(through, [l]);
+  }
+  return [...by].flatMap(([through, of]) => find(of, through).map((x): [T, Day] => [x, through]));
+}
+
+/**
+ * What still comes round among some charges, the most expensive over a year first. One whose price has changed is told
+ * at its newest, not at its usual one (`costNext`).
+ */
+export function seriesOf(charges: readonly (Charge & { account: string })[], known: Known): Series[] {
+  const sizes = new Map(charges.map((c) => [c.id, -c.amount]));
+  return eachKnown(charges, known, comingRound).filter(([r]) => r.active).map(([r, through]): Series => {
+    const next = costNext(r, r.ids.map((id) => sizes.get(id)!));
+    return { ...r, through, ...(next === r.typical ? {} : { typical: next, yearly: (r.yearly / r.typical) * next }) };
+  }).sort((a, b) => b.yearly - a.yearly || (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0) || (a.first < b.first ? -1 : 1));
+}
+
+/** A charge this many times the usual, or this small a part of it, is taken for a new price only once it has come twice. */
+const ONE_OFF = 2;
+
+/**
+ * What a series is expected to take next, by its charges, oldest first (as amounts above zero): a bill that varies, its
+ * usual; a fixed price that has changed, its newest, unless that is so far from the usual that it may be a one-off.
+ */
+export function costNext(r: Recurring, sizes: readonly number[]): number {
+  const newest = sizes.at(-1), before = sizes.at(-2);
+  if (r.varies || newest === undefined) return r.typical;
+  const far = newest > r.typical * ONE_OFF || newest * ONE_OFF < r.typical;
+  const twice = before !== undefined && Math.abs(newest - before) * 20 <= newest;
+  return far && !twice ? r.typical : newest;
+}
+
+/** The next day it is expected, seen from `today`. One that a statement not in yet may hold is not said to be due on a day gone by. */
+export function nextOf(r: Series, today: Day): Day {
+  let day = r.next;
+  if (day > r.through) while (day < today) day = following(day, r.rhythm);
+  return day;
+}

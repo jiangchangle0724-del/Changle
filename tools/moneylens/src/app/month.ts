@@ -7,16 +7,15 @@ import { summarize, type Entry, type Totals } from "../core/analytics";
 import type { CategoryKind } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import type { Share } from "./overview";
+import { FRESH_DAYS } from "./reach";
 
 type Line = Entry & { account: string };
 type Told = { entries: readonly Line[]; kindOf: (id: string) => CategoryKind | undefined };
 /** A month in one currency. `spending` is what went out up to today; `shares`, the whole month by category. */
 export type MonthSum = { month: string; spending: number; income: number; net: number; lines: number; shares: Share[] };
 
-/** Lines this close to today are up to date (as in left.ts). */
-const FRESH_DAYS = 3;
 /** A month whose first line comes later than this is only partly in the records. */
-const STARTS_BY = 5;
+export const STARTS_BY = 5;
 
 const firstOf = (month: string): Day => `${month}-01`;
 const lastOf = (month: string): Day => addDays(addMonths(firstOf(month), 1), -1);
@@ -78,8 +77,8 @@ export type Standing = {
   by: number;
   /** Too close to call it more or less. */
   near: boolean;
-  /** The category that did most of the difference, when one did. */
-  why?: { category: string | null; by: number };
+  /** The category that did most of the difference, when one did. (Lines nothing has filed are no reason: nobody knows what they were for.) */
+  why?: { category: string; by: number };
 };
 
 /**
@@ -95,7 +94,7 @@ export function standingOf(told: Told, currency: string, month: string, today: D
   return {
     span, by, near: Math.abs(by) * 100 < was.spending * 3,
     // (at least two fifths of the difference: less than that explains nothing)
-    ...(most && way * most.by * 5 >= Math.abs(by) * 2 && most.by !== 0 ? { why: { category: most.category, by: most.by } } : {}),
+    ...(most && most.category !== null && way * most.by * 5 >= Math.abs(by) * 2 && most.by !== 0 ? { why: { category: most.category, by: most.by } } : {}),
   };
 }
 

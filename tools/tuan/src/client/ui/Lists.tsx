@@ -12,7 +12,6 @@ import { offerState, stateLine, stateWord } from "./My";
 /** A group buy (or the shop's own goods) in a line: what it is, how it stands, what's come in, what waits; the way to its orders. `edit`: and to its goods. */
 export function OfferRow({ offer, now, came, edit = false }: { offer: MyOffer; now: number; came: ReadonlySet<string>; edit?: boolean }) {
   const state = offerState(offer, now);
-  const amount = offer.unweighed ? (offer.orders === 1 ? "offerEstimateOne" : "offerEstimate") : offer.orders === 1 ? "offerRowOne" : "offerRow";
   const name = offer.kind === "store" ? t("shopGoods") : offer.title;
   return (
     <li data-came={came.has(offer.id) && offer.fresh > 0 ? "" : undefined}>
@@ -27,7 +26,7 @@ export function OfferRow({ offer, now, came, edit = false }: { offer: MyOffer; n
             {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
           </span>
           <span class="hint">
-            {state === "draft" || (!offer.orders && state !== "closed") ? t("wbGoodsN", { n: offer.goods }) : t(amount, { n: offer.orders, m: money(offer.total) })}
+            {state === "draft" || (!offer.orders && state !== "closed") ? t("wbGoodsN", { n: offer.goods }) : t(offer.unweighed ? "offerEstimate" : "offerRow", { n: offer.orders, m: money(offer.total) })}
             {offer.fresh > 0 && <strong class="fresh"> · {t("offerFresh", { n: offer.fresh })}</strong>}
             {offer.issues > 0 && <strong class="fresh"> · {t("offerIssues", { n: offer.issues })}</strong>}
           </span>
