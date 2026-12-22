@@ -55,6 +55,9 @@ const captions = [
   ["舞王本王，全场为你尖叫", "Dance royalty: the whole room's cheering"],
 ] as const;
 
+/** What the stars say, on the card and on the phone. */
+export const captionOf = (stars: number, superstar: boolean, zh: boolean): string => captions[superstar ? 6 : stars]![zh ? 0 : 1];
+
 export function cardText(input: CardInput): CardText {
   const { zh, dance, difficulty, easy, awards, bestStreak, gold, golds, team, date } = input;
   const score = Math.max(0, Math.min(100, Math.round(input.score)));
@@ -75,7 +78,7 @@ export function cardText(input: CardInput): CardText {
     score: easy
       ? (zh ? `跟上了 ${score}% 的拍子` : `Moved on ${score}% of the beats`)
       : (zh ? `得分 ${score}` : `Score ${score}`),
-    caption: captions[superstar ? 6 : stars]![zh ? 0 : 1],
+    caption: captionOf(stars, superstar, zh),
     lines,
     team,
     teamMine: team?.mine ? (zh ? "我在" : "I was on ") + team.mine : null,

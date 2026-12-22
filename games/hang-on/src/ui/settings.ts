@@ -73,7 +73,9 @@ export function settingRows(opts: { touch: boolean; changed?: () => void }): HTM
     rows.push(
       toggleRow('swap', tr('左手模式', 'Left-handed'), lefty(), setLefty, tr('摇杆放右边，手套放左边', 'Stick on the right, gloves on the left')),
     );
-  rows.push(actionRow('globe', getLang() === 'zh' ? '语言 Language' : 'Language 语言', getLang() === 'zh' ? '中文' : 'English', () => setLang(getLang() === 'zh' ? 'en' : 'zh')));
+  const lang = (actionRow('globe', getLang() === 'zh' ? '语言 Language' : 'Language 语言', getLang() === 'zh' ? '中文' : 'English', () => setLang(getLang() === 'zh' ? 'en' : 'zh')));
+  lang.classList.add('lang-row');
+  rows.push(lang);
   if (canFullscreen() && !isFullscreen() && matchMedia('(pointer: coarse)').matches)
     rows.push(actionRow('expand', tr('全屏', 'Full screen'), tr('打开', 'Open'), () => void enterFullscreen().then(() => opts.changed?.())));
   return rows;

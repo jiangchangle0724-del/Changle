@@ -8,6 +8,9 @@ import { PAGE_ORIGIN } from "./common";
 import { playTuneBeat, type Tune, type Voice } from "./tunes";
 
 
+/** The lobby's music against a dance's. */
+const SOFT = 0.36;
+
 export type Click = "accent" | "beat" | "count" | "cal";
 
 /** Each 8-count's bass notes, two bars of two chords (A minor, F, C, G), in Hz. */
@@ -576,6 +579,38 @@ export class Synth {
   private chimeNow(t: number, hz: number, level: number) {
     // (a little ahead: the audio clock's view of "now" runs behind by the output's latency)
     this.chime(Math.max(t, performance.now() + PAGE_ORIGIN + 80), hz, level);
+  }
+
+  // ---------- the lobby's music: the same instruments, under the talk
+
+  private low: { out: GainNode; rev: GainNode; echo: GainNode } | null = null;
+  /** What `play` schedules goes out softly, on its way out of its own (softOff). */
+  softly(play: () => void): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.out || !this.rev || !this.echo) return;
+    if (!this.low) {
+      const to = (n: AudioNode) => {
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        g.connect(n);
+        return g;
+      };
+      this.low = { out: to(this.out), rev: to(this.rev), echo: to(this.echo) };
+    }
+    for (const g of [this.low.out, this.low.rev, this.low.echo]) g.gain.setTargetAtTime(SOFT, ctx.currentTime, 0.5);
+    const was = { out: this.out, rev: this.rev, echo: this.echo };
+    Object.assign(this, this.low);
+    try {
+      play();
+    } finally {
+      Object.assign(this, was);
+    }
+  }
+  /** The lobby's music away, over most of a second. */
+  softOff(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.low) return;
+    for (const g of [this.low.out, this.low.rev, this.low.echo]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.16);
   }
 
   /** Stop everything scheduled. */

@@ -3,6 +3,8 @@
  * 不走 WebRTC，也不画画面（眼睛在电视上）：只连房间的 WebSocket（role=watch，带 id 和名字），
  * 跟主机说 `{ k: 'crowd' }`，收主机发给所有观众的那份账（`{ k: 'crowdState' }`，见 src/crowd.ts）。
  */
+import '../ui/ui.css';
+import './watch.css';
 import { CHEER_GAP_MS, CHEERS, FX, type CrowdIn, type CrowdState } from '../crowd';
 import { applyStatic, langButton, onLang, pickLang, tr } from '../i18n';
 import { seatId } from '../net/pad-link';

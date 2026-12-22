@@ -337,6 +337,10 @@
 
 /* the same line twice, or nearly: what was found and what to do about it, in one sheet */
 .copies > .note { padding: 0; border: 0; background: none; box-shadow: none; }
+.copy-list { display: grid; list-style: none; }
+.copy-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); padding-block: var(--space-2); }
+.copy-list li + li { border-top: 1px solid var(--color-line-soft); }
+.copy-name { font-weight: 600; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
   .way > .chevron { transition: none; }

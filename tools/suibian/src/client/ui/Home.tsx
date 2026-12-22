@@ -3,14 +3,12 @@
 // middle, for friends to sit down at, or straight to the places when it's just you. Nothing has to be
 // filled in or signed in to: when, where, how far and what for are already chosen, in four capsules that
 // say so and can be changed. Or say it all in a line, and the arrow goes straight to the places too.
-import { KeyRound, RotateCw, Search } from "lucide-preact";
+import { KeyRound } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, vancouverMs, type Center, type CuisineId, type Intent, type OccasionId, type RangeId } from "../../engine";
-import { Chopsticks, Mascot, type Face } from "../art/mascot";
 import { askedTable, draft, keepLikes, opening } from "../draft";
 import { dishName, getLang, hoodShort, t, tx, type Key } from "../i18n";
-import { laid } from "../laid";
 import { buzz, play, slide } from "../motion";
 import { api } from "../net";
 import { identity, prefs } from "../prefs";
@@ -23,12 +21,9 @@ import { Looking } from "./Finding";
 import { SayIt } from "./SayIt";
 import { Across } from "./Seats";
 import { SignIn } from "./SignIn";
-import { Susan, type How, type SusanHandle } from "./Susan";
+import { HomeTable, PLATES, type HomeTableHandle } from "./HomeTable";
 import { Wishes } from "./Wishes";
 import { AROUND, useWhere } from "./Where";
-
-/** Dishes on the table at once. */
-const PLATES = 8;
 
 /** Everything a table starts with. A line changes some of it, and goes on with that at once, before the page has drawn it. */
 interface Start {
@@ -80,51 +75,8 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     if (!touched.current && areaOf(me?.near)) where.pick(me!.near!);
   }, [me?.near]);
 
-  // ---- the table ----
-  const all = useMemo(() => {
-    const dishes = laid(Date.now());
-    const mine = was?.likes ?? [];
-    return [...mine, ...dishes.filter((c) => !mine.includes(c))];
-  }, []);
-  const table = useRef<CuisineId[]>(all.slice(0, PLATES));
-  const kitchen = useRef<CuisineId[]>(all.slice(PLATES));
   const [picks, setPicks] = useState<CuisineId[]>(was?.likes ?? []);
-  const picked = useRef(picks);
-  picked.current = picks;
-  const [front, setFront] = useState(0);
-  const [state, setState] = useState<"idle" | "turning" | "landed">("idle");
-  const susan = useRef<SusanHandle | null>(null);
-  const host = useRef<HTMLSpanElement>(null);
-
-  const onFront = (i: number, how: How) => {
-    setFront(i);
-    if (how === "set") return;
-    setState("turning");
-    // While it turns by itself, the dish at the far side is taken away and a new one set down.
-    if (how !== "thrown") return;
-    const far = (i + PLATES / 2) % PLATES;
-    const next = kitchen.current.shift();
-    if (!next) return;
-    kitchen.current.push(table.current[far]);
-    table.current = table.current.map((c, k) => (k === far ? next : c));
-  };
-  const onLand = (i: number) => {
-    // What stopped in front is what they get: one answer, as asked.
-    setPicks([table.current[i]]);
-    setState("landed");
-    buzz([12, 40, 16]);
-    if (host.current) play(host.current, "hop");
-  };
-  const tap = (i: number) => {
-    const c = table.current[i];
-    const on = !picked.current.includes(c);
-    setPicks(on ? [...picked.current, c] : picked.current.filter((x) => x !== c));
-    setState("landed");
-    if (on) buzz(8);
-  };
-  const names = picks.slice(0, 2).map(dishName).join(t("listSep")) + (picks.length > 2 ? t("andMore", { n: picks.length }) : "");
-  const says = state === "turning" ? `${dishName(table.current[front])}?` : picks.length ? t("sayWant", { what: names }) : t("sayHello");
-  const face: Face = state === "turning" ? "look" : picks.length ? "yum" : "hi";
+  const table = useRef<HomeTableHandle | null>(null);
 
   /** The server's no, in words: today's tables used up, signed out, no connection. */
   const refused = (res: { status: number; data: { error?: string } }) => {
@@ -216,8 +168,8 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     said.current = { at: i.day !== undefined, occasion: !!i.occasion };
     setAt(next.at);
     setOccasion(next.occasion);
-    if (foods.length) serve(foods.slice(0, PLATES));
-    else setPicks([]);
+    setPicks(foods.slice(0, PLATES));
+    if (foods.length) table.current?.serve(foods.slice(0, PLATES));
     // "走路十分钟" with no place in it is from here, like 附近.
     const hood = i.hood ?? (i.near || i.range ? "gps" : where.hood);
     setBusy("places");
@@ -231,19 +183,6 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     });
     requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(".home .wish").forEach((el) => play(el, "lit")));
     return words;
-  };
-
-  /** Foods brought to the table and picked: the new ones take the places of dishes nobody asked for. */
-  const serve = (foods: CuisineId[]) => {
-    const keep = table.current.filter((c) => !foods.includes(c));
-    for (const c of foods.filter((c) => !table.current.includes(c))) {
-      const out = keep.shift()!;
-      table.current = table.current.map((x) => (x === out ? c : x));
-      kitchen.current = [...kitchen.current.filter((x) => x !== c), out];
-    }
-    setPicks(foods);
-    setState("landed");
-    susan.current?.turnTo(table.current.indexOf(foods[0]));
   };
 
   // The last table, within three days: rated on its own page.
@@ -266,33 +205,13 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
       {me && <DemoBanner demo={me.demo} />}
       <p class="tagline"><b>{t("tagline")}</b> <span>{t("tagline2")}</span></p>
 
-      <section class="stage" aria-label={t("tableLabel")}>
-        <p class="bubble" key={state === "turning" ? "turning" : says} role="status">{says}</p>
-        <span class="stage-host" ref={host} aria-hidden="true"><Mascot face={face} /></span>
-        <Susan
-          loose
-          label={t("tableLabel")}
-          plates={table.current.map((c, i) => ({ key: `p${i}`, dish: c, label: dishName(c), on: picks.includes(c) }))}
-          onPlate={tap}
-          onFront={onFront}
-          onLand={onLand}
-          handle={susan}
-          hub={
-            <button type="button" class="start press" disabled={!!busy || where.waiting} onClick={() => void create()}>
-              <strong>{t(busy === "table" ? "starting" : where.waiting ? "locatingShort" : "startTable")}</strong>
-            </button>
-          }
-        >
-          <Chopsticks />
-        </Susan>
-        <div class="table-foot">
-          <button type="button" class="btn spin-it press" onClick={() => susan.current?.spin()}><RotateCw aria-hidden="true" />{t("spinIt")}</button>
-          {/* Something picked, and nobody to wait for: its restaurants, one tap away. */}
-          {picks.length > 0 && state !== "turning" && (
-            <button type="button" class="btn see-places press" disabled={!!busy || where.waiting} onClick={seePicked}><Search aria-hidden="true" />{t(busy === "places" ? "sayBusy" : "seePlaces")}</button>
-          )}
-        </div>
-      </section>
+      <HomeTable
+        picks={picks}
+        onPicks={setPicks}
+        handle={table}
+        start={{ label: t(busy === "table" ? "starting" : where.waiting ? "locatingShort" : "startTable"), disabled: !!busy || where.waiting, onClick: () => void create() }}
+        see={{ label: t(busy === "places" ? "sayBusy" : "seePlaces"), disabled: !!busy || where.waiting, onClick: seePicked }}
+      />
 
       <Wishes
         at={at}
