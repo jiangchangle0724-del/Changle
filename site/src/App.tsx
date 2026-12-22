@@ -5,6 +5,7 @@ import { initAudio, startMusic, stopMusic } from "./lib/sfx";
 import { EASE, play, setLight } from "./lib/motion";
 import { Dock, type Place } from "./home/Dock";
 import { Home, loadTools } from "./home/Home";
+import { toPlace } from "./home/places";
 import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
@@ -117,7 +118,8 @@ function Shell() {
   // 再来一局 in a game's tally: the same game again from nothing (a new key mounts it afresh)
   const [restarts, setRestarts] = useState(0);
   const gel = route.kind === "game" ? GAME_BY_ID[route.id].gel : "";
-  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1) }), [gel]);
+  // (and 下一道: the next game takes this one's place, so ‹ in it goes home as from any other)
+  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1), next: (id: GameId) => go({ kind: "game", id }, true) }), [gel]);
   // a game's or a page's shape while its own file downloads (GameLoading, PageLoading): a small file of
   // its own, fetched once this page has settled (at once when it opens on a game or a page of its own in
   // the phone frame; the big screen never shows it), so the front door doesn't carry it; if even that
@@ -375,7 +377,7 @@ function Scene({ sceneKey, children }: { sceneKey: string; children: React.React
       return;
     }
     if (!ref.current) return;
-    window.scrollTo(0, 0);
+    toPlace();
     // no transform may stay behind (play() leaves none): it would pin every full-screen layer in the game to this box
     play(ref.current, [{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 450, easing: EASE.settle });
   }, [sceneKey]);

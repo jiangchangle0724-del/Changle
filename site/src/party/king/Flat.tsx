@@ -95,6 +95,8 @@ export function Flat({
   const [over, setOver] = useState(0);
   const [landed, setLanded] = useState(false);
   const power = useRef(0);
+  /** the tossed crown has come down */
+  const fallen = useRef<(() => void) | null>(null);
   const king = "king" in show ? show.king : null;
   const showKey = JSON.stringify(show);
   useEffect(() => {
@@ -169,15 +171,20 @@ export function Flat({
       } else if (at === "toss") cue("toss");
       else cue("catch", 0.5);
       const long = calm ? 60 : at === "call" ? 1300 + lag : at === "toss" ? 2300 : 1100;
-      if (at === "toss")
-        ids.push(
-          window.setTimeout(() => {
-            setLanded(true);
-            cue("catch", show.wins ? 1 : 0);
-          }, calm ? 40 : 1250),
-        );
+      if (at === "toss") {
+        // (told by the crown itself when it's down: a slow phone may start it late. The clock's only for one that never says)
+        fallen.current = () => {
+          fallen.current = null;
+          setLanded(true);
+          cue("catch", show.wins ? 1 : 0);
+        };
+        ids.push(window.setTimeout(() => fallen.current?.(), calm ? 40 : 1700));
+      }
       ids.push(window.setTimeout(() => onDone?.(at), long));
-      return () => ids.forEach((id) => window.clearTimeout(id));
+      return () => {
+        fallen.current = null;
+        ids.forEach((id) => window.clearTimeout(id));
+      };
     }
     // (what it says is all in the show)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -506,6 +513,7 @@ export function Flat({
           <Person g={who(show.rebel)!} size={calledSize} x={mid.x + calledSize * 0.72} y={frontY} mood={!landed ? "up" : show.wins ? "happy" : "sad"} bare={landed && show.wins} name />
           <img
             className="kf-tossed"
+            onAnimationEnd={() => fallen.current?.()}
             src={crownPic}
             alt=""
             style={{ width: calledSize * 0.86, "--x": `${mid.x - calledSize * 0.43}px`, "--y": `${area.y + area.ah * 0.12}px`, "--to": `${mid.x + calledSize * (show.wins ? 0.72 : -0.72) - calledSize * 0.43}px`, "--down": `${frontY - calledSize * 1.52}px` } as CSSProperties}

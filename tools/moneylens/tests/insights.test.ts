@@ -151,7 +151,7 @@ test("the delayed home compares the same cents as the budget, including a refund
   assert.equal(insightText(rise!, () => "Dining", TODAY, new Set()),
     "Dining is at $300.00, $99.99 more than usual by now.");
   setLang("zh");
-  assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食花了 $300.00，比平时这时多 $99.99。");
+  assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食花了 $300.00，比平时这时多\u00a0$99.99。");
 });
 
 test("missing months do not turn an ordinary purchase into a rise", async () => {
@@ -359,6 +359,7 @@ test("one charge, one finding: a repriced subscription is not also an unusual ch
   for (const month of ["05", "06", "07", "08", "09", "10"]) line(`2026-${month}-03`, -1000, { category: "subscriptions", description });
   line("2026-11-03", -2500, { category: "subscriptions", description });
   assert.deepEqual(ofKind(store, "price").map((i) => [i.usual, i.amount]), [[1000, 2500]]);
+  assert.deepEqual(ofKind(store, "recurring").map((i) => i.yearly), [12000], "and once at more than twice the usual, a year of it is still told by the usual");
   assert.deepEqual(ofKind(store, "unusual"), []);
 });
 

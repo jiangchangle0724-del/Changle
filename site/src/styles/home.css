@@ -126,14 +126,45 @@
   margin-bottom: var(--space-3);
 }
 .board {
+  --cols: 3;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   gap: var(--space-4) var(--space-3);
   align-items: start;
 }
 .board-cell {
   display: grid;
   min-width: 0;
+}
+/* the front door's board wraps: what comes after the last game takes the rest of its row, however many are
+   left there, or a row of its own */
+.library > .board {
+  --cell: calc((100% - (var(--cols) - 1) * var(--space-3)) / var(--cols) - 0.1px);
+  display: flex;
+  flex-wrap: wrap;
+}
+.library > .board > .board-cell {
+  width: var(--cell);
+}
+.library > .board > .board-wish {
+  flex: 1 1 var(--cell);
+  align-self: stretch;
+  container-type: inline-size;
+}
+@container (max-width: 210px) {
+  .board-wish > .library-wish {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    text-align: center;
+  }
+  .board-wish > .library-wish strong {
+    font-size: var(--text-md);
+  }
+  .board-wish > .library-wish small {
+    display: none;
+  }
 }
 /* the random pick on a table: every tile goes dim but the one under the light */
 .board.is-spinning .ui-tile {
@@ -152,13 +183,12 @@
 }
 .library-wish {
   width: 100%;
-  margin-top: var(--space-6);
 }
 .occasions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin-top: var(--space-6);
 }
 .occasions a {
   display: grid;
@@ -402,7 +432,7 @@
     max-width: 680px;
   }
   .board {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --cols: 4;
   }
 }
 @media (min-width: 900px) and (min-height: 521px) {
@@ -429,7 +459,7 @@
 }
 @media (min-width: 1200px) {
   .home .board {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    --cols: 5;
   }
 }
 /* a phone on its side */
@@ -439,6 +469,6 @@
     padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
   }
   .home .board {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    --cols: 6;
   }
 }

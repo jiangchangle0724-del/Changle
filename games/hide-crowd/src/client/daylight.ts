@@ -143,11 +143,12 @@ const LATE_START = 0.42;
 /**
  * What hour it is in a round: how much of its clock has gone (`left` of `whole`, ms), from the afternoon to
  * the night; the last round of a match or a knockout starts at sunset. Overtime, and a round that's over,
- * are at night.
+ * are at night. `part`: a stage of 淘汰挑战赛 has only its share of the day (0 to 1): the evening falls
+ * over all five.
  */
-export function roundHour(left: number, whole: number, round: { last?: boolean; over?: boolean }): number {
+export function roundHour(left: number, whole: number, round: { last?: boolean; over?: boolean; part?: readonly [number, number] }): number {
   if (round.over) return 1;
   const gone = whole > 0 ? 1 - Math.min(1, Math.max(0, left / whole)) : 1;
-  const start = round.last ? LATE_START : 0;
-  return start + (1 - start) * gone;
+  const [start, end] = round.part ?? [round.last ? LATE_START : 0, 1];
+  return start + (end - start) * gone;
 }
