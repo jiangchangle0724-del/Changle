@@ -4,7 +4,7 @@
 // with their 团子, and a code that leads to the game. Drawn on the phone; nothing is sent anywhere.
 import qrcode from "qrcode-generator";
 import type { RoomView } from "../room/protocol";
-import { dangoPaint, paintDango } from "./dango";
+import { dangoPaint, hatOf, paintDango } from "./dango";
 import { currentLang, other, t } from "./i18n";
 import { boardValue, ranked, resultAwards } from "./ui/Result";
 import { PLAY_NAME } from "./ui/modes";
@@ -123,7 +123,7 @@ export async function makePoster(view: RoomView): Promise<File> {
       context.fill();
     }
     const ink = index === 0 ? night : moon;
-    paintDango(context, x + 28, y + 2, Math.min(50, step - 10), index === 0 ? "happy" : "calm", dangoPaint(player.seat, index === 0 ? night : undefined));
+    paintDango(context, x + 28, y + 2, Math.min(50, step - 10), index === 0 ? "happy" : "calm", dangoPaint(player.seat, index === 0 ? night : undefined), false, hatOf(player.seat));
     // (a number is big; how far they got is said in smaller letters)
     const long = [...player.value].length > 4;
     text(player.value, x + wide, y, long ? 28 : 40, index === 0 ? night : gel, long ? 170 : 110, display, "right");

@@ -2,6 +2,19 @@ import { test as base, expect } from '@playwright/test';
 import { me, table, tables } from './tables';
 
 export const players = ['小明', 'Ann', 'Ben', '小雨', 'Cathy'].map((name, i) => ({ id: `p${i}`, name }));
+/** A jar with something in it: made up for these pictures. */
+const wish = (id: number, text: string, more: Record<string, unknown> = {}) => ({ id, text, desc: '', rules: '', kind: 'game', paper: id % 7, name: '', votes: 0, status: 'new', at: 1793480000000 + id * 60_000, voted: false, mine: false, ...more });
+const wishes = [
+  wish(1, '测试愿望：站里的一个点子', { en: 'A test wish: one of our own ideas', house: true }),
+  wish(2, '测试愿望二', { en: 'Test wish two', votes: 12, name: '小明' }),
+  wish(3, '测试愿望三：长一点的一句话，看看两行放不放得下', { en: 'Test wish three: a longer line, to see that two rows of it fit', votes: 5, status: 'planned', voted: true }),
+  wish(4, 'Test wish four, in English', { zh: '测试愿望四，用英文写的', votes: 3, name: 'Ann' }),
+  wish(5, '测试愿望五', { en: 'Test wish five', house: true, kind: 'feature' }),
+  wish(6, '测试愿望六', { en: 'Test wish six', votes: 1, mine: true, voted: true, claimed: false, mail: false }),
+  wish(7, '测试愿望七', { en: 'Test wish seven', house: true }),
+  wish(8, '测试愿望八', { en: 'Test wish eight', votes: 2 }),
+  wish(9, '测试愿望九，已经成真', { en: 'Test wish nine, come true', status: 'done', made: '/g/limbo' }),
+];
 export const test = base.extend<{ isolatedNetwork: void }>({
   isolatedNetwork: [async ({ context, page, baseURL }, use) => {
     const unexpected: string[] = [];
@@ -10,7 +23,7 @@ export const test = base.extend<{ isolatedNetwork: void }>({
       '/auth/restore': {},
       '/auth/keep': {},
       '/auth/code': { sent: true },
-      '/wishes': { wishes: [] },
+      '/wishes': { wishes },
       '/scenes': { scenes: [] },
       '/fx': { rates: { USD: 1, CAD: 1.4, CNY: 7.2, HKD: 7.8 }, at: 1793491200000, source: 'Visual fixture' },
       // the owner's edits to the site's words (lib/copy.ts): none, so every screen shows the code's own

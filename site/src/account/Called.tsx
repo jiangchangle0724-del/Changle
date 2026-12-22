@@ -7,7 +7,7 @@ import { fetchInfo, setIntent, type RoomInfo } from "../online/config";
 import { goToTable, loadRoom } from "../online/door";
 import { tableIn } from "../shared/calls";
 import { useStore } from "../store";
-import { useAccount, useLive, type PublicUser } from "./AccountContext";
+import { useAccount, type PublicUser, type Ring } from "./AccountContext";
 import { Avatar } from "./Avatar";
 import "../styles/called.css";
 
@@ -29,8 +29,8 @@ export function sitAt(code: string, name: string) {
   void goToTable(code);
 }
 
-/** A friend calls you over to their table: on whatever page is open, for a while. Anything else can go on under it. */
-export function Called() {
+/** A friend calls you over to their table (`ring`: App.tsx): on whatever page is open, for a while. Anything else can go on under it. */
+export function Called({ ring }: { ring: Ring }) {
   const { me } = useAccount();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -38,11 +38,10 @@ export function Called() {
   const [info, setInfo] = useState<RoomInfo | null>(null);
   /** tables you said no to: asked again there, it stays quiet (the message is in the chat all the same) */
   const no = useRef(new Set<string>());
-  useLive((e) => {
-    if (e.t !== "msg" || !e.who || e.msg.from === me?.id) return;
-    const code = tableIn(e.msg.body);
-    if (!code || no.current.has(code) || window.location.pathname === `/t/${code}`) return;
-    const who = e.who;
+  useEffect(() => {
+    const { who, msg } = ring;
+    const code = tableIn(msg.body);
+    if (!who || !code || no.current.has(code) || window.location.pathname === `/t/${code}`) return;
     setInfo(null);
     setCall((c) => ({ who, code, n: (c?.n ?? 0) + 1 }));
     sfx.pop();
@@ -50,7 +49,7 @@ export function Called() {
     fetchInfo(code).then(setInfo, () => {});
     // (the table's own files, so sitting down takes no time)
     loadRoom().catch(() => {});
-  });
+  }, [ring]);
   useEffect(() => {
     if (!call) return;
     const t = window.setTimeout(() => setCall(null), STAYS);

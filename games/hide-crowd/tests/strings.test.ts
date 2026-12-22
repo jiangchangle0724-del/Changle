@@ -13,7 +13,7 @@ test("every string has both languages, without em dashes or curly quotes", () =>
   for (const [key, entry] of Object.entries(STRINGS)) {
     assert.ok(entry.length >= 2 && entry[0].trim() && entry[1].trim(), `${key} has Chinese and English`);
     for (const text of entry) assert.ok(!FORBIDDEN.test(text), `${key}: "${text}"`);
-    assert.ok(/[一-鿿]/.test(entry[0]) || /^[\w {}·:.%×-]+$/.test(entry[0]), `${key}: the first is Chinese`);
+    assert.ok(/[一-鿿]/.test(entry[0]) || /^[\w {}·:：.%×-]+$/.test(entry[0]), `${key}: the first is Chinese`);
     assert.ok(!/[一-鿿]/.test(entry[1]) || key === "language", `${key}: the second is English`);
     const vars = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
     assert.equal(vars(entry[0]), vars(entry[1]), `${key}: both languages fill the same blanks`);

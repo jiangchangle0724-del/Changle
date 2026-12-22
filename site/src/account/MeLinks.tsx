@@ -4,7 +4,7 @@ import { TipSheet } from "../home/Tip";
 import { homeSfx as sfx } from "../lib/homeAudio";
 import { useStore } from "../store";
 import { isOwner, type SelfUser } from "./AccountContext";
-import { useMemberWords } from "./MemberRow";
+import { memberWords } from "./MemberRow";
 
 const SettingsSheet = lazy(() => import("../components/SettingsSheet").then((m) => ({ default: m.SettingsSheet })));
 
@@ -14,7 +14,7 @@ export function MeLinks({ me, onSafety }: { me?: SelfUser | null; onSafety?: () 
   const zh = lang === "zh";
   const [settings, setSettings] = useState<boolean>();
   const [tip, setTip] = useState(false);
-  const member = useMemberWords(me ?? null, lang);
+  const member = memberWords(me ?? null, lang);
   const words = (title: string, line?: string): ReactNode => (
     <>
       <span className="me-link-text">

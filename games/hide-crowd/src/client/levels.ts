@@ -1,11 +1,14 @@
-// 闯关: what this phone has got through (hc.levels), and what a level's goals are called. A star once earned
-// stays, whichever try it came in; a level opens once the one before it is through, or has been lost three
-// times (nobody is stuck for good). Nothing breaks without storage: the next visit starts from the first.
+// 闯关: what this phone has got through (hc.levels), the hat won there that its 团子 has on (hc.hat), and
+// what a level's goals are called. A star once earned stays, whichever try it came in; a level opens once
+// the one before it is through, or has been lost three times (nobody is stuck for good). Nothing breaks
+// without storage: the next visit starts from the first.
 import type { Level } from "../room/computers";
-import { isLimit, LEVELS, wanted, type GoalNow, type LevelSpec } from "../room/levels";
+import { CHAPTER, isLimit, LEVELS, wanted, type GoalNow, type LevelSpec } from "../room/levels";
+import { asHat, HATS, type Hat } from "./dango";
 import { t, type Key } from "./i18n";
 
 const KEPT = "hc.levels";
+const HAT_KEPT = "hc.hat";
 /** lost this often, the next one opens all the same */
 export const LET_BY = 3;
 
@@ -67,6 +70,28 @@ export function whereNow(records: Records): number {
   for (let id = records.length; id > 0; id--) if (!records[id - 1].stars && isOpen(records, id)) return id;
   const short = records.findIndex((record) => record.stars < 7);
   return short >= 0 ? short + 1 : records.length;
+}
+
+/** A chapter's hat (dango.ts draws them) is yours once all eight of its levels are through: how many are still to go. */
+export const toHat = (records: Records, hat: Hat): number => (hat ? records.slice((hat - 1) * CHAPTER, hat * CHAPTER).filter((record) => !record.stars).length : 0);
+export const hatsWon = (records: Records): Hat[] => HATS.filter((hat) => toHat(records, hat) === 0);
+export const hatName = (hat: Hat): string => t(`hat${hat}` as Key);
+
+/** the one this phone's 团子 has on (0: none), in every room it goes to */
+export function savedHat(): Hat {
+  try {
+    const hat = asHat(Number(localStorage.getItem(HAT_KEPT)));
+    return hat && toHat(loadLevels(), hat) === 0 ? hat : 0;
+  } catch {
+    return 0;
+  }
+}
+export function saveHat(hat: Hat): void {
+  try {
+    localStorage.setItem(HAT_KEPT, String(hat));
+  } catch {
+    // private mode: forgotten next time
+  }
 }
 
 /** a level's own name */

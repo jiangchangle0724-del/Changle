@@ -51,6 +51,7 @@ const pages: Route[] = [
   { kind: "home", tab: "party" },
   { kind: "home", tab: "tools" },
   { kind: "home", tab: "wish" },
+  { kind: "home", tab: "wish", wish: 12 },
   { kind: "home", tab: "party", game: "truth" },
   { kind: "game", id: "rogue" },
   { kind: "room", code: "ABCD" },
@@ -123,6 +124,11 @@ ok(same(at("/split/a_b-C9"), { kind: "split", id: "a_b-C9" }), "a ledger's id is
 ok(at("/split/short").kind === "home" && at("/split/has.dot.in.it").kind === "home" && at(`/split/${"x".repeat(65)}`).kind === "home", "what couldn't be a ledger's id isn't a page");
 ok(same(at("/split/abcdef/snow"), { kind: "split", id: "abcdef" }) && pathOf(at("/split/abcdef/snow")) === "/split/abcdef", "a link that was sent names the ledger's little world after it: the same page, whose address has none");
 ok(at("/split/abcdef/snow/more").kind === "home" && at("/split/abcdef/2").kind === "home", "nor is anything else under a ledger");
+
+// 许愿罐: one wish's own address, as it's shared
+ok(same(at("/wish/12?from=friend"), { kind: "home", tab: "wish", wish: 12 }) && same(at("/wish/12/"), { kind: "home", tab: "wish", wish: 12 }), "/wish/12 is the jar with that wish's star out");
+ok(same(at("/wish/12。"), { kind: "home", tab: "wish", wish: 12 }) && ["/wish/", "/wish/0", "/wish/abc", "/wish/-1"].every((p) => same(at(p), { kind: "home", tab: "wish" })), "a full stop caught up in the link does no harm, and what isn't a wish is the jar");
+ok(titleOf({ kind: "home", tab: "wish", wish: 12 }, "zh") === "许愿罐 · 开席 Lazy Susan" && titleOf({ kind: "home", tab: "wish" }, "en") === "The Wish Jar · 开席 Lazy Susan", "the jar is titled with its name");
 
 // links from before the change
 const legacy: [string, string | null][] = [

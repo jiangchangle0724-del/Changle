@@ -10,7 +10,7 @@ import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
 import { back, go, titleOf, useRoute, type Route } from "./router";
-import { AccountProvider, useAccount } from "./account/AccountContext";
+import { AccountProvider, useAccount, useLive, type Ring } from "./account/AccountContext";
 import { ScreenGuard } from "./components/ScreenGuard";
 import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
@@ -75,6 +75,7 @@ const NyeTv = lazy(() => import("./season/NyeTv"));
 const Cny = lazy(() => import("./season/Cny"));
 // Only signed-in accounts receive wish rewards. Guests don't need that sheet on the first download.
 const PerkNews = lazy(() => import("./account/PerkNews").then((m) => ({ default: m.PerkNews })));
+const Called = lazy(() => import("./account/Called").then((m) => ({ default: m.Called })));
 
 /** A one-phone game that ran a minute or more goes into the signed-in player's history. */
 function useSoloHistory(route: Route) {
@@ -157,6 +158,12 @@ function Shell() {
   }, [short, route]);
   // changle.ca/login: the sign-in sheet over home, once
   const wantsLogin = route.kind === "home" && route.open === "login";
+  // (only an account with news needs the sheet it comes in; it stays to be closed)
+  const hadNews = useRef(false);
+  if (me?.wish) hadNews.current = true;
+  // a friend calling you over to their table: over whatever page is open
+  const [ring, setRing] = useState<Ring | null>(null);
+  useLive((e) => e.t === "msg" && e.who && setRing(e));
   const loginShown = useRef(false);
   useEffect(() => {
     if (!wantsLogin || loginShown.current) return;
@@ -195,6 +202,7 @@ function Shell() {
       <Home
         tab={route.kind === "home" ? route.tab : "party"}
         game={route.kind === "home" ? route.game : route.kind === "game" ? route.id : undefined}
+        wish={route.kind === "home" ? route.wish : undefined}
         openSettings={route.kind === "home" && route.open === "settings"}
         onTab={(tab) => go({ kind: "home", tab }, true)}
         onCard={(id) => (id ? go({ kind: "home", tab: "party", game: id }) : back())}
@@ -235,7 +243,7 @@ function Shell() {
         screen = <StraightFace onBack={back} />;
         break;
       case "draw":
-        screen = <DrawGuess onBack={back} />;
+        screen = <DrawGuess onBack={back} alone={route.c === "solo"} />;
         break;
       case "king":
         screen = <KingsGame onBack={back} />;
@@ -344,7 +352,8 @@ function Shell() {
       }
     >
       <div className="room-light" aria-hidden="true" />
-      {me && <Suspense fallback={null}><PerkNews /></Suspense>}
+      {hadNews.current && <Suspense fallback={null}><PerkNews /></Suspense>}
+      {ring && <Suspense fallback={null}><Called ring={ring} /></Suspense>}
       <CopyEditing />
       <main className="app" style={route.kind === "game" ? ({ ["--gel" as string]: GAME_BY_ID[route.id].gel } as React.CSSProperties) : undefined}>
         <Scene sceneKey={key}>

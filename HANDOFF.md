@@ -296,21 +296,22 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the plan: the DJ's brain (A4), songs players describe (A5); Codex's cards are in
   `docs/codex-tasks/dj/` (C1 presets is done).
 
-* 一本正经 · In All Seriousness (`docs/straight-face.md`, brief `docs/briefs/straightface.md`): the
-  engine (`site/src/shared/straightface/`, a pure reducer with `privateView` / `publicView`), 400
-  cards in 21 packs (eleven for Chinese tables, six for English tables, four for any table; a table
-  starts with its own language's packs), pictures drawn with ChatGPT (pack icons, the three parts, the
-  room) and synthesised sound cues, on the board since 2026-11-05. One phone passed round, or online
-  with every phone its own and a big-screen view (A3: the rules on the rooms server in
-  `site/src/shared/engine/games/straightface.ts`, the screens `NetStraightFace.tsx` and
-  `TvStraightFace.tsx` in `site/src/party/straightface/`). Each card's numbers and the cards players
-  flag live in the users' hub (`site/worker/straightface.ts`, three tables, hooked into `hub.ts` with
-  one line each); the owner reads and decides them in the back office (`AdminCards.tsx`). The end
-  screen gives tonight's titles and a picture to share (`share.tsx`, drawn in the phone by
-  `picture.ts`). 自己出题: each player can write a word of their own before the game (`own.tsx`; the
-  engine deals them first, never to their writer's round). Online, more than nine at the table or late
-  arrivals are the audience: they back the honest one from their phones, on a board of their own.
-
+* 一本正经 · In All Seriousness (brief `docs/briefs/straightface.md`, first plan `docs/straight-face.md`):
+  everyone holds a 3D dictionary and only the honest one's has the meaning in it. The engine
+  (`site/src/shared/straightface/`, a pure reducer with `privateView` / `publicView`, and the reveal's
+  running order in `show.ts`), 400 cards in 21 packs (eleven for Chinese tables, six for English
+  tables, four for any table; a table starts with its own language's packs), 3D things of its own
+  (`site/scripts/art/serious.py`) and synthesised sound cues. One phone passed round, or online with
+  every phone its own and a big-screen view (the rules on the rooms server in
+  `site/src/shared/engine/games/straightface.ts`; `StraightFace.tsx`, `NetStraightFace.tsx` and
+  `TvStraightFace.tsx` in `site/src/party/straightface/`, the round's screens shared in `Round.tsx`).
+  Each card's numbers and the cards players flag live in the users' hub (`site/worker/straightface.ts`,
+  three tables, hooked into `hub.ts` with one line each); the owner reads and decides them in the back
+  office (`AdminCards.tsx`). It ends in tonight's dictionary, with everyone at the table in it
+  (`Night.tsx`), and a picture of it to share (`share.tsx`, drawn in the phone by `picture.ts`).
+  自己出题: each player can write a word of their own before the game (`own.tsx`; the engine deals them
+  first, never to their writer's round). Online, more than nine at the table or latecomers are the
+  audience and back whom they believe.
 * 最后一张 · Last Card (brief `docs/briefs/lastcard.md`): a shedding card game under our own name
   and card faces, online only (rules `site/src/shared/engine/games/lastcard.ts`, screens and the
   big screen in `site/src/party/lastcard/`), done 2026-11-05 and hidden from the board:

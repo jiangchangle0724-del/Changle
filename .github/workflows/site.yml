@@ -57,6 +57,8 @@ jobs:
       - run: npx tsx tests/stage.test.ts
       - run: npx tsx tests/draw.test.ts
       - run: npx tsx tests/drawboard.test.ts
+      - run: npx tsx tests/drawstreet.test.ts
+      - run: npx tsx tests/draweye.test.ts
       - run: npx tsx tests/rules.test.ts
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts
@@ -120,6 +122,8 @@ jobs:
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts
       - run: npx tsx tests/dancer.test.ts
+      - run: npx tsx tests/wish-desk.test.ts
+      - run: npx tsx tests/wish-jar.test.ts
       - run: npm run build
       - run: npx tsx scripts/budget.ts
 

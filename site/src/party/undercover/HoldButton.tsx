@@ -14,6 +14,8 @@ export function HoldButton({ children, again, ms = 850, onDone, onHold, classNam
   const last = useRef(0);
   const tick = useRef(0);
   const how = useRef<"finger" | "key" | null>(null);
+  /** when the finger went down, by its own clock */
+  const from = useRef(0);
   const done = useRef(false);
   const calls = useRef({ onDone, onHold });
   calls.current = { onDone, onHold };
@@ -27,9 +29,18 @@ export function HoldButton({ children, again, ms = 850, onDone, onHold, classNam
     calls.current.onHold?.(false);
     if (!finished) setShort((n) => n + 1);
   };
-  const start = (by: "finger" | "key") => {
+  const finish = () => {
+    done.current = true;
+    stop(true);
+    haptic([18, 30, 60]);
+    calls.current.onDone();
+  };
+  // held long enough by the finger's own clock counts, also when a slow phone hasn't got round to it yet
+  const release = (at: number) => (how.current && at - from.current >= ms ? finish() : stop());
+  const start = (by: "finger" | "key", at: number) => {
     if (how.current || done.current || disabled) return;
     how.current = by;
+    from.current = at;
     setHeld(true);
     setArmed(false);
     haptic(10);
@@ -43,12 +54,7 @@ export function HoldButton({ children, again, ms = 850, onDone, onHold, classNam
     }, ms / 7);
     t.current = window.setTimeout(() => {
       // a busy phone may not have said yet that the finger has gone: one frame more, and it has
-      last.current = requestAnimationFrame(() => {
-        done.current = true;
-        stop(true);
-        haptic([18, 30, 60]);
-        calls.current.onDone();
-      });
+      last.current = requestAnimationFrame(finish);
     }, ms);
   };
   useEffect(
@@ -70,21 +76,21 @@ export function HoldButton({ children, again, ms = 850, onDone, onHold, classNam
       onPointerDown={(e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        start("finger");
+        start("finger", e.timeStamp);
       }}
-      onPointerUp={() => stop()}
+      onPointerUp={(e) => release(e.timeStamp)}
       onPointerCancel={() => stop()}
       onLostPointerCapture={() => stop()}
       onKeyDown={(e) => {
         if ((e.key === " " || e.key === "Enter") && !e.repeat) {
           e.preventDefault();
-          start("key");
+          start("key", e.timeStamp);
         }
       }}
       onKeyUp={(e) => {
         if (e.key === " " || e.key === "Enter") {
           e.preventDefault();
-          stop();
+          release(e.timeStamp);
         }
       }}
       onBlur={() => stop()}

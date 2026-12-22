@@ -1,12 +1,14 @@
-// A stand-in for the rooms server (site/worker), which isn't part of this tool. It knows three
+// A stand-in for the rooms server (site/worker), which isn't part of this tool. It knows a few
 // sessions and nothing else:
 //   GET /api/me     answered the way site/worker does: 200 { user }, or 401
 //   Mail.send()     the mail door (site/worker/mail.ts): it "mails" the owner only, and keeps what
 //                   it sent for the tests to read (GET /test/mails)
 import { WorkerEntrypoint } from "cloudflare:workers";
 
-export const SESSIONS: Record<string, { id: string; name: string; email: string; master: boolean }> = {
-  "test-session-owner-0000000": { id: "uowner01", name: "Steve", email: "owner@example.com", master: true },
+export const SESSIONS: Record<string, { id: string; name: string; email: string; master: boolean; owner?: boolean }> = {
+  "test-session-owner-0000000": { id: "uowner01", name: "Steve", email: "owner@example.com", master: true, owner: true },
+  // (the owner on a phone his key hasn't opened)
+  "test-session-owner-locked0": { id: "uowner01", name: "Steve", email: "owner@example.com", master: false, owner: true },
   "test-session-visitor-00000": { id: "uvisit01", name: "Visitor", email: "visitor@example.com", master: false },
 };
 
