@@ -24,6 +24,8 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
+from sign_up import code_in, who
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 API = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8787").rstrip("/") + "/api"
 ORIGIN = BASE.rstrip("/")
@@ -88,25 +90,9 @@ def phone(browser, lang: str):
 
 def enter(pg, email: str, name: str):
     """Sign in with the code the dev server shows; a new account fills in its profile."""
-    pg.goto(BASE)
-    pg.wait_for_selector(".acct-signin", timeout=15000)
-    pg.click(".acct-signin")
-    pg.wait_for_selector("#si-email")
-    pg.fill("#si-email", email)
-    pg.click(".signin button[type=submit]")
-    pg.wait_for_selector(".otp-input")
-    pg.wait_for_function("document.querySelector('.otp-input').value.length === 6")
-    pg.click(".signin button[type=submit]")
-    pg.wait_for_selector(".profile-form, .acct-me", timeout=10000)
-    if pg.locator(".profile-form").count():
-        pg.fill("#pf-name", name)
-        pg.fill("#pf-phone", "+1 604 555 01" + str(random.randint(10, 99)))
-        pg.fill("#pf-city", "Vancouver")
-        pg.click(".pf-genders .chip >> nth=0")
-        pg.fill("#pf-bio", "周末组局。")
-        pg.check(".pf-check input")
-        pg.click(".profile-form button[type=submit]")
-        pg.wait_for_selector(".acct-me", timeout=10000)
+    code_in(pg, BASE, email)
+    if pg.locator(".signup").count():
+        who(pg, name)
     return pg.evaluate("localStorage.getItem('changle.session') || ''")
 
 
