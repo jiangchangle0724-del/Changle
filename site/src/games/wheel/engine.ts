@@ -103,6 +103,8 @@ export type Cue = {
   spin?: (t: Turn, own: boolean, late: number) => void;
   /** it stands still on this slice */
   land?: (slice: number) => void;
+  /** a real spin was cut short: another wheel went on in the middle of it, and it lands nowhere */
+  cut?: () => void;
   /** a nudge: it went nowhere much, and decides nothing */
   nudge?: () => void;
   /** the disc has turned its other side to the eye */
@@ -249,6 +251,7 @@ export class Wheel {
 
   /** New slices: the disc keeps the one at the flapper there if it still can. */
   setRing(ring: Ring, slice?: number) {
+    const cut = this.spinning;
     this.ring = ring;
     if (this.state.k !== "rest") this.state = { k: "rest" };
     if (slice !== undefined) this.turned = -ring.mid[Math.min(slice, ring.mid.length - 1)];
@@ -258,6 +261,7 @@ export class Wheel {
       this.litK.jump(0);
       this.popped.jump(0);
     }
+    if (cut) this.cue.cut?.();
   }
 
   /** Sit at this angle at once, with nothing said (a game picked up again, a phone arriving mid-game). */

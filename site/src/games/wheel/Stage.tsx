@@ -120,8 +120,10 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
     const put = () => {
       const f = faceOf(slices, sizes, size);
       if (!turnOver) {
-        const same = was && was.side === side && face.current && face.current.ring.peg.length === f.ring.peg.length;
-        wheel.setRing(f.ring, same ? undefined : front);
+        // the same slices in other words (another language, the table's own penalty): the disc is the
+        // same disc, and a spin on its way goes on
+        const same = was && was.side === side && face.current?.ring.wide.join() === f.ring.wide.join();
+        if (!same) wheel.setRing(f.ring, front);
         wear(f);
       } else
         wheel.flip(() => {

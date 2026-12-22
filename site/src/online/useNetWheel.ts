@@ -6,8 +6,25 @@ import { facesOf, slicesOf, soundOf } from "../games/wheel/looks";
 import { wheelSfx } from "../games/wheel/sound";
 import { haptic, sfx } from "../lib/sfx";
 import type { WheelSliceView, WheelView } from "../shared/protocol";
-import { ringOf, SHOW, turn } from "../shared/wheelSpin";
+import { ringOf, SHOW, turn, type Ring } from "../shared/wheelSpin";
 import { useRoom } from "./RoomContext";
+
+/** Once the disc shows this ring and has finished turning over (its face may still be on its way). Returns how to call it off. */
+function whenUp(wheel: Wheel, ring: Ring, then: () => void) {
+  let id = 0;
+  let tries = 0;
+  const other = () => wheel.ring.wide.join() !== ring.wide.join();
+  const go = () => {
+    if (wheel.flipping || (other() && tries++ < 60)) {
+      id = window.setTimeout(go, 25);
+      return;
+    }
+    if (other()) wheel.setRing(ring, 0);
+    then();
+  };
+  go();
+  return () => window.clearTimeout(id);
+}
 
 /**
  * 命运转盘 at an online table, on any phone or the big screen: the wheel follows the table. A spin is
@@ -46,6 +63,11 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
         if (hand || v.phase === "spinning") haptic(speed > 500 ? 3 : 6);
       },
       nudge: () => setNudged(Date.now()),
+      // (the host put another wheel on just as this hand let go)
+      cut: () => {
+        wheelSfx.hush();
+        setMoving(false);
+      },
       spin: (t, mine, late) => {
         setMoving(true);
         setLanded(null);
@@ -86,24 +108,27 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
   useEffect(() => {
     if (!v.spin) {
       setLanded(null);
+      setMoving(false);
       wheel.unlight();
       wheel.away();
       return;
     }
     const { from, speed, at } = v.spin;
-    if (own.current === speed) {
-      own.current = null;
-      return;
-    }
-    const late = Math.max(0, (now() - at) / 1000);
-    const t = turn(ringOf(sizes), from, speed);
-    if (late > t.time) {
+    const mine = own.current === speed;
+    own.current = null;
+    // this hand's own is already on its way, unless another wheel cut it short
+    if (mine && wheel.spinning && !wheel.flipping) return;
+    const ring = ringOf(sizes);
+    return whenUp(wheel, ring, () => {
+      const late = Math.max(0, (now() - at) / 1000);
+      const t = turn(ring, from, speed);
+      if (late <= t.time) return wheel.play(from, speed, performance.now(), late);
       if (v.fate) return;
       wheel.rest(t.to);
       wheel.light(t.index, performance.now(), false);
       wheel.close();
       setLanded(t.index);
-    } else wheel.play(from, speed, performance.now(), late);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spinAt]);
 
@@ -114,27 +139,25 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
     const { list, speed, at } = v.fate;
     const ring = ringOf(list.map(() => 1));
     if (sound) wheelSfx.over();
-    let id = 0;
-    let tries = 0;
-    const go = () => {
-      const wait = at - now();
-      // (the disc still turning over, or its new face still on its way: a moment more)
-      if (wait > 8 || wheel.flipping || (wheel.ring.wide.join() !== ring.wide.join() && tries++ < 60)) {
-        id = window.setTimeout(go, Math.min(50, Math.max(12, wait)));
-        return;
-      }
-      if (wheel.ring.wide.join() !== ring.wide.join()) wheel.setRing(ring, 0);
-      const late = Math.max(0, -wait / 1000);
-      const t = turn(ring, 0, speed);
-      if (late > t.time) {
-        wheel.rest(t.to);
-        wheel.light(t.index, performance.now(), false);
-        wheel.close();
-        setLanded(t.index);
-      } else wheel.play(0, speed, performance.now(), late);
+    let off = () => {};
+    const id = window.setTimeout(
+      () => {
+        off = whenUp(wheel, ring, () => {
+          const late = Math.max(0, (now() - at) / 1000);
+          const t = turn(ring, 0, speed);
+          if (late <= t.time) return wheel.play(0, speed, performance.now(), late);
+          wheel.rest(t.to);
+          wheel.light(t.index, performance.now(), false);
+          wheel.close();
+          setLanded(t.index);
+        });
+      },
+      Math.max(0, at - now()),
+    );
+    return () => {
+      window.clearTimeout(id);
+      off();
     };
-    go();
-    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fateAt]);
 
