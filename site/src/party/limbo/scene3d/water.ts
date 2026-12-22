@@ -14,6 +14,8 @@ const RINGS = 8;
 
 export type Water = {
   mesh: THREE.Mesh;
+  /** the rings running out over it now: x, z, when each began, how strong (painter.ts draws them its own way) */
+  rings: THREE.Vector4[];
   /** Draw the mirror image for this camera (call before the scene itself is drawn, the water hidden meanwhile). */
   mirror(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void;
   size(w: number, h: number): void;
@@ -150,6 +152,7 @@ export function makeWater(): Water {
   let off = false;
   return {
     mesh,
+    rings,
     mirror(renderer, scene, camera) {
       if (off) return;
       camera.updateMatrixWorld();

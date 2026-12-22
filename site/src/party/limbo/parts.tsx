@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { gsap, reduced } from "../../lib/anim";
+import { useEffect, useRef, useState } from "react";
 import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, barAngleAt, classicBar } from "../../shared/engine/games/limbo";
 import type { LimboBar } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -43,90 +42,38 @@ export function useLinger(phase: string) {
   return until > performance.now();
 }
 
-const barY = (angle: number) => 40 + (angle / 90) * 150;
-
-/**
- * Two poles and the bar. A deeper lean means a lower bar. A tilt-through bar slants to its side;
- * a moving bar sways along its path (it is the game, so it moves with reduced motion too), and the
- * players standing under it lean with it.
- */
-export function LimboScene({ angle, level, side = 0, sway, children }: { angle: number; level: number; side?: number; sway?: Sway; children?: ReactNode }) {
-  const bar = useRef<SVGGElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const y = barY(angle);
-  const last = useRef(y);
-  const swaying = !!sway && sway.bar.kind === "moving";
+/** True for `ms` from the moment `on` turns true (seen while rendering, so nothing else shows for a frame first), and no longer than `on` is. */
+export function useMoment(on: boolean, ms: number) {
+  const seen = useRef({ on: false, until: 0 });
+  if (seen.current.on !== on) seen.current = { on, until: on && ms > 0 ? performance.now() + ms : 0 };
+  const until = seen.current.until;
+  const [, redraw] = useState(0);
   useEffect(() => {
-    if (!bar.current || swaying) return;
-    if (reduced()) {
-      bar.current.setAttribute("transform", `translate(0 ${y})`);
-      last.current = y;
+    if (!until) return;
+    const id = window.setTimeout(() => redraw((k) => k + 1), Math.max(0, until - performance.now()) + 20);
+    return () => window.clearTimeout(id);
+  }, [until]);
+  return on && until > performance.now();
+}
+
+/** True from when `on` is and no drink card (PenaltyStamp) covers the screen: what comes next waits to be seen. */
+export function useUncovered(on: boolean) {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setSeen(false);
       return;
     }
-    gsap.fromTo(bar.current, { attr: { transform: `translate(0 ${last.current})` } }, { attr: { transform: `translate(0 ${y})` }, duration: 0.9, ease: "bounce.out" });
-    last.current = y;
-  }, [y, swaying]);
-  // the moving bar, frame by frame, from the same start time on every phone
-  const path = sway && swaying ? sway : null;
-  const { swing = 0, period = 0, moveMs = 0 } = path?.bar ?? {};
-  const startAt = path?.startAt ?? 0;
-  const clock = path?.clock;
-  useEffect(() => {
-    if (!clock || !bar.current) return;
-    const g = bar.current;
-    gsap.killTweensOf(g);
-    const b: LimboBar = { ...classicBar(), kind: "moving", swing, period, moveMs };
-    const glide = !reduced();
-    let id = 0;
-    const frame = () => {
-      const ms = clock() - startAt;
-      const to = barY(barAngleAt(angle, b, ms));
-      // before it starts, it glides over from wherever the last bar left it
-      last.current = ms < 0 && glide ? last.current + (to - last.current) * 0.12 : to;
-      g.setAttribute("transform", `translate(0 ${last.current})`);
-      const at = ((last.current - 40) / 150) * 90;
-      stage.current?.querySelector<HTMLElement>(".lineup")?.style.setProperty("--lean", `${-at}deg`);
-      id = requestAnimationFrame(frame);
+    const look = () => {
+      if (document.querySelector(".stamp-layer")) return;
+      setSeen(true);
+      window.clearInterval(id);
     };
-    frame();
-    return () => cancelAnimationFrame(id);
-  }, [clock, angle, swing, period, moveMs, startAt]);
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const label =
-    (zh ? `第 ${level + 1} 杆，后仰 ${angle} 度` : `Bar ${level + 1}: lean back ${angle} degrees`) +
-    (side ? (zh ? `，往${side > 0 ? "右" : "左"}歪 ${Math.abs(side)} 度` : `, tilt ${side > 0 ? "right" : "left"} ${Math.abs(side)} degrees`) : "") +
-    (swaying ? (zh ? "，横杆上下浮动" : ", the bar floats up and down") : "");
-  // a tilt shows as a slant, half as steep, to the side to tilt to
-  const barG = (
-    <g ref={bar} transform={`translate(0 ${y})`}>
-      <g className="limbo-slant" style={{ transform: `rotate(${side / 2}deg)` }}>
-        <rect x="32" y="-7" width="256" height="14" rx="7" className="limbo-bar" />
-        {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x={52 + i * 30} y="-7" width="12" height="14" className="limbo-stripe" />
-        ))}
-      </g>
-    </g>
-  );
-  const frame = (withBar: boolean) => (
-    <svg className="limbo-scene" viewBox="0 0 320 230" role="img" aria-label={label}>
-      <line x1="10" y1="214" x2="310" y2="214" className="limbo-ground" />
-      <rect x="40" y="26" width="10" height="188" rx="5" className="limbo-pole" />
-      <rect x="270" y="26" width="10" height="188" rx="5" className="limbo-pole" />
-      {withBar && barG}
-    </svg>
-  );
-  if (!children) return frame(true);
-  // the players stand between the poles, and the bar goes in front of them
-  return (
-    <div className="limbo-stage" ref={stage}>
-      {frame(false)}
-      <div className="limbo-people">{children}</div>
-      <svg className="limbo-scene limbo-bar-front" viewBox="0 0 320 230" aria-hidden="true">
-        {barG}
-      </svg>
-    </div>
-  );
+    const id = window.setInterval(look, 160);
+    look();
+    return () => window.clearInterval(id);
+  }, [on]);
+  return on && seen;
 }
 
 /** A hold in progress: whether the lean is at the bar (with hysteresis), how full the hold is, the last reading's time, and how long the lean has been past the bar's fall line (ms). */

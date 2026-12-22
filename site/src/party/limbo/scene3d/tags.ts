@@ -14,7 +14,8 @@ export type Tags = {
   write(row: number, name: string, color: string): void;
   begin(): void;
   put(row: number, x: number, y: number, z: number): void;
-  end(camera: THREE.PerspectiveCamera, h: number): void;
+  /** `h`: how tall the canvas is; `line`: how tall a name is on it (pixels both). */
+  end(camera: THREE.PerspectiveCamera, h: number, line: number): void;
   dispose(): void;
 };
 
@@ -54,7 +55,8 @@ export function makeTags(max: number): Tags {
       g.textBaseline = "middle";
       const letters = Array.from(name);
       let text = name;
-      while (letters.length > 1 && g.measureText(text).width > W - 60) {
+      // (short enough that two people side by side don't cover each other's: the giant word has the whole name)
+      while (letters.length > 1 && g.measureText(text).width > W * 0.52) {
         letters.pop();
         text = letters.join("") + "…";
       }
@@ -73,13 +75,13 @@ export function makeTags(max: number): Tags {
     put(row, x, y, z) {
       at.push({ row, p: new THREE.Vector3(x, y, z) });
     },
-    end(camera, h) {
+    end(camera, h, line) {
       // (the far ones first: a nearer name goes over a further one)
       at.sort((a, b) => b.p.distanceToSquared(camera.position) - a.p.distanceToSquared(camera.position));
       at.forEach(({ row, p }, i) => {
-        // 22 pixels tall whatever the distance
+        // as tall on the screen whatever the distance
         const d = p.distanceTo(camera.position);
-        const k = (22 / h) * 2 * Math.tan((camera.fov * Math.PI) / 360) * d;
+        const k = (line / h) * 2 * Math.tan((camera.fov * Math.PI) / 360) * d;
         m.compose(p, camera.quaternion, s.set((k * W) / LINE, k, 1));
         mesh.setMatrixAt(i, m);
         (rows.array as Float32Array)[i] = row;

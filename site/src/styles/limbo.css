@@ -465,6 +465,10 @@ html[data-turned="cw"] .ui-game-menu {
 .is-bleed .ui-game-header h1 small {
   display: none;
 }
+.is-bleed .ui-game-header h1 span {
+  overflow: visible;
+  text-shadow: 0 1px 10px color-mix(in oklab, var(--night) 70%, transparent);
+}
 /* tonight's people: faces only (everyone is on the stage with their name) */
 .is-bleed .game-roster {
   justify-content: safe center;
@@ -538,7 +542,7 @@ html[data-turned="cw"] .ui-game-menu {
 .lbs::before {
   inset: 0 0 auto;
   height: calc(var(--bar-h) * 1.7 + var(--safe-top));
-  background: linear-gradient(to bottom, color-mix(in oklab, var(--night) 62%, transparent), color-mix(in oklab, var(--night) 38%, transparent) 45%, transparent);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--night) 42%, transparent), color-mix(in oklab, var(--night) 18%, transparent) 50%, transparent);
   opacity: 1;
 }
 .lb:is([data-phase="count"], [data-phase="try"]) .lbs::before {
@@ -740,6 +744,14 @@ html[data-turned="cw"] .ui-game-menu {
   font: 900 var(--text-3xl) / 1.15 var(--font-display);
   letter-spacing: -0.01em;
   white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .lb-cue {
+    padding-inline: var(--space-4);
+  }
+  .lb-cue .gauge-note {
+    font-size: var(--text-2xl);
+  }
 }
 .lb-cue.is-over .gauge-note {
   color: var(--gel);
@@ -964,4 +976,94 @@ html[data-turned="cw"] .ui-game-menu {
     /* (still how long is left, without the sweep) */
     animation-timing-function: steps(4);
   }
+}
+
+/* ---------- online: the same page in the room's frame ---------- */
+.net-screen:has(.lb) > .topbar {
+  /* (over the picture, like everything else here) */
+  margin-bottom: 0;
+}
+.net-screen:has(.lb) .bi-title > :last-child {
+  display: none;
+}
+.net-screen:has(.lb) .bi-title > :first-child {
+  text-shadow: 0 1px 10px color-mix(in oklab, var(--night) 70%, transparent);
+}
+.net-screen:has(.lb) .table-btn {
+  background: color-mix(in oklab, var(--color-raised) 82%, transparent);
+}
+.net-screen:has(.lb) > .net-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.net-screen:has(.lb) > .react-dock {
+  margin-top: var(--space-2);
+  background: none;
+}
+.net-screen:has(.lb) > .react-dock::before {
+  content: none;
+}
+.net-screen:has(.lb) .react-btn {
+  background: color-mix(in oklab, var(--color-raised) 82%, transparent);
+}
+.net-screen:has(.lb) > :is(.topbar, .react-dock, .screen-hints, .watch-strip) {
+  transition: opacity var(--dur-enter);
+}
+/* on somebody's chest: nothing on the screen to press by accident */
+.net-screen:has(.lb:is([data-phase="count"], [data-phase="try"])) > :is(.topbar, .react-dock, .screen-hints) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* everyone at the bar, as faces in a row: a ring says how it went */
+.lb-people.is-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  max-height: none;
+  padding-top: 3px;
+  overflow: visible;
+}
+.lb-people.is-row .lb-person {
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+.lb-people.is-row .lb-person > :first-child {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5px color-mix(in oklab, var(--color-text) 30%, transparent);
+}
+.lb-people.is-row .lb-person:is(.is-pass, .is-locked) > :first-child {
+  box-shadow: 0 0 0 2.5px var(--gel);
+}
+.lb-people.is-row .lb-person:is(.is-fail, .is-out) > :first-child {
+  box-shadow: 0 0 0 2.5px var(--stop);
+  filter: saturate(0.4) brightness(0.75);
+}
+/* (the names are over the heads on the stage; here they are for a screen reader) */
+.lb-people.is-row .lb-person-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lb-people.is-row .lb-person-state {
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-xs);
+}
+.lb-foot > :is(.btn-block, .net-wait, .host-row) {
+  align-self: stretch;
+}
+.lb-foot > .net-wait {
+  align-self: center;
 }

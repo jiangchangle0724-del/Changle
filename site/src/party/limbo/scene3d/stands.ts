@@ -9,7 +9,7 @@ import { BAR_R, POLE_X, barHeight } from "./figure";
  */
 
 /** Just taller than the first bar: a camera at 1.95 m has all of a stand under the horizon, out of the giant word's way. */
-const POLE_H = 1.85;
+export const POLE_H = 1.85;
 export const BAR_LEN = 2.5;
 
 /** A soft round blob on a canvas (halos, shadows). */

@@ -51,7 +51,9 @@ export function freeOf(el: HTMLElement | null, stage: HTMLElement) {
   if (document.documentElement.dataset.turned === undefined) {
     const a = el.getBoundingClientRect();
     const b = stage.getBoundingClientRect();
-    return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, w: a.width, h: a.height };
+    // (the big screen's page is scaled to fit it: tv/Frame.tsx)
+    const k = b.width / Math.max(1, W) || 1;
+    return { x: (a.left - b.left + a.width / 2) / k, y: (a.top - b.top + a.height / 2) / k, w: a.width / k, h: a.height / k };
   }
   // the page is turned against the phone (portrait.ts): rectangles are measured on the phone's glass, offsets on the page
   let x = 0;
@@ -70,15 +72,18 @@ const HOPELESS_MS = 55;
 
 type Dev = { __limboManual?: boolean; __limboRun?: (seconds: number, fps?: number) => unknown; __limboSlow?: number; __limbo3d?: unknown };
 
+/** The same for the drawn stage: only how sharp it is. */
+const SHARP = [2, 1.5, 1];
+
 /**
  * The stage in 3D (Steve, Nov 18: "做 3D 建模，更贴切更真实的动画效果"; Dec 21: "见过世面的最惊艳的产品"):
  * a see-through canvas over the page's sky, built in world.ts. three.js loads only here, after the
  * page. Every frame it hands the world what the game wants now, and tells the sky where the horizon
  * is. A phone that can't keep up is drawn less sharp, then without the mirror in the water; if that
- * still isn't enough, or there is no graphics chip, or three.js can't load: `onFail`, and the drawn
- * scene takes over.
+ * still isn't enough, or there is no graphics chip: `onFail`, and the same stage is `drawn` flat
+ * instead (painter.ts). If three.js itself can't load, `onFail` again, and the sky and the words do.
  */
-export function Scene3D({ scene, free, stage, backdrop, handle, onReady, onFail }: { scene: Scene; free: RefObject<HTMLElement | null>; stage: RefObject<HTMLElement | null>; backdrop: RefObject<BackdropHandle | null>; handle: RefObject<SceneHandle | null>; onReady: () => void; onFail: () => void }) {
+export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, onReady, onFail }: { scene: Scene; drawn?: boolean; free: RefObject<HTMLElement | null>; stage: RefObject<HTMLElement | null>; backdrop: RefObject<BackdropHandle | null>; handle: RefObject<SceneHandle | null>; onReady: () => void; onFail: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(scene);
   latest.current = scene;
@@ -101,7 +106,7 @@ export function Scene3D({ scene, free, stage, backdrop, handle, onReady, onFail 
         const stopNow = () => getComputedStyle(el).getPropertyValue("--stop").trim() || "#ff4d6d";
         let gel = gelNow();
         const stop = stopNow();
-        const w = createWorld(cv, { gel, hour: latest.current.hour, reduced: reduced() });
+        const w = createWorld(cv, { gel, hour: latest.current.hour, reduced: reduced(), drawn });
         world = w;
         handle.current = { drag: w.drag, release: w.release, pick: w.pick, hop: w.hop };
 
@@ -110,7 +115,7 @@ export function Scene3D({ scene, free, stage, backdrop, handle, onReady, onFail 
         let free0 = "";
         const size = () => {
           const v = freeOf(free.current, el);
-          w.resize(Math.max(1, el.clientWidth), Math.max(1, el.clientHeight), Math.min(ratio(), RATIOS[tier].dpr), v);
+          w.resize(Math.max(1, el.clientWidth), Math.max(1, el.clientHeight), Math.min(ratio(), drawn ? SHARP[tier] : RATIOS[tier].dpr), v);
         };
         const refit = () => {
           // (what the words leave free changes with them, without anything here changing size)
@@ -186,7 +191,7 @@ export function Scene3D({ scene, free, stage, backdrop, handle, onReady, onFail 
             cb.current.onReady();
           }
           // (the checks read what it draws and what drawing it costs: limbo3d_check.py)
-          if (dev) dev.__limbo3d = { ...st, poses: latest.current.people.map((f) => ({ id: f.id, pose: f.pose, lean: f.lean, at: f.at })) };
+          if (dev) dev.__limbo3d = { ...st, drawn, poses: latest.current.people.map((f) => ({ id: f.id, pose: f.pose, lean: f.lean, at: f.at })) };
           return st;
         };
 
@@ -218,14 +223,14 @@ export function Scene3D({ scene, free, stage, backdrop, handle, onReady, onFail 
             // it made no difference: put it back, and leave it
             tier--;
             settled = true;
-          } else if (mid > SLOW_MS && tier < RATIOS.length - 1) {
+          } else if (mid > SLOW_MS && tier < (drawn ? SHARP : RATIOS).length - 1) {
             tried = mid;
             tier++;
-          } else if (mid > HOPELESS_MS) {
+          } else if (mid > HOPELESS_MS && !drawn) {
             cb.current.onFail();
             return;
           } else return;
-          w.plain(RATIOS[tier].mirror ? 0 : 1);
+          w.plain(drawn || RATIOS[tier].mirror ? 0 : 1);
           size();
         };
         const frame = () => {

@@ -684,7 +684,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           near={reading?.near ?? 0}
           flood={reading?.flood ?? 0}
           floodTone={reading?.tone}
-          names={hanging && people.length > 1}
+          names={hanging && people.length > 1 && people.length <= 9}
           celebrate={!!winner || record}
           alone={phase.k === "count" || phase.k === "try"}
           free={free}

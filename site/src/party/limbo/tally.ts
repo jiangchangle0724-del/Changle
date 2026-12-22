@@ -1,6 +1,10 @@
+import { useRef } from "react";
+import { blindError } from "../../shared/engine/games/limbo";
+import type { LimboView } from "../../shared/protocol";
+
 /**
- * How everyone did in a game of 林波舞 on one phone: the deepest bar each of them got under, who went
- * out when, and the record this phone remembers. The record stays on the phone (a name, an angle, a
+ * How everyone did in a game of 林波舞: the deepest bar each of them got under, who went out when, and
+ * (one phone) the record it remembers. The record stays on the phone (a name, an angle, a
  * day); nothing here is sent anywhere.
  */
 
@@ -55,6 +59,38 @@ export function standings(ids: string[], scores: Scores, winner: string | null, 
       ["下次再来", "Next time"];
     return { id, place, score: s, title };
   });
+}
+
+/**
+ * Online each phone keeps the same tally for itself, from what it sees of the room (a phone that
+ * joined halfway has seen half of it: the order still comes from who went out when). `angle` is the
+ * bar being played: once it's settled the view is already at the next one.
+ */
+export function useNetTally(v: LimboView, angle: number, blind: boolean): Scores {
+  const kept = useRef<{ scores: Scores; seen: Set<string> }>({ scores: {}, seen: new Set() });
+  const k = kept.current;
+  if (v.phase === "ready") {
+    if (k.seen.size) kept.current = { scores: {}, seen: new Set() };
+    return kept.current.scores;
+  }
+  const once = (key: string, count: () => Scores) => {
+    if (k.seen.has(key)) return;
+    k.seen.add(key);
+    k.scores = count();
+  };
+  if (blind) for (const [id, lock] of Object.entries(v.locks)) once(`lock${v.musicAt}-${v.angle}-${id}`, () => missedBy(k.scores, id, blindError(lock, v.angle)));
+  else {
+    for (const id of v.passed) once(`under${angle}-${id}`, () => under(k.scores, id, angle, v.best[id] ?? angle));
+    for (const id of v.failed) once(`miss${angle}-${id}`, () => leaned(k.scores, id, v.best[id] ?? 0));
+  }
+  // (the ones out so far, in the order they went: whoever is there already the first time this phone looks went before)
+  const fresh = v.out.filter((id) => !k.seen.has(`out${id}`));
+  if (fresh.length) {
+    const level = v.phase === "result" ? v.level - 1 : v.level;
+    for (const id of fresh) k.seen.add(`out${id}`);
+    k.scores = outAt(k.scores, fresh, Math.max(0, level), v.fell ?? []);
+  }
+  return k.scores;
 }
 
 export type Best = { deg: number; name: string; at: number };

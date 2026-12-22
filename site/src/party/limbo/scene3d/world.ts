@@ -6,6 +6,7 @@ import { makeDirector, type Shot, type View } from "./director";
 import type { Face } from "./faces";
 import { FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
 import { lookFor, type Look } from "./looks";
+import { makePainter } from "./painter";
 import { PLINTH_H, TOP, photo, round, watching, type Place } from "./places";
 import { HEAD, HEAD_Y } from "./shapes";
 import { SKY, type ShotName } from "./shots";
@@ -133,15 +134,19 @@ type Figure = {
   z: number;
 };
 
-export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean }): World {
+/** `drawn`: painted flat on an ordinary canvas (painter.ts) instead of in 3D by the graphics chip; everything else is the same. */
+export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean; drawn?: boolean }): World {
   const { reduced } = opts;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  // (keeps the toys' colours as bright as they're painted)
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1;
-  renderer.setClearColor(0x000000, 0);
-  renderer.info.autoReset = false;
+  const painter = opts.drawn ? makePainter(canvas) : null;
+  const renderer = painter ? null : new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+  if (renderer) {
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // (keeps the toys' colours as bright as they're painted)
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1;
+    renderer.setClearColor(0x000000, 0);
+    renderer.info.autoReset = false;
+  }
   const scene = new THREE.Scene();
   const director = makeDirector(reduced);
   const { camera } = director;
@@ -336,7 +341,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     cur.z = Z_BEFORE;
     cur.scale = 0.001;
     const home = { x: 0, z: Z_BEFORE, yaw: 0 };
-    figures.push({ spec, look, row, rig, state: { pose: "idle", lean: 0, side: 0 }, since: now, phase: Math.random() * Math.PI * 2, cur, home, lift: 0, leaving: false, pass: null, walk: null, step: 0, landed: false, yaw: NaN, swing: 0, swingV: 0, blink: 1 + Math.random() * 4, hop: -10, x: 0, z: 0 });
+    figures.push({ spec, look, row, rig, state: { pose: "idle", lean: 0, side: 0 }, since: now, phase: ((spec.seat * 2.399 + 0.7) % 1) * Math.PI * 2, cur, home, lift: 0, leaving: false, pass: null, walk: null, step: 0, landed: false, yaw: NaN, swing: 0, swingV: 0, blink: reduced ? Infinity : 1 + Math.random() * 4, hop: -10, x: 0, z: 0 });
   };
   const remove = (f: Figure) => {
     rows[f.row] = false;
@@ -374,7 +379,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       fail: { yaw: 34, at: [x + 0.14, z - 0.12], eye: 1.86, foot: 0.96, wide: 1.0, ease: 0.6, drift: 3 },
       fall: { yaw: 40, at: [x + 0.2, z - 0.3], eye: 1.86, foot: 0.9, wide: 1.08, ease: 0.55, drift: 3 },
       bar: { yaw: 26, at: [0, 0], eye: 1.95, foot: 0.96, wide: 1.3, ease: 0.7, drift: 4 },
-      table: { yaw: 44, at: [-0.05, -0.1], eye: 1.95, foot: 0.96, wide: 1.5, ease: 0.7, drift: 3 },
+      table: { yaw: 27, at: [0, -0.1], eye: 1.95, foot: 0.96, wide: 1.5, ease: 0.7, drift: 3 },
       top: { yaw: 3, at: [0, TOP.z], eye: 2.5, foot: 0.95, wide: 1.1, drift: 11, ease: 0.8 },
     };
     director.call({ sky: SKY[shotName], ...shots[shotName] }, cut);
@@ -570,7 +575,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         if (now - f.hop < 0.75 && !f.home.sit) st = { ...st, pose: "clap" };
         // (the front row of the photo sits, and so do the ones who are out)
         if (f.home.sit && f.spec.at !== "bar") st = { ...st, pose: "sit" };
-        advance(f.cur, st, s, now, f.phase, f.pass, dt);
+        // (with reduced motion a pose is a picture: everyone stands as they'd be in the middle of it)
+        const still = reduced && !(st.pose === "lean" || st.pose === "pass" || st.pose === "fail" || st.pose === "fall");
+        advance(f.cur, st, still ? 2.2 : s, reduced ? 0.6 : now, f.phase, f.pass, dt);
         const at = standAt(f.cur, px, pz - Z_BEFORE);
         if (f.spec.at === "bar") {
           px = at.x;
@@ -602,7 +609,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       f.rig.root.rotation.y = f.yaw;
       const up = f.spec.at === "top" && !f.walk ? PLINTH_H * clamp01((plinth.position.y + PLINTH_H) / PLINTH_H) : 0;
       f.lift += (up - f.lift) * (1 - Math.exp(-14 * dt));
-      const breath = 0.5 + 0.5 * Math.sin(now * 2.3 + f.phase);
+      const breath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now * 2.3 + f.phase);
       // the strain of a deep lean: a shake that grows past 30° (two tremors, 5 and 7 a second, so it never settles into a rhythm; none with reduced motion)
       const strain = f.state.pose === "lean" && !reduced ? clamp01((f.state.lean - 30) / 45) : 0;
       const tremor = strain ? strain * strain * (Math.sin(now * 44 + f.phase) * 0.6 + Math.sin(now * 31 + f.phase * 1.7) * 0.4) : 0;
@@ -620,7 +627,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         f.rig.tail.rotation.x = reduced ? Math.max(-0.35, hang) : f.swing;
       }
       f.rig.root.updateMatrixWorld(true);
-      crew.put(f.rig, f.row, f.look.hair, faceOf(f, since), !!f.state.phone);
+      if (painter) painter.person(f.rig, f.look, faceOf(f, since), !!f.state.phone, f.cur.scale);
+      else crew.put(f.rig, f.row, f.look.hair, faceOf(f, since), !!f.state.phone);
       // the patch under the feet: smaller and darker the lower the body
       const lift = clamp01((f.cur.hipY - 0.2) / 0.8);
       const wide = (0.66 + 0.26 * (1 - lift)) * f.cur.scale;
@@ -686,22 +694,27 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     frameShot();
     director.step(t, real);
     bits.step(now, dt);
-    tags.end(camera, size.h);
+    // (a phone's names are 22 pixels tall; a television's are read from the sofa)
+    const line = Math.max(22, Math.min(46, size.w / 38));
+    tags.end(camera, size.h, line);
     c1.copy(lit.rim).lerp(floodColor, floodNow);
     water.update(now, gel, c1, lit.glitter * (1 - floodNow), reduced);
-    renderer.info.reset();
-    if (mirrored) {
-      // (names don't stand in the water)
-      const n = tags.mesh.visible;
-      tags.mesh.visible = false;
-      shades.visible = false;
-      water.mirror(renderer, scene, camera);
-      shades.visible = true;
-      tags.mesh.visible = n;
+    if (renderer) {
+      renderer.info.reset();
+      if (mirrored) {
+        // (names don't stand in the water)
+        const n = tags.mesh.visible;
+        tags.mesh.visible = false;
+        shades.visible = false;
+        water.mirror(renderer, scene, camera);
+        shades.visible = true;
+        tags.mesh.visible = n;
+      }
+      renderer.render(scene, camera);
+      stats.calls = renderer.info.render.calls;
+      stats.tris = renderer.info.render.triangles;
     }
-    renderer.render(scene, camera);
-    stats.calls = renderer.info.render.calls;
-    stats.tris = renderer.info.render.triangles;
+    painter?.draw({ camera, t: now, horizon: director.horizon(), gel: gelHex, bar: barGroup, stands: stands.group, plinth, plinthH: PLINTH_H, crown: crown.group, bits: bits.group.children as THREE.InstancedMesh[], tags: tags.mesh, line, rings: water.rings, mirror: mirrored, still: reduced });
     stats.figures = figures.filter((f) => f.spec.at !== "crowd").length;
     stats.crowd = figures.length - stats.figures;
     stats.bar = barAngle;
@@ -716,8 +729,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     resize(w, h, dpr, view) {
       if (w !== size.w || h !== size.h || dpr !== size.dpr) {
         size = { w, h, dpr };
-        renderer.setPixelRatio(dpr);
-        renderer.setSize(w, h, false);
+        painter?.size(w, h, dpr);
+        renderer?.setPixelRatio(dpr);
+        renderer?.setSize(w, h, false);
         // (half as sharp is enough for a picture broken up by ripples)
         if (mirrored) water.size(w * Math.min(1, dpr * 0.5), h * Math.min(1, dpr * 0.5));
       }
@@ -912,9 +926,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       crown.dispose();
       shades.dispose();
       for (const d of [shadeTex, shadeGeo, shadeMat, block, blockMat, hoop, hoopMat]) d.dispose();
-      renderer.dispose();
+      renderer?.dispose();
       // the graphics context back at once (a phone keeps few)
-      renderer.forceContextLoss();
+      renderer?.forceContextLoss();
     },
   };
 }

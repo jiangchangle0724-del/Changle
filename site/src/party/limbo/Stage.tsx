@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { AV_COLORS, colorFor } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Backdrop, type BackdropHandle, type Word } from "./Backdrop";
 import { hourAt, hourOf } from "./hours";
-import { LimboScene, type Sway } from "./parts";
+import type { Sway } from "./parts";
 import { wants3d } from "./scene3d/gl";
 import { Scene3D, freeOf, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
 import { SKY, type ShotName } from "./scene3d/shots";
@@ -25,8 +25,7 @@ const TAP = 9;
 
 /**
  * The stage: the whole screen, behind everything else on the page (Backdrop.tsx has the sky and the
- * giant word, scene3d/ the people, the stands and the bar). Where a phone has no 3D, the same sky and
- * word with a drawn bar in front.
+ * giant word, scene3d/ the people, the stands and the bar).
  *
  * `free` is the part of the screen the page leaves empty for it: the camera frames in there, and a
  * finger there turns the picture (drag) or picks someone (tap).
@@ -47,7 +46,6 @@ export function LimboStage({
   alone = false,
   free,
   onPick,
-  drawn,
 }: {
   angle: number;
   level: number;
@@ -65,9 +63,9 @@ export function LimboStage({
   alone?: boolean;
   free: RefObject<HTMLElement | null>;
   onPick?: (id: string) => void;
-  drawn?: ReactNode;
 }) {
-  const [three, setThree] = useState(() => wants3d());
+  /** in 3D; or the same stage drawn flat, where there is no graphics chip or it is too slow; or, with neither, the sky and the word */
+  const [how, setHow] = useState<"3d" | "drawn" | "none">(() => (wants3d() ? "3d" : "drawn"));
   const [up, setUp] = useState(false);
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -82,8 +80,10 @@ export function LimboStage({
     (side ? (zh ? `，往${side > 0 ? "右" : "左"}歪 ${Math.abs(side)} 度` : `, tilt ${side > 0 ? "right" : "left"} ${Math.abs(side)} degrees`) : "") +
     (swaying ? (zh ? "，横杆上下浮动" : ", the bar floats up and down") : "");
 
-  // how much sky the word may fill; and (drawn, with no camera) the horizon put where the 3D has it
+  // how much sky the word may fill; and, with no camera to say so, where the horizon is
   const [room, setRoom] = useState(120);
+  // (on a phone the near stand comes up on the right of the picture while someone leans: the word keeps clear of it)
+  const [slim, setSlim] = useState(true);
   const signed = !!word?.over;
   useLayoutEffect(() => {
     const el = stage.current;
@@ -93,21 +93,22 @@ export function LimboStage({
       const top = alone ? 10 : v.y - v.h / 2;
       const line = v.y + (SKY[shot] - 0.5) * v.h;
       setRoom(Math.round(line - top - (signed ? SIGN : 12)));
-      if (!three) backdrop.current?.place(line, 30);
+      setSlim(el.clientWidth < 600);
+      if (how === "none") backdrop.current?.place(line, 30);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     if (free.current) ro.observe(free.current);
     return () => ro.disconnect();
-  }, [three, shot, alone, signed, free]);
+  }, [how, shot, alone, signed, free]);
 
   // the finger, on the part of the screen left free
   const pick = useRef(onPick);
   pick.current = onPick;
   useEffect(() => {
     const el = free.current;
-    if (!el || !three) return;
+    if (!el || how === "none") return;
     let id = -1;
     let x0 = 0;
     let y0 = 0;
@@ -168,28 +169,26 @@ export function LimboStage({
       el.removeEventListener("pointerup", end);
       el.removeEventListener("pointercancel", end);
     };
-  }, [free, three]);
+  }, [free, how]);
 
   return (
-    <div className={`lbs ${up ? "is-up" : ""} ${three ? "" : "is-drawn"}`} ref={stage}>
-      <Backdrop hour={hour} angle={evening} word={word} room={room} aside={shot === "lean" ? 0.12 : 0} near={near} flood={flood} floodTone={floodTone} handle={backdrop} />
-      {three ? (
-        <div className="lbs-scene limbo-3d" role="img" aria-label={label}>
+    <div className={`lbs ${up ? "is-up" : ""} is-${how}`} ref={stage}>
+      <Backdrop hour={hour} angle={evening} word={word} room={room} aside={shot === "lean" && slim ? 0.12 : 0} near={near} flood={flood} floodTone={floodTone} handle={backdrop} />
+      <div className="lbs-scene limbo-3d" role="img" aria-label={label}>
+        {how !== "none" && (
           <Scene3D
+            key={how}
+            drawn={how === "drawn"}
             scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate }}
             free={free}
             stage={stage}
             backdrop={backdrop}
             handle={world}
             onReady={() => setUp(true)}
-            onFail={() => setThree(false)}
+            onFail={() => setHow((h) => (h === "3d" ? "drawn" : "none"))}
           />
-        </div>
-      ) : (
-        <LimboScene angle={angle} level={level} side={side} sway={sway}>
-          {drawn}
-        </LimboScene>
-      )}
+        )}
+      </div>
     </div>
   );
 }

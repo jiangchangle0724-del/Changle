@@ -59,7 +59,7 @@ function Giant({ word, room, aside }: { word: Word; room: number; aside: number 
       const css = getComputedStyle(el);
       const ink = inkOf(fit, css);
       // (clientWidth: the page may be turned against the phone, and a turned box still knows its own size)
-      const wide = Math.min(el.clientWidth * 0.9, 620);
+      const wide = el.clientWidth * 0.9;
       const tall = Math.max(48, Math.min(room, 300));
       const px = Math.max(24, Math.min((wide / Math.max(1, ink.w)) * SAMPLE, (tall / Math.max(1, ink.up + Math.max(0, ink.down))) * SAMPLE));
       const k = px / SAMPLE;
