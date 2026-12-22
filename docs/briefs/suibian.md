@@ -108,7 +108,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-21 随便: a long menu isn't a cuisine; the first card fits with real places' words (#PRNUM)
+- 2026-12-21 随便: a long menu isn't a cuisine; the first card fits with real places' words (#1834)
 - 2026-12-21 随便: one turning table from start to finish; a few tables a day without signing in (#1829)
 - 2026-12-12 随便: the table's four steps at the top of every screen; a screen's one main button stands 56px tall
 - 2026-12-03 随便: a table where someone eats halal only searches for halal places too
