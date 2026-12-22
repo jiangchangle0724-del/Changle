@@ -9,6 +9,7 @@
 //   /tuan/my/s/<shop>/pay        收款对账: the bank's notices pasted, matched to its orders, marked paid together
 //   /tuan/my/s/<shop>/bookings   预约和开台: a day's bookings and every table, for the desk
 //   /tuan/my/s/<shop>/booking    在线预约: what can be booked there, when, and by which rules
+//   /tuan/my/s/<shop>/words      中英对照: what the shop wrote and how it reads in the other language
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
@@ -82,6 +83,10 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
     case "booking": {
       const { BookSetup } = await import("./ui/BookSetup");
       return <BookSetup slug={id} />;
+    }
+    case "words": {
+      const { Words } = await import("./ui/Words");
+      return <Words slug={id} />;
     }
     default: {
       const { NotFound } = await import("./ui/Home");

@@ -4,7 +4,8 @@ import { HOT_SCENES } from "../../../data/dramaHot";
 /** the 辣 scenes of Dec 2, hotter than the spicy ones before: a 辣 table gets them first */
 const HOTTEST = new Set(HOT_SCENES.map((x) => x.id));
 import { CLASSICS, type ClassicScene, type ClassicSet } from "../../../data/dramaClassics";
-import { hasScript, type RoleScript } from "../../../data/dramaScripts";
+import { hasScript } from "../../../data/dramaScriptIds";
+import type { RoleScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
 import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";

@@ -388,6 +388,18 @@ One column of cards, each answering one question in the order a person asks it. 
 ### What the records show (insight cards)
 - Each insight a white sheet of its own, 20px corners: its sign (or the category's swatch), its figure large (`--text-xl`, 800; danger ink up, success ink down), and for the ones that set two amounts against each other, both as named bars; the sentence under them. Side by side and snapping under the finger on a phone, the row scrollable from the keyboard; two to a row beside the wallet on a wide screen.
 
+### Devices and activity (`Devices.tsx`)
+- The device in hand comes first, with its amber badge and no "last used" (it is now). Signing another out stands beside it, and under it where the letters are large for the page.
+- What has happened is grouped under its day (14px Ink 2 at 600), each line its sign, what it was, the time and the device. The latest ten, then a button for the rest: whoever comes to look is after something recent.
+
+### The survey (`Survey.tsx`)
+- Every question is optional and answered with a tap: a sheet each, its answers as chips (`aria-pressed`; pressed again takes the answer back), 0 to 10 as two rows of six and five. What helps the app most comes first (what is wanted, whether they would recommend it, the price), about the person last.
+- How many are answered, out of how many, and the button that saves them stay in reach at the bottom of the screen.
+
+### The owner's page (`Owner.tsx`, `Research.tsx`, `bars.tsx`)
+- Four figures first, then what people wrote, for that is what can be acted on; then usage, where people came from, the survey and the statistics.
+- **Named bars** (`BarList`): a name, its figure at the end of the line and a bar under them as long as its share of the largest, in cobalt or the category's ink. What nobody has used is one sentence, not a row of zeros. Whole tables and day-by-day counts are in a fold.
+
 ### Charts
 - The home's six months are bars split by category, the chosen one at full strength and the rest at 32%; the year report's months pair income (success ink at 26%) and spending (cobalt). The pace chart draws this month as a 3px cobalt line and last month as a 2px dashed Ink 2 line. The round chart uses 20px category segments on a quiet-grey track with the total in its centre.
 - Budget and goal meters are 8px pills. A budget uses the category ink until spending runs ahead (amber) or exceeds the limit (danger). An ink tick marks today's expected spending. Over budget, a paper notch separates the budget from the excess in lighter danger ink (78% into paper). A goal has a notch at each quarter and its share beside its name. Figures and labels convey the meaning of each colour.

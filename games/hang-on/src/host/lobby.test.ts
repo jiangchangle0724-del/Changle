@@ -21,6 +21,7 @@ const harness = vi.hoisted(() => {
     width = 0;
     height = 0;
     append(...nodes: Element[]): void { this.childNodes.push(...nodes); }
+    replaceChildren(...nodes: Element[]): void { this.childNodes = nodes; }
     remove(): void {}
     setAttribute(): void {}
     querySelector(): Element { return new Element(); }
@@ -39,6 +40,8 @@ const harness = vi.hoisted(() => {
     /** openRoom 收到的选项。 */
     opened: null as { hostPlays?: boolean } | null,
     bodyClasses: new Set<string>(),
+    /** 最近一次打开的菜单（暂停那张纸）给了哪些键。 */
+    pause: null as { lobby(): void; restart?(): void; stopped(): boolean } | null,
   };
 });
 vi.mock('../physics/world', async (importOriginal) => {
@@ -90,11 +93,21 @@ vi.mock('../i18n', () => ({ applyStatic() {}, langButton() {}, onLang() {},
   tr: (zh: string) => zh, pickLang: (name: { zh: string } | undefined, fallback: string) => name?.zh ?? fallback }));
 vi.mock('../audio/sfx', () => ({ sfx: { attach() {}, countdown() {}, tick() {}, setVoice() {}, muted: true }, heardBy: () => true }));
 vi.mock('../pad/look-preview', () => ({ drawLook() {} }));
+// 界面的几块（3.0）：这里只测大厅的逻辑，画出来的样子归 phone-check / lobby-check
+vi.mock('../ui/dom', () => ({ h: () => new harness.Element(), reducedMotion: () => true }));
+vi.mock('../ui/glyphs', () => ({ star: () => new harness.Element() }));
+vi.mock('../ui/hud', () => ({ mountHud: () => ({ pause: new harness.Element(), emote: new harness.Element(), set() {} }), hudOf: () => ({ show: true }), hitCount: (el: { textContent: string }, n: number) => (el.textContent = String(n)) }));
+vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
+vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {} }));
+vi.mock('../ui/sheet', () => ({ sheetHost() {}, closeSheets() {}, guardBack() {}, onBack() {} }));
+vi.mock('../ui/pause', () => ({ openPause: (o: NonNullable<typeof harness.pause>) => ((harness.pause = o), { close() {}, redraw() {} }) }));
+vi.mock('../emote-picker', () => ({ emotePicker: () => ({ isOpen: false, open() {}, close() {}, toggle() {} }) }));
+vi.mock('../pad/controls', () => ({ bindControls: () => ({ aim: { x: 0, y: 0 }, grab: { l: false, r: false }, takeItem: () => false, takeSummon: () => false, reset() {} }) }));
 vi.mock('../render/stage', () => ({ Stage: { create: async () => ({
   setLevel() {}, syncPlayers() {}, setPlayerStyle() {}, reset() {}, intro() {},
 }) } }));
 
-type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setTier(t: 0 | 1 | 2): void; pickLevel(i: number): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
+type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setTier(t: 0 | 1 | 2): void; pickLevel(i: number): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; openMenu(): void; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
 let host: Host;
 /** 照这个地址把主机页的模块从头跑一遍（电脑上：鼠标、大屏幕）。 */
 async function boot(search: string): Promise<void> {
@@ -140,12 +153,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('真实开始按钮经过房间阶段机进入倒数，顶栏回大厅返回 lobby', async () => {
+it('真实开始按钮经过房间阶段机进入倒数，菜单里的回大厅返回 lobby', async () => {
   expect(host.phase).toBe('lobby');
   harness.elements.get('startBtn')!.click();
   expect(host.phase).toBe('countdown');
   expect(harness.elements.get('countLevel')!.textContent).toMatch(/^简单 · 1\. /);
-  harness.elements.get('lobbyBtn')!.click();
+  host.openMenu();
+  harness.pause!.lobby();
   await Promise.resolve();
   expect(host.phase).toBe('lobby');
 });

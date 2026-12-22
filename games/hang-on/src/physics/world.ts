@@ -198,6 +198,14 @@ export interface Player {
   steadyT: number;
 }
 
+/** 顺手（3.0）：一只空手这会儿按下去会抓到的地方，和手要往哪伸（和摇杆一样，长度不超过 1）。 */
+export interface Lead {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+
 /** 饼干平台的当前样子（画面用）。 */
 export interface Fading {
   x: number;
@@ -536,6 +544,18 @@ export class Sim {
   readonly lamps: { x: number; y: number; r: number; on: boolean }[] = [];
   /** 太空站的拉杆（A10）：把手在哪（抓的是这块地形）、有没有人抓着。 */
   readonly levers: { def: LeverDef; rect: Rect; x: number; y: number; w: number; h: number; on: boolean }[] = [];
+  /**
+   * 真人在玩（3.0，12-22）：主机、编辑器试玩打开；录好的回放、验收和测试不开，照旧一字不差。开了多两样：
+   * - 顺手：空手自己在摇杆指的方向附近找最近的、够得着的能抓的地方，按住抓键手就往那儿伸。量过：第一关里摇杆一直往右推、
+   *   两只手轮流按，20 秒只抓到 1 下（手伸在半空，离桌面还有 32 px），新手都是这么按的。只带手往哪伸，够得着多远、
+   *   抓得住什么、身体往哪拽都没变。
+   * - 拎着轻东西不能自己推自己：力只加在身上，手里的灯笼、钥匙、托盘扛不住反作用力，往前推会一直加速
+   *   （点灯穿耳房拎着灯笼跑到一秒 2000 px，2 秒到终点，高手是 110 秒）。手里只有这些轻东西时最快 CFG.carryMax。
+   */
+  live = false;
+  /** 每个人两只手按下去会抓到哪（画面在那儿点一个小圈），够不着、抓着东西的时候是 null。没开 live 是空的。 */
+  readonly leads: [Lead | null, Lead | null][] = [];
+  private leadStep = 0;
   private noodleSeq = 0;
 
   private readonly info = new Map<number, ColInfo>();
@@ -2606,6 +2626,7 @@ export class Sim {
     this.tickZeroG();
     if (this.level.flipZones?.length) this.tickFlips();
     this.syncTethers();
+    if (this.live) this.tickLeads();
     const pulls = this.pullCounts(dt);
     for (const p of this.players) {
       if (p.dead || p.done || p.itemOn === 'freeze') continue;
@@ -2737,7 +2758,8 @@ export class Sim {
   private hooked(p: Player, arm: Arm): Pt | null {
     if (p.aim.x === 0 && p.aim.y === 0) return null;
     const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
-    const want = { x: shoulder.x + p.aim.x * CFG.reach, y: shoulder.y + p.aim.y * CFG.reach };
+    const lead = this.leadFor(p, arm);
+    const want = { x: shoulder.x + (lead ? lead.dx : p.aim.x) * CFG.reach, y: shoulder.y + (lead ? lead.dy : p.aim.y) * CFG.reach };
     if (dist(arm.hand, want) < CFG.reach * CFG.handHookFar || this.insideSolid(want)) return null;
     const delta = { x: arm.hand.x - shoulder.x, y: arm.hand.y - shoulder.y };
     const len = Math.hypot(delta.x, delta.y);
@@ -3011,10 +3033,11 @@ export class Sim {
       const t = body.translation();
       const kx = p.ground ? CFG.pullKxGround : CFG.pullKx;
       const boost = p.ground ? CFG.swingBoostGround : CFG.swingBoost;
+      const keep = this.live ? this.carryKeep(p, gripping) : 1;
       body.addForce(
         {
-          x: CFG.bodyMass * (kx * (tx - t.x) + boost * p.aim.x),
-          y: CFG.bodyMass * (CFG.pullK * (ty - t.y)),
+          x: CFG.bodyMass * (kx * (tx - t.x) + boost * p.aim.x) * keep,
+          y: CFG.bodyMass * (CFG.pullK * (ty - t.y)) * keep,
         },
         true,
       );
@@ -3035,8 +3058,9 @@ export class Sim {
       }
       const sx = t.x + arm.side * CFG.shoulderDX;
       const sy = t.y + CFG.shoulderDY;
-      const dx = aimed ? p.aim.x : arm.side * CFG.restX;
-      const dy = aimed ? p.aim.y : CFG.restY * this.down(p);
+      const lead = this.leadFor(p, arm);
+      const dx = lead ? lead.dx : aimed ? p.aim.x : arm.side * CFG.restX;
+      const dy = lead ? lead.dy : aimed ? p.aim.y : CFG.restY * this.down(p);
       // 手的弹簧：手心朝「肩 + 摇杆 × reach」
       const hx = sx + dx * CFG.reach;
       const hy = sy + dy * CFG.reach;
@@ -3051,6 +3075,114 @@ export class Sim {
       const err = wrapAngle(target - seg0.rotation());
       arm.shoulder.configureMotorVelocity(clamp(CFG.shoulderGain * err, -CFG.shoulderMaxVel, CFG.shoulderMaxVel), CFG.shoulderDamping);
     }
+  }
+
+  // ---------------------------------------------------------------- 真人在玩（3.0）
+
+  /** 手里只有轻东西（钥匙、灯笼、托盘、元宝、面粉）时拉力还剩几成：往摇杆那边已经有 carryMax 那么快就不再加。 */
+  private carryKeep(p: Player, gripping: readonly Arm[]): number {
+    const light = (a: Arm): boolean => {
+      const kind = a.grip?.kind === 'prop' ? this.props[a.grip.prop ?? -1]?.kind : undefined;
+      return kind === 'key' || kind === 'lantern' || kind === 'tray' || kind === 'ingot' || kind === 'flour';
+    };
+    if (!gripping.every(light)) return 1;
+    const v = p.rb.linvel();
+    const along = (v.x * p.aim.x + v.y * p.aim.y) / (Math.hypot(p.aim.x, p.aim.y) || 1);
+    return clamp((CFG.carryMax - along) / CFG.carryFade, 0, 1);
+  }
+
+  /** 这只空手这会儿该往哪伸：按住抓键、附近有够得着的才有，不然照摇杆。 */
+  private leadFor(p: Player, arm: Arm): Lead | null {
+    if (!this.live) return null;
+    const k = arm.side < 0 ? 0 : 1;
+    return p.grab[k] ? (this.leads[p.id]?.[k] ?? null) : null;
+  }
+
+  /** 每 4 步（一秒 30 次）给每只空手重新找一遍；刚按下去的那只手马上找。 */
+  private tickLeads(): void {
+    const due = this.leadStep++ % 4 === 0;
+    for (const p of this.players) {
+      const mine = (this.leads[p.id] ??= [null, null]);
+      for (const k of [0, 1] as const) {
+        const arm = p.arms[k];
+        if (p.dead || p.done || arm.grip || arm.slipCd > 0 || p.itemOn === 'freeze') mine[k] = null;
+        else if (due) mine[k] = this.seek(p, k);
+      }
+    }
+  }
+
+  /**
+   * 在摇杆方向两边一点点张开角度，从肩膀往外看，第一个看得见、够得着、能抓的就是它。
+   * 张开多少：站着 78 度（往右推，手要能够到脚前面的地），悬空 54 度，另一只手抓着的时候 48 度（挂着时伸手要准，偏太多会抓到别处去）。
+   * 一样偏的时候，站着先看下面，悬空先看上面。队友只在 24 度以内才算（要抓地的时候别抓到旁边的人）。
+   */
+  private seek(p: Player, k: 0 | 1): Lead | null {
+    const arm = p.arms[k];
+    const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
+    const down = this.down(p);
+    const aimed = p.aim.x !== 0 || p.aim.y !== 0;
+    const base = aimed ? Math.atan2(p.aim.y, p.aim.x) : Math.atan2(CFG.restY * down, arm.side * CFG.restX);
+    const holding = p.arms.some((a) => a.grip);
+    const limit = holding && !p.ground ? CFG.leadHang : p.ground ? CFG.leadGround : CFG.leadAir;
+    // 往哪边偏先看：站着往下，悬空往上（屏幕坐标 y 朝下；摇杆朝左时角度增加是往上）
+    const wantDown = p.ground ? down : -down;
+    const first = Math.cos(base) >= 0 ? wantDown : -wantDown;
+    const lead = (angle: number, d: number): Lead => {
+      const m = Math.max(CFG.leadMin, Math.min(1, d / CFG.reach));
+      const cx = Math.cos(angle);
+      const cy = Math.sin(angle);
+      return { x: shoulder.x + cx * d, y: shoulder.y + cy * d, dx: cx * m, dy: cy * m };
+    };
+    // 绳子细，一条条看容易从缝里漏过去：直接量每个点
+    let rope: { off: number; angle: number; d: number } | null = null;
+    for (const r of [...this.ropes, ...this.noodles]) {
+      for (const q of r.pts) {
+        const d = dist(q, shoulder);
+        if (d > CFG.leadFar || d < 1) continue;
+        const angle = Math.atan2(q.y - shoulder.y, q.x - shoulder.x);
+        const off = Math.abs(wrapAngle(angle - base));
+        if (off <= limit && (!rope || off < rope.off)) rope = { off, angle, d };
+      }
+    }
+    for (let off = 0; off <= limit + 1e-6; off += CFG.leadStep) {
+      if (rope && rope.off <= off) return lead(rope.angle, rope.d);
+      for (const s of off === 0 ? [1] : [first, -first]) {
+        const angle = base + s * off;
+        const dir = { x: Math.cos(angle), y: Math.sin(angle) };
+        const hit = this.world.castRay(new RAPIER.Ray(shoulder, dir), CFG.leadFar, true, undefined, undefined, undefined, undefined, (col) => this.touchable(col, p.id));
+        // 摇杆没指着的地方，路上有要命的东西就不带过去（碰到手也算）
+        if (hit && this.grabbable(hit.collider, off) && (off === 0 || !this.risky(shoulder, dir, hit.timeOfImpact))) return lead(angle, hit.timeOfImpact);
+      }
+    }
+    return rope ? lead(rope.angle, rope.d) : null;
+  }
+
+  /** 从肩膀看出去挡得住视线的：开着的、实心的东西，和别人的身体、胳膊（自己的不算）。 */
+  private touchable(col: Col, me: number): boolean {
+    if (!col.isEnabled() || col.isSensor()) return false;
+    const info = this.info.get(col.handle);
+    return !!info && !(info.kind === 'player' && (info.player === me || !!this.players[info.player]?.dead));
+  }
+
+  /** 手从 from 往 dir 伸 d 那么长，会不会蹭到尖刺、烫的、带电的（不会动的那些；会动的一直在变，留给玩家自己看）。 */
+  private risky(from: Pt, dir: Pt, d: number): boolean {
+    const hz = this.level.hazards;
+    if (!hz?.length) return false;
+    for (let s = 0; s <= d; s += 12) {
+      const at = { x: from.x + dir.x * s, y: from.y + dir.y * s };
+      if (hz.some((h) => circleHitsRect(at, CFG.handR + 6, h))) return true;
+    }
+    return false;
+  }
+
+  /** 看见的这个能不能抓；off 是偏了摇杆多少弧度。 */
+  private grabbable(col: Col, off: number): boolean {
+    const info = this.info.get(col.handle);
+    if (!info) return false;
+    if (info.kind === 'terrain') return info.rect.grab !== false;
+    if (info.kind === 'moving') return !info.deadly && !info.noGrab;
+    if (info.kind === 'player') return off <= CFG.leadMate;
+    return true;
   }
 
   // ---------------------------------------------------------------- 抓与放

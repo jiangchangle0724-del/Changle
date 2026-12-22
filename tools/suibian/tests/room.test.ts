@@ -1,7 +1,7 @@
 // One table from lobby to rating, with no network: the same Room the server runs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COMMON_IN, MENU, TOP_COUNT, vancouverClock, vancouverDay, vancouverMs, type CuisineId, type MoodPick, type OccasionId, type Place } from "../src/engine";
+import { COMMON_IN, MENU, TOP_COUNT, doorOf, vancouverClock, vancouverDay, vancouverMs, type CuisineId, type MoodPick, type OccasionId, type Place } from "../src/engine";
 import { MAX_MEMBERS, MAX_SEARCHES, RATING_SLACK, TIMING } from "../src/room/protocol";
 import { Room } from "../src/room/room";
 import { demoPlaces } from "../src/server/places";
@@ -49,16 +49,19 @@ test("a whole table: diet cards, start, mood, cards, result, rating", () => {
   room.handle(ids[2], { t: "mood", picks: {}, done: true });
   // Everyone's done: the search, for what they liked.
   assert.equal(room.st.phase, "finding");
-  assert.deepEqual(room.flush().want, { k: "search", center, range: "walk20", lang: "zh", liked: ["ramen"], occasion: "casual", at: s.env.now(), halal: false });
+  assert.deepEqual(room.flush().want, { k: "search", center, range: "walk20", lang: "zh", liked: ["ramen"], words: undefined, occasion: "casual", at: s.env.now(), now: true, halal: false, run: 1 });
   room.found(places());
   assert.equal(room.st.phase, "cards");
   const shown = room.view(ids[0]).chips;
   assert.equal(shown.find((c) => c.cuisine === "ramen")!.likes, 2);
   assert.equal(shown.find((c) => c.cuisine === "italian")!.bans, 1);
   assert.ok(shown.every((c) => typeof c.count === "number"));
-  // Every place is on the list; details (photos, reviews) only for the top of it.
-  assert.equal(room.st.cards.length, places().length);
-  assert.deepEqual(room.flush().want, { k: "details", ids: room.st.cards.slice(0, TOP_COUNT) });
+  // Every open place is on the list (a closed one only if someone wants it); details (photos, reviews)
+  // only for the top of what they asked for.
+  const closed = new Set(places().filter((p) => doorOf(p, s.env.now()) === "closed").map((p) => p.id));
+  assert.ok(closed.size > 0);
+  assert.deepEqual([...room.st.cards].sort(), places().map((p) => p.id).filter((id) => !closed.has(id)).sort());
+  assert.deepEqual(room.flush().want, { k: "details", ids: room.view(ids[0]).cards.filter((c) => c.wanted).map((c) => c.place.id) });
 
   const cards = room.view(ids[0]).cards;
   assert.deepEqual(cards.map((c) => c.rank), cards.map((_, i) => i + 1));
@@ -118,8 +121,16 @@ test("the rounds have no clock: they wait for everyone, or the host's 不等了 
   advance(30 * 60_000);
   room.tick();
   assert.equal(room.st.phase, "cards", "half an hour later, still round 2");
+  // Nobody voted: the table turns between the top of what they asked for, and there's one ramen place.
   room.handle(ids[0], { t: "next", phase: "cards" });
-  // Nobody voted: everything ties and the spinner picks.
+  assert.equal(room.st.phase, "result");
+  assert.equal(room.view(ids[0]).winner?.place.cuisine, "ramen");
+  // Nothing asked for: everything open ties, and the spinner picks.
+  room.handle(ids[0], { t: "again" });
+  room.handle(ids[0], { t: "start" });
+  room.handle(ids[0], { t: "next", phase: "mood" });
+  room.found(places());
+  room.handle(ids[0], { t: "next", phase: "cards" });
   assert.equal(room.st.phase, "spin");
   advance(TIMING.spin);
   room.tick();
@@ -195,8 +206,9 @@ test("nothing found, or nothing fits: back to the lobby with a reason; the host 
   assert.equal(room.st.phase, "finding");
   const want = room.flush().want as { k: string; range: string };
   assert.deepEqual([want.k, want.range], ["search", "drive15"]);
-  const closed: Place[] = [{ id: "x", name: "x", cuisine: "thai", lat: center.lat, lng: center.lng, openNow: false }];
-  room.found(closed);
+  room.handle(ids[1], { t: "limits", limits: { allergies: {}, custom: [], halal: false, vegetarian: false, budget: 20 } });
+  const dear: Place[] = [{ id: "x", name: "x", cuisine: "thai", lat: center.lat, lng: center.lng, openNow: true, price: 80 }];
+  room.found(dear);
   assert.equal(room.st.phase, "lobby");
   assert.equal(room.st.error, "nothingFits");
   // Only so many searches a table: after the last one it says so instead.
@@ -385,7 +397,7 @@ test("a returning phone needs its key", () => {
   assert.equal(room.join(ids[0], `${ids[0]}-key-long-enough`, { lang: "zh" }), true);
 });
 
-test("planning ahead: the host sets when in the lobby; the list is what's open then, each card saying until when", () => {
+test("planning ahead: the host sets when, in the lobby or with the places up; each card says until when it's open then, or that it isn't", () => {
   const s = setup();
   const { room, ids, env } = s;
   const now = env.now();
@@ -401,19 +413,56 @@ test("planning ahead: the host sets when in the lobby; the list is what's open t
   assert.ok(cards.length > 0);
   for (const c of cards) {
     assert.equal(c.at, lunch);
-    assert.equal(c.open, true);
+    assert.equal(c.door, "open");
     assert.ok(c.closesAt! > lunch);
     assert.equal(vancouverClock(c.closesAt!).minutes % 60, 0);
     assert.equal("hours" in c.place, false, "the week's hours stay on the server");
   }
-  // Tea time: the dim sum place is shut.
-  const t = setup();
-  t.room.handle(t.ids[0], { t: "when", at: vancouverMs(tomorrow, 16 * 60) });
-  toCards(t);
-  assert.ok(!t.room.view(t.ids[0]).cards.some((c) => c.place.id === "demo-0"));
-  // Once the game is under way the time can't change.
+  room.handle(ids[1], { t: "ballot", approve: [cards[3].place.id], veto: null, done: false });
+  // Tea time, with the places already up: the dim sum place is shut then, so it goes last and says when it
+  // opens. Nothing is searched again, and nobody's vote is lost.
+  room.flush();
+  const tea = vancouverMs(tomorrow, 16 * 60);
+  room.handle(ids[1], { t: "when", at: tea });
+  assert.equal(room.view(ids[0]).at, lunch, "only the host");
+  room.handle(ids[0], { t: "when", at: tea });
+  const later = room.view(ids[0]);
+  assert.equal(later.at, tea);
+  assert.equal(later.phase, "cards");
+  const last = later.cards.at(-1)!;
+  assert.deepEqual([last.place.id, last.door, last.opensAt], ["demo-0", "closed", vancouverMs(tomorrow, 17 * 60)]);
+  assert.deepEqual(room.view(ids[1]).you.ballot.approve, [cards[3].place.id]);
+  assert.notEqual(room.flush().want?.k, "search");
+  // Not once the wheel is turning or it's decided.
+  for (const id of ids) room.handle(id, { t: "ballot", approve: [cards[3].place.id], veto: null, done: true });
   room.handle(ids[0], { t: "when", at: null });
-  assert.equal(room.view(ids[0]).at, lunch);
+  assert.equal(room.view(ids[0]).at, tea);
+});
+
+test("closed ones on the list: nobody lands on one by a turn of the table; 换一批 and the duel stay with what was asked for", () => {
+  const s = setup();
+  const { room, ids } = s;
+  room.handle(ids[0], { t: "start" });
+  // Sichuan: one open, one that is shut for the day and better rated. Malaysian: both shut.
+  for (const id of ids) room.handle(id, { t: "mood", picks: { sichuan: "like", sea: "like" }, done: true });
+  room.found(s.places());
+  const v = room.view(ids[0]);
+  const wanted = v.cards.filter((c) => c.wanted);
+  assert.deepEqual([wanted[0].place.id, wanted[0].door], ["demo-2", "open"], "the open one first");
+  assert.deepEqual(wanted.slice(1).map((c) => [c.place.id, c.door]).sort(), [["demo-16", "closed"], ["demo-30", "closed"], ["demo-31", "closed"]]);
+  assert.equal(v.moreLeft, 0, "no other batch of what they asked for: the rest are other places");
+  assert.equal(v.better, null, "one of them is open");
+  // Three votes for three different places, two of them closed: the open one, without a spin.
+  room.handle(ids[0], { t: "ballot", approve: ["demo-30"], veto: null, done: true });
+  room.handle(ids[1], { t: "ballot", approve: ["demo-2"], veto: null, done: true });
+  room.handle(ids[2], { t: "ballot", approve: ["demo-31"], veto: null, done: true });
+  assert.equal(room.st.phase, "result");
+  assert.equal(room.st.result!.winner, "demo-2");
+  // Two votes for a closed one: that's where they want to eat.
+  room.handle(ids[0], { t: "back", phase: "result" });
+  for (const id of ids.slice(0, 2)) room.handle(id, { t: "ballot", approve: ["demo-30"], veto: null, done: true });
+  room.handle(ids[2], { t: "ballot", approve: ["demo-2"], veto: null, done: true });
+  assert.equal(room.st.result!.winner, "demo-30");
 });
 
 test("a planned time that has come is now", () => {
@@ -433,7 +482,7 @@ test("the search is for what more people liked than refused, most liked first", 
   room.handle(ids[2], { t: "mood", picks: { kbbq: "like", ramen: "like" }, done: true });
   const want = room.flush().want;
   // Sichuan: one yes, one no. Ramen and Korean BBQ tie: the menu's order. "Other" isn't on the menu.
-  assert.deepEqual(want, { k: "search", center, range: "walk20", lang: "zh", liked: ["hotpot", "ramen", "kbbq"], occasion: "casual", at: env.now(), halal: false });
+  assert.deepEqual(want, { k: "search", center, range: "walk20", lang: "zh", liked: ["hotpot", "ramen", "kbbq"], words: undefined, occasion: "casual", at: env.now(), now: true, halal: false, run: 1 });
   // A server that restarts mid-search runs the same one again.
   assert.deepEqual(room.searchWant(), want);
   room.found(places());
@@ -506,8 +555,8 @@ test("a business dinner: the search says so, places plainly not for it go last s
   assert.equal(want.at, s.env.now(), "now: Thursday 7 pm, a dinner");
   room.found(s.places());
   const cards = room.view(ids[0]).cards;
-  // The dessert café, the brunch place and the burger place: last, each with its reason.
-  const last = cards.slice(-3);
+  // The dessert café, the brunch place and the burger place: last of the open ones, each with its reason.
+  const last = cards.filter((c) => c.door === "open").slice(-3);
   assert.deepEqual(last.map((c) => c.place.id).sort(), ["demo-17", "demo-28", "demo-29"]);
   assert.deepEqual(cards.find((c) => c.place.id === "demo-29")!.fit?.off, { k: "kind", kind: "sweets" });
   assert.deepEqual(cards.find((c) => c.place.id === "demo-17")!.fit?.off, { k: "kind", kind: "fastFood" });
