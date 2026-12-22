@@ -90,7 +90,13 @@ export const HALAL_LIKELY: CuisineId[] = ["middle_eastern", "indian", "sea", "no
 /** Cuisines where vegetarians usually find plenty even when Google doesn't say. */
 export const VEG_FRIENDLY: CuisineId[] = ["vegetarian", "indian", "middle_eastern", "mediterranean", "italian"];
 
+/** What the diet card offers. */
 export const BUDGETS: Budget[] = [0, 20, 35, 60];
+/** Any whole number of dollars a person in here is a budget ("人均30以内"). */
+export const isBudget = (x: unknown): x is Budget => typeof x === "number" && Number.isInteger(x) && (x === 0 || (x >= 5 && x <= 500));
+
+/** Eats anything, spends anything. */
+export const noLimits = (l: Limits): boolean => !Object.keys(l.allergies).length && !l.custom.length && !l.halal && !l.vegetarian && !l.budget;
 
 /** Everyone's limits merged: the strictest of each. */
 export function mergeLimits(all: Limits[]): Limits {
@@ -178,6 +184,6 @@ export function cleanLimits(x: unknown): Limits {
     custom.push({ name, level: x.level === "severe" ? "severe" : "avoid" });
     if (custom.length >= MAX_CUSTOM) break;
   }
-  const budget = BUDGETS.includes(o.budget as Budget) ? (o.budget as Budget) : 0;
+  const budget = isBudget(o.budget) ? o.budget : 0;
   return { allergies, custom, halal: o.halal === true, vegetarian: o.vegetarian === true, budget };
 }

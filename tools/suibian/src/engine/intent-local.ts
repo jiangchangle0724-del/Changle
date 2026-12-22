@@ -1,183 +1,240 @@
 // A small, offline reader for the same choices as the server's one-line start. It runs on the phone,
-// so it has to know a lot of words: 「周六晚上在 richmond 跟朋友吃自助烤肉」 is a day, a time, an area,
-// who with, and two kinds of food that belong together.
-import { NEIGHBOURHOODS } from "./areas";
-import { CUISINES, MENU, cuisinesNamed } from "./cuisines";
-import { DINNER, LUNCH, RANGE_MODES, RANGES, vancouverClock } from "./clock";
+// so it has to know a lot of words (words.ts, days.ts): 「周六晚上在 richmond 跟朋友吃自助烤肉」 is a day,
+// a time, an area, who with, and two kinds of food that belong together. What it can't use it leaves
+// alone, and what someone doesn't eat or want to pay is never taken for something to look for.
+import type { Area } from "./areas";
+import { RANGES, RANGE_MODES, vancouverClock } from "./clock";
+import { cuisinesNamed, MENU } from "./cuisines";
+import { NUMBER, dayOf, daysSaid, numberOf, type DaySaid } from "./days";
 import { cleanIntent, cleanWords, type Intent } from "./intent";
+import { NO_LIMITS } from "./types";
+import type { CuisineId, Limits, RangeId } from "./types";
 import type { OccasionId } from "./occasion";
-import type { CuisineId } from "./types";
+import { ANYWHERE, AREAS, COMPANY, DRINKS, EDIBLES, ELSEWHERE, FROM_THERE, MANY, MEALS, NEAR, NOT_FAR, OPEN_NOW, VAGUE, WALKABLE, matches, names, simple, type Edible, type Found } from "./words";
 
-type Name<T> = { word: string; value: T };
-type Found<T> = Name<T> & { start: number; end: number; order: number };
-const names = <T>(value: T, words: string[]): Name<T>[] => words.map((word) => ({ word: word.trim().toLowerCase(), value })).filter((n) => n.word);
+/** A stretch of the line that has been read. */
+type Span = [start: number, end: number];
+const spans = (line: string, re: RegExp): Span[] => [...line.matchAll(re)].map((m) => [m.index, m.index + m[0].length]);
 
-/** Whole English words, Chinese substrings; longer phrases occupy their text before shorter ones. */
-function matches<T>(line: string, entries: Name<T>[]): Found<T>[] {
-  const found: Found<T>[] = [];
-  entries.forEach((n, order) => {
-    let start = line.indexOf(n.word);
-    while (start !== -1) {
-      const end = start + n.word.length;
-      if (!(/[a-z0-9]/.test(n.word[0]) && /[a-z0-9]/.test(line[start - 1] ?? "")) &&
-          !(/[a-z0-9]/.test(n.word[n.word.length - 1]) && /[a-z0-9]/.test(line[end] ?? ""))) {
-        found.push({ ...n, start, end, order });
-      }
-      start = line.indexOf(n.word, start + 1);
-    }
-  });
-  // Explicit aliases come last, so they also settle ties (饺子, 烧烤).
-  found.sort((a, b) => b.word.length - a.word.length || b.order - a.order || a.start - b.start);
-  const kept: Found<T>[] = [];
-  for (const n of found) if (!kept.some((k) => n.start < k.end && n.end > k.start)) kept.push(n);
-  return kept.sort((a, b) => a.start - b.start);
+// ---- the time ----
+
+const AMPM = "([ap])\\.?m\\b\\.?";
+const CLOCK = new RegExp(
+  `(${NUMBER})\\s*(?:点(?:(半)|(一刻|三刻)|\\s*(${NUMBER})\\s*分|\\s*([0-5]\\d)(?!\\d|\\s*[个人位])|钟|整)?|[:：]\\s*(\\d{2}))\\s*(?:${AMPM})?|(${NUMBER})\\s*${AMPM}`,
+  "g",
+);
+/** "at 7", "around 7", "7ish": a time with nothing after it that makes it a number of something else. */
+const NOT_OF = "(?![\\d%$:.]|\\s*(?:am|pm|a\\.m|p\\.m|people|ppl|of us|persons?|guests|min|km|k\\b|st\\b|nd\\b|rd\\b|th\\b|dollars?|bucks|ave|street|个|人|位|块|刀|元|公里|分))";
+const AT = new RegExp(`(?:\\bat|\\baround|\\babout|\\bby|@)\\s*(\\d{1,2})(?:\\s*ish|\\s*o'?clock)?${NOT_OF}|\\b(\\d{1,2})\\s?ish\\b`, "g");
+/** Right after a day: "tmr 7", "sat 7". */
+const BARE = new RegExp(`^\\s+(\\d{1,2})${NOT_OF}`);
+const PERIOD = /下午|傍晚|晚上|今晚|明晚|听晚|夜晚|中午|上午|早上|今早|明早|朝早|凌晨|半夜|morning|afternoon|evening|night|tonight|tonite/g;
+const MORNING = /早茶|早餐|早饭|早点|早上|今早|明早|朝早|上午|早晨|早午餐|breakfast|brunch|morning/;
+
+/** A meal at a bare 1 to 9 o'clock is in the afternoon or the evening, unless it's a morning one. Past 24: after midnight, that night. */
+function hourOf(hour: number, before: string, line: string): number {
+  const said = [...before.matchAll(PERIOD)].pop()?.[0];
+  if (said && /凌晨|半夜/.test(said)) return hour === 12 || hour < 5 ? (hour % 12) + 24 : hour;
+  if (said && /晚|evening|night|tonite/.test(said)) return hour === 12 || hour < 5 ? (hour % 12) + 24 : hour < 12 ? hour + 12 : hour;
+  if (said && /下午|afternoon/.test(said)) return hour < 12 ? hour + 12 : hour;
+  if (said === "中午") return hour < 5 ? hour + 12 : hour;
+  if (said) return hour;
+  return hour >= 1 && hour <= 9 && !MORNING.test(line) ? hour + 12 : hour;
 }
 
-const FOOD_ALIASES: Partial<Record<CuisineId, string>> = {
-  cantonese: "粤菜|早茶|点心|饮茶|烧腊|烧鹅|叉烧|肠粉|煲仔饭|dim sum", hk_cafe: "茶餐厅|港式", sichuan: "川菜|湘菜|川湘菜|四川菜|重庆菜|湖南菜|麻辣|辣的|辣子鸡|酸菜鱼|水煮鱼|烤鱼|szechuan",
-  hotpot: "火锅|涮锅|涮羊肉|麻辣烫|冒菜|hot pot|hotpot", taiwanese: "台湾菜|台菜|台式|卤肉饭|盐酥鸡", shanghai: "上海菜|江浙菜|本帮菜|小笼包|生煎",
-  northern: "东北菜|西北菜|新疆菜|北方菜|清真菜|铁锅炖|大盘鸡|肉夹馍|烤鸭|northern chinese", noodles: "面|汤面|吃碗面|兰州拉面|牛肉面|馄饨|云吞|米线|刀削面|noodles",
-  chinese_bbq: "烧烤|撸串|串串|串串香|烤串|羊肉串|skewers", japanese: "日料|日本菜|日本料理|日式|寿司|sushi|刺身|omakase|乌冬|鳗鱼饭", ramen: "拉面|日式拉面|ramen",
-  izakaya: "居酒屋|烧鸟|日式烧肉|yakiniku", korean: "韩餐|韩国菜|韩国料理|韩式|石锅拌饭|部队锅|炸鸡|korean", kbbq: "韩国烤肉|韩式烤肉|韩烤|烤肉|kbbq|korean bbq",
-  vietnamese: "越南菜|越南粉|越南河粉|河粉|pho|banh mi", thai: "泰国菜|泰餐|泰式|冬阴功|pad thai", filipino: "菲律宾菜", sea: "马来菜|马来西亚菜|新加坡菜|印尼菜|海南鸡饭|叻沙|laksa",
-  indian: "印度菜|印度餐|咖喱|curry", italian: "意大利菜|意餐|披萨|比萨|pizza|pasta|意面", mexican: "墨西哥菜|taco|tacos|burrito", western: "西餐|汉堡|burger|burgers|美式|wings",
-  steak: "牛排|牛扒|steak|ribs", french: "法餐|法国菜|tapas", mediterranean: "希腊菜|地中海菜|greek", middle_eastern: "中东菜|波斯菜|土耳其菜|沙威玛|shawarma|kebab", seafood: "海鲜|生蚝|螃蟹|帝王蟹|龙虾|oysters|crab|lobster",
-  vegetarian: "素食|吃素|素菜|vegan|vegetarian", brunch: "早午餐|brunch|egg benny|早餐|breakfast", cafe: "咖啡|咖啡店|甜品|奶茶|糖水|蛋糕|面包|下午茶|coffee|dessert|bubble tea", ayce: "自助|自助餐|放题|任吃|任食|吃到饱|all you can eat|ayce|buffet",
-};
-const inGroup = (g: string) => MENU.filter((c) => CUISINES[c].group === g);
-/** Words for several kinds at once: any of them will do. Or for none on the menu: only the words are searched for. */
-const FOOD_GROUPS: [CuisineId[], string][] = [
-  [inGroup("chinese"), "中餐|中国菜|中餐馆|华人餐厅|chinese|chinese food"],
-  [["thai", "vietnamese", "sea", "filipino"], "东南亚菜|东南亚"],
-  [["kbbq", "steak"], "bbq|barbecue"],
-  [["noodles", "northern"], "饺子|水饺|锅贴|dumplings"],
-  [[], "小龙虾|麻小|crawfish|crayfish|清真|halal"],
-];
-const HALAL = /清真|\bhalal\b/;
-const FOODS: Name<CuisineId[] | null>[] = [
-  ...MENU.flatMap((c) => names<CuisineId[] | null>([c], [CUISINES[c].zh, CUISINES[c].en].flatMap((s) => s.split(/\s*\/\s*|·/)))),
-  ...FOOD_GROUPS.flatMap(([ids, words]) => names<CuisineId[] | null>(ids, words.split("|"))),
-  ...MENU.flatMap((c) => names<CuisineId[] | null>([c], (FOOD_ALIASES[c] ?? "").split("|"))),
-  // 面 also means a side/surface: 上面的规则 and 见面 aren't noodle requests.
-  ...names(null, ["上面", "下面", "前面", "后面", "里面", "外面", "对面", "方面", "见面", "会面", "表面", "页面", "全面", "面前", "面积", "面试", "面子", "桌面", "不辣", "微辣", "别太辣"]),
-];
-
-/** An area by its whole names: half of one ("main" course, "north") means something else alone. */
-const AREAS = NEIGHBOURHOODS.flatMap((n) => names(n, [n.en, n.zh, n.short.zh, n.short.en, ...[n.en, n.zh].flatMap((s) => s.split(/\s*\/\s*/)), ...(n.words ?? [])]));
-
-const OCCASIONS: Record<OccasionId, string> = {
-  casual: "随便", friends: "朋友|聚会|闺蜜|兄弟|哥们|姐妹|同学|friends|buddies", date: "约会|女朋友|男朋友|老婆|老公|纪念日|date|date night|girlfriend|boyfriend|wife|husband|anniversary", colleagues: "同事|公司聚餐|团建|colleagues|coworkers|team dinner|team lunch",
-  family: "家人|爸妈|父母|家庭|带娃|孩子|小孩|老人|爷爷奶奶|外公外婆|family|parents|kids", birthday: "生日|birthday",
-  business: "商务|宴请|客户|business|client|clients", solo: "一个人|自己吃|solo|alone|by myself", latenight: "宵夜|夜宵|半夜|深夜|late night",
-};
-const COMPANY = (Object.keys(OCCASIONS) as OccasionId[]).flatMap((o) => names(o, OCCASIONS[o].split("|")));
-
-const NEAR = ["附近", "周边", "旁边", "就近", "近一点", "近点", "离我近", "nearby", "near me", "near here", "around me", "around here", "close by"];
-const ANYWHERE = ["距离不限", "不限距离", "远近不限", "多远都行", "远点也行", "远一点也行", "anywhere", "any distance"];
-const MEALS = [
-  ...names<number | null>(LUNCH, ["中午", "午饭", "午餐", "lunch", "noon"]),
-  ...names<number | null>(DINNER, ["晚上", "晚饭", "晚餐", "今晚", "明晚", "傍晚", "dinner", "tonight", "night", "evening"]),
-  ...names<number | null>(660, ["早茶", "早餐", "breakfast", "brunch", "早午餐", "早上", "上午", "morning"]),
-  ...names<number | null>(null, ["late night", "date night", "宵夜", "夜宵", "半夜", "深夜"]),
-];
-
-const NUMBER = "(?:\\d+|[零〇一二三四五六七八九十两]+)";
-function number(word: string): number {
-  if (/^\d+$/.test(word)) return Number(word);
-  const digit = (s: string) => "零一二三四五六七八九".indexOf(s.replace("两", "二").replace("〇", "零"));
-  if (word.includes("十")) {
-    const [tens, ones] = word.split("十");
-    return (tens ? digit(tens) : 1) * 10 + (ones ? digit(ones) : 0);
-  }
-  return digit(word);
+interface Clock {
+  minutes?: number;
+  read: Span[];
 }
-
-const DAY_WORDS = /今天|今晚|今日|下班|明天|明晚|明早|后天|\b(?:today|tonight|tomorrow)\b/g;
-const WEEKDAY_ZH = /(下|这|本)?(?:个)?(?:周|星期|礼拜)([一二三四五六日天1-7])/g;
-const WEEKEND = /(下)?(?:个)?周末|\b(next )?weekend\b/g;
-const WEEKDAY_EN = /\b(sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?)\b/g;
-
-function days(line: string, now: number): Set<number> {
-  const out = new Set<number>();
-  for (const m of line.matchAll(DAY_WORDS)) out.add(/明|tomorrow/.test(m[0]) ? 1 : m[0] === "后天" ? 2 : 0);
-  const { dow } = vancouverClock(now);
-  for (const m of line.matchAll(WEEKDAY_ZH)) {
-    const weekday = /[日天]/.test(m[2]) ? 0 : number(m[2]) % 7;
-    out.add(m[1] === "下" ? (7 - dow) % 7 + (weekday || 7) : (weekday - dow + 7) % 7);
-  }
-  // The weekend is the coming Saturday, or today on Saturday or Sunday; 下周末 is a week on.
-  for (const m of line.matchAll(WEEKEND)) out.add((dow === 0 ? 0 : 6 - dow) + (m[1] || m[2] ? 7 : 0));
-  const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-  for (const m of line.matchAll(WEEKDAY_EN)) out.add((weekdays.indexOf(m[0].slice(0, 3)) - dow + 7) % 7);
-  return out;
-}
-
-const CLOCK = new RegExp(`(${NUMBER})\\s*(?:点(?:(半)|\\s*(${NUMBER})\\s*分|钟)?|[:：]\\s*(\\d{2}))\\s*(am|pm)?|(${NUMBER})\\s*(am|pm)\\b`, "g");
-
-function clock(line: string): number | undefined {
+function clockOf(line: string, days: DaySaid[]): Clock {
+  const read: Span[] = [];
+  let minutes: number | undefined;
   for (const m of line.matchAll(CLOCK)) {
-    let hour = number(m[1] ?? m[6]);
-    const minute = m[2] ? 30 : m[3] ? number(m[3]) : Number(m[4] ?? 0);
-    const meridiem = m[5] ?? m[7];
-    if (hour > 23 || minute > 59 || (meridiem && (hour < 1 || hour > 12))) continue;
+    const hour = numberOf(m[1] ?? m[8]);
+    const minute = m[2] ? 30 : m[3] ? (m[3] === "一刻" ? 15 : 45) : m[4] ? numberOf(m[4]) : Number(m[5] ?? m[6] ?? 0);
+    const half = m[7] ?? m[9];
+    if (hour > 24 || minute > 59 || (half && (hour < 1 || hour > 12))) continue;
     const before = line.slice(0, m.index);
     // 近一点, 便宜一点, 一点点: "a bit", not one o'clock, unless a day or a part of the day says so.
-    if (m[1] === "一" && !m[2] && !m[3] && !m[4] && !meridiem && !/(?:中午|下午|晚上|今晚|明晚|凌晨|早上|上午|今天|明天|后天|[周期拜][一二三四五六日天])\s*$/.test(before)) continue;
-    const periods = [...before.matchAll(/下午|傍晚|晚上|今晚|明晚|中午|上午|早上|凌晨/g)];
-    const period = periods[periods.length - 1]?.[0];
-    if (meridiem === "am") hour %= 12;
-    else if (hour < 12 && (meridiem === "pm" || /下午|傍晚|晚上|今晚|明晚|中午/.test(period ?? ""))) hour += 12;
-    // A meal at a bare 1 to 9 o'clock is afternoon or evening, unless it's a morning meal.
-    else if (!period && !meridiem && hour >= 1 && hour <= 9 && !/早茶|早餐|早上|上午|早晨|早午餐|breakfast|brunch|morning/.test(line)) hour += 12;
-    return hour * 60 + minute;
+    if (m[1] === "一" && !m[2] && !m[3] && !m[4] && !m[5] && !m[6] && !half && !/(?:中午|下午|晚上|今晚|明晚|凌晨|早上|上午|今天|明天|后天|[周期拜][一二三四五六日天])\s*$/.test(before)) continue;
+    read.push([m.index, m.index + m[0].length]);
+    minutes ??= (half ? (hour % 12) + (half === "p" ? 12 : 0) : hourOf(hour, before, line)) * 60 + minute;
   }
-  return undefined;
+  for (const m of line.matchAll(AT)) {
+    const hour = Number(m[1] ?? m[2]);
+    if (hour < 1 || hour > 23) continue;
+    read.push([m.index, m.index + m[0].length]);
+    minutes ??= hourOf(hour, line.slice(0, m.index), line) * 60;
+  }
+  for (const d of days) {
+    const m = line.slice(d.end).match(BARE);
+    if (!m || +m[1] < 1 || +m[1] > 23) continue;
+    read.push([d.end, d.end + m[0].length]);
+    minutes ??= hourOf(+m[1], line.slice(0, d.end), line) * 60;
+  }
+  // Midnight and after: as late as the time picker goes.
+  return { minutes: minutes === undefined ? undefined : Math.min(minutes, 23 * 60 + 30), read };
 }
 
-const MODE = "(走路|步行|\\bwalk(?:ing)?\\b|开车|驾车|车程|\\bdriv(?:e|ing)\\b)";
+/** "一小时后", "in 2 hours": minutes from now. */
+const LATER = new RegExp(`(半|${NUMBER})\\s*个?\\s*(半)?\\s*(小时|钟头|分钟)\\s*(?:以后|之后|后)|\\bin\\s+(an?|half an|\\d+)\\s*(hours?|hrs?|mins?|minutes?)\\b`, "g");
+function laterBy(line: string): { minutes?: number; read: Span[] } {
+  const m = [...line.matchAll(LATER)][0];
+  if (!m) return { read: [] };
+  const n = m[1] ? (m[1] === "半" ? 0.5 : numberOf(m[1]) + (m[2] ? 0.5 : 0)) : m[4] === "half an" ? 0.5 : /^an?$/.test(m[4]) ? 1 : Number(m[4]);
+  return { minutes: Math.round(n * (/分|min/.test(m[3] ?? m[5]) ? 1 : 60)), read: [[m.index, m.index + m[0].length]] };
+}
+
+// ---- how far ----
+
+const MODE = "(走路|步行|行路|\\bwalk(?:ing)?\\b|开车|驾车|车程|揸车|\\bdriv(?:e|ing)\\b)";
 const AMOUNT = `(半|${NUMBER})\\s*(?:个)?\\s*(小时|hours?\\b|hrs?\\b|分钟|分|mins?\\b|minutes?\\b)`;
 const TRAVEL_FIRST = new RegExp(`${MODE}\\s*(?:大概|大约|约)?\\s*(?:${AMOUNT}|(\\d+))`);
 const TRAVEL_LAST = new RegExp(`${AMOUNT}\\s*(?:的)?\\s*${MODE}`);
+const KM = new RegExp(`(半|\\d+(?:\\.\\d)?|${NUMBER})\\s*(?:公里|km\\b|kms\\b|kilomet(?:er|re)s?\\b)`);
+const TIMED = (Object.keys(RANGES) as RangeId[]).filter((r) => RANGES[r].minutes);
 
-/** How far on foot or by car: "走路十分钟", "walk 18 min", "10分钟走路", "开车半小时". */
-function travel(line: string): { mode: "walk" | "drive"; minutes: number } | undefined {
+/** How far on foot or by car: "走路十分钟", "walk 18 min", "10分钟走路", "开车半小时"; or "5公里以内". */
+function travel(line: string): RangeId | undefined {
   const first = line.match(TRAVEL_FIRST);
   const last = line.match(TRAVEL_LAST);
-  const m = first ?? last;
-  if (!m) return undefined;
-  const [mode, amount, unit] = first ? [first[1], first[2] ?? first[4], first[3]] : [last![3], last![1], last![2]];
-  const n = amount === "半" ? 0.5 : number(amount);
-  const minutes = /小时|hour|hr/.test(unit ?? "") ? n * 60 : n;
-  return { mode: /走路|步行|walk/.test(mode) ? "walk" : "drive", minutes };
+  if (first ?? last) {
+    const [mode, amount, unit] = first ? [first[1], first[2] ?? first[4], first[3]] : [last![3], last![1], last![2]];
+    const n = amount === "半" ? 0.5 : numberOf(amount);
+    const minutes = /小时|hour|hr/.test(unit ?? "") ? n * 60 : n;
+    return RANGE_MODES[/走路|步行|行路|walk/.test(mode) ? "walk" : "drive"].reduce((a, b) => (Math.abs(RANGES[b].minutes! - minutes) < Math.abs(RANGES[a].minutes! - minutes) ? b : a));
+  }
+  const km = line.match(KM);
+  if (!km) return undefined;
+  const meters = (km[1] === "半" ? 0.5 : /^[\d.]+$/.test(km[1]) ? Number(km[1]) : numberOf(km[1])) * 1000;
+  return TIMED.reduce((a, b) => (Math.abs(RANGES[b].meters - meters) < Math.abs(RANGES[a].meters - meters) ? b : a));
 }
 
-/** Just before a food: they don't want it ("不想吃火锅", "除了日料都行", "no sushi"). */
-const REFUSED = /(?:不想?吃?|不要吃?|别吃?|不能吃|不喜欢吃?|除了|吃腻了|\bno|\bnot|\bexcept|\bdon'?t (?:want|like|eat)|\bwithout|\btired of)\s*$/;
+// ---- how many, how much ----
+
+const COUNT_EN = "one two three four five six seven eight nine ten".split(" ");
+const PEOPLE = new RegExp(`\\b(?:for|the|party of|group of) (${COUNT_EN.join("|")})\\b(?: of us| people)?|(${NUMBER})\\s*(?:个(?:大)?人|个朋友|个同事|个同学|人(?!均)|位|口人)|\\b(?:for|party of|table for|group of|table of)\\s+(\\d{1,2})\\b(?!\\s*(?::|am\\b|pm\\b|min|hour|night|day|\\$|dollars?|bucks))|\\b(\\d{1,2})\\s*(?:people|ppl|persons|pax|guests|of us)\\b`, "g");
+
+/** 四大两小: four adults and two children. */
+const WITH_KIDS = new RegExp(`${NUMBER}大${NUMBER}小`);
+
+const TO = "\\s*(?:-|–|~|到|至|to)\\s*";
+const MONEY = [
+  // 40一个人, 四十块一个人; 十一个人 is eleven people.
+  new RegExp(`(?:不超过|不要超过|最多|低于|少于)?\\s*\\$?(\\d+|[一二两三四五六七八九]百[零一二三四五六七八九十]*|${NUMBER}(?=\\s*[刀块元]))()\\s*(?:刀|块钱?|元|dollars?|bucks)?\\s*(?:一个人|每人|一人|一位|/人|per person|a person|a head|each\\b|pp\\b)`),
+  new RegExp(`(?:人均|每人|每个人|per person)\\s*(?:大概|大约|约|不超过|最多|控制在|不要超过)?\\s*\\$?\\s*(${NUMBER})(?:${TO}\\$?(${NUMBER}))?\\s*(?:刀|块钱?|元|加币|加元)?\\s*(?:以内|以下|之内|左右)?`),
+  new RegExp(`\\$\\s*(\\d+)(?:${TO}\\$?\\s*(\\d+))?\\s*(?:以内|以下|之内|左右)?`),
+  new RegExp(`(${NUMBER})(?:${TO}(${NUMBER}))?\\s*(?:刀|块钱|块(?!肉)|元|加币|加元|dollars?\\b|bucks\\b)\\s*(?:以内|以下|之内|左右)?`),
+  /\b(?:under|below|less than|up to|max)\s*\$?\s*(\d+)(?!\s*(?:min|km|k\b|people|ppl|hour|m\b|:|\d))()/,
+  new RegExp(`(?:不超过|不要超过|最多|低于|少于)\\s*(${NUMBER})()(?!\\s*(?:分|公里|个|人|小时))`),
+  new RegExp(`(${NUMBER})()\\s*(?:以内|以下|之内)`),
+];
+const CHEAP = /便宜|省钱|\bcheap(?:er|est)?\b|\binexpensive\b|\bbudget[- ]friendly\b|\bon a budget\b/;
+const FAIR = /不要?太?贵|别太贵|唔好太贵|实惠|平价|性价比|划算|\baffordable\b|\breasonabl[ey]\b|\bnot too expensive\b/;
+
+/** What they'd spend a person, at most. */
+function budgetOf(line: string): { budget?: number; read: Span[] } {
+  if (!/总共|一共|一桌|total/.test(line)) {
+    for (const re of MONEY) {
+      const m = line.match(re);
+      const n = m && numberOf(m[2] || m[1]);
+      if (m && n && n >= 8 && n <= 500) return { budget: n, read: [[m.index!, m.index! + m[0].length]] };
+    }
+  }
+  const fair = line.match(FAIR);
+  const word = fair ?? line.match(CHEAP);
+  return word ? { budget: fair ? 35 : 20, read: [[word.index!, word.index! + word[0].length]] } : { read: [] };
+}
+
+// ---- food: what they want, and what they don't eat ----
+
+/** Just before a food: they don't want it ("不想吃火锅", "除了日料都行", "no sushi"). 要不吃火锅 and 能不能吃 ask for it. */
+const REFUSED = /(?:(?:^|[^要能可想是会])(?:不想?吃?|不要吃?|不能吃|不可以吃|不喜欢吃?|不爱吃|不喝)|(?:^|[^有])没有|(?:不|别)(?:放|加)|别吃?|讨厌|戒|怕|除了|(?:唔想|唔可以|唔钟意|唔好|唔)(?:食|要|饮)?|吃腻了|\bno|\bnot|\bexcept(?: for)?|\banything but|\bdon'?t (?:want|like|eat)|\bdoesn'?t (?:like|eat)|\bcan(?:'?t|not) (?:eat|have)|\bwithout|\bavoid|\bhates?|\btired of)\s*(?:太|any |吃)?\s*$/;
+/** They don't eat it at all, rather than not tonight: it goes on their diet card. */
+const DIET = /(?:不吃|不能吃|不可以吃|不喝|唔食|唔可以食|忌|戒|\bdon'?t eat|\bdoesn'?t eat|\bcan(?:'?t|not) (?:eat|have)|\bavoid)\s*(?:any )?\s*$/;
+/** Just after one: "火锅就算了", "日料除外". */
+const REFUSED_AFTER = /^\s*(?:(?:就)?算了|除外|以外|之外|(?:已经)?吃(?:腻|够|厌)了?|(?:就)?不(?:要|吃)了?(?=$|[\s，。,.!！]))/;
+/** Between two foods that share what was said before the first: 不吃牛肉、羊肉和海鲜. */
+const LIST = /^\s*(?:、|\/|和|或者?|跟|与|及|还有|以及|and|or|nor)\s*$/;
 /** Between two foods that are one thing: 自助的烤肉, "korean bbq all you can eat". */
 const JOINED = /^[\s的式]{0,2}$/;
+const NOT_HOT = /(?:^|[^辣])(?:不辣|不要太辣|别太辣|不太辣|少辣|唔辣)|\bnot (?:too |very )?spicy\b|\bnon[- ]spicy\b/;
+const HALAL = /清真|穆斯林|回族|\bhalal\b|\bmuslims?\b/;
+/** "gluten free", "lactose intolerant", 乳糖不耐. */
+const FREE_OF = /^(?:[- ]free\b|\s*intoleran\w*|\s*不耐受?)/;
+/** Someone who eats no meat, rather than a vegetarian restaurant. */
+const VEGETARIAN = /()(?:vegan|vegetarian) (?:friend|guest|person|colleague|coworker|girlfriend|boyfriend|wife|husband|mom|dad|sister|brother)|\b(?:one|1|a|two|2|some) (?:vegan|vegetarian)s?\b(?! (?:restaurants?|places?|foods?|spots?|options?))|(我|\bi'?m|\bi am|有人|有个|有一?位|朋友|同事|她|他|爸|妈|老婆|老公|对象|女友|男友|\bsomeone(?:'s| is)?|\bfriend(?:'s| is)?|\bone(?: person)? is)\s*(?:是|都|只)?\s*(?:吃素|素食|a?\s*vegetarian|a?\s*vegan)/;
 
-/** What eating sounds like: what follows is the food. */
-const EAT = /(?:想吃|要吃|去吃|吃|喝|撸|涮|来(?:点|个|份|碗|顿)|整(?:点|个)|搞(?:点|个)|找(?:个|家)?)/g;
-/** Words around a food that aren't it. */
-const AROUND_ZH = /^(?:的|点儿?|个|些|顿|份|碗|家|一家|一顿|一个|那种|正宗的?|好吃的|最好吃的|便宜的?|新鲜的?)+|(?:吧|呢|啊|呀|吗|了|的|的店|店|的餐厅|餐厅|餐馆|馆子|饭馆|的地方|那种|之类的?)+$/g;
-const NOT_FOOD_ZH = /什么|啥|哪|随便|都行|都可以|都好|无所谓|^(?:饭|东西|点东西|好的|大餐|一起|饱|喝|晚饭|午饭|早饭|夜宵|宵夜|正餐)?$/;
-const QUESTION = /什么|怎么|为什么|哪|吗|会不会|是不是|看看|帮我|能不能|可以|规则|how|what|why|when|where|which|weather|rain/;
-const FILLER_EN = new Set("a an the some any i i'd we we'd want wants wanna would like to eat eating have having get getting grab craving for in at on with and or near by of my our me us is are it's its place places restaurant restaurants food foods spot spots best good great nice cheap somewhere something anything really feel feeling let's lets go going out please find show recommend this next around lunch dinner supper meal people person fine ok".split(" "));
-
-/** The line with everything it says besides food taken out, so what's left can be looked at. */
-function leftOver(line: string): string {
-  let s = line;
-  const cut = (from: number, to: number) => (s = s.slice(0, from) + "¦".repeat(to - from) + s.slice(to));
-  for (const n of [...matches(line, AREAS), ...matches(line, COMPANY), ...matches(line, MEALS), ...matches(line, names(0, [...NEAR, ...ANYWHERE]))]) cut(n.start, n.end);
-  for (const re of [DAY_WORDS, WEEKDAY_ZH, WEEKEND, WEEKDAY_EN, CLOCK, new RegExp(TRAVEL_FIRST, "g"), new RegExp(TRAVEL_LAST, "g"), /[一二两三四五六七八九十\d]+\s*(?:个人|人|位|people|ppl)/g, /以内|之内|左右/g]) {
-    for (const m of s.matchAll(re)) cut(m.index, m.index + m[0].length);
-  }
-  return s;
+interface Foods {
+  wanted: Found<Edible>[];
+  bans: CuisineId[];
+  limits: Limits;
+  /** Everything about not eating something: it's no food to look for. */
+  read: Span[];
 }
 
+function foodsOf(line: string): Foods {
+  const limits: Limits = { ...NO_LIMITS, allergies: {}, custom: [] };
+  const bans: CuisineId[] = [];
+  const wanted: Found<Edible>[] = [];
+  const read: Span[] = [];
+  const all = matches(line, EDIBLES).filter((n) => n.value.food !== null && !(n.value.food && /^(?:四川|重庆|湖南|台湾|上海|东北|西北|新疆|陕西|西安|北京|日本|韩国|越南|泰国|菲律宾|马来西亚|潮汕|印度|意大利|法国)$/.test(n.word) && FROM_THERE.test(line.slice(n.end))));
+  /** After this food and any others in one list with it: 过敏, or "allergy". */
+  const allergic = (from: number) => {
+    let i = from;
+    for (;;) {
+      if (/^\s*(?:都|也|有点|严重)?\s*(?:过敏|allerg)/.test(line.slice(i))) return true;
+      const next = all.find((x) => x.start >= i);
+      if (!next || !LIST.test(line.slice(i, next.start))) return false;
+      i = next.end;
+    }
+  };
+  /** The refused food before this one, when the two are in one list. */
+  let last = null as { end: number; diet: boolean; severe: boolean } | null;
+  for (const n of all) {
+    const before = line.slice(0, n.start);
+    if (last && !LIST.test(line.slice(last.end, n.start))) last = null;
+    const severe: boolean = !!last?.severe || allergic(n.end) || /\ballerg(?:ic|y|ies) to\s*$/.test(before);
+    const after = line.slice(n.end).match(FREE_OF)?.[0];
+    const free = !!n.value.allergen && (after !== undefined || n.word === "无麸质");
+    if (!last && !severe && !free && !REFUSED.test(before) && !REFUSED_AFTER.test(line.slice(n.end))) {
+      wanted.push(n);
+      continue;
+    }
+    const diet: boolean = severe || free || !!last?.diet || DIET.test(before);
+    const { food, allergen, other } = n.value;
+    // 不想吃海鲜 is no seafood place; 不吃海鲜 is somebody's diet, and 辣 always is.
+    if (allergen && (diet || !food || allergen.includes("chili"))) {
+      for (const a of allergen) if (severe || !limits.allergies[a]) limits.allergies[a] = severe ? "severe" : "avoid";
+      if (food?.includes("seafood")) bans.push("seafood");
+    } else if (other && !food) limits.custom.push({ name: n.word, level: severe ? "severe" : "avoid" });
+    else if (food) bans.push(...food);
+    const said = before.match(REFUSED);
+    read.push([said ? n.start - said[0].length : n.start, n.end + (free ? (after ?? "").length : 0)]);
+    last = { end: n.end, diet, severe };
+  }
+  if (NOT_HOT.test(line)) limits.allergies.chili ??= "avoid";
+  if (HALAL.test(line)) limits.halal = true;
+  const veg = line.match(VEGETARIAN);
+  if (veg) limits.vegetarian = true;
+  return { wanted: veg && !/我|^i/.test(veg[2] ?? "") ? wanted.filter((n) => !n.value.food?.includes("vegetarian")) : wanted, bans, limits, read };
+}
+
+/** What eating sounds like: what follows is the food. */
+const EAT = /(?:想吃|想食|要吃|去吃|去食|吃|食|喝|饮|撸|涮|来(?:点|个|份|碗|顿)|整(?:点|个)|搞(?:点|个)|找(?:个|家)?)/g;
+/** Words around a food that aren't it. */
+const AROUND_ZH = /^(?:的|点儿?|个|些|顿|份|碗|家|一家|一顿|一个|那种|正宗的?|好吃的|最好吃的|新鲜的?|适合)+|(?:吧|呢|啊|呀|吗|了|的|的店|店|的餐厅|餐厅|餐馆|馆子|饭馆|的地方|那种|之类的?)+$/g;
+const NOT_FOOD_ZH = /什么|啥|咩|乜|哪|随便|都行|都可以|都好|无所谓|别的|其他|人多|热闹|安静|环境|氛围|停车|包间|包厢|景|拍照|出片|打卡|网红|漂亮|好看|^(?:好|别|饭|东西|点东西|好的|大餐|一起|饱|喝|晚饭|午饭|早饭|夜宵|宵夜|正餐|嘢)?$/;
+/** Not a food, not a place: said to see what happens. */
+const CHAT = /^(?:你好|您好|哈喽|嗨|在吗|在不在|谢谢|好的|测试|试试|[哈呵嘻嘿嗯啊哦喔呃]+|hello|hi|hey|yo|test|testing|lol|haha\w*|wtf|omg|ok(?:ay)?|thanks|thank you)[\s!！。.~～]*$/;
+const QUESTION = /什么|怎么|为什么|哪|吗|会不会|是不是|看看|帮我|能不能|可以|规则|how|what|why|when|where|which|weather|rain/;
+const FILLER_EN = new Set("a an the some any i i'd we we'd want wants wanna would like to eat eating have having get getting grab grabbing craving feeling for in at on with and or but near by of my our me us is are it's its this next place places restaurant restaurants food foods spot spots best good great nice somewhere something anything someplace really feel let's lets go going out please find show recommend around lunch dinner supper meal people person fine ok okay after before work party group big small quick late early now today open snack snacks bite patio outdoor view friendly kid kid-friendly one two three four five six seven eight nine ten us both each too no not".split(" "));
+
 /** A food nobody here has a word for ("小龙虾", "poke"): what follows 吃, or all there is when the line is only that. */
-function unknownFood(line: string): string | undefined {
-  const rest = leftOver(line);
+function unknownFood(line: string, read: Span[]): string | undefined {
+  if (CHAT.test(line)) return undefined;
+  let rest = line;
+  for (const [a, b] of read) rest = rest.slice(0, a) + "¦".repeat(b - a) + rest.slice(b);
   if (/[\u3400-\u9fff]/.test(rest)) {
     const eats = [...rest.matchAll(EAT)];
     const last = eats[eats.length - 1];
@@ -195,63 +252,143 @@ function unknownFood(line: string): string | undefined {
   return words.length && words.length <= 3 ? cleanWords(words.join(" ")) : undefined;
 }
 
+/** Words before a food that say nothing about which: 正宗的, 一家, "some good". */
+const PLAIN_ZH = /^(?:有没有|没有|上次|那家|这家|那|这|我们?|咱们?|大家|你们?|他们?|一起|几个|想|要|去|找|有|是|来|约|开|组|搞|整|的|地道|正宗|传统|特色|人气|新开|老牌|高级|好吃|最好|推荐|哪|什么|家|个|顿|点|些|份|碗|种|一|和|跟|同|在|到|吃|食|喝|饮|撸|涮|或者?|还是|也|都|就|可以|比较|超|很|真|了|吗|呢|吧|嘅|啲)+/;
+const PLAIN_EN = new Set([...FILLER_EN, ..."looking authentic real fancy decent yummy delicious tasty famous popular local traditional super very really quite new old cheap serious expensive upscale fancy cozy cosy quiet lively romantic healthy light budget".split(" ")]);
+
+/**
+ * Where a food's own words begin, with a name right in front of it: 海底捞火锅, "miku sushi". The one place
+ * by that name is what they mean, not any hot pot.
+ */
+function calledBefore(line: string, at: number, read: Span[]): number {
+  const from = Math.max(0, ...read.filter(([, b]) => b <= at).map(([, b]) => b));
+  const before = line.slice(from, at);
+  const zh = before.match(/[\u3400-\u9fff]+$/)?.[0];
+  if (zh) {
+    const name = zh.slice(Math.max(0, ...[...zh.matchAll(EAT)].map((m) => m.index + m[0].length))).replace(PLAIN_ZH, "");
+    return name.length >= 2 && name.length <= 6 && !name.endsWith("的") && !NOT_FOOD_ZH.test(name) && !QUESTION.test(name) ? at - name.length : at;
+  }
+  const en = before.match(/([a-z][a-z'&-]*(?:\s+[a-z][a-z'&-]*)?)\s+$/);
+  if (!en) return at;
+  const words = en[1].split(/\s+/);
+  while (words.length && PLAIN_EN.has(words[0])) words.shift();
+  return words.length && !words.some((w) => PLAIN_EN.has(w)) ? before.lastIndexOf(words.join(" ")) + from : at;
+}
+
 /**
  * Are these words a kind of food ("火锅", "自助烤肉"), as opposed to a place's own name ("海底捞")? A
  * place with 火锅 in its name is one more hot pot; the one called 海底捞 is the one they meant.
  */
 export function isFoodWord(words: string): boolean {
-  const line = words.trim().toLowerCase();
-  return matches(line, FOODS).reduce((rest, n) => rest - n.word.length, line.replace(/[\s的]/g, "").length) <= 0;
+  const line = simple(words.trim());
+  return matches(line, EDIBLES).reduce((rest, n) => (n.value.food === null ? rest : rest - n.word.length), line.replace(/[\s的]/g, "").length) <= 0;
 }
+
+/** Where the phone is, by another name. */
+const HERE = /^(?:我|我们|咱们?|这|这里|这边|这儿|那边|家|我家|在家|家里|公司|我公司|单位|学校|酒店|办公室|住处|地铁站?|天车站?|都|也|就|最|想吃|the|a|my|our|me|us|here|home|work|office|place|hotel|house|by|skytrain|station|some|good)$/;
+/**
+ * What a line wants to eat near, when it isn't one of our areas: 「VGH附近」, "near costco". Around the phone
+ * would be somewhere else, unless it's 我家 or 公司. `at`: where in the line it says so.
+ */
+function besides(line: string, read: Span[]): { place?: string; at?: Span } {
+  let rest = line;
+  for (const [a, b] of read) rest = rest.slice(0, a) + "¦".repeat(b - a) + rest.slice(b);
+  const zh = line.match(/附近|周边|旁边|隔壁|隔篱|楼下|近一点|近点/);
+  if (zh) {
+    const said = rest.slice(0, zh.index).match(/([a-z0-9][a-z0-9'&. -]*|[\u3400-\u9fff]+)\s*的?\s*$/);
+    if (!said) return {};
+    const place = said[1].replace(/^(?:想?[在去到找吃]|离|我们?在)+/, "").replace(/的$/, "").trim();
+    // 螺蛳粉附近: what to eat, said first.
+    if (/[粉面饭菜肉鱼鸡锅汤虾饼串]$/.test(place)) return {};
+    return { place: place.length > 1 && place.length <= 20 && !HERE.test(place) ? place : undefined, at: [said.index!, zh.index!] };
+  }
+  const en = rest.match(/\b(?:near|close to|around)\s+(?:the\s+)?([a-z][a-z0-9'&-]*(?:\s+[a-z][a-z0-9'&-]*)?)/);
+  if (!en) return {};
+  return { place: en[1].split(" ").some((w) => HERE.test(w)) ? undefined : en[1], at: [en.index!, en.index! + en[0].length] };
+}
+
+/** Of several people or reasons named, the one that says most about where to go: 朋友生日 is a birthday. */
+const SAYS_MOST: OccasionId[] = ["birthday", "business", "latenight", "family", "date", "colleagues", "friends", "solo", "casual"];
 
 /** Read only named choices, without a request, a key or the host computer's timezone. */
 export function readLine(text: string, now: number): Intent {
   const typed = text.trim();
-  const line = typed.toLowerCase();
-  // The food goes on as it was typed: "Malaysian", not "malaysian".
+  const line = simple(typed);
+  // The food goes on as it was typed: "Malaysian", 壽司.
   const asTyped = (words: string | undefined) => {
     const at = words && typed.length === line.length ? line.indexOf(words) : -1;
     return at < 0 ? words : typed.slice(at, at + words!.length);
   };
   const result: Intent = {};
-  const foods = matches(line, FOODS).filter((n): n is Found<CuisineId[]> => n.value !== null);
-  const wanted = foods.filter((n) => !REFUSED.test(line.slice(0, n.start)));
-  result.likes = [...new Set(wanted.flatMap((n) => n.value))];
-  result.bans = foods.filter((n) => !wanted.includes(n)).flatMap((n) => n.value);
-  // Foods said in one breath are one thing to search for, as typed; several apart are choices.
-  if (wanted.length && wanted.every((n, i) => !i || JOINED.test(line.slice(wanted[i - 1].end, n.start)))) {
-    result.words = asTyped(cleanWords(line.slice(wanted[0].start, wanted[wanted.length - 1].end)));
-  } else if (!foods.length) {
-    result.words = asTyped(unknownFood(line));
+  const days = daysSaid(line, now);
+  const clock = clockOf(line, days);
+  const later = laterBy(line);
+  const money = budgetOf(line);
+  const foods = foodsOf(line);
+  const company = matches(line, COMPANY);
+  const near = matches(line, names(true, NEAR));
+  const open = matches(line, names(true, OPEN_NOW));
+  const areas = matches<Area | null>(line, [...AREAS, ...ELSEWHERE]);
+
+  // ---- what ----
+  const kinds = foods.wanted.filter((n) => n.value.food);
+  result.likes = [...new Set(kinds.flatMap((n) => n.value.food!))];
+  result.bans = foods.bans;
+  // Foods said in one breath are one thing to search for, as typed (牛肉火锅, 自助烤肉); several apart are choices.
+  const joined = foods.wanted.every((n, i, all) => !i || JOINED.test(line.slice(all[i - 1].end, n.start)));
+  const read: Span[] = [
+    ...foods.read, ...clock.read, ...later.read, ...money.read,
+    ...[...areas, ...company, ...matches(line, MEALS), ...near, ...open, ...days, ...matches(line, names(0, [...ANYWHERE, ...WALKABLE, ...NOT_FAR]))].map((n): Span => [n.start, n.end]),
+    ...[PEOPLE, new RegExp(TRAVEL_FIRST, "g"), new RegExp(TRAVEL_LAST, "g"), new RegExp(KM, "g"), new RegExp(NOT_HOT, "g"), new RegExp(VEGETARIAN, "g"), /以内|之内|左右|现在|过敏|\d{1,2}(?:st|nd|rd|th)\b/g].flatMap((re) => spans(line, re)),
+  ];
+  const beside = besides(line, [...read.filter(([a, b]) => !near.some((n) => n.start === a && n.end === b)), ...foods.wanted.map((n): Span => [n.start, n.end])]);
+  if (beside.at) read.push(beside.at);
+  if (kinds.length && joined) {
+    const words = line.slice(calledBefore(line, foods.wanted[0].start, read), foods.wanted[foods.wanted.length - 1].end);
+    result.words = DRINKS.test(words) ? (/[a-z]/.test(words) ? "bar" : "酒吧") : VAGUE.test(words) ? undefined : asTyped(cleanWords(words));
+  } else if (!kinds.length) {
+    // An ingredient ("想吃牛肉"), or a food or a place nobody here has a word for.
+    result.words = asTyped(unknownFood(line, read));
     if (result.words) result.likes = cuisinesNamed(result.words).filter((c) => MENU.includes(c)).slice(0, 2);
   }
+  result.limits = { ...foods.limits, budget: money.budget ?? 0 };
+  result.open = open.length > 0;
 
+  // ---- where ----
   // Two areas in a line are usually one inside the other ("metrotown, burnaby"): the smaller one.
-  const said = matches(line, AREAS).map((n) => n.value);
+  const ours = areas.flatMap((n) => n.value ?? []);
   // "Downtown New West" isn't downtown Vancouver.
-  const areas = said.some((n) => n.cities && n.en !== "Vancouver") ? said.filter((n) => n.en !== "Downtown") : said;
-  result.hood = (areas.find((n) => !n.cities) ?? areas[0])?.en;
-  result.halal = HALAL.test(line);
-  result.near = matches(line, names(true, NEAR)).length > 0;
-  result.occasion = matches(line, COMPANY)[0]?.value;
+  const said = ours.some((n) => n.cities && n.en !== "Vancouver") ? ours.filter((n) => n.en !== "Downtown") : ours;
+  result.hood = (said.find((n) => !n.cities) ?? said[0])?.en;
+  if (!result.hood) result.lost = asTyped(areas[0]?.word ?? beside.place);
+  result.near = near.length > 0 || matches(line, names(true, NOT_FAR)).length > 0;
+  result.range = matches(line, names(true, ANYWHERE)).length ? "any" : (travel(line) ?? (matches(line, names(true, WALKABLE)).length ? "walk15" : undefined));
 
-  const day = days(line, now);
-  const onlyDay = [...day][0];
-  if (day.size === 1 && onlyDay <= 6) result.day = onlyDay;
-  // Ambiguous days and days outside the planning week must not turn into today in cleanIntent.
-  if (!day.size || result.day !== undefined) {
-    result.minutes = clock(line);
-    if (result.minutes === undefined) {
-      const meals = matches(line, MEALS)[0]?.value;
-      if (meals !== null && (meals !== 660 || result.day !== undefined)) result.minutes = meals;
-    }
+  // ---- who with ----
+  const people = Math.max(0, ...[...line.matchAll(PEOPLE)].filter((m) => !money.read.some(([a, b]) => a < m.index + m[0].length && m.index < b)).map((m) => (m[1] ? COUNT_EN.indexOf(m[1]) + 1 : numberOf(m[2] ?? m[3] ?? m[4]))));
+  // 40一个人 is a price, not somebody alone.
+  const who = company.filter((n) => n.value !== "solo" || (people < 2 && !money.read.some(([a, b]) => a < n.end && n.start < b))).map((n) => n.value);
+  if (WITH_KIDS.test(line)) who.push("family");
+  result.occasion = SAYS_MOST.find((o) => who.includes(o)) ?? (people >= MANY ? "friends" : undefined);
+
+  // ---- when ----
+  const { minutes: mins } = vancouverClock(now);
+  if (later.minutes) {
+    // On the half hour after that, as the time picker has them.
+    const at = Math.ceil((mins + later.minutes) / 30) * 30;
+    result.day = Math.floor(at / 1440);
+    result.minutes = at % 1440;
+    return cleanIntent(result);
   }
-
-  const distance = travel(line);
-  if (matches(line, names(true, ANYWHERE)).length) result.range = "any";
-  else if (distance) {
-    const { mode, minutes } = distance;
-    result.range = RANGE_MODES[mode].reduce((a, b) => Math.abs(RANGES[b].minutes! - minutes) < Math.abs(RANGES[a].minutes! - minutes) ? b : a);
+  result.day = dayOf(days);
+  const meal = matches(line, MEALS)[0]?.value ?? undefined;
+  // 早茶 or 下午茶 without a day is what to eat, not when.
+  const named = meal !== undefined && (![660, 900].includes(meal) || result.day !== undefined || /早上|上午|今早|朝早|下午(?!茶)|\bmorning\b|\bafternoon\b(?! tea)/.test(line)) ? meal : undefined;
+  result.minutes = clock.minutes ?? named;
+  // A time that has gone by and no day with it: tomorrow's. Lunch an hour or two late is still today's, now.
+  if (result.day === undefined && result.minutes !== undefined && !/今|tonight|tonite|today/.test(line)) {
+    const gone = mins - result.minutes;
+    if (gone > (clock.minutes === undefined ? 180 : 60) && result.minutes <= (clock.minutes === undefined ? 900 : 1440)) result.day = 1;
   }
   return cleanIntent(result);
 }

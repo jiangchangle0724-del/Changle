@@ -912,10 +912,11 @@ test("Vancouver wall-clock times both ways, in every season", () => {
   assert.deepEqual(vancouverDay(vancouverMs({ y: 2026, m: 10, d: 31 }, 20 * 60), 1), { y: 2026, m: 11, d: 1 });
 });
 
-test("a planned time from a phone: at least a quarter hour ahead and within the week Google has hours for", () => {
+test("a planned time from a phone: at least a quarter hour ahead and within four weeks", () => {
   assert.equal(cleanAt(NOW + 5 * 60_000, NOW), null, "that's now");
   assert.equal(cleanAt(NOW - 3600_000, NOW), null);
-  assert.equal(cleanAt(NOW + 9 * 24 * 3600_000, NOW), null, "beyond Google's week");
+  assert.equal(cleanAt(NOW + 9 * 24 * 3600_000, NOW), NOW + 9 * 24 * 3600_000, "next week's Saturday");
+  assert.equal(cleanAt(NOW + 29 * 24 * 3600_000, NOW), null, "beyond the four weeks");
   assert.equal(cleanAt("tomorrow", NOW), null);
   assert.equal(cleanAt(NOW + 3600_000 + 1234, NOW), NOW + 3600_000);
   // A plan whose time has come is now.
@@ -981,4 +982,20 @@ test("halal (Steve, 2026-12-03): a place that says so leads its reasons with it;
   assert.deepEqual(check(place({ halal: "maybe", cuisine: "cantonese" }), halal).concerns, [{ k: "halal", likely: true }]);
   assert.deepEqual(check(place({ cuisine: "cantonese" }), halal).concerns, [{ k: "halal", likely: false }]);
   assert.deepEqual(check(place({ halal: "yes", cuisine: "cantonese" }), halal).concerns, []);
+});
+
+test("closed places: the ones that open soon before the ones shut the next day too", () => {
+  const h = 3600_000;
+  const soon = place({ id: "soon", cuisine: "sichuan", rating: 3.9, ratings: 200, openNow: false, hours: [[NOW + 3 * h, NOW + 10 * h]] });
+  const tomorrow = place({ id: "tomorrow", cuisine: "sichuan", rating: 4.8, ratings: 900, openNow: false, hours: [[NOW + 27 * h, NOW + 34 * h]] });
+  const away = place({ id: "away", cuisine: "sichuan", rating: 4.9, ratings: 900, openNow: false, hours: [] });
+  assert.deepEqual(ranked([away, tomorrow, soon], { likes: { sichuan: 1 } }), ["soon", "away", "tomorrow"]);
+});
+
+test("a Japanese grill is grilling at the table: 自助烤肉 finds the one that is all you can eat first", () => {
+  assert.ok(dishesFor("Gyubee Japanese Grill", ["japanese_restaurant"]).includes("yakiniku"));
+  assert.ok(dishesFor("Gyu-Kaku Japanese BBQ", ["japanese_restaurant"]).includes("yakiniku"));
+  const all = place({ id: "all", cuisine: "izakaya", also: ["ayce"], dishes: ["yakiniku"], rating: 4.2, ratings: 500 });
+  const dishes = place({ id: "dishes", cuisine: "izakaya", dishes: ["yakiniku"], rating: 4.8, ratings: 4000 });
+  assert.deepEqual(ranked([dishes, all], { likes: { ayce: 1, kbbq: 1 }, people: [["ayce", "kbbq"]] }), ["all", "dishes"]);
 });

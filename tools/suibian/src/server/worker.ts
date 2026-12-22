@@ -3,7 +3,7 @@
 //
 //   GET  /api/me                 → { user, loginEnabled, card, last }
 //   PUT  /api/me/card            ← Limits           save my diet card (signed in)
-//   POST /api/me/last            ← { code, name }   remember my last table, to ask how it was
+//   POST /api/me/last            ← { code, name, meal }   remember my last table, to ask how it was (once it's eaten)
 //   DELETE /api/me               → 204              forget everything about me
 //   GET  /auth/google, /auth/callback, POST /auth/logout
 //   POST /api/rooms              ← { cid, center, range, at, occasion } → { code }   (signed in: 10 a day; not: a few a day for the whole site, guests.ts; `at`: a planned meal, or none for now)
@@ -176,9 +176,10 @@ export default {
         return json({ ok: true });
       }
       if (parts[2] === "last" && req.method === "POST") {
-        const body = (await req.json().catch(() => ({}))) as { code?: string; name?: string };
+        const body = (await req.json().catch(() => ({}))) as { code?: string; name?: string; meal?: unknown };
         if (typeof body.name !== "string" || !/^\d{4}$/.test(body.code ?? "")) return json({ error: "bad" }, 400);
-        await user(env, me.sub).setLast({ code: body.code!, name: body.name.slice(0, 80), at: Date.now() });
+        const meal = cleanAt(body.meal, Date.now()) ?? undefined;
+        await user(env, me.sub).setLast({ code: body.code!, name: body.name.slice(0, 80), at: Date.now(), ...(meal ? { meal } : {}) });
         return json({ ok: true });
       }
     }
@@ -493,8 +494,8 @@ export class RoomDO extends DurableObject<Env> {
   }
 }
 
-/** The last table someone went to, to ask how it was. */
-type Last = { code: string; name: string; at: number; rated?: boolean };
+/** The last table someone decided at, to ask how it was; `meal`: when they eat, if that was planned. */
+type Last = { code: string; name: string; at: number; meal?: number; rated?: boolean };
 
 /** One logged-in person: their diet card, last table and today's count. */
 export class UserDO extends DurableObject<Env> {

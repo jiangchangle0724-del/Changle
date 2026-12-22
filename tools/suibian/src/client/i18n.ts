@@ -58,6 +58,9 @@ const S = {
   when_lunch1: ["明天午饭", "Lunch tomorrow"],
   when_dinner1: ["明天晚饭", "Dinner tomorrow"],
   whenOther: ["选个时间", "Pick a time"],
+  /** The meal's day is a holiday, or further ahead than Google has dated hours for. */
+  holidayHours: ["{day}很多店会改营业时间，先打电话问问", "Hours often change on {day}: call first"],
+  usualHours: ["这天还早，先按平常的营业时间算", "That's a while away: these are the usual hours"],
   whenDay: ["哪天", "Day"],
   whenTime: ["几点", "Time"],
   today: ["今天", "Today"],
@@ -75,6 +78,8 @@ const S = {
   reconnecting: ["网络断了，正在重新连接…", "Connection lost. Reconnecting…"],
   lastMeal: ["上次的「{name}」好吃吗？", "How was {name}?"],
   rateIt: ["去评分", "Rate it"],
+  nextMeal: ["{when} 去「{name}」", "{name}, {when}"],
+  seeIt: ["看看", "See it"],
   demo: ["示例数据：餐厅是编的，Google 还没接上", "Sample data: these restaurants are made up; Google isn't connected yet"],
   // diet card
   dietCard: ["我的忌口", "What I don't eat"],
@@ -126,6 +131,8 @@ const S = {
   sayBusy: ["正在找…", "Looking…"],
   seePlaces: ["直接看店", "Show places"],
   sayDone: ["听懂了：{what}", "Got it: {what}"],
+  sayTooFar: ["现在最远能约到{until}，挑个近一点的日子吧", "Tables can be planned up to {until} for now. Try an earlier day"],
+  sayLost: ["还不认识「{what}」在哪儿，换个区名，或在上面选一个", "I don't know where {what} is. Name an area, or pick one above"],
   sayNothing: ["没听出想吃什么、在哪吃或什么时候，换个说法试试", "I couldn't tell what, where or when. Try other words"],
   stepsLabel: ["进度", "Progress"],
   stepGather: ["等人", "Gather"],
@@ -488,7 +495,8 @@ export const getLang = () => lang;
 /** A UI string with {placeholders} filled in. */
 export function t(key: Key, vars: Record<string, string | number> = {}, language: Lang = lang): string {
   const s = S[key]?.[language === "zh" ? 0 : 1] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`));
+  // "It opens 11:00 a.m." has its full stop already.
+  return s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)).replace(/([ap]\.m\.)\./g, "$1");
 }
 
 export const has = (key: string): key is Key => key in S;

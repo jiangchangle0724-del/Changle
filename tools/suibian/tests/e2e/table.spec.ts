@@ -956,6 +956,47 @@ test("对决 for two: the best places face off; the same pick goes through, a sp
   await expect(friend.getByRole("heading", { name: "今天就吃这家！" })).toBeVisible();
 });
 
+test("a line can name a day weeks ahead, a price and what someone doesn't eat; a day too far and a place we don't know are said", async ({ browser }) => {
+  const page = await signedIn(browser, "line-days", HERE);
+  // (Vancouver is UTC-7 all year; the browsers here may not have heard.)
+  const on = (days: number) => new Date(Date.now() - 7 * 3600_000 + days * 24 * 3600_000);
+  const zh = (d: Date) => `${d.getUTCMonth() + 1}月${d.getUTCDate()}号`;
+  const line = page.locator(".say input");
+  const go = page.locator(".say-go");
+
+  // Further ahead than a table can be planned for, and somewhere that isn't here: it says so, and stays.
+  await line.fill(`${zh(on(40))}晚上吃火锅`);
+  await go.click();
+  await expect(page.locator(".say-note")).toContainText("最远能约到");
+  await line.fill("周六去Whistler吃饭");
+  await go.click();
+  await expect(page.locator(".say-note")).toContainText("还不认识「Whistler」");
+  await expect(page).toHaveURL(/\/eat\/$/);
+
+  // Ten days ahead, by its date: the hours are the usual ones, and it says so.
+  await say(page, `${zh(on(10))}晚上七点 列治文 日料 不吃牛肉 人均30以内`);
+  await expect(page.locator(".change-when")).toContainText("19:00");
+  await expect(page.locator(".change-range")).toHaveText("列治文");
+  await expect(page.locator(".change-diet")).toHaveText("不吃牛肉 · $30 以内");
+  await expect(page.locator(".hours-note")).toBeVisible();
+  for (const door of await page.locator(".place .door").allInnerTexts()) expect(door).toBe("那时没开");
+  // The picker has that day, and the days people go out for by their names.
+  await page.locator(".change-when").click();
+  await expect(page.locator(".whenother select").first()).toHaveValue("10");
+  await expect(page.locator(".whenother select").first().locator("option")).toHaveCount(28);
+  await page.locator(".sheet-close").click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+
+  // Decided: until that evening the home page has it to look at, not to rate.
+  await page.locator(".cards-done").click();
+  await expect(page.locator(".place.win")).toBeVisible({ timeout: 15_000 });
+  await page.goto("/eat/");
+  await expect(page.locator(".nudge")).toContainText("19:00");
+  await expect(page.locator(".nudge")).toContainText("看看");
+  await expect(page.locator(".nudge")).toHaveAttribute("href", /\/eat\/r\/\d{4}$/);
+  await page.context().close();
+});
+
 test("one line goes straight to the places: 附近的川菜 is Sichuan, the closed one too, saying so, with a switch for the open ones (Steve, 2026-12-21)", async ({ browser, request }) => {
   // Without a Claude key the server says it's off, but the line is read on the phone.
   const off = await request.post("/eat/api/intent", { data: { text: "周六晚上火锅" } });
@@ -1000,7 +1041,7 @@ test("one line goes straight to the places: 附近的川菜 is Sichuan, the clos
   // In Richmond, on Saturday: all-you-can-eat Korean BBQ and nothing else.
   await expect(page.locator(".filters")).toContainText("自助烤肉");
   await expect(page.locator(".change-range")).toHaveText("列治文");
-  await expect(page.locator(".change-when")).toHaveText(/^(今天|明天|周六) 18:30$/);
+  await expect(page.locator(".change-when")).toHaveText(/^\S{2,4} 18:30$/); // 周六, or what that Saturday is known as
   expect(await placeNames(page)).toEqual(["示例 · Gogi House Korean BBQ"]);
   await expect(page.locator("[data-sort]")).toHaveCount(0);
 

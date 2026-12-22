@@ -170,8 +170,13 @@ export class Room {
     );
   }
 
+  /** Untouched for TIMING.roomTtl, and that long after the meal it was planned for: the link has to work on the day, and to say how it was. */
   expired(): boolean {
-    return this.env.now() - this.st.lastActive > TIMING.roomTtl;
+    return this.env.now() > this.lasts();
+  }
+
+  private lasts(): number {
+    return Math.max(this.st.lastActive, this.st.at ?? 0) + TIMING.roomTtl;
   }
 
   /**
@@ -899,6 +904,7 @@ export class Room {
   }
 
   tick() {
+    if (this.env.now() - this.st.lastActive > TIMING.roomTtl && !this.expired()) this.rest();
     // A phone gone for longer than the grace: now it counts as away (the host's buttons pass on, a
     // round no longer waits for it), and everyone's screen is told.
     for (const m of Object.values(this.st.members)) {
@@ -919,8 +925,31 @@ export class Room {
     }
   }
 
+  /**
+   * Planned for a day still to come, and nobody has touched it for three days: the table stays, but what
+   * Google said about the places goes, as it would have, all but the one they chose. Without one they're
+   * back in the lobby with their picks, and can search afresh.
+   */
+  private rest() {
+    if (this.rested()) return;
+    if (this.st.result) {
+      const { winner } = this.st.result;
+      this.st.places = this.st.places.filter((p) => p.id === winner);
+      this.st.cards = [winner];
+      this.st.featured = [];
+      this.bump();
+    } else {
+      this.toLobby({ keepMoods: true });
+      Object.assign(this.st, { searches: 0, direct: false });
+    }
+  }
+
+  private rested(): boolean {
+    return this.st.result ? this.st.places.length <= 1 : this.st.phase === "lobby";
+  }
+
   nextWake(): number | null {
-    const expiry = this.st.lastActive + TIMING.roomTtl + 1000;
+    const expiry = (this.rested() ? this.lasts() : this.st.lastActive + TIMING.roomTtl) + 1000;
     const graceEnds = Object.values(this.st.members)
       .filter((m) => !m.online && m.leftAt !== undefined)
       .map((m) => m.leftAt! + TIMING.awayGrace);

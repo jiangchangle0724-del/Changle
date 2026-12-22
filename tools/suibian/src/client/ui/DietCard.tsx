@@ -2,12 +2,12 @@
 // and what I'd spend. Most people never open it: 都能吃 is one tap at the table (2026-12-21).
 import { Check, X } from "lucide-preact";
 import { useRef, useState } from "preact/hooks";
-import { ALLERGENS, BUDGETS, MAX_CUSTOM, MAX_CUSTOM_LENGTH, NO_LIMITS, type AllergenId, type AllergyLevel, type Limits } from "../../engine";
+import { ALLERGENS, BUDGETS, MAX_CUSTOM, MAX_CUSTOM_LENGTH, NO_LIMITS, noLimits, type AllergenId, type AllergyLevel, type Limits } from "../../engine";
 import { CUSTOM_SUGGESTIONS, getLang, t, tx } from "../i18n";
 import { Btn, allergenWord } from "./common";
 import { Sheet } from "./Sheet";
 
-export const nothing = (l: Limits | null | undefined) => !l || (!Object.keys(l.allergies).length && !l.custom.length && !l.halal && !l.vegetarian && !l.budget);
+export const nothing = (l: Limits | null | undefined) => !l || noLimits(l);
 
 /** My card in a few words, for me: "不吃花生、香菜 · 清真 · $35 以内". */
 export function dietWords(l: Limits | null): string {
@@ -129,7 +129,8 @@ export function DietSheet({ initial, onDone, close, saved }: { initial: Limits |
       <section>
         <h3>{t("budget")}</h3>
         <div class="budgets">
-          {BUDGETS.map((b) => (
+          {/* One said in a line ("人均30以内") is among them. */}
+          {[...new Set([...BUDGETS, initial?.budget ?? 0])].sort((a, b) => a - b).map((b) => (
             <button class="minute press" key={b} type="button" data-budget={b} aria-pressed={l.budget === b} onClick={() => setL({ ...l, budget: b })}>
               <b>{b ? `$${b}` : t("budgetAny")}</b>
             </button>

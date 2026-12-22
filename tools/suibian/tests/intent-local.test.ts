@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CUISINES, MENU, NEIGHBOURHOODS, cleanIntent, cleanWords, intentAt, readLine, vancouverMs, type Intent } from "../src/engine";
+import { CUISINES, MENU, NEIGHBOURHOODS, NO_LIMITS, cleanIntent, cleanWords, intentAt, readLine, vancouverMs, type Intent } from "../src/engine";
 
 const NOW = vancouverMs({ y: 2026, m: 12, d: 12 }, 9 * 60);
-type Fixture = { text: string; expect: Partial<Record<keyof Intent, unknown>>; local?: boolean };
+type Fixture = { text: string; expect: Partial<Record<keyof Intent, unknown>> & { halal?: boolean }; local?: boolean };
 const fixtures: Fixture[] = readFileSync(new URL("./fixtures/intent-lines.jsonl", import.meta.url), "utf8").trim().split("\n").map((line) => JSON.parse(line));
 
 for (const fixture of fixtures.filter((f) => f.local !== false)) {
   test(`local intent: ${fixture.text}`, () => {
     const got = readLine(fixture.text, NOW);
     const expected = cleanIntent(fixture.expect);
-    for (const field of ["occasion", "hood", "range", "near", "halal"] as const) assert.equal(got[field], expected[field], field);
+    for (const field of ["occasion", "hood", "range", "near"] as const) assert.equal(got[field], expected[field], field);
+    assert.equal(!!got.limits?.halal, !!fixture.expect.halal, "halal");
     assert.deepEqual(new Set(got.likes), new Set(expected.likes));
     assert.deepEqual(new Set(got.bans), new Set(expected.bans));
     if ("words" in fixture.expect) assert.equal(got.words, expected.words, "words");
@@ -19,6 +20,26 @@ for (const fixture of fixtures.filter((f) => f.local !== false)) {
     assert.deepEqual(cleanIntent(got), got);
   });
 }
+
+// Three hundred things people say here, read on Tuesday 22 December 2026 at 14:10 and each looked over by eye that
+// day: dates and holidays, prices, what someone can't eat, traditional characters and Cantonese, places we don't
+// know. The whole answer is compared, so nothing may creep in either.
+const TUESDAY = vancouverMs({ y: 2026, m: 12, d: 22 }, 14 * 60 + 10);
+const december = readFileSync(new URL("./fixtures/intent-lines-december.jsonl", import.meta.url), "utf8").trim().split("\n").map((line) => JSON.parse(line) as { text: string; intent: Record<string, unknown> });
+
+test(`local intent: ${december.length} lines, a Tuesday in December`, () => {
+  for (const { text, intent } of december) {
+    const { likes, limits, ...rest } = intent;
+    const expected = {
+      ...rest,
+      ...(likes ? { likes: likes === "chinese" ? MENU.filter((c) => CUISINES[c].group === "chinese") : likes } : {}),
+      ...(limits ? { limits: { ...NO_LIMITS, ...(limits as object) } } : {}),
+    };
+    const got = readLine(text, TUESDAY);
+    assert.deepEqual(got, expected, text);
+    assert.deepEqual(cleanIntent(got), got, `${text}: the same after the server has looked at it`);
+  }
+});
 
 test("local intent: all menu names and neighbourhoods are read from the engine", () => {
   for (const c of MENU) {
@@ -35,13 +56,13 @@ test("local intent: aliases use whole English words and longer overlapping names
   assert.deepEqual(readLine("korean bbq and korean, ramen and 兰州拉面", NOW).likes, ["kbbq", "korean", "ramen", "noodles"]);
 });
 
-test("local intent: Vancouver weekdays, ambiguity and the planning week", () => {
+test("local intent: Vancouver weekdays, the first of several, and the weeks after this one", () => {
   for (const [line, day] of [["周六", 0], ["星期日", 1], ["礼拜五", 6], ["这周三", 4], ["本周一", 2], ["下周三", 4], ["下周五", 6], ["MONDAY", 2], ["sun", 1]] as const) {
     assert.equal(readLine(line, NOW).day, day, line);
   }
-  assert.deepEqual(readLine("今天明天中午都行", NOW), {});
-  assert.deepEqual(readLine("下周六晚上7点", NOW), {});
-  assert.equal(readLine("今晚明天", NOW).day, undefined);
+  assert.deepEqual(readLine("今天明天中午都行", NOW), { day: 0, minutes: 720 });
+  assert.deepEqual(readLine("下周六晚上7点", NOW), { day: 7, minutes: 1140 });
+  assert.equal(readLine("今晚明天", NOW).day, 0);
   assert.equal(readLine("今天晚上今天吃", NOW).day, 0);
   // UTC is already Sunday, but Vancouver is still Saturday.
   assert.equal(readLine("周日", Date.parse("2026-12-13T02:00:00Z")).day, 1);
@@ -116,5 +137,5 @@ test("local intent: distance in either order, by the hour, and the weekend", () 
   }
   assert.equal(readLine("这周末去UBC", NOW).day, 0);
   assert.equal(readLine("周末", vancouverMs({ y: 2026, m: 12, d: 9 }, 9 * 60)).day, 3); // Wednesday → Saturday
-  assert.equal(readLine("下周末", NOW).day, undefined);
+  assert.equal(readLine("下周末", NOW).day, 7);
 });

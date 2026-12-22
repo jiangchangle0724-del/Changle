@@ -48,5 +48,11 @@ export function takeLikes(): string[] {
   return Array.isArray(mine) ? mine.filter((x): x is string => typeof x === "string") : [];
 }
 
-/** The table a line just opened, until it says something itself: its page goes on showing the search. */
-export const opening = { code: "" };
+/** The table a line just opened, until it says something itself: its page goes on showing the search. `openOnly`: the line asked for what is open ("还开着的"), so its list starts without the closed ones. */
+export const opening = { code: "", openOnly: false };
+/** Asked once, by the list. */
+export function takeOpenOnly(): boolean {
+  const on = opening.openOnly;
+  opening.openOnly = false;
+  return on;
+}

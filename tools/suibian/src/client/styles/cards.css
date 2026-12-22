@@ -3,6 +3,9 @@
 .filters::-webkit-scrollbar { display: none; }
 .filters .wish { flex: none; touch-action: pan-x; }
 .duel-open { background: var(--color-sun); }
+/* The meal is on a holiday, or weeks away: what that means for the hours on the cards. */
+.hours-note { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin-top: calc(var(--space-1) * -1); color: var(--color-gel-ink); text-wrap: balance; }
+.hours-note svg.lucide { flex: none; width: var(--space-4); height: var(--space-4); }
 /* When the list isn't what they hoped (all closed, none here): why, and the next thing to tap. */
 .outlook { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--r-tile); background: var(--color-sun); }
 .outlook .mascot { width: calc(var(--tap) * 1.1); }

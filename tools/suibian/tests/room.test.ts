@@ -929,3 +929,67 @@ test("someone at the table eats halal only: the search asks for halal places too
   s.room.handle(s.ids[0], { t: "next", phase: "mood" });
   assert.equal((s.room.flush().want as { halal: boolean }).halal, true);
 });
+
+test("a table for a day weeks ahead lasts until after the meal; Google's words about the places don't", () => {
+  const DAY = 24 * 3600_000;
+  // Not planned: gone three days after anyone last touched it.
+  const plain = setup();
+  toCards(plain);
+  plain.advance(3 * DAY + 1);
+  assert.ok(plain.room.expired());
+
+  // Planned nineteen days ahead (「跨年」 on 12 December), and decided the same evening.
+  const s = setup();
+  const [host] = s.ids;
+  const at = vancouverMs(vancouverDay(s.env.now(), 19), 18 * 60 + 30);
+  s.room.handle(host, { t: "when", at });
+  assert.equal(s.room.st.at, at);
+  toCards(s);
+  // Its hours that day are its usual ones: open at half past six, most of them.
+  assert.ok(s.room.view(host).cards.filter((c) => c.door === "open").length > 20);
+  for (const id of s.ids) s.room.handle(id, { t: "ballot", approve: [s.room.st.cards[0]], veto: null, done: true, round: s.room.st.round });
+  assert.equal(s.room.st.phase, "result");
+  const won = s.room.view(host).winner!.place.name;
+  s.room.flush();
+  assert.ok(s.room.st.places.length > 20);
+  assert.ok(s.room.nextWake()! <= s.env.now() + 3 * DAY + 1000, "it wakes to let go of what it keeps");
+
+  s.advance(3 * DAY + 1000);
+  s.room.tick();
+  assert.ok(!s.room.expired());
+  assert.deepEqual(s.room.st.places.map((p) => p.name), [won], "only the place they chose");
+  assert.ok(s.room.flush().changed);
+  assert.ok(s.room.nextWake()! > at, "and then sleeps until after the meal");
+  assert.equal(s.room.view(host).winner!.place.name, won);
+
+  // The day after the meal it can still be rated; three days after, it goes.
+  s.advance(at + DAY - s.env.now());
+  assert.ok(!s.room.expired());
+  assert.equal(s.room.rate(host, { overall: "up", liked: true, wait: 0 }).status, "new");
+  s.advance(3 * DAY + 1000);
+  assert.ok(s.room.expired());
+});
+
+test("a planned table nobody has decided at goes back to its lobby after three days, picks and all, and can search again", () => {
+  const DAY = 24 * 3600_000;
+  const s = setup();
+  const [host] = s.ids;
+  s.room.handle(host, { t: "when", at: vancouverMs(vancouverDay(s.env.now(), 10), 18 * 60) });
+  s.room.handle(host, { t: "start" });
+  s.room.handle(host, { t: "mood", picks: { hotpot: "like" }, done: true });
+  s.room.handle(host, { t: "next", phase: "mood" });
+  s.room.found(s.places());
+  assert.equal(s.room.st.phase, "cards");
+  s.room.st.searches = MAX_SEARCHES;
+  s.advance(3 * DAY + 1000);
+  s.room.tick();
+  assert.equal(s.room.st.phase, "lobby");
+  assert.deepEqual(s.room.st.places, []);
+  assert.equal(s.room.st.members[host].mood.hotpot, "like");
+  s.room.handle(host, { t: "start" });
+  assert.equal(s.room.st.phase, "mood", "three days later is another evening: it may search again");
+  // Nothing to let go of any more: it sleeps on.
+  s.advance(DAY);
+  s.room.tick();
+  assert.equal(s.room.st.phase, "mood");
+});
