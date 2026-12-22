@@ -128,6 +128,7 @@ export function LegalPage({ what, onBack }: { what: "privacy" | "terms"; onBack(
   return (
     <div className="screen legal">
       <TopBar onBack={onBack} title={what === "privacy" ? { zh: "隐私说明", en: "Privacy" } : { zh: "使用规则", en: "The rules" }} />
+      <h1 className="ui-visually-hidden">{what === "privacy" ? (zh ? "隐私说明" : "Privacy") : zh ? "使用规则" : "The rules"}</h1>
       <p className="hint">{zh ? `更新于 ${DAY.zh}` : `Updated ${DAY.en}`}</p>
       {parts.map(([title, lines]) => (
         <section key={title}>
