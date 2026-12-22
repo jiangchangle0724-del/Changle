@@ -14,6 +14,7 @@ import { isDress } from "../../../data/dramaSets";
 import { cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
+import { BRIEF_MS, CALL_GAP, CALLS_EACH, SAY_GAP, TOSS_GAP } from "../../dramaTimes";
 
 /**
  * 戏精大赏 · Drama Queens. Each round a few players act: in a scene, one of them is secretly the
@@ -186,7 +187,6 @@ type S = {
   awards: Record<string, number>;
 };
 
-export const BRIEF_MS = 60_000;
 /*
  * The most an act runs (Steve, Nov 12: every scene at least five minutes, a reading at least
  * three); the actors or the host call cut as soon as it's done. A scene, a monologue too: five
@@ -202,21 +202,14 @@ const PK_MS = 300_000;
 const CLASSIC_MS = 300_000;
 const READ_MS = 180_000;
 const VOTE_MS = 50_000;
-/** 台下喊一嗓子: each person watching calls out this many times an act, never on top of the last call */
-export const CALLS_EACH = 2;
-export const CALL_GAP = 8_000;
 /**
- * 台下送花、扔番茄、飘弹幕: each person watching throws once every TOSS_GAP and sends a line once
- * every SAY_GAP. One person's roses (or tomatoes) at one actor count TOSS_COUNTS times an act; more
- * still fly. The act keeps its latest SAY_KEEP lines; a screen flies one only while it's SAY_FRESH.
+ * 台下送花、扔番茄、飘弹幕 (how often: dramaTimes.ts): one person's roses (or tomatoes) at one actor count
+ * TOSS_COUNTS times an act; more still fly. The act keeps its latest SAY_KEEP lines.
  */
-export const TOSS_GAP = 450;
-export const SAY_GAP = 2_500;
 const TOSS_COUNTS = 12;
 /** a throw goes out with the view at least this often, so the counts are stored if the room sleeps */
 const TOSS_KEEP = 10_000;
 const SAY_KEEP = 12;
-export const SAY_FRESH = 5_000;
 type Say = NonNullable<DramaView["says"]>[number];
 type ActLog = NonNullable<DramaView["acts"]>[number];
 /** the most acts a night keeps for the credits (a long night: the first ones go) */

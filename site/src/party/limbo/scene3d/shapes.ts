@@ -127,7 +127,7 @@ function hang(points: [number, number][], flat: number, swing: number, at: [numb
 
 /** The way a Santa hat goes, from the head's middle: up, over to one side and hanging down behind; and where its brim is. */
 export const HAT = { path: [[0, 0.07, -0.02], [0, 0.17, -0.045], [0.02, 0.262, -0.09], [0.09, 0.292, -0.15], [0.158, 0.225, -0.185]] as [number, number, number][], brim: 0.084, wide: 0.178, ball: 0.043 };
-/** The hat, for December (world.ts `festive`), over whatever hair there is. It isn't hair, so it may stand out past the shell: when somebody leans it hangs away behind them. */
+/** A Santa hat, for December (season.ts), over whatever hair there is. It isn't hair, so it may stand out past the shell: when somebody leans it hangs away behind them. */
 export function santa() {
   const path = new THREE.CatmullRomCurve3(HAT.path.map((p) => new THREE.Vector3(...p)));
   const ALONG = 14;
@@ -150,6 +150,26 @@ export function santa() {
   brim.rotateX(-0.2);
   brim.translate(0, HAT.brim, -0.006);
   return join([cone, "hat"], [brim, "white"], [ball(HAT.ball, HAT.path[4], [1, 1, 1], 12, 9), "white"]);
+}
+
+/** A paper cone, for New Year: from its foot on the crown of the head to its tip (metres from the head's middle), how wide its foot is, its bobble, and how many bands it has. */
+export const CONE = { foot: [0, 0.128, -0.022], tip: [0.036, 0.372, -0.07], wide: 0.112, ball: 0.038, bands: 5 } as { foot: [number, number, number]; tip: [number, number, number]; wide: number; ball: number; bands: number };
+/** The hat for New Year: a cone in the colour of its wearer's shirt with gold bands, tinsel round its foot and a bobble on top. */
+export function cone() {
+  const [foot, tip] = [CONE.foot, CONE.tip].map((p) => new THREE.Vector3(...p));
+  const axis = tip.clone().sub(foot);
+  const high = axis.length();
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize());
+  const set = (g: THREE.BufferGeometry, up: number) => g.applyQuaternion(turn).translate(foot.x + axis.x * up, foot.y + axis.y * up, foot.z + axis.z * up);
+  const pieces: Piece[] = [];
+  for (let i = 0; i < CONE.bands; i++) {
+    const [a, b] = [i / CONE.bands, (i + 1) / CONE.bands];
+    pieces.push([set(new THREE.CylinderGeometry(CONE.wide * (1 - b), CONE.wide * (1 - a), high / CONE.bands, 18, 1, true), ((a + b) / 2) * high), i % 2 ? "hat" : "shirt"]);
+  }
+  const tinsel = new THREE.TorusGeometry(CONE.wide, 0.0125, 7, 24);
+  tinsel.rotateX(Math.PI / 2);
+  pieces.push([set(tinsel, 0), "hat"], [ball(CONE.ball, CONE.tip, [1, 1, 1], 11, 8), "white"]);
+  return join(...pieces);
 }
 
 /** A hairstyle: what sits on the skull (it never leaves the shell but behind), and what hangs from the back of the head and swings, from its own fixing point. */

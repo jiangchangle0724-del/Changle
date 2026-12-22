@@ -210,6 +210,41 @@ export function whenAt(text: string, today: Day): Hit | undefined {
   return span && span.length > (one?.length ?? 0) ? span : one;
 }
 
+const LEAD = "(?:(?:at|by|on|until|till|before) )?(?:the )?(?:very )?";
+const lastOf = (unit: "month" | "year", back: number, today: Day): Day => unitOf(unit, back, today).to;
+const backOf = (said: string | undefined): number => (!said || /^(?:这|本|当|今|this|current)/.test(said) ? 0 : /^上上|^前/.test(said) ? 2 : /^(?:上|去|last)/.test(said) ? 1 : -1);
+/** The end of a month by its number: with no year said, the one nearest to today. */
+function endIn(month: number, year: number | undefined, today: Day): Day | undefined {
+  const at = monthAt(month, year, today)?.to;
+  if (!at || year !== undefined) return at;
+  const next = unitOf("month", 0, addMonths(`${monthOf(at)}-01`, 12)).to;
+  return daysBetween(today, next) < Math.abs(daysBetween(at, today)) ? next : at;
+}
+const ENDS: [RegExp, (m: RegExpExecArray, today: Day) => Day | undefined][] = [
+  [/^(上上|前|上|这|本|当|下)?(?:一?个)?月的?[底末]/, (m, t) => lastOf("month", backOf(m[1]), t)],
+  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月份?的?[底末]/, (m, t) => endIn(Number(m[2]), year(m[1]), t)],
+  [/^(?:(\d{4}) ?年 ?)?(十[一二]?|[一二三四五六七八九])月份?的?[底末]/, (m, t) => endIn(numberOf(m[2]!), year(m[1]), t)],
+  [/^([今去前明])?年[底末]/, (m, t) => lastOf("year", backOf(m[1]), t)],
+  [new RegExp(`^${LEAD}end of (?:the )?(?:(last|this|next|current) )?(month|year)`), (m, t) => lastOf(m[2] as "month" | "year", backOf(m[1]), t)],
+  [new RegExp(`^${LEAD}end of (${MONTH})(?:,? (\\d{4}))?`), (m, t) => endIn(monthNumber(m[1]!), year(m[2]), t)],
+  [new RegExp(`^${LEAD}(?:(last|this|next) )?(month|year)[- ]?end`), (m, t) => lastOf(m[2] as "month" | "year", backOf(m[1]), t)],
+];
+/** The last day of a month or a year that is said by its end: 「上个月底」, "the end of November", 「年底」. */
+export function endAt(text: string, today: Day): { length: number; day: Day } | undefined {
+  let best: { length: number; day: Day } | undefined;
+  for (const [pattern, make] of ENDS) {
+    const m = pattern.exec(text), day = m && m[0].length > (best?.length ?? 0) ? make(m, today) : undefined;
+    if (day) best = { length: m![0].length, day };
+  }
+  return best;
+}
+/** A day said without its year is the latest there has been. This is the next one, for what is still to come: "the 15th", 「1 月 5 号」, "Friday". */
+export function nextDay(text: string, day: Day, today: Day): Day {
+  if (day >= today || /\d{4}|[昨前上]|yesterday|last/.test(text)) return day;
+  if (/周|星期|礼拜|[a-z]day/.test(text)) return addDays(day, 7);
+  return addMonths(day, /月|\b(?!the\b)[a-z]{3,}/.test(text) ? 12 : 1);
+}
+
 /** What a phrase of time means, when all of it is one. */
 export function whenOf(text: string, today: Day): When | undefined {
   const hit = whenAt(text, today);

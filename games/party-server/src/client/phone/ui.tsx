@@ -13,6 +13,7 @@ import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { awardName, danceName, difficultyName, remindWords, routineName, showMinutes, songArtist, songTitle, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 import { Face, Hold, Sheet, Slot, SongCard, Stars, cover, face, themeVars } from "./bits";
+import { SoloAfter, SoloBar, SoloLobby, SoloReady } from "./solo";
 import { live, type Do, type Mate, type PhoneView } from "./view";
 
 type P = { v: PhoneView; d: Do };
@@ -169,7 +170,7 @@ function MyCard({ v, d }: P) {
 }
 
 /** Songs, as covers in rows by what they are. */
-function Shelves({ v, d }: P) {
+export function Shelves({ v, d }: P) {
   const host = !!v.me?.isHost;
   const festive = festiveSeason(new Date().getMonth());
   const who = (id: string) => v.mates.filter((m) => m.want === id);
@@ -288,7 +289,13 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
       </div>
       {go("learn", tr("先学再跳", "Learn it first"), tr("老师慢慢教一遍", "the coach takes it slowly"), "")}
       {go("dance", tr("直接跳", "Just dance"), tr("放歌就跳", "straight to the song"), "is-second")}
-      <div class="sheet-teams">
+      {v.solo && v.camera.can && (
+        <button type="button" class="switch" role="switch" aria-checked={v.solo.scoring} onClick={d.noCamera}>
+          <span>{tr("摄像头给我打分", "Score me with the camera")}</span>
+          <i aria-hidden="true" />
+        </button>
+      )}
+      {!v.solo && <div class="sheet-teams">
         <button type="button" class="switch" role="switch" aria-checked={!!v.teams} onClick={() => d.act({ type: "TEAMS", on: !v.teams })}>
           <span>{tr("分两队比赛", "Team battle")}</span>
           <i aria-hidden="true" />
@@ -300,7 +307,7 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
           </p>
         )}
         {v.teams && v.mates.length < 2 && <p class="hint">{tr("两个人以上才比得起来。", "It takes two or more to have a contest.")}</p>}
-      </div>
+      </div>}
       <button type="button" class="btn quiet" onClick={() => d.open(null)}>{tr("换一首", "Pick another")}</button>
     </Sheet>
   );
@@ -310,6 +317,17 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
 function MoreSheet({ v, d }: P) {
   const host = !!v.me?.isHost;
   const between = v.screen === "lobby" || v.screen === "results";
+  if (v.solo)
+    return (
+      <Sheet title={tr("更多", "More")} onClose={() => d.open(null)}>
+        <h2 class="sheet-title">{tr("更多", "More")}</h2>
+        <button type="button" class="btn quiet lang" onClick={d.lang}>{getLang() === "zh" ? "English" : "中文"}</button>
+        <a class="btn quiet" href="/party/screen" target="_top">{tr("投到电视，和大家一起跳", "On the TV, with everyone")}</a>
+        <a class="btn quiet" href="/party/moves" target="_top">{tr("慢慢练动作", "Practise the moves")}</a>
+        <a class="btn quiet" href="/" target="_top">{tr("回到 changle.ca", "Back to changle.ca")}</a>
+        <button type="button" class="btn quiet" onClick={() => (d.open(null), d.act({ type: "START_CALIBRATION" }))}>{tr("校准声音（用蓝牙音箱时）", "Set the sound's delay (for a Bluetooth speaker)")}</button>
+      </Sheet>
+    );
   return (
     <Sheet title={tr("更多", "More")} onClose={() => d.open(null)}>
       <h2 class="sheet-title">{tr("更多", "More")}</h2>
@@ -507,7 +525,7 @@ function Calibrating({ v, d }: P) {
   const host = !!v.me?.isHost;
   return (
     <main class="calibrate">
-      <h1>{host ? tr("听到电视响一声，就点一下", "Tap each time you hear the TV") : tr("主人在量电视的延迟", "The host is measuring the TV's delay")}</h1>
+      <h1>{v.solo ? tr("听到响一声，就点一下", "Tap each time you hear a click") : host ? tr("听到电视响一声，就点一下", "Tap each time you hear the TV") : tr("主人在量电视的延迟", "The host is measuring the TV's delay")}</h1>
       {host && (
         <>
           {/* pointerdown, not click: a click comes after the finger lifts, later than the tap */}
@@ -525,8 +543,9 @@ function Over({ v, d }: P) {
     <main class="over">
       <img src={face(v.look, v.over === "ended" ? "-b" : "-a")} alt="" width="400" height="480" />
       <h1>{text}</h1>
-      {(v.over === "ended" || v.over === "noRoom") && <a class="btn big" href="/g/dance-along?from=qr">{tr("自己开一局", "Start your own")}</a>}
-      <button type="button" class="btn quiet" onClick={d.again}>{tr("换个房间码", "Try another code")}</button>
+      {v.solo && <a class="btn big" href="/party/solo" target="_top">{tr("再来一局", "Go again")}</a>}
+      {!v.solo && (v.over === "ended" || v.over === "noRoom") && <a class="btn big" href="/g/dance-along?from=qr">{tr("自己开一局", "Start your own")}</a>}
+      {!v.solo && <button type="button" class="btn quiet" onClick={d.again}>{tr("换个房间码", "Try another code")}</button>}
     </main>
   );
 }
@@ -548,7 +567,7 @@ function Top({ v, d, children }: P & { children?: ComponentChildren }) {
         <button type="button" class="chip" onClick={d.lang}>{getLang() === "zh" ? "EN" : "中文"}</button>
       ) : (
         <>
-          <span class="top-room">{`${tr("房间", "Room")} ${v.code}`}</span>
+          {!v.solo && <span class="top-room">{`${tr("房间", "Room")} ${v.code}`}</span>}
           <button type="button" class="chip is-round" aria-label={tr("更多", "More")} onClick={() => d.open({ kind: "more" })}><Dots /></button>
         </>
       )}
@@ -559,6 +578,27 @@ function Top({ v, d, children }: P & { children?: ComponentChildren }) {
 export function Phone({ v, d }: P) {
   const sheet = v.sheet;
   const c = v.me?.color ?? lookAt(v.look).color;
+  if (v.solo && (v.screen === "lobby" || v.screen === "results" || v.screen === "run"))
+    return (
+      <>
+        <div class={`page is-${v.screen}`} key={v.key} inert={!!sheet} style={{ "--c": c } as JSX.CSSProperties}>
+          {v.solo.ready ? (
+            <SoloReady v={v} d={d} />
+          ) : (
+            <>
+              {v.screen !== "run" && <Top v={v} d={d} />}
+              {v.screen === "lobby" && <SoloLobby v={v} d={d} />}
+              {v.screen === "run" && <SoloBar v={v} d={d} />}
+              {v.screen === "results" && <SoloAfter v={v} d={d} />}
+            </>
+          )}
+        </div>
+        {sheet?.kind === "dance" && <DanceSheet v={v} d={d} id={sheet.id} />}
+        {sheet?.kind === "more" && <MoreSheet v={v} d={d} />}
+        {sheet?.kind === "card" && <CardSheet v={v} d={d} />}
+        <p class={`toast${v.notice ? " is-on" : ""}`} role="status">{v.notice}</p>
+      </>
+    );
   return (
     <>
       <div class={`page is-${v.screen}`} key={v.key} inert={!!sheet} style={{ "--c": c } as JSX.CSSProperties}>

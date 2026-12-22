@@ -76,6 +76,8 @@ export interface HudView {
   back: string | null;
   /** no 3D here: the page draws its flat dancers in these */
   flat: boolean;
+  /** one phone by itself: its own page, over this one, has the lobby and the results (tv/solo.ts) */
+  solo: boolean;
 }
 
 export interface Stickers {
@@ -378,7 +380,7 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
   return (
     <div class={`hud is-${v.mood}`} ref={root}>
       <div class={`tags${v.mood === "title" ? " is-hidden" : ""}`} ref={tagsRef}>
-        {v.players.map((p) => (
+        {!v.solo && v.players.map((p) => (
           <div key={p.id} class={`tag${p.team !== undefined ? ` t${p.team}` : ""}${p.adrift ? " is-adrift" : ""}`} data-id={p.id} style={{ "--c": p.color }}>
             {v.mood === "lobby" && p.want && !p.adrift && <img class="tag-want" key={p.want} src={`/party/covers/${p.want}.webp?v=__COVERS__`} alt="" />}
             {heads && p.id !== v.star?.id && <Won r={r} id={p.id} fresh={fresh} i={r.players.findIndex((x) => x.id === p.id)} />}
@@ -389,34 +391,35 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
           </div>
         ))}
       </div>
-      {v.mood === "lobby" && <Lobby v={v} />}
+      {v.mood === "lobby" && !v.solo && <Lobby v={v} />}
       {v.mood === "title" && <Title v={v} />}
       {running && <Dance v={v} from={from} />}
-      {v.mood === "results" && v.results && <ResultsBoard v={v} r={v.results} fresh={fresh} />}
-      {v.mood === "calibrating" && v.calibrate && (
+      {v.mood === "results" && v.results && !v.solo && <ResultsBoard v={v} r={v.results} fresh={fresh} />}
+      {v.solo && v.mood === "dance" && <div class="solo-line"><span class="solo-word" /><span class="tag-stars solo-stars"><i /></span></div>}
+      {v.mood === "calibrating" && v.calibrate && !v.solo && (
         <Notice title={tr("量电视的延迟：跟着声音点", "Measuring the TV's delay: tap with the sound")} text={v.calibrate.text}>
           <p class="cal"><b>{v.calibrate.got}</b> / {v.calibrate.of}</p>
         </Notice>
       )}
-      {v.mood === "paused" && <Notice title={tr("暂停", "Paused")} text={tr("主人点「继续」就接着跳，会先倒回去放一小段。", "When the host taps Carry on, it picks up from here, after a short run-up.")} />}
+      {v.mood === "paused" && <Notice title={tr("暂停", "Paused")} text={v.solo ? tr("点「继续」就接着跳，会先倒回去放一小段。", "Tap Carry on: it picks up from here, after a short run-up.") : tr("主人点「继续」就接着跳，会先倒回去放一小段。", "When the host taps Carry on, it picks up from here, after a short run-up.")} />}
       {v.mood === "held" && v.held && <Notice title={v.held.title} text={v.held.text} />}
-      {v.mood === "ended" && <Notice title={tr("房间已结束", "The room has ended")} text={tr("跳得开心！想再来，刷新这一页就是新房间。", "Good dancing! Reload this page for a new room.")} />}
+      {v.mood === "ended" && !v.solo && <Notice title={tr("房间已结束", "The room has ended")} text={tr("跳得开心！想再来，刷新这一页就是新房间。", "Good dancing! Reload this page for a new room.")} />}
       {v.mood === "fatal" && <Notice title={tr("开不了房间", "Couldn't open a room")} text={tr("看看网络，再刷新一下这一页。", "Check the connection, then reload this page.")} />}
       {v.mood === "connecting" && <Notice title={tr("连接中……", "Connecting…")} />}
       <p class="cheer" aria-live="polite">{v.cheer}</p>
-      {v.setup === "sound" && (
+      {v.setup === "sound" && !v.solo && (
         <div class="ask"><b>{tr("点一下屏幕，打开声音", "Tap the screen to turn the sound on")}</b><span>{tr("这台设备只当舞台，点这一下就好。选歌、开始都在手机上。", "This device is only the stage: one tap, and everything else is on the phones.")}</span></div>
       )}
-      {v.setup === "video" && (
+      {v.setup === "video" && !v.solo && (
         <div class="ask is-video"><b>{tr("再点一下左上角的视频", "Now tap the video in the top left")}</b><span>{tr("iPhone、iPad 和 Safari 要在视频上点过一次，歌才能出声。只要这一次。", "iPhones, iPads and Safari play a video's sound only after a tap on it. Just this once.")}</span></div>
       )}
       {v.back && <a class="chip back" href={v.back}>{tr("回到桌子", "Back to the table")}</a>}
-      <div class="rotate">
+      {!v.solo && <div class="rotate">
         <div class="rotate-phone" />
         <p class="rotate-title">{tr("把手机横过来", "Turn the phone sideways")}</p>
         <p class="lead">{tr("这台手机是舞台：投屏到电视，横着放。画面没跟着转的话，在控制中心关掉竖屏锁定。", "This phone is the stage: mirror it to the TV and lay it sideways. If the screen doesn't turn, switch off the portrait lock in Control Center.")}</p>
         <p class="lead">{tr("它不参与游玩：大家用自己的手机扫码。", "It isn't a player: everyone scans with their own phone.")}</p>
-      </div>
+      </div>}
     </div>
   );
 }
