@@ -49,9 +49,16 @@ test("checkout adds GST on the food and the tip picked; the order and the shop s
   const code = (await page.locator("h1 .code").innerText()).trim();
   await expect(page.locator(".sums").last()).toContainText("GST 5%");
   await expect(page.locator(".sums").last()).toContainText("$4.00");
+  // every total on its page is what checkout said: with the taxes and the tip
+  await expect(page.locator(".receipt-total")).toContainText("$43.90");
+  for (const total of await page.locator(".sums-total dd").all()) await expect(total).toHaveText("$43.90");
+  await expect(page.locator(".sums-total dd")).toHaveCount(2);
   await expect(page.getByText("GST 123456789RT0001")).toBeVisible();
   const mine = (await sheets(request, at.id)).orders.find((one) => one.code === code);
   expect(mine).toMatchObject({ gst: 190, pst: 0, tip: 400 });
+  // and on its card among this phone's orders
+  await page.goto("/tuan/me");
+  await expect(page.locator("body")).toContainText("$43.90");
 });
 
 test("a shop that takes no tips shows no picker; in English the taxes read the same", async ({ browser, request }) => {

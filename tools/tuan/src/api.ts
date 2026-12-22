@@ -109,6 +109,8 @@ export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
   invite?: InviteTerms | null;
   /** 店铺公告 (src/engine/announce.ts): the notice hanging at its top now, or none */
   notice?: Announcement | null;
+  /** 卫生许可 (src/engine/badges.ts): Van Finds checked its health permit as it stands; every page that shows its permits says so */
+  permitChecked?: true;
 }
 
 export interface PublicItem {
