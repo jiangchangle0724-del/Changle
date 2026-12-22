@@ -156,9 +156,9 @@ def main():
         owner.wait_for_selector(".net-screen:not(.lobby-screen)", timeout=8000)
         owner.wait_for_timeout(500)
         owner.click(".topbar .topbar-side .icon-btn")
-        owner.wait_for_selector(".sheet :text('回大厅')", timeout=5000)
+        owner.wait_for_selector(".sheet :text('回到桌上')", timeout=5000)
         shot(owner, "host-back-sheet")
-        owner.click(".sheet button:has-text('回大厅')")
+        owner.click(".sheet button:has-text('回到桌上')")
         try:
             owner.wait_for_selector(".lobby", timeout=6000)
             player.wait_for_selector(".lobby", timeout=6000)
@@ -176,6 +176,24 @@ def main():
         check(st == 200 and len(mine) == 1 and mine[0]["where"] and mine[0]["where"]["code"] == code, f"the back office shows the player online at table {code}")
         check(any(r["code"] == code for r in o.get("rooms", [])), "and lists the table")
         shot(owner, "admin")
+        # its desks: each has an address of its own, and what waits for him leads to the right one
+        owner.get_by_role("tab", name="数据").click()
+        owner.wait_for_selector("#admin-events", timeout=8000)
+        owner.reload()
+        owner.wait_for_selector("#admin-events", timeout=15000)
+        check(owner.get_by_role("tab", name="数据").get_attribute("aria-selected") == "true", "a desk keeps its address through a reload")
+        owner.get_by_role("tab", name="现在").click()
+        lock = owner.locator(".adm-todo button", has_text="上锁")
+        lock.wait_for(timeout=8000)
+        lock.click()
+        check(owner.locator("#adm-lock").count() == 1 and owner.evaluate("location.search") == "?desk=settings", "「后台还没上锁」 goes to the lock")
+        owner.get_by_role("tab", name="现在").click()
+        owner.locator(".adm-open", has_text=player_email).first.click()
+        owner.wait_for_selector("dialog[open] :text('拉黑')", timeout=5000)
+        check(owner.locator("dialog[open] :text('踢出')").count() >= 1, "tapping someone opens what can be done about them")
+        shot(owner, "admin-person")
+        owner.keyboard.press("Escape")
+        owner.wait_for_timeout(400)
 
         # ---- kick: the player's phone is signed out and off the table ----
         uid = mine[0]["id"] if mine else ""

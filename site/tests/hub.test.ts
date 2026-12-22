@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Handoff } from "../worker/handoff";
 import Stripe from "stripe";
+import { CARDS } from "../src/data/straightface";
 import { Hub, type Call } from "../worker/hub";
 import { dayKey, standingOf, useTool } from "../worker/membership";
 import { state } from "./support/hub";
@@ -1278,8 +1279,13 @@ function fakeStripe(live: boolean) {
   await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
   const ben = await join(hub, "ben@example.test", "ben-phone-0001");
   const admin = (path: string, body: unknown, token = boss.token, device = "boss-phone-0001") => req(hub, "POST", path, body, token, device);
-  const overview = async () => (await req(hub, "GET", "/admin/overview", undefined, boss.token, "boss-phone-0001")).json as { waiting: Record<string, Row[]>; mails: Row[] };
+  const overview = async () => (await req(hub, "GET", "/admin/overview", undefined, boss.token, "boss-phone-0001")).json as { waiting: Record<string, Row[]>; mails: Row[]; todo: Row };
   const ids = (rows: Row[]) => rows.map((r) => (r.p as Row).id);
+
+  assert.deepEqual((await overview()).todo, { scenes: 0, cards: 0, unlocked: true, pay: "none" }, "nothing sent in, no lock on the back office, nobody can pay");
+  for (const device of ["ann-phone-0001", "ben-phone-0001"]) assert.equal((await req(hub, "POST", "/sf/report", { card: CARDS[0].id, reason: "wrong" }, undefined, device)).status, 200);
+  assert.equal((await overview()).todo.cards, 1, "one card flagged on two phones is one thing to look at");
+  ok("back office: what waits for the owner is counted on top");
 
   await req(hub, "DELETE", "/me", {}, ann.token);
   assert.deepEqual(ids((await overview()).waiting.deleting), [ann.id], "a waiting deletion shows, with who");

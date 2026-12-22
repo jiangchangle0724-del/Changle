@@ -2,6 +2,7 @@ import { Dices } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { sfx } from "../lib/sfx";
+import { afterTap, Tick } from "../lib/tick";
 import { navigate } from "../router";
 import { freeColor, seedColor } from "../shared/looks";
 import type { SeatView } from "../shared/protocol";
@@ -128,8 +129,20 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
           </div>
         )}
         {!full && (
-          <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!info && !failed}>
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg btn-block"
+            disabled={!info && !failed}
+            onClick={(e) => {
+              // (an iPhone's tick lies over the button and keeps the press from sending the form by itself)
+              const form = e.currentTarget.form;
+              if (!form?.requestSubmit) return;
+              e.preventDefault();
+              afterTap(() => form.requestSubmit());
+            }}
+          >
             {failed && !info ? ui("tryAgain") : zh ? "坐下" : "Sit down"}
+            <Tick />
           </button>
         )}
         <button type="button" className="link-btn" onClick={() => navigate(`/tv/${code}`, true)}>

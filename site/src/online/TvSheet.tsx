@@ -3,11 +3,9 @@ import { Sheet } from "../components/Sheet";
 import { haptic, sfx } from "../lib/sfx";
 import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { howToMirror } from "./mirror";
 import { useRoom } from "./RoomContext";
 import { Sitter } from "./table/Sitter";
-
-/** iPhone or iPad (an iPad says it's a Mac, with a touch screen). */
-const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /**
  * 投到电视: the table's own big screen in a TV's or a computer's browser, or a phone that shows the big
@@ -64,15 +62,7 @@ export function TvSheet({ open, onClose }: { open: boolean; onClose: () => void 
               ))}
             </ul>
             {mine?.watch && (
-              <p className="cast-how">
-                {apple()
-                  ? zh
-                    ? "从屏幕右上角往下滑，点「屏幕镜像」，选你的电视"
-                    : "Swipe down from the top right corner, tap Screen Mirroring, pick your TV"
-                  : zh
-                    ? "从屏幕顶上往下滑，点「投屏」，选你的电视"
-                    : "Swipe down from the top, tap Cast or Smart View, pick your TV"}
-              </p>
+              <p className="cast-how">{howToMirror(zh)}</p>
             )}
           </div>
         </section>

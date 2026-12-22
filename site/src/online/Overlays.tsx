@@ -2,11 +2,13 @@ import { Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
+import { afterTap, Tick } from "../lib/tick";
 import { usePenaltyText, useStore } from "../store";
 import { useRoom } from "./RoomContext";
 import { SeatFace } from "./People";
 import { Drinkers } from "../games/rogueDrinkers";
 import { tableColors } from "./games/rogueColors";
+import { useStampOf } from "./ownStamp";
 import { playersOf } from "./players";
 
 // (the games ask for it here)
@@ -30,10 +32,13 @@ export function NetPenaltyLayer() {
   // object on every render replayed the whole stamp each time someone tapped "I drank".
   const penId = pen?.id ?? "";
   const call = useMemo(
-    () => (pen ? { who: pen.kind === "everyone" ? [] : pen.who.map((pid) => nameOf(pid)), kind: pen.kind, note: pen.note ? tr(pen.note) : undefined, say: pen.say ? tr(pen.say) : undefined, times: pen.times } : null),
+    () => (pen ? { who: pen.kind === "everyone" ? [] : pen.who.map((pid) => nameOf(pid)), kind: pen.kind, note: pen.note ? tr(pen.note) : undefined, say: pen.say ? tr(pen.say) : undefined, times: pen.times, much: pen.much ? tr(pen.much) : undefined, glass: pen.glass } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [penId],
   );
+
+  // (七八九 shows the drinking itself, behind the words)
+  const own = useStampOf(pen?.id);
 
   // a phone that is only watching lets the stamp go by itself
   useEffect(() => {
@@ -57,7 +62,9 @@ export function NetPenaltyLayer() {
 
   // 流氓十三张 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass
   const colors = (room.playing === "rogue" || room.playing === "truth") && pen.kind !== "safe" ? tableColors(playersOf(room.seats)) : null;
-  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : "drink"} /> : undefined;
+  // (国王杯: the deck's last king has the whole cup, in both hands)
+  const cup = pen.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup";
+  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : cup ? "cup" : "drink"} /> : undefined;
 
   const names = everyone ? (
     <span className="stamp-name-list">
@@ -83,25 +90,31 @@ export function NetPenaltyLayer() {
   const buddyName = pen.buddy ? nameOf(pen.buddy) : "";
   const canBuddy = mine && !!pen.buddy && pen.buddy !== me && called !== pen.id;
 
-  const actions = mine ? (
+  const actions = mine && own?.button ? (
+    own.button
+  ) : mine ? (
     iDrank ? (
-      <button type="button" className="btn btn-porcelain btn-lg stamp-done" onClick={() => dismissPen(pen.id)}>
+      <button type="button" className="btn btn-porcelain btn-lg stamp-done" onClick={() => afterTap(() => dismissPen(pen.id))}>
         {ui("continue")}
+        <Tick />
       </button>
     ) : (
       <div className="stack" style={{ gap: 10, width: "100%", alignItems: "center" }}>
         <button
           type="button"
           className="btn btn-porcelain btn-lg stamp-done"
-          onClick={() => {
-            act({ a: "drank", pen: pen.id });
-            setMineDone(pen.id);
-            haptic(14);
-            window.setTimeout(() => dismissPen(pen.id), 900);
-          }}
+          onClick={() =>
+            afterTap(() => {
+              act({ a: "drank", pen: pen.id });
+              setMineDone(pen.id);
+              haptic(14);
+              window.setTimeout(() => dismissPen(pen.id), 900);
+            })
+          }
         >
           <Check size={18} strokeWidth={3} />
           {pen.say || custom ? ui("iDidIt") : ui("iDrank")}
+          <Tick />
         </button>
         {canBuddy && (
           <button
@@ -134,6 +147,7 @@ export function NetPenaltyLayer() {
       volume={mine ? 1 : 0.7}
       emptied={mine && iDrank}
       figure={figure}
+      scene={!!own}
     />
   );
 }

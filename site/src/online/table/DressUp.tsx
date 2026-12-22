@@ -4,6 +4,7 @@ import { useAccount } from "../../account/AccountContext";
 import { Sheet } from "../../components/Sheet";
 import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { go } from "../../router";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import { isSeated } from "../../shared/seat";
@@ -94,6 +95,7 @@ export function DressUp({ open, onClose }: { open: boolean; onClose: () => void 
           <button type="button" className="corner-btn dress-shuffle" onClick={mini ? toMaker : shuffle}>
             <i>{mini ? <Shirt aria-hidden="true" /> : <Shuffle aria-hidden="true" />}</i>
             <span>{mini ? (zh ? "换一身" : "Change") : zh ? "随便换" : "Shuffle"}</span>
+            <Tick />
           </button>
         </div>
         <form

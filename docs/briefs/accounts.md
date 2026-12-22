@@ -8,7 +8,7 @@
 
 ## 文件
 
-- 画面：`site/src/account/`（登录和注册 `SignIn.tsx`、「我的」`MePage.tsx`、别人的页 `UserPage.tsx`、好友页 `Friends.tsx`、聊天 `ChatPage.tsx`、AI 头像编辑器 `avatar/`、后台 `AdminPage.tsx` 和 `AdminScenes.tsx`；`AdminCards.tsx` 是一本正经那个对话的）。「我的」的零件在 `account/me/`：舞台 `ToyHero.tsx`、还没有公仔时的 `InviteHero.tsx`、好友一排 `FriendsRow.tsx`、加好友和名片 `AddFriend.tsx` + `card.ts`、最近的局 `Nights.tsx` + `nights.ts`（按晚分组，纯函数）、合照 `photo.ts`、名片和合照的「存、发」`Handover.tsx`、玩具架 `Cabinet.tsx`、编辑资料 `EditProfile.tsx`、账号与安全 `Safety.tsx`；样式 `styles/me.css`
+- 画面：`site/src/account/`（登录和注册 `SignIn.tsx`、「我的」`MePage.tsx`、别人的页 `UserPage.tsx`、好友页 `Friends.tsx`、聊天 `ChatPage.tsx`、AI 头像编辑器 `avatar/`、后台 `AdminPage.tsx`（最上面那块和五页）、`AdminPeople.tsx`（人和桌）、`AdminEvents.tsx`（数据）、`AdminScenes.tsx`；`AdminCards.tsx` 是一本正经那个对话的）。「我的」的零件在 `account/me/`：舞台 `ToyHero.tsx`、还没有公仔时的 `InviteHero.tsx`、好友一排 `FriendsRow.tsx`、加好友和名片 `AddFriend.tsx` + `card.ts`、最近的局 `Nights.tsx` + `nights.ts`（按晚分组，纯函数）、合照 `photo.ts`、名片和合照的「存、发」`Handover.tsx`、玩具架 `Cabinet.tsx`、编辑资料 `EditProfile.tsx`、账号与安全 `Safety.tsx`；样式 `styles/me.css`
 - 公仔：`site/src/shared/toy.ts`（有哪些零件、`Toy` 这个样子、`checkToy`、`randomToy`，页面和服务器共用）；`site/src/account/toy/`（换装页 `ToyMaker.tsx`、React 的壳 `Toy3D.tsx`、舞台 `stage.ts`、动作 `moves.ts` 和不穿身体的 `rig.ts`、画脸 `face.ts`、头像图 `pictures.ts`、坐在桌边的那一张 `seat.ts`（十二种表情一张图，格子的规矩在 `src/shared/seat.ts`）、聊天贴纸 `Sticker.tsx` `StickerTray.tsx`，后台画小图的 `studio.ts`、会动的那一张 `theatre.ts`）；零件 `site/public/models/toy/` 由 `site/scripts/toy/` 算出来（怎么加一样东西看那里的 README）；服务器 `site/worker/toys.ts`（表 `toys`）；坐在联机的桌边：`site/src/online/table/`（`Sitter.tsx` 有公仔的画公仔、没有的画团子，`Mini.tsx`，`moods.ts` 把图抠成透明的），图在 `/figure/<id>/seat`
 - 以前的写实 3D 小人（没有入口了，等 Steve 说删）：`site/src/account/figure/`（页面 `FigurePage.tsx`，动作和捏脸两页；React 的壳 `Figure3D.tsx`；three.js 的那一块 `FigureStage.ts`，和它一起懒加载的道具 `props.ts`、冒出来的东西 `fx.ts`；动作表和每个动作的表情 `moves.ts`；捏脸的滑杆、肤色、发型、存在手机上的那几十个数字 `look.ts`）、模型 `site/public/models/figure/`（男女各一个主文件，别的发型一款一个文件在 `hair/` 里，都 gzip 过，页面自己解压；来历和许可在 `LICENSES.md`）；`Figure3D.tsx` 借用打碟的 `party/dj/robot3d.ts` 里的 `glOf()`（有没有图形芯片）和 `ratioFor()`，没改那个文件
 - 编动作：`site/src/account/figure/pose/`（`keys.ts` 写关键姿势，`anim.ts` 插值采样，`rig.ts` 解到骨头上，手和胳膊不穿身体）；页面拿到身体后现解，`body.ts` 从模型量出骨架和身体的形状，身材滑杆一动把骨架挪过去；`shape.ts` 在 CPU 上混滑杆的形状
@@ -63,6 +63,7 @@
   - 聊天贴纸：自己的公仔演 25 个动作里的一个。发出去的是一行字 `[toy:动作:样子]`，所以贴纸永远是发的那天的打扮；刚发、刚收到的演一遍，别的是静止的图；老版本的页面看到的就是那行字。
   - 联机的桌边也是公仔：有公仔又正用它当头像的人，坐在转桌边的就是他的公仔（上半身，会眨眼、左右看、举手欢呼、挥手、被拍晕、趴着睡），大厅、电视、门口、上菜那一下、喊话、今晚战绩和战绩图都一样。没登录的、用照片或动漫的还是骰子团子，颜色和主人的皇冠照旧。桌上不下 3D：保存公仔时手机画好十二个表情拼成一张 JPEG（Safari 只会存这一种小图，下半张是黑白的抠图），约 120 KB 一个人。以前存的公仔，本人打开一次「我的」就补上。
   - AI 画动漫头像只给会员（Steve 12-22：「所有 AI 做的都是 VIP 才有的功能」；别的 AI 功能由「命运转盘」那个对话改）。会员一个月最多 20 张，防的是费用；站长和管理员不限。许的愿上线了的人也能画，因为答应过他们限量服饰。以前画好的那张一直是自己的，随时能换回去。
+  - 后台分成五页（以前十几块排成一长条）：现在、数据、内容、会员、设置，网址 `/admin?desk=`；电脑上在左边一列。最上面是全站的开关和四个数，下面「等你处理」只列真要他做的（等审的剧本、被报的卡、等着的删号和换邮箱、后台没上锁、付款还没开），点了就到那一块；数在 `/admin/overview` 的 `todo` 里。踢出、拉黑不再摆在每一行上，点人才出来，各写着会怎样。新加一块就放到它该在的那一页，要他处理的就给 `todo` 加一个数。
   - 库里 `users.av`（头像图的编号）只涨不回头：不用头像时变成负的，不会再撞上手机里存着的旧图。
 - 2026-11-13 Steve 定的（跟一单的档案）：订单邮件由房间服务器代发，新 Worker 上不再放钥匙。
 - 2026-11-13 Steve 定的：头像「画成」的第三个选项就叫「中性」（10-30 他写的是「双性别」，今天确认用「中性」）；屏蔽要能解除，做成好友页里的「已屏蔽」名单。

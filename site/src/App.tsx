@@ -204,7 +204,7 @@ function Shell() {
     );
   else if (route.kind === "room") screen = <OnlineRoom key={route.code} code={route.code} onExit={() => go({ kind: "home", tab: "party" }, true)} />;
   else if (route.kind === "me") screen = <MePage tab={route.tab} />;
-  else if (route.kind === "admin") screen = <AdminPage next={route.next} onBack={back} />;
+  else if (route.kind === "admin") screen = <AdminPage next={route.next} desk={route.desk} onBack={back} />;
   else if (route.kind === "member") screen = <MemberPage onBack={back} paid={route.paid} />;
   else if (route.kind === "figure") screen = <FigurePage onBack={back} />;
   else if (route.kind === "toy") screen = <ToyMaker onBack={back} />;
@@ -215,7 +215,7 @@ function Shell() {
   else if (route.kind === "user") screen = <UserPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "chat") screen = <ChatPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
-  else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
+  else if (route.kind === "tool") screen = <ToolPage key={route.id} id={route.id} q={route.q} />;
   else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
   else if (route.kind === "cny") screen = <Cny tv={route.tv} />;

@@ -175,6 +175,21 @@ export function remove(l: Level, ref: Ref): Level {
   return tidy(next);
 }
 
+/** 照样再来一个，放在右边挨着（右边放不下就放左边）；出生点、终点只有一个，放满了也不行（ref 是 null）。 */
+export function duplicate(l: Level, ref: Ref): { level: Level; ref: Ref | null } {
+  const box = boxOf(l, ref);
+  if (!box || ref.list === 'spawn' || ref.list === 'goal') return { level: l, ref: null };
+  const list = ref.list;
+  const src = l[list]?.[ref.i];
+  const n = (l[list] as unknown[] | undefined)?.length ?? 0;
+  if (!src || n >= LIMITS[list]) return { level: l, ref: null };
+  const next = structuredClone(l);
+  (next[list] as unknown[]).push(structuredClone(src));
+  const step = snap(box.w) + GRID;
+  const made: Ref = { list, i: n };
+  return { level: move(next, made, box.x + box.w + step > l.w ? -step : step, 0), ref: made };
+}
+
 /** 整个挪 (dx, dy)（对齐网格）。 */
 export function move(l: Level, ref: Ref, dx: number, dy: number): Level {
   const next = structuredClone(l);

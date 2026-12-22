@@ -207,7 +207,7 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
     return (
       <Sheet open={open} onClose={onClose} title={ui("leaveTable")}>
         <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-          {zh ? "想换个游戏的话，主人点左上角的返回，结束这局，大家会一起回到大厅。" : "Want a different game? The host taps back to end this one, and everyone goes back to the lobby together."}
+          {zh ? "只是想换个游戏？叫主人点一下左上角，大家就一起回到桌上，不用离开。" : "Only want a different game? Ask the host to tap the arrow at the top left: everyone goes back to the table together."}
         </p>
         <div className="row" style={{ gap: 10 }}>
           <button type="button" className="btn btn-primary btn-block" onClick={onClose}>
@@ -221,9 +221,9 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
       </Sheet>
     );
   return (
-    <Sheet open={open} onClose={onClose} title={zh ? "结束这局？" : "End this game?"}>
+    <Sheet open={open} onClose={onClose} title={zh ? "换个游戏？" : "Another game?"}>
       <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-        {zh ? "大家一起回到大厅，选下一个游戏。没有人会离开这桌。" : "Everyone goes back to the lobby to pick the next game. Nobody leaves the table."}
+        {zh ? "这局到这里，大家一起回到桌上挑下一个。没有人会离开。" : "This one ends here, and everyone goes back to the table to pick the next. Nobody leaves."}
       </p>
       <div className="row" style={{ gap: 10 }}>
         <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
@@ -237,7 +237,7 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
             onClose();
           }}
         >
-          {zh ? "回大厅" : "To the lobby"}
+          {zh ? "回到桌上" : "To the table"}
         </button>
       </div>
       <button type="button" className="link-btn" style={{ marginTop: 16, alignSelf: "center" }} onClick={onLeave}>

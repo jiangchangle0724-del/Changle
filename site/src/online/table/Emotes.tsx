@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { REACTIONS, type SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { useReactionLabel } from "../reactions";
@@ -40,12 +41,14 @@ export function Emotes({ seat }: { seat: SeatView }) {
             }}
           >
             {label(r)}
+            <Tick />
           </button>
         ))}
       </div>
       <button type="button" className="corner-btn emotes-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Sitter seat={seat} mood={open ? "happy" : "idle"} />
         <span>{lang === "zh" ? "喊一声" : "Shout"}</span>
+        <Tick />
       </button>
     </div>
   );

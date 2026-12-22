@@ -1,0 +1,499 @@
+/* 额头便利贴: filming the ones giving clues, and watching it back (Replay.tsx, film.ts). */
+
+/* ---- before the phone goes up: whether it films ---- */
+.pi-film-switch {
+  width: min(100%, 400px);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  text-align: start;
+}
+.pi-film-switch .ui-switch > span {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) 0;
+}
+.pi-film-switch strong {
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.pi-film-switch small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* ---- a film to open ---- */
+.pi-film {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(100%, 360px);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: start;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-film:active {
+  scale: 0.98;
+}
+.pi-film-lost {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+/* (its place while the film is being put away, so the wall doesn't move) */
+.pi-film.is-coming {
+  height: 88px;
+  opacity: 0.6;
+}
+.pi-film > svg {
+  flex: none;
+  width: 20px;
+  margin-inline-end: var(--space-1);
+  color: var(--color-text-2);
+}
+.pi-film-still {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+}
+.pi-film-still > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.pi-film-still > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+  translate: -50% -50%;
+}
+.pi-film-still svg {
+  width: 15px;
+  height: 15px;
+}
+.pi-film-says {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.pi-film-says > strong {
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-film-says > small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+/* at the end of the round, beside the button for the round's picture */
+.pi-film-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 50px;
+  padding: 4px var(--space-6) 4px 4px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: 800 var(--text-md) / var(--leading-tight) var(--font-text);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-film-all:active {
+  scale: 0.965;
+}
+.pi-film-all > .pi-film-still {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-pill);
+}
+.pi-film-all > .pi-film-still > i {
+  width: 24px;
+  height: 24px;
+}
+.pi-film-all svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* ---- watching it ---- */
+.pi-replay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) calc(var(--safe-bottom) + var(--space-3));
+  overflow: hidden;
+  background: var(--color-bg);
+  outline: none;
+  touch-action: manipulation;
+  animation: pi-replay-in var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-replay-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+.pi-replay-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-crowded);
+}
+.pi-replay-top > h2 {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-replay-who {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: none;
+}
+.pi-replay-who > button {
+  flex: none;
+  max-width: 9em;
+  overflow: hidden;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font: 700 var(--text-md) / 1 var(--font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-replay-who > [aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.pi-replay-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  margin-inline-end: calc(-1 * var(--space-2));
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--color-text);
+}
+.pi-replay-room {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+/* as big as its room lets it be, in its own shape */
+.pi-replay-frame {
+  position: relative;
+  overflow: hidden;
+  width: min(100cqw, 100cqh * var(--shape));
+  aspect-ratio: var(--shape);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  container-type: size;
+}
+.pi-replay-frame > video {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqw;
+  height: 100cqh;
+  object-fit: cover;
+  translate: -50% -50%;
+}
+/* (held sideways: the picture is turned the way the words were) */
+.pi-replay-frame > .is-side {
+  width: 100cqh;
+  height: 100cqw;
+}
+.pi-replay-frame > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pi-replay-tap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+}
+.pi-replay-tap > i {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--color-bg) 66%, transparent);
+  opacity: 0;
+  scale: 0.8;
+  transition:
+    opacity var(--dur-exit) var(--ease-out),
+    scale var(--dur-exit) var(--ease-out);
+}
+.pi-replay-tap.is-still > i {
+  opacity: 1;
+  scale: 1;
+}
+/* (at the end, out of the way of how many it was: under it, or beside it in a wide film) */
+.pi-replay-tap.is-over {
+  align-items: end;
+  padding-bottom: 12cqh;
+}
+@container (min-aspect-ratio: 1/1) {
+  .pi-replay-tap.is-over {
+    align-items: center;
+    justify-items: end;
+    padding: 0 8cqw 0 0;
+  }
+}
+.pi-replay-tap svg {
+  width: 32px;
+  height: 32px;
+}
+.pi-replay-under {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.pi-replay-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 560px;
+}
+/* thin to look at, tall to touch */
+.pi-replay-bar {
+  position: relative;
+  flex: 1;
+  height: var(--tap);
+  touch-action: none;
+  cursor: pointer;
+}
+.pi-replay-bar::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-raised);
+  translate: 0 -50%;
+}
+.pi-replay-bar > i {
+  position: absolute;
+  top: 50%;
+  height: 8px;
+  min-width: 3px;
+  border-radius: 3px;
+  background: var(--color-raised);
+  translate: 0 -50%;
+}
+.pi-replay-bar > .is-ok {
+  background: var(--color-success);
+}
+.pi-replay-bar > b {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 26px;
+  border-radius: 3px;
+  background: var(--color-text);
+  box-shadow: 0 0 0 3px var(--color-bg);
+  translate: -50% -50%;
+}
+.pi-replay-time {
+  flex: none;
+  min-width: 5.6em;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: end;
+}
+.pi-replay-words {
+  position: relative;
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  width: calc(100% + 2 * var(--gutter));
+  margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) var(--gutter);
+  list-style: none;
+  scrollbar-width: none;
+}
+.pi-replay-words::-webkit-scrollbar {
+  display: none;
+}
+.pi-replay-words > li:first-child {
+  margin-inline-start: auto;
+}
+.pi-replay-words > li:last-child {
+  margin-inline-end: auto;
+}
+.pi-replay-words button {
+  position: relative;
+  display: block;
+  width: 76px;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0.55;
+  scale: 0.92;
+  transition:
+    opacity var(--dur-exit) var(--ease-out),
+    scale var(--dur-exit) var(--ease-out);
+}
+.pi-replay-words .is-now {
+  opacity: 1;
+  scale: 1.06;
+}
+.pi-replay-words button > i {
+  position: absolute;
+  right: 2px;
+  top: -4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+.pi-replay-words button > i > svg {
+  width: 12px;
+  height: 12px;
+}
+.pi-replay-foot {
+  width: 100%;
+  max-width: 480px;
+}
+.pi-replay-foot > p {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.pi-replay-foot > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.pi-replay-foot > .is-sure {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pi-replay-foot > div > :only-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+/* a phone on its side, or a computer: the film on the left as tall as the screen, the rest beside it */
+@media (orientation: landscape) {
+  .pi-replay {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 36%);
+    column-gap: var(--space-6);
+    padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+  }
+  .pi-replay-room {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+  .pi-replay-top {
+    grid-column: 2;
+  }
+  .pi-replay-under {
+    grid-column: 2;
+    align-content: end;
+  }
+  .pi-replay-words {
+    flex-wrap: wrap;
+    justify-content: center;
+    align-self: stretch;
+    overflow: hidden auto;
+    max-height: calc(100dvh - 250px);
+    width: 100%;
+    margin: 0;
+    padding-inline: 0;
+  }
+  .pi-replay-words > li:is(:first-child, :last-child) {
+    margin-inline: 0;
+  }
+}
+/* (a phone has no height to spare: the words stay one row to slide along, and the bin goes without its word) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pi-replay-under {
+    align-content: center;
+  }
+  .pi-replay-words {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow: auto hidden;
+  }
+  .pi-replay-words > li:first-child {
+    margin-inline-start: auto;
+  }
+  .pi-replay-words > li:last-child {
+    margin-inline-end: auto;
+  }
+  .pi-replay-foot .ui-button {
+    padding-inline: var(--space-4);
+  }
+  .pi-replay-bin {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-replay {
+    animation: none;
+  }
+}

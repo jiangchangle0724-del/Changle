@@ -4,7 +4,7 @@
  *   /                 home (party)          /g/<slug>          a game's card, over home
  *   /tools, /wish     the other home tabs   /g/<slug>/play     the game, on one phone (?c=: a link
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
- *                     (currency, clock, price)
+ *                     (currency, clock, price; ?t=&c=… : a time or a sum someone sent)
  *   /games/<id>       games for an occasion
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
@@ -43,10 +43,14 @@ export const COLLECTION_TITLES = {
 export type CollectionId = keyof typeof COLLECTION_TITLES;
 const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
 
+/** a desk of the back office (account/AdminPage.tsx) */
+export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
+
 export type Route =
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login" }
   | { kind: "game"; id: GameId; c?: string }
-  | { kind: "tool"; id: ToolId }
+  /** `q`: what a link sent round carries (a time and its cities; an amount), as the address has it */
+  | { kind: "tool"; id: ToolId; q?: string }
   | { kind: "collection"; id: CollectionId }
   /** 心里有数 · MoneyLens's page here (tools/Finance.tsx). `handoff`: the nonce money.changle.ca sent the browser with, to get a code for. */
   | { kind: "finance"; handoff?: string }
@@ -60,7 +64,7 @@ export type Route =
   | { kind: "signin"; next?: string }
   | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
-  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string; desk?: AdminDesk }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -117,6 +121,13 @@ export function homeSeason(now: Date) {
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
 
+/** What of an address's query is a tool's own: one-letter names, plain values. Everything else (from=, utm_…) goes. */
+function toolQuery(search: string) {
+  const own: string[] = [];
+  new URLSearchParams(search).forEach((v, k) => /^[a-z]$/.test(k) && /^[A-Za-z0-9.,_~-]{1,300}$/.test(v) && own.push(`${k}=${v}`));
+  return own.join("&");
+}
+
 export function parse(pathname: string, search = ""): Route {
   const p = pathname.replace(/\/+$/, "") || "/";
   let m: RegExpExecArray | null;
@@ -128,7 +139,10 @@ export function parse(pathname: string, search = ""): Route {
     // (kept in the address while the page is up, so that it is still there after a sheet closes; only what could be a nonce is kept)
     return h && /^[A-Za-z0-9_-]{20,64}$/.test(h) ? { kind: "finance", handoff: h } : { kind: "finance" };
   }
-  if ((m = /^\/tools\/([a-z]+)$/.exec(p)) && isToolId(m[1])) return { kind: "tool", id: m[1] };
+  if ((m = /^\/tools\/([a-z]+)$/.exec(p)) && isToolId(m[1])) {
+    const q = toolQuery(search);
+    return q ? { kind: "tool", id: m[1], q } : { kind: "tool", id: m[1] };
+  }
   if ((m = /^\/games\/([a-z]+)$/.exec(p)) && isCollectionId(m[1])) return { kind: "collection", id: m[1] };
   if (p === "/settings") return { kind: "home", tab: "party", open: "settings" };
   if (p === "/login") return { kind: "home", tab: "party", open: "login" };
@@ -161,8 +175,10 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
   if (p === "/admin") {
-    const next = new URLSearchParams(search).get("next") ?? "";
-    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}) };
+    const q = new URLSearchParams(search);
+    const next = q.get("next") ?? "";
+    const desk = q.get("desk") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}), ...(/^(numbers|content|members|settings)$/.test(desk) ? { desk: desk as AdminDesk } : {}) };
   }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
@@ -192,7 +208,7 @@ export function pathOf(r: Route): string {
     case "game":
       return `/g/${GAME_BY_ID[r.id].slug}/play${r.c ? `?c=${r.c}` : ""}`;
     case "tool":
-      return `/tools/${r.id}`;
+      return `/tools/${r.id}${r.q ? `?${r.q}` : ""}`;
     case "finance":
       return `/tools/finance${r.handoff ? `?handoff=${r.handoff}` : ""}`;
     case "collection":
@@ -215,7 +231,7 @@ export function pathOf(r: Route): string {
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return r.next ? `/admin?next=${r.next}` : "/admin";
+      return r.next ? `/admin?next=${r.next}` : r.desk && r.desk !== "now" ? `/admin?desk=${r.desk}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":

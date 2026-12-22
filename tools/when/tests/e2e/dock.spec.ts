@@ -16,7 +16,7 @@ test("the button follows the table: a swipe, a dot, and answers coming in", asyn
   const button = host.getByRole("button", { name: /^就定/ });
   await expect(button).toHaveText(`就定${shown(days[3], "eve")}`);
   await expect(hero(host).locator(".hero-when")).toHaveText(shown(days[3], "eve"));
-  await expect(hero(host).locator(".hero-kick")).toHaveText("人齐了");
+  await expect(hero(host).locator(".hero-kick")).toHaveText("现在最合适");
   await expect(host.locator(".seat[data-sits]")).toHaveCount(3 * 2);
 
   // over to the second: its people sit, the one who can't steps back, and the button says it

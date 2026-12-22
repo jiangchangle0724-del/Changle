@@ -132,7 +132,8 @@ export type Fx =
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
-export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number };
+/** `much`: how much of it, under the big word (七八九: 喝一半，约 2 口); `glass`: the glass it is drunk from, before and after. */
+export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number] };
 /**
  * How many times the table's own penalty is done: as the game says, else twice for two sips, once
  * otherwise. A forfeit the game names itself (`say`, Drama's "10 squats") is done once.
@@ -184,6 +185,8 @@ export type RogueView = {
   order?: string[];
   /** whom the last deck landed on most: the crown is theirs for this one */
   kings?: string[];
+  /** 国王杯: how many kings have poured into the cup this deck, one that is up included (data/rogue13.ts `cupNow` says what that leaves in it) */
+  cup?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   /** `opens`: when the number may be tapped */
@@ -291,6 +294,9 @@ export type DrawView = {
    * one character) and another letter.
    */
   hint: { zh: number; latin: number; en: string; step?: number; kind?: T | null; zhShown?: string | null } | null;
+  /** From halfway, for the players still guessing: pieces to tap in order instead of typing, and how many make the answer (none from an older server). */
+  bank?: { zh: string[]; en: string[]; zhN: number; enN: number };
+  /** The word: on the drawer's phone, on the phone of whoever has got it, and everywhere once the round is over. */
   word: T | null;
   /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server).
    * `near`: a wrong guess that's nearly right, on the phones of the one who typed it and the drawer only. */
@@ -387,18 +393,36 @@ export type PromptsView = {
   tally?: Record<string, PromptsTally>;
 };
 
-export type DiceOutcome = "seven" | "eight" | "nine" | "ones" | "safe";
+/** 七八九: `double` is any pair but the ones and the fours (the way round turns); `ones` is snake eyes */
+export type DiceOutcome = "seven" | "eight" | "nine" | "ones" | "double" | "safe";
+/** How the dice left the hand: which way and how hard (−100…100 across and away), over which spot of the bowl (none: a throw from the button), and the throw's own number. */
+export type DiceFling = { x: number; z: number; seed: number; from?: [number, number] };
 export type DiceView = {
   id: "dice";
   turn: string;
   level: number;
   /** With the table's own penalty the glass is a pot of it: how many times it holds (from 1). */
   pot: number;
-  phase: "roll" | "result" | "assign";
+  /** `pour`: a seven, and whoever threw it is pouring (or about to) */
+  phase: "roll" | "pour" | "result" | "assign";
   dice: [number, number];
   roll: number;
   rolledAt: number;
   outcome: DiceOutcome | null;
+  /* (what follows came with the table's real rules, 2026-12-22: a room from before has none of it) */
+  /** which way round it goes: 1 as they sit, −1 back */
+  dir?: 1 | -1;
+  /** the whole set of rules, or only 7, 8 and 9 */
+  full?: boolean;
+  /** how many times in a row whoever has the dice has just drunk */
+  again?: number;
+  /** pouring now: what the glass held, and since when */
+  pour?: { from: number; at: number } | null;
+  /** the last pour ran over */
+  over?: boolean;
+  fling?: DiceFling | null;
+  /** whoever throws after this one, if nothing gets in the way */
+  next?: string;
 };
 
 export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
@@ -1039,7 +1063,13 @@ export type DramaView = {
    * 现编一出, when it's what's on: the ideas thrown in so far, and while the AI is writing, since when
    * and what it has (the title, then the roles as they're named, then how many lines `of` how many)
    */
-  own?: { ideas: { n: number; by: string; text: string }[]; writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null } | null;
+  own?: {
+    ideas: { n: number; by: string; text: string }[];
+    writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null;
+    /** what this phone has said it reads (null: nothing yet), and the one language they all do (null: not all the same) */
+    tongue?: "zh" | "en" | null;
+    only?: "zh" | "en" | null;
+  } | null;
   /** who wants to act in the next scene, and who only wants to watch (no entry: either) */
   want?: Record<string, "act" | "watch">;
   /** the next scene's cast: `lo` to `hi` actors (one number once anyone volunteers); `ok` false when nobody can go on */
@@ -1053,6 +1083,8 @@ export type DramaView = {
   crowd?: boolean;
   /** when this act's penalty stamp lands (0: none on its way): the host's next button waits for it */
   stampAt?: number;
+  /** 谢幕: when the awards open (`endsAt` is when the curtain came down) */
+  galaAt?: number;
   /** a monologue: three secrets, one of them the actor's, for the audience to choose from */
   options?: T[] | null;
   /** 名场面: the set the host picked (Chinese film and TV, or English) */
@@ -1272,7 +1304,9 @@ export type ServerMsg =
 export const LINE_ASK = "?";
 export const LINE_OK = "!";
 
-/** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
-export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];
+/** 你画我猜's inks, in the order the plate shows them: white, then the rainbow (red, orange, yellow, green, blue, violet). */
+export const INK_COLORS = ["#f5f4fd", "#ff4453", "#ff8c42", "#f5df3b", "#4be38f", "#31b9ff", "#b072ff"];
+/** The red and the pink of a page opened before 2026-12-22: still good ink. */
+export const INK_BEFORE = ["#ff4d6d", "#ff5fa2"];
 /** The eraser's "ink": a stroke drawn with it takes ink off the board instead of putting it on. */
 export const INK_ERASER = "erase";
