@@ -7443,6 +7443,8 @@ async function turningWorld() {
   ok((await facing(2500)) && [...seen].some((n) => n > 0 && n < 12) && ![...seen].some((n) => n > 12 && n < 47), `it says that it turns: a little way round and back (sides ${[...seen].sort((m, n) => m - n).join(", ")})`);
   for (const sum of ["90", "30", "60", "45"]) await spend(pa, sum);
   ok(await facing(4000), "an expense recorded: it turns once for it, and faces you again");
+  // (on a busy machine its turn starts late: a finger put on it then would find it part of the way round. A second of facing you, and it's over)
+  for (let still = 0, end = Date.now() + 10_000; still < 20 && Date.now() < end; await nap(50)) still = (await side()) === 0 ? still + 1 : 0;
   await pa.evaluate(() => window.scrollTo(0, 0));
   await nap(300);
   const f = await finger(pa);
