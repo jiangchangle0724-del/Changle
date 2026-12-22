@@ -1,18 +1,18 @@
-import { Check, Crown, Hand, LogOut, Tv, UserCheck, UserPlus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, Crown, LogOut, Tv, UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useAccount, type PublicUser } from "../account/AccountContext";
 import { AV_COLORS, Avatar, seatColor } from "../account/Avatar";
 import { useBigScreen } from "../components/bigScreen";
 import { Sheet } from "../components/Sheet";
 import { api, ApiError } from "../lib/api";
-import { haptic, sfx } from "../lib/sfx";
+import { sfx } from "../lib/sfx";
 import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
-import { amid } from "./names";
 import { useRoom } from "./RoomContext";
-import { Guest, type Mood } from "./table/Guest";
+import { EmptyState } from "../ui/EmptyState";
+import { Skeleton } from "../ui/Skeleton";
 import { ToastProvider, useToast } from "../ui/Toast";
-import "./table/sheets.css";
+import { Guest } from "./table/Guest";
 
 /** A seat's face: the profile photo, or their letter on the seat's own colour (nobody else at the table has it); on a big screen, 骰子团子. */
 export function SeatFace({ seat, size = 40, className = "" }: { seat: SeatView | undefined; size?: number; className?: string }) {
@@ -24,35 +24,28 @@ export function SeatFace({ seat, size = 40, className = "" }: { seat: SeatView |
 
 type Relation = "self" | "friends" | "sent" | "received" | "none" | "blocked";
 
-/**
- * Someone at the table, up close: who they are, a tap on the head, a friend request without leaving the
- * game, and for the host the table's own say over a seat (Steve 2026-11-23: kick anyone from anywhere).
- */
+/** Tap a face at the table: who they are, a friend request without leaving the game, and for the host, the table's own buttons. */
 export function PersonSheet({ seat, onClose }: { seat: SeatView | null; onClose: () => void }) {
   return <ToastProvider><Person seat={seat} onClose={onClose} /></ToastProvider>;
 }
 
-function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () => void }) {
+function Person({ seat, onClose }: { seat: SeatView | null; onClose: () => void }) {
   const toast = useToast();
   const { me, status, openSignIn } = useAccount();
-  const { room, isHost, me: mine, act } = useRoom();
-  const { lang, ui } = useStore();
+  const table = useRoom();
+  const { lang } = useStore();
   const zh = lang === "zh";
-  // as they are now, not as they were when the sheet opened; and still there while it closes
-  const last = useRef(opened);
-  if (opened) last.current = room?.seats.find((s) => s.id === opened.id) ?? opened;
-  const seat = last.current;
   const [user, setUser] = useState<PublicUser | null>(null);
   const [rel, setRel] = useState<Relation | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sure, setSure] = useState(false);
-  const [mood, setMood] = useState<Mood>("idle");
-  const uid = opened?.uid;
+  const [failed, setFailed] = useState<"network" | "missing" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const uid = seat?.uid;
 
-  useEffect(() => setSure(false), [opened?.id]);
   useEffect(() => {
     setUser(null);
     setRel(null);
+    setFailed(null);
     if (!uid || status !== "in") return;
     let gone = false;
     void api<{ user: PublicUser; relation: Relation }>(`/users/${uid}`).then(
@@ -61,128 +54,141 @@ function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () 
         setUser(d.user);
         setRel(d.relation);
       },
-      () => {
-        /* their profile stays shut; everything else on the card still works */
-      },
+      (e) => !gone && setFailed(e instanceof ApiError && e.status === 404 ? "missing" : "network"),
     );
     return () => {
       gone = true;
     };
-  }, [uid, status]);
+  }, [uid, status, attempt]);
 
   const add = async () => {
     if (!uid) return;
-    if (status !== "in") return openSignIn();
     setBusy(true);
     try {
       const d = await api<{ relation: Relation }>(`/friends/${uid}`, { body: {} });
       setRel(d.relation);
       sfx.pop();
-    } catch (e) {
-      toast(e instanceof ApiError && e.status === 404 ? (zh ? "找不到这个人" : "This profile doesn't exist") : zh ? "没成功，再试一次" : "That didn't go through. Try again");
+    } catch {
+      toast(zh ? "没成功，再试一次" : "That didn't go through. Try again");
     } finally {
       setBusy(false);
     }
   };
-  const poke = () => {
-    if (!seat) return;
-    act({ a: "poke", pid: seat.id });
-    haptic(12);
-    setMood("squeeze");
-    window.setTimeout(() => setMood("happy"), 420);
-    window.setTimeout(() => setMood("idle"), 1700);
-  };
-  // asking for a friend: only of someone with an account, and not when it is settled already
-  const ask = uid && uid !== me?.id && (rel === "none" || rel === "received" || status !== "in");
 
+  const name = user?.name ?? seat?.name ?? "";
   return (
-    <Sheet open={!!opened} onClose={onClose} label={seat?.name}>
+    <Sheet open={!!seat} onClose={onClose} gel="#ff9cc5">
       {seat && (
-        <div className="who-card">
-          <span className="who-me">
-            <Guest c={seatColor(seat)} hat={seat.h} crown={seat.id === room?.host} mood={seat.on ? mood : "sleep"} />
-          </span>
-          <h3 className="who-name">
-            {!!seat.uid && !!seat.av && <Avatar uid={seat.uid} name={seat.name} av={seat.av} ac={seatColor(seat)} size={34} frame={seat.fr} />}
-            {user?.name ?? seat.name}
-          </h3>
-          {(user?.city || !seat.on) && <p className="hint">{!seat.on ? (zh ? "手机锁着，或者走开了一下" : "Their phone is locked, or they've stepped away") : user?.city}</p>}
+        <div className="person-card">
+          <SeatFace seat={seat} size={84} />
+          <h3 className="person-card-name">{name}</h3>
+          {uid && status === "in" && !user && (failed ? <EmptyState tone="error" title={failed === "missing" ? (zh ? "找不到这个人" : "This profile doesn't exist") : (zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection")} action={failed === "network" ? { label: zh ? "再试一次" : "Try again", onClick: () => setAttempt((n) => n + 1) } : undefined} /> : <Skeleton lang={lang} lines={3} width="100%" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />)}
+          {user && (
+            <p className="me-tags">
+              <span className="tag">{user.city}</span>
+            </p>
+          )}
           {user?.bio && <p className="person-card-bio">{user.bio}</p>}
 
-          {sure ? (
-            <div className="who-sure" role="alertdialog" aria-label={ui("kick")}>
-              <p className="hint">{zh ? `请${amid(seat.name)}离席？TA 有桌号还能再坐回来。` : `Ask ${seat.name} to leave? With the code they can sit down again.`}</p>
-              <div>
-                <button type="button" className="btn btn-ghost" onClick={() => setSure(false)}>
-                  {ui("stay")}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-porcelain"
-                  onClick={() => {
-                    act({ a: "kick", pid: seat.id });
-                    onClose();
-                  }}
-                >
-                  {ui("kick")}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="who-acts">
-              <button type="button" className="who-act" onClick={poke} disabled={!seat.on}>
-                <i>
-                  <Hand aria-hidden="true" />
-                </i>
-                {zh ? "拍一拍" : "Boop"}
-              </button>
-              {isHost && seat.id !== mine && (
-                <>
-                  <button
-                    type="button"
-                    className="who-act"
-                    onClick={() => {
-                      act({ a: "makeHost", pid: seat.id });
-                      onClose();
-                    }}
-                  >
-                    <i>
-                      <Crown aria-hidden="true" />
-                    </i>
-                    {ui("makeHost")}
-                  </button>
-                  {/* the host picks which phone is the TV: that seat sits the games out and shows the big screen's view */}
-                  <button type="button" className="who-act" aria-pressed={!!seat.watch} onClick={() => act({ a: "watch", pid: seat.id, on: !seat.watch })}>
-                    <i>
-                      <Tv aria-hidden="true" />
-                    </i>
-                    {zh ? "用来投屏" : "Use as TV"}
-                  </button>
-                  <button type="button" className="who-act is-out" onClick={() => setSure(true)}>
-                    <i>
-                      <LogOut aria-hidden="true" />
-                    </i>
-                    {ui("kick")}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-          {isHost && seat.watch && !sure && <p className="hint">{zh ? "这台手机显示大屏画面，TA 不参加游戏。" : "This phone shows the big screen's view, and they sit the games out."}</p>}
+          {!uid && <p className="hint">{zh ? `${seat.name} 还没有 changle 账号，暂时加不了好友。` : `${seat.name} hasn't signed up yet, so you can't add them for now.`}</p>}
 
-          {ask && !sure && (
-            <button type="button" className="btn btn-primary btn-lg who-friend" disabled={busy} onClick={() => void add()}>
-              {rel === "received" ? <Check size={18} /> : <UserPlus size={18} />}
-              {rel === "received" ? (zh ? "通过好友请求" : "Accept friend request") : zh ? "加好友" : "Add friend"}
-            </button>
+          {/* the host picks which phone is the TV: that seat sits the games out and shows the big screen's view */}
+          {table.isHost && seat.id !== table.me && (
+            <div className="person-card-table">
+              <HostActions seat={seat} onDone={onClose} />
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                aria-pressed={!!seat.watch}
+                onClick={() => {
+                  table.act({ a: "watch", pid: seat.id, on: !seat.watch });
+                  onClose();
+                }}
+              >
+                <Tv size={17} />
+                {seat.watch ? (zh ? "让 TA 回来玩" : "Back to playing") : zh ? "用这台手机投屏电视" : "Use this phone as the TV"}
+              </button>
+              <p className="hint">{seat.watch ? (zh ? "这台手机正在投屏：游戏里显示大屏画面，TA 不参加。" : "This phone is the TV: in a game it shows the big screen's view, and they sit it out.") : zh ? "TA 的手机会显示大屏画面，投到电视上；TA 不参加游戏。" : "Their phone shows the big screen's view, to mirror to a TV; they sit the games out."}</p>
+            </div>
           )}
-          {(rel === "sent" || rel === "friends") && (
-            <p className="hint">
-              <UserCheck size={15} aria-hidden="true" /> {rel === "sent" ? (zh ? "好友请求发出去了" : "Friend request sent") : zh ? "你们是好友" : "You're friends"}
-            </p>
+
+          {uid && status !== "in" && (
+            <>
+              <p className="hint">{zh ? "登录以后就能加 TA 为好友。" : "Sign in to add them as a friend."}</p>
+              <button type="button" className="btn btn-primary btn-block" onClick={() => openSignIn()}>
+                {zh ? "登录 / 注册" : "Sign in or sign up"}
+              </button>
+            </>
+          )}
+
+          {uid && status === "in" && uid !== me?.id && rel && (
+            <div className="person-card-actions">
+              {rel === "none" && (
+                <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void add()}>
+                  <UserPlus size={17} />
+                  {zh ? "加好友" : "Add friend"}
+                </button>
+              )}
+              {rel === "received" && (
+                <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void add()}>
+                  <Check size={17} />
+                  {zh ? "通过好友请求" : "Accept friend request"}
+                </button>
+              )}
+              {rel === "sent" && <p className="hint">{zh ? "好友请求已发送，等 TA 通过。" : "Friend request sent."}</p>}
+              {rel === "friends" && <p className="hint">{zh ? "你们已经是好友了，散场后可以在你的主页里聊天。" : "You're friends. Chat from your profile after the game."}</p>}
+            </div>
           )}
         </div>
       )}
     </Sheet>
+  );
+}
+
+/**
+ * The host's say over a seat, wherever its face is tapped (Steve 2026-11-23: kick anyone from
+ * anywhere): make them host, or take them off the table. Not a ban: they can sit down again with
+ * the code. The table sheet (the people button at the top of every screen) has the same.
+ */
+function HostActions({ seat, onDone }: { seat: SeatView; onDone: () => void }) {
+  const { act } = useRoom();
+  const { ui } = useStore();
+  const [sure, setSure] = useState(false);
+  return (
+    <div className="person-card-host">
+      <button
+        type="button"
+        className="btn btn-ghost btn-block"
+        onClick={() => {
+          act({ a: "makeHost", pid: seat.id });
+          onDone();
+        }}
+      >
+        <Crown size={17} />
+        {ui("makeHost")}
+      </button>
+      {sure ? (
+        <div className="person-card-sure">
+          <button type="button" className="btn btn-ghost" onClick={() => setSure(false)}>
+            {ui("stay")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-porcelain"
+            onClick={() => {
+              act({ a: "kick", pid: seat.id });
+              onDone();
+            }}
+          >
+            {ui("kick")}
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="btn btn-ghost btn-block" onClick={() => setSure(true)}>
+          <LogOut size={17} />
+          {ui("kick")}
+        </button>
+      )}
+    </div>
   );
 }
