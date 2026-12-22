@@ -368,6 +368,118 @@
   transform: scale(0.94);
 }
 
+/* 歌手: a face each, four to a row; and over one singer's songs, whose they are and the way back */
+.djr-stars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: var(--space-2) 0;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  list-style: none;
+}
+.djr-stars li {
+  animation: djr-in var(--dur-enter) var(--ease-out) both;
+}
+.djr-stars li:nth-child(n + 5) {
+  animation-delay: 40ms;
+}
+.djr-stars li:nth-child(n + 9) {
+  animation-delay: 80ms;
+}
+.djr-stars li:nth-child(n + 13) {
+  animation-delay: 120ms;
+}
+.djr-star {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 6px 2px;
+  color: var(--color-text);
+  transition: transform 140ms var(--ease-out);
+}
+.djr-star:active {
+  transform: scale(0.94);
+}
+.djr-star .djx-cover {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--color-bg),
+    0 0 0 4px color-mix(in oklab, var(--tint) 46%, var(--color-surface));
+}
+/* (the bars of an old video's picture, left outside the ring) */
+.djr-star .djx-cover img {
+  transform: scale(1.14);
+}
+.djr-star b {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font: 700 var(--text-sm) / 1.25 var(--font-text);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* (one long word: Chainsmokers) */
+.djr-star b.is-long {
+  font-size: var(--text-xs);
+}
+.djr-star-head {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  scroll-margin-top: 90px;
+  animation: djr-in var(--dur-enter) var(--ease-out) both;
+}
+.djr-star-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: calc(-1 * var(--space-1));
+  border-radius: 50%;
+  background: var(--dj-fill);
+  color: var(--color-text);
+}
+.djr-star-back:active {
+  background: var(--dj-fill-2);
+}
+.djr-star-head .djx-cover {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+.djr-star-head > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.djr-star-head b {
+  font: 900 var(--text-xl) / 1.2 var(--font-text);
+  overflow-wrap: anywhere;
+}
+.djr-star-head small {
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / 1.35 var(--font-text);
+}
+/* under the box while nothing's typed yet: what else finds a song */
+.djr-tip {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 500 var(--text-sm) / 1.45 var(--font-text);
+  text-align: center;
+}
+.djr-tip b {
+  color: var(--color-text);
+  font-weight: 800;
+}
+
 .djr-songs {
   display: grid;
   margin: 0 calc(-1 * var(--space-2));
@@ -416,14 +528,20 @@
   gap: 3px;
   min-width: 0;
 }
-.djr-song-t,
 .djr-song-a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (a long name on two lines, whole: "Rockin' Around The Christmas Tree") */
 .djr-song-t {
+  display: -webkit-box;
+  overflow: hidden;
   font: 700 var(--text-md) / 1.3 var(--font-text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .djr-song-a {
   color: var(--color-text-2);
@@ -931,6 +1049,9 @@
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-2);
   min-height: 48px;
+}
+.djr-acts[hidden] {
+  display: none;
 }
 .djr-act {
   display: flex;

@@ -627,6 +627,8 @@ export type DjCommand =
   | { x: "first"; id: string }
   /** (Dec 21) the host: the countdown to midnight on or off */
   | { x: "midnight"; on: boolean }
+  /** (Dec 22) near a new year: what this phone's own clock is ahead of UTC, in minutes. The table counts down on what most of them say */
+  | { x: "here"; off: number }
   /** (Dec 21) DJ 配歌 (plan.ts): the DJ's list for tonight (each: video, title, singer), in place of the one before */
   | { x: "plan"; songs: [string, string, string][]; name?: [zh: string, en: string] }
   /** (Dec 21) one song off the DJ's list (`yt`), or all of it: whoever had it picked, or the host */
@@ -783,7 +785,7 @@ export type RoomState = {
   boil: { at: number; n: number };
   /** 跨年 (midnight.ts, Dec 21): the songs wanted as the new year's first; the last midnight this table
    *  counted down to, by its key; and the host's switch, on unless they turn it off */
-  first: { list: FirstSong[]; done: string | null; on: boolean };
+  first: { list: FirstSong[]; done: string | null; on: boolean; /** what each phone's clock is ahead of UTC, in minutes, near a new year (`mostSay`) */ here?: Record<string, number> };
   /** DJ 配歌 (plan.ts, Dec 21): the DJ's list for tonight, what's left of it, played whenever no song
    *  asked for waits (empty once it's all played: its name stays for the ones still on) */
   plan: Plan | null;

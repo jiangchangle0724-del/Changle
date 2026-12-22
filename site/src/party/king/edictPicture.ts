@@ -11,7 +11,7 @@ import type { Lang, T } from "../../i18n";
 import crownPic from "./art/crown.webp";
 import litTall from "./art/lit-tall.webp";
 import { PICTURE, type Guest, type Still, type Summoned } from "./Court";
-import { hatSheet, paintGuest, paintHat, TALL } from "./guestArt";
+import { hatSheet, paintGuest, paintHat, tallOf } from "./guestArt";
 import { crownPath, SLIP_FACE } from "./slipArt";
 import { bitsOf, linesOf, type Named } from "./words";
 import type { Mood } from "./faceArt";
@@ -117,7 +117,7 @@ async function paintCourt(c: Pen, p: EdictPicture) {
   const one = (id: string, x: number, y: number, size: number, mood: Mood, crowned: boolean) => {
     const g = p.guests.find((x) => x.id === id);
     if (!g) return;
-    const [cv, pen] = sheet(Math.round(size * 1.5), Math.round(size * TALL));
+    const [cv, pen] = sheet(Math.round(size * 1.5), Math.round(size * tallOf(g)));
     paintGuest(pen, size, g, mood);
     if (!crowned) paintHat(pen, size, all, g);
     c.drawImage(cv, x - cv.width / 2, y - cv.height);
@@ -288,7 +288,7 @@ function edict(c: Pen, p: EdictPicture) {
     });
   });
   say(c, zh ? "钦此" : "So be it", x + 58, SILK.foot - 66, `800 34px ${TEXT}`, red);
-  seal(c, x + w - 92, SILK.foot - 74, 112);
+  seal(c, x + w - 86, SILK.foot - 70, 102);
   return y;
 }
 

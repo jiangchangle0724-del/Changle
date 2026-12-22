@@ -245,13 +245,19 @@ export function SetupLine({ says, children }: { says: (string | false | undefine
         <span className="game-setup-says">{says.filter(Boolean).join(" · ")}</span>
         <span className="game-setup-change">{zh ? "换" : "Change"}</span>
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={zh ? "这局怎么玩" : "This game"} lang={lang} gel={GAME_BY_ID.rogue.gel}>
-        <div className="game-setup-body">{children}</div>
-        <div className="game-setup-done">
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setOpen(false)}>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={zh ? "这局怎么玩" : "This game"}
+        lang={lang}
+        gel={GAME_BY_ID.rogue.gel}
+        footer={
+          <Button tone="primary" size="lg" block onClick={() => setOpen(false)}>
             {zh ? "好了" : "Done"}
-          </button>
-        </div>
+          </Button>
+        }
+      >
+        <div className="game-setup-body">{children}</div>
       </Sheet>
     </>
   );

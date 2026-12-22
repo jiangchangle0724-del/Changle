@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ScreenGuard } from "../components/ScreenGuard";
 import { Sheet } from "../components/Sheet";
 import type { GameId, GameMeta } from "../games/registry";
 import { landing } from "../lib/flight";
@@ -62,15 +63,17 @@ export function GameSheet({ game: g, onClose, ...modes }: ModeProps & { game: Ga
       }>
       {g && (
         <div className="game-card" style={{ ["--gel" as string]: g.gel }}>
-          <Suspense
-            fallback={
-              <div className="tab-loading game-card-loading" aria-busy="true">
-                <span className="ui-visually-hidden">{labels.loading[lang]}</span>
-              </div>
-            }
-          >
-            <GameModes game={g} primeAudio={primeAudio} tvHelp={tvHelp} toggleHelp={() => setTvHelp((x) => !x)} {...modes} />
-          </Suspense>
+          <ScreenGuard compact>
+            <Suspense
+              fallback={
+                <div className="tab-loading game-card-loading" aria-busy="true">
+                  <span className="ui-visually-hidden">{labels.loading[lang]}</span>
+                </div>
+              }
+            >
+              <GameModes game={g} primeAudio={primeAudio} tvHelp={tvHelp} toggleHelp={() => setTvHelp((x) => !x)} {...modes} />
+            </Suspense>
+          </ScreenGuard>
         </div>
       )}
     </Sheet>

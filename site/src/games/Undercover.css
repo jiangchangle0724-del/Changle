@@ -310,13 +310,17 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+/* it breaks where fit.ts says, and nowhere else */
+.uc-cut {
+  word-break: keep-all;
+}
 .uc-card-word em {
   font-style: normal;
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink-soft);
 }
-.uc-card-word span {
+.uc-card-word > span {
   white-space: pre-line;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -526,6 +530,14 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0 var(--space-2);
+}
+
+/* 换个游戏, in its sheet: the sheet's own title says what it is */
+.uc-next {
+  padding-bottom: var(--space-3);
+}
+.uc-next .next-up > h3 {
+  display: none;
 }
 
 /* a quiet way out of the main road: 忘词了, 换一组 */

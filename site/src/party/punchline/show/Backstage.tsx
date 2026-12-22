@@ -5,6 +5,7 @@ import { gsap, reduced } from "../../../lib/anim";
 import { art } from "../../../lib/art";
 import { sfx } from "../../../lib/sfx";
 import type { PunchView } from "../../../shared/protocol";
+import { SAY_TITLE_MS } from "../../../shared/punchline";
 import { cue, useCountdown, usePhaseTimeline } from "./clock";
 import { hemOf, type Box } from "./fit";
 import { pic, type Lang, type StageProps, type Tx } from "./pieces";
@@ -12,19 +13,26 @@ import { say } from "./voice";
 
 /** How long the round's name has the stage to itself (seconds). The first one says how it goes, and comes up behind the table's own curtain (online/table/Serve.tsx): it stays a little longer. */
 export const titleS = (round: number) => (round === 1 ? 3.6 : 2.4);
+/** (开口说: there is no writing after it, so it stays till the show starts) */
+const ALONE_S = SAY_TITLE_MS / 1000 + 0.3;
 
 /** 第 1 轮, 第 2 轮, 最后一击: the round's name lands on the closed curtain. */
 export function RoundTitle({ v, lang, tx }: { v: PunchView; lang: Lang; tx: Tx }) {
   const final = v.round >= v.rounds;
   const n = final ? 3 : Math.min(2, v.round);
+  const out = !!v.how?.say;
   return (
     <div className="pn-title">
       <img src={pic(`round-${n}-${lang}`)} alt={final ? tx("最后一击", "Last word") : tx(`第 ${v.round} 轮`, `Round ${v.round}`)} draggable={false} />
       <p>
         {final
-          ? tx("所有人写同一题，每人选三个最好笑的", "One prompt for everyone. Pick three favorites")
+          ? out
+            ? tx("同一道题，每人说一句，再选三个最好笑的", "One prompt. Everybody says theirs, then you pick three")
+            : tx("所有人写同一题，每人选三个最好笑的", "One prompt for everyone. Pick three favorites")
           : v.round === 1
-            ? tx("每题两个人写，其他人投票", "Two people answer each prompt. The rest vote")
+            ? out
+              ? tx("不用打字：两个人各说一句，其他人投票", "No typing: two people each say theirs. The rest vote")
+              : tx("每题两个人写，其他人投票", "Two people answer each prompt. The rest vote")
             : tx("这一轮，分数翻倍", "Everything counts double")}
       </p>
     </div>
@@ -47,9 +55,11 @@ export function titleBeats(tl: gsap.core.Timeline, q: (sel: string) => HTMLEleme
 export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lang, box }: StageProps & { tx: Tx; box: Box }) {
   const root = useRef<HTMLDivElement>(null);
   const tv = mode === "tv";
+  /** 开口说: nobody is writing anything */
+  const out = !!v.how?.say;
   usePhaseTimeline(
     (tl, q) => {
-      const s = titleS(v.round);
+      const s = out ? ALONE_S : titleS(v.round);
       titleBeats(tl, q, sound, s);
       const final = v.round >= v.rounds;
       cue(tl, voice, 0.5, () => say(final ? tx("最后一轮", "Final round") : tx(`第 ${v.round} 轮`, `Round ${v.round}`), lang));
@@ -71,7 +81,7 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
   return (
     <div className="pn-write" ref={root} style={{ paddingTop: tv ? 0 : top, paddingBottom: tv ? 0 : box.h - box.bottom }}>
       <RoundTitle v={v} lang={lang} tx={tx} />
-      <div className={`pn-back ${tight ? "is-tight" : ""}`}>
+      <div className={`pn-back ${tight ? "is-tight" : ""}`} hidden={out}>
         <header className="pn-back-head">
           <h2>{tv ? tx("看手机，写下你的神回复", "Write it on your phone") : tx("等大家写完", "Waiting for the writers")}</h2>
           <span className="tabular">{tx(`${done}/${v.players.length} 写好了`, `${done} of ${v.players.length} ready`)}</span>

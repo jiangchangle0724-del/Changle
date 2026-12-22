@@ -21,7 +21,8 @@ import { Finale } from "./Finale";
 import { lookOf, useShout } from "./people";
 import { EuchreRules } from "./Rules";
 import { seatOf } from "./scene";
-import { seen, type Layout, type Rel } from "./space";
+import { tagAt } from "./Seat";
+import { beside, seen, type Layout, type Rel } from "./space";
 import { Table, type Who } from "./Board";
 
 /** The game is over: how long the last hand's points take to land before the end is shown. */
@@ -96,6 +97,8 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
         next={isHost && v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: () => g("next") } : null}
         waiting={v.phase !== "hand" ? undefined : zh ? "下一手马上发" : "Next hand coming up"}
         shout={shout}
+        note={v.phase === "setup" || ended ? undefined : wait}
+        chairs={v.phase !== "setup" || watching || v.seats.every((s, seat) => s.pid || seat === v.mySeat) ? null : v.mySeat === null && !v.seats[0].pid ? "all" : "far"}
         corner={v.phase === "setup" || ended ? null : <Reactions />}
       >
         {v.phase === "setup"
@@ -116,7 +119,6 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
               )
             : undefined}
       </Table>
-      {wait && v.phase !== "setup" && !ended && <p className="eu-note">{wait}</p>}
     </NetFrame>
   );
 }
@@ -194,7 +196,10 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
   const free = taken.length < 4;
   const says = [two ? (together ? (zh ? "你们俩一队" : "You two are partners") : zh ? "你们俩对打" : "You two are rivals") : free ? (zh ? "空位电脑补" : "Computers fill in") : zh ? "四个人都坐好了" : "All four seats taken", zh ? `先到 ${v.target} 分` : `First to ${v.target}`];
   const chairs = ([1, 2, 3, 0] as Rel[]).filter((r) => (r !== 0 || v.mySeat === null) && !v.seats[seatOf(r, base)].pid);
-  const at: Record<Rel, [number, number]> = { 0: [0, 0.5], 1: [-0.6, -0.42], 2: [0, -0.62], 3: [0.6, -0.42] };
+  const at: Record<Rel, [number, number]> = { 0: [0, 0.62], 1: [-0.6, -0.42], 2: [0, -0.62], 3: [0.6, -0.42] };
+  // the two at the sides keep clear of the name on the rail beside them, and of one another
+  const half = zh ? 40 : 46;
+  const across = (r: Rel, x: number) => (r === 1 || r === 3 ? Math.sign(x) * Math.max(half + 5, Math.min(Math.abs(x), Math.abs(tagAt(r, L).x - L.cx) - (zh ? 32 : 40) - 8 - half)) : x);
   return (
     <>
       {!watching &&
@@ -206,7 +211,7 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
               key={seat}
               type="button"
               className="eu-sit"
-              style={{ left: L.cx + p.x, top: L.cy + p.y }}
+              style={{ left: L.cx + across(r, p.x), top: L.cy + p.y }}
               aria-label={zh ? `坐到${who(seat).name}的位子` : `Take ${who(seat).name}'s chair`}
               onClick={() => {
                 g("sit", { seat });
@@ -218,7 +223,8 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
             </button>
           );
         })}
-      <div className="eu-lobby">
+      {/* (held sideways, beside the table: where a bid's buttons will be) */}
+      <div className="eu-lobby" style={L.wide ? beside(L) : undefined}>
         {v.mySeat === null && !free && <p>{zh ? "四个座位都有人了，你这局在旁边看" : "All four seats are taken. You're watching this one."}</p>}
         {isHost ? (
           <>

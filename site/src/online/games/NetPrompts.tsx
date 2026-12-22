@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { AV_COLORS, seatColor } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { MILD, type Mode } from "../../data/prompts";
-import { PromptAi, usePromptsAi } from "../../games/PromptAi";
+import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, Stamp, toggled } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople, type One } from "../../games/PromptPeople";
+import type { Face } from "../../games/TruthDumpling";
 import { Choice, More, Toggle } from "../../games/Setup";
 import { UI } from "../../i18n";
 import { art } from "../../lib/art";
@@ -22,10 +23,14 @@ import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
+import { fetchFaces, Guest, type Mood } from "../table/Guest";
+import { photoOf } from "./truthSeat";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
 import "./NetPrompts.css";
 
+/** How the lobby's 骰子团子, hat and all, takes what the row under the card feels. */
+const MOOD: Record<Face, Mood> = { idle: "idle", near: "wow", picked: "wow", hit: "squeeze", laugh: "happy", phew: "happy", away: "sleep" };
 /** Taps on the button that deals closer together than this are one press. */
 const TAP_GAP = 600;
 
@@ -98,6 +103,8 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   // the reveal: a note for each face as it turns, higher for each one who has; then what it came to
   const burst = useRef<HTMLCanvasElement>(null);
   const [told, setTold] = useState(v.phase === "reveal");
+  // (how many faces have turned: each one's answer shows as it comes round)
+  const [turned, setTurned] = useState(v.phase === "reveal" ? players.length : 0);
   const flips = still ? 0 : promptsFlips(players.length);
   const hits = result ? (result.yes ?? result.top ?? []) : [];
   const all = !!result && "all" in result && !!result.all;
@@ -106,12 +113,21 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const timers = useRef<number[]>([]);
   useCue(revealing, () => {
     setTold(false);
+    setTurned(still ? players.length : 0);
     let n = 0;
     players.forEach((s, i) => {
       const yes = hits.includes(s.id);
       if (yes) n++;
       const step = 4 + n;
-      if (sound && !still) timers.current.push(window.setTimeout(() => (yes ? sfx.pluck(step, 0.8) : sfx.woodblock(0.9, 0.35)), 260 + i * PROMPTS_FLIP));
+      if (still) return;
+      timers.current.push(
+        window.setTimeout(() => {
+          setTurned(i + 1);
+          if (!sound) return;
+          if (yes) sfx.pluck(step, 0.8);
+          else sfx.woodblock(0.9, 0.35);
+        }, 260 + i * PROMPTS_FLIP),
+      );
     });
     timers.current.push(
       window.setTimeout(() => {
@@ -133,6 +149,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     setTold(false);
   }, [revealing]);
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
+  useEffect(fetchFaces, []);
 
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
   const deal = () => {
@@ -231,7 +248,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
 
   return (
     <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave} className="pn-screen">
-      <div className="pd-table pn">
+      <div className={`pd-table pn${players.length > 6 ? " is-many" : ""}`}>
         {line}
         <PromptDeck>
           <AnimatePresence initial={false}>
@@ -294,6 +311,12 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             calling={false}
             lang={lang}
             face={face}
+            photo={(pid, size) => photoOf(seatOf(pid), size)}
+            stand={(pid, mood) => {
+              const s = seatOf(pid);
+              return s && <Guest c={seatColor(s)} hat={s.h} crown={pid === room?.host} mood={s.on ? MOOD[mood] : "sleep"} />;
+            }}
+            turned={revealing ? turned : undefined}
             me={me}
             answered={v.phase === "answer" ? v.answered : undefined}
             flipping={revealing}
@@ -357,7 +380,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               <More
                 icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
                 label={zh ? "AI 出题" : "AI cards"}
-                note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+                note={<PromptAiNote lang={lang} left={ai.status.left} />}
                 count={v.aiLeft ?? 0}
                 onOpen={() => {
                   ai.clear();
@@ -387,7 +410,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
         onAdd={(mode, text) => g("add", { mode, text })}
         onClear={isHost ? () => g("clearOwn") : undefined}
       />
-      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
+      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
       </Sheet>

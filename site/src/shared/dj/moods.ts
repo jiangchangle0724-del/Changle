@@ -53,17 +53,32 @@ const HAN = /\p{Script=Han}/u;
 /** A song in Chinese, by its name and singer's (S.H.E's Super Star has no Chinese in either). */
 export const inChinese = (t: string, a: string) => HAN.test(t + a) || a === "S.H.E";
 
+/** in our list, but nobody's name */
+const NOBODY = new Set(["Christmas", "New Year", "Your Birthday", "Encanto", "Pinkfong", "儿歌", "新年歌", "民乐", "群星", "宝宝巴士"]);
+export type Star = { a: string; /** songs of theirs we have */ n: number; /** a video of theirs, for their picture */ yt: string };
+
+/** 歌手, as at a KTV (Dec 22): the singers we have more than one song by, the most first; on a Chinese page Chinese ones a little ahead, on an English page after the rest. `face`: the song whose video has the best picture of each (phone/faces.ts). */
+export function singersOf(all: readonly (readonly [string, string, string, string])[], zh: boolean, face: Record<string, string> = {}): Star[] {
+  const by = new Map<string, Star & { han: number }>();
+  for (const [yt, t, a] of all) {
+    if (NOBODY.has(a)) continue;
+    const x = by.get(a) ?? { a, n: 0, yt, han: 0 };
+    x.n++;
+    if (inChinese(t, a)) x.han++;
+    if (face[a] === t) x.yt = yt;
+    by.set(a, x);
+  }
+  const at = (x: Star & { han: number }) => x.n + (x.han * 2 > x.n ? (zh ? 4 : -1000) : 0);
+  return [...by.values()].filter((x) => x.n > 1).sort((x, y) => at(y) - at(x)).map(({ a, n, yt }) => ({ a, n, yt }));
+}
+
 /**
- * A mood's songs as a phone lists them, `turn` counting its 换一批: the page's own language first in 热门
- * and the like (an English page: English titles before Chinese ones), a different start each turn,
- * none twice.
+ * A mood's songs as a phone lists them: the page's own language first in 热门 and the like (an English
+ * page: English titles before Chinese ones), the best known first.
  */
-export function songsOf<S extends readonly [string, string, string, string]>(all: readonly S[], mood: MoodKey, zh: boolean, turn = 0, n = 12): S[] {
+export function songsOf<S extends readonly [string, string, string, string]>(all: readonly S[], mood: MoodKey, zh: boolean): S[] {
   const mine = all.filter((s) => s[3].split(" ").includes(mood));
   const same = (s: S) => inChinese(s[1], s[2]) === zh;
   const split = mood === "hot" || mood === "party" || mood === "bday" || mood === "kids" || mood === "duet" || mood === "ktv";
-  const line = split ? [...mine.filter(same), ...mine.filter((s) => !same(s))] : mine;
-  if (line.length <= n) return line;
-  const at = (turn * n) % line.length;
-  return [...line.slice(at), ...line.slice(0, at)].slice(0, n);
+  return split ? [...mine.filter(same), ...mine.filter((s) => !same(s))] : mine;
 }
