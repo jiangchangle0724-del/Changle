@@ -329,7 +329,8 @@ void main() {
 /** Null where the graphics can't do it: the picture stays as it is. */
 export function makeWoodCam(): WoodCam | null {
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
+  // (kept: it's drawn once for every picture the camera gives, not for every one the screen shows, and Safari's engine showed black in between)
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
   if (!gl) return null;
   const shader = (type: number, src: string) => {
     const s = gl.createShader(type)!;

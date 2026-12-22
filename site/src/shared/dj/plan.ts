@@ -1,7 +1,9 @@
 /**
  * 打碟 · DJ 配歌 (Dec 21): someone says a few words about tonight, and the DJ has a list for it, played
- * whenever no song asked for waits. The rooms server's AI picks it (worker/aiSongs.ts); when it can't
- * (today's free uses gone, no answer), these rules do, from the words themselves: a list always comes.
+ * whenever no song asked for waits. For members the rooms server's AI picks it (worker/aiSongs.ts);
+ * everyone else has it from these rules, out of the words themselves (Steve on Dec 22: what an AI does
+ * is the members'), and so has a member when the AI doesn't answer: a list always comes. So the rules
+ * know what people say most: who's there, what for, a singer by name, a mood, half and half.
  * Pure: the phones, the rooms server and the tests.
  */
 import type { MoodKey } from "./moods";
@@ -25,68 +27,168 @@ export const PLAN = {
   say: 48,
 } as const;
 
-/** The kinds a song has (data/djSongs.ts): the moods the phones show, and the slow ones, for a dinner. */
-export type Kind = MoodKey | "slow";
+/** The kinds a song has (data/djSongs.ts): the moods the phones show, and the slow ones, for a dinner.
+ *  Three more go by who sings it or what it's called (`isOf`): guitars, a broken heart, Mandarin. */
+export type Kind = MoodKey | "slow" | "rock" | "sad" | "zh";
 
 /** What people say, and the kinds of songs it means. */
 const SAYS: [RegExp, Kind][] = [
   [/生日|寿星|birthday|b-?day/i, "bday"],
   [/圣诞|平安夜|christmas|xmas/i, "xmas"],
   [/跨年|元旦|新年前夜|new ?year|nye|countdown/i, "nye"],
-  [/过年|春节|年夜饭|除夕|拜年|lunar|spring festival/i, "cny"],
-  [/爸|妈|父母|长辈|老人|爷爷|奶奶|外公|外婆|叔叔|阿姨|怀旧|老歌|[678]0\s*后|[六七八]零后|parents?|mom|dad|grand|oldies|retro|classic/i, "old"],
+  [/过年|春节|年夜饭|除夕|拜年|cny|lunar|spring festival/i, "cny"],
+  [/爸|妈|父母|长辈|老人|爷爷|奶奶|外公|外婆|叔叔|阿姨|怀旧|老歌|经典|[6-9]0\s*[后年]|[六七八九]零后|[六七八九]十年代|parents?|mom|dad|grand|oldies|retro|classic|throwback|nostalg|\b[6-9]0'?s\b/i, "old"],
   [/小孩|孩子|小朋友|宝宝|宝贝|全家|亲子|kids?\b|child|family/i, "kids"],
   [/粤语|广东话|香港|港乐|白话|canton|hong ?kong/i, "yue"],
   [/英文|老外|外国|洋人|鬼佬|english|western|canadian|coworkers?|colleagues?/i, "en"],
+  [/中文|国语|华语|华人|中国|chinese|mandarin|mandopop|c-?pop/i, "zh"],
   [/k-?pop|韩[国流]|女团|男团|korean/i, "kpop"],
-  [/对唱|情侣|两口子|约会|男女|duets?|couples?|date night/i, "duet"],
-  [/嗨|热场|热闹|蹦|跳|炸|燃|疯|high|part(y|ies)|danc|hype|club|loud/i, "party"],
+  [/对唱|情侣|两口子|约会|男女|结婚|婚礼|求婚|纪念日|duets?|couples?|date night|wedding|anniversary/i, "duet"],
+  [/摇滚|乐队|吉他|\brock\b|\bbands?\b|guitar/i, "rock"],
+  [/失恋|分手|想哭|难过|伤心|心碎|前任|\bemo\b|br(?:oke|eak)[- ]?up|heart ?br(?:oke|eak)|\bsad\b|\bcry/i, "sad"],
+  [/热门|流行|新歌|抖音|年会|tiktok|trending|popular|top hits|new songs|office party/i, "hot"],
+  [/嗨|热场|热闹|蹦|跳|炸|燃|疯|麻将|扑克|喝酒|酒局|干杯|烧烤|自驾|健身|high|part(?:y|ies)|danc|hype|club|loud|mahjong|poker|drink|bbq|barbecue|road ?trip|\bgym\b|workout/i, "party"],
   [/唱|k\s*歌|ktv|麦霸|sing|karaoke/i, "ktv"],
-  [/安静|聊|吃饭|边吃|饭局|放松|微醺|抒情|慢歌|温柔|浪漫|深夜|chill|quiet|dinner|mellow|slow|soft|romantic|sweet/i, "slow"],
+  [/安静|聊|吃饭|火锅|边吃|饭局|放松|微醺|抒情|慢歌|温柔|浪漫|深夜|睡前|下雨|雨天|看书|咖啡|烛光|两个人在家|chill|quiet|dinner|mellow|slow|soft|romantic|sweet|rain|coffee|candle|study|reading/i, "slow"],
 ];
+/** (the other new year has "new year" in it too) */
+const plain = (words: string) => words.replace(/(?:chinese|lunar) new ?year(?:'?s)?(?: eve)?/gi, "cny").replace(/(?:中国|农历)新年/g, "过年");
+/** 新年 is one of two, by the day it's said. */
+export const onDay = (words: string, m: number, d: number) => words.replace(/(中国|农历)?新年(?!前夜)/g, (all, whose: string | undefined) => (whose ? all : m === 2 || (m === 1 && d > 5) ? "过年" : "跨年"));
 
 const HAN = /\p{Script=Han}/u;
 type Song = readonly [yt: string, t: string, a: string, moods: string];
 
-/** The kinds of songs in what was said, as they're said; none: popular ones, then sing-alongs. */
-export function moodsIn(words: string): Kind[] {
+const BANDS = new Set(["Beyond", "五月天", "伍佰", "信乐团", "飞儿乐团", "苏打绿", "逃跑计划", "告五人", "Queen", "Journey", "Bon Jovi", "The Killers", "Coldplay", "a-ha", "Europe", "OneRepublic", "Maroon 5", "Oasis", "Eagles"]);
+const TEARS = new Set(["后来", "体面", "说好不哭", "可惜没如果", "可惜不是你", "分手快乐", "泡沫", "演员", "十年", "我怀念的", "突然好想你", "离歌", "以后别做朋友", "怎么了", "说散就散", "明年今日", "爱情转移", "修炼爱情", "童话", "冰雨", "过火", "新不了情", "Flowers", "New Rules", "Don't Start Now", "Beautiful Things", "Someone Like You", "Someone You Loved", "drivers license", "Let Her Go", "Stay With Me", "I Will Always Love You"]);
+/** (no song about breaking up at a birthday, a wedding or with the children, unless they said so) */
+const GLAD: Kind[] = ["bday", "duet", "kids", "xmas", "nye", "cny"];
+const isOf = ([, t, a, moods]: Song, k: Kind) => {
+  const has = (m: string) => moods.split(" ").includes(m);
+  if (k === "rock") return BANDS.has(a) && !has("slow");
+  if (k === "sad") return TEARS.has(t);
+  if (k === "zh") return HAN.test(t + a) && !has("yue") && (has("ktv") || has("hot"));
+  return has(k);
+};
+
+/** The kinds of songs that were said, as they're said. */
+function saidIn(words: string): Kind[] {
+  const w = plain(words);
   const at = SAYS.flatMap(([re, m]) => {
-    const i = words.search(re);
+    const i = w.search(re);
     return i < 0 ? [] : [[i, m] as const];
   }).sort((a, b) => a[0] - b[0]);
-  const said = [...new Set(at.map((x) => x[1]))];
-  if (!said.length) return ["hot", "ktv"];
-  // (a party of one kind of guest still wants songs everyone knows)
-  return said.length === 1 ? [...said, ["party", "ktv", "hot"].includes(said[0]) ? "hot" : "ktv"] : said;
+  return [...new Set(at.map((x) => x[1]))];
 }
+/** The kinds of songs in what was said, as they're said; none: popular ones, then sing-alongs. */
+export function moodsIn(words: string): Kind[] {
+  const said = saidIn(words);
+  if (!said.length) return ["hot", "ktv"];
+  // (a party of one kind of guest still wants songs everyone knows; a quiet night wants it quiet)
+  const [k] = said;
+  return said.length > 1 || k === "slow" ? said : [k, k === "sad" ? "slow" : k === "party" || k === "ktv" ? "hot" : "ktv"];
+}
+
+/** What people call a singer, when it isn't the name our songs have. */
+const CALLED: [RegExp, string][] = [
+  [/周董|杰伦|jay chou/i, "周杰伦"],
+  [/\beason\b/i, "陈奕迅"],
+  [/\bmayday\b/i, "五月天"],
+  [/\bjolin\b/i, "蔡依林"],
+  [/\bjj lin\b|\bJJ\b(?!['’])/, "林俊杰"],
+  [/\bg\.?e\.?m\b/i, "邓紫棋"],
+  [/阿妹|\ba-?mei\b/i, "张惠妹"],
+  [/华仔|andy lau/i, "刘德华"],
+  [/歌神|jacky cheung/i, "张学友"],
+  [/leslie cheung/i, "张国荣"],
+  [/teresa teng/i, "邓丽君"],
+  [/faye wong/i, "王菲"],
+  [/霉霉|泰勒|\btaylor\b(?!['’])/i, "Taylor Swift"],
+  [/水果姐/, "Katy Perry"],
+  [/火星哥/, "Bruno Mars"],
+  [/黄老板/, "Ed Sheeran"],
+  [/碧梨/, "Billie Eilish"],
+  [/\bgaga\b/i, "Lady Gaga"],
+  [/粉墨/, "BLACKPINK"],
+  [/防弹/, "BTS"],
+  [/\bMJ\b/, "Michael Jackson"],
+  [/皇后乐队|(?:^|play |some |all |love |just )Queen\b/, "Queen"],
+];
+/** (nobody's name, or a word people say for something else, or a guest's own) */
+const NOBODY = new Set(["Christmas", "New Year", "Your Birthday", "Europe", "Queen", "Usher", "Journey", "Twins", "JC", "LISA", "Encanto", "格格", "大壮", "儿歌", "新年歌", "民乐", "宝宝巴士"]);
+/** Singers of ours named in what was said, in that order, and what they were called there. */
+export function singersIn(songs: readonly Song[], words: string): { a: string; said: string }[] {
+  const low = words.toLowerCase();
+  const ours = new Set(songs.map((s) => s[2]));
+  const at = new Map<string, [at: number, said: string]>();
+  for (const a of ours) {
+    if (NOBODY.has(a)) continue;
+    const i = low.indexOf(a.toLowerCase());
+    // (a Latin name is a word of its own)
+    if (i >= 0 && (HAN.test(a) || (!/[a-z0-9]/.test(low[i - 1] ?? "") && !/[a-z0-9]/.test(low[i + a.length] ?? "")))) at.set(a, [i, a]);
+  }
+  for (const [re, a] of CALLED) {
+    const m = re.exec(words);
+    if (m && ours.has(a) && !at.has(a)) at.set(a, [m.index, m[0]]);
+  }
+  return [...at]
+    .sort((x, y) => x[1][0] - y[1][0])
+    .map(([a, [, said]]) => ({ a, said }))
+    .slice(0, 4);
+}
+/** nothing but that singer; half of each */
+const ONLY = /专场|只[听放要想唱]|全是|全部|\bonly\b|\ball\b|nothing but|\bjust\b/i;
+const MIXED = /一半|各半|混着|混搭|\bhalf\b|\bmix|\bboth\b/i;
 
 /** Most songs a list has of a day's own. */
 const FEW: Partial<Record<Kind, number>> = { bday: 1, xmas: 3, nye: 3, cny: 4 };
 
-/** A list from the words alone: each kind that was said has its share, in that order; `zh`: the page's language goes first. */
+/** A list from the words alone: a singer who was named first, then each kind that was said has its share, in that order (half and half: turn about); `zh`: the page's language goes first. */
 export function planOf(songs: readonly Song[], words: string, zh: boolean, avoid: ReadonlySet<string> = new Set(), rand: () => number = Math.random): Song[] {
-  const moods = moodsIn(words);
-  // (a day's own songs only on that day; and one birthday song is a cake, four are a joke)
-  const off = Object.keys(FEW).filter((k) => !moods.includes(k as Kind));
+  const stars = singersIn(songs, words).map((x) => x.a);
+  const said = saidIn(words);
+  const glad = !said.includes("sad") && said.some((k) => GLAD.includes(k));
+  // (just a singer: what goes with them is more of what they mostly sing)
+  const near = (a: string): Kind => (["kpop", "yue", "en", "old", "party"] as const).find((m) => songs.filter((s) => s[2] === a && isOf(s, m)).length * 2 > songs.filter((s) => s[2] === a).length) ?? "ktv";
+  const moods: Kind[] = stars.length ? (said.length ? said : [near(stars[0]), "ktv"]) : moodsIn(words);
+  // (a day's own songs only on that day, and only as its share; one birthday song is a cake, four are a joke)
+  const days = Object.keys(FEW) as Kind[];
+  const off = days.filter((k) => !moods.includes(k));
   const out: Song[] = [];
   const by = new Map<string, number>();
-  const take = (mood: Kind | null, n: number) => {
+  // (the page's language first; on an English page Korean songs before Chinese ones)
+  const far = (s: Song) => (HAN.test(s[1] + s[2]) === zh ? (zh || isOf(s, "en") ? 0 : 1) : 2);
+  const take = (which: (s: Song) => boolean, n: number, { own = false, any = false, day = own }: { own?: boolean; any?: boolean; day?: boolean } = {}): Song[] => {
+    const got: Song[] = [];
     const pool = songs
-      .filter((s) => !avoid.has(s[0]) && !out.includes(s) && !s[3].split(" ").some((k) => off.includes(k)) && (mood === null ? /\b(hot|ktv)\b/.test(s[3]) : s[3].split(" ").includes(mood)))
-      .map((s) => ({ s, k: rand() + (mood === "en" || mood === "kpop" || mood === "yue" || HAN.test(s[1] + s[2]) === zh ? 0 : 1) }))
+      .filter((s) => !avoid.has(s[0]) && !out.includes(s) && !(glad && TEARS.has(s[1])) && !(day ? off : days).some((k) => isOf(s, k)) && which(s))
+      .map((s) => ({ s, k: rand() + (any ? 0 : far(s)) }))
       .sort((a, b) => a.k - b.k);
     for (const { s } of pool) {
-      if (n <= 0) break;
-      if ((by.get(s[2]) ?? 0) >= 2) continue;
+      if (got.length >= n) break;
+      // (two by one singer at most, unless they were asked for)
+      if (!own && (by.get(s[2]) ?? 0) >= 2) continue;
       by.set(s[2], (by.get(s[2]) ?? 0) + 1);
       out.push(s);
-      n--;
+      got.push(s);
     }
+    return got;
   };
-  moods.forEach((m, i) => take(m, Math.min(FEW[m] ?? PLAN.songs, Math.ceil((PLAN.songs - out.length) / (moods.length - i)))));
+  const ofKind = (m: Kind, n: number) => take((s) => isOf(s, m), n, { any: ["en", "kpop", "yue", "zh"].includes(m), day: !!FEW[m] });
+  // all of it theirs, or most of it, or half when more was said
+  const theirs = !stars.length ? 0 : ONLY.test(words) ? PLAN.songs : said.length ? PLAN.songs / 2 : 5;
+  stars.forEach((a, i) => take((s) => s[2] === a, Math.ceil((theirs - out.length) / (stars.length - i)), { own: true }));
+  const parts = moods.map((m, i) => ofKind(m, Math.min(FEW[m] ?? PLAN.songs, Math.ceil((PLAN.songs - out.length) / (moods.length - i)))));
+  if (MIXED.test(words) && parts.length > 1) {
+    const mine = out.slice(0, out.length - parts.flat().length);
+    const turns = parts[0].flatMap((_, i) => parts.flatMap((p) => (p[i] ? [p[i]] : [])));
+    out.splice(0, out.length, ...mine, ...turns, ...parts.flat().filter((s) => !turns.includes(s)));
+  }
   // (short of some: more of what was said, else what everyone knows)
-  for (const m of moods) if (!FEW[m]) take(m, PLAN.songs - out.length);
-  take(null, PLAN.songs - out.length);
+  const calm = moods.every((m) => m === "slow" || m === "sad");
+  if (calm) take((s) => far(s) === 0 && !isOf(s, "party") && /\b(slow|ktv|hot)\b/.test(s[3]), PLAN.songs - out.length);
+  for (const m of moods) if (!FEW[m]) ofKind(m, PLAN.songs - out.length);
+  take((s) => /\b(hot|ktv)\b/.test(s[3]), PLAN.songs - out.length);
   return out.slice(0, PLAN.songs);
 }
 
@@ -102,10 +204,32 @@ const NAMES: Record<Kind, [name: Two, say: Two]> = {
   yue: [{ zh: "粤语老友局", en: "Cantopop night" }, { zh: "粤语歌一响，老友都坐近点", en: "Cantopop's on. Old friends, come closer" }],
   kpop: [{ zh: "K-pop 之夜", en: "K-pop night" }, { zh: "会跳的站前面，不会的跟着晃", en: "Dancers up front. Everyone else, just bounce" }],
   duet: [{ zh: "两个人唱的", en: "Songs for two" }, { zh: "一个人唱不了，快找个搭档", en: "You can't sing these alone. Grab a partner" }],
+  zh: [{ zh: "华语金曲局", en: "Mandopop night" }, { zh: "华语金曲，张口就来", en: "Mandopop. Sing what you can" }],
+  rock: [{ zh: "摇滚现场", en: "Rock night" }, { zh: "吉他插上，音量往上推", en: "Guitars in, volume up" }],
+  sad: [{ zh: "哭完就好", en: "Let it all out" }, { zh: "想哭就哭，唱完这几首就好了", en: "Go on, cry. A few songs and it's better" }],
   slow: [{ zh: "慢慢听，慢慢聊", en: "Slow and sweet" }, { zh: "先坐下，吃点喝点，慢慢来", en: "Sit down, eat something. No rush tonight" }],
   old: [{ zh: "爸妈也会唱", en: "Mom and Dad's hits" }, { zh: "先放爸妈那会儿的歌，会唱的都跟上", en: "Mom and Dad's songs first. Sing if you know them" }],
   kids: [{ zh: "一家老小局", en: "The whole family" }, { zh: "小朋友先唱，大人在后面跟着", en: "Kids sing first. Grown-ups, keep up" }],
 };
-/** What a list picked by the rules is called, and what the DJ says with it: after the first thing that was said. */
-export const planName = (words: string) => NAMES[moodsIn(words)[0]][0];
-export const planSay = (words: string) => NAMES[moodsIn(words)[0]][1];
+/** (old songs with no one's parents there) */
+const ELDERS = /爸|妈|父母|长辈|老人|爷爷|奶奶|外公|外婆|叔叔|阿姨|parents?|mom|dad|grand/i;
+const OLDIES: [name: Two, say: Two] = [{ zh: "老歌局", en: "Throwback night" }, { zh: "老歌一响，大家都年轻了", en: "Old songs on. Everyone's young again" }];
+/** (a little air between Chinese and a Latin name) */
+const next = (a: string, b: string) => a + (HAN.test(a.at(-1) ?? "") === HAN.test(b[0] ?? "") ? "" : " ") + b;
+const named = (words: string, songs: readonly Song[]): [name: Two, say: Two] => {
+  const day = saidIn(words).find((k) => FEW[k]);
+  if (day) return NAMES[day];
+  const [one, two] = singersIn(songs, words);
+  if (one) {
+    // (as they called them, on an English page: Jay Chou, not 周杰伦)
+    const en = (x: { a: string; said: string }) => (HAN.test(x.a) && !HAN.test(x.said) ? x.said : x.a);
+    const zh = two ? next(next(one.a, "和"), two.a) : one.a;
+    const who: Two = { zh: two ? zh : next(zh, "专场"), en: two ? `${en(one)} & ${en(two)}` : `${en(one)} night` };
+    if (Array.from(who.zh).length <= PLAN.name && who.en.length <= PLAN.name * 2) return [who, { zh: `${next("点名要听", zh)}，这就来`, en: `You asked for ${two ? `${en(one)} and ${en(two)}` : en(one)}. Coming right up` }];
+  }
+  const kind = moodsIn(words)[0];
+  return kind === "old" && !ELDERS.test(words) ? OLDIES : NAMES[kind];
+};
+/** What a list picked by the rules is called, and what the DJ says with it: after the singer who was named, else the first thing that was said. */
+export const planName = (words: string, songs: readonly Song[] = []) => named(words, songs)[0];
+export const planSay = (words: string, songs: readonly Song[] = []) => named(words, songs)[1];

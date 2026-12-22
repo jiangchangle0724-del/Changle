@@ -8,6 +8,7 @@ import { Resume, useKeepProgress } from "../../games/Resume";
 import { UI, type T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
+import { Tick } from "../../lib/tick";
 import { PlayersAs, usePenaltyText, useStore } from "../../store";
 import { Choose, type Given } from "./Choose";
 import { Court, type CourtRef, type Show } from "./Court";
@@ -417,6 +418,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
                 <button key="pass" type="button" className="btn btn-primary btn-lg kg-wide" onClick={pass}>
                   {next ? (zh ? `记住了，传给${/^[\x20-\x7e]/.test(nameOf(next)) ? " " : ""}${nameOf(next)}` : `Got it. Pass to ${nameOf(next)}`) : zh ? "记住了，放桌子中间" : "Got it. Put me in the middle"}
                   <ArrowRight size={20} aria-hidden="true" />
+                  <Tick />
                 </button>
               )}
             </>
@@ -427,6 +429,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           <button key="drum" type="button" className="btn btn-primary btn-lg kg-drumbtn" onPointerDown={(e) => { e.preventDefault(); court.current?.drum(); }} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && court.current?.drum()}>
             <Drum size={22} aria-hidden="true" />
             {zh ? "敲！" : "Drum!"}
+            <Tick />
           </button>,
         )}
       {(g.phase === "call" || g.phase === "cheer") &&
