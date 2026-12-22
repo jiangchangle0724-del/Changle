@@ -6,6 +6,8 @@ import { GROUPS, MOODS, PK_STYLES, SCENES } from "../src/data/drama";
 import { CLASSICS } from "../src/data/dramaClassics";
 import { costumeOf, lookFor, moodMarks, puppetFace, puppetLayers, puppetSvg, type Look, type Mood } from "../src/party/drama/puppetArt";
 import { moodFaces } from "../src/party/drama/moods";
+import { bitsOf } from "../src/party/drama/cues";
+import { byWord, phrases } from "../src/party/drama/Words";
 
 /** a few of the site's player colours (account/Avatar.tsx) */
 const AV_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e"];
@@ -66,6 +68,19 @@ test("a phone or a TV at the table opens the game without the library: that is f
   // (and the one that does deal them has them, or this test proves nothing)
   ok(heavy.slice(0, 3).every((x) => brings("src/party/drama/Drama.tsx").has(x)), "the one-phone game has the library");
   ok(GROUPS.every((g) => SCENES.filter((s) => s.group === g.key).length >= 2), "every group the setup offers has scenes of its own");
+});
+
+test("a line of Chinese breaks between words, never before a comma, and loses nothing", () => {
+  const texts = [...SCENES.flatMap((x) => [x.title.zh, x.setup.zh, x.ask.zh]), ...CLASSICS.flatMap((x) => [x.title.zh, x.setup.zh]), "周一啊！！！你为什么又来了！！！", "（拍桌子）这个我来处理！马桶会说话——是我的错觉吧？", "Costco 的水饺", ""];
+  for (const x of texts) {
+    const cut = phrases(x);
+    ok(cut.join("") === x, `all of it: ${x}`);
+    ok(!cut.some((w, k) => k > 0 && /^[，。！？、：；」』）]/.test(w)), `no line starts with a comma: ${cut.join("|")}`);
+    ok(!cut.some((w, k) => k < cut.length - 1 && /[「『（]$/.test(w)), `none ends with an opening quote: ${cut.join("|")}`);
+    const bits = bitsOf(x, true);
+    ok(byWord(bits).flatMap((w) => w.bits).every((b, k) => b === bits[k]) && byWord(bits).reduce((n, w) => n + w.bits.length, 0) === bits.length, `every character lights up in its turn: ${x}`);
+  }
+  ok(phrases("天台上的「对不起，我是警察」").includes("「对不起，"), phrases("天台上的「对不起，我是警察」").join("|"));
 });
 
 test("the costume fits the part", () => {

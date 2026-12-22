@@ -7,6 +7,7 @@ import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { HoldButton } from "./Act";
 import { PuppetFace } from "./CueCard";
+import { Words } from "./Words";
 import { dressOf, MaskArt, MiniMask, stageOf, type Actor } from "./parts";
 import { ActorFigure } from "./Puppet";
 import type { Mood } from "./puppetArt";
@@ -236,7 +237,9 @@ export function BallotForm({ v, actors: all, onSubmit, submitted, inShell, me }:
         <section>
           <h2 className="dm-ask">
             <MiniMask />
-            {ask}
+            <span>
+              <Words text={ask} />
+            </span>
           </h2>
           {v.options ? <SecretPicks v={v} pick={guess} onPick={setGuess} label={ask} only={held} /> : <Lineup v={v} actors={actors} pick={guess} onPick={setGuess} label={ask} only={held} />}
           {held && (

@@ -7,6 +7,7 @@ import { STUN_MS } from "../../engine";
 import type { ClientMsg } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { t } from "../i18n";
+import { wallNow } from "../now";
 import { buzz, sfx } from "../sound";
 import { clauses, Icon } from "./chrome";
 import { push } from "./Controls";
@@ -45,14 +46,14 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
     const v = { x: Math.round(now.current.x * 20) / 20, y: Math.round(now.current.y * 20) / 20 };
     const last = sent.current;
     const changed = v.x !== last.v.x || v.y !== last.v.y;
-    if (!changed && !(always && (v.x || v.y) && Date.now() - last.at >= KEEPALIVE_MS)) return;
-    if (send({ t: "warm", ...v }) !== false) sent.current = { v, at: Date.now() };
+    if (!changed && !(always && (v.x || v.y) && wallNow() - last.at >= KEEPALIVE_MS)) return;
+    if (send({ t: "warm", ...v }) !== false) sent.current = { v, at: wallNow() };
   };
   const move = (next: Vec) => {
     now.current = next;
     if (next.x || next.y) setUsed(true);
     // (the first of a push goes out at once; from then on the clock below says it)
-    if (Date.now() - sent.current.at >= SAY_EVERY_MS || (!next.x && !next.y)) say(false);
+    if (wallNow() - sent.current.at >= SAY_EVERY_MS || (!next.x && !next.y)) say(false);
   };
   const drag = (event: PointerEvent) => {
     const box = stick.current!.getBoundingClientRect();
@@ -107,7 +108,7 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
         face(message.down ? "dizzy" : "happy", message.down ? STUN_MS : SAID_MS);
         buzz(message.down ? [40, 50, 90] : [18, 40, 28]);
         if (quiet.current) sfx.bonk();
-        setSaid({ id: Date.now(), down: message.down, name: message.name, seat: message.seat });
+        setSaid({ id: wallNow(), down: message.down, name: message.name, seat: message.seat });
         window.clearTimeout(timers.current.said);
         timers.current.said = window.setTimeout(() => setSaid(null), SAID_MS);
       }),

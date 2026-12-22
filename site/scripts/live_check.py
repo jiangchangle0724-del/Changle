@@ -118,7 +118,7 @@ with sync_playwright() as p:
 
     # a reaction from one phone floats up on the others
     guests[2].locator(".react-btn").first.click()
-    ok(until(lambda: host.locator(".react-float").count() > 0, 4000), "a reaction from 测D floats up on the host's phone")
+    ok(until(lambda: host.locator(".shout").count() > 0, 4000), "测D pops up with their shout on the host's phone")
     host.screenshot(path=f"{OUT}/4-reaction.png")
 
     # everyone leaves; the last one out closes the table

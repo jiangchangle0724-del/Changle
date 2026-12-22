@@ -401,6 +401,31 @@ export const sfx = {
     voice("sine", 260 * pitch, 640 * pitch, t, 0.1, 0.32);
     voice("sine", 900 * pitch, 520 * pitch, t + 0.09, 0.16, 0.16);
   },
+  /** 闯关: a star lights up, a step higher each (0 the first) */
+  star(index: number): void {
+    const t = now();
+    if (t === null) return;
+    const root = [72, 76, 79][Math.min(2, Math.max(0, index))];
+    voice("triangle", midi(root), midi(root), t, 0.5, 0.2);
+    voice("sine", midi(root + 12), midi(root + 12), t + 0.04, 0.55, 0.1);
+    voice("sine", midi(root + 19), midi(root + 19), t + 0.08, 0.4, 0.05);
+    hiss(t, 0.1, 0.06, 5_200, 8_800, 1.2);
+  },
+  /** and one goes out: two notes down, soft */
+  starLost(): void {
+    const t = now();
+    if (t === null) return;
+    voice("triangle", midi(67), midi(66), t, 0.16, 0.1);
+    voice("triangle", midi(62), midi(60), t + 0.13, 0.3, 0.1);
+  },
+  /** your 团子 hops on to the next level on the map */
+  hop(): void {
+    const t = now();
+    if (t === null) return;
+    voice("sine", 300, 620, t, 0.2, 0.2);
+    voice("sine", 760, 420, t + 0.46, 0.14, 0.16);
+    voice("sine", 130, 60, t + 0.5, 0.14, 0.2);
+  },
   /** you hit a passer-by: a sheepish two-note slide */
   oops(): void {
     const t = now();
