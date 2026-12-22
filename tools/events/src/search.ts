@@ -19,11 +19,13 @@ export const fold = (s: string): string => (PLAIN.test(s) ? s : s.normalize("NFK
 
 /** Words that mean the same in either language: each finds the others. */
 const SAME: string[][] = [
-  ["圣诞", "christmas", "xmas", "santa", "noel", "holiday"],
+  ["圣诞", "圣诞节", "christmas", "xmas", "santa", "noel", "holiday"],
   ["市集", "集市", "market", "bazaar", "craft fair"],
   ["灯展", "灯会", "灯光", "lights", "lantern"],
   ["爵士", "jazz"],
   ["喜剧", "脱口秀", "comedy", "stand-up", "standup", "improv"],
+  ["音乐", "music", "concert", "音乐会", "演唱会"],
+  ["演出", "表演", "performance", "theatre", "musical", "concert"],
   ["音乐会", "concert", "symphony", "orchestra", "choir", "recital"],
   ["演唱会", "concert", "tour"],
   ["电影", "film", "movie", "cinema", "screening"],

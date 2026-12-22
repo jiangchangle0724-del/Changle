@@ -2,6 +2,7 @@
 // Xiaohongshu. Hand-made events, no network: the pictures' pass-through is given its answers.
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import names from "../dist/names.json";
 import { slugOf } from "../src/share";
 import { pictureOf, QR_WEEKEND, renderWeekly, weeklyPicks } from "../src/weekly";
 import worker from "../src/worker";
@@ -76,10 +77,10 @@ describe("the weekend's picks", () => {
   it("Steve's featured first, a name once with how many sessions, a talk and a library's program last, a kind twice at most", () => {
     expect(picks[0].t).toBe("Friday Night Lights");
     const market = picks.find((p) => p.t === "圣诞市集")!;
-    expect(market).toMatchObject({ w: "周六 11:00–19:00 等 2 场", p: "Hall 2 · 北岸", $: "免费", f: true, k: "节日庆典", img: `/go/img/${slugOf("tm:market")}` });
+    expect(market).toMatchObject({ w: "周六 11:00–19:00 等 2 场", p: "Hall 2 · 北岸", $: "免费", f: true, c: "festivals", img: `/go/img/${slugOf("tm:market")}` });
     expect(market.cap).toBe("圣诞市集｜周六 11:00–19:00 等 2 场｜Hall 2 · 北岸｜免费");
     expect(picks.find((p) => p.t === "灯光节")).toMatchObject({ w: "整个周末（至 1/3）", p: "VanDusen Botanical Garden · 温哥华市" });
-    expect(picks.filter((p) => p.k === "舞台演出")).toHaveLength(2);
+    expect(picks.filter((p) => p.c === "shows")).toHaveLength(2);
     const rank = (t: string) => [...picks, ...more].find((p) => p.t === t)!.r;
     expect(rank("A Lecture on Lights")).toBeGreaterThan(rank("Holiday Brunch"));
     expect(rank("Storytime")).toBeGreaterThan(rank("A Lecture on Lights"));
@@ -102,7 +103,7 @@ describe("the page", () => {
 
   it("the picks to tick (12 at most), the caption to copy, the data the pictures are drawn from", () => {
     expect(html).toContain("<title>本周末精选图 · 玩什么</title>");
-    expect(html).toContain('<a href="/go/?lang=zh&#38;day=weekend">‹ 本周末</a>');
+    expect(html).toMatch(/<a class="round" href="\/go\/\?lang=zh&#38;day=weekend" aria-label="[^"]*本周末[^"]*">/);
     expect(html).toContain(`<input type="checkbox" name="pick" value="${slugOf("tm:fri-pm")}" checked>`);
     expect(html).toContain('<button type="button" class="btn2 copy-cap">复制配文</button>');
     expect(html).toMatch(/<textarea readonly rows="12" aria-label="配文">本周末去哪玩｜大温 12月4日–6日 精选 \d 个\n\n1\. /);
@@ -112,6 +113,8 @@ describe("the page", () => {
     // a long-pressed picture can be saved (the page's rule leaves nothing else to select)
     expect(html).toContain("-webkit-touch-callout:default");
     for (const m of html.matchAll(/<script>(.*?)<\/script>/gs)) expect(() => new Function(m[1])).not.toThrow();
+    // drawn by the deploy's own script (src/client/weekly.ts)
+    expect(renderWeekly(pub, "zh", WEDNESDAY, weather)).toContain(`<script type="module" src="/go/a/${names.weekly}"></script>`);
     expect(renderWeekly(pub, "en", WEDNESDAY, weather)).toContain("Copy the caption");
     expect(renderWeekly(null, "zh", WEDNESDAY)).toContain("第一轮还没跑完");
   });

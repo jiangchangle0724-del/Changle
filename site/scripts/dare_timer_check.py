@@ -1,4 +1,4 @@
-"""Countdowns under timed dares and king's commands (components/DareTimer.tsx), on one phone.
+"""Countdowns under timed dares (components/DareTimer.tsx) and king's orders (party/king/Edict.tsx), on one phone.
 
 Run with Vite running (npm run dev): python scripts/dare_timer_check.py [--base http://127.0.0.1:5173]
 Python Playwright, Chromium, a 390x844 touch phone. No server, account or network needed: the decks
@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+import king_moves as K
 
 OUT = Path(__file__).resolve().parents[1] / "local-shots" / "dare-timer"
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["小明", "Ann", "Ben"])]
@@ -142,33 +144,26 @@ def main():
         all_errors += errors
         ctx.close()
 
-        # 5. king's game: a timed command (three seconds) counts down too
+        # 5. king's game: a timed order (ten seconds) counts down in the edict too (party/king/Edict.tsx)
         ctx, pg, errors = phone(browser, "zh")
-        open_game(pg, base, "/src/data/king.ts", ["COMMANDS", "三秒"], "/g/kings-game/play")
-        # everyone draws a stick in turn (pass the phone): draw, look, got it, until the king is known
-        draw_command = pg.get_by_role("button", name="国王抽命令")
-        for _ in range(40):
-            if draw_command.count():
-                break
-            got = pg.locator(".game-actions .btn-primary")
-            stick = pg.locator('[aria-label^="stick"][aria-disabled="false"]').first
-            if got.count() and got.is_visible():
-                got.click()
-            elif stick.count():
-                stick.click()
-            else:
-                cont = pg.locator(".pass-curtain button").first
-                if cont.count():
-                    cont.click()
-            pg.wait_for_timeout(600)
-        pg.get_by_role("button", name="国王抽命令").click()
-        pg.locator(".cloche-dome").click()
-        pg.get_by_role("group", name="倒计时").wait_for(timeout=5000)
-        pg.wait_for_timeout(1200)  # the lid's flight
-        check(ring(pg) == "3", f"king's game: a three-second command waits at 3 ({ring(pg)})")
+        open_game(pg, base, "/src/data/king.ts", ["COMMANDS", "[^二三]十秒"], "/g/kings-game/play")
+        pg.wait_for_selector(".kg-window")
+        # everyone pulls a slip in turn (pass the phone), looks, and passes it on; then the king's three
+        for _ in PLAYERS:
+            K.pull(pg)
+            K.got(pg)
+            pg.wait_for_timeout(900)
+        pg.get_by_role("button", name=K.DRUM).wait_for(timeout=8000)
+        K.drum(pg)
+        K.order(pg, two=False)
+        clock = pg.locator(".kg-clock")
+        clock.wait_for(timeout=20000)
+        label = clock.inner_text().split()
+        check(label[:1] == ["10"], f"king's game: a ten-second order waits at 10 ({' '.join(label)})")
+        pg.wait_for_timeout(600)
         pg.screenshot(path=str(OUT / "king-ready-zh.png"), full_page=True)
-        pg.get_by_role("button", name="开始", exact=True).click()
-        pg.wait_for_function("() => document.querySelector('.dare-timer-status')?.textContent.includes('时间到')", timeout=8000)
+        clock.click()
+        pg.wait_for_function("() => document.querySelector('.kg-clock')?.textContent.includes('时间到')", timeout=15000)
         check(True, "king's game: runs to time's up")
         all_errors += errors
         ctx.close()

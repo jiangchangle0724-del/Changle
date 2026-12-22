@@ -12,7 +12,7 @@
 import { CALENDAR_PATH, EVENT_PATH, PLAN_PATH } from "./share";
 import type { Lang } from "./labels";
 
-/** What the pages read from the address (src/page.ts readView, pickLang). */
+/** What the pages read from the address (src/view/days.ts readView, src/hub.ts pickLang). */
 const PAGE_PARAMS = ["area", "cat", "day", "price", "q", "view"] as const;
 const PICTURE_PATH = /^\/go\/(?:img\/[0-9a-z]{1,7}|pic\/[0-9a-z]{2,14})$/;
 
@@ -20,15 +20,18 @@ const PICTURE_PATH = /^\/go\/(?:img\/[0-9a-z]{1,7}|pic\/[0-9a-z]{2,14})$/;
  * The key a GET for `path` is kept under, or null for what isn't kept: the owner's pages, the
  * status, the preview, what's already a file.
  */
-export function edgeKey(url: URL, path: string, lang: Lang): string | null {
+export function edgeKey(url: URL, path: string, lang: Lang, version = ""): string | null {
   const page = path === "/go" || path === "/go/weekly" || path === "/go/submit" || EVENT_PATH.test(path) || PLAN_PATH.test(path);
   if (page) {
     const q = new URLSearchParams();
     if (path === "/go") for (const k of PAGE_PARAMS) for (const v of url.searchParams.getAll(k).slice(0, 1)) q.set(k, v);
     q.set("lang", lang);
+    // a page names its own deploy's script: the next deploy's readers don't get the last one's page
+    if (version) q.set("v", version);
     return `${url.origin}${path}?${q}`;
   }
   // the list and the calendar files: by everything asked, in one order
+  if (path === "/go/api/deck") return `${url.origin}${path}?lang=${lang}${version ? `&v=${version}` : ""}`;
   if (path === "/go/api/events" || path === "/go/api/events.ics" || CALENDAR_PATH.test(path) || PICTURE_PATH.test(path)) {
     const q = new URLSearchParams([...url.searchParams].sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0)));
     return `${url.origin}${path}${[...q].length ? `?${q}` : ""}`;

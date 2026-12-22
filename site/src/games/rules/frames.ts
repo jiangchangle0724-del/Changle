@@ -92,16 +92,18 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   king: [
-    f("每人抽一支签", "Everyone draws a stick.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } }),
-    f("抽到王冠的是国王", "Whoever draws the crown is king.", {
+    f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } }),
+    f("拔到王冠的是国王", "The crown makes you king.", {
       left: { prop: "slip", label: "2" },
       center: { mascot: "cheer", wear: "crown" },
       right: { prop: "slip", label: "3" },
     }),
-    f("国王点号码，被点的照做", "The king calls numbers. They must obey.", {
-      left: { mascot: "point", wear: "crown" },
-      right: { prop: "slip", label: "3", mark: "!" },
-    }),
+    f(
+      "国王点号码，不做就喝",
+      "The king calls numbers. Obey, or drink.",
+      { left: { mascot: "point", wear: "crown" }, right: { prop: "slip", label: "3", mark: "!" } },
+      { say: t("国王点号码，不做就受罚", "The king calls numbers. Obey, or pay.") },
+    ),
   ],
   drama: [
     f("几个人上台演狗血剧", "A few players act out a soap opera.", {
