@@ -111,6 +111,7 @@ npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
 npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
+npx tsx tests/price-book.test.ts    # 哪个更划算's 记价本: what is kept, two phones put together, the lowest price, what it says
 npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
 npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server

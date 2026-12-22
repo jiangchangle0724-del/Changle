@@ -6,7 +6,7 @@ import { NEIGHBOURHOODS, areaOf } from "./areas";
 import { DINNER, PLANNED_FROM, PLAN_DAYS, RANGES, isRange, planUntil, vancouverClock, vancouverDay, vancouverMs } from "./clock";
 import { cleanLimits, noLimits } from "./limits";
 import { OCCASIONS, OCCASION_IDS, type OccasionId } from "./occasion";
-import type { CuisineId, Limits, RangeId } from "./types";
+import type { CuisineId, Limits, RangeId, Text } from "./types";
 
 /** What one line said. Anything it didn't say is left out, and the page keeps its own choice. */
 export interface Intent {
@@ -37,9 +37,26 @@ export interface Intent {
   open?: boolean;
   /** They don't mind what ("随便", "饿了", "好吃的"): anywhere good will do. Only when the line says nothing else. */
   any?: boolean;
-  /** … or what they want is something we can't tell about a place yet (安静, 好停车): said, not pretended. */
-  cant?: boolean;
+  /** Something they'd like that nobody can tell us about a place (安静, 好停车): said, not pretended. */
+  cant?: CantId;
 }
+
+/** What people ask of a place that nothing we have tells: said on the list, in these words, not pretended. */
+export const CANT = {
+  room: { zh: "有包间", en: "a private room", said: /包间|包厢|\bprivate rooms?\b/ },
+  parking: { zh: "好停车", en: "easy parking", said: /停车|泊车|\bparking\b/ },
+  line: { zh: "不用排队", en: "no wait", said: /排队|等位|不用等|\bno (?:line-?ups?|lines?|wait)\b/ },
+  quiet: { zh: "安静", en: "quiet", said: /安静|清静|静[啲点]|吵|聊天|聊聊|倾偈|坐坐|坐久|久坐|\bquiet\b|\bto talk\b/ },
+  looks: { zh: "环境好", en: "the atmosphere", said: /环境|氛围|装修|拍照|出片|好看|漂亮|网红|打卡|\bco[sz]y\b|\bvibes?\b|\binstagram/ },
+  clean: { zh: "干净", en: "clean", said: /干净|卫生/ },
+  service: { zh: "服务好", en: "the service", said: /服务|\bservice\b/ },
+  lively: { zh: "热闹", en: "lively", said: /热闹|\blively\b/ },
+  chains: { zh: "不是连锁店", en: "not a chain", said: /连锁|\bchains?\b/ },
+  health: { zh: "适合特别的饮食", en: "a special diet", said: /糖尿|痛风|血[糖压脂]|孕妇|怀孕|哺乳|月子|\bpregnant\b|\bdiabet/ },
+  access: { zh: "轮椅方便进", en: "wheelchair access", said: /轮椅|无障碍|婴儿车|\bwheelchair\b|\bstroller\b/ },
+} satisfies Record<string, Text & { said: RegExp }>;
+export type CantId = keyof typeof CANT;
+export const CANT_IDS = Object.keys(CANT) as CantId[];
 
 /** The longest line we send. */
 export const INTENT_MAX = 200;
@@ -129,19 +146,19 @@ export function cleanIntent(x: unknown): Intent {
   const limits = cleanLimits(o.limits);
   if (!noLimits(limits)) out.limits = limits;
   if (o.open === true) out.open = true;
-  if (!Object.keys(out).length && o.any === true) Object.assign(out, { any: true }, o.cant === true ? { cant: true } : {});
+  if (!Object.keys(out).length && o.any === true) out.any = true;
+  if (typeof o.cant === "string" && Object.prototype.hasOwnProperty.call(CANT, o.cant)) out.cant = o.cant as CantId;
   return out;
 }
 
 /**
  * The table's planned time for what the line said, as the time picker can show it (every half hour
- * from 7:00 to 23:30, at least half an hour ahead, inside the four weeks ahead); null means now, also
- * for a time today that has gone. A day with no time: dinner.
+ * of the day, at least half an hour ahead, inside the four weeks ahead); null means now, also for a
+ * time today that has gone. A day with no time: dinner.
  */
 export function intentAt(i: Intent, now: number): number | null {
   if (i.day === undefined) return null;
-  // Six in the morning is the earliest it has that day, never now.
-  const minutes = Math.max(7 * 60, Math.min(23 * 60 + 30, Math.round((i.minutes ?? DINNER) / 30) * 30));
+  const minutes = Math.round((i.minutes ?? DINNER) / 30) * 30;
   const at = vancouverMs(vancouverDay(now, i.day), minutes);
   if (at - now < 2 * PLANNED_FROM || at >= planUntil(now)) return null;
   return at;

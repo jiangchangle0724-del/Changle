@@ -116,7 +116,8 @@
   width: 19px;
   height: 19px;
 }
-.ts-tv {
+.ts-tv,
+.ts-fire {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -128,16 +129,16 @@
   box-shadow: var(--shadow-flat);
   text-align: left;
 }
-.ts-tv span {
+:is(.ts-tv, .ts-fire) span {
   display: grid;
   flex: 1;
   line-height: 1.35;
 }
-.ts-tv small {
+:is(.ts-tv, .ts-fire) small {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
-.ts-tv svg {
+:is(.ts-tv, .ts-fire) svg {
   flex: none;
   width: 21px;
   height: 21px;

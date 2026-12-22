@@ -167,6 +167,8 @@ export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
   private lastPoke = new Map<string, number>();
+  /** phones with 叫人 open, and since when */
+  private calling = new Map<string, number>();
   private lastSpark = new Map<string, number>();
   /** when the next fireworks may start (kept in memory only: nothing is lost with it) */
   private nextFire = 0;
@@ -536,6 +538,16 @@ export class RoomEngine {
         this.nightOf(pid).pokes += 1;
         this.out.soon = true;
         this.event({ k: "poke", by: pid, pid: a.pid });
+        return;
+      }
+      case "call": {
+        // 叫人, opened or closed on a phone: passed on for the big screens, nothing kept
+        const now = this.h.now();
+        const since = this.calling.get(pid);
+        if (a.on === true && (since === undefined || now - since > 600)) this.calling.set(pid, now);
+        else if (a.on === false && since !== undefined) this.calling.delete(pid);
+        else return;
+        this.event({ k: "call", pid, on: a.on });
         return;
       }
       case "fire": {

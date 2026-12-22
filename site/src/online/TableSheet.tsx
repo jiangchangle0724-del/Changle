@@ -91,7 +91,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
         {onFire && (
           <button
             type="button"
-            className="ts-tv"
+            className="ts-fire"
             onClick={() => {
               onClose();
               onFire();
