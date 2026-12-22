@@ -12223,6 +12223,400 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 }
 
 /* the way to it from the merchant's home (Today.tsx) */
+/* 店里的大屏 (T87, ui/Screen.tsx): what hangs on a hall's wall. Laid out once lying down (1280 × 720) and
+   once standing (720 × 1080), and drawn as many times larger as fills the screen it's on (--k). */
+.screen {
+  --k: 1;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 8fr);
+  gap: var(--space-4);
+  overflow: hidden;
+  background: var(--color-surface);
+  zoom: var(--k);
+}
+.screen[data-lies="tall"] {
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+.screen[data-lies="phone"] {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.screen-head {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.screen-head h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-2xl);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen[data-lies="phone"] .screen-head {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.screen[data-lies="phone"] .screen-note {
+  order: 1;
+}
+.screen-face {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  width: var(--space-12);
+  height: var(--space-12);
+  border: 2px solid var(--on-brand);
+  border-radius: var(--r-pill);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.screen-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.screen-note {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  color: var(--night);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.screen-clock {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.screen-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: 0 0 var(--space-6) var(--space-6);
+}
+.screen[data-lies="tall"] .screen-side {
+  flex-direction: row;
+  padding: 0 var(--space-6);
+}
+.screen[data-lies="phone"] .screen-side {
+  padding: 0 var(--space-4);
+}
+/* the number called: it lands, and its card beats a few times so it's seen from across the room */
+.screen-call {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--r-sheet);
+  background: var(--type-tool);
+  color: var(--night);
+  text-align: center;
+  animation: screen-in var(--dur-emphasis) var(--ease-pop) backwards, screen-beat calc(var(--dur-emphasis) * 3) var(--ease-out) var(--dur-emphasis) 6;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes screen-beat {
+  20% {
+    transform: scale(1.025);
+  }
+}
+.screen-say {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.screen-say strong {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+}
+.screen-no {
+  font-size: var(--text-4xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  zoom: 3.4;
+}
+.screen-no[data-long],
+.screen-call[data-more] .screen-no,
+.screen[data-lies="tall"] .screen-no {
+  zoom: 2.5;
+}
+.screen-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-3);
+  font-weight: 700;
+}
+.screen-what strong {
+  font-size: var(--text-xl);
+}
+.screen-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+.screen-others strong {
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 12%, transparent);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+.screen-scan {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--r-sheet);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-flat);
+}
+.screen-scan .qr {
+  flex-shrink: 0;
+  width: calc(var(--space-12) * 3.5);
+  padding: 0;
+  box-shadow: none;
+}
+/* nobody's called: the code has the side to itself, large enough to scan from the door */
+.screen[data-lies="wide"] .screen-scan:only-child {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+.screen[data-lies="wide"] .screen-scan:only-child .qr {
+  width: calc(var(--space-12) * 6.5);
+}
+/* (standing: beside the number called; alone, the width is its own) */
+.screen[data-lies="tall"] .screen-scan {
+  flex: 1;
+}
+.screen[data-lies="tall"] .screen-call + .screen-scan {
+  flex: 0 0 auto;
+  flex-direction: column;
+  max-width: 46%;
+  text-align: center;
+}
+.screen-hint {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.screen-floor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: 0 var(--space-6) var(--space-6) 0;
+}
+.screen[data-lies="tall"] .screen-floor {
+  padding-left: var(--space-6);
+}
+.screen[data-lies="phone"] .screen-floor {
+  padding: 0 var(--space-4) calc(var(--space-12) * 2);
+}
+.screen-free {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-4);
+  color: var(--success-ink);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.screen-free strong {
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+}
+.screen-free[data-say="full"] {
+  color: var(--danger-ink);
+}
+.screen-free[data-say="plain"] {
+  color: inherit;
+}
+.screen-kinds {
+  --tile: calc(var(--space-12) * 1.8);
+  --tile-tall: var(--space-12);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow: hidden;
+}
+/* (the largest that fits, picked by the page once it's drawn) */
+.screen-kinds[data-size="large"] {
+  --tile: calc(var(--space-12) * 2.3);
+  --tile-tall: calc(var(--space-12) * 1.5);
+}
+.screen-kinds[data-size="small"] {
+  --tile: calc(var(--space-12) * 1.2);
+  --tile-tall: var(--space-8);
+  gap: var(--space-3);
+}
+.screen-kinds[data-size="rows"] {
+  gap: var(--space-2);
+}
+.screen-kinds[data-size="rows"] .screen-kind {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-flat);
+}
+.screen-kinds[data-size="rows"] :is(h2, .screen-count) {
+  font-size: var(--text-2xl);
+}
+.screen-kinds[data-size="rows"] .screen-count[data-free="some"] {
+  color: var(--success-ink);
+}
+.screen-kinds[data-size="rows"] .screen-count[data-free="none"] {
+  color: var(--danger-ink);
+}
+.screen-kinds[data-size="list"] {
+  gap: 0;
+}
+.screen-kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.screen-kind h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--text-xl);
+}
+.screen-count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-left: auto;
+  color: var(--color-text-2);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.screen-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.screen-tiles li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: var(--tile-tall);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-small);
+  background: var(--color-raised);
+  color: var(--color-text-2);
+  transition: background-color var(--dur-emphasis) var(--ease-out), color var(--dur-emphasis) var(--ease-out);
+}
+.screen-tiles strong {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+.screen-tiles span {
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.screen-kinds[data-size="small"] .screen-tiles li {
+  justify-content: center;
+  padding: 0;
+}
+.screen-tiles [data-free] {
+  background: color-mix(in oklab, var(--color-success) 34%, var(--color-paper));
+  color: var(--success-ink);
+}
+.screen-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-flat);
+  font-weight: 700;
+}
+.screen-waiting strong {
+  min-width: var(--space-12);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-small);
+  background: var(--color-raised);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* its keys, over a corner, while a hand's on it */
+.screen-keys {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.screen-keys[data-shown],
+.screen-keys:focus-within,
+.screen[data-lies="phone"] .screen-keys {
+  opacity: 1;
+  pointer-events: auto;
+}
+.screen-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.screen-address strong {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.screen-address .field-label {
+  flex-basis: 100%;
+}
 /* 台面 on 今天 (T86, Today.tsx Floor): how the tables stand, what waits, and who comes next */
 .floor {
   overflow: hidden;

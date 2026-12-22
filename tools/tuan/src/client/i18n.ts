@@ -20,6 +20,7 @@ import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
 import type { MAKE_STRINGS } from "./i18n-make";
+import type { SCREEN_STRINGS } from "./i18n-screen";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
 
@@ -886,7 +887,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS;
 export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyWords", "privacyPhotos", "privacyCustom", "privacyPromo"];
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };

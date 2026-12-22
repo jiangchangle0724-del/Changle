@@ -38,6 +38,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/s/<shop>/book` | Booking a table, a room or someone's time there: which, the day, how long, the time, and who (在线预约, below). |
 | `/tuan/b/<booking code>` | A booking, as a ticket: when, where, the code to show at the desk, and its time to change or call off. |
 | `/tuan/s/<shop>/line` | Taking a number at a shop where every table is taken: what for, how many people, and a name to call (排队等位, below). The code on the shop's door leads to its page, which starts with this. |
+| `/tuan/s/<shop>/screen` | The screen on a hall's wall: which tables are free, the number called (read out loud), who waits, and the code to scan (店里的大屏, below). Nobody signs in for it. |
 | `/tuan/q/<code>` | A number in a line: how many are before it, about how long, and 到你了 when the desk calls. Opens with the phone's last four digits, as an order. |
 | `/tuan/s/<shop>/custom` | Asking a shop to make something: pictures, a few words, what the shop needs to know, the day, and who to answer (定制, below). |
 | `/tuan/c/<code>` | Something asked for, as a ticket: the shop's price to say yes to, how far it's got, how to pay, and what the two of them write to each other. Opens with the phone's last four digits, as an order. |
@@ -808,6 +809,29 @@ calls them in (`src/engine/line.ts`; `migrations/0073_line.sql`; `src/server/lin
 * **An example shop** plays along: the kind it has the fewest of is always taken (`fullKind`), two
   people wait for it, and a visitor's number is called after some seventeen seconds. Visitors' numbers
   go after seven days.
+
+## 店里的大屏
+
+What hangs on a hall's wall (T87): a TV, or an old tablet by the door, showing which tables are free, the number
+the desk calls, who waits, and the code to scan (`ui/Screen.tsx`; the rules, `src/engine/screen.ts`; its words,
+`i18n-screen.ts`). It comes with the merchant's pages, so no buyer downloads any of it, and nobody signs in for it.
+
+* **Its address** is `/tuan/s/<shop>/screen`, short enough to type on a TV, which leads to
+  `/tuan/my/s/<shop>/screen`. The shop's booking settings lead there too, and say what it's for the first time
+  (`?intro`). `GET /tuan/api/shops/<slug>/screen` answers anyone: the page people book on, with the numbers called
+  and those that wait. Numbers only: no name, phone or ticket's code is in it.
+* **A call** (叫号 on the board) comes up as large as it goes, with a chime (`notes` in `ui/sound.ts`), and is
+  read out loud in the screen's language and then in the other, by the voices the device has (`speechSynthesis`).
+  A browser lets a page make a sound only once somebody has touched it, so until then the screen asks for a tap.
+  Called again, it's said again; seated or passed over, it goes; forgotten there, it goes after twenty minutes.
+  What was up before the screen was turned on isn't said.
+* **It looks** every eight seconds while people wait or are called, every twenty-five with nobody waiting, and
+  once a minute while the shop's shut. It keeps the screen from going to sleep where the browser can.
+* **It fills what it's on**: laid out once lying down (1280 × 720) and once standing (720 × 1080), and drawn as many
+  times larger as fits (`useFit`, `--k`). The tables take the largest size there's room for, down to a line a kind
+  (`useSize`). On a phone it's a page to scroll. Its keys (full screen, the language, the way back) go out of sight
+  when nobody touches it. Most of its words are there twice, in the other language smaller.
+* **At an example hall** number 10 is called every minute, so whoever looks hears how it goes.
 
 ## 台面
 

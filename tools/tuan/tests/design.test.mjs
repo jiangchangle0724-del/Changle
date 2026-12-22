@@ -109,7 +109,7 @@ test("every class a page uses has its styles, and no styles are left over", () =
 // The words: the ones a buyer's pages use in src/client/i18n.ts, the ones only the merchant's pages
 // use in src/client/i18n-my.ts (they come with the merchant's own script), the 开店 page's in
 // src/client/i18n-sell.ts, 在线预约's in src/client/i18n-book.ts, 排队等位's in src/client/i18n-line.ts and 定制's in src/client/i18n-custom.ts (they
-// come with those pages' own), and the shop's side of 定制 in src/client/i18n-make.ts.
+// come with those pages' own), the shop's side of 定制 in src/client/i18n-make.ts, and 店里的大屏's in src/client/i18n-screen.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -118,6 +118,7 @@ const wordFiles = {
   line: ["../src/client/i18n-line.ts", "LINE_STRINGS"],
   custom: ["../src/client/i18n-custom.ts", "CUSTOM_STRINGS"],
   make: ["../src/client/i18n-make.ts", "MAKE_STRINGS"],
+  screen: ["../src/client/i18n-screen.ts", "SCREEN_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -141,6 +142,8 @@ const lineFiles = ["ui/Line.tsx"];
 /** 定制 (T83): the same way. Asking for one, and one's own page; and the shop's side of it. */
 const customFiles = ["ui/Custom.tsx", "ui/CustomTalk.tsx", "ui/Calendar.tsx"];
 const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.tsx"];
+/** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
+const screenFiles = ["ui/Screen.tsx"];
 const buyerFiles = ["main.tsx", "api.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
@@ -186,6 +189,8 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys, ...words.book.keys, ...words.custom.keys, ...words.make.keys], waiting), [], "a line asks for a word it never downloads");
   assert.deepEqual(asked(words.custom.keys, but(...customFiles, ...makeFiles)), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual(asked(words.make.keys, but(...makeFiles)), [], "move these: a page that isn't the shop's side of 定制 uses them");
+  assert.deepEqual(asked(words.screen.keys, but(...screenFiles)), [], "move these: a page that isn't the screen uses them");
+  assert.deepEqual(asked([...words.sell.keys, ...words.book.keys, ...words.line.keys, ...words.custom.keys, ...words.make.keys], screenFiles.map(client).join("\n")), [], "the screen asks for a word it never downloads");
   assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys, ...words.book.keys, ...words.make.keys], making), [], "定制 asks for a word it never downloads");
 });
 

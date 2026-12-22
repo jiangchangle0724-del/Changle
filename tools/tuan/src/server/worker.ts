@@ -21,6 +21,7 @@
 //   GET  /tuan/api/home                       home: the group buys open now at the shops shown there, and those shops
 //   GET  /tuan/api/offers/<id>                a group buy: the goods, what's left, who's in
 //   GET  /tuan/api/shops/<slug>               a shop and its group buys
+//   GET  /tuan/api/shops/<slug>/screen        店里的大屏: how its tables stand, the numbers called and those that wait (src/engine/screen.ts)
 //   POST /tuan/api/offers/<id>/orders         place an order (拼单: { from } the public name of the order whose link it came from)
 //   POST /tuan/api/offers/<id>/push           开团提醒我: tell this phone when a group buy put up ahead opens ({ do, sub, lang }), or not any more (src/engine/opens.ts)
 //   GET  /tuan/api/offers/<id>/opens.ics      加到日历: its opening as a calendar file (?lang=en), while it's still to open
@@ -89,7 +90,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type WordsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type WordsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -138,6 +139,7 @@ import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey,
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
+import { callsOf, sampleCalls, waitingNos } from "../engine/screen";
 import { changeWaiter, clearDemoLine, lineOf, lineSums, takeNumber, toldNext, waiterByCode, waiterByKey } from "./line";
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customPhotos, customRef, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, spareNow, stretchOf, type Booking, type BookingMove, type BookingPlan, type Held, type Room } from "../engine/booking";
@@ -2198,12 +2200,24 @@ async function bookable(db: D1Database, slug: string): Promise<{ shop: Shop; pla
   return plan.on && shop.status === "live" ? { shop, plan } : refuse("off");
 }
 
+const bookShop = (shop: Shop, now: number): BookPage["shop"] => {
+  const { name, kind, look, contact, demo } = cardOf(shop, now);
+  return { slug: shop.slug, name, kind, look, contact, demo };
+};
 async function bookData(db: D1Database, slug: string, now: number): Promise<BookPage | null> {
   const found = await bookable(db, slug);
   if (found instanceof Response) return null;
   const { shop, plan } = found;
-  const { name, kind, look, contact, demo } = cardOf(shop, now);
-  return { shop: { slug: shop.slug, name, kind, look, contact, demo }, ...(await bookingNow(db, shop, plan, now)), now };
+  return { shop: bookShop(shop, now), ...(await bookingNow(db, shop, plan, now)), now };
+}
+/** 店里的大屏 (T87): the same, with the numbers called and the numbers that wait, for the screen on the shop's wall. */
+async function seeScreen(db: D1Database, slug: string, now: number): Promise<Response> {
+  const found = await bookable(db, slug);
+  if (found instanceof Response) return found;
+  const { shop, plan } = found;
+  const line = plan.line ? await waitersOf(db, shop, plan, now) : [];
+  const calls = [...callsOf(line, now), ...(shop.demo && plan.line ? sampleCalls(plan, now) : [])];
+  return json({ shop: bookShop(shop, now), ...(await bookingNow(db, shop, plan, now, line)), calls, waiting: waitingNos(line), now } satisfies ScreenPage);
 }
 async function seeBook(db: D1Database, slug: string, now: number): Promise<Response> {
   const data = await bookData(db, slug, now);
@@ -2383,11 +2397,11 @@ async function waitersOf(db: D1Database, shop: Shop, plan: BookingPlan, now: num
   // (a visitor's own stays there a quarter of an hour: whoever looks next isn't met by everyone before them)
   return shop.demo ? [...sampleLine(plan, shop.id, now), ...line.filter((one) => now - one.createdAt < 15 * 60_000)] : line;
 }
-/** What can be booked at a shop and what's taken, and how its line stands while a number can be taken: for its own page, and the one to book on. */
-async function bookingNow(db: D1Database, shop: Shop, plan: BookingPlan, now: number): Promise<BookingNow> {
+/** What can be booked at a shop and what's taken, and how its line stands while a number can be taken: for its own page, and the one to book on. `read`: its line, when it has been read already. */
+async function bookingNow(db: D1Database, shop: Shop, plan: BookingPlan, now: number, read?: Waiter[]): Promise<BookingNow> {
   const held = await heldAhead(db, shop, plan, now);
   if (lineOpen(plan, now) !== "open") return { plan, held };
-  const line = await waitersOf(db, shop, plan, now);
+  const line = read ?? (await waitersOf(db, shop, plan, now));
   return {
     plan,
     held: [...held, ...lineHolds(plan, held, line, now)],
@@ -3486,6 +3500,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     if (!data) return shell(env, url, null, 404);
     return shell(env, url, `${parts[2] === "line" ? "取号排队" : "在线预约"} · ${data.shop.name}`, 200, false, { goods: [], photo: data.shop.look.cover ?? data.shop.look.logo, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book"));
   }
+  // 店里的大屏 (T87): the short address, typed on a TV
+  if (n === 3 && a === "s" && SLUG_RE.test(b) && parts[2] === "screen") return Response.redirect(new URL(`${BASE}/my/s/${b}/screen`, url).toString(), 302);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
     // (src/engine/routes.ts: the same list the merchant app reads)
@@ -3610,6 +3626,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "bookings" && post) return placeBooking(req, env, ctx, b, now);
   // 排队等位 (T85): a number taken, looked at, given up, and the phone told
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "line" && post) return joinLine(req, env, ctx, b, now);
+  // 店里的大屏 (T87)
+  if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "screen" && get) return seeScreen(db, b, now);
   if (a === "line" && b) {
     if (n === 2) return get ? seeNumber(req, db, b, now) : leaveLine(req, env, ctx, b, now);
     if (n === 3 && c === "push" && post) return linePush(req, env, b, now);

@@ -396,7 +396,7 @@ test("排队等位 (T85): a full hall's page, taking a number, waiting and calle
   await read(page, "one passed over");
 });
 
-test("台面 (T86): the home of a hall that lists no goods, and its report", async ({ browser, request }) => {
+test("台面 (T86): the home of a hall that lists no goods, its report, and the screen on its wall", async ({ browser, request }) => {
   const slug = `floor-${word()}`;
   // (an example one: a day, a week and a year of bookings are there at once)
   const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, demo: true, name: "八号台球（测试）", kind: "play", contact: "微信 hall-test", members: ["leader@example.com"] } });
@@ -420,6 +420,18 @@ test("台面 (T86): the home of a hall that lists no goods, and its report", asy
   await page.goto(`/tuan/my/orders?shop=${slug}`);
   await expect(page.getByText("这家店只接预约")).toBeVisible();
   await read(page, "its orders page, asked for by its address");
+  // 店里的大屏 (T87): what it's for, then the screen itself with a number called, on a TV and on a phone
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`/tuan/my/s/${slug}/screen?intro`);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await read(page, "what the screen is for");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".scrim")).toHaveCount(0);
+  await expect(page.locator(".screen-call")).toBeVisible();
+  await read(page, "the screen on the wall");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.screen[data-lies="phone"]')).toBeVisible();
+  await read(page, "the screen on a phone");
 });
 
 test("定制 (T83): a shop's page, asking for a cake and its ticket; the shop's list, one of them, naming its price, and its settings", async ({ browser, request }) => {

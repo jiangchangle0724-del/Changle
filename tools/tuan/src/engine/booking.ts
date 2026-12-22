@@ -343,9 +343,11 @@ export function freeNow(plan: BookingPlan, held: readonly Held[], now: number): 
   const open = openAt(plan, now).open;
   return plan.kinds.map((kind) => {
     const room = roomOf(plan, kind);
-    return { kind: kind.id, count: room.count, free: open ? freePlaces(room, now, now + OVER, held).length : 0 };
+    return { kind: kind.id, count: room.count, free: open ? sparePlaces(room, held, now).length : 0 };
   });
 }
+/** The places free now for half an hour or more: which ones, from 1. */
+export const sparePlaces = (room: Room, held: readonly Held[], now: number): number[] => freePlaces(room, now, now + OVER, held);
 /** …and how many in all: a chair every kind shares is one chair. */
 export function spareNow(plan: BookingPlan, held: readonly Held[], now: number): { free: number; count: number } {
   const each = freeNow(plan, held, now);

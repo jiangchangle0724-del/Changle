@@ -275,6 +275,10 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
                 <span>{t("bsToSign")}</span>
                 <IconNext size={16} />
               </button>
+              <a class="how-chip" href={`${BASE}/my/s/${slug}/screen?intro`}>
+                <span>{t("bsToScreen")}</span>
+                <IconNext size={16} />
+              </a>
             </>
           )}
         </nav>

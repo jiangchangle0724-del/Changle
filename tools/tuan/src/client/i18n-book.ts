@@ -249,6 +249,7 @@ export const BOOK_STRINGS = {
   bsToBoard: { zh: "去看台面和预约", en: "Open the board" },
   bsToPage: { zh: "看客人看到的预约页", en: "See what customers see" },
   bsToSign: { zh: "做一张门口贴的预约码", en: "Make a sign for the door" },
+  bsToScreen: { zh: "店里的大屏", en: "A screen for the wall" },
   bsSign: { zh: "门口的预约码", en: "A sign for the door" },
   // (on the sign itself, both languages always: whoever stands at the door reads one of them)
   bsSignLive: { zh: "扫码看空位、约时间", en: "扫码看空位、约时间" },

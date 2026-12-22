@@ -4,6 +4,7 @@ import type { ShopTax } from "./engine/tax";
 import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
 import type { FloorNow, FloorReport } from "./engine/floor";
 import type { LineError, Waiter } from "./engine/line";
+import type { ScreenCall } from "./engine/screen";
 import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, CustomPlanError, CustomRequest } from "./engine/custom";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
@@ -358,6 +359,11 @@ export interface BookingNow {
 export interface BookPage extends BookingNow {
   shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo">;
   now: number;
+}
+/** 店里的大屏 (T87, src/engine/screen.ts; GET /tuan/api/shops/<slug>/screen), for everyone in the room: the page people book on, the numbers called (the last one first) and those that wait. Nobody's name. */
+export interface ScreenPage extends BookPage {
+  calls: ScreenCall[];
+  waiting: number[];
 }
 /** 一个号 (T85, src/engine/line.ts), as whoever took it sees it (its code and the phone's last four open it, as an order). */
 export interface LinePage {
