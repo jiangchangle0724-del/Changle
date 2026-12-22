@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { DECK_GROUPS, inSeason, wordsOf, type DeckGroup, type HeadsDeck } from "../../data/postit";
 import type { T } from "../../i18n";
 import { landing } from "../../lib/flight";
@@ -12,11 +12,14 @@ import "./shelf.css";
 
 type Place = DeckGroup | "season";
 const SEASON: T = { zh: "当季", en: "Now" };
+const MINE: T = { zh: "自己写", en: "Ours" };
 
 /** How big a name can be written across a pad: hundredths of the pad's width for each letter. */
 function nameSize(text: string) {
   const han = /[㐀-鿿]/.test(text);
-  if (han) return Math.min(21, 68 / [...text].length);
+  // (what people call their own may be long: past five it goes on two lines)
+  const long = [...text].length;
+  if (han) return Math.min(21, 68 / (long > 5 ? Math.ceil(long / 2) : long));
   const words = text.split(" ");
   const longest = Math.max(...words.map((w) => w.length));
   return Math.min(16, 70 / (longest * 0.58), words.length > 2 ? 12 : 16);
@@ -27,7 +30,7 @@ function nameSize(text: string) {
  * be played. Each is written on in marker pen, its figure in front. The browser does the swiping (its
  * own momentum and snapping); this only leans the pads as they go by, and ticks for each one passed.
  */
-export function Shelf({ decks, value, onPick, zh, family, day, fresh = true }: { decks: HeadsDeck[]; value: string; onPick: (id: string) => void; zh: boolean; family: boolean; day: string; /** say how many words haven't come up on this phone tonight */ fresh?: boolean }) {
+export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, mine }: { decks: HeadsDeck[]; value: string; onPick: (id: string) => void; zh: boolean; family: boolean; day: string; /** say how many words haven't come up on this phone tonight */ fresh?: boolean; /** decks written on this phone: what to say under one, and what a tap on it does (own.ts) */ mine?: { says: (id: string) => ReactNode; open: (id: string) => void } }) {
   const lang = zh ? "zh" : "en";
   const track = useRef<HTMLDivElement>(null);
   const slots = useRef<(HTMLButtonElement | null)[]>([]);
@@ -37,7 +40,10 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true }: {
   const aim = useRef<number | null>(null);
   const raf = useRef(0);
   const placeOf = useCallback((d: HeadsDeck): Place => (inSeason(d, day) ? "season" : d.group), [day]);
-  const places = useMemo(() => [...(decks.some((d) => placeOf(d) === "season") ? [{ id: "season" as Place, name: SEASON }] : []), ...DECK_GROUPS], [decks, placeOf]);
+  const places = useMemo(() => {
+    const has = (p: Place) => decks.some((d) => placeOf(d) === p);
+    return [...(has("season") ? [{ id: "season" as Place, name: SEASON }] : []), ...DECK_GROUPS, ...(has("own") ? [{ id: "own" as Place, name: MINE }] : [])];
+  }, [decks, placeOf]);
   const deck = decks.find((d) => d.id === value) ?? decks[0];
   const pick = useRef(onPick);
   pick.current = onPick;
@@ -160,6 +166,7 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true }: {
           {decks.map((d, n) => {
             const on = d.id === deck.id;
             const color = padOf(d.id);
+            const count = wordsOf(d, family).length;
             return (
               <button
                 key={d.id}
@@ -170,15 +177,15 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true }: {
                 role="radio"
                 className="pi-shelf-slot"
                 aria-checked={on}
-                aria-label={`${d.name[lang]} (${zh ? `${wordsOf(d, family).length} 个词` : `${wordsOf(d, family).length} words`})`}
+                aria-label={count ? `${d.name[lang]} (${zh ? `${count} 个词` : `${count} words`})` : d.name[lang]}
                 tabIndex={on ? 0 : -1}
-                onClick={(e) => (n === at.current ? hop(e.currentTarget) : goTo(n))}
+                onClick={(e) => (n !== at.current ? goTo(n) : d.group === "own" && mine ? mine.open(d.id) : hop(e.currentTarget))}
               >
                 <span className="pi-shelf-pad">
                   <img src={padArt(color)} alt="" width={480} height={480} decoding="async" draggable={false} />
                   <span className="pi-shelf-name" style={{ "--n": nameSize(d.name[lang]) } as CSSProperties}>
                     <span lang={zh ? "zh-CN" : "en"}>{d.name[lang]}</span>
-                    <small lang={zh ? "en" : "zh-CN"}>{d.name[zh ? "en" : "zh"]}</small>
+                    {d.name.zh !== d.name.en && <small lang={zh ? "en" : "zh-CN"}>{d.name[zh ? "en" : "zh"]}</small>}
                   </span>
                   {placeOf(d) === "season" && <span className="pi-shelf-tag">{zh ? "当季限定" : "This season"}</span>}
                   <img className="pi-shelf-figure" src={deckArt(d.id)} alt="" width={480} height={480} decoding="async" loading={Math.abs(n - i) > 3 ? "lazy" : undefined} draggable={false} />
@@ -191,9 +198,9 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true }: {
           <ChevronRight aria-hidden="true" />
         </button>
       </div>
-      <p className="pi-shelf-says" key={deck.id}>
-        <strong>{left < total ? (zh ? `还有 ${left} 个新词` : `${left} new words left`) : zh ? `${total} 个词` : `${total} words`}</strong>
-        <span>{wordsOf(deck, family).slice(0, 3).map((w) => w[lang]).join(zh ? "、" : ", ")}…</span>
+      <p className={`pi-shelf-says ${deck.group === "own" ? "is-own" : ""}`} key={deck.id}>
+        {total > 0 && <strong>{left < total ? (zh ? `还有 ${left} 个新词` : `${left} new words left`) : zh ? `${total} 个词` : `${total} words`}</strong>}
+        {deck.group === "own" && mine ? mine.says(deck.id) : <span>{wordsOf(deck, family).slice(0, 3).map((w) => w[lang]).join(zh ? "、" : ", ")}…</span>}
       </p>
     </section>
   );

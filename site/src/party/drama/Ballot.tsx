@@ -323,7 +323,7 @@ export function Hands({ v, actors, voters, onVote, onSecret }: { v: DramaView; a
   if (step === "count")
     return (
       <div className="dm-count3" role="status">
-        <strong key={n}>{n || (points ? (v.options ? (zh ? "喊！" : "Shout!") : zh ? "指！" : "Point!") : zh ? "亮！" : "Show!")}</strong>
+        <strong key={n} className={n ? undefined : "is-word"}>{n || (points ? (v.options ? (zh ? "喊！" : "Shout!") : zh ? "指！" : "Point!") : zh ? "亮！" : "Show!")}</strong>
         <DramaAction inShell>
           <button type="button" className="btn btn-ghost btn-lg" onClick={settle(() => setStep("ready"))}>
             {zh ? "等一下" : "Hold on"}
