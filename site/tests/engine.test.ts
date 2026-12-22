@@ -11262,7 +11262,7 @@ test("dj: a night isn't cut off at four hours (Dec 21): twelve, less on Lyria; a
 });
 
 test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, one vote each; at midnight, said by the speaker, the one the most want plays now, the rest wait as they were; once a midnight, and only about it; nobody asked, the speaker's own", () => {
-  clock = Math.max(clock, Date.UTC(2027, 0, 1, 4)); // eight in the evening of Dec 31 in Vancouver
+  clock = Math.max(clock, Date.UTC(2027, 0, 1, 3)); // eight in the evening of Dec 31 in Vancouver
   const { g, sc, v, deck, nothing, land, advance, e } = dec21("NY21", ["Amy", "Ben", "Cat"]);
   const list = () => v().first!.list.map((x) => `${x.text}:${x.votes.join("+")}`);
   g("p1", "req", { yt: [vid(1), "On now", "A"] });
@@ -11279,7 +11279,16 @@ test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, 
   g("p1", "first", { yt: [vid(8), "x", "y"] });
   ok(list().join() === "** 倒数:p2+p3+p1", "the same video: a vote for it, their other one gone with nobody left on it");
   ok(!sc("newyear", { key: "cny2027" }) && !sc("newyear", { key: "nye2026" }) && !sc("newyear", { key: "xx" }) && !sc("newyear", {}), "no such midnight");
-  const at = Date.UTC(2027, 0, 1, 8); // midnight in Vancouver
+  // what time it is there: what most of the phones say, for the TV and all of them
+  ok(v().first!.off === undefined, "no phone has said what time it is");
+  g("p2", "here", { off: 480 });
+  ok(v().first!.off === 480, "one from Beijing did");
+  g("p1", "here", { off: -420 });
+  ok(v().first!.off === -420 && v("p3").first!.off === -420, "the host's of two");
+  ok(nothing(g("p3", "here", { off: -420 })) && v().first!.off === -420, "a third says the same: nothing new to tell");
+  ok([undefined, "x", 1.5, 9999, -421.5].every((off) => nothing(g("p3", "here", { off }))), "nonsense: nothing");
+  ok(!("here" in v().first!), "who said what stays in the room");
+  const at = Date.UTC(2027, 0, 1, 7); // midnight in Vancouver
   advance(at - clock - 60_000);
   g("p1", "req", { yt: [vid(1), "On now", "A"] });
   land();

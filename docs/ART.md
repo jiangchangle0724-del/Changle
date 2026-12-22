@@ -10,7 +10,7 @@
   `split` `finance` `currency` `clock` `price`，另有 `wish`（星星罐）`tip`（啤酒）`join`（红凳子）`nye`（香槟）`cny`（灯笼）`vip`（戴皇冠的团子，会员页）。
 - 派对用的（`site/scripts/art/party.py`，打碟先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`fire` `clap` `heart` `popper`
   `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
-  `lightstick` `tape`（磁带）`family` `crate`（唱片箱），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
+  `lightstick` `tape`（磁带）`family` `crate`（唱片箱）`star`（戴墨镜唱歌的星星），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
 - 玩什么有自己的一套（`tools/events/art/`，README 写着怎么重画）：转盘上的小温哥华一天 48 张、12 个分类玩具、出门的团子（围巾、
   雨伞、帽子、跨年帽）、会滚的骰子、太阳月亮云。网址 `/go/a/v1/…`，同一个域名的别的页面也能直接用，比如 `/go/a/v1/toy/festivals.webp`。
