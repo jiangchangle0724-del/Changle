@@ -6,7 +6,7 @@ import type { Lang, T } from "../../i18n";
 import { Art } from "../../ui/Art";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
-import { Tick } from "../../lib/tick";
+import { afterTap, Tick } from "../../lib/tick";
 import { Edict, Numbers, OrderWords, plainWords } from "./Edict";
 import { playCoin } from "./sound";
 
@@ -103,8 +103,7 @@ export function Choose({
   };
   const give = () => {
     if (!full) return;
-    // (once this tap is over: the button it's on goes, and the switch under it ticks after everyone has heard the tap)
-    window.setTimeout(() => onGive(isOwn ? { own: own.trim(), nums } : { id: (pick as Offer).id, nums }));
+    afterTap(() => onGive(isOwn ? { own: own.trim(), nums } : { id: (pick as Offer).id, nums }));
   };
 
   const calm = reduced();

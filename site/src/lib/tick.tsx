@@ -33,6 +33,9 @@ export function Tick() {
   );
 }
 
+/** What a tap does that takes its own button off the page: on an iPhone, once the tap is over (its switch ticks after the page has heard the tap, and has to be there still). */
+export const afterTap = (does: () => void) => (canTick() ? void window.setTimeout(does) : does());
+
 export type Feel = {
   /** what the surface is to a finger from its next touch on: something to drag on, to drum on (a tick a tap, each finger its own), or neither */
   mode: (what: "drag" | "drum" | null) => void;
