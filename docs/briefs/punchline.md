@@ -12,13 +12,15 @@
 
 单机还能选「开口说」：不打字，手机放中间，轮到谁，谁的名字占满屏幕，十五秒里当场说一句，说完点一下换下一个，两个人都说完大家举手。想不出来点骰子，念它给的那句（分数减半）。结尾的海报会先问「某某那句是怎么说的」。
 
+联机开局时，主人的手机上有一行「偷偷写 · 三轮 · 什么题都有」，点开能换：偷偷写还是开口说、题目、几轮、要不要点名题。换了全桌从头来；第一题演完就定了，再来一局照旧。联机的开口说：大屏出题，轮到谁，谁的手机亮起来，说完自己点一下；其他人在手机上投票。没有大屏就每人手机上同步演。
+
 ## 文件
 
 - 规则（联机和大屏时在房间服务器上跑）：`site/src/shared/engine/games/punchline.ts`
 - 计分、每一步的时长、今晚最佳和称号怎么算（规则和画面共用）：`site/src/shared/punchline.ts`
 - 画面：`site/src/party/punchline/`
   - 单机 `Punchline.tsx`，联机的手机 `NetPunch.tsx`，大屏 `TvPunch.tsx`
-  - 写答案的聊天、骰子、幕布 `parts.tsx`；这台手机记住的选择和出过的题 `piles.ts`；主按钮 `ShellActions.tsx`
+  - 写答案的聊天、骰子、幕布 `parts.tsx`；这局怎么玩的那几个选项 `HowForm.tsx`（单机和联机共用）；这台手机记住的选择和出过的题 `piles.ts`；主按钮 `ShellActions.tsx`
   - 海报 `Keepsake.tsx`（弹出来的那页）、`poster.ts`（画图，用到才下载）
   - 舞台 `show/`（单机、联机、大屏共用）：入口 `Stage.tsx`；两个答案对决 `Duel.tsx`；最后一轮 `Final.tsx`；等大家写 `Backstage.tsx`；比分 `Race.tsx`；颁奖 `Ending.tsx`；小零件 `pieces.tsx`；字号和舞台大小 `fit.ts`；跟着房间的钟走的动画 `clock.ts`；举手数票 `hands.ts`；念题 `voice.ts`；开口说的倒计时和提示 `Turn.tsx`；桌上有人点「哈哈」`laughs.ts`；名字和头像 `who.tsx`
   - 开发时的预览页 `show/Preview.tsx`：`/dev/show?scene=result&mode=tv&t=5&hold=1`，`scene` 有 write、write2、present、vote、result、sweep、fpresent、fvote、fresult、scores、end，加 `&worst=1` 是最长的字、最长的名字、写满八个人
@@ -49,7 +51,8 @@
   - 主持人念题：用浏览器自己的声音，只有一台设备出声（大屏；没有大屏就是主人的手机；单机就是那台手机）。
   - 罚酒章等演完再盖；主人提前点「下一题」，先把揭晓一次放完、章盖在这一题上，再自己往下走，不会盖到下一题上。
   - 现成答案（骰子）分数减半，不进「今晚最佳」。
-  - 开口说：十五秒到了只响一声，不会自动换人，桌上的人说了算；最多 8 个人上台，和写的一样轮流。
+  - 开口说：十五秒到了只响一声，不会自动换人，桌上的人说了算；最多 8 个人上台，和写的一样轮流。联机时台上的人自己点「说完了」，主人也能点下一个；四十秒没人点（手机放下了、掉线了）才自己往下走。
+  - 联机的玩法不另开一页让主人先设置：开局马上能写，想换的主人点那一行（多一步，全桌都要等）。
 
 ## 现在
 
@@ -58,11 +61,11 @@
 
 ## 还剩什么
 
-- 联机也能选题包，联机加大屏也能「开口说」（大屏出题，手机投票）。
 - 网上的梗过一阵就旧了，隔几个月换一批。
 
 ## 交给别的对话
 
+- 平台 · 大屏：「点一下屏幕，进入全屏」那条（`tv/TvApp.tsx` 的 `FirstClick`）没人点就一直在最上面的正中，神回复的题目正好在那里，被它挡住。建议进了游戏几秒后收起来，或者挪到角上。
 - 平台 · 全站设计：「把手机交给」卡片（`party/common.tsx` 的 `PassCurtain`，`party.css` 的 `.pass-name`，字号写死 34px）。320 宽的手机竖着拿，Christopher、Maximiliano 这种长英文名会从词中间断成两行，四个传手机的游戏都这样。建议名字长时字号跟着缩小（用 token）。神回复横屏那一列已经在 `landscape.css` 自己那段改了。
 - 平台 · 房间与联机：联机反应栏的按钮（干杯、好、哈哈、喝，`online.css` 的 `.react-btn`）只有 42px 高，规矩是至少 44、挨在一起的 48；顶上的桌号按钮（`NetFrame.tsx` 的 `.table-btn`）axe 报 label-content-name-mismatch：看得到的字不在它的 aria-label 里。11-20 神回复全面检查时量到的，每个联机游戏都一样。
 
@@ -70,6 +73,7 @@
 
 最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 联机：主人能换玩法（题包、两轮三轮、点名题），联机也能「开口说」，有没有大屏都行；手机横过来写答案时题目不再被顶上的栏挡住
 - 2026-12-22 神回复 2.0：新舞台、聊天一样写答案、幕布、开口说、点名题和题包、念题、颁奖和海报；最后一轮并列第一的都戴王冠；iPhone 上数一只手震一下（`lib/tick.tsx`）
 - 2026-11-20 Punchline: the write button says how many are left and takes you to the empty box; names fit beside the club on a phone on its side
 - 2026-11-11 Punchline: 50 more prompts from life and memes on the Chinese internet, 6 finals, 6 stock answers

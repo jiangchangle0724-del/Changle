@@ -1250,6 +1250,10 @@ button.pn-row:active .pn-row-fill::after {
   --w: 200px;
   gap: 16px;
 }
+/* (the table's 团子 wear hats: the bubble over a head clears them) */
+.is-tv .pn-writer:has(.seat-guest) .pn-said {
+  margin-bottom: 30px;
+}
 .is-tv .pn-writers:is(.n7, .n8) {
   gap: 10px;
 }
