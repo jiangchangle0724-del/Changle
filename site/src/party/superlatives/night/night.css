@@ -495,8 +495,15 @@
   top: -57%;
   transform-origin: 50% 91.9%;
 }
+/* (someone's own 公仔 has the same box as a hat's picture; it breathes by itself) */
+.aw-doll > .guest {
+  position: absolute;
+  left: 0;
+  top: -57%;
+  width: 100%;
+}
 /* a pointed hat needs some room over the head: a part of their height */
-.aw:has(.aw-hat) {
+.aw:has(.aw-hat, .aw-doll > .guest) {
   --hat: 0.2;
 }
 .aw-doll > .aw-blink {
@@ -730,6 +737,12 @@ button.aw-star:disabled {
   width: 70.1%;
   height: 70.1%;
 }
+/* (their own 公仔 on the card has no trophy beside it: in the middle) */
+.aw-slip-who .guest {
+  position: absolute;
+  inset: 2% auto auto 3%;
+  width: 88%;
+}
 .aw-win-arm {
   position: absolute;
   inset: 0;
@@ -762,10 +775,16 @@ button.aw-star:disabled {
 /* someone with a figure of their own stands there as that, the cup beside them */
 .aw-win-own {
   --fig-h: calc(var(--size) * 0.62);
+  height: var(--fig-h);
   position: absolute;
   left: 42.8%;
   bottom: 18.8%;
   translate: -50% 0;
+}
+/* (as tall as that box and as wide as it is: styles/figures.css) */
+.aw-win-own .fig-img {
+  position: static;
+  width: auto;
 }
 .aw-win-body > .aw-win-cup {
   inset: auto 6% 22% auto;

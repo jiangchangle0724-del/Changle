@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
+import { Sitter } from "../../../online/table/Sitter";
 import { armArt, winArt } from "../art";
-import { widthOf, type Star } from "./Cast";
+import { ownOf, widthOf, type Star } from "./Cast";
 import { HatOn } from "./Hat";
 import { Words } from "./Words";
 import "./night.css";
@@ -11,15 +12,24 @@ export function SlipWinner({ stars, names }: { stars: Star[]; names: string }) {
   return (
     <div className="aw-slip-face">
       <div className="aw-slip-who" data-n={few.length}>
-        {few.map((s) => (
-          <span key={s.id}>
-            <span>
-              <img src={armArt(s.color)} alt="" draggable={false} />
-              <img src={winArt(s.color)} alt="" draggable={false} />
-              <HatOn hat={s.hat} />
+        {few.map((s) => {
+          const own = ownOf(s);
+          return (
+            <span key={s.id}>
+              <span>
+                {own ? (
+                  <Sitter seat={own} mood="cheer" />
+                ) : (
+                  <>
+                    <img src={armArt(s.color)} alt="" draggable={false} />
+                    <img src={winArt(s.color)} alt="" draggable={false} />
+                    <HatOn hat={s.hat} />
+                  </>
+                )}
+              </span>
             </span>
-          </span>
-        ))}
+          );
+        })}
       </div>
       <p className="aw-slip-name" style={{ "--wide": widthOf(names) } as CSSProperties}>
         {names}

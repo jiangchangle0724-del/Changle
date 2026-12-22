@@ -52,19 +52,24 @@ function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
 export const minisOf = async (seats: readonly SeatView[]) => new Map(await Promise.all(seats.map(async (s) => [s.id, s.uid && isSeated(s.fg) ? await moodsOf(s.uid, s.fg).coming : null] as const)));
 
 /** Someone as they sit at the table (Sitter.tsx: `mini`, their 公仔; else 骰子团子), standing on (x, y), their box `size` wide. */
-export function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mini: Moods | null | undefined, mood: Mood, crown: boolean, x: number, y: number, size: number, /** nothing hides what's under the line they stand on: it ends there */ ends = false) {
+export function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mini: Moods | null | undefined, mood: Mood, crown: boolean, x: number, y: number, size: number, /** nothing hides what's under the line they stand on: it ends there, or softly, as on the page (guest.css) */ ends?: "line" | "softly") {
   const left = x - size / 2;
   const top = y - size * 0.867;
   const put = (name: string) => ctx.drawImage(pic(name), left, top, size, size);
   if (mini) {
-    ctx.save();
+    const own = document.createElement("canvas");
+    own.width = own.height = Math.ceil(size);
+    const g = own.getContext("2d")!;
+    drawMood(g, mini, mood, 0, 0, size);
     if (ends) {
-      ctx.beginPath();
-      ctx.rect(left - size, top - size, size * 3, size * 1.867);
-      ctx.clip();
+      g.globalCompositeOperation = "destination-in";
+      const fade = g.createLinearGradient(0, size * (ends === "line" ? 0.866 : 0.8), 0, size * (ends === "line" ? 0.868 : 0.94));
+      fade.addColorStop(0, "black");
+      fade.addColorStop(1, "transparent");
+      g.fillStyle = fade;
+      g.fillRect(0, 0, size, size);
     }
-    drawMood(ctx, mini, mood, left, top, size);
-    ctx.restore();
+    ctx.drawImage(own, left, top);
     const k = size * CROWN.size;
     if (crown) ctx.drawImage(pic("hat-crown"), x - k / 2, top + size * (mini.top + CROWN.sink) - k * CROWN.head, k, k);
     return;
@@ -250,7 +255,7 @@ export async function drawNight(night: NightView, { lang, custom, seats = [] }: 
     box(x, y, w, high, 34, SEAT_COLORS[p.c]);
     // (in a window of night: their own colour on their own colour would be nobody)
     box(x + 9, y + 9, 150, high - 18, 26, ink);
-    person(ctx, pic, p, minis.get(p.id), a.mood, a.key === "winner", x + 84, y + high - 1, 196, true);
+    person(ctx, pic, p, minis.get(p.id), a.mood, a.key === "winner", x + 84, y + high - 1, 196, "line");
     const tx = x + 182;
     const tw = w - 182 - 24;
     const more = a.who.length > 1 ? (zh ? ` 等 ${a.who.length} 人` : ` +${a.who.length - 1}`) : "";

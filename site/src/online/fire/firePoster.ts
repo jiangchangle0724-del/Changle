@@ -131,13 +131,13 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   const at = one ? row.findIndex((s) => s.id === one.id) : row.length;
   const front = row.filter((s) => s.id !== one?.id);
   const size = behind.length ? 206 : 230;
-  const stand = (list: SeatView[], xs: number[], y: number) => list.forEach((s, i) => person(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), "cheer", s.id === host, xs[i], y, size, true));
+  const stand = (list: SeatView[], xs: number[], y: number) => list.forEach((s, i) => person(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), "cheer", s.id === host, xs[i], y, size, "softly"));
   const fore = places(at, front.length - at, size);
   stand(behind, places(back.left.length, back.right.length, size), ground - size * 0.56);
   stand(front, fore, ground);
   // (between the two halves of the front row)
   const middle = one && front.length ? ((fore[at - 1] ?? fore[at] - mid) + (fore[at] ?? fore[at - 1] + mid)) / 2 : W / 2;
-  if (one) person(c, pic, { c: seatColor(one), h: one.h }, minis.get(one.id), "cheer", one.id === host, middle, ground - 84, big, true);
+  if (one) person(c, pic, { c: seatColor(one), h: one.h }, minis.get(one.id), "cheer", one.id === host, middle, ground - 84, big, "softly");
   const t = one ? 208 : 190;
   c.drawImage(toy, middle - t / 2, ground - t * 0.62, t, t);
 

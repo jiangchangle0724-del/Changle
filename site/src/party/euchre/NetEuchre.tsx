@@ -8,7 +8,7 @@ import { NetFrame } from "../../online/NetFrame";
 import { useReactionLabel } from "../../online/reactions";
 import { useWatching } from "../../online/players";
 import { useRoom } from "../../online/RoomContext";
-import { fetchFaces, Guest } from "../../online/table/Guest";
+import { fetchFaces } from "../../online/table/Guest";
 import { FEELS } from "../../online/table/useCrowd";
 import { BOTS } from "../../shared/euchre";
 import { REACTIONS, type EuchreView, type Reaction } from "../../shared/protocol";
@@ -21,7 +21,7 @@ import { Finale } from "./Finale";
 import { lookOf, useShout } from "./people";
 import { EuchreRules } from "./Rules";
 import { seatOf } from "./scene";
-import { tagAt } from "./Seat";
+import { Body, tagAt } from "./Seat";
 import { seen, type Layout, type Rel } from "./space";
 import { Table, type Who } from "./Board";
 
@@ -171,7 +171,7 @@ function Reactions() {
           </button>
         ))}
       <button type="button" className="eu-react-open" aria-expanded={open} aria-label={lang === "zh" ? "喊一声" : "Call something out"} onClick={() => setOpen(!open)}>
-        <Guest {...look} mood={said ? FEELS[said.r] : open ? "happy" : "idle"} />
+        <Body look={look} mood={said ? FEELS[said.r] : open ? "happy" : "idle"} />
       </button>
       {said && !open && (
         <span key={said.n} className="eu-say is-3 is-chat eu-said" aria-hidden="true">
