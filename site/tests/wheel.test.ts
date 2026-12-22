@@ -4,12 +4,14 @@
  *  1. The disc: where slices of any widths are, and which one is under the flapper.
  *  2. The physics: a fling always ends, on the slice it says; the same fling is the same landing; every
  *     slice comes up as often as it is wide; a good fling lasts a good while and no fling lasts for ever.
+ *     The wheel's own clock: the hand, the eye, one landing a spin, turning over, reduced motion.
  *  3. The rooms server and the phones work out the same landing; a nudge is no spin; a phone on an
  *     older page still lands where it says; the turn moves on by itself; a second spin picks someone.
  *     Tonight's luck says so when somebody is on a streak, and nothing the rest of the time.
  *  4. A wheel sent as a link comes back as it was, and a link somebody made up can't do harm.
  */
 import { DEFAULT_SLICES, NO_LUCK, widthOf, WIDTHS, withLuck, type Slice } from "../src/data/wheel";
+import { Wheel } from "../src/games/wheel/engine";
 import { OWN_TOYS, toyOf } from "../src/games/wheel/looks";
 import { isSame, LABEL_MAX, NAME_MAX, ownSlice, packWheel, presetOf, PRESETS, readWheel, refresh, SEASONS, seasonWheels, SLICES_MAX, wheelLink } from "../src/games/wheel/presets";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
@@ -81,6 +83,97 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(Math.abs(turn(ring, 0, 60).to) < 40 && turn(ring, 0, 0).time < 1, "a nudge stays near where it was");
   ok(turn(ringOf([1]), 0, 900).index === 0 && turn(ring, 0, 1e5).time <= 12.01, "one slice, or a wild speed: it still ends");
   ok(DEFAULT_SLICES.every((_, i) => turn(ring, 0, speedTo(ring, 0, i, rand)).index === i), "speedTo finds a fling for every slice");
+}
+
+/* ---------- the wheel's own clock (src/games/wheel/engine.ts) ---------- */
+{
+  const ring = ringOf(DEFAULT_SLICES.map(() => 1));
+  const make = (still = false) => {
+    const w = new Wheel(ring);
+    w.still = still;
+    const log = { clicks: 0, hand: 0, land: [] as number[], spins: 0, own: 0, nudges: 0, flipped: 0 };
+    w.cue = {
+      click: (_i, _v, by) => (by === "hand" ? log.hand++ : log.clicks++),
+      land: (i) => log.land.push(i),
+      spin: (_t, own) => (log.spins++, own && log.own++),
+      nudge: () => log.nudges++,
+      flipped: () => log.flipped++,
+    };
+    return { w, log };
+  };
+  let now = 1000;
+  const run = (w: Wheel, seconds: number, each?: () => void) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      now += 1000 / 60;
+      const look = w.frame(now);
+      if (!Object.values(look).every((v) => typeof v !== "number" || Number.isFinite(v)) || !look.bulbs.every(Number.isFinite)) failed++;
+      each?.();
+    }
+  };
+
+  const a = make();
+  const t = a.w.fling(1300, now);
+  let far = 0;
+  run(a.w, t.time + 0.5, () => (far = Math.max(far, a.w.frame(now).near)));
+  ok(a.log.spins === 1 && a.log.own === 1 && a.log.land.join() === String(t.index) && a.log.clicks === t.clicks.length, `a spin: ${a.log.clicks} clicks, one landing, on the slice it says`);
+  ok(far > 0.8 && a.w.slice === t.index && !a.w.spinning, "the eye went in close, and the wheel stands on that slice");
+  a.w.light(t.index, now);
+  run(a.w, 1);
+  ok(a.w.landed === t.index && a.w.frame(now).pop > 0.9, "the slice is lit and its toy is out");
+  a.w.unlight();
+  a.w.away();
+  run(a.w, 3);
+  ok(a.w.landed === null && a.w.frame(now).near < 0.01 && !a.w.busy(now), "and when its turn is over it rests");
+
+  const b = make();
+  b.w.grab(now);
+  for (let i = 0; i < 40; i++) {
+    now += 16;
+    b.w.drag(3, now);
+    b.w.frame(now);
+  }
+  now += 200;
+  b.w.release(now, 200);
+  run(b.w, 3);
+  ok(b.log.hand >= 3 && b.log.land.length === 0 && b.log.spins === 0 && Math.abs(b.w.turned - 120) < 25, `turned slowly by hand it clicks (${b.log.hand}) and decides nothing`);
+  b.w.grab(now);
+  for (let i = 0; i < 6; i++) {
+    now += 16;
+    b.w.drag(14, now);
+  }
+  b.w.release(now, 0);
+  ok(b.w.spinning && !b.w.grab(now), "a flick spins it, and a finger can't take it back");
+  run(b.w, 7);
+  ok(b.log.land.length === 1, "it lands once");
+  b.w.fling(150, now, true);
+  ok(b.log.nudges === 0, "stirring by itself, it tells nobody to push harder");
+  run(b.w, 3);
+  b.w.fling(150, now);
+  ok(b.log.nudges === 1, "a real nudge does");
+  run(b.w, 3);
+
+  // another phone's spin, from the table, half a second late: it lands where theirs does, at the same moment
+  const c = make();
+  c.w.rest(100);
+  const theirs = turn(ring, 87, 1250);
+  c.w.play(87, 1250, now, 0.3);
+  const from = now - 300;
+  let at = 0;
+  run(c.w, 7, () => (at ||= c.log.land.length ? now : 0));
+  ok(c.log.own === 0 && c.log.land[0] === theirs.index && Math.abs(c.w.turned - theirs.to) < 1e-9 && Math.abs(at - from - theirs.time * 1000) < 34, "a spin from the table lands where and when theirs does");
+
+  // turning over, and reduced motion
+  for (const still of [false, true]) {
+    const d = make(still);
+    let mid = 0;
+    d.w.flip(() => (mid++, d.w.setRing(ringOf([1, 1, 1]), 0)), now);
+    ok(mid === 0, "turning over never happens inside the call");
+    run(d.w, 1);
+    ok(mid === 1 && d.log.flipped === 1 && d.w.ring.wide.length === 3 && !d.w.flipping, `the disc turns over once${still ? " (reduced motion)" : ""}`);
+    const go = d.w.fling(1200, now);
+    run(d.w, still ? 0.7 : go.time + 0.3);
+    ok(d.log.land.join() === String(go.index) && d.w.turned === go.to && (!still || d.w.frame(now).near === 0), `and lands${still ? " at once, with the eye staying where it is" : ""}`);
+  }
 }
 
 /* ---------- 3. at an online table ---------- */

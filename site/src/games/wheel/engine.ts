@@ -139,7 +139,7 @@ class Follow {
       this.v += (w * w * (this.to - this.x) - 2 * w * this.v) * h;
       this.x += this.v * h;
     }
-    if (Math.abs(this.to - this.x) < 1e-4 && Math.abs(this.v) < 1e-3) {
+    if (Math.abs(this.to - this.x) < 4e-4 && Math.abs(this.v) < 2e-3) {
       this.x = this.to;
       this.v = 0;
     }
@@ -390,6 +390,8 @@ export class Wheel {
   }
   /** Bring the eye back out to the whole wheel. */
   away() {
+    // (quicker out than in: the next one is waiting)
+    this.near.tau = 0.2;
     this.near.to = 0;
     this.up.to = 0;
   }
