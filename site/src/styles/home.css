@@ -42,38 +42,6 @@
   font-weight: 600;
 }
 
-/* ---------- the people on this phone ---------- */
-.roster {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--tap-crowded);
-  padding-left: 8px;
-}
-.roster-face {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  margin-left: -8px;
-  border-radius: var(--r-pill);
-  color: var(--color-on-accent);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  outline: 2px solid var(--color-surface);
-}
-.roster > .roster-more {
-  background: var(--color-raised);
-  color: var(--color-text);
-  font-size: var(--text-xs);
-}
-.roster-count {
-  margin-left: var(--space-2);
-  font-weight: 800;
-  white-space: nowrap;
-}
-
 /* ---------- every game (also the online table's board) ---------- */
 .library {
   position: relative;

@@ -79,7 +79,7 @@ test.describe('a sheet follows the finger', () => {
   test.use({ reducedMotion: 'no-preference' });
   test('down with it, back when it is put down, away when it is thrown', async ({ page, context }) => {
     await open(page, 'zh', players);
-    await page.locator('.seats-names').click();
+    await page.locator('.crew-who').click();
     const sheet = page.locator('.sheet');
     const still = () => page.waitForFunction(() => !document.querySelector('.sheet')?.getAnimations().length && !/held/.test(document.querySelector('.sheet')!.className));
     await sheet.waitFor();

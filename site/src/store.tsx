@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { penaltyIn } from "./games/penalties";
 import { UI, fill, t, type Lang, type T, type UIKey } from "./i18n";
-import { seatNumber } from "./lib/people";
+import { dressed, numbered, toCount, type Person } from "./lib/crowd";
+import { keepHues } from "./lib/people";
 
-export type Player = { id: string; name: string };
+export type Player = Person;
 
 type Settings = {
   lang: Lang;
@@ -42,7 +43,7 @@ function load(): Settings {
       music: parsed.music === true,
       family: parsed.family === true,
       customPenalty: typeof parsed.customPenalty === "string" ? parsed.customPenalty : "",
-      players: Array.isArray(parsed.players) ? parsed.players.filter((p) => p && typeof p.name === "string") : [],
+      players: Array.isArray(parsed.players) ? dressed(parsed.players.filter((p) => p && typeof p.name === "string")) : [],
     };
   } catch {
     return fallback;
@@ -57,30 +58,20 @@ function save(s: Settings) {
   }
 }
 
-/** The same people, with the numbered seats (3号, Seat 3) called what this language calls them. The same list when nothing changes. */
-export function seatsIn(lang: Lang, players: Player[]): Player[] {
-  const said = players.map((p) => {
-    const n = seatNumber(p.name);
-    const name = n && fill(t(lang, UI.seatN), { n });
-    return name && name !== p.name ? { ...p, name } : p;
-  });
-  return said.some((p, i) => p !== players[i]) ? said : players;
-}
-
 type Store = Settings & {
   setLang: (l: Lang) => void;
   setSound: (on: boolean) => void;
   setMusic: (on: boolean) => void;
   setFamily: (on: boolean) => void;
   setCustomPenalty: (s: string) => void;
-  addPlayer: (name: string) => void;
-  removePlayer: (id: string) => void;
-  renamePlayer: (id: string, name: string) => void;
-  setQuickSeats: (n: number) => void;
+  /** this many people: numbered seats come and go at the end, named ones stay as long as they can (lib/crowd.ts); `guess`: who was shown before anyone was counted */
+  setCount: (n: number, guess?: Person[]) => void;
+  /** the list after a change (lib/roster.ts) */
+  setPlayers: (change: (people: Player[], lang: Lang) => Player[]) => void;
   /** Keep the names already there and add numbered seats until there are `n` (马上开始). */
   fillSeats: (n: number) => void;
   clearPlayers: () => void;
-  /** Numbered seats take the names they have in the language on now. For the home page: a game under way keeps people by name. */
+  /** Numbered seats are called by their place, in the language on now. For the home page: a game under way keeps people by name. */
   nameSeats: () => void;
   /** two people change places (games that go round the table: 流氓十三张) */
   swapPlayers: (a: string, b: string) => void;
@@ -100,6 +91,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
   }, [state]);
 
+  // everyone's color goes with them, in every game that asks for it by their place (lib/people.ts)
+  keepHues(state.players.map((p) => p.c ?? 0));
+
   const ui = useCallback(
     (key: UIKey, vars?: Record<string, string | number>) => {
       const s = t(state.lang, UI[key]);
@@ -117,38 +111,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMusic: (music) => setState((s) => ({ ...s, music })),
       setFamily: (family) => setState((s) => ({ ...s, family })),
       setCustomPenalty: (customPenalty) => setState((s) => ({ ...s, customPenalty })),
-      addPlayer: (name) =>
-        setState((s) => {
-          const trimmed = name.trim();
-          if (!trimmed || s.players.length >= 15) return s;
-          return { ...s, players: [...s.players, { id: Math.random().toString(36).slice(2, 9), name: trimmed }] };
-        }),
-      removePlayer: (id) => setState((s) => ({ ...s, players: s.players.filter((p) => p.id !== id) })),
-      renamePlayer: (id, name) =>
-        setState((s) => ({ ...s, players: s.players.map((p) => (p.id === id ? { ...p, name } : p)) })),
-      setQuickSeats: (n) =>
-        setState((s) => ({
-          ...s,
-          players: Array.from({ length: Math.min(15, Math.max(2, n)) }, (_, i) => ({
-            id: `seat-${i + 1}`,
-            name: fill(t(s.lang, UI.seatN), { n: i + 1 }),
-          })),
-        })),
-      fillSeats: (n) =>
-        setState((s) => {
-          const want = Math.min(15, n);
-          if (s.players.length >= want) return s;
-          // numbers after the people already at the table: two names, then 3号 and 4号
-          const added = Array.from({ length: want - s.players.length }, (_, i) => ({
-            id: Math.random().toString(36).slice(2, 9),
-            name: fill(t(s.lang, UI.seatN), { n: s.players.length + i + 1 }),
-          }));
-          return { ...s, players: [...s.players, ...added] };
-        }),
+      setCount: (n, guess = []) => setState((s) => ({ ...s, players: toCount(s.players.length ? s.players : guess, n, s.lang) })),
+      setPlayers: (change) => setState((s) => ({ ...s, players: change(s.players, s.lang) })),
+      // (numbers after the people already at the table: two names, then 3号 and 4号)
+      fillSeats: (n) => setState((s) => (s.players.length >= Math.min(15, n) ? s : { ...s, players: toCount(s.players, n, s.lang) })),
       clearPlayers: () => setState((s) => ({ ...s, players: [] })),
       nameSeats: () =>
         setState((s) => {
-          const players = seatsIn(s.lang, s.players);
+          const players = dressed(numbered(s.players, s.lang));
           return players === s.players ? s : { ...s, players };
         }),
       swapPlayers: (a, b) =>
