@@ -1,28 +1,28 @@
 // A planned meal's time in words, in Vancouver time and the reader's language: "明天 18:30",
 // "Fri 6:30 p.m.", or "现在".
-import { vancouverDay } from "../engine";
+import { vancouverDay, vancouverWall } from "../engine";
 import { getLang, t } from "./i18n";
 
-const TZ = "America/Vancouver";
 const locale = () => (getLang() === "zh" ? "zh-CN" : "en-CA");
 const sameDay = (a: { y: number; m: number; d: number }, b: { y: number; m: number; d: number }) => a.y === b.y && a.m === b.m && a.d === b.d;
 
 /** Each kind made once a language: making one takes a phone longer than using it a thousand times, and a list asks for dozens. */
 const made = new Map<string, Intl.DateTimeFormat>();
+/** Vancouver's clock is read as UTC (engine/clock.ts): the phone's own time-zone table may be out of date. */
 function format(kind: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `${getLang()}.${kind}`;
   let f = made.get(key);
-  if (!f) made.set(key, (f = new Intl.DateTimeFormat(locale(), { timeZone: TZ, ...options })));
+  if (!f) made.set(key, (f = new Intl.DateTimeFormat(locale(), { timeZone: "UTC", ...options })));
   return f;
 }
 const clock = () => format("clock", { hour: "numeric", minute: "2-digit", hourCycle: getLang() === "zh" ? "h23" : "h12" });
 
 /** "18:30", "6:30 p.m.". */
-export const timeLabel = (ms: number): string => clock().format(ms);
+export const timeLabel = (ms: number): string => clock().format(vancouverWall(ms));
 
 /** The same without a.m. and p.m., for where they can't be mixed up (last orders today): "21:45", "9:45". */
 export function clockLabel(ms: number): string {
-  return clock().formatToParts(ms).filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
+  return clock().formatToParts(vancouverWall(ms)).filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
 }
 
 /** "今天", "明天", and within the week only its day: "周六". Further on, or `full`, the date too: "12月26日周六". */
@@ -33,7 +33,7 @@ export function dayLabel(ms: number, now = Date.now(), full = false): string {
     if (sameDay(d, vancouverDay(now, 1))) return t("tomorrow");
   }
   const week = !full && [2, 3, 4, 5, 6].some((k) => sameDay(d, vancouverDay(now, k)));
-  return (week ? format("weekday", { weekday: "short" }) : format("date", { weekday: "short", month: "short", day: "numeric" })).format(ms);
+  return (week ? format("weekday", { weekday: "short" }) : format("date", { weekday: "short", month: "short", day: "numeric" })).format(vancouverWall(ms));
 }
 
 /** The meal's time, or "now". `full`: with its date, for words that someone reads another day. */

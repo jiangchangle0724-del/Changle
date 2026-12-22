@@ -2,7 +2,7 @@
 // like Google (fixtures/vancouver.ts). Steve's own three, from 2026-12-21, and what's around them.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { SEARCHES_PER_PICK, areaOf, cityOf, intentAt, readLine, vancouverMs, type Center, type Limits, type RangeId } from "../src/engine";
+import { SEARCHES_PER_PICK, areaOf, cityOf, intentAt, readLine, vancouverMs, vancouverWall, type Center, type Limits, type RangeId } from "../src/engine";
 import { MAX_SEARCHES } from "../src/room/protocol";
 import { Room } from "../src/room/room";
 import { searchGoogle } from "../src/server/places";
@@ -256,7 +256,7 @@ test("every hour of the week, everywhere: never a place outside, never a closed 
     const line = lines[h % lines.length];
     const s = phone(start);
     const v = await s.say(line);
-    const where = `${line} at ${new Date(start).toLocaleString("en-CA", { timeZone: "America/Vancouver" })}`;
+    const where = `${line} at ${vancouverWall(start).toISOString().slice(0, 16)}`;
     assert.equal(v.phase, "cards", `${where}: ${v.error}`);
     const order = v.cards.map((c) => [c.wanted ? 0 : 1, c.place.named ? 0 : 1, c.place.far ? 1 : 0, c.door === "closed" ? 2 : c.door === "closing" ? 1 : 0]);
     for (let i = 1; i < order.length; i++) {

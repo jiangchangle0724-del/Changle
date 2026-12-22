@@ -1,5 +1,6 @@
 // The rules on their own: limits, cuisines, waits, the ranked list, counting votes.
 import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import {
   PLANNED_FROM,
@@ -891,7 +892,17 @@ test("the family: a bar goes last; kids' menus and family restaurants first", ()
 
 // ---- planning ahead ----
 
-test("Vancouver wall-clock times both ways, across the clock change", () => {
+test("Vancouver is UTC-7 all year, whatever a phone's time-zone table says: nothing asks one", async () => {
+  // Noon on 22 December 2026. A phone from before B.C. stopped changing its clocks says 11:00.
+  assert.equal(vancouverMs({ y: 2026, m: 12, d: 22 }, 12 * 60), Date.parse("2026-12-22T19:00:00Z"));
+  assert.deepEqual(vancouverClock(Date.parse("2026-12-23T06:59:00Z")), { dow: 2, minutes: 23 * 60 + 59 });
+  const src = new URL("../src/", import.meta.url);
+  for (const file of await readdir(src, { recursive: true })) {
+    if (/\.tsx?$/.test(file)) assert.ok(!/America\/|timeZone: (?!"UTC")/.test(await readFile(new URL(file, src), "utf8")), `${file} asks a time-zone table`);
+  }
+});
+
+test("Vancouver wall-clock times both ways, in every season", () => {
   for (const [day, minutes] of [[{ y: 2026, m: 3, d: 8 }, 12 * 60], [{ y: 2026, m: 7, d: 1 }, 18 * 60 + 30], [{ y: 2026, m: 11, d: 12 }, 18 * 60 + 30], [{ y: 2026, m: 12, d: 31 }, 23 * 60 + 30]] as const) {
     const ms = vancouverMs(day, minutes);
     assert.equal(vancouverClock(ms).minutes, minutes, JSON.stringify(day));
