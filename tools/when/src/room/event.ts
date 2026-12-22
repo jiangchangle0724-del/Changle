@@ -8,7 +8,7 @@
 // giving the 6-digit admin code.
 import { cleanInvited, everyoneIn, INVITED_MAX } from "../engine/invited";
 import { cleanTimes, isWhole, MIN_SPAN } from "../engine/minutes";
-import { everyonesTime } from "../engine/rank";
+import { everyonesTime, leadingTime, type Tally } from "../engine/rank";
 import { cleanAnswers, cleanDays, parseSlot, partRange, slotsOf } from "../engine/slots";
 import { cleanText } from "../engine/text";
 import { cleanStarts, startFits, startWindow } from "../engine/start";
@@ -35,8 +35,10 @@ export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto"> & {
   starts?: number[];
   /** how many there will be; a gathering whose host never said has none */
   seats?: number;
-  /** the time sets itself once everyone's in; not in a gathering whose host never asked for that */
+  /** the time sets itself once everyone's in, or at the deadline; not in a gathering whose host never asked for that */
   auto?: boolean;
+  /** the deadline that has had its say already: it has it once (settleIfDue) */
+  passed?: number;
   /** fingerprints of the keys of the phones that manage this gathering */
   hosts: string[];
   admin: { hash: string; salt: string; fails: number; lockedUntil: number };
@@ -120,7 +122,7 @@ export class EventRoom {
   /** What every phone is shown; null when there is no such gathering (never made, or deleted). */
   state(): EventState | null {
     if (!this.meta) return null;
-    const { hosts: _hosts, admin: _admin, ...shown } = this.meta;
+    const { hosts: _hosts, admin: _admin, passed: _passed, ...shown } = this.meta;
     // a gathering made before the list came in (2026-11-14) has none
     return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
   }
@@ -265,7 +267,11 @@ export class EventRoom {
           if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n === 1 || n > MAX_PEOPLE) return fail("bad");
           meta.seats = n;
         }
-        if (action.auto !== undefined) meta.auto = action.auto === true;
+        if (action.auto !== undefined) {
+          meta.auto = action.auto === true;
+          // turned on when the deadline has gone by: that one is over, and it waits for everyone only
+          if (meta.auto && meta.deadline !== null && meta.deadline <= now) meta.passed = meta.deadline;
+        }
         break;
       }
       case "must": {
@@ -354,7 +360,33 @@ export class EventRoom {
     if (!meta.auto || meta.settled) return;
     const state = this.state()!;
     const time = everyoneIn(state, state.people) ? everyonesTime(state, now) : null;
-    if (time) meta.settled = { day: time.day, part: time.part, at: now, ...(time.meet ? { from: time.meet.from, to: time.meet.to } : {}) };
+    if (time) this.settleAt(time, now);
+  }
+
+  /** When the time sets itself by the clock (到点就自动定): the deadline, where the host asked for that, until it has come once. */
+  get dueAt(): number | null {
+    const m = this.meta;
+    return m?.auto && !m.settled && m.deadline !== null && m.passed !== m.deadline ? m.deadline : null;
+  }
+
+  /**
+   * The deadline has come and someone never answered: the best time as things stand is set, the one
+   * the page shows over the table. Where there's nothing to go by (one answer, or no time that will
+   * do) it stays open, for the host. True when a time was set.
+   */
+  settleIfDue(now: number): boolean {
+    const due = this.dueAt;
+    if (due === null || now < due) return false;
+    this.meta!.passed = due;
+    const state = this.state()!;
+    const time = state.people.length >= 2 ? leadingTime(state, now) : null;
+    if (time) this.settleAt(time, now);
+    this.bump();
+    return time !== null;
+  }
+
+  private settleAt({ day, part, meet }: Tally, now: number): void {
+    this.meta!.settled = { day, part, at: now, ...(meet ? { from: meet.from, to: meet.to } : {}) };
   }
 
   /** The time set again, or not set: what time to start is asked afresh, if at all. */

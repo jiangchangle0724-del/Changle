@@ -1,7 +1,7 @@
 // Who the host means to ask, who of them is still to answer, and when to answer by (A3, 2026-11-14).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanInvited, crewOf, deadlineAt, deadlineDays, deadlineLabel, deadlinePicks, everyoneIn, inviteText, leftOf, missing, nudgeText, sameName, splitNames, vancouverMinutes, withNames } from "../src/engine";
+import { cleanInvited, crewOf, deadlineAt, deadlineDays, deadlineLabel, deadlinePicks, deadlineSoon, everyoneIn, inviteText, leftOf, missing, nudgeText, sameName, splitNames, vancouverMinutes, withNames } from "../src/engine";
 import { EventRoom, MAX_PEOPLE, memoryStore, NAME_MAX } from "../src/room/event";
 
 const NOW = Date.UTC(2026, 10, 13, 2, 0); // 12 November, 7 p.m. in Vancouver
@@ -196,4 +196,76 @@ test("chosen again by the host, it doesn't set itself back at the next answer", 
   assert.equal(room.state()!.auto, false);
   save("老王", { [EVE]: 2, [AFTERNOON]: 2 });
   assert.equal(settled(), null);
+});
+
+// ---------- 到点就自动定 (2026-12-22) ----------
+const DUE = NOW + 3_600_000;
+
+test("at the deadline the best time so far is set by itself, though someone never answered", () => {
+  const { room, save, settled } = full({ seats: 5, auto: true, deadline: DUE });
+  assert.equal(room.dueAt, DUE);
+  save("host", { [EVE]: 2, [AFTERNOON]: 2 }, { [EVE]: [1170, 1439] });
+  save("老王", { [EVE]: 2 });
+  save("小北", { [AFTERNOON]: 1 });
+  assert.equal(room.settleIfDue(DUE - 1), false);
+  assert.equal(settled(), null, "not before");
+  const v = room.state()!.v;
+  assert.equal(room.settleIfDue(DUE), true);
+  assert.deepEqual(settled(), { day: SAT, part: "eve", at: DUE, from: 1170, to: 1439 }, "the one over the table, at the stretch that suits the most");
+  assert.ok(room.state()!.v > v, "and the phones are told");
+  assert.equal(room.dueAt, null);
+  assert.equal(room.settleIfDue(DUE + 1), false, "once");
+  assert.ok(!("passed" in room.state()!), "what the room keeps for itself stays there");
+});
+
+test("without being asked to, or with nothing to go by, the deadline sets nothing", () => {
+  const off = full({ seats: 3, deadline: DUE });
+  for (const name of ["host", "老王"]) off.save(name, { [EVE]: 2 });
+  assert.equal(off.room.dueAt, null);
+  assert.equal(off.room.settleIfDue(DUE), false);
+
+  const alone = full({ auto: true, deadline: DUE });
+  alone.save("host", { [EVE]: 2 });
+  assert.equal(alone.room.settleIfDue(DUE), false, "one answer alone decides nothing");
+  alone.save("老王", { [EVE]: 2 });
+  assert.equal(alone.room.settleIfDue(DUE + 60_000), false, "nor does it once that deadline has gone by");
+  assert.equal(alone.settled(), null);
+
+  const few = full({ auto: true, deadline: DUE, minPeople: 3 });
+  for (const name of ["host", "老王"]) few.save(name, { [EVE]: 2 });
+  assert.equal(few.room.settleIfDue(DUE), false, "fewer than the host said are too few");
+  assert.equal(few.settled(), null);
+});
+
+test("turned on after the deadline it waits for everyone; another deadline counts again; choosing again ends it", () => {
+  const { room, save, settled } = full({ seats: 3, deadline: DUE });
+  for (const name of ["host", "老王"]) save(name, { [EVE]: 2 });
+  assert.deepEqual(room.hostAct("host", { do: "edit", auto: true }, DUE + 1000), { ok: true });
+  assert.equal(room.dueAt, null);
+  assert.equal(room.settleIfDue(DUE + 2000), false);
+  assert.equal(settled(), null, "the host sees it still open, as it was when they turned it on");
+
+  assert.deepEqual(room.hostAct("host", { do: "edit", deadline: DUE + 60_000 }, DUE + 3000), { ok: true });
+  assert.equal(room.dueAt, DUE + 60_000);
+  assert.equal(room.settleIfDue(DUE + 60_000), true);
+  assert.equal(settled()?.part, "eve");
+
+  assert.deepEqual(room.hostAct("host", { do: "reopen" }, DUE + 61_000), { ok: true });
+  assert.equal(room.dueAt, null);
+  assert.equal(room.settleIfDue(DUE + 120_000), false);
+  assert.equal(settled(), null);
+
+  // taken off again, and moved
+  const moved = full({ seats: 3, auto: true, deadline: DUE });
+  moved.room.hostAct("host", { do: "edit", deadline: DUE + 5000 }, NOW);
+  assert.equal(moved.room.dueAt, DUE + 5000);
+  moved.room.hostAct("host", { do: "edit", deadline: null }, NOW);
+  assert.equal(moved.room.dueAt, null);
+});
+
+test("the deadline as a person would say it: today, tomorrow, the day of the week, then the date", () => {
+  const now = deadlineAt("2026-11-19", 10 * 60);
+  const said = (day: string, lang: "zh" | "en") => deadlineSoon(deadlineAt(day as never, 20 * 60), now, lang);
+  assert.deepEqual(["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-25", "2026-11-26"].map((day) => said(day, "zh")), ["今天 20:00", "明天 20:00", "周六 20:00", "周三 20:00", "11月26日 20:00"]);
+  assert.deepEqual(["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-26"].map((day) => said(day, "en")), ["today, 8 pm", "tomorrow, 8 pm", "Sat, 8 pm", "Nov 26, 8 pm"]);
 });

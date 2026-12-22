@@ -75,14 +75,16 @@ export function Hero({ times, at, onAt, guests, mine, exact, activity, sitDown, 
   });
 
   // the words over it take more room, or less (the first best time, in place of "waiting for friends"):
-  // the table glides to where it stands now
-  const stood = useRef<number | null>(null);
+  // the table glides to where it stands now, growing into its new size as it goes
+  const stood = useRef<{ top: number; wide: number; page: number } | null>(null);
   useLayoutEffect(() => {
     const el = holder.current!;
     const was = stood.current;
-    stood.current = el.offsetTop;
-    if (was === null || Math.abs(was - el.offsetTop) < 2 || still() || typeof el.animate !== "function") return;
-    el.animate([{ transform: `translateY(${was - el.offsetTop}px)` }, { transform: "none" }], { duration: 480, easing: GLIDE });
+    const now = (stood.current = { top: el.offsetTop, wide: el.querySelector("svg")!.clientWidth, page: innerWidth });
+    // a phone turned round is another page altogether
+    if (!was || was.page !== now.page || (Math.abs(was.top - now.top) < 2 && Math.abs(was.wide - now.wide) < 2) || still() || typeof el.animate !== "function") return;
+    const from = `translateY(${was.top - now.top}px) scale(${now.wide ? was.wide / now.wide : 1})`;
+    el.animate([{ transform: from, transformOrigin: "50% 0" }, { transform: "none", transformOrigin: "50% 0" }], { duration: 480, easing: GLIDE });
   });
 
   /** The pages lie over the table, so a swipe anywhere moves them: a tap on a person is worked out from where it is. */

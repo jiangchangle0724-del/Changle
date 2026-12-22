@@ -67,6 +67,16 @@ async function allowed(req: Request, env: Env, kind: string, limit: number): Pro
   return env.GATES.get(env.GATES.idFromName(network)).take(kind, limit, vancouverDay(Date.now()));
 }
 
+/**
+ * One more time set, in the site's own daily totals (src/client/track.ts, which counts the rest):
+ * at the deadline it sets itself, most often with nobody's page there to say so. Nothing about the
+ * gathering goes with it, and whether it gets there holds nothing up.
+ */
+async function countSet(env: Env): Promise<void> {
+  if (env.ALLOW_TEST_SETTINGS === "1") return;
+  await fetch("https://rooms.changle.ca/api/ev", { method: "POST", headers: { origin: "https://changle.ca" }, body: JSON.stringify({ e: "set", i: "when", m: "net", s: "other" }) }).catch(() => undefined);
+}
+
 /** The last part of a gathering's calendar file's address: /when/api/e/CODE/calendar.ics. */
 const CALENDAR_FILE = "calendar.ics";
 
@@ -275,13 +285,23 @@ export class EventDO extends DurableObject<Env> {
     this.room = new EventRoom(sqlStore(ctx.storage.sql));
   }
 
-  /** Its 60 days are up (the alarm can be a little late): gone already, as far as anyone can tell. */
+  /**
+   * There is such a gathering, as it stands this moment (the alarm can be a little late): its 60
+   * days are not up, and a time that sets itself at the deadline has been set.
+   */
   private async live(): Promise<boolean> {
     const until = this.room.expiresAt;
     if (until === null) return false;
-    if (Date.now() < until) return true;
-    await this.end();
-    return false;
+    const now = Date.now();
+    if (now >= until) {
+      await this.end();
+      return false;
+    }
+    if (this.room.settleIfDue(now)) {
+      this.changed();
+      this.ctx.waitUntil(countSet(this.env));
+    }
+    return true;
   }
 
   private async end(): Promise<void> {
@@ -373,11 +393,11 @@ export class EventDO extends DurableObject<Env> {
     return left;
   }
 
-  /** While anyone has the page open, wake within a minute to let go of the phones that went quiet. */
-  private async sweepSoon(): Promise<void> {
+  /** Wake at this moment at the latest; the alarm works out the next one from there. */
+  private async wakeBy(at: number): Promise<void> {
     const until = this.room.expiresAt;
     if (until === null) return;
-    const soon = Math.min(until, Date.now() + SWEEP_MS);
+    const soon = Math.min(until, at);
     const set = await this.ctx.storage.getAlarm();
     if (set === null || set > soon) await this.ctx.storage.setAlarm(soon);
   }
@@ -415,7 +435,10 @@ export class EventDO extends DurableObject<Env> {
   async hostAct(keyHash: string, action: HostAction): Promise<WithState<{ id?: string }> | Fail> {
     if (!(await this.live())) return { ok: false, error: "gone" };
     const done = this.room.hostAct(keyHash, action, Date.now(), () => makeCode(rand, 10));
-    return done.ok ? { ok: true, state: this.changed(), ...(done.id ? { id: done.id } : {}) } : done;
+    if (!done.ok) return done;
+    const state = this.changed();
+    if (this.room.dueAt !== null) await this.wakeBy(this.room.dueAt);
+    return { ok: true, state, ...(done.id ? { id: done.id } : {}) };
   }
 
   async claim(keyHash: string, code: string): Promise<{ ok: true } | Fail> {
@@ -457,7 +480,8 @@ export class EventDO extends DurableObject<Env> {
       return; // closed while this was on its way
     }
     this.tellHere();
-    await this.sweepSoon();
+    // while anyone has the page open, wake within a minute to let go of the phones that went quiet
+    await this.wakeBy(Date.now() + SWEEP_MS);
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
@@ -478,13 +502,11 @@ export class EventDO extends DurableObject<Env> {
     this.tellHere(ws);
   }
 
-  /** The 60 days are up; or, while anyone has the page open, time to let go of the phones that went quiet. */
+  /** The 60 days are up, or the time sets itself at the deadline (both in live()); or, while anyone has the page open, time to let go of the phones that went quiet. */
   async alarm(): Promise<void> {
-    const until = this.room.expiresAt;
-    if (until === null) return;
-    if (Date.now() >= until) return this.end();
+    if (!(await this.live())) return;
     const left = this.tellHere();
-    await this.ctx.storage.setAlarm(left > 0 ? Math.min(until, Date.now() + SWEEP_MS) : until);
+    await this.ctx.storage.setAlarm(Math.min(this.room.expiresAt!, this.room.dueAt ?? Infinity, left > 0 ? Date.now() + SWEEP_MS : Infinity));
   }
 }
 

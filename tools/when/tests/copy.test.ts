@@ -107,6 +107,20 @@ test("deadlines are optional and used literally in every invitation and nudge", 
   }
 });
 
+test("where the time sets itself at the deadline, the words for the group say so", () => {
+  const at: Record<Lang, string> = { zh: "11月19日 周四 20:00", en: "Thu, Nov 19, 8 pm" };
+  const says: Record<Lang, RegExp> = { zh: /最晚11月19日 周四 20:00自动定时间，在那之前填好。\n/, en: / The time gets set Thu, Nov 19, 8 pm, so please reply before then\.\n/ };
+  for (const lang of languages) for (const tone of tones) for (const pick of picks) {
+    const auto = { deadline: at[lang], auto: true };
+    for (const text of [inviteText({ ...invite, ...auto }, tone, lang, pick), nudgeText({ ...nudge, ...auto }, tone, lang, pick), rollText({ ...roll, ...auto }, tone, lang, pick)]) {
+      assert.match(text, says[lang]);
+      assert.equal(text.split("\n").at(-1), url);
+    }
+    // on, with no deadline: nothing is said of one
+    for (const text of [inviteText({ ...invite, auto: true }, tone, lang, pick), nudgeText({ ...nudge, auto: true }, tone, lang, pick)]) assert.doesNotMatch(text, /自动|gets set/);
+  }
+});
+
 test("an English deadline that ends in a full stop doesn't get a second one", () => {
   for (const tone of tones) for (const pick of picks) {
     const text = inviteText({ ...invite, deadline: "Thursday 8 p.m." }, tone, "en", pick);

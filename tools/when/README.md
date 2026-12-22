@@ -29,7 +29,7 @@ esbuild into `dist/client/when`; the Worker serves them and answers the API.
 Each gathering is one Durable Object with its own SQLite database: the gathering (its name, days,
 what was set, the host's list of names or how many there will be, and the deadline) and one row per person (a name and their
 answers). Nothing else: no accounts, no email, no phone numbers. It deletes itself 60 days after it
-was made (an alarm). While a page is open, its socket carries the fingerprint of that phone's key
+was made (an alarm, which also sets the time at a deadline). While a page is open, its socket carries the fingerprint of that phone's key
 (below); it goes with the socket.
 
 The site's own counter gets daily totals (a visit, a gathering made, its link opened for the first time
@@ -234,6 +234,12 @@ A page in WeChat can't send anyone a notification, so the page gives words to pa
   down, then every page turns into the ticket. Choosing again turns it off.
 - **Answer by** (截止时间): one of the coming evenings with a tap, or any day and time. When it comes, every
   page marks it passed and who is still to answer. Answers are still taken after it.
+- **到点就自动定** (the same switch, `auto`, with a deadline): one person who never answers would hold the time up
+  for good, so when the deadline comes the best time as things stand is set, the one over the table
+  (`leadingTime`). It takes two answers and a time that will do; otherwise it stays open. The gathering's alarm
+  wakes it then, with no page open (`settleIfDue` in `event.ts`), and a deadline has its say once: turned on
+  after it, or chosen again, nothing sets itself until there's another. The page offers it in one tap where the
+  deadline is set, and offers a deadline where the switch is on without one.
 - **The words** (`src/engine/copy.ts`): an invitation; from the second answer on, how far it has got
   (`rollText`); a nudge, by name where the host wrote a list; the result. Three tones (正经, 轻松, 搞笑),
   three lines each, in the page's language or the other one. The tone a phone last picked stays

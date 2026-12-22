@@ -4,7 +4,7 @@
 import { Armchair, Pencil, Repeat2, Send, SlidersHorizontal } from "lucide-preact";
 import { BASE } from "../../base";
 import { useState } from "preact/hooks";
-import { parseSlot, reason, sameName, slotLabel, tally } from "../../engine";
+import { deadlineSoon, parseSlot, reason, sameName, slotLabel, tally } from "../../engine";
 import type { Day, Person, SlotKey, Tally } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
@@ -36,6 +36,7 @@ export function Everyone({
   onNudge,
   onSeats,
   onAuto,
+  onDeadline,
   onManage,
   onPick,
   ...rest
@@ -56,6 +57,7 @@ export function Everyone({
   onNudge: () => void;
   onSeats: () => void;
   onAuto: (on: boolean) => void;
+  onDeadline: () => void;
   onManage: () => void;
   onPick: (x: Tally) => void;
 } & AllProps) {
@@ -63,7 +65,8 @@ export function Everyone({
   const { state, top } = view;
   const now = top[Math.min(at, top.length - 1)];
   const weather = top.map((x) => view.weatherOf(x.day, x.part, x.meet?.from, x.meet?.to));
-  const full = (x: Tally) => view.left === 0 && view.people.length > 1 && x.yes.length === view.people.length && !x.meet;
+  // 人齐了 is for a table that is full: where the host never said how many there will be, nobody knows that
+  const full = (x: Tally) => view.allIn && x.yes.length === view.people.length && !x.meet;
   // one answer alone makes no best time yet: the table waits for the others, with that one at it
   const alone = !!now && view.answered < 2;
   const times: HeroTime[] = (alone ? [] : top).map((x, i) => ({
@@ -120,6 +123,8 @@ export function Everyone({
   // the one chair left, and whoever holds the phone (the host too) isn't sitting on any
   const mineLeft = !names && view.left === 1 && !g.me;
   const late = state.deadline !== null && Date.now() >= state.deadline;
+  /** the deadline still ahead, in a word or two */
+  const by = state.deadline !== null && !late ? deadlineSoon(state.deadline, Date.now(), lang) : null;
   // before two people have answered there is nothing to decide: the thing to do is to ask more of them
   const deciding = g.host && !!now && view.answered >= 2;
   const waits = !g.host && !!g.me && !wide && !view.done;
@@ -184,14 +189,20 @@ export function Everyone({
           )}
         </div>
       )}
-      {/* 坐满就自动定: the host needn't come back at all */}
-      {!view.done && g.host && view.left > 0 && (
+      {/* 坐满就自动定, 到点就自动定: the host needn't come back at all */}
+      {!view.done && g.host && (view.left > 0 || by) && (
         <button type="button" class="auto" role="switch" aria-checked={state.auto} onClick={() => onAuto(!state.auto)}>
           <span>
-            <b>{t("autoTitle")}</b>
-            <small>{t("autoWhy")}</small>
+            <b>{t(view.left > 0 ? "autoTitle" : "autoDue")}</b>
+            <small>{by ? t(view.left > 0 ? "autoWhyBy" : "autoDueWhy", { when: by }) : t("autoWhy")}</small>
           </span>
           <i aria-hidden="true" />
+        </button>
+      )}
+      {/* one person who never answers would hold it up for good */}
+      {!view.done && g.host && state.auto && view.left > 0 && !by && (
+        <button type="button" class="link-btn center" onClick={onDeadline}>
+          {t("autoLate")}
         </button>
       )}
 
@@ -205,7 +216,7 @@ export function Everyone({
           <>
             <div class="foot-say">
               <b>{t(view.allIn ? "allIn" : "youreIn")}</b>
-              <small>{t(state.settled ? "autoNow" : !view.allIn ? (state.auto && view.left > 0 ? "autoSoon" : "youreInLine") : now ? "allInLine" : "allInNone")}</small>
+              <small>{state.auto && by && !state.settled && !view.allIn ? t("autoSoonBy", { when: by }) : t(state.settled ? "autoNow" : !view.allIn ? (state.auto && view.left > 0 ? "autoSoon" : "youreInLine") : now ? "allInLine" : "allInNone")}</small>
             </div>
             <button type="button" class={`btn ${view.allIn ? "btn-amber" : "btn-ghost"}`} onClick={onShare}>
               <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />

@@ -7,8 +7,9 @@ import type { Day, Lang, Part, Person } from "./types";
 import { forecastLine, type Weather } from "./weather";
 
 export type Tone = "plain" | "easy" | "funny";
-export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string };
-export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string };
+/** `auto`, with a deadline: the time sets itself then (到点就自动定). */
+export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean };
+export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string; auto?: boolean };
 /** `from` and `to`: the minutes, when the time was set to part of its period. */
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
 /** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
@@ -20,7 +21,7 @@ export type ResultWords = { title: string; url: string; day: Day; part: Part; fr
  * itself in (接龙), and the time that suits the most of them so far. `left`: who is still to
  * answer, by name where the host wrote a list. `best`: null while no time suits enough of them. `ask`: whom the last line is for: whoever
  * is still to fill in, or the host, once nobody who was asked is missing; no one, where the host is
- * the one passing that on. `auto`: the time sets itself once everyone's in.
+ * the one passing that on. `auto`: the time sets itself once everyone's in, or at the deadline.
  */
 export type RollWords = { title: string; url: string; people: readonly Person[]; left: Pick<Left, "names" | "n">; best: Tally | null; ask: "rest" | "host" | null; auto?: boolean; deadline?: string };
 
@@ -38,8 +39,9 @@ function choose<Words, Said>(variants: Variants<Words, Said>, words: Words, tone
 
 const dateRange = (days: Day[], lang: Lang): string => (days.length ? daysRange(days[0], days[days.length - 1], lang) : "");
 
-function answerBy(deadline: string | undefined, lang: Lang): string {
+function answerBy(deadline: string | undefined, lang: Lang, auto = false): string {
   if (!deadline) return "";
+  if (auto) return lang === "zh" ? `最晚${deadline}自动定时间，在那之前填好。` : ` The time gets set ${deadline}, so please reply before then.`;
   // a deadline that ends in a full stop of its own ("Thursday 8 p.m.") doesn't get a second one
   return lang === "zh" ? `请在${deadline}前填好。` : ` Please reply by ${deadline}${deadline.endsWith(".") ? "" : "."}`;
 }
@@ -84,7 +86,7 @@ const INVITES: Variants<{ dates: string }> = {
 /** The first and last dates are already ordered by the page; deadlines are its own words. */
 export function inviteText(words: InviteWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(INVITES, { dates: dateRange(words.days, lang) }, tone, lang, pick);
-  return message(words.title, body + answerBy(words.deadline, lang), words.url, lang);
+  return message(words.title, body + answerBy(words.deadline, lang, words.auto), words.url, lang);
 }
 
 function missingPeople(names: string[], lang: Lang): string {
@@ -133,7 +135,7 @@ const NUDGES: Variants<{ who: string }> = {
 /** No guest list means a general reminder; a long guest list is counted, never cut short. */
 export function nudgeText(words: NudgeWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(NUDGES, { who: missingPeople(words.missing, lang) }, tone, lang, pick);
-  return message(words.title, body + answerBy(words.deadline, lang), words.url, lang);
+  return message(words.title, body + answerBy(words.deadline, lang, words.auto), words.url, lang);
 }
 
 /** The line over the names, and the one after them. */
@@ -241,7 +243,7 @@ export function rollText({ title, url, people, left, best, ask, auto = false, de
     else lines.push(`${ask === "rest" ? "Best so far" : "Best time"}: ${when}. ${who}.`);
   } else if (ask !== "rest") lines.push(zh ? "这几天还没凑上，得换几天。" : "No time suits enough of us. Other days, then?");
   // the host is asked for a time only where there's one to set
-  if (ask === "rest") lines.push(after + answerBy(deadline, lang));
+  if (ask === "rest") lines.push(after + answerBy(deadline, lang, auto));
   else if (ask === "host" && best) lines.push(after);
   return message(title, lines.join("\n"), url, lang);
 }

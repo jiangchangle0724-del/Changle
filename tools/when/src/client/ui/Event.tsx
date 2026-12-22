@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, rollText, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, counted, dayLabel, deadlineLabel, deadlineSoon, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, rollText, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, seated } from "../api";
@@ -338,6 +338,14 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (!ok || state.settled) setBusy(false);
   };
 
+  /** A deadline; and, one tap further, the time set by itself when it comes (到点就自动定). */
+  const answersBy = async (at: number) => {
+    const when = deadlineSoon(at, Date.now(), lang);
+    if (!(await g.act({ do: "edit", deadline: at }))) return;
+    if (state.auto) return say("deadlineSets", { when });
+    say("deadlineSet", { when }, { label: t("autoDue"), run: () => void g.act({ do: "edit", auto: true }).then((ok) => (ok ? say("deadlineSets", { when }) : setToast(null))) }, 8000);
+  };
+
   /** "Done": what was tapped is saved under a name (asked for now, if there isn't one), and the table comes up with me at it. */
   const finish = async (as: string) => {
     setBusy(true);
@@ -518,6 +526,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         onNudge={nudge}
         onSeats={() => setOpen({ kind: "seats" })}
         onAuto={(on) => void g.act({ do: "edit", auto: on })}
+        onDeadline={() => setOpen({ kind: "deadline" })}
         onManage={() => setOpen({ kind: "manage" })}
         onPick={(x) => void settle(x)}
         {...all}
@@ -621,9 +630,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
               const best = view.answered === people.length ? (view.top[0] ?? null) : null;
               return rollText({ title: state.title, url, people: view.named, left: { names: view.waiting, n: view.left }, best, ask: !view.allIn ? "rest" : g.host ? null : "host", auto: state.auto, deadline: answerBy(inLang) }, tone, inLang, pick);
             }
-            if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang) }, tone, inLang, pick);
+            if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
             if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left }), tone, inLang, pick);
-            return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang) }, tone, inLang, pick);
+            return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
           }}
           onPicture={() => setOpen({ kind: "picture" })}
           onQr={() => setOpen({ kind: "qr" })}
@@ -663,7 +672,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       {open?.kind === "invited" && <InvitedSheet invited={state.invited} crews={crews().filter((c) => c.code !== code)} onSave={(list) => (setOpen(null), void g.act({ do: "edit", invited: list }))} onSeats={() => setOpen({ kind: "seats" })} onClose={() => setOpen(null)} />}
       {open?.kind === "seats" && <SeatsSheet seats={state.seats} answered={view.answered} onSet={(n) => (setOpen(null), void g.act({ do: "edit", seats: n }))} onNames={() => setOpen({ kind: "invited" })} onClose={() => setOpen(null)} />}
       {open?.kind === "deadline" && (
-        <DeadlineSheet state={state} onSet={(at) => (setOpen(null), void g.act({ do: "edit", deadline: at }))} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
+        <DeadlineSheet state={state} onSet={(at) => (setOpen(null), void answersBy(at))} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
       )}
       {open?.kind === "starts" && window && (
         <StartSheet
