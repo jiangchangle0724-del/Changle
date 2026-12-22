@@ -148,6 +148,22 @@ export function GameShell({
     if (keeping && Object.keys(dots).length) writeSavedDots(keeping.game, dots);
   }, [keeping, dots]);
 
+  // a name put right in the middle of a game keeps its penalties (they're counted by name, as the stamps say them)
+  const names = useRef(players);
+  useEffect(() => {
+    const was = names.current;
+    names.current = players;
+    for (const { id, name } of players) {
+      const old = was.find((p) => p.id === id)?.name;
+      if (old === undefined || old === name) continue;
+      setDots((d) => {
+        if (!(old in d)) return d;
+        const { [old]: mine, ...rest } = d;
+        return { ...rest, [name]: mine + (rest[name] ?? 0) };
+      });
+    }
+  }, [players]);
+
   // the row scrolls sideways when the table is long: bring whoever's turn it is into the middle
   const rosterRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
