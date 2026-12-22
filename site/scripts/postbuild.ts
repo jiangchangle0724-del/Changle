@@ -47,7 +47,7 @@ if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in 
 /**
  * index.html with this page's head: title, description, canonical, Open Graph and Twitter card.
  * (`path` null: a page that stands in for many addresses says none, or a chat app reads the card off the one it says.)
- * `bright`: a page in daylight (/tools/price), marked so its wall and the phone's status bar are right from the first paint.
+ * `head`: more tags of its own, first of all. `bright`: a page in daylight (/tools/price), marked so its wall and the phone's status bar are right from the first paint.
  */
 function page(p: { title: string; description: string; path: string | null; image: string | null; head?: string[]; bright?: { mark: string; bar: string } }) {
   const tags = [

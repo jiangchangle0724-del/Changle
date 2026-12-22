@@ -3,8 +3,10 @@ import { test, expect, players } from './fixtures';
 import { axeKnown } from './axe-known';
 import { writeFile } from 'node:fs/promises';
 
-/** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn; `seat`: the name this phone sits down with */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; sideways?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'table' | 'dress' | 'night' | 'cast' | 'price-typing' | 'price-answer' | 'price-convert'; hide?: string[]; seat?: string };
+/** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert'; hide?: string[] };
+/** an online table's. `seat`: the name this phone sits down with */
+type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' };
 /**
  * 最佳称号 opens on an award drawn at random. Math.random is seeded here, but when the loading shape's
  * file lands while the game's first render is under way, React starts that render over and the deck is
@@ -15,7 +17,7 @@ type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; d
 const HIDE: Record<string, string[]> = { superlatives: ['.award-title'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
-const screens: Screen[] = [
+const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
     { name: `home-desktop-${lang}`, path: '/', ready: '.board', lang, desktop: true },
