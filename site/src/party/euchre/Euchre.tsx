@@ -16,6 +16,7 @@ import { Button } from "../../ui/Button";
 import { useCoachOn } from "./coach";
 import { Finale } from "./Finale";
 import { EuchreRules } from "./Rules";
+import { countGame, streakLine } from "./streak";
 import { Table, type Who } from "./Board";
 
 const SEATS: EuchreSeatView[] = [{ pid: "me", bot: null }, ...BOTS.slice(1).map((b) => ({ pid: null, bot: b.name }))];
@@ -86,9 +87,11 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   // the game's end, once the last points have landed: the stamp for whoever lost, then who did what
   const over = s?.phase === "end";
   const [ended, setEnded] = useState(false);
+  const [streak, setStreak] = useState({ n: 0, best: false });
   useEffect(() => {
     setEnded(false);
     if (!over) return;
+    setStreak(countGame(st.current?.winner === 0));
     const id = window.setTimeout(() => {
       setEnded(true);
       if (st.current?.winner === 0) sfx.win();
@@ -178,7 +181,7 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         onHurry={v.phase === "hand" ? nextUp : v.phase === "setup" || v.phase === "end" ? undefined : hurry}
         next={v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: nextUp } : null}
       >
-        {ended ? (L) => <Finale v={v} who={who} L={L} lang={lang} sides={sides} players={players} onAgain={again} /> : undefined}
+        {ended ? (L) => <Finale v={v} who={who} L={L} lang={lang} sides={sides} players={players} cheer={streakLine(streak, lang)} onAgain={again} /> : undefined}
       </Table>
     </GameShell>
   );

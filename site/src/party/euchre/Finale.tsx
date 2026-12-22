@@ -62,7 +62,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
  * The game is over: who won in big words over the table, what each of the four did under it, and the two
  * things to do next where the hand was.
  */
-export function Finale({ v, who, L, lang, sides, players, mode = "one", onAgain, note, tv = false }: { v: EuchreView; who: (seat: number) => Who; L: Layout; lang: Lang; sides: [string, string]; /** the four as the picture to share names them; without them there is no picture (the big screen) */ players?: Player[]; mode?: "one" | "net"; onAgain?: () => void; note?: ReactNode; tv?: boolean }) {
+export function Finale({ v, who, L, lang, sides, players, mode = "one", cheer, onAgain, note, tv = false }: { v: EuchreView; who: (seat: number) => Who; L: Layout; lang: Lang; sides: [string, string]; /** the four as the picture to share names them; without them there is no picture (the big screen) */ players?: Player[]; mode?: "one" | "net"; /** a word more under the score */ cheer?: string | null; onAgain?: () => void; note?: ReactNode; tv?: boolean }) {
   const zh = lang === "zh";
   const report = useReport(v, lang, players, mode);
   const base = v.mySeat ?? 0;
@@ -86,13 +86,14 @@ export function Finale({ v, who, L, lang, sides, players, mode = "one", onAgain,
   return (
     <>
       <canvas className="eu-confetti" ref={canvas} aria-hidden="true" />
-      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"}`} style={{ left: L.cx, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
+      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"} ${cheer ? "has-cheer" : ""}`} style={{ left: L.cx, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
         <strong>
           <Trim text={title} />
         </strong>
         <span className="tabular">
           {v.score[us]} : {v.score[1 - us]}
         </span>
+        {cheer && <em>{cheer}</em>}
       </div>
       <div className="eu-finale">
         <ul>
