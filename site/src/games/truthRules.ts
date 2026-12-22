@@ -1,48 +1,130 @@
 import type { Prompt } from "../data/truthDare";
 import { shuffle } from "../lib/random";
 
+/* ---------- where a card's words may break ---------- */
+
+/** what belongs to the word before it: a line never starts with these */
+const CLINGS = /^(?:[的地得了着过们吗呢吧啊嘛呀个次秒分圈口下遍张句件杯样式]|[里后时史]$)/;
+/** a bare number, an opening quote: a line never ends on these */
+const HANGS = /[\d〇一二两三四五六七八九十几半（“「《]$/;
+/** a word of one character (谁, 最, 和, half of a word the dictionary doesn't know): it goes with what follows */
+const ALONE = /^[\u4e00-\u9fff]$/;
+/** words of these cards that a browser's dictionary cuts in two */
+const KNOWN = /(见不得人|真心话|大冒险|下头|偶像剧|自我介绍|电影片段|开着开着|留下来|又长又深|想亲就亲)/;
+let segmenter: Intl.Segmenter | null = null;
+const wordsOf = (phrase: string): { segment: string; isWordLike?: boolean }[] =>
+  phrase
+    .split(KNOWN)
+    .flatMap((part, i): { segment: string; isWordLike?: boolean }[] => (i % 2 || !segmenter ? [{ segment: part, isWordLike: true }] : [...segmenter.segment(part)]))
+    .filter((w) => w.segment);
+const hanIn = (s: string) => s.replace(/[^\u4e00-\u9fff]/g, "").length;
+
 /**
- * Who a fair bottle may land on, after the open-source game Dare Me (whose spin skips anyone picked
- * more often than the table's average): never the one spinning, nobody away from the table, and
- * nobody picked two times more than whoever has been picked least. The one spinning is the one it
- * picked last time, so it never picks the same person twice in a row. It still surprises (someone
- * can come up again before everyone has had a turn), but nobody sits out all night. When that leaves
- * no one (a table of one, everyone away): anyone but the spinner.
+ * Chinese runs on without spaces, so a browser breaks a line anywhere, mid-word too. This says where a
+ * card's words had better break: phrases (up to a comma or a stop), each a list of pieces to keep whole.
+ * Null for a text with no Chinese in it: spaces do that job.
  */
-export function fairSeats(
-  ids: readonly string[],
-  o: {
-    spinner?: string | null;
-    picked?: Readonly<Record<string, number>>;
-    away?: (id: string) => boolean;
-  },
-): string[] {
-  const times = (id: string) => o.picked?.[id] ?? 0;
-  const here = ids.filter((id) => id !== o.spinner && !o.away?.(id));
-  if (here.length) {
-    const least = Math.min(...here.map(times));
-    return here.filter((id) => times(id) <= least + 1);
-  }
-  const others = ids.filter((id) => id !== o.spinner);
-  return others.length ? others : [...ids];
+export function phrasesOf(text: string): string[][] | null {
+  if (!/[\u4e00-\u9fff]/.test(text)) return null;
+  const phrases = text.match(/[，。！？；：]*[^，。！？；：]+[，。！？；：”」）]*/g) ?? [text];
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) segmenter ??= new Intl.Segmenter("zh", { granularity: "word" });
+  return phrases.map((phrase) => {
+    const pieces: string[] = [];
+    let before = "";
+    for (const { segment, isWordLike } of wordsOf(phrase)) {
+      const last = pieces[pieces.length - 1];
+      const stays =
+        last !== undefined &&
+        (!isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)) || (ALONE.test(before) && hanIn(last) + hanIn(segment) <= 5));
+      if (stays) pieces[pieces.length - 1] = last + segment;
+      else pieces.push(segment);
+      // (something that clings to the word before is the end of it, not a start)
+      before = stays && CLINGS.test(segment) ? "" : segment;
+    }
+    return pieces;
+  });
 }
 
-// in ems, measured on the ring's bold type: a Chinese character is one, a Latin letter a little over half
-const wide = (c: string) => (c.codePointAt(0) ?? 0) >= 0x2e80;
-const widthOf = (chars: string[]) => chars.reduce((w, c) => w + (wide(c) ? 1 : 0.58), 0);
+/** how wide a character sets, in ems of the card's type: Chinese and its marks one, a letter about half */
+const emOf = (ch: string) => (/[\u2e80-\uffef“”…]/.test(ch) ? 1 : /[A-ZMWm%@]/.test(ch) ? 0.74 : /[\sil.,'!|]/.test(ch) ? 0.3 : 0.6);
+const emsOf = (s: string) => [...s].reduce((w, c) => w + emOf(c), 0);
+
+/** a place where a line may end, for the browser: no width and nothing to see */
+const SOFT = "\u200b";
 
 /**
- * A name in its circle on the ring: as big as fits, smaller for a long one, cut short with … only
- * when even the smallest size won't hold it. `room` and the sizes are in the ring's own units.
+ * A Chinese text with the places its lines may end marked, for lines `k` ems wide (the card sets
+ * word-break: keep-all, so a line ends nowhere else): after a comma or a stop, and between the words
+ * of a phrase too long for a line. Still one piece of text, the marks aside.
  */
-export function fitName(name: string, base: number, room = 42, min = 8.5): { text: string; size: number } {
-  const chars = [...name.trim()];
-  const full = widthOf(chars);
-  if (full * base <= room) return { text: name.trim(), size: base };
-  if (full * min <= room) return { text: name.trim(), size: Math.floor((room / full) * 10) / 10 };
-  let cut = chars.length;
-  while (cut > 1 && (widthOf(chars.slice(0, cut)) + 0.8) * min > room) cut--;
-  return { text: chars.slice(0, cut).join("") + "…", size: min };
+export function marked(text: string, k: number): string {
+  const phrases = phrasesOf(text);
+  if (!phrases) return text;
+  return phrases.map((words) => words.join(emsOf(words.join("")) > k ? SOFT : "")).join(SOFT);
+}
+/** ...and without them. */
+export const unmarked = (text: string) => text.replace(/\u200b/g, "");
+
+/**
+ * How a Chinese text falls on lines `k` ems wide once it is marked: how many lines, and how badly they
+ * break (a phrase going on to the next line a little, one or two characters left alone there more, a
+ * word or a number and its unit parted the most).
+ */
+export function layLines(text: string, k: number): { lines: number; bad: number } {
+  const phrases = phrasesOf(text) ?? [[text]];
+  let lines = 1;
+  let x = 0;
+  let bad = 0;
+  const next = () => {
+    lines++;
+    x = 0;
+  };
+  for (const words of phrases) {
+    const whole = words.join("");
+    const split = emsOf(whole) > k;
+    (split ? words : [whole]).forEach((unit, u) => {
+      // (a space is a place to break too)
+      (unit.match(/\S*\s|\S+$/g) ?? []).forEach((piece, i, pieces) => {
+        const wide = emsOf(piece) - (/\s$/.test(piece) ? 0.3 : 0);
+        if (x > 0 && x + wide > k) {
+          next();
+          bad += i > 0 ? (/\d\s$/.test(pieces[i - 1]) ? 1 : 0.5) : u > 0 ? 0.12 : 0;
+        }
+        if (wide <= k) {
+          x += emsOf(piece);
+          return;
+        }
+        // one word longer than a line: cut wherever it is full
+        for (const c of piece) {
+          if (x > 0 && x + emOf(c) > k) {
+            next();
+            bad += 1;
+          }
+          x += emOf(c);
+        }
+      });
+    });
+    if (split && x < 2.2) bad += 0.6;
+  }
+  return { lines, bad };
+}
+
+/**
+ * The type for a Chinese card with a box `w` by `h` to fill: the size (px) and how wide to set it (em),
+ * the largest that fits, giving up a little size for lines that break well.
+ */
+export function fitLines(text: string, w: number, h: number, o: { max: number; min: number; leading: number }): { size: number; wide: number } {
+  let best = { size: o.min, wide: w / o.min - 0.15, score: -Infinity };
+  for (let k = 6; k <= 20; k += 0.5) {
+    const { lines, bad } = layLines(text, k);
+    // (a hair of room at the end of a line: 0.15em, as CardWords sets it)
+    const size = Math.floor(Math.min(o.max, w / (k + 0.15), h / (lines * o.leading)));
+    if (size < o.min) continue;
+    // worth it: a clean break for a quarter less size; a seventh line isn't
+    const score = size * (1 - Math.min(0.8, bad * 0.27)) - Math.max(0, lines - 6) * 3;
+    if (score > best.score + 0.01) best = { size, wide: k, score };
+  }
+  return { size: best.size, wide: best.wide };
 }
 
 /* ---------- what one phone keeps between games ---------- */
@@ -119,4 +201,61 @@ export function freshFirst(kind: SeenKind, cards: readonly Prompt[]): number[] {
     return shuffle(places);
   }
   return [...shuffle(places.filter((i) => seen.has(cards[i].zh))), ...shuffle(fresh)];
+}
+
+/* ---------- who sits where (one phone) ---------- */
+
+/** The order people sit in, as somebody put them round the table on this phone: their ids, clockwise from the top. */
+export type Seating = string[];
+const SEATS_KEY = "changle.truth.seats.v1";
+/** 1号, 2号… are somebody else another night: their places are kept for tonight only */
+const TONIGHT = 12 * 60 * 60 * 1000;
+const numbered = (id: string) => id.startsWith("seat-");
+
+export function readSeating(now = Date.now()): Seating | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEATS_KEY) ?? "null") as { order?: unknown; at?: unknown } | null;
+    if (!s || !Array.isArray(s.order)) return null;
+    const old = typeof s.at !== "number" || now - s.at > TONIGHT;
+    const order = s.order.filter((id): id is string => typeof id === "string" && !(old && numbered(id)));
+    return order.length ? order : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSeating(order: Seating, now = Date.now()) {
+  try {
+    localStorage.setItem(SEATS_KEY, JSON.stringify({ order, at: now }));
+  } catch {
+    /* private mode: they sit like this for tonight */
+  }
+}
+
+/** The people of tonight in their seats: as arranged (`was`), anyone new at the end in the order they came. */
+export function seatPeople<P extends { id: string }>(people: readonly P[], was: Seating | null): P[] {
+  const at = new Map((was ?? []).map((id, i) => [id, i]));
+  return [...people].sort((a, b) => (at.get(a.id) ?? 999) - (at.get(b.id) ?? 999));
+}
+
+/**
+ * Everyone's color, as a place in the site's list (lib/people.ts personColor): by their place among
+ * tonight's people, as on the home page. Once this game has given one it stays: someone leaving moves
+ * nobody else's, and someone new gets the first one nobody here has.
+ */
+export function keepHues(given: Readonly<Record<string, number>>, people: readonly { id: string }[]): Record<string, number> {
+  const hue = { ...given };
+  const taken = new Set<number>();
+  const fresh = people.filter((p) => {
+    if (!(p.id in given) || taken.has(given[p.id])) return true;
+    taken.add(given[p.id]);
+    return false;
+  });
+  for (const p of fresh) {
+    let h = people.indexOf(p);
+    if (taken.has(h)) for (h = 0; taken.has(h); ) h++;
+    hue[p.id] = h;
+    taken.add(h);
+  }
+  return hue;
 }

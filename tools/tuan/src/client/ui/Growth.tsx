@@ -5,8 +5,8 @@ import { BASE } from "../../base";
 import type { GrowthBy } from "../../engine/growth";
 import { getGrowth } from "../api";
 import { t, type Key } from "../i18n";
-import { IconBack, money, Skeleton, useLang, useTitle } from "./common";
-import { useMerchant, onReturn, TroublePanel } from "./My";
+import { money, Skeleton, useLang, useTitle } from "./common";
+import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
 import { Change, Chart, Sources } from "./Report";
 
 export function Growth() {
@@ -16,7 +16,7 @@ export function Growth() {
   return (
     <div class="page page-grouped">
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}><IconBack />{t("myTitle")}</a>
+        <BackLink or={`${BASE}/my/owner`} />
       </header>
       <section class="hero">
         <h1>{t("growthTitle")}</h1>

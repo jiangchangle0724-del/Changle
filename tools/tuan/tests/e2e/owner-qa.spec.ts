@@ -17,7 +17,7 @@ test("A01 the owner form sends the full address to the API, leaving its prefix a
     expect(res.ok()).toBe(true);
   }
   const page = await phone(browser, owner);
-  await page.goto("/tuan/my");
+  await page.goto("/tuan/my/owner");
   await page.check('[name="editShop"]');
   const address = page.locator('[name="slug"]');
   await address.fill(slug);
@@ -48,7 +48,7 @@ test("A02 an old confirmation closes and the owner can review the replacement", 
   };
   await apply("Spring Farm");
   const page = await phone(browser, owner);
-  await page.goto("/tuan/my");
+  await page.goto("/tuan/my/owner");
   const card = page.locator("article").filter({ hasText: slug });
   const approve = card.getByRole("button", { name: "通过", exact: true });
   const confirm = card.getByRole("button", { name: "开通这家店" });
@@ -68,7 +68,7 @@ test("A02 an old confirmation closes and the owner can review the replacement", 
 test("A03 the import form creates a paused example via the API", async ({ browser, request }) => {
   const shop = { slug: "muffins-" + word(), name: "Example Muffins", members: ["test@example.test"], demo: true, status: "paused" };
   const page = await phone(browser, owner);
-  await page.goto("/tuan/my");
+  await page.goto("/tuan/my/owner");
   await page.setInputFiles('input[name="file"]', {
     name: "muffins.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ shop, offer: offerDoc(Date.now() + DAY) })),
@@ -238,7 +238,7 @@ test("R09 a warm owner home asks for tasks once per reload", async ({ browser })
   page.on("request", req => { if (req.url().endsWith("/api/owner/tasks")) calls++; });
   for (let i = 0; i < 3; i++) {
     calls = 0;
-    await Promise.all([page.waitForResponse("**/api/my"), i ? page.reload() : page.goto("/tuan/my")]);
+    await Promise.all([page.waitForResponse("**/api/my"), i ? page.reload() : page.goto("/tuan/my/owner")]);
     await expect(page.locator("#tasks-title")).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(calls).toBe(1);

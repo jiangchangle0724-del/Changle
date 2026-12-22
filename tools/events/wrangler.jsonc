@@ -27,6 +27,13 @@
     { "pattern": "changle.ca/go", "zone_name": "changle.ca" },
     { "pattern": "changle.ca/go/*", "zone_name": "changle.ca" }
   ],
+  // What the phone downloads (scripts/build.mjs): the page's script, the city's pictures, the toys, all
+  // under /go/a. Cloudflare answers those itself, free, without asking the Worker.
+  "assets": { "directory": "./dist/client", "not_found_handling": "none" },
+  "build": { "command": "node scripts/build.mjs" },
+  // This deploy's own id (env.VERSION.id): the copies of the pages kept at the edge are the deploy's
+  // own (src/edge.ts), as each names its own script.
+  "version_metadata": { "binding": "VERSION" },
   // Cron runs on UTC. B.C. keeps UTC-7 all year since March 2026, so 13:00 UTC is 06:00 in
   // Vancouver; 14:00 is there in case the rules ever change back. The run checks the local hour.
   // Three triggers a morning (06:00, 06:20, 06:40), one cron: each takes up to 30 steps, going on

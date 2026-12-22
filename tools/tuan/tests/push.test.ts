@@ -156,8 +156,8 @@ describe("what a phone is told", () => {
 
   it("a merchant sees only the new order's number before opening it", () => {
     const order = orderOf();
-    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单", b: "#8", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
-    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order", b: "#8", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
+    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单", b: "#8", u: "/tuan/my/t/aaaa2222?order=ABC123", g: "order-ABC123" });
+    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order", b: "#8", u: "/tuan/my/t/aaaa2222?order=ABC123", g: "order-ABC123" });
     // its button pressed: what the notification says then
     expect(actedMessage("confirmed", "zh", book(), order)).toEqual({ t: "已确认", b: "#8" });
     expect(actedMessage("already", "en", book(), order)).toEqual({ t: "Already confirmed", b: "#8" });

@@ -1,59 +1,27 @@
 /*
- * 额头便利贴 on one phone (HeadsStage.tsx, Postit.tsx): the phone on a forehead, screen out.
- * The yellow stage is the card the room reads, turned to stand upright however the phone is held;
- * around it, the how-to chips on the "up next" curtain and the list after each turn.
- * (The online game's styles are in styles/party.css.)
+ * 额头便利贴 on one phone, held to a forehead (HeadsStage.tsx): the pad of paper fills the screen, drawn on a
+ * canvas (paper/pad.ts); the band it is bound with is here, with the clock, the count and the tape
+ * that runs out, and the halves of the sheet a finger can use.
  */
-
-/* "nod down: got it / tip back: pass", on the curtain before each turn */
-.heads-how {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 var(--space-1);
-}
-.heads-how > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-sheet);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.heads-how > span.is-ok {
-  background: color-mix(in oklab, var(--color-success) 18%, var(--color-sheet));
-  color: var(--color-success);
-}
-
-/* the whole screen: it is read by the room, not by the one holding it */
 .heads-stage {
   position: fixed;
   inset: 0;
   z-index: 40;
   overflow: hidden;
-  background: var(--gel-lemon);
-  color: var(--color-on-accent);
-  text-align: center;
-  transition: background-color var(--dur-enter) var(--ease-out);
+  overscroll-behavior: contain;
+  background: var(--color-bg);
+  color: var(--color-text);
   user-select: none;
   -webkit-user-select: none;
-  touch-action: manipulation;
+  animation: heads-in var(--dur-enter) var(--ease-out);
 }
-.heads-stage.is-ok {
-  background: var(--color-success);
-}
-.heads-stage.is-pass {
-  background: var(--gel-tangerine);
+@keyframes heads-in {
+  from {
+    opacity: 0;
+  }
 }
 
-/*
- * The card itself, turned with the phone (HeadsStage sets its size and turn). The clock and score
- * along its top, "pass" under them, the word in the middle, "got it" at the bottom; the two tap
- * halves lie over it all. Its padding keeps clear of the notch and the home bar, wherever they are.
- */
+/* the stage itself, turned with the phone (HeadsStage.tsx sets its size and turn) */
 .heads-turn {
   position: absolute;
   left: 50%;
@@ -61,159 +29,282 @@
   width: 100%;
   height: 100%;
   translate: -50% -50%;
-  display: grid;
-  /* one column the card's own width: a big word must not widen it (it gets smaller instead) */
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  justify-items: center;
-  gap: var(--space-2);
-  padding: calc(var(--safe-top) + var(--space-3)) max(var(--space-4), env(safe-area-inset-right, 0px)) calc(var(--safe-bottom) + var(--space-3)) max(var(--space-4), env(safe-area-inset-left, 0px));
   transition: rotate var(--dur-emphasis) var(--ease-out);
+  --side-a: env(safe-area-inset-left, 0px);
+  --side-b: env(safe-area-inset-right, 0px);
+  --over: var(--safe-top);
+  --under: var(--safe-bottom);
 }
 /* turned a quarter on a page that stayed upright: the notch is now at one side, the home bar at the other */
 .heads-turn.is-turn-90 {
-  padding: var(--space-3) calc(var(--safe-bottom) + var(--space-4)) var(--space-3) calc(var(--safe-top) + var(--space-4));
+  --side-a: var(--safe-top);
+  --side-b: var(--safe-bottom);
+  --over: 0px;
+  --under: 0px;
 }
 .heads-turn.is-turn-left {
-  padding: var(--space-3) calc(var(--safe-top) + var(--space-4)) var(--space-3) calc(var(--safe-bottom) + var(--space-4));
+  --side-a: var(--safe-bottom);
+  --side-b: var(--safe-top);
+  --over: 0px;
+  --under: 0px;
 }
 .heads-turn.is-turn-180 {
-  padding: calc(var(--safe-bottom) + var(--space-3)) var(--space-4) calc(var(--safe-top) + var(--space-3));
+  --over: var(--safe-bottom);
+  --under: var(--safe-top);
 }
 
-/* 3, 2, 1 */
-.heads-count {
-  grid-row: 1 / -1;
-  place-self: center;
-  font-family: var(--font-display);
-  font-size: var(--text-poster);
-  font-weight: 800;
-  line-height: var(--leading-tight);
-  /* (the keyframes are in styles/party.css, shared with Limbo's count) */
-  animation: heads-pop 0.9s var(--ease-out) both;
+/* the paper: over the band, so a sheet flipped up goes over the clock on its way */
+.heads-pad {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.heads-pad > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.heads-top {
-  justify-self: stretch;
+/* the band the pad is bound with */
+.heads-band {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
+  min-height: calc(72px + var(--over));
+  padding: calc(var(--over) + var(--space-1)) max(var(--space-4), var(--side-b)) var(--space-3) max(var(--space-4), var(--side-a));
+  background: var(--color-bg);
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
+}
+.heads-time,
+.heads-score {
+  font-size: var(--text-3xl);
   font-weight: 800;
-  line-height: var(--leading-tight);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.heads-time {
+  min-width: 2ch;
+  color: var(--color-text);
+  transition: color var(--dur-enter) var(--ease-out);
+}
+.heads-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 .heads-score {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  color: var(--color-success);
 }
-
-/* what a tap on each half means (a nod and a tip back do the same) */
-.heads-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.heads-score > span,
+.heads-run {
+  display: inline-block;
+  animation: heads-bump var(--dur-emphasis) var(--ease-pop);
+}
+.heads-run {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  font-family: var(--font-text);
   font-size: var(--text-sm);
-  font-weight: 700;
-  /* night at three quarters on the bright stage: still 7:1 */
-  opacity: 0.76;
-}
-
-/* the word fills what is left; HeadsStage sets --word to the biggest size that fits (fitWord) */
-.heads-middle {
-  align-self: stretch;
-  justify-self: stretch;
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  place-items: center;
-}
-.heads-word {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--word, var(--text-3xl)) * 0.16);
-  max-width: 100%;
-}
-.heads-word > span {
-  max-width: 100%;
-  font-family: var(--font-display);
-  font-size: var(--word, var(--text-3xl));
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: var(--leading-tight);
-  /* a word never breaks in the middle (Watermel/on, Spider-/Man, 哈利·/波特): each is kept whole
-     (.heads-w), and the whole gets smaller instead; only the spaces between words wrap */
-  overflow-wrap: normal;
-  text-wrap: balance;
-}
-.heads-w {
   white-space: nowrap;
 }
-.heads-word > small {
-  max-width: 100%;
-  font-size: max(var(--text-lg), calc(var(--word, var(--text-3xl)) * 0.34));
-  font-weight: 700;
-  line-height: var(--leading-tight);
-  opacity: 0.76;
-  text-wrap: balance;
+/* (a narrow phone has no room for it beside the pause) */
+@media (max-width: 350px) {
+  .heads-run {
+    display: none;
+  }
 }
-.heads-flash {
-  place-self: center;
-  font-family: var(--font-display);
-  font-size: var(--text-4xl);
+@keyframes heads-bump {
+  from {
+    scale: 0.6;
+  }
+}
+.heads-who {
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--text-xl);
   font-weight: 800;
   line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* the two tap halves, over the whole card: the upper one passes, the lower one is got it */
+/* pause, or not yet */
+.heads-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.heads-icon:active {
+  scale: 0.94;
+}
+.heads-icon > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* a strip of tape along the foot of the band: what is left of the turn */
+.heads-tape {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: var(--color-surface);
+}
+.heads-tape > i {
+  display: block;
+  height: 100%;
+  background: var(--gel-lemon);
+  transform-origin: 0 50%;
+}
+
+/* the last ten seconds */
+.is-last .heads-time {
+  color: var(--color-danger);
+}
+.is-last .heads-tape > i {
+  background: var(--color-danger);
+}
+.is-last .heads-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-danger);
+  opacity: 0;
+  animation: heads-last 1s var(--ease-out) infinite;
+}
+@keyframes heads-last {
+  from {
+    opacity: 0.38;
+  }
+}
+
+/* what a finger can use: the lower half and the upper half of the sheet */
 .heads-zone {
   position: absolute;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  height: 50%;
+  inset: 0;
+  z-index: 3;
   border: 0;
-  background: transparent;
+  background: none;
+  touch-action: none;
+}
+.heads-zone.heads-start {
+  top: calc(72px + var(--over));
+  touch-action: manipulation;
+}
+.heads-zone.heads-pass {
+  top: calc(72px + var(--over));
+  bottom: 50%;
+}
+.heads-zone.heads-ok {
+  top: 50%;
 }
 .heads-zone:focus-visible {
   outline: 3px solid var(--color-on-accent);
-  outline-offset: -6px;
+  outline-offset: -8px;
 }
-.heads-pass {
-  top: 0;
+.heads-hint {
+  position: absolute;
+  left: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  translate: -50% 0;
+  color: var(--color-on-accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  /* night at three quarters on the bright paper: still 7:1 */
+  opacity: 0.76;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.heads-ok {
-  bottom: 0;
+.heads-hint.is-pass {
+  top: calc(72px + var(--over) + var(--space-3));
+}
+.heads-hint.is-ok {
+  bottom: calc(var(--under) + var(--space-4));
 }
 
-/* after each turn: the words, right ones ticked */
-.heads-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
+/* (nothing shows through: whoever paused it is looking at the screen now, and it is their word) */
+.heads-paused {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
   gap: var(--space-2);
+  padding: var(--space-6);
+  background: var(--color-bg);
+  text-align: center;
 }
-.heads-list li {
+.heads-paused > p {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+.heads-paused > small {
+  color: var(--color-text-2);
+  font-size: var(--text-lg);
+}
+.heads-paused > div {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
-  color: var(--color-text-2);
-  font-weight: 700;
+  margin-top: var(--space-4);
 }
-.heads-list li small {
-  margin-left: auto;
-  color: var(--color-text-2);
-  font-weight: 600;
+
+/* a phone on its side has little height to give away (the stage's, however the page is) */
+.is-low .heads-band {
+  min-height: calc(56px + var(--over));
+  padding-bottom: var(--space-2);
 }
-.heads-list li.is-ok {
-  color: var(--color-text);
+.is-low .heads-zone:is(.heads-start, .heads-pass) {
+  top: calc(56px + var(--over));
 }
-.heads-list li.is-ok svg {
-  color: var(--color-success);
+.is-low .heads-hint.is-pass {
+  top: calc(56px + var(--over) + var(--space-1));
+}
+
+/* the iPhone's one tick (feel.ts): a switch nobody sees */
+.pi-flicker {
+  position: fixed;
+  left: -100px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heads-stage,
+  .heads-score > span,
+  .heads-run {
+    animation: none;
+  }
+  .heads-turn {
+    transition: none;
+  }
+  .is-last .heads-band::before {
+    animation: none;
+    opacity: 0.2;
+  }
 }

@@ -1,18 +1,21 @@
-import { Clapperboard, Feather, ImageDown, Share2, SkipForward } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ImageDown, Share2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
-import { AV_COLORS, initialOf, seatColor } from "../../account/Avatar";
 import { useRoomIfAny } from "../../online/RoomContext";
-import type { DramaView, SeatView } from "../../shared/protocol";
+import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
-import { ceremonyAt, ceremonySteps, nightAwards, nightNumbers, type Award, type AwardKey, type CerStep } from "./awards";
-import { art, Finale, MaskArt, TrophyArt, type Face } from "./parts";
+import { ceremonyAt, ceremonySteps, nightAwards, nightNumbers, partIn, ranking, type Award, type AwardKey, type CerStep, type Part } from "./awards";
+import { AwardScene, Bows, named, useGuests } from "./Gala";
+import { art, MaskArt, TrophyArt, type Actor, type Face } from "./parts";
 import type { Poster } from "./poster";
+import { CLAPPER, EAGLE_EYE, LENS, QUILL, ROSE, standalone, TOMATO } from "./props";
+import { colorOfSeat } from "./Puppet";
+import { lookFor, puppetSvg, svgUrl } from "./puppetArt";
 import { speak } from "./narrator";
 import { TossArt } from "./toss";
 
@@ -92,19 +95,15 @@ export function useCeremonySounds(step: CerStep, index: number, on: boolean, voi
   }, [index, on]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** An award's picture: a rose, a tomato, a mask, a clapper, a quill, the trophy. */
-export function AwardIcon({ k }: { k: AwardKey }) {
-  if (k === "fans") return <TossArt kind="rose" />;
-  if (k === "tomato") return <TossArt kind="tomato" />;
-  if (k === "liar") return <MaskArt culprit />;
-  if (k === "eagle" || k === "detective") return <MaskArt culprit={false} />;
-  if (k === "busy") return <Clapperboard strokeWidth={2} aria-hidden="true" />;
-  if (k === "writer") return <Feather strokeWidth={2} aria-hidden="true" />;
-  return <TrophyArt />;
-}
+/** What each award hands out: the drawn ones (props.ts); the culprit's mask and the trophy are pictures. */
+const PRIZE: Record<Exclude<AwardKey, "liar" | "best">, string> = { fans: ROSE, tomato: TOMATO, busy: CLAPPER, writer: QUILL, detective: LENS, eagle: EAGLE_EYE };
 
-/** "1 / 6": which award this is. */
-export const awardCount = (i: number, n: number, zh: boolean) => (zh ? `第 ${i + 1} 个奖 · 共 ${n} 个` : `Award ${i + 1} of ${n}`);
+/** An award's picture. */
+export function AwardIcon({ k }: { k: AwardKey }) {
+  if (k === "liar") return <MaskArt culprit />;
+  if (k === "best") return <TrophyArt />;
+  return <span className="dm-toss-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PRIZE[k] }} />;
+}
 
 /** The night in a line: acts, players, roses, tomatoes. */
 export function NightLine({ v, zh }: { v: DramaView; zh: boolean }) {
@@ -131,7 +130,7 @@ export function NightLine({ v, zh }: { v: DramaView; zh: boolean }) {
 
 /* ------------------------------------------------------------------ the credits */
 
-export type CreditBlock = { key: string; head: string; title?: string; rows: { left: string; right: string }[]; notes: string[]; cheer?: [number, number] };
+export type CreditBlock = { key: string; head: string; title?: string; rows: { left: string; right: string }[]; notes: string[]; cheer?: [number, number]; cast?: ({ pid: string } & Part)[] };
 
 /**
  * The night's credits, like a film's: each act with who played whom, the culprit and how it went
@@ -160,6 +159,7 @@ export function creditBlocks(v: DramaView, name: (pid: string) => string, host: 
       head: zh ? `第 ${i + 1} 幕` : `Act ${i + 1}`,
       title: zh ? `《${a.title.zh}》` : `“${a.title.en}”`,
       rows: a.cast.map((c) => ({ left: tr(c.role, zh) || (zh ? "演员" : "Actor"), right: name(c.pid) })),
+      cast: a.cast.map((c) => ({ pid: c.pid, ...partIn(a, c) })),
       notes,
       ...(roses || tomatoes ? { cheer: [roses, tomatoes] as [number, number] } : {}),
     });
@@ -217,20 +217,31 @@ export function CreditList({ blocks, zh }: { blocks: CreditBlock[]; zh: boolean 
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** What the poster of the night says, in one language. */
-export function posterOf(v: DramaView, awards: Award[], seatOf: (pid: string) => SeatView | undefined, name: (pid: string) => string, ids: string[], lang: "zh" | "en"): Poster {
+/** How everyone stands for the picture: the winner's arms up; the others', one after another. */
+const POSES: [number, number][] = [
+  [118, 118],
+  [26, 112],
+  [40, 40],
+  [116, 18],
+  [30, 104],
+  [14, 48],
+  [96, 30],
+];
+
+/** What the poster of the night shows, in one language: everyone in the costume they came to the curtain call in. */
+export function posterOf(v: DramaView, awards: Award[], guest: (pid: string) => Actor, name: (pid: string) => string, ids: string[], lang: "zh" | "en"): Poster {
   const zh = lang === "zh";
   const game = GAME_BY_ID.drama;
   const n = nightNumbers(v);
   const best = awards.find((a) => a.key === "best");
-  const colorOf = (pid: string) => AV_COLORS[seatColor(seatOf(pid) ?? { id: pid })];
+  const { ranked, place, score } = ranking(v, ids);
   const names = (pids: string[]) => pids.map(name).join(zh ? "、" : ", ");
-  const icon = (k: AwardKey): Poster["awards"][number]["icon"] => (k === "fans" ? "rose" : k === "tomato" ? "tomato" : k === "liar" ? "culprit" : k === "eagle" || k === "detective" ? "innocent" : "trophy");
-  const board = ids
-    .map((id) => ({ id, score: v.scores[id] ?? 0 }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map((r, _, all) => ({ place: 1 + all.filter((x) => x.score > r.score).length, name: name(r.id), score: zh ? `${r.score} 分` : `${r.score} pts` }));
+  const cast = ranked.map((pid, i) => {
+    const a = guest(pid);
+    const look = lookFor(a.dress ?? a.role, a.seat.uid ?? a.seat.id, colorOfSeat(a.seat), a.palace);
+    const first = place(pid) === 1;
+    return { name: name(pid), place: place(pid), score: zh ? `${score(pid)} 分` : `${score(pid)} pts`, puppet: puppetSvg(look, first ? "proud" : i % 2 ? "laugh" : "love", i % 3 === 1, first ? POSES[0] : POSES[1 + ((i - 1) % (POSES.length - 1))]) };
+  });
   const parts = [zh ? `${n.acts} 幕` : `${n.acts} ${n.acts === 1 ? "act" : "acts"}`, zh ? `${n.actors} 位戏精` : `${n.actors} ${n.actors === 1 ? "actor" : "actors"}`];
   if (n.roses) parts.push(zh ? `${n.roses} 朵玫瑰` : `${n.roses} ${n.roses === 1 ? "rose" : "roses"}`);
   if (n.tomatoes) parts.push(zh ? `${n.tomatoes} 个番茄` : `${n.tomatoes} ${n.tomatoes === 1 ? "tomato" : "tomatoes"}`);
@@ -241,22 +252,13 @@ export function posterOf(v: DramaView, awards: Award[], seatOf: (pid: string) =>
     subtitle: zh ? "今晚战报" : "Tonight's playbill",
     date: day.toLocaleDateString(zh ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric" }),
     numbers: parts.join(zh ? " · " : " · "),
-    star: best
-      ? {
-          name: names(best.winners),
-          initial: initialOf(name(best.winners[0])),
-          color: colorOf(best.winners[0]),
-          label: tr(best.title, zh),
-          note: best.stat(zh),
-        }
-      : null,
-    awards: awards.filter((a) => a.key !== "best").map((a) => ({ icon: icon(a.key), label: tr(a.title, zh), names: names(a.winners), note: a.stat(zh) })),
-    board,
-    boardHead: zh ? "总分" : "Points",
+    cast,
+    star: best ? { name: names(best.winners), label: tr(best.title, zh), note: best.stat(zh) } : null,
+    awards: awards.filter((a) => a.key !== "best").map((a) => ({ prize: a.key === "liar" || a.key === "best" ? art("mask-culprit") : svgUrl(standalone(PRIZE[a.key])), label: tr(a.title, zh), names: names(a.winners), note: a.stat(zh) })),
     scan: zh ? "扫码一起演" : "Scan to play",
     url: `${window.location.origin}/g/${game.slug}?from=poster`,
     site: window.location.host,
-    art: { stage: art("stage"), curtain: art("curtain"), trophy: art("trophy"), culprit: art("mask-culprit"), innocent: art("mask-innocent") },
+    art: { stage: art("stage"), curtain: art("curtain"), trophy: art("trophy") },
     gel: game.gel,
     file: `changle-${game.slug}-${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}.png`,
   };
@@ -350,7 +352,7 @@ function PosterButton({ poster }: { poster: () => Poster }) {
           {state === "ready" && made.current && (
             <>
               <p className="hint">{zh ? "在微信里，长按图片就能保存。" : "In WeChat, press and hold the picture to save it."}</p>
-              <img className="dm-poster-img" src={made.current.src} alt={zh ? "今晚的战报：奖项、分数和扫码一起演的二维码" : "Tonight's poster: the awards, the scores and a code to come and play"} />
+              <img className="dm-poster-img" src={made.current.src} alt={zh ? "今晚的战报：全体演员的大合影、分数、奖项和扫码一起演的二维码" : "Tonight's poster: the whole cast on stage, the scores, the awards and a code to come and play"} />
             </>
           )}
         </div>
@@ -361,42 +363,12 @@ function PosterButton({ poster }: { poster: () => Poster }) {
 
 /* ------------------------------------------------------------------ on a phone */
 
-/** One award as a card: what it's for, who took it (once it's open), and the number. */
-function AwardCard({ a, i, n, open, face, name, zh }: { a: Award; i?: number; n?: number; open: boolean; face: Face; name: (pid: string) => string; zh: boolean }) {
-  return (
-    <section className={`dm-award ${open ? "is-open" : ""}`} aria-live={i !== undefined ? "polite" : undefined}>
-      <span className="dm-award-icon" aria-hidden="true">
-        <AwardIcon k={a.key} />
-      </span>
-      <div className="dm-award-body">
-        {i !== undefined && n !== undefined && <p className="dm-award-count">{awardCount(i, n, zh)}</p>}
-        <h3 className="dm-award-title">{tr(a.title, zh)}</h3>
-        <p className="dm-award-why">{tr(a.why, zh)}</p>
-        {open ? (
-          <>
-            <p className="dm-award-who">
-              {a.winners.map((pid) => (
-                <span key={pid}>
-                  {face(pid, 32)}
-                  <strong>{name(pid)}</strong>
-                </span>
-              ))}
-            </p>
-            <p className="dm-award-stat">{a.stat(zh)}</p>
-          </>
-        ) : (
-          <p className="dm-award-wait">{zh ? "正在揭晓……" : "And the award goes to…"}</p>
-        )}
-      </div>
-    </section>
-  );
-}
-
 /**
- * The curtain call on a phone: the ceremony as it happens (or straight to the results), then the
- * podium's scores, every award, the credits and the poster to keep.
+ * The curtain call on a phone: the ceremony as it happens, then the bows, everyone's points, the poster
+ * to keep, every award and the credits; `children`, what comes next, is only asked once it's over.
+ * `onLive`: how to skip it, while it's on (the button at the bottom of the screen), null after.
  */
-export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold }: { v: DramaView; ids: string[]; nameOf: (pid: string) => string; face: Face; me?: string; sound: boolean; hold?: boolean }) {
+export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold, onLive, children }: { v: DramaView; ids: string[]; nameOf: (pid: string) => string; face: Face; me?: string; sound: boolean; hold?: boolean; onLive: (skip: (() => void) | null) => void; children?: ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   // the one-phone game has no room: that phone is the host's, and it reads the ceremony out
@@ -415,58 +387,95 @@ export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold }: { v: Dram
   useCeremonySounds(step, index, sound, isHost && v.voice !== false ? { zh, awards, name: nameOf } : null);
   const [skip, setSkip] = useState(false);
   const live = !skip && (step.k === "pre" || step.k === "intro" || step.k === "award");
-  const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
+  useLayoutEffect(() => {
+    onLive(live ? () => setSkip(true) : null);
+    return () => onLive(null);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guest = useGuests(v, ids, nameOf, (pid) => room?.seats.find((s) => s.id === pid), face);
+  const order = ranking(v, ids);
   const blocks = creditBlocks(v, nameOf, room?.host ?? null, ids, zh);
+  if (step.k === "award" && live) {
+    const a = awards[step.i];
+    const mine = !!me && a.winners.includes(me);
+    const you = (pid: string) => (pid === me ? (zh ? "你" : "You") : nameOf(pid));
+    return (
+      <div className="dm-cer is-live">
+        <AwardScene key={step.i} a={a} i={step.i} n={awards.length} open={step.open} guest={guest} icon={<AwardIcon k={a.key} />} cheer={mine ? "mine" : "table"} />
+        {step.open ? (
+          <p className={`dm-gala-say ${mine ? "is-mine" : ""}`} role="status" key="won">
+            <strong>{mine && a.winners.length === 1 ? (zh ? "是你！" : "It's you!") : named(mine ? [me, ...a.winners.filter((pid) => pid !== me)] : a.winners, you, zh)}</strong>
+            <span>{a.stat(zh)}</span>
+          </p>
+        ) : (
+          <p className="dm-gala-say is-waiting">{tr(a.ask, zh)}</p>
+        )}
+      </div>
+    );
+  }
+  if (live)
+    return (
+      <div className="dm-cer is-live">
+        <section className="dm-playbill dm-cer-intro">
+          {step.k === "intro" && (
+            <span className="dm-finale-trophy" aria-hidden="true">
+              <TrophyArt />
+            </span>
+          )}
+          <p className="dm-act">{zh ? "谢幕" : "Curtain call"}</p>
+          <h2 className="dm-title">{step.k === "intro" ? (zh ? "颁奖典礼" : "The Awards") : zh ? "今晚的演出到此结束" : "That's the show"}</h2>
+          {step.k === "pre" && <p className="dm-wait-note">{zh ? "颁奖典礼马上开始" : "The awards are next"}</p>}
+          <NightLine v={v} zh={zh} />
+        </section>
+      </div>
+    );
   return (
     <div className="dm-cer">
-      {live ? (
-        <>
-          {step.k === "pre" ? (
-            <section className="dm-playbill dm-cer-intro">
-              <p className="dm-act">{zh ? "谢幕" : "Curtain call"}</p>
-              <h2 className="dm-title">{zh ? "今晚的演出到此结束" : "That's the show"}</h2>
-              <p className="dm-wait-note">{zh ? "颁奖典礼马上开始" : "The awards are next"}</p>
-              <NightLine v={v} zh={zh} />
-            </section>
-          ) : step.k === "intro" ? (
-            <section className="dm-playbill dm-cer-intro">
-              <span className="dm-finale-trophy" aria-hidden="true">
-                <TrophyArt />
-              </span>
-              <p className="dm-act">{zh ? "谢幕" : "Curtain call"}</p>
-              <h2 className="dm-title">{zh ? "颁奖典礼" : "The Awards"}</h2>
-              <NightLine v={v} zh={zh} />
-            </section>
-          ) : (
-            <AwardCard key={`${step.i}-${step.open}`} a={awards[step.i]} i={step.i} n={awards.length} open={step.open} face={face} name={nameOf} zh={zh} />
-          )}
-          <button type="button" className="btn btn-ghost btn-block" onClick={() => setSkip(true)}>
-            <SkipForward size={16} aria-hidden="true" />
-            {zh ? "直接看结果" : "Skip to the results"}
-          </button>
-        </>
-      ) : (
-        <>
-          <Finale v={v} ids={ids} nameOf={nameOf} face={face} me={me} />
-          {awards.length > 0 && (
-            <div className="dm-awards">
-              <h3 className="dm-awards-head">{zh ? "今晚的奖" : "Tonight's awards"}</h3>
-              {awards
-                .slice()
-                .reverse()
-                .map((a) => (
-                  <AwardCard key={a.key} a={a} open face={face} name={nameOf} zh={zh} />
-                ))}
-            </div>
-          )}
-          <PosterButton poster={() => posterOf(v, awards, seatOf, nameOf, ids, lang)} />
-          <details className="dm-credits-box">
-            <summary>{zh ? "片尾字幕" : "The credits"}</summary>
-            <CreditList blocks={blocks} zh={zh} />
-          </details>
-        </>
+      <Bows v={v} ids={ids} guest={guest} beside={0} sound={sound && isHost} title={zh ? "今晚的影帝影后" : "Tonight's stars"} />
+      {order.ranked.length > 3 && (
+        <ol className="dm-gala-rest">
+          {order.ranked.slice(3).map((pid) => (
+            <li key={pid}>
+              <b className="tabular">{order.place(pid)}</b>
+              {face(pid, 32)}
+              <strong>{pid === me ? (zh ? `${nameOf(pid)}（你）` : `${nameOf(pid)} (you)`) : nameOf(pid)}</strong>
+              <span className="tabular">{zh ? `${order.score(pid)} 分` : `${order.score(pid)} pts`}</span>
+            </li>
+          ))}
+        </ol>
       )}
+      <PosterButton poster={() => posterOf(v, awards, guest, nameOf, ids, lang)} />
+      {awards.length > 0 && (
+        <ul className="dm-prizes" aria-label={zh ? "今晚的奖" : "Tonight's awards"}>
+          {awards
+            .slice()
+            .reverse()
+            .map((a) => (
+              <li key={a.key}>
+                <i className="dm-prize-icon" aria-hidden="true">
+                  <AwardIcon k={a.key} />
+                </i>
+                <span>{tr(a.title, zh)}</span>
+                <strong>{named(a.winners, nameOf, zh)}</strong>
+                <small>{a.stat(zh)}</small>
+              </li>
+            ))}
+        </ul>
+      )}
+      <details className="dm-credits-box">
+        <summary>{zh ? "片尾字幕" : "The credits"}</summary>
+        <CreditList blocks={blocks} zh={zh} />
+      </details>
+      {children}
     </div>
   );
 }
 
+/** The one button while the ceremony's on: straight to the results. */
+export function SkipCeremony({ onSkip }: { onSkip: () => void }) {
+  const { lang } = useStore();
+  return (
+    <button type="button" className="btn btn-lg btn-ghost" onClick={onSkip}>
+      {lang === "zh" ? "直接看结果" : "Skip to the results"}
+    </button>
+  );
+}
