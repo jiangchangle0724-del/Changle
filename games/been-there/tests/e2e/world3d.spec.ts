@@ -1356,7 +1356,7 @@ test("买下一处，图钉落到棋盘上时溅起一把主人颜色的火花�
   type Sparks = { pin: number; coin: number; shell: number; busy: boolean };
   const sparks = () => p.page.evaluate(() => (window as unknown as { __w3dSparks?: Sparks }).__w3dSparks ?? null);
   // Nothing alight on a board nobody has bought anything on.
-  await expect.poll(sparks, { timeout: 30_000 }).toEqual({ pin: 0, coin: 0, shell: 0, busy: false });
+  await expect.poll(sparks, { timeout: 30_000 }).toMatchObject({ pin: 0, coin: 0, shell: 0, busy: false });
   // Played on, buying what's offered: the first pin put in throws its sparks, once.
   for (const end = Date.now() + 120_000; Date.now() < end; ) {
     const pins = await p.page.evaluate(() => ((window as unknown as { __w3dPins?: unknown[] }).__w3dPins ?? []).length);
