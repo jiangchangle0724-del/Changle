@@ -2,6 +2,24 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      For a moment after every update a data centre can have the new page but not the app's files yet, and the page
+      would stay empty. It looks again shortly after, three times a minute at most. (Once the app runs, lib/freshness.ts
+      sees to files that are gone.)
+    -->
+    <script>
+      addEventListener("error", function (e) {
+        var file = e.target;
+        // (once React has put a screen in #root the app is running: only the first picture and its script stand there before)
+        if (window.early || !file || (file.type !== "module" && file.rel !== "stylesheet") || document.querySelector("#root > :not(#shell, script)")) return;
+        try {
+          var times = JSON.parse(sessionStorage.getItem("changle:early") || "[]").filter(function (at) { return Date.now() - at < 60000; });
+          if (times.length > 2) return;
+          sessionStorage.setItem("changle:early", JSON.stringify(times.concat(Date.now())));
+          window.early = setTimeout(function () { location.reload(); }, 1500 * (times.length + 1));
+        } catch (none) {}
+      }, true);
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0c22" />
     <meta name="description" content="开席 Lazy Susan：中英双语聚会游戏和生活工具，一台手机传着玩，也能和朋友联机。Bilingual party games and everyday tools. Pass one phone around or play together online." />
