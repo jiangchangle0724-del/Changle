@@ -497,10 +497,8 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
     .locator("nav.tabs")
     .getByRole("button", { name: "我的" })
     .click();
-  await p.page
-    .locator(".p-mine li", { hasText: "开普敦" })
-    .getByRole("button", { name: /^盖房/ })
-    .click();
+  await p.page.locator(".p-mine .deed", { hasText: "开普敦" }).getByRole("button").click();
+  await p.page.locator(".p-mine .deed-open").getByRole("button", { name: /^盖房/ }).click();
   await expect.poll(town, { timeout: 15_000 }).toEqual({ 1: 3, 3: 3, 8: 1 });
   expect(p.errors).toEqual([]);
 });

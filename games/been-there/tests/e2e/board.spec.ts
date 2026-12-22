@@ -57,7 +57,10 @@ const CITY = { 1: "开罗", 3: "开普敦" } as const;
 async function build(page: Page, at: 1 | 3, next: number) {
   const sheet = page.locator(".p-mine");
   if (!(await sheet.count())) await page.locator("nav.tabs").getByRole("button", { name: "我的" }).click();
-  await sheet.locator("li", { hasText: CITY[at] }).getByRole("button", { name: /^盖房/ }).click();
+  // (its card opens what can be done there)
+  const card = sheet.locator(".deed", { hasText: CITY[at] }).getByRole("button");
+  if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
+  await sheet.locator(".deed-open").getByRole("button", { name: /^盖房/ }).click();
   const bldg = page.locator(`.roundboard .bldg[data-at="${at}"]`);
   if (next >= 5) await expect(bldg).toHaveClass(/\bhotel\b/);
   else await expect(bldg.locator(".b-front")).toHaveCount(next);
