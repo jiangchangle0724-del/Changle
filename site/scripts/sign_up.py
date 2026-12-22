@@ -4,6 +4,8 @@ DEV_SHOW_CODES=1, which puts the emailed code in by itself). Signing up asks for
 a gender (src/account/SignUpForm.tsx); a face, a city and the rest go in on /me afterwards.
 """
 
+import re
+
 ME = ".me-grid"  # 我的, signed in or not
 
 
@@ -61,8 +63,26 @@ def keep_toy(page, base):
     page.wait_for_selector(".hero-foot .tag-code", timeout=60000)
 
 
-def online_sheet(page, base, game="rogue-thirteen"):
-    """The game's card, then 每人用自己的手机: the sheet that opens a table is up when this returns."""
-    page.goto(base + "g/" + game)
-    page.locator(".mode-btn").filter(has_text="自己的手机").or_(page.locator(".mode-btn").filter(has_text="their own phone")).first.click(timeout=15000)
-    page.wait_for_selector("#online-name")
+def open_table(page, base):
+    """A table of one's own, from the bar's 入座. Its code."""
+    page.goto(base)
+    page.locator(".dock-join").click(timeout=15000)
+    page.locator(".join-open").click(timeout=15000)
+    page.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}$"), timeout=15000)
+    page.wait_for_selector(".lobby [data-seat]", timeout=15000)
+    return page.url.split("/")[-1]
+
+
+def sit_down(page, base, code, name=None):
+    """At someone's table by its address: past the door, if it asks for a name."""
+    page.goto(f"{base}t/{code}")
+    page.wait_for_selector(".join-card, .lobby [data-seat]", timeout=15000)
+    if page.locator(".join-card").count():
+        if name:
+            page.fill(".join-card input", name)
+        page.click(".join-card button[type=submit]")
+    page.wait_for_selector(".lobby [data-seat]", timeout=15000)
+
+
+def seated(page, n):
+    page.wait_for_function(f"document.querySelectorAll('.lobby button.rt-seat[data-seat], .lobby [data-seat]').length === {n}", timeout=10000)
