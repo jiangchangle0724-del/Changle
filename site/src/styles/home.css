@@ -196,6 +196,36 @@
   height: var(--tap);
   border-radius: var(--r-pill);
 }
+/* (许愿罐's: its picture, where it will stand under its two lines; the sizes are styles/wish.css's) */
+.tab-loading.is-jar {
+  --u: min(100vw / 390, 560px / 390, max(0.64px, (100svh - 292px) / 414));
+  --words: calc(var(--text-2xl) * 1.15 + var(--space-1) + var(--text-sm) * 1.4);
+  height: calc(var(--words) + var(--u) * 414);
+  margin-inline: calc(-1 * var(--gutter));
+  background: url("/art/v1/jar/scene.webp") 50% 100% / auto calc(var(--u) * 414) no-repeat;
+}
+.tab-loading.is-jar:lang(en) {
+  --words: calc(var(--text-xl) * 1.2 + var(--space-1) + var(--text-sm) * 1.4);
+}
+.tab-loading.is-jar::before,
+.tab-loading.is-jar::after {
+  content: none;
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  .tab-loading.is-jar {
+    --u: min(1.07px, (100dvh - 260px) / 414);
+    width: 440px;
+    margin-inline: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tab-loading.is-jar {
+    --u: min((50vw - 40px) / 390, (100dvh - 84px) / 414);
+    width: calc(50% - var(--space-6) / 2);
+    height: calc(var(--u) * 414);
+    margin-inline: 0;
+  }
+}
 @keyframes tab-loading {
   to {
     opacity: 0.45;
@@ -379,8 +409,7 @@
   .app:has(> * .home) {
     max-width: 1160px;
   }
-  .home-tools .home-panel,
-  .home-wish .home-panel {
+  .home-tools .home-panel {
     width: min(100%, 760px);
     margin-inline: auto;
   }

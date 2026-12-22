@@ -31,6 +31,7 @@ const ORDER: HomeTab[] = ["party", "tools", "wish"];
 export function Home({
   tab,
   game,
+  wish,
   openSettings,
   onTab,
   onCard,
@@ -39,6 +40,8 @@ export function Home({
   tab: HomeTab;
   /** the game whose card is open (its address is /g/<slug>) */
   game?: GameId;
+  /** arrived at one wish's address (/wish/<id>) */
+  wish?: number;
   /** arrived at changle.ca/settings */
   openSettings?: boolean;
   onTab: (t: HomeTab) => void;
@@ -111,13 +114,13 @@ export function Home({
         {/* a tab whose file is still on the way (a slow network, right after opening): its shape, not a blank (C5) */}
         <Suspense
           fallback={
-            <div className="tab-loading" aria-busy="true">
+            <div className={tab === "wish" ? "tab-loading is-jar" : "tab-loading"} aria-busy="true">
               <span className="ui-visually-hidden">{labels.loading[lang]}</span>
             </div>
           }
         >
           {tab === "tools" && <ToolsTab />}
-          {tab === "wish" && <WishlistTab />}
+          {tab === "wish" && <WishlistTab wish={wish} />}
         </Suspense>
       </Panel>
       {openSettings && (

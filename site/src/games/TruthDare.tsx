@@ -739,7 +739,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             {!family && <HeatChoice heat={heat} onPick={setHeat} />}
             <div className="set-list">
               <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Who came, who left, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
-              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on ? (zh ? "说个主题让 AI 出，或者自己写" : "Name a theme for the AI, or write your own") : zh ? "你们写的先抽到" : "The ones you write come up first"} count={extra} onOpen={ai.show} />
+              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on && ai.status.left !== 0 ? (zh ? "说个主题让 AI 出，或者自己写" : "Name a theme for the AI, or write your own") : zh ? "你们写的先抽到" : "The ones you write come up first"} count={extra} onOpen={ai.show} />
             </div>
           </TruthSetup>
         )}
