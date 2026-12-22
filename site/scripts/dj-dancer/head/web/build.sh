@@ -1,0 +1,1 @@
+cd /home/claude/head/web && NODE_PATH=/home/claude/wt-dj/site/node_modules /home/claude/wt-dj/site/node_modules/.bin/esbuild lab.js --bundle --format=esm --target=es2022 --outfile=out.js --log-level=warning
