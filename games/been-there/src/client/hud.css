@@ -455,6 +455,7 @@ html:has(.game) {
   right: calc(var(--pad) + var(--sr));
   bottom: calc(var(--foot) + var(--bar) + 26px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 6px;
   pointer-events: none;
@@ -489,6 +490,21 @@ html:has(.game) {
   box-shadow: 0 10px 30px -12px color-mix(in oklab, var(--gel) 80%, transparent);
   color: var(--on-gel);
   font: 800 0.95rem/1.25 var(--ui);
+}
+/* (several teams on one phone: whose turn it is, with its face, on one line whatever its name) */
+.game .banner.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100%, 300px);
+  padding: 5px 16px 5px 6px;
+}
+.banner.who span,
+.acting b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .status .feed {
   order: -1;
@@ -698,6 +714,7 @@ html:has(.game) {
 .playwin-body {
   container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-content: start;
   min-height: 0;
@@ -707,6 +724,11 @@ html:has(.game) {
 }
 .playwin-body > :not(.settle):last-child {
   margin-bottom: 16px;
+}
+.playwin .decide,
+.playwin .settle {
+  /* (as wide as the card, whatever's in it: a long name is cut short, it doesn't push) */
+  grid-template-columns: minmax(0, 1fr);
 }
 .playwin .decide {
   padding: 0 0 16px;
@@ -733,6 +755,42 @@ html:has(.game) {
 .playwin .decide .ask {
   font: 700 1.12rem/1.35 var(--font);
 }
+/* The head of a question: where it comes from and, on a phone several teams share, whose it is. (It keeps
+   clear of the button that puts the card away, and the question under it needn't.) */
+.ask-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  padding-right: 36px;
+}
+.ask-top .ask-where {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.acting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 34px;
+}
+.acting b {
+  font: 800 0.95rem/1.2 var(--font);
+}
+/* (beside where it comes from, over at the right: its face, and as much of its name as there's room for) */
+.ask-where + .acting {
+  justify-content: flex-end;
+}
+.ask-where + .acting b {
+  color: var(--haze);
+  font-size: 0.84rem;
+}
+.playwin .decide > .ask-top ~ .ask:first-of-type,
+.ask-top ~ .buy > .buy-name {
+  padding-right: 0;
+}
 /* The answers: side by side and as wide as the card, the one that moves the game on the widest. */
 .playwin .decide > .choices > .btn {
   flex: 1 1 auto;
@@ -747,9 +805,19 @@ html:has(.game) {
   position: sticky;
   z-index: 1;
   bottom: 0;
+  flex-wrap: nowrap;
   margin: 0 -4px -16px;
   padding: 0 4px 16px;
   background: #1f1c42;
+}
+/* (always one row: a long word wraps inside its button) */
+.playwin .decide > .choices.answers > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 12px;
+}
+.playwin .decide > .choices.answers > .btn.primary {
+  flex-grow: 1.6;
 }
 .playwin .decide > .choices.answers::before {
   content: "";
@@ -807,8 +875,13 @@ html:has(.game) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
 }
 .set-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   margin-right: 3px;
   padding: 3px 8px;
@@ -839,19 +912,23 @@ html:has(.game) {
 .set-dots i:has(+ .this) {
   margin-right: 4px;
 }
-/* Teams to pick from, side by side: a face, a name, a word more. */
-.playwin .decide > .choices.teams {
+/* Teams to pick from, all in one row: a face, a name, a word more. */
+.playwin .decide > .choices.teams,
+.playwin .decide > .choices.sums {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
 }
 .btn.opt {
   display: grid;
   justify-items: center;
   align-content: start;
   gap: 7px;
-  min-height: 104px;
-  padding: 12px 6px 10px;
-  border-radius: 22px;
+  min-height: 92px;
+  padding: 11px 3px 9px;
+  border-radius: 20px;
 }
 .opt-in {
   display: grid;
@@ -861,11 +938,150 @@ html:has(.game) {
   text-align: center;
 }
 .opt-in b {
-  font: 800 0.86rem/1.15 var(--font);
+  overflow: hidden;
+  font: 800 0.86rem/1.2 var(--font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .opt-in small {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--haze);
-  font: 600 0.74rem/1.15 var(--font);
+  font: 600 0.74rem/1.2 var(--font);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.playwin .decide > .choices.pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choices.pairs > .btn {
+  padding-inline: 10px;
+}
+/* (five of them on a small phone) */
+@container (max-width: 280px) {
+  .playwin .decide > .choices.teams {
+    gap: 4px;
+  }
+  .btn.opt {
+    padding-inline: 1px;
+  }
+  .opt-in small {
+    font-size: 0.68rem;
+  }
+  /* (beside the leader's bid there's room for the set's dots, not for its name) */
+  .lot-in .set-name {
+    display: none;
+  }
+}
+/* Sums to pick from, all in one row; the one chosen moonlit. Under them a step up or down. */
+.playwin .decide > .choices.sums > .btn {
+  padding-inline: 2px;
+  font: 700 clamp(0.88rem, 5.2cqi, 1.05rem) / 1 var(--ui);
+}
+.playwin .decide > .choices.sums > .btn.on {
+  background: var(--moon);
+  color: var(--night);
+}
+.sum-step {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  align-items: center;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.sum-step b {
+  font: 700 1.5rem/1 var(--ui);
+  text-align: center;
+}
+.sum-step button {
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  color: var(--moon);
+  font: 600 1.5rem/1 var(--font);
+  cursor: pointer;
+}
+.sum-step button:active {
+  transform: scale(0.94);
+}
+.sum-step button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* The next cards of a deck, a row each, the first to be drawn on top (ui/Decision.tsx Peek). */
+.peek {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.peek button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 7px 14px 7px 11px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--moon);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.peek button:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+.peek button:disabled {
+  cursor: default;
+}
+.peek i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--haze);
+  font: 700 0.95rem/1 var(--ui);
+}
+.peek [aria-pressed="true"] {
+  background: rgba(255, 209, 102, 0.17);
+}
+.peek [aria-pressed="true"] i {
+  background: var(--gold);
+  color: #2c1c05;
+}
+.peek span {
+  display: grid;
+  gap: 2px;
+}
+.peek b {
+  font: 800 0.95rem/1.2 var(--font);
+}
+.peek small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #d5d2ec;
+  font: 500 0.76rem/1.32 var(--font);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* (upright, these have more to show, the card may cover more of the table) */
+@media (max-aspect-ratio: 11/10) {
+  .playwin:has(.peek, .sum-step, .bids.shared:nth-child(4)) {
+    max-height: min(80vh, calc(100vh - 92px));
+    max-height: min(80dvh, calc(100dvh - 92px));
+  }
 }
 .btn .two {
   display: grid;
@@ -1037,16 +1253,26 @@ html:has(.game) {
 .fuse.short b {
   color: var(--stop);
 }
-.playwin .decide > .choices.bids {
+.playwin .decide > .choices.bidders {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
 }
-.playwin .decide > .choices.bids > .btn {
+.bids {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 7px;
+}
+.bids .btn {
+  min-height: 54px;
   padding-inline: 6px;
 }
-.playwin .decide > .choices.bids > .chip {
-  grid-column: 1 / -1;
-  justify-self: start;
+/* (several teams on this phone: a row each, its face at the front, all of them in reach at once) */
+.bids.shared {
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+}
+.bids.shared .btn {
+  min-height: 46px;
 }
 /* (ten scores in two rows of five, all of them in reach) */
 .playwin .decide > .choices.grid5 {
@@ -1080,7 +1306,7 @@ html:has(.game) {
 }
 .playwin.bare .playwin-head,
 .playwin.bare .playwin-body > :not(.settle),
-.playwin.bare .decide > :not(.hero, .end-turn, .roll-more, .idle, .acting) {
+.playwin.bare .decide > :not(.hero, .end-turn, .roll-more, .idle) {
   display: none;
 }
 .playwin.bare .playwin-body {
@@ -1929,7 +2155,11 @@ html:has(.game) {
   .lobby-goal {
     font-size: 0.86rem;
   }
+  /* (six teams still make one row) */
   .lobby-card .teams {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     margin: 0;
   }
   .lobby-card .teams button {
@@ -2424,6 +2654,26 @@ input.switch:checked::after {
     width: 70px;
     height: 70px;
     margin-top: -10px;
+  }
+  /* (the card is as tall as the screen: what it asks and its answers fit without scrolling) */
+  .playwin .decide {
+    gap: 9px;
+  }
+  .buy {
+    gap: 4px 12px;
+  }
+  .buy .place-pic {
+    width: 60px;
+    height: 76px;
+  }
+  .buy-tip {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+  .playwin .sum-step,
+  .playwin .decide[data-kind="coe"] > .muted {
+    display: none;
   }
 }
 /* A tablet or a laptop: room for the names of things. */

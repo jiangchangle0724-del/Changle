@@ -2,7 +2,9 @@
 // /eat/r/1234/rate (after the meal).
 import { render } from "preact";
 import { BASE } from "../base";
+import { opening } from "./draft";
 import { setLang, t } from "./i18n";
+import { drawNow, slide } from "./motion";
 import { connectWs } from "./net";
 import { identity, prefs } from "./prefs";
 import { loadMe, onServer, setConn, update, useApp } from "./store";
@@ -19,11 +21,11 @@ document.documentElement.addEventListener("click", () => {});
 setLang(prefs.lang);
 const root = document.getElementById("app")!;
 
-/** Go to a page of the app; `path` is inside BASE ("/r/1234"). */
-function go(path: string, replace = false) {
-  if (replace) history.replaceState(null, "", BASE + path);
-  else history.pushState(null, "", BASE + path);
-  route();
+/** Go to a page of the app; `path` is inside BASE ("/r/1234"). `still`: it looks the same already, so nothing slides. */
+function go(path: string, still = false) {
+  history.pushState(null, "", BASE + path);
+  if (still) drawNow(route);
+  else slide(path === "/" ? "back" : "forward", route);
 }
 
 arrived();
@@ -44,9 +46,12 @@ let routed = "";
 
 function route() {
   routed = location.pathname;
+  // Every page starts at its top, also the one gone back to: home used to stay as far down as the list had been.
+  scrollTo({ top: 0, behavior: "instant" });
   const path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) || "/" : location.pathname;
   const table = path.match(/^\/r\/(\d{4})\/?$/);
   const rate = path.match(/^\/r\/(\d{4})\/rate\/?$/);
+  if (table?.[1] !== opening.code) opening.code = "";
   if (table) {
     const { cid, key } = identity();
     update({ view: null, fatal: null, status: "connecting" });
@@ -67,6 +72,7 @@ function route() {
   render(<Shell>{rate ? <Rate code={rate[1]} home={home} /> : <Home go={go} />}</Shell>, root);
 }
 
+history.scrollRestoration = "manual";
 // The back button only redraws the page when it changes the address. A sheet or an open group on
 // round 1 adds a history entry at the same address (useBackCloses), and stepping back over it must
 // not reconnect the table or reset the screen.

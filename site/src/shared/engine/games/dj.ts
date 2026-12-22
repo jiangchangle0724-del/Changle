@@ -922,10 +922,13 @@ function plan(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api): 
     songs.push([yt.id, yt.t, yt.a]);
   }
   if (!songs.length) return false;
-  const [zh, en] = Array.isArray(g.name) ? g.name.slice(0, 2).map((x) => maskDanmu(cleanAsk(x, PLAN.name * 2))) : [];
+  const two = (v: unknown, most: number) => {
+    const [zh, en] = Array.isArray(v) ? v.slice(0, 2).map((x) => maskDanmu(cleanAsk(x, most * 2))) : [];
+    return zh && en ? { zh, en } : null;
+  };
   d.reqAt[by] = api.now;
   dropPlanned(s, api);
-  s.plan = { name: zh && en ? { zh, en } : null, by, at: api.now, n: songs.length, songs };
+  s.plan = { name: two(g.name, PLAN.name), say: two(g.say, PLAN.say), by, at: api.now, n: songs.length, songs };
   api.fx("plan", by);
   nextReq(s, api);
   return true;

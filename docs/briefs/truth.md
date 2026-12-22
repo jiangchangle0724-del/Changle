@@ -28,7 +28,7 @@
 - 内容：`site/src/data/truthDare.ts`
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
-- 2026-12-22 在共用文件里改的：`site/src/lib/copyPatch.ts` 比较文字时不看 `U+200B`（题卡里标了哪里能换行，Steve 长按改过的字照样对得上）；`site/src/online/RoomContext.tsx` 的 `useReached` 时间变了会重新等；`site/src/online/useRest.ts`（新）：有人来有人走的时候，瓶子和转盘停回对的位置，`useNetSpin.ts` 和 `tv/spin.ts` 都用它，命运转盘也受益；`GameShell.tsx` 改名字时把认罚次数带过去；`Overlays.tsx` 和 `tv/moments.tsx`：这个游戏的认罚盖章也用流氓十三张那只喝酒的团子
+- 2026-12-22 在共用文件里改的：`site/src/lib/copyPatch.ts` 比较文字时不看 `U+200B`（题卡里标了哪里能换行，Steve 长按改过的字照样对得上）；`site/src/online/RoomContext.tsx` 的 `useReached` 时间变了会重新等；`site/src/online/useRest.ts`（新）：有人来有人走的时候，瓶子停回对的位置，`useNetSpin.ts` 和 `tv/spin.ts` 用它（命运转盘 12-22 起有自己的 `useNetWheel.ts`，这两个只剩这个游戏在用）；`GameShell.tsx` 改名字时把认罚次数带过去；`Overlays.tsx` 和 `tv/moments.tsx`：这个游戏的认罚盖章也用流氓十三张那只喝酒的团子
 
 ## 测试
 
@@ -118,7 +118,6 @@
 - 游戏壳（GameShell / GameTally）：加了可选的 `recap`，游戏可以在这局小结里放自己的几行，别的游戏也能用。
 - 别的转瓶子、转盘游戏：`useTurntable` 和 `useNetSpin` 现在能传 `allow`，让转盘只停在允许的格子上（顺着转的方向多转一点），需要公平转的可以直接用。
 
-- 命运转盘：`useNetSpin` 和 `useScreenSpin` 现在用 `useRest.ts`，有人来有人走时停的位置会对；以前可能停在两个格子中间。
 - 设计：手机顶栏的游戏名放不下会截断（英文 320 宽「Truth or …」）；认罚盖章 `.stamp-layer` 是对话框但没有名字（读屏只念“对话框”，axe aria-dialog-name）；联机顶栏的 `.table-btn` 读出来的名字和写的字对不上（axe label-content-name-mismatch）。都是共用的，这边没动。
 - 旧 iPhone（iOS 16.4 以前）打不开的还有：两清（`src/split/sentence.ts`、`FirstTime.tsx`）、猜歌名（`src/shared/songs.ts` 约 303 行、`src/party/tune/charts.ts` 30、31 行）、戏精大赏（`src/party/drama/puppetArt.ts` 约 517 行）、颁奖那一块（`ceremony`）。后三个文件联机的桌子一打开就会读到，所以那些手机整个联机都进不去，真心话大冒险联机也一样；单机没事。原因是正则里的后行断言，那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。
 - 首页下载量：`i18n.ts` 里四个没人用的词（again、penalty、seconds、used）这边删了，首页刚好在 115 KB 以内；谁再往首页加东西要先腾地方。

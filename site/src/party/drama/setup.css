@@ -453,11 +453,11 @@ button.dm-who-one {
 }
 .tvd .dm-bill-cast,
 .tvd .dm-bill-cast.n1 {
-  --fig-h: 300px;
-  bottom: 7%;
+  --fig-h: 288px;
+  bottom: 6%;
 }
 .tvd .dm-bill-cast > .is-masked {
-  --fig-h: 330px;
+  --fig-h: 318px;
 }
 .tvd .dm-bill-cast.n2,
 .tvd .is-own .dm-bill-cast {
