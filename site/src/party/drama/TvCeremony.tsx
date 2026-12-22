@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SeatFace } from "../../online/People";
 import { useRoom } from "../../online/RoomContext";
 import type { DramaView } from "../../shared/protocol";
 import { Bi, useConfetti, useLang, useSeats } from "../../tv/show";
 import { creditsSeconds, nightAwards, type Award } from "./awards";
-import { AwardIcon, awardCount, creditBlocks, makePoster, NightLine, posterOf, useCeremony, useCeremonySounds } from "./ceremony";
-import { art, TrophyArt } from "./parts";
+import { AwardIcon, creditBlocks, makePoster, NightLine, posterOf, useCeremony, useCeremonySounds } from "./ceremony";
+import { AwardScene, Bows, CHAMPAGNE, named, useGuests } from "./Gala";
+import { art, TrophyArt, type Actor } from "./parts";
+import { colorOfSeat } from "./Puppet";
+import { lookFor, puppetSvg, svgUrl } from "./puppetArt";
 import { TossArt } from "./toss";
 import type { Clip } from "./replay";
 import { clipSeconds, ReplayPlayer } from "./TvReplay";
-
-/** the gold of the trophy, the cream of the spotlight, the rose, the moon */
-const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
 
 /**
  * 谢幕颁奖典礼 on the big screen: the opening under sweeping spotlights; each award named with its
@@ -19,10 +19,11 @@ const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
  * applause; the scores on the podium; the night's credits rolling like a film's; and last the
  * poster of the night, to save from a phone.
  */
-export function TvCeremony({ v, sound, podium, clips = [], onReplay }: { v: DramaView; sound: boolean; podium: ReactNode; clips?: { clip: Clip; title: string }[]; onReplay?: (on: boolean) => void }) {
+export function TvCeremony({ v, sound, clips = [], onReplay }: { v: DramaView; sound: boolean; clips?: { clip: Clip; title: string }[]; onReplay?: (on: boolean) => void }) {
   const { zh } = useLang();
-  const { players, name } = useSeats();
+  const { players, name, seat } = useSeats();
   const ids = players.map((s) => s.id);
+  const guest = useGuests(v, ids, name, seat, (pid, size) => <SeatFace seat={seat(pid)} size={size} />);
   const awards = useMemo(() => nightAwards(v, ids), [v.acts, v.night, ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   // the night's best moments, when this screen's camera filmed them
   const montage = Math.min(54, clips.reduce((n, c) => n + clipSeconds(c.clip) + 1.2, 0));
@@ -69,52 +70,35 @@ export function TvCeremony({ v, sound, podium, clips = [], onReplay }: { v: Dram
           </p>
         </div>
       )}
-      {step.k === "award" && awards[step.i] && <AwardStage key={step.i} a={awards[step.i]} i={step.i} n={awards.length} open={step.open} />}
-      {step.k === "podium" && podium}
+      {step.k === "award" && awards[step.i] && (
+        <>
+          <div className="tvd-theatre is-gala" key={step.i}>
+            <AwardScene a={awards[step.i]} i={step.i} n={awards.length} open={step.open} guest={guest} icon={<AwardIcon k={awards[step.i].key} />} />
+          </div>
+          {step.open ? (
+            <p className="tvd-gala-say">
+              <strong>{named(awards[step.i].winners, name, zh)}</strong>
+              <span>{awards[step.i].stat(zh)}</span>
+            </p>
+          ) : (
+            <p className="tvd-gala-say is-waiting">{zh ? awards[step.i].ask.zh : awards[step.i].ask.en}</p>
+          )}
+        </>
+      )}
+      {step.k === "podium" && (
+        <>
+          <div className="tvd-theatre is-gala">
+            <Bows v={v} ids={ids} guest={guest} beside={4} sound={sound} onLand={() => burst({ x: 0.5, y: 0.5, count: 280, spread: 120, power: 28, colors: CHAMPAGNE })} />
+          </div>
+          <div className="tvd-gala-say is-stars">
+            <strong>{zh ? "今晚的影帝影后" : "Tonight's stars"}</strong>
+            <NightLine v={v} zh={zh} />
+          </div>
+        </>
+      )}
       {step.k === "montage" && <Montage clips={clips} />}
       {step.k === "credits" && <Credits v={v} ids={ids} since={into()} />}
-      {step.k === "done" && <PosterStage v={v} awards={awards} ids={ids} />}
-    </div>
-  );
-}
-
-/** One award: named, its nominees in the dark; then the light on whoever takes it. */
-function AwardStage({ a, i, n, open }: { a: Award; i: number; n: number; open: boolean }) {
-  const { zh } = useLang();
-  const { seat, name } = useSeats();
-  // a single name in the running would give it away: a sealed envelope instead, until it opens
-  const sealed = a.nominees.length <= a.winners.length;
-  const people = open ? (sealed ? a.winners : a.nominees) : sealed ? [] : a.nominees;
-  return (
-    <div className={`tvd-award ${open ? "is-open" : ""}`}>
-      <p className="tvd-award-count">{awardCount(i, n, zh)}</p>
-      <span className="tvd-award-icon" aria-hidden="true">
-        <AwardIcon k={a.key} />
-      </span>
-      <h2 className="tvd-award-title">
-        <Bi t={a.title} />
-      </h2>
-      <p className="tvd-award-why">{zh ? a.why.zh : a.why.en}</p>
-      {sealed && !open ? (
-        <div className="tvd-envelope" aria-hidden="true">
-          <span>?</span>
-        </div>
-      ) : (
-        <div className="tvd-award-people">
-          {people.map((pid, k) => {
-            const win = a.winners.includes(pid);
-            return (
-              <div key={pid} className={`tvd-award-person ${open && win ? "is-win" : ""} ${open && !win ? "is-out" : ""}`} style={{ ["--k" as string]: k } as CSSProperties}>
-                <span className="tvd-award-face">
-                  <SeatFace seat={seat(pid)} size={168} />
-                </span>
-                <strong className="tvd-award-name">{name(pid)}</strong>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <p className="tvd-award-stat">{open ? a.stat(zh) : zh ? "揭晓……" : "And it goes to…"}</p>
+      {step.k === "done" && <PosterStage v={v} awards={awards} ids={ids} guest={guest} />}
     </div>
   );
 }
@@ -122,7 +106,7 @@ function AwardStage({ a, i, n, open }: { a: Award; i: number; n: number; open: b
 /** The night's credits, rolling up the screen like a film's (with reduced motion: standing, a page at a time). */
 function Credits({ v, ids, since }: { v: DramaView; ids: string[]; since: number }) {
   const { zh } = useLang();
-  const { name } = useSeats();
+  const { name, seat } = useSeats();
   const { room } = useRoom();
   const blocks = creditBlocks(v, name, room?.host ?? null, ids, zh);
   const dur = creditsSeconds(v.acts?.length ?? 0);
@@ -133,6 +117,15 @@ function Credits({ v, ids, since }: { v: DramaView; ids: string[]; since: number
           <section key={b.key} className={`tvd-roll-block ${b.key === "top" ? "is-top" : ""}`}>
             <h3>{b.head}</h3>
             {b.title && <p className="tvd-roll-title">{b.title}</p>}
+            {/* who that was, as they stood on stage (still pictures: a long night has a hundred of them) */}
+            {b.cast && (
+              <p className="tvd-roll-cast" aria-hidden="true">
+                {b.cast.map((c, k) => {
+                  const s = seat(c.pid);
+                  return s && <img key={c.pid} src={svgUrl(puppetSvg(lookFor(c.wears, s.uid ?? s.id, colorOfSeat(s), c.palace), k % 2 ? "laugh" : "love", k % 3 === 1, k % 2 ? [20, 108] : [30, 30]))} alt="" />;
+                })}
+              </p>
+            )}
             {b.rows.map((r, k) => (
               <p key={k} className="tvd-roll-row">
                 <span>{r.left}</span>
@@ -164,14 +157,14 @@ function Credits({ v, ids, since }: { v: DramaView; ids: string[]; since: number
 }
 
 /** The poster of the night, drawn here too, and how to take it home. */
-function PosterStage({ v, awards, ids }: { v: DramaView; awards: Award[]; ids: string[] }) {
+function PosterStage({ v, awards, ids, guest }: { v: DramaView; awards: Award[]; ids: string[]; guest: (pid: string) => Actor }) {
   const { zh, lang } = useLang();
-  const { seat, name } = useSeats();
+  const { name } = useSeats();
   const [src, setSrc] = useState<string | null>(null);
   const made = useRef<string | null>(null);
   useEffect(() => {
     let gone = false;
-    makePoster(posterOf(v, awards, seat, name, ids, lang)).then(
+    makePoster(posterOf(v, awards, guest, name, ids, lang)).then(
       (m) => {
         if (gone) return URL.revokeObjectURL(m.src);
         made.current = m.src;
