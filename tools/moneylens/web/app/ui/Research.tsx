@@ -6,9 +6,11 @@ import { CATEGORIES } from "../../../src/core/classify";
 import { DIMENSIONS, RESEARCH_HASH, RESEARCH_VERSION, researchCsv, type Dimension, type ResearchReport } from "../../../src/server/research-schema";
 import en from "../../../legal/research.en.md";
 import zh from "../../../legal/research.zh.md";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { appVersion, partsOf } from "../legal";
-import { downloadText, amountText, Note, useLang } from "./common";
+import { BarList } from "./bars";
+import { monthText } from "./charts";
+import { dateText, downloadText, amountText, Note, useLang } from "./common";
 import { choiceLabel, questionLabel } from "./Survey";
 import { countUsage } from "./usage";
 
@@ -54,15 +56,44 @@ export function OwnerResearch({ask,signedOut}: {ask:Ask;signedOut:()=>void}) {
     setReport(r.json.report as ResearchReport);
   };
   useEffect(()=>{void load();},[ask,first,second,months]);
-  return <section class="owner-section research-owner"><h2 class="sub">{t("researchOwner")}</h2><p>{t("researchReportNote")}</p>
-    {([false,true] as const).map((last,i)=><label class="field" for={"research-dimension-"+i} key={i}><span class="field-label">{t(last?"researchSecond":"researchFirst")}</span><select id={"research-dimension-"+i} disabled={busy} value={last?second:first} onChange={e=>{const d=e.currentTarget.value as Dimension|"";if(last)setSecond(d);else {setFirst(d);if(d===second)setSecond("");}}}><option value="">{t("researchNone")}</option>{DIMENSIONS.filter(d=>last?d!==first:d!==second).map(d=><option key={d} value={d}>{questionLabel(d)}</option>)}</select></label>)}
-    <label class="field" for="research-period"><span class="field-label">{t("researchPeriod")}</span><select id="research-period" value={months} disabled={busy} onChange={e=>setMonths(Number(e.currentTarget.value) as 3|12)}><option value={3}>{t("researchThree")}</option><option value={12}>{t("researchTwelve")}</option></select></label>
-    <button class="btn btn-quiet" disabled={busy} onClick={()=>void load()}>{t(busy?"working":"ownerRefresh")}</button>
+  // each group's own rows, the most first; what came to nothing is left to the table
+  const groups = new Map<string, { name: string; people: number; figures: ResearchReport["figures"] }>();
+  for (const f of report?.figures ?? []) {
+    const name = report!.dimensions.map((d, n) => `${questionLabel(d)} ${f.group[n] === null ? t("researchSkipped") : choiceLabel(d, f.group[n]!)}`).join(" · "), key = `${name} ${f.currency}`;
+    const group = groups.get(key) ?? { name, people: f.peopleRounded, figures: [] };
+    group.figures.push(f);
+    groups.set(key, group);
+  }
+  const category = (id: string): string => (id === "unsorted" ? t("researchUnsorted") : CATEGORIES.find((c) => c.id === id)?.[lang] ?? id);
+  const said = (f: ResearchReport["figures"][number]): string => `${amountText(f.average, f.currency)} ± ${amountText(f.margin, f.currency)}`;
+  const pick = (id: string, label: Key, value: string, set: (v: string) => void, options: readonly (readonly [string, string])[]) => <label class="field" for={id}>
+    <span class="field-label">{t(label)}</span>
+    <select id={id} disabled={busy} value={value} onChange={(e) => set(e.currentTarget.value)}>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
+  </label>;
+  const dims = (not: Dimension | ""): [string, string][] => [["", t("researchNone")], ...DIMENSIONS.filter((d) => d !== not).map((d): [string, string] => [d, questionLabel(d)])];
+  return <section class="panel research-owner" aria-labelledby="owner-research">
+    <h2 class="sub" id="owner-research">{t("researchOwner")}</h2>
+    <p class="hint">{t("researchReportNote")}</p>
+    <div class="owner-picks">
+      {pick("research-dimension-0", "researchFirst", first, (v) => { setFirst(v as Dimension | ""); if (v === second) setSecond(""); }, dims(second))}
+      {pick("research-dimension-1", "researchSecond", second, (v) => setSecond(v as Dimension | ""), dims(first))}
+      {pick("research-period", "researchPeriod", String(months), (v) => setMonths(Number(v) as 3 | 12), [["3", t("researchThree")], ["12", t("researchTwelve")]])}
+    </div>
+    {busy && <p class="hint" role="status">{t("working")}</p>}
     {failed && <Note tone="error">{t("ownerFailed")}</Note>}
-    {report && <>{report.releaseMonth && <><p>{t("researchRelease")}: {report.releaseMonth} · {t("researchMade")}: {report.made===null?"":new Date(report.made).toISOString()}</p><p>{report.from}{" – "}{report.to}</p></>}{!report.releaseMonth && <p class="hint">{t("researchFirstRelease")}</p>}{(report.releaseMonth && !report.figures.length) && <p class="hint">{t("researchFew")}</p>}
-      <button class="btn btn-quiet" onClick={()=>downloadText(researchCsv(report),"moneylens-statistics.csv","text/csv;charset=utf-8")}>{t("researchExport")}</button>
-      {report.figures.length>0 && <div class="table-wrap" role="region" aria-label={t("researchOwner")} tabIndex={0}><table class="sample owner-table"><thead><tr><th>{t("researchGroup")}</th><th>{t("researchCategory")}</th><th>{t("researchContributors")}</th><th>{t("researchAverage")}</th></tr></thead><tbody>{report.figures.map((f,i)=><tr key={i}><td>{report.dimensions.length?report.dimensions.map((d,n)=>f.group[n]===null?t("researchSkipped"):choiceLabel(d,f.group[n]!)).join(" · "):t("researchNone")}</td><td>{f.category==="unsorted"?t("researchUnsorted"):CATEGORIES.find(c=>c.id===f.category)?.[lang]}</td><td>{f.peopleRounded}</td><td>{amountText(f.average,f.currency)} ± {amountText(f.margin,f.currency)}</td></tr>)}</tbody></table></div>}
+    {report && !report.figures.length && <p class="hint">{t(report.releaseMonth ? "researchFew" : "researchFirstRelease")}</p>}
+    {report && report.figures.length > 0 && <>
+      <p class="hint">{t("researchSpan", { from: monthText(report.from), to: monthText(report.to) })}{lang === "en" && " "}{report.made !== null && t("researchMadeOn", { at: dateText(report.made) })}</p>
+      {[...groups].map(([key, group]) => <section class="owner-group" key={key}>
+        <h3>{group.name || t("researchEveryone")}<span class="hint">{` · ${t("researchPeople", { n: group.people })}`}</span></h3>
+        <BarList rows={group.figures.filter((f) => f.average > 0).sort((a, b) => b.average - a.average).map((f) => ({ key: f.category, name: category(f.category), said: said(f), n: f.average, category: f.category === "unsorted" ? null : f.category }))} />
+      </section>)}
       <p class="hint">{t("researchNoiseNote")}</p>
+      <details class="chart-details"><summary>{t("researchTable")}</summary>
+        <div class="table-wrap" role="region" aria-label={t("researchOwner")} tabIndex={0}><table class="sample owner-table"><thead><tr><th>{t("researchGroup")}</th><th>{t("researchCategory")}</th><th>{t("researchContributors")}</th><th>{t("researchAverage")}</th></tr></thead>
+          <tbody>{[...groups.values()].flatMap((group) => group.figures.map((f) => <tr key={group.name + f.currency + f.category}><td>{group.name || t("researchNone")}</td><td>{category(f.category)}</td><td>{f.peopleRounded}</td><td>{said(f)}</td></tr>))}</tbody></table></div>
+      </details>
+      <button type="button" class="btn btn-quiet" onClick={() => downloadText(researchCsv(report), "moneylens-statistics.csv", "text/csv;charset=utf-8")}>{t("researchExport")}</button>
     </>}
   </section>;
 }

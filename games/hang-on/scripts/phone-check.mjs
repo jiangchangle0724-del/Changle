@@ -270,12 +270,18 @@ try {
   await host.locator('#againBtn').tap();
   assert(check('再来一次：直接倒数', (await phase('countdown')) >= 0));
   for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 结算收起、跟着倒数`, (await until(() => pad.page.evaluate(() => document.getElementById('vResults').hidden && !document.getElementById('vCount').hidden), 3000)) >= 0);
-  // 房主手机上倒数、玩的时候「回大厅」按两下才算（挨着 EN，手一滑大家这局就没了），跟手柄上一样
-  await host.locator('#lobbyBtn').tap();
-  await sleep(300);
-  check('房主手机：倒数时「回大厅」按一下不算，键变成「再按一下回大厅」', (await host.evaluate(() => hangOn.phase !== 'lobby')) && /再按一下/.test(await host.locator('#lobbyBtn').textContent()));
-  await host.locator('#lobbyBtn').tap();
-  assert(check('再按一下回大厅', (await phase('lobby')) >= 0));
+  // 「回大厅」收在左上角的菜单里（3.0）：先开菜单再按，手一滑不会把大家这局弄没了；有别人在，菜单开着大家照玩
+  assert(check('再来一次：倒数完开始玩', (await phase('playing')) >= 0));
+  await host.locator('#pauseBtn').tap();
+  check('房主手机：菜单打开了，写着大家还在玩，这一局没停', (await shown(host, '.sheet #lobbyBtn')) && (await host.locator('.pause-note').count()) === 1 && (await host.evaluate(async () => { const t = hangOn.sim.time; await new Promise((r) => setTimeout(r, 500)); return hangOn.sim.time > t; })));
+  await screenshot(host, 'host-menu');
+  await pads[0].page.locator('#pauseBtn').tap();
+  check('手机 1 也有菜单，点「接着玩」收起', await shown(pads[0].page, '.sheet #lobbyBtn'));
+  await screenshot(pads[0].page, 'pad1-menu');
+  await pads[0].page.locator('#resumeBtn').tap();
+  check('手机 1 的菜单收起了', (await pads[0].page.locator('.sheet').count()) === 0);
+  await host.locator('.sheet #lobbyBtn').tap();
+  assert(check('菜单里按「回大厅」', (await phase('lobby')) >= 0));
   // 房主回了大厅，别的手机也跟着回大厅（12-04 Steve）：出大厅菜单，和房主一样能选关、按开始；「等房主开始」那条收起
   for (const [i, pad] of pads.entries()) {
     check(`手机 ${i + 1} 跟着回到大厅：出大厅菜单，「等房主开始」收起`, (await until(async () => (await shown(pad.page, '#menu')) && (await shown(pad.page, '#mStart')) && !(await shown(pad.page, '#vWait')), 3000)) >= 0);
@@ -284,6 +290,30 @@ try {
   await pads[0].page.locator('#mStart').tap();
   assert(check('手机局里别的手机按大厅的「开始」也能开局', (await phase('countdown')) >= 0));
   for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 开局后大厅菜单收起`, (await until(async () => !(await shown(pad.page, '#menu')), 3000)) >= 0);
+
+  // ---------- 一个人玩：真停下来、重来、返回键 ----------
+  const solo = await context(PHONE, 'solo');
+  await solo.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);
+  await solo.page.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''));
+  await solo.page.locator('#startBtn').tap();
+  await until(() => solo.page.evaluate(() => hangOn.phase === 'playing'), 8000);
+  const still = () => solo.page.evaluate(async () => { const t = hangOn.sim.time; await new Promise((r) => setTimeout(r, 400)); return hangOn.sim.time === t; });
+  await sleep(600);
+  await solo.page.locator('#pauseBtn').tap();
+  check('一个人玩：暂停是真停下来', await still());
+  await screenshot(solo.page, 'solo-paused');
+  await solo.page.locator('#resumeBtn').tap();
+  check('接着玩：时间又走了', !(await still()));
+  await solo.page.evaluate(() => Object.assign(hangOn.touch.aim, { x: 1, y: 0 }));
+  check('手边有能抓的：两只手套亮起来', (await until(() => solo.page.evaluate(() => document.querySelectorAll('#touch .grab.can').length === 2), 3000)) >= 0);
+  await solo.page.evaluate(() => Object.assign(hangOn.touch.grab, { r: true }));
+  check('抓住了：右手套握成拳', (await until(() => solo.page.evaluate(() => document.querySelector('#touch .grab.r').classList.contains('hold')), 3000)) >= 0);
+  await solo.page.evaluate(() => { Object.assign(hangOn.touch.grab, { r: false }); Object.assign(hangOn.touch.aim, { x: 0, y: 0 }); });
+  await solo.page.goBack().catch(() => {});
+  check('返回键：不离开这一局，打开暂停', (await until(() => shown(solo.page, '.sheet #restartBtn'), 3000)) >= 0 && (await solo.page.evaluate(() => hangOn.phase === 'playing')));
+  const before = await solo.page.evaluate(() => hangOn.sim.time);
+  await solo.page.locator('#restartBtn').tap();
+  check('重来：从头开始', before > 1 && (await until(() => solo.page.evaluate(() => hangOn.sim.time < 1), 3000)) >= 0, `${before.toFixed(1)} s`);
 
   // ---------- 电视局的手柄不下载画面 ----------
   const tv = await context({ viewport: { width: 1280, height: 720 } }, 'tv');

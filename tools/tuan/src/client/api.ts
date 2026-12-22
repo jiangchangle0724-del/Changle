@@ -12,7 +12,7 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage, type Worded, type WordsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import type { BookingMove, BookingPlan } from "../engine/booking";
@@ -409,6 +409,12 @@ export function newKey(): string {
 
 // ---------- the server ----------
 
+/** 商家的话 (T82): what a merchant wrote, in the other language, comes with the answers; a buyer's page hears of it here (src/client/saying.ts). */
+let heard: (saying: Record<string, string> | undefined) => void = () => {};
+export const hearSaying = (hear: typeof heard): void => {
+  heard = hear;
+};
+
 /** An answer that wasn't the thing asked for; `network` when the server couldn't be reached at all. */
 export class ApiFail extends Error {
   constructor(
@@ -538,6 +544,7 @@ async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unkn
     const { error, ...detail } = data as ApiError;
     throw new ApiFail(error ?? "failed", detail);
   }
+  heard((data as Worded | null)?.saying);
   // A single order can change home, the offer, customers, reports, payments and growth.
   // The write URL need not identify its shop. Drop all related merchant answers together.
   if (init.signedIn && init.method === "POST") {
@@ -566,7 +573,9 @@ export function booted<T>(path: string): T | null {
   el.remove();
   try {
     const sent = JSON.parse(el.textContent ?? "") as { path?: unknown; data?: unknown };
-    return sent.path === path && sent.data && typeof sent.data === "object" ? (sent.data as T) : null;
+    if (sent.path !== path || !sent.data || typeof sent.data !== "object") return null;
+    heard((sent.data as Worded).saying);
+    return sent.data as T;
   } catch {
     return null;
   }
@@ -829,6 +838,9 @@ export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/sh
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */
+/** 中英对照 (T82): what a shop wrote and how it reads in the other language; and the shop's own wording for one of them ("": the translation's again). */
+export const getWords = (slug: string): Promise<WordsPage> => merchant(`/my/shops/${slug}/words`);
+export const saveWord = (slug: string, text: string, said: string): Promise<WordsPage> => ask(`/my/shops/${slug}/words`, { method: "POST", body: { text, said }, signedIn: true });
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
 export const getOwnerTasks = (): Promise<OwnerTasks> => ask("/owner/tasks", { signedIn: true });
 /** The site's owner only (T61): pictures still without a medium copy (up to 50 at a time), and how many in all. */

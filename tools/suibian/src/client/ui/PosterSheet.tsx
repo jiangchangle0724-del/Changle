@@ -22,12 +22,12 @@ function posterInput(v: RoomView, win: CardView): PosterInput {
   const names = atTable(v).map((m) => memberName(v, m));
   const shown = names.slice(0, 6);
   return {
-    title: v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner"),
+    title: win.door === "closed" ? t("winnerShut") : v.at ? t("winnerAt", { when: whenLabel(v.at, undefined, true) }) : t("winner"),
     ask: t("tagline"),
     brand: t("posterBrand"),
     name: win.place.name,
     dish: c,
-    info: [tx(CUISINES[c]), price(win.place), win.place.rating ? `★ ${win.place.rating.toFixed(1)}` : "", win.drive ? t("driveMin", { n: win.driveMin }) : t("walkMin", { n: win.walkMin })].filter(Boolean).join(" · "),
+    info: [tx(CUISINES[c]), price(win.place), win.place.rating ? `★ ${win.place.rating.toFixed(1)}` : "", win.area ? "" : win.drive ? t("driveMin", { n: win.driveMin }) : t("walkMin", { n: win.walkMin })].filter(Boolean).join(" · "),
     address: win.place.address,
     members: names,
     together: names.length > 1 ? t("posterTogether", { names: shown.join(t("listSep")) + (names.length > shown.length ? "…" : "") }) : "",
@@ -67,7 +67,8 @@ export function PosterSheet({ v, win, close }: { v: RoomView; win: CardView; clo
   const canSend = !!file && !!navigator.canShare?.({ files: [file] });
   const words = async () => {
     const vars = { name: win.place.name, map: win.place.mapsUrl ?? "", rate: `${location.origin}${BASE}/r/${v.code}/rate` };
-    const text = v.at ? t("shareTextAt", { ...vars, when: whenLabel(v.at) }) : t("shareText", vars);
+    // Read by friends some other day, maybe: with its date.
+    const text = win.door === "closed" && win.opensAt ? t("shareTextShut", { ...vars, when: whenLabel(win.opensAt, undefined, true) }) : v.at ? t("shareTextAt", { ...vars, when: whenLabel(v.at, undefined, true) }) : t("shareText", vars);
     track("share");
     if (navigator.share) {
       try {

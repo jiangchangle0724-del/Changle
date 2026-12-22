@@ -1,5 +1,4 @@
-import { ArrowDownToLine, EyeOff, Hourglass, Minus, Shuffle, Slash, Waves, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { LimboMode } from "../../shared/engine/games/limbo";
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -12,45 +11,27 @@ import { FALL_DEG, STAND_FREE, fallLine } from "./measure";
 
 /** Every way to play, as the pickers name them; one phone adds a real bar. */
 export type LimboPick = LimboMode | "bar";
-const NAMES: Record<LimboPick, [zh: string, en: string, icon: LucideIcon]> = {
-  classic: ["经典", "Classic", ArrowDownToLine],
-  steady: ["稳住", "Hold steady", Hourglass],
-  moving: ["跟着动的杆", "Moving bar", Waves],
-  tilt: ["歪着过", "Tilt through", Slash],
-  party: ["派对", "Party", Shuffle],
-  blind: ["盲仰", "Blind lean", EyeOff],
-  bar: ["真杆子", "Real bar", Minus],
+const NAMES: Record<LimboPick, [zh: string, en: string]> = {
+  classic: ["经典", "Classic"],
+  steady: ["稳住", "Hold steady"],
+  moving: ["跟着动的杆", "Moving bar"],
+  tilt: ["歪着过", "Tilt through"],
+  party: ["派对", "Party"],
+  blind: ["盲仰", "Blind lean"],
+  bar: ["真杆子", "Real bar"],
 };
 export const modeName = (m: LimboPick, zh: boolean) => NAMES[m][zh ? 0 : 1];
-
-/** The ways to play, in one row that a finger slides: a picture and a name each, the chosen one brought to the middle. */
-export function ModePicker({ modes, value, off = [], onPick }: { modes: LimboPick[]; value: LimboPick; off?: LimboPick[]; onPick: (m: LimboPick) => void }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const row = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    const el = row.current;
-    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!el || !on) return;
-    const still = first.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    first.current = false;
-    el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: still ? "auto" : "smooth" });
-  }, [value]);
-  return (
-    <div className="lb-modes" role="group" aria-label={zh ? "玩法" : "Mode"} ref={row}>
-      {modes.map((m) => {
-        const Icon = NAMES[m][2];
-        return (
-          <button key={m} type="button" className="lb-mode" aria-pressed={value === m} disabled={off.includes(m)} onClick={() => onPick(m)}>
-            <Icon size={18} strokeWidth={2.6} aria-hidden="true" />
-            {modeName(m, zh)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+/** ...and what each is about, in as many words as fit on a line (Modes.tsx). */
+const SAYS: Record<LimboPick, [zh: string, en: string]> = {
+  classic: ["仰到横杆，撑一秒就过", "Lean to the bar, hold a second"],
+  steady: ["仰到横杆，一动不动撑住", "Lean to the bar, then don't move"],
+  moving: ["横杆上下浮动，跟住它", "The bar floats up and down: follow it"],
+  tilt: ["往后仰，还要往边上歪", "Lean back, and to one side"],
+  party: ["每一杆换一种玩法", "Another twist every bar"],
+  blind: ["看不到角度，全凭感觉", "No numbers: go by feel"],
+  bar: ["拉根杆子，手机放音乐记分", "Your own stick; the phone keeps score"],
+};
+export const modeSays = (m: LimboPick, zh: boolean) => SAYS[m][zh ? 0 : 1];
 
 // ---------------------------------------------------------------- three pictures
 
@@ -146,6 +127,8 @@ const PIC = {
   ),
 };
 type Pic = keyof typeof PIC;
+/** The one drawing that says most about each way to play. */
+export const MODE_PICS: Record<LimboPick, ReactNode> = { classic: PIC.lean, steady: PIC.still, moving: PIC.wave, tilt: PIC.tilt, party: PIC.dice, blind: PIC.eye, bar: PIC.rope };
 type Step = [Pic, zh: string, en: string];
 const STEPS: Record<LimboPick, [Step, Step, Step]> = {
   classic: [["chest", "手机贴胸口", "Phone on chest"], ["lean", "往后仰", "Lean back"], ["hold", "撑一秒就过", "Hold one second"]],

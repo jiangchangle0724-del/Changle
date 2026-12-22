@@ -7,6 +7,7 @@
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
 // The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店
 // (/tuan/sell, ui/Sell.tsx) loads its own words and films on demand.
+import "./saying";
 import { render } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";

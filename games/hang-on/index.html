@@ -21,7 +21,10 @@
   html, body { height: 100%; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--sky-top); color: var(--ink); font-family: var(--font-body); overflow: hidden; -webkit-user-select: none; user-select: none; }
-  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* 整块画面：界面都在里面，大小按它算（cqw / cqh） */
+  #frame { position: fixed; inset: 0; overflow: hidden; container: frame / size; }
+  #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  body:is([data-phase="countdown"], [data-phase="playing"]) .hud { display: none; }
   .hud { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
     padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none;
     /* 压在大厅、倒数、结算这些遮罩上面：声音、语言、回大厅在哪一步都点得到 */
@@ -42,7 +45,7 @@
   .chip b { font-family: var(--font-display); font-size: 15px; }
   .chip.code b { font-size: 20px; letter-spacing: .15em; }
   /* 抢金元宝的比分（results.ts 的 renderGoldScore）：颜色点、截短的名字、局数 */
-  .gold-score { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .gold-score { gap: 10px; white-space: nowrap; }
   .gold-score .gs { display: inline-flex; align-items: center; gap: 4px; }
   .gold-score .gs i { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 2px rgba(0,0,0,.2); }
   .gold-score .gs .nm { max-width: 5.5em; overflow: hidden; text-overflow: ellipsis; }
@@ -53,7 +56,7 @@
   .btn:focus-visible { outline: 3px solid var(--p3); outline-offset: 2px; }
   .btn.quiet { background: var(--panel); color: var(--ink); }
   /* 联机桌的「回到桌上」、手机局玩的时候的「回大厅」按第一下变红：再按一下才算（红底上是深色字） */
-  :is(#tableBtn, #lobbyBtn).armed { background: var(--bad); color: var(--card-ink); }
+  :is(#tableBtn2, #lobbyBtn2).armed { background: var(--bad); color: var(--card-ink); }
   .btn:disabled { opacity: .45; cursor: default; }
   .overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10, 12, 30, .55); backdrop-filter: blur(4px); padding: 24px; }
   /* 大厅底下留出键盘说明那一条的地方；放不下就能滚（11-13 大厅多了单人多人和难度） */
@@ -93,7 +96,7 @@
   /* 电视：左下角（结算页在正中间，不挡它）；手机局：左上角（顶栏在右边） */
   .trophies { left: 24px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
   .trophy { padding: 8px 20px; font-size: 22px; }
-  body.phone .trophies { left: max(12px, env(safe-area-inset-left, 0px)); bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); }
+  body.phone .trophies { left: max(14px, var(--sl)); bottom: auto; top: calc(64px + var(--st)); }
   body.phone .trophy { padding: 6px 14px; font-size: 15px; }
   .achv-dlg { border: 0; border-radius: 22px; padding: 16px 18px 18px; background: var(--card); color: var(--card-ink); width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
     overflow: auto; box-sizing: border-box; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
@@ -169,15 +172,7 @@
   /* 表情（11-25）：大厅里谁说了一句，挂在他的座位卡上面 */
   .seat .say { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 1; white-space: nowrap; padding: 3px 10px; border-radius: 12px;
     background: var(--card); color: var(--card-ink); border: 2px solid var(--card-ink); font-weight: 800; font-size: 13px; box-shadow: 0 3px 8px rgba(0,0,0,.2); }
-  /* 顶栏的 😀 打开一排，两行四个，挂在顶栏下面；点一句就收起来 */
   .hud .emo { font-size: 18px; }
-  .emotes { position: fixed; left: 50%; transform: translateX(-50%); z-index: 30; display: grid; grid-template-columns: repeat(4, minmax(84px, 1fr)); gap: 8px;
-    padding: 10px; background: var(--card); color: var(--card-ink); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); width: max-content; max-width: calc(100vw - 24px); }
-  .emote { min-height: 48px; border: 0; border-radius: 14px; background: #fff; color: var(--card-ink); font-family: inherit; font-weight: 700; font-size: 16px; line-height: 1.2; padding: 6px 10px; cursor: pointer; }
-  .emote:active { transform: scale(.96); }
-  .emote.nope { animation: emote-nope .3s; }
-  @keyframes emote-nope { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-  @media (prefers-reduced-motion: reduce) { .emote:active { transform: none; } .emote.nope { animation: none; opacity: .6; } }
   .seat canvas { width: 60px; height: 60px; }
   .seat .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; }
   .seat .sub { font-size: 11px; opacity: .65; }
@@ -207,7 +202,7 @@
   .mode:focus-visible { outline: 3px solid var(--p3); outline-offset: 2px; }
   .mode.small { font-size: 13px; padding: 6px 12px; }
   .modes.sub { padding-left: 12px; border-left: 2px solid rgba(42,31,58,.15); }
-  .count { font-family: var(--font-display); font-size: 160px; font-weight: 800; line-height: 1; text-shadow: 0 8px 30px rgba(0,0,0,.4); }
+
   .note { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--panel); backdrop-filter: blur(6px);
     border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.5; max-width: min(640px, calc(100vw - 32px)); text-align: center; }
   .note kbd { font-family: var(--font-display); background: rgba(255,255,255,.14); border-radius: 6px; padding: 1px 6px; }
@@ -237,13 +232,11 @@
   .results ul.goals li.miss .mark { color: inherit; }
   .results ul.goals .tag { background: var(--p2); color: var(--card-ink); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
   .results ul.goals li.env { font-size: 13px; opacity: .8; margin-top: 2px; }
-  .count small.goals { font-size: 16px; font-weight: 500; opacity: .9; margin-top: 6px; }
   .level .stars { color: #d9a21b; letter-spacing: 2px; margin-left: 6px; font-size: .9em; }
   .envtotal:not([hidden])::before { content: ' · '; }
   .results .padhint { font-size: 13px; opacity: .7; margin: 10px 0 0; }
-  .count small { display: block; font-size: 22px; font-family: var(--font-body); font-weight: 700; margin-top: 10px; text-shadow: 0 2px 10px rgba(0,0,0,.4); }
   @media (prefers-reduced-motion: reduce) { .banner { transition: opacity .18s; transform: translate(-50%, -50%); } }
-  @media (max-width: 720px) { .card { grid-template-columns: 1fr; } .qr { width: 160px; height: 160px; } .codebig { font-size: 44px; } .count { font-size: 110px; } }
+  @media (max-width: 720px) { .card { grid-template-columns: 1fr; } .qr { width: 160px; height: 160px; } .codebig { font-size: 44px; } }
   /* 窄的竖屏：六个座位排两行 */
   @media (max-width: 720px) and (orientation: portrait) { .seats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -259,12 +252,7 @@
   body.short[data-phase="lobby"] .hud { justify-content: flex-end; }
   /* 延迟表收起来了，顶栏的键靠右；遮罩从顶栏下面开始 */
   body.phone .hud { justify-content: flex-end; }
-  #touch { position: fixed; inset: calc(64px + env(safe-area-inset-top, 0px)) 0 0 0; }
-  #touch .summon { position: absolute; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(196px + env(safe-area-inset-bottom, 0px));
-    background: var(--warn); color: var(--card-ink); font-weight: 800; border: 0; border-radius: 999px; padding: 6px 16px; min-height: 44px; font-size: 14px; }
-  #touch .summon:disabled { opacity: .35; }
-  /* 有道具键（A9）时抓键那一块高了，召唤键跟着往上挪 */
-  #touch:has(.itembtn:not([hidden])) .summon { bottom: calc(min(58vh, 214px) + 32px + env(safe-area-inset-bottom, 0px)); }
+  #touch { position: absolute; inset: 0; container-type: size; z-index: 10; }
   /*
    * 手机局，和矮的屏幕（body.short：不到 600 高，比如手机投屏到电视时用电视局）都排紧一点：
    * 卡片比屏幕高时能滚，放得下就居中
@@ -358,8 +346,6 @@
   body.short #lobbyLine { margin: 0; font-size: 13px; }
   :is(body.phone, body.short) #tierHint { display: none; }
   body.short .howto, body.short .seat.empty .sub { display: none; }
-  :is(body.phone, body.short) .count { font-size: 96px; }
-  :is(body.phone, body.short) .count small { font-size: 18px; }
   /* 倒数时画面和摇杆都看得见、按得到 */
   body.phone #countdown { pointer-events: none; background: rgba(10, 12, 30, .25); backdrop-filter: none; }
   :is(body.phone, body.short) .banner { font-size: 34px; top: 26%; }
@@ -374,40 +360,20 @@
 </style>
 </head>
 <body>
+<div id="frame">
 <canvas id="stage" aria-label="游戏画面" data-en-label="Game screen"></canvas>
 
-<!-- 手机局：房主的摇杆和抓键（倒数和玩的时候才出来） -->
-<div class="touch" id="touch" hidden>
-  <div class="zones">
-    <div class="stickzone">
-      <div class="hint"><span data-en="Hold and drag here = aim">这边按住拖动 = 方向</span></div>
-      <div class="stick" hidden><div class="knob"></div></div>
-    </div>
-    <div class="grabs">
-      <button class="itembtn" id="touchItem" type="button" hidden><span class="fill" aria-hidden="true"></span><span class="ic" id="touchItemIcon" aria-hidden="true">🧊</span><span class="nm" id="touchItemName">速冻</span></button>
-      <button class="grab" type="button" aria-label="左手抓" data-en-label="Left hand: grab"><span data-en="Left">左手</span></button>
-      <button class="grab r" type="button" aria-label="右手抓" data-en-label="Right hand: grab"><span data-en="Right">右手</span></button>
-    </div>
-  </div>
-  <button class="summon" id="touchSummon" type="button" disabled data-en="Summon">召唤队友</button>
-</div>
+<!-- 手机局：房主的摇杆和手套（倒数和玩的时候才出来；里面的键是 src/ui/thumb.ts 造的），玩的时候顶上那一条是 src/ui/hud.ts -->
+<div class="touch" id="touch" hidden></div>
 
 <div class="hud">
   <div class="lat" id="lat" role="group" aria-label="延迟表" data-en-label="Latency"><span class="title" hidden data-en="Latency · round trip ms">延迟 · 往返毫秒</span></div>
   <div class="stats">
-    <span class="chip code" id="codeChip" hidden title="房间码" data-en-title="Room code"><span data-en="Room">房间</span> <b id="code">····</b></span>
-    <span class="chip" id="clockChip" hidden>⏱ <b id="clock">0.0</b></span>
-    <span class="chip" id="deathChip" hidden>💀 <b id="deaths">0</b></span>
-    <span class="chip" id="envChip" hidden title="红包" data-en-title="Red envelopes">🧧 <b id="envs">0</b></span>
-    <span class="chip" id="aliveChip" hidden title="还挂着的" data-en-title="Still hanging">🙋 <b id="alive">0</b></span>
-    <span class="chip" id="goldChip" hidden title="抢元宝的比分" data-en-title="Gold score"><span id="goldIcon" aria-hidden="true">🪙 </span><span id="goldScore"></span></span>
-    <span class="chip" id="crowdChip" hidden title="观众" data-en-title="Audience">👀 <b id="crowdN">0</b></span>
-    <button class="btn quiet emo" id="emoteBtn" type="button" hidden aria-label="表情" data-en-label="Emotes">😀</button>
-    <button class="btn quiet emo" id="fartBtn" type="button" hidden aria-label="放屁" data-en-label="Toot">💨</button>
+    <button class="btn quiet emo" id="emoteBtn2" type="button" hidden aria-label="表情" data-en-label="Emotes">😀</button>
     <button class="btn quiet" id="muteBtn" type="button" aria-pressed="false">🔊 声音</button>
     <button class="btn quiet" id="langBtn" type="button">EN</button>
-    <button class="btn quiet" id="lobbyBtn" type="button" hidden data-en="Lobby">回大厅</button>
-    <button class="btn quiet" id="tableBtn" type="button" hidden data-en="Back to the table">回到桌上</button>
+    <button class="btn quiet" id="lobbyBtn2" type="button" hidden data-en="Lobby">回大厅</button>
+    <button class="btn quiet" id="tableBtn2" type="button" hidden data-en="Back to the table">回到桌上</button>
   </div>
 </div>
 
@@ -415,7 +381,7 @@
   <div class="card">
     <div>
       <div class="qr" id="qr" role="img" aria-label="加入二维码" data-en-label="Join QR code"></div>
-      <div class="codeside" id="codeSide">····</div>
+      <div class="codeside" id="code">····</div>
       <p style="text-align:center;margin-top:8px;font-size:12px;opacity:.75" id="joinUrl"></p>
     </div>
     <div>
@@ -454,7 +420,7 @@
   </div>
 </div>
 
-<div class="overlay" id="countdown" hidden><div class="count"><span id="countNum">3</span><small id="countLevel"></small><small class="goals" id="countGoals" hidden></small></div></div>
+<div class="count" id="countdown" hidden><span class="n" id="countNum">3</span><b id="countLevel"></b><div class="goals" id="countGoals" hidden></div></div>
 
 <div class="overlay" id="results" hidden>
   <div class="card results">
@@ -543,6 +509,7 @@
 
 <div class="turn" id="turn"><div><span data-en="Turn your phone sideways">把手机横过来</span><br><small data-en="Left thumb drags to aim, right thumb holds the two grab buttons">左手拖方向，右手按两个抓键</small></div></div>
 
+</div>
 <script type="module" src="/src/host/main.ts"></script>
 </body>
 </html>
