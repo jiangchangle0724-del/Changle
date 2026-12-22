@@ -204,6 +204,11 @@ load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, w
 and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. Each Worker sets
 its own on its page. Never load a script from another address without adding it there first.
 
+A file of the site's that isn't there answers 404 and nobody keeps the answer (`site/scripts/postbuild.ts`,
+"Missing files"; `node site/scripts/missing_files_check.mjs` asks, the live site too). Until 2026-12-22 it answered
+with the home page, to be kept for a year, so asking for a new file a moment before its update had arrived broke it
+for everyone near that data centre. A page that arrives before the app's files looks again by itself (`site/index.html`).
+
 ## Settings (names only, never the values)
 
 | App | Secrets (Cloudflare) | Other variables |

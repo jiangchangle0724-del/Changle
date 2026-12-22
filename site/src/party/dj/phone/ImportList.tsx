@@ -8,10 +8,10 @@
 import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ListFrom, NamedSong } from "../../../shared/dj/playlists";
-import type { YtHit } from "../../../shared/dj/youtube";
+import { LONG_S, type YtHit } from "../../../shared/dj/youtube";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Skeleton } from "../../../ui/Skeleton";
-import { Cover } from "../art";
+import { Cover, Singer } from "../art";
 import { tidy } from "./songs";
 import { otherList, ytList } from "./youtube";
 
@@ -26,15 +26,15 @@ const APP: Record<ListFrom | "yt", { zh: string; en: string }> = {
   sp: { zh: "Spotify", en: "Spotify" },
 };
 
-/** `yt`: its picture's video, when it's known */
-type Row = { key: string; t: string; a: string; yt?: string };
+/** `yt`: its picture's video, when it's known; `s`: how long that is */
+type Row = { key: string; t: string; a: string; yt?: string; s?: number };
 type Got = { name: string; rows: Row[]; pick: (keys: Set<string>) => ListPicked } | "none" | "nokey" | "quota" | "link" | "read" | "offline" | null;
 
 async function load(src: ListSource): Promise<Exclude<Got, null>> {
   if (src.kind === "yt") {
     const r = await ytList(src.id);
     if (typeof r === "string") return r;
-    return { name: r.name, rows: r.hits.map((h) => ({ key: h.id, yt: h.id, ...tidy(h) })), pick: (keys) => ({ yt: r.hits.filter((h) => keys.has(h.id)) }) };
+    return { name: r.name, rows: r.hits.map((h) => ({ key: h.id, yt: h.id, s: h.s, ...tidy(h) })), pick: (keys) => ({ yt: r.hits.filter((h) => keys.has(h.id)) }) };
   }
   const r = await otherList(src.url);
   if (typeof r === "string") return r;
@@ -55,7 +55,8 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
       (r) => {
         if (gone) return;
         setGot(r);
-        if (typeof r === "object") setOn(new Set(r.rows.slice(0, room).map((x) => x.key)));
+        // (not what's longer than a song: a concert, an hour of one song over; a tap still adds it)
+        if (typeof r === "object") setOn(new Set(r.rows.filter((x) => (x.s ?? 0) <= LONG_S).slice(0, room).map((x) => x.key)));
       },
       () => !gone && setGot("offline"),
     );
@@ -124,7 +125,7 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
                   <Cover yt={x.yt} name={x.t} />
                   <span className="djr-song-text">
                     <span className="djr-song-t">{x.t}</span>
-                    {x.a && <span className="djr-song-a">{x.a}</span>}
+                    {(x.a || x.s) && <Singer a={x.a} s={x.s} zh={zh} />}
                   </span>
                   <span className="djr-list-tick" aria-hidden="true">
                     {ticked && <Check size={20} strokeWidth={3} />}

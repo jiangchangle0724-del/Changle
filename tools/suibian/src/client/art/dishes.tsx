@@ -1,10 +1,11 @@
 // The table's dishes, seen from above, drawn for 随便: one for each kind of food on round 1's menu.
-// Every phone shows the same picture (emoji differ from phone to phone, and some are missing), they
-// stay sharp at any size, and all of them together weigh less than one photo.
+// Every phone shows the same picture (emoji differ from phone to phone, and some are missing). The pages
+// don't draw these: `node scripts/pictures.mjs dishes` makes a picture of each (art/dish.tsx shows them),
+// so run it after a change here and commit what it writes.
 //
 // The drawing is 100 across, light from the top left. A dish is its vessel (plate, bowl, steamer,
 // iron pan, banana leaf…) and what is on it. Art colors are a named palette, as docs/DESIGN.md asks.
-import { Component, type ComponentChildren, type JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import type { CuisineId } from "../../engine";
 
 const C = {
@@ -732,18 +733,9 @@ const D: Record<CuisineId | "stirfry" | "curry" | "pasta", () => ComponentChildr
 
 export type DishId = keyof typeof D;
 
-/** A dish as a picture. Decoration beside words that say the same, so readers skip it. (It never changes once drawn: a turning table draws many frames.) */
-export class Dish extends Component<{ id: DishId; class?: string }> {
-  shouldComponentUpdate(next: { id: DishId; class?: string }) {
-    return next.id !== this.props.id || next.class !== this.props.class;
-  }
-  render({ id, class: c = "" }: { id: DishId; class?: string }) {
-    return (
-      <svg class={`dish ${c}`} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-        {(D[id] ?? D.other)()}
-      </svg>
-    );
-  }
-}
+/** A dish as drawn. */
+export const DishArt = ({ id }: { id: DishId }) => (
+  <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">{(D[id] ?? D.other)()}</svg>
+);
 
 export const DISH_IDS = Object.keys(D) as DishId[];
