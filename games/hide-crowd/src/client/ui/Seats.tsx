@@ -1,5 +1,6 @@
 // The lobby's eight places: everyone who's in, each their 团子 in its own flavour with their name, and the
-// empty ones still waiting. Your own is a button: a tap takes the next flavour nobody has.
+// empty ones still waiting. Your own is a button: a tap takes the next flavour nobody has. So is the first
+// empty one: it calls whoever's missing (InviteSheet.tsx).
 import { MAX_PLAYERS } from "../../engine";
 import type { ClientMsg, RoomView } from "../../room/protocol";
 import { t } from "../i18n";
@@ -7,7 +8,7 @@ import { Icon } from "./chrome";
 import { Dango, flavourKey, seatStyle } from "./Dango";
 import { DANGO_BODY } from "../dango";
 
-export function Seats(props: { view: RoomView; send?: (message: ClientMsg) => void }) {
+export function Seats(props: { view: RoomView; send?: (message: ClientMsg) => void; onInvite?: () => void }) {
   const { view, send } = props;
   const empty = Math.max(0, MAX_PLAYERS - view.players.length);
   return (
@@ -40,13 +41,26 @@ export function Seats(props: { view: RoomView; send?: (message: ClientMsg) => vo
           </li>
         );
       })}
-      {Array.from({ length: empty }, (_, index) => (
-        <li key={`empty-${index}`} class="seat is-empty" aria-hidden="true">
-          <svg class="dango" viewBox="0 0 58 58">
+      {Array.from({ length: empty }, (_, index) => {
+        const place = (
+          <svg class="dango" viewBox="0 0 58 58" aria-hidden="true">
             <path class="dango-empty" d={DANGO_BODY} />
+            {index === 0 && props.onInvite && <path class="dango-plus" d="M29 21v20M19 31h20" />}
           </svg>
-        </li>
-      ))}
+        );
+        return index === 0 && props.onInvite ? (
+          <li key="invite" class="seat is-empty is-invite">
+            <button type="button" class="seat-call" onClick={props.onInvite}>
+              {place}
+              <span class="seat-name">{t("invite")}</span>
+            </button>
+          </li>
+        ) : (
+          <li key={`empty-${index}`} class="seat is-empty" aria-hidden="true">
+            {place}
+          </li>
+        );
+      })}
     </ul>
   );
 }

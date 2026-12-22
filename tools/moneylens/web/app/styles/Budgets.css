@@ -17,9 +17,15 @@
 .budget-row.is-unset { grid-template-areas: "key name words" "key spent words"; }
 .is-unset > .budget-words { padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); }
 .is-unset > .budget-name:nth-last-child(2) { grid-row: 1 / span 2; }
+/* (with the phone's letters set much larger, where it stands goes under the name) */
+.budget-rows { container-type: inline-size; }
+@container (max-width: 14rem) {
+  .budget-row { grid-template-areas: "key name name" "key words words" "key spent spent" "bar bar bar"; }
+  .budget-row > .budget-words { justify-self: start; }
+}
 /* this month across the budgeted categories: a ring, and beside it what is left of them all */
 .budget-summary { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-4); padding-block: var(--space-4); }
-.budget-summary .ring { width: 84px; height: 84px; }
+.budget-summary .ring { width: min(5.25rem, 26vw); height: min(5.25rem, 26vw); }
 .budget-summary-words { display: grid; gap: var(--space-1); min-width: 0; }
 .budget-summary-words > * { margin: 0; font-variant-numeric: tabular-nums; }
 .budget-summary-left { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; line-height: var(--leading-tight); overflow-wrap: anywhere; }

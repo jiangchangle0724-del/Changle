@@ -13,12 +13,9 @@ import type { Ledger } from "./core";
 import { WORLD_WORD } from "./lines";
 import { record } from "./syncing";
 import { say } from "./words";
+import { large, small, tiny } from "./worldart";
 import { worldFor, worldOf } from "./worldname";
 import { WORLDS, type World } from "./worlds";
-
-const small = (world: World) => new URL(`./worlds/${world}.webp`, import.meta.url).href;
-const tiny = (world: World) => new URL(`./worlds/${world}-sm.webp`, import.meta.url).href;
-const large = (world: World) => new URL(`./worlds/${world}-lg.webp`, import.meta.url).href;
 
 /** `large`: for a picture wider than half a phone. `lazy`: one further down a list, fetched as it nears. */
 export function WorldPicture({ world, big, lazy }: { world: World; big?: boolean; lazy?: boolean }) {

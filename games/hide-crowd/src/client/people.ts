@@ -15,13 +15,13 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { ARENA, PUNCH_WINDUP_MS, STUN_MS, type Pose } from "../engine";
-import { BASE } from "./base";
+import { art } from "./base";
 
 /** the rules' floor (100 x 58) in scene units, the same both ways (Arena3D draws everything with it) */
 export const SCENE_PER_WORLD = 17.5 / ARENA.width;
 const UP = new THREE.Vector3(0, 1, 0);
 
-export const PEOPLE_FILES = { toys: `${BASE}/art/crowd-toys.glb`, clips: `${BASE}/art/crowd-clips.bin`, prints: `${BASE}/art/crowd-prints.webp` } as const;
+export const PEOPLE_FILES = { toys: art("crowd-toys.glb"), clips: art("crowd-clips.bin"), prints: art("crowd-prints.webp") } as const;
 
 /** the parts of a look, each with its own colour, in the order the pieces' points name them (tools/people/build_people.py) */
 export const CELLS = ["skin", "top", "sleeve", "trim", "bottom", "shin", "shoes", "sole", "hair", "hat", "bag", "strap", "eyes", "glint", "mouth", "brows", "blush", "gear", "gear2", "inner"] as const;

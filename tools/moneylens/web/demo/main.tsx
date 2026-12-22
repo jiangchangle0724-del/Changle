@@ -9,8 +9,10 @@ import { Note, todayHere } from "../app/ui/common";
 import { t } from "../app/i18n";
 import { setDemoRoom } from "../app/ui/room";
 import { standalone } from "../app/ui/install";
+import { followLetters } from "../app/ui/letters";
 
 document.documentElement.toggleAttribute("data-standalone", standalone());
+followLetters();
 document.documentElement.addEventListener("click", () => {});
 
 async function start(): Promise<void> {

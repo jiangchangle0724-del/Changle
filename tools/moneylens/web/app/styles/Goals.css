@@ -1,6 +1,6 @@
 /* a row: how far it has come as a ring; beside it the name, how much of how much, the account and day, and the words */
 .goal-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-4); min-height: var(--tap-crowded); padding-block: var(--space-3); }
-.goal-row .ring { width: 64px; height: 64px; }
+.goal-row .ring { width: 4rem; height: 4rem; }
 /* how far a goal has come, as the level its row fills to from the bottom */
 .goal-row { position: relative; isolation: isolate; overflow: hidden; }
 /* (the level runs to the sheet's edges, and the sheet's corners round it) */

@@ -4815,28 +4815,29 @@ async function momenting() {
   const img = sheet.locator(".split-picture img");
   await img.waitFor({ timeout: 15_000 });
   const poster = await img.evaluate((e) => ({ w: (e as HTMLImageElement).naturalWidth, h: (e as HTMLImageElement).naturalHeight, alt: (e as HTMLImageElement).alt, src: (e as HTMLImageElement).src }));
-  ok(poster.w === 1080 && poster.h === 1350 && poster.alt.split("\n")[0] === "惠斯勒周末" && poster.alt.includes(say("zh", "momentSpent", { amount: "$90.00" })) && poster.alt.includes(say("zh", "momentTransfers", { n: 2 })), `发两清图: a poster, 1080 by 1350, that says the ledger, what it came to and how few transfers (${poster.alt.split("\n").join(" / ")})`);
+  ok(poster.w === 1080 && poster.h === 1440 && poster.alt.split("\n")[0] === "惠斯勒周末" && poster.alt.includes(say("zh", "momentSpent", { amount: "$90.00" })) && poster.alt.includes(say("zh", "momentTransfers", { n: 2 })), `发两清图: a poster, 1080 by 1440, that says the ledger, what it came to and how few transfers (${poster.alt.split("\n").join(" / ")})`);
   writeFileSync(join(out, "moment-poster-zh.png"), Buffer.from(poster.src.split(",")[1], "base64"));
-  // (on the poster: the seal's red ink in its upper half, and light text under it)
+  // (on the poster: its world, lit, with the seal's red ink on its edge; light words under it; and the code's paper at the foot)
   // (no functions of its own inside: the build would carry its helpers into the page)
   const inked = await img.evaluate((e) => {
     const c = document.createElement("canvas");
     c.width = 1080;
-    c.height = 1350;
+    c.height = 1440;
     const x = c.getContext("2d")!;
     x.drawImage(e as HTMLImageElement, 0, 0);
-    const top = x.getImageData(0, 150, 1080, 600).data;
-    const name = x.getImageData(0, 770, 1080, 44).data;
-    const sum = x.getImageData(0, 880, 1080, 40).data;
-    let red = 0;
-    let named = 0;
-    let summed = 0;
-    for (let i = 0; i < top.length; i += 4) if (top[i] > 200 && top[i + 1] < 140 && top[i + 2] < 130) red++;
-    for (let i = 0; i < name.length; i += 4) if (name[i] > 200 && name[i + 1] > 200 && name[i + 2] > 200) named++;
-    for (let i = 0; i < sum.length; i += 4) if (sum[i] > 200 && sum[i + 1] > 200 && sum[i + 2] > 200) summed++;
-    return { red: red / (top.length / 4), name: named / (name.length / 4), sum: summed / (sum.length / 4) };
+    const share = { world: 0, red: 0, name: 0, sum: 0, paper: 0 };
+    const places: [keyof typeof share, number, number, number, number][] = [["world", 220, 160, 420, 520], ["red", 634, 479, 300, 300], ["name", 300, 900, 480, 70], ["sum", 300, 996, 480, 44], ["paper", 76, 1204, 160, 160]];
+    for (const [what, left, top, width, height] of places) {
+      const at = x.getImageData(left, top, width, height).data;
+      for (let i = 0; i < at.length; i += 4) {
+        const [r, g, b] = [at[i], at[i + 1], at[i + 2]];
+        if (what === "red" ? r > 200 && g < 140 && b < 130 : what === "world" ? r + g + b > 240 : r > 200 && g > 200 && b > 200) share[what] += 4 / at.length;
+      }
+    }
+    return share;
   });
-  ok(inked.red > 0.04 && inked.name > 0.02 && inked.sum > 0.02, `and it is painted so: red ink where the seal is (${(inked.red * 100).toFixed(1)}%), the name under it (${(inked.name * 100).toFixed(1)}%), then what it came to (${(inked.sum * 100).toFixed(1)}%)`);
+  const part = (n: number) => `${(n * 100).toFixed(1)}%`;
+  ok(inked.world > 0.3 && inked.red > 0.1 && inked.name > 0.06 && inked.sum > 0.06 && inked.paper > 0.4, `and it is painted so: its world lit (${part(inked.world)}), red ink where the seal is (${part(inked.red)}), the name under it (${part(inked.name)}), then what it came to (${part(inked.sum)}), and the code on its paper (${part(inked.paper)})`);
   await pa.waitForTimeout(300);
   await pa.screenshot({ path: join(out, "moment-sheet-zh-390x664.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));

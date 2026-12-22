@@ -71,8 +71,18 @@ test("the lobby works either way up: a guest scans the code with the phone uprig
   const mia = await phone(browser, "Mia", "en", { size: { width: 360, height: 640 } });
   await steve.goto(`/hide/r/${code}?flat=1`);
   await expect(steve.locator(".lobby")).toBeVisible();
+  // one short: the button calls them, with a code to scan and the link
+  await steve.getByRole("button", { name: "还差 1 人，叫人来" }).click();
+  await expect(steve.locator(".invite .qr")).toBeVisible();
+  expect(await steve.locator(".invite .qr").getAttribute("aria-label")).toMatch(new RegExp(`/hide/r/${code}$`));
+  await expect(steve.locator(".invite")).toContainText(code);
+  await bigTargets(steve);
+  await sheetReady(steve);
+  await steve.keyboard.press("Escape");
+  await expect(steve.locator(".sheet")).toHaveCount(0);
   await mia.goto(`/hide/r/${code}?flat=1`);
   await expect(steve.locator(".seats")).toContainText("Mia");
+  await expect(steve.getByRole("button", { name: "开始" })).toBeVisible();
   for (const page of [steve, mia]) {
     await expect(page.locator(".turn-layer")).toHaveCount(0);
     await expect(page.locator(".seat")).toHaveCount(8);

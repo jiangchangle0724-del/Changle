@@ -4,8 +4,7 @@
 // out on a 1920 x 1080 stage that scales to the screen; the arena itself is drawn at the screen's own
 // size underneath. Its lobby is an invitation: the code to scan, the eight places, and the game being
 // played behind it.
-import qrcode from "qrcode-generator";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { MATCH_MS, READY_MS, SCORE_TO_WIN } from "../../engine";
 import type { EventView, GameView, RoomView } from "../../room/protocol";
@@ -21,12 +20,12 @@ import { Heads, lineUp } from "./Heads";
 import { QUESTS } from "./quest";
 import { PenaltyStamp } from "./Penalty";
 import { clockText, roundLine, useClock } from "./Play";
+import { Qr } from "./Qr";
 import { Ready, useReady } from "./Ready";
-import { inRound, NextLine, ResultTable, resultLabel, resultTitle, TricksterResult } from "./Result";
+import { inRound, MoreTitles, NextLine, ResultTable, resultLabel, resultTitle, TricksterResult, Victory } from "./Result";
 import { Seats } from "./Seats";
 import {
   arenaEvents,
-  Awards,
   CalloutBanner,
   DrillCall,
   INTRO_WINDOW_MS,
@@ -66,24 +65,6 @@ function Stage({ children, class: extra = "" }: { children: ComponentChildren; c
     <div class={`tv-stage ${extra}`} style={{ width: STAGE_W, height: STAGE_H, transform: `translate(-50%, -50%) scale(${k})` }}>
       {children}
     </div>
-  );
-}
-
-export function Qr({ text }: { text: string }) {
-  const path = useMemo(() => {
-    const qr = qrcode(0, "M");
-    qr.addData(text);
-    qr.make();
-    const count = qr.getModuleCount();
-    let d = "";
-    for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) if (qr.isDark(row, col)) d += `M${col + 2} ${row + 2}h1v1h-1z`;
-    return { d, size: count + 4 };
-  }, [text]);
-  return (
-    <svg class="qr" viewBox={`0 0 ${path.size} ${path.size}`} role="img" aria-label={text} shape-rendering="crispEdges">
-      <rect width={path.size} height={path.size} class="qr-paper" />
-      <path d={path.d} class="qr-ink" />
-    </svg>
   );
 }
 
@@ -322,7 +303,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: true, music: true, final: !!view.knockout?.final });
+  useRoundSounds(game, seconds, { screen: true, music: true, final: !!view.knockout?.final, won: !!view.result?.winner });
   const shown = arenaEvents(game);
   const feasted = useFeast(game.events);
   const drill = useDrill(game, receivedAt);
@@ -342,6 +323,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
   // the penalty takes the screen first, then the results
   const [stampDone, setStampDone] = useState(false);
   const round = view.result?.round ?? 0;
+  const stamping = !!view.result?.penalty && !stampDone;
   useEffect(() => {
     setStampDone(false);
     if (!view.result?.penalty || !over) return;
@@ -362,6 +344,8 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
     lights: playing ? null : game.lights ?? null,
     intro,
     replay: playing ? { focus: playing.clip.focus, angle: playing.clip.angle, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled, names: replayNames(playing) } : null,
+    // (the results stand on the right: whoever won dances on, on the left)
+    aside: over && !stamping ? { x: -0.5, y: -0.16 } : null,
     bigScreen: true,
     net
   } as const;
@@ -370,7 +354,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
       <div class="tv-arena">
         <Arena {...arenaProps} label={t(game.arena)} youLabel="" fallback={<ArenaFallback {...arenaProps} />} />
       </div>
-      <Stage class={`tv-hud${playing ? " is-replay" : ""}`}>
+      <Stage class={`tv-hud${playing ? " is-replay" : ""}${game.phase === "over" ? " is-over" : ""}`}>
         <TvBar view={view} game={game} seconds={seconds} />
         <Ready game={game} left={ready} tv />
         {/* (nobody is marked: said for a round's first few seconds, then the crowd has the screen to itself) */}
@@ -380,6 +364,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
         <CalloutBanner callout={callout} tv />
         <OvertimeBanner shown={overtime} tv />
         <FooledBanner shown={fooled} tv />
+        {game.phase === "over" && !playing && !over && <Victory view={view} tv />}
         <ReplayOverlay playing={playing} />
         {feasted && game.phase === "playing" && (
           <p class="tv-feast" role="status" key={feasted}>
@@ -388,41 +373,30 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
           </p>
         )}
         {over && (
-          <div class="tv-over">
-            {view.result!.penalty && !stampDone ? (
-              <PenaltyStamp penalty={view.result!.penalty} table={inRound(view)} custom={view.settings.custom} tv />
+          <div class={`tv-over${stamping ? "" : " is-result"}`}>
+            {stamping ? (
+              <PenaltyStamp penalty={view.result!.penalty!} table={inRound(view)} custom={view.settings.custom} tv />
             ) : (
-              <section class="tv-result">
-                <p class="result-round">{resultLabel(view)}</p>
-                <h2 class="tv-result-title">{resultTitle(view)}</h2>
-                <ResultTable view={view} />
-                <TricksterResult view={view} />
-                <Awards
-                  awards={tvAwards(view)}
-                  label={view.result!.knockout?.done ? "koTitles" : view.result!.match?.done ? "matchTitles" : "awards"}
-                  quest={view.result!.knockout?.done || view.result!.match?.done ? null : game.arena}
-                />
-                <NextLine view={view} />
-                <LotCall view={view} />
-                <p class="tv-wait">{t("nextWhenReady")}</p>
-              </section>
+              <>
+                <header class="tv-result-head">
+                  <p class="result-round">{resultLabel(view)}</p>
+                  <h2 class="tv-result-title">{resultTitle(view)}</h2>
+                </header>
+                <section class="tv-result">
+                  <ResultTable view={view} />
+                  <TricksterResult view={view} />
+                  <MoreTitles view={view} />
+                  <NextLine view={view} />
+                  <LotCall view={view} />
+                  <p class="tv-wait">{t("nextWhenReady")}</p>
+                </section>
+              </>
             )}
           </div>
         )}
       </Stage>
     </>
   );
-}
-
-/**
- * The titles on the big screen: the round's, a match's last place's, or a knockout's once it's won (none
- * between its stages: who's through is the news); a full room shows the first four, so it all fits.
- */
-function tvAwards(view: RoomView) {
-  const result = view.result!;
-  const knockout = result.knockout;
-  const awards = knockout ? (knockout.done ? knockout.awards : []) : result.match?.done ? result.match.awards : result.awards ?? [];
-  return view.players.filter((player) => player.inRound || player.rank !== undefined).length > 5 ? awards.slice(0, 4) : awards;
 }
 
 export function TvPage({ reconnecting, generation, view, receivedAt, net, table, notice }: { reconnecting: boolean; generation: number; view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {

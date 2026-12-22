@@ -13,7 +13,7 @@ import { Dish } from "../art/dishes";
 import { getLang, t, tx, type Key } from "../i18n";
 import { enter, play } from "../motion";
 import { serverNow } from "../store";
-import { timeLabel } from "../when";
+import { clockLabel, timeLabel } from "../when";
 import { Message, allergenWord } from "./common";
 import { Delivery } from "./Delivery";
 
@@ -41,17 +41,19 @@ export function price(p: Place): string | undefined {
 /** Its cuisines, one the table liked first. */
 export const cuisinesOn = (c: CardView): CuisineId[] => (c.cuisines?.length ? c.cuisines : [c.place.cuisine]);
 
-/** The short intro: its cuisines ("中式烧烤 · 串串、火锅"), what it mainly serves (unless a cuisine already says it), price, how far. */
+/**
+ * The short intro: its cuisines ("中式烧烤 · 串串、火锅"), how far, the price, what it mainly serves (unless
+ * a cuisine already says it). In the order they matter: a folded card has one line for it.
+ */
 export function intro(c: CardView): string {
   const p = c.place;
   const sep = t("listSep");
   const kind = cuisinesOn(c).map((x) => tx(CUISINES[x])).join(sep);
-  const parts = [kind];
-  const dishes = (p.dishes ?? []).flatMap((d) => (DISHES[d] ? [tx(DISHES[d])] : [])).filter((d) => !kind.toLowerCase().includes(d.toLowerCase()));
-  if (dishes.length) parts.push(t("mainly", { what: dishes.join(sep) }));
+  const parts = [kind, distance(c.meters)];
   const pr = price(p);
   if (pr) parts.push(pr);
-  parts.push(distance(c.meters));
+  const dishes = (p.dishes ?? []).flatMap((d) => (DISHES[d] ? [tx(DISHES[d])] : [])).filter((d) => !kind.toLowerCase().includes(d.toLowerCase()));
+  if (dishes.length) parts.push(t("mainly", { what: dishes.join(sep) }));
   return parts.join(" · ");
 }
 
@@ -131,9 +133,12 @@ export const Stars = ({ p }: { p: Place }) => (
   </span>
 );
 
+/** Minutes to last orders from which a card says so in amber. */
+const SOON = 60;
+
 /** What matters now, each with its icon: the wait, how to get there, how long the kitchen is open, booking. */
 export function Facts({ c }: { c: CardView }) {
-  // Now: minutes until last orders. Planned: when it closes then.
+  // Now: until when the kitchen takes orders. Planned: when it closes then.
   const last = c.at === undefined && c.lastOrderAt !== undefined ? Math.round((c.lastOrderAt - serverNow()) / 60_000) : undefined;
   const until = c.at !== undefined ? c.closesAt : undefined;
   const walk = <li key="walk"><Footprints aria-hidden="true" /><span class="sr">{t("rangeWalk")}</span>{c.walkMin > 60 ? t("overHour") : t("minutesN", { n: c.walkMin })}</li>;
@@ -142,7 +147,7 @@ export function Facts({ c }: { c: CardView }) {
     <ul class="facts">
       <li class={`wait-${c.wait.level}`}><Hourglass aria-hidden="true" />{t(`waitShort${c.wait.level}` as Key)}</li>
       {c.drive ? [drive, walk] : [walk, drive]}
-      {last !== undefined && <li><Clock aria-hidden="true" />{last > 180 ? t("closesLate") : t("lastOrder", { n: Math.max(0, last) })}</li>}
+      {last !== undefined && <li class={last <= SOON ? "soon" : undefined}><Clock aria-hidden="true" />{last > 180 ? t("closesLate") : t("lastOrderBy", { time: clockLabel(c.lastOrderAt!) })}</li>}
       {until !== undefined && <li><Clock aria-hidden="true" />{t("openUntil", { time: timeLabel(until) })}</li>}
       {/* Booking matters for a meal planned ahead; for one right now it's in the details. */}
       {c.place.reservable && c.at !== undefined && <li><CalendarCheck aria-hidden="true" />{t("reservable")}</li>}
@@ -275,7 +280,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
   }, [heat, matched, vetoed, open]);
   const p = c.place;
   return (
-    <article ref={article} class={`place${small ? " compact" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
+    <article ref={article} class={`place${small ? " compact" : ""}${open || win ? " opened" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
       <Cover c={c} eager={c.rank <= 2 || win || always}>
         {ranked && <Rank n={c.rank} />}
         <Heat matched={matched} heat={heat} tagRef={heatEl} />
