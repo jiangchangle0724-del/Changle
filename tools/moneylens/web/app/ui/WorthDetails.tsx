@@ -14,6 +14,7 @@ import { Figure } from "./figure";
 import { columnAt, round, smoothPath, useSize } from "./line";
 import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
+import { useRun } from "./run";
 import type { WorthData } from "./Worth";
 
 /** Room round the line: for its dot at the sides and above, and for the words under it. */
@@ -28,7 +29,6 @@ const PAD = 14, TOP = 12, BOTTOM = 22;
 function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: number | null) => void }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
-  const held = useRef<number | null>(null);
   const [width, height] = useSize(ref, [320, 120]);
   const values = [...net.months.map((m) => m.amount), net.today];
   const known = values.flatMap((v, i) => v === null ? [] : [i]);
@@ -50,7 +50,7 @@ function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: n
     // (a point's own column reaches half a step to each side of it)
     onAt(nearest(first + columnAt(clientX - box.left - PAD + (box.width - 2 * PAD) / n / 2, (box.width - 2 * PAD) * (n + 1) / n, n + 1)));
   };
-  const release = (event: PointerEvent): void => { if (held.current === event.pointerId) { held.current = null; onAt(null); } };
+  const run = useRun(pick, () => onAt(null));
   const key = (event: KeyboardEvent): void => {
     const place = known.indexOf(nearest(shown)), step: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
     if (event.key === "Home" || event.key === "End") onAt(event.key === "Home" ? first : known.at(-1)!);
@@ -63,11 +63,7 @@ function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: n
   const point = values[shown] ?? null;
   return <div class="month-line worth-trend" ref={ref} role="slider" tabIndex={0} aria-label={t("worthTrend", { currency: net.currency })}
     aria-valuemin={first} aria-valuemax={last} aria-valuenow={shown} aria-valuetext={`${said(shown)}: ${point === null ? t("worthUnknown") : amountText(point, net.currency)}`}
-    onKeyDown={key} onBlur={() => onAt(null)}
-    onPointerDown={(event) => { if (event.isPrimary && event.button === 0) { held.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); pick(event.clientX); } }}
-    onPointerMove={(event) => { if (held.current === event.pointerId || event.pointerType === "mouse") pick(event.clientX); }}
-    onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
-    onPointerLeave={(event) => { if (held.current === null && event.pointerType === "mouse") onAt(null); }}>
+    onKeyDown={key} onBlur={() => onAt(null)} {...run}>
     <svg class="month-line-svg" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
       <defs><linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1"><stop class="month-line-stop-top" offset="0" /><stop class="month-line-stop-end" offset="1" /></linearGradient></defs>
       {known.length < last - first + 1 && <path class="worth-base" d={`M${x(first)} ${base}H${x(last)}`} />}

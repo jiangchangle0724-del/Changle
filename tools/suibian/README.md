@@ -16,13 +16,15 @@ on the plate. The page is white with a warm light at the top (`--color-sun`), th
 only ever the button that goes on, green is 想去 / 想吃, red is no. 骰子团子, the site's own little character, sits at
 the head and says what's going on (`src/client/art/mascot.tsx`). Every dish is a drawing of ours
 (`src/client/art/dishes.tsx`: all 32 menu items and a few more, one SVG each), not an emoji, so every phone shows
-the same one. Every color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied
+the same one. The pages show each as a picture made from that drawing (`art/dish.tsx`, `/eat/dish/<name>.webp`):
+a drawing with its soft shadow took a phone up to ten times as long to put on the screen, and there are dozens. Every color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied
 unchanged from `site/src/styles/tokens.css`; `src/client/styles.css` maps them to roles for a bright page and holds
 what every screen shares, each screen's own styles are in `src/client/styles/*.css`, and `motion.css` is always the
 last one (`scripts/build.mjs`). `tests/design.test.ts` checks them all. The phone's own faces are used (SF and 苹方 on
 an iPhone), SF Rounded for numbers; the two web fonts in `src/client/fonts/` are still served but no page asks for
 them. The app's icon and the picture a link shows in a chat are drawn from the same art by
-`node scripts/pictures.mjs` (run it after changing the art, and commit `src/client/pictures/`).
+`node scripts/pictures.mjs`, the dishes' pictures by `node scripts/pictures.mjs dishes`. Run it after changing the
+art, and commit `src/client/pictures/`; a test fails while a drawing is newer than its picture.
 
 **One question a screen.** Each screen asks one thing and has one button to go on, under the thumb; everything else is
 a capsule that says what's chosen and opens a sheet (`ui/Sheet.tsx`) with only that question. The first screen of
@@ -36,6 +38,15 @@ or keyframes on them, which a test checks). Everything else answers once: someon
 flies from 想去 to the button that keeps it, the dome comes off the dish and the stamp falls on the place. Android
 phones buzz lightly with them. The tie's turn follows the server's clock, so every phone shows the same one. With
 reduced motion all of it becomes a short fade. Nothing moves while the table is idle.
+
+**Smooth on a slow phone** (Steve, 2026-12-21: 「使用起来有点卡顿不够流畅」). What keeps it so: a tap redraws only what
+it changes (`kept()` in `ui/common.tsx`: a card that says the same thing isn't drawn again; the home table is a
+component of its own); a long list puts three cards on the screen at once and the others one a frame, and the phone
+skips the ones out of sight; nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+moving part writes on its own element, never a variable on the page, which would make the phone go over every
+element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
+`ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the
+page before and after the change, and the run's summary says how long the screen stood still at each step.
 
 How a table goes:
 

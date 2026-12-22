@@ -1,6 +1,6 @@
 /** 红包扭蛋机（11-25）：钱不够不扭，扭出来的不重复，12 样扭完就没了；没扭到的样子选不了、主机画默认。 */
 import { describe, expect, test } from 'vitest';
-import { choices, cleanGacha, cleanLook, DEFAULT_LOOK, GACHA, isLocked, LOOK_LISTS, lockLook, randomLook, stepLook } from '../look';
+import { choices, cleanGacha, cleanLook, DEFAULT_LOOK, GACHA, isLocked, LOOK_LISTS, lockLook, randomLook } from '../look';
 import { coins, GACHA_PRICE, leftToWin, pull, type GachaSave } from './gacha';
 
 describe('红包扭蛋机', () => {
@@ -58,17 +58,6 @@ describe('红包扭蛋机', () => {
     const wearing = cleanLook({ ...DEFAULT_LOOK, hat: 'tiger', glasses: 'heart', voice: 'meow' });
     expect(lockLook(wearing, some)).toEqual({ ...DEFAULT_LOOK, hat: 'tiger', voice: 'meow' });
     expect(lockLook(wearing, none)).toEqual(DEFAULT_LOOK);
-    // 一个一个往后翻：没扭到的跳过
-    let look = DEFAULT_LOOK;
-    const hats: string[] = [];
-    for (let k = 0; k < 20; k++) {
-      look = stepLook(look, 'hat', 1, some);
-      hats.push(look.hat);
-    }
-    expect(hats).toContain('tiger');
-    expect(hats.some((h) => ['caishen', 'lion', 'helmet', 'party'].includes(h))).toBe(false);
-    // 戴着别处扭到的：往后一个是第一个
-    expect(stepLook(wearing, 'hat', 1, none).hat).toBe('none');
     for (let k = 0; k < 100; k++) {
       const r = randomLook(Math.random, none);
       expect(lockLook(r, none)).toEqual(r);

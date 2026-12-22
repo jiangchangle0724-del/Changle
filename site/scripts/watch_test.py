@@ -14,6 +14,7 @@ import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
+import king_moves as K  # noqa: E402
 import party_test as P  # noqa: E402
 from party_test import me, ok, phone, room, until, view  # noqa: E402
 
@@ -611,8 +612,8 @@ def t_drama(t):
         else:
             time.sleep(0.3)
     ok(t.wait_phase("end"), "drama: three acts, the curtain call")
-    ok(until(lambda: t.tv.locator(".tvx-podium .tvx-place").count() == 3, 120000, 500), "drama: the awards, then the podium")
-    t.tv.wait_for_timeout(1500)
+    ok(until(lambda: t.tv.locator(".dm-bows .dm-bow").count() == 3, 120000, 500), "drama: the awards, then the bows")
+    t.tv.wait_for_timeout(2600)
     shot(t.screens, "dm-08-finale")
     t.end()
 
@@ -1109,45 +1110,40 @@ def t_rogue(t):
 
 def t_king(t):
     t.start("king")
-    ok(t.wait_phase("deal"), "king: the sticks are dealt")
+    ok(t.wait_phase("deal"), "king: the slips are in the cup")
     t.tv.wait_for_timeout(1000)
     shot(t.screens, "kg-01-deal")
-    for i, g in enumerate(t.players):
+    for g in t.players:
         clear_stamps([g], wait=False)
-        free = g.locator(".holder-svg g[role=button][aria-disabled='false']")
-        (free.last if i % 2 else free.first).click()
-        time.sleep(0.4)
-    ok(until(lambda: len(view(t.host)["pulledIds"]) == 3, 5000), "king: everyone has drawn")
+        K.pull(g)
+    ok(until(lambda: len(view(t.host)["pulledIds"]) == 3, 5000), "king: everyone has pulled")
     tokens = {g._name: view(g).get("myToken") for g in t.players}
     ok("K" in tokens.values(), f"king: one of them is the king {tokens}")
-    # whose number is whose: no number on a screen yet, and nobody's stick in the screens' copy
+    # whose number is whose: no number on a screen yet, and nobody's slip in the screens' copy
     for pg in t.screens:
-        ok(pg.locator(".tvk-num").count() == 0, f"king: the {pg._name} shows no one's number")
+        ok(pg.locator(".kg-num, .kg-plate, .kf-plate").count() == 0 and (view(pg) or {}).get("myToken") is None, f"king: the {pg._name} shows no one's number")
     views_clean(t, "king deal")
     for g in t.players:
-        g.get_by_role("button", name=L("记住了", "Got it")).click()
+        K.got(g)
         time.sleep(0.25)
-    ok(t.wait_phase("crown"), "king: crowned once everyone has looked")
-    t.tv.wait_for_timeout(1200)
-    shot(t.screens, "kg-02-crown")
-    ok(t.tv.locator(".tvk-king-name").count() == 1 and t.tv.locator(".tvk-num").count() == 0, "king: the king, and still no numbers")
+    ok(t.wait_phase("crown"), "king: everyone has looked")
+    K.drum(t.players[0], 6)
     king = by_pid(t, view(t.host)["king"])
-    king.get_by_role("button", name=L("国王抽命令", "Draw an order")).click()
+    ok(until(lambda: king._name in t.tv.locator(".tvk2-say").last.inner_text(), 15000), "king: the crown comes down, the TV names the king")
+    ok(view(t.tv).get("offer") is None and not view(t.tv)["called"], "king: and still no numbers, nor what the king has to choose from")
+    shot(t.screens, "kg-02-crown")
+    want = K.order(king)
     ok(t.wait_phase("command"), "king: the order")
-    nums = view(t.tv)["cmd"]["nums"]
-    t.tv.wait_for_timeout(900)
-    ok(t.tv.locator(".tvk-cmd").count() == 1 and t.tv.locator(".tvk-nums li").count() == len(nums) and t.tv.locator(".tvk-nums li.is-up").count() == 0, f"king: the order and its numbers {nums}, nobody named yet")
+    t.tv.wait_for_timeout(700)
+    ok(t.tv.locator(".tvk2-edict .kg-edict").count() == 1, f"king: the edict, with {want} numbers")
     shot(t.screens, "kg-03-order")
-    for g in t.players:
-        if view(g).get("myToken") in nums:
-            g.get_by_role("button", name=re.compile(L("站出来", "Step up"))).click()
-            time.sleep(0.3)
-    ok(until(lambda: t.tv.locator(".tvk-nums li.is-up").count() == len(nums), 4000), "king: the numbers called step up, by name")
+    ok(until(lambda: t.tv.locator(".kg-order .kg-who").count() == want, 20000), "king: the lamps find the ones called, by name")
     t.tv.wait_for_timeout(600)
-    shot(t.screens, "kg-04-stepped")
+    shot(t.screens, "kg-04-found")
     clear_stamps(t.players)
-    king.get_by_role("button", name=re.compile(L("执行完毕", "Done"))).click()
-    ok(until(lambda: view(t.tv)["phase"] == "deal" and view(t.tv)["round"] == 2, 4000), "king: the next round")
+    until(lambda: king.get_by_role("button", name=K.NEXT).count() == 1, 12000)
+    king.get_by_role("button", name=K.NEXT).last.click()
+    ok(until(lambda: view(t.tv)["phase"] == "deal" and view(t.tv)["round"] == 2, 6000), "king: the next round")
     t.end()
 
 

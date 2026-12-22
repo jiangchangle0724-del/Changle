@@ -11,9 +11,9 @@ import { vancouverClock } from "../../engine/time";
 import { UNITS, weighed, type Source, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
 import { t, unitName, type Key } from "../i18n";
-import { IconBack, money, qtyText, Skeleton, useLang, useTitle } from "./common";
+import { money, qtyText, Skeleton, useLang, useTitle } from "./common";
 import { IconDownload } from "./icons-my";
-import { useMerchant, onReturn, TroublePanel } from "./My";
+import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
 
 const BYS: readonly ReportBy[] = ["day", "week", "month"];
 const BY_WORDS: Record<ReportBy, Key> = { day: "reportByDay", week: "reportByWeek", month: "reportByMonth" };
@@ -67,10 +67,7 @@ export function Report({ slug }: { slug: string }) {
   return (
     <div class="page page-grouped">
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
         {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}

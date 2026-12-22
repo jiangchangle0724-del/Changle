@@ -1,189 +1,101 @@
-/* C77: the month's calendar of pay and bills. Pay is jade, bills amber; what is still expected is a ring, what has
-   landed a dot; today is ringed in the accent; a day the balance would be below zero takes the warning colour. */
-.coming-months {
+/* C77, drawn again on 2026-12-22: a month of pay and bills. Pay is jade and a bill amber; what has landed is a dot, what
+   is still to come a ring. The balance is a line as far as it is known and dots after that. */
+.coming {
   --pay: color-mix(in oklab, var(--gel-jade) 62%, var(--night));
   --bill: var(--color-warning);
   display: grid;
-  gap: var(--space-6);
-  touch-action: pan-y pinch-zoom;
-}
-.coming-key {
-  --pay: color-mix(in oklab, var(--gel-jade) 62%, var(--night));
-  --bill: var(--color-warning);
-  display: flex;
-  justify-content: center;
   gap: var(--space-4);
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
 }
-.coming-key span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.coming-key i,
-.coming-dots i,
-.coming-item > i {
+.coming-missing { margin: 0; }
+.coming i {
+  flex: none;
   width: var(--space-2);
   height: var(--space-2);
   border-radius: var(--r-pill);
 }
-.coming-key .is-pay,
-.coming-dots .is-pay,
-.coming-item > .is-pay {
-  background: var(--pay);
-  color: var(--pay);
-}
-.coming-key .is-bill,
-.coming-dots .is-bill,
-.coming-item > .is-bill {
-  background: var(--bill);
-  color: var(--bill);
-}
-.coming-missing {
-  margin: 0;
-}
-.coming-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
-}
-.coming-head h2 {
-  text-align: center;
-}
-.coming-step {
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--r-pill);
+.coming i.is-pay { background: var(--pay); color: var(--pay); }
+.coming i.is-bill { background: var(--bill); color: var(--bill); }
+.coming i.is-move { background: var(--color-text-2); color: var(--color-text-2); }
+.coming i.is-ahead { border: 2px solid currentColor; background: none; }
+
+/* ---------- what the account has on each day (its line is pace.css's) ---------- */
+.coming-balance { padding-top: var(--space-1); }
+.coming-balance .is-short { color: var(--danger-ink); }
+.coming-balance .month-line { height: calc(var(--space-12) * 2.5); }
+.coming-moves { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-size: var(--text-sm); }
+.coming-moves b { color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coming-moves b.is-pay { color: var(--success-ink); }
+.month-line-now.is-ahead { stroke-dasharray: 0.5 6.5; }
+.coming-area-ahead { opacity: 0.45; }
+.coming-point { stroke: var(--color-paper); stroke-width: 2; }
+.coming-point.is-pay { fill: var(--pay); }
+.coming-point.is-bill { fill: var(--bill); }
+.coming-point.is-move { fill: var(--color-text-2); }
+.coming-point.is-ahead { fill: var(--color-paper); }
+.coming-point.is-ahead.is-pay { stroke: var(--pay); }
+.coming-point.is-ahead.is-bill { stroke: var(--bill); }
+.coming-point.is-ahead.is-move { stroke: var(--color-text-2); }
+.coming-zero { stroke: var(--color-warning); stroke-width: 1; stroke-dasharray: 4 4; }
+.coming-low {
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-warning) 12%, var(--color-paper));
   color: var(--color-text);
+  font-size: var(--text-sm);
 }
-.coming-step:disabled {
-  color: var(--color-text-3);
-  opacity: 0.4;
-}
-.coming-step.is-next svg {
-  transform: scaleX(-1);
-}
-.coming-month {
-  display: grid;
-  gap: var(--space-3);
-}
-/* no gap between the columns: each day gets its whole seventh, 46px and more on a 360px phone */
+
+/* ---------- the days ---------- */
+/* (a narrower margin than other sheets have: each day gets its whole seventh, 44px and more on a 360px phone) */
+.coming-sheet { gap: var(--space-2); overflow: clip; padding-inline: var(--space-2); touch-action: pan-y pinch-zoom; }
 .coming-week,
 .coming-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   row-gap: var(--space-1);
 }
-.coming-week span {
-  text-align: center;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
+.coming-week span { color: var(--color-text-2); font-size: var(--text-xs); font-weight: 600; text-align: center; }
 .coming-day {
+  position: relative;
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--space-1);
+  place-items: center;
   min-width: 0;
-  min-height: var(--tap);
+  /* (as tall as the phone's letters need: the dots stay clear of the number) */
+  min-height: max(var(--tap), 2.75rem);
   border-radius: var(--r-field);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  transition: background var(--dur-exit) var(--ease-out);
 }
-.coming-day[aria-pressed="true"] {
-  background: var(--color-raised);
-  font-weight: 700;
-}
-.coming-day.is-today {
-  box-shadow: inset 0 0 0 2px var(--color-accent);
-}
-.coming-day.is-low {
-  background: color-mix(in oklab, var(--color-warning) 14%, var(--color-paper));
-  color: var(--color-warning);
-}
-.coming-dots {
-  display: flex;
-  gap: var(--space-1);
-  min-height: var(--space-2);
-}
-/* still to come: a ring rather than a dot */
-.coming-day.is-ahead .coming-dots .is-pay {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--pay);
-}
-.coming-day.is-ahead .coming-dots .is-bill {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--bill);
-}
-.coming-balance {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-}
-.coming-balance svg {
-  width: 100%;
-  height: calc(var(--space-12) - var(--space-1));
-  overflow: visible;
-}
-.coming-balance polyline {
-  fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-  stroke-linejoin: round;
-}
-.coming-zero {
-  stroke: var(--color-warning);
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-  vector-effect: non-scaling-stroke;
-}
-.coming-balance figcaption,
-.coming-low {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-.coming-low {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--r-field);
-  background: color-mix(in oklab, var(--color-warning) 12%, var(--color-paper));
-  color: var(--color-text);
-}
-.coming-picked {
-  display: grid;
-  gap: var(--space-2);
-}
-.coming-short {
-  color: var(--color-warning);
-}
-.coming-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap);
-  padding: var(--space-2) 0;
-}
-.coming-item > i {
-  flex: none;
-}
-.coming-words {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.coming-amount {
-  flex: none;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+/* (under the number, which stays in the middle of its day whether anything lands on it or not) */
+.coming-dots { position: absolute; inset: auto 0 calc(var(--space-1) / 2); display: flex; justify-content: center; gap: var(--space-1); }
+.coming-day.is-today { background: color-mix(in oklab, var(--cobalt) 12%, var(--color-paper)); color: color-mix(in oklab, var(--cobalt) 78%, var(--night)); font-weight: 800; }
+.coming-day.is-low { background: color-mix(in oklab, var(--color-warning) 14%, var(--color-paper)); color: var(--color-warning); }
+.coming-day.is-at { box-shadow: inset 0 0 0 2px var(--cobalt); }
+.coming-day[aria-pressed="true"] { background: var(--night); color: var(--color-paper); }
+.coming-day[aria-pressed="true"] i:not(.is-ahead) { background: var(--color-paper); }
+.coming-day[aria-pressed="true"] i { color: var(--color-paper); }
+.coming-key { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-4); margin: 0; color: var(--color-text-2); font-size: var(--text-xs); font-weight: 600; }
+.coming-key span { display: inline-flex; align-items: center; gap: var(--space-1); }
+/* another month's days come in from the side they are on */
+.coming-on { animation: coming-on var(--dur-enter) var(--ease-out); }
+.coming-back { animation: coming-back var(--dur-enter) var(--ease-out); }
+@keyframes coming-on { from { transform: translateX(calc(var(--motion-shift) * 2)); opacity: 0; } }
+@keyframes coming-back { from { transform: translateX(calc(var(--motion-shift) * -2)); opacity: 0; } }
+
+/* ---------- the list ---------- */
+/* (one day's: no day to say again, so its dot takes no more room than it needs) */
+.coming-one .ahead-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+.coming-kind { display: grid; place-items: center; }
+.coming-state { display: block; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; }
+.coming-state.is-late { color: var(--color-warning); }
+
+@media (min-width: 900px) {
+  .coming { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; }
+  .coming-sheet { grid-area: 1 / 2 / span 2; }
+  .coming-picked { grid-column: 1; }
+  .coming-day { min-height: 4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .coming-day {
-    transition: none;
-  }
+  .coming-on,
+  .coming-back { animation: none; }
 }
