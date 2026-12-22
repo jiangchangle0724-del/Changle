@@ -42,7 +42,7 @@ export function Owner({ wish: w, lang, onChanged, onClose }: { wish: Wish; lang:
         ))}
       </div>
       <label className="field-label" htmlFor="wish-made">
-        {zh ? "做成了哪一个（点「能玩了」之前选好）" : "What it became (choose before you mark it live)"}
+        {zh ? "做成了哪一个（点「做好了」之前选好）" : "What it became (choose before you mark it live)"}
       </label>
       <div className="field">
         <select

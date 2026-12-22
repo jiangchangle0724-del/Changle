@@ -15,6 +15,8 @@ export const W = {
   all: t("看大家的", "See all"),
   share: t("分享", "Share"),
   want: t("我也想要", "I want this"),
+  /** on a wish nobody has lit yet */
+  first: t("想要", "Want"),
   wanted: t("想要", "Wanted"),
   back: t("放回罐子里", "Put it back"),
   more: t("看完整的愿望", "Read the whole wish"),
@@ -25,7 +27,7 @@ export const W = {
   yours: t("你许的", "Your wish"),
   someone: t("有人许的", "Someone's wish"),
   planned: t("在做了", "Being built"),
-  done: t("能玩了", "Live now"),
+  done: t("做好了", "Live now"),
   inJar: t("在罐子里", "In the jar"),
   play: t("去玩", "Play it"),
   open: t("打开", "Open it"),
@@ -92,6 +94,9 @@ export const fill = (s: string, v: Record<string, string | number>) => s.replace
 
 /** a wish in the reader's language, if anyone has put it into it */
 export const said = (w: Pick<Wish, "text" | "zh" | "en">, lang: Lang) => (lang === "zh" ? w.zh : w.en) || w.text;
+
+/** what the way to it says: a game is played, a tool is opened */
+export const goTo = (made: string, lang: Lang) => W[made.startsWith("/g/") ? "play" : "open"][lang];
 
 /** which paper it is folded from */
 export const paper = (w: Pick<Wish, "id" | "paper">) => w.paper ?? paperOf(w.id);

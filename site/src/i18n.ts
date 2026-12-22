@@ -106,7 +106,7 @@ export const UI = {
   soon: { zh: "即将上线", en: "Coming soon" },
   playersRange: { zh: "{min} 到 {max} 人", en: "{min} to {max} players" },
   playersExactly: { zh: "{n} 人", en: "{n} players" },
-  toWishlist: { zh: "去心愿单", en: "Open the wishlist" },
+  toWishlist: { zh: "去许愿罐", en: "Open the wish jar" },
   allGames: { zh: "{n} 个游戏，现在就能玩", en: "{n} games ready to play" },
   noGames: { zh: "没有合适的游戏，换个筛选试试。", en: "No games match. Try another filter." },
 

@@ -180,7 +180,7 @@ export const Jar = forwardRef<
     },
     onPointerMove: (e: React.PointerEvent) => {
       const p = press.current;
-      if (!p) return;
+      if (!p) return e.pointerType === "mouse" ? stage.current?.brush(e.clientX, e.clientY) : undefined;
       if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 9) p.moved = true;
       if (p.moved) stage.current?.draw(e.clientX, e.clientY, e.timeStamp);
     },
@@ -198,6 +198,7 @@ export const Jar = forwardRef<
       press.current = null;
       stage.current?.lift(false);
     },
+    onPointerLeave: () => stage.current?.leave(),
     onClick: () => {
       if (skip.current) {
         skip.current = false;

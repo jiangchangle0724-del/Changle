@@ -1025,6 +1025,27 @@
   }
 }
 
+/* a mouse over something that can be pressed */
+@media (hover: hover) and (pointer: fine) {
+  .wish-row:has(.wish-row-open:hover),
+  .write-have:hover {
+    background: var(--color-raised);
+  }
+  .want:hover,
+  .wish-row-go:hover,
+  .wish-tip:hover {
+    filter: brightness(1.12);
+  }
+  .wish-go .pick-side:hover,
+  .wish-all:hover,
+  .write-more:hover {
+    color: var(--gel-honey);
+  }
+  .write-papers button:hover .star-pic {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .jar-mascot {
     transition: transform var(--dur-enter) var(--ease-pop);

@@ -49,7 +49,8 @@ export function sorry(e: unknown, lang: Lang): string {
 /** Give a wish to a friend: the phone's own share sheet, or the link copied. "copied" when it was copied. */
 export async function shareWish(w: Wish, lang: Lang): Promise<"shared" | "copied" | "no"> {
   const url = `${location.origin}/wish/${w.id}?from=friend`;
-  const text = lang === "zh" ? fill("我想玩这个：「{w}」。你也想要的话，点亮它的星星。", { w: said(w, lang) }) : fill("I'd love to play this: \"{w}\". Want it too? Light its star.", { w: said(w, lang) });
+  const zh = lang === "zh";
+  const text = fill(w.mine ? (zh ? "我许了个愿：「{w}」。你也想要的话，点亮它的星星。" : "I made a wish: \"{w}\". Want it too? Light its star.") : zh ? "「{w}」，你想要吗？想要就点亮它的星星。" : "\"{w}\": want this too? Light its star.", { w: said(w, lang) });
   if (navigator.share) {
     try {
       await navigator.share({ title: "许愿罐 · changle.ca", text, url });

@@ -152,9 +152,7 @@ export function WantButton({ wish: w, lang, onWant, small }: { wish: Wish; lang:
       ) : (
         <span>{(w.voted ? W.wanted : W.want)[lang]}</span>
       )}
-      {(w.votes > 0 || small) && (
-        <b key={w.votes}>{w.votes}</b>
-      )}
+      {(w.votes > 0 || small) && <b key={w.votes}>{w.votes || W.first[lang]}</b>}
     </button>
   );
 }

@@ -15,7 +15,7 @@ import type { JarStar } from "./wish/jar/stage";
 import { wishSfx } from "./wish/notes";
 import { claimWishes, fetchWishes, flyStar, seenNews, sendVote, shareWish, sorry, takeOut, tellMe } from "./wish/send";
 import { Slip, WantButton } from "./wish/Slip";
-import { fill, paper, said, title, W, whose } from "./wish/words";
+import { fill, goTo, paper, said, title, W, whose } from "./wish/words";
 import "../styles/wish.css";
 
 // the sheets come when they're first opened (and the writing one as soon as the page has settled)
@@ -357,7 +357,7 @@ function Wishes({ first }: { first?: number }) {
       ) : (
         x.made && (
           <a className="wish-row-go" href={x.made}>
-            {W[x.kind === "game" ? "play" : "open"][lang]}
+            {goTo(x.made, lang)}
           </a>
         )
       )}

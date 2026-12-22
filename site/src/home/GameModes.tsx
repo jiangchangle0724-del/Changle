@@ -19,7 +19,7 @@ const words = {
   quickStartFill: { zh: "再补 {k} 个号码位就开始，一部手机传着玩", en: "Adds {k} numbered seats and starts, one phone passed around" },
   addNames: { zh: "先写名字", en: "Add names first" },
   addNamesHint: { zh: "名字写上，轮到谁一眼就知道", en: "With names, everyone sees whose turn it is" },
-  soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去心愿单点个赞。", en: "This one is being built and lands soon. Want it sooner? Upvote it on the wishlist." },
+  soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去许愿罐说一声。", en: "This one is being built and lands soon. Want it sooner? Say so in the wish jar." },
 } as const;
 
 // the pictures and their icons load on their own, so the home page's first download doesn't list them

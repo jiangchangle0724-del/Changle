@@ -98,6 +98,9 @@ export class JarStage {
   /** the one somebody came for: it comes last, and stays out */
   private due: { id: number; at: number } | null = null;
   private flash = new Map<number, number>();
+  /** the star a finger is on, and how warm each has got: that one is what a tap brings out */
+  private hot: number | null = null;
+  private warm = new Map<number, number>();
   private seen = new Float32Array(MOST * 4);
   private raf = 0;
   private busy = false;
@@ -476,8 +479,25 @@ export class JarStage {
 
   /** a finger on the glass: the stars behind it move over */
   press(clientX: number, clientY: number, t: number) {
+    this.hot = this.star(clientX, clientY);
     this.touchAt(clientX, clientY);
     this.stroke = { x: clientX, t, speed: 0 };
+  }
+
+  /** a mouse goes over the glass, nothing pressed: the star it is on warms up (and stays put: it's being chosen) */
+  brush(clientX: number, clientY: number) {
+    if (this.stroke) return;
+    const on = this.star(clientX, clientY);
+    if (on === this.hot) return;
+    this.hot = on;
+    this.go();
+  }
+
+  /** the mouse has gone */
+  leave() {
+    if (this.stroke || this.hot === null) return;
+    this.hot = null;
+    this.go();
   }
 
   private touchAt(clientX: number, clientY: number) {
@@ -499,6 +519,8 @@ export class JarStage {
   /** it moves across: they go round with it */
   draw(clientX: number, clientY: number, t: number) {
     if (!this.stroke || this.still) return;
+    // (it's stirring now, not choosing)
+    this.hot = null;
     this.touchAt(clientX, clientY);
     const dt = Math.max(8, t - this.stroke.t);
     const speed = (clientX - this.stroke.x) / this.unit / (dt / 1000);
@@ -509,6 +531,7 @@ export class JarStage {
   /** it lets go: a flick throws them */
   lift(thrown: boolean, t = 0) {
     this.pile.finger.on = false;
+    this.hot = null;
     const s = this.stroke;
     this.stroke = null;
     if (thrown && s && Math.abs(s.speed) > 1.6 && t - s.t < 90) this.knock(Math.min(3.4, Math.abs(s.speed) * 0.55), Math.sign(s.speed));
@@ -704,6 +727,15 @@ export class JarStage {
       return true;
     });
     this.unhang();
+    if (this.hot !== null && !this.warm.has(this.hot)) this.warm.set(this.hot, 0);
+    let warming = false;
+    for (const [id, k] of this.warm) {
+      const to = id === this.hot ? 1 : 0;
+      const now = this.still ? to : k + (to - k) * (1 - Math.exp(-dt * (to ? 20 : 9)));
+      if (to === 0 && now < 0.02) this.warm.delete(id);
+      else this.warm.set(id, Math.abs(to - now) < 0.01 ? to : now);
+      warming ||= this.warm.get(id) !== undefined && this.warm.get(id) !== to;
+    }
     for (const [id, k] of this.flash) {
       if (k <= 0.01) this.flash.delete(id);
       else this.flash.set(id, k * Math.exp(-dt * 2.6));
@@ -711,7 +743,7 @@ export class JarStage {
     const lamp = this.light() + 0.5 * Math.max(0, ...this.flash.values());
     this.lamp += (lamp - this.lamp) * (this.still ? 1 : 1 - Math.exp(-dt * 6));
     this.paint();
-    return !this.pile.asleep || this.flyers.some((f) => !(f.phase === "hover" && (this.still || f.t > REST))) || !!this.queue.length || !!this.due || !!this.flash.size || Math.abs(lamp - this.lamp) > 0.01;
+    return !this.pile.asleep || this.flyers.some((f) => !(f.phase === "hover" && (this.still || f.t > REST))) || !!this.queue.length || !!this.due || !!this.flash.size || warming || Math.abs(lamp - this.lamp) > 0.01;
   }
 
   /** (now and then two of them catch each other in the neck: a little tap on the jar, as you would) */
@@ -735,7 +767,7 @@ export class JarStage {
       const id = who >= LITTLE ? Math.floor((who - LITTLE) / 100) : who;
       shown(pile.q, i * 4, x, y, z, seen, i * 4, 1.2);
       const s = this.stars.get(id);
-      list.push({ x, y, z, size: pile.size[i], turns: seen, turn: i * 4, color: lights[s?.paper ?? 0], glow: 0.1 + (s?.lit ?? 0) * 0.5 + (this.flash.get(id) ?? 0) * 1.1, shade: pile.shade[i], out: z - pile.size[i] * 0.9 > CLEAR && z > MOUTH.z });
+      list.push({ x, y, z, size: pile.size[i], turns: seen, turn: i * 4, color: lights[s?.paper ?? 0], glow: 0.1 + (s?.lit ?? 0) * 0.5 + (this.flash.get(id) ?? 0) * 1.1 + (who < LITTLE ? (this.warm.get(id) ?? 0) * 0.6 : 0), shade: pile.shade[i], out: z - pile.size[i] * 0.9 > CLEAR && z > MOUTH.z });
     }
     for (const f of this.flyers) {
       list.push({ x: f.p[0], y: f.p[1], z: f.p[2], size: f.size, turns: Float32Array.from(f.now), turn: 0, color: lights[f.paper], glow: 0.24 + f.lit * 0.3 + (this.flash.get(f.id) ?? 0), shade: 0, out: f.p[2] - f.size * 0.9 > CLEAR || f.phase === "held" || f.phase === "hover" });

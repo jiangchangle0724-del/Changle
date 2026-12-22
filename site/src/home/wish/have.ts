@@ -1,5 +1,6 @@
 import { GAME_BY_ID, GAMES, type GameId } from "../../games/registry";
 import type { Lang } from "../../i18n";
+import { TOOLS as PAGES } from "../../tools/ids";
 
 /**
  * What the site has already, by the names people call it: someone writing "大富翁" or "分账" should
@@ -35,9 +36,9 @@ const TOOLS: [string, Thing][] = [
   ["吃什么|去哪吃|吃哪家|选餐厅|找餐厅|where to eat|what to eat|pick a restaurant", tool("eat", "随便", "Whatever", "/eat")],
   ["周末去哪|附近活动|本地活动|有什么活动|things to do|local events|what's on", tool("go", "玩什么", "What's On", "/go")],
   ["团购|跟团|跟单|接龙|group buy", tool("tuan", "温村好物", "Van Finds", "/tuan")],
-  ["汇率|换算货币|exchange rate|currency", tool("currency", "汇率", "Currency", "/tools/currency")],
-  ["世界时间|时差|time zone|world clock", tool("clock", "世界时间", "World clock", "/tools/clock")],
-  ["单价|哪个划算|unit price|price per", tool("price", "单价换算", "Unit price", "/tools/price")],
+  ["汇率|换算货币|exchange rate|currency", tool("currency", PAGES.currency.zh, PAGES.currency.en, "/tools/currency")],
+  ["世界时间|时差|time zone|world clock", tool("clock", PAGES.clock.zh, PAGES.clock.en, "/tools/clock")],
+  ["单价|哪个划算|unit price|price per", tool("price", PAGES.price.zh, PAGES.price.en, "/tools/price")],
   ["记账|存钱|看账单|budgeting|track spending", tool("finance", "心里有数", "MoneyLens", "/tools/finance")],
 ];
 

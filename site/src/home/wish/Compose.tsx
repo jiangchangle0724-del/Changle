@@ -93,8 +93,10 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
     setBusy(true);
     setError("");
     try {
-      const r = await sendWish({ text: t, desc: d, name: tidyLine(name), paper });
-      if (name.trim()) saveName(name.trim());
+      // (the name they play under goes with it only if they've seen it standing there)
+      const by = more ? tidyLine(name) : "";
+      const r = await sendWish({ text: t, desc: d, name: by, paper });
+      if (by) saveName(by);
       field.current?.blur();
       setFolding(r);
     } catch (e) {

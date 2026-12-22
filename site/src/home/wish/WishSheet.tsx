@@ -7,7 +7,7 @@ import type { Wish } from "../../shared/wish";
 import { Button } from "../../ui/Button";
 import { PAPERS } from "./jar/papers";
 import { WantButton } from "./Slip";
-import { paper, said, W, whose } from "./words";
+import { goTo, paper, said, W, whose } from "./words";
 
 // only the owner's phone ever loads these
 const Owner = lazy(() => import("./Owner").then((m) => ({ default: m.Owner })));
@@ -83,7 +83,7 @@ export function WishSheet({
         <div className="wish-sheet-do">
           {w.status === "done" && w.made ? (
             <a className="btn btn-primary btn-lg" href={w.made}>
-              {W[w.kind === "game" ? "play" : "open"][lang]}
+              {goTo(w.made, lang)}
             </a>
           ) : (
             <WantButton wish={w} lang={lang} onWant={onWant} />
