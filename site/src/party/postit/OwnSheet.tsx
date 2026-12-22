@@ -41,7 +41,9 @@ export function OwnSheet({ deck, people, zh, onChange, onClose }: { deck: OwnDec
   const kept = useRef(deck);
   /** it had something on it when it was opened */
   const old = useRef(false);
-  if (deck && deck.id !== kept.current?.id) old.current = deck.words.length > 0;
+  const was = useRef(false);
+  if (deck && !was.current) old.current = deck.words.length > 0;
+  was.current = !!deck;
   if (deck) kept.current = deck;
   const d = kept.current;
   return (
@@ -70,6 +72,8 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
   /** the last one taken off, and where it was */
   const [off, setOff] = useState<{ word: string; at: number } | null>(null);
   const [sure, setSure] = useState(false);
+  /** for a screen reader */
+  const [said, setSaid] = useState("");
   const wall = useRef<HTMLUListElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const color = padOf(deck.id);
@@ -100,12 +104,12 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
 
   const add = (more: string[]) => {
     const words = [...deck.words, ...more].slice(0, OWN.words);
-    if (words.length === n) return false;
+    if (words.length === n) return;
     onChange({ ...deck, words });
     setOff(null);
+    setSaid(zh ? `贴上了${words.slice(n).join("、")}，一共 ${words.length} 个` : `Stuck on ${words.slice(n).join(", ")}: ${words.length} in all`);
     sound.stick();
     buzz(BUZZ.tick);
-    return true;
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -118,6 +122,7 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
   const take = (at: number, li: HTMLElement) => {
     fall(li.querySelector<HTMLElement>(".pi-note"));
     setOff({ word: deck.words[at], at });
+    setSaid(zh ? `撕掉了${deck.words[at]}` : `Took off ${deck.words[at]}`);
     onChange({ ...deck, words: deck.words.filter((_, i) => i !== at) });
     sound.tear();
     buzz(BUZZ.pass);
@@ -135,13 +140,19 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
         <input
           value={name}
           maxLength={OWN.name * 2}
-          enterKeyHint="done"
+          enterKeyHint="next"
           autoComplete="off"
           aria-label={zh ? "这本叫什么" : "What it's called"}
           placeholder={zh ? "这本叫什么？比如：我们公司" : "Give it a name, like: The office"}
           onChange={(e) => {
             setName(e.target.value);
             onChange({ ...deck, name: nameOf(e.target.value) });
+          }}
+          // (return goes on to the words)
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            field.current?.focus();
           }}
         />
       </label>
@@ -208,6 +219,9 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
         </label>
       </form>
 
+      <span className="ui-visually-hidden" role="status">
+        {said}
+      </span>
       <div className={`pi-own-foot ${sure ? "is-sure" : ""}`}>
         {sure ? (
           <>
