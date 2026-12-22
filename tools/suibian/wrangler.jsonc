@@ -24,6 +24,11 @@
     { "pattern": "changle.ca/eat", "zone_name": "changle.ca" },
     { "pattern": "changle.ca/eat/*", "zone_name": "changle.ca" }
   ],
+  // The guard at the door (site/worker/guard.ts): how often one network may ask, and open a table.
+  "ratelimits": [
+    { "name": "ASKS", "namespace_id": "7509", "simple": { "limit": 600, "period": 60 } },
+    { "name": "OPENS", "namespace_id": "7510", "simple": { "limit": 20, "period": 60 } }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "RoomDO" },
@@ -31,11 +36,13 @@
       { "name": "PLACES", "class_name": "PlaceDO" }
     ]
   },
-  // changle.ca's rooms server, Worker to Worker: whose site sign-in this is (src/server/who.ts), and
-  // the count of AI uses (docs/membership.md).
+  // changle.ca's rooms server, Worker to Worker: whose site sign-in this is (src/server/who.ts), the
+  // count of AI uses (docs/membership.md), and signing in to changle.ca itself with Google, whose key
+  // is here (src/server/auth.ts).
   "services": [
     { "binding": "SITE", "service": "changle-rooms" },
-    { "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }
+    { "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" },
+    { "binding": "SIGNIN", "service": "changle-rooms", "entrypoint": "SignIn" }
   ],
   "vars": {
     // Tables a day without signing in, on the whole site (src/server/guests.ts). Three a day keeps

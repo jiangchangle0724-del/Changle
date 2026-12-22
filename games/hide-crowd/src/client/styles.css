@@ -188,6 +188,16 @@ body::before {
     text-autospace: normal;
   }
 }
+/* (a browser breaks a Chinese line after any character, in the middle of a word: here it breaks after a comma or a
+   full stop, unless what's between two of them is longer than the line. The rules' details and the credits are
+   running text: anywhere) */
+:root:lang(zh-CN) {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+:lang(zh-CN) :is(.rules-more, .credits-item) p {
+  word-break: normal;
+}
 ::selection {
   background: var(--light);
   color: var(--color-on-accent);
@@ -5352,6 +5362,26 @@ button.play-option:active {
     font-size: var(--text-sm);
   }
 }
+/* (practice: a row of them over the four places) */
+@media (orientation: landscape) {
+  .practice-pick .play-option {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    min-height: 54px;
+    padding: var(--space-1) var(--space-2);
+    text-align: start;
+  }
+  .practice-pick .pick-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+  .practice-pick .pick-options .arena-option {
+    height: clamp(120px, calc(100dvh - 262px), 420px);
+  }
+}
 /* (the smallest phones, sideways: five in a row broke their names in the middle, so two rows, each mark beside its words) */
 @media (orientation: landscape) and (min-width: 640px) and (max-width: 760px) {
   .lobby .play-options {
@@ -5378,25 +5408,21 @@ button.play-option:active {
     width: 18px;
     height: 18px;
   }
-}
-/* (practice: a row of them over the four places) */
-@media (orientation: landscape) {
   .practice-pick .play-option {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: var(--space-2);
-    min-height: 54px;
-    padding: var(--space-1) var(--space-2);
-    text-align: start;
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
   }
-  .practice-pick .pick-head {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
+  .practice-pick .play-mark {
+    flex: none;
+    width: 30px;
+    height: 30px;
   }
-  .practice-pick .pick-options .arena-option {
-    height: clamp(120px, calc(100dvh - 262px), 420px);
+  .practice-pick .play-mark svg {
+    width: 20px;
+    height: 20px;
+  }
+  .practice-pick .play-text strong {
+    font-size: var(--text-sm);
   }
 }
 @media (hover: hover) and (pointer: fine) {

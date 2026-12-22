@@ -3016,6 +3016,8 @@ test("superlatives: a skipped title is a new ballot; the winner who leaves still
   ok(t.view<V<"superlatives">>("p0").phase === "vote", "and the host moves on");
 }));
 
+import { bestLines, namedOf, presentBeats, RESULT_BEATS, titlesOf, type Played } from "../src/shared/punchline";
+import { PUNCH_NAMED, PUNCH_SAFETY, PUNCH_TITLES, withName } from "../src/data/punchline";
 test("punchline: writers and audience, the show's phases, sweep, safety, final picks", () => {
   const t = setup(10);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3029,7 +3031,9 @@ test("punchline: writers and audience, the show's phases, sweep, safety, final p
   v = t.view<V<"punchline">>("p0");
   ok(v.phase === "present" && v.match?.n === 1 && v.match.answers.every((a) => a.text && a.by === null), "all written: the first matchup is presented, names hidden");
   ok(!v.match!.canVote, "no voting during the presentation");
-  t.advance(presentMs(2, false) + 50);
+  const beats = presentBeats(v.match!.prompt, v.match!.answers.map((a) => a.text), false);
+  ok(v.endsAt - v.phaseAt === beats.end, "a phone works out the same beats as the server, from the words alone");
+  t.advance(beats.end + 50);
   v = t.view<V<"punchline">>("p9");
   ok(v.phase === "vote" && v.match!.canVote && v.match!.voters === 8, "then the vote: six writers and the audience");
   const st = t.eng.d.game!.s as { matches: { authors: string[]; order: number[] }[] };
@@ -3043,7 +3047,9 @@ test("punchline: writers and audience, the show's phases, sweep, safety, final p
   const l = m0.authors[m0.order[1]];
   const expect = headToHeadPoints([m0.order[0] === 0 ? 8 : 0, m0.order[0] === 0 ? 0 : 8], 1, [false, false]).points;
   ok(v.match!.answers[0].by === w && v.match!.answers[0].votes === 8 && v.scores[w] === Math.max(...expect), `names and points revealed (${v.scores[w]})`);
-  t.advance(5600);
+  t.advance(RESULT_BEATS.points);
+  ok(!t.pens().length, "no stamp while the points are still landing");
+  t.advance(RESULT_BEATS.stamp - RESULT_BEATS.points + 400);
   ok(t.pens().some((p) => p.who[0] === l && p.kind === "two"), "the swept writer drinks two");
   // play the rest out: everyone votes for the first answer they may pick
   let sawSafety = false;
@@ -3081,7 +3087,8 @@ test("punchline: final picks toggle, up to three, never your own", () => {
   let v = t.view<V<"punchline">>("p0");
   ok(v.phase === "write" && v.mine.length === 1, "the final: one prompt for everyone");
   for (const pid of t.ids) t.g(pid, "answer", { k: 0, text: `${pid} final` });
-  t.advance(presentMs(5, true) + 50);
+  v = t.view<V<"punchline">>("p0");
+  t.advance(v.endsAt - v.phaseAt + 50);
   v = t.view<V<"punchline">>("p0");
   ok(v.phase === "vote" && v.match!.final && v.match!.maxVotes === 3, "three picks each");
   const own = v.match!.mine!;
@@ -3098,7 +3105,7 @@ test("punchline: 再来一局 deals on from the same piles, so a table doesn't g
   type PV = V<"punchline">;
   for (const players of [8, 5]) {
     // two games past the end of the pile, however big the pile grows
-    const games = Math.floor(PUNCH_PROMPTS.length / (2 * players)) + 2;
+    const games = Math.floor(PUNCH_PROMPTS.length / (2 * (players - namedOf(players)))) + 2;
     const t = setup(players);
     t.act("p0", { a: "start", game: "punchline" });
     const played: { h2h: string[]; final: string }[] = [];
@@ -3133,9 +3140,13 @@ test("punchline: 再来一局 deals on from the same piles, so a table doesn't g
       ok(!again.length, `${players} at the table: game ${k + 1} has none of game ${k}'s prompts (${again.join(" / ")})`);
       ok(game.final !== played[k - 1].final, `${players} at the table: game ${k + 1}'s final isn't game ${k}'s (${game.final})`);
     });
-    const onePass = Math.floor(PUNCH_PROMPTS.length / perGame);
+    // about one in three is about somebody here: those come from a pile of their own
+    const about = 2 * namedOf(players);
+    const plain = played.map((game) => game.h2h.filter((p) => PUNCH_PROMPTS.some((c) => c.zh === p)));
+    ok(plain.every((x) => x.length === perGame - about), `${players} at the table: ${about} of a game's ${perGame} prompts are about somebody here (${plain.map((x) => perGame - x.length).join(" ")})`);
+    const onePass = Math.floor(PUNCH_PROMPTS.length / (perGame - about));
     ok(played.length > onePass, `${players} at the table: the test plays past the end of the pile`);
-    const first = played.slice(0, onePass).flatMap((game) => game.h2h);
+    const first = plain.slice(0, onePass).flat();
     ok(new Set(first).size === first.length, `${players} at the table: the first ${onePass} games never repeat a prompt`);
     const finals = played.slice(0, PUNCH_FINAL.length).map((game) => game.final);
     ok(new Set(finals).size === finals.length, `${players} at the table: ${finals.length} games, ${finals.length} different finals`);
@@ -3170,6 +3181,136 @@ test("punchline: past eight at the table, whoever watched a game writes the next
   const out = ids.map((pid) => writersOf.slice(0, 4).filter((ws) => !ws.includes(pid)).length);
   ok(Math.max(...out) - Math.min(...out) <= 1, `over four games, everyone watches about as often (${out.join(" ")})`);
 });
+
+test("punchline: some prompts are about somebody at the table, never whoever is writing it", () => {
+  type PV = V<"punchline">;
+  ok(withName({ zh: "给 {A} 写一句五星好评", en: "A five-star review of {A}" }, "小林").zh === "给小林写一句五星好评", "a Chinese name sits against the words around it");
+  ok(withName({ zh: "给 {A} 写一句五星好评", en: "A five-star review of {A}" }, "Mia").zh === "给 Mia 写一句五星好评", "a Latin one keeps its spaces");
+  ok(PUNCH_NAMED.every((c) => c.zh.includes("{A}") && c.en.includes("{A}")), "every one of them has a place for the name, in both languages");
+  for (const n of [3, 5, 10]) {
+    const t = setup(n);
+    t.act("p0", { a: "start", game: "punchline" });
+    const names = new Map(t.eng.d.seats.map((s) => [s.id, s.name]));
+    const s = t.eng.d.game!.s as { matches: { prompt: { zh: string; en: string }; authors: string[] }[]; about: string[] };
+    const named = s.matches.filter((m) => !PUNCH_PROMPTS.some((c) => c.zh === m.prompt.zh));
+    ok(named.length === namedOf(Math.min(8, n)), `${n} at the table: ${named.length} of ${s.matches.length} are about somebody`);
+    for (const m of named) {
+      const card = PUNCH_NAMED.find((c) => [...names.values()].some((name) => withName(c, name).en === m.prompt.en))!;
+      const who = [...names].find(([, name]) => withName(card, name).en === m.prompt.en)![0];
+      ok(!m.authors.includes(who), `${n} at the table: "${m.prompt.en}" isn't written by the one it is about`);
+      ok(!m.prompt.zh.includes("{") && !m.prompt.en.includes("{"), "the name is filled in");
+    }
+    ok(new Set(s.about).size === s.about.length && s.about.length === Math.min(n, named.length), `${n} at the table: a different person each time`);
+  }
+  // the names come from the seats: a game that can't ask (or a table of strangers) just gets the plain ones
+  const t = setup(3);
+  for (const seat of t.eng.d.seats) seat.name = "";
+  t.act("p0", { a: "start", game: "punchline" });
+  ok(t.ids.every((pid) => t.view<PV>(pid).mine.every((m) => PUNCH_PROMPTS.some((c) => c.zh === m.prompt.zh))), "nobody has a name: no prompt is about anybody");
+});
+
+test("punchline: a stock answer picked from the die's three, and one from an older phone", () => {
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "punchline" });
+  type S = { matches: { authors: string[]; answers: string[]; safety: boolean[] }[] };
+  const answer = (pid: string, k: number) => {
+    const m = (t.eng.d.game!.s as S).matches[k];
+    const i = m.authors.indexOf(pid);
+    return { text: m.answers[i], half: m.safety[i] };
+  };
+  const [a, b] = t.view<V<"punchline">>("p1").mine;
+  t.g("p1", "answer", { k: a.k, safety: true, idea: 12, lang: "zh" });
+  ok(answer("p1", a.k).text === PUNCH_SAFETY[12].zh && answer("p1", a.k).half, "the one they picked, at half points");
+  t.g("p1", "answer", { k: a.k, text: "自己写的" });
+  ok(answer("p1", a.k).text === "自己写的" && !answer("p1", a.k).half, "changed for their own words: full points again");
+  t.g("p1", "answer", { k: b.k, safety: true, lang: "en" });
+  ok(PUNCH_SAFETY.some((c) => c.en === answer("p1", b.k).text) && answer("p1", b.k).half, "a phone that only asks for one still gets one");
+  const [c] = t.view<V<"punchline">>("p2").mine;
+  for (const idea of [-1, 1e9, "x", null]) {
+    t.g("p2", "answer", { k: c.k, safety: true, idea, lang: "en" });
+    ok(PUNCH_SAFETY.some((x) => x.en === answer("p2", c.k).text), `a number that isn't one of them (${idea}) is no way in`);
+  }
+});
+
+test("punchline: the ending has the night's best lines and a title for everyone", () => {
+  type PV = V<"punchline">;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "punchline" });
+  ok(t.view<PV>("p0").best === undefined && t.view<PV>("p0").titles === undefined, "nothing of it before the end");
+  for (let i = 0; i < 120 && t.view<PV>("p0").phase !== "end"; i++) {
+    const cur = t.view<PV>("p0");
+    if (cur.phase === "write") {
+      for (const pid of t.ids) for (const m of t.view<PV>(pid).mine) if (!m.done) t.g(pid, "answer", pid === "p4" ? { k: m.k, safety: true, idea: m.k, lang: "en" } : { k: m.k, text: `${pid}: ${i}.${m.k}` });
+    } else if (cur.phase === "vote") {
+      // whoever may votes for p3's answer where there is one
+      const m = (t.eng.d.game!.s as { matches: { authors: string[]; order: number[] }[] }).matches[cur.match!.k];
+      const slot = m.order.indexOf(m.authors.indexOf("p3"));
+      // (and where there isn't, one vote, so nobody else sweeps)
+      const voters = t.ids.filter((pid) => t.view<PV>(pid).match!.canVote);
+      for (const pid of slot < 0 ? voters.slice(0, 1) : voters) if (pid !== "p3") t.g(pid, "vote", { slot: Math.max(0, slot) });
+      if (t.view<PV>("p0").phase === "vote") t.g("p0", "next");
+    } else t.advance(20_000);
+  }
+  const v = t.view<PV>("p2");
+  ok(v.phase === "end" && v.best?.length === 3 && v.best[0].by === "p3" && v.best[0].text.startsWith("p3:"), `the best line is by whoever got the votes (${v.best?.[0]?.by})`);
+  ok(new Set(v.best!.map((b) => b.by)).size >= 2, "the three aren't all one person's");
+  ok(!v.best!.some((b) => b.by === "p4"), "a stock answer is never a best line");
+  ok(v.titles?.p3 === "king" && v.players.every((p) => v.titles![p] && PUNCH_TITLES[v.titles![p]]), `everyone has a title (${JSON.stringify(v.titles)})`);
+  ok(new Set(Object.values(v.titles!)).size === v.players.length, "and no two the same");
+  t.act("p3", { a: "leave" });
+  ok(t.view<PV>("p2").best!.every((b) => b.by !== "p3"), "a line whose writer has gone home isn't read out with nobody to take the bow");
+  t.g(t.eng.d.host, "again", { step: t.view<PV>("p2").step });
+  ok(t.view<PV>("p2").phase === "write" && t.view<PV>("p2").best === undefined, "play again starts a new night");
+});
+
+test("punchline: best lines and titles from a night's log", () => {
+  const p = { zh: "题", en: "prompt" };
+  const h2h = (round: number, authors: string[], answers: string[], counts: number[], more: Partial<Played> = {}): Played => ({ round, final: false, prompt: p, authors, answers, safety: [false, false], counts, voters: counts[0] + counts[1], forfeit: false, ...more });
+  const log = [
+    h2h(1, ["a", "b"], ["全票的", "没人要的"], [5, 0]),
+    h2h(1, ["b", "c"], ["又没人要", "一般般"], [0, 5]),
+    h2h(1, ["c", "d"], ["差一点", "赢了一票"], [2, 3]),
+    h2h(1, ["d", "a"], ["白送的", ""], [0, 0], { forfeit: true }),
+  ];
+  const best = bestLines(log);
+  ok(best[0].text === "全票的" && best[0].sweep, "a clean sweep is the best line");
+  ok(best.length === 3 && !best.some((b) => !b.text || !b.votes), "no blanks, nothing without a vote");
+  ok(!best.some((b) => b.text === "白送的"), "one that won because the other was blank isn't a best line");
+  ok(bestLines([]).length === 0, "an empty night has none");
+  const t = titlesOf(log, ["a", "b", "c", "d"], { a: 1350, b: 0, c: 1750, d: 1200 });
+  ok(t.c === "king" && t.a === "sweep" && t.b === "crickets", `the titles fit what happened (${JSON.stringify(t)})`);
+  ok(new Set(Object.values(t)).size === 4, "all different");
+  // 开口说: nobody wrote a word, and the night still has its lines and its titles
+  const said = [h2h(1, ["a", "b"], ["", ""], [3, 0], { said: true }), h2h(1, ["b", "c"], ["", "先睡一觉再说"], [1, 2], { said: true, safety: [false, true] }), h2h(1, ["c", "a"], ["", ""], [2, 1], { said: true })];
+  const lines = bestLines(said);
+  ok(lines[0].by === "a" && lines[0].said === true && lines[0].text === "" && lines[0].sweep, "the line of the night can be one that was only said");
+  ok(!lines.some((l) => l.votes === 2 && l.by === "c" && l.prompt === said[1].prompt && !l.said), "the die's line still isn't one");
+  const going = titlesOf(said, ["a", "b", "c"], { a: 1700, b: 400, c: 900 });
+  ok(["a", "b", "c"].every((x) => going[x] && !["brief", "novel"].includes(going[x])), `nobody is told how long their answers were (${JSON.stringify(going)})`);
+  const quiet = titlesOf([], ["a", "b", "c"], {});
+  ok(["a", "b", "c"].every((x) => quiet[x]), "nobody wrote a thing: everyone still goes home with something");
+});
+
+test("punchline: a game saved before 2.0 plays on", () => {
+  type PV = V<"punchline">;
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "punchline" });
+  const s = t.eng.d.game!.s as { log?: unknown; about?: unknown; namedDeck?: unknown };
+  delete s.log;
+  delete s.about;
+  delete s.namedDeck;
+  for (let i = 0; i < 60 && t.view<PV>("p0").phase !== "end"; i++) {
+    const cur = t.view<PV>("p0");
+    if (cur.phase === "write") for (const pid of t.ids) for (const m of t.view<PV>(pid).mine) t.g(pid, "answer", { k: m.k, text: `${pid}${i}${m.k}` });
+    else if (cur.phase === "vote") for (const pid of t.ids) { if (t.view<PV>(pid).match?.canVote) t.g(pid, "vote", { slot: 0 }); if (t.view<PV>("p0").phase === "vote" && pid === "p2") t.g("p0", "next"); }
+    else t.advance(20_000);
+  }
+  ok(t.view<PV>("p0").phase === "end" && !!t.view<PV>("p0").titles, "to the end, titles and all");
+});
+
+// (this game throws the shared dice more with every pile of prompts it gets, and some tests further down are
+// written for the throws that came next: they go on from where the dice stood when they were)
+seed = 1118681671;
 
 test("postit: chain of notes, hidden forehead, guesses", () => {
   const t = setup(3);
@@ -6810,6 +6951,7 @@ test("big screen: opens a table, phones sit down, first one hosts", () => {
 });
 
 test("punchline: a host tap only moves the step it was made on", () => {
+  const diceAfter = seed;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
   for (const pid of t.ids) for (const m of t.view<V<"punchline">>(pid).mine) t.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
@@ -6826,6 +6968,42 @@ test("punchline: a host tap only moves the step it was made on", () => {
   v = t.view<V<"punchline">>("p0");
   t.g("p0", "again", { step: v.step });
   ok(t.view<V<"punchline">>("p0").phase === "result", "play again only works at the end");
+  seed = diceAfter;
+});
+
+test("punchline: a host in a hurry never gets the last stamp on top of the next prompt", () => {
+  type PV = V<"punchline">;
+  const diceAfter = seed;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "punchline" });
+  for (const pid of t.ids) for (const m of t.view<PV>(pid).mine) t.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
+  t.g("p0", "next");
+  for (const pid of t.ids) if (t.view<PV>(pid).match!.canVote) t.g(pid, "vote", { slot: 0 });
+  let v = t.view<PV>("p0");
+  ok(v.phase === "result" && !t.pens().length, "the votes are in, the loser's stamp still to come");
+  const { step, endsAt } = v;
+  t.advance(1000);
+  t.g("p0", "next", { step });
+  v = t.view<PV>("p0");
+  ok(v.phase === "result" && v.match!.n === 1 && t.pens().length === 1, "moving on brings it at once, on the prompt it is for");
+  ok(clock - v.phaseAt >= RESULT_BEATS.stamp && v.endsAt < endsAt && v.endsAt > clock + 2000, "with everything revealed, and time left to see it");
+  t.g("p0", "next", { step });
+  ok(t.view<PV>("p0").match!.n === 1, "(the same tap twice does nothing more)");
+  t.g("p0", "next", { step: v.step });
+  v = t.view<PV>("p0");
+  ok(v.phase === "present" && v.match!.n === 2, "another tap goes on");
+  t.advance(4000);
+  ok(t.pens().length === 1, "and nothing lands on the next prompt");
+  // left alone, the show goes on by itself after the stamp
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "punchline" });
+  for (const pid of u.ids) for (const m of u.view<PV>(pid).mine) u.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
+  u.g("p0", "next");
+  for (const pid of u.ids) if (u.view<PV>(pid).match!.canVote) u.g(pid, "vote", { slot: 0 });
+  u.g("p0", "next");
+  u.advance(5000);
+  ok(u.view<PV>("p0").phase === "present" && u.view<PV>("p0").match!.n === 2 && u.pens().length === 1, "one tap is enough");
+  seed = diceAfter;
 });
 
 test("big screen: sees every game, but nobody's secrets; a kicked id stays out", () => {
@@ -9120,10 +9298,10 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   pl.act("p0", { a: "penalty", text: PEN });
   pl.act("p0", { a: "start", game: "punchline" });
   for (const pid of pl.ids) for (const m of pl.view<V<"punchline">>(pid).mine) pl.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
-  pl.advance(presentMs(2, false) + 50);
+  pl.advance(pl.view<V<"punchline">>("p0").endsAt - pl.view<V<"punchline">>("p0").phaseAt + 50);
   const voters = pl.ids.filter((pid) => pl.view<V<"punchline">>(pid).match?.canVote);
   voters.forEach((pid, i) => pl.g(pid, "vote", { slot: i === voters.length - 1 ? 1 : 0 }));
-  pl.advance(5600);
+  pl.advance(RESULT_BEATS.stamp + 400);
   last = pl.pens().slice(-1)[0];
   ok(voters.length === 3 && last?.note?.zh === "神回复：票少的受罚", `fewer votes takes the penalty (${last?.note?.zh})`);
 

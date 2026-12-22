@@ -1,11 +1,11 @@
-// Signing in, as a sheet over wherever it's needed: with a changle.ca account (a code by email, the
-// site's own sign-in, which works inside WeChat too), or with Google for a while longer
-// (docs/membership.md). Trying the tool needs neither; past the day's few free tables it does.
+// Signing in to changle.ca, as a sheet over wherever it's needed: a code by email (which works inside
+// WeChat too), or Google (over the site's own page, /signin, and back here). A friend's table needs
+// neither; opening one does past the day's few free ones, or as soon as the door is shut
+// (site/src/lib/door.ts).
 import { Mail } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BASE } from "../../base";
+import { goToGoogle, googleWorks } from "../../../../../site/src/account/google";
 import { getLang, t, type Key } from "../i18n";
-import { inWeChat } from "../prefs";
 import { keepSession, signIn } from "../session";
 import { Btn, Message } from "./common";
 import { Sheet } from "./Sheet";
@@ -63,21 +63,20 @@ export function SignIn({ why, close, done }: { why?: Key; close: () => void; don
     leave.current?.();
   };
 
-  const google = `${BASE}/auth/google?back=${encodeURIComponent(location.pathname)}`;
   return (
     <Sheet title={t("signIn")} close={close} leave={leave}>
       <div class="signin">
         <p class="muted center">{t(why ?? "signWhy")}</p>
-        {!inWeChat() && (
+        {googleWorks() && (
           <>
-            <a class="btn wide press google-btn" href={google}><GoogleMark />{t("login")}</a>
+            <button type="button" class="btn wide press google-btn" onClick={() => goToGoogle(location.pathname)}><GoogleMark />{t("login")}</button>
             <p class="or"><span>{t("or")}</span></p>
           </>
         )}
         {fresh ? (
           <>
             <Message>{t("signNew", { email: sentTo ?? "" })}</Message>
-            <a class="btn primary wide press" href="/login">{t("signUp")}</a>
+            <a class="btn primary wide press" href={`/signin?next=${encodeURIComponent(location.pathname)}`}>{t("signUp")}</a>
           </>
         ) : (
           <form
