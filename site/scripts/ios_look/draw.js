@@ -2,7 +2,8 @@
  * 你画我猜 playing itself in the iPhone simulator, which has no fingers (scripts/ios_scenes.mjs puts this into
  * the runner's own copy of the built site, for its draw- scenes): a lap on one phone, each round drawn line by
  * line, to the street at its end; or 画给团子猜, for one. In the corner: how many pictures a second, and the
- * longest anyone waited for one.
+ * longest anyone waited for one. At the end, also: the slowest second of each step, and when the street's
+ * programs were made (party/draw/neon/ahead.ts: while nothing moves, never at the lap's end).
  */
 (() => {
   if (sessionStorage.getItem("ios.drive") !== "draw") return;
@@ -28,8 +29,13 @@
   let last = 0;
   let from = 0;
   const log = [];
+  /** the longest wait for a picture in each step */
+  const waits = {};
   const tick = (now) => {
-    if (last) worst = Math.max(worst, now - last);
+    if (last) {
+      worst = Math.max(worst, now - last);
+      waits[step] = Math.max(waits[step] ?? 0, Math.round(now - last));
+    }
     last = now;
     n++;
     if (now - from > 1000) {
@@ -42,6 +48,19 @@
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  // programs made, and pictures drawn on a canvas nobody sees: in which step
+  const made = {};
+  const count = (what) => (made[`${what} in ${step}`] = (made[`${what} in ${step}`] ?? 0) + 1);
+  const GL = WebGL2RenderingContext.prototype;
+  const [link, drawing] = [GL.linkProgram, GL.drawArrays];
+  GL.linkProgram = function (p) {
+    count("programs");
+    return link.call(this, p);
+  };
+  GL.drawArrays = function (...a) {
+    if (!this.canvas.isConnected) count("unseen");
+    return drawing.apply(this, a);
+  };
   addEventListener("error", (e) => (say.textContent = `error ${e.message}`));
 
   // a finger that isn't there can't be captured
@@ -69,9 +88,12 @@
   const lap = async () => {
     for (const [i, picture] of [CAT, HOUSE, SUN].entries()) {
       step = `lid ${i + 1}`;
-      (await until(() => $(".cloche-dome"))).click();
+      const lid = await until(() => $(".cloche-dome"));
+      // (the phone goes from hand to hand, and three words are read)
+      await wait(3200);
+      lid.click();
       await until(() => $$(".draw-choice").length === 3);
-      await wait(i ? 900 : 2200);
+      await wait(2400);
       $$(".draw-choice")[i].click();
       step = "3 2 1";
       await until(() => $(".dg[data-phase=draw]"));
@@ -83,7 +105,7 @@
       $$(".dg-people button")[i % 2].click(); // (whoever draws isn't one of them)
       await until(() => $(".dg[data-phase=result]"));
       step = "the answer";
-      await wait(i ? 700 : 2000);
+      await wait(2800);
       $(".dg-rack .btn-primary").click();
     }
     step = "the street";
@@ -122,7 +144,7 @@
       const by = gl?.getExtension("WEBGL_debug_renderer_info");
       const box = document.createElement("pre");
       box.style.cssText = "position:fixed;inset:0 0 auto;z-index:99999;margin:0;padding:52px 8px 6px;font:10px/1.25 ui-monospace,monospace;white-space:pre-wrap;background:#000c;color:#fff";
-      box.textContent = [step, ...log.filter((_, i) => i % 3 === 0), gl ? `webgl2: ${gl.getParameter(by ? by.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}` : "no webgl2", `voices ${window.speechSynthesis?.getVoices().filter((v) => /^zh/.test(v.lang)).map((v) => v.name).join(" ")}`, ...(window.iosErrors ?? [])].join("\n");
+      box.textContent = [step, `longest wait: ${Object.entries(waits).map(([k, v]) => `${k} ${v}ms`).join(", ")}`, `made: ${Object.entries(made).map(([k, v]) => `${v} ${k}`).join(", ")}`, ...log.filter((_, i) => i % 5 === 0), gl ? `webgl2: ${gl.getParameter(by ? by.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}` : "no webgl2", `voices ${window.speechSynthesis?.getVoices().filter((v) => /^zh/.test(v.lang)).map((v) => v.name).join(" ")}`, ...(window.iosErrors ?? [])].join("\n");
       document.body.append(box);
     });
 })();

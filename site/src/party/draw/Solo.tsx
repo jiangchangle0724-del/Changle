@@ -355,7 +355,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
   const last = done[done.length - 1];
   return (
     <GameShell title={title} rules={rules} onBack={onBack} penalty={null} onPenaltyDone={() => {}} roster={{ hidden: true }}>
-      <Wall at={board} onNeon={setNeon} />
+      <Wall at={board} onNeon={setNeon} quiet={!shut && (phase === "hello" || over)} />
       <div className="dg is-solo" data-phase={phase} style={phase === "yes" && last ? ({ "--ink": mainColor(last.ink, GEL) } as CSSProperties) : undefined}>
         <div className="dg-top" key={`top-${drawing ? "draw" : over ? "over" : phase}`}>
           {phase === "hello" && <p className="dg-line">{shut ? (zh ? "团子猜画，会员才能玩" : "Dumpling plays with members") : today ? (zh ? "今天的六个词，大家都一样" : "Today's six: the same for everyone") : zh ? `今天的 ${ROUNDS} 个认出了 ${bestToday() ?? 0} 个，再来新的` : `${bestToday() ?? 0} of today's ${ROUNDS} so far. Now for new ones`}</p>}

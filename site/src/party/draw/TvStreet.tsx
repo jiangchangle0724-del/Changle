@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { reduced } from "../../lib/motion";
 import { Cinema } from "./Cinema";
 import type { LapProps } from "./LapEnd";
+import { holdStreet, streetWorks } from "./neon/ahead";
 import { streetPlan } from "./neon/plan";
 import { FULL_MS, lightsOn, ON_MS } from "./neon/show";
 import { DARK, Street } from "./neon/street";
@@ -37,18 +38,19 @@ export function TvStreet({ zh, top, awards, pieces, inside, sound, onArrive, onF
   const street = useRef<Street | null>(null);
 
   useLayoutEffect(() => {
-    const canvas = document.createElement("canvas");
-    canvas.className = "dg-wall is-inside";
-    canvas.setAttribute("aria-hidden", "true");
-    (inside.current ?? document.body).append(canvas);
+    const letGo = holdStreet();
     let s: Street;
     try {
-      s = new Street(canvas);
+      s = new Street(streetWorks());
     } catch {
-      canvas.remove();
+      letGo();
       latest.current.onFlat();
       return;
     }
+    const canvas = s.canvas;
+    canvas.className = "dg-wall is-inside";
+    canvas.setAttribute("aria-hidden", "true");
+    (inside.current ?? document.body).append(canvas);
     street.current = s;
     if (import.meta.env.DEV) (window as unknown as { __street?: Street }).__street = s;
     const still = reduced();
@@ -137,9 +139,13 @@ export function TvStreet({ zh, top, awards, pieces, inside, sound, onArrive, onF
       s.resize(W, H, Math.min(1.5, Math.sqrt((c.width * c.height) / (W * H)) * Math.min(2, window.devicePixelRatio || 1)));
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    const refit = () => {
+      fit();
+      s.settle();
+    };
+    const ro = new ResizeObserver(refit);
     ro.observe(canvas);
-    window.addEventListener("resize", fit);
+    window.addEventListener("resize", refit);
     let gone = 0;
     const lost = () => {
       gone = window.setTimeout(() => latest.current.onFlat(), 1500);
@@ -152,12 +158,12 @@ export function TvStreet({ zh, top, awards, pieces, inside, sound, onArrive, onF
       window.clearTimeout(gone);
       stop(false);
       ro.disconnect();
-      window.removeEventListener("resize", fit);
+      window.removeEventListener("resize", refit);
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", back);
       street.current = null;
       s.destroy();
-      canvas.remove();
+      letGo();
     };
     // (put up once; what hangs on it follows below)
     // eslint-disable-next-line react-hooks/exhaustive-deps

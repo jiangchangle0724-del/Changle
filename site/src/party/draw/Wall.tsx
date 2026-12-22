@@ -1,4 +1,5 @@
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { holdStreet, makeAhead } from "./neon/ahead";
 import { Neon } from "./neon/neon";
 
 /**
@@ -43,9 +44,12 @@ function spot(el: HTMLElement): [number, number] {
  * The brick wall behind the whole screen, with the board `at` (a square on the page) as the part you
  * draw on. `onNeon` gets the light board to draw with, or null where the board is drawn flat.
  * `inside`: the wall fills that element instead (the big screen's stage), its bricks as big as a wall
- * across the room needs them.
+ * across the room needs them. `quiet`: nobody is about to draw, so the street the lap ends in may be made
+ * meanwhile (neon/ahead.ts).
  */
-export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void; inside?: RefObject<HTMLElement | null> }) {
+export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void; inside?: RefObject<HTMLElement | null>; quiet: boolean }) {
+  const calm = useRef(quiet);
+  calm.current = quiet;
   useLayoutEffect(() => {
     if (!glows()) {
       onNeon(null);
@@ -89,15 +93,29 @@ export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>
         neon.place({ x: b.left - c.left, y: b.top - c.top, size: b.width });
       }
     };
-    const ro = new ResizeObserver(fit);
+    const refit = () => {
+      fit();
+      neon.settle();
+    };
+    const ro = new ResizeObserver(refit);
     fit();
     // (the screen slides in when it opens, and the page can scroll on a small phone: the board is where it is)
     neon.before = fit;
     ro.observe(canvas);
     window.addEventListener("scroll", fit, { passive: true, capture: true });
-    window.addEventListener("resize", fit);
+    window.addEventListener("resize", refit);
     neon.wake(1200);
     onNeon(neon);
+    // a step of the street's making whenever nothing moves here either and no finger is down: a step can take a
+    // phone a moment, and nobody should feel it
+    const letGo = holdStreet();
+    let touched = 0;
+    const touch = () => (touched = performance.now());
+    window.addEventListener("pointerdown", touch, { passive: true, capture: true });
+    const ahead = window.setInterval(() => {
+      if (!calm.current || document.visibilityState !== "visible" || performance.now() - touched < 600 || !neon.resting(250)) return;
+      if (!makeAhead()) window.clearInterval(ahead);
+    }, 90);
     // (the local checks look at what is on the wall)
     if (import.meta.env.DEV) (window as unknown as { __neon?: Neon }).__neon = neon;
     // the phone took the graphics away (it was asleep, or short of memory) and doesn't give them back:
@@ -117,9 +135,12 @@ export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onBack);
       window.clearTimeout(lost);
+      window.clearInterval(ahead);
+      window.removeEventListener("pointerdown", touch, { capture: true });
       ro.disconnect();
       window.removeEventListener("scroll", fit, { capture: true });
-      window.removeEventListener("resize", fit);
+      window.removeEventListener("resize", refit);
+      letGo();
       onNeon(null);
       neon.destroy();
       canvas.remove();
