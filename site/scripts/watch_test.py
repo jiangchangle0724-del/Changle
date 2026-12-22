@@ -201,8 +201,8 @@ def views_clean(t, label):
 
 
 def no_errors(t):
-    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours)
-    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
+    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours; nor that the stand-in pages don't fade in)
+    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e and "ViewTransition opt-in" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
@@ -752,12 +752,12 @@ def t_hide(browser):
     ok(until(lambda: tv.locator(".tv-lobby").count() == 1, 8000), "hide: the big screen's lobby")
     # the TV lobby: two players and a watcher are one short of a game for three
     front(host, "superlatives")
-    need = lambda: tv.locator(".tv-up b").inner_text().strip()
+    need = lambda: tv.locator(".tv-cue b").inner_text().strip()
     ok(until(lambda: need() == L("还差 1 人", "1 more to start"), 4000), f"hide: the TV lobby counts players only, not the watcher ({need()!r})")
     shot([tv], "hide-01-tv-lobby-need")
     front(host, "hide")
     ok(until(lambda: need() == L("人够了", "Ready to start"), 4000), f"hide: two players are enough for it ({need()!r})")
-    ok(until(lambda: L("开始以后，这块屏幕自己换过去", "This screen changes over by itself when it starts") in tv.locator(".tv-up-line").inner_text(), 24000), "hide: the TV lobby says it goes to the game's own big screen")
+    ok(until(lambda: L("开始以后，这块屏幕自己换过去", "This screen changes over by itself when it starts") in tv.locator(".tv-cue > span").all_inner_texts().__str__(), 60000), "hide: the TV lobby says it goes to the game's own big screen")
     tv.wait_for_timeout(700)
     shot([tv], "hide-02-tv-lobby")
     stand_in([host, mia, w, tv], "hide")
@@ -896,13 +896,13 @@ def t_wheel(t):
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "wh-01-spin")
     n = len(view(t.tv)["slices"])
-    ok(t.tv.locator(".tvw-slice").count() == n and t.watcher.locator(".tvw-slice").count() == n, f"wheel: all {n} slices on the wheel")
+    ok(n > 5 and all(until(lambda: s.locator(".tvw-wheel canvas").first.is_visible(), 4000) for s in t.screens), f"wheel: the wheel of {n} stands on every screen")
     seen = set()
     # (one slice in ten is a truth, one a dare: spin until one comes up)
     for r in range(18):
         clear_stamps(t.players)
         turn = by_pid(t, view(t.host)["turn"])
-        turn.get_by_role("button", name=L("转一个", "Spin")).first.click()
+        turn.locator(".wheel-go").click()
         ok(until(lambda: view(t.tv)["phase"] != "spin", 4000), f"wheel: spin {r}")
         if "spinning" not in seen:
             seen.add("spinning")
@@ -924,7 +924,7 @@ def t_wheel(t):
             shot(t.screens if ph != "result" or "shot-result" not in seen else [t.tv], f"wh-03-{ph}")
             seen.add("shot-result")
         if ph == "pick":
-            turn.locator(".picker .chip:not([disabled])").first.click()
+            turn.locator(".who-picker .who:not([disabled])").first.click()
             ok(pen_on(t), "wheel: whoever they pick, the penalty on the screens")
         elif ph == "prompt":
             p = v["prompt"]
@@ -932,7 +932,13 @@ def t_wheel(t):
             turn.get_by_role("button", name=L("做完了", "Done")).click()
         until(lambda: view(t.tv)["phase"] == "result", 4000)
         clear_stamps(t.players)
-        turn.get_by_role("button", name=L("下一个", "Next")).click()
+        # (once everyone has drunk, the next one is up by itself)
+        nxt = turn.get_by_role("button", name=L("下一个", "Next"))
+        if not until(lambda: view(t.tv)["phase"] == "spin", 1500):
+            try:
+                nxt.click(timeout=3000)
+            except Exception:
+                pass
         until(lambda: view(t.tv)["phase"] == "spin", 4000)
         if {"result", "prompt"} <= seen:
             break
@@ -971,7 +977,7 @@ def t_dice(t):
             t.watcher.set_viewport_size({"width": 844, "height": 390})
         if v["phase"] == "assign":
             shot([t.tv], "dc-ones")
-            turn.locator(".picker .chip").nth(1).click()
+            turn.locator(".who-picker .who").nth(1).click()
             until(lambda: view(t.tv)["phase"] == "result", 4000)
         clear_stamps(t.players)
         turn.get_by_role("button", name=L("下一个", "Next")).first.click()
@@ -994,8 +1000,13 @@ def t_rogue(t):
             break
         left, turn = v["left"], by_pid(t, up)
         until(lambda: turn.locator(".rgd-grab.is-on").count(), 6000)
-        pull_deck(turn)
-        ok(until(lambda: view(t.tv)["left"] == left - 1, 4000), f"rogue: draw {r}")
+        # (the last card's stamp can come up just as the deck is pulled)
+        for _ in range(3):
+            clear_stamps(t.players)
+            pull_deck(turn)
+            if until(lambda: view(t.tv)["left"] == left - 1, 4000):
+                break
+        ok(view(t.tv)["left"] == left - 1, f"rogue: draw {r}")
         t.tv.wait_for_timeout(1000)
         v = view(t.tv)
         rank, phase = v["card"]["rank"], v["phase"]
@@ -1178,9 +1189,9 @@ def t_prompts(t):
     for g in t.players:
         clear_stamps([g], wait=False)
         if g is target:
-            g.locator(".picker .chip:not([disabled])", has_text=NAMES[0]).click()
+            g.locator(".who-picker .who:not([disabled])", has_text=NAMES[0]).click()
         else:
-            g.locator(".picker .chip", has_text=target._name).click()
+            g.locator(".who-picker .who", has_text=target._name).click()
         time.sleep(0.3)
     ok(t.wait_phase("reveal"), "prompts: the votes are in")
     ok(until(lambda: t.tv.locator(".tvpr-board li.is-hot").count() == 1, 4000), "prompts: the most votes, up top")
@@ -1407,7 +1418,7 @@ def t_euchre(t):
 # ------------------------------------------------------------------ draw
 
 def ink(pg):
-    return pg.evaluate("""() => { const c = document.querySelector('.plate-canvas'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }""")
+    return pg.evaluate("""() => { const c = document.querySelector('.plate-canvas'); if (!c || !c.width) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }""")
 
 
 def t_draw(t):

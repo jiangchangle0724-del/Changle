@@ -933,7 +933,6 @@ html:lang(en) .tvd-sub-say.is-ask {
   background: linear-gradient(to bottom, color-mix(in oklab, var(--gel-honey) 45%, transparent), transparent 85%);
   clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
   transform-origin: 50% 0;
-  mix-blend-mode: screen;
   animation: tvd-sweep 3.2s ease-in-out infinite alternate;
 }
 .tvd-cer-beams i + i {
