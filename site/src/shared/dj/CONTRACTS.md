@@ -692,8 +692,10 @@ soon as one is asked for.
 - **Can't be played here** (YouTube's error: removed, private, kept from this country, or its owner
   keeps it on YouTube), getting it ready or as it comes on: the speaker says `nosong`, the room takes
   the video off the song and has the speaker find another by its name (Dec 22; `lost`, `find`), once a
-  song. None found: it plays as the DJ's remix (`ytNo`). Till then four of the party songs weren't
-  playable in Canada and came on as a remix, or not at all.
+  song. With a song on, that's between the two (one player, one video), the quiet switch on its way:
+  the switch is called off, the DJ plays on, and it goes in as soon as the other video's found. None
+  found: it plays as the DJ's remix (`ytNo`). Till then four of the party songs weren't playable in
+  Canada and came on as a remix, or not at all.
 
 When the drop into it lands, **真歌时间**: the room sets `song` (the video, whose it is, and `at`, the
 drop's bar). The deck waits: no build-up, no fader, none of the pads that work the music (the room

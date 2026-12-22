@@ -385,9 +385,8 @@ function retarget(s: RoomState, r: SongReq | null) {
 }
 
 /** Whether another video can be looked for in the place of one that won't play: once a song, by the
- *  name it goes by, not with its switch on the way. (One from another app's playlist was found by its
- *  name to begin with.) */
-const mend = (r: SongReq, d: RoomState["deck"]) => !!r.text && !r.lost && !r.from && !d.drop;
+ *  name it goes by. (One from another app's playlist was found by its name to begin with.) */
+const mend = (r: SongReq) => !!r.text && !r.lost && !r.from;
 
 /** `r` is up next: its style (or the host's song) on the deck off the air, the picks waiting for it. */
 function putUp(s: RoomState, r: SongReq, api: Api) {
@@ -1700,7 +1699,9 @@ export const dj: GameDef<RoomState> = {
           d.up.yt = yt.id;
           d.up.ytT = yt.t;
         } else if (d.up.lost) d.up.ytNo = true;
-        if (s.juke && !d.drop) api.timer("req", api.now + DECK.jukeWaitMs);
+        // (nothing on: the room has waited enough)
+        if (d.up.lost && d.up.yt && s.juke && !d.song && !d.paused && playing(s.phase)) autoDrop(s, api, "req", DECK.ctlBeats);
+        else if (s.juke) api.timer("req", api.now + DECK.jukeWaitMs);
         return true;
       }
       case "photo": {
@@ -1782,15 +1783,21 @@ export const dj: GameDef<RoomState> = {
         if (!fromSpeaker(s, sid, api)) return false;
         if (d.up && d.up.id === g.id && d.up.yt) {
           const { yt: _yt, ytT: _ytT, ...rest } = d.up;
-          if (mend(d.up, d)) {
+          if (mend(d.up) && (!d.drop || d.drop.quiet)) {
             d.up = { ...rest, find: true, lost: d.up.yt };
+            // (one player, one video: with a song on, the next is first tried between the two, its quiet
+            // switch on the way already. That waits for the other video, the DJ playing on)
+            if (d.drop) {
+              d.drop = null;
+              api.clear("drop");
+            }
             if (!d.paused) api.timer("req", api.now + DECK.findMs);
           } else d.up = { ...rest, ytNo: true };
           return true;
         }
         if (!d.song?.yt || d.song.id !== g.id) return false;
         const on = d.heard.at(-1);
-        if (on?.id === d.song.id && on.yt && !d.paused && mend(on, d)) {
+        if (on?.id === d.song.id && on.yt && !d.paused && !d.drop && mend(on)) {
           const { yt, ytT: _t, ...rest } = on;
           // (nobody heard it: it goes back up next, and what was up next waits right after it)
           d.heard = d.heard.slice(0, -1);

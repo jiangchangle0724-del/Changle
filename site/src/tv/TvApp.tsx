@@ -239,7 +239,7 @@ function TvControls({ gate, game, noGate }: { gate: Gate; game: boolean; noGate?
   return (
     <>
       <div className={`tv-controls ${game ? "is-game" : ""} ${game && idle ? "is-idle" : ""}`}>
-        <button type="button" className="tv-ctl" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}>
+        <button type="button" className="tv-ctl" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
           {zh ? "EN" : "中"}
         </button>
         <button type="button" className="tv-ctl" onClick={() => gate.setSound(!gate.sound)} aria-label={gate.sound ? (zh ? "静音（M）" : "Mute (M)") : zh ? "打开声音（M）" : "Sound on (M)"}>

@@ -9865,7 +9865,18 @@ test("dj: a video that won't play here (Dec 22): another is found by the song's 
   advance(DECK.findMs + 100);
   land();
   ok(deck().now?.text === "Four", `nothing heard back: on it goes (${deck().now?.text})`);
-  // a song from another app's playlist was found by its name to begin with
+  // one player, one video: with a song on, the next one's is first tried between the two, its quiet
+  // switch on the way already (what mostly happens). That's called off till the other one's found
+  g("p1", "req", { yt: [vid(5), "Five", "Band"] });
+  for (let i = 0; i < 90 && deck().up?.text !== "Five"; i++) advance(1000);
+  for (let i = 0; i < 90 && !deck().drop; i++) advance(500);
+  const five = deck().up!;
+  ok(!!deck().drop?.quiet && five?.yt === vid(5) && sc("nosong", { id: five.id }) && deck().drop === null && deck().up?.find === true && deck().up?.lost === vid(5), "refused with its switch on the way: called off, another to be found");
+  advance(2500);
+  ok(!deck().drop && deck().up?.id === five.id, "the DJ plays on meanwhile");
+  ok(sc("found", { id: five.id, yt: [vid(15), "Five (Live)", "Band"] }) && !!deck().drop?.quiet && deck().drop!.at - clock < 6000, "found, and nothing on: straight in");
+  land();
+  ok(deck().song?.yt === vid(15) && deck().now?.text === "Five", "whole, not a remix, not skipped");
   ok(v().phase !== "end", "the night's still on");
 });
 
