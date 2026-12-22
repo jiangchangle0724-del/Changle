@@ -1356,7 +1356,9 @@ export type ServerMsg =
   | { t: "pong"; c: number; s: number }
   | { t: "error"; code: ErrorCode }
   /** this phone is a seat that dropped (its name or account): say hello again as that seat (RoomEngine.claim) */
-  | { t: "adopt"; pid: string };
+  | { t: "adopt"; pid: string }
+  /** to a big screen nobody is sitting at: someone at another table scanned it, so it shows that table from now on */
+  | { t: "show"; code: string };
 
 /** A phone asking whether the line is still up, and the answer: Cloudflare answers for the table without waking it (worker/index.ts), so this is asked every few seconds. */
 export const LINE_ASK = "?";

@@ -138,6 +138,7 @@ python3 scripts/watch_players_check.py # 三个玩家加一个只看的座位：
 python3 scripts/local_check.py      # 单机回归
 python3 scripts/party_test.py       # 七个新游戏，单机和联机
 python3 scripts/tv_test.py          # 大屏幕：开桌、扫码、整局神回复
+python3 scripts/to_tv_check.py      # 投到电视：输桌号、扫电视上的码、相机扫码进来，整桌搬上去
 python3 scripts/watch_test.py       # 每个游戏自己的大屏画面：两台电视和一部只看的手机，每个阶段、没有秘密、没有报错
 python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看的手机、两台电视，在手机上点着打两场，谁的手牌都不外泄
 python3 scripts/account_check.py    # 登录、资料、好友、聊天

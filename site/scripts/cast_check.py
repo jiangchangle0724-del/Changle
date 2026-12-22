@@ -49,11 +49,9 @@ with sync_playwright() as p:
     ok(ben.locator(".cast-phone").count() == 1, "a guest can only pick their own phone")
     phone_of(ben, "我的手机").click()
     ok(until(lambda: watching(host, "Ben")), "Ben's seat only watches now")
-    ok(until(lambda: ben.locator(".cast-how").count() == 1), "...and he is told how to mirror it")
-    shot(ben, "cast-sheet")
-    shut(ben)
-    ok(until(lambda: ben.locator(".lobby-cast.is-on").count() == 1), "his lobby says this phone is the TV")
-    ok(ben.get_by_role("button", name="回来玩").count() == 1, "...with the way back to playing")
+    ok(until(lambda: ben.locator(".watch .tv-lobby").count() == 1), "his phone shows the big screen's lobby")
+    ok(until(lambda: "屏幕" in ben.locator(".watch-note").inner_text()), "...and tells him how to mirror it")
+    ok(ben.locator(".watch-btn.is-main").count() == 1, "...with the way back to playing")
     shot(ben, "casting")
     # the host makes Cat's phone the TV
     open_tv(host)
@@ -62,9 +60,9 @@ with sync_playwright() as p:
     ok(until(lambda: watching(host, "Cat")), "Cat's seat only watches now")
     shot(host, "host-picks")
     shut(host)
-    ok(until(lambda: cat.locator(".lobby-cast.is-on").count() == 1), "her lobby says so")
+    ok(until(lambda: cat.locator(".watch .tv-lobby").count() == 1), "her phone shows the big screen's lobby")
     # Ben comes back to playing
-    ben.get_by_role("button", name="回来玩").click()
+    ben.locator(".watch-btn.is-main").click()
     ok(until(lambda: not watching(host, "Ben")), "Ben plays again")
     # a game: Cat's phone, the TV, shows the big screen's view; Amy and Ben play
     T.start_game(host, everyone, "prompts")

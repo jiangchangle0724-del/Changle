@@ -6,6 +6,7 @@ import { JoinScreen, NoTable } from "./JoinScreen";
 import { Lobby } from "./Lobby";
 import { ToastLayer } from "./Edges";
 import { RoomProvider, useRoom } from "./RoomContext";
+import { fromAnotherTable, ScreenDoor } from "./ScreenDoor";
 import { useLit } from "./useLit";
 import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
@@ -41,7 +42,11 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
     return null;
   });
 
+  // (a table of their own making, or a reload at this one, has nothing to ask)
+  const [asking, setAsking] = useState(() => !readIntent(code) && fromAnotherTable(code));
+
   if (!isCode(code)) return <NoTable code="" onBack={onExit} />;
+  if (asking) return <ScreenDoor code={code} onBack={onExit} onSit={() => setAsking(false)} />;
   if (!session) return <JoinScreen code={code} onBack={onExit} onJoin={(name) => setSession({ name, create: false, n: 0 })} />;
 
   return (

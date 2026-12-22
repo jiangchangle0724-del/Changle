@@ -253,6 +253,7 @@
     animation: tv-coming calc(2 * var(--dur-emphasis)) ease-in-out infinite alternate;
   }
   .tv-cue > span,
+  .tv-or > span,
   .tv-cue > i {
     animation: tv-line-in var(--dur-emphasis) var(--ease-out);
   }
