@@ -33,7 +33,6 @@ import { usePlayers } from "../players";
 import { HostButton, useYourTurn, Waiting } from "./common";
 import { hueOf, photoOf, useBottleAt } from "./truthSeat";
 import "../../games/TruthDare.css";
-import { warm as warmProps } from "../../ui/props";
 
 /** The cork's way up and down (TruthTable), after which the two cards come up. */
 const CORK_MS = 430;
@@ -590,4 +589,3 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     </NetFrame>
   );
 }
-NetTruth.ahead = () => warmProps(["table"]);

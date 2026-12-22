@@ -16,7 +16,7 @@
 - 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Guest.tsx` 一个团子，`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
   转桌的算法在 `site/src/home/round.ts`，和首页共用；电视的大厅是 `site/src/tv/TvLobby.tsx`
-- 每个游戏的手机画面：`site/src/online/games/screens.ts` 登记，一个游戏一个文件，用到才下载；第一幕还要别的东西（图、3D 舞台）就写 `NetXxx.ahead = () => …`，它的菜停在面前时就会跑
+- 每个游戏的手机画面：`site/src/online/games/screens.ts` 登记，一个游戏一个文件，用到才下载；第一幕要的图写在旁边的 `ahead.ts`，还要别的（3D 舞台）就写 `NetXxx.ahead = () => …`，它的菜停在面前时就会跑。认罚盖章在 `online/Overlays.tsx`（第一局才下载），喊话、提示条、断线条在 `online/Edges.tsx`
 - 长什么样（颜色、帽子）：`site/src/shared/looks.ts`
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
 
@@ -98,7 +98,7 @@
 - 戏精大赏（12-22）：在联机桌上开始时要下 786 KB 的代码，别的游戏是 38 到 110 KB。最大的一块是 `ceremony`（572 KB，最后颁奖才用），然后是 `drama`（146 KB）。让颁奖那块到时候再下（`lazy`，开演时预先取），弱网的手机就不会在开头等。
 - 真心话、我从来没有、国王游戏、谁是卧底（12-22）：`site/scripts/net_test.py` 里你们那几段还在找改版前的按钮（`.picker .chip`、「做完了」），跑起来会红，跟着新画面改一下。
 - 所有做游戏的对话（12-22，知会）：
-  0. 开局那一刻不想空台：在你的手机画面（和 `TvXxx`）后面写一行 `NetXxx.ahead = () => …`，去拿第一幕要的图或 3D 舞台的代码。它在大家还看着你那盘菜的时候跑，所以别放太大的。真心话、七八九、我从来没有已经写了，照着写就行。
+  0. 开局那一刻不想空台：第一幕要的图（`public/art/v1/prop`）写进 `site/src/online/games/ahead.ts`，手机和电视一起用；还要 3D 舞台的代码，就在手机画面（和 `TvXxx`）后面写一行 `NetXxx.ahead = () => …`。它在大家还看着你那盘菜的时候跑，所以别放太大的。真心话、七八九、我从来没有已经写了；七八九换成 3D 桌子以后（#1914），把它那一行换掉。
   1. 新游戏的手机画面登记在 `site/src/online/games/screens.ts`（不再是 `NetGame.tsx` 的 `case`），电视画面登记在 `site/src/tv/views.tsx` 的 `FILES`。
   2. 有输赢的游戏在分出来的时候叫一次 `api.won([pid…])`，今晚战绩和战绩图就知道谁赢了。
   3. 桌上一个人的颜色只用 `seatColor(seat)`（`account/Avatar.tsx`）。

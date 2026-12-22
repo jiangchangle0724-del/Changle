@@ -1,10 +1,11 @@
 import { lazy, Suspense, useMemo, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
+import { warmScene } from "../online/games/ahead";
 import type { GameId, GameView } from "../shared/protocol";
 
 /** What a game's big-screen view is given: the game as the room sees it, and whether this screen plays the show's sounds. */
 export type TvViewProps<V extends GameView = GameView> = { v: V; sound: boolean };
 
-/** (`ahead`: what its first scene needs besides its own files, as on the phones: online/games/screens.ts) */
+/** (`ahead`: what its first scene needs besides its own files and the pictures in online/games/ahead.ts, as on the phones: screens.ts) */
 type View<K extends GameId = GameId> = ComponentType<TvViewProps<Extract<GameView, { id: K }>>> & { ahead?: () => void };
 
 /**
@@ -35,7 +36,12 @@ const FILES: { [K in GameId]?: () => Promise<{ default: View<K> }> } = {
 const VIEWS = Object.fromEntries(Object.entries(FILES).map(([id, file]) => [id, lazy(file as () => Promise<{ default: View }>)])) as { [K in GameId]?: LazyExoticComponent<View> };
 
 /** The file of the game at the front of the table, while the lobby is still up. */
-export const loadTvView = async (id: GameId) => (await FILES[id]?.())?.default.ahead?.();
+export async function loadTvView(id: GameId) {
+  const file = await FILES[id]?.();
+  if (!file) return;
+  warmScene(id);
+  file.default.ahead?.();
+}
 
 export const hasTvView = (id: GameId | null | undefined): boolean => !!id && !!VIEWS[id];
 
