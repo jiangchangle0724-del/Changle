@@ -10581,6 +10581,33 @@ test("dj: a video that won't play here (Dec 22): another is found by the song's 
   ok(sc("found", { id: five.id, yt: [vid(15), "Five (Live)", "Band"] }) && !!deck().drop?.quiet && deck().drop!.at - clock < 6000, "found, and nothing on: straight in");
   land();
   ok(deck().song?.yt === vid(15) && deck().now?.text === "Five", "whole, not a remix, not skipped");
+  // a screen YouTube plays nothing on (its robot check, a country): two searches, then no more
+  sc("len", { id: deck().song!.id, s: 200 });
+  const refuse = (n: number) => {
+    advance(DECK.reqGapMs);
+    g("p2", "req", { yt: [vid(n), `N${n}`, "Band"] });
+    for (let i = 0; i < 400 && deck().up?.text !== `N${n}`; i++) {
+      if (deck().song) sc("songdone", { id: deck().song!.id });
+      advance(1000);
+    }
+    const id = deck().up!.id;
+    sc("nosong", { id });
+    const asked = deck().up?.find === true;
+    if (asked) {
+      sc("found", { id, yt: [vid(n + 50), `N${n} (Live)`, "Band"] });
+      sc("nosong", { id });
+    }
+    ok(deck().up?.id === id && deck().up?.ytNo === true && !deck().up?.find, `N${n}: refused, the remix`);
+    ready();
+    land();
+    return asked;
+  };
+  ok(refuse(21) && refuse(22) && !refuse(23), "two found and refused as well: the third isn't looked for");
+  advance(DECK.reqGapMs);
+  g("p2", "req", { yt: [vid(31), "Plays", "Band"] });
+  for (let i = 0; i < 400 && deck().song?.yt !== vid(31); i++) advance(1000);
+  ok(sc("len", { id: deck().song!.id, s: 200 }), "one plays after all");
+  ok(refuse(24), "looked for again");
   ok(v().phase !== "end", "the night's still on");
 });
 

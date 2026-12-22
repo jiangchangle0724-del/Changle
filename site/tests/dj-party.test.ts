@@ -12,7 +12,7 @@ import { fitAlone, fitBeside } from "../src/party/dj/tv/fit";
 import { BOIL, fillOf, meterAdd, meterAt, resting } from "../src/shared/dj/boil";
 import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, wants } from "../src/shared/dj/midnight";
 import { pickKnown } from "../src/shared/dj/autonext";
-import { PLAN, moodsIn, planName, planOf, planSay } from "../src/shared/dj/plan";
+import { onDay, PLAN, moodsIn, planName, planOf, planSay, singersIn } from "../src/shared/dj/plan";
 import type { ReqView } from "../src/shared/protocol";
 import { DJ_MOODS, hasSongs, inSeason, moodsOn, songsOf } from "../src/shared/dj/moods";
 
@@ -227,10 +227,22 @@ test("DJ 配歌 by the rules (when the AI can't): the kinds of songs in what peo
     ["dinner with my parents, then karaoke", "slow old ktv"],
     ["随便", "hot ktv"],
     ["", "hot ktv"],
+    ["30 个人的摇滚生日", "rock bday"],
+    ["失恋了，想哭", "sad slow"],
+    ["两个人在家，安静一点", "slow"],
+    ["结婚纪念日", "duet ktv"],
+    ["打麻将", "party hot"],
+    ["公司年会", "hot ktv"],
+    ["一半老外一半中国人", "en zh"],
+    ["old friends, 90s", "old ktv"],
+    ["Chinese New Year with grandparents", "cny old"],
+    ["my husband's birthday", "bday ktv"],
   ];
   for (const [words, want] of says) eq(moodsIn(words).join(" "), want, words);
   eq([planName("爸妈也在").zh, planName("a birthday").en], ["爸妈也会唱", "Birthday night"], "its name, after the first thing said");
-  for (const words of ["爸妈也在", "有小朋友", "跨年", "生日", "圣诞", "过年", "老外朋友", "粤语", "k-pop", "对唱", "跳起来", "唱 K", "边吃边聊", "随便"])
+  eq([planName("怀旧").zh, planName("爸妈爱听的老歌").zh, planName("摇滚生日").zh], ["老歌局", "爸妈也会唱", "寿星最大局"], "old songs without the parents aren't theirs; a birthday's a birthday");
+  eq([onDay("新年派对", 12, 31), onDay("新年派对", 1, 28), onDay("中国新年", 12, 31)], ["跨年派对", "过年派对", "中国新年"], "which new year, by the day");
+  for (const words of ["摇滚", "失恋", "中文歌", "爸妈也在", "有小朋友", "跨年", "生日", "圣诞", "过年", "老外朋友", "粤语", "k-pop", "对唱", "跳起来", "唱 K", "边吃边聊", "随便"])
     ok(planSay(words).zh.length <= 20 && planSay(words).en.length <= PLAN.say * 2 && !/[。.]$/.test(planSay(words).zh), `what the DJ says of it: one short line (${planSay(words).zh})`);
 });
 
@@ -251,6 +263,27 @@ test("DJ 配歌 by the rules: always a whole list, no song twice, no more than t
   ok(planOf(DJ_SONGS.slice(0, 3), "随便", true).length <= 3, "a short catalogue: what there is");
 });
 
+test("DJ 配歌 by the rules, for everyone who isn't a member: a singer by name, half and half, a quiet night, and no break-up song at a birthday", () => {
+  const list = (words: string, zh = true, k = 1) => planOf(DJ_SONGS, words, zh, new Set(), seq(k * 17));
+  const who = (words: string) => singersIn(DJ_SONGS, words).map((x) => x.a).join();
+  eq([who("周杰伦和林俊杰"), who("放点周董"), who("some Jay Chou please"), who("霉霉专场"), who("BTS and BLACKPINK")], ["周杰伦,林俊杰", "周杰伦", "周杰伦", "Taylor Swift", "BTS,BLACKPINK"], "singers, by the names people use");
+  eq([who("Lisa's birthday"), who("Taylor's birthday"), who("she's the dancing queen"), who("JJ's house"), who("Christmas in the journey")], ["", "", "", "", ""], "a guest's name, or a word that's a band's too: nobody");
+  for (let k = 1; k <= 20; k++) {
+    ok(list("周杰伦专场", true, k).every((s) => s[2] === "周杰伦"), "nothing but them");
+    const some = list("来点五月天", true, k);
+    ok(some.length === PLAN.songs && some.slice(0, 5).every((s) => s[2] === "五月天") && some.slice(5).every((s) => s[2] !== "五月天"), `most of it, first: ${some.map((s) => s[2]).join()}`);
+    const both = list("爸妈也在，放点邓丽君", true, k);
+    ok(both.slice(0, 4).every((s) => s[2] === "邓丽君") && both.slice(4).every((s) => kindsOf(s).includes("old")), "half theirs, half what else was said");
+    const half = list("一半老外一半中国人", true, k);
+    ok(half.length === PLAN.songs && half.every((s, i) => /\p{Script=Han}/u.test(s[1] + s[2]) === (i % 2 === 1)), `turn about: ${half.map((s) => s[1]).join()}`);
+    ok(list("rainy day, coffee", false, k).every((s) => kindsOf(s).includes("slow") && kindsOf(s).includes("en")), "a quiet day in English");
+    for (const words of ["女朋友生日", "结婚纪念日", "小朋友生日"]) ok(!list(words, true, k).some((s) => /分手|散|后来|体面|泡沫|离歌|演员|过火|冰雨/.test(s[1])), `${words}: ${list(words, true, k).map((s) => s[1]).join()}`);
+    ok(list("失恋了", true, k).length === PLAN.songs && list("just broke up", false, k).length === PLAN.songs, "a whole list for a broken heart");
+  }
+  const n = (words: string) => planName(words, DJ_SONGS);
+  eq([n("周董专场").zh, n("some Jay Chou").en, n("喜欢 Taylor Swift").zh, n("周杰伦和 BTS").zh, n("BTS and BLACKPINK").en], ["周杰伦专场", "Jay Chou night", "Taylor Swift 专场", "周杰伦和 BTS", "BTS & BLACKPINK"], "named after them, as they were called");
+  for (const words of ["周杰伦专场", "Taylor Swift and Lady Gaga", "付笛声"]) ok(Array.from(planSay(words, DJ_SONGS).zh).length <= PLAN.say && planSay(words, DJ_SONGS).en.length <= PLAN.say * 2, `short enough to say: ${planSay(words, DJ_SONGS).zh}`);
+});
 test("a song's name on the TV: whole, a little smaller, then its row to itself; cut only when it's a sentence", () => {
   eq(fitBeside(500, 200, 100, 20), { two: false, k: 1 }, "room for both: as big as they come");
   eq(fitBeside(300, 200, 100, 20), { two: false, k: 300 / 320 }, "a little too long: both a little smaller");

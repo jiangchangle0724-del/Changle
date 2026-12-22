@@ -45,7 +45,8 @@ async function stamp(page: Page, marks: Record<string, string>) {
       if (planned && !w.seen.plan) w.seen.plan = Number(planned.dataset.land);
       // (the move put away: the ride over, or the other team's stamp gone)
       if (!planned && w.seen.plan && !w.seen.gone) w.seen.gone = Date.now();
-      const st = document.querySelector(".departures-board .bb-row.where .stt")?.textContent;
+      // (there, the city has a card of its own, and the board's rows make way for it)
+      const st = document.querySelector(".tv-side .arrival") ? "到达" : document.querySelector(".departures-board .bb-row.where .stt")?.textContent;
       if (st && w.statuses[w.statuses.length - 1] !== st) w.statuses.push(st);
     };
     const look = () => {
@@ -121,7 +122,7 @@ async function table(browser: Browser, request: Parameters<typeof createRoom>[0]
 test("同一掷，三块屏一起走：大屏推近跟走、出发牌翻城市，另一部手机上的棋子同时落地盖章", async ({ browser, request, contextOptions, browserName }) => {
   test.setTimeout(150_000);
   const { tv, thrower, other } = await table(browser, request, contextOptions, [3, 5]);
-  await stamp(tv.page, { ride: ".tv-board .ride.mode-tv", land: ".tv-board .ride-land.on", arrived: ".departures-board .bb-row.where.landed" });
+  await stamp(tv.page, { ride: ".tv-board .ride.mode-tv", land: ".tv-board .ride-land.on", arrived: ".tv-side .arrival" });
   await stamp(thrower.page, { land: ".stage .ride-land.on" });
   await stamp(other.page, { land: ".stage .other-stamp.on" });
   // Does the big screen's camera move the middle of the board with it (the globe, the centre card)?
@@ -140,7 +141,8 @@ test("同一掷，三块屏一起走：大屏推近跟走、出发牌翻城市�
   await thrower.page.locator(ROLL).click();
   await noted(tv, "ride", 4_000);
   await noted(tv, "arrived");
-  await expect(tv.page.locator(".departures-board .bb-row.where.landed .nm")).toContainText("墨西哥城", { timeout: 8_000 });
+  await expect(tv.page.locator(".tv-side .arrival h3")).toContainText("墨西哥城", { timeout: 8_000 });
+  await expect(tv.page.locator(".departures-board .bb-row")).toHaveCount(0);
   const how = { thrower: await landed(thrower, tv), other: await landed(other, tv) };
   const statuses = await tv.page.evaluate(() => (window as unknown as { statuses: string[] }).statuses);
   console.log(`departures board: ${statuses.join(" > ")}`);

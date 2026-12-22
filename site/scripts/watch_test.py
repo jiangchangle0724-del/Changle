@@ -73,7 +73,7 @@ def screen(browser, name, w, h, code, path=None, click=True):
     settings = {"lang": LANG, "sound": True, "music": False, "customPenalty": "", "players": []}
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("pageerror", lambda e: errs.append(str(e)) if "ViewTransition" not in str(e) else None)  # (party_test.phone says why)
     pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
     pg.on("requestfailed", lambda r: print(f"  ({name}: request failed {r.url[:120]} {r.failure})", flush=True))
     pg._errs = errs
@@ -648,15 +648,15 @@ def t_punchline(t):
 # ------------------------------------------------------------------ 到此一游: the way to its own big screen (last: everyone leaves for it)
 
 def t_trip(t):
-    t.start("trip")
-    ok(until(lambda: t.watcher.locator(".watch-away").count() == 1, 5000), "trip: the watcher waits for the host to open the game")
-    shot([t.watcher], "trip-01-wait")
-    # the game's own server isn't running here: the host's phone is told it opened room 4321
+    # the game's own server isn't running here: the host's phone is told it opened room 4321 (which it does
+    # by itself, as everyone boards)
     t.host.route("**/trip/api/rooms", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"code": "4321"})))
     for pg in t.everyone():
         pg.route("**/trip/r/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>trip</p>"))
         pg.route("**/trip/tv/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>trip tv</p>"))
-    t.host.get_by_role("button", name=L("开一局", "Open a game")).click()
+    t.start("trip")
+    ok(until(lambda: t.watcher.locator(".watch-away").count() == 1, 5000), "trip: the watcher waits for the game to be open")
+    shot([t.watcher], "trip-01-wait")
     ok(until(lambda: (view(t.watcher) or {}).get("code") == "4321", 6000), "trip: the game is open")
     btn = t.watcher.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen"))
     ok(until(lambda: btn.count() == 1, 4000), "trip: the watcher gets a clear way to the game's own big screen")
@@ -781,38 +781,37 @@ def t_hide(browser):
 
 
 def t_trip_host(browser):
-    """到此一游 while everyone's in it: the table's host role passes to the seat still at the table (a
-    watcher), which stays a watcher (not sent into the game), and ends the game at the table when
-    the game is over, so the others coming back land in the lobby."""
+    """到此一游 while everyone's in it: the seat that only watches stays a watcher (not sent into the
+    game, and never made the table's host: it may be the phone mirrored to the TV). A player who comes
+    back to the table takes it over while its host is away, and that phone ends the game there when
+    it's over, so everyone lands in the lobby."""
     host, mia, w, code = small_table(browser, "trip-host")
     phase = {"p": "playing"}
     stand_in([host, mia, w], "trip", phase)
     front(host, "trip")
     host.locator(".lobby-actions .btn-primary").click()
     ok(until(lambda: (view(w) or {}).get("id") == "trip", 6000), "trip-host: the game is up")
-    host.get_by_role("button", name=L("开一局", "Open a game")).click()
     for g in (host, mia):
         ok(at(g, r"/trip/r/4321\?table=" + code), f"trip-host: {g._name} goes into the game")
     ok(until(lambda: w.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen")).count() == 1, 6000), "trip-host: the watcher has the way to the game's big screen")
-    # 25 seconds after Steve left the table, the table makes the seat still there its host
-    ok(until(lambda: room(w)["host"] == me(w), 45000, 500), "trip-host: Lu, still at the table, is the table's host now")
     w.wait_for_timeout(1500)
     ok("/trip/" not in w.url and re.search(r"/t/" + code, w.url) is not None, "trip-host: Lu still watches at the table, not sent into the game")
-    ok(w.get_by_role("button", name=L("打开到此一游的大屏", "Open its big screen")).count() == 1, "trip-host: ...with the way to the game's big screen")
-    ok(w.get_by_role("button", name=L("结束这局", "End the game")).count() == 1, "trip-host: ...and the host's button to end it")
+    ok(w.get_by_role("button", name=L("结束这局", "End the game")).count() == 0, "trip-host: ...and can't end it for the others")
     w.evaluate("() => window.scrollTo(0, 0)")
     w.wait_for_timeout(300)
-    shot([w], "trip-host-01-watching-host")
+    shot([w], "trip-host-01-watching")
     # Mia comes back to the table while the game goes on: it's still on there
     mia.goto(BASE + f"t/{code}", wait_until="networkidle")
     ok(until(lambda: room(mia) and (view(mia) or {}).get("id") == "trip", 8000), "trip-host: Mia is back at the table")
     ok(until(lambda: mia.get_by_role("button", name=L("回到这局", "Back to the game")).count() == 1, 6000), "trip-host: ...where the trip is still on")
     shot([mia], "trip-host-02-back")
-    # the game ends (Steve, its host, never comes back to the table): the table's host now ends it
-    # there. (The note the game's last screen leaves is read once, and a development build runs
-    # each effect twice, so on this server only the phones' check of the game's phase tells.)
+    # 25 seconds with Steve away and Mia here, and the table is hers
+    ok(until(lambda: room(mia)["host"] == me(mia), 45000, 500), "trip-host: Mia, back at the table, is its host now")
+    ok(until(lambda: mia.get_by_role("button", name=L("结束这局", "End the game")).count() == 1, 4000), "trip-host: ...with the host's button to end it")
+    ok(room(w)["host"] != me(w), "trip-host: and not Lu, who only watches")
+    # the game ends (Steve, its host, never comes back to the table): Mia's phone sees it's over and ends it there
     phase["p"] = "over"
-    ok(until(lambda: room(mia) and room(mia)["game"] is None and room(w)["game"] is None, 20000, 300), "trip-host: Lu's phone, the table's host now, ended it: everyone's in the lobby")
+    ok(until(lambda: room(mia) and room(mia)["game"] is None and room(w)["game"] is None, 20000, 300), "trip-host: Mia's phone, the table's host now, ended it: everyone's in the lobby")
     w.wait_for_timeout(500)
     shot([w, mia], "trip-host-03-lobby")
     page_errors([w, mia], "trip-host")

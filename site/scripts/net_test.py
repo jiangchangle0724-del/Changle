@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 
 import king_moves as K
 import slow
+import truth_play as TD
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
@@ -176,45 +177,35 @@ def t_dice(host, everyone):
         time.sleep(0.5)
     end_game(host, everyone)
 
-def bottle_angle(pg):
-    return pg.evaluate("() => { const g = document.querySelector('.bottle-svg g[transform^=rotate]'); return g && g.getAttribute('transform'); }")
-
 def t_truth(host, everyone):
     start_game(host, everyone, "truth")
     shot(everyone[2], "truth-start")
     for r in range(2):
         v = view(host)
         spinner = by_pid(everyone, v["spinner"])
-        spinner.get_by_role("button", name="转瓶子").click()
+        TD.spin(spinner)
         time.sleep(0.8)
         shot(everyone[3], f"truth-spinning{r}")
-        until(lambda: all(g.locator(".choose-box").count() for g in everyone), 9000)
+        until(lambda: all(g.locator(".td-picks").count() for g in everyone), 12000)
         time.sleep(0.6)
         v = view(host)
-        angles = set()
-        for g in everyone:
-            a = bottle_angle(g)
-            m = re.search(r"rotate\((-?[\d.e-]+)", a or "")
-            angles.add(round(float(m.group(1)) % 360) if m else None)
+        angles = {round(TD.angle(g)) % 360 for g in everyone}
         ok(len(angles) == 1, f"[truth] the bottle points the same way on every phone {angles}")
         chosen = by_pid(everyone, v["chosen"])
-        ok(chosen.get_by_role("button", name="真心话").count() == 1, f"[truth] only the chosen phone gets the choice ({chosen._name})")
-        others_have = [g._name for g in everyone if g is not chosen and g.get_by_role("button", name="真心话").count()]
+        ok(TD.may_pick(chosen), f"[truth] only the chosen phone gets the choice ({chosen._name})")
+        others_have = [g._name for g in everyone if g is not chosen and TD.may_pick(g)]
         ok(not others_have, f"[truth] nobody else can choose {others_have}")
         shot(chosen, f"truth-choose{r}")
-        chosen.get_by_role("button", name="真心话" if r == 0 else "大冒险").click()
-        time.sleep(0.8)
+        TD.pick(chosen, "truth" if r == 0 else "dare")
         for g in everyone:
-            if g.locator(".cloche-dome").count():
-                g.locator(".cloche-dome").click()
-        time.sleep(1.0)
-        texts = set(g.locator(".prompt-text").inner_text() for g in everyone)
+            TD.landed(g)
+        texts = {TD.words(g) for g in everyone}
         ok(len(texts) == 1, f"[truth] same card on every phone")
         shot(chosen, f"truth-card{r}")
         if r == 0:
-            chosen.get_by_role("button", name="做完了").click()
+            TD.done(chosen)
         else:
-            chosen.get_by_role("button", name="放弃，认罚").click()
+            TD.refuse(chosen)
             ok(until(lambda: chosen.locator(".stamp-layer").count()), "[truth] passing stamps the chooser")
             shot(chosen, "truth-pass-stamp")
             shot(host if host is not chosen else everyone[1], "truth-pass-stamp-watch")

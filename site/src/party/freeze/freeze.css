@@ -547,18 +547,34 @@
   background: color-mix(in oklab, var(--night) 70%, transparent);
   color: var(--moon);
 }
+/* someone asked for the judge and it isn't coming: why, where they're looking */
+.fz .hint.fz-cam-down {
+  color: var(--color-warning);
+  font-weight: 700;
+}
+/* the judge is still on its way: how far along, under everyone's faces */
 .fz-chip.fz-cam-note {
   position: absolute;
-  top: 38%;
+  bottom: var(--space-4);
   left: 50%;
   width: max-content;
   max-width: 84%;
+  overflow: hidden;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-panel);
   font-size: var(--text-md);
   line-height: var(--leading);
   text-align: center;
   transform: translateX(-50%);
+}
+.fz-cam-note::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--gel);
+  content: "";
+  transform: scaleX(var(--come));
+  transform-origin: left;
 }
 /* before the game: who it sees, big enough to read from two steps back */
 .fz-mirror-hint {
