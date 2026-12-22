@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CFG } from '../physics/config';
-import { cheerArm, holding, HOP, hopAt } from './cheer';
+import { cheerArm, holding, HOP, hopAt, lineUp } from './cheer';
 
 const lying = (side: -1 | 1) => [0, 1, 2, 3].map((i) => ({ x: 100 + side * (20 + i * 28), y: 220 + i * 6 }));
 
@@ -26,5 +26,23 @@ describe('到顶举手', () => {
     expect(holding({ x: 300 + 45 * Math.cos(0.3), y: 300 + 45 * Math.sin(0.3) }, [tray])).toBe(true);
     expect(holding({ x: 300, y: 380 }, [tray])).toBe(false);
     expect(holding({ x: 300, y: 300 }, [{ ...tray, kind: 'seesaw' }])).toBe(false);
+  });
+  it('挤成一团的站成一排：次序不变，隔开了，都在台子上', () => {
+    const out = lineUp([500, 470, 505, 512], () => true);
+    const sorted = [out[1]!, out[0]!, out[2]!, out[3]!];
+    for (let k = 1; k < 4; k++) expect(sorted[k]! - sorted[k - 1]!).toBeCloseTo(66);
+    // 台子右边到 540：整排往左挪
+    const near = lineUp([500, 470, 505, 512], (x) => x <= 540 && x >= 100);
+    expect(Math.max(...near)).toBeLessThanOrEqual(540);
+    expect(near[0]! - near[1]!).toBeCloseTo(66);
+    // 台子只有 160 宽：挤一点
+    const tight = lineUp([500, 470, 505, 512], (x) => x >= 420 && x <= 580);
+    expect(Math.min(...tight)).toBeGreaterThanOrEqual(420);
+    expect(Math.max(...tight)).toBeLessThanOrEqual(580);
+  });
+  it('本来就站得开的、排不下的不动', () => {
+    expect(lineUp([100, 200, 320], () => true)).toEqual([100, 200, 320]);
+    expect(lineUp([500, 505, 510, 515], (x) => Math.abs(x - 507) < 20)).toEqual([500, 505, 510, 515]);
+    expect(lineUp([42], () => false)).toEqual([42]);
   });
 });

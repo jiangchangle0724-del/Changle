@@ -10,7 +10,7 @@ import type { Pt } from '../physics/level';
 import type { PlayerView } from './view';
 import { ARM_COLORS, DEFAULT_LOOK, type Look } from '../look';
 import { CREAM, GLOVES, INK, OUTLINE, hex } from './art';
-import { cheerArm, HOP, hopAt, RAISE_S, type WinPose } from './cheer';
+import { cheerArm, HOP, hopAt, LINE_S, RAISE_S, type WinPose } from './cheer';
 import { pickExpression, type Expr, type Mood } from './mood';
 import { drawGachaFace, drawGachaGlasses, drawGachaHat, gachaHatHeight } from '../look-art';
 import { pixiPen } from './pen';
@@ -150,8 +150,9 @@ export class Dumpling {
   private blink = 0;
   /** 过关时一起跳的相位。 */
   private hop = 0;
-  /** 赢了以后手举了多少（0 到 1，cheer.ts）、往下落了多少、落得多快。 */
+  /** 赢了以后手举了多少（0 到 1，cheer.ts）、挪到位多少（0 到 1）、往下落了多少、落得多快。 */
   private raise = 0;
+  private slide = 0;
   private fallen = 0;
   private fallV = 0;
   /** 被摆锤撞晕还剩几秒、过检查点乐还剩几秒、在风里歪了多少（A14）。 */
@@ -325,14 +326,17 @@ export class Dumpling {
       this.hop += this.reduced ? 0 : dt * 7;
       this.raise = this.reduced ? 1 : Math.min(1, this.raise + dt / RAISE_S);
       const h = this.reduced ? 0 : hopAt(this.hop + p.id * 0.9);
+      this.slide = this.reduced ? 1 : Math.min(1, this.slide + dt / LINE_S);
+      const x = b.x + (win.x - b.x) * this.slide * (2 - this.slide);
       // 一落地压扁一下
       if (!this.reduced && this.fallen >= down) this.squash = Math.max(this.squash, (1 - h / HOP) ** 4 * 0.42);
-      this.bodyC.position.set(b.x, b.y + this.fallen - h + dropY);
+      this.bodyC.position.set(x, b.y + this.fallen - h + dropY);
     } else {
       this.hop = 0;
       this.raise = 0;
       this.fallen = 0;
       this.fallV = 0;
+      this.slide = 0;
       this.bodyC.position.set(b.x + this.pulseDir.x * 3 * this.pulse, b.y + this.pulseDir.y * 3 * this.pulse + dropY);
     }
 
@@ -386,10 +390,11 @@ export class Dumpling {
     this.drawFace(p, time, mood);
     this.drawMood(p, time);
     this.drawItem(p, time);
-    this.label.position.set(b.x, this.bodyC.y - R - this.hatHeight() - (p.itemOn === 'leaf' && !p.dead ? 34 : 4));
+    const lx = win ? this.bodyC.x : b.x;
+    this.label.position.set(lx, this.bodyC.y - R - this.hatHeight() - (p.itemOn === 'leaf' && !p.dead ? 34 : 4));
     this.label.alpha = sinking ? 0 : 1;
     if (this.sprout.visible) {
-      this.sprout.position.set(b.x - this.label.width / 2 - 7, this.label.y - 3);
+      this.sprout.position.set(lx - this.label.width / 2 - 7, this.label.y - 3);
       this.sprout.alpha = this.label.alpha;
     }
     // 表情气泡在名字上面；刚冒出来从小弹到大（减弱动效时直接出来），最后 0.4 秒淡掉
@@ -399,7 +404,7 @@ export class Dumpling {
       const k = Math.min(1, this.bubbleAge / 0.18);
       const pop = this.reduced ? 1 : 0.6 + 0.4 * k + Math.sin(k * Math.PI) * 0.12;
       this.bubble.scale.set(pop);
-      this.bubble.position.set(b.x, this.label.y - this.label.height - 3);
+      this.bubble.position.set(lx, this.label.y - this.label.height - 3);
       this.bubble.alpha = sinking ? 0 : Math.min(1, this.bubbleT / BUBBLE_FADE);
     }
     this.bubble.visible = this.bubbleT > 0;

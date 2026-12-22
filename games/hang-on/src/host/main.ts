@@ -1603,6 +1603,7 @@ const front = mountFront($('frame'), {
     homeDirty = true;
   },
   ...(touchHost || phoneMode ? {} : { keyboard: toggleKeyboard }),
+  ...(touchHost && !tableNo ? { here: swapKind } : {}),
   ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
   wardrobe: {
     look: localLook,
@@ -1648,7 +1649,7 @@ const front = mountFront($('frame'), {
 const results = mountResults(
   $('frame'),
   { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard } : {}) },
-  { tv: !phoneMode },
+  { tv: !phoneMode, live: () => renderOn },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());
 
@@ -1703,6 +1704,7 @@ function homeModel(): HomeModel | null {
     ...(resetting || !link ? { busy: true } : {}),
     ...(rotation.on ? { turned: true } : {}),
     ...(touchHost || phoneMode ? {} : { keyboard, keys: mouse.matches }),
+    ...(touchHost && !tableNo ? { here: true } : {}),
   };
 }
 
@@ -2292,6 +2294,7 @@ function frameBody(now: number): void {
   else acc = 0;
   if (homeDirty || (phase === 'lobby' && now - homeAt > 1000)) showHome();
   stage.home = phase === 'lobby' ? front.scene() : null;
+  stage.podium = phase === 'results' && !replay ? results.scene() : null;
   broadcast(now);
   crowdTick(now);
   crowdSend(now);

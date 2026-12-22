@@ -28,6 +28,8 @@ export interface FrontInput {
   cmd(c: PadCmd): void;
   reach(at: { x: number; y: number } | null): void;
   keyboard?(): void;
+  /** 平板当大屏：不等人了，就在这台上玩。 */
+  here?(): void;
   /** 说一句、放个屁（大厅里也能闹）；color：自己的颜色，键上的脸就是这个色。 */
   chat?: { say(e: EmoteId): void; toot(): void; color?(): string };
   /** 画面转回竖着的。 */
@@ -161,6 +163,7 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
     },
     reach: o.reach,
     ...(o.keyboard ? { keyboard: o.keyboard } : {}),
+    ...(o.here ? { here: o.here } : {}),
     ...(o.turn ? { turn: o.turn } : {}),
     ...(o.table ? { table: o.table } : {}),
   });

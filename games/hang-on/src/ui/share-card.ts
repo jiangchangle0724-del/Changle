@@ -34,7 +34,8 @@ export interface CardModel {
   time: string;
   /** 几颗星（没有星的玩法是空的）。 */
   stars: boolean[];
-  people: { name: string; color: string; look: Look; note?: string }[];
+  /** won：到顶的、赢了的，举着手。 */
+  people: { name: string; color: string; look: Look; note?: string; won?: boolean }[];
 }
 
 export const CARD = { w: 1080, h: 1440 } as const;
@@ -243,7 +244,7 @@ export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
     const px = CARD.w / 2 + (i - (n - 1) / 2) * step;
     const a = document.createElement('canvas');
     a.width = a.height = 320;
-    drawLook(a, p.look, p.color);
+    drawLook(a, p.look, p.color, p.won ? 'cheer' : 'stand');
     g.drawImage(a, px - face / 2, y, face, face);
     words(g, p.name, px, y + face * 0.9 + 34, { size: 34, color: PAPER, max: step - 16, align: 'center', edge: 9 });
     if (p.note) words(g, p.note, px, y + face * 0.9 + 71, { size: 26, color: SUN, max: step - 12, align: 'center', edge: 8 });
@@ -303,7 +304,7 @@ export function cardOf(m: ResultsModel, o: { photo: HTMLCanvasElement | null; me
     title: resultsTitle(r, name),
     time: r.time < 60 ? tr(`${time(r.time)} 秒`, `${time(r.time)} s`) : time(r.time),
     stars: (r.goals ?? []).map((g) => g.ok),
-    people: order.map((i) => ({ name: name(i), color: m.people[i]?.color ?? '#fff', look: m.people[i]?.look ?? DEFAULT_LOOK, note: note(i) })),
+    people: order.map((i) => ({ name: name(i), color: m.people[i]?.color ?? '#fff', look: m.people[i]?.look ?? DEFAULT_LOOK, note: note(i), won: climb || !!r.winners?.includes(i) })),
   };
 }
 

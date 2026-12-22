@@ -12,10 +12,35 @@ export const HOP = 26;
 /** 手从停住的地方举到头顶要多久（秒）。 */
 export const RAISE_S = 0.26;
 
-/** 赢了的人：两只手各拿没拿东西，脚下的台子在哪（下面没有就是 null，留在原地跳）。 */
+/** 赢了的人：两只手各拿没拿东西，脚下的台子在哪（下面没有就是 null，留在原地跳），站到哪儿去（一排里自己的位置）。 */
 export interface WinPose {
   full: readonly boolean[];
   floor: number | null;
+  x: number;
+}
+/** 从停住的地方挪到自己的位置要多久（秒）。 */
+export const LINE_S = 0.42;
+
+/**
+ * 几个人挤在终点里叠成一团：赢了就站成一排，谁都看得见，名字也不叠着。照现在的左右次序，隔开 gap；台子窄就挤一点、往旁边挪一点。
+ * ok 说这一点脚下有没有台子。本来就站得开、怎么都排不下，就不动。
+ */
+export function lineUp(xs: readonly number[], ok: (x: number) => boolean, gap = 66): number[] {
+  const n = xs.length;
+  const order = xs.map((_, i) => i).sort((a, b) => (xs[a] as number) - (xs[b] as number));
+  const tight = order.some((i, k) => k > 0 && (xs[i] as number) - (xs[order[k - 1] as number] as number) < gap * 0.8);
+  if (n < 2 || !tight) return [...xs];
+  const mid = xs.reduce((s, x) => s + x, 0) / n;
+  for (let g = gap; g >= 36; g -= 6)
+    for (let d = 0; d <= 240; d += 12)
+      for (const c of d ? [mid + d, mid - d] : [mid]) {
+        const at = order.map((_, k) => c + (k - (n - 1) / 2) * g);
+        if (!at.every(ok)) continue;
+        const out = [...xs];
+        order.forEach((i, k) => (out[i] = at[k] as number));
+        return out;
+      }
+  return [...xs];
 }
 
 /** 这一刻跳了多高：hop 是一直往前走的相位。 */
