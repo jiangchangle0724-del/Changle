@@ -48,6 +48,9 @@ test("so far this month against the same days of the last one, and the category 
     line("2026-12-01", "housing", 175000), line("2026-12-10", "groceries", 8500), line("2026-12-18", "subscriptions", 9000),
   ];
   assert.deepEqual(standingOf(told(lines), "CAD", "2026-12", "2026-12-21", known("2026-12-20")), { span: "today", by: 9500, near: false, why: { category: "subscriptions", by: 9000 } });
+  // lines nothing has filed are no reason, even when they did most of it
+  const unfiled = [...lines, line("2026-12-11", null, 40000)];
+  assert.deepEqual(standingOf(told(unfiled), "CAD", "2026-12", "2026-12-21", known("2026-12-20")), { span: "today", by: 49500, near: false });
   // a month gone by, whole against whole: nothing was known before November, so there is nothing to set it against
   assert.equal(standingOf(told(lines), "CAD", "2026-11", "2026-12-21", known("2026-12-20", "2026-11-01")), null);
 });

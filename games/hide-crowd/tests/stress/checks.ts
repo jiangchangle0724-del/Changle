@@ -6,20 +6,22 @@ import type { RoomView, GameView } from "../../src/room/protocol";
 // protocol.ts: adding even one identifier could expose the shuffled crowd.
 const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
   view: "code table phase round you arenaVotes arenaVoters players screens speakers stage settings match knockout game result ended now",
-  you: "role host vote", arenaVotes: "plaza gallery metro market", arenaVoters: "plaza gallery metro market", settings: "penalties custom match",
-  players: "name seat online host inRound you score tagged total rank through out trickster",
-  match: "index of", knockout: "stage stages through final path out done",
-  game: "phase arena drift endsAt remainingMs readyMs scoreToWin overtime thinning avatars events me moment glance lights",
+  you: "role host vote", arenaVotes: "plaza gallery metro market", arenaVoters: "plaza gallery metro market", settings: "penalties custom match play",
+  players: "name seat online host inRound you score tagged total rank through out trickster bot lives kept laps fallen home",
+  match: "index of", knockout: "stage stages through final path out done modes spare",
+  game: "phase mode keep hot crown beat arena drift endsAt remainingMs readyMs intoMs scoreToWin overtime thinning avatars events me moment glance lights",
+  hot: "name seat you leftMs lastsMs body", crown: "name seat you goalMs", beat: "phase n sinceMs callMs laps",
   drift: "x y", overtime: "sinceMs", glance: "x y endsInMs", lights: "box sinceMs",
   moment: "kind endsInMs crackers bike spot", crackers: "x y landsInMs bangsInMs",
   bike: "y dir sinceMs", spot: "dir y wave phase sinceMs",
-  me: "trickster punchReadyAt blendReadyAt maxSpeed distracts switches canPull bites at tasting",
-  avatars: "x y f vx vy p me n w s by bs o k", events: "id t stall byYou onYou name nameSeat call ended whom whomSeat who whoSeat",
-  result: "round winner winnerSeat youWon penalty overtime tricksters awards mine match knockout",
+  me: "trickster punchReadyAt blendReadyAt maxSpeed distracts switches canPull bites at tasting heat lean",
+  avatars: "x y f vx vy p me n w s by bs o k", events: "id t stall byYou onYou name nameSeat call ended whom whomSeat who whoSeat body n",
+  result: "round mode board winner winnerSeat youWon penalty overtime tricksters awards mine match knockout",
   penalty: "kind who seats times", tricksters: "name seat n you", awards: "name seat award you",
   mine: "by got", by: "name seat n", got: "name seat n",
   resultMatch: "index of next done winner winnerSeat youWon awards",
-  resultKnockout: "stage final through you next nextPlayers nextTricksters done champion championSeat awards"
+  resultKnockout: "stage final through you next nextPlayers nextTricksters nextMode nextInMs table done champion championSeat awards",
+  board: "name seat you bot n through swap out", table: "name seat you bot n through out"
 }).map(([key, names]) => [key, new Set(names.split(" "))]));
 
 // A dropped field or NaN on the wire could freeze a phone's clock or crowd.
