@@ -1,0 +1,36 @@
+/* ---------- what was just done, with the way back (Snack.tsx): over the bar, wherever it was done ---------- */
+.snack {
+  position: fixed;
+  inset-inline: var(--gutter);
+  bottom: calc(var(--safe-bottom) + var(--space-4));
+  z-index: 7;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--press);
+  box-shadow: var(--shadow-lift);
+  color: var(--on-press);
+  font-size: var(--text-sm);
+  animation: arrive-rise var(--dur-enter) var(--ease-out) both;
+}
+.page-nav .snack { bottom: calc(var(--tabs-h) + var(--safe-bottom) + var(--space-3)); }
+.snack > p { flex: 1 1 60%; min-width: 0; padding-block: var(--space-2); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.snack-ways { display: flex; margin-inline-start: auto; }
+.snack-ways > button {
+  min-width: var(--tap-crowded);
+  min-height: var(--tap-crowded);
+  padding-inline: var(--space-3);
+  border-radius: var(--r-field);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.snack-ways > .snack-close { display: grid; place-items: center; padding: 0; opacity: 0.8; }
+.snack-close svg { width: var(--icon-sm); height: var(--icon-sm); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+@media (prefers-reduced-motion: reduce) {
+  .snack { animation: none; }
+}

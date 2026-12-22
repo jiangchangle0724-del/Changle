@@ -4,7 +4,8 @@
 //   node scripts/build.mjs           build once
 //   node scripts/build.mjs --watch   rebuild on change
 import * as esbuild from "esbuild";
-import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const watch = process.argv.includes("--watch");
 const out = "dist/client/hide";
@@ -14,13 +15,28 @@ await mkdir(out, { recursive: true });
 // The art (credited in src/client/ui/Credits.tsx and DESIGN.md) and the fonts ship as files.
 await cp("src/client/art", `${out}/art`, { recursive: true });
 await mkdir(`${out}/fonts`, { recursive: true });
-for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${font}`, `${out}/fonts/${font}`);
+const fonts = ["unbounded.woff2", "figtree.woff2"];
+for (const font of fonts) await copyFile(`src/client/fonts/${font}`, `${out}/fonts/${font}`);
+
+// A phone keeps the art, the fonts and the split-off scripts for good (_headers): each address carries a
+// mark of what's in the file (art() in src/client/base.ts), so a release sends again only what changed.
+const mark = async (file) => createHash("sha256").update(await readFile(file)).digest("hex").slice(0, 8);
+const artMarks = {};
+for (const entry of await readdir("src/client/art", { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile()) continue;
+  const file = `${entry.parentPath}/${entry.name}`;
+  artMarks[file.slice("src/client/art/".length)] = await mark(file);
+}
+const fontMarks = Object.fromEntries(await Promise.all(fonts.map(async (font) => [font, await mark(`src/client/fonts/${font}`)])));
+const markFonts = (text) => fonts.reduce((so, font) => so.replaceAll(`fonts/${font}`, `fonts/${font}?v=${fontMarks[font]}`), text);
+const FOR_GOOD = "  Cache-Control: public, max-age=31536000, immutable\n";
+await writeFile("dist/client/_headers", ["/hide/art/*", "/hide/fonts/*", "/hide/parts/*"].map((path) => `${path}\n${FOR_GOOD}`).join("\n"));
 
 // app.html, not index.html: the bare /hide leads to the game's card on changle.ca, which the Worker
 // decides, so no file may answer it first.
-await copyFile("src/client/index.html", `${out}/app.html`);
+await writeFile(`${out}/app.html`, markFonts(await readFile("src/client/index.html", "utf8")));
 const css = async () =>
-  (await readFile("src/client/fonts/fonts.css", "utf8")) + "\n" + (await readFile("src/client/tokens.css", "utf8")) + "\n" + (await readFile("src/client/styles.css", "utf8"));
+  markFonts(await readFile("src/client/fonts/fonts.css", "utf8")) + "\n" + (await readFile("src/client/tokens.css", "utf8")) + "\n" + (await readFile("src/client/styles.css", "utf8"));
 await writeFile(`${out}/app.css`, await css());
 
 // Third-party licences in full: the bundles carry no comments, so the texts ship beside them.
@@ -66,7 +82,8 @@ const context = await esbuild.context({
   // the 3D arena (three.js) is its own file, fetched when a round starts: the lobby opens fast
   splitting: true,
   format: "esm",
-  chunkNames: "[name]-[hash]",
+  chunkNames: "parts/[name]-[hash]",
+  define: { ART_MARKS: JSON.stringify(artMarks) },
   minify: !watch,
   sourcemap: watch ? "inline" : false,
   target: ["es2020", "chrome80", "safari14.1"],

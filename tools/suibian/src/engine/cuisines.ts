@@ -255,6 +255,27 @@ const BY_TYPE: Record<string, CuisineId> = {
   ice_cream_shop: "cafe",
 };
 
+/**
+ * The casual chains whose menu has a bit of everything. Google tags them with all of it (sushi, seafood,
+ * steak, vegetarian), and they are none of it: an Earls came first for a table that wanted hot pot and
+ * Japanese (2026-12-21, near Metrotown). What the name says is what they are, whatever the types.
+ */
+export const EVERYTHING = /\bjoey\b(?!['’]s)|cactus club|\bearls\b|browns (social ?house|crafthouse)|\bmilestones\b|white spot|\bmoxie['’]?s?\b|cheesecake factory|red robin|tap (&|and) barrel|local public eatery|original joe['’]?s|\bromer['’]?s\b|craft (beer )?market/i;
+
+/** Types of a place whose food is whatever people feel like. */
+const GENERAL = new Set(["american_restaurant", "western_restaurant", "bar_and_grill", "gastropub", "pub", "sports_bar", "diner", "family_restaurant"]);
+
+/**
+ * A grill or a pub with a long menu: its main type says so (or says nothing, and another one does), and
+ * Google also tags it with three kinds of food or more, an Asian one among them. The sushi is a dish on
+ * it, not what it is.
+ */
+function longMenu(primary: string | undefined, all: string[]): boolean {
+  if (primary && BY_TYPE[primary] && !GENERAL.has(primary)) return false;
+  const kinds = new Set(all.flatMap((t) => BY_TYPE[t] ?? []));
+  return kinds.size >= 3 && all.some((t) => GENERAL.has(t)) && [...kinds].some(isEast);
+}
+
 /** Types that say little: the name refines them (an HK café Google calls a café, a pub called "… Ramen"). */
 const WEAK = new Set(["chinese_restaurant", "mongolian_barbecue_restaurant", "asian_restaurant", "cafe", "coffee_shop", "fast_food_restaurant", "bar_and_grill", "pub", "diner", "sandwich_shop", "meal_takeaway", "buffet_restaurant", "family_restaurant", "fusion_restaurant", "asian_fusion_restaurant"]);
 
@@ -382,6 +403,8 @@ export interface CuisineGuess {
   cuisine: CuisineId;
   /** Other cuisines on round 1's menu it plainly is too: a ramen shop Google also calls Japanese. */
   also: CuisineId[];
+  /** On its long menu too, by its tags (Place.menu). */
+  menu?: CuisineId[];
   /** False when only a vague type said it ("Chinese restaurant"): a search for one cuisine may say more. */
   sure: boolean;
   /** Its name is in Chinese, or Google calls it a Chinese restaurant of some kind. */
@@ -398,10 +421,14 @@ export interface CuisineGuess {
  */
 export function cuisineGuess(name: string, primaryType?: string, types: string[] = [], text = ""): CuisineGuess {
   const all = [...new Set([...(primaryType ? [primaryType] : []), ...types])];
-  const ctx = contextOf(name, all, text);
-  const words = `${name} ${text}`;
   const named = hits(BY_NAME, name);
   const said = VARIETY.test(text) ? [] : hits(BY_TEXT, text).map((x) => x.c).slice(0, 2);
+  if (EVERYTHING.test(name) || (!said.length && !named.some((h) => isEast(h.c)) && longMenu(primaryType, all))) {
+    const menu = [...new Set(all.flatMap((t) => BY_TYPE[t] ?? []))].filter((c) => c !== "western");
+    return { cuisine: "western", also: [], sure: true, zh: false, ...(menu.length ? { menu } : {}) };
+  }
+  const ctx = contextOf(name, all, text);
+  const words = `${name} ${text}`;
   const main = primaryType ? typed(primaryType, ctx, all, words) : undefined;
   const others = all.filter((t) => t !== primaryType).flatMap((t) => typed(t, ctx, all, words) ?? []);
   /** The type that says most: the main one, or another when the main one is vague. */
@@ -439,8 +466,12 @@ export function cuisineGuess(name: string, primaryType?: string, types: string[]
   // An Asian place Google also calls American ("Korean Fried Chicken", a chicken restaurant) isn't
   // one for the menu; what a type says it serves (seafood, brunch…) still counts.
   const east = isEast(cuisine);
+  // And the other way round: a grill Google also tags with sushi isn't Japanese; there's sushi on its menu.
+  const grill = cuisine === "western";
+  const menu: CuisineId[] = [];
   const addType = (o: Typed) => {
-    if (!(east && !isEast(o.c) && !SERVES.includes(o.c))) add(o.c);
+    if (grill && isEast(o.c)) menu.push(o.c);
+    else if (!(east && !isEast(o.c) && !SERVES.includes(o.c))) add(o.c);
     o.also?.forEach(add);
   };
   if (main?.sure) addType(main);
@@ -448,7 +479,7 @@ export function cuisineGuess(name: string, primaryType?: string, types: string[]
   for (const h of named) if (!h.generic && nameAlso(h.c, cuisine)) add(h.c);
   if (!sweets) said.forEach(add);
   if (ayce) add("ayce");
-  return { cuisine, also, sure, zh: ctx === "zh", ...(vague ? { vague } : {}) };
+  return { cuisine, also, sure, zh: ctx === "zh", ...(vague ? { vague } : {}), ...(menu.length ? { menu } : {}) };
 }
 
 /** Best guess at a place's main cuisine (see cuisineGuess). */

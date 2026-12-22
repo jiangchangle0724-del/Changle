@@ -4,7 +4,9 @@
  * draws the same table before any script has run, so these rules also set its first picture.
  */
 .lazy-susan {
-  --u: calc(min(100vw, 560px) / 390);
+  /* as wide as the phone, a little smaller on a short one: the button and the row of people under it
+     stay clear of the bar at the bottom (400px is all that isn't the table) */
+  --u: min(100vw / 390, 560px / 390, max(0.66px, (100svh - 400px) / 338));
   position: relative;
   isolation: isolate;
   height: calc(var(--u) * 338);
@@ -232,7 +234,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: 60px;
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
   padding: 0 var(--space-2) 0 var(--space-4);
   border-radius: var(--r-panel);
   background: color-mix(in oklab, var(--color-surface) 82%, transparent);

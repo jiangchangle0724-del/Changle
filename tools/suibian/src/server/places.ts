@@ -231,6 +231,7 @@ function placeFrom(g: GPlace): { p: Place; guess: CuisineGuess } | null {
     name,
     cuisine,
     ...(guess.also.length ? { also: guess.also } : {}),
+    ...(guess.menu?.length ? { menu: guess.menu } : {}),
     lat: g.location.latitude,
     lng: g.location.longitude,
     rating: g.rating,

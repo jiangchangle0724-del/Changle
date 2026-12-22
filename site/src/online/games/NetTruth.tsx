@@ -23,6 +23,7 @@ import { sfx } from "../../lib/sfx";
 import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
+import { SeatFace } from "../People";
 import { usePlayers } from "../players";
 import { HostButton, HostRow, TurnLine, useYourTurn, Waiting } from "./common";
 import { Moment } from "../../components/Figure";
@@ -223,7 +224,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       <AnimatePresence mode="wait" initial={false}>
         {v.phase !== "card" ? (
           <motion.div key="bottle" className="bottle-stage" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-            <TruthBottle seats={seats} count={count} rotation={table.rotation} lit={lit} me={me} grab={mySpin} handlers={table.handlers} heat={v.heat} mood={spinMood} />
+            <TruthBottle seats={seats} face={(s, size) => <SeatFace seat={seats.find((x) => x.id === s.id)} size={size} />} count={count} rotation={table.rotation} lit={lit} me={me} grab={mySpin} handlers={table.handlers} heat={v.heat} mood={spinMood} />
 
             <div className="bottle-actions">
               {v.phase === "spin" &&

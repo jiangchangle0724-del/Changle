@@ -75,6 +75,7 @@ function afterTrick(s: S, api: Api) {
     }
     if (st.phase === "end") {
       api.fx("win");
+      api.won(humansOf(s, st.winner!, api));
       const losers = humansOf(s, (1 - st.winner!) as 0 | 1, api);
       if (losers.length) api.penalty(losers, "two", t("尤克牌：输了这局", "Euchre: lost the game"), { delay: 2600 });
     }

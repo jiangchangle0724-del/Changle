@@ -12,7 +12,8 @@ export function insetsOf(el: HTMLElement, free: HTMLElement | null | undefined, 
   const r = free?.getBoundingClientRect();
   const side = wide ? 60 : 12;
   if (!r) return wide ? { top: 150, bottom: 96, side, right: 0 } : { top: 64, bottom: 96, side, right: 0 };
-  // (names hang under their feet; a margin at the right is only a margin)
-  const right = (o.right - r.right) * k;
+  // (names hang under their feet; on a computer the page's column stands in the middle: as much covered on
+  // either side is only a margin)
+  const right = (o.right - r.right - (r.left - o.left)) * k;
   return { top: Math.max(0, (r.top - o.top) * k), bottom: Math.max(0, (o.bottom - r.bottom) * k) + (wide ? 34 : 20), side, right: !wide && right > w * 0.2 ? right : 0 };
 }

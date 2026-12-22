@@ -13,7 +13,7 @@ import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, toast, useApp } from "../store";
 import { track } from "../track";
-import { Btn, Dock, Qr } from "./common";
+import { Btn, Dock, Qr, atTable } from "./common";
 import { dietWords } from "./DietCard";
 import { RangePicker } from "./RangePicker";
 import { Seats } from "./Seats";
@@ -53,7 +53,7 @@ export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
   const { me } = useApp();
   const [inviting, setInviting] = useState(false);
   const lead = leads(v);
-  const others = v.members.length - 1;
+  const others = atTable(v).length - 1;
   const answered = !!v.you.limits;
 
   // A signed-in phone with no name yet goes by its account's (it can still be changed: your own seat).
@@ -83,7 +83,7 @@ export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
 
       {!answered ? <Question named={!!v.you.name} /> : (
         <section class="ask center">
-          <h2>{others ? t("seated", { n: v.members.length }) : t(v.occasion === "solo" ? "soloReady" : "callFriends")}</h2>
+          <h2>{others ? t("seated", { n: others + 1 }) : t(v.occasion === "solo" ? "soloReady" : "callFriends")}</h2>
           <p>{lead ? t(others ? "seatedHint" : v.occasion === "solo" ? "soloHint" : "callHint") : t("waitHost")}</p>
         </section>
       )}

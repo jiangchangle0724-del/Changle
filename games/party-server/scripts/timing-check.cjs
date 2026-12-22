@@ -48,7 +48,7 @@ async function hold(page, name) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: i === 1 ? "en-US" : "zh-CN" });
     const p = await ctx.newPage();
     watch(p, name);
-    await p.goto(`${BASE}/party/join?code=${code}`);
+    await p.goto(`${BASE}/party/join?code=${code}&timing`);
     await p.fill("#name", name);
     await p.locator("form button[type=submit]").click();
     phones.push(p);

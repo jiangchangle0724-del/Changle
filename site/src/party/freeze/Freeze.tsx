@@ -1,4 +1,4 @@
-import { Check, Play, SlidersHorizontal, Square } from "lucide-react";
+import { Check, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -6,17 +6,17 @@ import { GAME_BY_ID } from "../../games/registry";
 import { audioRunning } from "../../lib/audio/engine";
 import { randInt } from "../../lib/random";
 import { holdBackground } from "../../lib/music";
+import { personColor } from "../../lib/people";
 import { haptic, sfx } from "../../lib/sfx";
 import { FREEZE_SONGS, planRound, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
 import { usePenaltyText, useStore } from "../../store";
-import { Sheet } from "../../ui/Sheet";
 import { NameFace } from "../common";
 import { useWakeLock } from "../sensors";
 import { CamView, camTrouble, useFreezeCam } from "./camview";
-import { ClubStage, clubColors, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
+import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { atEase, gotcha, woodWave } from "./club/noise";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
-import { cutSign, HoldBar, HowTo, litSign, ModePick, Options, RoundNote, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
+import { cutSign, HoldBar, HowTo, litSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
 import { kickAudio, SoundLine } from "./sound";
 import type { Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
@@ -70,7 +70,6 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     cam: saved?.cam ?? false,
   });
   const { mode } = setup;
-  const [sheet, setSheet] = useState(false);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "setup");
   const [round, setRound] = useState(saved?.round ?? 0);
   const [alive, setAlive] = useState<string[]>(saved?.alive ?? players.map((p) => p.id));
@@ -117,7 +116,6 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     keptPhase !== "setup" && keptPhase !== "end",
   );
   const name = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
-  const colors = useMemo(() => clubColors(players.map((p) => ({ id: p.id, key: p.name }))), [players]);
   useWakeLock(phase !== "setup");
   const { part, fooled } = usePart(tune, phase === "dance");
 
@@ -262,7 +260,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
 
   /* ---- what the club shows ---- */
-  const demo = useDemo(phase === "setup" && !sheet, players.map((p) => p.id));
+  const demo = useDemo(phase === "setup", players.map((p) => p.id));
   const show: Show = useMemo(
     () =>
       phase === "setup"
@@ -276,7 +274,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               : { kind: "idle" },
     [phase, demo.show, tune, round, cutAt, mode, alive],
   );
-  const guests: ClubGuest[] = players.map((p) => ({ id: p.id, name: p.name, color: colors.get(p.id)!, out: phase !== "setup" && !alive.includes(p.id), moved: phase === "setup" ? demo.moved.includes(p.id) : moved.includes(p.id) }));
+  const guests: ClubGuest[] = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), out: phase !== "setup" && !alive.includes(p.id), moved: phase === "setup" ? demo.moved.includes(p.id) : moved.includes(p.id) }));
   const pose = tune?.pose ?? -1;
   const winner = phase === "end" && mode === "out" ? alive[0] : undefined;
   const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled });
@@ -372,7 +370,33 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     ) : undefined;
 
   return (
-    <GameShell title={GAME_BY_ID.freeze.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={phase !== "setup" && round > 0 ? { kind: "round", current: round } : undefined} actions={actions}>
+    <GameShell
+      title={GAME_BY_ID.freeze.name}
+      rules={rules}
+      onBack={onBack}
+      penalty={penalty.call}
+      onPenaltyDone={penalty.done}
+      status={phase !== "setup" && round > 0 ? { kind: "round", current: round } : undefined}
+      actions={actions}
+      setup={
+        phase === "setup"
+          ? {
+              says: setupSays(setup, zh, custom),
+              children: (
+                <Options
+                  setup={setup}
+                  camNote={camNote}
+                  onChange={(next) => {
+                    if (next.cam === true) fc.start();
+                    if (next.cam === false) fc.stop();
+                    setSetup((s) => ({ ...s, ...next }));
+                  }}
+                />
+              ),
+            }
+          : undefined
+      }
+    >
       <div className={`fz is-club is-${phase} ${part === "slow" ? "is-slow" : ""}`} data-phase={phase}>
         {camOn ? (
           <CamView cam={fc.get()} status={fc.status} people={fc.people} moved={fc.moved} held={fc.held} />
@@ -393,18 +417,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         {phase === "freeze" && <Splash k={round}>{zh ? "木头人！" : "Freeze!"}</Splash>}
         <div className="fz-view" ref={view} />
         <div className="fz-foot">
-          {phase === "setup" && (
-            <>
-              <HowTo step={demo.step} />
-              <div className="fz-row">
-                <ModePick mode={mode} onMode={(m) => setSetup((s) => ({ ...s, mode: m }))} />
-                <button type="button" className="fz-more" onClick={() => setSheet(true)}>
-                  <SlidersHorizontal size={18} aria-hidden="true" />
-                  {zh ? "音乐和花样" : "Music & tricks"}
-                </button>
-              </div>
-            </>
-          )}
+          {phase === "setup" && <HowTo step={demo.step} />}
           {phase === "ready" && <p className="fz-line">{zh ? `接着第 ${Math.max(1, round)} 轮，准备好就放音乐` : `Back to round ${Math.max(1, round)}. Start the music when you're ready`}</p>}
           {phase === "dance" && (
             <>
@@ -451,17 +464,6 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           {phase === "end" && <FreezeEnd winner={winner ? name[winner] : null} people={players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }))} rounds={round} shots={shots.current} mode={mode} />}
         </div>
       </div>
-      <Sheet open={sheet} onClose={() => setSheet(false)} lang={lang} gel={GAME_BY_ID.freeze.gel} title={zh ? "音乐和花样" : "Music & tricks"}>
-        <Options
-          setup={setup}
-          camNote={camNote}
-          onChange={(next) => {
-            if (next.cam === true) fc.start();
-            if (next.cam === false) fc.stop();
-            setSetup((s) => ({ ...s, ...next }));
-          }}
-        />
-      </Sheet>
     </GameShell>
   );
 }

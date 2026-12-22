@@ -1,69 +1,119 @@
-// The accounts and editing controls open from the home card.
+// What the person has: the whole of it with its last twelve months as a line to run a finger along, then every account
+// with what it holds. An account opens its transactions; what counts and a balance typed by hand are behind its own
+// button, so that the list reads as a list.
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { Holding, Net } from "../../../src/app/balances";
 import { setBalance, setExcluded } from "../../../src/app/ledger";
-import { parseAmount, toDecimalString } from "../../../src/core/money";
+import { add, parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
+import { accountColour } from "./Accounts";
+import { monthName, monthText } from "./charts";
 import { amountText, moneyText, Note, todayHere, useLang } from "./common";
-import { smoothPath } from "./line";
+import { Figure } from "./figure";
+import { columnAt, round, smoothPath, useSize } from "./line";
+import { heldName } from "./MerchantName";
+import { dayText } from "./meters";
 import type { WorthData } from "./Worth";
 
-const arrow = <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>;
+/** Room round the line: for its dot at the sides and above, and for the words under it. */
+const PAD = 14, TOP = 12, BOTTOM = 22;
 
-/** Twelve month ends and today's point. Each hole ends a path, even between equal values. Missing months leave a
- * gap over a thin dotted baseline (C74), and only today's point and a lone known month get a dot. With two or fewer
- * known points there is no line: the figure and its change say it all. */
-function Trend({ net }: { net: Net }) {
+/**
+ * The month ends known and today's point, from the first one known, as a line that a finger, the pointer or the keys run
+ * along (the figure over it follows, `onAt`). Each hole ends a path, even between equal values, over a thin dotted
+ * baseline (C74), and only today's point and a lone known month get a dot. With two or fewer known points there is no
+ * line: the figure and its change say it all.
+ */
+function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: number | null) => void }) {
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const held = useRef<number | null>(null);
+  const [width, height] = useSize(ref, [320, 120]);
   const values = [...net.months.map((m) => m.amount), net.today];
-  const known = values.filter((v) => v !== null);
-  if (known.length <= 2) return null;
-  const low = Math.min(...known), high = Math.max(...known);
+  const known = values.flatMap((v, i) => v === null ? [] : [i]);
+  const first = known[0]!, last = values.length - 1, shown = at ?? last;
+  const amounts = known.map((i) => values[i]!), low = Math.min(...amounts), high = Math.max(...amounts);
+  const x = (i: number): number => PAD + (i - first) / (last - first) * (width - 2 * PAD);
+  const y = (v: number): number => high === low ? height / 2 : TOP + (high - v) / (high - low) * (height - TOP - BOTTOM - 8);
   const runs: [number, number][][] = [];
-  const points = values.map((value, i) => {
-    if (value === null) return null;
-    const x = 6 + i * 24;
-    const y = high === low ? 30 : 54 - (value - low) * 48 / (high - low);
-    if (!i || values[i - 1] === null) runs.push([]);
-    runs.at(-1)!.push([x, y]);
-    const last = i === values.length - 1;
-    const lone = (!i || values[i - 1] === null) && (last || values[i + 1] === null);
-    return last || lone ? <circle key={i} cx={x} cy={y} r={last ? 4.5 : 3} /> : null;
-  });
-  const gaps = values.some((v) => v === null);
-  return <span class="worth-trend" aria-hidden="true">
-    <svg viewBox="0 0 300 60" focusable="false">
-      {gaps && <path class="worth-base" d={`M6 54H${6 + (values.length - 1) * 24}`} />}
-      {runs.map((run, i) => <path key={i} d={smoothPath(run)} />)}
-      {points}
+  for (let i = first; i <= last; i++) {
+    const v = values[i]!;
+    if (v === null) continue;
+    if (i === first || values[i - 1] === null) runs.push([]);
+    runs.at(-1)!.push([x(i), y(v)]);
+  }
+  const base = height - BOTTOM;
+  const nearest = (i: number): number => known.reduce((best, k) => Math.abs(k - i) < Math.abs(best - i) ? k : best, known[0]!);
+  const pick = (clientX: number): void => {
+    const box = ref.current!.getBoundingClientRect(), n = last - first;
+    // (a point's own column reaches half a step to each side of it)
+    onAt(nearest(first + columnAt(clientX - box.left - PAD + (box.width - 2 * PAD) / n / 2, (box.width - 2 * PAD) * (n + 1) / n, n + 1)));
+  };
+  const release = (event: PointerEvent): void => { if (held.current === event.pointerId) { held.current = null; onAt(null); } };
+  const key = (event: KeyboardEvent): void => {
+    const place = known.indexOf(nearest(shown)), step: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+    if (event.key === "Home" || event.key === "End") onAt(event.key === "Home" ? first : known.at(-1)!);
+    else if (event.key === "Escape") onAt(null);
+    else if (event.key in step) onAt(known[Math.max(0, Math.min(known.length - 1, place + step[event.key]!))]!);
+    else return;
+    event.preventDefault();
+  };
+  const said = (i: number): string => i === last ? t("worthToday") : t("worthMonthEnd", { month: monthText(net.months[i]!.on.slice(0, 7)) });
+  const point = values[shown] ?? null;
+  return <div class="month-line worth-trend" ref={ref} role="slider" tabIndex={0} aria-label={t("worthTrend", { currency: net.currency })}
+    aria-valuemin={first} aria-valuemax={last} aria-valuenow={shown} aria-valuetext={`${said(shown)}: ${point === null ? t("worthUnknown") : amountText(point, net.currency)}`}
+    onKeyDown={key} onBlur={() => onAt(null)}
+    onPointerDown={(event) => { if (event.isPrimary && event.button === 0) { held.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); pick(event.clientX); } }}
+    onPointerMove={(event) => { if (held.current === event.pointerId || event.pointerType === "mouse") pick(event.clientX); }}
+    onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+    onPointerLeave={(event) => { if (held.current === null && event.pointerType === "mouse") onAt(null); }}>
+    <svg class="month-line-svg" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
+      <defs><linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1"><stop class="month-line-stop-top" offset="0" /><stop class="month-line-stop-end" offset="1" /></linearGradient></defs>
+      {known.length < last - first + 1 && <path class="worth-base" d={`M${x(first)} ${base}H${x(last)}`} />}
+      {runs.map((run, i) => <g key={i}>
+        {run.length > 1 && <path d={`${smoothPath(run)}L${round(run.at(-1)![0])},${base}L${round(run[0]![0])},${base}Z`} fill={`url(#${id}-fill)`} />}
+        {run.length > 1 ? <path class="month-line-now" d={smoothPath(run)} pathLength={1} /> : <circle class="month-line-dot" cx={run[0]![0]} cy={run[0]![1]} r={3} />}
+      </g>)}
+      {at !== null && <line class="month-line-rule" x1={x(at)} x2={x(at)} y1={TOP / 2} y2={base} />}
+      {point !== null && <><circle class="month-line-halo" cx={x(shown)} cy={y(point)} r={11} /><circle class="month-line-dot" cx={x(shown)} cy={y(point)} r={4.5} /></>}
+      <text class="month-line-day" x={PAD} y={height - 4} text-anchor="start">{t("worthMonthEnd", { month: monthName(net.months[first]!.on.slice(0, 7)) })}</text>
+      <text class="month-line-day" x={width - PAD} y={height - 4} text-anchor="end">{net.asOf ? dayText(net.asOf, todayHere()) : t("worthToday")}</text>
     </svg>
-    <span class="worth-between hint"><span>{net.months[0]!.on.slice(0, 7)}</span><span>{net.asOf ? t("worthAsOf", { day: net.asOf }) : t("worthToday")}</span></span>
-  </span>;
+  </div>;
 }
 
-/** What each currency comes to, how far it has moved, and its last twelve months. */
-function Figures({ data }: { data: WorthData }) {
-  const { totals, holdings } = data;
-  if (holdings.length && !totals.length) return <span class="hint">{t("worthNone")}</span>;
-  const empty = !totals.some((net) => net.today !== null);
-  return <>
-    {empty && <span class="hint">{t("worthInvite")}</span>}
-    {totals.map((net) => <span key={net.currency} class="worth-total">
-      <span class="worth-between">
-        <strong class="worth-amount">{net.today !== null ? amountText(net.today, net.currency) : t("worthIncomplete")}</strong>
-        <span class="hint">{net.currency}</span>
-      </span>
-      {net.today !== null && <span class="hint">{net.asOf ? t("worthAsOfAll", { day: net.asOf }) : net.change === null ? t("worthNoChange") : t("worthChange", { change: moneyText(net.change, net.currency) })}</span>}
-      <Trend net={net} />
-    </span>)}
-  </>;
+/** What one currency comes to, how far it has moved, and its last months. */
+function Total({ net, data }: { net: Net; data: WorthData }) {
+  const [at, setAt] = useState<number | null>(null);
+  const rows = data.holdings.filter(({ account }) => account.currency === net.currency && !account.excluded), known = rows.filter((h) => h.today);
+  const then = at === null || at >= net.months.length ? null : net.months[at]!;
+  const amount = then ? then.amount : net.today;
+  const points = [...net.months.map((m) => m.amount), net.today].filter((v) => v !== null).length;
+  return <section class={at === null ? "wallet-front worth-total" : "wallet-front worth-total is-running"} aria-label={`${t("worthTitle")} · ${net.currency}`}>
+    <span class="wallet-light" aria-hidden="true" />
+    <p class="month-name">{then ? t("worthMonthEnd", { month: monthText(then.on.slice(0, 7)) }) : t("worthNow")}{data.totals.length > 1 && ` · ${net.currency}`}</p>
+    {net.today === null
+      // (never a part of it as the whole: what is known is said to be a part, and what is missing is next)
+      ? <p class="worth-partial">{known.length ? t("worthPartial", { n: known.length, amount: amountText(known.reduce((sum, h) => add(sum, h.today!.amount), 0), net.currency), missing: rows.length - known.length }) : t("worthInvite")}</p>
+      : <p class="wallet-amount"><Figure text={amount === null ? "" : amountText(amount, net.currency)} value={amount ?? 0} read="worth-amount" minor /></p>}
+    {net.today !== null && <p class="month-story">{then ? moneyText(add(net.today, -(then.amount ?? 0)), net.currency) + t("worthSince")
+      : net.asOf ? t("worthAsOfAll", { day: dayText(net.asOf, todayHere()) }) : net.change === null ? t("worthNoChange") : t("worthChange", { change: moneyText(net.change, net.currency) })}</p>}
+    {points > 2 && <Trend net={net} at={at} onAt={setAt} />}
+    <details class="worth-history">
+      <summary>{t("worthHistory")}</summary>
+      <dl>{net.months.map(({ on, amount }) => <div key={on}>
+        <dt>{t("worthMonthEnd", { month: monthText(on.slice(0, 7)) })}</dt><dd>{amount === null ? t("worthUnknown") : amountText(amount, net.currency)}</dd>
+      </div>)}</dl>
+    </details>
+  </section>;
 }
 
 type Actions = { store: Store; ledger: (id: string) => void; changed: () => void };
 
-function AccountBalance({ holding, store, changed, ledger }: Actions & { holding: Holding }) {
+function AccountBalance({ holding, index, store, changed, ledger }: Actions & { holding: Holding; index: number }) {
   const { account, today, latest } = holding;
-  const { currency, name, id } = account;
+  const { currency, id } = account, name = heldName(account.name);
   const [draft, setDraft] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -73,30 +123,25 @@ function AccountBalance({ holding, store, changed, ledger }: Actions & { holding
   useEffect(() => { if (editing) input.current?.focus(); }, [editing]);
   const close = () => { setDraft(null); setWrong(false); setFailed(false); enter.current?.focus(); };
   const anchor = today?.anchor ?? latest;
-  const source = anchor && t(anchor.source === "statement" ? "worthStatement" : "worthTyped", { day: anchor.on });
+  const source = anchor && t(anchor.source === "statement" ? "worthStatement" : "worthTyped", { day: dayText(anchor.on, todayHere()) });
   const field = useId();
   const amount = draft === null ? null : parseAmount(draft, currency);
   return <li class="worth-account">
-    <button class="worth-ledger" type="button" onClick={() => ledger(id)}>
-      <span class="worth-between"><strong>{name}</strong>{arrow}</span>
-      <span>{today ? amountText(today.amount, currency) : t("worthUnknown")} · {currency}</span>
-      {anchor && source && <span class="hint">{today ? (today.asOf ? `${t("worthAsOf", { day: today.asOf })} · ${source}` : source) : t("worthPrevious", { amount: amountText(anchor.amount, currency), source })}</span>}
-      <span class="sr-only">{t("worthLines")}</span>
-    </button>
-    <div class="worth-between">
-      <label class="check">
-        <input type="checkbox" checked={!account.excluded} onChange={(e) => {
-          const saved = setExcluded(store, id, !e.currentTarget.checked);
-          setFailed(!saved.ok);
-          if (saved.ok) changed();
-          else e.currentTarget.checked = !account.excluded;
-        }} />
-        <span>{t("worthInclude")}<span class="sr-only"> · {name}</span></span>
-      </label>
-      <button type="button" ref={enter} class="link-btn" aria-expanded={editing} onClick={() => {
+    <div class="worth-row">
+      <button class="worth-ledger" type="button" onClick={() => ledger(id)}>
+        <span class={`worth-chip ${accountColour(index)}`} aria-hidden="true" />
+        <strong>{name}</strong>
+        {today && <span class="worth-holds">{amountText(today.amount, currency)}</span>}
+        <span class="hint worth-from">
+          {today ? today.asOf && today.asOf !== today.anchor.on ? t("worthAsOf", { day: dayText(today.asOf, todayHere()) }) : source : anchor && source ? t("worthPrevious", { amount: amountText(anchor.amount, currency), source }) : t("worthUnknown")}
+          {account.excluded && ` · ${t("worthOut")}`}
+        </span>
+        <span class="sr-only">{t("worthLines")}</span>
+      </button>
+      <button type="button" ref={enter} class={today ? "worth-edit" : "worth-edit is-wanted"} aria-expanded={editing} aria-label={`${t("worthEnter")} · ${name}`} onClick={() => {
         if (editing) return close();
         setDraft(today ? toDecimalString(today.amount, currency) : "");
-      }}>{t("worthEnter")}<span class="sr-only"> · {name}</span></button>
+      }}>{today ? <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19l1-4L16.5 4.5l3 3L9 18ZM14 7l3 3" /></svg> : t("worthEnter")}</button>
     </div>
     {editing && <form class="worth-form" noValidate onSubmit={(e) => {
       e.preventDefault();
@@ -123,6 +168,15 @@ function AccountBalance({ holding, store, changed, ledger }: Actions & { holding
         <button type="submit" class="btn btn-primary">{t("goalsSave")}</button>
         <button type="button" class="btn btn-quiet" onClick={close}>{t("goalsCancel")}</button>
       </div>
+      <label class="check worth-include">
+        <input type="checkbox" checked={!account.excluded} onChange={(e) => {
+          const saved = setExcluded(store, id, !e.currentTarget.checked);
+          setFailed(!saved.ok);
+          if (saved.ok) changed();
+          else e.currentTarget.checked = !account.excluded;
+        }} />
+        <span>{t("worthInclude")}</span>
+      </label>
     </form>}
     {failed && <Note tone="error">{t("worthFailed")}</Note>}
   </li>;
@@ -131,21 +185,21 @@ function AccountBalance({ holding, store, changed, ledger }: Actions & { holding
 export function Worth({ importing, data, ...actions }: Actions & { importing: () => void; data: WorthData }) {
   useLang();
   return <>
-    <section class="panel worth-summary" aria-label={t("worthTitle")}>
-      <Figures data={data} />
-      {data.totals.map((net) => <details key={net.currency} class="worth-history">
-        <summary>{t("worthHistory")} · {net.currency}</summary>
-        <dl>{net.months.map(({ on, amount }) => <div class="worth-between" key={on}>
-          <dt>{on}</dt><dd>{amount === null ? t("worthUnknown") : amountText(amount, net.currency)}</dd>
-        </div>)}</dl>
-      </details>)}
-    </section>
+    <div class="worth-summary">
+      {data.holdings.length > 0 && !data.totals.length && <p class="hint">{t("worthNone")}</p>}
+      {data.totals.map((net) => <Total key={net.currency} net={net} data={data} />)}
+    </div>
     {[false, true].map((credit) => {
-      const rows = data.holdings.filter(({ account }) => (account.kind === "credit") === credit);
+      const rows = data.holdings.map((holding, index) => ({ holding, index })).filter(({ holding: { account } }) => (account.kind === "credit") === credit);
       const key = credit ? "worthCredit" : "worthCash";
+      // (what the group comes to, where every one of it is known, one currency at a time)
+      const sums = data.totals.flatMap(({ currency }) => {
+        const mine = rows.filter(({ holding: { account } }) => account.currency === currency && !account.excluded);
+        return mine.length > 1 && mine.every(({ holding }) => holding.today) ? [amountText(mine.reduce((sum, { holding }) => add(sum, holding.today!.amount), 0), currency)] : [];
+      });
       return rows.length > 0 && <section class="panel" key={key} aria-labelledby={key}>
-        <h2 class="sub" id={key}>{t(key)}</h2>
-        <ul class="list">{rows.map((holding) => <AccountBalance key={holding.account.id} holding={holding} {...actions} />)}</ul>
+        <h2 class="sub worth-group" id={key}><span>{t(key)}</span>{sums.length > 0 && <span class="worth-holds">{sums.join(" · ")}</span>}</h2>
+        <ul class="worth-accounts">{rows.map(({ holding, index }) => <AccountBalance key={holding.account.id} holding={holding} index={index} {...actions} />)}</ul>
       </section>;
     })}
     <button type="button" class="btn btn-quiet" onClick={importing}>{t("importTitle")}</button>

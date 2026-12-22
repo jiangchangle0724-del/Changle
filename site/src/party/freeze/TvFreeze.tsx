@@ -5,7 +5,8 @@ import { useCue } from "../../online/RoomContext";
 import type { FreezeView } from "../../shared/protocol";
 import { joinNames, RoundTag, TvClock, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { ClubStage, seatColors, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
+import { colorOf } from "../dj/crowd/who";
+import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { cutSign, litSign, Splash, titleSign, TRICKS } from "./parts";
 import { poseName } from "./poses";
 import { holdAwards, bestShots, type Shot } from "./shots";
@@ -53,11 +54,11 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
     () => (v.phase === "ready" ? { kind: "idle" } : v.phase === "dance" ? { kind: "dance", tempo, round: v.round } : wood ? { kind: "freeze", at: cutAt, pose: v.pose, round: v.round } : { kind: "end", at: endedAt, winner: v.winner }),
     [v.phase, v.round, v.pose, v.winner, tempo, cutAt, wood, endedAt],
   );
-  const colors = useMemo(() => seatColors(players), [players.map((s) => `${s.id}:${s.ac ?? ""}`).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const guests: ClubGuest[] = players.map((s) => ({
     id: s.id,
     name: s.name,
-    color: colors.get(s.id)!,
+    color: colorOf(s),
+    hat: s.h,
     out: v.phase !== "ready" && !v.alive.includes(s.id),
     moved: v.phase !== "ready" && v.phase !== "end" && v.moved.includes(s.id),
     asleep: v.phase === "ready" && !v.sensors.includes(s.id),

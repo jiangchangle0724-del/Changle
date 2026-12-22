@@ -3,8 +3,11 @@
  * (club/club.css); over it the top bar, an open space where everyone stands, and what to do at the
  * bottom, by the thumb. What limbo shares with it (.fz-sensor-on, .fz-result…) is in styles/party.css.
  */
-.fz.is-club {
-  flex: 1;
+.fz {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
 }
@@ -38,8 +41,9 @@
   z-index: 3;
   background: color-mix(in oklab, var(--color-sheet) 58%, transparent);
 }
-.game-screen:has(.fz.is-club) > .game-actions {
+.game-screen:has(.fz.is-club) > .game-foot {
   margin-top: 0;
+  padding-top: var(--space-2);
   background: color-mix(in oklab, var(--color-bg) 92%, transparent);
 }
 
@@ -108,35 +112,6 @@
 }
 .fz-how strong {
   font: 800 var(--text-md) / 1.25 var(--font-display);
-}
-
-/* the one choice worth making, and everything else behind one button */
-.fz-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.fz-mode {
-  flex: 1.25;
-  min-width: 0;
-}
-.fz-more {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.fz-more:active {
-  transform: scale(0.97);
 }
 
 /* the word across the screen at the cut */
@@ -331,90 +306,12 @@
   opacity: 0.45;
 }
 
-/* the settings sheet */
-.fz-options {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.fz-options > .field-label {
-  margin: var(--space-3) 0 0;
-}
-.fz-options > .field-label:first-child {
-  margin-top: 0;
-}
-.fz-options-note {
-  margin: 0 0 var(--space-1);
-}
-.fz-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--tap-crowded);
-  padding: 6px var(--space-3) 6px 6px;
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-  text-align: left;
-}
-.fz-option :is(.pose-pic, .fz-option-icon) {
+/* in the settings sheet: the pose beside its name, as big as the other tricks' pictures */
+.set-toggle-name > .pose-pic {
   flex: none;
-  width: 44px;
-  height: 48px;
-  padding: 4px;
-  border-radius: var(--r-field);
-  background: color-mix(in oklab, var(--gel) 14%, var(--night));
-  color: color-mix(in oklab, var(--gel) 60%, var(--moon));
-}
-.fz-option .fz-option-icon {
-  padding: 10px 8px;
-}
-.fz-option-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.fz-option-text strong {
-  font-size: var(--text-md);
-}
-.fz-option-text small {
+  width: 30px;
+  height: 34px;
   color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-.fz-switch {
-  flex: none;
-  position: relative;
-  width: 46px;
-  height: 28px;
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  box-shadow: inset 0 0 0 1px var(--color-line-soft);
-  transition: background-color var(--dur-enter) var(--ease-out);
-}
-.fz-switch::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--color-text);
-  transition: translate var(--dur-enter) var(--ease-out);
-}
-.fz-option[aria-pressed="true"] .fz-switch {
-  background: var(--gel);
-}
-.fz-option[aria-pressed="true"] .fz-switch::after {
-  translate: 18px 0;
-  background: var(--night);
-}
-.fz-option:disabled {
-  opacity: 0.6;
 }
 
 /* the rules sheet */
@@ -637,7 +534,7 @@
     inset: 0 0 0 54%;
     background: linear-gradient(to left, color-mix(in oklab, var(--color-bg) 90%, transparent) 72%, transparent);
   }
-  .game-screen:has(.fz.is-club) > .game-actions {
+  .game-screen:has(.fz.is-club) > .game-foot {
     align-self: flex-end;
     width: calc(42% + 2 * var(--gutter));
     background: none;

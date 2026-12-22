@@ -21,11 +21,11 @@
 ## 文件
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/limbo.ts`（每种杆子要什么、跟着动的杆的路线 `barAngleAt`、派对怎么抽）
-- 画面（单机和联机）：`site/src/party/limbo/`（`parts.tsx` 里是画出来的横杆画面 `LimboScene`、量角器和各玩法的测量：`useLean`、`usePose`、`useFollow`、`useBlindLock`；还有怎么拿手机 `holdLine`、提示音怎么听 `heardLine`）
-- 只支持竖屏：`site/src/party/limbo/portrait.ts`（`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`party.css` 林波舞那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
+- 页面：`site/src/party/limbo/`，单机 `Limbo.tsx`，联机 `NetLimbo.tsx`，电视 `TvLimbo.tsx`，三个都用同一个全屏舞台（`Stage.tsx`）。`Cue.tsx` 是有人仰的时候给全屋看的东西（`readPose`、`readFollow`、`readBlind` 把读数变成「多亮、哪句话、撑了多少」，`CueSign` 那一句，`EdgeRing` 屏幕边上的撑住进度，`useChest` 手机贴上胸口自己开始）；`guide.tsx` 是玩法选择、三张图的说明、一句话的要求、规则页的字；`Keepsake.tsx`、`poster.ts` 是结束的海报；`tally.ts` 是名次、称号、这部手机的纪录；`parts.tsx` 只剩传感器的几个钩子（`useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding`）和 `useLinger`、`useMoment`、`useUncovered`。样式全在 `site/src/styles/limbo.css`（12-21 起从 `party.css` 搬出来），电视多几条在 `tv-limbo.css`。
+- 只支持竖屏：`site/src/party/limbo/portrait.ts`（`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`limbo.css` 开头那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
 - 判定的小零件：`site/src/party/limbo/measure.ts`（纯函数：`atBar`、`atSide` 到位的迟滞，`holdAfter` 只掉不清零的撑住进度；站直校准 `standingWatch`、`standingOf`、`leanFrom`；仰过头会摔 `fallLine`、`pastAfter`、`nearFall`；`parts.tsx` 的 `useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding` 用它）
-- 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的，11-19 起画面换成了同一个 3D 舞台 `LimboStage`；它的四种玩法还在大屏对话的 #364 里）
-- 3D 舞台：`site/src/party/limbo/Stage.tsx`（`LimboStage`：有显卡就用 3D，没有、太慢或者加载失败就用画出来的 `LimboScene`；`seatColor`、`nameColor` 是人的颜色）和 `site/src/party/limbo/scene3d/`（`Scene3D.tsx` 管画布、帧循环、按需加载 three.js、头几秒太慢就退回；`world.ts` 是舞台：两根带挂钉的立杆、发光的条纹横杆、地上的光池、灯光、相机、火花、横杆落下 / 被撞 / 掉地的动作；`figure.ts` 是人：胶囊体拼的关节人，`leaning(deg, side)` 从角度算整个姿势，`barHeight(deg)` 算这个角度横杆该多高（两头的高度是在搭出来的身体上量的，`measured()`）；还有人和杆、立柱的关系：`placesFor(n)` 谁站哪，`planPass` 这个人怎么从这根杆下过去，`advance` 每帧走一步，`roundTheStand` 过完绕立柱跑回去的路线，`against` 量一个姿势离杆多远；`world.ts` 只管照着摆；`gl.ts` 判断显卡）
+- 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的；12-21 起整屏就是手机的舞台：所有人并排站在杆后、头上有名字、跟着各自的手机仰，天上一个大字，底下一句这一杆要什么）。
+- 舞台：`Stage.tsx`（`LimboStage`：后面是网页画的天空、太阳、水面和一个巨字 `Backdrop.tsx`，颜色按杆的角度从日落走到极光 `hours.ts`；前面是一张透明画布。手指在空着的那块拖就转镜头，点人就点到人）和 `scene3d/`：`world.ts` 管舞台上发生的一切（谁在哪、横杆、过杆慢动作、撞杆、水花、皇冠、灯光、镜头用哪个），`shots.ts` + `director.ts` 是镜头（永远放平，地平线在屏幕的哪里由 `SKY` 定，比人头略高，所以巨字永远不被挡），`places.ts` 是站位（合影、围观、冠军台），`figure.ts` 是人的骨架和姿势（`leaning(deg, side)`、`barHeight(deg)`、过杆 `planPass`、摔倒），`shapes.ts` 身体、衣服、十种发型，`faces.ts` 八种表情，`looks.ts` 每个人的颜色和发型，`crew.ts` 一次画完所有人，`water.ts` 会倒映的水面，`stands.ts` 立柱和发光横杆，`bits.ts` 彩纸、水珠、天灯，`tags.ts` 名字，`float.ts` 吉祥物，`painter.ts` 没有显卡或者太慢时用普通画布画同一个舞台（同样的人、动作、镜头、倒影），`gl.ts` 决定用哪种、多清楚。
 - 提示音（教练）：`site/src/party/limbo/coach.ts`（`coaching()` 从测到的角度算该说什么，`useCoach()` 在音乐的十六分音符格子上说出来，提示一变就说一句话）
 - 语音：`site/src/party/limbo/voice.ts`（台词表 `LINES`，中英各六句；播放 `public/sounds/limbo/<lang>/<line>.mp3` 的录音，没有文件就不说话；一种语言没录音就放英语的）；解说：`site/src/party/limbo/hype.ts`（台词表 `HYPE_LINES`，五档加一个没过的，`cheerFor(angle)` 按角度挑一档随机喊一句不重复上一句，`groanFor()` 叹气，`preloadHype()` 开局时预加载；文件在 `public/sounds/limbo/hype/<id>.mp3`）。录音都由 `site/scripts/limbo_voices.py` 用 MiniMax 生成（`--hype` 录解说，每档情绪、音量、语速不同），GitHub 上有个手动的 workflow `.github/workflows/limbo-voices.yml` 跑它（输入 `what`：cues / hype / voices（只列出可用的人声），要仓库 secrets `MINIMAX_API_KEY`、`MINIMAX_GROUP_ID`），生成的文件推到 `claude/limbo-voices-<run_id>` 分支，PR 手动开
 - 乐队：`site/src/party/limbo/music.ts`（`limboStyle(level)` 把 lib/music 的 calypso 改成这一杆的样子，自己的音序器 `startLimboMusic`、`useLimboMusic`，还有倒数的 riser、降杆的棘轮声、过深杆的欢呼；三个画面都用它，大屏 `TvLimbo.tsx` 只改了那一行）
@@ -38,11 +38,32 @@
 - `site/tests/engine.test.ts` 里名字以 `limbo` 开头的测试
 - `site/tests/limbo-measure.test.ts`：判定的小零件和滤波（`eulerOf` 反得回去；滤波：不动就是原值、±2° 的抖只剩五分之一、仰 30° 在 60 Hz 下 170 ms 内读到、20 Hz 的假传感器 300 ms；迟滞和撑住进度的数；站直校准：倒数里什么算站着、取最低的那次、手里拿着不算、站直 16° 按 10° 算、平躺还是 90°、鞠躬不算站直；仰过头：摔倒线在横杆后 20°、过线 350 ms 算摔、晃过去马上回来不算、70° 及更深的杆没有线）。CI 的 `site.yml` 里有它一行。
 - `site/tests/limbo-figure.test.ts`：3D 小人不穿杆、不穿立柱。用舞台上同一个身体（同样的零件、同样的摆法），每个零件的角和棱上每 4 厘米一个点，照舞台的走法一帧一帧过杆（60 帧和 30 帧，从正好到位、差 2° 的迟滞、躺平三种姿势出发），量每个点离横杆和立柱多远：17 根杆、歪着的杆、前后排、1 到 15 人的站位；还有横杆高度、过杆计划 `planPass`、绕立柱回去的路线、站位 `placesFor` 的数。CI 的 `site.yml` 里有它一行，跑的是每排两头加抽样（CI 上 9 秒）；`FULL=1 npx tsx tests/limbo-figure.test.ts` 跑每个位置每种过法（十分钟），改 `figure.ts` 的姿势、站位、过杆以后跑一遍。
-- `site/scripts/limbo3d_check.py`：3D 舞台。无头浏览器只会软件画 WebGL，脚本用 `window.__limboGl` 强行要 3D，单机（七个人的人群、一个人轮流、仰、过、没过、横杆掉地再回来、仰过头往后摔倒在地上、横杆没被碰）、联机三部手机（没过的人结果出来后还坐在舞台上；第二杆有人摔了结束整局，舞台先停着、她在上面倒下去，再出冠军）、跟着动的杆和歪着过、矮屏，读 `window.__limbo3d`（draw calls、三角形、每个人的姿势）并截图到 `$SHOTS` 下 `lb3d-*.png`，自己看。还有两个只在 dev 里有的钩子：`window.__limboSlow = 0.1` 把舞台的钟放慢（拍动作），`window.__limboCam = { yaw, pitch }` 换个角度看（90, 0 是正侧面）。
-- `site/scripts/watch_test.py limbo`（大屏对话的脚本，林波舞那段归这里）：三部手机加电视，经典两杆再盲仰；手机都开着假传感器，靠仰和超时定过没过。
-- `site/scripts/party_test.py`（单机和联机）：`limbo` 跑经典（单机先试没有传感器开不了、再开传感器玩；联机三部手机，一部不开，主人开始后它当观众）和盲仰，还有仰过头和站直校准（单机：量角器的红段和「回来一点」、仰过 26° 摔了、罚卡写原因；站直读 16° 的人量角器读 10°，要多仰才过。联机加电视：一部手机摔了，它自己、名单和电视大字都写摔了；两部手机加电视，最后一个人摔了结束整局：手机和电视的舞台先停一会儿，名单和大字写摔了，2.6 秒后才出冠军），`limbo-variants` 跑稳住、跟着动的杆、歪着过和派对，`limbo-coach` 听提示音（开着声音的手机，记下页面起的每个振荡器，数两个音往下掉、往上走、嗒嗒、三下短响、嗡声和低响各几次）。`limbo-band` 听乐队（一个人连过四杆，每杆倒数时底鼓最短的间隔算出 bpm，一杆比一杆快，倒数底下有 riser）。传感器是假的（脚本发 deviceorientation），还有一个照着屏幕上的量角器做动作的假玩家。
+- `site/scripts/limbo3d_check.py`：3D 舞台。无头浏览器只会软件画 WebGL，脚本用 `window.__limboGl` 强行要 3D（不要的话就是平面画的那版），单机、联机三部手机、跟着动的杆和歪着过、电视、矮屏都走一遍，读 `window.__limbo3d`（draw calls、三角形、镜头、每个人在哪干什么）并截图到 `$SHOTS` 下 `lb3d-*.png`，自己看。只在 dev 里有的钩子：`window.__limboSlow = 0.1` 放慢，`window.__limboManual = true` 之后用 `__limboRun(秒, 帧率)` 手动走。
+- `site/scripts/watch_test.py limbo`（大屏对话的脚本，林波舞那段归这里）：三部手机加电视，经典两杆再盲仰；手机都开着假传感器，靠仰和超时定过没过；电视上看的是巨字（`P.said`）和舞台上每个人的姿势（`P.poses`）。
+- `site/scripts/party_test.py`（单机和联机）：`limbo` 跑经典、`t_limbo_handsfree`（假传感器带朝向：读完翻过来贴胸口自己倒数，翻回去取消，过完自己换人，还贴着上一个人的胸口不算）、联机三部手机（一部当观众）、盲仰、仰过头和站直校准、最后一个人摔倒；`limbo-variants` 跑稳住、跟着动的杆、歪着过、派对和真杆子，单机联机都有；`limbo-coach` 听提示音；`limbo-band` 听乐队每杆换挡。
 
 ## 定过的事
+
+- **存海报、水声、造型、护着（2026-12-22，大改版的第二批）**
+  - 存海报：结束页「存海报」画一张 1080×1440 的图（`poster.ts`，点了才下载才画）：最后那一杆的天空、冠军的名字站在地平线上、舞台上此刻的所有人（`world.ts` 的 `still()`：同一张画布临时放大拍一张，马上还原，看不见）、名次、二维码（`changle.ca/g/limbo?from=poster`）。名字长的时候镜头抬高，冠军的手不挡字。一个人玩的写「你能比我低吗？」。`Keepsake.tsx` 管按钮和弹层：手机走系统分享，电脑下载，微信里长按。分享和保存都记一次 `share`。
+  - 落水：往后摔的人落地那一刻是水花声（舞台落地时才响，`createWorld` 的 `heard`），之前一声往下滑的哨音，之后解说喊 oh no（去掉了长号）；横杆掉进水里也有一声。联机时只有自己摔的那部手机响，电视也响。
+  - 骰子团子也来了：站点的吉祥物套着泳圈漂在旁边（`scene3d/float.ts`，图用首页那套 `art("mascot", …)`，泳圈是代码搭的）。谁上场它看谁，仰过 32° 它张着嘴，过了欢呼，有人往后摔它被浪打晕，冠军时跟着庆祝；戳它会吱一声跳一下。每个镜头它漂在哪由 `world.ts` 的 `FLOATS` 定（屏幕宽度的比例和前后几米），换镜头时先沉下去再在新地方冒出来，不从人身上穿过去。平面画的那版、电视、海报里也有它。多两次绘制，八张小图共 50 KB，舞台搭好以后才下载。
+  - 圣诞帽：12 月 1 日到 26 日每个人和团子都戴（和打碟同一个 `isXmas`，`shapes.ts` 的 `santa()`，平面画的那版在 `painter.ts`），冠军戴皇冠不戴帽子；镜头那几天高一点，帽子不碰巨字。CI 截图的日期固定在 11 月，不受影响。
+  - 联机造型：大厅里点自己换发型，新动作 `look`（`{ n }`，0 到 63 的整数），`LimboView.looks` 告诉所有手机和电视；手机记得上次选的，坐下就报给桌子。再来一局不变，离桌才清。
+  - 安全：56° 起准备页那句换成「后面站个人护着，再开始」（一个人玩是「身后放张床或沙发」），电视也写，规则页加了一段（`guide.tsx` 的 `spotLine`、`careRules`）。
+  - 中文巨字上面那行小字原来会压到字的顶（汉字比基线低一截，高度没算进去），`Backdrop.tsx` 改成按墨迹从脚到顶量。
+
+- **「天空之镜」大改版（2026-12-21，Steve：「用最新的模型对这个小程序进行完整的扫描，找出问题以及可以优化的地方，对这个程序进行迭代大升级……设计美观，触摸交互，用户体验，是否使用简单轻松易懂……我希望这是你见过世面的最惊艳的产品」）**
+  - 扫描出来的五个大问题：手机贴胸口之前要先点「准备好了」，点完手忙脚乱翻过来；屏幕朝着朋友，角度却只有小小一个数；舞台是一个小框，里面的人长得一样、颜色还撞；字太多（一屏五六条说明）；赢了没有高潮，冠军页只有一个头像。
+  - 整个屏幕就是舞台：一片会倒映的水面，太阳随横杆一杆一杆落下去，深杆是月亮、星星、极光。每个画面只有一个巨字（轮到谁、3 2 1、现在几度、过了/没过/摔了、冠军的名字），站在地平线上，连倒影都有；镜头永远放平、比人头高一点，所以谁也挡不住这个字。
+  - 屏幕是给朋友看的：越接近横杆，水面越亮（绿色从脚下涨上来），到位整屏变亮、撑住的进度从屏幕底边两侧爬到顶上合拢；仰过头整屏变红；底下一句「再往后仰 / 撑住！ / 回来一点！」。
+  - 免点：看完把手机翻过来贴上胸口、站稳，它自己倒数（`measure.ts` 的 `chestWatch`、`handover`：看着的时候记下朝向，转过 105° 以上、竖直、静止 0.65 秒算贴上；倒数没完就翻回去算没开始）；过完 3.8 秒自己换下一个人，按钮上有进度，想快就点。要手机报朝向（alpha），不报的手机照旧点「准备好了」。一个人练习时手机一直贴着就行：仰完站直 1.5 秒，下一杆自己开始。
+  - 人：每人一个颜色（撞色自动让开）、十种发型、表情跟着动作走；开始前点一下小人换造型，这部手机记得。没轮到的人在旁边看，会鼓掌、会吓一跳；出局的坐着看；要仰的时候他们让开。
+  - 冠军：先独占整屏 3.6 秒（台子从水里升起来、皇冠落下、天灯和彩纸），再出名次，每人一个称号（林波之王、就差一点、水花最大、腰最软……）；这部手机记最深的一杆，破了会说。
+  - 联机：第一杆的倒数长三秒（引擎 `FIRST_COUNT_MS` 6.5 秒，把手机从手里放到胸口）；自己过了或出局以后，画面换成还在仰的所有人和剩下的秒数；大厅里准备好的人名字前打勾；一个大按钮先是「开启动作感应」再变成「开始」。电视整屏是同一个舞台。
+  - 没有显卡或者太慢的手机不再退回旧的简笔画：`painter.ts` 用普通画布画同一个舞台，一秒三十帧。「减少动态效果」打开时每个姿势是一张静止的图。
+  - 性能（无头浏览器数的，两遍画面都算：舞台和水里的倒影）：七个人约 75 次绘制、12 万三角形；真手机跟不上就先降清晰度，再去掉倒影，再换平面画的那版。
+  - 旧的量角器、小框舞台、`LimboScene`、`Lineup` 那套和 `party.css`、`figures.css`、`landscape.css`、`GameShell.css` 里林波舞的旧样式都删了。`GameShell` 多了一个可选的 `bleed`（顶栏、玩家条、按钮直接浮在画面上），别的游戏不受影响。
 
 - 一排人张开的手臂不再穿过旁边的人（2026-12-12，Codex 卡 C2，#1474）：朝着同一排邻居的那只手臂收到离两人中线 2 厘米为止（`ARM_CLEAR`），像挨着立柱那只；两头的人外侧那只照样张开。中线沿小人自己的横向量（垂直于朝向 `FACE`，相邻两人在这个方向上隔原来 x 间隔的 0.91 倍），往前走过杆时不变。`tuckFor` 查一张在真身体上量好的表（每 1° 后仰、五档收法、每 5° 侧倾一片），只查不量；表一片一片地量，第一次用到才量，一片几毫秒（审的时候改的：37 片一次量完在电脑上要 165 毫秒，手机上大家一起仰的那一下会卡；直着的杆只用两片）。过杆取邻居和立柱要的较大的收法；摔倒时朝邻居甩开的手臂、挤着时坐地和举手的内侧手臂也收（举手还是往上举）。站位和排数没变。
   - 两个人一排：各种后仰、逐帧过 40° 和 75° 的杆，手臂离旁边的人都至少 1 厘米（实际 4 到 5 厘米）。三四个人一排：中间的手臂都收满了，还会擦到一点（间距和朝向本来如此，卡上写明接受）；五个人以上身体也会碰。`limbo-figure.test.ts` 第 8 段：两个人的都断言，三个人以上只打印最近距离，打印的那些只在 `FULL=1` 时量（CI 上会多一分钟），CI 跑这个文件约半分钟。
@@ -116,7 +137,9 @@
 - workflow 自己开不了 PR：仓库设置里 GitHub Actions 不许开 PR（「GitHub Actions is not permitted to create or approve pull requests」）。它把分支推上去就停了，PR 手动开（`gh api repos/…/pulls -f head=claude/limbo-voices-<run_id>`）。要让它自己开，得 Steve 在 GitHub 仓库 Settings → Actions → General 里勾 Allow GitHub Actions to create and approve pull requests（改 GitHub 设置，要他点头）；不改也行。
 - （做了，2026-12-12，见「定过的事」）两条借来的玩法上的主意：A. 站直校准：胸口本来就斜，每个人站直时手机读数可能 5° 到 20° 不等，等于有人起步让了十几度；可以在倒数时记下站直的读数，只扣掉超过 10° 的部分（倒数时弯腰也占不到便宜：弯腰读 0°，扣不了；仰着读得高，只会扣自己）。要动 `useLean`/`usePose`/`useFollow` 的 lean 输入和盲仰，联机时每部手机各自校准就行，不用改协议。B. 仰过头会摔（马里奥派对的林波舞小游戏就这样）：超过横杆 20° 以上算摔倒出局，逼人贴着杆过；要加一个往后摔的姿势（`figure.ts` 现在只有往前撞杆坐地的）和规则里的 fail 原因。
 - 滤波的两个参数（`smoother(1, 0.007)`）和迟滞的 2° 是在电脑上按数定的，要 Steve 真机试：仰到位的那一下有没有拖（有就把 0.007 调大到 0.01）、深仰时量角器还抖不抖（抖就把 1 调小到 0.8）。
-- 3D 舞台要 Steve 真机看：在 iPhone 上流不流畅（头几秒太慢会自动退回画的那版，退回了说一声）、人的样子和动作像不像、画面会不会太小（现在和原来的画面一样大，`party.css` 里 `.limbo-3d` 的宽度）。可以再加的：过杆时横杆亮得更夸张、人穿的颜色之外加点区别（帽子、发型）、人群多时的站位。
+- 大改版要 Steve 真机看（2026-12-21）：①免点开局：读完翻过来贴胸口，3 秒内开始倒数吗？会不会还在看就开始（会就把 `measure.ts` 的 `CHEST_MS` 调大）；②iPhone 上流不流畅、烫不烫（跟不上会自己降清晰度、去倒影、换平面画的那版）；③朋友隔两三米看不看得清巨字和颜色；④第一杆倒数 6.5 秒（联机）够不够把手机放好。
+- 大改版以后想接着做的：中文解说（要花 MiniMax 的余额，先问 Steve）；其余见 12-22 的回报。
+- 海报要 Steve 真机看：iPhone 上「发给朋友」能不能直接进微信，微信里长按能不能存。
 - `watch_test.py limbo` 盲仰最后一条「正好」偶尔红（2026-12-10 两遍里红了一遍）：假手机摆到目标 30°，电视却写「仰了 29°（少 1°）」，看着像滤波的读数还没走到 30° 就锁了（没往下查）。这次没碰盲仰，重跑就过；要治本就让脚本等读数稳了再不动，或者断言放宽到差 1° 以内。
 - 3D 的测试只在无头浏览器里用软件画过（`limbo3d_check.py`），帧率看不出来；draw call 和三角形数在上面「定过的事」里。
 - Steve 真机再试跟着动的杆：2 秒宽限加提前的小声提醒够不够反应；第四五杆的音乐吵不吵。
@@ -127,6 +150,9 @@
 
 ## 交给别的对话
 
+- 首页与上线（2026-12-21）：新首页没有 `.online-btn` 了，联机入口是底栏的 `.dock-join`（填名字，再点 `.join-open` 开一桌）。`party_test.py` 的 `seat_table` 已经改好（`watch_test.py`、`limbo3d_check.py` 用的也是它）；`net_test.py`、`live_check.py`、`routes_check.py`、`account_*`、`moments*_check.py`、`admin_check.py`、`tune_quiz_check.py` 里还是旧的，跑之前要照样改。另外首页的转盘自己转进来时会震动，浏览器在有人点过之前不让震，控制台报「Blocked call to navigator.vibrate」（没有坏处，`party_test.py` 已经不算它）。
+- 平台 · 大屏（2026-12-21）：`TvLimbo.tsx` 重写了：整屏是手机的同一个舞台（`LimboStage`），不再有左右的小框和 `TvLineup`、`Lineup`；大字、名字、出局的话都在 `.lbs-word` 和 `.lbs-over` 里，最下面一句 `.tvlb-line` 避开右下角的二维码。`tv-limbo.css` 跟着换了。`watch_test.py limbo` 改成看 `window.__limbo3d.poses`。`tv/show.tsx` 没动。
+- 平台 · 全站设计（2026-12-21）：`GameShell` 加了可选的 `bleed`（类名 `is-bleed`）：顶栏、玩家条、底部按钮浮在画面上，现在只有林波舞用，样式都在 `limbo.css`。林波舞的旧样式从 `party.css`、`figures.css`、`landscape.css`、`GameShell.css` 搬走或删了。联机页靠 `.net-screen:has(.lb)` 这几条把顶栏和反应条变透明，`NetFrame.tsx` 没动。
 - 设计对话（共用样式）：林波舞转回竖屏时 `<html data-turned>`，全站按视口宽高写的样式要让开。landscape.css、GameShell.css、GameHeader.css、components.css 里现有的几段已经包在 `:where(html:not([data-turned]))` 里了；以后新加 `(orientation: landscape)` 或 `(min-width: …)` 的、会落到游戏页上的规则，也照这样包一层（零权重，不改层叠）。GameHeader.tsx 的桌面判断和 ScreenHints 的「横过来」提示也看这两个属性。
 
 - 平台 · 全站设计：#261 把联机大厅的格子从 `.tile[data-tile]` 改成了 `.board-cell[data-tile]`，`party_test.py` 和 `watch_test.py` 里点格子的那一行选择器坏了，所有联机测试开不了游戏；这次顺手改成 `.lobby [data-tile=…]`，以后改大厅请一起改这两行。另外 `party_test.py` 的 `ORDER` 就是大厅里游戏的顺序（`ONLINE_GAMES`），不是测试分组的顺序，别往里加别的（林波舞 11-11 加过两个，11-12 拿掉了）。
@@ -144,6 +170,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 林波舞：结束存海报、骰子团子套着泳圈来看热闹、十二月的圣诞帽、落水的声音、联机造型大家都看得到、深杆提醒有人护着（#1846）
+- 2026-12-21 林波舞：「天空之镜」大改版：全屏水面舞台和巨字、免点开局、每个人不一样、冠军时刻和名次，单机、联机、电视一起换（#1835）
 - 2026-12-12 林波舞：一排人张开的手臂不再穿过旁边的人（Codex 做的卡 C2，审的时候改成表一片一片地量，#1474）
 - 2026-12-12 林波舞：跟着动的杆到底了也分出输赢，平均离杆最远的出局（Codex 做的卡 C1，审的时候改成比到 0.01°，#1438）
 - 2026-12-12 林波舞：最后一个人倒下去看得见（局结束舞台先停 2.6 秒，没过的人留在舞台上，摔了的罚卡等落地再弹），鞠躬不算站直（#1435）
@@ -189,3 +217,4 @@
 - 2026-11-26 Steve：「看看 GitHub 或者网上有没有已经类似的开源内容，借鉴一下他们的思路对这个程序进行深度优化」。找了一圈：GitHub 搜 limbo 全是别的东西（Playdead 的游戏、赌场的 limbo、各种项目名），没有手机贴胸测后仰的；最接近的是倾斜控制的小游戏（pocket-gyro-game、tilt labyrinth 那类，都有「校准中立位」）、Heads Up 的开源仿作（举额头：阈值加回中再触发、0.35 的低通、举稳 900 ms 才开始倒数）、Full-Tilt 库（用旋转矩阵/四元数而不是 alpha/beta/gamma，我们的 `upOf` 向量就是这个路子）、PhonePong（手机当球拍：阈值加防抖、命中震动、显示端插值）、体态测量 App（站直归零）、马里奥派对的林波舞小游戏（仰过头会摔）。做了不改规则的四条（见「定过的事」），改玩法的两条问了 Steve，没回就先不做。
 - 2026-11-20 Steve 在手机上把两个 MiniMax secrets 加好了（GroupID 在 MiniMax 的 Teams 页，GID 那串），录音 workflow 跑到 MiniMax 被拒：账户没余额（1008）。等他充值。
 - 2026-11-19 上午 Steve 投屏到车机试了：电视还是画的平面小人，手机是 3D，「不同步动画」。电视换成同一个舞台，并且把每部手机的实时角度发到桌上，大家的人都按真角度仰。
+- 2026-12-21 Steve 换了新模型，要求完整扫描、大升级、「见过世面的最惊艳的产品」，并且要告诉他下一步怎样更好。扫描、设计、单机、联机、电视、没有显卡时的画法一次做完（#1835）。

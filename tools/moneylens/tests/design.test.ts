@@ -48,6 +48,15 @@ test("corners, shadows and timings come from the tokens", () => {
 
 // The wallet (Steve's redesign of 2026-11-29, after C23's paper and ink): bright, near-black ink on a cool ground of
 // white sheets, ink buttons, amber kept for notices; the shared palette is unchanged.
+test("every token used is one that is set: a name that isn't makes its whole line of style nothing", () => {
+  const all = [read("../web/app/tokens.css"), styles].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const set = new Set([...all.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]!));
+  // (set from a script: the pull's distance, the sheet's, a figure's place)
+  for (const { text } of screens) for (const m of text.matchAll(/["'`](--[\w-]+)["'`]/g)) set.add(m[1]!);
+  const unknown = [...new Set([...all.matchAll(/var\((--[\w-]+)\s*\)/g)].map((m) => m[1]!).filter((name) => !set.has(name)))];
+  assert.deepEqual(unknown, []);
+});
+
 test("the wallet: bright, ink on a cool ground with white sheets, ink buttons, amber for notices", () => {
   assert.match(styles, /--gel:\s*var\(--type-tool\)/);
   assert.match(styles, /--color-bg:\s*color-mix\(in oklab, var\(--night\) [1-9]%, var\(--color-paper\)\)/);

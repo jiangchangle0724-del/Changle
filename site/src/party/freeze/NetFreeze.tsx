@@ -14,16 +14,18 @@ import type { FreezeView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { useSecondsLeft } from "../common";
+import { colorOf } from "../dj/crowd/who";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { FreezeCamera } from "./camera";
 import { CamView, camTrouble, useFreezeCam } from "./camview";
-import { ClubStage, seatColors, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
+import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { useDancing, useEnergy, useFreezeWatch, useSlowWatch } from "./motion";
-import { cutSign, HoldBar, HowTo, litSign, ModePick, Options, RoundNote, Splash, titleSign, TRICKS } from "./parts";
+import { cutSign, HoldBar, HowTo, litSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, type Setup } from "./parts";
 import { SoundLine } from "./sound";
 import type { Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
 import { useRound } from "./useRound";
+import "../../games/GameShell.css";
 import "../../styles/party.css";
 import "./freeze.css";
 
@@ -173,11 +175,11 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     () => (v.phase === "ready" ? { kind: "idle" } : v.phase === "dance" ? { kind: "dance", tempo, round: v.round } : wood ? { kind: "freeze", at: cutAt, pose: v.pose, round: v.round } : { kind: "end", at: endedAt, winner: v.winner }),
     [v.phase, v.round, v.pose, v.winner, tempo, cutAt, wood, endedAt],
   );
-  const colors = useMemo(() => seatColors(players), [players.map((s) => `${s.id}:${s.ac ?? ""}`).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const guests: ClubGuest[] = players.map((s) => ({
     id: s.id,
     name: s.id === me ? (zh ? "你" : "You") : s.name,
-    color: colors.get(s.id)!,
+    color: colorOf(s),
+    hat: s.h,
     me: s.id === me,
     out: v.phase !== "ready" && !v.alive.includes(s.id),
     moved: v.phase !== "ready" && v.phase !== "end" && v.moved.includes(s.id),
@@ -187,7 +189,9 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   const winner = v.winner ? nameOf(v.winner) : null;
   const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? (zh ? "都是\n木头人" : "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled });
   const pushing = (v.phase === "freeze" || v.phase === "check") && isHost && !camLive;
-  const mine = colors.get(me);
+  const mySeat = players.find((s) => s.id === me);
+  const mine = mySeat && colorOf(mySeat);
+  const setup: Setup = { mode: v.mode, poses: v.poses, slowmo: v.slowmo, fakes: v.fakes ?? true };
   const awake = players.filter((s) => v.sensors.includes(s.id)).length;
   // one left: the last to fall drinks first, then the winner is crowned
   const final = knockout && v.phase === "result" && v.alive.length <= 1;
@@ -342,13 +346,11 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
                 <HowTo step={-1} />
               )}
               {isHost && (
-                <div className="fz-row">
-                  <ModePick mode={v.mode} onMode={(m) => g("mode", { mode: m })} />
-                  <button type="button" className="fz-more" onClick={() => setSheet(true)}>
-                    <SlidersHorizontal size={18} aria-hidden="true" />
-                    {zh ? "花样" : "Tricks"}
-                  </button>
-                </div>
+                <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSheet(true)}>
+                  <SlidersHorizontal aria-hidden="true" />
+                  <span className="game-setup-says">{setupSays(setup, zh, custom).join(" · ")}</span>
+                  <span className="game-setup-change">{zh ? "换" : "Change"}</span>
+                </button>
               )}
               {!isHost && !justWatching && sensors !== "off" && sensors !== "asking" && (
                 <p className="hint fz-center">{knockout ? (zh ? "淘汰赛：动了就出局，最后站着的人赢" : "Knockout: move and you're out. Last one standing wins") : custom ? (zh ? "惩罚版：动了就受罚，接着跳" : "Penalty: move and take it, then keep dancing") : zh ? "喝酒版：动了喝一口，接着跳" : "Drinking: move and drink, then keep dancing"}</p>
@@ -513,16 +515,18 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
           </HostRow>
         </div>
       </div>
-      <Sheet open={sheet && isHost && v.phase === "ready"} onClose={() => setSheet(false)} lang={lang} gel={GAME_BY_ID.freeze.gel} title={zh ? "花样" : "Tricks"}>
-        <Options
-          setup={{ mode: v.mode, poses: v.poses, slowmo: v.slowmo, fakes: v.fakes ?? true }}
-          onChange={(next) => {
-            if (next.mode) g("mode", { mode: next.mode });
-            if (next.poses !== undefined) g("poses", { on: next.poses });
-            if (next.slowmo !== undefined) g("slowmo", { on: next.slowmo });
-            if (next.fakes !== undefined) g("fakes", { on: next.fakes });
-          }}
-        />
+      <Sheet open={sheet && isHost && v.phase === "ready"} onClose={() => setSheet(false)} lang={lang} gel={GAME_BY_ID.freeze.gel} title={zh ? "这局怎么玩" : "This game"}>
+        <div className="game-setup-body">
+          <Options
+            setup={setup}
+            onChange={(next) => {
+              if (next.mode) g("mode", { mode: next.mode });
+              if (next.poses !== undefined) g("poses", { on: next.poses });
+              if (next.slowmo !== undefined) g("slowmo", { on: next.slowmo });
+              if (next.fakes !== undefined) g("fakes", { on: next.fakes });
+            }}
+          />
+        </div>
       </Sheet>
     </NetFrame>
   );

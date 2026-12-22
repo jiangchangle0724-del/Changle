@@ -451,11 +451,13 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   return (
     <HouseContext.Provider value={house}>
       <GameShell title={UI.gameRogue} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: turn.current?.id }} actions={actions}>
-        <div className="turn-line">
-          <span className="hint">{ui("yourTurn")}</span>
-          <span className="turn-name">{turn.current?.name}</span>
-          <span className="hint tabular">{ui("remaining", { n: remaining })}</span>
-        </div>
+        {!card && (
+          <div className="turn-line">
+            <span className="hint">{ui("yourTurn")}</span>
+            <span className="turn-name">{turn.current?.name}</span>
+            <span className="hint tabular">{ui("remaining", { n: remaining })}</span>
+          </div>
+        )}
 
         <div className="card-stage">
           <RogueTable card={card} remaining={remaining} drawn={drawn} canDraw={!card && !gathering && !shuffling} onDraw={draw} drawLabel={zh ? "下滑抽牌" : "Swipe down"} shuffling={shuffling} leaveTo={leaveTo} onPile={() => setLogOpen(true)} />
@@ -485,7 +487,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               <p className="hint-ink" style={{ marginBottom: 10 }}>
                 {phase === "pick" ? ui("chooseTarget") : zh ? "点一下输的人。没人输就跳过。" : "Tap whoever lost. Nobody? Skip."}
               </p>
-              <PlayerPicker players={players} tone="lacquer" onPick={(p) => punish({ who: [p.name], kind: "sip", note: tr(words.title) }, true)} />
+              <PlayerPicker players={players} onPick={(p) => punish({ who: [p.name], kind: "sip", note: tr(words.title) }, true)} />
             </motion.div>
           )}
         </AnimatePresence>

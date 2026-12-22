@@ -105,7 +105,8 @@ export function GameHeader({
         onClick={onBack}
       />
       <div className="ui-game-header-center">
-        <h1 title={`${title[lang]} · ${title[other]}`}>
+        {/* (on a phone the round or the clock takes the second name's line: three lines don't fit the bar) */}
+        <h1 title={`${title[lang]} · ${title[other]}`} className={status ? "has-status" : undefined}>
           <span lang={lang === "zh" ? "zh-CN" : "en"}>{title[lang]}</span>
           <small lang={other === "zh" ? "zh-CN" : "en"}>{title[other]}</small>
         </h1>
@@ -115,7 +116,7 @@ export function GameHeader({
             className={`ui-game-status${status.kind === "timer" && status.secondsLeft <= (status.urgentAt ?? 10) ? " ui-game-status-urgent" : ""}`}
           >
             {status.kind === "round"
-              ? labels.round[lang].replace("{n}", `${status.current}${status.total !== undefined ? ` / ${status.total}` : ""}`)
+              ? (status.label ?? labels.round)[lang].replace("{n}", `${status.current}${status.total !== undefined ? ` / ${status.total}` : ""}`)
               : labels.secondsLeft[lang].replace("{n}", String(Math.max(0, status.secondsLeft)))}
           </span>
         )}

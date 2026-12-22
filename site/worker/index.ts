@@ -5,8 +5,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { youtube } from "./youtube";
 import { freshRoom, RoomEngine, type Output, type Profile, type RoomData } from "../src/shared/engine/room";
-import { CODE_RE, type ClientMsg, type ErrorCode, type ServerMsg } from "../src/shared/protocol";
+import { CODE_RE, LINE_ASK, LINE_OK, type ClientMsg, type ErrorCode, type ServerMsg } from "../src/shared/protocol";
 import { drawPicture, drawReady, type Pic } from "./draw";
+import { aiScene, type SceneEnv } from "./aiScene";
 import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
@@ -18,7 +19,7 @@ export { Mail } from "./mail";
 export { Handoff } from "./handoff";
 export { Member } from "./member";
 
-export interface Env extends LyriaEnv {
+export interface Env extends LyriaEnv, SceneEnv {
   ROOMS: DurableObjectNamespace<Room>;
   HUB: DurableObjectNamespace<Hub>;
   RESEND_API_KEY?: string;
@@ -36,6 +37,8 @@ export interface Env extends LyriaEnv {
   DEV_FAKE_DRAW?: string;
   /** local runs only: every table may try Lyria (the DJ booth's private test), not just the owner's */
   DEV_LYRIA_ANYONE?: string;
+  /** local runs only: the DJ booth takes a new year's midnight on any day (scripts/dj_midnight_check.py) */
+  DEV_ANY_DAY?: string;
   /** the DJ booth's Lyria test: hours a month, all tables together (default 20) */
   DJ_LYRIA_HOURS?: string;
   DEV_COUNT_WRITES?: string;
@@ -48,6 +51,9 @@ const IDLE_FORGET = 8 * 60 * 60 * 1000; // a table nobody has touched for eight 
 const IDLE_RECHECK = 30 * 60 * 1000; // past that, while someone is still connected, check every half hour
 const LIGHT_SAVE_MS = 10_000; // a light change (a 🔥) is stored with the next save, or after this long
 const ALARM_SLACK_MS = 60_000; // an alarm wanted this little later than the one set is left where it is
+// what one phone may send: a finger drawing or turning the table sends 10 to 25 messages a second
+const BURST = 160;
+const PER_SECOND = 45;
 const ORIGINS = [
   /^https:\/\/(www\.)?changle\.ca$/,
   /^https:\/\/([a-z0-9-]+\.)?changle-ets\.pages\.dev$/,
@@ -231,6 +237,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     return cors("error" in r ? json(r, 401) : json(r), req);
   }
   if (path === "/avatar/draw" && req.method === "POST") return cors(await drawAvatar(req, env, hub, token), req);
+  // 现编一出: a scene for 戏精大赏, written while the table watches (a line of JSON at a time)
+  if (path === "/ai/scene" && req.method === "POST") return cors(await aiScene(await req.json().catch(() => null), env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }, ctx), req);
   let body: unknown = undefined;
   let bytes: ArrayBuffer | undefined;
   if (req.method === "GET") body = Object.fromEntries(url.searchParams);
@@ -360,6 +368,25 @@ export class Room extends DurableObject<Env> {
   private alarmAt: number | undefined = undefined;
   /** the DJ booth's song files from phones: the bytes each phone sent the big screen this minute (songPiece) */
   private songBytes = new Map<string, { at: number; bytes: number }>();
+  /** how many messages each line may still send now (see PER_SECOND) */
+  private allowance = new WeakMap<WebSocket, { left: number; at: number }>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // a phone asks every few seconds whether its line is still up: answered without waking the table,
+    // which costs nothing, so a dropped line shows within seconds and not after the better part of a minute
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LINE_ASK, LINE_OK));
+  }
+
+  /** False once a line has sent far more than any finger can: the rest is dropped until it calms down. */
+  private mayTalk(ws: WebSocket) {
+    const now = Date.now();
+    const a = this.allowance.get(ws) ?? { left: BURST, at: now };
+    a.left = Math.min(BURST, a.left + ((now - a.at) / 1000) * PER_SECOND) - 1;
+    a.at = now;
+    this.allowance.set(ws, a);
+    return a.left > 0;
+  }
 
   private async load(code?: string): Promise<RoomEngine> {
     if (this.engine) return this.engine;
@@ -371,7 +398,7 @@ export class Room extends DurableObject<Env> {
     const live = new Set(socks.filter((s) => !s.screen).map((s) => s.pid));
     for (const seat of data.seats) seat.on = live.has(seat.id);
     data.screens = socks.filter((s) => s.screen).length;
-    this.engine = new RoomEngine(data, { now: () => Date.now(), rand: () => Math.random() });
+    this.engine = new RoomEngine(data, { now: () => Date.now(), rand: () => Math.random(), anyDay: this.env.DEV_ANY_DAY === "1" });
     return this.engine;
   }
 
@@ -413,7 +440,7 @@ export class Room extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (typeof raw !== "string") return this.songPiece(ws, raw);
-    if (raw.length > 32_000) return;
+    if (raw.length > 32_000 || !this.mayTalk(ws)) return;
     let msg: ClientMsg;
     try {
       msg = JSON.parse(raw) as ClientMsg;
@@ -449,7 +476,8 @@ export class Room extends DurableObject<Env> {
         this.send(ws, { t: "adopt", pid: mine });
         return;
       }
-      const err = block ?? (screen ? engine.screenHello(pid, !!msg.create, typeof msg.game === "string" ? msg.game : undefined) : engine.hello(pid, String(msg.name ?? ""), !!msg.create, who));
+      const look = msg.look && typeof msg.look === "object" ? msg.look : null;
+      const err = block ?? (screen ? engine.screenHello(pid, !!msg.create, typeof msg.game === "string" ? msg.game : undefined) : engine.hello(pid, String(msg.name ?? ""), !!msg.create, who, look));
       if (err) {
         this.send(ws, { t: "error", code: err });
         try {
@@ -684,7 +712,7 @@ export class Room extends DurableObject<Env> {
     if (!engine) return;
     // nothing happened (a tap the game turned away, or kept to add a moment later: Api.quiet):
     // nothing to send, store or re-arm
-    if (!fired && !out.changed && !out.light && !out.persist && !out.events.length && !out.relay.length && !out.kicked.length && !out.strokesReset && !out.records.length) return;
+    if (!fired && !out.changed && !out.light && !out.persist && !out.soon && !out.events.length && !out.relay.length && !out.kicked.length && !out.strokesReset && !out.records.length) return;
     if (out.records.length) {
       const hub = this.env.HUB.get(this.env.HUB.idFromName("hub"));
       for (const rec of out.records) {
@@ -697,7 +725,7 @@ export class Room extends DurableObject<Env> {
     }
     // a light change (a 🔥) goes out at once but is stored at most every LIGHT_SAVE_MS: a party
     // pressing it all night mustn't write to storage every time
-    const save = out.changed || out.persist || (out.light && Date.now() - this.savedAt >= LIGHT_SAVE_MS);
+    const save = out.changed || out.persist || ((out.light || out.soon) && Date.now() - this.savedAt >= LIGHT_SAVE_MS);
     if (save) {
       await this.ctx.storage.put("room", engine.d);
       if (this.env.DEV_COUNT_WRITES === "1") console.log("COUNT put");

@@ -1,8 +1,7 @@
-import { Clapperboard, Eye, Feather, Film, Mic, Sparkles, Star } from "lucide-react";
+import { Check, Clapperboard, Eye, Feather, Film, Hand, Mic, Sparkles, Star } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { GROUPS, KINDS, pkStyle } from "../../data/drama";
-import { CSET_NAME } from "../../data/dramaClassics";
-import { READ_PASS, readKind, RSET_NAME } from "../../data/dramaReadings";
+import { READ_PASS, readKind } from "../../data/dramaReadings";
 import { gsap, reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import { SeatFace } from "../../online/People";
@@ -12,11 +11,14 @@ import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvPodium, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { Backdrop, Cast, clockText, Curtain, diffName, eagleLine, MaskArt, MiniMask, quietNote, quietRead, readBar, readHeadline, stageOf, dressOf, TrophyArt, TwistBanner, useStartle, type Actor } from "./parts";
+import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TrophyArt, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { moodFaces, revealMoods } from "./moods";
 import { useActCue, useTalking, useTwistHold } from "./Act";
+import { Casting, castingWait, useCasting } from "./Casting";
+import { Slips, Writing } from "./Own";
+import { Posters, showOf, summary } from "./Setup";
 import { ASK_GAP_MS, type LiveCue } from "./cues";
 import { Ktv, ktvMs } from "./Ktv";
 import { colorOfSeat } from "./Puppet";
@@ -42,12 +44,12 @@ const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
  */
 export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const { zh } = useLang();
-  const { seat, name } = useSeats();
+  const { seat, name, players } = useSeats();
   const { now } = useRoom();
   // everyone on stage is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = v.cast.map((c) => {
     const s = seat(c.pid);
-    return { pid: c.pid, role: c.role, name: name(c.pid), face: (size: number) => <SeatFace seat={s} size={size} />, seat: s ?? { id: c.pid, name: name(c.pid), on: false } };
+    return { pid: c.pid, role: c.role, name: name(c.pid), face: (size: number) => <SeatFace seat={s} size={size} />, seat: s ?? { id: c.pid, name: name(c.pid), on: false }, ...dressIn(c) };
   });
 
   // the house bells, then the game's theme off stage and the scene's own music on it, on the
@@ -75,7 +77,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   }, [v.phase === "end", v.round, cam.state]);
   useDramaMusic(v, sound && !replaying, now);
   // 旁白: the premise, the twist, the calls, the culprit (the awards: TvCeremony)
-  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, name);
+  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, name, castingWait(v, players.length));
   useCue(v.phase === "vote", () => {
     if (sound) sfx.applause(1.8, 0.7);
   });
@@ -105,26 +107,38 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const cue = useActCue(v);
   const hold = useTwistHold(v, cue, now);
 
+  // 抽签: when nobody volunteered, the light goes round the names before the story
+  const briefAt = v.endsAt - BRIEF_MS;
+  const casting = useCasting(v, players.length, briefAt, now);
   const staged = v.phase === "brief" || v.phase === "act" || v.phase === "vote" || v.phase === "reveal";
   return (
     <TvShow game="drama" className={`tvd is-${v.phase}`} phase={v.phase} round={tag} clock={clock}>
-      {v.phase === "setup" && <Setup v={v} cam={cam} />}
-      {staged && <Theatre v={v} cue={cue} holding={hold.holding} actors={actors} sound={sound} filming={cam.state === "on"} />}
-      {v.phase === "brief" && <Brief v={v} sound={sound} />}
+      {v.own?.writing && <Writing v={v} sound={sound} big />}
+      {v.phase === "setup" && !v.own?.writing && <Setup v={v} cam={cam} />}
+      {staged && !v.own?.writing && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} />}
+      {v.phase === "brief" &&
+        (casting.on ? (
+          <div className="tvd-casting">
+            <Casting v={v} ids={players.map((s) => s.id)} actors={actors} nameOf={name} face={(pid, size) => <SeatFace seat={seat(pid)} size={size} />} startedAt={briefAt} now={now} sound={sound} size={104} />
+          </div>
+        ) : (
+          <Brief v={v} sound={sound} />
+        ))}
       {v.phase === "act" && cue && <NowPlaying v={v} c={cue} />}
       {v.phase === "act" && cue && <Subtitles v={v} c={cue} actors={actors} holding={hold.holding} sound={sound} />}
       {v.phase === "vote" && <Vote v={v} sound={sound} />}
-      {v.phase === "reveal" && v.result && <Truths v={v} actors={actors} />}
+      {v.phase === "reveal" && v.result && !v.own?.writing && <Truths v={v} actors={actors} />}
       {v.phase === "vote" && cam.state === "on" && <VoteReplay v={v} cam={cam} onPlaying={setReplaying} />}
       {v.phase === "end" && <TvCeremony v={v} sound={sound} podium={<Finale v={v} sound={sound} />} clips={clips} onReplay={setReplaying} />}
     </TvShow>
   );
 }
 
-/** Who wrote the scene on now: someone at the table, or a name from the public library. */
+/** Who wrote the scene on now: someone at the table, a name from the public library, or the AI and whose ideas it had. */
 function useCredit(v: DramaView) {
   const { name } = useSeats();
-  return v.credit ? (v.credit.pid ? name(v.credit.pid) : v.credit.name) : null;
+  const { zh } = useLang();
+  return creditOf(v, name, zh, true);
 }
 
 /* ------------------------------------------------------------------ the theatre */
@@ -167,13 +181,15 @@ function Theatre({ v, cue, holding, actors, sound, filming }: { v: DramaView; cu
   const acting = v.phase === "act";
   const startled = useStartle(acting ? v.twist : null);
   const talking = useTalking(v, cue, now);
+  // the reveal's drum roll: the light runs along the cast
+  const swept = useSweep(actors, reveal && step === 0 && v.mode !== "read", `${v.round}`);
   // 舞台灯光: the last half minute (a scene with lines has no clock to race: only its free minute)
   const late = useReached(acting && (!cue || cue.free || cue.kind === "beat") ? v.endsAt - 30_000 : null);
   return (
-    <div className={`tvd-theatre is-${v.phase}`}>
+    <div className={`tvd-theatre is-${v.phase} ${!actors.length ? "is-lots" : ""}`}>
       <Backdrop {...stageOf(v)} live={acting || reveal} twist={acting && !!v.twist} late={acting && late}>
         {reveal && <div className={`dm-spot-culprit ${step >= 1 && show ? "is-on" : ""}`} aria-hidden="true" />}
-        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? moodFaces(live) : reveal ? revealMoods(v, step) : undefined} speaking={acting && !holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
+        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? moodFaces(live) : reveal ? revealMoods(v, step) : undefined} speaking={reveal ? swept : acting && !holding ? cue?.who : undefined} talking={acting && talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
         {/* 台下送花、扔番茄、飘弹幕: the scene's, then the bows' (a fresh stage for them) */}
         {(acting || reveal) && <TossLayer key={v.phase} v={v} sound={sound} zh={zh} big />}
         <Curtain open={open} sound={sound} />
@@ -251,70 +267,50 @@ function Slate({ sound }: { sound: boolean }) {
 function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
   const { zh } = useLang();
   const pen = usePenaltyText();
+  const { players } = useSeats();
   // one person at the table: monologues and readings, the room guessing out loud
-  const alone = useSeats().players.length === 1;
+  const alone = players.length === 1;
+  const keen = players.filter((s) => v.want?.[s.id] === "act");
   return (
     <>
       <div className="tvd-theatre is-setup">
-        <Backdrop tall live>
-          <div className="dm-marquee tvd-marquee">
-            <span className="dm-marquee-masks" aria-hidden="true">
-              <MaskArt culprit={false} />
-              <MaskArt culprit />
-            </span>
-            <strong>{zh ? "戏精大赏" : "Drama Queens"}</strong>
-            <small>{zh ? "演一出狗血剧，揪出藏在台上的坏人" : "Act a soap opera. Unmask the culprit."}</small>
-          </div>
-          <Curtain open={false} sound={false} />
-        </Backdrop>
+        <Posters mode={showOf(v)} />
       </div>
       <aside className="tvd-side tvd-bill">
         <p className="tvd-act">{zh ? "今晚上演" : "Tonight"}</p>
         <ul className="tvd-chips">
-          <li className="is-main">
-            {v.mode === "pk" ? (zh ? "演技 PK" : "Acting duel") : v.mode === "classic" ? (zh ? "名场面" : "Famous scenes") : v.mode === "read" ? (zh ? "朗读" : "Read aloud") : zh ? "演戏猜坏人" : "Find the culprit"}
-          </li>
-          {v.mode === "classic" && <li>{zh ? CSET_NAME[v.cset ?? "zh"].zh : CSET_NAME[v.cset ?? "zh"].en}</li>}
-          {v.mode === "read" && <li>{zh ? RSET_NAME[v.rset ?? "zh"].zh : RSET_NAME[v.rset ?? "zh"].en}</li>}
-          {v.mode === "read" && (v.rkinds ?? []).length > 0 && (
-            <li>
-              {(v.rkinds ?? [])
-                .map((k) => readKind(k))
-                .filter((k): k is NonNullable<typeof k> => !!k)
-                .map((k) => (zh ? k.name.zh : k.name.en))
-                .join(zh ? "、" : ", ")}
-            </li>
-          )}
-          <li>{v.level === "spicy" ? (zh ? "辣" : "Spicy") : zh ? "全年龄" : "All ages"}</li>
-          {v.mode === "show" && <li>{diffName(v.diff, zh)}</li>}
-          {v.mode === "show" && (v.groups ?? []).length > 0 && <li>{GROUPS.filter((x) => v.groups!.includes(x.key)).map((x) => (zh ? x.name.zh : x.name.en)).join(zh ? "、" : ", ")}</li>}
-          <li>{zh ? `${v.total} 幕` : `${v.total} acts`}</li>
-          <li>{v.pen === "drink" ? (pen.isCustom ? pen.text : zh ? "输了喝" : "Losers drink") : v.pen === "move" ? (zh ? "输了运动" : "Losers exercise") : zh ? "输了整蛊" : "Losers do a forfeit"}</li>
+          {summary(v, pen, zh).map((x) => (
+            <li key={x}>{x}</li>
+          ))}
         </ul>
-        <p className="tvd-note">
-          {v.mode === "pk"
-            ? zh
-              ? "两个人用不同的状态说同一句台词，观众打星，分低的受罚。"
-              : "Two players say the same line in two states. The audience gives stars; the lower score pays."
-            : v.mode === "classic"
-              ? zh
-                ? "照着有名的电影、电视剧片段演，观众打星，分低的受罚。"
-                : "Act out famous moments from film and TV. The audience gives stars; the lowest score pays."
-            : v.mode === "read"
-              ? zh
-                ? "一个人上台朗读一段，照指定的读法读：哭着读、憋着笑读、用大臣腔读、深情告白……观众打星，不到 3 星的受罚。"
-                : "One person reads a piece aloud, the way it asks: in tears, with a straight face, as a royal courtier, from the heart... The audience gives stars; under three pays."
-            : zh
-              ? "几个人上台演一段狗血剧，其中一个偷偷是坏人。观众猜是谁，再给演技打星。"
-              : "A few players act a soap opera; one of them is secretly the culprit. The audience guesses who, then stars the acting."}
-        </p>
-        {alone && (
+        {v.own && <Slips v={v} />}
+        {keen.length > 0 && (
+          <div className="tvd-keen">
+            <p>
+              <Hand size={26} strokeWidth={2.4} aria-hidden="true" />
+              {zh ? "要上台的" : "Going on stage"}
+            </p>
+            <FacesIn seats={keen} size={64} />
+          </div>
+        )}
+        {/* (ideas are coming in: nobody needs telling, and the slips want the room) */}
+        {!v.own?.ideas.length && (
           <p className="tvd-note">
-            {zh ? "一个人也能演：独角戏或者朗读。大家看着大屏幕一起喊答案，不计分。" : "One person can play too: monologues or readings. Everyone shouts the answer at the screen; no points."}
+            {v.own
+              ? zh
+                ? "拿出手机，丢一个点子：一个人、一件怪事、一句话。"
+                : "Phones out: throw in an idea. A person, a mishap, a sentence."
+              : alone
+                ? zh
+                  ? "一个人也能演：独角戏或者朗读，大家看着大屏幕一起喊答案。"
+                  : "One person can play too: monologues or readings. Everyone shouts the answer at the screen."
+                : keen.length
+                  ? zh ? "还想上台的，在手机上点「我要上台」" : "Want in? Tap “I'll act” on your phone"
+                  : zh ? "想上台的，在手机上点「我要上台」。没人点就抽签！" : "Tap “I'll act” on your phone to go on. Nobody? We'll draw lots!"}
           </p>
         )}
         <CameraPanel cam={cam} />
-        <p className="tvd-wait">{zh ? "等主人开演" : "Waiting for the host to raise the curtain"}</p>
+        <p className="tvd-wait">{v.own ? (zh ? "点子够了，主人就开写" : "Ideas in? The host gets it written") : zh ? "等主人开演" : "Waiting for the host to raise the curtain"}</p>
       </aside>
     </>
   );
@@ -327,42 +323,39 @@ function Brief({ v, sound }: { v: DramaView; sound: boolean }) {
   const { seat } = useSeats();
   const credit = useCredit(v);
   useArrivals(v.ready, sound);
-  // a company of five or more: who's read their card, as faces (the stage names who plays whom)
-  if (v.cast.length > 4) {
-    return (
-      <aside className="tvd-side tvd-bill">
-        <Bill v={v} credit={credit} />
-        <p className="tvd-count tabular">
-          <b>{v.ready.length}</b>/{v.cast.length}
-          <small>{zh ? " 看好了牌" : " have read their cards"}</small>
-        </p>
-        <FacesIn seats={v.ready.map((pid) => seat(pid))} size={58} />
-      </aside>
-    );
-  }
   return (
     <aside className="tvd-side tvd-bill">
       <Bill v={v} credit={credit} />
-      <ul className="tvd-roster">
-        {v.cast.map((c) => {
-          const ready = v.ready.includes(c.pid);
-          // a duel: how each style is played, for the room to watch for (and the duelists to check)
-          const how = v.mode === "pk" ? pkStyle(c.role)?.how : undefined;
-          return (
-            <li key={c.pid} className={`${ready ? "is-ready" : ""} ${how ? "has-how" : ""}`}>
+      {v.mode === "pk" ? (
+        // a duel: how each style is played, for the room to watch for (and the duelists to check)
+        <ul className="tvd-roster">
+          {v.cast.map((c) => (
+            <li key={c.pid} className={v.ready.includes(c.pid) ? "is-ready" : ""}>
               <SeatFace seat={seat(c.pid)} size={46} />
               <span className="tvd-roster-main">
                 <strong>{tr(c.role)}</strong>
                 <small>{seat(c.pid)?.name ?? "?"}</small>
-                {how && <em className="tvd-roster-how">{tr(how)}</em>}
-              </span>
-              <span className="tvd-roster-state">
-                {ready ? (zh ? (v.mode === "read" ? "准备好了" : "看好了") : "Ready") : v.mode === "read" ? (zh ? "在默读" : "Reading it over") : zh ? "在看牌" : "Reading"}
+                <em className="tvd-roster-how">{tr(pkStyle(c.role)?.how ?? c.role)}</em>
               </span>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      ) : v.options ? null : (
+        // (the stage already says who plays whom: here, only who has read their card)
+        <div className="tvd-ready">
+          <ul>
+            {v.cast.map((c) => (
+              <li key={c.pid} className={v.ready.includes(c.pid) ? "is-ready" : ""}>
+                <SeatFace seat={seat(c.pid)} size={52} />
+                <i>
+                  <Check size={18} strokeWidth={4} aria-hidden="true" />
+                </i>
+              </li>
+            ))}
+          </ul>
+          <p>{v.mode === "read" ? (zh ? "正在默读……" : "Reading it over...") : zh ? "演员在看身份牌……" : "The actors are peeking at their cards..."}</p>
+        </div>
+      )}
     </aside>
   );
 }
@@ -665,7 +658,8 @@ function Vote({ v, sound }: { v: DramaView; sound: boolean }) {
         <small>{zh ? " 交了" : " voted"}</small>
       </p>
       <FacesIn seats={v.voted.map((pid) => seat(pid))} size={58} />
-      {v.twist && (
+      {/* (a monologue's three secrets take its place) */}
+      {v.twist && !v.options && (
         <p className="tvd-twist-note">
           <span>{zh ? "剧情反转" : "Plot twist"}</span>
           {tr(v.twist)}
@@ -680,44 +674,8 @@ function Vote({ v, sound }: { v: DramaView; sound: boolean }) {
 function Verdict({ v, actors, step }: { v: DramaView; actors: Actor[]; step: number }) {
   const { zh } = useLang();
   const r = v.result!;
-  const culprit = actors.find((a) => a.pid === r.culprit);
   const readStars = v.mode === "read" ? (r.stars[v.cast[0]?.pid ?? ""] ?? 0) : 0;
-  const headline =
-    v.mode === "pk"
-      ? zh
-        ? "谁演得更像？"
-        : "Who sold it?"
-      : v.mode === "read"
-        ? r.quiet
-          ? r.left
-            ? zh
-              ? "读到一半，人走了"
-              : "The reader left mid-piece"
-            : quietRead(zh)
-          : readHeadline(readStars, zh)
-      : v.mode === "classic"
-        ? zh
-          ? "谁最像原版？"
-          : "Who nailed it?"
-        : r.quiet && v.options
-        ? zh
-          ? "猜对了吗？"
-          : "Did you get it right?"
-        : r.caught || r.quiet
-        ? v.options
-          ? zh
-            ? "秘密被猜中了！"
-            : "Busted! The secret's out."
-          : zh
-            ? `「${v.scene?.culprit.zh}」就是 ${culprit?.name ?? "TA"}！`
-            : `${culprit?.name ?? "They"} did it!`
-        : r.right.length
-          ? zh
-            ? `${culprit?.name ?? "TA"} 骗过了大多数人！`
-            : `${culprit?.name ?? "They"} fooled most of the room!`
-          : zh
-            ? `${culprit?.name ?? "TA"} 骗过了所有人！`
-            : `${culprit?.name ?? "They"} fooled everyone!`;
+  const headline = headlineOf(v, actors, step, zh);
   return (
     <div className="tvd-verdict" data-step={step}>
       {step === 0 && !(r.quiet && v.mode === "read") ? (

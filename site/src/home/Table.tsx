@@ -68,6 +68,8 @@ export const Table = forwardRef<
   {
     /** every game on the table, in order */
     games: GameMeta[];
+    /** how many of the first ones this table can start right now: a whirl stops at one of those */
+    lucky?: number;
     /** the one at the front when the table is first laid */
     first?: number;
     /** a new dish is at the front; `still` once it has stopped there */
@@ -78,7 +80,7 @@ export const Table = forwardRef<
     intro: boolean;
     onTouched?: () => void;
   }
->(function Table({ games, first = 0, onFront, onOpen, intro, onTouched }, handle) {
+>(function Table({ games, lucky = 0, first = 0, onFront, onOpen, intro, onTouched }, handle) {
   const { lang, ui } = useStore();
   const n = games.length;
   const stage = useRef<HTMLDivElement>(null);
@@ -91,8 +93,8 @@ export const Table = forwardRef<
   const fresh = useRef(new Set<string>()).current;
   const unit = useRef(0);
   const m = useRef({ pos: first, v: 0, motion: { kind: "rest" } as Motion, raf: 0, front: first, moodUntil: 0 }).current;
-  const calls = useRef({ onFront, onOpen, onTouched, games });
-  calls.current = { onFront, onOpen, onTouched, games };
+  const calls = useRef({ onFront, onOpen, onTouched, games, lucky });
+  calls.current = { onFront, onOpen, onTouched, games, lucky };
 
   const feel = useCallback(
     (next: Mood, ms = 0) => {
@@ -219,13 +221,18 @@ export const Table = forwardRef<
     if (m.motion.kind === "whirl") return;
     const from = Math.round(m.pos);
     const size = calls.current.games.length;
-    // two rounds of the table and a bit, never back to the game it left
-    const to = from + 2 * SEATS + 1 + Math.floor(Math.random() * (size - 1));
+    // two rounds of the table and a bit, to any game but the one it left: one these people can start here
+    // and now, if there are a few
+    const now = mod(from, size);
+    const pool = Array.from({ length: calls.current.lucky > 2 ? calls.current.lucky : size }, (_, i) => i).filter((i) => i !== now);
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? now;
+    const least = from + 2 * SEATS + 1;
+    const to = least + mod(pick - least, size);
     loadAll(calls.current.games);
     if (reduced()) return coast(to);
     feel("wow", WINDUP * 1000 + 500);
     haptic(6);
-    run({ kind: "whirl", at: performance.now(), from: m.pos, to: (to - from) % size === 0 ? to + 1 : to });
+    run({ kind: "whirl", at: performance.now(), from: m.pos, to });
   }, [coast, feel, m, run]);
 
   useImperativeHandle(handle, () => ({ whirl, step: (by) => coast(Math.round(m.motion.kind === "coast" ? m.motion.to : m.pos) + by) }), [coast, m, whirl]);

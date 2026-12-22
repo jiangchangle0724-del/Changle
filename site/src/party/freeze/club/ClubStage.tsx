@@ -5,13 +5,12 @@
  * drawn club (Drawn.tsx) takes the same place with the same names and buttons, so nothing in the
  * game depends on the 3D.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { AV_COLORS, colorFor } from "../../../account/Avatar";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
-import type { SeatView } from "../../../shared/protocol";
+import type { Hat } from "../../../shared/looks";
 import { useStore } from "../../../store";
-import { isXmas, propsOf } from "../../dj/crowd/moves";
+import { isXmas, propsOf, type Prop } from "../../dj/crowd/moves";
 import type { Club, ClubEvent, Guest, Show, Tag } from "./club";
 import { Drawn } from "./Drawn";
 import { ratio, wants3d, watchFrames } from "./gl";
@@ -23,26 +22,10 @@ import "./club.css";
 export type { Show, Sign };
 
 /** Someone on the floor: their name and colour, as everywhere else on the site. */
-export type ClubGuest = Omit<Guest, "prop"> & { name: string; /** a small mark by the name (a phone in hand, the host) */ mark?: ReactNode };
+export type ClubGuest = Omit<Guest, "prop"> & { name: string; /** what they picked to wear */ hat?: Hat };
 
-/**
- * Everyone's colour here: the one their face has everywhere else on the site (`ac` with an account,
- * else worked out from `key`), but no two alike while there are colours left, since on the floor the
- * colour is how you find someone. In the order they're listed, so every phone at a table agrees.
- */
-export function clubColors(people: { id: string; key: string; ac?: number }[]): Map<string, string> {
-  const used = new Set<number>();
-  const out = new Map<string, string>();
-  for (const p of people) {
-    let i = (p.ac ?? colorFor(p.key)) % AV_COLORS.length;
-    if (used.size >= AV_COLORS.length) used.clear();
-    while (used.has(i)) i = (i + 4) % AV_COLORS.length;
-    used.add(i);
-    out.set(p.id, AV_COLORS[i]);
-  }
-  return out;
-}
-export const seatColors = (seats: SeatView[]) => clubColors(seats.map((s) => ({ id: s.id, key: s.id, ac: s.uid ? (s.ac ?? 0) : undefined })));
+/** The hats people pick at the table (shared/looks.ts) that a 团子 on the floor has; any other, and it wears what propsOf gives it. */
+const WORN: Partial<Record<Hat, Prop>> = { party: "hat", phones: "phones", shades: "shades", bow: "bow", bunny: "bunny", cat: "cat", sprout: "sprout", beanie: "cap", santa: "santa" };
 
 export type ClubHandle = {
   /** a still of the floor as it is now (null from the drawn club) */
@@ -100,7 +83,7 @@ export function ClubStage(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [p.guests.map((g) => g.id).join(), p.host],
   );
-  const guests: Guest[] = p.guests.map((g) => ({ id: g.id, color: g.color, prop: props.get(g.id) ?? "sprout", out: g.out, moved: g.moved, me: g.me, asleep: g.asleep }));
+  const guests: Guest[] = p.guests.map((g) => ({ id: g.id, color: g.color, prop: (g.id !== p.host && g.hat && WORN[g.hat]) || (props.get(g.id) ?? "sprout"), out: g.out, moved: g.moved, me: g.me, asleep: g.asleep }));
   const box = useRef<HTMLDivElement>(null);
   const [tags, setTags] = useState<Tag[]>([]);
   const put = useRef<(t: Tag[]) => void>(() => {});
@@ -341,7 +324,6 @@ function Names({ guests, tags, put, onPush, names = true, club }: Props & { tags
         if (!g) return null;
         const label = (
           <span className="fz-name">
-            {g.mark}
             <span>{g.name}</span>
           </span>
         );

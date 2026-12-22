@@ -6,6 +6,12 @@ export function screenStyles(file: string): string[] {
   // (the month day by day is drawn on both)
   if (file === "Overview") return ["Pace", "Overview"];
   if (file === "Review") return ["Pace", "Review"];
+  if (file === "WorthDetails") return ["Pace", file];
+  // (the category tiles are chosen from on both)
+  if (file === "Ledger") return ["CategoryPick", "Snack", file];
+  if (file === "Sort") return ["CategoryPick", file];
+  if (file === "Budgets") return ["Snack", "Stepper", file];
+  if (file === "Goals") return ["Stepper", file];
   if (file === "Erase") return ["Stored"];
   if (file === "Privacy") return ["Stored", "Privacy"];
   return [file];

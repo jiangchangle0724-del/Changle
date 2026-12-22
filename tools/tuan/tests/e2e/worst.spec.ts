@@ -172,7 +172,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     await check(page, "checkout");
     await page.getByRole("button", { name: /提交订单/ }).click();
     await expect(page).toHaveURL(ORDER_URL);
-    await page.locator(".hero .code").waitFor();
+    await page.locator(".ticket .code").waitFor();
     await check(page, "receipt");
 
     // (a dozen fill a phone's list; more would spend the tool's orders-an-hour cap the other tests need)

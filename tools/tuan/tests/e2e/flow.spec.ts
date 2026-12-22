@@ -26,7 +26,7 @@ const toCheckout = async (page: Page) => {
 };
 const choose = (page: Page, place: string) => page.locator(".choice", { hasText: place }).click();
 const send = (page: Page) => page.locator('form.page button[type="submit"]').click();
-const codeOf = async (page: Page) => (await page.locator("h1 .code").innerText()).trim();
+const codeOf = async (page: Page) => (await page.locator(".ticket .code").innerText()).trim();
 
 /** One bag of rice, picked up in west Vancouver; ends on the order's page. Returns the order's code. */
 async function orderRice(page: Page, url: string, who = { name: "小林", phone: "604 555 0188" }): Promise<string> {
@@ -259,7 +259,8 @@ test("pick counted goods and something by weight, check out for pickup, and have
   await expect(page.locator(".placed")).toHaveText("下单成功");
   await expect(page.locator(".stage-title")).toHaveText("等商家确认");
   await expect(page.locator(".stage-line")).toHaveText("确认以后，这里会自己更新。");
-  await expect(page.locator(".hero .hint")).toContainText("第 1 位");
+  await expect(page.locator(".ticket-seq")).toHaveText("第 1 位");
+  await expect(page.locator(".receipt-end")).toHaveText("预估 $128.49");
   await expect(page.locator(".live")).toHaveText("实时更新");
   await expect(page.locator(".sums-total")).toHaveText("合计（预估）$128.49");
   await expect(page.getByText("有按重量卖的商品：等商家称重后告诉你实际金额再付。")).toBeVisible();
@@ -274,7 +275,7 @@ test("pick counted goods and something by weight, check out for pickup, and have
   await page.getByRole("button", { name: "复制联系方式" }).click();
   expect(await copied(page)).toBe("微信 rice-test");
   await page.reload();
-  await expect(page.locator("h1 .code")).toHaveText(code);
+  await expect(page.locator(".ticket .code")).toHaveText(code);
   await expect(page.locator(".placed")).toHaveCount(0);
 
   // the merchant has exactly this order
@@ -288,10 +289,11 @@ test("pick counted goods and something by weight, check out for pickup, and have
   await expect(page.locator(".roster li")).toHaveText([/1\s*小林\s*5 件/]);
   await expect(dock(page)).toHaveCount(0);
   await page.goto("/tuan/");
-  await expect(page.locator(".again li")).toHaveCount(1);
-  await expect(page.locator(".again-card")).toContainText(code);
-  await page.locator(".again a").click();
-  await expect(page.locator("h1 .code")).toHaveText(code);
+  await expect(page.locator(".mine-ticket")).toHaveCount(1);
+  await expect(page.locator(".mine-ticket")).toContainText(code);
+  await expect(page.locator(".mine-ticket")).toContainText("大学区");
+  await page.locator(".mine-ticket").click();
+  await expect(page.locator(".ticket .code")).toHaveText(code);
 
   expect(errors, "nothing the page's own rules turn away, nothing broken").toEqual([]);
 });
@@ -376,7 +378,7 @@ test("change an order, open it from another phone with the last four digits, can
   await expect(page.locator(".choice", { hasText: "温哥华西区" }).locator("input")).toBeChecked();
   await page.getByRole("button", { name: "保存修改 · $84.80" }).click();
   await expect(page).toHaveURL(ORDER_URL);
-  await expect(page.locator("h1 .code")).toHaveText(code);
+  await expect(page.locator(".ticket .code")).toHaveText(code);
   await expect(page.locator(".placed")).toHaveCount(0);
   await expect(page.locator(".sums-total")).toHaveText("合计$84.80");
   expect((await sheets(request, id)).orders.map((order) => [order.code, order.goods])).toEqual([[code, 8480]]);
@@ -392,17 +394,17 @@ test("change an order, open it from another phone with the last four digits, can
   await expect(other.locator(".sums-total")).toHaveCount(0);
   await other.fill('input[name="tail"]', "0188");
   await other.getByRole("button", { name: "打开" }).click();
-  await expect(other.locator("h1 .code")).toHaveText(code);
+  await expect(other.locator(".ticket .code")).toHaveText(code);
   await expect(other.locator(".sums-total")).toHaveText("合计$84.80");
   // …and by its code from home, typed loosely
   await other.goto("/tuan/");
-  await expect(other.locator(".again li")).toHaveCount(1);
+  await expect(other.locator(".mine-ticket")).toHaveCount(1);
   // (the lookup is a link until it's wanted, and then the field is ready to type in)
   await other.getByRole("button", { name: "用订单号查单" }).click();
   await expect(other.locator('input[name="code"]')).toBeFocused();
   await other.fill('input[name="code"]', ` ${code.slice(0, 3).toLowerCase()} ${code.slice(3)} `);
   await other.getByRole("button", { name: "打开" }).click();
-  await expect(other.locator("h1 .code")).toHaveText(code);
+  await expect(other.locator(".ticket .code")).toHaveText(code);
 
   // cancel: asked first; "keep it" keeps it
   await page.getByRole("button", { name: "取消订单" }).click();
@@ -497,7 +499,7 @@ test("in English, and the choice stays", async ({ browser, request }) => {
   await expect(page).toHaveURL(ORDER_URL);
   await expect(page.locator(".placed")).toHaveText("Order placed");
   await expect(page.locator(".stage-title")).toHaveText("Waiting for the shop");
-  await expect(page.locator(".hero .hint")).toContainText("No. 1");
+  await expect(page.locator(".ticket-seq")).toHaveText("No. 1");
   await page.getByRole("button", { name: "中文" }).click();
   await expect(page.locator(".stage-title")).toHaveText("等商家确认");
 });
@@ -541,7 +543,7 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   await expect(dock(page)).toHaveCount(0);
   // the order can still be read, not changed
   await page.goto(`/tuan/o/${code}`);
-  await expect(page.locator("h1 .code")).toHaveText(code);
+  await expect(page.locator(".ticket .code")).toHaveText(code);
   await expect(page.getByText("要改请联系商家。")).toBeVisible();
   await expect(page.getByRole("link", { name: "改订单" })).toHaveCount(0);
   // …and its link to change it leads back to the order
@@ -777,7 +779,7 @@ test("a long note folds, every item opens its details, the top says how many hav
   expect(asked).toEqual([]);
   // opened again later, it asks
   await page.reload();
-  await expect(page.locator(".hero h1")).toHaveText(code);
+  await expect(page.locator(".ticket .code")).toHaveText(code);
   expect(asked.length).toBe(1);
 
   // the group buy now says how many have joined, and leads down to the list
@@ -956,7 +958,8 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await fits(page, "checkout with times to book");
   await send(page);
   await expect(page).toHaveURL(ORDER_URL);
-  await expect(page.locator(".order-slot")).toHaveText(`预约 ${when}`);
+  await expect(page.locator(".order-time")).toHaveText("23:00–00:00");
+  await expect(page.locator(".ticket-day")).toContainText(when.split(" ")[0]);
   const { orders } = await sheets(request, booked);
   expect(orders[0].slotEnd! - orders[0].slotAt!).toBe(3_600_000);
 
@@ -971,12 +974,14 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await last.click();
   await page.getByRole("button", { name: "保存修改 · $76.00" }).click();
   await expect(page).toHaveURL(ORDER_URL);
-  await expect(page.locator(".order-slot")).toHaveText(`预约 ${when}`);
+  await expect(page.locator(".order-time")).toHaveText("23:00–00:00");
+  await expect(page.locator(".ticket-day")).toContainText(when.split(" ")[0]);
   expect((await sheets(request, booked)).orders.map((one) => [one.goods, one.slotAt])).toEqual([[7600, orders[0].slotAt]]);
 
   // 我的 says it while the order is under way
   await page.goto("/tuan/me");
-  await expect(page.locator(".me-order .order-slot")).toHaveText(`预约 ${when}`);
+  await expect(page.locator(".mine-ticket")).toContainText("23:00–00:00 · 温哥华西区");
+  await expect(page.locator(".mine-ticket .ticket-day")).toContainText(when.split(" ")[0]);
 
   // the merchant's card has it, under where it goes
   await merchant.goto(`/tuan/my/t/${booked}`);
@@ -1273,7 +1278,7 @@ test("评价提醒: opened from the reminder, an order in her hands goes straigh
   await page.goto(`/tuan/o/${code}`);
   await page.fill('input[name="tail"]', "0181");
   await page.getByRole("button", { name: "打开" }).click();
-  await expect(page.locator(".track")).toBeVisible();
+  await expect(page.locator(".ticket-stamp")).toBeVisible();
   await page.goto(`/tuan/o/${code}?review=1`);
   const form = page.locator("form.review-asked");
   await expect(form).toBeInViewport();

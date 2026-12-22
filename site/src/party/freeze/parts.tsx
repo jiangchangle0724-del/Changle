@@ -5,6 +5,7 @@
  */
 import { Camera, Hand, Music, OctagonPause, Snail, VenetianMask } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Choice, Toggle } from "../../games/Setup";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import type { Trick } from "../../shared/engine/games/freezeRound";
@@ -105,99 +106,65 @@ export function HoldBar({ endsPerf, ms }: { endsPerf?: number; ms: number }) {
 
 export type Setup = { mode: "out" | "drink"; track?: string; poses: boolean; slowmo: boolean; fakes: boolean; cam?: boolean };
 
-/** Knockout, or everyone stays and drinks: the one choice worth making before the music. */
-export function ModePick({ mode, onMode, disabled = false }: { mode: "out" | "drink"; onMode: (m: "out" | "drink") => void; disabled?: boolean }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const custom = usePenaltyText().isCustom;
-  return (
-    <div className="seg fz-mode" role="group" aria-label={zh ? "玩法" : "Mode"}>
-      <button type="button" aria-pressed={mode === "out"} disabled={disabled} onClick={() => onMode("out")}>
-        {zh ? "淘汰赛" : "Knockout"}
-      </button>
-      <button type="button" aria-pressed={mode === "drink"} disabled={disabled} onClick={() => onMode("drink")}>
-        {custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking"}
-      </button>
-    </div>
-  );
+/** What's chosen now, in a few words for the line above the button (淘汰赛 · 随机换歌 · 花样全开). */
+export function setupSays(s: Setup, zh: boolean, custom: boolean): string[] {
+  const on = [s.poses && TRICKS.pose.name, s.slowmo && TRICKS.slow.name, s.fakes && TRICKS.fake.name].filter((x): x is T => !!x).map((x) => (zh ? x.zh : x.en));
+  return [
+    modeName(s.mode, zh, custom),
+    ...(s.track === undefined ? [] : [s.track === "mix" ? (zh ? "随机换歌" : "Mixed music") : (TRACKS.find((t) => t.id === s.track)?.name[zh ? "zh" : "en"] ?? "")]),
+    ...(on.length === 3 ? [zh ? "花样全开" : "All the tricks"] : on.length ? on : [zh ? "没有花样" : "No tricks"]),
+    ...(s.cam ? [zh ? "摄像头当裁判" : "Camera judge"] : []),
+  ].filter(Boolean);
 }
+const modeName = (mode: Setup["mode"], zh: boolean, custom: boolean) => (mode === "out" ? (zh ? "淘汰赛" : "Knockout") : custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking");
 
-function Option({ icon, name, line, on, onToggle, disabled }: { icon: ReactNode; name: string; line: string; on: boolean; onToggle: () => void; disabled?: boolean }) {
-  return (
-    <button type="button" className="fz-option" aria-pressed={on} disabled={disabled} onClick={onToggle}>
-      {icon}
-      <span className="fz-option-text">
-        <strong>{name}</strong>
-        <small>{line}</small>
-      </span>
-      <span className="fz-switch" aria-hidden="true" />
-    </button>
-  );
-}
-
-/** The music and the tricks, in the settings sheet. A phone at a table has no music or camera to choose. */
+/** What can be chosen, in the settings sheet. At a table there's no music or camera to choose here (`track`, `cam` left out). */
 export function Options({ setup, onChange, camNote }: { setup: Setup; onChange: (next: Partial<Setup>) => void; camNote?: string | null }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const tr = (x: T) => (zh ? x.zh : x.en);
+  const canSee = FreezeCamera.supported();
   return (
-    <div className="fz-options">
-      <h3 className="field-label">{zh ? "玩法" : "Mode"}</h3>
-      <ModePick mode={setup.mode} onMode={(mode) => onChange({ mode })} />
-      <p className="hint fz-options-note">
-        {setup.mode === "out"
-          ? zh
-            ? "动了就出局，最后站着的人赢"
-            : "Move and you're out. Last one standing wins"
-          : custom
+    <>
+      <Choice
+        label={zh ? "玩法" : "Mode"}
+        value={setup.mode}
+        onPick={(mode) => onChange({ mode })}
+        note={
+          setup.mode === "out"
             ? zh
-              ? "动了就受罚，罚完接着跳"
-              : "Move and take the penalty, then keep dancing"
-            : zh
-              ? "动了喝一口，喝完接着跳"
-              : "Move and drink, then keep dancing"}
-      </p>
-      {setup.track !== undefined && (
-        <>
-          <h3 className="field-label">{zh ? "音乐" : "Music"}</h3>
-          <div className="picker">
-            <button type="button" className="chip" aria-pressed={setup.track === "mix"} onClick={() => onChange({ track: "mix" })}>
-              {zh ? "随机换" : "Mix it up"}
-            </button>
-            {TRACKS.map((t) => (
-              <button key={t.id} type="button" className="chip" aria-pressed={setup.track === t.id} onClick={() => onChange({ track: t.id })}>
-                {tr(t.name)}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      <h3 className="field-label">{zh ? "花样" : "Tricks"}</h3>
-      <p className="hint fz-options-note">{zh ? "第一轮只有跳和停，之后每轮加一个花样" : "Round 1 is just dance and freeze. Each round after adds one"}</p>
-      <Option icon={<PosePic pose={6} />} name={tr(TRICKS.pose.name)} line={tr(TRICKS.pose.line)} on={setup.poses} onToggle={() => onChange({ poses: !setup.poses })} />
-      <Option icon={<Snail className="fz-option-icon" aria-hidden="true" />} name={tr(TRICKS.slow.name)} line={tr(TRICKS.slow.line)} on={setup.slowmo} onToggle={() => onChange({ slowmo: !setup.slowmo })} />
-      <Option icon={<VenetianMask className="fz-option-icon" aria-hidden="true" />} name={tr(TRICKS.fake.name)} line={tr(TRICKS.fake.line)} on={setup.fakes} onToggle={() => onChange({ fakes: !setup.fakes })} />
+              ? "动了就出局，最后站着的人赢"
+              : "Move and you're out. Last one standing wins"
+            : custom
+              ? zh
+                ? "动了就受罚，罚完接着跳"
+                : "Move and take the penalty, then keep dancing"
+              : zh
+                ? "动了喝一口，喝完接着跳"
+                : "Move and drink, then keep dancing"
+        }
+        options={(["out", "drink"] as const).map((value) => ({ value, label: modeName(value, zh, custom) }))}
+      />
+      {setup.track !== undefined && <Choice label={zh ? "音乐" : "Music"} value={setup.track} onPick={(track) => onChange({ track })} options={[{ value: "mix", label: zh ? "随机换" : "Mix it up" }, ...TRACKS.map((t) => ({ value: t.id, label: tr(t.name) }))]} />}
+      <section className="set-item">
+        <h3 className="set-label">{zh ? "花样" : "Tricks"}</h3>
+        <p className="set-note">{zh ? "第一轮只有跳和停，之后每轮加一个" : "Round 1 is just dance and freeze. Each round after adds one"}</p>
+      </section>
+      <Toggle icon={<PosePic pose={6} />} label={tr(TRICKS.pose.name)} note={tr(TRICKS.pose.line)} on={setup.poses} onChange={(poses) => onChange({ poses })} />
+      <Toggle icon={<Snail aria-hidden="true" />} label={tr(TRICKS.slow.name)} note={tr(TRICKS.slow.line)} on={setup.slowmo} onChange={(slowmo) => onChange({ slowmo })} />
+      <Toggle icon={<VenetianMask aria-hidden="true" />} label={tr(TRICKS.fake.name)} note={tr(TRICKS.fake.line)} on={setup.fakes} onChange={(fakes) => onChange({ fakes })} />
       {setup.cam !== undefined && (
-        <>
-          <h3 className="field-label">{zh ? "裁判" : "Judge"}</h3>
-          <Option
-            icon={<Camera className="fz-option-icon" aria-hidden="true" />}
-            name={zh ? "摄像头当裁判" : "Camera judge"}
-            line={
-              !FreezeCamera.supported()
-                ? zh
-                  ? "这个浏览器打不开摄像头"
-                  : "This browser can't open a camera"
-                : (camNote ?? (zh ? "手机对着大家，框出谁动了。画面只在这部手机上" : "Point the phone at the floor: it boxes whoever moves. The picture stays on this phone"))
-            }
-            on={setup.cam}
-            disabled={!FreezeCamera.supported()}
-            onToggle={() => onChange({ cam: !setup.cam })}
-          />
-        </>
+        <Toggle
+          icon={<Camera aria-hidden="true" />}
+          label={zh ? "摄像头当裁判" : "Camera judge"}
+          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机对着大家，框出谁动了。画面只在这部手机上" : "Point the phone at the floor: it boxes whoever moves. The picture stays on this phone"))}
+          on={setup.cam}
+          disabled={!canSee}
+          onChange={(cam) => onChange({ cam })}
+        />
       )}
-    </div>
+    </>
   );
 }
 

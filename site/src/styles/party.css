@@ -18,42 +18,67 @@
 }
 
 .pass-curtain {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  padding: 28px 20px 20px;
-  border-radius: var(--r-panel);
-  background:
-    radial-gradient(80% 60% at 50% 0%, color-mix(in oklab, var(--gel) 18%, transparent), transparent 70%),
-    var(--dusk-2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 0;
   text-align: center;
 }
 .pass-curtain > .avatar {
-  box-shadow:
-    0 0 0 3px var(--dusk-2),
-    0 0 0 5.5px var(--av);
+  margin-bottom: 14px;
+  outline: 3px solid color-mix(in oklab, var(--av) 45%, transparent);
+  outline-offset: 5px;
 }
 .pass-lead {
-  margin-top: 6px;
   color: var(--haze);
-  font-size: 15px;
+  font-size: 16px;
 }
 .pass-name {
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: 40px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
+.pass-name:lang(zh-CN) {
+  letter-spacing: 0;
+}
 .pass-note {
-  margin-bottom: 8px;
+  max-width: 24em;
+  margin-top: 4px;
+  text-wrap: balance;
 }
 .pass-curtain .btn {
-  margin-top: 8px;
+  margin-top: 12px;
+}
+/* (under a title, a word or a stage: one line, so all of it stays on the screen) */
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  column-gap: 20px;
+  row-gap: 0;
+  padding: 16px 20px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--dusk) 82%, transparent);
+  box-shadow: var(--shadow-flat);
+  text-align: start;
+}
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) > .avatar {
+  grid-row: 1 / 4;
+  width: 64px !important;
+  height: 64px !important;
+  margin: 0;
+  font-size: 27px !important;
+  outline-offset: 3px;
+}
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) > .pass-name {
+  font-size: 30px;
+}
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) > .btn {
+  grid-column: 1 / -1;
+  margin-top: 16px;
 }
 
 .leaderboard {
@@ -180,15 +205,16 @@
   font-size: 13px;
   font-weight: 700;
 }
+/* the game's own trophy (docs/ART.md) */
 .award-trophy {
   display: grid;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 999px;
-  background: var(--gel);
-  color: var(--night);
-  box-shadow: 0 0 0 6px color-mix(in oklab, var(--gel) 22%, transparent);
+  width: 108px;
+  height: 108px;
+  margin: -8px 0;
+}
+.award-trophy img {
+  width: 100%;
+  height: 100%;
 }
 .award-title {
   font-family: var(--font-display);
@@ -1207,508 +1233,11 @@ button.pl-answer:disabled {
   }
 }
 
-/* ---------- freeze dance ---------- */
-/* its own screens are in party/freeze (freeze.css, club/club.css); what limbo shares with it is here */
-.fz {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.fz-sensor-on {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--gel);
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
-}
-.fz-result {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 0;
-  text-align: center;
-}
-.fz-result-title {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 800;
-}
-.fz-face {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-}
-.fz-face.is-winner > .avatar {
-  box-shadow:
-    0 0 0 4px var(--night),
-    0 0 0 7px var(--gel),
-    0 20px 50px -14px var(--gel);
-}
-.fz-face.is-winner strong {
-  font-family: var(--font-display);
-  font-size: 26px;
-}
-.fz-crown {
-  position: absolute;
-  top: -16px;
-  color: var(--gel-amber);
-}
-
-/* ---------- limbo ---------- */
-/* the phone turned, the page turned back (limbo/portrait.ts): the body is drawn portrait-sized
-   (the phone's short side wide, its long side tall) and rotated against the phone, so the game stays
-   upright on the chest however the phone is tilted; sheets and toasts sit in the body and turn with it */
-html[data-turned] {
-  /* (the body's overflow stays the body's: with the root's left visible it would become the page's,
-     and the page would scroll, and stick things, the way the phone is turned) */
-  overflow: hidden;
-}
-html[data-turned] body {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100dvh;
-  height: 100vw;
-  overflow: auto;
-  transform-origin: top left;
-}
-html[data-turned="ccw"] body {
-  transform: rotate(-90deg) translateX(-100%);
-}
-html[data-turned="cw"] body {
-  transform: rotate(90deg) translateY(-100%);
-}
-html[data-turned] .app {
-  min-height: 100%;
-}
-/* the phone's top edge is now the screen's left (turned counter-clockwise) or right side */
-html[data-turned="ccw"] {
-  --safe-top: env(safe-area-inset-left, 0px);
-  --safe-bottom: env(safe-area-inset-right, 0px);
-}
-html[data-turned="cw"] {
-  --safe-top: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-left, 0px);
-}
-/* the top layer (the tally's <dialog>, the game menu's popover) sits above the body and doesn't turn
-   with it: each is turned the same way itself. From the screen's top-left corner, the body's turn
-   (rotate, then the page's width or height back) and then where it goes on the upright page: the
-   sheet along its bottom, the menu under the header at the right (percentages are the element's own
-   size, so this is the same as `inset` would have been) */
-html[data-turned] :is(.ui-sheet, .ui-game-menu) {
-  inset: 0 auto auto 0;
-  margin: 0;
-  transform-origin: top left;
-}
-html[data-turned] .ui-sheet {
-  width: 100dvh;
-  max-width: none;
-  max-height: calc(100vw - var(--safe-top) - var(--space-4));
-  /* (its slide in is a transform too: it would undo the turn) */
-  animation: none;
-}
-html[data-turned="ccw"] .ui-sheet {
-  transform: rotate(-90deg) translateX(-100dvh) translateY(calc(100vw - 100%));
-}
-html[data-turned="cw"] .ui-sheet {
-  transform: rotate(90deg) translateY(-100vw) translateY(calc(100vw - 100%));
-}
-html[data-turned="ccw"] .ui-game-menu {
-  transform: rotate(-90deg) translateX(-100dvh) translate(calc(100dvh - var(--gutter) - 100%), calc(var(--bar-h) + var(--safe-top)));
-}
-html[data-turned="cw"] .ui-game-menu {
-  transform: rotate(90deg) translateY(-100vw) translate(calc(100dvh - var(--gutter) - 100%), calc(var(--bar-h) + var(--safe-top)));
-}
-.lb {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.limbo-scene {
-  width: 100%;
-  max-height: 210px;
-}
-/* the 3D stage (scene3d/): the drawn scene's box, the canvas filling it */
-.limbo-3d {
-  position: relative;
-  width: min(100%, 292px);
-  aspect-ratio: 320 / 230;
-  margin: 0 auto;
-}
-.limbo-3d canvas,
-.limbo-3d > .limbo-scene,
-.limbo-3d > .limbo-stage {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-height: none;
-}
-/* a short screen (an iPhone SE, a phone with a browser bar): the poles and the gauge give up some
-   height, so the whole gauge, and a tilt's level under it, fit without scrolling while the table
-   watches someone lean (not a phone turned sideways and turned back by the page, limbo/portrait.ts:
-   the screen is tall again, whatever the browser thinks) */
-@media (max-height: 740px) {
-  :where(html:not([data-turned])) {
-    .lb .limbo-scene {
-      max-height: 150px;
-    }
-    .lb .limbo-stage,
-    .lb .limbo-3d {
-      width: min(100%, 210px);
-    }
-    .lb .gauge svg {
-      width: min(100%, 240px);
-    }
-    .lb .gauge-read {
-      margin-top: -28px;
-      font-size: 30px;
-    }
-  }
-}
-.limbo-ground {
-  stroke: var(--line);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.limbo-pole {
-  fill: var(--dusk-3);
-}
-.limbo-bar {
-  fill: var(--gel);
-  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--gel) 70%, transparent));
-}
-.limbo-stripe {
-  fill: var(--night);
-  opacity: 0.35;
-}
-.lb-level {
-  margin-top: -6px;
-  color: var(--haze);
-  font-size: 15px;
-  font-weight: 700;
-  text-align: center;
-}
-.lb-level strong {
-  color: var(--gel);
-  font-family: var(--font-display);
-  font-size: 26px;
-}
-.lb-steps {
-  margin: 0;
-  padding: 14px 16px 14px 36px;
-  border-radius: 18px;
-  background: var(--dusk-2);
-  color: var(--haze);
-  font-size: 15px;
-  line-height: var(--leading);
-}
-.lb-steps li::marker {
-  color: var(--gel);
-  font-weight: 800;
-}
-.lb-count {
-  /* only as wide as the number: its pop scales it 1.6x, and a full-width box scaled like that reached
-     past the viewport, which made iOS zoom the whole page out to fit (Steve, 2026-11-19) */
-  width: max-content;
-  margin-inline: auto;
-  font-family: var(--font-display);
-  font-size: 110px;
-  font-weight: 800;
-  line-height: 1;
-  text-align: center;
-  color: var(--gel);
-  animation: heads-pop 0.85s var(--ease-out) both;
-}
-.lb-verdict {
-  font-family: var(--font-display);
-  font-size: 46px;
-  font-weight: 800;
-  text-align: center;
-}
-.lb-verdict.is-pass {
-  color: var(--gel);
-}
-.lb-verdict.is-fail {
-  color: color-mix(in oklab, var(--stop) 85%, var(--moon));
-}
-.lb-time {
-  text-align: center;
-}
-.lb-people {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.lb-person {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 6px 10px;
-  border-radius: 14px;
-  background: var(--dusk-2);
-}
-.lb-person-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lb-person-best {
-  color: var(--haze);
-  font-weight: 700;
-}
-.lb-person-state {
-  min-width: 52px;
-  color: var(--color-text-2);
-  font-size: 13px;
-  font-weight: 700;
-  text-align: right;
-}
-.lb-person.is-pass .lb-person-state {
-  color: var(--gel);
-}
-.lb-person.is-fail .lb-person-state,
-.lb-person.is-out .lb-person-state {
-  color: color-mix(in oklab, var(--stop) 80%, var(--moon));
-}
-.lb-person.is-out {
-  opacity: 0.45;
-}
-.lb-judge {
-  display: flex;
-  gap: 4px;
-}
-.lb-judge .icon-btn {
-  background: var(--dusk);
-}
-.lb-judge .icon-btn.is-on:first-child {
-  background: var(--stop);
-  color: #fff;
-}
-.lb-judge .icon-btn.is-on:last-child {
-  background: var(--gel);
-  color: var(--night);
-}
-.gauge {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-.gauge svg {
-  width: min(100%, 300px);
-  overflow: visible;
-}
-.gauge-track {
-  fill: none;
-  stroke: var(--line-soft);
-  stroke-width: 16;
-  stroke-linecap: round;
-}
-.gauge-zone {
-  fill: none;
-  stroke: color-mix(in oklab, var(--gel) 25%, transparent);
-  stroke-width: 16;
-  stroke-linecap: round;
-}
-/* past the bar's fall line (measure.ts): lean that far and stay there, and you go over backwards */
-.gauge-danger {
-  fill: none;
-  stroke: color-mix(in oklab, var(--color-danger) 45%, transparent);
-  stroke-width: 16;
-  stroke-linecap: round;
-}
-.gauge-fill {
-  fill: none;
-  stroke: var(--haze);
-  stroke-width: 16;
-  stroke-linecap: round;
-  transition: stroke 0.2s;
-}
-.gauge.is-over .gauge-fill {
-  stroke: var(--gel);
-}
-/* getting near that line: the lean and the line under it turn the colour of a miss */
-.gauge.is-far .gauge-fill {
-  stroke: color-mix(in oklab, var(--color-danger) 85%, var(--moon));
-}
-.gauge-needle {
-  stroke: var(--moon);
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.gauge-hub {
-  fill: var(--moon);
-}
-.gauge-target {
-  fill: var(--gel);
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 800;
-}
-.gauge-read {
-  margin-top: -34px;
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 800;
-}
-.gauge-hold {
-  width: 180px;
-  height: 8px;
-  margin-top: 8px;
-  border-radius: 999px;
-  background: var(--line-soft);
-  overflow: hidden;
-}
-.gauge-hold > i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--gel);
-}
-.gauge-note {
-  margin-top: 6px;
-  font-weight: 800;
-}
-.gauge.is-over .gauge-note {
-  color: var(--gel);
-}
-.gauge.is-far .gauge-note {
-  color: color-mix(in oklab, var(--color-danger) 85%, var(--moon));
-}
-/* what standing straight read, when that was more than counts */
-.lb-stood {
-  text-align: center;
-}
-/* blind lean: the target big, the lean never shown */
-.lb-blind {
-  padding: 8px 0 4px;
-}
-.lb-blind-target {
-  font-family: var(--font-display);
-  font-size: 76px;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--gel);
-}
-.lb-blind .hint {
-  margin-top: 6px;
-  text-align: center;
-}
-/* the ways to play: one chip each */
-.lb-modes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-.lb-modes .chip {
-  min-height: var(--tap-crowded);
-}
-/* a bar's variant, after its number (稳住 2 秒, 往右歪 15°) */
-.lb-tag {
-  display: inline-block;
-  margin-left: var(--space-2);
-  padding: 0 var(--space-3);
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--gel) 18%, transparent);
-  color: var(--gel);
-  font-size: var(--text-sm);
-  line-height: 1.7;
-  vertical-align: 0.1em;
-}
-/* tilt through: the bar slants to the side to tilt to */
-.limbo-slant {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform var(--dur-emphasis) var(--ease-pop);
-}
-@media (prefers-reduced-motion: reduce) {
-  .limbo-slant {
-    transition: none;
-  }
-}
-/* a fill that's bad news (a moving bar: about to lose it) */
-.gauge-hold.is-warn > i {
-  background: var(--color-danger);
-}
-/* tilt through: a level for the sideways tilt, under the lean gauge */
-.lb-side {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-.lb-side-ask {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--gel);
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 800;
-}
-.lb-side-track {
-  position: relative;
-  width: min(100%, 260px);
-  height: var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-line-soft);
-}
-.lb-side-zone {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--gel) 30%, transparent);
-}
-.lb-side-mid {
-  position: absolute;
-  top: calc(-1 * var(--space-1));
-  bottom: calc(-1 * var(--space-1));
-  left: 50%;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--color-line);
-}
-.lb-side-dot {
-  position: absolute;
-  top: 50%;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  margin: calc(var(--icon-sm) / -2) 0 0 calc(var(--icon-sm) / -2);
-  border-radius: 50%;
-  background: var(--color-text-2);
-  box-shadow: 0 0 0 3px var(--color-bg);
-}
-.lb-side.is-over .lb-side-dot {
-  background: var(--gel);
-}
-.lb-side-read {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
 /* ---------- name that tune ---------- */
+.dm-center,
+.tn-lead {
+  text-align: center;
+}
 .tn {
   display: flex;
   flex-direction: column;

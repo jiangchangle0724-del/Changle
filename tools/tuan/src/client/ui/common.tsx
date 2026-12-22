@@ -718,7 +718,7 @@ export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canMore = 
  * pressed, selected and copied by hand.
  */
 /** A button that copies `text`. With an `icon`, it's a tile in a grid of things to do (the merchant's group buy page). */
-export function CopyButton({ text, label, icon }: { text: string; label: string; icon?: ComponentChildren }) {
+export function CopyButton({ text, label, icon, short = false }: { text: string; label: string; icon?: ComponentChildren; /** beside the very thing it copies: 复制 is enough to read, and what it copies is said */ short?: boolean }) {
   useLang();
   const [state, setState] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
@@ -728,9 +728,9 @@ export function CopyButton({ text, label, icon }: { text: string; label: string;
   }, [state]);
   return (
     <div class="copy">
-      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
+      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} aria-label={short && state !== "done" ? label : undefined} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
         {state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
-        <span aria-live="polite">{state === "done" ? t("copied") : label}</span>
+        <span aria-live="polite">{state === "done" ? t("copied") : short ? t("copyShort") : label}</span>
       </button>
       {state === "manual" && (
         <label class="copy-manual">
@@ -753,7 +753,7 @@ export function Copyable({ text, copy = text, label }: { text: string; copy?: st
   return (
     <div class="copyable">
       <Lines text={text} />
-      <CopyButton text={copy} label={label} />
+      <CopyButton text={copy} label={label} short />
     </div>
   );
 }
