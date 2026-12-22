@@ -1,89 +1,26 @@
 /**
- * The end of 一本正经: tonight's titles on the end screen, and the picture to share (the words the
- * table learned, the titles, a code to come and play). The picture is drawn in the phone when asked
- * for (picture.ts, loaded then), and shared or saved from a sheet; on WeChat, where neither works,
- * pressing and holding the picture saves it.
+ * Tonight's dictionary as a picture: drawn in the phone when asked for (picture.ts, loaded then),
+ * shared or saved from a sheet. On WeChat, where neither works, pressing and holding it saves it.
  */
 import { ImageDown, Share2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
-import type { T } from "../../i18n";
+import { personColor } from "../../lib/people";
 import { trackShare } from "../../lib/track";
-import type { Awards } from "../../shared/straightface/types";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
-import { BACKDROP, ROLE_ART, VERDICT_ART } from "./art";
-import { useSay } from "./parts";
-import type { Picture } from "./picture";
+import { headword } from "./Entry";
+import { pagesOf, type NightData, type NightRow } from "./Night";
+import { points, useSay } from "./say";
 import { S } from "./text";
-
-/** What the end of a game has to show and share, from either screen (one phone, or a phone at a table). */
-export type Tonight = {
-  words: { term: T; definition: T }[];
-  awards: Awards;
-  name: (id: string) => string;
-  score: (id: string) => number;
-  /** online: the audience's board (right bets over the game), when there was an audience */
-  crowd?: Record<string, number>;
-};
-
-type Title = { key: "top" | "bluffer" | "bettor" | "crowd"; art: string; label: string; names: string; note: string };
-
-/** Tonight's titles as the screen and the picture word them; a title nobody earned is left out. */
-function useTitles(tonight: Tonight): Title[] {
-  const say = useSay();
-  const { lang } = useStore();
-  const a = tonight.awards;
-  const names = (ids: string[]) => ids.map(tonight.name).join(lang === "zh" ? "、" : ", ");
-  const out: Title[] = [];
-  if (a.top.length) out.push({ key: "top", art: VERDICT_ART.master, label: say(S.awardTop), names: names(a.top), note: say(S.scorePoints, { n: tonight.score(a.top[0]) }) });
-  if (a.bettor.length) {
-    const n = a.rightBets[a.bettor[0]] ?? 0;
-    out.push({ key: "bettor", art: VERDICT_ART.right, label: say(S.awardBettor), names: names(a.bettor), note: n === 1 ? say(S.rightBetOnce) : say(S.rightBets, { n }) });
-  }
-  if (a.bluffer.length) {
-    const n = a.fooled[a.bluffer[0]] ?? 0;
-    out.push({ key: "bluffer", art: ROLE_ART.bluffer, label: say(S.awardBluffer), names: names(a.bluffer), note: n === 1 ? say(S.fooledOnce) : say(S.fooledTimes, { n }) });
-  }
-  // the audience's best: who backed the honest one most often (at least once)
-  const crowd = Object.entries(tonight.crowd ?? {});
-  const best = Math.max(0, ...crowd.map(([, n]) => n));
-  if (best > 0) {
-    out.push({ key: "crowd", art: ROLE_ART.honest, label: say(S.awardCrowd), names: names(crowd.filter(([, n]) => n === best).map(([id]) => id)), note: best === 1 ? say(S.rightBetOnce) : say(S.rightBets, { n: best }) });
-  }
-  return out;
-}
-
-/** The end screen's panel of tonight's titles. */
-export function Titles({ tonight }: { tonight: Tonight }) {
-  const say = useSay();
-  const titles = useTitles(tonight);
-  if (!titles.length) return null;
-  return (
-    <div className="panel sf-panel">
-      <span className="field-label">{say(S.titles)}</span>
-      <ul className="sf-titles">
-        {titles.map((x) => (
-          <li key={x.key}>
-            <img src={x.art} alt="" width={56} height={56} />
-            <span className="sf-title-label">{x.label}</span>
-            <strong>{x.names}</strong>
-            <span className="hint">{x.note}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+import type { Who } from "./who";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** "Save it as a picture": drawn once per end screen and language, then shared or saved from a sheet. */
-export function SharePicture({ tonight }: { tonight: Tonight }) {
+export function NightPicture({ night, who, board }: { night: NightData; who: (id: string) => Who; board: NightRow[] }) {
   const say = useSay();
   const { lang } = useStore();
-  const titles = useTitles(tonight);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"drawing" | "ready" | "failed">("drawing");
   const [src, setSrc] = useState("");
@@ -96,27 +33,25 @@ export function SharePicture({ tonight }: { tonight: Tonight }) {
     setState("drawing");
     try {
       const now = new Date();
-      const picture: Picture = {
+      const { drawNight } = await import("./picture");
+      const canvas = await drawNight({
         lang,
-        title: game.name[lang],
-        subtitle: say(S.picWords, { n: tonight.words.length }),
+        game: game.name[lang],
+        title: say(S.nightTitle),
         date: now.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric" }),
-        words: tonight.words.map((w) => ({ term: w.term[lang], definition: w.definition[lang] })),
-        titlesHeading: say(S.titles),
-        titles: titles.map(({ art, label, names, note }) => ({ art, label, names, note })),
+        people: pagesOf(night, board, (id) => who(id).name, lang, say).map((p) => ({ name: p.name, kind: p.kind, means: p.means, use: `${say(S.nightUse)} ${p.use}`, score: points(say, p.score), color: who(p.id).color || personColor(0), first: p.place === 1 })),
+        words: night.words.map((w) => ({ ...headword(w.term, lang), means: w.definition[lang] })),
+        wordsHeading: night.words.length === 1 ? say(S.learnedOne) : say(S.learned, { n: night.words.length }),
         scan: say(S.picScan),
-        url: `${window.location.origin}/g/${game.slug}`,
-        site: window.location.host,
-        backdrop: BACKDROP,
+        about: say(S.picAbout),
+        url: `https://changle.ca/g/${game.slug}?from=poster`,
+        site: "changle.ca",
         gel: game.gel,
-      };
-      const { drawPicture } = await import("./picture");
-      const canvas = await drawPicture(picture);
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+      });
+      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92));
       if (!blob) throw new Error("picture: no image");
-      const name = `changle-${game.slug}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.png`;
-      made.current = { lang, file: new File([blob], name, { type: "image/png" }) };
-      setSrc(canvas.toDataURL("image/png"));
+      made.current = { lang, file: new File([blob], `changle-${game.slug}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.jpg`, { type: "image/jpeg" }) };
+      setSrc(canvas.toDataURL("image/jpeg", 0.92));
       setState("ready");
     } catch {
       made.current = null;
@@ -138,15 +73,15 @@ export function SharePicture({ tonight }: { tonight: Tonight }) {
 
   return (
     <>
-      <button type="button" className="btn btn-ghost btn-block sf-share-btn" onClick={() => void make()}>
-        <ImageDown size={18} aria-hidden="true" /> {say(S.shareButton)}
+      <button type="button" className="btn btn-quiet btn-lg" onClick={() => void make()}>
+        <ImageDown size={18} aria-hidden="true" /> {say(S.nightShare)}
       </button>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
         lang={lang}
         gel={game.gel}
-        title={say(S.shareTitle)}
+        title={say(S.nightTitle)}
         footer={
           state === "ready" && file ? (
             <div className="row sf-share-actions">
@@ -155,7 +90,7 @@ export function SharePicture({ tonight }: { tonight: Tonight }) {
                   <Share2 size={18} aria-hidden="true" /> {say(S.shareSend)}
                 </button>
               )}
-              <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={src} download={file.name} onClick={() => trackShare("straightface")}>
+              <a className={`btn btn-lg ${canShare ? "btn-quiet" : "btn-primary"}`} href={src} download={file.name} onClick={() => trackShare("straightface")}>
                 <ImageDown size={18} aria-hidden="true" /> {say(S.shareSave)}
               </a>
             </div>

@@ -44,9 +44,9 @@ export function Lectern({ who, seconds, resetKey, endsAt, offset, tagged = false
     };
   }, [who.id]);
   return (
-    <div className="lect" style={vars({ "--lc": who.color })}>
+    <div className="lect side-picture" style={vars({ "--lc": who.color })}>
       <span className="lect-lamp" aria-hidden="true" />
-      <div className="lect-set side-picture">
+      <div className="lect-set">
         <div className="lect-up" ref={up}>
           <Worn who={who} size={112} tagged={tagged} />
         </div>
@@ -121,9 +121,10 @@ export function AskCard({ seed }: { seed: number }) {
 
 /**
  * Everyone who explains, in order, under the stage: who is up, who is done. For the judge the faces also
- * take the tag: drag the sticker onto one, or tap the sticker and then a face.
+ * take the tag: drag the sticker onto one, or tap the sticker and then a face. For the audience a tap on a
+ * face backs that one (`backing`; no `onPick` once it is done).
  */
-export function Speakers({ people, at, tagged, onTag }: { people: Who[]; at: number; tagged: string | null; onTag?: (id: string) => void }) {
+export function Speakers({ people, at, tagged, onTag, backing }: { people: Who[]; at: number; tagged: string | null; onTag?: (id: string) => void; backing?: { picked: string | null; onPick?: (id: string) => void } }) {
   const say = useSay();
   const [picking, setPicking] = useState(false);
   const [over, setOver] = useState<string | null>(null);
@@ -160,7 +161,7 @@ export function Speakers({ people, at, tagged, onTag }: { people: Who[]; at: num
   };
 
   return (
-    <div className={`speakers ${people.length > 5 ? "is-many" : ""} ${picking ? "is-picking" : ""} ${canTag ? "can-tag" : ""}`}>
+    <div style={vars({ "--n": people.length })} className={`speakers ${people.length > 4 ? "is-many" : ""} ${picking || backing?.onPick ? "is-picking" : ""} ${canTag ? "can-tag" : ""}`}>
       <ol ref={row}>
         {people.map((p, i) => {
           const state = i === at ? "is-now" : i < at ? "is-done" : "";
@@ -171,9 +172,9 @@ export function Speakers({ people, at, tagged, onTag }: { people: Who[]; at: num
             </>
           );
           return (
-            <li key={p.id} data-who={p.id} className={`${state} ${over === p.id ? "is-over" : ""} ${tagged === p.id ? "is-tagged" : ""}`}>
-              {picking ? (
-                <button type="button" onClick={() => stick(p.id)} aria-label={say(S.tagThis, { name: p.name })}>
+            <li key={p.id} data-who={p.id} className={`${state} ${over === p.id ? "is-over" : ""} ${tagged === p.id ? "is-tagged" : ""} ${backing?.picked === p.id ? "is-backed" : ""}`}>
+              {picking || backing?.onPick ? (
+                <button type="button" onClick={() => (picking ? stick(p.id) : backing?.onPick?.(p.id))} aria-label={say(picking ? S.tagThis : S.backThis, { name: p.name })}>
                   {inner}
                 </button>
               ) : (

@@ -2,22 +2,7 @@
  * What each player did over a game, counted from its rounds: the end of the night turns it into a
  * dictionary entry for everyone (data/straightfaceNight.ts has the wording).
  */
-import type { GameState } from "./types";
-
-export type Career = {
-  /** as judge: read it right, or was fooled */
-  sawThrough: number;
-  misled: number;
-  /** as a bluffer: fooled the judge, wore the tag, or did neither */
-  fooled: number;
-  caught: number;
-  unheard: number;
-  /** as the honest one: believed, or not */
-  believed: number;
-  doubted: number;
-  /** pointed at (or bet on) the honest one */
-  spotted: number;
-};
+import type { Career, GameState } from "./types";
 
 const none = (): Career => ({ sawThrough: 0, misled: 0, fooled: 0, caught: 0, unheard: 0, believed: 0, doubted: 0, spotted: 0 });
 

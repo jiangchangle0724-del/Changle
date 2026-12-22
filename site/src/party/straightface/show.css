@@ -24,6 +24,10 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* (the wig is wider than the face it is on) */
+.show-line .worn {
+  margin-inline-start: 18px;
+}
 /* (the verdict itself, bigger than what leads up to it) */
 .show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]) {
   font-size: var(--text-2xl);
@@ -48,9 +52,9 @@
 /* how many across, and how big: two rows at most */
 .show.n-2 .show-row { --cols: 2; --dw: min(36vw, 148px); }
 .show.n-3 .show-row { --cols: 3; --dw: min(27vw, 112px); }
-.show.n-4 .show-row { --cols: 2; --dw: min(33vw, 132px, calc((100svh - 420px) * 0.32)); }
+.show.n-4 .show-row { --cols: 2; --dw: min(33vw, 132px, calc((100svh - 316px) * 0.34)); }
 .show.n-5 .show-row,
-.show.n-6 .show-row { --cols: 3; --dw: min(27vw, 110px, calc((100svh - 400px) * 0.32)); }
+.show.n-6 .show-row { --cols: 3; --dw: min(27vw, 110px, calc((100svh - 316px) * 0.34)); }
 .show.n-7 .show-row,
 .show.n-8 .show-row { --cols: 4; --dw: min(20vw, 84px); gap: var(--space-6) var(--space-3); }
 
@@ -222,8 +226,8 @@
 .standings.n-5 { --cols: 5; }
 .standings.n-6 { --cols: 6; }
 .standings.n-7,
-.standings.n-8 { --cols: 4; row-gap: var(--space-6); }
-.standings.n-9 { --cols: 5; row-gap: var(--space-6); }
+.standings.n-8 { --cols: 4; }
+.standings.n-9 { --cols: 5; }
 .standings li > * {
   display: grid;
   justify-items: center;
@@ -243,6 +247,25 @@
 .standings:is(.n-5, .n-6) .worn > .avatar {
   width: 44px !important;
   height: 44px !important;
+}
+/* a big table: two rows of small faces */
+.standings:is(.n-7, .n-8, .n-9) {
+  row-gap: var(--space-3);
+  padding-top: var(--space-4);
+}
+.standings:is(.n-7, .n-8, .n-9) .worn {
+  --ws: 40px !important;
+}
+.standings:is(.n-7, .n-8, .n-9) .worn > .avatar {
+  width: 40px !important;
+  height: 40px !important;
+}
+.standings:is(.n-7, .n-8, .n-9) li > * {
+  gap: 0;
+  padding-block: 2px;
+}
+.standings:is(.n-7, .n-8, .n-9) small i {
+  display: none;
 }
 .standings-delta {
   position: absolute;

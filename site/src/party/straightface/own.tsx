@@ -7,7 +7,7 @@ import { PenLine } from "lucide-react";
 import { useState } from "react";
 import { OWN_LIMITS } from "../../shared/straightface/engine";
 import type { OwnDraft } from "../../shared/straightface/types";
-import { useSay } from "./parts";
+import { useSay } from "./say";
 import { S } from "./text";
 
 /** A player's word: the word, what it really means, and (if they like) where it comes from. */

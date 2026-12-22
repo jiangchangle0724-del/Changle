@@ -73,7 +73,7 @@
   position: relative;
   display: grid;
   justify-items: center;
-  --lw: min(74vw, 292px, calc((100svh - var(--lect-rest, 452px)) * 0.94));
+  --lw: min(74vw, 292px, calc((100svh - var(--lect-rest, 474px)) * 0.94));
 }
 .lect-lamp {
   position: absolute;
@@ -226,11 +226,15 @@
   padding: 0;
   list-style: none;
 }
-.speakers.can-tag ol {
+.speakers.can-tag:not(.is-many) ol {
   padding-inline-end: 76px;
 }
+/* a big table: the whole width is faces, and the sticker waits on the corner of the lectern */
 .speakers.is-many ol {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 54px));
   gap: var(--space-1);
+  width: 100%;
 }
 .speakers li > * {
   display: grid;
@@ -241,7 +245,11 @@
   border-radius: var(--r-field);
 }
 .speakers.is-many li > * {
-  width: 42px;
+  width: 100%;
+}
+.speakers.is-many .tag-tool {
+  /* (over the judge's card, which is 72 tall and a gap away) */
+  inset: auto -2px calc(100% + 100px) auto;
 }
 .speakers.is-many .worn {
   --ws: 34px !important;
@@ -384,6 +392,9 @@
   line-height: 1;
   text-shadow: 0 0 40px color-mix(in srgb, var(--gel) 80%, transparent);
   animation: countin-pop 260ms var(--ease-pop);
+}
+.countin-go:lang(en) {
+  font-size: min(20vw, 96px);
 }
 /* (a full-width ！ keeps to the left half of its square) */
 .countin-go:lang(zh) {

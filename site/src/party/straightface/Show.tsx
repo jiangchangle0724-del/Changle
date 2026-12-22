@@ -10,7 +10,7 @@ import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import { running } from "../../shared/straightface/show";
 import { DictBook, useOpening } from "./Dictionary";
-import { num, useSay } from "./say";
+import { num, points, useSay } from "./say";
 import { cue } from "./sounds";
 import { S } from "./text";
 import { CAST, THING } from "./things";
@@ -137,7 +137,7 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   };
   return (
     // a tap anywhere shows the rest at once
-    <button type="button" className={`show n-${speakers.length} ${looks[honest.id] === "true" ? "has-truth" : ""}`} onClick={finish} aria-label={say(S.skip)}>
+    <button type="button" style={vars({ "--n": speakers.length })} className={`show n-${speakers.length} ${looks[honest.id] === "true" ? "has-truth" : ""}`} onClick={finish} aria-label={say(S.skip)}>
       <span className="show-line" role="status" key={line} data-line={line}>
         {(line === "said" || line === "is-it") && <Worn who={judge} as="judge" size={40} />}
         <span>{words[line]}</span>
@@ -185,7 +185,7 @@ export function Standings({ rows, pointed, onPoint }: { rows: Standing[]; pointe
             </span>
             <span className="standings-name">{r.who.name}</span>
             <small>
-              <span className="tabular">{say(S.scorePoints, { n: num(r.total) })}</span>
+              <span className="tabular">{points(say, r.total)}</span>
               <i aria-hidden="true" style={{ width: `${Math.max(0, (r.total / best) * 100)}%` }} />
             </small>
           </>

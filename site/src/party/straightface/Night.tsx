@@ -8,11 +8,11 @@ import { SENSES, type Sense } from "../../data/straightfaceNight";
 import type { Lang, T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
 import { cardOf, type Deps } from "../../shared/straightface/engine";
-import { careers, traits, type Career } from "../../shared/straightface/night";
-import type { GameState, Level } from "../../shared/straightface/types";
+import { careers, traits } from "../../shared/straightface/night";
+import type { Career, GameState, Level } from "../../shared/straightface/types";
 import { useStore } from "../../store";
 import { Entry } from "./Entry";
-import { num, useSay } from "./say";
+import { points, useSay, type Say } from "./say";
 import { S } from "./text";
 import { THING } from "./things";
 import { Worn, type Who } from "./who";
@@ -47,7 +47,7 @@ export function named(line: string, name: string): string {
 export type Page = { id: string; name: string; score: number; place: number; sense: Sense; means: string; use: string; kind: string; did: string[] };
 
 /** Everyone's entry, best score first. */
-export function pagesOf(night: NightData, board: NightRow[], nameOf: (id: string) => string, lang: Lang, say: (t: T, v?: Record<string, string | number>) => string): Page[] {
+export function pagesOf(night: NightData, board: NightRow[], nameOf: (id: string) => string, lang: Lang, say: Say): Page[] {
   const trait = traits(night.careers);
   return board.map((b, i) => {
     const c = night.careers[b.id];
@@ -92,7 +92,7 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
 
   return (
     <div className="night">
-      <div className="night-top">
+      <div className="night-top side-picture">
         <span className="night-faces">
           {top.slice(0, 3).map((b) => (
             <Worn key={b.id} who={who(b.id)} as="winner" size={top.length > 1 ? 64 : 84} />
@@ -114,7 +114,7 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
             <article className="entry slip" style={{ backgroundImage: `url(${THING.page})` }}>
               <span className="entry-head">
                 <span className="entry-pack">{say(S.nightTitle)}</span>
-                <b className="slip-score tabular">{say(S.scorePoints, { n: num(p.score) })}</b>
+                <b className="slip-score tabular">{points(say, p.score)}</b>
               </span>
               <span className="slip-who">
                 <Worn who={who(p.id)} as={p.place === 1 ? "winner" : null} size={52} />

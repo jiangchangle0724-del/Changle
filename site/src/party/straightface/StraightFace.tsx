@@ -24,21 +24,22 @@ import { cleanOwn, createGame, DEFAULT_OPTIONS, GameError, isOwn, leaderboard, M
 import type { GameEvent, GameState, Level, OwnCard, OwnDraft, PenaltyWhy } from "../../shared/straightface/types";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
-import { DictBook, PeekBook, useOpening, usePeek, type Peek } from "./Dictionary";
-import { Entry, WordLine } from "./Entry";
+import { PeekBook, usePeek, type Peek } from "./Dictionary";
+import { WordLine } from "./Entry";
 import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
 import { Night, nightOf } from "./Night";
-import { NightPicture } from "./NightPicture";
 import { OwnForm } from "./own";
-import { PackPicker, ReportCard, useConfetti } from "./parts";
+import { PackPicker, useConfetti } from "./parts";
 import { PartPage } from "./PartPage";
+import { Decide, Moment, Result, ShutBook, Talk, WordUp, type Word } from "./Round";
 import { useSay } from "./say";
-import { BookShow, Standings, type Standing } from "./Show";
+import { BookShow, type Standing } from "./Show";
+import { NightPicture } from "./share";
 import { cue } from "./sounds";
-import { AskCard, CountIn, GavelDown, Lectern, OverAll, Speakers } from "./Stage";
+import { CountIn, GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
 import { CAST, warmThings, warmVerdict } from "./things";
-import { usePhonePeople, Worn, type Who } from "./who";
+import { usePhonePeople, type Who } from "./who";
 import "../../styles/party.css";
 import "./straightface.css";
 
@@ -184,6 +185,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   };
 
   const pub = game ? publicView(game, deps) : null;
+  const word: Word | null = pub?.term ? { term: pub.term, pack: pub.pack, level: pub.level } : null;
   const r = game?.current ?? null;
   const judge = who(r?.judgeId);
   const holder = pub?.phoneHolderId ?? null;
@@ -325,10 +327,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     body = writing.open ? (
       <OwnForm key={writer.id} draft={writing.drafts[writer.id]} onSave={(d) => nextWriter({ ...writing.drafts, [writer.id]: d })} onSkip={() => nextWriter(writing.drafts)} />
     ) : (
-      <div className="sf-hand">
-        <ShutBook who={writer} />
-        <p className="sf-lead">{say(S.ownCurtain)}</p>
-      </div>
+      <Moment art={<ShutBook who={writer} />} title={say(S.ownTitle)} lead={say(S.ownCurtain)} />
     );
     if (!writing.open) actions = main(say(S.iAm, { name: writer.name }), () => setWriting({ ...writing, open: true }));
   } else if (!game || !pub || !r) {
@@ -376,22 +375,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     // the word goes up for the whole table, its meaning blacked out, and the books are dealt
     phase = `word-${r.index}`;
     const first = who(r.peekQueue[0]);
-    body = (
-      <div className="sf-word">
-        <Entry term={pub.term!} pack={pub.pack} level={pub.level} className="is-dealt" />
-        <div className="sf-fan" aria-hidden="true">
-          {r.peekQueue.map((id, i) => (
-            <span key={id} style={vars({ "--i": i, "--n": r.peekQueue.length })}>
-              <ShutBook who={who(id)} />
-            </span>
-          ))}
-        </div>
-        <p className="sf-judge">
-          <Worn who={judge} as="judge" size={44} />
-          <span>{say(S.judgeSits, { name: judge.name })}</span>
-        </p>
-      </div>
-    );
+    body = <WordUp word={word!} readers={r.peekQueue.map(who)} judge={judge} line={say(S.judgeSits, { name: judge.name })} />;
     actions = main(say(S.handOut, { name: first.name }), () => {
       setTermSeen(true);
       cue.handOff();
@@ -415,50 +399,20 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     // everyone has looked: the phone is the judge's from here on
     phase = `back-${r.index}`;
     body = (
-      <div className="sf-hand">
-        <Worn who={judge} as="judge" size={132} className="sf-hand-face" />
-        <h2 className="sf-title">{say(S.allSeen)}</h2>
-        <p className="sf-lead">{say(S.phoneYours, { name: judge.name })}</p>
+      <Moment who={judge} as="judge" title={say(S.allSeen)} lead={say(S.phoneYours, { name: judge.name })}>
         <Speakers people={speakers} at={-1} tagged={null} />
-      </div>
+      </Moment>
     );
     actions = main(say(S.judgeOpens), nextSpeaker);
   } else if (pub.phase === "explain") {
     const idx = r.speakerIdx;
     const next = speakers[idx + 1];
     phase = `talk-${r.index}`;
-    body = (
-      <div className="sf-talk">
-        <WordLine term={pub.term!} />
-        <Lectern who={speakers[idx]} seconds={pub.timers.explain} resetKey={idx} tagged={r.suspectId === speakers[idx].id} line={say(S.nthOf, { i: idx + 1, n: speakers.length })} />
-        <AskCard seed={game.seed + r.index} />
-        <Speakers people={speakers} at={idx} tagged={r.suspectId} onTag={tag} />
-      </div>
-    );
+    body = <Talk word={word!} people={speakers} at={idx} seconds={pub.timers.explain} resetKey={idx} tagged={r.suspectId} seed={game.seed + r.index} onTag={tag} line={say(S.nthOf, { i: idx + 1, n: speakers.length })} />;
     actions = main(next ? say(S.nextIs, { name: next.name }) : say(point && speakers.length > 2 ? S.allPoint : S.allDecide), nextSpeaker);
   } else if (pub.phase === "accuse") {
     phase = `accuse-${r.index}`;
-    body = (
-      <div className="sf-accuse">
-        <WordLine term={pub.term!} />
-        <h2 className="sf-title sf-title-face">
-          <Worn who={judge} as="judge" size={56} />
-          <span>{say(S.accuseWho, { name: judge.name })}</span>
-        </h2>
-        <PlayerPicker
-          players={speakers.map((x) => ({ id: x.id, name: x.name }))}
-          selected={pick ? [pick] : []}
-          exclude={r.suspectId ? [r.suspectId] : []}
-          face={(p, size) => <Worn who={who(p.id)} size={size} tagged={r.suspectId === p.id} />}
-          onPick={(p) => {
-            setPick(p.id === pick ? null : p.id);
-            sfx.tap();
-            haptic(8);
-          }}
-        />
-        <p className="sf-lead">{r.suspectId ? say(S.accuseNotTagged, { name: who(r.suspectId).name }) : say(S.accuseHint)}</p>
-      </div>
-    );
+    body = <Decide word={word!} judge={judge} people={speakers} tagged={r.suspectId} pick={pick} onPick={setPick} />;
     actions = main(
       pick ? (
         <>
@@ -482,12 +436,9 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     } else if (after === "pick" && master) {
       phase = `pick-${r.index}`;
       body = (
-        <div className="sf-hand">
-          <img className="sf-master" src={CAST.master} alt="" width={480} height={480} />
-          <h2 className="sf-title">{say(S.masterTitle, { name: who(master).name })}</h2>
-          <p className="sf-lead">{say(S.masterDo, { penalty: sips })}</p>
+        <Moment art={<img className="sf-master" src={CAST.master} alt="" width={480} height={480} />} title={say(S.masterTitle, { name: who(master).name })} lead={say(S.masterDo, { penalty: sips })}>
           <PlayerPicker players={players.filter((p) => p.id !== master)} onPick={(p) => masterPick(p.id)} />
-        </div>
+        </Moment>
       );
     } else {
       phase = `result-${r.index}`;
@@ -500,28 +451,23 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
         delta: res.deltas[x.id] ?? 0,
         total: game.scores[x.id] ?? 0,
       }));
-      const [plays, fooled] = stats[r.cardId] ?? [0, 0];
       body = (
-        <div className="sf-result">
-          <h2 className={`sf-title sf-title-art ${right ? "is-right" : "is-fooled"}`}>
-            <img src={right ? CAST.right : CAST.fooled} alt="" width={480} height={480} />
-            <span>{right ? say(S.resultRight, { judge: judge.name, name: accused.name }) : say(S.resultFooled, { judge: judge.name, name: accused.name })}</span>
-          </h2>
-          <Entry term={pub.term!} pack={pub.pack} level={pub.level} definition={rv.definition} wiping={!cameBack.current} shown>
-            {(rv.funFact[lang] || pub.own) && (
-              <p className="entry-fact">
-                {pub.own ? <b>{say(S.ownBy, { name: who(pub.authorId).name })}</b> : null}
-                {rv.funFact[lang]}
-                {plays >= 3 && <small className="tabular">{say(S.numbers, { n: plays, k: fooled })}</small>}
-              </p>
-            )}
-          </Entry>
-          <Standings rows={rows} pointed={canPoint ? pointed : undefined} onPoint={canPoint ? point1 : undefined} />
-          <p className="sf-note">
-            {canPoint && <span>{say(S.pointedTap, { name: honest.name })}</span>}
-            {!pub.own && <ReportCard card={r.cardId} term={pub.term!} />}
-          </p>
-        </div>
+        <Result
+          word={word!}
+          definition={rv.definition}
+          fact={rv.funFact}
+          author={pub.own ? who(pub.authorId).name : null}
+          numbers={stats[r.cardId] ?? [0, 0]}
+          judge={judge.name}
+          accused={accused.name}
+          right={right}
+          rows={rows}
+          fresh={!cameBack.current}
+          cardId={pub.own ? null : r.cardId}
+          hint={canPoint && say(S.pointedTap, { name: honest.name })}
+          pointed={canPoint ? pointed : undefined}
+          onPoint={canPoint ? point1 : undefined}
+        />
       );
       actions = (
         <>
@@ -589,13 +535,6 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
       </Sheet>
     </GameShell>
   );
-}
-
-/** Somebody's dictionary, shut: for a deal, and for passing the phone when there is nothing to look at yet. */
-function ShutBook({ who }: { who: Who }) {
-  const { p } = useOpening();
-  const say = useSay();
-  return <DictBook p={p} color={who.color} face={who.face(100)} title={who.name} sub={say(S.dictOf)} />;
 }
 
 /**

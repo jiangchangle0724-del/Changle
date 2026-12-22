@@ -237,6 +237,8 @@ export interface NetSetup {
   bets: boolean;
   /** 自己出题: every player writes one word before the deal */
   own: boolean;
+  /** how many rounds at most: 0 = everyone judges once; null until the host picks (five at a big table, else everyone) */
+  rounds?: number | null;
 }
 
 /**
@@ -272,7 +274,9 @@ export interface StraightFaceView {
   /** how often each player fooled a judge (the tie-break) */
   fooled: Record<string, number>;
   /** at the end: every word played tonight, with its meaning */
-  learned: { term: T; definition: T }[] | null;
+  learned: { term: T; definition: T; pack?: string; level?: Level }[] | null;
+  /** at the end: what everyone did over the game, for tonight's dictionary; `turn` picks between its wordings */
+  night?: { careers: Record<string, Career>; turn: number } | null;
   /** at the end: tonight's titles (`awards` in the engine) */
   awards: Awards | null;
   /** 自己出题, before the deal: who has written a word, and this phone's own (nobody sees anyone else's) */
@@ -298,6 +302,22 @@ export interface CrowdView {
   bets: Record<string, string> | null;
   /** over the game: how often each in the audience backed the honest one */
   right: Record<string, number>;
+}
+
+/** What one player did over a game (`careers` in night.ts counts it). */
+export interface Career {
+  /** as judge: read it right, or was fooled */
+  sawThrough: number;
+  misled: number;
+  /** as a bluffer: fooled the judge, wore the tag, or did neither */
+  fooled: number;
+  caught: number;
+  unheard: number;
+  /** as the honest one: believed, or not */
+  believed: number;
+  doubted: number;
+  /** pointed at (or bet on) the honest one */
+  spotted: number;
 }
 
 /** The end's titles, by player id; each shared when tied, empty when nobody earned it. */

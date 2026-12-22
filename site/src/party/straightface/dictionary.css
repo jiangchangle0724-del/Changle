@@ -186,6 +186,15 @@
 .peek-move {
   display: block;
 }
+/* a short screen: the word is on the page, so it needn't stand over the book too */
+@media (max-height: 700px) and (orientation: portrait) {
+  .sf-look > .wordline {
+    display: none;
+  }
+  .peek-hold {
+    --peek-rest: 292px;
+  }
+}
 /* the button that holds it open: the finger may slide on it */
 .btn.peek-grip {
   touch-action: none;
@@ -345,8 +354,16 @@
   align-content: start;
   gap: calc(var(--dw) * 0.032);
   padding: calc(var(--dw) * 0.07) calc(var(--dw) * 0.065) calc(var(--dw) * 0.05) calc(var(--dw) * 0.105);
-  font-size: max(14px, calc(var(--dw) * 0.058));
+  font-size: calc(max(14px, var(--dw) * 0.058) * var(--k, 1));
   line-height: 1.55;
+}
+.part.is-full {
+  gap: calc(var(--dw) * 0.022);
+  padding: calc(var(--dw) * 0.045) calc(var(--dw) * 0.045) calc(var(--dw) * 0.03) calc(var(--dw) * 0.085);
+  line-height: 1.42;
+}
+.part.is-full .part-tip {
+  display: none;
 }
 .part-word {
   display: grid;
@@ -386,7 +403,7 @@
   font-size: max(12px, calc(var(--dw) * 0.05));
 }
 .part-main {
-  font-size: max(15px, calc(var(--dw) * 0.066));
+  font-size: calc(max(15px, var(--dw) * 0.066) * var(--k, 1));
   font-weight: 600;
 }
 .part-main em {

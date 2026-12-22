@@ -36,5 +36,8 @@ export function running(speakers: string[], accused: string, honest: string): Be
   return out;
 }
 
+/** The gavel comes down first (Stage.tsx's GavelDown), online on every phone at once. */
+export const GAVEL_MS = 1300;
+
 /** How long it runs, in ms. */
 export const runningTime = (speakers: string[], accused: string, honest: string) => running(speakers, accused, honest).at(-1)!.at;
