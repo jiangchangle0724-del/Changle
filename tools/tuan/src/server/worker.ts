@@ -2232,7 +2232,7 @@ function bookingPage(shop: Shop, plan: BookingPlan | null, one: Booking, now: nu
   return {
     booking: {
       code: one.code, kind: one.kind, what: one.what, unit: plan?.unit ?? "table", at: one.at, end: one.end, day: plan ? dayOf(plan, one.at) : vancouverDay(one.at), people: one.people, name: one.name, tail: tailOf(one.phone), note: one.note,
-      status: one.status, byShop: one.byShop, price: bookingPrice(one, Math.round((one.end - one.at) / 60_000)), createdAt: one.createdAt,
+      status: one.status, byShop: one.byShop, price: bookingPrice(one, one.at, Math.round((one.end - one.at) / 60_000), plan ?? {}), createdAt: one.createdAt,
     },
     shop: { slug: shop.slug, name: shop.name, contact: shop.contact, demo: !!shop.demo, color, logo, look: { wechat, phone, email, instagram } },
     address: plan?.address ?? "",
@@ -2261,7 +2261,7 @@ async function placeBooking(req: Request, env: Env, ctx: ExecutionContext | unde
     if ((await toComeOf(db, shop.id, read.phoneKey, now)) >= BOOKINGS_PER_PHONE) return refuse("many");
     const code = makeCode(rand, ORDER_LENGTH);
     const { kind, at, end, people, name, phone, phoneKey: key, note } = read;
-    const place = await insertBooking(db, { code, shopId: shop.id, key: input.key, kind: kind.id, what: kind.name, price: kind.price, whole: kind.minutes !== null, at, end, loose: false, people, name, phone, phoneKey: key, note, status: plan.ask ? "new" : "confirmed", source: "online", hereAt: null }, roomOf(plan, kind), read.places, plan.gap, now);
+    const place = await insertBooking(db, { code, shopId: shop.id, key: input.key, kind: kind.id, what: kind.name, price: kind.price, rates: kind.rates, whole: kind.minutes !== null, at, end, loose: false, people, name, phone, phoneKey: key, note, status: plan.ask ? "new" : "confirmed", source: "online", hereAt: null }, roomOf(plan, kind), read.places, plan.gap, now);
     if (place === null) continue; // taken a moment ago: read again, and say so if none is left
     const one = await bookingByCode(db, code);
     if (!one) break;
@@ -2308,7 +2308,7 @@ async function changeMyBooking(req: Request, env: Env, ctx: ExecutionContext | u
     const places = read.kind.id === one.kind && read.places.includes(one.place) ? [one.place, ...read.places.filter((place) => place !== one.place)] : read.places;
     let moved = false;
     for (const place of places.slice(0, 5)) {
-      moved = await changeBooking(db, one, { status: plan.ask ? "new" : "confirmed", place, at: read.at, end: read.end, kind: read.kind.id, what: read.kind.name, price: read.kind.price, whole: read.kind.minutes !== null, people: read.people }, roomOf(plan, read.kind), now, plan.gap);
+      moved = await changeBooking(db, one, { status: plan.ask ? "new" : "confirmed", place, at: read.at, end: read.end, kind: read.kind.id, what: read.kind.name, price: read.kind.price, rates: read.kind.rates, whole: read.kind.minutes !== null, people: read.people }, roomOf(plan, read.kind), now, plan.gap);
       if (moved) break;
     }
     if (!moved) return refuse("full");
@@ -2651,7 +2651,7 @@ async function addOwnBooking(req: Request, env: Env, ctx: ExecutionContext | und
     const code = makeCode(rand, ORDER_LENGTH);
     const { kind, at, end, people, name, phone, phoneKey: key, note, walkin, loose } = read;
     // (a walk-in: the next one booked there is the shop's to mind, so its table only has to be free now)
-    const place = await insertBooking(db, { code, shopId: shop.id, key: input.key, kind: kind.id, what: kind.name, price: kind.price, whole: kind.minutes !== null, at, end, loose, people, name, phone, phoneKey: key, note, status: walkin ? "here" : "confirmed", source: walkin ? "walkin" : "shop", hereAt: walkin ? now : null }, roomOf(plan, kind), read.places, 0, now, walkin ? now + 60_000 : end);
+    const place = await insertBooking(db, { code, shopId: shop.id, key: input.key, kind: kind.id, what: kind.name, price: kind.price, rates: kind.rates, whole: kind.minutes !== null, at, end, loose, people, name, phone, phoneKey: key, note, status: walkin ? "here" : "confirmed", source: walkin ? "walkin" : "shop", hereAt: walkin ? now : null }, roomOf(plan, kind), read.places, 0, now, walkin ? now + 60_000 : end);
     const one = place === null ? null : await bookingByCode(db, code);
     if (!one) continue;
     const seat = waiter ? moveWaiter(waiter, "seat", "shop", now) : "state";
@@ -2674,7 +2674,7 @@ async function floorToday(db: D1Database, who: Who, shop: Pick<MyShop, "rights" 
   const see = seeAs(shop.role === "full" || can(shop.rights, "customers"), !!who.look);
   const coming = day.filter((one) => due(one, now) && one.at < until).sort((a, b) => a.at - b.at);
   const last = Array.from({ length: 7 }, (_, n) => vancouverDay(momentOf(today, 12 * 60) - (6 - n) * 86_400_000));
-  const rows = !can(shop.rights, "numbers") ? null : demo ? sampleFloor(plan, shopId, last[0], now) : await floorRowsOf(db, shopId, momentOf(last[0], 0), now);
+  const rows = !can(shop.rights, "numbers") ? null : demo ? sampleFloor(plan, shopId, last[0], now) : await floorRowsOf(db, shopId, momentOf(last[0], 0), now, plan);
   return {
     on: plan.on,
     today: coming.length,
@@ -2705,7 +2705,7 @@ async function floorSales(db: D1Database, shop: Shop, by: "day" | "week" | "mont
     for (const one of week) if (one.status === "done") hours[vancouverHour(one.hereAt ?? one.at)] += 1;
     return { ...floorOf(sampleFloor(plan, shop.id, since, now), by, now), unit: plan.unit, priced: hasPrices(plan, []), hours };
   }
-  const [rows, hours] = await Promise.all([floorRowsOf(db, shop.id, momentOf(since, 0), now), floorHoursOf(db, shop.id, momentOf(first, 6 * 60))]);
+  const [rows, hours] = await Promise.all([floorRowsOf(db, shop.id, momentOf(since, 0), now, plan), floorHoursOf(db, shop.id, momentOf(first, 6 * 60))]);
   return { ...floorOf(rows, by, now), unit: plan.unit, priced: hasPrices(plan, rows), hours };
 }
 
@@ -2725,7 +2725,7 @@ async function moveOwnBooking(req: Request, env: Env, ctx: ExecutionContext | un
   const plan = await planOf(db, shop.id);
   const room = roomFor(plan, one);
   const reach = move.do === "time" ? [move.at, move.at + move.minutes * 60_000] : [];
-  const change = moveBooking(one, move, room, await heldOf(db, shop.id, Math.min(now, one.at, ...reach) - 86_400_000, Math.max(now, one.end, ...reach) + 86_400_000, now, one.code), now);
+  const change = moveBooking(one, move, room, await heldOf(db, shop.id, Math.min(now, one.at, ...reach) - 86_400_000, Math.max(now, one.end, ...reach) + 86_400_000, now, one.code), now, plan ?? {});
   if (typeof change === "string") return refuse(change);
   if (!(await changeBooking(db, one, change, room, now))) return refuse("busy");
   const fresh = await bookingByCode(db, code);

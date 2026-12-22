@@ -10599,6 +10599,23 @@ article[data-decided] {
 .book-slot[aria-pressed="true"] .book-few {
   color: inherit;
 }
+/* 分时段价格 (T90): what it comes to from then, the least of the day lit; and over the times, what its hours cost */
+.book-cost {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+.book-cost[data-low] {
+  color: var(--success-ink);
+}
+.book-slot[aria-pressed="true"] .book-cost {
+  color: inherit;
+}
+.book-rates {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
 .slot-day[data-shut] {
   color: var(--color-text-2);
 }
@@ -12222,6 +12239,34 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* 结台: a stay at more than one price, a line each; and what was really taken, typed in its place */
+.bill-pieces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.bill-pieces li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.bill-change {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.bill-change .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bill-change .btn {
+  min-height: 50px;
+}
 .board-state {
   align-self: flex-start;
 }
@@ -12764,6 +12809,9 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
+.plan-two .hint {
+  grid-column: 1 / -1;
+}
 .plan-hours {
   display: flex;
   align-items: center;
@@ -12777,6 +12825,46 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 /* (closing may be the next day: "次日 02:00" needs the room) */
 .plan-hours select:last-child {
   flex-grow: 3;
+}
+/* 分时段价格 (T90): which days and what it costs then on one line, which hours under them */
+.rates ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.rates li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rates li > select {
+  flex: 1 1 calc(100% - 6.5rem - var(--space-2));
+  min-width: 0;
+  width: auto;
+}
+.rates .plan-hours {
+  flex: 1 1 calc(100% - var(--tap) - var(--space-2));
+}
+.rates .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.rate-price {
+  position: relative;
+  flex: 0 0 6.5rem;
+}
+.rate-price span {
+  position: absolute;
+  top: 50%;
+  left: var(--space-4);
+  color: var(--color-text-2);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rate-price input {
+  padding-left: var(--space-8);
 }
 .plan-week {
   display: flex;

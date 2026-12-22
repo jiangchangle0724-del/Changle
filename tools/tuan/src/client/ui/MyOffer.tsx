@@ -5,6 +5,7 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
+import { cents, centsText } from "../cents";
 import { clearPacking, packingFor } from "../kept";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
@@ -27,7 +28,6 @@ import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } f
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
 import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
-import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";

@@ -90,6 +90,8 @@ describe("what its tables came to", () => {
     ]);
     // one in the morning is still that evening's
     expect(rowsOf(HALL, [done("pool", at(25 * 60), 30)], at(26 * 60))).toMatchObject([{ day: SAT, n: 1 }]);
+    // by the hall's rule for time (T89), as settled when it was closed
+    expect(rowsOf({ ...HALL, billStep: 60 }, [done("pool", at(15 * 60), 70, { billed: 120, amount: 3600 }), booking("pool", 2, NOW - 40 * MIN, 60, { status: "here", hereAt: NOW - 40 * MIN })], NOW)).toEqual([{ day: SAT, what: "中式八球", n: 2, minutes: 110, amount: 3600 + 1800 }]);
   });
 
   it("adds up by day, week and month, next to the same stretch before", () => {
@@ -218,6 +220,44 @@ describe("a hall's report", () => {
     expect((await home(free)).booking!.priced).toBe(false);
     // the home's seven days say the same
     expect((await home(slug)).booking!.days!.reduce((sum, day) => sum + day.amount, 0)).toBe(24500);
+  });
+
+  it("charges for time by the hall's rule (计费规则, T89): what a table came to is settled when it's closed", async () => {
+    const plan = { kinds: HALL.kinds.slice(0, 1), billStep: 30, billLeast: 60 };
+    const slug = await hall(plan);
+    // open for 70 minutes: an hour and a half of $18
+    const code = await open(slug, "pool", 1);
+    await lasted(code, 70, null);
+    const inUse = (await report(slug)).data.floor!.total;
+    expect(inUse).toMatchObject({ n: 1, amount: 2700 });
+    const closed = (await call<BoardMoved>("POST", `/my/bookings/${code}`, { do: "done" }, SESSION.leader)).data.booking;
+    expect(closed).toMatchObject({ status: "done", billed: 90, amount: 2700 });
+    // ten minutes: the hour there's a least of
+    await lasted(await open(slug, "pool", 2), 10, null);
+    expect((await report(slug)).data.floor!.total).toMatchObject({ n: 2, amount: 2700 + 1800 });
+    // by the minute from now on: the one closed stays as it was settled, the one in use doesn't
+    expect(said(await call<BookingSetup>("POST", `/my/shops/${slug}/booking`, { ...HALL, week: HALL.week.map(() => ({ from: 0, to: 1440 })), kinds: plan.kinds }, SESSION.leader))).toBe("ok");
+    expect((await report(slug)).data.floor!.total).toMatchObject({ n: 2, amount: 2700 + 300 });
+    // what was really taken, written in its place
+    expect((await call<BoardMoved>("POST", `/my/bookings/${code}`, { do: "charge", amount: 2500 }, SESSION.leader)).data.booking).toMatchObject({ status: "done", billed: 90, amount: 2500 });
+    expect((await report(slug)).data.floor!.total).toMatchObject({ n: 2, amount: 2500 + 300 });
+    // taken back, it runs again, by the rule there is now
+    expect((await call<BoardMoved>("POST", `/my/bookings/${code}`, { do: "back" }, SESSION.leader)).data.booking).toMatchObject({ status: "here", billed: null, amount: null });
+    expect((await report(slug)).data.floor!.total.amount).toBe(2100 + 300);
+  });
+
+  it("charges what it costs at that time of day (分时段价格, T90), by the prices it was opened with", async () => {
+    // (the whole day, whatever the hour these tests run at: half price every day)
+    const rates = [{ days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 2160, price: 900 }];
+    const slug = await hall({ kinds: [{ ...HALL.kinds[0], rates }] });
+    const code = await open(slug, "pool", 1);
+    await lasted(code, 120, null);
+    expect((await report(slug)).data.floor!.total.amount).toBe(1800);
+    // no such prices from now on: this one was opened with them
+    expect(said(await call<BookingSetup>("POST", `/my/shops/${slug}/booking`, { ...HALL, week: HALL.week.map(() => ({ from: 0, to: 1440 })), kinds: HALL.kinds.slice(0, 1) }, SESSION.leader))).toBe("ok");
+    expect((await call<BoardMoved>("POST", `/my/bookings/${code}`, { do: "done" }, SESSION.leader)).data.booking).toMatchObject({ amount: 1800, rates });
+    await lasted(await open(slug, "pool", 2), 60, null);
+    expect((await report(slug)).data.floor!.total.amount).toBe(1800 + 1800);
   });
 
   it("isn't there for a shop that never took bookings; an example hall's is made up, and only looked at", async () => {

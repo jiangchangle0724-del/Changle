@@ -62,7 +62,7 @@ export interface FloorSum {
   n: number;
   /** how long they were in use, in minutes */
   minutes: number;
-  /** cents, by the time and the price it had then; nothing for a kind with no price */
+  /** cents, by the time charged for (计费规则, T89) and the price it had then; nothing for a kind with no price */
   amount: number;
 }
 /** What one kind's tables came to on one evening. */
@@ -112,14 +112,14 @@ export function floorOf(rows: readonly FloorRow[], by: ReportBy, now: number): F
 export const floorCsv = (floor: FloorReport, by: ReportBy, headers: readonly string[]): string =>
   csv(headers, floor.periods.map(({ day, n, minutes, amount }) => [by === "month" ? day.slice(0, 7) : day, String(n), String(Math.round(minutes / 6) / 10), moneyCell(amount)]));
 
-/** What a day's bookings came to, by kind: those closed, and those in use up to now. */
-export function rowsOf(plan: Pick<BookingPlan, "week" | "shut">, bookings: readonly Booking[], now: number): FloorRow[] {
+/** What a day's bookings came to, by kind: those closed, and those in use up to now. `eveningOf`: the day a moment counts to, by the plan's hours unless it's said. */
+export function rowsOf(plan: Pick<BookingPlan, "week" | "shut" | "billStep" | "billLeast">, bookings: readonly Booking[], now: number, eveningOf: (at: number) => string = (at) => dayOf(plan, at)): FloorRow[] {
   const out = new Map<string, FloorRow>();
   for (const one of bookings) {
     if (one.status !== "done" && one.status !== "here") continue;
-    const day = dayOf(plan, one.at);
+    const day = eveningOf(one.at);
     const key = `${day}\n${one.what}`;
-    const { minutes, amount } = billOf(one, now);
+    const { minutes, amount } = billOf(one, now, plan);
     if (!out.has(key)) out.set(key, { day, what: one.what, ...NONE });
     add(out.get(key)!, { n: 1, minutes, amount: amount ?? 0 });
   }

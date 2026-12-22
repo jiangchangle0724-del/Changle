@@ -769,6 +769,15 @@ what it comes to, and people pay there.
   is the day across all tables, 名单 the day's list; 记一笔预约 is for someone who called. Nearly
   everything can be taken back. The customer's code scanned opens their booking (`?see=<code>`). It
   reads again every fifteen seconds, and rings for a new booking.
+* **What it costs** (`piecesOf`, `bookingPrice` and `billOf` in `src/engine/booking.ts`; T89, T90): so much an
+  hour, or one price where a kind takes a set time. It may be another price at some times (分时段价格, `rates`:
+  平日白天 till six, 周末, any other; the upper one counts where two overlap): a stay over two of them is
+  charged each for its own, by the evening it began. Time goes by the minute, or by the shop's rule
+  (`billStep`, `billLeast`: 不满半小时按半小时, an hour the least). Whoever books sees what the hours of the day
+  picked cost, and under each time what it comes to from then, the least lit; the bill says how it was worked out,
+  a line a price. Where something else was taken (a discount, the drinks with it) 改一下 writes that in its place.
+  Each booking keeps the prices it was made with, and once closed what it came to
+  (`migrations/0074_billed.sql`): a price raised tomorrow changes neither.
 * **Its settings** (`/tuan/my/s/<shop>/booking`, `ui/BookSetup.tsx`; the right `page`): the first time
   it asks only what kind of place it is and fills in what's usual there (`presetPlan`). It also draws
   a sign for the door, a large code to scan (`drawSign` in `ui/poster.ts`).
@@ -853,10 +862,10 @@ tables are its sales (`src/engine/floor.ts`, pure rules over the bookings; `floo
 * **In 销售报表** (`FloorPart` in `ui/Report.tsx`): what the tables came to by day, week or month against the
   stretch before, how many times one was opened and for how long, by kind, and the hours of the day people come
   (the busiest three lit); a spreadsheet of it. Under the goods for a shop that has both.
-* **How it's counted** (`rowsOf`, `floorRowsOf`): the clock on each (from when they came to when it was closed,
-  one in use up to now) times the price it had then, or the whole price where it has one; nothing for someone
-  who didn't come or called off. A day is an evening: till six in the morning it's still the one before. Tax and
-  what else was bought there aren't in it, and it says so. A hall with no prices set gets times and hours.
+* **How it's counted** (`rowsOf`, `floorRowsOf`): what each came to when it was closed, by its clock, its prices
+  and the shop's rule for time, or as the shop then wrote it; one in use, what it would come to now; nothing for
+  someone who didn't come or called off. A day is an evening: till six in the morning it's still the one before.
+  Tax and what else was bought there aren't in it, and it says so. A hall with no prices set gets times and hours.
 * **An example hall's** is made up from its days as its board has them (`sampleFloor`), the same whenever it's
   looked at.
 

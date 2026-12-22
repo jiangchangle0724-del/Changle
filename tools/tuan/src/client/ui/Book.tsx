@@ -27,7 +27,7 @@ import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
 import { QrCode, Stamp, TicketHead } from "./Ticket";
-import { dayState, DayStrip, dayWord, LongStepper, PeopleStepper, Times } from "./Times";
+import { billText, DayPrices, dayState, DayStrip, dayWord, LongStepper, PeopleStepper, Times } from "./Times";
 
 const DAY_MINUTES = 24 * 60;
 
@@ -157,7 +157,9 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
     return null;
   }, [free, picked.day, picked.minutes, kind, held]);
   const states = useMemo(() => new Map(days.map((one) => [one.day, dayState(plan, kind, one.day, picked.minutes, held, now)])), [days, kind, picked.minutes, held, now]);
-  const price = bookingPrice(kind, picked.minutes);
+  // (分时段价格, T90: what it comes to is known once there's a time)
+  const priceOf = (at: number) => bookingPrice(kind, at, picked.minutes, plan);
+  const price = time ? priceOf(time.at) : kind.rates ? null : priceOf(now);
   /** 排队等位 (T85): how the line for this kind stands, where there's one to join. */
   const waits = page.line?.find((one) => one.kind === kind.id && !one.free);
 
@@ -262,6 +264,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
             {t("bookWhen")}
           </Step>
           <DayStrip days={days.map((one) => one.day)} day={picked.day} today={today} stateOf={(day) => states.get(day) ?? null} onPick={(day) => set({ day, at: null })} />
+          <DayPrices plan={plan} kind={kind} day={picked.day} />
           <LongStepper plan={plan} kind={kind} minutes={picked.minutes} onPick={(minutes) => set({ minutes })} />
           {states.get(picked.day) === "shut" ? (
             <p class="hint">{t("bookDayShut")}</p>
@@ -277,7 +280,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
               )}
             </div>
           ) : (
-            <Times times={times} day={picked.day} count={roomOf(plan, kind).count} at={picked.at} onPick={(at) => set({ at })} />
+            <Times times={times} day={picked.day} count={roomOf(plan, kind).count} at={picked.at} priceOf={kind.rates && priceOf} onPick={(at) => set({ at })} />
           )}
           {/* (at the door, or on the way: they needn't pick a time at all) */}
           {!was && waits && picked.day === dayNow(plan, now) && <WaitHere slug={shop.slug} plan={plan} waits={[waits]} />}
@@ -372,6 +375,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
             </p>
           )}
           <p class="hint">{price !== null ? t("bookPay", { m: money(price) }) : t("bookPayThere")}</p>
+          {kind.price !== null && kind.minutes === null && billText(plan) && <p class="hint">{t("bookBilled", { rule: billText(plan) })}</p>}
           {plan.hold > 0 && <p class="hint">{t("bookHold", { n: plan.hold })}</p>}
           {plan.ask && <p class="hint">{t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}

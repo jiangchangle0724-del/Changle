@@ -49,8 +49,13 @@ export function Facts({ parts, class: more = "hint" }: { parts: readonly (string
   );
 }
 
-/** What it costs: "$18 / 小时", "$55 / 次"; "" where the shop doesn't say. */
-export const priceLine = (kind: Pick<BookingKind, "price" | "minutes">): string => (kind.price === null ? "" : t(kind.minutes === null ? "bookPerHour" : "bookPerTime", { m: plainDollars(kind.price) }));
+/** What it costs: "$18 / 小时", "$55 / 次"; where that goes by the time (分时段价格, T90), from the least to the most: "$12–$22 / 小时"; "" where the shop doesn't say. */
+export function priceLine({ price, minutes, rates = [] }: Pick<BookingKind, "price" | "minutes" | "rates">): string {
+  if (price === null) return "";
+  const all = [price, ...rates.map((one) => one.price)];
+  const [least, most] = [Math.min(...all), Math.max(...all)];
+  return t(minutes === null ? "bookPerHour" : "bookPerTime", { m: least === most ? plainDollars(least) : `${plainDollars(least)}–${plainDollars(most)}` });
+}
 
 /** The server's clock as this page goes on: read once, then this phone's own hand moves it. */
 export function useClock(now: number, every = 30_000): number {

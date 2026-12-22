@@ -2,15 +2,16 @@
 // the rules are src/engine/booking.ts). Two that stand never hold one place at the same time: a booking
 // goes in, or moves, only where nothing that stands is in its way, checked in the same statement that
 // writes it, so two people taking the last table at once get one table between them.
-import type { FloorRow } from "../engine/floor";
-import { bookingPlanIn, dayNow, heldBy, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingSource, type BookingStatus, type Held, type Room } from "../engine/booking";
+import { rowsOf, type FloorRow } from "../engine/floor";
+import { vancouverDay } from "../engine/time";
+import { bookingPlanIn, dayNow, heldBy, ratesIn, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingRate, type BookingSource, type BookingStatus, type Held, type Room } from "../engine/booking";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const numOrNull = (v: unknown): number | null => (typeof v === "number" ? v : null);
 
-const COLS = "code, shop_id, kind, what, price, whole, place, at, end_at, loose, people, name, phone, note, status, source, here_at, done_at, by_shop, rev, created_at, updated_at";
+const COLS = "code, shop_id, kind, what, price, rates, whole, place, at, end_at, loose, people, name, phone, note, status, source, here_at, done_at, billed, amount, by_shop, rev, created_at, updated_at";
 const STANDING = "('new', 'confirmed', 'here')";
 
 const bookingOf = (r: Row): Booking => ({
@@ -19,6 +20,7 @@ const bookingOf = (r: Row): Booking => ({
   kind: text(r.kind),
   what: text(r.what),
   price: numOrNull(r.price),
+  rates: ratesIn(r.rates),
   whole: num(r.whole) === 1,
   place: num(r.place),
   at: num(r.at),
@@ -32,6 +34,8 @@ const bookingOf = (r: Row): Booking => ({
   source: r.source as BookingSource,
   hereAt: numOrNull(r.here_at),
   doneAt: numOrNull(r.done_at),
+  billed: numOrNull(r.billed),
+  amount: numOrNull(r.amount),
   byShop: num(r.by_shop) === 1,
   rev: num(r.rev),
   createdAt: num(r.created_at),
@@ -86,6 +90,7 @@ export interface NewRow {
   kind: string;
   what: string;
   price: number | null;
+  rates?: BookingRate[];
   whole: boolean;
   at: number;
   end: number;
@@ -100,6 +105,8 @@ export interface NewRow {
   hereAt: number | null;
 }
 
+const ratesOut = (rates: BookingRate[] | undefined): string => (rates?.length ? JSON.stringify(rates) : "");
+
 /** Nothing that stands is on this place in this time (`gap` minutes kept clear on both sides); `kind` null: every kind shares the places. */
 const CLEAR = (code: string, shop: string, kind: string, place: string, at: string, end: string, gap: string) =>
   `NOT EXISTS (SELECT 1 FROM bookings o WHERE o.shop_id = ${shop} AND (${kind} IS NULL OR o.kind = ${kind}) AND o.place = ${place} AND o.code != ${code} AND o.status IN ${STANDING} AND o.at < ${end} + ${gap} AND o.end_at + ${gap} > ${at})`;
@@ -110,11 +117,11 @@ export async function insertBooking(db: D1Database, row: NewRow, room: Room, pla
     try {
       const done = await db
         .prepare(
-          `INSERT INTO bookings (code, shop_id, client_key, kind, what, price, whole, place, at, end_at, loose, people, name, phone, phone_key, note, status, source, here_at, told_at, created_at, updated_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?21
+          `INSERT INTO bookings (code, shop_id, client_key, kind, what, price, whole, place, at, end_at, loose, people, name, phone, phone_key, note, status, source, here_at, told_at, created_at, updated_at, rates)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?21, ?25
            WHERE ${CLEAR("?1", "?2", "?24", "?8", "?9", "?23", "?22")}`,
         )
-        .bind(row.code, row.shopId, row.key, row.kind, row.what, row.price, row.whole ? 1 : 0, place, row.at, row.end, row.loose ? 1 : 0, row.people, row.name, row.phone, row.phoneKey, row.note, row.status, row.source, row.hereAt, row.source === "walkin" ? now : null, now, gap * 60_000, until, room.kind)
+        .bind(row.code, row.shopId, row.key, row.kind, row.what, row.price, row.whole ? 1 : 0, place, row.at, row.end, row.loose ? 1 : 0, row.people, row.name, row.phone, row.phoneKey, row.note, row.status, row.source, row.hereAt, row.source === "walkin" ? now : null, now, gap * 60_000, until, room.kind, ratesOut(row.rates))
         .run();
       if (done.meta.changes > 0) return place;
     } catch (e) {
@@ -127,7 +134,7 @@ export async function insertBooking(db: D1Database, row: NewRow, room: Room, pla
 }
 
 /** What a move changes, written if nobody moved it since it was read, and only where its place is free for its time. */
-export async function changeBooking(db: D1Database, one: Booking, change: BookingChange & { kind?: string; what?: string; price?: number | null; whole?: boolean; people?: number }, room: Room, now: number, gap = 0): Promise<boolean> {
+export async function changeBooking(db: D1Database, one: Booking, change: BookingChange & { kind?: string; what?: string; price?: number | null; rates?: BookingRate[]; whole?: boolean; people?: number }, room: Room, now: number, gap = 0): Promise<boolean> {
   const next = { ...one, ...change };
   const stands = next.status === "new" || next.status === "confirmed" || next.status === "here";
   const moved = stands && (next.place !== one.place || next.kind !== one.kind || next.at !== one.at || next.status !== one.status || (next.end !== one.end && next.status !== "here"));
@@ -136,10 +143,10 @@ export async function changeBooking(db: D1Database, one: Booking, change: Bookin
   const until = next.status === "here" ? now + 60_000 : Math.max(next.end, next.at + 60_000);
   const done = await db
     .prepare(
-      `UPDATE bookings SET status = ?3, place = ?4, at = ?5, end_at = ?6, loose = ?7, here_at = ?8, done_at = ?9, by_shop = ?10, kind = ?11, what = ?12, price = ?13, whole = ?14, people = ?15, told_at = CASE WHEN ?5 != at THEN NULL ELSE told_at END, rev = rev + 1, updated_at = ?16
+      `UPDATE bookings SET status = ?3, place = ?4, at = ?5, end_at = ?6, loose = ?7, here_at = ?8, done_at = ?9, by_shop = ?10, kind = ?11, what = ?12, price = ?13, whole = ?14, people = ?15, billed = ?22, amount = ?23, rates = ?24, told_at = CASE WHEN ?5 != at THEN NULL ELSE told_at END, rev = rev + 1, updated_at = ?16
        WHERE code = ?1 AND rev = ?2 AND ${moved ? CLEAR("?1", "?20", "?21", "?4", "?17", "?18", "?19") : "(?17 + ?18 + ?19) IS NOT NULL AND ?20 IS NOT NULL AND (?21 IS NULL OR ?21 != '')"}`,
     )
-    .bind(one.code, one.rev, next.status, next.place, next.at, next.end, next.loose ? 1 : 0, next.hereAt, next.doneAt, next.byShop ? 1 : 0, next.kind, next.what, next.price, next.whole ? 1 : 0, next.people, now, from, until, gap * 60_000, one.shopId, room.kind)
+    .bind(one.code, one.rev, next.status, next.place, next.at, next.end, next.loose ? 1 : 0, next.hereAt, next.doneAt, next.byShop ? 1 : 0, next.kind, next.what, next.price, next.whole ? 1 : 0, next.people, now, from, until, gap * 60_000, one.shopId, room.kind, next.billed ?? null, next.amount ?? null, ratesOut(next.rates))
     .run();
   return done.meta.changes > 0;
 }
@@ -166,18 +173,22 @@ export async function countsOf(db: D1Database, shopId: string, days: readonly { 
   return out;
 }
 
-/** What a shop's tables came to since a moment, an evening and a kind at a time (src/engine/floor.ts): the ones closed, and the ones in use up to now. An evening goes on till six. */
-export async function floorRowsOf(db: D1Database, shopId: string, since: number, now: number): Promise<FloorRow[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT day, what, COUNT(*) AS n, SUM(minutes) AS minutes, SUM(CASE WHEN price IS NULL THEN 0 WHEN whole = 1 THEN price ELSE ROUND(price * minutes / 60.0) END) AS amount
-       FROM (SELECT date((at - 46800000) / 1000, 'unixepoch') AS day, what, price, whole, MAX(0, ROUND((COALESCE(done_at, ?3) - COALESCE(here_at, at)) / 60000.0)) AS minutes
-             FROM bookings WHERE shop_id = ?1 AND at >= ?2 AND status IN ('done', 'here'))
-       GROUP BY day, what`,
-    )
-    .bind(shopId, since, now)
-    .all<Row>();
-  return results.map((r) => ({ day: text(r.day), what: text(r.what), n: num(r.n), minutes: num(r.minutes), amount: num(r.amount) }));
+/** An evening goes on till six: what's before that counts to the day before. */
+const EVENING = 6 * 60 * 60_000;
+/** What a shop's tables came to since a moment, an evening and a kind at a time (src/engine/floor.ts): the ones closed, as they were settled (or to the minute, from before that was kept), and the ones in use up to now, by the plan's rule. */
+export async function floorRowsOf(db: D1Database, shopId: string, since: number, now: number, plan: BookingPlan): Promise<FloorRow[]> {
+  const [closed, open] = await db.batch<Row>([
+    db
+      .prepare(
+        `SELECT day, what, COUNT(*) AS n, SUM(minutes) AS minutes, SUM(COALESCE(amount, CASE WHEN price IS NULL THEN 0 WHEN whole = 1 THEN price ELSE ROUND(price * minutes / 60.0) END)) AS amount
+         FROM (SELECT date((at - 46800000) / 1000, 'unixepoch') AS day, what, price, whole, amount, MAX(0, ROUND((COALESCE(done_at, ?3) - COALESCE(here_at, at)) / 60000.0)) AS minutes
+               FROM bookings WHERE shop_id = ?1 AND at >= ?2 AND status = 'done')
+         GROUP BY day, what`,
+      )
+      .bind(shopId, since, now),
+    db.prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ? AND at >= ? AND status = 'here'`).bind(shopId, since),
+  ]);
+  return [...closed.results.map((r) => ({ day: text(r.day), what: text(r.what), n: num(r.n), minutes: num(r.minutes), amount: num(r.amount) })), ...rowsOf(plan, open.results.map(bookingOf), now, (at) => vancouverDay(at - EVENING))];
 }
 /** …and how many of them were opened in each hour of the day (24 numbers, midnight first). */
 export async function floorHoursOf(db: D1Database, shopId: string, since: number): Promise<number[]> {

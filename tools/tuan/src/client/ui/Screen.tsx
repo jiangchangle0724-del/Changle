@@ -7,7 +7,7 @@ import { also } from "../i18n-screen";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ScreenPage } from "../../api";
 import { BASE } from "../../base";
-import { labelOf, openAt, spareNow } from "../../engine/booking";
+import { labelOf, openAt, priceAt, spareNow } from "../../engine/booking";
 import { newCalls, tilesOf, type ScreenCall } from "../../engine/screen";
 import { clockOf } from "../../engine/slots";
 import { ApiFail, ask, photoUrl, session } from "../api";
@@ -267,14 +267,16 @@ function Tables({ page: { plan, held, line, waiting }, clock, fit }: { page: Scr
           const free = tables.filter(Boolean).length;
           // (all taken: about how long, where there's a line for it)
           const about = live && free === 0 ? line?.find((one) => !kind || one.kind === kind.id)?.about : null;
+          // (分时段价格: what it is this minute, once it's open)
+          const price = kind ? priceLine(live ? { price: priceAt(kind, clock, plan), minutes: kind.minutes } : kind) : "";
           return (
             <div class="screen-kind" key={kind?.id ?? "all"}>
               <h2>
                 <span>{kind ? kind.name : plan.kinds.map((one) => one.name).join(" · ")}</span>
-                {live && kind && kind.price !== null && <span class="screen-hint">{priceLine(kind)}</span>}
+                {live && price && <span class="screen-hint">{price}</span>}
                 <span class="screen-count" data-free={live ? (free > 0 ? "some" : "none") : undefined}>
                   {about ? <span class="screen-hint">{t("lineAbout", { time: aboutText(about) })}</span> : null}
-                  {live ? `${free} / ${tables.length}` : kind && priceLine(kind)}
+                  {live ? `${free} / ${tables.length}` : price}
                 </span>
               </h2>
               {live && tiles && (

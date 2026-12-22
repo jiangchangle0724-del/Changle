@@ -4,20 +4,21 @@
 // What's on the page is a whole plan all along: checked here as the server checks it, then saved in one go.
 import "../i18n-book";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BookingSetup } from "../../api";
 import { BASE } from "../../base";
-import { fitLabels, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingUnit, type PlanError } from "../../engine/booking";
+import { BILL_LEASTS, BILL_STEPS, charged, fitLabels, RATES_MAX, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingRate, type BookingUnit, type PlanError } from "../../engine/booking";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, getShop } from "../api";
 import { getBookSetup, saveBookSetup } from "../api-book";
+import { cents, centsText } from "../cents";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
 import { BRAND_TOKENS, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
-import { cents, centsText } from "./Editor";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { PosterView } from "./PosterView";
+import { billText } from "./Times";
 
 const DAY = 24 * 60;
 
@@ -123,6 +124,18 @@ const dayWords = (day: string, today: string): string => {
   const holiday = HOLIDAYS[day.slice(5)];
   return [top, date, holiday ? t(holiday) : ""].filter(Boolean).join(" ");
 };
+/** 分时段价格 (T90): the days one may be for, in the phone's own picker: every day, the week, its ends, or a day by itself. */
+const RATE_DAYS: readonly (readonly number[])[] = [[0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [1, 2, 3, 4], [0, 6], [0, 5, 6], [5, 6], [1], [2], [3], [4], [5], [6], [0]];
+/** "周一至周五", "周末", "周五、周六" */
+function daysText(days: readonly number[]): string {
+  if (days.length === 7) return t("bsRateEvery");
+  if (days.join() === "0,6") return t("bsRateWeekend");
+  // (a week starts on Monday here)
+  const week = days.map((day) => day || 7).sort();
+  const run = week.length > 2 && week.every((day, at) => day === week[0] + at);
+  const names = week.map((day) => dayName(day % 7));
+  return run ? t("bsRateRun", { from: names[0], to: names[names.length - 1] }) : names.join(getLang() === "zh" ? "、" : ", ");
+}
 const same = (a: BookingHours | null, b: BookingHours | null): boolean => (a === null || b === null ? a === b : a.from === b.from && a.to === b.to);
 
 export function BookSetup({ slug }: { slug: string }) {
@@ -229,6 +242,9 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
   };
   const lengths = Array.from({ length: Math.floor((12 * 60) / plan.step) }, (_, n) => (n + 1) * plan.step);
   const free = plan.kinds.some((kind) => kind.minutes === null);
+  /** 计费规则 (T89): only an hour's price is charged by time. */
+  const priced = plan.kinds.some((one) => one.minutes === null && one.price !== null);
+  const sample = plan.billStep ? 71 : 20;
 
   async function save() {
     const read = readBookingPlan(plan);
@@ -347,6 +363,13 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
             <Pick name="most" label={t("bsMost")} value={plan.most} options={lengths.filter((one) => one >= plan.least).map((value) => ({ value, words: longText(value) }))} onChange={(most) => set({ most })} />
           </div>
         )}
+        {priced && (
+          <div class="plan-two">
+            <Pick name="bill-step" label={t("bsBillStep")} value={plan.billStep ?? 1} options={BILL_STEPS.map((value) => ({ value, words: value === 1 ? t("bsBillMinute") : value === 60 ? t("bsBillHour") : t("bsBillSteps", { n: value }) }))} onChange={(billStep) => set({ billStep: billStep === 1 ? undefined : billStep })} />
+            <Pick name="bill-least" label={t("bsBillLeast")} value={plan.billLeast ?? 0} options={BILL_LEASTS.map((value) => ({ value, words: value === 0 ? t("bsBillAny") : longText(value) }))} onChange={(billLeast) => set({ billLeast: billLeast || undefined })} />
+            {billText(plan) && <p class="hint">{t("bsBillFor", { rule: billText(plan), n: sample, time: longText(charged(sample, plan)) })}</p>}
+          </div>
+        )}
         <Pick name="hold" label={t("bsHold")} value={plan.hold} options={[5, 10, 15, 20, 30].map((value) => ({ value, words: t("longMinutes", { n: value }) })).concat({ value: 0, words: t("bsHoldNone") })} onChange={(hold) => set({ hold })} />
         <Tick name="ask" on={plan.ask} onChange={(ask) => set({ ask })} title={t("bsAsk")} hint={t(plan.ask ? "bsAskOn" : "bsAskOff")} />
         <Tick name="live" on={plan.live} onChange={(live) => set({ live })} title={t("bsLive")} hint={t("bsLiveHint")} />
@@ -409,6 +432,109 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
         />
       )}
     </form>
+  );
+}
+
+/** 分时段价格 (T90): the times it costs something else: cheaper on weekday afternoons, dearer at weekends. One tap adds one of those with its days and hours filled in; what it costs then is all there is to type. */
+function Rates({ kind, plan, onChange }: { kind: BookingKind; plan: BookingPlan; onChange: (rates: BookingRate[]) => void }) {
+  const rates = kind.rates ?? [];
+  // (a row's own, so that one taken away takes what was typed in it along)
+  const keys = useRef(rates.map((_, at) => at));
+  const put = (at: number, next: Partial<BookingRate>) => onChange(rates.map((one, n) => (n === at ? { ...one, ...next } : one)));
+  const add = (days: readonly number[], from: number, to: number) => {
+    felt();
+    keys.current.push(Math.max(-1, ...keys.current) + 1);
+    onChange([...rates, { days: [...days], from, to, price: kind.price ?? 0 }]);
+  };
+  const open = plan.week.filter((one): one is BookingHours => one !== null);
+  const [first, last] = [Math.min(...open.map((one) => one.from)), Math.max(...open.map((one) => one.to))];
+  const between = Array.from({ length: 72 }, (_, n) => (n + 1) * 30).filter((one) => one > first && one < last);
+  return (
+    <div class="field rates" role="group" aria-label={t("bsRates")}>
+      <span class="field-label">{t("bsRates")}</span>
+      {rates.length > 0 && (
+        <ul>
+          {rates.map((one, at) => (
+            <li key={keys.current[at]}>
+              <select name={`rate-${at}-days`} aria-label={t("bsRateDays")} value={one.days.join()} onChange={(event) => put(at, { days: event.currentTarget.value.split(",").map(Number) })}>
+                {[...RATE_DAYS, ...(RATE_DAYS.some((days) => days.join() === one.days.join()) ? [] : [one.days])].map((days) => (
+                  <option key={days.join()} value={days.join()}>
+                    {daysText(days)}
+                  </option>
+                ))}
+              </select>
+              <RatePrice name={`rate-${at}-price`} price={one.price} onChange={(price) => put(at, { price })} />
+              <span class="plan-hours">
+                <select name={`rate-${at}-from`} aria-label={t("bsFrom")} value={one.from} onChange={(event) => {
+                  const from = Number(event.currentTarget.value);
+                  put(at, { from, to: one.to > from ? one.to : BOOKING_CLOSE_MAX });
+                }}>
+                  {[0, ...new Set([...between, ...(one.from ? [one.from] : [])])].sort((a, b) => a - b).map((minute) => (
+                    <option key={minute} value={minute}>
+                      {minute === 0 ? t("bsRateOpen") : hourText(minute)}
+                    </option>
+                  ))}
+                </select>
+                <span aria-hidden="true">–</span>
+                <select name={`rate-${at}-to`} aria-label={t("bsTo")} value={one.to} onChange={(event) => put(at, { to: Number(event.currentTarget.value) })}>
+                  {[...new Set([...between, one.to, BOOKING_CLOSE_MAX])].filter((minute) => minute > one.from).sort((a, b) => a - b).map((minute) => (
+                    <option key={minute} value={minute}>
+                      {minute === BOOKING_CLOSE_MAX ? t("bsRateClose") : hourText(minute)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <button type="button" class="icon-btn" aria-label={t("bsRateDrop")} onClick={() => (keys.current.splice(at, 1), onChange(rates.filter((_, n) => n !== at)))}>
+                <IconClose size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rates.length < RATES_MAX && (
+        <span class="row">
+          <button type="button" class="tab" onClick={() => add([1, 2, 3, 4, 5], 0, Math.max(first + 30, Math.min(18 * 60, last - 30)))}>
+            <IconPlus size={16} />
+            {t("bsRateDay")}
+          </button>
+          <button type="button" class="tab" onClick={() => add([0, 6], 0, BOOKING_CLOSE_MAX)}>
+            <IconPlus size={16} />
+            {t("bsRateWeekend")}
+          </button>
+          <button type="button" class="tab" onClick={() => add([0, 1, 2, 3, 4, 5, 6], Math.max(first, Math.min(18 * 60, last - 30)), BOOKING_CLOSE_MAX)}>
+            <IconPlus size={16} />
+            {t("bsRateOther")}
+          </button>
+        </span>
+      )}
+      <span class="hint">{t(rates.length > 1 ? "bsRatesOrder" : "bsRatesHint")}</span>
+    </div>
+  );
+}
+/** What it costs then: typed over what it usually is; kept as it was while what's typed isn't a price. */
+function RatePrice({ name, price, onChange }: { name: string; price: number; onChange: (price: number) => void }) {
+  const [text, setText] = useState(() => centsText(price));
+  const bad = cents(text) === null;
+  return (
+    <label class="rate-price">
+      <span aria-hidden="true">$</span>
+      <input
+        type="text"
+        name={name}
+        inputMode="decimal"
+        maxLength={8}
+        autocomplete="off"
+        aria-label={t("bsRatePrice")}
+        aria-invalid={bad ? "true" : undefined}
+        value={text}
+        onFocus={(event) => event.currentTarget.select()}
+        onInput={(event) => {
+          setText(event.currentTarget.value);
+          const read = cents(event.currentTarget.value);
+          if (read !== null) onChange(read);
+        }}
+      />
+    </label>
   );
 }
 
@@ -539,7 +665,17 @@ function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKin
       title={kind.name || t("bsAdd")}
       onClose={onClose}
       footer={
-        <button type="button" class="btn btn-primary btn-block" disabled={!kind.name.trim() || bad} onClick={onClose}>
+        <button
+          type="button"
+          class="btn btn-primary btn-block"
+          disabled={!kind.name.trim() || bad}
+          onClick={() => {
+            // (a time whose price isn't one yet: that's what is left to type)
+            const left = document.querySelector<HTMLInputElement>('.rates [aria-invalid="true"]');
+            if (left) left.focus();
+            else onClose();
+          }}
+        >
           {t("bsDone")}
         </button>
       }
@@ -594,6 +730,7 @@ function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKin
           />
           {bad && <span class="problem">{t("bsPriceBad")}</span>}
         </label>
+        {kind.price !== null && <Rates kind={kind} plan={plan} onChange={(rates) => set({ rates: rates.length ? rates : undefined })} />}
         {plan.unit !== "seat" && (
           <div class="book-long">
             <span>
