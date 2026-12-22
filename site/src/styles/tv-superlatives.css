@@ -161,6 +161,29 @@
   font: 800 52px / 1.1 var(--font-display);
 }
 
+/* the title hangs over there meanwhile: the card comes up as high as it likes */
+.aw.is-tv .aw-sign.is-aside {
+  position: absolute;
+  right: 64px;
+  top: 118px;
+  width: 440px;
+  margin: 0;
+}
+/* the seal is broken: what the presenter is saying, under the title */
+.tvs-and {
+  position: absolute;
+  right: 64px;
+  bottom: 270px;
+  z-index: 3;
+  width: 440px;
+  margin: 0;
+  color: var(--aw-lamp);
+  font: 800 64px / 1.18 var(--font-display);
+  text-align: center;
+  text-shadow: 0 2px 24px var(--color-bg);
+  animation: aw-fade var(--dur-emphasis) var(--ease-out) both;
+}
+
 /* ---------- the winner on the left, what they won on the right, the house along the front ---------- */
 .aw.is-tv .aw-winner {
   display: grid;

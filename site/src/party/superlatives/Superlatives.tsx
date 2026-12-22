@@ -132,6 +132,8 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   /** whoever is lit up on the stage before the button says so (a tie, the last vote, a name to say) */
   const [picked, setPicked] = useState<string[]>([]);
   const [tie, setTie] = useState(false);
+  /** the envelope's seal is broken: the button that would open it says the line instead */
+  const [unsealed, setUnsealed] = useState(false);
   /** the curtain is on its way across, with something changing behind it */
   const [covering, setCovering] = useState(false);
   /** whose picture the sheet shows; "" is everyone's */
@@ -176,6 +178,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   const clean = () => {
+    setUnsealed(false);
     setPaid(false);
     setPicked([]);
     setTie(false);
@@ -399,7 +402,11 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         setPhase({ k: "open" });
       })
     ) : phase.k === "open" ? (
-      btn(zh ? "拆开" : "Open it", () => envelope.current?.open(), { ghost: true })
+      unsealed ? (
+        <p className="aw-foot-note is-loud">{zh ? "得奖的是……" : "And the award goes to…"}</p>
+      ) : (
+        btn(zh ? "拆开" : "Open it", () => envelope.current?.open(), { ghost: true })
+      )
     ) : phase.k === "win" ? (
       paid ? (
         btn(round >= total ? (zh ? "全场大合照" : "The group photo") : zh ? "下一个奖" : "Next award", next)
@@ -569,6 +576,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               label={zh ? "装着得奖人的信封，往上拉开" : "The winner's envelope: pull the card up"}
               hint={zh ? `请 ${host.name} 往上拉` : `${host.name}, pull it up`}
               card={<SlipWinner stars={t.winners.map((id) => star[id])} names={and(t.winners)} />}
+              onStep={() => setUnsealed(true)}
               onOut={() => crown(t.winners, t.counts)}
             />
           );
@@ -582,7 +590,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             handle={winnerRef}
             said={<Said zh={zh} winners={phase.winners} counts={phase.counts} voted={mode === "secret" ? players.map((p) => p.id) : []} streak={streak?.n ?? 0} name={name} />}
           >
-            <House ref={house} people={stars.filter((s) => !phase.winners.includes(s.id))} target={winnerRef} label={zh ? "点自己，往台上扔东西" : "Tap yourself to throw something at the stage"} hint={zh ? "点自己的团子，往台上扔花" : "Tap your own dumpling to throw flowers"} onToss={(from) => setThrew((t) => add(t, from))} />
+            <House ref={house} people={stars.filter((s) => !phase.winners.includes(s.id))} target={winnerRef} label={zh ? "点自己，往台上扔东西" : "Tap yourself to throw something at the stage"} hint={zh ? "点自己的团子，往台上扔花" : "Tap yourself to throw flowers"} onToss={(from) => setThrew((t) => add(t, from))} />
           </WinScene>
         )}
 

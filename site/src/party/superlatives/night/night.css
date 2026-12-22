@@ -67,6 +67,15 @@
   position: relative;
   z-index: 6;
 }
+/* what the table's frame says under it (just watching, the line dropped, no sound yet) stands over the curtain and
+   the ropes too, and the stage gives up its height for it */
+.net-screen:has(.aw) > .watch-strip {
+  position: relative;
+  z-index: 6;
+}
+:is(.game-screen, .net-screen):has(> :is(.watch-strip, .net-banner)) .aw {
+  --vh: 0.86dvh;
+}
 /* the theatre takes all the room there is (GameShell.css puts a game in the middle of it otherwise) */
 .game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz))):has(> .aw)::before,
 .game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz))):has(> .aw)::after {
@@ -80,7 +89,7 @@
   padding-top: 0;
 }
 .game-screen:has(.aw) > .game-foot,
-.aw-foot {
+.game-foot.aw-foot {
   background: linear-gradient(to top, var(--color-bg) 62%, transparent);
   z-index: 6;
 }
@@ -859,6 +868,11 @@ button.aw-star:disabled {
     opacity: 0;
   }
 }
+@keyframes aw-tally-calm {
+  to {
+    opacity: 0;
+  }
+}
 /* what flies: over everything on the stage, in the stage's own measure (place.ts) */
 .aw-air {
   position: absolute;
@@ -892,7 +906,6 @@ button.aw-star:disabled {
   align-items: center;
   justify-content: flex-end;
   padding-bottom: var(--space-4);
-  --out: 0;
 }
 .aw-env-body {
   position: relative;
@@ -995,7 +1008,24 @@ button.aw-star:disabled {
   top: 17%;
   aspect-ratio: 1 / 1.1;
   will-change: transform;
-  filter: brightness(calc(0.86 + 0.14 * var(--out)));
+}
+/* held up to be read: in front of the envelope, and no longer cut off by its pocket */
+.is-read .aw-env-mouth {
+  z-index: 5;
+  clip-path: none;
+}
+.is-read .aw-env-body::after {
+  opacity: 0;
+}
+/* in the envelope's shade until it is out (--out, from 0 to 1): a layer of its own, so the card isn't drawn again */
+.aw-slip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: var(--aw-ink);
+  opacity: calc(0.15 * (1 - var(--out, 0)));
+  will-change: opacity;
 }
 .aw-env-hint {
   display: inline-flex;
@@ -1327,8 +1357,21 @@ button.aw-star:disabled {
     width: calc(var(--vw) * 34);
   }
   .game-screen:has(.aw) > .game-foot,
-  .aw-foot {
+  .game-foot.aw-foot {
     background: none;
+  }
+  /* (the footlights run behind these words here) */
+  .aw-foot-note,
+  .aw-foot > .net-wait {
+    align-self: center;
+    width: fit-content;
+    margin-inline: auto;
+    padding-inline: var(--space-6);
+    border-radius: var(--r-pill);
+    background: color-mix(in oklab, var(--color-bg) 84%, transparent);
+  }
+  .game-actions > .aw-foot-note {
+    flex: none;
   }
 }
 
@@ -1388,6 +1431,9 @@ button.aw-star:disabled {
   }
   .aw-drapes > i {
     transition: none;
+  }
+  .aw-back-n {
+    animation-name: aw-tally-calm;
   }
 }
 
@@ -1567,6 +1613,9 @@ button.aw-last:active .aw-last-doll {
   }
   .aw:where(:not(.is-tv)) > :is(.aw-set, .aw-drapes, .aw-paper, .aw-air, .aw-pad) {
     grid-area: auto;
+  }
+  .game-actions > .aw-foot-note {
+    min-height: var(--tap-crowded);
   }
   :where(.aw:not(.is-tv)) .aw-gap {
     display: none;

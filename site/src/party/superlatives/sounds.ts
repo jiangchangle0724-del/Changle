@@ -2,7 +2,7 @@
  * The awards night's own sounds, synthesized like the rest of the table's (lib/sfx): the sign coming down
  * and its bulbs lighting, three beats and a hit for 一起指, wax and paper, a drum roll that follows the
  * finger pulling the card, the landing on the podium, and what the house throws. `drawNight` puts one into
- * any bus, which is how scripts/superlatives_sounds.ts listens to them without a sound card.
+ * any bus (an OfflineAudioContext's too), to listen to one without a sound card.
  */
 import { burst, bus, clap, crash, duck, kick, midiHz, note, snare, strike, tom, tone, voice, type Bus } from "../../lib/audio/engine";
 
@@ -43,6 +43,12 @@ const DRAWN = {
   /** a centimetre of card against paper */
   paper(b: Bus) {
     burst(b, { dur: 0.05, attack: 0.012, decay: 0.03, f: 3000 + Math.random() * 900, q: 0.9, hp: 1400, peak: 0.045, wet: 0.1 });
+  },
+  /** the card is out and the drums stop: a cymbal left ringing, two high bells */
+  card(b: Bus) {
+    burst(b, { dur: 0.01, attack: 0.002, decay: 0.8, type: "highpass", f: 5400, q: 0.6, peak: 0.1, wet: 0.5 });
+    note(b, "bell", { f: midiHz(86), at: 0.03, peak: 0.05 });
+    note(b, "bell", { f: midiHz(93), at: 0.12, peak: 0.045 });
   },
   /** the winner lands: a boom, a fanfare, poppers, the room on its feet */
   land(b: Bus) {

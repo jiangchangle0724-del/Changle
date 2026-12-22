@@ -49,11 +49,8 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
       if (!layer || !seat || !to || document.visibilityState !== "visible") return;
       if (!quiet) play("toss");
       const doll = seat.querySelector(".aw-back");
-      if (doll && !reduced()) gsap.fromTo(doll, { y: 0 }, { keyframes: { y: [0, -16, 0] }, duration: 0.34, ease: "power1.inOut", overwrite: true });
-      if (reduced()) {
-        if (!quiet) play(kind);
-        return;
-      }
+      const calm = reduced();
+      if (doll && !calm) gsap.fromTo(doll, { y: 0 }, { keyframes: { y: [0, -16, 0] }, duration: 0.34, ease: "power1.inOut", overwrite: true });
       const a = boxIn(seat);
       if (!a) return;
       const x0 = a.left + a.width / 2;
@@ -77,6 +74,25 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
       const drop = () => {
         flying.current = flying.current.filter((x) => x !== el);
       };
+      /** a rose stays where it fell; past a dozen the oldest goes */
+      const lies = () => {
+        lying.current.push(el);
+        drop();
+        while (lying.current.length > LYING) {
+          const old = lying.current.shift();
+          if (old) gsap.to(old, { opacity: 0, duration: 0.3, onComplete: () => old.remove() });
+        }
+      };
+      const floor = (at: { top: number; height: number }) => at.top + at.height + 6 + Math.random() * at.height * 0.32;
+      if (calm) {
+        // nothing flies: it is there, and a rose stays
+        if (!quiet) play(kind);
+        gsap.set(el, { xPercent: -50, yPercent: -50, x: x1, y: kind === "rose" ? floor(to) : y1, scale: 0.7, rotate: Math.random() * 60 - 30 });
+        gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.18 });
+        if (kind === "rose") lies();
+        else gsap.to(el, { opacity: 0, duration: 0.3, delay: 0.8, onComplete: () => (el.remove(), drop()) });
+        return;
+      }
       gsap.set(el, { xPercent: -50, yPercent: -50, x: x0, y: y0, scale: 1.15, rotate: Math.random() * 60 - 30 });
       gsap.to(el, { x: x1, duration: t, ease: "none" });
       gsap.to(el, { rotate: `+=${(Math.random() < 0.5 ? -1 : 1) * (kind === "slipper" ? 720 : 260)}`, scale: 0.74, duration: t, ease: "none" });
@@ -90,14 +106,8 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
           if (kind === "rose") {
             // it falls at their feet, and stays there
             const at = target.current?.at() ?? to;
-            const floor = at.top + at.height + 6 + Math.random() * at.height * 0.32;
-            gsap.to(el, { x: at.left + at.width * (Math.random() * 1.9 - 0.45), y: floor, rotate: Math.random() * 180 - 90, scale: 0.66, duration: 0.42, ease: "bounce.out" });
-            lying.current.push(el);
-            drop();
-            while (lying.current.length > LYING) {
-              const old = lying.current.shift();
-              if (old) gsap.to(old, { opacity: 0, duration: 0.3, onComplete: () => old.remove() });
-            }
+            gsap.to(el, { x: at.left + at.width * (Math.random() * 1.9 - 0.45), y: floor(at), rotate: Math.random() * 180 - 90, scale: 0.66, duration: 0.42, ease: "bounce.out" });
+            lies();
           } else if (kind === "tomato") {
             const splat = document.createElement("img");
             splat.src = piece("splat");

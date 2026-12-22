@@ -185,7 +185,7 @@ def sup_pull(pg, on_the_way=None):
 
 def sup_out(pg):
     """How far the card is out of the envelope on this screen, 0 to 1."""
-    return pg.evaluate("() => Number(document.querySelector('.aw-env')?.style.getPropertyValue('--out') || 0)")
+    return pg.evaluate("() => Number(document.querySelector('.aw-slip')?.style.getPropertyValue('--out') || 0)")
 
 
 def sup_throw(pg, sel, times=3):
@@ -375,16 +375,19 @@ def t_superlatives_secret(browser):
     pg.mouse.up()
     ok(0.05 < up < 0.5 and until(lambda: sup_out(pg) < 0.02, 2500) and pg.locator(".aw-winner").count() == 0, f"secret: a card let go too early slides back ({up:.2f})")
     sup_pull(pg, lambda: shot(pg, "sup-pull"))
-    ok(until(lambda: pg.locator(".aw-winner").count() == 1, 3000) and pg.locator(".aw-win-name").inner_text() == "Mia", "secret: out it comes: Mia")
+    ok(until(lambda: pg.locator(".aw-env.is-read").count() == 1, 2000) and pg.locator(".aw-winner").count() == 0, "secret: the card is held up to be read")
+    pg.wait_for_timeout(500)
+    shot(pg, "sup-read")
+    ok(until(lambda: pg.locator(".aw-winner").count() == 1, 5000) and pg.locator(".aw-win-name").inner_text() == "Mia", "secret: out they come: Mia")
     pg.wait_for_timeout(1300)
-    ok("3 票" in pg.locator(".aw-said").inner_text() and "Jay 1" in pg.locator(".aw-said").inner_text(), "secret: three votes to one")
+    ok("3 票" in pg.locator(".aw-said").inner_text() and "全票通过" in pg.locator(".aw-said").inner_text(), "secret: three votes, everybody's but her own")
     won = ["Mia", "Jay", "Kev", "Mia、Steve", "Mia"]
     for r in range(5):
         if r:
             pg.wait_for_selector(".aw-env")
             pg.wait_for_timeout(600)
             sup_btn(pg, "拆开").click()
-            ok(until(lambda: pg.locator(".aw-winner").count() == 1, 6000), f"secret: envelope {r + 1} opens at a tap")
+            ok(until(lambda: pg.locator(".aw-winner").count() == 1, 9000), f"secret: envelope {r + 1} opens at a tap")
             got = pg.locator(".aw-win-name").inner_text()
             ok(sorted(got.split("、")) == sorted(won[r].split("、")), f"secret: award {r + 1} goes to {got}")
             pg.wait_for_timeout(900)
@@ -521,6 +524,8 @@ def t_superlatives_online(browser):
         shot(look[0], "sup-net-pull")
 
     sup_pull(opener, half)
+    ok(until(lambda: "大声念出来" in opener.locator(".aw-foot").inner_text(), 2000) and "Jay" in opener.locator(".aw-slip").inner_text(), "the presenter has the name first, to read out loud")
+    ok("得奖的是" in look[0].locator(".aw-foot").inner_text() and view(look[0])["phase"] == "open" and not view(look[0])["winners"], "...and nobody else has it yet")
     ok(all(until(lambda g=g: (view(g) or {}).get("phase") == "reveal") for g in everyone), "the winner on every phone")
     ok(until(lambda: host.locator(".aw-win-name").inner_text() == "Jay", 3000) and "就是你" in guests[1].locator(".aw-win-name").inner_text(), "Jay, by name; on his own phone: it's you")
     v = view(host)
@@ -557,7 +562,7 @@ def t_superlatives_online(browser):
         host.wait_for_timeout(900)
         o = by_pid(everyone, view(host)["opener"])
         sup_btn(o, "拆开").click()
-        ok(until(lambda: view(host)["phase"] == "reveal", 8000), f"award {r}: {o._name} opens it")
+        ok(until(lambda: view(host)["phase"] == "reveal", 10000), f"award {r}: {o._name} opens it")
         host.wait_for_timeout(900)
         host.locator(".aw-foot .btn-primary").click()
         host.wait_for_timeout(900)

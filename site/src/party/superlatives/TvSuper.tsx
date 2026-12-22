@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { seatColor } from "../../account/Avatar";
 import { PACK_NAMES, PACKS } from "../../data/superlatives";
 import { useRoomEvent } from "../../online/RoomContext";
@@ -45,9 +45,15 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
   const envelope = useRef<EnvelopeHandle>(null);
   const winner = useRef<WinnerHandle>(null);
   const house = useRef<HouseHandle>(null);
+  /** the presenter has broken the seal */
+  const [unsealed, setUnsealed] = useState(false);
+  useEffect(() => setUnsealed(false), [v.phase, v.round]);
   useRoomEvent((e) => {
     if (e.k !== "fx" || !e.pid || !e.data) return;
-    if (e.fx === "pull") envelope.current?.follow(e.data[0] / 100);
+    if (e.fx === "pull") {
+      envelope.current?.follow(e.data[0] / 100);
+      if (e.data[0] > 0) setUnsealed(true);
+    }
     if (e.fx === "throw") house.current?.toss(e.pid, KINDS[e.data[0]] ?? "rose");
   });
   useArrivals(v.phase === "vote" ? v.voted : [], sound);
@@ -85,7 +91,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
           </div>
         )}
 
-        {v.phase !== "setup" && v.phase !== "reveal" && v.phase !== "ceremony" && <Sign key="sign" className={v.phase === "open" ? "is-small" : ""} main={tr(v.title)} second={v.custom || v.title.zh === HIDDEN.zh ? undefined : other(v.title)} onDown={() => sound && play("sign")} late={v.phase === "vote" && v.round === 1 ? 0.3 : 0} />}
+        {v.phase !== "setup" && v.phase !== "reveal" && v.phase !== "ceremony" && <Sign key={v.phase === "open" ? "open" : "sign"} className={v.phase === "open" ? "is-small is-aside" : ""} main={tr(v.title)} second={v.custom || v.title.zh === HIDDEN.zh ? undefined : other(v.title)} onDown={() => sound && play("sign")} late={v.phase === "vote" && v.round === 1 ? 0.3 : 0} />}
 
         {v.phase === "vote" && (
           <>
@@ -111,6 +117,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
                 </p>
               </div>
             )}
+            {unsealed && <p className="tvs-and">{zh ? "得奖的是……" : "And the award goes to…"}</p>}
             <Envelope key={`${v.round}:${v.opener}`} ref={envelope} held quiet={!sound} label={zh ? "装着得奖人的信封" : "The winner's envelope"} card={<SlipBack />} />
           </>
         )}

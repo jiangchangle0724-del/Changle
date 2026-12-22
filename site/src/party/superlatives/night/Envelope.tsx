@@ -12,6 +12,10 @@ const CRACK = 8;
 const ENOUGH = 0.66;
 /** or a flick this fast (px a second) */
 const FLICK = 900;
+/** the card held up to be read: this much larger than in its envelope, where there is room */
+const CLOSE = 1.24;
+/** for whoever only looks on, it stops this far out: its back would cover the title over it */
+const FAR = 0.74;
 /** a tick under the finger every so many px */
 const TICK = 22;
 
@@ -25,20 +29,24 @@ export type EnvelopeHandle = {
 /**
  * The gold envelope, with a card in it to pull out by its edge: the wax gives, the flap goes up, and the
  * card is under the finger, up and down, for as long as they like to tease the table; the room darkens and
- * the drums come up with it. Far enough, or flicked, it comes out and `onOut` hears.
+ * the drums come up with it. Far enough, or flicked, it comes out: the drums stop, the card stands there
+ * `hold` ms, large, for whoever has it to read out loud, then it flies up out of the light and `onOut`
+ * hears (the winner drops from where it went). Without an `onOut` it stays, to be read.
  *
  * `card` is what is printed on it: whoever may see it has the real thing, everyone else its back.
  */
-export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: string; label: string; held?: boolean; quiet?: boolean; onPull?: (p: number) => void; onOut?: () => void }>(function Envelope({ card, hint, label, held, quiet, onPull, onOut }, handle) {
+export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: string; label: string; held?: boolean; quiet?: boolean; hold?: number; onPull?: (p: number) => void; /** the seal gave; then, the card is all the way out */ onStep?: (step: "seal" | "card") => void; onOut?: () => void }>(function Envelope({ card, hint, label, held, quiet, hold = 1200, onPull, onStep, onOut }, handle) {
   const root = useRef<HTMLDivElement>(null);
   const slip = useRef<HTMLDivElement>(null);
   const flap = useRef<HTMLDivElement>(null);
+  const dark = useRef<HTMLElement | null>(null);
   const at = useRef({ y: 0, p: 0, open: false, over: false, tick: 0 });
   const drag = useRef<{ id: number; from: number; y0: number; last: { t: number; y: number }[]; moved: boolean } | null>(null);
   const drums = useRef<ReturnType<typeof roll> | null>(null);
   const idle = useRef<gsap.core.Tween | gsap.core.Timeline | null>(null);
-  const says = useRef({ onPull, onOut });
-  says.current = { onPull, onOut };
+  const wait = useRef(0);
+  const says = useRef({ onPull, onStep, onOut, hold });
+  says.current = { onPull, onStep, onOut, hold };
 
   /** how far the card has to come, in px: its own height, less what stays in the pocket's mouth */
   const reach = () => (slip.current?.offsetHeight ?? 300) * 0.94;
@@ -49,11 +57,13 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
       const most = reach();
       s.y = Math.max(0, Math.min(most, y));
       s.p = s.y / most;
-      const el = root.current;
-      if (slip.current) slip.current.style.transform = `translate3d(0, ${-s.y}px, 0)`;
-      el?.style.setProperty("--out", s.p.toFixed(3));
-      // (the room's own dark deepens with it: night.css reads --aw-hush on the show)
-      el?.closest<HTMLElement>(".aw")?.style.setProperty("--aw-hush", s.p.toFixed(3));
+      if (slip.current) {
+        slip.current.style.transform = `translate3d(0, ${-s.y}px, 0)`;
+        slip.current.style.setProperty("--out", s.p.toFixed(3));
+      }
+      // (the room's own dark deepens with it; said to that one layer, so nothing else is worked out again)
+      dark.current ??= root.current?.closest(".aw")?.querySelector<HTMLElement>(".aw-hush") ?? null;
+      dark.current?.style.setProperty("--aw-hush", s.p.toFixed(3));
       drums.current?.set(s.p);
       const n = Math.floor(s.y / TICK);
       if (n !== s.tick) {
@@ -73,6 +83,7 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     s.open = true;
     idle.current?.kill();
     root.current?.classList.add("is-open");
+    says.current.onStep?.("seal");
     if (!quiet) {
       play("seal");
       drums.current = roll();
@@ -97,6 +108,40 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     });
   }, [quiet]);
 
+  /** all of it out: a silence, the card up close to be read, and away */
+  const show = useCallback(() => {
+    drums.current?.stop();
+    drums.current = null;
+    says.current.onStep?.("card");
+    if (!quiet) play("card");
+    haptic([14, 30, 26]);
+    if (!says.current.onOut) return;
+    const done = () => says.current.onOut?.();
+    const { hold: ms } = says.current;
+    const el = slip.current;
+    if (reduced() || !el) {
+      wait.current = window.setTimeout(done, ms);
+      return;
+    }
+    // it comes forward into the middle of the stage, as large as fits between the sign and the footlights
+    const y = -at.current.y;
+    const r = el.getBoundingClientRect();
+    const sign = root.current?.closest(".aw")?.querySelector(".aw-sign")?.getBoundingClientRect();
+    const top = (sign && sign.right > r.left && sign.left < r.right ? sign.bottom : 62) + 6;
+    const foot = root.current?.querySelector(".aw-env-body")?.getBoundingClientRect().bottom ?? window.innerHeight;
+    const scale = Math.max(0.9, Math.min(CLOSE, (foot - top) / r.height));
+    const mid = y + (top + foot) / 2 - (r.top + r.height / 2);
+    const tl = gsap.timeline({ onComplete: done });
+    root.current?.classList.add("is-read");
+    gsap.set(el, { y });
+    tl.to(el, { y: mid, scale, duration: 0.46, ease: "back.out(1.6)" }, 0)
+      // (the envelope has done its work)
+      .to(root.current?.querySelectorAll(".aw-env-back, .aw-env-front, .aw-env-flap") ?? [], { y: 90, opacity: 0, duration: 0.26, ease: "power2.in" }, 0)
+      .addLabel("away", ms / 1000)
+      .to(el, { y: mid - window.innerHeight, rotate: 9, duration: 0.3, ease: "power2.in" }, "away");
+    idle.current = tl;
+  }, [quiet]);
+
   const out = useCallback(() => {
     const s = at.current;
     if (s.over) return;
@@ -104,19 +149,14 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     crack();
     drag.current = null;
     root.current?.classList.add("is-out");
-    const done = () => {
-      drums.current?.stop();
-      drums.current = null;
-      says.current.onOut?.();
-    };
     if (reduced()) {
       put(reach());
-      done();
+      show();
       return;
     }
     const v = { y: s.y };
-    gsap.to(v, { y: reach(), duration: Math.max(0.14, 0.3 * (1 - s.p)), ease: "power2.in", onUpdate: () => put(v.y), onComplete: done });
-  }, [crack, put]);
+    idle.current = gsap.to(v, { y: reach(), duration: Math.max(0.14, 0.3 * (1 - s.p)), ease: "power2.in", onUpdate: () => put(v.y), onComplete: show });
+  }, [crack, put, show]);
 
   /** back into the envelope, as a spring takes it */
   const back = useCallback(
@@ -156,7 +196,7 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
       if (p > 0.004) crack();
       idle.current?.kill();
       const v = { y: at.current.y };
-      idle.current = gsap.to(v, { y: p * reach(), duration: reduced() ? 0 : 0.16, ease: "none", onUpdate: () => put(v.y, false) });
+      idle.current = gsap.to(v, { y: p * FAR * reach(), duration: reduced() ? 0 : 0.16, ease: "none", onUpdate: () => put(v.y, false) });
     },
     [crack, put],
   );
@@ -184,15 +224,21 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
   }, [held]);
   useEffect(
     () => () => {
+      window.clearTimeout(wait.current);
       idle.current?.kill();
       drums.current?.stop();
-      root.current?.closest<HTMLElement>(".aw")?.style.removeProperty("--aw-hush");
+      dark.current?.style.removeProperty("--aw-hush");
     },
     [],
   );
 
   const down = (e: Touch<HTMLDivElement>) => {
-    if (held || at.current.over || drag.current) return;
+    if (held || drag.current) return;
+    if (at.current.over) {
+      // it has been read: a tap sends it on its way
+      if (idle.current instanceof gsap.core.Timeline && idle.current.time() > 0.4) idle.current.play("away");
+      return;
+    }
     idle.current?.kill();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, from: e.clientY, y0: at.current.y, last: [{ t: e.timeStamp, y: e.clientY }], moved: at.current.open };

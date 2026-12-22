@@ -254,11 +254,12 @@ def t_superlatives(t):
         # the card on every screen is where the presenter's finger has it
         ok(until(lambda: all(P.sup_out(s) > 0.2 for s in t.screens), 5000), "superlatives: the card comes up on the screens under the presenter's finger")
         ok(all(s.locator(".aw-slip-back").count() == 1 for s in t.screens), "superlatives: ...with its back to the room")
+        ok(t.tv.locator(".tvs-and").count() == 1, "superlatives: ...and the award goes to")
         shot(t.screens, "sup-03-envelope")
 
     P.sup_pull(opener, half)
     ok(t.wait_phase("reveal"), "superlatives: out it comes")
-    ok(until(lambda: NAMES[2] in t.tv.locator(".aw-win-name").inner_text(), 4000), "superlatives: 小林 takes it on the podium")
+    ok(until(lambda: NAMES[2] in t.tv.locator(".aw-win-name").inner_text(), 6000), "superlatives: 小林 takes it on the podium")
     t.tv.wait_for_timeout(1500)
     ok(L("2 票", "2 votes") in t.tv.locator(".aw-said").inner_text(), "superlatives: the votes, once it's out")
     # what a phone throws flies on the big screen

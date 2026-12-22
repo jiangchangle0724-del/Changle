@@ -113,23 +113,32 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const house = useRef<HouseHandle>(null);
   const opens = v.phase === "open" && v.opener === me;
   const pulled = useRef(0);
+  /** how far tonight's envelope is: its seal broken, its card out (the presenter reads it to the table) */
+  const [step, setStep] = useState<"" | "seal" | "card">("");
   const pull = (p: number) => {
     const t = performance.now();
-    if (t - pulled.current < PULL_EVERY) return;
+    if (p < 1 && t - pulled.current < PULL_EVERY) return;
     pulled.current = t;
     g("pull", { p: Math.round(p * 100) / 100 });
   };
   useRoomEvent((e) => {
     if (e.k !== "fx" || !e.pid || e.pid === me || !e.data) return;
-    if (e.fx === "pull") envelope.current?.follow(e.data[0] / 100);
+    if (e.fx === "pull") {
+      pulled.current = performance.now();
+      envelope.current?.follow(e.data[0] / 100);
+      if (e.data[0] > 0) setStep((s) => s || "seal");
+    }
     if (e.fx === "throw") house.current?.toss(e.pid, KINDS[e.data[0]] ?? "rose");
   });
   const [help, setHelp] = useState(false);
   useEffect(() => {
     setHelp(false);
+    setStep("");
     if (v.phase !== "open" || !isHost || v.opener === me) return;
-    const t = window.setTimeout(() => setHelp(true), HELP_AFTER);
-    return () => window.clearTimeout(t);
+    // (counted from the last time their finger moved: a presenter teasing the table isn't one who has gone)
+    pulled.current = performance.now();
+    const t = window.setInterval(() => setHelp(performance.now() - pulled.current > HELP_AFTER), 500);
+    return () => window.clearInterval(t);
   }, [v.phase, v.opener, isHost, me]);
 
   /* ---------------------------------------------------------------- the clock and the stamp */
@@ -199,11 +208,10 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           actions: isHost && voted.length > 0 && missing.length > 0 && (v.myVote || watching) ? btn(crowned(zh ? `投了 ${voted.length}/${players.length}，不等了，开奖` : `${voted.length} of ${players.length} in. Open it now`), () => g("reveal"), { ghost: true }) : undefined,
         };
       case "open":
-        return opens
-          ? { actions: btn(zh ? "拆开" : "Open it", () => envelope.current?.open(), { ghost: true }) }
-          : help
-            ? { actions: btn(crowned(zh ? `帮 ${name(v.opener ?? "")} 拆开` : `Open it for ${name(v.opener ?? "")}`), () => g("open"), { ghost: true }) }
-            : { line: <Waiting>{zh ? `${name(v.opener ?? "")} 正在开奖` : `${name(v.opener ?? "")} has the envelope`}</Waiting> };
+        if (opens && !step) return { actions: btn(zh ? "拆开" : "Open it", () => envelope.current?.open(), { ghost: true }) };
+        if (opens && step === "card") return { line: <p className="aw-foot-note is-loud">{zh ? "大声念出来！" : "Read it out loud!"}</p> };
+        if (help) return { actions: btn(crowned(zh ? `帮 ${name(v.opener ?? "")} 拆开` : `Open it for ${name(v.opener ?? "")}`), () => g("open"), { ghost: true }) };
+        return { line: step ? <p className="aw-foot-note is-loud">{zh ? "得奖的是……" : "And the award goes to…"}</p> : <Waiting>{zh ? `${name(v.opener ?? "")} 正在开奖` : `${name(v.opener ?? "")} has the envelope`}</Waiting> };
       case "reveal":
         if (isHost) return { actions: due ? btn(crowned(payLine(and(v.winners), v.winners.length, zh, pen.isCustom)), () => g("toast")) : btn(crowned(lastOne ? (zh ? "全场大合照" : "The group photo") : zh ? "下一个奖" : "Next award"), () => g("next")) };
         return { line: v.winners.includes(me) ? <p className="aw-foot-note is-loud">{zh ? "轮到你说两句" : "The floor is yours"}</p> : <Waiting>{watching ? (zh ? "等主人颁下一个奖" : "Waiting for the host") : zh ? "点屏幕，往台上扔东西" : "Tap the screen to throw things"}</Waiting> };
@@ -361,8 +369,11 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
             label={zh ? "装着得奖人的信封" : "The winner's envelope"}
             hint={opens ? (zh ? "你来开奖！往上拉" : "It's yours to open. Pull it up") : undefined}
             card={opens && v.winners.length ? <SlipWinner stars={v.winners.map(star)} names={and(v.winners)} /> : <SlipBack />}
+            // (only the presenter has the name yet: time to say it, before it is on every phone)
+            hold={2200}
             onPull={pull}
-            onOut={() => g("open")}
+            onStep={setStep}
+            onOut={opens ? () => g("open") : undefined}
           />
         )}
 

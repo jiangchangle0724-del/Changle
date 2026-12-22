@@ -36,9 +36,8 @@ export function WinScene({ winners, names, title, handle, said, quiet, children 
 export function Said({ zh, winners, counts, voted, streak, name }: { zh: boolean; winners: string[]; counts: Record<string, number>; voted: string[]; streak: number; name: (id: string) => string }) {
   const f = flavorOf({ winners, counts, voted, streak, name });
   const n = counts[winners[0]];
-  const others = Object.entries(counts)
-    .filter(([id]) => !winners.includes(id))
-    .sort((a, b) => b[1] - a[1]);
+  // (every vote but the winner's own, and "Jay 1" beside "unanimous" reads as a mistake)
+  const others = f?.kind === "unanimous" ? [] : Object.entries(counts).filter(([id]) => !winners.includes(id)).sort((a, b) => b[1] - a[1]);
   return (
     <>
       {f && <span className={`aw-flavor is-${f.kind}`}>{zh ? f.text.zh : f.text.en}</span>}

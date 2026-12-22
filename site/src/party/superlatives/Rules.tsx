@@ -39,7 +39,7 @@ export function Rules({ zh, custom, net = false }: { zh: boolean; custom: Return
         <strong>{modeName("whisper", zh)}</strong> {modeNote("whisper", zh, custom)}
         {zh ? "。所有题目最后一起公布。" : ". Every title comes out at the end."}
       </p>
-      <p>{zh ? `拿奖的人${pays}，平手一起。台下的人点自己的团子，往台上扔花。最后拍一张大合照，每个人都有一个称号。` : `Whoever wins ${pays}; a tie does it together. The rest tap their own dumpling to throw things at the stage. The night ends with a group photo, and everyone goes home with a title.`}</p>
+      <p>{zh ? `拿奖的人${pays}，平手一起。台下的人点自己的团子，往台上扔花。最后拍一张大合照，每个人都有一个称号。` : `Whoever wins ${pays}; a tie does it together. The rest tap themselves to throw things at the stage. The night ends with a group photo, and everyone goes home with a title.`}</p>
     </>
   );
 }
