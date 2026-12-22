@@ -104,6 +104,21 @@ export function timed(hits: readonly YtHit[], about: ReadonlyMap<string, number>
   return [...can.filter((h) => (h.s ?? 0) <= LONG_S), ...can.filter((h) => (h.s ?? 0) > LONG_S)];
 }
 
+/** Shorter than one: a teaser, a verse of it. */
+export const SHORT_S = 75;
+const letters = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
+/**
+ * Of a search's videos, the one that plays for a song nobody picks a video for (find.ts), never `not`:
+ * of a song's length, with its singer's name on it or its channel; else of a song's length; else what
+ * there is. (The first one was a 49-second clip of a song the first time it was tried for real.)
+ */
+export function songOf(hits: readonly YtHit[], artist: string, not?: string): YtHit | undefined {
+  const can = hits.filter((h) => h.id !== not);
+  const whole = can.filter((h) => h.s === undefined || (h.s >= SHORT_S && h.s <= LONG_S));
+  const who = letters(artist);
+  return (who && whole.find((h) => letters(h.t + h.a).includes(who))) || whole[0] || can[0];
+}
+
 /** A length as a clock says it: 4:58, 1:02:33. */
 export const lengthOf = (s: number) => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor((s % 3600) / 60), s % 60].map((n, i) => (i ? String(n).padStart(2, "0") : String(n))).join(":");
 

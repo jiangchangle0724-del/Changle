@@ -561,38 +561,82 @@ def t_postit_single(browser):
     pg.context.close()
 
 
+def pi_scribble(pg):
+    """Draw on the note with a finger: two eyes and a smile."""
+    box = pg.locator(".pi-write-face").bounding_box()
+    at = lambda x, y: (box["x"] + box["width"] * x, box["y"] + box["height"] * y)
+    for line in ([(0.35, 0.3), (0.35, 0.42)], [(0.65, 0.3), (0.65, 0.42)], [(0.25, 0.58), (0.4, 0.74), (0.6, 0.74), (0.75, 0.58)]):
+        pg.mouse.move(*at(*line[0]))
+        pg.mouse.down()
+        for p in line[1:]:
+            pg.mouse.move(*at(*p), steps=6)
+        pg.mouse.up()
+
+
 def t_postit_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_game(host, everyone, "postit")
-    notes = ["孙悟空", "Pikachu", "熊猫"]
-    for i, g in enumerate(everyone):
-        g.locator(".pi-note-input").fill(notes[i])
-        if i == 0:
-            shot(g, "pi-net-write")
-        g.get_by_role("button", name="贴上去").click()
+    # one drawn with a finger, one typed, one from the deck
+    host.wait_for_selector(".pi-write-sheet canvas", state="attached")
+    ok(host.locator(".pi-write-go").is_disabled(), "an empty note can't be stuck on")
+    pi_scribble(host)
+    ok(until(lambda: host.locator(".pi-write-go").is_enabled()), "a drawing is a note")
+    shot(host, "pi-net-write")
+    host.locator(".pi-write-go").click()
+    ok(until(lambda: host.locator(".pi-write.is-done").count() == 1, 6000), "it flies up and sticks")
+    guests[0].get_by_role("button", name="打字").click()
+    guests[0].locator(".pi-write-field").fill("孙悟空")
+    guests[0].locator(".pi-write-go").click()
+    guests[1].get_by_role("button", name="随机来一个").click()
     ok(until(lambda: view(host)["phase"] == "play"), "all notes stuck on: play")
     host.wait_for_timeout(600)
     v = view(host)
-    ok(v["notes"][me(host)] is None and sum(1 for n in v["notes"].values() if n) == 2, "host sees two notes, not their own")
+    ok(v["notes"][me(host)] is None and sum(1 for n in v["notes"].values() if n) == 2 and len(v["inks"]) == 1, "host sees two notes, one of them drawn, not their own")
+    drawn = next(iter(v["inks"]))
+    wearer = by_pid(everyone, drawn)
+    ok(drawn not in view(wearer)["inks"] and view(wearer)["notes"][drawn] is None, "whoever wears the drawing isn't sent it")
     turn = by_pid(everyone, v["turn"])
     others = [g for g in everyone if g is not turn]
-    turn.locator(".pi-ask input").fill("我是动物吗？")
-    turn.locator(".pi-ask button").click()
+    # a question off the cards: the table answers, and the asker keeps what it learned
+    # (an answer in the first moments of a turn was meant for the last one: it doesn't count)
+    host.wait_for_timeout(700)
+    asked = turn.locator(".pi-card").first.inner_text().strip()
+    turn.locator(".pi-card").first.click()
     until(lambda: view(others[0])["asking"])
-    others[0].locator(".pi-reply.is-no").click()
-    others[1].locator(".pi-reply.is-yes").click()
+    ok(asked in others[0].locator(".pi-bubble").inner_text(), "the card's question is on the others' phones")
+    for g in others:
+        g.locator(".pi-answer.is-yes").click()
     ok(until(lambda: len(view(turn)["replies"]) == 2), "both replies reached the asker")
+    ok(until(lambda: turn.locator(".pi-verdict.is-yes").count() == 1), "the asker reads what the table made of it")
+    turn.wait_for_timeout(500)
     shot(turn, "pi-net-ask")
     shot(others[0], "pi-net-reply")
-    # the asker's note, seen from another phone
-    mine = view(others[0])["notes"][me(turn)]
-    turn.locator(".pi-guess input").fill(mine["zh"])
-    turn.locator(".pi-guess button[type=submit]").click()
+    # the guess is said out loud, and the table says whether it was right
+    turn.locator(".pi-know").click()
+    ok(until(lambda: all(g.locator(".pi-judge").count() == 1 for g in others)), "a guess: the others judge it")
+    shot(others[0], "pi-net-judge")
+    for g in others:
+        g.locator(".pi-judge .is-yes").click()
     ok(until(lambda: me(turn) in view(host)["solved"]), "guessed right")
+    ok(until(lambda: turn.locator(".pi-reveal").count() == 1), "their own note is theirs to take off")
+    turn.wait_for_timeout(700)
+    turn.locator(".pi-reveal-pull").click()
+    ok(until(lambda: turn.locator(".pi-reveal.is-open").count() == 1, 6000), "it comes off and turns over")
     turn.wait_for_timeout(500)
     shot(turn, "pi-net-solved")
-    ok(view(turn)["notes"][me(turn)] is not None, "a solved player sees their own note")
+    v = view(turn)
+    ok(v["notes"][me(turn)] is not None or me(turn) in v["inks"], "a solved player sees their own note")
+    turn.locator(".pi-reveal-foot button").click()
+    ok(until(lambda: turn.locator(".pi-reveal").count() == 0), "and puts it away")
+    # a wrong one passes the turn on
+    nxt = by_pid(everyone, view(host)["turn"])
+    rest = [g for g in everyone if g is not nxt]
+    nxt.locator(".pi-know").click()
+    until(lambda: all(g.locator(".pi-judge").count() == 1 for g in rest))
+    for g in rest:
+        g.locator(".pi-judge .is-no").click()
+    ok(until(lambda: view(host)["turn"] != me(nxt) and me(nxt) not in view(host)["solved"]), "a wrong guess: the next one asks")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -977,7 +1021,7 @@ FAKE_CAMERA = """() => {
   const c = document.createElement('canvas'); c.width = 640; c.height = 480;
   const g = c.getContext('2d'); let n = 0;
   setInterval(() => { n++; g.fillStyle = `hsl(${n % 360} 40% 30%)`; g.fillRect(0, 0, 640, 480); g.fillStyle = '#fff'; g.fillRect(n * 7 % 600, 200, 40, 40); }, 33);
-  navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
+  MediaDevices.prototype.getUserMedia = async () => c.captureStream(30);
 }"""
 
 # a camera with three made-up people in front of it (scripts/fixtures/freeze: MakeHuman's figures in a drawn room, CC0),
@@ -989,7 +1033,7 @@ FAKE_FRIENDS = """async ([still, moved]) => {
   const g = c.getContext('2d'); let n = 0; window.__moves = 0;
   const paint = () => { n++; g.drawImage(pics[window.__moves], -10 + 3 * Math.sin(n / 9), -13 + 2 * Math.cos(n / 13), 380, 506.5); };
   paint(); setInterval(paint, 66);
-  navigator.mediaDevices.getUserMedia = async (want) => { window.__asked = want; return c.captureStream(15); };
+  MediaDevices.prototype.getUserMedia = async (want) => { window.__asked = want; return c.captureStream(15); };
 }"""
 # the browser here draws in software: the model gets its graphics, the club and the wood keep to their plain versions
 # (freeze_mirror_check.py looks at those)
@@ -1066,6 +1110,99 @@ def t_freeze_camera(browser):
     shot(pg, "fz-cam-end")
     errors([pg])
     pg.context.close()
+
+
+def t_freeze_camera_late(browser):
+    """What sees people is 3 MB: on a slow connection the phone says how far it's come and the game goes on without it; when it never comes, it says so and can be asked again."""
+    pg = phone(browser, "solo-cam-late", players=PLAYERS[:3], sound=True)
+    held = []
+    pg.route("**/vision_wasm*.wasm", lambda r: held.append(r))
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.evaluate(PLAIN_PICTURE)
+    pg.evaluate(FAKE_FRIENDS, friends())
+    mirror = pg.locator(".fz-mirror")
+    mirror.click()
+    ok(until(lambda: re.search(r"裁判在路上 \d+%", pg.locator(".fz-cam-note").inner_text()) and len(held) == 1, 9000), "still on its way: it says so, and how far")
+    shot(pg, "fz-cam-late")
+    pg.get_by_role("button", name="放音乐").click()
+    pg.wait_for_selector(".fz-cut:not([disabled])", timeout=9000)
+    pg.wait_for_timeout(400)
+    ok(fz_cut(pg), "the music needn't wait for it")
+    ok("裁判还没到" in pg.locator(".fz-foot").inner_text(), "and at the cut they're told to judge by eye")
+    pg.wait_for_timeout(600)
+    pg.locator(".fz-pick").first.click()
+    ok("推倒 1 个" in pg.locator(".game-actions").inner_text(), "by tapping a name")
+    held.pop().abort()
+    ok(until(lambda: pg.locator(".fz-club").count() == 1, 6000), "it never came: the club is back, and the game goes on")
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "dance" and "裁判没请来" in pg.locator(".fz-foot").inner_text(), 6000), "with a word about why")
+    pg.context.close()
+
+    pg = phone(browser, "solo-cam-lost", players=PLAYERS[:3], sound=True)
+    pg.route("**/vision_wasm*.wasm", lambda r: held.append(r))
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.evaluate(PLAIN_PICTURE)
+    pg.evaluate(FAKE_FRIENDS, friends())
+    mirror = pg.locator(".fz-mirror")
+    mirror.click()
+    ok(until(lambda: "裁判在路上" in pg.locator(".fz-cam-note").inner_text() and len(held) == 1, 9000), "another phone, before its game")
+    held.pop().abort()
+    ok(until(lambda: "再试一次" in mirror.inner_text() and "裁判没请来" in pg.locator(".fz-foot").inner_text(), 6000), "before the game: why, and the button tries again")
+    pg.unroute("**/vision_wasm*.wasm")
+    mirror.click()
+    ok(until(lambda: pg.locator(".fz-mirror-hint").count() == 1 and "看到你们了" in pg.locator(".fz-mirror-hint").inner_text(), 25000), "and this time it sees them")
+    ok("关摄像头" in mirror.inner_text(), "the button turns it off again")
+    pg.context.close()
+
+
+# Safari now and then gives a camera that runs and a picture that never comes: the first `n` times the page takes its stream here, it's one with nothing in it
+DEAD_PICTURE = """(n) => {
+  const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject');
+  const none = document.createElement('canvas'); none.getContext('2d');
+  window.__taken = 0; window.__askedTimes = 0;
+  const ask = MediaDevices.prototype.getUserMedia;
+  MediaDevices.prototype.getUserMedia = (w) => { window.__askedTimes++; return ask(w); };
+  Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { configurable: true, get() { return real.get.call(this); }, set(s) { real.set.call(this, s && ++window.__taken <= n ? none.captureStream(0) : s); } });
+}"""
+
+
+def t_freeze_camera_stuck(browser):
+    """The camera runs and its picture never comes: the page takes its stream again, then asks for the camera again."""
+    for dead, asked, how in ((1, 1, "taken again"), (3, 2, "asked for again")):
+        pg = phone(browser, f"solo-cam-stuck-{dead}", players=PLAYERS[:3], sound=True)
+        pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+        pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+        pg.evaluate(PLAIN_PICTURE)
+        pg.evaluate(FAKE_FRIENDS, friends())
+        pg.evaluate(DEAD_PICTURE, dead)
+        pg.locator(".fz-mirror").click()
+        ok(until(lambda: pg.locator(".fz-mirror-hint").count() == 1 and "看到你们了" in pg.locator(".fz-mirror-hint").inner_text(), 40000), f"no picture: {how}, and it sees them")
+        got = pg.evaluate("[window.__taken, window.__askedTimes]")
+        ok(got == [dead + 1, asked], f"after {dead} without one ({got})")
+        pg.locator(".fz-mirror").click()
+        ok(until(lambda: pg.locator(".fz-club").count() == 1, 4000), "off again")
+        pg.context.close()
+
+
+def t_freeze_camera_wechat(browser):
+    """In WeChat's own browser, with no camera to be had: the button is there, and says where to open the game instead."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 760}, device_scale_factor=2, has_touch=True, is_mobile=True, user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.60(0x18003c2f) NetType/WIFI Language/zh_CN")
+    pg = ctx.new_page()
+    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:3]}
+    pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s); Object.defineProperty(Navigator.prototype, 'mediaDevices', { get: () => undefined });" % json.dumps(json.dumps(settings)))
+    pg._name = "wechat"
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.locator(".fz-mirror").click()
+    ok(until(lambda: "在 Safari 中打开" in pg.locator(".fz-foot").inner_text(), 3000), "no camera in WeChat: it says where there is one")
+    ok(pg.locator(".fz-club").count() == 1, "and the club stays")
+    shot(pg, "fz-cam-wechat")
+    pg.get_by_role("button", name="放音乐").click()
+    ok(until(lambda: fz_phase(pg) == "dance", 3000), "the game goes on without")
+    ctx.close()
 
 
 def t_freeze_online_camera(browser):
@@ -2541,7 +2678,7 @@ TESTS = {
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_online_camera],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
