@@ -91,6 +91,11 @@ of theirs (`pings.ts`), and they get up or sit down at the table. When the host 
 page looking at the table turns into the ticket; someone in the middle of filling in keeps their grid
 and is told, with the way there.
 
+**A quick thumb.** An answer from the server is a tenth of a second away or more, so what someone taps
+shows at once and the next tap builds on it: times in the grid (a draft, sent 0.45 s after the last
+tap), start times (`vote`), and what the host changes about the gathering (`act`, `do: "edit"`). They go to
+the server one after another, the newest last, and once it has heard them its word stands (`gathering.ts`).
+
 ## The pages
 
 **What it looks like.** changle.ca's games are the night; its tools are the kitchen by day. The page is

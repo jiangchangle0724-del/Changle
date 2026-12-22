@@ -21,6 +21,8 @@ export type Say = (key: Key, vars?: Record<string, string | number>) => void;
 
 const SAVE_AFTER_MS = 450;
 const RETRY_SAVE_MS = 3000;
+/** How long one of the host's edits waits for the one before it. */
+const STUCK_MS = 4000;
 /** The row of someone who has tapped but not said who they are yet, as the page counts it. */
 export const UNNAMED = "unnamed";
 
@@ -265,7 +267,14 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   // ---------- this phone's row, or the one it fills in for someone ----------
-  const state = snap?.state;
+  // An answer from the server is a tenth of a second away or more, and a thumb is quicker: what was
+  // tapped shows at once, and the next tap builds on it. Once the server has heard it all, its word stands.
+  /** what the host is changing about the gathering: who, how many, by when, the switch */
+  const [edits, setEdits] = useState<Partial<EventState> | null>(null);
+  /** the start times asked about that suit me (几点开始) */
+  const [said, setSaid] = useState<number[] | null>(null);
+  const heard = snap?.state;
+  const state = heard && (edits || said) ? { ...heard, ...edits, people: said ? heard.people.map((p) => (p.id === snap?.me ? { ...p, starts: said } : p)) : heard.people } : heard;
   const me = snap?.me ? state?.people.find((p) => p.id === snap.me) : undefined;
   const proxyRow = proxy ? state?.people.find((p) => p.id === proxy.id) : undefined;
   const editing = proxy ? proxyRow : me;
@@ -299,17 +308,45 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     return !!now.current.snap?.me && !now.current.draft;
   }
 
-  const act = (action: HostAction) =>
+  const send = (action: HostAction) =>
     api.host(code, action).then(
       (done) => (take(done.state), done),
       () => (say("failed"), null),
     );
-  /** The start times asked about that suit me (几点开始). */
-  const vote = (starts: number[]) =>
-    api.vote(code, starts).then(
-      (done) => take(done.state),
-      () => say("failed"),
-    );
+  /** The host's edits go one after another (or four seconds on, if one is stuck): two on their way at once could arrive the wrong way round. */
+  const line = useRef({ waiting: 0, last: Promise.resolve() as Promise<unknown> });
+  const act = (action: HostAction) => {
+    if (action.do !== "edit") return send(action);
+    const { do: _edit, ...fields } = action;
+    setEdits((before) => ({ ...before, ...(fields as Partial<EventState>) }));
+    const l = line.current;
+    l.waiting += 1;
+    const sent = Promise.race([l.last, new Promise((go) => setTimeout(go, STUCK_MS))]).then(() => send(action));
+    l.last = sent;
+    return sent.then((done) => {
+      l.waiting -= 1;
+      if (l.waiting === 0) setEdits(null);
+      return done;
+    });
+  };
+  /** One at a time too, the newest last; those tapped while one is on its way go together after it. */
+  const votes = useRef({ want: null as number[] | null, busy: false });
+  const vote = async (starts: number[]) => {
+    const v = votes.current;
+    setSaid((v.want = starts));
+    if (v.busy) return;
+    v.busy = true;
+    try {
+      for (let sent: number[] | null = null; sent !== v.want; ) {
+        sent = v.want;
+        take((await api.vote(code, sent!)).state);
+      }
+    } catch {
+      say("failed");
+    }
+    v.busy = false;
+    setSaid((v.want = null));
+  };
 
   /** Fill in for someone (代填): `id`, a row filled in for someone before; or a new one of `name`. False when it couldn't start. */
   async function fillFor(target: { id: string } | { name: string }): Promise<boolean> {
