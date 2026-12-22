@@ -1,5 +1,6 @@
 import { Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { getReady } from "../games/ahead";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { fill } from "../i18n";
@@ -35,6 +36,11 @@ export default function GameModes(props: Props) {
   const { tr } = useStore();
   const custom = usePenaltyText().isCustom;
   const frames = FRAMES[g.id];
+  // (a card closed again at once fetches nothing)
+  useEffect(() => {
+    const id = window.setTimeout(() => getReady(g.id), 500);
+    return () => window.clearTimeout(id);
+  }, [g.id]);
   return (
     <>
       {frames ? (
