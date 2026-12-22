@@ -12,9 +12,12 @@
  *  6. Nobody ever jumps: whatever the picture changes to, and however suddenly, the next frame is
  *     close to the last one. And when all is still the stage asks for no more frames.
  *  7. With reduced motion everyone is where they belong at once.
+ *  8. A long Chinese word breaks on its card between the words in it, never inside a name.
  */
 import { angleAt, BODY, HAT, lineup, onTable, room, type Frame } from "../src/party/undercover/layout";
 import { StageEngine, type Parts, type Shot } from "../src/party/undercover/engine";
+import { BY_HAND, cut, lineEms, wordEms } from "../src/party/undercover/fit";
+import { BANKS } from "../src/data/undercover";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -321,6 +324,21 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
   run(17);
   const b = e.frontId();
   ok(b === "p6", "and nothing spins: the table is on whoever starts");
+}
+
+// ---------- 8. a long word on its card ----------
+{
+  const bank = Object.values(BANKS).flatMap((b) => b.flatMap((p) => [p.a.zh, p.b.zh]));
+  const long = bank.filter((w) => cut(w));
+  const odd = long.filter((w) => cut(w)!.join("") !== w || cut(w)!.length > 2 || cut(w)!.some((l) => !l || lineEms(l) > 5));
+  ok(long.length > 50 && !odd.length, `${long.length} long Chinese words, each whole, on a line or two of at most five (${odd.slice(0, 5)})`);
+  const stale = BY_HAND.filter((w) => !bank.includes(w.replace("/", "")));
+  ok(!stale.length, `every one broken by hand is still a word of ours (${stale})`);
+  const at = (w: string) => cut(w)?.join(" / ");
+  ok(at("办公室恋情") === "办公室 / 恋情" && at("温哥华天空") === "温哥华 / 天空" && at("骄傲大游行") === "骄傲 / 大游行" && at("格兰维尔岛") === "格兰维尔岛", `between the words, not inside one (${["办公室恋情", "温哥华天空", "骄傲大游行", "格兰维尔岛"].map(at)})`);
+  ok(cut("前任") === null && cut("现任男友") === null && cut("Grouse Grind 步道") === null && cut("Bubble tea") === null, "short ones, and ones with letters in them, are left to the browser");
+  const wide = bank.concat(Object.values(BANKS).flatMap((b) => b.flatMap((p) => [p.a.en, p.b.en]))).filter((w) => !(wordEms(w) >= 1 && wordEms(w) <= 13));
+  ok(!wide.length, `and every word has a size (${wide.slice(0, 5)})`);
 }
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
