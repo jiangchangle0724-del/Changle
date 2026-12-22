@@ -565,7 +565,7 @@ export const punchline: GameDef<S> = {
             votes: shown ? m.counts[ai] : null,
             voters: who,
             points: shown ? m.points[ai] : null,
-            safety: shown ? m.safety[ai] : null,
+            safety: shown || m.turn !== undefined ? m.safety[ai] : null,
           };
         }),
         canVote: s.phase === "vote" && v.includes(pid) && allowance(s, m, pid) > 0,

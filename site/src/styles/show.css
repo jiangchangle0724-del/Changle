@@ -1226,6 +1226,19 @@ button.pn-row:active .pn-row-fill::after {
   right: 0;
   font-size: 150px;
 }
+/* (开口说: by whoever has the stage) */
+.is-tv .pn-clock.pn-turn-clock {
+  position: static;
+  font-size: 104px;
+}
+.is-tv .pn-clock.pn-turn-clock.is-late {
+  padding: 4px 32px 10px;
+  border-radius: 48px;
+  font-size: 80px;
+}
+.is-tv .pn-says {
+  font-size: 34px;
+}
 .is-tv .pn-writers {
   flex: 1;
   flex-wrap: nowrap;
@@ -1646,6 +1659,13 @@ button.pn-row:active .pn-row-fill::after {
 }
 .is-phone > .pn-end.is-wide.is-open .pn-mic {
   width: 44px;
+}
+/* (online, sideways: the buttons and the reactions leave no height for the microphone too) */
+.is-phone > .pn-end.is-wide.is-open.is-low .pn-mic {
+  display: none;
+}
+.is-phone > .pn-end.is-wide.is-open.is-low .pn-won-faces {
+  margin-top: 14px;
 }
 .is-phone > .pn-end.is-wide .pn-best {
   gap: 5px;
@@ -2326,6 +2346,10 @@ button.pn-row:active .pn-row-fill::after {
 .pn.is-net {
   justify-content: flex-end;
 }
+/* (the writing from the top down: on a low screen it's the end that goes under, not the prompt) */
+.pn.is-net:has(> .pn-chat) {
+  justify-content: flex-start;
+}
 .pn.is-net > .pn-chat {
   margin-bottom: auto;
 }
@@ -2381,6 +2405,46 @@ button.pn-row:active .pn-row-fill::after {
   color: var(--color-text);
   font-size: var(--text-md);
   font-weight: 800;
+}
+/* the host's: how the table plays it, until the first prompt has been played */
+.pn-foot.is-early {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.pn-how {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-raised) 80%, transparent);
+  color: var(--moon);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.pn-how > svg {
+  flex: none;
+  color: var(--color-text-2);
+}
+.pn-how-says {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pn-how-change {
+  flex: none;
+  color: var(--gel-orchid);
+}
+.screen:has(:is(.pn-stage[data-lit="1"], .pn-pad.is-flood)) .pn-how {
+  background: color-mix(in oklab, var(--night) 22%, transparent);
+  color: var(--night);
+}
+.screen:has(:is(.pn-stage[data-lit="1"], .pn-pad.is-flood)) .pn-how :is(svg, .pn-how-change) {
+  color: inherit;
 }
 .pn-watching {
   position: relative;
@@ -2445,6 +2509,30 @@ span.pn-pad-toy {
   font-weight: 900;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+/* (开口说, on the phone of whoever is up: what they were asked) */
+.pn-pad-ask {
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: var(--moon);
+  color: var(--night);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.pn-pad.is-on .pn-pad-quote {
+  background: var(--night);
+  color: var(--moon);
+}
+@media (max-height: 640px) {
+  .pn-pad.is-on .pn-pad-toy {
+    width: 96px;
+    height: 96px;
+  }
 }
 .pn-pad-face {
   position: relative;
