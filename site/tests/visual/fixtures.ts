@@ -18,7 +18,10 @@ export const test = base.extend<{ isolatedNetwork: void }>({
     };
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (url.pathname.startsWith('/api/')) {
+      const toy = /^\/api\/figure\/(utoytoytoy\d)\/seat$/.exec(url.pathname);
+      if (toy) {
+        await route.fulfill({ path: `tests/fixtures/seats/${toy[1]}.jpg`, headers: { 'Access-Control-Allow-Origin': '*' } });
+      } else if (url.pathname.startsWith('/api/')) {
         const path = url.pathname.slice(4);
         if (!(path in replies)) unexpected.push(`API ${route.request().method()} ${path}`);
         await route.fulfill({ json: replies[path] ?? {} });

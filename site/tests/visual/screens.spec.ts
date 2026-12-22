@@ -16,7 +16,7 @@ const HIDE: Record<string, string[]> = { superlatives: ['.award-title'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
 /** an online table's. `seat`: the name this phone sits down with */
-type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' };
+type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' | 'toys' };
 const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
@@ -54,6 +54,7 @@ const screens: TableScreen[] = [
   { name: 'table-people', path: '/t/HHHH', ready: '.sheet', seat: '小明', action: 'table' },
   { name: 'table-dress', path: '/t/HHHH', ready: '.dress', seat: '小明', action: 'dress' },
   { name: 'table-cast', path: '/t/HHHH', ready: '.cast', seat: '小明', action: 'cast' },
+  { name: 'table-toys', path: '/t/MMMM', ready: '.rt-seat .mini[data-whole]', seat: '小雨', action: 'toys' },
   { name: 'table-night', path: '/t/HHHH', ready: '.night', seat: '小明', action: 'night' },
   ...['Button', 'Tile', 'Sheet', 'Tabs', 'Pill', 'RosterChip', 'OTPInput', 'EmptyState', 'GameHeader', 'PenaltyCard']
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
@@ -83,6 +84,8 @@ for (const screen of screens) {
     }
     if (screen.action === 'table') await page.locator('.table-btn').click();
     if (screen.action === 'dress') await page.locator('.rt-tag.is-me').click();
+    // (each picture is made see-through first, one at a time)
+    if (screen.action === 'toys') await expect(page.locator('.mini[data-whole]')).toHaveCount(4);
     if (screen.action === 'cast') await page.locator('.cast-btn').click();
     if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();
