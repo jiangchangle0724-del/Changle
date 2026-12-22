@@ -107,7 +107,7 @@ export default function Watch({ v }: { v: GameView }) {
           </button>
         )}
         <div className={`watch-bar ${idle ? "is-idle" : ""}`}>
-          <button type="button" className="watch-btn is-icon" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}>
+          <button type="button" className="watch-btn is-icon" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
             {zh ? "EN" : "中"}
           </button>
           <button

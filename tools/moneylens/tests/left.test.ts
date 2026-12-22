@@ -5,7 +5,8 @@ import { addDays, type Day } from "../src/core/dates";
 import { findRecurring } from "../src/core/recurring";
 import { setGoal } from "../src/app/goals";
 import { monthPlan } from "../src/app/calendar";
-import { dayOfSlot, isLeft, leftData, leftToSpend, payDays, paysOf, type Left, type Line } from "../src/app/left";
+import { billDays, dayOfSlot, isLeft, leftData, leftToSpend, payDays, paysOf, type Left, type Line } from "../src/app/left";
+import { comingRound, seriesOf } from "../src/app/series";
 import { BOOK, groupOf } from "../src/app/ledger";
 import { MemoryCache } from "../src/vault/memory";
 import type { Value } from "../src/vault/records";
@@ -51,6 +52,22 @@ test("every two weeks, every week; and what is not pay: no rhythm, a few cents, 
   assert.deepEqual(paysOf(interest, "2026-12-10"), [], "a few cents of interest is not pay");
   const stopped = ["2026-06-01", "2026-06-15", "2026-07-01", "2026-07-15", "2026-08-01"].map((d) => pay(d));
   assert.deepEqual(paysOf(stopped, "2026-12-10"), [], "pay that stopped in August is not still coming");
+});
+
+test("what a charge is expected to take next: its new price, but not a one-off's, until that has come twice", () => {
+  const charge = (posted: Day, cents: number): Line => pay(posted, -cents, "Invented Cloud box");
+  const usual = [["2026-08-09", 1000], ["2026-09-09", 1000], ["2026-10-09", 1000]] as const;
+  const next = (...later: (readonly [Day, number])[]): [number, number, number] => {
+    const lines = [...usual, ...later].map(([day, cents]) => charge(day, cents)), today = addDays(later.at(-1)?.[0] ?? "2026-10-09", 5);
+    const [found] = comingRound(lines, today), [series] = seriesOf(lines, () => today);
+    const coming = billDays(found!, lines, today, addDays(today, 40), today).filter((d) => !d.landed);
+    return [coming[0]!.amount, series!.typical, series!.yearly];
+  };
+  assert.deepEqual(next(), [1000, 1000, 12000]);
+  assert.deepEqual(next(["2026-11-09", 1300]), [1300, 1300, 15600], "a dearer plan is the price from now on");
+  assert.deepEqual(next(["2026-11-09", 60000]), [1000, 1000, 12000], "sixty times as much, once, is not");
+  assert.deepEqual(next(["2026-11-09", 100]), [1000, 1000, 12000], "nor a tenth of it");
+  assert.deepEqual(next(["2026-11-09", 2600], ["2026-12-09", 2600]), [2600, 2600, 31200], "twice, it is");
 });
 
 /** Three months of an invented household: pay twice a month into chequing, rent from chequing, a phone bill and a

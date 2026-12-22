@@ -373,6 +373,33 @@ try {
   await solo.page.locator('#restartBtn').tap();
   check('重来：从头开始', before > 1 && (await until(() => solo.page.evaluate(() => hangOn.sim.time < 1), 3000)) >= 0, `${before.toFixed(1)} s`);
 
+  // ---------- 第一次玩：手把手教，做到了自己往下走 ----------
+  const first = await context(PHONE, 'first');
+  await first.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);
+  await ready(first.page);
+  await first.page.locator('#startBtn').tap();
+  await until(() => first.page.evaluate(() => hangOn.phase === 'playing'), 8000);
+  const lesson = () => first.page.evaluate(() => document.querySelector('.coach')?.dataset.step ?? 'gone');
+  const reaches = (step, ms = 3000) => until(async () => (await lesson()) === step, ms);
+  const hold = (x, l, r) => first.page.evaluate(([x, l, r]) => { Object.assign(hangOn.touch.aim, { x, y: 0 }); Object.assign(hangOn.touch.grab, { l, r }); }, [x, l, r]);
+  check('第一次玩：开局先教推摇杆', (await reaches('reach')) >= 0);
+  await screenshot(first.page, 'first-lesson');
+  await hold(-1, false, false);
+  await sleep(800);
+  check('推反了不算会', (await lesson()) === 'reach');
+  await hold(1, false, false);
+  check('推对了：接着教按住手套', (await reaches('grab')) >= 0);
+  await hold(1, false, true);
+  check('抓住了：接着教左右手轮流', (await reaches('swap')) >= 0);
+  for (let k = 0; k < 12 && (await lesson()) === 'swap'; k++) {
+    await hold(1, k % 2 === 0, k % 2 === 1);
+    await sleep(450);
+  }
+  check('轮流抓了几下：会了，记下来，下次不再教', ['done', 'gone'].includes(await lesson()) && (await first.page.evaluate(() => localStorage.getItem('hang-on:taught'))) === '1', await lesson());
+  await hold(0, false, false);
+  check('教完自己收起来', (await reaches('gone', 6000)) >= 0);
+  await first.ctx.close();
+
   // ---------- 电视局的手柄不下载画面 ----------
   const tv = await context({ viewport: { width: 1280, height: 720 } }, 'tv');
   await tv.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=0`);

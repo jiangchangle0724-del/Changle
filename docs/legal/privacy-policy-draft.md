@@ -48,7 +48,7 @@ We only collect personal information needed to run the features you choose to us
 
 ## 3. Consent
 `[PLACEHOLDER: How consent is obtained (for example, by using the site or by an explicit step) is for counsel to confirm. See "To confirm with counsel" below.]` This Policy describes the collection, use, and disclosure of personal information on changle.ca.
-- **Optional features:** Features that send data to external AI or third-party APIs (such as AI anime avatar generation, `/split` receipt reading, or location-based restaurant search in `/eat`) only run when you choose to use them.
+- **Optional features:** Features that send data to external AI or third-party APIs (such as AI anime avatar generation, `/split` receipt reading, price-tag photos in `/tools/price`, or location-based restaurant search in `/eat`) only run when you choose to use them.
 - **Withdrawing consent:** You may stop using optional features at any time, delete your `/eat` data in `/eat`, or delete your changle.ca account in account settings. Note that withdrawing consent or deleting your account does not retroactively undo data already shared with merchants in `/tuan` or public wishlist entries. When an account is deleted, the user id is removed from a wish, but the wish text and the name typed on it stay.
 
 ## 4. Third-Party Services & Cross-Border Processing
@@ -62,6 +62,7 @@ We use the following processors and external services (see [`vendors.md`](./vend
   - *Gemini API:* Generating AI anime avatars, reading `/split` receipts when requested, and experimental Lyria music generation (owner tables only).
   - *Google OAuth & Google Places API:* Sign-in and restaurant search/photos in `/eat`.
   - *YouTube:* Song search/metadata and embedded video playback in DJ Booth and `/party`.
+- **Anthropic, PBC (Claude API):** Reading a photo of price tags in `/tools/price` when you take one (the photo is made smaller on your phone, sent without its location or camera details, and not kept by us), and optional AI writing in some games.
 - **Other public/metadata APIs:** Deezer (song tempo lookup), Apple iTunes Lookup (called directly from your browser in `/trip`), Open-Meteo and Environment and Climate Change Canada (weather), Ticketmaster and Eventbrite (public event feeds), and Coinbase / open.er-api.com / Frankfurter (currency exchange rates).
 
 - **Google Fonts:** One game (`/hang-on`) loads a font stylesheet from `fonts.googleapis.com`, so your browser contacts Google (your IP address and standard request data).
@@ -153,7 +154,7 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 
 ## 3. 同意与撤回
 `[PLACEHOLDER: 如何取得同意（例如通过使用网站，或通过明确的一步操作）须由律师确认。见下文「需与律师确认的事项」。]` 本政策说明 changle.ca 上个人信息的收集、使用与披露方式。
-- **可选功能：** 涉及向外部 AI 或第三方 API 发送数据的功能（如 AI 动漫头像生成、`/split` 小票识别、`/eat` 定位搜店）仅在您主动触发时才会执行。
+- **可选功能：** 涉及向外部 AI 或第三方 API 发送数据的功能（如 AI 动漫头像生成、`/split` 小票识别、`/tools/price` 拍价签、`/eat` 定位搜店）仅在您主动触发时才会执行。
 - **撤回同意：** 您可以随时停止使用可选功能、在 `/eat` 中点击删除您的数据，或在账号设置中删除您的 changle.ca 账号。请注意，删除账号无法撤回此前已提供给 `/tuan` 商家的订单信息，也无法撤回公开的心愿单条目：删除账号时，心愿单条目上的用户编号会被移除，但心愿文字和您填写的名字仍会保留。
 
 ## 4. 第三方服务与跨境处理
@@ -167,6 +168,7 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
   - *Gemini API：* 生成 AI 动漫头像、在您主动请求时识别 `/split` 小票，以及实验性 Lyria 音乐生成（仅限站长房间）。
   - *Google OAuth 与 Google Places API：* `/eat` 的登录与餐厅搜索/图片加载。
   - *YouTube：* 打碟与 `/party` 的歌曲搜索/信息查询及播放器视频加载。
+- **Anthropic, PBC（Claude API）：** 在 `/tools/price` 中，您主动拍照时读取照片里的价签（照片先在您的手机上缩小，发送时不带拍摄地点和相机信息，我们不保存），以及部分游戏中可选的 AI 写作。
 - **其他公开/元数据 API：** Deezer（查询歌曲节奏 BPM）、Apple iTunes Lookup（在 `/trip` 中由玩家浏览器直接请求试听片段）、Open-Meteo 与加拿大环境部（天气预报）、Ticketmaster 与 Eventbrite（公开活动列表），以及 Coinbase / open.er-api.com / Frankfurter（汇率）。
 
 - **Google Fonts：** 一个游戏（`/hang-on`）会从 `fonts.googleapis.com` 加载字体样式表，因此您的浏览器会联系 Google（含 IP 地址和常规请求信息）。

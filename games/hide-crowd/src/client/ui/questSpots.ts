@@ -22,6 +22,8 @@ export interface QuestSpotsPalette {
 }
 
 export interface QuestSpots {
+  /** there, or put away */
+  show(on: boolean): void;
   flash(spot: number, time: number): void;
   update(time: number, camera: THREE.Camera, reduced: boolean): void;
   dispose(): void;
@@ -122,6 +124,9 @@ export function addQuestSpots(scene: THREE.Scene, arena: ArenaId, palette: Quest
   const litAt = new Array<number>(count).fill(-Infinity);
 
   return {
+    show(on) {
+      for (const mesh of [bodies, trims, glows]) if (mesh) mesh.visible = on;
+    },
     flash(spot, time) {
       if (spot >= 0 && spot < count) litAt[spot] = time;
     },

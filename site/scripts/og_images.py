@@ -9,9 +9,15 @@ import struct
 from playwright.sync_api import sync_playwright
 
 SITE = Path(__file__).resolve().parents[1]
-# these games take their own picture, in the game itself (games/hide-crowd/tools/places/pictures.mjs,
-# scripts/art/rogue_how.py, how_freeze.py, how_limbo.py, how_tune.py)
-OWN = {'hide-in-the-crowd', 'rogue-thirteen', 'freeze-dance', 'limbo', 'name-that-tune'}
+# these games take their own picture, in the game itself
+OWN = {
+    'hide-in-the-crowd',  # games/hide-crowd/tools/places/pictures.mjs
+    'rogue-thirteen',  # scripts/art/rogue_how.py
+    'freeze-dance',  # scripts/art/how_freeze.py
+    'limbo',  # scripts/art/how_limbo.py
+    'kings-game',  # scripts/art/king_how.py
+    'name-that-tune',  # scripts/art/how_tune.py
+}
 
 
 def main():

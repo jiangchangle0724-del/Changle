@@ -212,7 +212,8 @@ def main():
                 elif ph == "result":
                     clear_stamps(phones, wait=False)
                     m = view(tv)["match"]
-                    host_next(host, "next" if m["n"] < m["of"] else "scores")
+                    if m:  # (on a slow machine the show may have moved on by itself meanwhile)
+                        host_next(host, "next" if m["n"] < m["of"] else "scores")
                     until(lambda: phase(tv) != "result", 3000)
                 else:
                     time.sleep(0.3)
@@ -247,7 +248,8 @@ def main():
                 elif ph == "result":
                     clear_stamps(phones, wait=False)
                     m = view(tv)["match"]
-                    host_next(host, "next" if m["n"] < m["of"] else "scores")
+                    if m:  # (on a slow machine the show may have moved on by itself meanwhile)
+                        host_next(host, "next" if m["n"] < m["of"] else "scores")
                     until(lambda: phase(tv) != "result", 3000)
                 else:
                     time.sleep(0.3)

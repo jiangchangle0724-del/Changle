@@ -1,7 +1,7 @@
 // The pages beside the app: the weekend's pictures to post (src/weekly.ts), sending an event in and the
 // owner's (src/forms.ts). The same look (src/view/style.ts), a bar with the way back, no stage. And what
 // they and the pictures ask of a published event as it is (the app has its own form of it: src/view/).
-import { esc, weekday, WEEKDAY, type Lang } from "./labels";
+import { degrees, esc, weekday, WEEKDAY, type Lang } from "./labels";
 import { documentOf, type Head } from "./hub";
 import { dayOf } from "./query";
 import type { PublicEvent } from "./types";
@@ -24,7 +24,7 @@ export function weatherWords(w: DayWeather, lang: Lang): string {
   const zh = lang === "zh";
   const kind = kindOf(w.code);
   const wet = w.rain !== null && w.rain >= 30 && kind !== "rain" && kind !== "drizzle" && kind !== "snow" && kind !== "storm" ? (zh ? `，降雨 ${w.rain}%` : `, ${w.rain}% rain`) : "";
-  return `${WEATHER_LABEL[kind][zh ? 0 : 1]} ${w.lo}–${w.hi}°${wet}`;
+  return `${WEATHER_LABEL[kind][zh ? 0 : 1]} ${degrees(w.lo, w.hi, lang)}${wet}`;
 }
 
 /** What these pages have that the app doesn't. */

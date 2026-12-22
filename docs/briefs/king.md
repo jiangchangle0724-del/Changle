@@ -15,19 +15,21 @@
 - 人的颜色、帽子、额头上的字：`who.ts`、`colors.ts`。联机时是座位自己的颜色和帽子（`site/src/shared/looks.ts`），没选帽子的给一顶别人没有的；名字开头一样的（小明、小雨）额头上写分得开的那个字
 - 留影：`Keep.tsx` 是按钮和那张纸，`edictPicture.ts` 画图（1080×1440，用到才下载）。大殿由 `stage.ts` 的 `picture()` 当场拍一张，图片版手机用 `guestArt.ts` 画；「拍现场」换成手机刚拍的照片，只在本机合成。图上的二维码带 `?from=poster`
 - `site/src/games/KingsGame.tsx`、`site/src/online/games/NetKing.tsx`、`TvKing.tsx` 只剩一行转出去
-- 首页卡片：`site/src/games/registry.ts` 里 id 是 `king` 的那一项（共用文件，只改这一项）；玩法文字 `site/src/games/how.ts`，三格图 `site/src/games/rules/frames.ts`
+- 首页卡片：`site/src/games/registry.ts` 里 id 是 `king` 的那一项（共用文件，只改这一项）；玩法文字 `site/src/games/how.ts`，三格图 `site/src/games/rules/frames.ts`。三张实景图和分享图 `public/og/kings-game.png` 用 `site/scripts/art/king_how.py` 拍：改了大殿就重拍，已经上线的实景图要换新名字
 
 ## 测试
 
 - `site/tests/king.test.ts`（圣旨、发签、三选一、图上的断行、颜色帽子和字），`site/tests/engine.test.ts` 里名字以 `king` 开头的四个（服务器规则、谁看得到什么、造反、旧牌局）
 - `site/scripts/king_check.py`：浏览器里从头玩到下一轮，单机、小手机、横屏、联机加电视。`king_moves.py` 是拔签、下旨的几个动作，别的检查也用它
 - 真 iPhone 的 Safari：PR 上贴 `ios-look` 标签，模拟器里会自己玩一轮国王游戏并录像（`king-film.mp4`；动作在 `site/scripts/ios_look/king.js`，由 `ios_scenes.mjs` 放进去；左下角写着是 3D 还是图片版、一秒几帧）
+- GitHub 的 Mac 排不上时，本机也能用 Safari 的内核（WebKit）看：装 `webkit2gtk-driver` 和 `xvfb`，用 selenium 打开 `ios_scenes.mjs` 生成的 `/ios-king-film.html`，它自己玩一轮（2026-12-22 这样看过，3D 大殿和留影都正常）
 - 没有图形芯片的机器（CI）画的是图片版；想看 3D 加 `3d`，或者在页面里先设 `window.__kingAnyGl = true`（只在本地有）
 
 ## 定过的事
 
 - 签比人多一支，没人看，是国王自己的号码：点到它就是国王点到自己。
 - 连着当国王的机会一次比一次小（0.45 倍）。
+- 没写名字就开始的（马上开始），不叫 1号、2号，叫头上戴的：小猫、兔兔……（`who.ts` 的 `byHat`）。号码只留给签，不然「3号」不知道说的是谁。
 - 谁的号码只在自己手机上；国王手里的三道旨，别人和大屏都看不到；被点到的，追光找到才亮名字。
 - 皇冠落下来（声音和画面同一下）才写谁是国王。
 - 国王说自己的旨可以不打字，直接说，只点号码。
@@ -43,8 +45,10 @@
 ## 交给别的对话
 
 - 设计：`site/src/games/StickCup.tsx`（12-22 上线的 3D 签筒）只有老的国王游戏在用，现在没人用了，要不要留由设计对话定。
+- 命运转盘：`site/scripts/dare_timer_check.py` 第 6 段还在找老转盘的「转一个」按钮，新转盘上线后找不到了（前 5 段包括国王游戏都过）。
 
 ## 记录
 
 - 2026-11-02 建档案。
 - 2026-12-22 Steve：「进行完整的扫描，找出问题以及可以优化的地方，进行迭代大升级……我希望这是你见过世面的最惊艳的产品」。扫出来的老问题：3 人时三个人的命令会点到同一个号两次；有人不做没有回头路，还把所有人都列出来；联机重新发签，最后一部手机拔不动；不等了直接开，没拔的人没有号码；小手机上号码被按钮挡住；命令和号码都是随机的，国王没得选；单机不揭晓谁是几号；只有 48 道。全部重做，见上面。
+- 2026-12-22 晚：上线后又看了一遍（#1932）。最要紧的一条：「马上开始」不写名字，大家就叫 1号、2号，和签上的号码混在一起，改成叫头上戴的。另外号码圆牌和字对齐、标题保持一行、辣度画成小辣椒、卡片和分享图换成大殿实景。
