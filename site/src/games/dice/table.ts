@@ -330,7 +330,11 @@ export class Table {
     this.pour = null;
     this.level.to = Math.min(1, level);
     this.swellAt = now;
-    this.spilledAt = over ? now + 260 : -1;
+    this.spilledAt = over ? now + 140 : -1;
+  }
+  /** One sweet too many: it rolls off. */
+  tip(now: number) {
+    this.spilledAt = now + 330;
   }
   /** The glass goes to somebody's mouth: from here down to there. */
   startSip(from: number, to: number) {
@@ -378,6 +382,7 @@ export class Table {
     // the table brings the glass round, the way the game goes, and on round again to put it back
     const front = shot === "glass" || shot === "drink";
     if (front !== (was === "glass" || was === "drink")) {
+      this.susan.response = 0.95;
       this.susan.to += Math.PI * (this.dir.to < 0 ? -1 : 1);
       if (this.still) this.susan.set(this.susan.to);
       else this.slosh(front ? -1.5 : 1.2, 0.4);
@@ -392,11 +397,23 @@ export class Table {
     // the beer feels the glass being picked up, and put down
     if (!this.still && (shot === "drink" || was === "drink")) this.slosh(1.6, -2.2);
   }
+  /** Which way round it goes now. */
+  get facing() {
+    return this.dir.to;
+  }
   /** Which way round the lights run (they slow, stop and turn when it changes). */
   way(dir: 1 | -1, now = false) {
     if (this.dir.to !== dir && !this.still && !now) this.lights.x = 1;
     this.dir.to = dir;
     if (now || this.still) this.dir.set(dir);
+  }
+  /** A pair: the whole table goes once round, the new way, glass and all. */
+  round() {
+    if (this.still) return;
+    this.susan.response = 1.5;
+    this.susan.to += Math.PI * 2 * (this.dir.to < 0 ? -1 : 1);
+    this.lights.x = 1;
+    this.slosh(this.dir.to < 0 ? 1.8 : -1.8, 0);
   }
   /** What the dice said, as light. */
   feel(tone: Tone) {
@@ -466,7 +483,7 @@ export class Table {
     this.flow.to = this.pour ? 1 : 0;
     L.flow = clamp(this.flow.step(dt));
     L.danger = (this.sweetsAt ? clamp((this.sweetsAt.length - 3) / 3) : clamp((L.level + SWELL - 0.8) / 0.2)) * (this.shot === "glass" ? 1 : 0);
-    const run = this.spilledAt > 0 ? clamp((now - this.spilledAt) / 1500) : 0;
+    const run = this.spilledAt > 0 ? clamp((now - this.spilledAt) / 1250) : 0;
     this.spillGone.to = run;
     if (run > this.spillGone.x) this.spillGone.set(run);
     L.spill = this.spillGone.step(dt);

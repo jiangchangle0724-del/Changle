@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { haptic } from "../../lib/sfx";
 import { POT_MAX, sipsOf } from "../../shared/engine/games/dice";
 import type { DiceView } from "../../shared/protocol";
+import { upOf, useSensorStatus } from "../../party/sensors";
 import { useStore } from "../../store";
 import { useShakeToShuffle } from "../rogueShake";
 import { DiceStage, tossed } from "./Stage";
@@ -81,6 +82,22 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
     send("roll", { x1: f.x, z1: f.z, seed: f.seed, ...(f.from ? { fx: f.from[0], fz: f.from[1] } : {}) });
   };
   const shake = useShakeToShuffle(mine && (v.phase === "roll" || rolling), () => throwIt());
+
+  // with the sensors on, the beer stays level however the phone is held
+  const sensing = useSensorStatus() === "on";
+  useEffect(() => {
+    if (!sensing) return;
+    const lean = (e: DeviceOrientationEvent) => {
+      if (e.beta === null) return;
+      const [x, y] = upOf(e.beta, e.gamma ?? 0);
+      table.lie(-x / Math.max(0.5, y), 0);
+    };
+    window.addEventListener("deviceorientation", lean);
+    return () => {
+      window.removeEventListener("deviceorientation", lean);
+      table.lie(0, 0);
+    };
+  }, [sensing, table]);
 
   /* the bottle */
   const pour = (on: boolean) => {
@@ -208,16 +225,38 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
     </div>
   );
 
+  /* online, the host can throw for somebody who isn't looking, and pass over somebody who has gone */
+  const host = forThem && !rolling && v.phase !== "result" && (
+    <span className="dc-host">
+      {v.phase === "roll" && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={forThem.throwIt}>
+          <Crown size={14} strokeWidth={2.4} aria-hidden="true" />
+          {zh ? "替 TA 掷" : "Throw for them"}
+        </button>
+      )}
+      <button type="button" className="btn btn-ghost btn-sm" onClick={forThem.skip}>
+        {v.phase !== "roll" && <Crown size={14} strokeWidth={2.4} aria-hidden="true" />}
+        {zh ? "跳过" : "Skip"}
+      </button>
+    </span>
+  );
+  const watching = (says: string) => (
+    <div className="dc-others">
+      <p className="dc-wait">{says}</p>
+      {host}
+    </div>
+  );
+
   /* the one button, by the thumb */
   let actions: ReactNode;
-  if (picking) actions = mine ? undefined : <p className="dc-wait">{custom ? (zh ? `${who} 在挑谁受罚` : `${who} is choosing who takes them`) : zh ? `${who} 在挑谁喝` : `${who} is choosing who drinks`}</p>;
+  if (picking) actions = mine ? undefined : watching(custom ? (zh ? `${who} 在挑谁受罚` : `${who} is choosing who takes them`) : zh ? `${who} 在挑谁喝` : `${who} is choosing who drinks`);
   else if (v.phase === "pour" && landed)
     actions = mine ? (
       <HoldButton on={t.pouring} onHold={pour} full={custom ? (t.sweets ?? 1) / POT_MAX : undefined} table={table} custom={custom}>
         {t.pouring ? (zh ? "松手就停" : "Let go to stop") : custom ? (zh ? "按住放糖" : "Hold to add sweets") : zh ? "按住倒酒" : "Hold to pour"}
       </HoldButton>
     ) : (
-      <p className="dc-wait">{custom ? (zh ? `${who} 在放糖` : `${who} is adding sweets`) : zh ? `${who} 在倒酒` : `${who} is pouring`}</p>
+      watching(custom ? (zh ? `${who} 在放糖` : `${who} is adding sweets`) : zh ? `${who} 在倒酒` : `${who} is pouring`)
     );
   else if (mine)
     actions = (
@@ -228,28 +267,21 @@ export function useDice({ v, at, send, name, custom, mine, me = false, forThem, 
           </button>
         )}
         {/* (it never leaves while the dice fly: the thumb stays where it is, turn after turn) */}
-        <button type="button" className="btn btn-primary btn-lg dc-throw" onClick={() => throwIt()} aria-disabled={!mayThrow || undefined}>
+        <button
+          type="button"
+          className="btn btn-primary btn-lg dc-throw"
+          onClick={() => {
+            // (nothing to do but look at the number: a tap hurries on to the next one)
+            if (v.phase === "result" && landed && !sip) send("next");
+            else throwIt();
+          }}
+          aria-disabled={!mayThrow || undefined}
+        >
           {zh ? "掷骰子" : "Throw the dice"}
         </button>
       </>
     );
-  else
-    actions = (
-      <div className="dc-others">
-        <p className="dc-wait">{v.phase === "roll" ? (zh ? `等 ${who} 掷骰子` : `${who} is about to throw`) : says ? "" : zh ? `${who} 掷出去了` : `${who} threw`}</p>
-        {forThem && v.phase === "roll" && !rolling && (
-          <span className="dc-host">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={forThem.throwIt}>
-              <Crown size={14} strokeWidth={2.4} aria-hidden="true" />
-              {zh ? "替 TA 掷" : "Throw for them"}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={forThem.skip}>
-              {zh ? "跳过" : "Skip"}
-            </button>
-          </span>
-        )}
-      </div>
-    );
+  else actions = watching(v.phase === "roll" ? (zh ? `等 ${who} 掷骰子` : `${who} is about to throw`) : says ? "" : zh ? `${who} 掷出去了` : `${who} threw`);
 
   return { body, actions, table, drunk: t.drunk, landed, rolling };
 }

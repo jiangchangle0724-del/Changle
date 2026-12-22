@@ -1043,7 +1043,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   ];
 
   /* ---------------- the phone is the glass ---------------- */
-  const diveUniforms = { uTime: time, uDive: { value: 0 }, uLine: { value: 0 }, uLean: beerUniforms.uLean, uFizz: beerUniforms.uFizz, uAspect: { value: 0.5 }, uFoam: { value: 0.1 } };
+  const diveUniforms = { uTime: time, uDive: { value: 0 }, uLine: { value: 0 }, uLean: beerUniforms.uLean, uFizz: beerUniforms.uFizz, uAspect: { value: 0.5 }, uFoam: { value: 0.1 }, uHave: { value: 1 } };
   const dive = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
@@ -1055,7 +1055,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       fragmentShader: /* glsl */ `
         ${NOISE}
         varying vec2 vUv;
-        uniform float uTime, uDive, uLine, uFizz, uAspect, uFoam;
+        uniform float uTime, uDive, uLine, uFizz, uAspect, uFoam, uHave;
         uniform vec2 uLean;
         void main(){
           vec2 p = vec2(vUv.x * uAspect, vUv.y);
@@ -1065,7 +1065,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float edge = max(fwidth(d), 0.001);
           // the glass closes in from the sides as the eye comes to it
           float open = mix(0.2, 1.7, smoothstep(0.35, 1.0, uDive)) * max(uAspect, 0.8);
-          float in_ = smoothstep(open, open - 0.12, abs(p.x)) * smoothstep(0.3, 0.75, uDive);
+          float in_ = smoothstep(open, open - 0.12, abs(p.x)) * smoothstep(0.3, 0.75, uDive) * uHave;
           float tops = 0.05 * vnoise(vec2(p.x * 9.0, uTime * 0.2)) + 0.022 * vnoise(vec2(p.x * 24.0, 3.0 + uTime * 0.3));
           float alpha = smoothstep(-edge, edge, d + tops) * in_;
           if (alpha < 0.004) discard;
@@ -1208,7 +1208,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     footMat.color.set(L.sweets ? "#6d78c8" : "#b8630f");
     footMat.emissive.set(L.sweets ? "#5a6cff" : "#ff8a1a");
     warn.visible = L.danger > 0.01;
-    warnMat.color.set("#ffc24a").lerp(color.set("#ff2f4c"), Math.min(1, L.danger * 1.25)).multiplyScalar(L.danger * (0.75 + 0.35 * Math.sin(t * (6 + 16 * L.danger))));
+    warnMat.color.set("#ffc24a").lerp(color.set("#ff2f4c"), Math.min(1, L.danger * 1.25)).multiplyScalar(L.danger * (1.05 + 0.45 * Math.sin(t * (6 + 16 * L.danger))));
     runs.visible = L.spill > 0.004 && !L.sweets;
     spill.uSpill.value = L.spill;
 
@@ -1247,19 +1247,22 @@ export function createWorld(canvas: HTMLCanvasElement): World {
         // falls in, two small bounces
         const h = k < 0.5 ? 1 - (k / 0.5) ** 2 : k < 0.8 ? 0.09 * (1 - ((k - 0.65) / 0.15) ** 2) : 0.02 * (1 - ((k - 0.9) / 0.1) ** 2);
         const gone = i >= 6 ? L.spill : 0;
-        candy.setMatrixAt(i, m4.makeTranslation(x * (k < 0.5 ? k * 2 : 1) + gone * 3, y + h * 4.2 - gone * gone * 5, z));
+        // (the seventh hops off the heap, over the rim, and rolls away on the table)
+        candy.setMatrixAt(i, m4.makeTranslation(x * (k < 0.5 ? k * 2 : 1) - gone * 3.4, Math.max(SWEET_R, y + h * 4.2 + gone * 2 - gone * gone * 6.4), z + gone * 0.8));
       }
       candy.instanceMatrix.needsUpdate = true;
     }
 
     /* the dive */
-    dive.visible = L.dive > 0.3 && !L.sweets;
+    dive.visible = L.dive > 0.3 && !L.sweets && wet > 0.004;
     if (dive.visible) {
       diveUniforms.uDive.value = L.dive;
       v3b.set(v3.x, TABLE_Y + G.base + wet * INSIDE, v3.z).project(eye);
       diveUniforms.uLine.value = v3b.y;
       diveUniforms.uAspect.value = W / H;
       diveUniforms.uFoam.value = 0.055 + L.head * 0.9;
+      // (the last drop: nothing is left lying across the foot of the screen)
+      diveUniforms.uHave.value = Math.min(1, wet / 0.05);
     }
     backUniforms.uAspect.value = W / H;
 

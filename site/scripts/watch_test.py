@@ -940,40 +940,51 @@ def t_wheel(t):
 
 
 def t_dice(t):
+    """(the game itself is walked through by dice_check.py)"""
     t.start("dice")
     ok(t.wait_phase("roll"), "dice: the dice wait")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "dc-01-roll")
-    ok(t.tv.locator(".tvdc-dice .die").count() == 2 and t.tv.locator(".tvdc-rules li").count() == 5, "dice: two dice, the glass, the rules along the bottom")
+    ok(t.tv.locator(".tvdc .dc-box").count() == 1 and t.tv.locator(".tvdc-rules li").count() == 5, "dice: the table, and what each throw does along the bottom")
     for r in range(4):
-        clear_stamps(t.players)
         before = view(t.host)["roll"]
         turn = by_pid(t, view(t.host)["turn"])
-        turn.get_by_role("button", name=L("掷骰子", "Roll")).last.click()
-        ok(until(lambda: view(t.tv)["roll"] == before + 1, 4000), f"dice: roll {r}")
+        until(lambda: turn.locator(".dc-throw:not([aria-disabled])").count() == 1, 9000)
+        turn.locator(".dc-throw").click()
+        ok(until(lambda: view(t.tv)["roll"] == before + 1, 4000), f"dice: throw {r}")
         if r == 0:
             t.tv.wait_for_timeout(300)
-            shot([t.tv], "dc-02-rolling")
+            shot([t.tv], "dc-02-flying")
         ok(until(lambda: t.tv.locator(".tvdc-sum").count() == 1, 6000), f"dice: the dice land ({r})")
         v = view(t.tv)
-        ok(t.tv.locator(".tvdc-sum").inner_text() == str(sum(v["dice"])) and t.tv.locator(".tvdc-rules li.is-now").count() == 1, f"dice: {v['dice']} and what it means ({v['outcome']})")
+        a, b = v["dice"]
+        says = "1+1" if v["outcome"] == "ones" else f"{a}+{b}" if v["outcome"] == "double" else str(a + b)
+        ok(t.tv.locator(".tvdc-sum").inner_text() == says and t.tv.locator(".tvdc-rules li.is-now").count() == (0 if v["outcome"] == "safe" else 1), f"dice: {v['dice']} and what it means ({v['outcome']})")
         if r < 2:
             t.tv.wait_for_timeout(600)
             shot(t.screens if r == 0 else [t.tv], f"dc-0{3 + r}-{v['outcome']}")
         if r == 1:
             # the watching phone held upright: the stage lies on its side
             t.watcher.set_viewport_size({"width": 390, "height": 844})
-            ok(until(lambda: t.watcher.locator(".watch-turn.is-turned .tvdc-dice").count() == 1, 3000), "dice: held upright, the watching phone lays the stage on its side")
+            ok(until(lambda: t.watcher.locator(".watch-turn.is-turned .tvdc .dc-box").count() == 1, 3000), "dice: held upright, the watching phone lays the stage on its side")
             t.watcher.wait_for_timeout(400)
             shot([t.watcher], "dc-05-upright")
             t.watcher.set_viewport_size({"width": 844, "height": 390})
+        if v["phase"] == "pour":
+            at = turn.locator(".dc-hold").bounding_box()
+            turn.mouse.move(at["x"] + 40, at["y"] + 20)
+            turn.mouse.down()
+            turn.wait_for_timeout(400)
+            shot([t.tv], "dc-06-pour")
+            turn.mouse.up()
         if v["phase"] == "assign":
-            shot([t.tv], "dc-ones")
-            turn.locator(".picker .chip").nth(1).click()
-            until(lambda: view(t.tv)["phase"] == "result", 4000)
-        clear_stamps(t.players)
-        turn.get_by_role("button", name=L("下一个", "Next")).first.click()
-        until(lambda: view(t.tv)["phase"] == "roll", 4000)
+            turn.locator(".who:not([disabled])").first.click()
+        until(lambda: view(t.tv)["phase"] == "roll" or any(g.locator(".dc-drink").count() for g in t.players), 9000)
+        for g in t.players:
+            if g.locator(".dc-drink").count():
+                shot([t.tv], "dc-07-drink")
+                g.locator(".dc-drink").click()
+        ok(until(lambda: view(t.tv)["phase"] == "roll", 12000), f"dice: on to the next throw ({r})")
     t.end()
 
 

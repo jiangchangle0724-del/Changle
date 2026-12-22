@@ -71,6 +71,8 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
 
   /* the still picture follows the table loosely: where the eye is, whether they roll, how full it is */
   const [deep, setDeep] = useState(false);
+  /** a phone that took the picture's memory back while it was away: a fresh canvas, a few times at most */
+  const [canvasNo, setCanvasNo] = useState(0);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!deep) return setSettled(false);
@@ -214,7 +216,11 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
 
     const lost = (e: Event) => {
       e.preventDefault();
-      if (!gone) fail();
+      if (gone) return;
+      if (canvasNo >= 3) return fail();
+      up = false;
+      setDeep(false);
+      setCanvasNo(canvasNo + 1);
     };
     canvas.addEventListener("webglcontextlost", lost);
     if (!failed && (asked() ?? wants3d()))
@@ -248,7 +254,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
       gl?.dispose();
       world.current = null;
     };
-  }, [table, still, tv]);
+  }, [table, still, tv, canvasNo]);
 
   /* ---------------- the finger ---------------- */
 
@@ -339,7 +345,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, covere
           </div>
         )}
         {!settled && <i className="dc-still-beer" style={{ ["--full" as string]: flat.level }} />}
-        <canvas ref={cv} />
+        <canvas key={canvasNo} ref={cv} />
       </div>
       <div
         className={`dc-grip ${hand ? `is-${hand}` : ""}`}

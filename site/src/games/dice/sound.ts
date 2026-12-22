@@ -179,14 +179,14 @@ export const diceSfx = {
       src.connect(n);
       n.connect(m).connect(g);
     };
-    mix(ring, 1.15);
-    mix(ring2, 0.6);
-    mix(splash, 0.1);
+    mix(ring, 0.62);
+    mix(ring2, 0.32);
+    mix(splash, 0.055);
     // the bottle drinks air: a slow glug under it all
     const glug = c.createOscillator();
     glug.frequency.value = 7.2;
     const deep = c.createGain();
-    deep.gain.value = 0.26 * vol;
+    deep.gain.value = 0.24 * vol;
     glug.connect(deep).connect(g.gain);
     glug.start();
     g.connect(voice(b, 0.14));

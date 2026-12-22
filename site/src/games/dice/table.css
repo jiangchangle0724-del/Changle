@@ -129,6 +129,10 @@
 .dc-tag[data-on] {
   opacity: 1;
 }
+/* (over the bowl the glass is up behind the names) */
+.dc-box[data-shot="bowl"] .dc-tag {
+  opacity: 0;
+}
 .dc-tag > * {
   text-shadow: 0 1px 8px var(--night), 0 0 3px var(--night);
 }

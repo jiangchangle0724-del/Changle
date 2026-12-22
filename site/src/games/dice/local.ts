@@ -74,7 +74,8 @@ class LocalTable {
   }
   private timer(key: string, ms: number, fn: () => void) {
     this.clear(key);
-    if (key === "next" && this.paying) return;
+    // (and round one phone there is always somebody to pour: the bottle waits, too)
+    if ((key === "next" && this.paying) || key === "idle") return;
     this.timers.set(
       key,
       window.setTimeout(() => {

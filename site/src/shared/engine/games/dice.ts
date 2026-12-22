@@ -16,14 +16,14 @@ export const ROLL_MS = 1500;
 /** The number is up this long before the stamp, or before the turn moves on. */
 export const LOOK_MS = 750;
 const SAFE_MS = 1250;
-const TURN_ROUND_MS = 1700;
+const TURN_ROUND_MS = 1900;
 /** After a pour that held; and the time a pour that didn't takes to run down the glass. */
 const POURED_MS = 1500;
-export const SPILL_MS = 1300;
+export const SPILL_MS = 1650;
 /** A stamp is up about this long on the phones that only watch (online/Overlays.tsx). */
 const PAID_MS = 4300;
 /** Nobody touches the bottle: it pours a little by itself (a phone gone dark, or an older page). */
-const POUR_IDLE_MS = 14_000;
+const POUR_IDLE_MS = 20_000;
 
 /** What always stands in the glass when it is somebody's turn. */
 export const BASE = 0.3;
@@ -122,6 +122,8 @@ type S = {
   full?: boolean;
   /** how many times in a row whoever has the dice has drunk: they throw again */
   again?: number;
+  /** a pair with two at the table: they throw again as well */
+  stays?: boolean;
   /** the pour under way: what the glass held, and since when */
   pour?: { from: number; at: number } | null;
   /** the last pour went over the rim */
@@ -142,6 +144,7 @@ function start(s: S, who: string, api: Api, again = 0) {
   s.pour = null;
   s.over = false;
   s.again = again;
+  s.stays = false;
   s.n = (s.n ?? 0) + 1;
   s.order = api.ids();
 }
@@ -157,11 +160,11 @@ function over(s: S, api: Api, ms: number) {
   api.timer("next", api.now + ms, s.n ?? 0);
 }
 
-/** The turn is done: whoever drank throws again, or on it goes. */
+/** The turn is done: whoever drank throws again (if their phone is still here), or on it goes. */
 function onto(s: S, api: Api) {
   const again = s.again ?? 0;
   const here = api.online(s.turn) || !api.ids().some((id) => api.online(id));
-  if (again && api.has(s.turn) && here) return start(s, s.turn, api, again);
+  if ((again || s.stays) && api.has(s.turn) && here) return start(s, s.turn, api, again);
   start(s, onward(s, api), api);
 }
 
@@ -251,8 +254,9 @@ export const dice: GameDef<S> = {
           case "double": {
             const two = api.ids().length < 3;
             // (with two at the table the other way round is the same one: throw again instead)
-            if (!two) s.dir = way(s) === 1 ? -1 : 1;
-            s.again = two ? (s.again ?? 0) + 1 : 0;
+            if (two) s.stays = true;
+            else s.dir = way(s) === 1 ? -1 : 1;
+            s.again = 0;
             return over(s, api, ROLL_MS + TURN_ROUND_MS);
           }
           case "seven":
@@ -375,7 +379,7 @@ export const dice: GameDef<S> = {
       pour: s.pour ?? null,
       over: !!s.over,
       fling: s.fling ?? null,
-      next: s.phase === "result" && s.again ? s.turn : onward(s, api),
+      next: s.phase === "result" && (s.again || s.stays) ? s.turn : onward(s, api),
     };
   },
 };

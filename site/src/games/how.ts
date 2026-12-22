@@ -53,8 +53,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     how: t("24 张牌，叫主、跟牌、抢墩，先到 10 分的队赢。人不够四个，电脑补位。", "24 cards. Call trump, follow suit, take tricks. First team to 10 wins. Short of four? Bots fill the seats."),
   },
   dice: {
-    how: t("掷出七往公杯里倒酒，八喝一半，九全喝，双一指定别人喝完。", "Roll a seven, top up the shared glass. Eight, drink half. Nine, drink it all. Snake eyes, pick someone to finish it."),
-    custom: t("掷出七罚池加码，八罚一半，九全罚，双一指定别人全罚。", "Roll a seven and the shared pot grows. Eight, take half of it. Nine, take it all. Snake eyes, pick someone to take the lot."),
+    how: t("掷到七往公杯里倒酒，倒多少自己定，溢出来自己喝光。八喝一半，九全喝，双一点别人喝。谁喝了谁接着掷。", "Throw a seven and pour into the shared glass, as much as you dare: spill it, and you drink it all. Eight, drink half. Nine, drink it all. Snake eyes, pick who drinks. Whoever drank throws next."),
+    custom: t("掷到七往杯里放糖，几颗糖罚几次，装不下全归你。八罚一半，九全罚，双一点别人罚。谁受罚谁接着掷。", "Throw a seven and drop sweets in the glass, one for each time of the penalty: too many, and they're all yours. Eight, take half. Nine, take them all. Snake eyes, pick who takes them. Whoever took it throws next."),
   },
   freeze: {
     how: t("音乐响就跳，突然停下时所有人定住不动。动了的人喝。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves, drinks. Online, every phone stops at the same moment."),

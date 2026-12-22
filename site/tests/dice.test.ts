@@ -197,7 +197,7 @@ test("over the rim, and it's yours", () => {
   // nobody pours at all
   const idle = table(2);
   idle.roll(3, 4);
-  idle.wait(ROLL_MS + 15_000);
+  idle.wait(ROLL_MS + 21_000);
   ok(idle.v().phase === "result" && idle.v().level > BASE && !idle.v().over, "nobody touches the bottle: a little goes in, and on it goes");
   // a glass filled to the rim leaves the next seven no way out
   const full = table(2);

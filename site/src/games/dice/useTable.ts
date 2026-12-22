@@ -1,3 +1,4 @@
+import { useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { haptic } from "../../lib/sfx";
 import { dropped, POT_MAX, ROLL_MS, spills } from "../../shared/engine/games/dice";
@@ -61,8 +62,11 @@ export function useTable({
 
   /* the throw */
   const start = useMemo(() => (v.roll ? at(v.rolledAt) : -1e9), [v.roll, v.rolledAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  const landed = useAt(start + ROLL_MS);
-  const looked = useAt(start + ROLL_MS + LOOK_GLASS);
+  // (with reduced motion nothing flies: they lie there at once)
+  const still_ = useReducedMotion() ?? false;
+  const landsAt = start + (still_ ? 220 : ROLL_MS);
+  const landed = useAt(landsAt);
+  const looked = useAt(landsAt + LOOK_GLASS);
   const lying = useRef(false);
   useLayoutEffect(() => {
     const now = performance.now();
@@ -70,8 +74,9 @@ export function useTable({
     // (a room from before the throws were all worked out alike: any throw will do)
     const fling = v.roll ? (v.fling ?? { x: 0, z: -70, seed: v.roll * 7919 }) : OPENING;
     table.throw(v.dice, fling, fresh ? start : -1e9);
-    if (fresh && loud.current.sound) diceSfx.throw(table.hits(), start, loud.current.vol);
-    if (fresh && loud.current.feel && now - start < 300) diceSfx.feel(table.hits());
+    const hits = still_ ? table.hits().slice(0, 3).map((h, i) => ({ ...h, at: 20 + i * 70 })) : table.hits();
+    if (fresh && loud.current.sound) diceSfx.throw(hits, start, loud.current.vol);
+    if (fresh && loud.current.feel && now - start < 300) diceSfx.feel(hits);
     if (!fresh) lying.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, v.roll, start]);
@@ -96,7 +101,9 @@ export function useTable({
   const first = useRef(true);
   useEffect(() => {
     if (!landed) return;
+    const turned = !first.current && table.facing !== (v.dir ?? 1);
     table.way(v.dir ?? 1, first.current);
+    if (turned) table.round();
     first.current = false;
   }, [table, landed, v.dir]);
 
@@ -129,6 +136,7 @@ export function useTable({
 
   /* pouring: from this phone's own button (pourOn / pourOff), or as the room says somebody else is */
   const mine = useRef(false);
+  const running = useRef(false);
   const [pouring, setPouring] = useState(false);
   const tick = useRef(0);
   const run = (from: number, since: number) => {
@@ -156,9 +164,11 @@ export function useTable({
     };
     step();
     tick.current = window.setInterval(step, 60);
+    running.current = true;
     setPouring(true);
   };
   const stop = () => {
+    running.current = false;
     window.clearInterval(tick.current);
     diceSfx.pourStop();
     setPouring(false);
@@ -172,7 +182,10 @@ export function useTable({
         if (over) window.setTimeout(() => diceSfx.spill(loud.current.vol), 280);
         else diceSfx.fizz(loud.current.vol);
       }
-    } else if (loud.current.sound && over) diceSfx.spill(loud.current.vol * 0.6);
+    } else if (over) {
+      table.tip(now);
+      if (loud.current.sound) window.setTimeout(() => diceSfx.sweet(0, loud.current.vol), 700);
+    }
     if (over) {
       window.setTimeout(() => {
         table.feel("fire");
@@ -214,7 +227,7 @@ export function useTable({
   }, [v.phase, v.turn]);
 
   const pourOn = () => {
-    if (pouring || mine.current) return false;
+    if (running.current || mine.current) return false;
     mine.current = true;
     table.go("glass");
     run(v.level, performance.now());
@@ -222,7 +235,7 @@ export function useTable({
   };
   /** What went in; null when it wasn't running. */
   const pourOff = (): { level: number; add: number } | null => {
-    if (!pouring || !mine.current) return null;
+    if (!running.current || !mine.current) return null;
     const now = performance.now();
     const level = Math.max(v.level + 0.05, table.poured(now));
     const add = Math.max(1, (own ?? pot) - pot);
