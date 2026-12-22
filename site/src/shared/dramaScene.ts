@@ -16,6 +16,10 @@ import type { T } from "../i18n";
 import { clean } from "./engine/api";
 
 export const SCENE_LIMITS = { title: 30, setup: 220, name: 16, brief: 60, alibi: 110, culprit: 16, card: 180, ask: 40, twist: 150 } as const;
+/** 现编一出: how many ideas a table holds, how many of them one person's, and how long one can be. */
+export const IDEAS_MOST = 10;
+export const IDEAS_EACH = 2;
+export const IDEA_CHARS = 60;
 /** The most roles a scene can have, and how long its lines may be, in Chinese (English takes twice the letters). */
 export const MOST_ROLES = 6;
 const LINE_LIMITS = { trait: 90, say: 110, beat: 90 } as const;

@@ -129,6 +129,7 @@ function judge(s: S, api: Api) {
     s.phase = "end";
     s.winner = s.alive[0] ?? null;
     api.fx("win", s.winner ?? undefined);
+    if (s.winner) api.won([s.winner]);
     return;
   }
   if (s.auto) {

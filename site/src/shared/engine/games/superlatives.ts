@@ -104,6 +104,8 @@ function nextRound(s: S, api: Api, asker: string | null | undefined) {
   if (s.round >= s.total) {
     s.phase = "ceremony";
     api.fx("win");
+    const most = Math.max(0, ...Object.values(s.awards).map((l) => l.length));
+    if (most) api.won(Object.keys(s.awards).filter((pid) => s.awards[pid].length === most));
     stampLater(s, api, TOAST_MS);
     return;
   }
