@@ -51,7 +51,17 @@ export function HatRack(props: Wardrobe & { records: Records; seat: number }) {
               <button type="button" class={`hat-card${left ? " is-shut" : ""}${on ? " is-on" : ""}`} disabled={left > 0} {...(left ? {} : { "aria-pressed": on })} onClick={() => props.wear(on ? 0 : hat)}>
                 <Dango seat={props.seat} mood={left ? "asleep" : "happy"} hat={hat} />
                 <strong>{hatName(hat)}</strong>
-                <small>{left ? t("hatToGo", { place: t(ARENAS[chapter]), n: left }) : t(on ? "hatOff" : "hatWear")}</small>
+                <small>
+                  {left ? (
+                    <>
+                      {t(ARENAS[chapter])}
+                      <br />
+                      {t("hatToGo", { n: left })}
+                    </>
+                  ) : (
+                    t(on ? "hatOff" : "hatWear")
+                  )}
+                </small>
               </button>
             </li>
           );

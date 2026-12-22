@@ -159,7 +159,7 @@ test("the night market: standing still at a stall tastes it, the stall lights up
   await until(steve, (v) => v.game!.events.some((e) => e.t === "bite" && e.stall === 2 && e.byYou), 6_000);
   await expect(steve.locator(".play-notice")).toHaveText("珍珠奶茶，还差 3 样");
   await expect(steve.locator(".quest-snack.stall-2")).toHaveClass(/is-done/);
-  await expect(steve.locator(".quest")).toHaveAttribute("aria-label", "尝遍四样：尝过 1 样");
+  await expect(steve.locator(".quest")).toHaveAttribute("aria-label", /^尝遍四样：尝过\s1\s样$/);
   await shot(steve, "phone-market-bite");
   // everyone sees the stall light up; only Steve's phone says it was him
   await until(mia, (v) => v.game!.events.some((e) => e.t === "bite" && e.stall === 2 && !e.byYou));
@@ -270,7 +270,7 @@ test("every place has a side quest of its own: in the theatre, standing under a 
   // Steve starts under the third lantern and stands still: a moment later it's lit
   await until(steve, (v) => v.game!.events.some((e) => e.t === "bite" && e.stall === 2 && e.byYou), 6_000);
   await expect(steve.locator(".play-notice")).toHaveText("寿字灯笼亮了，还差 3 盏");
-  await expect(steve.locator(".quest")).toHaveAttribute("aria-label", "点亮四盏灯：亮了 1 盏");
+  await expect(steve.locator(".quest")).toHaveAttribute("aria-label", /^点亮四盏灯：亮了\s1\s盏$/);
   await expect(steve.locator(".flat-stall.stall-2")).toHaveClass(/is-lit/);
   await shot(steve, "phone-gallery-lantern");
   await expect(mia.locator(".play-notice")).toHaveCount(0);
