@@ -112,7 +112,8 @@ ok(pathOf(at("/tv?g=dj-booth")) === "/dj", "/tv?g=dj-booth is /dj");
 ok(pathOf(at("/split/")) === "/split", "/split/ is /split");
 ok(same(at("/split/a_b-C9"), { kind: "split", id: "a_b-C9" }), "a ledger's id is letters, digits, - and _, kept as written");
 ok(at("/split/short").kind === "home" && at("/split/has.dot.in.it").kind === "home" && at(`/split/${"x".repeat(65)}`).kind === "home", "what couldn't be a ledger's id isn't a page");
-ok(at("/split/abcdef/more").kind === "home", "nor is anything under a ledger");
+ok(same(at("/split/abcdef/snow"), { kind: "split", id: "abcdef" }) && pathOf(at("/split/abcdef/snow")) === "/split/abcdef", "a link that was sent names the ledger's little world after it: the same page, whose address has none");
+ok(at("/split/abcdef/snow/more").kind === "home" && at("/split/abcdef/2").kind === "home", "nor is anything else under a ledger");
 
 // links from before the change
 const legacy: [string, string | null][] = [

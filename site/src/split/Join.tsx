@@ -104,7 +104,8 @@ function TicketSheet({ open, onClose, ledger, me, inviteKey, lang, onSent }: { o
  * then the sheet waits for the server, and shows the new code and link, ready to send.
  */
 export function InviteSheet({ open, onClose, ledger, me, inviteKey, ready, lang, change, changing, away, onRekey, onSent }: InviteProps) {
-  const link = inviteLink(window.location.origin, ledger.id, inviteKey);
+  // (a chat shows a picture with the link: the ledger's little world. The code, which nobody sees a picture with, is the shorter for going without)
+  const link = inviteLink(window.location.origin, ledger.id, inviteKey, "friend", worldOf(ledger));
   /** the ledger's key when the owner said yes to changing it, on this sheet: once the key is another one, it is done */
   const [was, setWas] = useState<string | null>(null);
   /** the ticket as a picture is up, in this sheet's place; closed, the invitation is back */

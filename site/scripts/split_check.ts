@@ -683,7 +683,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     viewing = copied.split("\n").pop() ?? "";
-    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}\?from=friend#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
+    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}\/snow\?from=friend#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
   } else {
     await page.getByRole("dialog").getByText(t("viewLinkNotYet")).waitFor();
     await shot("11h-view-link-not-yet");
@@ -741,7 +741,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
     await shot("13d-invite-copied");
     invitation = (await page.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
-    ok(/\/split\/[A-Za-z0-9_-]{22}\?from=friend#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address, ?from=friend, then its key after the #`);
+    ok(/\/split\/[A-Za-z0-9_-]{22}\/snow\?from=friend#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address, the little world it stands on, ?from=friend, then its key after the #`);
   }
   await page.keyboard.press("Escape");
   await closed(page);
@@ -5735,7 +5735,7 @@ async function reminding() {
   const text = await words.innerText();
   const lines = text.split("\n");
   ok(
-    (await remind.getAttribute("aria-label")) === say("zh", "remindTitle", { who: "阿甲" }) && lines[0] === say("zh", "remindText", { who: "阿甲", ledger: "生日", amount: "$30.00" }) && lines[1] === say("zh", "remindTextPay", { pay: "steve@gmail.com" }) && /^账目在这里：http:\/\/127\.0\.0\.1:\d+\/split\/[A-Za-z0-9_-]+\?from=friend#v=[A-Za-z0-9_-]+$/.test(lines[2] ?? ""),
+    (await remind.getAttribute("aria-label")) === say("zh", "remindTitle", { who: "阿甲" }) && lines[0] === say("zh", "remindText", { who: "阿甲", ledger: "生日", amount: "$30.00" }) && lines[1] === say("zh", "remindTextPay", { pay: "steve@gmail.com" }) && /^账目在这里：http:\/\/127\.0\.0\.1:\d+\/split\/[A-Za-z0-9_-]+\/party\?from=friend#v=[A-Za-z0-9_-]+$/.test(lines[2] ?? ""),
     `提醒 阿甲: what it says, with your 收款方式 and the 查看链接 (${lines.join(" / ")})`,
   );
   ok(!(await remind.getByPlaceholder(t("remindPhoneHint")).isVisible()) && (await remind.locator(".split-pair .ui-button").count()) === 1, "with no share sheet in this browser, one button: it is copied; texts and emails are folded under it");
