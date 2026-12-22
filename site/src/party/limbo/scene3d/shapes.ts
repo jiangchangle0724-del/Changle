@@ -11,9 +11,9 @@ import * as THREE from "three";
  */
 
 /** The colours a person has, by their place in the colour table (crew.ts). */
-export const SLOT = { skin: 0, shirt: 1, trim: 2, shorts: 3, hair: 4, shoe: 5, white: 6, glow: 7 } as const;
+export const SLOT = { skin: 0, shirt: 1, trim: 2, shorts: 3, hair: 4, shoe: 5, white: 6, glow: 7, hat: 8 } as const;
 export type Slot = keyof typeof SLOT;
-export const SLOTS = 8;
+export const SLOTS = 9;
 
 /** The head: how far it reaches each way from its middle (metres), and the middle's height over the head joint. */
 export const HEAD = { x: 0.164, y: 0.171, z: 0.162 };
@@ -123,6 +123,33 @@ function hang(points: [number, number][], flat: number, swing: number, at: [numb
   g.translate(...at);
   g.computeVertexNormals();
   return g;
+}
+
+/** The way a Santa hat goes, from the head's middle: up, over to one side and hanging down behind; and where its brim is. */
+export const HAT = { path: [[0, 0.07, -0.02], [0, 0.17, -0.045], [0.02, 0.262, -0.09], [0.09, 0.292, -0.15], [0.158, 0.225, -0.185]] as [number, number, number][], brim: 0.084, wide: 0.178, ball: 0.043 };
+/** The hat, for December (world.ts `festive`), over whatever hair there is. It isn't hair, so it may stand out past the shell: when somebody leans it hangs away behind them. */
+export function santa() {
+  const path = new THREE.CatmullRomCurve3(HAT.path.map((p) => new THREE.Vector3(...p)));
+  const ALONG = 14;
+  const ROUND = 16;
+  const cone = new THREE.TubeGeometry(path, ALONG, 1, ROUND, false);
+  const p = cone.getAttribute("position") as THREE.BufferAttribute;
+  for (let i = 0; i <= ALONG; i++) {
+    const c = path.getPointAt(i / ALONG);
+    const r = 0.176 * (1 - i / ALONG) ** 0.72 + 0.02;
+    for (let j = 0; j <= ROUND; j++) {
+      const n = i * (ROUND + 1) + j;
+      p.setXYZ(n, c.x + (p.getX(n) - c.x) * r, c.y + (p.getY(n) - c.y) * r, c.z + (p.getZ(n) - c.z) * r);
+    }
+  }
+  cone.computeVertexNormals();
+  const brim = new THREE.TorusGeometry(HAT.wide, 0.037, 9, 26);
+  brim.rotateX(Math.PI / 2);
+  brim.scale(1, 1.15, 0.985);
+  // (up over the forehead, down behind)
+  brim.rotateX(-0.2);
+  brim.translate(0, HAT.brim, -0.006);
+  return join([cone, "hat"], [brim, "white"], [ball(HAT.ball, HAT.path[4], [1, 1, 1], 12, 9), "white"]);
 }
 
 /** A hairstyle: what sits on the skull (it never leaves the shell but behind), and what hangs from the back of the head and swings, from its own fixing point. */

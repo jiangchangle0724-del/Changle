@@ -595,6 +595,8 @@ export type LimboView = {
   /** everyone's lean right now, this bar (degrees; a phone sends it a few times a second; none in blind lean) */
   leans: Record<string, number>;
   sensors: string[];
+  /** the hairstyle each player picked for themselves (party/limbo/scene3d/looks.ts); none: their seat's. A rooms server from before 2026-12-22 sends none. */
+  looks?: Record<string, number>;
   winner: string | null;
 };
 
