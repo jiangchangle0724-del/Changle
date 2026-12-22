@@ -13,7 +13,7 @@ import { makeCrown, makeCup, makeThrone, type Slip } from "./props";
 import { CUP_Z, front, lines, photo, photoSize, THRONE } from "./spots";
 import { clamp, ease, mix, outCubic, Spring, Spring3 } from "./spring";
 
-export type Guest = { id: string; name: string; color: string; /** on their head */ wear: Wear; away?: boolean };
+export type Guest = { id: string; name: string; color: string; /** on their head */ wear: Wear; /** on their forehead (who.ts) */ letter: string; away?: boolean };
 export type Summoned = { id: string; n: number };
 export type Show =
   /** the cup and its slips: whose hand it is (null: everyone at once), who has one already */
@@ -847,7 +847,7 @@ export function makeStage(o: {
           o.tags.append(el);
           tagOf.set(g.id, el);
         }
-        p.set(g.name, g.color, !!g.away);
+        p.set(g.letter, g.color, !!g.away);
         const el = tagOf.get(g.id)!;
         el.textContent = g.name;
         el.style.setProperty("--who", g.color);

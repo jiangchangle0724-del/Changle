@@ -217,7 +217,7 @@ export function Court({
     f(b.stage);
     b.wake();
   };
-  const guestKey = guests.map((g) => `${g.id}:${g.name}:${g.color}:${g.away ? 1 : 0}`).join("|");
+  const guestKey = guests.map((g) => `${g.id}:${g.name}:${g.letter}:${g.color}:${g.away ? 1 : 0}`).join("|");
   const showKey = JSON.stringify(show);
   useEffect(() => tell((s) => s.guests(guests)), [guestKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {

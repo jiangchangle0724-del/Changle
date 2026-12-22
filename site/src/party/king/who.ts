@@ -13,6 +13,19 @@ export function dress(people: readonly { id: string; h?: string }[]): Record<str
   return Object.fromEntries(people.map((p, i) => [p.id, chose(p.h) ? (p.h as Wear) : (free.shift() ?? WEARS[i % WEARS.length])]));
 }
 
+/** The letter on everyone's forehead: their name's first, or, where two at the table share that one (小明, 小雨), the character that tells them apart. */
+export function letters(people: readonly { id: string; name: string }[]): Record<string, string> {
+  const chars = people.map((p) => [...(p.name.trim() || "?")]);
+  return Object.fromEntries(
+    people.map((p, i) => {
+      const [first] = chars[i];
+      const same = chars.filter((c, j) => j !== i && c[0].toUpperCase() === first.toUpperCase());
+      const own = same.length ? chars[i].slice(1).find((x, k) => /[\u4e00-\u9fff]/.test(x) && same.every((c) => c[k + 1] !== x)) : undefined;
+      return [p.id, (own ?? first).toUpperCase()];
+    }),
+  );
+}
+
 /** Each gets the colour they want, unless someone who sat down before them has it: then one that's free. */
 export function spread<P extends { id: string }>(people: readonly P[], want: (p: P, i: number) => string): Record<string, string> {
   const out: Record<string, string> = {};

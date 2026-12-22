@@ -12,7 +12,7 @@ import { existsSync } from "node:fs";
 import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor } from "../src/data/king";
 import { bitsOf, linesOf, plainWords } from "../src/party/king/words";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
-import { dress, PEOPLE, spread, WEARS } from "../src/party/king/who";
+import { dress, letters, PEOPLE, spread, WEARS } from "../src/party/king/who";
 import { HATS } from "../src/shared/looks";
 
 let failed = 0;
@@ -129,6 +129,10 @@ ok(HATS.every((h) => (WEARS as readonly string[]).includes(h)), "every hat a gue
 ok(new Set(Object.values(dress(crowd))).size === 15, "fifteen who chose nothing: fifteen hats");
 const hats = dress([{ id: "x" }, { id: "y", h: "bow" }, { id: "z", h: "santa" }, { id: "w", h: "no-such-hat" }]);
 ok(hats.y === "bow" && hats.z === "santa" && new Set(Object.values(hats)).size === 4, `whoever chose one wears it, and nobody else does ${JSON.stringify(hats)}`);
+
+const marks = (...names: string[]) => Object.values(letters(names.map((name, i) => ({ id: `p${i}`, name })))).join("");
+ok(marks("小明", "Ann", "ben", "阿杰", "👑王") === "小AB阿👑", `a letter each: ${marks("小明", "Ann", "ben", "阿杰", "👑王")}`);
+ok(marks("小明", "小雨", "小雨儿", "老王", "Amy", "amy") === "明小儿老AA", `the character that tells them apart: ${marks("小明", "小雨", "小雨儿", "老王", "Amy", "amy")}`);
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

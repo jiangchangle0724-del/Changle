@@ -19,7 +19,7 @@ import { colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
-import { dress } from "./who";
+import { dress, letters } from "./who";
 import "./king.css";
 
 type Phase = "draw" | "drum" | "crown" | "order" | "call" | "judge" | "toss" | "cheer";
@@ -73,7 +73,8 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const colors = useMemo(() => colorsHere(players), [players]);
   const guests = useMemo(() => {
     const wears = dress(players);
-    return players.map((p) => ({ id: p.id, name: p.name, color: colors[p.id], wear: wears[p.id] }));
+    const marks = letters(players);
+    return players.map((p) => ({ id: p.id, name: p.name, color: colors[p.id], wear: wears[p.id], letter: marks[p.id] }));
   }, [players, colors]);
 
   const [g, setG] = useState<Kept>(() => {

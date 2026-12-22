@@ -91,7 +91,7 @@ export function paintGuest(g: CanvasRenderingContext2D, s: number, who: Guest, m
   g.ellipse(X(-0.17), Y(0.9), 0.2 * s, 0.035 * s, -0.08, 0, Math.PI * 2);
   g.fill();
   g.restore();
-  // the face, and the first letter of the name
+  // the face, and their letter
   const f = document.createElement("canvas");
   f.width = CELL_W;
   f.height = CELL_H;
@@ -105,7 +105,6 @@ export function paintGuest(g: CanvasRenderingContext2D, s: number, who: Guest, m
   g.textAlign = "center";
   g.textBaseline = "alphabetic";
   g.font = `800 ${0.115 * s}px ${SLIP_FACE}`;
-  const letter = [...(who.name.trim() || "?")][0].toUpperCase();
-  const m = g.measureText(letter);
-  g.fillText(letter, X(0), Y(0.8) + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  const m = g.measureText(who.letter);
+  g.fillText(who.letter, X(0), Y(0.8) + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
 }

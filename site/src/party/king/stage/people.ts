@@ -337,7 +337,7 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
     trunk.add(a);
     return a;
   });
-  // the forehead: whose they are, by the first letter of the name
+  // the forehead: whose they are, by a letter of the name
   const badgeMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
   const badge = part(folk.pip, badgeMat);
   const by = 0.79;
@@ -415,14 +415,14 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
     arms,
     /** where the hand is, for what it holds */
     hand: arms[1],
-    set(name: string, hex: string, gone: boolean) {
+    set(letter: string, hex: string, gone: boolean) {
       color.set(hex);
       away = gone;
       skin.color.copy(color);
       if (gone) skin.color.lerp(grey, 0.72);
       skin.emissive.copy(skin.color).multiplyScalar(gone ? 0.02 : 0.14);
       badgeMat.map?.dispose();
-      badgeMat.map = initial(name);
+      badgeMat.map = initial(letter);
       badgeMat.needsUpdate = true;
     },
     color,
@@ -724,9 +724,8 @@ function carry(act: Act, c: Carry, since: number, t: number, s: number, k: numbe
   }
 }
 
-/** The forehead's round badge: the first letter of the name, in ink on white. */
-function initial(name: string) {
-  const letter = [...(name.trim() || "?")][0].toUpperCase();
+/** The forehead's round badge: a letter in ink on white. */
+function initial(letter: string) {
   return canvasTexture(128, 128, (g) => {
     g.fillStyle = "#ffffff";
     g.beginPath();
