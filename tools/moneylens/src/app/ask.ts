@@ -175,7 +175,7 @@ function openOn(store: Store, today: Day): When {
 
 /** The most lines an answer shows by itself; the rest are a press away, in Transactions. */
 const SHOWN = 6;
-const shownLines = (lines: Line[], income: boolean): AskLine[] => lines.slice(0, SHOWN).map((l) => ({ id: l.id, posted: l.posted, merchant: l.merchant, category: l.category, amount: income ? l.value : -l.value }));
+const shownLines = (lines: Line[], income: boolean, most = SHOWN): AskLine[] => lines.slice(0, most).map((l) => ({ id: l.id, posted: l.posted, merchant: l.merchant, category: l.category, amount: income ? l.value : -l.value }));
 const largestFirst = (lines: Line[]): Line[] => [...lines].sort((a, b) => b.value - a.value || (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : 1));
 
 /** What went out in each category, the most first: the lines of each are what a press on it opens. */
@@ -306,7 +306,9 @@ export function ask(question: string, store: Store, today: Day): AskResult {
   const text = question.normalize("NFKC").replace(/[’‘]/g, "'").trim().replace(/[?!.。]+$/, "").trim().replace(/\s+/g, " ");
   // Never answer just the first part of a longer question.
   if (!text || text.length > 100) return unknown();
-  const asked = read(text, store, today), { parts, words } = asked, index = ledger(store, today);
+  const asked = read(text, store, today), { words } = asked, index = ledger(store, today);
+  // ("uncategorized spending": the other word says which spending)
+  const parts = asked.parts.filter((p) => p.search !== "支出" || !asked.parts.some((q) => q.kind === "kind" && q.search !== "支出"));
   const has = (...list: Word[]): boolean => list.some((w) => words.has(w));
   const rest = parts.filter((p) => p.kind === "rest");
   const chips = parts.filter((p) => p.kind !== "rest" || !/^\d/.test(p.text)).map((p): Chip => ({
@@ -556,8 +558,11 @@ export function ask(question: string, store: Store, today: Day): AskResult {
       const options = extreme === "month" ? (least && over.length ? over : monthly) : extreme === "merchant" ? merchants(lines) : lines.filter((l) => l.value > 0).map((l) => ({ label: l.merchant, value: l.value, hits: [l] }));
       const best = [...options].sort(descending).at(least ? -1 : 0);
       if (!best) return made([], 0);
-      const line = extreme === "line" ? best.hits[0]! : undefined;
-      return made(best.hits, best.value, { extreme, least, label: best.label, ...(line ? { on: line.posted, lines: shownLines(least ? largestFirst(lines.filter((l) => l.value > 0)).reverse() : largestFirst(lines), income) }
+      const line = extreme === "line" ? best.hits[0]! : undefined, wanted = numberIn(words.get("line")?.[1]);
+      // (the largest of each shop, or the rent of every month would be all there is to see; so many of them when so many are asked for)
+      const ranked = least ? largestFirst(lines.filter((l) => l.value > 0)).reverse() : largestFirst(lines), once = [...group(ranked, (l) => fold(l.merchant)).values()].map((of) => of[0]!);
+      if (line && wanted > 1) return made(ranked.slice(0, wanted), sum(ranked.slice(0, wanted)), { extreme, least, top: wanted, label: best.label, on: line.posted, lines: shownLines(ranked.slice(0, wanted), income, 20) });
+      return made(best.hits, best.value, { extreme, least, label: best.label, ...(line ? { on: line.posted, lines: shownLines(once, income) }
         : extreme === "month" ? { chart: "months", bars } : { chart: "merchants", bars: (least ? merchants(lines).reverse() : merchants(lines)).slice(0, 5).map(barOf) }) });
     }
     if (intent === "average") {
@@ -593,7 +598,9 @@ export function ask(question: string, store: Store, today: Day): AskResult {
         return standingOf({ entries, kindOf: (id) => index.kinds.get(id) }, currency, month, today, reach);
       }
       const wide = money(rowsOf(wanted.filter((p) => p.kind !== "time" || p.when!.days))).filter((l) => l.currency === currency);
-      return standingOf({ entries: wide.map((l) => ({ account: l.account, posted: l.posted, amount: -l.value, currency, category: "" })), kindOf: () => "expense" }, currency, month, today, reach);
+      const standing = standingOf({ entries: wide.map((l) => ({ account: l.account, posted: l.posted, amount: -l.value, currency, category: "" })), kindOf: () => "expense" }, currency, month, today, reach);
+      // (all of it stands as one here: there is no category to say it was)
+      return standing && { span: standing.span, by: standing.by, near: standing.near };
     }
   }));
 }

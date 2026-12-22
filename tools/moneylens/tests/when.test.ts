@@ -36,12 +36,18 @@ test("a named day, a stretch of months, and since a month", () => {
   for (const [range, ...said] of [
     ["2026-12-05..2026-12-05", "12月5号", "12月5日", "12 月 5 日", "december 5", "dec 5th", "5 december", "5号", "the 5th"],
     ["2025-12-25..2025-12-25", "12月25号", "dec 25"], ["2026-11-25..2026-11-25", "25号"],
-    ["2026-10-01..2026-12-31", "10月到12月", "october to december", "from october to december"], ["2025-11-01..2026-02-28", "11月到2月"],
+    ["2026-10-01..2026-12-31", "10月到12月", "从10月到12月", "10月-12月", "october to december", "from october to december", "between october and december"], ["2025-11-01..2026-02-28", "11月到2月", "from november to february"],
+    ["2026-11-22..2026-12-05", "11 月 22 日到 12 月 5 日", "11月22号到12月5号", "from november 22 to december 5", "between nov 22 and dec 5"], ["2025-12-25..2026-01-03", "12月25号到1月3号", "december 25 to january 3"],
+    ["2026-10-01..2026-10-15", "10月1号到15号", "october 1 to 15", "from october 1st to 15th"], ["2026-10-03..2026-12-21", "10月3号到今天", "october 3 to today"],
+    ["2025-03-01..2025-06-30", "2025年3月到6月", "from march 2025 to june"], ["2025-11-01..2026-02-28", "2025年11月到2月"], ["2025-03-01..2026-06-30", "from march 2025 to june 2026"],
+    ["2025-01-01..2025-12-31", "in 2025"],
     ["2026-10-01..2026-12-21", "10月以来", "从10月开始", "since october"], ["2026-11-01..2026-12-21", "since last month"],
     ["2026-12-18..2026-12-18", "上周五", "last friday", "周五"], ["2026-12-20..2026-12-20", "上周日", "星期天", "sunday"],
     ["2026-12-19..2026-12-20", "这个周末", "上周末", "last weekend"],
   ] as const) for (const text of said) assert.equal(span(text), range, text);
   assert.equal(span("上周末", "2026-12-20"), "2026-12-12..2026-12-13", "on a Sunday, last weekend is the one before");
+  // (two times beside each other are two, and one that is only near another is no end of it)
+  for (const text of ["november and december", "上个月到这个月", "10月和12月", "2月30号到3月5号"]) assert.equal(span(text), undefined, text);
   assert.equal(span("2月30号"), undefined);
   assert.equal(span("13月"), undefined);
 });
@@ -64,7 +70,7 @@ test("weekends and working days are days of whatever time is asked about", () =>
 test("the longest phrase is taken, and never the front of a longer word", () => {
   assert.deepEqual(whenAt("最近三个月花了多少", today)?.length, 5);
   assert.deepEqual(whenAt("last month's", today)?.length, 10);
-  for (const text of ["marching", "decent", "maybe", "sundays off", "this monthly", "下雨", "周", "最", "1", "2026", "11-12"]) assert.equal(whenAt(text, today), undefined, text);
+  for (const text of ["marching", "decent", "maybe", "sundays off", "this monthly", "下雨", "周", "最", "1", "2026", "11-12", "in 20261"]) assert.equal(whenAt(text, today), undefined, text);
 });
 
 test("numbers in words, and a stretch of time written down and read back", () => {

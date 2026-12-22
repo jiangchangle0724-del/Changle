@@ -1,19 +1,21 @@
 // The words around an answer: the question said back over its figure, in its own words where it was asked in this page's
 // language, and what is worth asking after it. Every question offered here is one Ask understands (tests/ask.test.ts).
 import type { AskResult, Chip, Idea } from "../../../src/app/ask";
+import { plainly } from "../../../src/app/simplified";
 import type { When } from "../../../src/app/when";
 import { monthOf, type Day } from "../../../src/core/dates";
 import { getLang, t, type Key } from "../i18n";
+import { inSentence } from "./category";
 import { monthName, monthText } from "./charts";
 import { dayText } from "./meters";
 
 export type Answered = Extract<AskResult, { status: "answer" }>;
 type CategoryText = (id: string | null) => string;
 const zh = (): boolean => getLang() === "zh";
-/** Whether words that were typed can stand in a sentence of this page: those of the other language are said again in this one. */
-const ours = (text: string): boolean => /\p{Script=Han}/u.test(text) === zh();
-/** One space where there were several, none at the ends, and a capital to begin with. */
-export const tidied = (text: string): string => text.replace(/\s+/g, " ").replace(/ ([,.])/g, "$1").trim().replace(/^[a-z]/, (c) => c.toUpperCase());
+/** Whether words that were typed can stand in a sentence of this page: those of the other language, or in traditional characters, are said again in its own. */
+const ours = (text: string): boolean => /\p{Script=Han}/u.test(text) === zh() && (!zh() || plainly(text) === text.toLowerCase());
+/** One space where there were several and between Chinese and figures or letters, none at the ends, and a capital to begin with. */
+export const tidied = (text: string): string => text.replace(/([a-z0-9])(?=\p{Script=Han})|(\p{Script=Han})(?=[a-z0-9$])/giu, "$& ").replace(/\s+/g, " ").replace(/ ([,.])/g, "$1").trim().replace(/^[a-z]/, (c) => c.toUpperCase());
 
 /** A stretch of time by its name: the month, the day, the year, "last week", or its two ends. */
 export function whenName(when: When, today: Day): string {
@@ -35,7 +37,7 @@ export function whenSaid(when: When, today: Day, near = false): string {
 }
 function timeSaid(chip: Chip, today: Day): string {
   const text = chip.text.toLowerCase().replace(/^(?:in|over|during) /, "");
-  if (zh()) return ours(chip.text) ? chip.text : whenSaid(chip.when!, today);
+  if (zh()) return ours(chip.text) ? chip.text : whenSaid(chip.when!, today, true);
   if (/^(?:the )?(?:last|past|previous) (?:\S+ )?(?:of )?(?:days|weeks|months|years)$|^(?:the )?past /.test(text)) return t("askIn", { time: `the ${text.replace(/^the /, "")}` });
   return /^(?:this|last|today|yesterday|tonight|the (?:day|week|month|year) before|year to date|recently|lately|these days|since) ?/.test(text) ? ` ${text}` : whenSaid(chip.when!, today);
 }
@@ -46,9 +48,10 @@ export type Pieces = { time: string; where: string; what: string; name: string; 
 /** What an answer is about, in the pieces its sentences are put together from. */
 export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, today: Day): Pieces {
   const kept = chips.filter((c) => !c.not), names = (list: readonly string[]): string => list.filter((s, i) => list.indexOf(s) === i).join(t("askAnd"));
-  const nameOf = (c: Chip): string => ours(c.text) || !c.ids ? c.text : names(c.ids.map(categoryText));
+  const nameOf = (c: Chip): string => (ours(c.text) && !/^grocery$/i.test(c.text)) || !c.ids ? c.text : names(c.ids.map((id) => inSentence(id, categoryText(id))));
   const of = (kind: Chip["kind"], thing = false): Chip[] => kept.filter((c) => c.kind === kind && !!c.thing === thing);
-  const kinds = of("kind").filter((c) => !/^(?:支出|开销|开支|花销|expen|spending|outgoings)/i.test(c.text)).map((c) => /^(?:收入|进账|入账|income|earnings)/i.test(c.text) ? t("askIncome") : /^(?:订阅|会员|subscri|member)/i.test(c.text) ? categoryText("subscriptions") : c.text);
+  const kinds = of("kind").filter((c) => !/^(?:支出|开销|开支|花销|expen|spending|outgoings)/i.test(c.text)).map((c) => /^(?:收入|进账|入账|income|earnings)/i.test(c.text) ? t("askIncome")
+    : /^(?:订阅|会员|subscri|member)/i.test(c.text) ? inSentence("subscriptions", categoryText("subscriptions")) : /^(?:没分类|未分类|un)/i.test(c.text) ? inSentence(null, categoryText(null)) : c.text);
   const things = [...kinds, ...of("category").map(nameOf), ...of("merchant", true).map((c) => c.text)];
   const name = names(things), out = chips.filter((c) => c.not);
   return {
@@ -83,14 +86,23 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else out.push(ask("askQKept"), ask("askQLeft"));
   } else {
     const { intent, when, results: [first] } = result, p = piecesOf(result.chips.filter((c) => c.kind !== "text" && c.kind !== "amount" && c.kind !== "account"), categoryText, today);
-    const what = p.what + p.where, time = p.time || (when ? whenSaid(when, today) : ""), month = when?.unit === "month", now = month && when.back === 0;
+    // (of two times that were compared, the later one)
+    const times = result.chips.filter((c) => c.kind === "time" && !c.when!.days).sort((a, b) => (a.when!.from < b.when!.from ? 1 : -1)), at = when ?? times[0]?.when;
+    const what = p.what + p.where, time = times.length > 1 ? whenSaid(at!, today, true) : p.time || (at ? whenSaid(at, today) : ""), month = at?.unit === "month", now = month && at.back === 0;
+    /** What was kept is told of a month or a year, or so: it says nothing of a day, or of weekends. */
+    const kept = at?.unit === "day" || result.chips.some((c) => c.when?.days) ? [] : [ask("askQKeptIn", { time })];
     // (in Chinese the name comes first and by itself: 「Costco 平均每个月花多少」)
-    const about = zh() ? p.name || p.where : what, standing = first?.standing, bare = !what && !p.out;
+    const about = zh() ? p.name || p.where.replace(/^在/, "") : what;
+    /** With what was left out, left out again: 「除了房租，平均每个月花多少？」, "How much do I spend a month, without rent?" */
+    const less = (q: string): string => (!p.out ? q : zh() ? p.out + q : q.replace(/\??$/, (end) => p.out + end));
+    const standing = first?.standing, bare = !what && !p.out;
     const why = month && standing && !standing.near ? ask(standing.by > 0 ? "askQWhyMore" : "askQWhyLess", { time, what: about }) : null;
     const usual = now && first?.usual === undefined ? ask("askQUsual", { time, what: about }) : null;
     if (result.income) out.push(ask("askQPayday"), ask("askQKept"), ask("askQLeft"));
-    else if (intent === "total") out.push(...(why ? [why] : usual ? [usual] : []), ...(bare ? [ask("askQKeptIn", { time }), ask("askQLargestIn", { time, what: "" })] : [ask("askQAverage", { what: about }), ask("askQTrend", { what: about }), ask("askQTimes", { time, what: about })]));
-    else if (intent === "where") out.push(...(first?.chart === "merchants" ? [ask("askQWhere")] : why ? [why] : month ? [ask("askQKeptIn", { time })] : []), ask("askQLargestIn", { time, what: "" }), first?.often ? ask("askQSubscriptions") : ask("askQOften"));
+    // (lines with no category yet, or charged twice, are to be looked at, not added up over the months)
+    else if (result.chips.some((c) => c.kind === "kind" && /^(?:没分类|未分类|un|重复|cop|dup|charged)/i.test(c.text))) out.push(ask("askQLargest"), ask("askQWhere"), ask("askQLeft"));
+    else if (intent === "total") out.push(...(why ? [why] : usual ? [usual] : []), ...(bare ? [...kept, ask("askQLargestIn", { time, what: "" })] : [ask("askQAverage", { what: about }), ask("askQTrend", { what: about }), ask("askQTimes", { time, what: about })].map(less)));
+    else if (intent === "where") out.push(...(first?.chart === "merchants" ? [ask("askQWhere")] : why ? [why] : month ? kept : []), ask("askQLargestIn", { time, what: "" }), first?.often ? ask("askQSubscriptions") : ask("askQOften"));
     else if (intent === "why" || intent === "compare") out.push(ask("askQWhereIn", { time: intent === "why" || month ? time : "" }), ...(usual && intent === "why" ? [usual] : []), ask("askQLeft"));
     else if (intent === "average" || intent === "trend") out.push(ask(intent === "trend" ? "askQAverage" : "askQTrend", { what: about }), ask("askQLargestIn", { time: "", what: zh() ? p.name : p.what }), ask("askQLeft"));
     else if (intent === "count" || intent === "latest" || intent === "list") out.push(ask("askQAverage", { what: about }), ...(intent === "count" ? [] : [ask("askQTimes", { time: intent === "list" ? time : "", what: about })]), ask("askQOften"));

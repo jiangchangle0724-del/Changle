@@ -14,7 +14,7 @@ import { homeDay, homeHeading } from "./greeting";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Accounts";
-import { ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
+import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { AskEntry, Dashboard } from "./Dashboard";
@@ -253,6 +253,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   };
   const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string }) => {
+    askedLast.laid();
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
     motion.travel(what, depthOf(history.state), () => setLaid(what));
   }, [motion]);
@@ -275,6 +276,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
    * place of the screen laid now, so that "back" from any of them is the home, whichever were visited on the way.
    */
   const go = useCallback((place: Place | "erase", tab = false) => {
+    askedLast.drop();
     const depth = depthOf(history.state);
     if (place === "home") {
       if (depth > 0) { motion.home(); history.go(-depth); }

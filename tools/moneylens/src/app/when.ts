@@ -102,9 +102,21 @@ function weekdayOf(index: number, last: boolean, today: Day): When | undefined {
 const until = (when: When | undefined, today: Day): When | undefined => (when && when.from <= today ? { from: when.from, to: today } : undefined);
 
 type Make = (m: RegExpExecArray, today: Day) => When | undefined;
+type Phrase = [RegExp, Make];
 const year = (s: string | undefined): number | undefined => (s ? Number(s) : undefined);
-/** (the longest that matches is taken, so their order says nothing) */
-const PHRASES: [RegExp, Make][] = [
+// (the longest that matches is taken, so the order in these lists says nothing)
+/** A month, a day or a year by its number or its name. */
+const NAMED: Phrase[] = [
+  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月份?/, (m, t) => monthAt(Number(m[2]), year(m[1]), t)],
+  [/^(?:(\d{4}) ?年 ?)?(十[一二]?|[一二三四五六七八九])月份?/, (m, t) => monthAt(numberOf(m[2]!), year(m[1]), t)],
+  [new RegExp(`^(${MONTH})(?:,? (\\d{4}))?`), (m, t) => monthAt(monthNumber(m[1]!), year(m[2]), t)],
+  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月 ?(\d{1,2}) ?[日号]/, (m, t) => dayAt(Number(m[2]), Number(m[3]), year(m[1]), t)],
+  [new RegExp(`^(${MONTH}) (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?(?!\\d)`), (m, t) => dayAt(monthNumber(m[1]!), Number(m[2]), year(m[3]), t)],
+  [new RegExp(`^(?:the )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${MONTH})(?:,? (\\d{4}))?(?!\\d)`), (m, t) => dayAt(monthNumber(m[2]!), Number(m[1]), year(m[3]), t)],
+  [/^(\d{4}) ?年/, (m, t) => wholeYear(Number(m[1]), t)],
+];
+const PHRASES: Phrase[] = [
+  ...NAMED,
   [/^(?:今天|今日|今晚|today|tonight)/, (_, t) => unitOf("day", 0, t)],
   [/^(?:昨天|昨日|昨晚|琴日|寻日|yesterday|last night)/, (_, t) => unitOf("day", 1, t)],
   [/^(?:前天|前日|(?:the )?day before yesterday)/, (_, t) => unitOf("day", 2, t)],
@@ -124,7 +136,7 @@ const PHRASES: [RegExp, Make][] = [
     return late ? { from: `${at}-07-01`, to: `${at}-12-31` } : { from: `${at}-01-01`, to: `${at}-06-30` };
   }],
   // the last so many
-  [new RegExp(`^(?:最近|近|过去|这)的?(${NUMBER})个?(?:多)?(天|日|周|星期|礼拜|月|年)(?:以?[内来里])?`), (m, t) => lastly(numberOf(m[1]!), unitZh(m[2]!), t)],
+  [new RegExp(`^(?:最近|近|过去|这)的? ?(${NUMBER}) ?个?(?:多)?(天|日|周|星期|礼拜|月|年)(?:以?[内来里])?`), (m, t) => lastly(numberOf(m[1]!), unitZh(m[2]!), t)],
   [/^(?:最近|近|过去|这)的?几(天|日|周|个?星期|个?礼拜)(?:以?[内来里])?/, (m, t) => lastly(unitZh(m[1]!) === "day" ? 7 : 3, unitZh(m[1]!), t)],
   [/^(?:最近|近|过去)的?几个?月(?:以?[内来里])?/, (_, t) => lastly(3, "month", t)],
   [/^(?:最近|近|过去|这)的?半个月/, (_, t) => lastly(15, "day", t)],
@@ -132,30 +144,16 @@ const PHRASES: [RegExp, Make][] = [
   [/^(?:最近|近来|近期|近日|这阵子|这段时间|这段日子|recently|lately|these days)/, (_, t) => lastly(30, "day", t)],
   [new RegExp(`^(?:(?:the |over the |in the |during the )?(?:last|past|previous) )(?:(${EN_NUMBER})(?: of)? )(day|week|month|year)s?`), (m, t) => lastly(numberOf(m[1]!), m[2]!, t)],
   [/^(?:the |over the |in the |during the )?past (day|week|month|year)/, (m, t) => lastly(m[1] === "day" ? 2 : 1, m[1]!, t)],
-  // a month, a day, a year by its number or its name
-  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月份?/, (m, t) => monthAt(Number(m[2]), year(m[1]), t)],
-  [/^(?:(\d{4}) ?年 ?)?(十[一二]?|[一二三四五六七八九])月份?/, (m, t) => monthAt(numberOf(m[2]!), year(m[1]), t)],
-  [new RegExp(`^(${MONTH})(?:,? (\\d{4}))?`), (m, t) => monthAt(monthNumber(m[1]!), year(m[2]), t)],
-  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月 ?(\d{1,2}) ?[日号]/, (m, t) => dayAt(Number(m[2]), Number(m[3]), year(m[1]), t)],
-  [new RegExp(`^(${MONTH}) (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?(?!\\d)`), (m, t) => dayAt(monthNumber(m[1]!), Number(m[2]), year(m[3]), t)],
-  [new RegExp(`^(?:the )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${MONTH})(?:,? (\\d{4}))?(?!\\d)`), (m, t) => dayAt(monthNumber(m[2]!), Number(m[1]), year(m[3]), t)],
-  [/^(\d{4}) ?年/, (m, t) => wholeYear(Number(m[1]), t)],
+  // (a year by its number alone could be an amount)
+  [/^(?:in|during|for|throughout) (20\d{2})(?!\d)/, (m, t) => wholeYear(Number(m[1]), t)],
   [/^(\d{1,2}) ?[号日]|^(?:on )?the (\d{1,2})(?:st|nd|rd|th)/, (m, t) => {
     const day = Number(m[1] ?? m[2]), now = dayAt(Number(t.slice(5, 7)), day, Number(t.slice(0, 4)), t);
     if (now && now.from <= t) return now;
     const past = addMonths(`${monthOf(t)}-01`, -1);
     return dayAt(Number(past.slice(5, 7)), day, Number(past.slice(0, 4)), t);
   }],
-  // from one month to another, and since one
-  [/^从?(\d{1,2}) ?月份?(?:到|至|-|~)(\d{1,2}) ?月份?/, (m, t) => {
-    const to = monthAt(Number(m[2]), undefined, t), from = to && monthAt(Number(m[1]), Number(to.from.slice(0, 4)) - Number(Number(m[1]) > Number(m[2])), t);
-    return from && { from: from.from, to: to.to };
-  }],
-  [new RegExp(`^(?:from |between )?(${MONTH}) (?:to|through|and|until) (${MONTH})`), (m, t) => {
-    const a = monthNumber(m[1]!), b = monthNumber(m[2]!), to = monthAt(b, undefined, t), from = to && monthAt(a, Number(to.from.slice(0, 4)) - Number(a > b), t);
-    return from && { from: from.from, to: to.to };
-  }],
-  [/^[从自]?(\d{1,2}) ?月份?(?:以来|开始|至今|到现在|到今天)/, (m, t) => until(monthAt(Number(m[1]), undefined, t), t)],
+  // since a month
+  [/^(?:[从自] ?)?(\d{1,2}) ?月份?(?:以来|开始|至今|到现在|到今天)/, (m, t) => until(monthAt(Number(m[1]), undefined, t), t)],
   [new RegExp(`^since (${MONTH})(?: (\\d{4}))?`), (m, t) => until(monthAt(monthNumber(m[1]!), year(m[2]), t), t)],
   [/^since (?:the )?(?:last|previous) (month|year|week)/, (m, t) => until(unitOf(m[1] as Unit, 1, t), t)],
   // days of the week
@@ -167,16 +165,49 @@ const PHRASES: [RegExp, Make][] = [
   [new RegExp(`^(?:on )?(last |this )?(${WEEKDAYS.join("|")})`), (m, t) => weekdayOf(WEEKDAYS.indexOf(m[2]!), m[1] === "last ", t)],
 ];
 
-/** The longest phrase of time that `text` begins with. Never the first part of a longer English word. */
-export function whenAt(text: string, today: Day): { length: number; when: When } | undefined {
-  let best: { length: number; when: When } | undefined;
-  for (const [pattern, make] of PHRASES) {
+type Hit = { length: number; when: When };
+/** The longest of some phrases that `text` begins with. Never the first part of a longer English word. */
+function longest(phrases: readonly Phrase[], text: string, today: Day): Hit | undefined {
+  let best: Hit | undefined;
+  for (const [pattern, make] of phrases) {
     const m = pattern.exec(text), length = m?.[0].length ?? 0;
     if (!m || length <= (best?.length ?? 0) || (/[a-z0-9]/.test(text[length - 1]!) && /[a-z0-9]/.test(text[length] ?? ""))) continue;
     const when = make(m, today);
     if (when) best = { length, when };
   }
   return best;
+}
+
+/** From one named day, month or year to another, or to today: "10月到12月", "from November 22 to December 5", 「12月1号到15号」. */
+function spanAt(text: string, today: Day): Hit | undefined {
+  const start = /^(?:[从自] ?|from |between )?/.exec(text)![0], a = longest(NAMED, text.slice(start.length), today);
+  if (!a) return undefined;
+  const at = start.length + a.length, join = /^ ?(?:到|至|[-–~]|to\b|through\b|until\b|till\b|and\b) ?/.exec(text.slice(at))?.[0];
+  if (!join || (/and/.test(join) && start !== "between ")) return undefined;
+  const tail = text.slice(at + join.length), said = text.slice(start.length, at), end = (length: number): number => at + join.length + length;
+  const now = /^(?:今天|现在|目前|today|now)(?![a-z])/.exec(tail);
+  if (now) return a.when.from <= today ? { length: end(now[0].length), when: { from: a.when.from, to: today } } : undefined;
+  // a day said by itself is one of the month that it began in
+  const day = a.when.unit === "day" ? /^(\d{1,2})(?: ?[日号]|(?:st|nd|rd|th)?(?![\d月]| ?月|[-/.]\d))/.exec(tail) : null;
+  if (day) {
+    const to = makeDay(Number(a.when.from.slice(0, 4)), Number(a.when.from.slice(5, 7)), Number(day[1]));
+    if (to && to >= a.when.from) return { length: end(day[0].length), when: { from: a.when.from, to } };
+  }
+  const b = longest(NAMED, tail, today);
+  if (!b) return undefined;
+  const dated = (s: string): boolean => /\d{4}/.test(s);
+  let { from } = a.when, { to } = b.when;
+  // with no year said, the later one is the latest there has been, and the earlier one the last before it
+  if (from > to && !dated(said)) from = addMonths(from, -12);
+  // with only the first one's, the later one is the next after it
+  else if (dated(said) && !dated(tail.slice(0, b.length))) while (addMonths(to, -12) >= from) to = b.when.unit === "month" ? addDays(addMonths(`${monthOf(to)}-01`, -11), -1) : addMonths(to, -12);
+  return from <= to ? { length: end(b.length), when: { from, to } } : undefined;
+}
+
+/** The longest phrase of time that `text` begins with. */
+export function whenAt(text: string, today: Day): Hit | undefined {
+  const one = longest(PHRASES, text, today), span = spanAt(text, today);
+  return span && span.length > (one?.length ?? 0) ? span : one;
 }
 
 /** What a phrase of time means, when all of it is one. */

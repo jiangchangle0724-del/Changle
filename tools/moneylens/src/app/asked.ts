@@ -53,7 +53,7 @@ export type Asked = {
 
 // ---- the words, longest first wherever two begin at the same place. A small letter or simplified character is meant for
 // either; 「使咗几多」 and the like are how it is said in Cantonese.
-const HOW_MUCH = "(?:多少|几多)", COUNT = `(${NUMBER})`;
+const HOW_MUCH = "(?:多少|几多)", COUNT = ` ?(${NUMBER}) ?`;
 const SAID: readonly [Word, RegExp][] = [
   ["have", new RegExp(`^(?:(?:还|仲)?(?:有|剩下?|存有)${HOW_MUCH}(?:存款|积蓄|资产|现金|余额|钱)(?! ?(?:能|可以|可|好))|(?:账户|银行|户头|卡里?)?的?余额|净资产|总资产|身家|家底|存款|积蓄)`)],
   ["have", /^(?:how much (?:money |cash |savings )?(?:do i|have i|i) (?:currently |still |now )?(?:have|got)(?: got)?(?: saved(?: up)?)?(?! (?:left|to|coming))|(?:(?:bank|account|current|total) )*balances?|net ?worth|what(?:'s| is| are| am i) (?:my )?(?:total )?(?:worth|assets|savings(?! rate))|(?:total )?assets)/],
@@ -79,7 +79,7 @@ const SAID: readonly [Word, RegExp][] = [
   ["often", /^(?:最常(?:去|光顾|逛|买|吃)?|去得?最(?:多|勤|频繁)|常(?:去|逛)|(?:the )?most (?:often|frequent(?:ly)?)|favou?rites?)/],
   ["latest", /^(?:上一?(?:次|回|笔)|最后一(?:次|回|笔)|最近一(?:次|回|笔)|(?:the )?last time|most recent(?:ly)?|latest|when did i last|last(?= (?:[a-z&']+ )?(?:purchase|transaction|payment|visit|charge|trip|order|bill)))/],
   ["line", new RegExp(`^(?:${COUNT}笔|(?:哪|那)?(?:一|单)?笔|交易|流水|(?:purchase|transaction|payment|charge|order|thing|item)s?)`)],
-  ["top", new RegExp(`^(?:前${COUNT}(?:名|大|个|类|项)?|top(?: (\\d{1,2}|three|five|ten))?)`)],
+  ["top", new RegExp(`^(?:前${COUNT}(?:名|大|个|类|项|家)?|top(?: (\\d{1,2}|three|five|ten))?)`)],
   ["forecast", /^(?:by (?:the )?end of (?:the |this )?month|(?:this )?month[- ]end forecast|forecast|will(?= .*(?:end of|this month)| i spend$)|(?:这个|本)?月[末底]会?|预计|预测|会(?=花|支出))/],
   ["yearly", /^(?:a year|per year|each year|every year|yearly|annually|annual|一年|每年|全年)/],
   ["monthly", /^(?:per month|a month|monthly|each month|every month|每个?月|一个月|月均)/],
@@ -206,6 +206,9 @@ export function read(question: string, store: Store, today: Day): Asked {
     const match = (pattern: RegExp): number => pattern.exec(tail)?.[0].length ?? 0;
     const time = whenAt(tail, today);
     if (time) offer(time.length, part("time", time.length, { when: time.when }));
+    // (a number like a year that there has been is one here; with "$" before it or 「块」 after, the amount is the longer)
+    const bare = /^20\d{2}(?![\d.,/-])/.exec(tail)?.[0], whole = bare && bare <= today.slice(0, 4) ? whenAt(`${bare}年`, today) : undefined;
+    if (whole) offer(4, part("time", 4, { when: whole.when }));
     // the time before the one just named, or before this month ("上个月比前一个月")
     const earlier = /^(?:再?前(?:一个?|个)月|(?:the )?month before(?: that| it)?|(?:the )?previous month|the one before(?: that| it)?)/.exec(tail)?.[0].length ?? 0;
     if (earlier) {

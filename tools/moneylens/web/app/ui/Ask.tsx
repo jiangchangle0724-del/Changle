@@ -13,7 +13,7 @@ import { Answer } from "./Answer";
 import { ideaText, nextOf } from "./asked";
 import { todayHere, useLang, WaysTo } from "./common";
 import { MARK, SIGN, Sign, signOf } from "./glyphs";
-import { answerLines, type LedgerPick } from "./ledger-shared";
+import { answerLines, askedLast, type LedgerPick } from "./ledger-shared";
 import { attachSheet } from "./sheet";
 import { countUsage } from "./usage";
 
@@ -36,8 +36,10 @@ function Questions({ items, run }: { items: { text: string; sign?: string }[]; r
   </li>)}</ul>;
 }
 
-export function Ask({ vault, store, back, spent }: {
+export function Ask({ vault, store, first = "", back, spent }: {
   vault: OpenVault; store: Store; back: () => void; spent: (pick: LedgerPick) => void;
+  /** A question to open with: the one whose lines the person has just come back from. */
+  first?: string;
 }) {
   useLang();
   const to = useContext(WaysTo);
@@ -49,14 +51,14 @@ export function Ask({ vault, store, back, spent }: {
   }, [store, store.changes, today, lang]);
   const held = useMemo(() => accounts(store).filter((a) => !a.closed).map((a) => a.id), [store, store.changes]);
   const [recent, setRecent] = useState(() => recents.get(vault) ?? []);
-  const [text, setText] = useState("");
-  const [result, setResult] = useState<AskResult | null>(null);
+  const [text, setText] = useState(first);
+  const [result, setResult] = useState<AskResult | null>(() => (first ? ask(first, store, today) : null));
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   /** The question answered last, for one that follows on from it ("那上个月呢"). */
-  const last = useRef<string>();
+  const last = useRef<string | undefined>(first || undefined);
   const leave = useRef<(() => void) | null>(null);
   const pushed = useRef(false);
 
@@ -76,9 +78,9 @@ export function Ask({ vault, store, back, spent }: {
     const sheet = dialog.current!;
     sheet.showModal();
     // (a phone's keyboard would cover what can be asked with a tap: it comes when the field is pressed)
-    if (matchMedia("(pointer: coarse)").matches) title.current?.focus({ preventScroll: true });
+    if (first || matchMedia("(pointer: coarse)").matches) title.current?.focus({ preventScroll: true });
     else input.current?.focus({ preventScroll: true });
-    countUsage("ask");
+    if (!first) countUsage("ask");
     const dismiss = () => close(), detach = attachSheet(sheet, dismiss);
     try {
       history.pushState({ ...history.state, asking: true }, "");
@@ -100,7 +102,11 @@ export function Ask({ vault, store, back, spent }: {
     selections.set(id, { question: text, ids: new Set(ids), parts });
     if (selections.size > 10) selections.delete(selections.keys().next().value!);
     answerLines.set(vault, selections);
-    close(() => spent({ ask: id }));
+    onward(() => spent({ ask: id }));
+  }
+  /** Off to what is behind the answer, which Back from there finds again. */
+  function onward(go: () => void) {
+    close(() => { askedLast.keep(vault, text); go(); });
   }
   function run(question: string) {
     const q = inTurn(question.trim(), last.current, store, today);
@@ -159,7 +165,7 @@ export function Ask({ vault, store, back, spent }: {
             <button key={unit} type="button" class="btn chip" onClick={() => clarify(unit)}>{unit}</button>)}
         </div>
       </div>}
-      {answered && <Answer key={text} result={answered} accounts={held} words={words} ways={{ see, to: (place) => close(() => to(place)), spent: (pick) => close(() => spent(pick)) }} />}
+      {answered && <Answer key={text} result={answered} accounts={held} words={words} ways={{ see, to: (place) => onward(() => to(place)), spent: (pick) => onward(() => spent(pick)) }} />}
       {answered && <section class="ask-next">
         <h2 class="sub">{t("askNext")}</h2>
         <div class="chips">{nextOf(answered, text, words.categoryText, today).map((q) => <button key={q} type="button" class="btn btn-small chip" onClick={() => run(q)}>{q}</button>)}</div>

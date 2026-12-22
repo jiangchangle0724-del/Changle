@@ -24,7 +24,7 @@ import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Accounts";
-import { lineSheetStep, type LedgerPick } from "./ledger-shared";
+import { askedLast, lineSheetStep, type LedgerPick } from "./ledger-shared";
 
 const LAID = ["import", "worth", "coming", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
@@ -60,11 +60,13 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     return () => removeEventListener("popstate", changed);
   }, []);
   const lay = (what: Laid, kept?: { share: LedgerPick }): void => {
+    askedLast.laid();
     history.pushState({ moneylensDemo: what, depth: depthOf() + 1, ...kept }, "");
     setLaid(what);
   };
   // (as the app's own: a place takes the place of the screen laid now, and the home goes back over them all)
   const go = (place: Place): void => {
+    askedLast.drop();
     const depth = depthOf();
     if (place === "home") return depth > 0 ? history.go(-depth) : setLaid(null);
     if (place === "ledger") (setLedgerPosition(undefined), setAccount(null), setCard(null), setShare(null));

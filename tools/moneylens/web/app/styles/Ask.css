@@ -122,6 +122,11 @@
 .ask-row-more { justify-content: center; color: var(--color-accent); font-weight: 700; }
 .ask-row .dial { flex: none; }
 .ask-account { flex: none; width: var(--space-8); height: calc(var(--space-1) * 5); border-radius: calc(var(--r-small) / 2); background: linear-gradient(135deg, color-mix(in oklab, var(--card) 80%, var(--color-paper)), var(--card)); }
+/* (with much larger letters an amount goes under the name, on a line of its own) */
+@container (max-width: 14rem) {
+  .ask-row { flex-wrap: wrap; row-gap: 0; }
+  .ask-row > strong { flex-basis: 100%; order: 1; text-align: end; }
+}
 .ask-owed, .ask-up { color: var(--danger-ink); }
 .ask-down { color: var(--success-ink); }
 .ask-moved svg { display: block; width: 100%; height: calc(var(--space-1) * 1.25); }
