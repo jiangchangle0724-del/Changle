@@ -13,6 +13,8 @@ type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; d
  * the title, and that changes with the award. The rest of the screen still counts.
  */
 const HIDE: Record<string, string[]> = { superlatives: ['.award-title'] };
+/** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
+const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
 const screens: Screen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
@@ -29,7 +31,7 @@ const screens: Screen[] = [
     'truth-or-dare', 'rogue-thirteen', 'superlatives', 'kings-game', 'drama-queens',
     'post-it', 'limbo', 'never-have-i-ever', 'seven-eight-nine', 'freeze-dance',
     'wheel-of-fate', 'undercover', 'name-that-tune', 'punchline', 'draw-and-guess',
-  ].map(slug => ({ name: `game-${slug}`, path: `/g/${slug}/play`, ready: '.game-body', hide: HIDE[slug] })),
+  ].map(slug => ({ name: `game-${slug}`, path: `/g/${slug}/play`, ready: READY[slug] ?? '.game-body', hide: HIDE[slug] })),
   // (a table with a number: a new one's is drawn at random, after however many draws the page has made by then)
   { name: 'tv', path: '/tv/2874', ready: '.tv-code' },
   { name: 'tv-desktop', path: '/tv/2874', ready: '.tv-code', desktop: true },

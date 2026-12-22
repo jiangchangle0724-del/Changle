@@ -187,6 +187,14 @@ export function plop(loud = 1) {
     tone(b, { at: 0.16 + i * 0.09, f, f2: f * 1.7, glide: 0.05, peak: 0.04 * loud, attack: 0.002, decay: 0.05, wet: 0.4 });
   }
 }
+/** A firework opening a long way off: the thump, and then the crackle of it burning out. */
+export function boom(loud = 1) {
+  const b = bus();
+  if (!b || loud <= 0) return;
+  tone(b, { f: 96 + Math.random() * 26, f2: 38, glide: 0.2, peak: 0.34 * loud, attack: 0.003, decay: 0.42, wet: 0.5 });
+  burst(b, { dur: 0.03, attack: 0.002, decay: 0.38, type: "lowpass", f: 1500, f2: 240, q: 0.5, peak: 0.2 * loud, wet: 0.6 });
+  for (let i = 0; i < 11; i++) burst(b, { at: 0.26 + i * 0.058 + Math.random() * 0.05, dur: 0.004, decay: 0.022, type: "bandpass", f: 2700 + Math.random() * 3300, q: 1.4, peak: 0.042 * loud * (1 - i / 13), wet: 0.55 });
+}
 /** The mascot, poked; or, lower than that (`k` under 1), somebody else. */
 export function squeak(k = 1) {
   const b = bus();

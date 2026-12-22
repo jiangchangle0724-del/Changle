@@ -141,7 +141,7 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   brief = sent.system[0].text;
   assert.match(brief, /馆长 SAYS: （清嗓子）.* \|\| .*\nASKS 安保员: /);
   const [asked, reminder] = String(sent.messages[0].content).split("\n");
-  assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, table: "Chinese" });
+  assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, phones: "most in Chinese, some in English" });
   assert.match(reminder, /^3 actors, .* 12 SAYS lines in all.* 中文 \|\| English\.$/);
   console.log("ok   The title, the roles, line by line, then the scene; one use, and what it cost.");
 }
@@ -155,6 +155,9 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.equal(again.length, 1);
   assert.equal(again[0].fault, "form");
   assert.equal(again[0].why, "gaps: step 4, 4.1, 4.2, 4.3, slip 2, slip 3");
+  // the second is told what was wrong with the first, which had nothing to be told
+  const [first, second] = await Promise.all(requests.slice(-2).map(async (x) => String((await x.clone().json()).messages[0].content)));
+  assert.ok(!first.includes("last try") && second.endsWith("The last try left lines out. Not this time."), second.slice(-120));
   assert.equal(lines[lines.length - 1].left, 1);
   assert.deepEqual(uses(), [2]);
   assert.equal(spent(), 6300);

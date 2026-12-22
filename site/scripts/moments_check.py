@@ -1,7 +1,7 @@
 """
 The other online games: the lobby (everyone round the table, the host crowned),
-King's Game (the king on a throne) and Superlatives (the winner with a sash). Two players with
-drawn figures, two guests. Screenshots go to OUT.
+King's Game (its own people, in its court) and Superlatives (the winner with a sash). Two players
+with drawn figures, two guests. Screenshots go to OUT.
 
   python3 scripts/moments_check.py [base_url] [out_dir]
 """
@@ -10,6 +10,7 @@ import string
 import sys
 
 sys.argv = sys.argv[:1] + sys.argv[1:]
+import king_moves as K
 import stage_check as sc  # (the chibi pictures, phones and the anime sign-up)
 
 from playwright.sync_api import sync_playwright
@@ -75,14 +76,15 @@ def main():
         check(a.locator('.lobby .rt-seat img[src*="hat-crown"]').count() == 1, "the host wears the crown")
         a.screenshot(path=f"{OUT}/1-lobby.png")
 
-        # King's Game: the host moves it on to the crown
+        # King's Game: the host moves it on, the drum, and the crown comes down on one of the four
         start(a, "King's Game")
         a.wait_for_selector("button:has-text('不等了，直接开')", timeout=8000)
         a.click("button:has-text('不等了，直接开')")
         try:
-            a.wait_for_selector(".moment-king", timeout=8000)
-            a.wait_for_timeout(1600)
-            check(a.locator(".moment-king .moment-crown").count() == 1, "King's Game: the king on a throne, crowned")
+            a.get_by_role("button", name=K.DRUM).wait_for(timeout=8000)
+            K.drum(a)
+            a.wait_for_function("/国王/.test([...document.querySelectorAll('.kg-say.is-big')].at(-1)?.textContent ?? '')", timeout=15000)
+            check(True, "King's Game: the crown comes down on someone")
         except Exception as e:
             check(False, f"King's Game: the king's moment ({str(e)[:80]})")
         a.screenshot(path=f"{OUT}/2-king.png")

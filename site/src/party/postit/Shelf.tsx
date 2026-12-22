@@ -1,0 +1,200 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { DECK_GROUPS, inSeason, wordsOf, type DeckGroup, type HeadsDeck } from "../../data/postit";
+import type { T } from "../../i18n";
+import { landing } from "../../lib/flight";
+import { EASE, play, reduced } from "../../lib/motion";
+import { Tabs } from "../../ui/Tabs";
+import { deckArt, padArt, padOf, warm } from "./art";
+import { BUZZ, buzz, paper } from "./feel";
+import { freshIn } from "./words";
+import "./shelf.css";
+
+type Place = DeckGroup | "season";
+const SEASON: T = { zh: "当季", en: "Now" };
+
+/** How big a name can be written across a pad: hundredths of the pad's width for each letter. */
+function nameSize(text: string) {
+  const han = /[㐀-鿿]/.test(text);
+  if (han) return Math.min(21, 68 / [...text].length);
+  const words = text.split(" ");
+  const longest = Math.max(...words.map((w) => w.length));
+  return Math.min(16, 70 / (longest * 0.58), words.length > 2 ? 12 : 16);
+}
+
+/**
+ * The decks, as pads of paper standing in a row: swipe through them, the one in the middle is what will
+ * be played. Each is written on in marker pen, its figure in front. The browser does the swiping (its
+ * own momentum and snapping); this only leans the pads as they go by, and ticks for each one passed.
+ */
+export function Shelf({ decks, value, onPick, zh, family, day }: { decks: HeadsDeck[]; value: string; onPick: (id: string) => void; zh: boolean; family: boolean; day: string }) {
+  const lang = zh ? "zh" : "en";
+  const track = useRef<HTMLDivElement>(null);
+  const slots = useRef<(HTMLButtonElement | null)[]>([]);
+  const mids = useRef<number[]>([]);
+  const at = useRef(Math.max(0, decks.findIndex((d) => d.id === value)));
+  /** scrolling to a pad that was asked for: the ones on the way only tick */
+  const aim = useRef<number | null>(null);
+  const raf = useRef(0);
+  const placeOf = useCallback((d: HeadsDeck): Place => (inSeason(d, day) ? "season" : d.group), [day]);
+  const places = useMemo(() => [...(decks.some((d) => placeOf(d) === "season") ? [{ id: "season" as Place, name: SEASON }] : []), ...DECK_GROUPS], [decks, placeOf]);
+  const deck = decks.find((d) => d.id === value) ?? decks[0];
+  const pick = useRef(onPick);
+  pick.current = onPick;
+
+  const lean = useCallback(() => {
+    const el = track.current;
+    if (!el || !mids.current.length) return;
+    const mid = el.scrollLeft + el.clientWidth / 2;
+    const stepW = mids.current.length > 1 ? mids.current[1] - mids.current[0] : el.clientWidth;
+    let near = 0;
+    mids.current.forEach((m, i) => {
+      const d = (m - mid) / stepW;
+      if (Math.abs(d) < Math.abs((mids.current[near] - mid) / stepW)) near = i;
+      const card = slots.current[i]?.firstElementChild as HTMLElement | null;
+      if (!card || Math.abs(d) > 2.5) return;
+      const a = Math.max(-1.5, Math.min(1.5, d));
+      const far = Math.abs(a);
+      card.style.transform = reduced() ? `scale(${1 - far * 0.12})` : `perspective(900px) translate3d(${-a * 15}%, ${far * 2}%, ${-far * 110}px) rotateY(${-a * 26}deg)`;
+      card.style.opacity = String(1 - Math.min(1, far) * 0.42);
+      const figure = card.lastElementChild as HTMLElement | null;
+      if (figure && !reduced()) figure.style.transform = `translate3d(${a * -9}%, ${far * 5}%, 0) scale(${1 - far * 0.1})`;
+    });
+    if (near !== at.current) {
+      paper.slide(near > at.current ? 1 : -1);
+      buzz(BUZZ.notch);
+      at.current = near;
+      if (aim.current === null) pick.current(decks[near].id);
+      warm(...[near - 2, near - 1, near + 1, near + 2].filter((i) => decks[i]).map((i) => deckArt(decks[i].id)));
+    }
+    if (aim.current !== null && Math.abs(mids.current[aim.current] - mid) < 2) aim.current = null;
+  }, [decks]);
+
+  const goTo = useCallback((i: number, smooth = true) => {
+    const el = track.current;
+    if (!el || mids.current[i] === undefined) return;
+    if (smooth) {
+      aim.current = i;
+      pick.current(decks[i].id);
+    } else at.current = i;
+    el.scrollTo({ left: mids.current[i] - el.clientWidth / 2, behavior: smooth && !reduced() ? "smooth" : "instant" });
+  }, [decks]);
+
+  // where each pad stands, and the chosen one in the middle: at first, and whenever the screen changes size
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => {
+      mids.current = slots.current.slice(0, decks.length).map((s) => (s ? s.offsetLeft + s.offsetWidth / 2 : 0));
+      goTo(at.current, false);
+      lean();
+    };
+    at.current = Math.max(0, decks.findIndex((d) => d.id === value));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // (a pick made by swiping must not scroll again)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decks, goTo, lean]);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  // it comes over from the home page's table, like every game's toy (games/GameToy.tsx)
+  useLayoutEffect(() => {
+    const from = landing();
+    const slot = slots.current[at.current];
+    if (!from || !slot) return;
+    const to = slot.getBoundingClientRect();
+    play(slot, [{ transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${Math.min(1.4, from.width / to.width)})` }, { transform: "none" }], { duration: 520, easing: EASE.settle });
+  }, []);
+
+  const hop = (slot: HTMLElement | null) => {
+    const figure = slot?.firstElementChild?.lastElementChild;
+    play(figure, [{ translate: "0 0" }, { translate: "0 -9%", rotate: "-4deg", offset: 0.35 }, { translate: "0 0", rotate: "2deg", offset: 0.7 }, { translate: "0 0" }], { duration: 420, easing: "ease-out" });
+    paper.stick();
+    buzz(BUZZ.tick);
+  };
+
+  const key = (e: React.KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? decks.length - 1 : at.current + step;
+    if ((!step && e.key !== "Home" && e.key !== "End") || !decks[to]) return;
+    e.preventDefault();
+    goTo(to);
+    slots.current[to]?.focus({ preventScroll: true });
+  };
+
+  const left = freshIn(deck, family);
+  const total = wordsOf(deck, family).length;
+  const i = decks.indexOf(deck);
+  return (
+    <section className="pi-shelf" aria-label={zh ? "猜什么" : "Guess what"}>
+      <div className="pi-shelf-tabs">
+        <Tabs
+          variant="segmented"
+          label={zh ? "词库分类" : "Kinds of deck"}
+          value={placeOf(deck)}
+          onChange={(g) => {
+            const to = decks.findIndex((d) => placeOf(d) === g);
+            if (to >= 0) goTo(to);
+          }}
+          items={places.map((g) => ({ key: g.id, label: g.name[lang] }))}
+        />
+      </div>
+      <div className="pi-shelf-row side-picture">
+        <button type="button" className="pi-shelf-arrow is-prev" aria-label={zh ? "上一本" : "Previous"} disabled={i <= 0} onClick={() => goTo(i - 1)}>
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <div
+          className="pi-shelf-track"
+          ref={track}
+          role="radiogroup"
+          aria-label={zh ? "猜什么" : "Guess what"}
+          onKeyDown={key}
+          onPointerDown={() => (aim.current = null)}
+          onScroll={() => {
+            cancelAnimationFrame(raf.current);
+            raf.current = requestAnimationFrame(lean);
+          }}
+        >
+          {decks.map((d, n) => {
+            const on = d.id === deck.id;
+            const color = padOf(d.id);
+            return (
+              <button
+                key={d.id}
+                ref={(el) => {
+                  slots.current[n] = el;
+                }}
+                type="button"
+                role="radio"
+                className="pi-shelf-slot"
+                aria-checked={on}
+                aria-label={`${d.name[lang]} (${zh ? `${wordsOf(d, family).length} 个词` : `${wordsOf(d, family).length} words`})`}
+                tabIndex={on ? 0 : -1}
+                onClick={(e) => (n === at.current ? hop(e.currentTarget) : goTo(n))}
+              >
+                <span className="pi-shelf-pad">
+                  <img src={padArt(color)} alt="" width={480} height={480} decoding="async" draggable={false} />
+                  <span className="pi-shelf-name" style={{ "--n": nameSize(d.name[lang]) } as CSSProperties}>
+                    <span lang={zh ? "zh-CN" : "en"}>{d.name[lang]}</span>
+                    <small lang={zh ? "en" : "zh-CN"}>{d.name[zh ? "en" : "zh"]}</small>
+                  </span>
+                  {placeOf(d) === "season" && <span className="pi-shelf-tag">{zh ? "当季限定" : "This season"}</span>}
+                  <img className="pi-shelf-figure" src={deckArt(d.id)} alt="" width={480} height={480} decoding="async" loading={Math.abs(n - i) > 3 ? "lazy" : undefined} draggable={false} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" className="pi-shelf-arrow is-next" aria-label={zh ? "下一本" : "Next"} disabled={i >= decks.length - 1} onClick={() => goTo(i + 1)}>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      </div>
+      <p className="pi-shelf-says" key={deck.id}>
+        <strong>{left < total ? (zh ? `还有 ${left} 个新词` : `${left} new words left`) : zh ? `${total} 个词` : `${total} words`}</strong>
+        <span>{wordsOf(deck, family).slice(0, 3).map((w) => w[lang]).join(zh ? "、" : ", ")}…</span>
+      </p>
+    </section>
+  );
+}

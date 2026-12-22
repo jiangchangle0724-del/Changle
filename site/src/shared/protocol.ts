@@ -210,6 +210,8 @@ export type TruthView = {
   prompt: T | null;
   /** how often the bottle has picked each player this game: the spinning phone evens it out */
   picked?: Record<string, number>;
+  /** ...and what those who came later start level with (shared/truthFair.ts) */
+  head?: Record<string, number>;
   /** 听天由命: truth or dare was left to chance */
   rand?: boolean;
   /** the card on the table is one the table wrote */
@@ -978,7 +980,9 @@ export type DramaView = {
   acts?: {
     mode: "show" | "pk" | "classic" | "read";
     title: T;
-    cast: { pid: string; role: T }[];
+    cast: { pid: string; role: T; dress?: string }[];
+    /** a palace scene: whoever has no costume of their own wore the palace's */
+    palace?: boolean;
     culprit: string | null;
     caught: boolean;
     fooled: number;
