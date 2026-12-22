@@ -116,6 +116,20 @@ body {
   touch-action: manipulation;
 }
 
+/* 哪个更划算 (/tools/price) is a page in daylight: from its first paint, before its own styles are here
+   (tools/price/price.css; scripts/postbuild.ts marks the page, UnitPrice.tsx the rest of the time) */
+:root[data-page="price"] {
+  --dusk: color-mix(in oklab, var(--night) 7%, var(--color-paper));
+  --dusk-2: var(--dusk);
+}
+:root[data-page="price"],
+:root[data-page="price"] body {
+  background: color-mix(in oklab, var(--gel-amber) 8%, var(--color-paper));
+}
+:root[data-page="price"] .room-light {
+  display: none;
+}
+
 /* the room light: a colored wash spilling down from the top of the screen */
 .room-light,
 .wordmark-dot {

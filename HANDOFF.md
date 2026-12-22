@@ -62,7 +62,8 @@ VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173           # the si
 
 Sign-in codes without email: `DEV_SHOW_CODES=1` in `site/worker/.dev.vars` (git-ignored). Avatar
 drawing without a key: `DEV_FAKE_DRAW=1` there. 戏精大赏's 现编一出 without one: `DEV_FAKE_SCENE=1`
-and any `ANTHROPIC_API_KEY`, which plays back a scene from the library. 到此一游 and 随便 are separate Workers; to reach
+and any `ANTHROPIC_API_KEY`, which plays back a scene from the library. 哪个更划算's 拍价签:
+`DEV_FAKE_TAG=1`, which reads any photo as two bottles of shampoo. 到此一游 and 随便 are separate Workers; to reach
 them from the site, run `npm run build && npx wrangler dev --port 8799` in `games/been-there` and
 `npm run build && npx wrangler dev --port 8798` in `tools/suibian` (the site's `/trip` and `/eat`
 are proxied there, see `site/vite.config.ts`). The same for 一起跳 and 抓紧了 from a table: `node
@@ -88,6 +89,8 @@ npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts   # the guar
 npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame by frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
+npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
+npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
 npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
 ```
@@ -192,12 +195,14 @@ site's `/hide` is proxied there), then `python3 scripts/hide_test.py` in `site`.
 a D1 database (and KV for pictures), like 玩什么, and pages built like 约时间's; its brief is `docs/briefs/tuan.md`. 两清's server
 (`tools/split`, changle.ca/split/api; its pages are the site's own, `site/src/split`, card `site/src/tools/Split.tsx`) is a
 Worker with one Durable Object per ledger; its brief is `docs/briefs/split.md`. Tools
-without a Worker of their own (exchange rates, world clock, unit price) live in `site/src/tools/`;
+without a Worker of their own (exchange rates, world clock, 哪个更划算) live in `site/src/tools/`;
 each is an amber card on the Tools tab that opens its page inside the site, /tools/<id>
 (`ToolPage.tsx`, under the games' header). A new one: its id and names in `tools/ids.ts`, its card's
 line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description in
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
-with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.md`.
+with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
+(`site/worker/aiTag.ts`).
 
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
 load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
@@ -214,7 +219,7 @@ for everyone near that data centre. A page that arrives before the app's files l
 
 | App | Secrets (Cloudflare) | Other variables |
 | --- | --- | --- |
-| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
+| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_FAKE_TAG`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
 | site front end | none | `VITE_ROOMS_URL` (local dev: where the rooms server is) |
 | 随便 (`tools/suibian`) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `GOOGLE_PLACES_KEY` | `ALLOW_TEST_SETTINGS` (tests only) |
 | 约时间 (`tools/when`) | none | `ALLOW_TEST_SETTINGS` (local and tests only: lifts the daily allowances) |
