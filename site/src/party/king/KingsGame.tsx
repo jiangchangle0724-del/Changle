@@ -8,7 +8,7 @@ import { Resume, useKeepProgress } from "../../games/Resume";
 import { UI, type T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
-import { usePenaltyText, useStore } from "../../store";
+import { PlayersAs, usePenaltyText, useStore } from "../../store";
 import { Choose, type Given } from "./Choose";
 import { Court, type CourtRef, type Show } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
@@ -20,7 +20,7 @@ import { colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
-import { dress, letters } from "./who";
+import { byHat, dress, letters } from "./who";
 import "./king.css";
 
 type Phase = "draw" | "drum" | "crown" | "order" | "call" | "judge" | "toss" | "cheer";
@@ -56,9 +56,21 @@ const byId = new Map(COMMANDS.map((c) => [c.id, c]));
 export function KingsGame({ onBack }: { onBack: () => void }) {
   return (
     <Resume<Kept> game="king" version={2}>
-      {(saved) => <KingGame onBack={onBack} saved={saved} />}
+      {(saved) => (
+        <AtCourt>
+          <KingGame onBack={onBack} saved={saved} />
+        </AtCourt>
+      )}
     </Resume>
   );
+}
+
+/** Nobody's a number at court: 1号, 2号… go by what they wear, here and in the tally (in the language it was started in: the tally counts by name). */
+function AtCourt({ children }: { children: ReactNode }) {
+  const { players, lang } = useStore();
+  const [said] = useState(lang);
+  const named = useMemo(() => byHat(players, said), [players, said]);
+  return <PlayersAs players={named}>{children}</PlayersAs>;
 }
 
 function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {

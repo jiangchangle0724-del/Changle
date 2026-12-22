@@ -15,7 +15,7 @@
 - 人的颜色、帽子、额头上的字：`who.ts`、`colors.ts`。联机时是座位自己的颜色和帽子（`site/src/shared/looks.ts`），没选帽子的给一顶别人没有的；名字开头一样的（小明、小雨）额头上写分得开的那个字
 - 留影：`Keep.tsx` 是按钮和那张纸，`edictPicture.ts` 画图（1080×1440，用到才下载）。大殿由 `stage.ts` 的 `picture()` 当场拍一张，图片版手机用 `guestArt.ts` 画；「拍现场」换成手机刚拍的照片，只在本机合成。图上的二维码带 `?from=poster`
 - `site/src/games/KingsGame.tsx`、`site/src/online/games/NetKing.tsx`、`TvKing.tsx` 只剩一行转出去
-- 首页卡片：`site/src/games/registry.ts` 里 id 是 `king` 的那一项（共用文件，只改这一项）；玩法文字 `site/src/games/how.ts`，三格图 `site/src/games/rules/frames.ts`
+- 首页卡片：`site/src/games/registry.ts` 里 id 是 `king` 的那一项（共用文件，只改这一项）；玩法文字 `site/src/games/how.ts`，三格图 `site/src/games/rules/frames.ts`。三张实景图和分享图 `public/og/kings-game.png` 用 `site/scripts/art/king_how.py` 拍：改了大殿就重拍，已经上线的实景图要换新名字
 
 ## 测试
 
@@ -29,6 +29,7 @@
 
 - 签比人多一支，没人看，是国王自己的号码：点到它就是国王点到自己。
 - 连着当国王的机会一次比一次小（0.45 倍）。
+- 没写名字就开始的（马上开始），不叫 1号、2号，叫头上戴的：小猫、兔兔……（`who.ts` 的 `byHat`）。号码只留给签，不然「3号」不知道说的是谁。
 - 谁的号码只在自己手机上；国王手里的三道旨，别人和大屏都看不到；被点到的，追光找到才亮名字。
 - 皇冠落下来（声音和画面同一下）才写谁是国王。
 - 国王说自己的旨可以不打字，直接说，只点号码。
