@@ -1,12 +1,12 @@
 import { Check, Clapperboard, Eye, Feather, Film, Hand, Mic, Sparkles, Star } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { GROUPS, KINDS, pkStyle } from "../../data/drama";
-import { READ_PASS, readKind } from "../../data/dramaReadings";
+import { GROUPS, KINDS, pkStyle } from "../../data/dramaKit";
+import { READ_PASS, readKind } from "../../data/dramaReadingKinds";
 import { gsap, reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
-import { BRIEF_MS } from "../../shared/engine/games/drama";
+import { BRIEF_MS } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
@@ -276,7 +276,7 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
   return (
     <>
       <div className="tvd-theatre is-setup">
-        <Posters mode={showOf(v)} />
+        <Posters mode={showOf(v)} big />
       </div>
       <aside className="tvd-side tvd-bill">
         <p className="tvd-act">{zh ? "今晚上演" : "Tonight"}</p>

@@ -5,7 +5,6 @@
 import { summarize, type Totals } from "../core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import { total } from "../core/money";
-import { findRecurring } from "../core/recurring";
 import type { Store } from "../vault/sync";
 import { budgetsOf, progressOf, type Progress } from "./budgets";
 import { insightsOf, type Insight } from "./insights";
@@ -13,6 +12,7 @@ import { accounts, txns } from "./ledger";
 import { standingOf, type Standing } from "./month";
 import { overviewData, paceOf, type Share } from "./overview";
 import { reachOf } from "./reach";
+import { seriesOf } from "./series";
 
 export type Change = Extract<Insight, { kind: "rise" | "fall" }>;
 export type MonthReview = {
@@ -89,7 +89,7 @@ export function reviewOf(store: Store, month: string, today: Day = daysOf(month)
       if (start < 0) start = i;
       if (run === null || i - start + 1 > run.days) run = { from: addDays(first, start), days: i - start + 1 };
     }
-    const paid = findRecurring(charges.filter((c) => c.currency === currency), last).filter((r) => r.active);
+    const paid = seriesOf(charges.filter((c) => c.currency === currency), (account) => [reach.get(account)?.seen ?? last, last].sort()[0]!);
     return {
       currency,
       spending: totals.spending,

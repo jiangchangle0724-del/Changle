@@ -7,6 +7,7 @@ import { getLang, t } from "../i18n";
 import { accountColour } from "./Accounts";
 import { todayHere } from "./common";
 import { Info } from "./Info";
+import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
 
 export function Statements({ store }: { store: Store }) {
@@ -23,7 +24,7 @@ export function Statements({ store }: { store: Store }) {
       return <li key={s.account}>
         <span class={`statement-card ${accountColour(at)}`} aria-hidden="true" />
         <span class="statement-words">
-          <span>{held[at]?.name}</span>
+          <span>{heldName(held[at]?.name ?? "")}</span>
           <span class="hint">{s.behind ? t("dashStatementBehind", { date: day(s.last) })
             : s.missing.length === 1 ? t("dashStatementReady", { dates: day(s.missing[0]!) })
             : s.missing.length > 3 ? t("dashStatementsMany", { n: s.missing.length, date: day(s.missing[0]!) })

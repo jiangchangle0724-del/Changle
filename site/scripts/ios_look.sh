@@ -1,6 +1,7 @@
 #!/bin/bash
 # The built site in Apple's iPhone simulator (macOS with Xcode only; .github/workflows/ios-look.yml runs it).
 # Usage: bash scripts/ios_look.sh [path ...]     pictures land in ios-look/
+# ONLY="freeze" bash scripts/ios_look.sh         just the scenes that begin with these words (ios_scenes.mjs)
 set -u
 cd "$(dirname "$0")/.."
 OUT=ios-look; mkdir -p "$OUT"
@@ -34,6 +35,7 @@ curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0
 
 # Safari's first start shows its own welcome; get that over with on a blank page
 xcrun simctl openurl "$ID" "http://127.0.0.1:4173/robots.txt"; sleep 25
+if [ -z "${ONLY:-}" ]; then
 xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/home.mp4" & FILM=$!
 sleep 3
 i=0
@@ -47,6 +49,7 @@ for page in "${PAGES[@]}"; do
   xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "${page%%\?*}" | tr / -).png" > /dev/null 2>&1
   i=$((i + 1))
 done
+fi
 # games under way (ios_scenes.mjs puts a driver into this copy of the site that taps for us)
 if [ $# -eq 0 ]; then
   node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
