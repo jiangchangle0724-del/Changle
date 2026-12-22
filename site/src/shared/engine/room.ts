@@ -6,6 +6,9 @@ import {
   MAX_SEATS,
   ONLINE_GAMES,
   ONLINE_MIN,
+  FIRE_AGAIN_MS,
+  FIRE_IN_MS,
+  FIRE_SAYS,
   REACTIONS,
   type Action,
   type ErrorCode,
@@ -163,6 +166,11 @@ export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
   private lastPoke = new Map<string, number>();
+  /** phones with 叫人 open, and since when */
+  private calling = new Map<string, number>();
+  private lastSpark = new Map<string, number>();
+  /** when the next fireworks may start (kept in memory only: nothing is lost with it) */
+  private nextFire = 0;
   private lastTurn = 0;
   /** the game action being run asked to be light (see Output.light) */
   private lightAct = false;
@@ -348,6 +356,11 @@ export class RoomEngine {
     this.out.changed = true;
   }
 
+  /** Whether this table's big screen can show another table instead: there is one (else "screen"), and nobody is at the table it shows (else "taken"; who was there last week doesn't count). */
+  get handOver(): "ok" | "taken" | "screen" {
+    return !(this.d.screens ?? 0) ? "screen" : this.onlineCount() ? "taken" : "ok";
+  }
+
   /** Whether a seat is signed in with one of the site owner's accounts (the rooms server checks). */
   setOwner(pid: string, owner: boolean) {
     const seat = this.d.seats.find((s) => s.id === pid);
@@ -524,6 +537,35 @@ export class RoomEngine {
         this.nightOf(pid).pokes += 1;
         this.out.soon = true;
         this.event({ k: "poke", by: pid, pid: a.pid });
+        return;
+      }
+      case "call": {
+        // 叫人, opened or closed on a phone: passed on for the big screens, nothing kept
+        const now = this.h.now();
+        const since = this.calling.get(pid);
+        if (a.on === true && (since === undefined || now - since > 600)) this.calling.set(pid, now);
+        else if (a.on === false && since !== undefined) this.calling.delete(pid);
+        else return;
+        this.event({ k: "call", pid, on: a.on });
+        return;
+      }
+      case "fire": {
+        const now = this.h.now();
+        if (d.game || now < this.nextFire || !FIRE_SAYS.includes(a.say) || (a.pid !== undefined && !d.seats.some((s) => s.id === a.pid))) return;
+        const at = now + FIRE_IN_MS;
+        this.nextFire = at + FIRE_AGAIN_MS;
+        this.out.soon = true;
+        this.event({ k: "fire", by: pid, say: a.say, at, ...(a.pid !== undefined ? { pid: a.pid } : {}) });
+        return;
+      }
+      case "spark": {
+        // a finger on the sky: passed on as it comes, nothing kept
+        const x = num(a.x, 0, 1);
+        const y = num(a.y, 0, 1);
+        const now = this.h.now();
+        if (x === null || y === null || now - (this.lastSpark.get(pid) ?? 0) < 110) return;
+        this.lastSpark.set(pid, now);
+        this.event({ k: "spark", pid, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
         return;
       }
       case "turn": {
@@ -789,6 +831,7 @@ export class RoomEngine {
       host: hostSeat?.name ?? "",
       game: d.game?.id ?? null,
       full: d.seats.length >= MAX_SEATS,
+      screens: d.screens ?? 0,
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),
     };
   }

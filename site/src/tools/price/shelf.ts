@@ -25,6 +25,8 @@ export type Shelf = {
   cur: Code;
   /** everything had been filled in when this field was picked: a number is being put right */
   fix: boolean;
+  /** how few things there can be: two to compare, or one, when it is only being written down (the price book) */
+  least: 1 | 2;
 };
 
 export type Act =
@@ -65,14 +67,17 @@ export function missing(packs: Pack[], from?: At): At | null {
 const edit = (packs: Pack[], i: number, patch: Partial<Pack>) => packs.map((p, k) => (k === i ? { ...p, ...patch } : p));
 /** Numbers as they are read, not as they were being typed ("12." and "007" are 12 and 7). */
 const tidy = (packs: Pack[]) => packs.map((p) => ({ ...p, price: settled(p.price), qty: settled(p.qty) }));
-/** Two at least, each with a currency; anything past that with nothing in it goes. */
-const trim = (packs: Pack[], cur: Code) => {
-  const out = packs.filter((p, i) => i < 2 || !emptyPack(p)).map((p) => (p.cur ? p : { ...p, cur }));
-  while (out.length < 2) out.push(blank(out[0]?.cur ?? cur, out[0]?.unit));
+/** Two at least (or one: `least`), each with a currency; anything past that with nothing in it goes. */
+const trim = (packs: Pack[], { cur, least }: Pick<Shelf, "cur" | "least">) => {
+  const out = packs.filter((p, i) => i < least || !emptyPack(p)).map((p) => (p.cur ? p : { ...p, cur }));
+  while (out.length < least) out.push(blank(out[0]?.cur ?? cur, out[0]?.unit));
   return out;
 };
 
-export const start = (cur: Code, unit?: string): Shelf => ({ packs: [blank(cur, unit), blank(cur, unit)], at: { i: 0, f: "price" }, fresh: false, sample: false, nudge: 0, undo: null, cur, fix: false });
+export const start = (cur: Code, unit?: string): Shelf => ({ packs: [blank(cur, unit), blank(cur, unit)], at: { i: 0, f: "price" }, fresh: false, sample: false, nudge: 0, undo: null, cur, fix: false, least: 2 });
+/** One thing by name, and what it costs today: on its own the first time, next to the lowest price in the book after that. */
+export const startWith = (memo: Pack | null, cur: Code, unit?: string): Shelf =>
+  memo ? { ...start(cur), packs: [memo, blank(memo.cur ?? cur, memo.unit)], at: { i: 1, f: "price" } } : { ...start(cur), packs: [blank(cur, unit)], least: 1 };
 /** What a first visit sees. */
 export const example = (cur: Code): Shelf => ({ ...start(cur), packs: SAMPLE.map((p) => ({ ...p, cur })), at: null, sample: true });
 
@@ -80,7 +85,7 @@ export const example = (cur: Code): Shelf => ({ ...start(cur), packs: SAMPLE.map
 function forward(s: Shelf, packs: Pack[]): Shelf {
   const done = tidy(packs);
   const at = missing(done, s.at ?? undefined);
-  return { ...s, packs: at ? done : trim(done, s.cur), at, fresh: false, fix: false };
+  return { ...s, packs: at ? done : trim(done, s), at, fresh: false, fix: false };
 }
 
 export function shelf(s: Shelf, a: Act): Shelf {
@@ -107,8 +112,8 @@ export function shelf(s: Shelf, a: Act): Shelf {
     case "cur": {
       if (!s.at) return s;
       const { i } = s.at;
-      // the ones after it with nothing in them yet follow
-      return { ...s, cur: a.all || i === 0 ? a.code : s.cur, packs: s.packs.map((p, k) => (a.all || k === i || (k > i && emptyPack(p)) ? { ...p, cur: a.code } : p)) };
+      // the ones after it with nothing in them yet follow (a price from another day stays as it was)
+      return { ...s, cur: a.all || i === 0 ? a.code : s.cur, packs: s.packs.map((p, k) => (!p.memo && (a.all || k === i || (k > i && emptyPack(p))) ? { ...p, cur: a.code } : p)) };
     }
     case "next": {
       if (!s.at) return s;
@@ -118,36 +123,42 @@ export function shelf(s: Shelf, a: Act): Shelf {
       return forward(s, s.packs);
     }
     case "at":
+      if (s.packs[a.at.i]?.memo) return s;
       // the example goes the moment someone wants to type: it was never theirs
       if (s.sample) return { ...start(s.cur), at: a.at };
       return { ...s, packs: tidy(s.packs), at: a.at, fresh: !!s.packs[a.at.i]?.[a.at.f], fix: s.fix || !missing(s.packs) };
     case "go-on":
-      return s.sample ? start(s.cur) : { ...s, at: missing(s.packs) ?? { i: 0, f: "price" }, fresh: false };
+      return s.sample ? start(s.cur) : { ...s, at: missing(s.packs) ?? { i: s.packs.findIndex((p) => !p.memo), f: "price" }, fresh: false };
     case "hide":
-      return { ...s, packs: trim(tidy(s.packs), s.cur), at: null, fresh: false, fix: false };
-    case "clear":
-      return { ...start(s.cur, s.packs[0].unit), undo: s.sample || s.packs.every(emptyPack) ? null : s.packs };
+      return { ...s, packs: trim(tidy(s.packs), s), at: null, fresh: false, fix: false };
+    case "clear": {
+      const memo = s.packs.find((p) => p.memo);
+      const clean = memo || s.least === 1 ? startWith(memo ?? null, s.cur, s.packs[0].unit) : start(s.cur, s.packs[0].unit);
+      return { ...clean, undo: s.sample || s.packs.every((p) => p.memo || emptyPack(p)) ? null : s.packs };
+    }
     case "undo":
       return s.undo ? { ...s, packs: s.undo, at: missing(s.undo), fresh: false, undo: null, fix: false } : s;
     case "add": {
-      const packs = trim(tidy(s.packs), s.cur);
+      const packs = trim(tidy(s.packs), s);
       if (s.sample || packs.length >= MAX_PACKS) return s;
       const last = packs[packs.length - 1];
       return { ...s, packs: [...packs, blank(last.cur ?? s.cur, last.unit)], at: { i: packs.length, f: "price" }, fresh: false, undo: null, fix: false };
     }
     case "remove": {
-      if (s.packs.length <= 2) return s;
+      if (s.packs.length <= 2 || s.packs[a.i]?.memo) return s;
       const packs = s.packs.filter((_, k) => k !== a.i);
       return { ...s, packs, at: s.at ? missing(packs) : null, fresh: false, undo: null };
     }
     case "put":
-      return { ...s, packs: trim(a.packs, s.cur), at: null, fresh: false, sample: false, undo: null };
+      return { ...s, packs: trim(a.packs, s), at: null, fresh: false, sample: false, undo: null };
     case "read": {
-      const read = a.packs.slice(0, MAX_PACKS);
+      // (what is remembered of it stays in front)
+      const memo = s.packs.filter((p) => p.memo);
+      const read = a.packs.slice(0, MAX_PACKS - memo.length);
       if (!read.length) return s;
-      const fresh = s.sample || s.packs.every(emptyPack);
+      const fresh = s.sample || s.packs.every((p) => p.memo || emptyPack(p));
       // two or more on one photo are the shelf; one goes where it's missing, and the camera or the keys do the rest
-      const packs = trim(fresh || read.length > 1 ? read : place(s, read[0]), s.cur);
+      const packs = trim(fresh || read.length > 1 ? [...memo, ...read] : place(s, read[0]), s);
       return { ...s, packs, at: missing(packs), fresh: false, sample: false, undo: fresh ? null : s.packs };
     }
   }

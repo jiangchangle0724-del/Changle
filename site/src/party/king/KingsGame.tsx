@@ -2,7 +2,7 @@ import { ArrowRight, Drum, Eye, Flag, GlassWater, Minus, Plus, RefreshCw, Thumbs
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { COMMANDS, commandText, offerThree, ownText, type Heat } from "../../data/king";
+import { COMMANDS, commandText, offerThree, ownText, seasonOf, type Heat } from "../../data/king";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GAME_BY_ID } from "../../games/registry";
 import { seatArt, warm } from "../../games/rogueArt";
@@ -516,6 +516,6 @@ function Headcount({ n, zh, more, fewer }: Heads & { n: number; zh: boolean }) {
 
 /** Three new orders for this table, and the ones just seen remembered. */
 function offers(g: Pick<Kept, "heat" | "used" | "seen">, n: number) {
-  const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random).map((c) => c.id);
+  const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random, seasonOf(Date.now())).map((c) => c.id);
   return { offer, seen: [...g.seen, ...offer].slice(-9) };
 }

@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { finishLogin, sign, startLogin, verify } from "../src/server/auth";
-import { vancouverClock } from "../src/engine";
-import { detailsGoogle, fromGoogle, hoursFrom, keepAbout, searchGoogle } from "../src/server/places";
+import { closingTime, doorOf, openingTime, vancouverClock, vancouverMs } from "../src/engine";
+import { detailsGoogle, fromGoogle, hoursFrom, keepAbout, searchGoogle, weekFrom } from "../src/server/places";
 
 type Call = { url: string; init?: RequestInit };
 const realFetch = globalThis.fetch;
@@ -471,6 +471,42 @@ test("opening hours: Google's dated periods for the coming week, past midnight a
   assert.equal(night[0][1] - night[0][0], 9 * 3600_000);
   const p = fromGoogle({ ...golden, currentOpeningHours: { openNow: true, periods: [{ open: { date: d(12), hour: 11, minute: 0 }, close: { date: d(12), hour: 22, minute: 0 } }] } })!;
   assert.equal(p.hours?.length, 1);
+});
+
+test("opening hours: the coming week by its dates, after that the usual week, and shut all week is shut", () => {
+  const now = vancouverMs({ y: 2026, m: 12, d: 22 }, 14 * 60);
+  const on = (day: number, minutes: number, month = 12, year = 2026) => vancouverMs({ y: year, m: month, d: day }, minutes);
+  const d = (day: number) => ({ year: 2026, month: 12, day });
+  /** Every day 11:00 to 22:00, Friday and Saturday to 1 am, closed on Mondays. */
+  const usual = [0, 2, 3, 4, 5, 6].map((day) => ({ open: { day, hour: 11 }, close: day >= 5 ? { day: (day + 1) % 7, hour: 1 } : { day, hour: 22 } }));
+  // This week the 25th, a Friday, is missing: shut for Christmas.
+  const dated = [22, 23, 24, 26, 27].map((x) => ({ open: { date: d(x), hour: 11 }, close: { date: d(x), hour: 22 } }));
+  const p = fromGoogle({ ...golden, currentOpeningHours: { openNow: true, periods: dated }, regularOpeningHours: { periods: usual } }, now)!;
+  const door = (at: number) => doorOf(p, now, at);
+  assert.equal(door(on(24, 18 * 60)), "open");
+  assert.equal(door(on(25, 18 * 60)), "closed", "Christmas, by its date");
+  assert.equal(openingTime(p, now, on(25, 18 * 60)), on(26, 11 * 60));
+  // From the 29th on nobody has dates yet: its usual week.
+  assert.equal(door(on(29, 18 * 60)), "open", "a Tuesday");
+  assert.equal(door(on(4, 18 * 60, 1, 2027)), "closed", "a Monday");
+  assert.equal(openingTime(p, now, on(4, 18 * 60, 1, 2027)), on(5, 11 * 60, 1, 2027));
+  assert.equal(door(on(2, 23 * 60, 1, 2027)), "open", "a Saturday, late");
+  assert.equal(closingTime(p, now, on(2, 23 * 60, 1, 2027)), on(3, 60, 1, 2027), "into Sunday");
+  assert.equal(door(on(3, 30, 1, 2027)), "closing", "still Saturday night");
+
+  assert.deepEqual(weekFrom([{ open: { day: 0, hour: 0, minute: 0 } }]), [[0, 7 * 24 * 60]]);
+  assert.equal(weekFrom([]), undefined);
+  const always = fromGoogle({ ...golden, currentOpeningHours: { openNow: true, periods: [{ open: { date: d(22), hour: 0, truncated: true }, close: { date: d(28), hour: 23, minute: 59, truncated: true } }] }, regularOpeningHours: { periods: [{ open: { day: 0, hour: 0 } }] } }, now)!;
+  assert.equal(doorOf(always, now, on(28, 23 * 60 + 30)), "open", "where Google's answer ends isn't where it closes");
+  assert.equal(doorOf(always, now, on(2, 23 * 60 + 30, 1, 2027)), "open");
+
+  // Google knows its hours, and there are none this week.
+  const away = fromGoogle({ ...golden, currentOpeningHours: { openNow: false }, regularOpeningHours: { periods: usual } }, now)!;
+  assert.equal(doorOf(away, now, on(24, 18 * 60)), "closed");
+  assert.equal(doorOf(away, now, on(30, 18 * 60)), "open", "after that, as usual for all we know");
+  // It says nothing at all about this one.
+  const quiet = fromGoogle({ ...golden, currentOpeningHours: undefined }, now)!;
+  assert.equal(doorOf(quiet, now, on(24, 18 * 60)), "unknown");
 });
 
 test("search: a halal table's search finds the place halal in its name; what it found that doesn't say so is likely halal (Steve, 2026-12-03)", async () => {

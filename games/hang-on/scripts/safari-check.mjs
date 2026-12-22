@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+/**
+ * iPhone 的 Safari 是另一套引擎，有的排法只在它那儿坏（12-22：「晒一下」的键被挤出纸外、二维码成了长条、物理下了两遍，
+ * Chrome 里都看不出来）。这里用同一个引擎（Playwright 的 WebKit），照 iPhone 的大小把每个界面走一遍：
+ * 键不能出画面、不能被切掉、不能被别的东西盖住，页面不能报错，大文件只下一遍。
+ *
+ *   npx playwright install webkit      # 头一次
+ *   npm run dev                        # 另一个终端
+ *   npm run safari-check
+ *
+ * 截图留在系统的临时目录。真的 iPhone 上手指、声音、震动这些它看不出来。
+ */
+import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const BASE = process.env.BASE ?? 'http://127.0.0.1:8787';
+assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname), 'Use the local npm run dev server.');
+const pw = await import(process.env.PLAYWRIGHT ?? 'playwright');
+const { webkit, devices } = pw.default ?? pw;
+const out = await mkdtemp(join(tmpdir(), 'hang-on-safari-'));
+const failures = [];
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
+  if (!ok) failures.push(name);
+};
+
+/** 看得见的键里，出了画面的、被外面的框切掉的、中心点不到的。横着能滑的一排（玩法、帽子）滑得到就不算。 */
+const trouble = () => {
+  const top = [...document.querySelectorAll('.sheet')].pop();
+  const bad = [];
+  const seen = [];
+  for (const e of (top ?? document.body).querySelectorAll('button, a[href], input')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || r.right < -500 || e.closest('[hidden]') || getComputedStyle(e).visibility === 'hidden') continue;
+    const name = `${e.id || e.className} ${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 12)}`;
+    let slides = false;
+    let cut = '';
+    for (let q = e.parentElement; q && q !== document.body; q = q.parentElement) {
+      const s = getComputedStyle(q);
+      const b = q.getBoundingClientRect();
+      if ((/auto|scroll/.test(s.overflowX) && q.scrollWidth > q.clientWidth + 1) || (/auto|scroll/.test(s.overflowY) && q.scrollHeight > q.clientHeight + 1)) slides = true;
+      else if (/auto|scroll|hidden|clip/.test(s.overflow) && (r.left < b.left - 2 || r.right > b.right + 2 || r.top < b.top - 2 || r.bottom > b.bottom + 2)) cut ||= String(q.className || q.id);
+    }
+    if (slides) continue;
+    // 两个键叠在一起：圆的按圆算（两只手套挨着放），别的按方块算
+    const round = Math.abs(r.width - r.height) < 2 && parseFloat(getComputedStyle(e).borderRadius) >= Math.min(50, r.width / 2 - 2);
+    for (const o of seen) {
+      if (o.e.contains(e) || e.contains(o.e)) continue;
+      const w = Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left);
+      const h = Math.min(r.bottom, o.r.bottom) - Math.max(r.top, o.r.top);
+      if (w <= 3 || h <= 3) continue;
+      const far = Math.hypot(r.left + r.width / 2 - o.r.left - o.r.width / 2, r.top + r.height / 2 - o.r.top - o.r.height / 2);
+      if (round && o.round && far > (r.width + o.r.width) / 2 - 4) continue;
+      bad.push(`${name} 和 ${o.name} 叠了 ${Math.round(w)}×${Math.round(h)}`);
+    }
+    seen.push({ e, r, round, name });
+    if (cut) bad.push(`${name}：被 ${cut} 切掉`);
+    else if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) bad.push(`${name}：出了画面 ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+    else {
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (hit && !e.disabled && !e.contains(hit) && !hit.contains(e)) bad.push(`${name}：被 ${hit.id || hit.className} 盖住`);
+    }
+  }
+  return bad;
+};
+
+const browser = await webkit.launch();
+console.log(`WebKit ${browser.version()}，截图在 ${out}`);
+/** full：每张纸都打开看；不是的话只看大厅、邀请、玩和结算。 */
+async function walk(device, full) {
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: 'zh-CN' });
+  await ctx.addInitScript(() => localStorage.setItem('hang-on:taught', '1'));
+  const p = await ctx.newPage();
+  const errors = [];
+  const asked = new Map();
+  let shot = 0;
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  p.on('request', (r) => asked.set(r.url(), (asked.get(r.url()) ?? 0) + 1));
+  const see = async (name) => {
+    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${String(++shot).padStart(2, '0')}.png`) });
+    const bad = await p.evaluate(trouble);
+    check(`${device}：${name}`, !bad.length, bad.join('；'));
+  };
+  const tap = async (sel, wait = 600) => {
+    await p.locator(sel).first().tap();
+    await p.waitForTimeout(wait);
+  };
+  const closeTop = async () => {
+    await p.locator('.sheet > header > .disc').last().tap();
+    await p.waitForTimeout(350);
+  };
+  const picture = () => p.waitForFunction(() => document.querySelector('.card-img')?.naturalWidth > 1000, null, { timeout: 20000 });
+  await p.goto(`${BASE}/hang-on/?lang=zh&fest=none`);
+  await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
+  await p.waitForTimeout(1200);
+  await see('大厅');
+  const twice = [...asked].filter(([u, n]) => n > 1 && /\/assets\//.test(u)).map(([u]) => u.split('/').pop());
+  check(`${device}：打开的时候大文件只下一遍`, !twice.length, twice.join(' '));
+  await tap('#inviteBtn');
+  await see('邀请');
+  const qr = await p.evaluate(() => { const r = document.querySelector('.inv .qr').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+  check(`${device}：二维码那一块是方的`, Math.abs(qr[0] - qr[1]) <= 2, qr.join('×'));
+  await tap('#invitePic');
+  await picture();
+  await see('邀请图');
+  await closeTop();
+  await closeTop();
+  if (full) {
+    for (const [id, name] of [['levelCard', '选一关'], ['meBtn', '换装'], ['itemBtn', '道具'], ['gachaBtn', '扭蛋机'], ['achvBtn', '成就'], ['settingsBtn', '设置']]) {
+      await tap(`#${id}`);
+      await see(name);
+      await closeTop();
+    }
+  }
+  await tap('#startBtn', 0);
+  await p.waitForFunction(() => hangOn.phase === 'playing', null, { timeout: 40000 });
+  await p.waitForTimeout(700);
+  await see('玩的时候');
+  await tap('#pauseBtn');
+  await see('暂停');
+  await tap('.sheet .key.sun', 300);
+  await p.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.players.forEach((_, i) => hangOn.sim.teleport(i, g.x + g.w / 2 - 50, g.y + g.h - 34)); });
+  await p.waitForFunction(() => hangOn.phase === 'results' && !document.getElementById('results').hidden, null, { timeout: 30000 });
+  // 解锁了什么的条子收掉以后再量
+  await p.waitForTimeout(4200);
+  await see('结算');
+  await tap('#cardBtn');
+  await picture();
+  await see('晒一下');
+  if (full) {
+    await p.goto(`${BASE}/hang-on/editor/?lang=zh`);
+    await p.waitForTimeout(2500);
+    await see('关卡编辑器');
+  }
+  check(`${device}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  await ctx.close();
+}
+await walk('iPhone 15 Pro landscape', true);
+await walk('iPhone SE landscape', false);
+await walk('iPhone 15 Pro', false);
+await browser.close();
+console.log(failures.length ? `safari-check: FAIL\n  ${failures.join('\n  ')}` : 'safari-check: PASS');
+process.exit(failures.length ? 1 : 0);

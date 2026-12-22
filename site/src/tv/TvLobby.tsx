@@ -65,6 +65,14 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
   // (a seat that just watches isn't one of the players the game needs)
   const need = Math.max(0, ONLINE_MIN[game.id] - playersOf(room.seats).length);
   const [joining, setJoining] = useState(false);
+  // the phones turn the table, not whoever is at the screen, who hears so for a while (a turn of its own would leave
+  // this screen showing another game than the phones do)
+  const [told, setTold] = useState(false);
+  useEffect(() => {
+    if (!told) return;
+    const id = window.setTimeout(() => setTold(false), 1.5 * LINE_MS);
+    return () => window.clearTimeout(id);
+  }, [told]);
   const loud = audio && sound;
   useRoomEvent((e) => {
     if (!loud) return;
@@ -129,13 +137,18 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         { text: zh ? "想玩哪个，在手机上点一下" : "Tap the one you'd like on your phone" },
       ];
   const asks = useTicks(2 * LINE_MS, nobody) % 2 === 0;
-  const line = lines[useTicks(LINE_MS, `${game.id}${still}${nobody}`) % lines.length];
+  const next = lines[useTicks(LINE_MS, `${game.id}${still}${nobody}`) % lines.length];
+  const line: Line = told ? { text: nobody ? (zh ? "先用手机扫码坐下，桌子在手机上转" : "Scan to sit down first. The phones turn the table") : zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" } : next;
+  // (the same code brings over a table that is already going: ScreenDoor.tsx)
+  const bring = useTicks(1.5 * LINE_MS, nobody) % 2 === 1 && nobody && !!onJoin;
 
   return (
     <div className="tv-lobby" style={{ ["--gel" as string]: game.gel }}>
       <NeonSign name={game.name[lang]} sub={game.name[zh ? "en" : "zh"]} lit={still} />
-      <div className="tv-table">
-        <RoundTable ref={table} seats={room.seats} host={room.host} crowd={crowd} watching={!still} games={games} first={at} onFront={onFront} hub={<TableSign code={code} label="" />} stool={nobody ? { label: zh ? "主人坐这里" : "The host's seat" } : undefined} />
+      <div className="tv-table" onPointerDown={() => !ask && !mirrored && setTold(true)}>
+        <div inert>
+          <RoundTable ref={table} seats={room.seats} host={room.host} crowd={crowd} watching={!still} games={games} first={at} onFront={onFront} hub={<TableSign code={code} label="" />} stool={nobody ? { label: zh ? "主人坐这里" : "The host's seat" } : undefined} />
+        </div>
       </div>
       {nobody && onJoin && (
         <div className="tv-other">
@@ -153,7 +166,9 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
         <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Scan to sit down"}</h1>
         <p className="tv-or">
-          {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
+          <span key={String(bring)}>
+            {bring ? (zh ? "已经开了桌？也扫它，整桌搬过来" : "At a table already? Scan it too") : zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
+          </span>
           <strong className="tv-code" style={{ ["--run" as string]: runOf(code).toFixed(2) }} aria-label={code.split("").join(" ")}>{code}</strong>
         </p>
       </aside>

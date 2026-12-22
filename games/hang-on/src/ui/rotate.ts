@@ -38,7 +38,7 @@ export function mountRotation(frame: HTMLElement, changed: () => void): Rotation
       if (!document.body.classList.contains('rot') || frame.querySelector('.turn-hint')) return;
       const hint = h('div', { class: 'turn-hint' }, icon('phone'), tr('把手机横过来拿', 'Hold your phone sideways'));
       frame.append(hint);
-      setTimeout(() => hint.remove(), 2600);
+      setTimeout(() => hint.remove(), 2100);
     },
     get on() {
       return document.body.classList.contains('rot');

@@ -14,10 +14,11 @@ import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
 import { ApiFail, booted, getBook, getNumber, newKey, numbersNow, numberTail, rememberNumber, savedMe, saveMe } from "../api";
 import { leaveLine, takeNumber } from "../api-line";
+import { came } from "../came";
 import { t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
-import { aboutText, useClock, whenIn } from "./BookCard";
+import { aboutText, useClock, whenIn } from "./clock";
 import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
@@ -558,3 +559,5 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
     </>
   );
 }
+
+came("line", { LineView, NumberView });

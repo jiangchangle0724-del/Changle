@@ -18,7 +18,7 @@ const H = 1440;
 const U = 1.9;
 const HUB = { x: W / 2, y: 600 };
 
-const load = (src: string) =>
+export const load = (src: string) =>
   new Promise<HTMLImageElement>((ok, no) => {
     const img = new Image();
     img.onload = () => ok(img);
@@ -47,7 +47,7 @@ function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
 }
 
 /** Someone as they sit at the table (Guest.tsx), standing on (x, y), their box `size` wide. */
-function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mood: Mood, crown: boolean, x: number, y: number, size: number) {
+export function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mood: Mood, crown: boolean, x: number, y: number, size: number) {
   const left = x - size / 2;
   const top = y - size * 0.867;
   const put = (name: string) => ctx.drawImage(pic(name), left, top, size, size);
@@ -256,14 +256,15 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-/** Into the phone's own share sheet, or saved where there is none. */
-export async function shareNight(night: NightView, o: { lang: Lang; custom: boolean }) {
-  const file = await drawNight(night, o);
+export const shareNight = async (night: NightView, o: { lang: Lang; custom: boolean }) => sharePicture(await drawNight(night, o), o.lang === "zh" ? "今晚战绩" : "Tonight", "night");
+
+/** Into the phone's own share sheet, or saved where there is none. `as`: what the back office counts it as. */
+export async function sharePicture(file: File, title: string, as: string) {
   const files = [file];
   try {
     if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files, title: o.lang === "zh" ? "今晚战绩" : "Tonight" });
-      trackShare("night");
+      await navigator.share({ files, title });
+      trackShare(as);
       return;
     }
   } catch (error) {
@@ -275,5 +276,5 @@ export async function shareNight(night: NightView, o: { lang: Lang; custom: bool
   link.download = file.name;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  trackShare("night");
+  trackShare(as);
 }

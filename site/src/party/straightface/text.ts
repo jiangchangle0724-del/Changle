@@ -23,7 +23,7 @@ export const S = {
   onlyYours: t("只有你这本印了释义", "Only yours is printed"),
   misprint: t("这一页漏印了", "Your page is blank"),
   honestDo: t("用自己的话讲出来，让裁判相信你。", "Tell it in your own words, and be believed."),
-  blufferDo: t("现编一个，说得跟真的一样。", "Make one up, and say it like you mean it."),
+  blufferDo: t("现编一个，说得像真的。", "Make one up, and say it like you mean it."),
   seedOne: t("可以说它是", "You could say it’s"),
   seedTwo: t("或者", "or"),
   passOn: t("看好了，传给 {name}", "Done. Pass to {name}"),

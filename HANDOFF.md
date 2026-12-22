@@ -42,6 +42,12 @@ installs on its own. Node 22, as in CI.
    anything that touches real people (mail to many, their data, pausing the site); and a choice that
    changes where the product is going or is hard to take back. Merging deploys, as in the table above;
    each Cloudflare build shows up as a check on the merge commit ("Cloudflare Pages", "Workers Builds: ...").
+   A pull request gets no preview of its own on Cloudflare since 2026-12-22 (Steve's yes). The Pages
+   project builds one commit at a time, a newer commit on `main` sends the waiting one to the back of
+   the line, and with a preview for every push the site itself had not gone out for two hours: 29
+   previews and not one release. To have them back: Cloudflare, Workers & Pages, `changle`, Settings,
+   Branch control, Preview branch (None now; "Custom branches" can name the few that need one). Look
+   at a branch with `npm run build` and `npx vite preview`, as `site / visual` does.
 4. The rooms Worker's Cloudflare settings: root directory `/site`, no build command, deploy command
    `npx wrangler deploy -c worker/wrangler.jsonc`, build watch paths `site/worker/*`,
    `site/src/shared/*`, `site/src/data/*`, `site/src/i18n.ts`, `site/package-lock.json`. If the
@@ -54,6 +60,13 @@ installs on its own. Node 22, as in CI.
    `cd site && npx wrangler login && npx wrangler deploy -c worker/wrangler.jsonc`, or on the
    owner's Windows PC `site/deploy/pc-deploy.cmd` (installs, builds, deploys the rooms Worker and
    uploads the site).
+5. A page that is open outlives an update. Nearly every script has a new name in every build, so the site's
+   build brings along the files of the last twelve versions, three days at most (`site/scripts/keep.ts`; what is
+   there, and how it went: changle.ca/kept.json). A page whose file still doesn't come (older than that, or no signal) waits until
+   it can be had and then opens it by itself (`site/src/lib/freshness.ts`), never while a game is going on for
+   something the game can do without. An update takes 40 seconds or so to get around, and the old and the new
+   version answer in turns until then, so it may do that a few times, surer each time. For that, what loads on demand stands in a guard: a page, or a part of one,
+   in `<ScreenGuard>`, a sheet in `<LateSheet>` (`site/src/components/ScreenGuard.tsx`).
 
 Access needed: push access to this GitHub repository. A Cloudflare login only to change settings
 or deploy by hand. Never the values of any secret.
@@ -98,6 +111,7 @@ npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
 npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
+npx tsx tests/price-book.test.ts    # 哪个更划算's 记价本: what is kept, two phones put together, the lowest price, what it says
 npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
 npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
@@ -116,7 +130,7 @@ python3 scripts/watch_players_check.py # three players and a seat that just watc
 python3 scripts/party_test.py      # the newer games, one phone and online
 python3 scripts/tv_test.py         # the big screen
 python3 scripts/watch_test.py      # every game's own big-screen view, on two TVs and a phone that only watches
-python3 scripts/account_check.py   # sign-in, profile, friends, chat
+npx tsx scripts/account_check.ts   # 公仔, signing up, 名片, friends, chat, faces
 python3 scripts/mail_door_check.py # the Mail entrypoint end to end (needs scripts/fake_mail.mjs and a stand-in Worker: see its header)
 python3 scripts/figure_check.py    # the 3D figure (/me/figure): loads, moves, props, faces, Zzz/tears/flash, turns; sculpting (sliders, skin, hair, the other body, kept after a reload); the owner's link
 python3 scripts/tune_quiz_check.py # Name That Tune's multiple choice, 20 songs, sound on, memory watched

@@ -14,7 +14,7 @@ import { isDress } from "../../../data/dramaSets";
 import { both, cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
-import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, TOSS_GAP } from "../../dramaTimes";
+import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, STAMP_AFTER, TOSS_GAP } from "../../dramaTimes";
 
 /**
  * 戏精大赏 · Drama Queens. Each round a few players act: in a scene, one of them is secretly the
@@ -185,6 +185,8 @@ type S = {
   sayN: number;
   /** 谢幕: the night's acts, as they were revealed (the awards and the credits) */
   acts: ActLog[];
+  /** 客厅日报: the number of tonight's next paper, from one of the night's own (null: none yet) */
+  press: number | null;
   result: DramaView["result"];
   scores: Record<string, number>;
   acted: Record<string, number>;
@@ -751,18 +753,32 @@ function parts(s: S): { pid: string; role: T; dress?: string }[] {
 
 /** The act just revealed goes into the night's log, for the curtain call. */
 function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "palace" | "culprit" | "cheer" | "by" | "credit">) {
+  const sc = s.mode === "show" ? current(s) : null;
+  const cl = s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic] : null;
+  const rd = s.mode === "read" && s.read !== null ? READINGS[s.read] : null;
   s.acts.push({
     mode: s.mode,
     title: actTitle(s),
     cast: parts(s),
     ...(current(s)?.kind === "palace" ? { palace: true } : {}),
     culprit: s.mode === "show" ? s.culprit : null,
+    // (for its front page)
+    ...(sc ? { label: sc.culprit, setup: sc.setup, set: { scene: sc.art ?? sc.id, kind: sc.kind, ...(sc.group ? { group: sc.group } : {}) }, ...(s.twisted ? { twist: twistOf(s, sc) } : {}) } : {}),
+    ...(cl ? { setup: cl.setup, show: cl.show } : {}),
+    ...(rd ? { set: { kind: rd.kind } } : {}),
     cheer: s.cheer,
     by: s.cur?.by ?? null,
     credit: s.cur && !s.cur.by ? s.cur.credit : null,
     ...entry,
   });
   if (s.acts.length > ACTS_KEPT) s.acts.splice(0, s.acts.length - ACTS_KEPT);
+}
+
+/** 客厅日报: the number of this act's paper. */
+function nextPaper(s: S, api: Api): number {
+  const n = s.press ?? api.int(10_000);
+  s.press = n + 1;
+  return n;
 }
 
 /** The bows are over: the roses and tomatoes thrown at them go into the act's log too. */
@@ -843,10 +859,16 @@ function reveal(s: S, api: Api) {
     if (c) cards[pid] = c;
   }
   const say = losers.size ? penaltyText(s, api) : null;
-  s.result = { culprit: s.culprit, caught, counts, stars, cards, best, losers: [...losers], right, penalty: say, gained, answer: answerOf(s), ...(early.length ? { early } : {}) };
+  // the wrong one: whoever innocent had the most votes, if there was more than one
+  const most = Math.max(0, ...s.cast.filter((pid) => pid !== s.culprit).map((pid) => counts[pid] ?? 0));
+  const framed = s.mode === "show" && !solo && !caught && most > 1 ? { framed: { pid: s.cast.find((pid) => pid !== s.culprit && counts[pid] === most)!, votes: most } } : {};
+  const paper = nextPaper(s, api);
+  // (a copy: the bows add theirs)
+  const thrown = Object.fromEntries(Object.entries(s.cheer).map(([pid, [roses, tomatoes]]) => [pid, [roses, tomatoes] as [number, number]]));
+  s.result = { culprit: s.culprit, caught, counts, stars, cards, best, losers: [...losers], right, penalty: say, gained, answer: answerOf(s), ...(early.length ? { early } : {}), ...framed, thrown, paper };
   const target = s.mode === "show" && s.culprit ? (solo ? String(answerOf(s)) : s.culprit) : null;
   const fooled = target === null ? 0 : vs.filter((pid) => pid !== s.culprit && s.votes[pid]?.guess && s.votes[pid].guess !== target).length;
-  logAct(s, { caught, fooled, best, stars, right, early: early.map((e) => e.pid) });
+  logAct(s, { caught, fooled, best, stars, right, early: early.map((e) => e.pid), ...framed, counts, thrown, paper });
   s.phase = "reveal";
   api.fx(caught || s.mode !== "show" ? "reveal" : "wrong", s.culprit ?? undefined);
   if (best.length) api.fx("award", best[0]);
@@ -854,8 +876,8 @@ function reveal(s: S, api: Api) {
     const sc = current(s);
     const note =
       s.mode === "show" && sc ? sc.title : s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic].title : reading && s.read !== null ? READINGS[s.read].title : PK_LINES[s.pk?.line ?? 0];
-    // after the reveal has played (drum roll, mask, cards, trophy) and been read
-    stampLater(s, api, [...losers], "sip", note, say, s.mode === "show" ? 8000 : 5500);
+    // after the reveal has played (drum roll, mask, cards, trophy, the paper) and been read
+    stampLater(s, api, [...losers], "sip", note, say, STAMP_AFTER);
   }
 }
 
@@ -870,8 +892,9 @@ function quietReveal(s: S, api: Api, left = false) {
     const c = card(s, pid);
     if (c) cards[pid] = c;
   }
-  s.result = { culprit: s.culprit, caught: false, counts: {}, stars: {}, cards, best: [], losers: [], right: [], penalty: null, gained: {}, answer: answerOf(s), quiet: true, ...(left ? { left: true } : {}) };
-  logAct(s, { caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], quiet: true });
+  const paper = nextPaper(s, api);
+  s.result = { culprit: s.culprit, caught: false, counts: {}, stars: {}, cards, best: [], losers: [], right: [], penalty: null, gained: {}, answer: answerOf(s), quiet: true, ...(left ? { left: true } : {}), paper };
+  logAct(s, { caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], quiet: true, paper });
   s.phase = "reveal";
   api.fx("reveal");
 }
@@ -985,6 +1008,7 @@ export const drama: GameDef<S> = {
       says: [],
       sayN: 0,
       acts: [],
+      press: null,
       result: null,
       stamp: null,
       scores: {},
@@ -1021,6 +1045,7 @@ export const drama: GameDef<S> = {
     s.says ??= [];
     s.sayN ??= 0;
     s.acts ??= [];
+    s.press ??= null;
     s.cue ??= 0;
     s.cueSince ??= 0;
     switch (g.x) {

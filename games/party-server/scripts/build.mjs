@@ -28,7 +28,9 @@ const mark = (...parts) => {
 for (const f of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${f}`, `${out}/fonts/${f}`);
 const licences = await Promise.all(["Unbounded", "Figtree"].map(async (n) => `${n} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${n}-OFL.txt`, "utf8")}`));
 await writeFile(`${out}/licences.txt`, `一起跳 · Dance Along: third-party fonts and their licences.\n\n${licences.join("\n\n")}`);
-await copyFile("assets/dancer/dancer.gz", `${out}/dancer.gz`);
+for (const f of ["dancer.gz", "env.gz"]) await copyFile(`assets/dancer/${f}`, `${out}/${f}`);
+// (the picture a shared link shows: scripts/share.cjs)
+await copyFile("assets/share.jpg", `${out}/share.jpg`);
 for (const dir of ["covers", "people"]) await cp(`assets/${dir}`, `${out}/${dir}`, { recursive: true });
 await mkdir(`${out}/camera/wasm`, { recursive: true });
 await copyFile("assets/camera/pose_landmarker_lite.task", `${out}/camera/pose_landmarker_lite.task`);
@@ -37,7 +39,7 @@ for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm", "vision
 }
 const folder = async (dir) => mark(...(await Promise.all((await readdir(dir)).sort().map((f) => readFile(`${dir}/${f}`)))));
 /** each file's address carries a mark of what's in it, so a browser may keep it for good */
-const marks = { DANCER: mark(await readFile("assets/dancer/dancer.gz")), COVERS: await folder("assets/covers"), PEOPLE: await folder("assets/people") };
+const marks = { DANCER: mark(await readFile("assets/dancer/dancer.gz")), ENV: mark(await readFile("assets/dancer/env.gz")), SHARE: mark(await readFile("assets/share.jpg")), COVERS: await folder("assets/covers"), PEOPLE: await folder("assets/people") };
 const marked = (text) => Object.entries(marks).reduce((t, [k, v]) => t.replaceAll(`__${k}__`, v), text);
 
 // ---------- the styles: the fonts, changle.ca's tokens, then each kind of page's own
@@ -84,7 +86,7 @@ async function finish() {
       may: ["camera", "microphone", "gyroscope", "accelerometer"],
     });
   const forGood = "  cache-control: public, max-age=31536000, immutable\n";
-  const kept = ["fonts/*", "covers/*", "people/*", "dancer.gz", ...["stage", "screen", "join", "moves", "start", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
+  const kept = ["fonts/*", "covers/*", "people/*", "dancer.gz", "env.gz", ...["stage", "screen", "join", "moves", "start", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
   await writeFile(`${root}/_headers`, [...["/party", "/party/*"].map(say), ...kept.map((p) => `/party/${p}\n${forGood}`)].join("\n"));
 }
 
