@@ -1,0 +1,1791 @@
+/*
+ * 尤克牌's table (party/euchre/): a lamp-lit card table seen from your own chair. From the back: the dark
+ * room, whoever sits behind the rail, the table's picture with its cloth and lamps (.eu-back); then the
+ * cards, the names, the score and the buttons (.eu-front). Both lie over the whole screen and never take
+ * room on the page, so nothing on it can jump. Where things stand is worked out in space.ts and scene.ts;
+ * this file only says what they look like. Colours of things at the table (paper, ink, gold, baize) are
+ * named here; everything else is the site's tokens.
+ */
+.eu-back,
+.eu-front {
+  --eu-paper: #ffffff;
+  --eu-paper-2: #ece8fb;
+  --eu-red: #dc2148;
+  --eu-ink: #201a4c;
+  --eu-gold: #ffcf6b;
+  --eu-gold-2: #c98a2b;
+  --eu-gold-ink: #4a2c00;
+  --eu-cloth: #069c84;
+  --eu-cloth-2: #024744;
+  --eu-cloth-dark: #03231f;
+  --eu-rail: #3a1f86;
+  --eu-rose: #ff5c86;
+  /* ours is the lamps' own gold, theirs the pink of the rail's light: apart in lightness too */
+  --eu-us: var(--gel-honey);
+  --eu-them: var(--gel-pink);
+  position: fixed;
+  inset: 0;
+  /* (clip: a box that is only hidden still scrolls when something in it takes the focus) */
+  overflow: hidden;
+  overflow: clip;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.eu {
+  height: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.eu-back {
+  z-index: -1;
+  background: var(--color-bg);
+  pointer-events: none;
+}
+.eu-front {
+  z-index: 1;
+  pointer-events: none;
+}
+.eu-front :is(button, .eu-keys, a) {
+  pointer-events: auto;
+}
+.eu-back img,
+.eu-front img {
+  -webkit-user-drag: none;
+}
+/* the buttons at the foot of the shell (the first deal) stand on the room, not on a strip of page */
+.game-screen:has(.eu) > .game-foot {
+  background: none;
+}
+
+/* ---------- the room ---------- */
+.eu-room {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 38% at 50% 40%, color-mix(in oklab, var(--gel-jade) 24%, transparent), transparent 72%),
+    radial-gradient(52% 40% at -8% 26%, color-mix(in oklab, var(--gel-pink) 34%, transparent), transparent 74%),
+    radial-gradient(52% 40% at 108% 26%, color-mix(in oklab, var(--gel-blue) 34%, transparent), transparent 74%),
+    linear-gradient(var(--night-2), var(--night) 46%);
+}
+/* the party behind them, out of focus: two sheets of lights that drift past each other */
+.eu-room::before,
+.eu-room::after {
+  content: "";
+  position: absolute;
+  inset: -6% -10% 40%;
+  background-repeat: no-repeat;
+}
+.eu-room::before {
+  background-image:
+    radial-gradient(circle at 12% 34%, color-mix(in oklab, var(--gel-pink) 26%, transparent) 0 12px, transparent 21px),
+    radial-gradient(circle at 27% 14%, color-mix(in oklab, var(--gel-amber) 22%, transparent) 0 8px, transparent 15px),
+    radial-gradient(circle at 63% 22%, color-mix(in oklab, var(--gel-violet) 26%, transparent) 0 14px, transparent 25px),
+    radial-gradient(circle at 88% 40%, color-mix(in oklab, var(--gel-cyan) 24%, transparent) 0 10px, transparent 18px);
+  animation: eu-drift 19s ease-in-out infinite alternate;
+}
+.eu-room::after {
+  background-image:
+    radial-gradient(circle at 20% 52%, color-mix(in oklab, var(--gel-violet) 20%, transparent) 0 18px, transparent 31px),
+    radial-gradient(circle at 40% 30%, color-mix(in oklab, var(--gel-cyan) 16%, transparent) 0 6px, transparent 12px),
+    radial-gradient(circle at 76% 12%, color-mix(in oklab, var(--gel-pink) 20%, transparent) 0 9px, transparent 16px),
+    radial-gradient(circle at 80% 58%, color-mix(in oklab, var(--gel-amber) 18%, transparent) 0 13px, transparent 22px);
+  animation: eu-drift 27s ease-in-out infinite alternate-reverse;
+}
+/* someone plays alone: the party behind goes quiet */
+.eu-room::before,
+.eu-room::after {
+  transition: opacity 0.8s var(--ease-out);
+}
+.eu-back.is-alone .eu-room::before,
+.eu-back.is-alone .eu-room::after {
+  opacity: 0.25;
+}
+@keyframes eu-drift {
+  from {
+    transform: translate3d(-10px, 6px, 0);
+  }
+  to {
+    transform: translate3d(12px, -8px, 0);
+  }
+}
+
+/* (a card slammed down shakes this and the front layer, never the room) */
+.eu-scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- whoever sits there ---------- */
+.eu-fig {
+  position: absolute;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.eu-fig.is-0 {
+  z-index: 3;
+}
+.eu-fig.is-dim {
+  opacity: 0.45;
+}
+.eu-fig-light {
+  position: absolute;
+  inset: -46%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--eu-gold) 62%, transparent), color-mix(in oklab, var(--eu-gold) 20%, transparent) 48%, transparent);
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity var(--dur-emphasis) var(--ease-out),
+    transform var(--dur-emphasis) var(--ease-out);
+}
+.eu-fig.is-turn .eu-fig-light {
+  opacity: 1;
+  transform: none;
+}
+.eu-fig-in {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 90%;
+  animation: eu-breathe 3.4s ease-in-out calc(var(--n) * -0.9s) infinite alternate;
+}
+.eu-fig-in img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.eu-fig-in img.is-on {
+  opacity: 1;
+}
+/* (the side pictures look to the right, which is right for the seat on my left) */
+.eu-fig.is-3 .eu-fig-in img {
+  transform: scaleX(-1);
+}
+.eu-fig-in img.eu-blink.is-on {
+  animation: eu-blink 4.3s linear calc(var(--n) * -1.7s) infinite;
+}
+.eu-fig[data-mood="blink"] img.eu-blink.is-on {
+  animation: none;
+}
+.eu-fig[data-mood="call"] .eu-fig-in {
+  animation: eu-hop 0.5s var(--ease-out) 2;
+}
+.eu-fig[data-mood="happy"] .eu-fig-in {
+  animation: eu-hop 0.46s var(--ease-out) calc(var(--n) * 0.06s) 3;
+}
+.eu-fig[data-mood="wow"] .eu-fig-in {
+  animation: eu-start 0.32s var(--ease-pop);
+}
+.eu-fig[data-mood="sad"] .eu-fig-in {
+  animation: eu-slump 0.6s var(--ease-out) forwards;
+}
+@keyframes eu-breathe {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-1.6%) scale(0.988, 1.018);
+  }
+}
+@keyframes eu-blink {
+  0%,
+  95.4% {
+    opacity: 0;
+  }
+  96%,
+  98.6% {
+    opacity: 1;
+  }
+  99.2%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes eu-hop {
+  0% {
+    transform: scale(1.07, 0.9);
+  }
+  40% {
+    transform: translateY(-15%) scale(0.95, 1.07);
+  }
+  78% {
+    transform: scale(1.05, 0.94);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes eu-start {
+  40% {
+    transform: translateY(-9%) scale(0.94, 1.09);
+  }
+}
+@keyframes eu-slump {
+  to {
+    transform: translateY(5%) scale(1.05, 0.92);
+  }
+}
+.eu-person {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-text) 86%, transparent), 0 10px 24px -6px rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- the table ---------- */
+.eu-table {
+  position: absolute;
+  max-width: none;
+  /* (its own shape in its own colours, all inside the picture's edge: something to sit at till the picture has come) */
+  background: radial-gradient(ellipse 41% 37% at 50% 50%, var(--eu-cloth), var(--eu-cloth-2) 73%, var(--eu-rail) 77%, color-mix(in oklab, var(--eu-rail) 45%, var(--color-bg)) 97%, transparent 98%);
+}
+.eu-emblem {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.eu-emblem .eu-suit {
+  position: relative;
+  width: 78%;
+  height: 78%;
+  color: var(--eu-cloth-dark);
+  opacity: 0.16;
+  transition:
+    opacity var(--dur-emphasis) var(--ease-out),
+    color var(--dur-emphasis) var(--ease-out);
+}
+.eu-emblem > i {
+  position: absolute;
+  inset: -34%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--eu-glow, var(--eu-rose)) 70%, transparent), transparent);
+  opacity: 0;
+  transition: opacity 0.8s var(--ease-out);
+}
+.eu-emblem.is-ink {
+  --eu-glow: var(--gel-periwinkle);
+}
+.eu-emblem.is-lit .eu-suit {
+  opacity: 0.62;
+}
+.eu-emblem.is-lit.is-red .eu-suit {
+  color: var(--eu-rose);
+}
+.eu-emblem.is-lit.is-ink .eu-suit {
+  color: var(--eu-ink);
+  opacity: 0.78;
+}
+.eu-emblem.is-lit > i {
+  opacity: 0.5;
+}
+.eu-back.is-over .eu-emblem {
+  opacity: 0;
+}
+/* the game is over: the cloth is cleared for who won it */
+.eu-back.is-done .eu-sockets {
+  opacity: 0;
+}
+.eu-lamps i {
+  position: absolute;
+  width: calc(var(--s) * 0.2px);
+  height: calc(var(--s) * 0.2px);
+  margin: calc(var(--s) * -0.1px);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffaf0 10%, color-mix(in oklab, var(--eu-gold) 80%, transparent) 30%, transparent);
+  opacity: 0;
+}
+.eu-lamps.is-chase i {
+  animation: eu-chase 0.72s linear calc(var(--i) * 0.0225s) 2 backwards;
+}
+.eu-lamps.is-party i {
+  animation: eu-twinkle 0.9s ease-in-out calc(var(--i) * -0.45s) 8 alternate;
+}
+@keyframes eu-chase {
+  0%,
+  46%,
+  100% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+}
+@keyframes eu-twinkle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- five places for the tricks ---------- */
+.eu-sockets {
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.eu-sockets.is-on {
+  opacity: 1;
+}
+.eu-socket {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 36%, color-mix(in oklab, var(--eu-cloth-dark) 88%, transparent), color-mix(in oklab, var(--eu-cloth-dark) 48%, transparent) 70%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--eu-gold) 62%, transparent), inset 0 3px 5px rgba(0, 0, 0, 0.5);
+}
+/* the middle one decides the hand */
+.eu-socket.is-mid {
+  box-shadow: inset 0 0 0 2.5px var(--eu-gold), inset 0 3px 5px rgba(0, 0, 0, 0.5), 0 0 12px color-mix(in oklab, var(--eu-gold) 50%, transparent);
+}
+.eu-chip {
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--eu-chip) 0 34%, var(--eu-paper) 35% 41%, transparent 42%),
+    repeating-conic-gradient(from 11deg, var(--eu-paper) 0 22deg, var(--eu-chip) 22deg 60deg);
+  box-shadow: 0 4px 0 -0.5px color-mix(in oklab, var(--eu-chip) 55%, black), 0 7px 8px rgba(0, 0, 0, 0.45);
+  transform: translateY(-3px);
+  animation: eu-chip 0.38s var(--ease-pop) 0.3s backwards;
+}
+.eu-chip.is-us {
+  --eu-chip: var(--eu-us);
+}
+.eu-chip.is-them {
+  --eu-chip: var(--eu-them);
+}
+@keyframes eu-chip {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) scale(1.5);
+  }
+}
+
+/* ---------- the trump coin, the dealer's button ---------- */
+.eu-coin,
+.eu-puck {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform 0.55s var(--ease-out);
+}
+.eu-coin img,
+.eu-puck img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5));
+}
+.eu-coin img {
+  opacity: 0;
+}
+.eu-coin.is-on img {
+  opacity: 1;
+  animation: eu-coin 0.55s var(--ease-pop) backwards;
+}
+@keyframes eu-coin {
+  from {
+    opacity: 0;
+    transform: translateY(-60%) scale(1.8) rotate(-40deg);
+  }
+}
+.eu-back.is-done :is(.eu-coin, .eu-puck) :is(img, b) {
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.eu-puck b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 0.03em;
+  color: var(--eu-ink);
+  font: 800 0.38em / 1 var(--font-display);
+  transform: scaleY(0.82);
+}
+
+/* ---------- the cards ---------- */
+.eu-cards {
+  position: absolute;
+  z-index: 2;
+  isolation: isolate;
+  width: 0;
+  height: 0;
+  font-size: var(--cw);
+}
+/* a card in the hand that carries it goes over everything */
+.eu-front.is-carrying .eu-cards {
+  z-index: 7;
+}
+.ec,
+.ec-shade {
+  position: absolute;
+  left: -0.5em;
+  top: -0.7em;
+  width: 1em;
+  height: 1.4em;
+  border-radius: 0.095em;
+  will-change: transform;
+}
+.ec-shade {
+  background: rgba(2, 20, 18, 0.5);
+  box-shadow: 0 0 0.13em 0.05em rgba(2, 20, 18, 0.5);
+  opacity: 0;
+}
+.ec-in,
+.ec-face,
+.ec-back {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.ec-back {
+  background: url("/art/v1/euchre/back.svg") center / 100% 100% no-repeat;
+  box-shadow: 0 0.02em 0.06em rgba(4, 2, 24, 0.55);
+  visibility: hidden;
+}
+.ec.is-down .ec-back {
+  visibility: inherit;
+}
+.ec.is-down .ec-face {
+  visibility: hidden;
+}
+.ec-face {
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--eu-paper) 42%, var(--eu-paper-2));
+  box-shadow: 0 0 0 0.006em rgba(32, 26, 76, 0.32), -0.02em 0.02em 0.09em rgba(8, 4, 36, 0.42);
+  color: var(--eu-ink);
+}
+.ec-face.is-red {
+  color: var(--eu-red);
+}
+.eu-suit {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+.eu-suit.is-red {
+  color: var(--eu-red);
+}
+.eu-suit.is-ink {
+  color: var(--eu-ink);
+}
+.ec-index {
+  position: absolute;
+  left: 0.035em;
+  top: 0.05em;
+  width: 0.3em;
+  display: grid;
+  justify-items: center;
+}
+.ec-index b {
+  font: 800 0.29em / 0.95 var(--font-display);
+  letter-spacing: -0.03em;
+}
+/* (the rules sheet paints every bold word its own colour) */
+.ec-face .ec-index b {
+  color: inherit;
+}
+.ec-index b.is-ten {
+  letter-spacing: -0.14em;
+  margin-left: -0.12em;
+  transform: scaleX(0.9);
+}
+.ec-index > .eu-suit {
+  width: 0.225em;
+  height: 0.225em;
+  margin-top: 0.02em;
+}
+/* the two jacks that beat everything: 大王 and 小王 */
+.ec-index em {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1em;
+  margin-top: 0.35em;
+  padding: 0.16em 0.28em;
+  border-radius: 0.4em;
+  background: linear-gradient(var(--eu-gold), color-mix(in oklab, var(--eu-gold) 62%, var(--eu-gold-2)));
+  color: var(--eu-gold-ink);
+  font: 800 0.118em / 1.1 var(--font-text);
+  white-space: nowrap;
+}
+.ec-index em .eu-suit {
+  width: 0.95em;
+  height: 0.95em;
+}
+.ec-court {
+  position: absolute;
+  width: 0.97em;
+  height: 0.97em;
+  right: -0.105em;
+  bottom: 0;
+  max-width: none;
+}
+/* a stage behind each of them, in the suit's own light */
+.ec-face.is-court::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(82% 58% at 58% 78%, color-mix(in oklab, currentColor 30%, transparent), transparent 74%);
+}
+.ec-ace {
+  position: absolute;
+  left: 0.2em;
+  top: 0.43em;
+  width: 0.74em;
+  height: 0.74em;
+}
+.ec-pips {
+  position: absolute;
+  inset: 0.42em 0.06em 0.1em 0.3em;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+.ec-pips > span {
+  display: flex;
+  justify-content: center;
+  gap: 0.03em;
+}
+.ec-pips .eu-suit {
+  width: 0.14em;
+  height: 0.14em;
+}
+/* a trump wears a gold edge */
+.ec-face.is-trump::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.026em var(--eu-gold), inset 0 0 0 0.036em color-mix(in oklab, var(--eu-gold-2) 60%, transparent), inset 0 0 0.12em color-mix(in oklab, var(--eu-gold) 70%, transparent);
+}
+/* not one that can be played now, or not the one that took it */
+.ec-in::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.ec.is-dim .ec-in::after {
+  opacity: 0.5;
+}
+.ec.is-lost .ec-in::after {
+  opacity: 0.42;
+}
+/* the one your partner means, and the one that takes the trick */
+.ec-in::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0.035em var(--eu-gold), 0 0 0.26em 0.05em color-mix(in oklab, var(--eu-gold) 80%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.ec.is-tip .ec-in::before {
+  opacity: 1;
+  animation: eu-pulse 1.1s ease-in-out infinite alternate;
+}
+.ec.is-won .ec-in::before {
+  opacity: 1;
+}
+@keyframes eu-pulse {
+  from {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- my hand: buttons nobody sees, over cards that move ---------- */
+.eu-keys {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  touch-action: none;
+}
+.eu-key {
+  position: relative;
+  flex: none;
+  height: 100%;
+  padding: 0;
+  border-radius: var(--r-small);
+  background: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.eu-key:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+/* ---------- names and what they say ---------- */
+.eu-tag {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 116px;
+  margin: 0;
+  padding: 3px 9px 3px 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 84%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--eu-side) 46%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.eu-tag.is-us {
+  --eu-side: var(--eu-us);
+}
+.eu-tag.is-them {
+  --eu-side: var(--eu-them);
+}
+.eu-tag::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--eu-side);
+}
+.eu-tag b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.eu-tag.has-note {
+  max-width: 190px;
+}
+.eu-tag small {
+  flex: none;
+  color: var(--color-text-2);
+  font-size: inherit;
+}
+.eu-tag.is-turn {
+  box-shadow: inset 0 0 0 1.5px var(--eu-gold), 0 0 14px color-mix(in oklab, var(--eu-gold) 45%, transparent);
+}
+.eu-tag.is-away {
+  opacity: 0.6;
+}
+.eu-say {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.6);
+  transform-origin: 14px 100%;
+  animation: eu-say 0.28s var(--ease-pop) backwards;
+  transition:
+    opacity var(--dur-exit),
+    transform var(--dur-exit);
+}
+.eu-say.is-3 {
+  transform-origin: calc(100% - 14px) 100%;
+}
+/* my partner's stands on their head, clear of both scores */
+.eu-say.is-2 {
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+}
+.eu-say::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  bottom: -5px;
+  width: 13px;
+  height: 11px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 25% 100%);
+}
+.eu-say.is-3::after {
+  left: auto;
+  right: 13px;
+  clip-path: polygon(0 0, 100% 0, 75% 100%);
+}
+.eu-say.is-2::after {
+  left: calc(50% - 6px);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.eu-say.is-pass {
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+.eu-say.is-call {
+  min-height: 40px;
+  padding-inline: 15px;
+  border-radius: 20px;
+  font-size: var(--text-lg);
+}
+.eu-say.is-chat {
+  font-size: var(--text-sm);
+}
+.eu-say.is-off {
+  opacity: 0;
+  transform: scale(0.7);
+}
+@keyframes eu-say {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.eu-say.is-think {
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 11px;
+}
+.eu-say.is-think i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--eu-ink);
+  animation: eu-dot 0.9s ease-in-out infinite;
+}
+.eu-say.is-think i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.eu-say.is-think i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+@keyframes eu-dot {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.45;
+  }
+  28% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* ---------- the score ---------- */
+.eu-score {
+  position: absolute;
+  top: calc(var(--eu-top) + 2px);
+  display: grid;
+  gap: 1px;
+}
+.eu-score.is-us {
+  --eu-side: var(--eu-us);
+  left: var(--eu-edge);
+  justify-items: start;
+}
+.eu-score.is-them {
+  --eu-side: var(--eu-them);
+  right: var(--eu-edge);
+  justify-items: end;
+}
+.eu-score-name {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.eu-score b {
+  color: var(--eu-side);
+  font: 800 var(--text-3xl) / 1 var(--font-display);
+  letter-spacing: -0.04em;
+  text-shadow: 0 0 22px color-mix(in oklab, var(--eu-side) 55%, transparent);
+}
+.eu-score b.is-bump {
+  animation: eu-bump 0.42s var(--ease-pop);
+}
+@keyframes eu-bump {
+  30% {
+    transform: scale(1.4);
+  }
+}
+.eu-score-lamps {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 4px;
+  margin-top: 5px;
+}
+.eu-score.is-them .eu-score-lamps {
+  direction: rtl;
+}
+.eu-score-lamps i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-text) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 20%, transparent);
+  transition: background-color var(--dur-enter);
+}
+.eu-score-lamps i.is-on {
+  background: radial-gradient(circle at 40% 34%, var(--eu-paper), var(--eu-side) 58%);
+  box-shadow: 0 0 9px color-mix(in oklab, var(--eu-side) 80%, transparent);
+}
+
+/* ---------- what to do, and what your partner would do ---------- */
+.eu-ask {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+}
+.eu-asks {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-exit),
+    visibility 0s var(--dur-exit);
+}
+.eu-asks.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--dur-enter);
+}
+.eu-ask-in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 52px;
+  padding: 6px 18px 6px 10px;
+  border-radius: 26px;
+  background: color-mix(in oklab, var(--color-surface) 95%, transparent);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
+}
+.eu-ask-in.is-no {
+  box-shadow: var(--shadow-float), inset 0 0 0 2px var(--color-warning);
+}
+.eu-ask p {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  padding-left: 4px;
+  color: var(--color-text);
+  text-wrap: balance;
+}
+.eu-ask p > span {
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.eu-ask p > span:not(:only-child) {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+/* Chinese breaks between phrases, not in the middle of one */
+.eu-ph {
+  display: inline-block;
+}
+.eu-ask p > b {
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.3;
+  animation: eu-tell 0.32s var(--ease-out) backwards;
+}
+@keyframes eu-tell {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.eu-coach {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin: -12px -2px -4px -4px;
+  padding: 0;
+  background: none;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.eu-coach img {
+  width: 58px;
+  height: 58px;
+  max-width: none;
+  margin: -8px -5px;
+}
+.eu-coach:active {
+  transform: scale(0.92);
+}
+.eu-coach[aria-pressed="false"] img {
+  opacity: 0.55;
+  filter: grayscale(0.7);
+}
+
+/* what an iPhone ticks at (Tick.tsx): over the whole button, and nothing to see */
+.eu-tick {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: inherit;
+}
+.eu-tick input {
+  display: none;
+}
+
+/* ---------- the buttons ---------- */
+.eu-dock {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--space-2);
+  animation: eu-tell 0.26s var(--ease-out) backwards;
+}
+.eu-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font: 800 var(--text-lg) / 1.1 var(--font-text);
+  white-space: nowrap;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.eu-btn:active {
+  transform: scale(0.95);
+}
+.eu-btn > svg {
+  flex: none;
+}
+.eu-btn.is-main {
+  flex: 1.5;
+  max-width: 280px;
+  background: var(--gel);
+  box-shadow: var(--glow);
+  color: var(--on-gel);
+}
+.eu-btn.is-pass {
+  flex: 1;
+  max-width: 140px;
+}
+@media (max-width: 374px) {
+  .eu-btn:is(.is-main, .is-pass) {
+    padding: 0 8px;
+    font-size: var(--text-md);
+  }
+  .eu-btn.is-main {
+    flex: 2.2;
+  }
+}
+/* the whisper says no: then no is the one that stands out, and yes steps back (still a tap away) */
+.eu-btn.is-pass.is-hint {
+  background: var(--eu-gold);
+  color: var(--eu-gold-ink);
+}
+.eu-btn.is-pass.is-hint ~ .eu-btn.is-main {
+  background: color-mix(in oklab, var(--gel) 20%, var(--color-raised));
+  box-shadow: var(--shadow-float), inset 0 0 0 2px color-mix(in oklab, var(--gel) 75%, transparent);
+  color: var(--color-text);
+}
+.eu-btn.is-pass.is-hint ~ .eu-btn.is-main .eu-suit.is-ink {
+  color: var(--color-text);
+}
+.eu-btn.is-pass.is-hint ~ .eu-btn.is-main .eu-suit.is-red {
+  color: var(--eu-rose);
+}
+.eu-btn.is-suit {
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  max-width: 92px;
+  padding: 0 4px 5px;
+  border-radius: var(--r-panel);
+  font-size: var(--text-sm);
+}
+.eu-btn.is-suit img {
+  width: 46px;
+  height: 46px;
+  margin: -13px 0 -5px;
+}
+.eu-btn.is-hint::after,
+.eu-alone.is-hint::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px var(--eu-gold), 0 0 18px color-mix(in oklab, var(--eu-gold) 75%, transparent);
+  animation: eu-pulse 1.1s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.eu-alone {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  min-height: 56px;
+  padding: 0 6px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-surface) 95%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text-2);
+  text-align: center;
+}
+.eu-alone > i {
+  display: none;
+}
+.eu-alone span {
+  display: grid;
+  gap: 2px;
+}
+.eu-alone b {
+  font-size: var(--text-sm);
+  line-height: 1.15;
+}
+.eu-alone small {
+  display: none;
+}
+.eu-alone.is-on {
+  background: var(--eu-gold);
+  box-shadow: 0 0 18px -2px color-mix(in oklab, var(--eu-gold) 70%, transparent);
+  color: var(--eu-gold-ink);
+}
+
+/* tap the table: nobody has to wait for a computer */
+.eu-hurry {
+  position: absolute;
+  inset: var(--eu-top) 0 0;
+  background: none;
+}
+.eu-corner {
+  position: absolute;
+  z-index: 4;
+}
+
+/* ---------- before the first deal: which card beats which ---------- */
+.eu-order {
+  position: absolute;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: var(--color-text);
+  text-align: center;
+  transform: translateX(-50%);
+}
+.eu-order b {
+  font-size: var(--text-md);
+  line-height: 1.3;
+  text-shadow: 0 1px 8px var(--eu-cloth-dark);
+}
+.eu-order span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.eu-order i {
+  font-style: normal;
+  font-weight: 700;
+}
+.eu-order i:first-child::after {
+  content: "";
+  display: inline-block;
+  width: 72px;
+  height: 7px;
+  margin-inline-start: var(--space-2);
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--eu-gold), color-mix(in oklab, var(--eu-gold) 12%, transparent));
+  clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%);
+}
+
+/* ---------- trump is named ---------- */
+.eu-named {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--gutter));
+  color: var(--color-text);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  animation: eu-leave 0.3s var(--ease-out) 1.5s forwards;
+}
+.eu-named.is-alone {
+  animation-delay: 1.95s;
+}
+.eu-named::before,
+.eu-end::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  width: calc(var(--r) * 2.3);
+  height: calc(var(--r) * 1.7);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-bg) 84%, transparent) 30%, transparent);
+  transform: translate(-50%, -50%);
+  animation: eu-in 0.2s linear backwards;
+}
+.eu-named img {
+  width: calc(var(--r) * 0.74);
+  height: calc(var(--r) * 0.74);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
+  animation: eu-drop 0.46s cubic-bezier(0.3, 0, 0.2, 1) 0.26s backwards;
+}
+.eu-trim {
+  white-space: nowrap;
+}
+/* (its ink stands in the left third of a square) */
+.eu-bang {
+  margin-right: -0.52em;
+  font-style: inherit;
+}
+.eu-named strong {
+  margin-top: calc(var(--r) * -0.04);
+  font: 900 calc(var(--r) * 0.27) / 1.1 var(--font-display);
+  letter-spacing: 0.01em;
+  text-shadow: 0 0.06em 0 rgba(0, 0, 0, 0.35), 0 0 0.6em var(--eu-named);
+  animation: eu-slam 0.34s var(--ease-out) 0.54s backwards;
+}
+.eu-named:lang(en) strong {
+  font-size: calc(var(--r) * 0.215);
+}
+.eu-named.is-red {
+  --eu-named: var(--eu-rose);
+}
+.eu-named.is-ink {
+  --eu-named: var(--gel-periwinkle);
+}
+.eu-named > span {
+  margin-top: 4px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: eu-tell 0.3s var(--ease-out) 0.7s backwards;
+}
+.eu-named em {
+  order: -1;
+  padding: 0.12em 0.5em;
+  border-radius: 0.4em;
+  background: var(--eu-gold);
+  color: var(--eu-gold-ink);
+  font: 900 calc(var(--r) * 0.2) / 1.2 var(--font-display);
+  transform: rotate(-4deg);
+  animation: eu-slam 0.34s var(--ease-out) 1.04s backwards;
+}
+@keyframes eu-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes eu-leave {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -62%) scale(0.86);
+  }
+}
+@keyframes eu-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-120%) scale(1.7) rotate(-26deg);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08, 0.88) rotate(4deg);
+  }
+  82% {
+    transform: translateY(-6%) scale(0.97, 1.04) rotate(-1deg);
+  }
+}
+@keyframes eu-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* ---------- a hand is over ---------- */
+.eu-end {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: min(calc(100vw - 2 * var(--gutter)), calc(var(--r) * 2));
+  color: var(--color-text);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.eu-end strong {
+  font: 900 calc(var(--r) * 0.3) / 1.12 var(--font-display);
+  text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.35), 0 0 0.7em color-mix(in oklab, var(--eu-tone) 70%, transparent);
+  color: var(--eu-tone);
+  animation: eu-slam 0.36s var(--ease-out) backwards;
+}
+.eu-end.is-big strong {
+  font-size: calc(var(--r) * 0.32);
+}
+.eu-end.is-good {
+  --eu-tone: var(--eu-us);
+}
+.eu-end.is-bad {
+  --eu-tone: var(--eu-them);
+}
+.eu-end.is-plain {
+  --eu-tone: var(--color-text);
+}
+.eu-end-points {
+  margin-top: 4px;
+  font: 800 var(--text-xl) / 1.2 var(--font-text);
+  animation: eu-tell 0.3s var(--ease-out) 0.3s backwards;
+}
+.eu-end p {
+  max-width: calc(var(--r) * 1.36);
+  margin: 2px 0 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-wrap: balance;
+  animation: eu-tell 0.3s var(--ease-out) 0.42s backwards;
+}
+.eu-orb,
+.eu-orb i {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.eu-orb {
+  z-index: 6;
+}
+.eu-orb i {
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--eu-paper) 24%, var(--eu-us) 46%, transparent);
+}
+.eu-orb.is-them i {
+  background: radial-gradient(closest-side, var(--eu-paper) 24%, var(--eu-them) 46%, transparent);
+}
+
+/* ---------- a card slammed down ---------- */
+.eu-ring,
+.eu-lint {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* (light on the cloth: a bright rim, and a glow inside it that goes out as it grows) */
+.eu-ring {
+  z-index: 1;
+  border: 4px solid color-mix(in oklab, var(--eu-gold) 40%, var(--eu-paper));
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--eu-gold) 60%, transparent), color-mix(in oklab, var(--eu-gold) 18%, transparent) 62%, transparent);
+}
+.eu-lint {
+  z-index: 2;
+  width: 6px;
+  height: 6px;
+  background: color-mix(in oklab, var(--gel-jade) 40%, var(--eu-paper));
+  box-shadow: 0 0 6px color-mix(in oklab, var(--gel-jade) 80%, transparent);
+}
+
+/* ---------- the game is over ---------- */
+.eu-confetti {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.eu-over {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: max-content;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.eu-over strong {
+  color: var(--eu-tone);
+  font: 900 calc(var(--r) * 0.34) / 1.1 var(--font-display);
+  text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.35), 0 0 0.7em color-mix(in oklab, var(--eu-tone) 70%, transparent);
+  animation: eu-slam 0.4s var(--ease-out) backwards;
+}
+.eu-over.is-good {
+  --eu-tone: var(--eu-us);
+}
+.eu-over.is-bad {
+  --eu-tone: var(--eu-them);
+}
+.eu-over.is-plain {
+  --eu-tone: var(--color-text);
+}
+.eu-over > span {
+  color: var(--color-text);
+  font: 800 var(--text-2xl) / 1.1 var(--font-display);
+  animation: eu-tell 0.3s var(--ease-out) 0.2s backwards;
+}
+/* (a short phone hasn't the room for both, and the score stands in the corners) */
+@media (max-height: 600px) {
+  .eu-over.has-cheer > span {
+    display: none;
+  }
+}
+.eu-over em {
+  margin-top: var(--space-1);
+  padding: 4px 14px;
+  border-radius: var(--r-pill);
+  background: var(--eu-gold);
+  color: var(--eu-gold-ink);
+  font: 800 var(--text-md) / 1.3 var(--font-text);
+  animation: eu-say 0.34s var(--ease-pop) 0.7s backwards;
+}
+.eu-finale {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
+  display: grid;
+  gap: var(--space-3);
+  width: min(100% - 2 * var(--space-3), 520px);
+  padding: var(--space-3);
+  border-radius: var(--r-sheet);
+  background: color-mix(in oklab, var(--color-sheet) 95%, transparent);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
+  transform: translateX(-50%);
+  animation: eu-rise 0.42s var(--ease-out) backwards;
+  pointer-events: auto;
+}
+@keyframes eu-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 40px);
+  }
+}
+.eu-finale ul {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eu-finale li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) 2px var(--space-2);
+  border-radius: var(--r-field);
+  color: var(--color-text);
+  text-align: center;
+}
+.eu-finale li.is-us {
+  --eu-side: var(--eu-us);
+}
+.eu-finale li.is-them {
+  --eu-side: var(--eu-them);
+}
+.eu-finale li.is-best {
+  background: color-mix(in oklab, var(--eu-gold) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--eu-gold);
+}
+.eu-finale li em {
+  position: absolute;
+  top: -9px;
+  z-index: 1;
+  padding: 1px 9px;
+  border-radius: var(--r-pill);
+  background: var(--eu-gold);
+  color: var(--eu-gold-ink);
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
+}
+.eu-seatpic {
+  display: grid;
+  place-items: center;
+  height: 62px;
+}
+.eu-finale li b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eu-finale li b::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: var(--eu-side);
+  vertical-align: 0.08em;
+}
+.eu-finale li span:not(.eu-seatpic) {
+  display: grid;
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.eu-finale li small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.eu-finale-do {
+  display: flex;
+  gap: var(--space-2);
+}
+.eu-finale-do .eu-btn {
+  flex: 1;
+  max-width: none;
+}
+
+/* ---------- the rules sheet ---------- */
+.eu-rules {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+.eu-rules p {
+  margin: 0;
+}
+.eu-rules p > b:first-child {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+/* what a hand scores: the tricks as the table shows them, then the points */
+.eu-rules-score {
+  display: grid;
+  gap: 1px;
+  margin: calc(var(--space-2) * -1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.eu-rules-score li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 7px 0;
+  border-top: 1px solid var(--color-line);
+  line-height: 1.3;
+}
+.eu-rules-score li:first-child {
+  border-top: 0;
+}
+.eu-rules-score span {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+.eu-rules-score i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-raised);
+}
+.eu-rules-score i.is-on {
+  background: var(--gel-honey);
+}
+.eu-rules-score strong {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.eu-rules-order {
+  --eu-paper: #ffffff;
+  --eu-paper-2: #ece8fb;
+  --eu-red: #dc2148;
+  --eu-ink: #201a4c;
+  --eu-gold: #ffcf6b;
+  --eu-gold-2: #c98a2b;
+  --eu-gold-ink: #4a2c00;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+  container-type: inline-size;
+}
+.ec-still {
+  position: relative;
+  aspect-ratio: 1 / 1.4;
+  border-radius: 0.095em;
+  font-size: 44px;
+  font-size: calc((100cqw - 6 * var(--space-1)) / 7);
+}
+
+/* ---------- what's trump, and the seven of them in order ---------- */
+.eu-ranks-open {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--eu-paper);
+  box-shadow: 0 0 0 2.5px var(--eu-gold), var(--shadow-float);
+  color: var(--eu-ink);
+  animation: eu-say 0.3s var(--ease-pop) backwards;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.eu-ranks-open:active {
+  transform: scale(0.93);
+}
+.eu-ranks-open .eu-suit {
+  width: 21px;
+  height: 21px;
+}
+.eu-ranks-open small {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1;
+}
+.eu-ranks-sheet {
+  position: absolute;
+  z-index: 6;
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-sheet) 96%, transparent);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
+  transform: translateX(-50%);
+  animation: eu-in 0.16s linear backwards;
+  pointer-events: auto;
+}
+.eu-ranks-sheet p {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  text-align: center;
+}
+.eu-ranks-sheet ul {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+.eu-ranks-sheet li {
+  display: grid;
+  gap: 3px;
+  color: var(--color-text-2);
+  text-align: center;
+}
+.eu-ranks-sheet .ec-still {
+  font-size: 44px;
+  font-size: calc((100cqw - 30px) / 7);
+}
+.eu-ranks-sheet small {
+  min-height: 1.3em;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.eu-ranks-sheet .is-gone .ec-still {
+  opacity: 0.28;
+}
+.eu-ranks-sheet .is-mine small {
+  color: var(--eu-gold);
+}
+.eu-ranks-sheet .is-mine .ec-still {
+  box-shadow: 0 0 0 0.04em var(--eu-gold), 0 0 0.3em color-mix(in oklab, var(--eu-gold) 70%, transparent);
+}
+
+/* ---------- the online table: choosing seats, calling out ---------- */
+.eu-sit {
+  position: absolute;
+  z-index: 4;
+  min-width: 76px;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--eu-gold);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  transform: translate(-50%, -50%);
+}
+.eu-lobby {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
+  display: grid;
+  gap: var(--space-3);
+  width: min(100% - 2 * var(--gutter), 528px);
+  text-align: center;
+  transform: translateX(-50%);
+}
+.eu-lobby p,
+.eu-note {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+.eu-note {
+  position: fixed;
+  z-index: 1;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
+}
+.eu-stand {
+  justify-self: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  background: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.eu-react {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+}
+.eu-react .react-btn {
+  min-height: var(--tap-crowded);
+  box-shadow: var(--shadow-float);
+  animation: eu-say 0.24s var(--ease-pop) calc(var(--i) * 28ms) backwards;
+  transform-origin: 100% 100%;
+}
+.eu-react-open {
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  padding: 0;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface) 92%, transparent);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
+  color: var(--color-text);
+}
+.eu-react.is-open .eu-react-open {
+  color: var(--eu-gold);
+}
+
+/* ---------- a phone held sideways ---------- */
+/* the hand in the middle, what to do on its left, the buttons on its right in two rows */
+.eu-front.is-wide .eu-score {
+  top: calc(var(--eu-top) + 6px);
+}
+.eu-dock.is-wide {
+  flex-wrap: wrap;
+  align-content: flex-end;
+}
+.eu-dock.is-wide .eu-btn {
+  flex: 1 1 72px;
+  max-width: none;
+  padding-inline: 10px;
+}
+.eu-dock.is-wide :is(.eu-btn.is-pass, .eu-alone) {
+  flex: 1 1 40%;
+  min-height: var(--tap-crowded);
+  border-radius: var(--r-pill);
+}
+.eu-dock.is-wide .eu-btn.is-main {
+  order: 2;
+  flex-basis: 100%;
+}
+.eu-dock.is-wide .eu-btn.is-suit {
+  order: 2;
+  flex-basis: 28%;
+  padding-inline: 4px;
+}
+.eu-ask.is-wide {
+  justify-content: flex-start;
+}
+.eu-ask.is-wide .eu-ask-in {
+  padding: 6px 14px 6px 6px;
+}
+.eu-ask.is-wide .eu-coach {
+  width: 44px;
+}
+/* (beside the table, under our score: no need to give it again) */
+.eu-front.is-wide .eu-over {
+  left: 19% !important;
+}
+.eu-front.is-wide .eu-over > span {
+  display: none;
+}
+.eu-front.is-wide .eu-finale {
+  left: auto;
+  right: 16px;
+  width: 47%;
+  transform: none;
+  animation-name: eu-tell;
+}
+
+/* the next hand is dealt from the same place as the first */
+.eu-dock.is-next {
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3)) !important;
+  width: min(100% - 2 * var(--gutter), 528px);
+  height: 60px !important;
+  translate: -50% 0;
+}
+.eu-dock.is-next .eu-btn {
+  flex: 1;
+  max-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eu-back *,
+  .eu-back *::before,
+  .eu-back *::after,
+  .eu-front *,
+  .eu-front *::before,
+  .eu-front *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .eu-named {
+    animation-delay: 1.5s !important;
+  }
+  .eu-fig-in img.eu-blink.is-on {
+    animation: none;
+  }
+  .eu-fig:not([data-mood="blink"]) img.eu-blink.is-on {
+    opacity: 0;
+  }
+}

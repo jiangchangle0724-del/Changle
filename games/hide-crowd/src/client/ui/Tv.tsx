@@ -6,20 +6,23 @@
 // played behind it.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { ARENAS, MATCH_MS, READY_MS, SCORE_TO_WIN, type ArenaId, type MatchState } from "../../engine";
-import type { EventView, GameView, RoomView } from "../../room/protocol";
+import { ARENAS, MATCH_MS, READY_MS, SCORE_TO_WIN, type ArenaId, type MatchState, type Mode } from "../../engine";
+import type { EventView, GameView, Play, RoomView } from "../../room/protocol";
 import { BASE, joinUrl, onChangle } from "../base";
 import { currentLang, other, t } from "../i18n";
 import { Arena, preloadArena } from "./Arena";
 import { ArenaFallback } from "./ArenaFallback";
 import { ArenaVote } from "./Lobby";
 import { Icon } from "./chrome";
-import { Dango } from "./Dango";
+import { Dango, seatStyle } from "./Dango";
 import { Frames } from "./Frames";
 import { Heads, lineUp } from "./Heads";
+import { cardUp, ModeCard, ModeFilm, PlayPick } from "./ModeCard";
+import { BeatCall, CaughtList, Flame, ModeCallBanner, modeShow, PLAY_LINE, PLAY_NAME, staring, useModeCalls, useModeSounds } from "./modes";
 import { QUESTS } from "./quest";
 import { PenaltyStamp } from "./Penalty";
 import { clockText, roundLine, useClock } from "./Play";
+import { intoRound } from "./Coach";
 import { Qr } from "./Qr";
 import { Ready, useReady } from "./Ready";
 import { inRound, MoreTitles, NextLine, ResultTable, resultLabel, resultTitle, TricksterResult, Victory } from "./Result";
@@ -254,11 +257,27 @@ function LobbyCrowd(props: { view: RoomView; online: boolean; send: Session["sen
   );
 }
 
-/** What the round is played to, and what whoever's spotted most takes. */
+/** What's to be played, and what the round is played to and what whoever's spotted most takes. */
 function goalLine(view: RoomView): string {
   const { settings } = view;
+  if (settings.play !== "classic") return t(PLAY_LINE[settings.play]);
   const knockout = settings.match && view.players.filter((player) => player.online).length >= 4;
   return t(knockout ? "tvGoalKnockout" : !settings.penalties ? "tvGoalOff" : settings.custom ? "tvGoalCustom" : "tvGoal", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 });
+}
+
+/** On the big screen's lobby: a film of what's to be played (淘汰挑战赛: of every way to play). */
+function Films(props: { play: Exclude<Play, "classic"> }) {
+  const modes: readonly Mode[] = props.play === "gauntlet" ? ["statues", "hot", "classic", "crown"] : [props.play];
+  return (
+    <ol class={`frames is-tv is-modes${modes.length > 1 ? "" : " is-one"}`}>
+      {modes.map((mode) => (
+        <li key={mode}>
+          <ModeFilm mode={mode} eager />
+          {modes.length > 1 && <p>{t(PLAY_NAME[mode])}</p>}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 function TvLobby({ view, table, online, send, listen }: { view: RoomView; table: string | null; online: boolean; send: Session["send"]; listen: Listen }) {
@@ -278,7 +297,12 @@ function TvLobby({ view, table, online, send, listen }: { view: RoomView; table:
             <span>{t("title")}</span>
             <span>{other("title")}</span>
           </h1>
-          <Frames tv />
+          <h2 class="tv-play">
+            {t(PLAY_NAME[view.settings.play])}
+            <small>{other(PLAY_NAME[view.settings.play])}</small>
+          </h2>
+          {/* (混战: its rules in three films; anything else, a film of each way there is to play) */}
+          {view.settings.play === "classic" ? <Frames tv /> : <Films play={view.settings.play} />}
           <p class="tv-goal">{goalLine(view)}</p>
           <p class="tv-warm" aria-hidden={!playing}>
             {t("tvWarm")}
@@ -392,13 +416,27 @@ function TvBar(props: { view: RoomView; game: GameView; seconds: number }) {
         role="timer"
         aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
       >
-        <b>{game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}</b>
+        {game.mode === "hot" && game.phase === "playing" ? <Fuse game={game} /> : <b>{game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}</b>}
         <span>{roundLine(view, game)}</span>
       </div>
       <div class="tv-bar-side is-right">
         <Heads view={view} game={game} names players={players.slice(half)} from={half} />
       </div>
     </header>
+  );
+}
+
+/** 烫手团子, in the clock's place: whoever has it, burning, their fuse running down round them. */
+function Fuse(props: { game: GameView }) {
+  const hot = props.game.hot;
+  if (!hot?.name) return <b class="tv-fuse is-none" aria-hidden="true"><Flame /></b>;
+  const left = hot.lastsMs ? Math.min(1, hot.leftMs / hot.lastsMs) : 1;
+  return (
+    <b class={`tv-fuse${hot.leftMs < 5_000 ? " is-last" : ""}`} style={{ ...seatStyle(hot.seat), "--left": left }}>
+      <Flame />
+      <Dango seat={hot.seat} mood="shock" />
+      <span class="sr-only">{t("hotThem", { name: hot.name })}</span>
+    </b>
   );
 }
 
@@ -420,11 +458,20 @@ function TricksterRow(props: { view: RoomView; game: GameView }) {
   );
 }
 
+/** a round's first few seconds, once it has begun */
+const intoFirst = (game: GameView) => {
+  const into = intoRound(game);
+  return into >= 0 && into < 8_000;
+};
+
 function TvRound({ generation, view, receivedAt, net }: { generation: number; view: RoomView; receivedAt: number; net?: NetStats }) {
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
   useRoundSounds(game, seconds, { screen: true, music: true, final: !!view.knockout?.final, won: !!view.result?.winner });
+  useModeSounds(view, game, receivedAt, { screen: true, alone: false });
+  const call = useModeCalls(game, view.round);
+  const card = cardUp(game, receivedAt);
   const shown = arenaEvents(game);
   const feasted = useFeast(game.events);
   const drill = useDrill(game, receivedAt);
@@ -468,19 +515,24 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
     replay: playing ? { focus: playing.clip.focus, angle: playing.clip.angle, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled, names: replayNames(playing) } : null,
     // (the results stand on the right: whoever won dances on, on the left)
     aside: over && !stamping ? { x: -0.5, y: -0.34 } : null,
+    show: playing ? null : modeShow(game),
+    hold: card,
     bigScreen: true,
     net
   } as const;
   return (
     <>
-      <div class="tv-arena">
+      <div class={`tv-arena is-mode-${game.mode}${staring(game) ? " is-stare" : ""}`}>
         <Arena {...arenaProps} label={t(game.arena)} youLabel="" fallback={<ArenaFallback {...arenaProps} />} />
       </div>
       <Stage class={`tv-hud${playing ? " is-replay" : ""}${game.phase === "over" ? " is-over" : ""}`}>
         <TvBar view={view} game={game} seconds={seconds} />
-        <Ready game={game} left={ready} tv />
+        {card ? <ModeCard view={view} game={game} receivedAt={receivedAt} tv /> : <Ready game={game} left={ready} tv />}
+        <BeatCall game={game} receivedAt={receivedAt} tv />
+        <ModeCallBanner call={playing ? null : call} tv />
+        {game.mode === "statues" && game.phase === "playing" && <CaughtList events={game.events} />}
         {/* (nobody is marked: said for a round's first few seconds, then the crowd has the screen to itself) */}
-        <MomentBanner game={game} tv idle={game.readyMs <= 0 && game.remainingMs > MATCH_MS - 8_000 ? <p class="tv-hint">{t("nobodyMarked")}</p> : null} />
+        <MomentBanner game={game} tv idle={game.mode !== "statues" && !playing && intoFirst(game) ? <p class="tv-hint">{t("nobodyMarked")}</p> : null} />
         <TricksterRow view={view} game={game} />
         <DrillCall drill={drill} tv />
         <CalloutBanner callout={callout} tv />
@@ -510,7 +562,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
                   <MoreTitles view={view} />
                   <NextLine view={view} />
                   <LotCall view={view} />
-                  <p class="tv-wait">{t("nextWhenReady")}</p>
+                  {view.result?.knockout?.nextInMs === undefined && <p class="tv-wait">{t("nextWhenReady")}</p>}
                 </section>
               </>
             )}

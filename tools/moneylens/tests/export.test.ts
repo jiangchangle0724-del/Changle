@@ -114,7 +114,7 @@ test("category names and provenance in both languages: personal, rule, merchant,
   for (const lang of ["zh", "en"] as const) {
     const rows = parseCsv(transactionsCsv(store, lang)).slice(1);
     assert.deepEqual(rows.map((r) => r[6]), lang === "zh" ? ["外食", "住房", "交通", "自己账户之间", "自己账户之间", ""] : ["Eating out", "Housing", "Transport", "Between my accounts", "Between my accounts", ""]);
-    assert.deepEqual(rows.map((r) => r[7]), lang === "zh" ? ["你分的", "按你的规则", "按你记的商户", "你的账户之间", "你的账户之间", "没分"] : ["yours", "by your rule", "by your merchant", "between your accounts", "between your accounts", "not filed"]);
+    assert.deepEqual(rows.map((r) => r[7]), lang === "zh" ? ["你分的", "按你的规则", "按你记的商家", "你的账户之间", "你的账户之间", "没分"] : ["yours", "by your rule", "by your merchant", "between your accounts", "between your accounts", "not filed"]);
     assert.deepEqual(rows.map((r) => r[10]), ["", "", "", lang === "zh" ? "是" : "Yes", lang === "zh" ? "是" : "Yes", ""]);
   }
 });

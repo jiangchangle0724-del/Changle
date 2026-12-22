@@ -218,7 +218,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `dance` `{ bar, n, of }` | anyone | 跟着跳's bar, until Nov 14 when Steve took 跟着跳 out: an older phone's is taken as nothing. |
 | `songbeat` `{ id, off, bpm, slow }` | the speaker | Where a whole song's beats fall for 跟着跳, until Nov 14: an older speaker's is taken as nothing, nothing stored. |
 | `song` `{ by, id, code, local? }` | the speaker | How a song file sent from a player's phone went (below): an `fx` event `song` for that phone; one the TV had already (`there`, `local` its id): on that player's 歌单 too. |
-| `nosong` `{ id }` | the speaker | The video of the song up next won't play here (YouTube said so while the TV got it ready): it comes off that song (`ytNo`), whose drop plays the DJ's remix alone. Only the song up next with a video; said again, nothing more. |
+| `nosong` `{ id }` | the speaker | YouTube won't play a song's video here, getting it ready or as it came on: it comes off that song (`lost`) and another is found by its name (`find`, then `found`), once a song (Dec 22); one that had already come on goes back up next, off tonight's record. None found, that one refused too, or a song from another app's playlist: up next it plays as the DJ's remix (`ytNo`), on the air it's over. Said again, nothing more. |
 | `req` `{ text, song?, yt? }`, `unreq` `{ id }` | the speaker | The shared phone's own 点歌 (below): a song asked for as the table's (`SHARED_BY`), up to the table's 30 (not three); only its own taken back. |
 
 - **Nothing a player types reaches anyone else unchecked.** In a phone's or screen's view, a song's
@@ -689,10 +689,15 @@ soon as one is asked for.
   after one tap the same player starts every song by itself all night. A song that won't start by
   itself (untapped, or the browser said no) asks for a tap on the video, big, and the DJ plays on
   meanwhile, never silence; when it's heard, the DJ gives way.
-- **Can't be played here** (YouTube's error: removed, private, or its owner keeps it on YouTube):
-  found while getting it ready, the speaker says `nosong` and the room takes the video off the song
-  up next (`ytNo`: its player's phone says why), so its drop plays the DJ's remix alone; found once
-  it was to play, `songdone`.
+- **Can't be played here** (YouTube's error: removed, private, kept from this country, or its owner
+  keeps it on YouTube), getting it ready or as it comes on: the speaker says `nosong`, the room takes
+  the video off the song and has the speaker find another by its name (Dec 22; `lost`, `find`), once a
+  song. With a song on, that's between the two (one player, one video), the quiet switch on its way:
+  the switch is called off, the DJ plays on, and it goes in as soon as the other video's found. None
+  found: it plays as the DJ's remix (`ytNo`). Two found that YouTube refuses as well, and it isn't the
+  videos: no more are looked for on this screen till one plays (`lostN`; a search is the whole site's).
+  Till then four of the party songs weren't playable in
+  Canada and came on as a remix, or not at all.
 
 When the drop into it lands, **真歌时间**: the room sets `song` (the video, whose it is, and `at`, the
 drop's bar). The deck waits: no build-up, no fader, none of the pads that work the music (the room
@@ -1166,13 +1171,16 @@ why, for whoever works here next:
   they keep of them goes to the room (`plan`) and plays whenever no song asked for waits: `takePlanned`
   makes each a request of the table's (`auto`, `plan`), so everything that puts asked-for songs first
   holds for it. One of them asked for is that player's from then on. `plan` in the view is what's left;
-  its name stays after the last is taken, for the songs still on. The picking is `POST /api/ai/songs`
-  (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate, three free a day with the site's other AI): it gets
-  the words, our song list by number (under the heading each song belongs to) and the numbers heard
-  tonight, says who's there and what mix that wants, and answers with numbers and four spares, so only
-  songs we know come back, two by one singer at most unless they asked for that singer. Used up, off,
-  slow or wrong: the rules on the phone do it (`planOf`), and the sheet says so. The words are kept
-  nowhere. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
+  its name stays after the last is taken, for the songs still on. For members the picking is `POST /api/ai/songs`
+  (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate; Steve on Dec 22: what an AI does is the members'):
+  it gets the words, our song list by number (under the heading each song belongs to) and the numbers
+  heard tonight, says who's there and what mix that wants, and answers with numbers and four spares, so
+  only songs we know come back, two by one singer at most unless they asked for that singer. The words are
+  kept nowhere. Everyone else has the list from the rules on the phone (`planOf`), with the way to
+  membership under it, and so does a member when the AI is off, slow or wrong. The rules know the kinds
+  people say (who's there, what for, a mood), a singer of ours by name or nickname (`singersIn`), rock, a
+  broken heart, half and half (turn about), which new year by the day (`onDay`); no song about breaking up
+  at a birthday, a wedding or with children. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
   list and says it (`announce.ts` `usePlanLine`, the 报幕 switch); the list's first song then comes in
   without a 报幕 of its own.
 - **The party songs** (`data/djSongs.ts`) are made by `scripts/dj_songs/make.ts` from `wanted.txt`: add a

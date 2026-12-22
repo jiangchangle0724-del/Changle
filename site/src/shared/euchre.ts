@@ -10,7 +10,7 @@
  * five, 4 for all five played alone. If they fall short they are euchred: 2 to the defenders.
  */
 import type { T } from "../i18n";
-import type { EBid, ECard, EPlay, ESuit, EuchreSeatView, EuchreView } from "./protocol";
+import type { EBid, ECard, EPlay, ESuit, ETally, EuchreSeatView, EuchreView } from "./protocol";
 
 export const SUITS: ESuit[] = ["S", "H", "D", "C"];
 export const RANKS = ["9", "10", "J", "Q", "K", "A"] as const;
@@ -90,15 +90,27 @@ export type EState = {
   bids: EBid[];
   trick: EPlay[];
   lastTrick: { plays: EPlay[]; winner: number } | null;
+  /** every card of this hand's finished tricks, in the order they fell (a table opened before this was kept has none) */
+  seen?: EPlay[];
+  /** what the dealer threw away after picking the turned card up: theirs alone to know */
+  buried?: ECard | null;
   tricks: [number, number];
   score: [number, number];
   result: EResult | null;
   winner: 0 | 1 | null;
   handNo: number;
   target: number;
+  tally?: ETally;
 };
 
-export type EMove = { t: "pass" } | { t: "order"; alone?: boolean } | { t: "call"; suit: ESuit; alone?: boolean } | { t: "discard"; card: ECard } | { t: "play"; card: ECard };
+export type EMove =
+  | { t: "pass" }
+  | { t: "order"; alone?: boolean }
+  | { t: "call"; suit: ESuit; alone?: boolean }
+  | { t: "discard"; card: ECard }
+  | { t: "play"; card: ECard; hit?: number };
+
+const zeros = () => [0, 0, 0, 0];
 
 export function newGame(rand: () => number, dealer: number, target = 10): EState {
   const st: EState = {
@@ -121,6 +133,7 @@ export function newGame(rand: () => number, dealer: number, target = 10): EState
     winner: null,
     handNo: 0,
     target,
+    tally: { taken: zeros(), named: zeros(), made: zeros(), alone: zeros() },
   };
   nextHand(st, rand);
   return st;
@@ -151,6 +164,8 @@ export function nextHand(st: EState, rand: () => number) {
   st.bids = [];
   st.trick = [];
   st.lastTrick = null;
+  st.seen = [];
+  st.buried = null;
   st.tricks = [0, 0];
   st.result = null;
   st.handNo += 1;
@@ -219,6 +234,7 @@ export function applyMove(st: EState, seat: number, mv: EMove): boolean {
       if (i < 0) return false;
       st.hands[seat].splice(i, 1);
       st.kitty.push(mv.card);
+      st.buried = mv.card;
       startPlay(st);
       return true;
     }
@@ -227,7 +243,7 @@ export function applyMove(st: EState, seat: number, mv: EMove): boolean {
       const hand = st.hands[seat];
       if (!legalPlays(hand, st.trick, st.trump).includes(mv.card)) return false;
       hand.splice(hand.indexOf(mv.card), 1);
-      st.trick.push({ seat, card: mv.card });
+      st.trick.push(mv.hit ? { seat, card: mv.card, hit: mv.hit } : { seat, card: mv.card });
       const active = st.sitter === null ? 4 : 3;
       if (st.trick.length === active) st.phase = "trick";
       else st.turn = nextSeat(st, seat);
@@ -244,7 +260,9 @@ export function collectTrick(st: EState) {
   const w = trickWinner(st.trick, st.trump);
   st.tricks[team(w)] += 1;
   st.lastTrick = { plays: st.trick, winner: w };
+  st.seen = [...(st.seen ?? []), ...st.trick];
   st.trick = [];
+  if (st.tally) st.tally.taken[w] += 1;
   if (st.tricks[0] + st.tricks[1] < 5) {
     st.phase = "play";
     st.turn = w;
@@ -258,35 +276,32 @@ export function collectTrick(st: EState) {
       : { team: (1 - makers) as 0 | 1, points: 2, makers, euchre: true, march: false, alone: st.alone };
   st.score[res.team] += res.points;
   st.result = res;
+  if (st.tally && st.maker !== null) {
+    st.tally.named[st.maker] += 1;
+    if (!res.euchre) st.tally.made[st.maker] += 1;
+    if (res.march && res.alone) st.tally.alone[st.maker] += 1;
+  }
   if (st.score[res.team] >= st.target) {
     st.phase = "end";
     st.winner = res.team;
   } else st.phase = "hand";
 }
 
-/* ------------------------------------------------------------------ computer players */
-
-/** Rough value of a hand if `trump` were trump. 7 or so is worth calling. */
-export function strength(hand: ECard[], trump: ESuit): number {
-  let v = 0;
-  let trumps = 0;
-  for (const c of hand) {
-    if (isRight(c, trump)) v += 3.2;
-    else if (isLeft(c, trump)) v += 2.6;
-    else if (suitOf(c) === trump) v += [1.0, 1.1, 0, 1.4, 1.6, 2.0][ORDER[rankOf(c)]];
-    else if (rankOf(c) === "A") v += 0.9;
-    else if (rankOf(c) === "K") v += 0.3;
-    if (isTrump(c, trump)) trumps++;
-  }
-  if (trumps >= 2) {
-    const offSuits = new Set(hand.filter((c) => !isTrump(c, trump)).map((c) => suitOf(c)));
-    v += (3 - offSuits.size) * 0.4;
-  }
-  return v;
+/**
+ * How long the table waits before its next step by itself, in ms, the same on one phone and online: a
+ * computer player thinks it over, a full trick lies there to be seen, and nobody speaks while the cards
+ * are still being dealt or trump has only just been named (the page takes its time over both).
+ */
+export function pauseFor(st: EState, rand: () => number): number {
+  if (st.phase === "trick") return st.tricks[0] + st.tricks[1] === 4 ? 1700 : 1400;
+  if (st.phase === "hand") return 9000;
+  const think = 640 + Math.floor(rand() * 420);
+  if (st.phase === "bid1" && !st.bids.length) return think + 1900;
+  const named = st.phase === "discard" || (st.phase === "play" && !st.trick.length && !st.seen?.length && !st.buried);
+  return think + (named ? 1300 : 0);
 }
 
-const trumpCount = (hand: ECard[], trump: ESuit) => hand.filter((c) => isTrump(c, trump)).length;
-const hasRight = (hand: ECard[], trump: ESuit) => hand.some((c) => isRight(c, trump));
+/* ------------------------------------------------------------------ computer players (how they think: euchreBrain.ts) */
 
 /** The card a dealer throws away after picking up. */
 export function worstCard(hand: ECard[], trump: ESuit): ECard {
@@ -300,89 +315,19 @@ export function worstCard(hand: ECard[], trump: ESuit): ECard {
   return pool.slice().sort((a, b) => ORDER[rankOf(a)] - ORDER[rankOf(b)])[0];
 }
 
-function withUpcard(hand: ECard[], up: ECard, trump: ESuit) {
-  const h = [...hand, up];
-  h.splice(h.indexOf(worstCard(h, trump)), 1);
-  return h;
-}
-
-/** What a computer player does now. */
-export function botMove(st: EState, seat: number): EMove {
-  const hand = st.hands[seat];
-  if (st.phase === "bid1" && st.upcard) {
-    const trump = suitOf(st.upcard);
-    const dealerTeam = team(st.dealer) === team(seat);
-    let v = seat === st.dealer ? strength(withUpcard(hand, st.upcard, trump), trump) : strength(hand, trump);
-    if (seat !== st.dealer) v += dealerTeam ? 0.7 : -0.7;
-    if (v >= 7.4) {
-      const h = seat === st.dealer ? withUpcard(hand, st.upcard, trump) : hand;
-      const alone = v >= 9.6 && hasRight(h, trump) && trumpCount(h, trump) >= 3;
-      return { t: "order", alone };
-    }
-    return { t: "pass" };
-  }
-  if (st.phase === "bid2" && st.upcard) {
-    const turned = suitOf(st.upcard);
-    const options = SUITS.filter((s) => s !== turned).map((s) => ({ s, v: strength(hand, s) }));
-    options.sort((a, b) => b.v - a.v);
-    const best = options[0];
-    if (best.v >= 7 || seat === st.dealer) return { t: "call", suit: best.s, alone: best.v >= 9.8 && hasRight(hand, best.s) && trumpCount(hand, best.s) >= 3 };
-    return { t: "pass" };
-  }
-  if (st.phase === "discard" && st.trump) return { t: "discard", card: worstCard(hand, st.trump) };
-  if (st.phase === "play" && st.trump) return { t: "play", card: botCard(st, seat) };
-  return { t: "pass" };
-}
-
-function botCard(st: EState, seat: number): ECard {
-  const trump = st.trump!;
-  const hand = st.hands[seat];
-  const legal = legalPlays(hand, st.trick, trump);
-  if (legal.length === 1) return legal[0];
-  const low = (cs: ECard[], led: ESuit) =>
-    cs.slice().sort((a, b) => {
-      // throw off-suit low cards before trump, and short suits before long ones
-      const ta = isTrump(a, trump) ? 1000 : 0;
-      const tb = isTrump(b, trump) ? 1000 : 0;
-      return ta + power(a, trump, led) + ORDER[rankOf(a)] - (tb + power(b, trump, led) + ORDER[rankOf(b)]);
-    })[0];
-
-  if (!st.trick.length) {
-    const makers = st.maker !== null && team(st.maker) === team(seat);
-    const trumps = legal.filter((c) => isTrump(c, trump)).sort((a, b) => power(b, trump, trump) - power(a, trump, trump));
-    const aces = legal.filter((c) => !isTrump(c, trump) && rankOf(c) === "A");
-    if (makers && trumps.length && (isRight(trumps[0], trump) || trumps.length >= 3)) return trumps[0];
-    if (aces.length) return aces[0];
-    if (makers && trumps.length >= 2) return trumps[0];
-    const off = legal.filter((c) => !isTrump(c, trump));
-    if (off.length) {
-      // lead from the shortest side suit, lowest first, hoping to trump it later
-      const count = (s: ESuit) => off.filter((c) => suitOf(c) === s).length;
-      return off.slice().sort((a, b) => count(suitOf(a)) - count(suitOf(b)) || ORDER[rankOf(a)] - ORDER[rankOf(b)])[0];
-    }
-    return trumps[trumps.length - 1];
-  }
-
-  const led = effSuit(st.trick[0].card, trump);
-  const winner = trickWinner(st.trick, trump);
-  const best = st.trick.find((p) => p.seat === winner)!.card;
-  const bestPower = power(best, trump, led);
-  // partner already has it: keep the good cards for later
-  if (team(winner) === team(seat)) return low(legal, led);
-  // otherwise win as cheaply as possible, or throw the least useful card
-  const beats = legal.filter((c) => power(c, trump, led) > bestPower).sort((a, b) => power(a, trump, led) - power(b, trump, led));
-  return beats.length ? beats[0] : low(legal, led);
-}
-
 /* ------------------------------------------------------------------ what one seat sees */
 
-/** Names for the computer players, by seat. */
-export const BOT_NAMES: T[] = [
-  { zh: "电脑 小A", en: "Bot Ava" },
-  { zh: "电脑 小B", en: "Bot Ben" },
-  { zh: "电脑 小C", en: "Bot Cal" },
-  { zh: "电脑 小D", en: "Bot Dee" },
+/**
+ * The computer players, by seat: four sweets with a temper of their own. `nerve` is how much shyer
+ * (above 0) or bolder than the sums they are when it comes to naming trump.
+ */
+export const BOTS: { id: "mochi" | "sesame" | "mango" | "taro"; name: T; nerve: number }[] = [
+  { id: "mochi", name: { zh: "麻薯", en: "Mochi" }, nerve: 0.05 },
+  { id: "sesame", name: { zh: "芝麻", en: "Sesame" }, nerve: 0 },
+  { id: "mango", name: { zh: "芒果", en: "Mango" }, nerve: -0.05 },
+  { id: "taro", name: { zh: "芋圆", en: "Taro" }, nerve: 0.02 },
 ];
+export const BOT_NAMES: T[] = BOTS.map((b) => b.name);
 
 /** The table as one seat sees it: their own hand, everyone else's card count. */
 export function viewOf(st: EState | null, mySeat: number | null, seats: EuchreSeatView[], target = 10): EuchreView {
@@ -439,5 +384,9 @@ export function viewOf(st: EState | null, mySeat: number | null, seats: EuchreSe
     winner: st.winner,
     handNo: st.handNo,
     target: st.target,
+    turned: st.upcard,
+    seen: st.seen,
+    buried: mine !== null && mine === st.dealer ? st.buried : null,
+    tally: st.tally,
   };
 }

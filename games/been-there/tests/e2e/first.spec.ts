@@ -44,6 +44,29 @@ async function setUp(p: Phone, change: string) {
 }
 const kind = (page: Page) => page.locator('.playwin[data-open="1"] .decide:not(.waiting)').getAttribute("data-kind", { timeout: 500 }).catch(() => null);
 
+test("城市的规矩生效期间一直写着，点开说全；少走的那一次和付给银行的钱都写明为什么", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const p = await newPlayer(browser, { dice: [1, 2], speed: 0.4 }, '{"throw":1,"buy":1,"end":1,"goal":1}');
+  await start(p);
+  // 墨西哥城限行 5 和 6，轮到这一队，掷出 5 + 2：只走 2 步，正好停在离境税
+  await setUp(p, `s.turn = 0; s.pending = { k: "roll", who: 0, jail: false }; s.ps[0].pos = 2; s.fx.ban = { lo: 5, hi: 6, by: 1 }; s.forced = [5, 2];`);
+  const chip = p.page.locator(".inforce-chip.rule");
+  await expect(chip).toHaveText("5、6 不算步数");
+  await chip.tap();
+  const sheet = p.page.getByRole("dialog", { name: "现在的消息" });
+  await expect(sheet).toContainText("今日限行");
+  await expect(sheet).toContainText("下回合为止");
+  await p.page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => kind(p.page)).toBe("roll");
+  await tap(p, {});
+  await expect(p.page.locator(".ride-dice .dice-sum small")).toHaveText("限行", { timeout: 10_000 });
+  await expect(p.page.locator(".status .feed li").first()).toHaveText("我付了 $200：离境税", { timeout: 20_000 });
+  await p.page.getByRole("button", { name: "记录" }).tap();
+  await expect(p.page.getByRole("dialog", { name: "记录" })).toContainText("我掷出 5 + 2，只走 2 步");
+  expect(p.errors).toEqual([]);
+});
+
 test("开局前选玩多久：点「快局」，目标跟着变成看时间，开始后钱下面走倒数；手机横着拿，开始键也在一屏里", async ({ browser }) => {
   test.setTimeout(90_000);
   const p = await newPlayer(browser, { dice: [1, 2], speed: 0.4 });

@@ -4,11 +4,14 @@
 // then every player's name, the winner's in the gel. The night market's four stalls sit along the
 // top, and light up when someone tastes one.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ARENA, BIKE_REACH, bikeX, LIGHT_SWITCHES, SPOT_RADIUS, spotAt, type ArenaId, type MomentKind } from "../../engine";
+import { ARENA, BIKE_REACH, bikeX, LIGHT_SWITCHES, SPOT_RADIUS, spotAt, topOf, type ArenaId, type MomentKind } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { t } from "../i18n";
 import { Dango, seatStyle } from "./Dango";
+import { FlatLean, FlatMark, FlatStatues, useFlatMarks } from "./ModeFlat";
+import type { ModeShow } from "./modeFx";
+import { Flame } from "./modes";
 import { reducedNow } from "../prefs";
 import { carried, drawn } from "../predict";
 
@@ -42,6 +45,8 @@ export function ArenaFallback(props: {
   lights?: { box: number; sinceMs: number } | null;
   /** this phone's player: their colour, and the face over their body */
   you?: { seat: number; mood: DangoMood } | null;
+  /** the other ways to play: what they have to show on the floor (modeFx.ts) */
+  show?: ModeShow | null;
 }) {
   const arenaRef = useRef<HTMLDivElement>(null);
   const avatarNodes = useRef<Array<HTMLDivElement | null>>([]);
@@ -55,6 +60,10 @@ export function ArenaFallback(props: {
   const visuals = useRef<VisualAvatar[]>([]);
   const [shaking, setShaking] = useState(false);
   const [lit, setLit] = useState<number | null>(null);
+  const show = props.show ?? null;
+  const modeRef = useRef(show?.mode);
+  modeRef.current = show?.mode;
+  const marks = useFlatMarks(show);
   const flashId = useRef(props.flash?.id ?? 0);
   avatarTargets.current = props.avatars;
   leadRef.current = props.lead ?? 0;
@@ -94,7 +103,7 @@ export function ArenaFallback(props: {
         const node = avatarNodes.current[index];
         if (!node) continue;
         // (a passer-by walking off at a round's end goes on past the floor's sides, out of the picture)
-        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current);
+        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current, topOf(modeRef.current));
         const visual = visuals.current[index] ?? (visuals.current[index] = { x: on.x, y: on.y });
         if (snap) {
           visual.x = on.x;
@@ -166,6 +175,7 @@ export function ArenaFallback(props: {
           />
         ))}
       {props.arena === "gallery" && <div class="flat-spotlight" aria-hidden="true" />}
+      {show?.mode === "statues" && <FlatStatues show={show} />}
       {/* the theatre's follow spot: its pool of light (where the room last said) */}
       {props.moment?.spot && (() => {
         const sweep = props.moment.spot;
@@ -198,7 +208,7 @@ export function ArenaFallback(props: {
       {props.avatars.map((avatar, index) => (
         <div
           key={index}
-          class={`flat-avatar pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}`}
+          class={`flat-avatar pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}${marks.has(index) || show?.glow?.body === index ? " is-marked" : ""}`}
           style={{ "--look": `var(--look-${index % LOOK_COUNT})` }}
           ref={(node) => {
             avatarNodes.current[index] = node;
@@ -206,6 +216,8 @@ export function ArenaFallback(props: {
           aria-hidden="true"
         >
           <span class="flat-avatar__shadow" />
+          {avatar.me && show?.mine && <FlatLean lean={show.mine.lean} />}
+          {marks.has(index) && <FlatMark kind={marks.get(index)!} />}
           <span
             class="flat-avatar__turn"
             ref={(node) => {
@@ -226,10 +238,16 @@ export function ArenaFallback(props: {
               <Dango seat={avatar.bs ?? 0} mood="fierce" />
               {avatar.by}
             </span>
+          ) : show?.glow?.body === index && !avatar.me ? (
+            <span class="flat-avatar__you is-burning" style={seatStyle(show.glow.seat)}>
+              <Flame />
+              <Dango seat={show.glow.seat} mood="shock" />
+            </span>
           ) : (
             avatar.me && (
-              <span class="flat-avatar__you is-me" style={seatStyle(props.you?.seat ?? 0)}>
-                <Dango seat={props.you?.seat ?? 0} mood={props.you?.mood ?? "calm"} />
+              <span class={`flat-avatar__you is-me${show?.mine ? " is-burning" : ""}`} style={seatStyle(props.you?.seat ?? 0)}>
+                {show?.mine && <Flame />}
+                <Dango seat={props.you?.seat ?? 0} mood={props.you?.mood ?? "calm"} crown={show?.crowned} />
                 <span>{t("marker")}</span>
               </span>
             )

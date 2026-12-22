@@ -3,19 +3,19 @@
 // that kind of finding, and the next one moves up. "All" shows the rest, and the kinds that were stopped.
 import { useId, useMemo, useRef, useState } from "preact/hooks";
 import { dismissInsight, insightsOf, restoreInsight, restoreKind, visibleInsights, type Insight } from "../../../src/app/insights";
-import { shownName } from "../../../src/app/names";
 import type { Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
-import { amountText, IconCheck, SyncLine, type Sync } from "./common";
+import { amountText, IconCheck, joined, SyncLine, type Sync } from "./common";
 import { useFlip } from "./flip";
 import { MARK, Sign, SIGN, Swatch } from "./glyphs";
+import { heldName, merchantText } from "./MerchantName";
 import { dayText } from "./meters";
 import { roomRemote } from "./room";
 
 export function insightText(i: Insight, categoryText: (id: string | null) => string, today: Day, own: Set<string>): string {
   const amount = (n: number): string => amountText(n, i.currency);
-  const merchant = "merchant" in i ? shownName(i.merchant, getLang(), own) : "";
+  const merchant = "merchant" in i ? merchantText(i.merchant, own) : "";
   switch (i.kind) {
     case "over": case "under": return t(i.kind === "over" ? "dashOver" : "dashUnder", { amount: amount(i.by) });
     case "rise": case "fall": return t(i.kind === "rise" ? "dashRise" : "dashFall", { category: categoryText(i.category), now: amount(i.now), by: amount(Math.abs(i.now - i.usual)) });
@@ -24,10 +24,10 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
     case "price": return t("insightPrice", { merchant, amount: amount(i.amount), usual: amount(i.usual) });
     case "new": return t("insightNew", { merchant, amount: amount(i.amount) });
     case "stopped": return t("insightStopped", { merchant, amount: amount(i.amount), day: dayText(i.due, today) });
-    case "bill": return t(i.balance === i.available ? "insightBill" : "insightBillAfter", {
-      merchant, day: dayText(i.due, today), amount: amount(i.amount), account: i.account,
+    case "bill": return joined(t(i.balance === i.available ? "insightBill" : "insightBillAfter", {
+      merchant, day: dayText(i.due, today), amount: amount(i.amount), account: heldName(i.account),
       balance: amount(i.balance), asOf: dayText(i.asOf, today), available: amount(i.available),
-    });
+    }));
     case "forecast": return t("insightForecast", { amount: amount(i.amount), last: i.last === null ? "" : t("insightLast", { amount: amount(i.last) }) });
     case "unusual": return t("insightUnusual", { merchant, category: categoryText(i.category), amount: amount(i.amount), usual: amount(i.usual) });
     case "copies": return t(!i.twice ? "insightNear" : i.nearTwice ? "insightBoth" : "insightCopies", { n: i.twice || i.nearTwice, near: i.nearTwice });

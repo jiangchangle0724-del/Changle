@@ -1,7 +1,7 @@
 // What the page is made of, as HTML: the same templates draw the page as it arrives (the Worker) and
 // every change after that (the phone's script), so the two can't disagree. Everything a reader taps
 // is a link or a button that works without script where it can: a day, a kind, an event's own page.
-import { AREA_LABEL, CATEGORY_LABEL, esc, shortDate, STATUS_LABEL, two, WEEKDAY, weekday, type Lang, type Pair } from "../labels";
+import { AREA_LABEL, CATEGORY_LABEL, degrees, esc, shortDate, STATUS_LABEL, two, WEEKDAY, weekday, type Lang, type Pair } from "../labels";
 import { addDays } from "../time";
 import { AREAS, CATEGORIES, type Category } from "../types";
 
@@ -184,7 +184,7 @@ export function row(events: Ev[], day: string, w: World): string {
   );
 }
 
-const skyWords = (s: Sky, lang: Lang) => `${of(WEATHER_LABEL[s.k as WeatherKind] ?? WEATHER_LABEL.cloudy, lang)} ${s.lo}–${s.hi}°`;
+const skyWords = (s: Sky, lang: Lang) => `${of(WEATHER_LABEL[s.k as WeatherKind] ?? WEATHER_LABEL.cloudy, lang)} ${degrees(s.lo, s.hi, lang)}`;
 /** A day's weather: its icon and its words. */
 export const skyHtml = (s: Sky | undefined, lang: Lang) => (s ? `<span class="wx">${weatherIcon(s.k as WeatherKind)}${esc(skyWords(s, lang))}</span>` : "");
 

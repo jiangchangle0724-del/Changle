@@ -27,7 +27,7 @@ function nameSize(text: string) {
  * be played. Each is written on in marker pen, its figure in front. The browser does the swiping (its
  * own momentum and snapping); this only leans the pads as they go by, and ticks for each one passed.
  */
-export function Shelf({ decks, value, onPick, zh, family, day }: { decks: HeadsDeck[]; value: string; onPick: (id: string) => void; zh: boolean; family: boolean; day: string }) {
+export function Shelf({ decks, value, onPick, zh, family, day, fresh = true }: { decks: HeadsDeck[]; value: string; onPick: (id: string) => void; zh: boolean; family: boolean; day: string; /** say how many words haven't come up on this phone tonight */ fresh?: boolean }) {
   const lang = zh ? "zh" : "en";
   const track = useRef<HTMLDivElement>(null);
   const slots = useRef<(HTMLButtonElement | null)[]>([]);
@@ -124,8 +124,8 @@ export function Shelf({ decks, value, onPick, zh, family, day }: { decks: HeadsD
     slots.current[to]?.focus({ preventScroll: true });
   };
 
-  const left = freshIn(deck, family);
   const total = wordsOf(deck, family).length;
+  const left = fresh ? freshIn(deck, family) : total;
   const i = decks.indexOf(deck);
   return (
     <section className="pi-shelf" aria-label={zh ? "猜什么" : "Guess what"}>
