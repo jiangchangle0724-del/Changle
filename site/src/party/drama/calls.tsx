@@ -1,4 +1,4 @@
-import { Drama, Eye, Lock, Megaphone, Repeat2 } from "lucide-react";
+import { Drama, Eye, Lock, Repeat2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MOODS } from "../../data/drama";
 import { gsap, reduced } from "../../lib/anim";
@@ -6,6 +6,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { CALL_GAP, CALLS_EACH } from "../../shared/engine/games/drama";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { Sheet } from "../../ui/Sheet";
 import { MaskArt, type Actor } from "./parts";
 import { dramaSfx } from "./sound";
 
@@ -104,10 +105,12 @@ export function lockedText(n: number, zh: boolean, acting = false, short = false
 type CallOut = { kind: "again" } | { kind: "mood"; to: string; mood: number };
 
 /**
- * The audience's part while a scene plays: call out (twice an act, a few seconds after anyone's
- * last call), and lock in a guess before it's over (once: it becomes the vote's guess).
+ * The audience's part while a scene plays, in one row (Dec 21): 换个说法 goes at a tap; 换个情绪 and
+ * 我看出来了 open a sheet to pick from. Twice an act for the calls, a few seconds after anyone's last;
+ * once for the guess, which becomes the vote's. `aim`: whoever has the line, whom a mood is for
+ * unless another is picked.
  */
-export function FromTheHouse({ v, actors, me, now, onCall, onLock }: { v: DramaView; actors: Actor[]; me: string; now: () => number; onCall: (c: CallOut) => void; onLock: (guess: string) => void }) {
+export function FromTheHouse({ v, actors, me, aim, now, onCall, onLock }: { v: DramaView; actors: Actor[]; me: string; aim?: string | null; now: () => number; onCall: (c: CallOut) => void; onLock: (guess: string) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const calls = v.calls ?? [];
@@ -122,10 +125,9 @@ export function FromTheHouse({ v, actors, me, now, onCall, onLock }: { v: DramaV
     return () => window.clearTimeout(id);
   }, [wait > 0, last?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const canCall = left > 0 && wait <= 0;
-  const [picking, setPicking] = useState(false);
+  const [sheet, setSheet] = useState<"mood" | "lock" | null>(null);
   const [to, setTo] = useState<string | null>(null);
-  const target = actors.length === 1 ? actors[0].pid : to;
-  const [locking, setLocking] = useState(false);
+  const target = to ?? aim ?? actors[0]?.pid ?? null;
   const [pick, setPick] = useState<string | null>(null);
   const options = v.options ?? null;
   const tx = (x: { zh: string; en: string }) => (zh ? x.zh : x.en);
@@ -134,83 +136,89 @@ export function FromTheHouse({ v, actors, me, now, onCall, onLock }: { v: DramaV
     const a = actors.find((x) => x.pid === g);
     return a ? (zh ? `${tx(a.role)}（${a.name}）` : `${tx(a.role)} (${a.name})`) : "";
   };
+  const lockedOn = v.myLock ? (options ? String.fromCharCode(65 + Number(v.myLock)) : (actors.find((a) => a.pid === v.myLock)?.name ?? "")) : "";
   const call = (c: CallOut) => {
+    if (!canCall) return;
     onCall(c);
     haptic(10);
-    setPicking(false);
+    setSheet(null);
     setTo(null);
   };
-
+  const leftLabel = left ? (wait > 0 ? (zh ? "等几秒" : "a moment") : zh ? `还能喊 ${left} 次` : `${left} left`) : zh ? "喊完了" : "none left";
   return (
-    <div className="dm-house">
-      <section className="dm-house-box" aria-label={zh ? "台下喊一嗓子" : "Shout from the audience"}>
-        <p className="dm-house-head">
-          <Megaphone size={16} strokeWidth={2.4} aria-hidden="true" />
-          <strong>{zh ? "台下喊一嗓子" : "Shout from the audience"}</strong>
-          <span className="dm-house-left">{left ? (zh ? `还能喊 ${left} 次` : `${left} left`) : zh ? "这一幕喊完了" : "None left this act"}</span>
-        </p>
-        <div className="dm-house-row">
-          <button type="button" className="btn btn-ghost dm-house-btn" disabled={!canCall} onClick={() => call({ kind: "again" })}>
-            <Repeat2 size={18} aria-hidden="true" />
-            {zh ? "换个说法！" : "New choice!"}
-          </button>
-          <button type="button" className={`btn btn-ghost dm-house-btn ${picking ? "is-on" : ""}`} disabled={!canCall} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
-            <Drama size={18} aria-hidden="true" />
-            {zh ? "换个情绪" : "Change mood"}
-          </button>
-        </div>
-        {left > 0 && wait > 0 && <p className="dm-house-note">{zh ? "刚有人喊过，等几秒再喊" : "Someone just called out. Give it a few seconds."}</p>}
-        {picking && canCall && (
-          <div className="dm-house-pick">
-            {actors.length > 1 && (
-              <div className="dm-house-who" role="radiogroup" aria-label={zh ? "给谁" : "For whom"}>
-                {actors.map((a) => (
-                  <button key={a.pid} type="button" role="radio" aria-checked={to === a.pid} className={`dm-house-chip ${to === a.pid ? "is-on" : ""}`} onClick={() => setTo(a.pid)}>
-                    {a.face(28)}
-                    <span>{a.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="dm-house-moods" role="group" aria-label={zh ? "什么情绪" : "Which mood"}>
-              {MOODS.map((m, i) => (
-                <button key={i} type="button" className="dm-house-mood" disabled={!target} onClick={() => target && call({ kind: "mood", to: target, mood: i })}>
-                  {tx(m)}
+    <>
+      <div className="dm-house-calls" role="group" aria-label={zh ? "台下喊一嗓子" : "Shout from the audience"}>
+        <button type="button" className="dm-house-tool" disabled={!canCall} onClick={() => call({ kind: "again" })}>
+          <Repeat2 size={20} aria-hidden="true" />
+          <strong>{zh ? "换个说法！" : "New choice!"}</strong>
+          <small>{leftLabel}</small>
+        </button>
+        <button type="button" className="dm-house-tool" disabled={!canCall} onClick={() => setSheet("mood")}>
+          <Drama size={20} aria-hidden="true" />
+          <strong>{zh ? "换个情绪" : "Change mood"}</strong>
+          <small>{leftLabel}</small>
+        </button>
+        <button type="button" className={`dm-house-tool is-guess ${v.myLock ? "is-locked" : ""}`} onClick={() => setSheet("lock")}>
+          {v.myLock ? <Lock size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+          <strong>{v.myLock ? (zh ? `锁定：${lockedOn}` : `Locked: ${lockedOn}`) : zh ? "我看出来了" : "I've got it"}</strong>
+          <small>{(v.locked ?? 0) > 0 ? lockedText(v.locked ?? 0, zh, false, true) : zh ? "猜对多 1 分" : "right: +1"}</small>
+        </button>
+      </div>
+
+      <Sheet open={sheet === "mood"} onClose={() => setSheet(null)} lang={lang} title={zh ? "让 TA 换个情绪演" : "Change their mood"} gel="var(--gel-honey)">
+        <div className="dm-house-pick">
+          {actors.length > 1 && (
+            <div className="dm-house-who" role="radiogroup" aria-label={zh ? "给谁" : "For whom"}>
+              {actors.map((a) => (
+                <button key={a.pid} type="button" role="radio" aria-checked={target === a.pid} className={`dm-house-chip ${target === a.pid ? "is-on" : ""}`} onClick={() => setTo(a.pid)}>
+                  {a.face(28)}
+                  <span>{a.name}</span>
                 </button>
               ))}
             </div>
-            {!target && <p className="dm-house-note">{zh ? "先点给谁，再点情绪" : "Pick an actor, then a mood"}</p>}
+          )}
+          <div className="dm-house-moods" role="group" aria-label={zh ? "什么情绪" : "Which mood"}>
+            {MOODS.map((m, i) => (
+              <button key={i} type="button" className="dm-house-mood" disabled={!target || !canCall} onClick={() => target && call({ kind: "mood", to: target, mood: i })}>
+                {tx(m)}
+              </button>
+            ))}
           </div>
-        )}
-      </section>
+          <p className="dm-house-note">{zh ? "点了就生效，TA 要这样演 20 秒" : "One tap, and they play the next 20 seconds that way"}</p>
+        </div>
+      </Sheet>
 
-      <section className="dm-house-box" aria-label={zh ? "当场识破" : "Call it early"}>
-        <p className="dm-house-head">
-          <Eye size={16} strokeWidth={2.4} aria-hidden="true" />
-          <strong>{zh ? "当场识破" : "Call it early"}</strong>
-          {(v.locked ?? 0) > 0 && <span className="dm-house-left">{lockedText(v.locked ?? 0, zh)}</span>}
-        </p>
+      <Sheet
+        open={sheet === "lock"}
+        onClose={() => setSheet(null)}
+        lang={lang}
+        title={options ? (zh ? "TA 藏着哪个秘密？" : "Which secret is it?") : zh ? "谁是坏人？" : "Who's the culprit?"}
+        gel="var(--gel-honey)"
+        footer={
+          v.myLock ? undefined : (
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-block"
+              disabled={!pick}
+              onClick={() => {
+                if (!pick) return;
+                onLock(pick);
+                sfx.stamp(0.7);
+                haptic([12, 30, 12]);
+                setSheet(null);
+              }}
+            >
+              <Lock size={18} aria-hidden="true" />
+              {zh ? "就是 TA，锁定" : "Lock it in"}
+            </button>
+          )
+        }
+      >
         {v.myLock ? (
           <p className="dm-house-locked">
             <Lock size={15} aria-hidden="true" />
             <span>{zh ? `你锁定了：${guessName(v.myLock)}。投票就是它，揭晓前只有你知道。` : `Locked in: ${guessName(v.myLock)}. That's your vote's guess, and nobody else knows until the reveal.`}</span>
           </p>
-        ) : !locking ? (
-          <>
-            <p className="dm-house-note">
-              {options
-                ? zh
-                  ? "已经看出藏的是哪个秘密？现在锁定，猜对多得 1 分；锁了就不能改。"
-                  : "Already know which secret it is? Lock it in now: right, and it's one more point. No changing it later."
-                : zh
-                  ? "已经看出谁是坏人？现在锁定，猜对多得 1 分；锁了就不能改。"
-                  : "Already know who the culprit is? Lock it in now: right, and it's one more point. No changing it later."}
-            </p>
-            <button type="button" className="btn btn-ghost btn-block" onClick={() => setLocking(true)}>
-              <Eye size={16} aria-hidden="true" />
-              {zh ? "我看出来了" : "I've got it"}
-            </button>
-          </>
         ) : (
           <>
             {options ? (
@@ -242,36 +250,10 @@ export function FromTheHouse({ v, actors, me, now, onCall, onLock }: { v: DramaV
                 ))}
               </div>
             )}
-            <div className="dm-house-row">
-              <button
-                type="button"
-                className="btn btn-ghost dm-house-btn"
-                onClick={() => {
-                  setLocking(false);
-                  setPick(null);
-                }}
-              >
-                {zh ? "再想想" : "Not yet"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary dm-house-btn"
-                disabled={!pick}
-                onClick={() => {
-                  if (!pick) return;
-                  onLock(pick);
-                  sfx.stamp(0.7);
-                  haptic([12, 30, 12]);
-                  setLocking(false);
-                }}
-              >
-                <Lock size={16} aria-hidden="true" />
-                {zh ? "锁定" : "Lock it in"}
-              </button>
-            </div>
+            <p className="dm-house-note">{zh ? "现在锁定，猜对多得 1 分。锁了就不能改。" : "Lock it in now and a right guess scores one more. No changing it later."}</p>
           </>
         )}
-      </section>
-    </div>
+      </Sheet>
+    </>
   );
 }
