@@ -27,12 +27,9 @@ const t = pick2(lang);
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s);
 const close = t("关上", "Close");
 
-// ---- the time, Vancouver's
-const clockFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
-function nowIso(): string {
-  const p = Object.fromEntries(clockFmt.formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-}
+// ---- the time, Vancouver's, as the Worker counts it (World.off)
+const OFF = Number(H.dataset.off ?? -420) * 60_000;
+const nowIso = () => new Date(Date.now() + OFF).toISOString().slice(0, 16);
 
 // ---- what's shown
 const now0 = nowIso();

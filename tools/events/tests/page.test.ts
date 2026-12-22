@@ -46,7 +46,7 @@ const EVIL = "&#60;script&#62;alert(1)&#60;/script&#62;";
 describe("the page", () => {
   it("opens on today: the tickets by their hour, the list by the parts of the day, what's on every day folded", () => {
     const html = render();
-    expect(html).toContain('<html lang="zh-CN" data-lang="zh" data-sky="day" data-today="2026-11-14" data-now="2026-11-14T09:00" data-open="2026-11-14" data-day="2026-11-14"');
+    expect(html).toContain('<html lang="zh-CN" data-lang="zh" data-sky="day" data-today="2026-11-14" data-now="2026-11-14T09:00" data-off="-420" data-open="2026-11-14" data-day="2026-11-14"');
     expect(html).not.toContain('<meta name="robots"');
     expect(html).toContain("<h2>今天 11月14日 周六</h2>");
     expect(outline(html)).toEqual([

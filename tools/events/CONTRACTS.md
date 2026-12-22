@@ -520,6 +520,8 @@ the tickets through the day, narrow it by a toy, open one, keep it, bring a frie
 close by a link, so it reads without script. The phone's script (`src/client/`) fetches `/go/api/deck`
 once and from then on answers a tap itself, drawing with the same templates and writing the same
 address. A page that's minutes old, or has waited in a tab since yesterday, is drawn again for now.
+Now is counted from UTC with the offset the Worker gives (`data-off`, `World.off`): a phone whose time
+zones are from before March 2026 would have Vancouver an hour behind all winter.
 
 - The stage (`client/stage.ts`): 48 pictures of the city, 07:00 to 01:48 every 24 minutes, the table
   4° further round in each (`art/shots.py` and `view/sky.ts` have the same numbers: change both). Moving:

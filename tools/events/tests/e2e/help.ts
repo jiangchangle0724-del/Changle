@@ -41,6 +41,13 @@ export async function phone(browser: Browser, path = "/go/?lang=zh", o: Phone = 
   await page.clock.setFixedTime(new Date(`${at}:00-07:00`));
   await page.addInitScript(
     ([k, seen]) => {
+      // a phone's own time zones may be old, and an hour out all winter: the page mustn't ask it for Vancouver's
+      Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+        construct(made, args: [string?, Intl.DateTimeFormatOptions?]) {
+          if (args[1]?.timeZone) setTimeout(() => { throw new Error(`asked the phone for the time in ${args[1]!.timeZone}`); });
+          return new made(...args);
+        },
+      });
       if (seen) localStorage.setItem("changle.go.turned.v1", "1");
       for (const [name, value] of Object.entries(k as Record<string, string>)) if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
     },

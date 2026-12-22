@@ -51,7 +51,7 @@ const skies = (weather: Weather | null): Record<string, Sky> => Object.fromEntri
 export function worldOf(pub: Published, lang: Lang, now: number, weather: Weather | null): World {
   const p = vanParts(now);
   const first = p.date < pub.from ? pub.from : p.date > pub.to ? pub.to : p.date;
-  return { lang, today: p.date, now: `${p.date}T${two(p.hour)}:${two(p.minute)}`, first, to: pub.to, evs: evsOf(pub, lang), days: skies(weather) };
+  return { lang, today: p.date, now: `${p.date}T${two(p.hour)}:${two(p.minute)}`, off: p.offset, first, to: pub.to, evs: evsOf(pub, lang), days: skies(weather) };
 }
 
 /** GET /go/api/deck: the two weeks for the page's script, in one language (src/view/ev.ts). */
@@ -110,7 +110,7 @@ export function documentOf(o: { lang: Lang; body: string; head: Head; world?: Wo
     ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="summary_large_image">`
     : "";
   const alternates = (head.alternates ?? []).map(([lang, url]) => `<link rel="alternate" hreflang="${esc(lang)}" href="${esc(url)}">`).join("");
-  const data = o.world ? ` data-today="${o.world.today}" data-now="${o.world.now}" data-open="${o.open ?? ""}" data-day="${o.view?.weekend ? "weekend" : (o.view?.day ?? "")}"` : "";
+  const data = o.world ? ` data-today="${o.world.today}" data-now="${o.world.now}" data-off="${o.world.off ?? -420}" data-open="${o.open ?? ""}" data-day="${o.view?.weekend ? "weekend" : (o.view?.day ?? "")}"` : "";
   const top = skyAt(h, o.dull ?? 0)[0];
   return (
     `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${o.lang}" data-sky="${isNight(h) ? "night" : "day"}"${data} style="--sky-top:${top}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +

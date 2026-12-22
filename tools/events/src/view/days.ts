@@ -29,6 +29,8 @@ export interface World {
   /** Vancouver's date now, and its date and time: "2026-12-21T21:47". */
   today: string;
   now: string;
+  /** Vancouver's clock, in minutes from UTC. The Worker says it: a phone's own time zones may be from before B.C. kept daylight time (March 2026), and an hour behind all winter. */
+  off?: number;
   /** The first day shown and the last. */
   first: string;
   to: string;

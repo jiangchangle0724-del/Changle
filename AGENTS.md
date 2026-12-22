@@ -16,6 +16,9 @@ the commands and the settings.
 * No keys, secrets or tokens in code, commits, chat or screenshots. They live only in Cloudflare.
 * Everything a player reads exists in Chinese and English.
 * Each app installs and tests in its own folder (Node 22); read that folder's README first.
+* B.C. keeps UTC-7 all year since March 2026, and an older phone doesn't know: it's an hour behind all
+  winter. In a browser, don't ask `Intl` what time it is in Vancouver: count from UTC with the offset
+  the Worker gives (玩什么's `World.off`), or use `site/src/tools/tz.ts`.
 * Stuck? Stop and say what you need instead of working around it.
 
 ## Other AIs
