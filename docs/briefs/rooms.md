@@ -12,6 +12,7 @@
 - 规则引擎：`site/src/shared/engine/`（`room.ts`、`api.ts`、`games/index.ts`）
 - 协议：`site/src/shared/protocol.ts`
 - 联机画面：`site/src/online/`（大厅、入座、邀请、桌子）
+- 给有自己网址的工具开的门（问 Claude、计数，只能用 service binding 进来）：`site/worker/tool.ts`，规矩在 `docs/membership.md` 的「已经有的（第 1 步，平台）」
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
 
 ## 先读
@@ -21,6 +22,7 @@
 ## 测试
 
 - `site/tests/engine.test.ts`（每个游戏的规则，按服务器的跑法；换主人的三条在「leave」后面）
+- `site/tests/tool-door.test.ts`（工具的门：真的 hub，假的 Claude；每天 3 次、每月上限、写坏了只算钱、什么能计数）
 - `site/tests/stage.test.ts`（一起跳、抓紧了的桌上版本：引擎、在桌单里的位置、每台手机和舞台的网址）
 - `site/scripts/net_test.py`（四部手机一桌，全部游戏；`ORDER` 要和 `ONLINE_GAMES` 一样，加游戏时两边都加）
 - `site/scripts/watch_players_check.py`（三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人，只看的手机显示大屏画面）
