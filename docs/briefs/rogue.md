@@ -22,7 +22,9 @@
   - `rogueHouse.tsx` 玩法单子，`rogueLog.tsx` 牌谱和结算，`rogueTitles.ts` 结算的称号，`rogueReport.ts` 战报图，`rogueCamera.tsx` 真拍照，`rogueShake.tsx` 摇一摇，`rogueSounds.ts` 音效，`rogueWarm.ts` 提前下载图和声音
 - 样式 `site/src/styles/`：`rogue-card.css` 牌，`rogue-table.css` 桌子和人，`rogue-play.css` 单机页和共用的，`rogue-sheets.css` 几张单子，`rogue-net.css` 联机，`rogue-drinkers.css`，`rogue.css` 只剩照片，`tv-rogue.css` 大屏
 - 图：`site/public/art/v1/rogue/`（2.2 MB；`card/` 每条规矩一张，`shade/` 影子，`seat/` 十五色团子的几种表情，`garden/`，`round-table`、`crown`），代码画的：`site/scripts/art/rogue.py`、`rogue_table.py`（用法和 docs/ART.md 一样）。`cup` 画好了还没用（国王杯玩法留的）
+- 主持人的声音：`site/src/games/rogueHost.ts`（什么时候说、谁的手机说），`rogueHostLines.ts` 和 `site/public/sounds/rogue/host-*.mp3` 是 `site/scripts/rogue_voice.py` 生成的，别手改
 - 录音：`site/public/sounds/rogue/`（来源和处理写在那里的 README）
+- 首页那张卡上的三张照片：`site/public/art/v1/how/rogue-*.webp`，`site/scripts/art/rogue_how.py` 从真游戏里拍的（`site/src/games/rules/frames.ts` 里 `rogue` 那一段）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `rogue` 的那一项（共用文件，只改这一项）
 - 共用文件里为它加的几行：`store.tsx` 的 `swapPlayers`，`GameShell.tsx` 的 roster `hidden` 和 `figure`，`PenaltyStamp.tsx` 的 `figure`，`online/Overlays.tsx`、`tv/moments.tsx`（罚单上换成喝酒的团子；下一张牌一抽，别人的罚单让开）
 
@@ -65,6 +67,15 @@
 - 陪酒：被罚的人喊一声，持牌人一起喝（单机写在罚单上，联机是按钮）。
 - 每个技能一个音效（2026-11-11 第二版，Steve 定的）。陪酒那声「hello」是真人录音（2026-11-25，freesound CC0）。不用手机自带的语音：iPhone 上会把页面的音乐掐掉还不一定回来（WebKit 218815、273511）。
 
+主持人报牌（2026-12-22）：
+
+- 牌一翻出来他就念：是什么牌、怎么做，不用凑过去看手机。三个小游戏他也喊：快抢、抢跑了、时间到了、说错了；一副打完、新的一副也说一句。中英文各一套，界面是哪种语言就说哪种。
+- 桌上有自定义惩罚时换一套说法，一个「喝」字都没有。换了玩法的牌也有自己的词；桌上自己写的牌他说「你们自己定的规矩，看牌」。
+- 一桌只有一个声音：单机就是那部手机；联机有大屏时大屏说（得先点一下开声音），没有大屏时抽牌那个人的手机说。
+- 说清楚的牌等他说完才落罚单；手点快进他就闭嘴。
+- 跟着顶栏的声音开关走，「玩法」单子最底下还能单独关（`changle.rogue.host`，每部手机自己记）。
+- 声音是 Kokoro（开源，Apache-2.0）说的，和木头人蹦迪一个做法，音调往上提了一点，像团子。改词、换人见 `public/sounds/rogue/README.md`。
+
 牌谱、结算、战报：
 
 - 牌谱是一墙小牌，角上是抽的人的脸，点一张看谁抽的、谁喝的。只记牌自己的罚，技能罚的不写在牌上（算进每人的次数）。
@@ -86,7 +97,7 @@
 
 ## 还剩什么
 
-- Steve 真机试：下拉的手感（`rogueDeck.tsx` 的 `PULL` 70、`FLICK` 0.55）、牌自己走的快慢（`Rogue13.tsx` 的 `TELL_MS` 2300，联机 `ROGUE_MS.told`）、三个小游戏的快慢（`rogueRound.tsx` 开头）、摇一摇的门槛、iPhone 上照相机第一次问权限。
+- Steve 真机试：下拉的手感（`rogueDeck.tsx` 的 `PULL` 70、`FLICK` 0.55）、牌自己走的快慢（`Rogue13.tsx` 的 `TELL_MS` 2300，联机 `ROGUE_MS.told`）、三个小游戏的快慢（`rogueRound.tsx` 开头）、摇一摇的门槛、iPhone 上照相机第一次问权限；主持人的声音喜不喜欢（机器听写核对过每一句，人耳还没听过；换声音改 `rogue_voice.py` 的 `HOST`，中文一百种可选）。
 - 可以接着做的：客人的帽子（`shared/looks.ts` 的 `HATS`，图还没上 main）戴到桌边的团子头上；国王杯（每张 K 往中间的杯子倒一点，第四张喝掉；图 `cup` 已经画好）；13 张的快局；照片里自动圈出谁动了。
 
 ## 交给别的对话
@@ -99,6 +110,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 Rogue Thirteen: a host who calls the cards out loud and referees the rounds, in Chinese and English; its card shows the real table
 - 2026-12-22 Rogue Thirteen made over: thirteen cards that act out their rule, a round table everyone sits at, one phone that referees the rounds, the same table online and on the TV, a deck's end with a title for everyone
 - 2026-12-02 Rogue Thirteen: a smaller deck on short phones; each rank's form has ids of its own
 - 2026-12-02 Rogue Thirteen: a rank can play a way the table writes itself: a name, a line, who pays
@@ -151,3 +163,4 @@
 - 2026-12-21/22 Steve：「用最新的模型对这个小程序进行完整的扫描，找出问题以及可以优化的地方，对这个程序进行迭代大升级……设计美观，触摸交互，用户体验，是否使用简单轻松易懂……我希望这是你见过世面的最惊艳的产品」。先把单机、联机、大屏全走了一遍，找出五件事：牌是平的，和首页的 3D 玩具不像一家；一轮要点三四下、最多八行字；一部手机时三个小游戏只会问「谁输了」；左右是按打字顺序；联机的牌会滑出屏幕、大屏上没有人。于是整个重做：Blender 画了二十来张会演戏的牌、十五色团子的表情、一张圆桌、王冠和三个园子；一张真的圆桌取代牌堆加弃牌堆；三个小游戏由手机当裁判；联机和大屏换成同一张桌子；结算有称号，战报就是这张桌子。中途给 Steve 发过两张预览图。
 - 2026-12-22 重做时踩到、以后别再踩的：桌上的灯和牌的光晕是伪元素，会挡住手指（要 `pointer-events: none`）；灯会把手机页面撑到 438 宽（`overflow: clip`，不是 hidden，hidden 会让吸底的按钮失灵）；大牌在页面缩放动画里量尺寸会量小（用 `offsetWidth`）；React 重画会冲掉手动加的 class（拉过头的标记改成 `data-over`）；axe 4.14 会查按钮里画出来的字有没有在名字里，所以小牌上的点数是 `data-t` 加 `::before` 画的。`/art/` 的图在访客手机上存一年，上线后要改就换文件名或进 `v2/`。
 - 2026-12-22 检查：引擎测试加了「直接抽、换座位、先洗牌、戴王冠」一条；单机 320×568 到 1280×800、横屏、15 人都没有溢出；单机、联机、大屏的中英文在每种状态下 axe 没有 serious；4 部手机加大屏打满一副，没有报错。
+- 2026-12-22 大改版 #1877 半夜上线，#1884 补了一张图的名字（见「交给别的对话」第一条）。早上 Steve 说「继续」，接着做了主持人报牌：先让 100 个中文声音各念三句，用 SenseVoice 听写，看听不听得清、听着高不高兴，挑了 `zf_038`；英文用 `af_bella`，和木头人蹦迪一样。听写听错的词都换了说法（「左边的，喝」只剩一个字听不清，改成「你左边的，喝一口」）。顺手把首页那张卡上的三张示意图换成了真游戏的照片。
