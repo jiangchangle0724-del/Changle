@@ -69,6 +69,8 @@ export type StageOptions = {
   view?: View;
   /** small versions of the parts first (the maker has them all at hand) */
   quick?: boolean;
+  /** how much of the canvas's top (px) is only room to jump in: what's framed is what's under it */
+  head?: number;
   /** no graphics chip: fewer pixels, fewer frames */
   slow?: boolean;
   onTouch?: (what: Touch) => void;
@@ -531,7 +533,7 @@ export class ToyStage {
       const v = new Vector3(0, y, 0).applyMatrix4(this.rig.root.matrixWorld).project(this.cam);
       const e = new Vector3(0, y + r, 0).applyMatrix4(this.rig.root.matrixWorld).project(this.cam);
       const ry = Math.abs(e.y - v.y);
-      return Math.hypot((at.x - v.x) * this.cam.aspect, at.y - v.y) < ry * 1.08;
+      return Math.hypot((at.x - v.x) * (this.size.w / this.size.h), at.y - v.y) < ry * 1.08;
     };
     if (see(1.45, 0.66)) return "head";
     if (see(0.6, 0.38)) return "body";
@@ -549,9 +551,17 @@ export class ToyStage {
     this.size = { w, h };
     this.r.setPixelRatio(this.o.slow ? 0.8 : Math.min(2, window.devicePixelRatio || 1));
     this.r.setSize(w, h, false);
-    this.cam.aspect = w / h;
+    this.frame();
     this.aim();
     if (!this.running) this.draw();
+  }
+  /** the canvas as it is on the page: the picture, and the room above it */
+  private frame() {
+    const { w, h } = this.size;
+    const head = Math.min(this.o.head ?? 0, h / 2);
+    this.cam.aspect = w / (h - head);
+    if (head) this.cam.setViewOffset(w, h - head, 0, -head, w, h);
+    else this.cam.clearViewOffset();
   }
 
   /** where the camera should be for this view and this shape of canvas */
@@ -1028,7 +1038,7 @@ export class ToyStage {
    */
   shot(o: { w: number; h: number; view?: View; yaw?: number; stand?: boolean; move?: MoveId; at?: number; zoom?: number; dy?: number; mood?: Mood }): HTMLCanvasElement {
     const { r, cam } = this;
-    const keep = { aspect: cam.aspect, view: this.view, lens: { ...this.lens }, at: { ...this.at }, yaw: this.table.rotation.y, ratio: r.getPixelRatio(), exposure: r.toneMappingExposure, sway: this.heads.uSway.value.clone() };
+    const keep = { view: this.view, lens: { ...this.lens }, at: { ...this.at }, yaw: this.table.rotation.y, ratio: r.getPixelRatio(), exposure: r.toneMappingExposure, sway: this.heads.uSway.value.clone() };
     const pose = new Float32Array(SIZE);
     const out = runMove(o.move ?? "idle", o.at ?? 0, pose);
     this.rig.pose(pose);
@@ -1044,6 +1054,7 @@ export class ToyStage {
     for (const m of this.moteMesh.values()) m.count = 0;
     drawFace(this.faceG, { toy: this.toy, mood: o.mood ?? out.mood, blink: 0, lookX: out.lookX, lookY: out.lookY, open: out.open });
     this.faceT.needsUpdate = true;
+    cam.clearViewOffset();
     cam.aspect = o.w / o.h;
     this.view = o.view ?? "full";
     this.aim();
@@ -1064,7 +1075,7 @@ export class ToyStage {
     g.drawImage(r.domElement, 0, 0, o.w, o.h);
     // and everything back
     this.view = keep.view;
-    cam.aspect = keep.aspect;
+    this.frame();
     Object.assign(this.lens, keep.lens);
     Object.assign(this.at, keep.at);
     this.heads.uSway.value.copy(keep.sway);
@@ -1092,7 +1103,7 @@ export class ToyStage {
     const cols = Math.max(1, Math.min(list.length, Math.floor(2048 / cell)));
     const rows = Math.ceil(list.length / cols);
     const mini = (this.mini ??= new Mini(this.env));
-    const keep = { ratio: r.getPixelRatio(), aspect: cam.aspect, view: this.view, lens: { ...this.lens }, at: { ...this.at }, exposure: r.toneMappingExposure, yaw: this.table.rotation.y, shade: this.key.shadow.intensity };
+    const keep = { ratio: r.getPixelRatio(), view: this.view, lens: { ...this.lens }, at: { ...this.at }, exposure: r.toneMappingExposure, yaw: this.table.rotation.y, shade: this.key.shadow.intensity };
     r.toneMappingExposure = 1;
     r.setPixelRatio(1);
     r.setSize(cols * cell, rows * cell, false);
@@ -1106,6 +1117,7 @@ export class ToyStage {
       this.key.shadow.intensity = 0;
       this.stand.group.visible = false;
       this.table.rotation.y = 0.32;
+      cam.clearViewOffset();
       cam.aspect = 1;
       this.view = "full";
       this.aim();
@@ -1152,7 +1164,7 @@ export class ToyStage {
     props.forEach(([, g], i) => (g.visible = shown[i]));
     [...this.moteMesh.values()].forEach((m, i) => (m.count = motes[i]));
     this.view = keep.view;
-    cam.aspect = keep.aspect;
+    this.frame();
     Object.assign(this.lens, keep.lens);
     Object.assign(this.at, keep.at);
     this.rig.pose(this.springs.at);

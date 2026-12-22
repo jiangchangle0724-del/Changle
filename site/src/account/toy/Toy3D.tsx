@@ -19,6 +19,7 @@ export function Toy3D({
   color,
   view = "full",
   quick,
+  head,
   label,
   className,
   onReady,
@@ -30,6 +31,8 @@ export function Toy3D({
   view?: View;
   /** wear the small version of a part at once, while the full one loads (the maker) */
   quick?: boolean;
+  /** room above the picture to jump in (px): the canvas is that much taller than what it frames */
+  head?: number;
   label: string;
   className?: string;
   onReady?: (s: ToyStage) => void;
@@ -58,7 +61,7 @@ export function Toy3D({
         const { ToyStage } = await import("./stage");
         if (dead) return;
         const still = reduced();
-        s = new ToyStage({ canvas: c, toy: now.current.toy, color: now.current.color, view: now.current.view, quick, still, slow: gl === "software", onTouch: (w) => now.current.onTouch?.(w) });
+        s = new ToyStage({ canvas: c, toy: now.current.toy, color: now.current.color, view: now.current.view, quick, head, still, slow: gl === "software", onTouch: (w) => now.current.onTouch?.(w) });
         stage.current = s;
         const live = s;
         // nobody's looking: nothing is drawn

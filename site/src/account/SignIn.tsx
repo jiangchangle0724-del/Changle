@@ -6,21 +6,13 @@ import { sfx } from "../lib/sfx";
 import { savedName } from "../online/config";
 import { useStore } from "../store";
 import { useAccount, type SelfUser } from "./AccountContext";
-import type { Drawn } from "./avatar/Maker";
-import { figureBody } from "./avatar/pics";
-import { ProfileForm, type FaceKind, type ProfileValues } from "./ProfileForm";
-import { ToastProvider, useToast } from "../ui/Toast";
+import { readToy } from "./toy/keep";
 
 /** `ask`: which asking the code typed back is for; `busy`: the site has sent all the codes it can to newcomers today */
 type Step = { k: "email" } | { k: "code"; email: string; ask?: string; busy?: boolean; dev?: string } | { k: "profile"; email: string; ticket: string };
 
-/** Sign in or sign up with an email code. New people fill in their profile after the code. */
+/** Sign in or sign up with an email code. New people then say what they're called, and that's all of it. */
 export function SignInSheet() {
-  return <ToastProvider><SignIn /></ToastProvider>;
-}
-
-function SignIn() {
-  const toast = useToast();
   const { signInOpen, openSignIn, signedIn } = useAccount();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -30,9 +22,7 @@ function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [wait, setWait] = useState(0);
-  const [photo, setPhoto] = useState<Blob | null>(null);
-  const [drawn, setDrawn] = useState<(Drawn & { round_url: string; full_url: string }) | null>(null);
-  const [show, setShow] = useState<FaceKind>("none");
+  const [name, setName] = useState(savedName);
   const codeRef = useRef<HTMLInputElement>(null);
   const [codeFocus, setCodeFocus] = useState(false);
 
@@ -42,12 +32,6 @@ function SignIn() {
         setStep({ k: "email" });
         setCode("");
         setError("");
-        setPhoto(null);
-        setDrawn((d) => {
-          if (d) [d.round_url, d.full_url].forEach((u) => URL.revokeObjectURL(u));
-          return null;
-        });
-        setShow("none");
       }, 400);
       return () => window.clearTimeout(id);
     }
@@ -121,23 +105,14 @@ function SignIn() {
     }
   };
 
-  const signup = async (v: ProfileValues, adult: boolean) => {
-    if (step.k !== "profile") return;
+  const signup = async () => {
+    if (step.k !== "profile" || busy || !name.trim()) return;
     setBusy(true);
     setError("");
     try {
-      const d = await api<{ token: string; user: SelfUser }>("/auth/signup", { body: { ticket: step.ticket, ...v, adult } });
+      // (the button says they're 19 or older: pressing it is saying so)
+      const d = await api<{ token: string; user: SelfUser }>("/auth/signup", { body: { ticket: step.ticket, name: name.trim(), adult: true, ac: Math.floor(Math.random() * 10) } });
       signedIn(d.token, d.user);
-      // the face: a drawn figure is kept even when the photo is what shows
-      try {
-        if (drawn) {
-          const body = await figureBody(drawn);
-          signedIn(d.token, (await api<{ user: SelfUser }>("/me/figure", { method: "PUT", body })).user);
-        }
-        if (show === "photo" && photo) signedIn(d.token, (await api<{ user: SelfUser }>("/me/avatar", { method: "PUT", raw: photo, type: "image/jpeg" })).user);
-      } catch {
-        toast(zh ? "没成功，再试一次" : "That didn't go through. Try again");
-      }
       sfx.win();
       openSignIn(false);
     } catch (err) {
@@ -147,7 +122,7 @@ function SignIn() {
     }
   };
 
-  const title = step.k === "profile" ? (zh ? "建你的主页" : "Make your profile") : zh ? "登录 / 注册" : "Sign in or sign up";
+  const title = step.k === "profile" ? (zh ? "大家怎么叫你？" : "What do people call you?") : zh ? "登录 / 注册" : "Sign in or sign up";
 
   return (
     <Sheet open={signInOpen} onClose={() => openSignIn(false)} title={title} gel="#ff9cc5">
@@ -159,7 +134,7 @@ function SignIn() {
             void send();
           }}
         >
-          <p className="signin-lead">{zh ? "用邮箱就能登录，没注册过的话，验证完会帮你建一个账号。" : "Use your email. New here? After the code, you'll set up your profile."}</p>
+          <p className="signin-lead">{zh ? "填邮箱，收一个验证码就行，不用密码。没注册过的会自动建一个账号。" : "Use your email. New here? The code makes your account."}</p>
           <label className="field-label" htmlFor="si-email">
             {zh ? "邮箱" : "Email"}
           </label>
@@ -226,32 +201,25 @@ function SignIn() {
       )}
 
       {step.k === "profile" && (
-        <ProfileForm
-          mode="signup"
-          initial={{ name: savedName(), phone: "", city: "", gender: "", bio: "", ac: Math.floor(Math.random() * 10) }}
-          show={show}
-          figure={drawn && { round: drawn.round_url, full: drawn.full_url }}
-          hasFigure={!!drawn}
-          choices={drawn?.choices}
-          ticket={step.ticket}
-          photo={photo}
-          busy={busy}
-          error={error}
-          onFigure={(f) => {
-            setDrawn((old) => {
-              if (old) [old.round_url, old.full_url].forEach((u) => URL.revokeObjectURL(u));
-              return { ...f, round_url: URL.createObjectURL(f.round), full_url: URL.createObjectURL(f.full) };
-            });
-            setShow("anime");
+        <form
+          className="stack signin"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void signup();
           }}
-          onUseFigure={() => setShow("anime")}
-          onPhoto={(b) => {
-            setPhoto(b);
-            setShow("photo");
-          }}
-          onRemovePhoto={() => setShow("none")}
-          onSubmit={(v, adult) => void signup(v, adult)}
-        />
+        >
+          <div className="field signin-name">
+            <input id="si-name" value={name} onChange={(e) => (setName(e.target.value), setError(""))} maxLength={20} autoComplete="nickname" enterKeyHint="go" autoFocus aria-label={zh ? "名字" : "Name"} placeholder={zh ? "名字或外号" : "A name or a nickname"} />
+          </div>
+          <p className="signin-lead">
+            {readToy() ? (zh ? "桌上的人看到的就是这个名字，和你刚捏的公仔。" : "It's what the table sees, with the Mini you just made.") : zh ? "桌上的人看到的就是这个名字，随时能改。" : "It's what the table sees. You can change it any time."}
+          </p>
+          {error && <p className="form-error">{error}</p>}
+          <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!name.trim() || busy}>
+            {busy ? (zh ? "马上好" : "One moment") : zh ? "我满 19 岁，注册" : "I'm 19 or older. Sign me up"}
+          </button>
+          <p className="hint signin-fine">{zh ? "有些局要喝酒，不满 19 岁请不要注册。邮箱只有你自己看得到。" : "Some games are for drinking, so please don't sign up under 19. Only you can see your email."}</p>
+        </form>
       )}
     </Sheet>
   );

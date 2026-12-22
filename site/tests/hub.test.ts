@@ -1597,11 +1597,54 @@ function fakeStripe(live: boolean) {
   r = await req(hub, "DELETE", "/me/avatar", undefined, ann.token);
   assert.ok((r.json.user as Row).face === "none" && (r.json.user as Row).av === 0 && !!(r.json.user as Row).toy);
   assert.equal((await pic(`/avatar/${ann.id}`)).status, 404);
+  // (a number once used never comes back with another picture: phones keep each for good)
+  assert.equal(Number(((await req(hub, "POST", "/me/toy/use", {}, ann.token)).json.user as Row).av), 4);
+  const faces = (await req(hub, "GET", "/me/faces", undefined, ann.token)).json;
+  assert.ok(String(faces.toy).startsWith("data:image/jpeg;base64,/9j/") && faces.anime === null);
+  assert.equal((await req(hub, "GET", "/me/faces")).status, 401);
   ok("another face hides it and keeps it; one tap puts it back");
 
   assert.equal((await req(hub, "DELETE", "/me", undefined, ann.token)).status, 200);
   assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM toys").get() as Row).n, 0);
   ok("deleting the account deletes its toy");
+}
+
+// ---- friends come from the table and from a link ----
+{
+  const { hub, s } = await hubOn();
+  const cat = await join(hub, "cat@example.test", "easy-phone-0001");
+  const dog = await join(hub, "dog@example.test", "easy-phone-0005");
+  const eel = await join(hub, "eel@example.test", "easy-phone-0006");
+  const fox = await join(hub, "fox@example.test", "easy-phone-0007");
+  const played = (room: string, ended: number, who: { id: string }[]) => hub.recordGame({ game: "punchline", room, started: ended - 600_000, ended, players: who.map((w, i) => ({ pid: `p${i}`, uid: w.id, name: `n${i}`, drinks: i })) });
+  const now = Date.now();
+  played("AB12", now - 5000, [cat, dog, eel]);
+  played("AB12", now - 1000, [cat, dog]);
+  played("ZZ99", now - 1000, [fox]);
+  played("CD34", now - 90 * 86400_000, [cat, fox]);
+  const met = async () => ((await req(hub, "GET", "/friends/met", undefined, cat.token)).json.people as Row[]).map((p) => `${p.name}:${p.n}`);
+  assert.deepEqual(await met(), ["dog:2", "eel:1"]);
+  await req(hub, "POST", `/friends/${dog.id}`, {}, cat.token);
+  await req(hub, "POST", `/blocks/${eel.id}`, {}, cat.token);
+  assert.deepEqual(await met(), []);
+  assert.equal((await req(hub, "GET", "/friends/met")).status, 401);
+  ok("people from the same table lately, until they're friends, asked, or blocked");
+
+  const mine = (await req(hub, "GET", "/me/history", undefined, cat.token)).json;
+  assert.deepEqual(mine.games, { punchline: 3 });
+  ok("how often each game was played, for the shelf");
+
+  const hello = await req(hub, "GET", `/hello/${cat.id}`);
+  assert.deepEqual(Object.keys(hello.json.user as Row).sort(), ["ac", "av", "figure", "id", "name"]);
+  assert.equal((await req(hub, "GET", "/hello/uaaaaaaaaaaaa")).status, 404);
+  ok("a link says who it's from: the name and the face, nothing else");
+
+  const mine2 = await req(hub, "PUT", "/me", { name: "小猫", city: "", gender: "", bio: "", phone: "", ac: 3 }, cat.token);
+  assert.ok(mine2.status === 200 && (mine2.json.user as Row).phone === "" && (mine2.json.user as Row).gender === "private" && (mine2.json.user as Row).city === "");
+  assert.equal((await req(hub, "PUT", "/me", { name: "小猫", phone: "12" }, cat.token)).json.error, "phone");
+  assert.equal((await req(hub, "PUT", "/me", { name: " " }, cat.token)).json.error, "name");
+  ok("only a name has to stay on a profile; the rest can be taken back");
+  void s;
 }
 
 console.log(`\nall ${n} passed`);

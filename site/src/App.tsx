@@ -193,7 +193,7 @@ function Shell() {
       />
     );
   else if (route.kind === "room") screen = <OnlineRoom key={route.code} code={route.code} onExit={() => go({ kind: "home", tab: "party" }, true)} />;
-  else if (route.kind === "me") screen = <MePage />;
+  else if (route.kind === "me") screen = <MePage tab={route.tab} />;
   else if (route.kind === "admin") screen = <AdminPage onBack={back} />;
   else if (route.kind === "member") screen = <MemberPage onBack={back} paid={route.paid} />;
   else if (route.kind === "figure") screen = <FigurePage onBack={back} />;
@@ -276,7 +276,7 @@ function Shell() {
   }
 
   // the four places of the front door have the bar at the bottom; anywhere else has its own way back
-  const place: Place | null = route.kind === "home" ? route.tab : short ? "party" : route.kind === "me" ? "me" : null;
+  const place: Place | null = route.kind === "home" ? route.tab : short ? "party" : route.kind === "me" && !route.tab ? "me" : null;
   const key =
     route.kind === "home" || short
       ? "home"

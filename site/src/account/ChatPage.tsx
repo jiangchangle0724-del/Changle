@@ -222,12 +222,7 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
     return (
       <div className="screen chat">
         <ChatHead onBack={onBack} />
-        <div className="empty me-out">
-          <p className="me-out-title">{zh ? "登录后才能聊天" : "Sign in to chat"}</p>
-          <button type="button" className="btn btn-primary btn-lg" onClick={() => openSignIn()}>
-            {zh ? "登录 / 注册" : "Sign in or sign up"}
-          </button>
-        </div>
+        <EmptyState title={zh ? "登录后才能聊天" : "Sign in to chat"} action={{ label: zh ? "登录 / 注册" : "Sign in or sign up", onClick: () => openSignIn() }} />
       </div>
     );
 

@@ -125,7 +125,8 @@ function asUser(r: Row): U {
     city: String(r.city),
     gender: String(r.gender),
     bio: String(r.bio ?? ""),
-    av: Number(r.av),
+    // (a face taken off leaves its number behind, below zero: the next one never wears an old one's, which phones keep for good)
+    av: Math.max(0, Number(r.av)),
     ac: Number(r.ac),
     handle: String(r.handle),
     created_at: Number(r.created_at),
@@ -238,6 +239,8 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE INDEX IF NOT EXISTS messages_pair ON messages (a, b, id)`);
     q(`CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, game TEXT NOT NULL, mode TEXT NOT NULL, room TEXT NOT NULL DEFAULT '', players TEXT NOT NULL, drinks INTEGER NOT NULL DEFAULT 0, minutes INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`);
     q(`CREATE INDEX IF NOT EXISTS history_user ON history (user_id, id)`);
+    // (who was at a table that finished a game: everyone's line about it has the same room and moment)
+    q(`CREATE INDEX IF NOT EXISTS history_table ON history (room, created_at)`);
     q(`CREATE TABLE IF NOT EXISTS blocks (user_id TEXT NOT NULL, blocked TEXT NOT NULL, PRIMARY KEY (user_id, blocked))`);
     // the owner's back office: who is banned (k: e:<email> or d:<phone id>), the phones each
     // account used, and every table with people at it right now
@@ -441,6 +444,16 @@ export class Hub extends DurableObject<HubEnv> {
       return { status: 200, bytes: r.cut as ArrayBuffer, type: String(r.cut_mime) || "image/png", cache: "public, max-age=31536000, immutable" };
     }
 
+    // who someone is, for whoever has their link (the friend code's QR): the name and face they'd see at
+    // a table anyway. An id is 12 random letters, so there's no walking through them
+    mm = /^\/hello\/(u[a-z0-9]{6,20})$/.exec(path);
+    if (mm && m === "GET") {
+      if (!this.allow(`hello:${c.ip}`, 240, 3600_000)) return err(429, "slow-down");
+      const u = this.userById(mm[1]);
+      if (!u) return err(404, "none");
+      return ok({ user: { id: u.id, name: u.name, av: u.av, ac: u.ac, ...this.faceOf(u.id) } });
+    }
+
     // ---- 戏精大赏's public library: approved scenes, in the table's language ----
     if (path === "/scenes" && m === "GET") return ok({ scenes: this.liveScenes(String(b.lang ?? ""), Number(b.n ?? 12)) });
 
@@ -521,7 +534,7 @@ export class Hub extends DurableObject<HubEnv> {
       if (!["image/jpeg", "image/webp", "image/png"].includes(type)) return err(400, "type");
       if (!this.allow(`av:${me.id}`, 20, 3600_000)) return err(429, "slow-down");
       this.sql.exec(`INSERT INTO avatars (user_id, mime, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`, me.id, type, bytes, Date.now());
-      this.sql.exec(`UPDATE users SET av = av + 1 WHERE id = ?`, me.id);
+      this.sql.exec(`UPDATE users SET av = ABS(av) + 1 WHERE id = ?`, me.id);
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
       hideToy(this.sql, me.id);
       return ok({ user: this.selfView(this.userById(me.id)!) });
@@ -537,6 +550,11 @@ export class Hub extends DurableObject<HubEnv> {
       if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b) }, Date.now());
       return ok({ user: this.selfView(this.userById(me.id)!) });
+    }
+    // the faces you have and aren't showing, small, to pick from (nobody else can ask for these)
+    if (path === "/me/faces" && m === "GET") {
+      const small = (r: Row | null | undefined) => (r?.round ? `data:${String(r.mime)};base64,${toB64(r.round as ArrayBuffer)}` : null);
+      return ok({ toy: small(this.one(`SELECT mime, round FROM toys WHERE user_id = ?`, me.id)), anime: small(this.one(`SELECT mime, round FROM figures WHERE user_id = ?`, me.id)) });
     }
     if (path === "/me/toy/use" && m === "POST") {
       if (!showToy(this.sql, me.id)) return err(404, "none");
@@ -609,7 +627,7 @@ export class Hub extends DurableObject<HubEnv> {
       this.sql.exec(`DELETE FROM avatars WHERE user_id = ?`, me.id);
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
       hideToy(this.sql, me.id);
-      this.sql.exec(`UPDATE users SET av = 0 WHERE id = ?`, me.id);
+      this.sql.exec(`UPDATE users SET av = -ABS(av) WHERE id = ?`, me.id);
       return ok({ user: this.selfView(this.userById(me.id)!) });
     }
     // ---- 戏精大赏: a scene for everyone, which waits for the owner's yes ----
@@ -633,7 +651,7 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ ok: true });
     }
 
-    if (path === "/me/history" && m === "GET") return ok({ history: this.history(me.id), stats: this.stats(me.id) });
+    if (path === "/me/history" && m === "GET") return ok({ history: this.history(me.id, 120), stats: this.stats(me.id), games: this.shelf(me.id) });
     if (path === "/me/history" && m === "POST") {
       if (!this.allow(`h:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       const game = String(b.game ?? "").slice(0, 20);
@@ -661,6 +679,8 @@ export class Hub extends DurableObject<HubEnv> {
 
     // ---- friends ----
     if (path === "/friends" && m === "GET") return ok(this.friendList(me.id));
+    // who you've been at a table with lately and aren't friends with yet
+    if (path === "/friends/met" && m === "GET") return ok({ people: this.met(me.id) });
     mm = /^\/friends\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "POST") return this.befriend(me, mm[1]);
     if (mm && m === "DELETE") {
@@ -896,7 +916,7 @@ export class Hub extends DurableObject<HubEnv> {
     const r = this.one(`SELECT round FROM figures WHERE user_id = ?`, id);
     if (!r) return;
     this.sql.exec(`INSERT INTO avatars (user_id, mime, data, updated_at) VALUES (?, 'image/jpeg', ?, ?) ON CONFLICT(user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`, id, r.round as ArrayBuffer, Date.now());
-    this.sql.exec(`UPDATE users SET av = av + 1 WHERE id = ?`, id);
+    this.sql.exec(`UPDATE users SET av = ABS(av) + 1 WHERE id = ?`, id);
   }
 
   /** Owner and admins draw without the monthly limit (they test it). */
@@ -1449,10 +1469,10 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const subject = `你的 changle 账号 7 天后删除 · Your changle account will be deleted in 7 days`;
     const zh = before
       ? `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号最近把登录邮箱从这个邮箱换走了，所以也告诉你。这个账号用过心里有数，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再回复这封邮件告诉我们。`
-      : `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号用过心里有数，所以删除要等 7 天，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再到「我的」里点「退出其他手机」。`;
+      : `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号用过心里有数，所以删除要等 7 天，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再到「我的」最下面的「账号与安全」里点「退出其他手机」。`;
     const en = before
       ? `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account moved off this address lately, so you're told too. It has used MoneyLens, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then reply to this email to tell us.`
-      : `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account has used MoneyLens, so deleting waits 7 days, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then tap "Sign out other phones" on your account page.`;
+      : `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account has used MoneyLens, so deleting waits 7 days, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then open Me, tap "Account and security" near the bottom, and sign out your other phones.`;
     const label = "取消删除 · Cancel the deletion";
     return { to, subject, html: this.frame([zh, en], "", { href, label }), text: `${zh}\n\n${en}\n\n${label}: ${href}`, ...this.replyTo() };
   }
@@ -1637,7 +1657,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   }
 
   private newPhoneNote(u: U, place: string) {
-    const lines = [`${when(Date.now(), "zh")}，有人用验证码登录了站长账号 ${u.email}，用的是一台没登录过的手机或电脑${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」里点「退出其他设备」，再改掉这个邮箱的密码。"];
+    const lines = [`${when(Date.now(), "zh")}，有人用验证码登录了站长账号 ${u.email}，用的是一台没登录过的手机或电脑${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」最下面的「账号与安全」里点「退出其他手机」，再改掉这个邮箱的密码。"];
     for (const to of this.ownerMail()) queueMail(this.sql, { to, subject: "[changle 安全] 站长账号在一台新设备上登录了", html: this.frame(lines, "这封信是网站自己发的。"), text: lines.join("\n\n") });
     this.kickNotices();
   }
@@ -1956,6 +1976,28 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   private history(uid: string, limit = 50) {
     const rows = this.sql.exec(`SELECT id, game, mode, room, players, drinks, minutes, created_at FROM history WHERE user_id = ? ORDER BY id DESC LIMIT ?`, uid, limit).toArray() as Row[];
     return rows.map((r) => ({ id: Number(r.id), game: String(r.game), mode: String(r.mode), room: String(r.room), players: safeJson(String(r.players)), drinks: Number(r.drinks), minutes: Number(r.minutes), at: Number(r.created_at) }));
+  }
+
+  /** how often each game was played, for the toy shelf on /me */
+  private shelf(uid: string): Record<string, number> {
+    const rows = this.sql.exec(`SELECT game, COUNT(*) AS n FROM history WHERE user_id = ? GROUP BY game`, uid).toArray() as Row[];
+    return Object.fromEntries(rows.map((r) => [String(r.game), Number(r.n)]));
+  }
+
+  /** People who finished an online game at the same table in the last two months, the latest first: not friends yet, nobody blocked. */
+  private met(uid: string) {
+    const rows = this.sql
+      .exec(
+        `SELECT o.user_id AS uid, MAX(o.created_at) AS at, COUNT(*) AS n FROM history m JOIN history o ON o.room = m.room AND o.created_at = m.created_at AND o.user_id != m.user_id WHERE m.user_id = ? AND m.mode = 'online' AND m.room != '' AND m.created_at > ? GROUP BY o.user_id ORDER BY at DESC LIMIT 30`,
+        uid,
+        Date.now() - 60 * 86400_000,
+      )
+      .toArray() as Row[];
+    return rows
+      .map((r) => ({ r, relation: this.relation(uid, String(r.uid)), u: this.userById(String(r.uid)) }))
+      .filter((x) => x.u && !x.u.banned && (x.relation === "none" || x.relation === "received"))
+      .slice(0, 12)
+      .map(({ r, relation, u }) => ({ ...this.publicView(u!), relation, at: Number(r.at), n: Number(r.n) }));
   }
 
   private stats(uid: string) {
@@ -2484,6 +2526,7 @@ function cleanLines(s: unknown) {
     .trim();
 }
 
+/** Only the name is asked for, signing up and after; the rest is theirs to give or take back (what is given still has to look right). */
 function profileFields(b: Record<string, unknown>): { name: string; phone: string; city: string; gender: string; bio: string; ac: number } | { error: string } {
   const name = clean(b.name, 20);
   const phone = clean(b.phone, 24);
@@ -2492,10 +2535,9 @@ function profileFields(b: Record<string, unknown>): { name: string; phone: strin
   const bio = clean(b.bio, 200);
   const ac = Math.max(0, Math.min(14, Math.round(Number(b.ac) || 0)));
   if (!name) return { error: "name" };
-  if (!/^[+()\d\s.-]{7,24}$/.test(phone) || (phone.match(/\d/g) ?? []).length < 7) return { error: "phone" };
-  if (!city) return { error: "city" };
-  if (!GENDERS.includes(gender)) return { error: "gender" };
-  return { name, phone, city, gender, bio, ac };
+  if (phone && (!/^[+()\d\s.-]{7,24}$/.test(phone) || (phone.match(/\d/g) ?? []).length < 7)) return { error: "phone" };
+  if (gender && !GENDERS.includes(gender)) return { error: "gender" };
+  return { name, phone, city, gender: gender || "private", bio, ac };
 }
 
 function safeJson(s: string) {

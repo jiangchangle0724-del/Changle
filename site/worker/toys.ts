@@ -69,5 +69,5 @@ export function toyPicture(sql: SqlStorage, id: string, which: "round" | "full" 
 
 /** every phone asks for the new picture: they're kept for good under their number */
 function newFace(sql: SqlStorage, id: string) {
-  sql.exec(`UPDATE users SET av = av + 1 WHERE id = ?`, id);
+  sql.exec(`UPDATE users SET av = ABS(av) + 1 WHERE id = ?`, id);
 }
