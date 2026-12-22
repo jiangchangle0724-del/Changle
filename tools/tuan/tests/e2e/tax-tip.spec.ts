@@ -51,8 +51,8 @@ test("checkout adds GST on the food and the tip picked; the order and the shop s
   await expect(page.locator(".sums").last()).toContainText("$4.00");
   // every total on its page is what checkout said: with the taxes and the tip
   await expect(page.locator(".receipt-total")).toContainText("$43.90");
-  for (const total of await page.locator(".sums-total dd").all()) await expect(total).toHaveText("$43.90");
-  await expect(page.locator(".sums-total dd")).toHaveCount(2);
+  await expect(page.locator(".sums-total dd")).toHaveText("$43.90");
+  await expect(page.locator(".sums-all dd")).toHaveText("$43.90");
   await expect(page.getByText("GST 123456789RT0001")).toBeVisible();
   const mine = (await sheets(request, at.id)).orders.find((one) => one.code === code);
   expect(mine).toMatchObject({ gst: 190, pst: 0, tip: 400 });

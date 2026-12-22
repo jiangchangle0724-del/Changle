@@ -560,7 +560,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
               <dd>−{money(order.refunded)}</dd>
             </div>
           )}
-          <div class="sums-total">
+          <div class="sums-all">
             <dt>{totalLabel}</dt>
             <dd>{money(due)}</dd>
           </div>
