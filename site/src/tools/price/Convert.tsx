@@ -38,7 +38,9 @@ function load(cur?: Code): State {
   } catch {
     /* fine */
   }
-  return { ...base, kind: "mass", text: "12.99", src: "lb", unit: "g", qty: "", cur: cur ?? "CAD", alt: "CNY" };
+  // a first visit: a pound in dollars, or, in yuan, a jin
+  const yuan = cur === "CNY";
+  return { ...base, kind: "mass", text: "12.99", src: yuan ? "jin" : "lb", unit: "g", qty: "", cur: cur ?? "CAD", alt: yuan ? "CAD" : "CNY" };
 }
 
 const packUnit = (s: Kept) => PACK_UNITS[s.kind].find((u) => u.id === s.unit) ?? PACK_UNITS[s.kind][0];
@@ -91,9 +93,9 @@ function asPack(s: Kept): Pack {
  * whole pack's price for its size among them ($5.99 for 750 mL). The little jars show how much each unit
  * is, next to the biggest.
  */
-export function Convert({ lang, rates, error, onRetry, onCompare }: { lang: Lang; rates: Rates | null; error: boolean; onRetry?: () => void; onCompare: (p: Pack) => void }) {
+export function Convert({ lang, cur, rates, error, onRetry, onCompare }: { lang: Lang; /** the currency a first visit starts in */ cur?: Code; rates: Rates | null; error: boolean; onRetry?: () => void; onCompare: (p: Pack) => void }) {
   const zh = lang === "zh";
-  const [s, act] = useReducer(step, undefined, () => load());
+  const [s, act] = useReducer(step, undefined, () => load(cur));
   useEffect(() => {
     try {
       const { kind, text, src, unit, qty, cur, alt } = s;
@@ -181,23 +183,27 @@ export function Convert({ lang, rates, error, onRetry, onCompare }: { lang: Lang
             </button>
           ))}
         </div>
-        {error && !rates && onRetry && (
-          <button type="button" className="shop-undo" onClick={onRetry}>
+        {/* another currency beside this one needs a rate: without one, a way to ask again, or nothing (小红书 has no network) */}
+        {error && !rates && onRetry ? (
+          <button type="button" className="shop-undo unit-retry" onClick={onRetry}>
             {say(lang, "noRates")}
           </button>
+        ) : (
+          (rates || onRetry) && (
+            <label className="unit-also">
+              <span className="ui-visually-hidden">{say(lang, "also")}</span>
+              <span aria-hidden="true">≈</span>
+              <select value={s.alt} onChange={(e) => act({ t: "alt", code: e.target.value as Code })}>
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.symbol} {zh ? c.zh : c.code}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </label>
+          )
         )}
-        <label className="unit-also">
-          <span className="ui-visually-hidden">{say(lang, "also")}</span>
-          <span aria-hidden="true">≈</span>
-          <select value={s.alt} onChange={(e) => act({ t: "alt", code: e.target.value as Code })}>
-            {CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.symbol} {zh ? c.zh : c.code}
-              </option>
-            ))}
-          </select>
-          <ChevronDown aria-hidden="true" />
-        </label>
       </div>
       <div className="unit-list" ref={list}>
         <ul>

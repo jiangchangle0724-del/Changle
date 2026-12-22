@@ -75,6 +75,23 @@ eq([level(judge([p("1", "10000"), p("100", "1")], null), 1), level(judge([p("5",
 eq([roundMoney([5.49, 12.49], 2), roundMoney([0.79, 3], 2), roundMoney([249, 999], 2), roundMoney([1280, 900], 0), roundMoney([60], 0), roundMoney([], 2)], [5, 1, 200, 500, 100, 1], "a round sum no dearer than the cheapest");
 eq([sharedUnit([p("1", "1", "lb"), p("2", "2", "lb")])?.id, sharedUnit([p("1", "1", "lb"), p("2", "2", "kg")]), sharedUnit([p("1", "1", "g"), p("2", "2", "g")])], ["lb", null, null], "all in pounds reads in pounds; grams have better units");
 eq([basisOf("mass", undefined, [p("1", "1", "lb"), p("2", "2", "lb")]).id, basisOf("mass", undefined, [p("1", "454", "g")]).id, basisOf("mass", "jin", []).id, basisOf("volume", "jin", []).id], ["lb", "100g", "jin", "100ml"], "per pound when all are, else per 100 g, unless one was picked");
+{
+  // half a kilo and two litres can't be compared, and each still says what it costs by its own kind
+  const both = [p("7.99", "500", "g"), p("3.29", "2", "l")];
+  const look = judge(both, null);
+  eq([look.verdict, ...look.kinds.map((k) => basisOf(k, undefined, both).id)], ["kinds", "100g", "100ml"], "by weight and by volume, each its own unit");
+}
+{
+  const say = (packs: Pack[], lang: "zh" | "en") => {
+    const { title, line } = headline(lang, judge(packs, null), packs, () => ({ price: "", unit: "" }));
+    return `${title} ${line}`;
+  };
+  const meat = p("7.99", "500", "g");
+  const eggs = p("4.99", "12", "each");
+  const milk = p("3.29", "2", "l");
+  eq([say([meat, eggs], "zh"), say([meat, eggs], "en")], ["这两样没法比 一个按重量，一个按个数。换成同一种单位再试。", "Can't compare these Weight and count don't mix. Use one kind of unit."], "two kinds are named");
+  eq([say([meat, eggs, milk], "zh"), say([meat, eggs, milk], "en")], ["这几样没法比 有的按重量，有的按个数，有的按容量。换成同一种单位再试。", "Can't compare these Weight and count and volume don't mix. Use one kind of unit."], "and three");
+}
 eq([readAmount(0.6259, "volume", null).unit.id, readAmount(1.25, "volume", null).unit.id, readAmount(0.9996, "mass", null).unit.id], ["ml", "l", "kg"], "millilitres below a litre");
 eq([modern({ price: "7.99", qty: "355", unit: "ml", count: "12" }).qty, modern({ price: "1", qty: "2", unit: "l", count: "" }).qty, modern({ price: "1", qty: "2", unit: "l", count: "1" }).qty], ["12×355", "2", "2"], "a pack kept before: how many moves in front");
 ok(new Set(TAG_UNITS.map((u) => u.id)).size === TAG_UNITS.length && TAG_UNITS.every((u) => tagUnit(u.id) === u && u.zh && u.en), "every unit once, with both names");

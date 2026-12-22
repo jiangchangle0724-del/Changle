@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { CURRENCY_BY_CODE, isCode } from "../money";
 import type { Picture } from "../PackCompare";
 import { basisOf, decimalsOf, level, roundMoney, sharedUnit, tagUnit } from "./compare";
-import { css, Jars, mix, tokenColor, type Face, type JarSpec, type RGB } from "./jars";
+import { css, Jars, mix, pill, tokenColor, type Face, type JarSpec, type RGB } from "./jars";
 import { amountParts, headline, money, perWord, roundSum, say, sizeText, unitName } from "./words";
 
 /** 3:4, the shape 小红书 and a chat both show whole. Drawn in the phone's own measure and scaled up. */
@@ -53,8 +53,7 @@ export async function paintPoster({ lang, packs, look, basis }: Picture, faces: 
   };
   const box = (px: number, py: number, w: number, h: number, r: number, color: string) => {
     x.fillStyle = color;
-    x.beginPath();
-    x.roundRect(px, py, w, h, r);
+    pill(x, px, py, w, h, r);
     x.fill();
   };
 
