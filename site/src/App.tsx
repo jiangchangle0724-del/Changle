@@ -86,7 +86,11 @@ function Shell() {
   const [restarts, setRestarts] = useState(0);
   const gel = route.kind === "game" ? GAME_BY_ID[route.id].gel : "";
   // (and 下一道: the next game takes this one's place, so ‹ in it goes home as from any other)
-  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1), next: (id: GameId) => go({ kind: "game", id }, true) }), [gel]);
+  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1), next: (id: GameId) => {
+    // (counted with 再来一局, as going on at an online table is; as "next", so the back office can tell them apart)
+    void import("./lib/track").then((m) => m.track("again", "next", "one"), () => {});
+    go({ kind: "game", id }, true);
+  } }), [gel]);
   // a game's or a page's shape while its own file downloads (GameLoading, PageLoading): a small file of
   // its own, fetched once this page has settled (at once when it opens on a game or a page of its own in
   // the phone frame; the big screen and an online table never show it), so the front door doesn't carry it; if even that
