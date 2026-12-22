@@ -22,6 +22,7 @@ import "../../ui/base.css";
 import "./euchre.css";
 
 export type { Who } from "./Seat";
+export type Shout = { id: number; seat: number; text: string; feel?: Bubble["feel"] };
 
 const RELS: Rel[] = [2, 1, 3, 0];
 type Shown = Sprite & { leaving?: boolean };
@@ -74,7 +75,7 @@ export function Table({
   waiting?: string;
   corner?: ReactNode;
   /** something a person has just called out: said from their chair */
-  shout?: { id: number; seat: number; text: string } | null;
+  shout?: Shout | null;
   /** the setup's own buttons, or the end of the game, over the table */
   children?: (L: Layout) => ReactNode;
 }) {
@@ -371,7 +372,7 @@ export function Table({
   useEffect(() => {
     if (!shout) return;
     const id = `s${shout.id}`;
-    setSays((s) => ({ ...s, [shout.seat]: { id, text: shout.text, tone: "chat" } }));
+    setSays((s) => ({ ...s, [shout.seat]: { id, text: shout.text, tone: "chat", feel: shout.feel } }));
     later(() => setSays((s) => (s[shout.seat]?.id === id ? { ...s, [shout.seat]: undefined } : s)), 2200);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shout?.id]);
@@ -559,7 +560,7 @@ export function Table({
           <>
             {RELS.filter((r) => r !== 0).map((rel) => {
               const seat = seatOf(rel, base);
-              return <Figure key={rel} rel={rel} who={who(seat)} mood={moodOf(seat)} turn={acting && up && v.turn === seat} dim={v.sitter === seat && !over} L={L} />;
+              return <Figure key={rel} rel={rel} who={who(seat)} mood={moodOf(seat)} feel={says[seat]?.feel} turn={acting && up && v.turn === seat} dim={v.sitter === seat && !over} L={L} />;
             })}
             <TablePic L={L} trump={trumpShown} lamps={named ? "chase" : ended && v.result && (v.phase === "end" || v.result.points > 1) && (me === null || v.result.team === us) ? "party" : ""} />
             <Sockets L={L} ours={v.tricks[us]} theirs={v.tricks[1 - us]} show={!!v.trump && !named} called={v.maker === null ? null : team(v.maker) === us ? "us" : "them"} />
@@ -586,7 +587,7 @@ export function Table({
               ))}
             </div>
             {/* (whoever sits nearest is seen from behind: in front of the cards they hold) */}
-            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
+            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} feel={says[0]?.feel} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
             {RELS.filter((r) => r !== 0 || me === null).map((rel) => {
               const seat = seatOf(rel, base);
               return (
