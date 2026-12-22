@@ -2,7 +2,7 @@
 // code): the top bar, bilingual titles, sheets that rise from the bottom and close on the phone's
 // back button, switches, and a few line icons drawn on a 24 grid.
 import type { ComponentChildren } from "preact";
-import { useEffect, useId, useRef } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
 import { other, t, type Key } from "../i18n";
 
 /** Line icons, 24 x 24, stroked (drawn for this game). */
@@ -162,6 +162,10 @@ export function Sheet(props: { open: boolean; title: string; onClose: () => void
       if (opener?.isConnected) opener.focus();
     };
   }, [props.open, titleId]);
+  // (another page of the same sheet, the menu's hats say: from its top)
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.scrollTop = 0;
+  }, [props.title]);
   if (!props.open) return null;
   return (
     <div class="sheet-layer">

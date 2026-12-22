@@ -62,6 +62,8 @@ export interface GameOptions {
   mode: Mode;
   /** every player judges this many times; default 1 */
   roundsPerPlayer: number;
+  /** …but no more rounds than this in all (a big table's short game); 0 = no limit, the default */
+  maxRounds: number;
   /** 新手模式: bluffers see two seeds */
   bluffSeeds: boolean;
   /** non-judges bet on the honest player after the last explanation (4+ players) */
@@ -105,7 +107,7 @@ export interface RoundState {
   speakOrder: string[];
   /** -1 before the first speaker */
   speakerIdx: number;
-  /** the judge's one tag (疑点); the tagged player can no longer be accused */
+  /** the judge's one tag (问号); the tagged player can no longer be accused */
   suspectId: string | null;
   /** pass mode: who holds the phone next to bet; online: everyone who has not bet */
   betQueue: string[];
@@ -157,7 +159,14 @@ export type GameEvent =
   | { type: "BET"; playerId: string; targetId: string }
   | { type: "CLOSE_BETS"; byPlayerId: string }
   | { type: "ACCUSE"; byPlayerId: string; targetId: string }
-  | { type: "NEXT_ROUND" };
+  /**
+   * One phone: everyone pointed at someone at once, out loud ("一起指"), and after the reveal those who
+   * pointed at the honest one say so. `playerIds` is all of them: sent again it replaces the last one.
+   */
+  | { type: "POINTED"; playerIds: string[] }
+  | { type: "NEXT_ROUND" }
+  /** the table has had enough: the round on show counts, and the game ends there */
+  | { type: "FINISH" };
 
 /** What one phone may render. Built by privateView(); never contains anyone else's role. */
 export interface PrivateView {
@@ -228,6 +237,8 @@ export interface NetSetup {
   bets: boolean;
   /** 自己出题: every player writes one word before the deal */
   own: boolean;
+  /** how many rounds at most: 0 = everyone judges once; null until the host picks (five at a big table, else everyone) */
+  rounds?: number | null;
 }
 
 /**
@@ -250,7 +261,7 @@ export interface StraightFaceView {
   me: PrivateView | null;
   /** when the current step began, on the server's clock: the soft timers count from it */
   stepAt: number;
-  /** between rounds: who judges the next one */
+  /** at the reveal and between rounds: who judges the next one */
   nextJudge: string | null;
   /** from the reveal on: who did what */
   facts: RoundFacts | null;
@@ -263,7 +274,9 @@ export interface StraightFaceView {
   /** how often each player fooled a judge (the tie-break) */
   fooled: Record<string, number>;
   /** at the end: every word played tonight, with its meaning */
-  learned: { term: T; definition: T }[] | null;
+  learned: { term: T; definition: T; pack?: string; level?: Level }[] | null;
+  /** at the end: what everyone did over the game, for tonight's dictionary; `turn` picks between its wordings */
+  night?: { careers: Record<string, Career>; turn: number } | null;
   /** at the end: tonight's titles (`awards` in the engine) */
   awards: Awards | null;
   /** 自己出题, before the deal: who has written a word, and this phone's own (nobody sees anyone else's) */
@@ -289,6 +302,22 @@ export interface CrowdView {
   bets: Record<string, string> | null;
   /** over the game: how often each in the audience backed the honest one */
   right: Record<string, number>;
+}
+
+/** What one player did over a game (`careers` in night.ts counts it). */
+export interface Career {
+  /** as judge: read it right, or was fooled */
+  sawThrough: number;
+  misled: number;
+  /** as a bluffer: fooled the judge, wore the tag, or did neither */
+  fooled: number;
+  caught: number;
+  unheard: number;
+  /** as the honest one: believed, or not */
+  believed: number;
+  doubted: number;
+  /** pointed at (or bet on) the honest one */
+  spotted: number;
 }
 
 /** The end's titles, by player id; each shared when tied, empty when nobody earned it. */

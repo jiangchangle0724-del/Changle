@@ -8,15 +8,15 @@ import { Face, type FaceName } from "./Face";
 export type Look = {
   face?: FaceName;
   pose?: Pose;
-  /** their side is known: an undercover puts on the hat and mask, a blank loses its face */
-  role?: "uc" | "civ" | "blank" | null;
+  /** their side is known: an undercover puts on the hat and mask, a blank loses its face; whoever wrote the words has the wig */
+  role?: "uc" | "civ" | "blank" | "judge" | null;
   /** voted out: behind bars */
   out?: boolean;
   /** a word or a number over the head: votes, ready, a mark of your own */
   badge?: { text: string; tone?: "vote" | "ok" | "doubt" | "plain" } | null;
   /** a line under the name */
   tag?: string | null;
-  tone?: "uc" | "civ" | "blank" | null;
+  tone?: "uc" | "civ" | "blank" | "judge" | null;
   /** no name under them */
   nameless?: boolean;
 };
@@ -75,7 +75,7 @@ export const Puppet = memo(function Puppet({
           </div>
           <Face face={face} eyes={eyes} />
           <div className="uc-p-skin">
-            {uc ? img("wear/fedora", "uc-wear uc-put-on") : hat && !blank ? img(`wear/${hat}`, "uc-wear uc-hat") : null}
+            {uc ? img("wear/fedora", "uc-wear uc-put-on") : look.role === "judge" ? img("wear/wig", "uc-wear uc-put-on") : hat && !blank ? img(`wear/${hat}`, "uc-wear uc-hat") : null}
             {look.out && img("wear/cage-front", "uc-wear uc-cage")}
           </div>
         </div>

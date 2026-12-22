@@ -6,9 +6,13 @@ name: hang-on
 on:
   push:
     branches: [main]
-    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml"]
+    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/worker/guard.ts", "site/scripts/headers.mjs"]
   pull_request:
-    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml"]
+    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/worker/guard.ts", "site/scripts/headers.mjs"]
+
+# (a job reads the code, and changes nothing in the repository)
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

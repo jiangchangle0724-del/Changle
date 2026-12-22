@@ -57,9 +57,12 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
   const verdict = useVerdict(v, engine, !sound);
   const { step } = verdict;
   const playing = v.phase !== "setup";
-  const seated = useMemo(() => (playing ? seats.filter((s) => v.inGame.includes(s.id)) : players), [playing, seats, players, v.inGame]);
+  // (自己出题: whoever wrote the words isn't in the game, but they're in the photo at the end)
+  const judge = v.judge ?? null;
+  const seated = useMemo(() => (playing ? seats.filter((s) => v.inGame.includes(s.id) || (v.phase === "end" && s.id === judge)) : players), [playing, seats, players, v.inGame, v.phase, judge]);
   const cast = useMemo(() => castOnline(seated, room?.host), [seated, room?.host]);
-  const who = (id: string | null | undefined): Member | undefined => cast.find((m) => m.id === id);
+  const writer = useMemo(() => castOnline(seats.filter((s) => s.id === judge), room?.host)[0], [seats, room?.host, judge]);
+  const who = (id: string | null | undefined): Member | undefined => cast.find((m) => m.id === id) ?? (id && id === judge ? writer : undefined);
   const N = ({ id }: { id: string | null | undefined }) => {
     const m = who(id);
     return m ? <Name who={m} /> : <>?</>;
@@ -75,6 +78,9 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
   const word = v.phase === "word";
   const speaker = v.phase === "talk" ? (v.order[v.speaker] ?? null) : null;
   useArrivals(v.ready, sound && word);
+  const from = v.words ?? (v.adult ? "adult" : "daily");
+  const wrote = (v.phase === "setup" && v.own?.wrote) || null;
+  useArrivals(wrote ?? [], sound && !!wrote);
   useArrivals(v.voted, sound && v.phase === "vote");
   useEffect(() => {
     if (speaker && sound) sfx.woodblock(1.1, 0.7);
@@ -114,7 +120,7 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
   const showing = v.phase === "reveal" || v.phase === "guess";
   for (const m of cast) if (playing && !v.alive.includes(m.id) && !(showing && m.id === outId)) looks[m.id] = { out: true, face: "dizzy", pose: "slump" };
   const each = (f: (id: string, i: number) => Look) => cast.forEach((m, i) => (v.alive.includes(m.id) || !playing) && (looks[m.id] = f(m.id, i)));
-  if (v.phase === "setup") each((_, i) => ({ face: (["calm", "happy", "calm", "think", "sly"] as FaceName[])[i % 5] }));
+  if (v.phase === "setup") each((id, i) => (wrote?.includes(id) ? { face: "sly", badge: { text: "✓", tone: "ok" } } : { face: (wrote ? "think" : (["calm", "happy", "calm", "think", "sly"] as FaceName[])[i % 5]) as FaceName }));
   else if (word) {
     light = "low";
     each((id) => (v.ready.includes(id) ? { face: "happy", badge: { text: "✓", tone: "ok" } } : { face: "think", pose: "shy" }));
@@ -147,11 +153,15 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
       for (const id of Object.keys(looks)) if (id !== outId) looks[id] = { ...looks[id], nameless: true };
     }
   } else if (v.phase === "end" && v.roles) {
-    const ids = cast.filter((m) => v.roles![m.id]).map((m) => m.id);
+    const ids = cast.filter((m) => v.roles![m.id] || m.id === judge).map((m) => m.id);
     free = FREE.end;
     shot = { kind: "line", ids, label: 84 };
     light = "party";
     for (const id of ids) {
+      if (id === judge) {
+        looks[id] = { role: "judge", face: "happy", tag: zh ? "法官" : "Judge", tone: "judge" };
+        continue;
+      }
       const r = v.roles[id];
       looks[id] = { role: r, face: lost(r) ? "cry" : r === "uc" ? "sly" : "happy", pose: lost(r) ? "slump" : "cheer", tag: roleName(r), tone: r };
     }
@@ -160,6 +170,22 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
 
   /* ================================================================ the words */
   const say = (() => {
+    if (v.phase === "setup" && wrote)
+      return (
+        <Say
+          k="setup-own"
+          head={zh ? "在手机上写两个像又不一样的词" : "On your phone, write two similar words"}
+          sub={
+            players.length < 5
+              ? zh
+                ? `自己出题要 5 个人，还差 ${5 - players.length} 个`
+                : `Your own words need 5 players: ${5 - players.length} more`
+              : zh
+                ? `${wrote.length} 个人写好了。抽到谁的，谁当法官`
+                : `${wrote.length} handed in. Whoever's pair is drawn judges`
+          }
+        />
+      );
     if (v.phase === "setup")
       return (
         <Say
@@ -180,11 +206,23 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
               ? zh
                 ? `至少 4 个人，还差 ${4 - players.length} 个`
                 : `Needs 4 players: ${4 - players.length} more`
-              : `${zh ? "大家的词都一样，只有卧底的差一点点。主人在手机上发词" : "Everyone gets the same word; the undercover's is a little off. The host deals on their phone"}${v.adult ? (zh ? "（成人档）" : " (adults only)") : ""}`
+              : `${zh ? "大家的词都一样，只有卧底的差一点点。主人在手机上发词" : "Everyone gets the same word; the undercover's is a little off. The host deals on their phone"}${from === "adult" ? (zh ? "（成人档）" : " (adults only)") : from === "van" ? (zh ? "（温哥华的词）" : " (Vancouver words)") : ""}`
           }
         />
       );
-    if (word) return <Say k={`word-${v.redeals}`} head={v.redeals > 0 ? (zh ? "换了一组新词，再看一次" : "A fresh pair: look again") : zh ? "在自己的手机上按住看词" : "Hold the card on your phone to see your word"} sub={zh ? `${v.ready.length} / ${v.alive.length} 看好了` : `${v.ready.length} / ${v.alive.length} ready`} />;
+    if (word)
+      return (
+        <Say
+          k={`word-${v.redeals}`}
+          head={v.redeals > 0 ? (zh ? "换了一组新词，再看一次" : "A fresh pair: look again") : zh ? "在自己的手机上按住看词" : "Hold the card on your phone to see your word"}
+          sub={
+            <>
+              {writer && (zh ? <><N id={judge} /> 出的题，当法官。</> : <><N id={judge} /> wrote the words and judges. </>)}
+              {zh ? `${v.ready.length} / ${v.alive.length} 看好了` : `${v.ready.length} / ${v.alive.length} ready`}
+            </>
+          }
+        />
+      );
     if (v.phase === "talk")
       return (
         <Say

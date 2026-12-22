@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import type { ShopPage } from "../../src/api";
-import { ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
+import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -453,4 +453,21 @@ test.describe("T66 #14 merchant entry failure", () => {
     await expect(page.locator(".wb-name")).toHaveText(shop.name);
     await expect(page).toHaveURL("/tuan/my");
   });
+});
+
+test("the door, shut: home goes to sign in and says where back to; a shop's link comes straight in, and home from there asks", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const page = await phone(browser, { shut: true });
+  await page.route("**/signin?**", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
+  await page.goto(home);
+  await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2F$/);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(page.locator("h1")).toHaveText(name);
+  await page.locator("a.bar-brand").click();
+  await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2F$/);
+  // someone signed in on this phone comes straight in
+  await page.evaluate(() => localStorage.setItem("changle.session", "a-session-made-up-for-this-test"));
+  await page.goto(home);
+  await expect(page.locator(".tabbar")).toBeVisible();
+  await expect(page).toHaveURL(/\/tuan\/$/);
 });

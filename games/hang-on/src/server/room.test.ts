@@ -294,8 +294,8 @@ describe('联机桌问这局怎么样了（A15）', () => {
     expect(r.connect(HOST, undefined, 'tvkey0001')).toBeNull();
     expect(r.connect(HOST, undefined, 'phonekey01')).toBe('hostTaken');
     expect(r.connect(HOST, undefined, 'tvkey0001')).toBeNull();
-    // 没带钥匙的老页面照旧放行
-    expect(r.connect(HOST)).toBeNull();
+    // 不带钥匙的也一样（12-22：光知道房间码，抢不走主机）
+    expect(r.connect(HOST)).toBe('hostTaken');
     r.disconnect(HOST);
     expect(r.connect(HOST, undefined, 'phonekey01')).toBeNull();
     expect(r.d.hostKey).toBe('phonekey01');

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Heat } from "../../data/king";
+import { seatArt, warm } from "../../games/rogueArt";
 import { UI } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
@@ -21,6 +22,7 @@ import { useKeep } from "./Keep";
 import { Peek } from "./Peek";
 import { Rules } from "./Rules";
 import { Say } from "./Say";
+import { bodyOf } from "./colors";
 import { useKingShow } from "./useKingShow";
 import { useWakeLock } from "../sensors";
 import "./king.css";
@@ -83,6 +85,11 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
   const mineCalled = s.called.some((c) => c.id === me);
   const settled = v.refused.includes(me);
   useYourTurn((s.beat === "order" && amKing) || (s.found && mineCalled && !amKing));
+  // (whoever may have to pay, fetched ahead: on the penalty's stamp they're drinking, in their own colour)
+  useEffect(() => {
+    if (s.found) for (const id of [v.king, ...s.called.map((c) => c.id)]) warm(seatArt(bodyOf(s.colorOf(id)), pen.isCustom ? "wow" : "drink"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.found]);
 
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: c.id === me ? ui("you") : nameOf(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;

@@ -5,6 +5,7 @@ import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
+import { MembersAi } from "../../member/MembersAi";
 import { IDEA_CHARS, IDEAS_EACH, IDEAS_MOST } from "../../shared/dramaScene";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -22,8 +23,7 @@ import "./own.css";
  */
 
 /** Why there's no scene, for the host. */
-const WHY: Record<WriterOff, T> = {
-  limit: { zh: "今天的 AI 次数用完了，明天又有 3 次，会员不限。现成的剧本随便演。", en: "That's today's AI used up. Three more tomorrow, or no limit for members. The scenes in the book are free as ever." },
+const WHY: Record<Exclude<WriterOff, "limit">, T> = {
   cap: { zh: "这个月的 AI 额度用完了，先演现成的剧本。", en: "No AI left this month. Play one from the book." },
   key: { zh: "AI 编剧今天不在，先演现成的剧本。", en: "The AI playwright is out today. Play one from the book." },
   timeout: { zh: "编剧卡壳了，这次不算次数，再试一次？", en: "Writer's block. That one didn't count: try again?" },
@@ -62,6 +62,17 @@ export function Ideas({ v, me, host, face, ai, onIdea, onTake, between }: { v: D
     dramaSfx.swish(0.7);
     haptic(8);
   };
+  // what an AI does is the members' (docs/membership.md): the button under it plays one from the book
+  if (ai?.off === "limit")
+    return (
+      <section className="dm-own" aria-label={zh ? "现编一出" : "Made to order"}>
+        <MembersAi
+          lang={lang}
+          title={{ zh: "AI 编剧，会员专用", en: "AI plays are for members" }}
+          line={{ zh: "每人丢一个点子，AI 当场写成一出戏，台词都写好", en: "Everyone throws in an idea and AI writes the play, every line of it" }}
+        />
+      </section>
+    );
   const why = ai?.off ? (zh ? WHY[ai.off].zh : WHY[ai.off].en) : null;
   const left = ai?.left;
   return (

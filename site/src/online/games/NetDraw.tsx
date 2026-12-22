@@ -8,12 +8,13 @@ import { UI } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
+import { awardLines } from "../../party/draw/awards";
 import { LapEnd, type Piece } from "../../party/draw/LapEnd";
 import type { Neon } from "../../party/draw/neon/neon";
 import { lit, mainColor } from "../../party/draw/neon/show";
 import { PadTools, Pens } from "../../party/draw/Pens";
 import { People, type Bubble } from "../../party/draw/People";
-import { keepInk, type Ink } from "../../party/draw/Replay";
+import { keepInk } from "../../party/draw/Replay";
 import { Slots, slotsOf } from "../../party/draw/Slots";
 import { Tiles } from "../../party/draw/Tiles";
 import { useFuse } from "../../party/draw/useFuse";
@@ -29,6 +30,7 @@ import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { useDrawWire } from "../useDrawWire";
+import { useLapArt } from "../useLapArt";
 import { HostButton, useYourTurn, Waiting } from "./common";
 import { hintSay, hintZh, hintZhSay } from "./drawHint";
 import "../../styles/draw.css";
@@ -104,7 +106,7 @@ function Lately({ said }: { said: { key: number; who: string; text: string }[] }
  * over their heads. When the round ends the lights do the same on every phone at the table.
  */
 export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
-  const { me, isHost, g, act, nameOf, offset, room, strokes, screen } = useRoom();
+  const { code, me, isHost, g, act, nameOf, offset, room, strokes, screen } = useRoom();
   const { ui, tr, lang } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -146,7 +148,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const wire = useDrawWire(plate, drawer && v.phase === "draw");
 
   // each round's drawing, kept as the word goes up, for the lap's end
-  const gallery = useRef(new Map<number, Ink[]>());
+  const gallery = useLapArt(code, v.lap ?? 1);
   const [color, setColor] = useState(GEL);
   /** the lights have done their part: the answer is up */
   const [shown, setShown] = useState(v.phase === "result");
@@ -162,14 +164,11 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
         neon?.set([]);
         plate.current?.reset();
         if (neon) neon.look.frame = 0.12;
-      } else if (v.phase === "final" && neon) {
-        neon.set([]);
-        Object.assign(neon.look, { frame: -1, gelLight: 0.09 });
       }
       return;
     }
-    const ink = keepInk(strokes.list);
-    gallery.current.set(v.round, ink);
+    const ink = strokes.list.length ? keepInk(strokes.list) : (gallery.get(v.round) ?? []);
+    gallery.keep(v.round, ink);
     const c = mainColor(ink, GEL);
     setColor(c);
     // (a phone that opens on an answer already up, or whose wall has just gone up again: no show)
@@ -198,9 +197,20 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
     // (once as each round's word goes up: strokes still holds the drawing then)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase, v.round, neon]);
+  // came back while the answer is up: the drawing arrives a moment after the rest
   useEffect(() => {
-    if (v.phase === "final" && !reduced()) confetti(burst.current, { x: 0.5, y: 0.2, count: 180, spread: 120, power: 18 });
-  }, [v.phase]);
+    if (v.phase !== "result" || strokes.list.length) return;
+    return strokes.subscribe(() => {
+      if (!strokes.list.length) return;
+      const ink = keepInk(strokes.list);
+      const c = mainColor(ink, GEL);
+      gallery.keep(v.round, ink);
+      setColor(c);
+      neon?.set(ink, true);
+      if (neon && v.solved.length) Object.assign(neon.look, lit(c));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, neon]);
 
   /* ------------------------------------------------------------ guessing */
 
@@ -337,24 +347,22 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   if (v.phase === "final")
     return (
       <NetFrame title={UI.gameDraw} rules={rules} onLeave={onLeave} follow={false}>
-        <Wall at={board} onNeon={setNeon} />
-        <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
         <LapEnd
           zh={zh}
           lap={v.lap ?? 1}
           top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <SeatFace seat={room?.seats.find((x) => x.id === p.id)} size={52} /> }))}
-          awards={(v.awards ?? []).map((a) => ({ a, who: nameOf(a.pid) }))}
+          awards={awardLines(v.awards ?? [], zh, (pid) => names.current.get(pid) ?? nameOf(pid))}
           pieces={(v.rounds ?? []).map(
-            (r): Piece => ({ key: `${r.round}`, ink: gallery.current.get(r.round) ?? null, word: r.word, by: names.current.get(r.drawer) ?? nameOf(r.drawer), got: r.solved.map((pid) => names.current.get(pid) ?? nameOf(pid)) }),
+            (r): Piece => ({ key: `${r.round}`, ink: gallery.get(r.round), word: r.word, by: names.current.get(r.drawer) ?? nameOf(r.drawer), got: r.solved.map((pid) => names.current.get(pid) ?? nameOf(pid)) }),
           )}
           actions={
             isHost ? (
               <>
-                <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
-                  {zh ? "再来一圈" : "Another lap"}
+                <button type="button" className="btn btn-ghost btn-lg st-done" onClick={() => act({ a: "end" })}>
+                  {zh ? "不玩了" : "Stop"}
                 </button>
-                <button type="button" className="btn btn-ghost btn-block" onClick={() => act({ a: "end" })}>
-                  {zh ? "不玩了，回到桌上" : "Stop and go back to the table"}
+                <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
+                  {zh ? "再来一圈" : "Another lap"}
                 </button>
               </>
             ) : (
