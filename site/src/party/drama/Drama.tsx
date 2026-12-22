@@ -1,6 +1,8 @@
 import { Play, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { NextUp } from "../../games/NextUp";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
@@ -116,6 +118,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const { players, lang, tr, sound, family } = useStore();
   const zh = lang === "zh";
   const penalty = usePenalty();
+  const run = useGameRun();
   // 客厅日报's whole page: here, so that it's still open when the paper it came from is gone
   const [openPage, pageSheet] = usePicture();
   const ids = useMemo(() => players.map((p) => p.id), [players]);
@@ -466,7 +469,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
     body = (
       <>
-        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} table={ids} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} onOpen={openPage} />}>
+        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} onOpen={openPage} />}>
           {v.round < v.total && v.own && ideas(true)}
           {v.round < v.total && whosOn}
         </Reveal>
@@ -487,6 +490,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     body = (
       <PhoneFinale v={v} ids={ids} nameOf={nameOf} face={face} sound={sound} hold={stampDue || (v.stampAt ?? 0) > Date.now() || !!penalty.call} onLive={(skip) => setGala(() => skip)}>
         {whosOn}
+        {/* another game, with the same people */}
+        {run && <NextUp after="drama" onStart={run.next} onAll={onBack} />}
       </PhoneFinale>
     );
   }

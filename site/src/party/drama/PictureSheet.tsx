@@ -35,35 +35,24 @@ export function usePicture(): [open: (id: string, p: Picture) => void, sheet: Re
 export function PictureSheet({ open, onClose, title, alt, failed, make }: Picture & { open: boolean; onClose: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const [state, setState] = useState<"drawing" | "ready" | "failed">("drawing");
-  const made = useRef<({ lang: string } & Made) | null>(null);
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-      if (made.current) URL.revokeObjectURL(made.current.src);
-      made.current = null;
-    };
-  }, []);
-  const draw = async () => {
-    if (made.current?.lang === lang) return;
-    setState("drawing");
-    try {
-      const m = await make();
-      if (!live.current) return URL.revokeObjectURL(m.src);
-      if (made.current) URL.revokeObjectURL(made.current.src);
-      made.current = { lang, ...m };
-      setState("ready");
-    } catch {
-      made.current = null;
-      if (live.current) setState("failed");
-    }
+  const [made, setMade] = useState<({ lang: string } & Made) | "failed" | null>(null);
+  const run = useRef(0);
+  const draw = () => {
+    const mine = ++run.current;
+    setMade(null);
+    make().then(
+      (m) => (run.current === mine ? setMade({ lang, ...m }) : URL.revokeObjectURL(m.src)),
+      () => run.current === mine && setMade("failed"),
+    );
   };
+  const done = made === "failed" ? null : made;
   useEffect(() => {
-    if (open) void draw();
+    if (open && done?.lang !== lang) draw();
   }, [open, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const file = made.current?.file ?? null;
+  // (its address is good for as long as the picture is up; one still being drawn when this goes is thrown away)
+  useEffect(() => () => void (done && URL.revokeObjectURL(done.src)), [done]);
+  useEffect(() => () => void run.current++, []);
+  const file = done?.file ?? null;
   const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   const share = async () => {
     if (!file) return;
@@ -82,14 +71,14 @@ export function PictureSheet({ open, onClose, title, alt, failed, make }: Pictur
       gel={GAME_BY_ID.drama.gel}
       title={title}
       footer={
-        state === "ready" && file ? (
+        done && file ? (
           <div className="row dm-poster-actions">
             {canShare && (
               <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
                 <Share2 size={18} aria-hidden="true" /> {zh ? "发给朋友" : "Send it"}
               </button>
             )}
-            <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={made.current!.src} download={file.name} onClick={() => trackShare("drama")}>
+            <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={done.src} download={file.name} onClick={() => trackShare("drama")}>
               <ImageDown size={18} aria-hidden="true" /> {zh ? "存到手机" : "Save it"}
             </a>
           </div>
@@ -97,21 +86,21 @@ export function PictureSheet({ open, onClose, title, alt, failed, make }: Pictur
       }
     >
       <div className="stack dm-poster">
-        {state === "drawing" && <Skeleton lang={lang} lines={4} height="var(--tap)" />}
-        {state === "failed" && (
+        {!made && <Skeleton lang={lang} lines={4} height="var(--tap)" />}
+        {made === "failed" && (
           <>
             <p className="hint" role="alert">
               {failed}
             </p>
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void draw()}>
+            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={draw}>
               {zh ? "再画一次" : "Draw it again"}
             </button>
           </>
         )}
-        {state === "ready" && made.current && (
+        {done && (
           <>
             <p className="hint">{zh ? "在微信里，长按图片就能保存。" : "In WeChat, press and hold the picture to save it."}</p>
-            <img className="dm-poster-img" src={made.current.src} alt={alt} />
+            <img className="dm-poster-img" src={done.src} alt={alt} />
           </>
         )}
       </div>

@@ -40,8 +40,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   drama: {
     how: t(
-      "每轮几个人上台演一段狗血剧情，其中一个人偷偷是小三或凶手。观众猜是谁，再给每个人的演技打星。被识破的、演得最差的受罚。",
-      "Each round a few players act out a soap-opera scene, and one of them is secretly the culprit. The audience guesses who, then gives every actor stars. Get caught, or act worst, and you pay.",
+      "每一幕几个人上台，照着手机念台词，演一出狗血剧，其中一个人偷偷是坏人。台下猜是谁，再给演技打星。坏人被揪出来就受罚，没揪出来就罚猜错的。",
+      "Each act, a few players go on stage and read their lines off the phone. It's a soap opera, and one of them is secretly the culprit. Everyone else guesses who, and gives the acting stars. Get caught and you pay; get away with it, and whoever guessed wrong does.",
     ),
   },
   postit: {

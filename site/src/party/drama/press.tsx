@@ -13,7 +13,7 @@ const load = () => import("./Paper");
 const Paper = lazy(() => load().catch(() => ({ default: () => null })));
 
 /** `early`: how much of the wait this screen skipped (the mask came off under a held thumb). */
-export function Press({ v, table, early = 0, ...rest }: { v: DramaView; table: string[]; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; early?: number; onOpen?: (id: string, p: Picture) => void }) {
+export function Press({ v, early = 0, ...rest }: { v: DramaView; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; early?: number; onOpen?: (id: string, p: Picture) => void }) {
   const [out, setOut] = useState(false);
   useEffect(() => {
     void load().catch(() => {});
@@ -23,7 +23,7 @@ export function Press({ v, table, early = 0, ...rest }: { v: DramaView; table: s
   if (!out) return null;
   return (
     <Suspense fallback={null}>
-      <Paper v={v} table={table.slice().sort().join()} {...rest} />
+      <Paper v={v} {...rest} />
     </Suspense>
   );
 }

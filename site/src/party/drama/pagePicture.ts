@@ -22,7 +22,9 @@ export type BigPage = {
   sets: string[];
   /** everyone on stage, left to right: `about`, whose front page it is; `barred`, a caught suspect */
   cast: { puppet: string; about: boolean; barred: boolean }[];
+  /** under the photograph: what it shows, and who took it */
   caption: string;
+  credit: string;
   review: { label: string; quote: string; critic: string; stars: number };
   /** `more`: how it went on, if there's room for all of it */
   story: { label: string; title: string; text: string; more?: string; notes: string[] };
@@ -343,8 +345,17 @@ export async function drawPage(p: BigPage): Promise<HTMLCanvasElement> {
   }
   ctx.textAlign = "left";
   ctx.fillStyle = GREY;
-  const cap = block(ctx, p.caption, plain, { max: INNER, most: 2, from: 25, to: 21 });
+  // (on one line with whoever took it if it can be, a little smaller if need be)
+  let cap = block(ctx, `${p.caption} ${p.credit}`, plain, { max: INNER, most: 1, from: 25, to: 21 });
+  let credit = cap.lines[0].endsWith("…") ? p.credit : "";
+  if (credit) cap = block(ctx, p.caption, plain, { max: INNER, most: 2, from: 25, to: 21 });
   ctx.font = plain(cap.size);
+  const end = cap.lines.length - 1;
+  if (credit && ctx.measureText(`${cap.lines[end]} ${credit}`).width <= INNER) {
+    cap.lines[end] += ` ${credit}`;
+    credit = "";
+  }
+  if (credit && end === 0) cap.lines.push(credit);
   let y = PHOTO_Y + PHOTO_H + 34;
   cap.lines.forEach((l, i) => ctx.fillText(l, PAD, y + i * (cap.size + 7)));
   y += (cap.lines.length - 1) * (cap.size + 7) + 20;

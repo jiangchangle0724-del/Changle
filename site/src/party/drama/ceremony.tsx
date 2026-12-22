@@ -1,5 +1,5 @@
 import { ImageDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
@@ -296,6 +296,9 @@ function PosterButton({ poster }: { poster: () => Poster }) {
 
 /* ------------------------------------------------------------------ on a phone */
 
+/** The night's front pages: loaded once the ceremony is over (none, if they can't be). */
+const Papers = lazy(() => import("./Papers").catch(() => ({ default: () => null })));
+
 /**
  * The curtain call on a phone: the ceremony as it happens, then the bows, everyone's points, the poster
  * to keep, every award and the credits; `children`, what comes next, is only asked once it's over.
@@ -372,6 +375,9 @@ export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold, onLive, chi
         </ol>
       )}
       <PosterButton poster={() => posterOf(v, awards, guest, nameOf, ids, lang)} />
+      <Suspense fallback={null}>
+        <Papers v={v} nameOf={nameOf} seatOf={(pid) => guest(pid).seat} />
+      </Suspense>
       {awards.length > 0 && (
         <ul className="dm-prizes" aria-label={zh ? "今晚的奖" : "Tonight's awards"}>
           {awards

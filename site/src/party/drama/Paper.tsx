@@ -7,7 +7,7 @@ import { haptic } from "../../lib/sfx";
 import { useRoomEvent } from "../../online/RoomContext";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { bigPage } from "./bigPage";
+import { bigPage, toldOf } from "./bigPage";
 import { frontPage, storyOf } from "./frontPage";
 import { speak } from "./narrator";
 import { Backdrop, dressOf, stageOf, type Actor } from "./parts";
@@ -35,16 +35,16 @@ const FAR = 0.26;
 const FLICK = 0.45;
 
 /**
- * `table`: who's at it (each table's paper has its own run of jokes); `sound`: this screen plays the show;
+ * `sound`: this screen plays the show;
  * `voice`: and reads it out, like a newsboy; `big`: on the big screen; `onOpen`: shows the whole page.
  */
-export default function Paper({ v, table, actors, nameOf, sound, voice, big = false, onOpen }: { v: DramaView; table: string; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; onOpen?: (id: string, p: Picture) => void }) {
+export default function Paper({ v, actors, nameOf, sound, voice, big = false, onOpen }: { v: DramaView; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; onOpen?: (id: string, p: Picture) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   // (as it was when it went to press: what's thrown at the bows is tomorrow's news)
   const [page] = useState(() => {
     const s = storyOf(v);
-    return s && frontPage(s, table, nameOf);
+    return s && frontPage(s, nameOf);
   });
   const [away, setAway] = useState(false);
   const drag = useRef<{ x: number; y: number; t: number; on: boolean; vx: number; dx: number } | null>(null);
@@ -73,7 +73,7 @@ export default function Paper({ v, table, actors, nameOf, sound, voice, big = fa
       alt: `${tx(PAPER)}: ${tx(page.head)}${zh ? "。" : ". "}${tx(page.quote)}`,
       failed: zh ? "报纸没印出来，再试一次。" : "The presses jammed. Try again.",
       make: async () => {
-        const p = bigPage(v, page, actors, lang);
+        const p = bigPage(toldOf(v), page, actors, lang);
         const { drawPage } = await import("./pagePicture");
         return madeOf(await drawPage(p), p.file);
       },

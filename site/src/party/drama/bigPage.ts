@@ -4,13 +4,64 @@ import { GAME_BY_ID } from "../../games/registry";
 import type { DramaView } from "../../shared/protocol";
 import type { FrontPage } from "./frontPage";
 import type { BigPage } from "./pagePicture";
-import { art, dressOf, setsOf, stageOf, type Actor } from "./parts";
+import { art, dressOf, setsOf, stageOf, type Actor, type Set } from "./parts";
 import { colorOfSeat } from "./Puppet";
 import { lookFor, puppetSvg, type Mood } from "./puppetArt";
 
 /*
- * 客厅日报, the whole page (pagePicture.ts draws it): what's on it for the act at its reveal, in one language.
+ * 客厅日报, the whole page (pagePicture.ts draws it): what's on it about an act, in one language.
  */
+
+/** An act as the page tells it: at its reveal, or from the night's log at the end. */
+export type Told = {
+  /** the act's number, as everyone saw it */
+  k: number;
+  mode: DramaView["mode"];
+  set: Set;
+  /** what a reader wears, by the kind of piece */
+  dress?: T;
+  /** the scene's name, the duel's line, the famous scene's or the piece's */
+  title: T;
+  setup?: T;
+  twist?: T | null;
+  /** the film or the show a famous scene is from */
+  show?: T;
+  /** who the table pointed at */
+  counts?: Record<string, number>;
+  stars: Record<string, number>;
+};
+
+type Act = NonNullable<DramaView["acts"]>[number];
+
+export const toldOf = (v: DramaView): Told => ({
+  k: v.round,
+  mode: v.mode,
+  set: stageOf(v),
+  dress: dressOf(v),
+  title: v.classic?.title ?? v.read?.title ?? v.pk?.line ?? v.scene?.title ?? { zh: "", en: "" },
+  setup: v.classic?.setup ?? v.scene?.setup,
+  twist: v.twist,
+  show: v.classic?.show,
+  // (a monologue's votes are for secrets, not people)
+  counts: v.mode === "show" && !v.options ? v.result?.counts : undefined,
+  stars: v.result?.stars ?? {},
+});
+
+export function toldOfAct(a: Act, i: number): Told {
+  const read = a.mode === "read" && a.set?.kind ? ({ mode: "read", scene: null, read: { kind: a.set.kind } } as unknown as Pick<DramaView, "mode" | "scene" | "read">) : null;
+  return {
+    k: i + 1,
+    mode: a.mode,
+    set: read ? stageOf(read) : { ...(a.mode === "show" ? a.set : {}), pk: a.mode === "pk", classic: a.mode === "classic" },
+    dress: read ? dressOf(read) : undefined,
+    title: a.title,
+    setup: a.setup,
+    twist: a.twist,
+    show: a.show,
+    counts: a.mode === "show" && a.cast.length > 1 ? a.counts : undefined,
+    stars: a.stars,
+  };
+}
 
 /** Whoever it's about, as the photographer caught them: arms up, one arm up, arms down... */
 const POSE: Partial<Record<Mood, [number, number]>> = { scared: [122, 122], sly: [20, 104], sad: [36, 36], proud: [118, 118], shy: [14, 44] };
@@ -25,17 +76,16 @@ const OTHERS: [Mood, [number, number]][] = [
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-export function bigPage(v: DramaView, page: FrontPage, actors: Actor[], lang: "zh" | "en"): BigPage {
+export function bigPage(v: Told, page: FrontPage, actors: Actor[], lang: "zh" | "en"): BigPage {
   const zh = lang === "zh";
   const tx = (t: T) => (zh ? t.zh : t.en);
   const say = (t: T, words: Record<string, string | number>) => tx(t).replace(/\{(\w)\}/g, (_, k: string) => String(words[k] ?? ""));
   const and = zh ? "，" : ", ";
-  const r = v.result!;
-  const palace = stageOf(v).kind === "palace";
+  const palace = v.set.kind === "palace";
   let k = 0;
   const cast = actors.map((a) => {
     const about = a.pid === page.pid;
-    const look = lookFor(dressOf(v) ?? a.dress ?? a.role, a.seat.uid ?? a.seat.id, colorOfSeat(a.seat), a.palace ?? palace);
+    const look = lookFor(v.dress ?? a.dress ?? a.role, a.seat.uid ?? a.seat.id, colorOfSeat(a.seat), a.palace ?? palace);
     const [mood, arms] = about ? [page.mood, POSE[page.mood] ?? ([0, 0] as [number, number])] : OTHERS[k++ % OTHERS.length];
     return { puppet: puppetSvg(look, mood, !about && mood === "laugh", arms), about: about && actors.length > 1, barred: about && page.barred };
   });
@@ -51,18 +101,18 @@ export function bigPage(v: DramaView, page: FrontPage, actors: Actor[], lang: "z
       .slice(0, 4)
       .map((a) => `${a.name} ${of[a.pid].toFixed(digits)}`)
       .join(and);
-  const votes = v.mode === "show" && !v.options ? ranked(r.counts, 0) : "";
-  const acting = actors.length > 1 ? ranked(r.stars, 1) : "";
+  const votes = v.counts ? ranked(v.counts, 0) : "";
+  const acting = actors.length > 1 ? ranked(v.stars, 1) : "";
   if (votes) notes.push(say(VOTES, { x: votes }));
   if (acting) notes.push(say(STARS, { x: acting }));
   const story =
-    v.mode === "pk" && v.pk
-      ? { title: tx(DUEL), text: `${say(DUEL_LINE, { x: tx(v.pk.line) })}${zh ? "" : " "}${actors.map((a) => say(DUEL_STYLE, { n: a.name, x: tx(v.pk!.styles[a.pid] ?? { zh: "", en: "" }) })).join(and)}${zh ? "。" : "."}` }
-      : v.classic
-        ? { title: tx(v.classic.title), text: `${tx(v.classic.show)}${zh ? "。" : ". "}${tx(v.classic.setup)}` }
-        : v.read
-          ? { title: tx(v.read.title), text: tx(ALOUD) }
-          : { title: v.scene ? tx(v.scene.title) : "", text: v.scene ? tx(v.scene.setup) : "", more: v.twist ? `${zh ? "" : " "}${say(TWIST, { x: tx(v.twist) })}` : undefined };
+    v.mode === "pk"
+      ? { title: tx(DUEL), text: `${say(DUEL_LINE, { x: tx(v.title) })}${zh ? "" : " "}${actors.map((a) => say(DUEL_STYLE, { n: a.name, x: tx(a.role) })).join(and)}${zh ? "。" : "."}` }
+      : {
+          title: tx(v.title),
+          text: v.mode === "read" ? tx(ALOUD) : `${v.show ? `${tx(v.show)}${zh ? "。" : ". "}` : ""}${v.setup ? tx(v.setup) : ""}`,
+          more: v.twist ? `${zh ? "" : " "}${say(TWIST, { x: tx(v.twist) })}` : undefined,
+        };
   const day = new Date();
   const game = GAME_BY_ID.drama;
   const [, adLabel, ad] = /^(.*?)(?:：|: )(.*)$/.exec(tx(page.filler)) ?? ["", "", tx(page.filler)];
@@ -70,19 +120,20 @@ export function bigPage(v: DramaView, page: FrontPage, actors: Actor[], lang: "z
     lang,
     name: tx(PAPER),
     date: day.toLocaleDateString(zh ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric", weekday: "long" }),
-    act: say(ACT, { k: v.round }),
+    act: say(ACT, { k: v.k }),
     motto: tx(MOTTO),
     extra: tx(STAMP),
     head: tx(page.head),
-    sets: setsOf(stageOf(v)).map(art),
+    sets: setsOf(v.set).map(art),
     cast,
-    caption: `${tx(page.caption)}${zh ? "。" : "."}${names} ${tx(PHOTO_BY)}`,
+    caption: `${tx(page.caption)}${zh ? "。" : "."}${names}`,
+    credit: tx(PHOTO_BY),
     review: { label: tx(REVIEW), quote: tx(page.quote), critic: say(BY, { x: tx(page.critic) }), stars: page.stars },
     story: { label: tx(STORY), title: zh && v.mode !== "pk" ? `《${story.title}》` : story.title, text: story.text, more: "more" in story ? story.more : undefined, notes },
     ad: { label: adLabel, text: ad.charAt(0).toUpperCase() + ad.slice(1) },
     scan: tx(SCAN),
     url: `${window.location.origin}/g/${game.slug}?from=poster`,
     site: `${window.location.host}/g/${game.slug}`,
-    file: `changle-paper-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}-${v.round}.png`,
+    file: `changle-paper-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}-${v.k}.png`,
   };
 }

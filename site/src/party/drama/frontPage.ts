@@ -6,13 +6,13 @@ import { hash, type Mood } from "./puppetArt";
 
 /*
  * 客厅日报: what goes on the front page about an act (its words are in data/dramaPaper.ts). Pure, and the
- * same on every phone and the big screen: `table` says which paper this is (who's at it), the act's
- * number goes through each list in turn.
+ * same on every phone, on the big screen and again at the end of the night: the rules number the papers
+ * (`result.paper`, from a number of the night's own), and each list is gone through in that order.
  */
 
 /** An act, as the paper has it: from the reveal, or from the night's log. */
 export type Story = {
-  /** the act's number */
+  /** which paper this is */
   no: number;
   mode: "show" | "pk" | "classic" | "read";
   cast: { pid: string; role: T }[];
@@ -77,12 +77,11 @@ export function beatOf(s: Story): { beat: Beat; pid: string } | null {
 }
 
 /** The front page, or none (an act that nobody saw to the end). */
-export function frontPage(s: Story, table: string, nameOf: (pid: string) => string): FrontPage | null {
+export function frontPage(s: Story, nameOf: (pid: string) => string): FrontPage | null {
   const about = beatOf(s);
   if (!about) return null;
   const { beat, pid } = about;
-  const base = hash(table);
-  const pick = <X,>(list: X[], k = 0): X => list[(base + s.no + k) % list.length];
+  const pick = <X,>(list: X[], k = 0): X => list[(s.no + k) % list.length];
   // (a duel's part is a style, a reading's is the piece: nobody plays those)
   const parts = s.mode === "show" || s.mode === "classic";
   const quotes = (list: T[]) => (parts ? list : list.filter((q) => !q.zh.includes("{r}")));
@@ -109,5 +108,11 @@ export function frontPage(s: Story, table: string, nameOf: (pid: string) => stri
 export function storyOf(v: DramaView): Story | null {
   const r = v.result;
   if (!r) return null;
-  return { no: v.round, mode: v.mode, cast: v.cast.map((c) => ({ pid: c.pid, role: c.role })), culprit: r.culprit, label: v.scene?.culprit, caught: r.caught, quiet: r.quiet, framed: r.framed, best: r.best, stars: r.stars, thrown: r.thrown };
+  // (a rooms server from before Dec 23 doesn't number them)
+  return { no: r.paper ?? hash(v.cast.map((c) => c.pid).join()) + v.round, mode: v.mode, cast: v.cast.map((c) => ({ pid: c.pid, role: c.role })), culprit: r.culprit, label: v.scene?.culprit, caught: r.caught, quiet: r.quiet, framed: r.framed, best: r.best, stars: r.stars, thrown: r.thrown };
+}
+
+/** And one of the night's, from its log. */
+export function storyOfAct(a: NonNullable<DramaView["acts"]>[number], i: number): Story {
+  return { no: a.paper ?? i, mode: a.mode, cast: a.cast.map((c) => ({ pid: c.pid, role: c.role })), culprit: a.culprit, label: a.label, caught: a.caught, quiet: a.quiet, framed: a.framed, best: a.best, stars: a.stars, thrown: a.thrown };
 }
