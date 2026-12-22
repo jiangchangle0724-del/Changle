@@ -51,7 +51,8 @@ import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/shared/prompts";
-import { guessMatches } from "../src/data/postit";
+import { guessMatches, wordsOf } from "../src/data/postit";
+import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -8920,6 +8921,159 @@ test("just watching: the players are the ring and every list; a watcher is never
   ok(nothing(e.flush()) && !(e.view("p1").game as V<"dj">).total.p2, "dj: the watcher's 🔥 doesn't count");
   ok(e.screenAct("tv-wa", { x: "song", by: "p1", id: 5, code: 0 }) && e.flush().events.some((x) => x.k === "fx" && x.fx === "song" && x.pid === "p1"), "dj: the watching host still hears how their song went");
   seed = s0;
+});
+
+test("postit: questions off the cards, and what the table said is kept", sameDice(() => {
+  const t = postitTable(["猫", "狗", "龙", "鱼"]);
+  const asker = t.pv().turn;
+  const [a, b, c] = t.ids.filter((p) => p !== asker);
+  t.g(asker, "ask", { q: "animal", lang: "zh" });
+  ok(t.pv().asking === "我是动物吗？" && t.pv().askingT?.en === "Am I an animal?", "a card is a question in both languages");
+  for (const p of [a, b]) t.g(p, "reply", { r: "yes" });
+  ok(!t.pv().moveAt, "most said yes: they go on asking");
+  t.g(asker, "ask", { q: "animal", lang: "zh" });
+  ok(Object.keys(t.pv().replies).length === 2, "the same card tapped twice is one question");
+  t.g(asker, "ask", { aloud: true, lang: "zh" });
+  ok(t.pv().spoken === true && !Object.keys(t.pv().replies).length, "asked out loud: a new question, and the phones say so");
+  const kept = t.pv(b).clues?.[asker] ?? [];
+  ok(kept.length === 1 && kept[0].id === "animal" && kept[0].yes === 2 && kept[0].q?.zh === "我是动物吗？", `the answer to the last one is kept (${JSON.stringify(kept)})`);
+  t.g(a, "reply", { r: "no" });
+  ok(!t.pv().moveAt, "one no of three: not decided");
+  t.g(b, "reply", { r: "no" });
+  ok(!!t.pv().moveAt, "most of the table said no: the turn is about to move on");
+  t.g(b, "reply", { r: "yes" });
+  t.g(c, "reply", { r: "yes" });
+  ok(!t.pv().moveAt, "and stays when the answers turn round");
+  t.g(b, "reply", { r: "no" });
+  t.g(c, "reply", { r: "no" });
+  t.advance(9000);
+  ok(t.pv().turn !== asker && !t.pv().asking, "left alone, it moves on by itself");
+  ok((t.pv().clues?.[asker] ?? []).length === 2 && t.pv().clues![asker][1].q === null, "with the spoken one kept too");
+  // asked out loud with nothing tapped: the first answer makes it a question
+  const next = t.pv().turn;
+  t.g(asker, "reply", { r: "maybe" });
+  ok(t.pv().spoken === true && t.pv().replies[asker] === "maybe" && t.pv().turn === next, "an answer to a question nobody tapped is an answer");
+  // a guess stops the clock
+  for (const p of t.ids) if (p !== next) t.g(p, "reply", { r: "no" });
+  ok(!!t.pv().moveAt, "all said no");
+  t.g(next, "claim");
+  t.advance(20_000);
+  ok(t.pv().turn === next && t.pv().claim?.by === next, "a guess said in time holds the turn");
+}));
+
+test("postit: a guess said out loud is for the table to judge", sameDice(() => {
+  const t = postitTable(["猫", "狗", "龙", "鱼"]);
+  const one = t.pv().turn;
+  const [a, b, c] = t.ids.filter((p) => p !== one);
+  t.g(a, "claim");
+  ok(!t.pv().claim, "only whoever is up guesses");
+  t.g(one, "claim");
+  t.g(one, "judge", { ok: true });
+  ok(t.pv().claim?.yes.length === 0, "nobody judges their own");
+  t.g(one, "unclaim");
+  ok(!t.pv().claim, "thought better of it");
+  t.g(one, "claim");
+  t.g(a, "judge", { ok: true });
+  ok(t.pv().claim?.yes.length === 1 && !t.pv().solved.length, "one says right: not yet");
+  t.g(one, "unclaim");
+  ok(!!t.pv().claim, "too late to take it back");
+  t.g(b, "judge", { ok: true });
+  t.advance(1000);
+  ok(t.pv().solved.includes(one) && t.pv().guess?.ok === true && t.pv().guess?.spoken === true && !t.pens().length, "two agree: right, and nobody drinks");
+  ok(!!t.pv(one).notes[one] && !!t.pv().by?.[one], "their note is theirs to see now, and who wrote it");
+  const two = t.pv().turn;
+  const rest = t.ids.filter((p) => p !== two);
+  t.g(two, "claim");
+  t.g(rest[0], "judge", { ok: false });
+  t.g(rest[0], "judge", { ok: true });
+  t.g(rest[0], "judge", { ok: false });
+  ok(t.pv().claim?.no.length === 1 && t.pv().claim?.yes.length === 0, "a mind changed is still one voice");
+  t.g(rest[1], "judge", { ok: false });
+  t.advance(1000);
+  ok(!t.pv().claim && !t.pv().solved.includes(two) && t.pens().some((p) => p.who[0] === two && p.kind === "sip"), "two say no: a sip, and the turn moves on");
+  t.g("p0", "accept");
+  ok(t.pv().solved.includes(two), "the host can still count it");
+
+  // three at the table: one each way is a tie, and a tie is theirs
+  const w = postitTable(["猫", "狗", "龙"]);
+  const up = w.pv().turn;
+  const [x, y] = w.ids.filter((p) => p !== up);
+  w.g(up, "claim");
+  w.g(x, "judge", { ok: false });
+  w.g(y, "judge", { ok: true });
+  ok(w.pv().solved.includes(up), "even: whoever guessed gets it");
+  void c;
+}));
+
+test("postit: a note drawn with a finger", sameDice(() => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "postit" });
+  const pv = (pid = "p0") => t.view<V<"postit">>(pid);
+  t.g("p0", "write", { ink: "AbC-9_z~x.Q" });
+  ok(pv("p0").inks?.p1 === "AbC-9_z~x.Q" && !!pv("p0").notes.p1, "whoever drew it sees it");
+  ok(!pv("p1").inks?.p1 && !pv("p2").inks?.p1, "nobody else does while the notes are being written");
+  t.g("p1", "write", { ink: "<svg onload=x>" });
+  ok(!pv().written.includes("p2"), "only strokes are a drawing");
+  t.g("p1", "write", { ink: "x".repeat(9000) });
+  ok(!pv().written.includes("p2"), "and not a mile of them");
+  t.g("p1", "random");
+  t.g("p2", "random");
+  ok(pv().phase === "play" && pv("p2").inks?.p1 === "AbC-9_z~x.Q" && !pv("p1").inks?.p1, "in play everyone sees it but the one wearing it");
+  while (pv().turn !== "p1") t.g(pv().turn, "pass");
+  t.g("p1", "guess", { text: "是不是一只猫" });
+  ok(pv().claim?.by === "p1" && pv().claim?.text === "是不是一只猫", "a guess typed about a drawing is for the table too");
+  t.g("p0", "judge", { ok: true });
+  t.g("p2", "judge", { ok: true });
+  ok(pv("p1").solved.includes("p1") && pv("p1").inks?.p1 === "AbC-9_z~x.Q" && pv("p1").by?.p1 === "p0", "and then it is theirs to see");
+  // family mode: the deck's grown-up words stay in the box
+  const f = setup(2);
+  f.act("p0", { a: "start", game: "postit" });
+  f.g("p0", "pick", { id: "food", family: true });
+  const grown = new Set(HEADS_DECKS.find((d) => d.id === "food")!.words.map((w) => w.zh).filter((w) => !wordsOf(HEADS_DECKS.find((d) => d.id === "food")!, true).some((x) => x.zh === w)));
+  let bad = 0;
+  for (let i = 0; i < 80; i++) {
+    f.g("p0", "random");
+    if (grown.has(f.view<V<"postit">>("p0").notes.p1?.zh ?? "")) bad++;
+  }
+  ok(grown.size > 0 && bad === 0, `the host's phone is in family mode: no ${[...grown].slice(0, 3).join(", ")}`);
+}));
+
+test("postit: the one everybody was waiting for has gone", sameDice(() => {
+  const t = postitTable(["猫", "狗", "龙"]);
+  const one = t.pv().turn;
+  const [a, b] = t.ids.filter((p) => p !== one);
+  t.g(one, "claim");
+  t.g(a, "judge", { ok: true });
+  ok(!!t.pv().claim, "waiting for the other");
+  t.eng.setOnline(b, false);
+  t.eng.flush();
+  ok(!t.pv().claim && t.pv().solved.includes(one), "their phone dropped off: what the rest said stands");
+}));
+
+test("postit: there is always something left to ask", () => {
+  const ids = new Set(QUESTIONS.map((x) => x.id));
+  ok(ids.size === QUESTIONS.length, "every card has an id of its own");
+  ok(QUESTIONS.every((x) => [x.t, x.yes, x.no].every((y) => y.zh.trim() && y.en.trim())), "in both languages, answers and all");
+  ok(QUESTIONS.every((x) => !x.after || (ids.has(x.after[0]) && x.after[0] !== x.id)), "and follows from a card there is");
+  // play it out: any answers, never the same card twice, never one the answers rule out
+  let dull = 0;
+  for (let g = 0; g < 200; g++) {
+    const known: Record<string, "yes" | "no"> = {};
+    const asked: string[] = [];
+    for (let k = 0; k < 14; k++) {
+      const next = suggest(known, asked, ["mix", "food", "japan", "movies"][g % 4]);
+      if (next.length < 3) dull++;
+      if (!next.length) break;
+      ok(next.every((x) => !asked.includes(x.id)), "an asked card doesn't come back");
+      const one = next[(g * 7 + k * 3) % next.length];
+      asked.push(one.id);
+      const isKind = KINDS.includes(one.id as (typeof KINDS)[number]);
+      known[one.id] = (isKind ? k === g % 5 : (g + k) % 2 === 0) ? "yes" : "no";
+      const kind = KINDS.find((x) => known[x] === "yes");
+      ok(suggest(known, asked).every((x) => !kind || !x.kind || x.kind === kind), "nor one about something else entirely");
+    }
+  }
+  ok(dull === 0, `there are always a few to choose from (${dull})`);
 });
 
 test("postit: every one-phone deck reads in both languages, on a shelf, with no word twice", () => {
