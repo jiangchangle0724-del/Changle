@@ -314,7 +314,8 @@ export function meantSays(m: { side: Side; who: readonly { id: string; name: str
     if (b) return `${side}是${spaced(a)}和${spaced(b)}`.trim();
     return m.who[0].id === me ? `${side}就是你` : `${side}是${spaced(a)}`.trim();
   }
-  const side = { left: "On the left", right: "On the right", across: "Across", beside: "Beside them" }[m.side];
   if (m.from) return `Start with ${a}`;
-  return `${side}: ${a}${b ? ` or ${b}` : ""}`;
+  // (either of two: their names say enough)
+  if (m.side === "beside") return `${a === "you" ? "You" : a}${b ? ` or ${b}` : ""}`;
+  return `${{ left: "On the left", right: "On the right", across: "Across" }[m.side]}: ${a}`;
 }

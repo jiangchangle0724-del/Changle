@@ -4,7 +4,7 @@ import type { Limit } from "../data/truthDare";
 import type { Lang } from "../i18n";
 import { haptic, sfx } from "../lib/sfx";
 import { Button, Sheet } from "../ui";
-import { Dumpling } from "./TruthDumpling";
+import { Dumpling, type Wear } from "./TruthDumpling";
 import { LimitPills, LimitsWhat } from "./TruthLimits";
 import "./TruthDare.css";
 
@@ -33,7 +33,7 @@ export function TruthPeople({
   onClose: () => void;
   lang: Lang;
   /** as they sit, each in their color */
-  people: { id: string; name: string; color: string }[];
+  people: { id: string; name: string; color: string; wear?: Wear }[];
   limits: Record<string, Limit[]>;
   onLimits: (id: string, list: Limit[]) => void;
   onAdd: (name: string) => void;
@@ -100,7 +100,7 @@ export function TruthPeople({
             return (
               <li key={p.id} className="people-row" data-gone={left ? "" : undefined}>
                 <div className="people-line">
-                  <Dumpling color={p.color} face={left ? "away" : undefined} />
+                  <Dumpling color={p.color} wear={p.wear} face={left ? "away" : undefined} />
                   {left ? (
                     <span className="people-name">{zh ? `${p.name} 先走了` : `${p.name} has left`}</span>
                   ) : (

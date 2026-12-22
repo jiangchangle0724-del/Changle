@@ -244,7 +244,7 @@ ok(who("对面的人", five, "a") === "c" && who("对面的人", five, "d") === 
 ok(who("旁边的人", four.slice(0, 2), "a") === "b" && who("左边的人", four.slice(0, 1), "a") === "" && who("左边的人", four, "z") === "", "with two it's the other one; alone, or not here, nobody");
 const says = (text: string, up: string, zh: boolean, me?: string) => meantSays(meant(text, [{ id: "a", name: "小美" }, { id: "b", name: "Kevin" }, { id: "c", name: "阿杰" }], up)!, zh, me);
 ok(says("左边的人", "a", true) === "左边是 Kevin" && says("左边的人", "b", true) === "左边是阿杰", "a Latin name keeps its space, a Chinese one needs none");
-ok(says("旁边的人", "a", true) === "旁边是 Kevin 和阿杰" && says("旁边的人", "b", false) === "Beside them: 阿杰 or 小美", `both neighbours (${says("旁边的人", "a", true)} · ${says("旁边的人", "b", false)})`);
+ok(says("旁边的人", "a", true) === "旁边是 Kevin 和阿杰" && says("旁边的人", "b", false) === "阿杰 or 小美" && says("旁边的人", "c", false, "a") === "You or Kevin", `both neighbours (${says("旁边的人", "a", true)} · ${says("旁边的人", "b", false)})`);
 ok(says("左边的人", "a", true, "b") === "左边就是你" && says("the person on your left", "a", false, "b") === "On the left: you", "on the phone of the one it means, it's you");
 ok(says("从你左边开始数，找到第一个单身的人", "a", true) === "左边从 Kevin 开始" && says("从你左边开始数", "a", false) === "Start with Kevin", "a card that only starts there says so");
 
