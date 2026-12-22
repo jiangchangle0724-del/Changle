@@ -60,16 +60,21 @@ export function travelMinutes(meters: number, drive: boolean): number {
   return Math.max(1, Math.round(city / 500 + (m - city) / 1000 + 2));
 }
 
-/** Made once: making one takes a hundred times as long as using it, and a search's week of hours uses it thousands of times. */
-const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" });
-const WALL = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+/**
+ * Vancouver is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026. The offset is written once, here,
+ * as in 约时间 and 跟一单; nothing asks a phone's or the server's time-zone table. Some still say UTC-8 in winter:
+ * on such a phone every opening time showed an hour early, and a dinner planned for 18:30 was looked up for 19:30
+ * (found 2026-12-22, when GitHub's browsers had the old table).
+ */
+const OFFSET = -7 * 3600_000;
+
+/** Vancouver's clock at a moment, to be read as UTC: getUTCHours(), or a formatter whose time zone is UTC. */
+export const vancouverWall = (ms: number): Date => new Date(ms + OFFSET);
 
 /** Day of week (0 = Sunday) and minutes since midnight, in Vancouver. */
 export function vancouverClock(ms: number): { dow: number; minutes: number } {
-  const parts = CLOCK.formatToParts(ms);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "0";
-  const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
-  return { dow, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
+  const w = vancouverWall(ms);
+  return { dow: w.getUTCDay(), minutes: w.getUTCHours() * 60 + w.getUTCMinutes() };
 }
 
 /** Kitchens usually stop taking orders about this long before closing. */
@@ -85,12 +90,6 @@ export const PLANNED_FROM = 15 * 60_000;
 export const LUNCH = 12 * 60;
 export const DINNER = 18 * 60 + 30;
 
-const parts = (ms: number) => {
-  const p = WALL.formatToParts(ms);
-  const get = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
-  return { y: get("year"), m: get("month"), d: get("day"), minutes: get("hour") * 60 + get("minute") };
-};
-
 /** A day in Vancouver: year, month (1–12), day of the month. */
 export interface Day {
   y: number;
@@ -100,22 +99,12 @@ export interface Day {
 
 /** The Vancouver date `days` after the one `ms` falls on. */
 export function vancouverDay(ms: number, days = 0): Day {
-  const { y, m, d } = parts(ms);
-  const x = new Date(Date.UTC(y, m - 1, d + days));
+  const x = vancouverWall(ms + days * 24 * 3600_000);
   return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate() };
 }
 
 /** A wall-clock time in Vancouver (minutes after midnight on `day`) as ms since epoch. */
-export function vancouverMs(day: Day, minutes: number): number {
-  const wall = Date.UTC(day.y, day.m - 1, day.d, 0, minutes);
-  // Vancouver is 7 or 8 hours behind UTC: try one, check what the clock says there, correct once.
-  let t = wall + 8 * 3600_000;
-  for (let i = 0; i < 2; i++) {
-    const seen = parts(t);
-    t += wall - Date.UTC(seen.y, seen.m - 1, seen.d, 0, seen.minutes);
-  }
-  return t;
-}
+export const vancouverMs = (day: Day, minutes: number): number => Date.UTC(day.y, day.m - 1, day.d, 0, minutes) - OFFSET;
 
 /** Google gives opening hours for today and the next six days: a meal can be planned up to the end of that. */
 export const planUntil = (now: number) => vancouverMs(vancouverDay(now, 7), 0);

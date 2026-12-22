@@ -370,7 +370,8 @@ test("planning ahead, and what it's for: chosen on the home page, changed in the
 
 test("约时间's link brings the day, the time and what it's for along (docs/briefs/when.md)", async ({ browser }) => {
   const page = await phone(browser, "from-when");
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" }).format(new Date(Date.now() + 2 * 24 * 3600_000));
+  // (Vancouver is UTC-7 all year; the browsers here may not have heard.)
+  const day = new Date(Date.now() - 7 * 3600_000 + 2 * 24 * 3600_000).toISOString().slice(0, 10);
   await page.goto(`/eat/?date=${day}&time=19:00&occasion=birthday`);
   await expect(page.locator(".wish[data-say=when]")).toContainText("19:00");
   await expect(page.locator(".wish[data-say=occasion]")).toHaveText("生日聚餐");

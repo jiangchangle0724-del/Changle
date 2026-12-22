@@ -23,7 +23,7 @@
 // counted). Without them the server runs on made-up demo restaurants.
 import { DurableObject } from "cloudflare:workers";
 import { BASE } from "../base";
-import { NEIGHBOURHOODS, areaOf, cleanAt, cleanIntent, cleanLimits, distanceMeters, isOccasion, isRange, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
+import { NEIGHBOURHOODS, areaOf, cleanAt, cleanIntent, cleanLimits, distanceMeters, isOccasion, isRange, vancouverWall, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
 import { type ClientMsg, type WireView } from "../room/protocol";
 import { Room, cleanRating, type Ask, type RoomEnv, type RoomState, type Want } from "../room/room";
 import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession } from "./auth";
@@ -63,7 +63,7 @@ const randomUnit = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
 const roomCode = () => String(1000 + Math.floor(randomUnit() * 9000));
 const usesGoogle = (env: Env) => !!env.GOOGLE_PLACES_KEY && loginEnabled(env);
 const user = (env: Env, sub: string) => env.USERS.get(env.USERS.idFromName(sub));
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" }).format(new Date());
+const today = () => vancouverWall(Date.now()).toISOString().slice(0, 10);
 
 /** Someone signed in: `sub` names what 随便 keeps about them; `account` is their changle.ca account, when that's how. */
 interface Me {
