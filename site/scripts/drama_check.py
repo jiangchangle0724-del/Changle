@@ -2,7 +2,7 @@
 (site/README.md); the steps are drama_table.py's.
 
 usage: python3 scripts/drama_check.py [base_url] [zh|en] [part ...]
-parts: posters show solo peer pk classic read own taps fits sideways calm table all-on own-table
+parts: posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table
 Screenshots go to $SHOTS (default: /tmp/drama).
 """
 import os, sys, time
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
 from drama_table import (  # noqa: E402
-    LANG, MAIN, PICKS, SHOWS, ballot, clear_stamps, cut, errors, finish, me, next_act, ok, one_phone, past_lots,
+    LANG, MAIN, PICKS, SHOWS, ballot, clear_stamps, cut, errors, fails, finish, me, next_act, ok, one_phone, past_lots,
     phase, pick_show, press, read_cards, room_points, shot, sides, table, turn_card, until, view,
 )
 
@@ -31,7 +31,7 @@ def cards(pg, secrets=True):
     while pg.locator(".dm-card-back").count():
         words = turn_card(pg)
         ok(len(words) > 8, f"card {n + 1} says who they are ({words.split(chr(10))[0]})")
-        culprits += "你就是" in words or "you're the one" in words.lower() or "it was you" in words.lower()
+        culprits += "你就是" in words or "You are the " in words or "You're the " in words
         ok(pg.locator(".dm-card.is-culprit").count() == 0, f"card {n + 1}: nothing but the words gives the culprit away")
         n += 1
         press(pg, 200)
@@ -186,6 +186,50 @@ def own(b):
     ok(until(lambda: pg.locator(".dm-type").count() == 0, 30000), "it's written")
     ok(past_lots(pg) and pg.locator(".dm-story").count() == 1, "and goes straight on stage")
     ok("AI" in pg.locator(".dm-story").inner_text(), "credited to the AI and the table")
+    errors([pg])
+    pg.context.close()
+
+
+def written(b):
+    """A scene somebody at the table writes: on next, credited to them, with them on stage."""
+    pg = one_phone(b, 4, name="written")
+    pg.locator(".dm-tonight").click()
+    pg.locator(".dm-written .btn").click()
+    pg.wait_for_selector("#dw-title")
+    pg.locator("#dw-title").fill("空月饼盒")
+    pg.locator("#dw-setup").fill("中秋家宴上，最贵的那盒月饼只剩一个空盒子。")
+    for i, n in enumerate(("外婆", "表弟", "新女婿")):
+        pg.locator(".dw-role").nth(i).locator("input").first.fill(n)
+    pg.locator("#dw-culprit").fill("偷月饼的人")
+    pg.locator("#dw-card").fill("月饼是你偷吃的，盒子是你放回去的。要比谁都生气。")
+    pg.locator(".dm-writer .chip", has_text="老王").click()
+    pg.locator(".dm-writer button[type=submit]").click()
+    ok(until(lambda: pg.locator(".dw-note").count() == 1, 3000), "the scene is added to the table")
+    shot(pg, OUT, "1-form")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(600)
+    ok("空月饼盒" in pg.locator(".dm-tonight").inner_text(), "and tonight's line says it's on first")
+    deal(pg)
+    words = pg.locator(".dm-story").inner_text()
+    ok("空月饼盒" in words and "老王" in words, "it's played first, by 老王")
+    ok(pg.locator(".dm-cast .dm-plaque", has_text="老王").count() == 1, "who is on stage in it")
+    errors([pg])
+    pg.context.close()
+
+
+def groups(b):
+    """Whose stories: the host picks a group, and theirs come first."""
+    pg = one_phone(b, 4, name="groups")
+    pg.locator(".dm-tonight").click()
+    pills = pg.locator(".dm-groups .ui-pill-toggle")
+    ok(pills.count() >= 4 and pg.locator(".dm-groups .ui-pill-toggle[aria-pressed=true]").count() == 0, f"{pills.count()} groups, none picked")
+    name = pills.nth(1).inner_text().strip()
+    pills.nth(1).click()
+    ok(until(lambda: pg.locator(".dm-groups .ui-pill-toggle[aria-pressed=true]").count() == 1, 2000), f"the host picks {name}")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(500)
+    ok(name in pg.locator(".dm-tonight").inner_text(), "and tonight's line says so")
+    deal(pg)
     errors([pg])
     pg.context.close()
 
@@ -424,23 +468,27 @@ def own_table(b):
 PARTS = {
     "posters": posters, "show": show, "solo": solo, "peer": peer,
     "pk": lambda b: other(b, "pk"), "classic": lambda b: other(b, "classic"), "read": lambda b: other(b, "read"),
-    "own": own, "taps": taps, "fits": fits, "sideways": sideways, "calm": calm,
+    "own": own, "written": written, "groups": groups, "taps": taps, "fits": fits, "sideways": sideways, "calm": calm,
     "table": watch, "all-on": all_on, "own-table": own_table,
 }
 
 
+def run(browser, parts):
+    for name in parts:
+        print(f"\n## {name}", flush=True)
+        start = time.time()
+        try:
+            PARTS[name](browser)
+        except Exception as e:  # one part that breaks doesn't stop the others
+            ok(False, f"{name} broke off: {str(e).splitlines()[0][:160]}")
+        print(f"   ({time.time() - start:.0f} s)", flush=True)
+    return fails
+
+
 def main():
-    parts = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for name in parts:
-            print(f"\n## {name}", flush=True)
-            start = time.time()
-            try:
-                PARTS[name](b)
-            except Exception as e:  # one part that breaks doesn't stop the others
-                ok(False, f"{name} broke off: {str(e).splitlines()[0][:160]}")
-            print(f"   ({time.time() - start:.0f} s)", flush=True)
+        run(b, [a for a in sys.argv[1:] if a in PARTS] or list(PARTS))
         finish(b, [])
 
 

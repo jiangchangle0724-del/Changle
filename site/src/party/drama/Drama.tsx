@@ -14,13 +14,14 @@ import { NameFace, PassCurtain } from "../common";
 import { useWakeLock } from "../sensors";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
+import { useBook } from "./book";
 import { Ideas, nextWritten, WriteButton, Writing } from "./Own";
 import { Posters, showConfig, showOf, Tonight } from "./Setup";
 import { useSceneWriter } from "./writerAi";
 import { WhosOn } from "./StageCall";
 import { useLocalGame, type LocalEvent, type LocalKept } from "./local";
 import { useDramaMusic } from "./score";
-import { loadLibrary, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
+import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
 import { scriptFor } from "./script";
 import { Casting, castingWait, useCasting } from "./Casting";
 import { extraAt } from "./cues";
@@ -196,7 +197,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     return () => { ctl.abort(); if (!settled) libAsked.current = -1; setLibraryLoading(false); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase, v.lib, v.round, libraryAttempt]);
-  const tableScenes = <TableScenes v={v} me={host} isHost nameOf={nameOf} onWrite={() => setWriting(true)} onRemove={(id) => act(host, "unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = -1; setLibraryAttempt((n) => n + 1); } }}  full={writeFull(v, null, zh)} />;
+  const tableScenes = (leave: (then: () => void) => void) => <TableScenes v={v} me={host} isHost nameOf={nameOf} onWrite={() => leave(() => setWriting(true))} onRemove={(id) => act(host, "unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = -1; setLibraryAttempt((n) => n + 1); } }}  full={writeFull(v, null, zh)} />;
   const round = `${v.round}-${v.phase}`;
   const last = useRef(saved ? round : "");
   useEffect(() => {
@@ -212,6 +213,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (v.phase === "end") sfx.win();
   }, [round, v.phase]);
   useEffect(() => holdBackground(), []);
+  // every scene's lines, and how to play each role: they come once the phone is in
+  useBook(`${v.round}|${v.phase}`);
   // the phone lies on the table through the scene: the screen stays on until the curtain call
   useWakeLock(v.phase !== "setup" && v.phase !== "end");
   // the buttons all sit in one spot at the bottom: a double tap's second tap would press the next
@@ -286,7 +289,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       <>
         <Posters mode={showOf(v)} onMode={(show) => act(host, "config", showConfig(show))} />
         {v.own && ideas(false)}
-        {!v.own && <Tonight cfg={v} onChange={(c) => act(host, "config", c)} more={tableScenes} />}
+        {!v.own && <Tonight cfg={v} onChange={(c) => act(host, "config", c)} first={onNext(v)} more={tableScenes} />}
         {ids.length >= 3 && whosOn}
         {v.own && <Tonight cfg={v} onChange={(c) => act(host, "config", c)} />}
       </>
