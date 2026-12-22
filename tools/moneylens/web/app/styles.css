@@ -757,6 +757,8 @@ ul {
   padding-top: var(--space-4);
   background: linear-gradient(to top, var(--color-bg) 70%, transparent);
 }
+/* (and nothing of the page shows between it and what is under it) */
+.consent-go::after { content: ""; position: absolute; inset: 100% 0 auto; height: var(--space-2); background: var(--color-bg); }
 .page-nav .consent-go { bottom: calc(var(--tabs-h) + var(--safe-bottom) + var(--space-2)); }
 @media (min-width: 900px) { .page-nav .consent-go { bottom: var(--space-4); } }
 .consent-read {
