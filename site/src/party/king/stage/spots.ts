@@ -58,3 +58,5 @@ export function front(n: number, k: number): Spot[] {
   const gap = n > 2 ? mix(1.18, 1.62, k) : mix(1.42, 1.62, k);
   return Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * gap, y: 0, z: 2.5 }));
 }
+/** and how far apart (two of them or more). */
+export const between = (n: number, k: number) => front(n, k)[1].x - front(n, k)[0].x;

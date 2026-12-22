@@ -10,7 +10,7 @@ import { makeDeal, type DealCue, type Mark } from "./deal";
 import { HUE, makeKit } from "./kit";
 import { makeFolk, makePerson, type Act, type Person } from "./people";
 import { makeCloud, makeCrown, makeCup, makeThrone, type Slip } from "./props";
-import { CUP_Z, front, lines, photo, photoSize, THRONE } from "./spots";
+import { between, CUP_Z, front, lines, photo, photoSize, THRONE } from "./spots";
 import { clamp, ease, mix, outCubic, Spring, Spring3 } from "./spring";
 
 export type Guest = { id: string; name: string; color: string; /** on their head */ wear: Wear; /** on their forehead (who.ts) */ letter: string; away?: boolean };
@@ -571,10 +571,12 @@ export function makeStage(o: {
       const c = called[i];
       c.p.act("stand", c.p === king ? "dizzy" : i ? "sad" : "worried");
       c.p.raise(slipOf(c.n, i));
+      tagged.add(c.p.id);
       c.p.bump(0.8);
       o.cue("flip", 1);
       yield 0.2;
     }
+    named = true;
     yield 0.35;
     if (!called.some((c) => c.p === king)) king.act("sit", "giggle");
     rest.forEach((p) => p.act("stand", "giggle"));
@@ -692,6 +694,7 @@ export function makeStage(o: {
         const k = find(s.king);
         if (!k) return;
         const again = was?.at === "call" || was?.at === "toss" || was?.at === "cheer";
+        named = !was || again || calm;
         if (was?.at === "toss") {
           // back from the toss: they stand where they stood
           wear(k);
@@ -717,11 +720,13 @@ export function makeStage(o: {
   /* ——— the names ——— */
   const tagOf = new Map<string, HTMLElement>();
   const tagged = new Set<string>();
+  /** who's called goes by name once the lamps have found them, not while they're still looking */
+  let named = false;
   let room = 0;
   const putTags = () => {
     // (side by side at the front, a long name gives way to its neighbour's)
     const n = now?.at === "call" ? now.called.length : 0;
-    const most = n > 1 ? Math.round((front(n, wide)[1].x - front(n, wide)[0].x) * (focal() / eye.dist.x) * 0.94) : 0;
+    const most = n > 1 ? Math.round(between(n, wide) * (focal() / eye.dist.x) * 0.94) : 0;
     if (Math.abs(most - room) > 1) {
       room = most;
       for (const el of tagOf.values()) el.style.maxWidth = room ? `${room}px` : "";
@@ -743,7 +748,7 @@ export function makeStage(o: {
   const wantTags = () => {
     tagged.clear();
     if (!now) return;
-    if (now.at === "call") now.called.forEach((c) => tagged.add(c.id));
+    if (now.at === "call" && named) now.called.forEach((c) => tagged.add(c.id));
     if (now.at === "toss") {
       tagged.add(now.king);
       tagged.add(now.rebel);
@@ -807,7 +812,12 @@ export function makeStage(o: {
       cloud.rotation.set(clamp(z.v * 0.03, -0.12, 0.12), 0, clamp(x.v * -0.05, -0.14, 0.14));
       ride.who?.at(x.x, y.x + bob, z.x);
     }
-    for (const p of people.values()) p.step(dt, t, calm);
+    // (whoever sent the order isn't left in the dark while the lamps are on somebody else)
+    const boss = now?.at === "call" || now?.at === "cheer" ? now.king : "";
+    for (const p of people.values()) {
+      p.lit(p.id === boss && p.root.position.z < DAIS.z + 2);
+      p.step(dt, t, calm);
+    }
     // the crown
     cr.size.step(dt);
     cr.tilt.step(dt);
@@ -996,8 +1006,13 @@ export function makeStage(o: {
       shake.x = 0;
       // (all of the slips they hold up, and a king who's one of them holds theirs over the crown)
       const s = now;
-      if (s?.at === "call") frame({ ...callShot(s.called.length), ...(s.called.some((c) => c.id === s.king) ? { y: 1.36, h: 3.8 } : { y: 1.2, h: 3.4 }) }, 1, true);
-      else frame(shot, 1, true);
+      if (s?.at === "call") {
+        const n = s.called.length;
+        const c = callShot(n);
+        // (on a wide screen they stand further apart)
+        const w = c.w + (n > 1 ? (between(n, was.wide) - between(n, 0)) * (n - 1) : 0);
+        frame({ ...c, w, ...(s.called.some((c) => c.id === s.king) ? { y: 1.36, h: 3.8 } : { y: 1.2, h: 3.4 }) }, 1, true);
+      } else frame(shot, 1, true);
       aim(0);
       // (nobody's caught with their eyes shut)
       for (const p of people.values()) p.look();
