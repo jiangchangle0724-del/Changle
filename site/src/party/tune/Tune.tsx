@@ -20,7 +20,7 @@ import { Sleeve } from "./Crate";
 import { DAILY_SONGS, dailyIds, dailyPool, dailySeed, dayKey, keepDaily, readDaily, type DailyDone } from "./daily";
 import { sleeveSlide } from "./deckSound";
 import { Finale } from "./Finale";
-import { boxOf, leaveBehind, type From } from "./flight";
+import { leaveShelf, type From } from "./flight";
 import { keepHow, readHow, type How } from "./How";
 import { Own, type OwnKept } from "./Own";
 import { tuneChoice } from "./parts";
@@ -142,10 +142,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     }
   };
   const start = (g: Game) => {
-    const d = boxOf(refs.disc.current);
-    // (the sleeve's record is drawn 1.28 times its box, as the player's fills its own)
-    from.current = { deck: boxOf(refs.deck.current), disc: d && { ...d, w: d.w * 1.28, h: d.h * 1.28 } };
-    leaveBehind(refs.crate.current);
+    from.current = leaveShelf(refs);
     sleeveSlide();
     first.current = null;
     setGame(g);

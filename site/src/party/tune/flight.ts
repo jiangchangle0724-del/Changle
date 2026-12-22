@@ -15,11 +15,20 @@ export const boxOf = (el: Element | null | undefined): Box | null => {
   return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null;
 };
 
+/** Off the shelf: where the player and the record are, for the flight, and the crate left to go its way. */
+export function leaveShelf(refs: { crate: RefObject<HTMLElement | null>; disc: RefObject<HTMLElement | null>; deck: RefObject<HTMLElement | null> }): From {
+  const d = boxOf(refs.disc.current);
+  // (the sleeve's record is drawn 1.28 times its box, as the player's fills its own)
+  const from = { deck: boxOf(refs.deck.current), disc: d && { ...d, w: d.w * 1.28, h: d.h * 1.28 } };
+  leaveBehind(refs.crate.current);
+  return from;
+}
+
 /** how long the record is in the air, ms */
 export const FLIGHT = 760;
 
 /** The shelf on its way out: a picture of it, over the new screen, going up and away. */
-export function leaveBehind(el: HTMLElement | null) {
+function leaveBehind(el: HTMLElement | null) {
   if (!el || reduced() || typeof el.animate !== "function") return;
   const r = el.getBoundingClientRect();
   const c = el.cloneNode(true) as HTMLElement;

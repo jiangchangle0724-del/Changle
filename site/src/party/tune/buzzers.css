@@ -47,6 +47,11 @@
 .bd.is-lose .dumpling {
   filter: saturate(0.6);
 }
+.bd.is-lose .du-smile {
+  transform: rotate(180deg);
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
 .bd.is-out .dumpling {
   filter: grayscale(0.85) brightness(0.62);
 }

@@ -58,7 +58,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   const { drank } = useRoom();
   const [queue, setQueue] = useState<PenaltyEvent[]>([]);
   useRoomEvent((e) => {
-    if (e.k === "penalty") setQueue((q) => [...q, e].slice(-4));
+    if (e.k === "penalty" && !e.quiet) setQueue((q) => [...q, e].slice(-4));
   });
   const cur = queue[0] ?? null;
   const ref = useRef<HTMLDivElement>(null);

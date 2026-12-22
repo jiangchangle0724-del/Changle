@@ -120,7 +120,9 @@ export function useNetSong(v: TuneView, sound: boolean) {
   const bands = useMemo(() => spans.map((x) => x / spans[2]), [spans[0], spans[1], spans[2]]); // eslint-disable-line react-hooks/exhaustive-deps
   const rest = useRef<number | null>(null);
   const live = (): DeckLive => {
-    if (djMode || v.phase === "ready" || v.phase === "end") return { turning: djMode && v.phase === "listen", at: null };
+    if (v.phase === "ready" || v.phase === "end") return { turning: false, at: null };
+    // (the host's own songs: on, and nobody here knows how far)
+    if (djMode) return { turning: v.phase === "listen", at: 0.3 };
     if (v.phase === "reveal") return { turning: true, at: rest.current ?? bands[0] };
     const t = v.phase === "answer" ? (v.pausedAt ?? now()) : now();
     const first = v.stageAt[0] ?? t;

@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { AV_COLORS, colorFor } from "../../account/Avatar";
 import { DumplingArt } from "../dj/crowd/Dumpling";
 import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
 import { colorOf } from "../dj/crowd/who";
@@ -16,6 +17,21 @@ export function looksOf(ids: string[]): Map<string, Look> {
   const props = propsOf(ids, undefined, isXmas(new Date()));
   return new Map(ids.map((id, i) => [id, { color: COLORS[i % COLORS.length], prop: props.get(id) ?? "sprout" }]));
 }
+/**
+ * A table's seats with no two the same colour (until there are more people than colours): whoever sat
+ * down first keeps their face's own, the next gets one well away from it. In a race the colour is who
+ * you are, on every phone and on the big screen (its 3D floor takes these seats as they come).
+ */
+export function apart(seats: SeatView[]): SeatView[] {
+  const used = new Set<number>();
+  return seats.map((s) => {
+    const own = (s.uid ? (s.ac ?? 0) : colorFor(s.id)) % AV_COLORS.length;
+    let c = own;
+    for (let i = 0; used.has(c) && i < AV_COLORS.length; i++) c = (c + 4) % AV_COLORS.length;
+    used.add(c);
+    return c === own ? s : { ...s, uid: s.uid || "guest", ac: c };
+  });
+}
 /** A table's seats, as they look at the DJ booth and on the big screen: their face's own colour. */
 export function looksOfSeats(seats: SeatView[], host: string | undefined): Map<string, Look> {
   const props = propsOf(
@@ -23,7 +39,7 @@ export function looksOfSeats(seats: SeatView[], host: string | undefined): Map<s
     host,
     isXmas(new Date()),
   );
-  return new Map(seats.map((s) => [s.id, { color: colorOf(s), prop: props.get(s.id) ?? "sprout" }]));
+  return new Map(apart(seats).map((s) => [s.id, { color: colorOf(s), prop: props.get(s.id) ?? "sprout" }]));
 }
 export const useLooks = (people: { id: string }[]) => {
   const key = people.map((p) => p.id).join("|");

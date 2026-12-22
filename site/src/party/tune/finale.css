@@ -41,6 +41,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   padding-inline: 12%;
 }
+.fin-podium.n4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fin-podium li:nth-child(4) {
+  order: 4;
+}
 /* the winner in the middle, as on any podium */
 .fin-podium li {
   display: grid;
@@ -89,6 +95,9 @@
 }
 .fin-podium .is-2 .fin-step {
   height: 112px;
+}
+.fin-podium .is-4 .fin-step {
+  height: 62px;
 }
 @keyframes fin-rise {
   from {

@@ -3589,8 +3589,9 @@ tuneTest("tune: synced clips, buzz, wrong locks out, points by speed", () => {
   ok(v.phase === "reveal" && v.correct === "p2" && v.scores.p2 === 3, "right in the first clip: 3 points");
   ok(v.tune === right, "the reveal names the tune");
   t.advance(1000);
-  ok(t.pens().some((p) => p.who[0] === "p1"), "the wrong answer drank");
-  // DJ mode: host judges
+  ok(t.pens().some((p) => p.who[0] === "p1" && p.quiet), "the wrong answer drank, with no stamp over everyone's buzzers");
+  // DJ mode: host judges (a race whatever the table's setting: there are no titles to pick from)
+  t.g("p0", "quiz", { on: true });
   t.g("p0", "mode", { mode: "dj" });
   t.g("p0", "go");
   t.g("p0", "buzz");
@@ -3600,6 +3601,13 @@ tuneTest("tune: synced clips, buzz, wrong locks out, points by speed", () => {
   ok(t.view<V<"tune">>("p0").phase === "answer", "only the DJ judges");
   t.g("p0", "judge", { ok: true });
   ok(t.view<V<"tune">>("p0").scores.p2 === 4, "DJ said yes: a point");
+  // the end: last place's stamp, over the whole screen this time, once the podium has had its moment
+  t.g("p0", "end");
+  ok(t.view<V<"tune">>("p0").phase === "end", "the host ends it");
+  t.advance(2500);
+  ok(!t.pens().some((p) => p.kind === "two"), "the podium first");
+  t.advance(1500);
+  ok(t.pens().some((p) => p.kind === "two" && !p.quiet), "then last place's stamp");
 });
 
 tuneTest("tune: real songs play in sync, never twice, and the reveal names the song", () => {

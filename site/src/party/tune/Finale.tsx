@@ -29,7 +29,8 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const steps = ranked.slice(0, 3);
+  // (four at the table: a step each, nobody left standing beside it)
+  const steps = ranked.slice(0, ranked.length === 4 ? 4 : 3);
   // the same score stands at the same height
   const place = (s: number) => ranked.findIndex((p) => p.score === s);
   return (
@@ -49,7 +50,7 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
             {steps.map((p, i) => (
               <li key={p.id} className={`is-${place(p.score) + 1}`} style={{ ["--tc" as string]: p.look.color, ["--k" as string]: i } as CSSProperties}>
                 <span className="fin-who">
-                  <Buddy look={p.look} mood={p.score === top && top > 0 ? "win" : "easy"} i={i} />
+                  <Buddy look={p.look} mood={p.score === top && top > 0 ? "win" : i === 3 ? "lose" : "easy"} i={i} />
                 </span>
                 <span className="fin-step">
                   <strong className="tabular">{p.score}</strong>
@@ -58,9 +59,9 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
               </li>
             ))}
           </ol>
-          {ranked.length > 3 && (
+          {ranked.length > steps.length && (
             <ul className="fin-rest">
-              {ranked.slice(3).map((p) => (
+              {ranked.slice(steps.length).map((p) => (
                 <li key={p.id} style={{ ["--tc" as string]: p.look.color } as CSSProperties}>
                   <Buddy look={p.look} mood={p.score === ranked[ranked.length - 1].score ? "lose" : "easy"} />
                   <span>{p.name}</span>

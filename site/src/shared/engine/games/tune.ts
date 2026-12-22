@@ -99,6 +99,8 @@ const DJ_LISTEN_MS = 120_000;
 const NEXT_MS = 7500;
 /** a real song gets a little longer at the reveal: it keeps playing */
 const SONG_NEXT_MS = 9500;
+/** the last screen's own show first (the podium, the record of the night), then last place's stamp */
+const END_STAMP_MS = 3600;
 const HEARD_MAX = 1500;
 
 const CATALOG: Song[] = SONG_ROWS.map(fromRow);
@@ -237,7 +239,8 @@ function settleQuiz(s: S, api: Api) {
   const missed = ids.filter((pid) => !right.includes(pid));
   if (right.length) api.fx("correct", right[0]);
   else api.fx("wrong");
-  if (missed.length && missed.length < ids.length + 1) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { delay: 900 });
+  // (quiet: the reveal is the song's moment, on every phone. The game's own screen says who drinks)
+  if (missed.length) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
 }
 
 function finish(s: S, api: Api) {
@@ -250,7 +253,7 @@ function finish(s: S, api: Api) {
   const lo = Math.min(...vals);
   const hi = Math.max(...vals);
   api.fx("win");
-  if (lo < hi) api.penalty(ids.filter((pid) => (s.scores[pid] ?? 0) === lo), "two", t("猜歌名：最后一名", "Name That Tune: last place"), { delay: 2200 });
+  if (lo < hi) api.penalty(ids.filter((pid) => (s.scores[pid] ?? 0) === lo), "two", t("猜歌名：最后一名", "Name That Tune: last place"), { delay: END_STAMP_MS });
 }
 
 function points(s: S, at: number) {
@@ -284,7 +287,8 @@ function resolve(s: S, api: Api, ok: boolean) {
     return;
   }
   api.fx("wrong", pid);
-  api.penalty([pid], "sip", t("猜歌名：猜错了", "Name That Tune: wrong answer"), { delay: 700 });
+  // (quiet: the song's already back on, and everyone else still has to be able to hit their buzzer)
+  api.penalty([pid], "sip", t("猜歌名：猜错了", "Name That Tune: wrong answer"), { quiet: true });
   s.locked.push(pid);
   s.buzzer = null;
   resume(s, api);
@@ -427,7 +431,8 @@ export const tune: GameDef<S> = {
         return;
       }
       case "buzz": {
-        if (s.quiz || s.phase !== "listen" || s.locked.includes(pid) || !players(s, api).includes(pid)) return;
+        // (the host's own songs are always a race: there are no titles to pick from)
+        if ((s.quiz && s.mode !== "dj") || s.phase !== "listen" || s.locked.includes(pid) || !players(s, api).includes(pid)) return;
         if (s.mode !== "dj" && api.now < s.stageAt[0] - 300) return;
         s.buzzer = pid;
         s.phase = "answer";
