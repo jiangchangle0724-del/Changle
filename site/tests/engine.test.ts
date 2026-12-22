@@ -65,7 +65,7 @@ import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
 import { INK_NAMES } from "../src/components/plateLabels";
 import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
-import { sameWord, saysWord } from "../src/shared/engine/games/undercover";
+import { PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
 import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "../src/online/games/drawHint";
@@ -871,6 +871,8 @@ test("undercover: words private, vote, win", () => {
   ok(r.phase === "reveal" && r.out?.pid === ucId && r.out.role === "uc", "undercover voted out");
   ok(r.winner === "civ", "civilians win");
   t.g("p0", "next");
+  ok(!t.pens().length, "the end screen first");
+  t.advance(PAY_MS);
   ok(t.pens().some((p) => p.who.includes(ucId)), "loser drinks");
   ok(t.view<Extract<GameView, { id: "undercover" }>>(civId).roles !== null, "roles revealed at end");
 });
@@ -1073,6 +1075,7 @@ ucTest("undercover: the number of undercovers follows the table until the host s
   const hostNow = t2.eng.d.host;
   const end = t2.view<V>(hostNow);
   ok(end.phase === "end" && end.winner === "civ" && end.out === null && end.roles !== null && end.pair !== null, `the undercover left: civilians win on the spot (${end.phase}, ${end.winner}, out ${JSON.stringify(end.out)})`);
+  t2.advance(PAY_MS);
   ok(t2.pens().length === pensBefore, "nobody left at the table loses, so no penalty");
   ok(t2.eng.d.timers.every((x) => x.key !== "g:talk" && x.key !== "g:vote"), `the talk timer is gone (${t2.eng.d.timers.map((x) => x.key).join(",") || "none"})`);
   t2.g(hostNow, "again");
@@ -1090,6 +1093,7 @@ ucTest("undercover: the number of undercovers follows the table until the host s
   t3.act(civs[1], { a: "leave" });
   const v3 = t3.view<V>(t3.eng.d.host);
   ok(v3.phase === "end" && v3.winner === "uc" && v3.out === null, `two gone, one each side: the undercover wins now (${v3.phase}, ${v3.winner})`);
+  t3.advance(PAY_MS);
   const pen = t3.pens().at(-1);
   ok(!!pen && pen.who.length === 1 && pen.who[0] === civs[2], `the civilian still at the table drinks (${JSON.stringify(pen?.who)})`);
 
@@ -1210,6 +1214,7 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
   ok(v3.guess?.right === true && v3.winner === "blank", "the host counts it: the blank wins");
   const pensBefore = t3.pens().length;
   t3.g("p0", "next");
+  t3.advance(PAY_MS);
   const pen = t3.pens().at(-1)!;
   ok(t3.pens().length === pensBefore + 1 && pen.who.length === 6 && !pen.who.includes(blank), `everyone but the blank drinks (${pen.who})`);
 
@@ -1233,7 +1238,7 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
   t5.g("p0", "force", { phase: "talk" });
   const blank5 = t5.ids.find((id) => st(t5).roles[id] === "blank")!;
   for (const id of t5.ids) t5.g(id, "vote", { target: id === blank5 ? t5.ids.find((x) => x !== blank5)! : blank5 });
-  t5.advance(46_000);
+  t5.advance(51_000);
   const v5 = t5.view<V>("p0");
   ok(v5.phase === "reveal" && v5.guess?.right === false && v5.guess.text === "", `no guess in time: a miss (${v5.phase})`);
 

@@ -47,4 +47,14 @@ for page in "${PAGES[@]}"; do
   xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "${page%%\?*}" | tr / -).png" > /dev/null 2>&1
   i=$((i + 1))
 done
+# games under way (ios_scenes.mjs puts a driver into this copy of the site that taps for us)
+if [ $# -eq 0 ]; then
+  node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
+  while IFS=$'\t' read -r name page seconds film <&3; do
+    if [ -n "$film" ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & FILM=$!; sleep 2; fi
+    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep "$seconds"
+    xcrun simctl io "$ID" screenshot "$OUT/$name.png" > /dev/null 2>&1
+    if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; fi
+  done 3< "$OUT/scenes.tsv"
+fi
 ls -la "$OUT"
