@@ -15,8 +15,8 @@
 //   PUT    /split/api/ledgers/<id>/files/<file>  store one, signed in; the body is the file (a FILE_TYPES type, at most FILE_MAX) → Stored (201; 200 when it was stored already)
 //   GET    /split/api/ledgers/<id>/files/<file>  the file itself
 //   DELETE /split/api/ledgers/<id>/files/<file>  take it off the ledger and out of the bucket → { ok: true }
-//   POST   /split/api/ledgers/<id>/files/<file>/read  read it as a receipt, signed in → ReadReply
-//   POST   /split/api/ledgers/<id>/files/<file>/items its lines, for 小票逐项分, signed in → ItemsReply
+//   POST   /split/api/ledgers/<id>/files/<file>/read  read it as a receipt, for a member → ReadReply
+//   POST   /split/api/ledgers/<id>/files/<file>/items its lines, for 小票逐项分, for a member → ItemsReply
 //
 //   GET    /split/api/me/ledgers            my ledgers, keys and all             → MyLedgers
 //   PUT    /split/api/me/ledgers/<id>       keep one in my ledgers (or update it) { me? } → MineBody
@@ -67,7 +67,9 @@
 // the account sent goes, from every ledger, with all that was kept for the account.
 //
 // Reading a receipt (src/server/read.ts): a file of the ledger's, sent to Google's Gemini to read
-// the total, its currency, the shop, the tip and tax in the total, and the day, for the phone to fill in. Signed in, with the key; at most
+// the total, its currency, the shop, the tip and tax in the total, and the day, for the phone to fill in. Signed in, with the key, and for a member
+// of changle.ca or its owner (Steve, 2026-12-22: what an AI does is theirs; anyone else is told "member", 403, and types the amount; the rooms server
+// says who is one, and when it can't, "down", 503); at most
 // READS_PER_DAY a day for an account ("limit", 429), and READ_BUDGET a month for the site, after
 // which nothing is read until the next month ("budget", 429). Without Google's key, nothing is
 // ("off", 403); Google not answering, or failing, is "failed" (502). `read` is null when there was
@@ -165,7 +167,7 @@ export type { Count, FileInfo, Invite, Invited, Items, ItemsReply, Mine, Read, R
  * address's, are used up; "today" (429), the site's are; "to" (400), the address is one the site
  * doesn't mail; "mail" (503), it didn't go out.
  */
-export type ApiError = { error: ErrorCode | "limit" | "notfound" | "signin" | "down" | "quota" | "big" | "friends" | "off" | "budget" | "failed" | "me" | "settled" | "again" | "today" | "to" | "mail" };
+export type ApiError = { error: ErrorCode | "limit" | "notfound" | "signin" | "down" | "quota" | "big" | "friends" | "off" | "member" | "budget" | "failed" | "me" | "settled" | "again" | "today" | "to" | "mail" };
 
 /** What the live connection sends: the whole ledger, and the number of its last change. */
 export type Push = { t: "ledger"; seq: number; ledger: Ledger };

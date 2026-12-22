@@ -30,6 +30,9 @@
  *   npx tsx scripts/split_check.ts read     a receipt read for its amount, by the stand-in for Google (the
  *                                           server run with --var FAKE_READ:1): read and said so, not read
  *                                           over what was typed, nothing on it, another currency, none to be had
+ *   npx tsx scripts/split_check.ts members  someone who isn't a member: a receipt's photo is kept and nothing is read,
+ *                                           with the way to membership where the reading would be (记一笔, 按小票,
+ *                                           几张小票), at two sizes and in both languages; the server has the last word
  *   npx tsx scripts/split_check.ts sheet    the sheets under a finger (ui/sheetdrag.ts): dragged by the handle and by a
  *                                           list at its top, followed and brightening the page behind; put down and
  *                                           sprung back, thrown and gone (its back entry with it), pulled up, caught
@@ -103,7 +106,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -159,8 +162,11 @@ const CAST: [string, string][] = [
 const circleOf = (account: string) => account.slice(0, account.indexOf("_"));
 /** A friend of `account`'s, by the name after the "_" in theirs. */
 const friendOf = (account: string, name: string) => `${circleOf(account)}_${name}`;
+/** Who is a member of changle.ca (reading a receipt is theirs): everyone, but for an account whose name ends in "_Free" (tools/split/tests/accounts.ts, memberOf, says the same to 两清's server). `lapsed`: the page still has one down as a member. */
+const lapsed = new Set<string>();
+const isMember = (account: string) => !account.endsWith("_Free") || lapsed.has(account);
 /** The account as the rooms server describes it to its own phone (src/account/AccountContext.tsx, SelfUser). */
-const userOf = (account: string) => ({ id: account, name: "Check", city: "", gender: "", bio: "", av: 0, ac: 2, handle: account, since: 0, email: "check@example.com", phone: "", admin: false });
+const userOf = (account: string) => ({ id: account, name: "Check", city: "", gender: "", bio: "", av: 0, ac: 2, handle: account, since: 0, email: "check@example.com", phone: "", admin: false, member: isMember(account) ? { tier: "gift", until: null, since: 0 } : null });
 /** The messages phones sent in the site's chat, to whom and what: an invitation's friend is told there. */
 const chats: { from: string; to: string; body: string }[] = [];
 /** Where the site keeps who is signed in on a phone (src/lib/api.ts, src/account/AccountContext.tsx). */
@@ -3440,6 +3446,106 @@ async function friends() {
 }
 
 // ---------- reading: a receipt read for its amount ----------
+/** What an AI does is the members' (Steve, 2026-12-22): for anyone else a receipt's photo is kept, the amount is typed, and where the reading would be there is the way in. */
+async function forMembers() {
+  for (const [w, h, lang] of [[390, 664, "zh"], [320, 568, "en"]] as const) {
+    const at = `${lang} ${w}x${h}`;
+    const word = (k: Word) => W[k][lang];
+    const press = (page: Page, k: Word) => page.getByRole("button", { name: word(k), exact: true });
+    const a = await phone(w, h, lang);
+    const account = anAccount("Free");
+    await signIn(a, account);
+    const pa = await a.newPage();
+    watch(pa, true); // (the server's own "no" is said by the browser too)
+    const asked: number[] = [];
+    pa.on("response", (r) => {
+      if (/\/files\/[^/]+\/(read|items)$/.test(new URL(r.url()).pathname)) asked.push(r.status());
+    });
+    const axe = async (name: string) => {
+      const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+      ok(!found.length, `${at}: axe has nothing to say about ${name}${found.length ? ` (${found.slice(0, 3).join("; ")})` : ""}`);
+    };
+    const attach = (...texts: string[]) => pa.locator(".split-note-row input[type=file]").setInputFiles(texts.map((text, i) => ({ name: `receipt${i}.pdf`, mimeType: "application/pdf", buffer: aPdf(text) })));
+    const line = pa.locator(".members-ai-line");
+    const sheet = pa.getByRole("dialog");
+    /** the way in: where it leads, beside the page, and a tap's height */
+    const wayIn = async () => {
+      const [href, target, box] = [await line.getAttribute("href"), await line.getAttribute("target"), await line.boundingBox()];
+      return href === "/member" && target === "_blank" && !!box && box.height >= 44 && box.x >= 0 && box.x + box.width <= w;
+    };
+    await pa.goto(`${base}/split`);
+    await press(pa, "start").click();
+    await sheet.locator("input").nth(0).fill(lang === "zh" ? "小票" : "Receipts");
+    await sheet.locator("#split-who-else").fill("Amy");
+    await sheet.getByRole("button", { name: word("startIt"), exact: true }).click();
+    await sheet.locator(".split-qr").waitFor({ timeout: 15_000 });
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made`);
+
+    // one receipt, in 记一笔
+    await press(pa, "addExpense").click();
+    await pa.locator(".split-keys").waitFor();
+    await attach("receipt:42.50 CAD Tim Hortons");
+    await line.waitFor({ timeout: 15_000 });
+    await pa.waitForTimeout(300);
+    await pa.screenshot({ path: join(out, `members-add-${lang}-${w}x${h}.png`) });
+    const scrolls = Number(await pa.evaluate("document.scrollingElement.scrollHeight - innerHeight"));
+    ok((await line.innerText()).trim() === word("readMembers") && (await wayIn()) && !asked.length && (await pa.locator(".split-photo-button .split-thumb").count()) === 1 && (await pa.locator(".split-scan").count()) === 0,
+      `${at}: a receipt's photo is kept, nobody asks to have it read, and the line says what a member has and leads to /member${scrolls > 0 ? ` (the page scrolls ${scrolls}px)` : ""}`);
+    await axe("the line in 记一笔");
+    await type(pa, "42.5");
+    ok((await line.count()) === 0 && (await pa.locator(".split-add-amount output").textContent()) === "$42.5", `${at}: the amount is typed, and the line gives way`);
+
+    // 按小票, with that photo
+    await pa.getByRole("button", { name: re(word("sharedBy")) }).click();
+    await sheet.getByRole("radio", { name: word("itemsTab"), exact: true }).click();
+    await line.waitFor();
+    await pa.waitForTimeout(300);
+    await pa.screenshot({ path: join(out, `members-items-${lang}-${w}x${h}.png`) });
+    ok((await line.innerText()).trim() === word("itemsMembers") && (await wayIn()) && (await sheet.getByRole("button", { name: word("itemsButton"), exact: true }).count()) === 0, `${at}: 按小票 says what it does, and that reading the lines is the members'`);
+    await axe("按小票");
+    await sheet.getByRole("radio", { name: word("evenly"), exact: true }).click();
+    await sheet.getByRole("button", { name: word("ok"), exact: true }).click();
+    await closed(pa);
+    await press(pa, "done").click();
+    await pa.locator(".split-keys").waitFor({ state: "hidden" });
+    /** so many recorded, as the server has them */
+    const recorded = (n: number) => pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].server.entries.length === ${n}`);
+    await recorded(1);
+    const kept = (await keptBy(pa)).held[0].server.entries as { amount: number; files?: string[] }[];
+    ok(kept.length === 1 && kept[0].amount === 4250 && kept[0].files?.length === 1, `${at}: recorded, with its photo`);
+
+    // several at once
+    await press(pa, "addExpense").click();
+    await pa.locator(".split-keys").waitFor();
+    await attach("receipt:12.00 CAD Deli", "receipt:30.00 CAD Bakery");
+    await sheet.getByRole("button", { name: word("severalApart").replace("{n}", "2"), exact: true }).click();
+    const rows = pa.locator(".split-batch-row");
+    await rows.nth(1).locator("input").waitFor({ timeout: 15_000 });
+    await pa.waitForTimeout(300);
+    await pa.screenshot({ path: join(out, `members-several-${lang}-${w}x${h}.png`) });
+    ok((await pa.locator(".split-batch-lead").innerText()) === word("receiptsLeadType") && (await wayIn()) && (await rows.locator("strong").allInnerTexts()).every((x) => x === word("receiptsType")) && !asked.length, `${at}: 几张小票: each photo is there with an amount to type, and nothing was read`);
+    await axe("几张小票");
+    await rows.nth(0).locator("input").fill("12");
+    await pa.getByRole("button", { name: word("receiptsSaveOne"), exact: true }).click();
+    await rows.first().waitFor({ state: "detached" });
+    await recorded(2);
+    await pa.waitForTimeout(500);
+    ok((await keptBy(pa)).held[0].server.entries.length === 2, `${at}: the one with an amount is recorded, the other is left out`);
+
+    // a membership that ran out, with the page still thinking it runs: the server says so, and so does the line
+    lapsed.add(account);
+    await signTo(pa, account);
+    await press(pa, "addExpense").click();
+    await pa.locator(".split-keys").waitFor();
+    await attach("receipt:8.00 CAD Cafe");
+    await line.waitFor({ timeout: 15_000 });
+    ok(asked.join() === "403" && (await pa.locator(".split-scan").count()) === 0, `${at}: the page thinks there is a membership and the server knows better: the scan stops, and the line says whose reading is`);
+    await a.close();
+  }
+}
+
 async function reading() {
   const a = await phone(390, 664, "zh");
   // (one read refused on purpose, further down, leaves the browser saying so)
@@ -7802,6 +7908,7 @@ if (what === "photos" && local) await photos();
 if (what === "all" || what === "gate") await gate();
 if ((what === "all" || what === "friends") && local) await friends();
 if ((what === "all" || what === "read") && local) await reading();
+if ((what === "all" || what === "members") && local) await forMembers();
 if (what === "all" || what === "view") await viewing();
 if (what === "all" || what === "search") await searching();
 if (what === "all" || what === "pay") await paying();

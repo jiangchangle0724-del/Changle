@@ -9,6 +9,7 @@ import { bookingPlanIn } from "../engine/booking";
 import { customPlanIn } from "../engine/custom";
 import { lookOf } from "../engine/look";
 import { mealOf } from "../engine/meal";
+import { codesIn } from "../engine/table";
 import { vancouverDay } from "../engine/time";
 import { DETAIL_START, questionsOf, startOf, textsIn, toSay, wantedIn, type ShopText, type WordKind } from "../engine/words";
 import { translateWords } from "./claude";
@@ -34,7 +35,7 @@ async function textsOf(db: D1Database, shopId: string, now: number): Promise<{ n
   const shown = "f.shop_id = ?1 AND f.status != 'draft' AND (f.kind = 'store' OR f.closes_at > ?2)";
   const since = now - OLD_MS;
   const [shops, offers, items, points, rules, notes, reviews, questions, answers] = await db.batch<Row>([
-    db.prepare("SELECT name, COALESCE(NULLIF(category, ''), kind) AS kind, status, tagline, about, contact, pay, permit, look, notice, booking, custom FROM shops WHERE id = ?1").bind(shopId),
+    db.prepare("SELECT name, COALESCE(NULLIF(category, ''), kind) AS kind, status, tagline, about, contact, pay, permit, look, notice, booking, codes, custom FROM shops WHERE id = ?1").bind(shopId),
     db.prepare(`SELECT kind, title, note, arrived_note FROM offers f WHERE ${shown} ORDER BY created_at DESC LIMIT 60`).bind(shopId, since),
     db.prepare(`SELECT DISTINCT i.section, i.name, i.variant, i.pack, i.meal, i.detail, i.allergens FROM items i JOIN offers f ON f.id = i.offer_id WHERE ${shown} LIMIT ${GOODS_MOST}`).bind(shopId, since),
     db.prepare(`SELECT DISTINCT p.name, p.address, p.hours FROM pickup_points p JOIN offers f ON f.id = p.offer_id WHERE ${shown} LIMIT 100`).bind(shopId, since),
@@ -91,6 +92,9 @@ async function textsOf(db: D1Database, shopId: string, now: number): Promise<{ n
     add("address", plan.address);
     add("bookingnote", plan.note);
   }
+  // (桌码, T91: what its tables may ask for)
+  const codes = codesIn(shop.codes);
+  if (codes?.on) for (const one of codes.menu) add("good", one.name);
   const makes = customPlanIn(shop.custom);
   if (makes?.on) {
     for (const kind of makes.kinds) {

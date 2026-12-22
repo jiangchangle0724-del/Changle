@@ -87,6 +87,9 @@ export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", classNa
   );
 });
 
+/** The sleeping face, ahead of time: whoever waits for a signal (components/ScreenGuard) can't fetch it then. */
+export const fetchSleeper = () => hold(`face-${FACE.sleep}`);
+
 /** Every face, ahead of time: a mood must never wait for its picture. */
 export function fetchFaces() {
   for (const f of new Set(Object.values(FACE))) if (!isHere(`face-${f}`)) hold(`face-${f}`).catch(() => {});

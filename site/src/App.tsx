@@ -10,9 +10,9 @@ import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
 import { loadScreens } from "./elsewhere";
-import { back, go, titleOf, useRoute, type Route } from "./router";
+import { back, go, titleHere, useRoute, type Route } from "./router";
 import { AccountProvider, useAccount } from "./account/AccountContext";
-import { ScreenGuard } from "./components/ScreenGuard";
+import { LateSheet, ScreenGuard } from "./components/ScreenGuard";
 import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
 import { api } from "./lib/api";
@@ -128,7 +128,7 @@ function Shell() {
     openSignIn();
   }, [wantsLogin, openSignIn]);
   useEffect(() => {
-    document.title = titleOf(route, lang);
+    document.title = titleHere(route, lang) ?? document.title;
   }, [route, lang]);
   useSoloHistory(short ? { kind: "home", tab: "party" } : route);
   useEffect(() => initAudio(), []);
@@ -185,18 +185,22 @@ function Shell() {
   if (route.kind === "tv")
     return (
       <SiteGate signIn={null}>
-        <Suspense fallback={null}>
-          <TvApp key={`${route.code ?? "new"}:${route.game ?? ""}`} code={route.code} game={route.game} />
-        </Suspense>
+        <ScreenGuard>
+          <Suspense fallback={null}>
+            <TvApp key={`${route.code ?? "new"}:${route.game ?? ""}`} code={route.code} game={route.game} />
+          </Suspense>
+        </ScreenGuard>
       </SiteGate>
     );
   if (route.kind === "djtest" || (seasonal && route.tv))
     return (
       <SiteGate signIn={null}>
-        <Suspense fallback={null}>
-          {route.kind !== "djtest" && <CopyEditing />}
-          {screen}
-        </Suspense>
+        <ScreenGuard>
+          <Suspense fallback={null}>
+            {route.kind !== "djtest" && <CopyEditing />}
+            {screen}
+          </Suspense>
+        </ScreenGuard>
       </SiteGate>
     );
   // cancelling a waiting 换邮箱 or deletion from the mailed link works whatever the site's state: a
@@ -206,7 +210,9 @@ function Shell() {
       <>
         <div className="room-light" aria-hidden="true" />
         <main className="app">
-          <Suspense fallback={Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
+          <ScreenGuard>
+            <Suspense fallback={Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
+          </ScreenGuard>
         </main>
       </>
     );
@@ -216,14 +222,14 @@ function Shell() {
     <SiteGate
       signIn={
         signInUsed && (
-          <Suspense fallback={signInOpen && Loading && <Loading.SignInLoading lang={lang} onClose={() => openSignIn(false)} />}>
+          <LateSheet open={signInOpen} onClose={() => openSignIn(false)} fallback={signInOpen && Loading && <Loading.SignInLoading lang={lang} onClose={() => openSignIn(false)} />}>
             <SignInSheet />
-          </Suspense>
+          </LateSheet>
         )
       }
     >
       <div className="room-light" aria-hidden="true" />
-      {hadNews.current && <Suspense fallback={null}><PerkNews /></Suspense>}
+      {hadNews.current && <ScreenGuard quiet><Suspense fallback={null}><PerkNews /></Suspense></ScreenGuard>}
       <CopyEditing />
       <main className="app" style={route.kind === "game" ? ({ ["--gel" as string]: GAME_BY_ID[route.id].gel } as React.CSSProperties) : undefined}>
         <Scene sceneKey={key}>
@@ -250,9 +256,11 @@ const CopyEditor = lazy(() => import("./account/CopyEditor").then((m) => ({ defa
 function CopyEditing() {
   const { me } = useAccount();
   return me?.master ? (
-    <Suspense fallback={null}>
-      <CopyEditor />
-    </Suspense>
+    <ScreenGuard quiet>
+      <Suspense fallback={null}>
+        <CopyEditor />
+      </Suspense>
+    </ScreenGuard>
   ) : null;
 }
 

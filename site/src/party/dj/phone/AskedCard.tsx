@@ -13,8 +13,9 @@ import { Cover } from "../art";
 import { giftTag } from "../deck/words";
 import { singIt, type Ask, type G } from "./ask";
 
-/** how long the card stays if nobody touches it */
+/** how long the card stays if nobody touches it, and once the song's on */
 const STAY_MS = 9000;
+const AIRED_MS = 2600;
 
 /** 我来唱 on or off for a song of theirs: finding its karaoke video, or already theirs to sing. */
 function SingButton({ r, g, zh, big = false }: { r: ReqView; g: G; zh: boolean; big?: boolean }) {
@@ -56,13 +57,13 @@ export function AskedCard({ ask, g, zh, gift }: { ask: Ask; g: G; zh: boolean; g
   const key = last?.key ?? null;
   useEffect(() => {
     if (!key || held) return;
-    const t = window.setTimeout(() => dismiss.current(), STAY_MS);
+    const t = window.setTimeout(() => dismiss.current(), ask.aired ? AIRED_MS : STAY_MS);
     return () => window.clearTimeout(t);
-  }, [key, held, r?.sing, r?.to, r?.bday]);
+  }, [key, held, r?.sing, r?.to, r?.bday, ask.aired]);
   if (!last) return null;
   const p = last.pick;
   const dressed = r && (r.to || r.bday) ? giftTag(r, zh) : null;
-  const where = !r ? (zh ? "正在点…" : "Asking…") : n === 0 ? (zh ? "点上了，下一首就是它" : "It's in: up next") : zh ? `点上了，前面还有 ${n} 首` : `It's in: ${n} ahead of it`;
+  const where = ask.aired ? (zh ? "开始放了" : "It's on") : !r ? (zh ? "正在点…" : "Asking…") : n === 0 ? (zh ? "点上了，下一首就是它" : "It's in: up next") : zh ? `点上了，前面还有 ${n} 首` : `It's in: ${n} ahead of it`;
   return (
     <section key={last.key} className="djr-asked" role="status" onPointerDown={() => setHeld(true)}>
       <div className="djr-asked-top">
@@ -75,7 +76,7 @@ export function AskedCard({ ask, g, zh, gift }: { ask: Ask; g: G; zh: boolean; g
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      <div className="djr-acts">
+      <div className="djr-acts" hidden={ask.aired}>
         {r ? (
           <>
             <SingButton r={r} g={g} zh={zh} />
