@@ -9,7 +9,7 @@
 import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Sparkles, Swords, TrendingUp, UserPlus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
+import { CANT, RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
 import { take } from "../draft";
@@ -61,10 +61,10 @@ export function Cards({ v }: { v: RoomView }) {
   const [order, setOrder] = useState<"best" | "near">("best");
   const [approve, setApprove] = useState<string[]>(v.you.ballot.approve);
   const [veto, setVeto] = useState<string | null>(v.you.ballot.veto);
+  /** What the line that opened this asked of its list. `cant`: something we can't pick by. */
+  const [{ cant, openOnly: onlyOpen }] = useState(take);
   /** Closed places taken off this phone's list. */
-  const [openOnly, setOpenOnly] = useState(() => take("openOnly"));
-  /** The line that opened this asked for something we can't pick by. */
-  const [cant] = useState(() => take("cant"));
+  const [openOnly, setOpenOnly] = useState(onlyOpen);
   /** The rest of what's around, unfolded. */
   const [others, setOthers] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -200,7 +200,7 @@ export function Cards({ v }: { v: RoomView }) {
       </section>
       <Filters v={v} order={order} setOrder={setOrder} openOnly={openOnly} setOpenOnly={setOpenOnly} />
       {hours && <p class="hours-note small"><CalendarClock aria-hidden="true" />{hours}</p>}
-      {cant && <p class="hours-note small"><Sparkles aria-hidden="true" />{t("sayCant")}</p>}
+      {cant && <p class="hours-note small"><Sparkles aria-hidden="true" />{t("sayCant", { what: tx(CANT[cant]) })}</p>}
       <Outlook v={v} wanted={wanted} main={main} open={rest.filter(isOpen).length} hidden={openOnly && !list.length ? main.length : 0} setOpenOnly={setOpenOnly} />
       {!looking.length ? null : view === "swipe" ? (
         <SwipeDeck

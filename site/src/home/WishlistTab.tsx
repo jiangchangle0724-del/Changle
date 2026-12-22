@@ -123,8 +123,14 @@ function Wishes({ first }: { first?: number }) {
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const before = changes.current;
+      const get = () => fetchWishes(admin, signal);
       try {
-        const list = await fetchWishes(admin, signal);
+        // (asked twice before it says so: a server that is just being replaced answers a moment later)
+        const list = await get().catch(async (e) => {
+          if (signal?.aborted || now.current.length) throw e;
+          await new Promise((on) => setTimeout(on, 1200));
+          return get();
+        });
         if (signal?.aborted || (before !== changes.current && now.current.length)) return;
         setWishes(list);
         // (the order is set when the list arrives, not by a vote: a wish that jumped as you voted left a quick second tap on someone else's)

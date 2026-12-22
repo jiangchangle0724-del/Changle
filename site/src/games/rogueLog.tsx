@@ -22,6 +22,7 @@ import { RANK_COLOR, ROGUE_ART, seatArt, type Mood } from "./rogueArt";
 import { CardFace, useHouse } from "./rogueCards";
 import { Mug } from "./rogueTable";
 import { awardsOf, type Award } from "./rogueTitles";
+import { loadReport } from "./rogueWarm";
 import "../styles/rogue-sheets.css";
 
 /** One card of the deck as it was played: who drew it (a name, or a seat online), who its own penalty landed on. */
@@ -92,7 +93,7 @@ export function RogueLog({
     haptic(10);
     setDrawing(true);
     try {
-      const { renderReport } = await import("./rogueReport");
+      const { renderReport } = await loadReport();
       const blob = await renderReport({ lang, people, awards, deck, custom });
       setReport({ url: URL.createObjectURL(blob), blob });
     } catch {
@@ -104,7 +105,7 @@ export function RogueLog({
   const shareReport = async () => {
     if (!report) return;
     haptic(10);
-    const { sharePicture } = await import("./rogueReport");
+    const { sharePicture } = await loadReport();
     await sharePicture(report.blob, `changle-rogue-${deck}`, lang);
   };
   const closeReport = () => {

@@ -1,12 +1,14 @@
 /*
  * 许愿罐's jar (src/home/wish): the heap of stars comes to rest and stays in the glass whatever is done to
- * it, at any speed the phone draws; a wish for something the site has already is met with it (every game
- * goes by its own names); the words on the paper get the size they fit in.
+ * it, at any speed the phone draws, and is drawn as sharp as the phone can; a wish for something the site
+ * has already is met with it (every game goes by its own names); the words on the paper get the size they
+ * fit in.
  *   npx tsx tests/wish-jar.test.ts
  */
 import assert from "node:assert/strict";
 import { GAMES } from "../src/games/registry";
 import { already, gameAt } from "../src/home/wish/have";
+import { FULL, LEAST, Pace } from "../src/home/wish/jar/pace";
 import { PAPERS } from "../src/home/wish/jar/papers";
 import { anyTurn, MOST, Pile, sizeFor } from "../src/home/wish/jar/pile";
 import { FLOOR, MOUTH, offPicture, onPicture, widthAt } from "../src/home/wish/jar/shape";
@@ -112,6 +114,31 @@ ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
     assert.ok(Math.abs(o.x - x) < 1e-6 && Math.abs(o.y - y) < 1e-6 && Math.abs(o.depth - 5.25) < 1e-6);
   }
   ok("where a finger is on the picture is where the star goes");
+}
+
+{
+  /** ten seconds of drawing on a phone that takes this many milliseconds a frame: the dots it had, one after the other */
+  const drawn = (takes: (dots: number, k: number) => number) => {
+    const p = new Pace();
+    const had = [p.dots];
+    for (let t = 0, k = 0; t < 10_000; k++) {
+      const ms = takes(p.dots, k);
+      p.frame(ms / 1000);
+      if (p.dots !== had.at(-1)) had.push(p.dots);
+      t += ms;
+    }
+    return had;
+  };
+  for (const ms of [8.3, 11.1, 16.7]) assert.deepEqual(drawn(() => ms), [FULL], `a frame every ${ms} ms: all the dots`);
+  assert.deepEqual(drawn((_, k) => (k % 40 < 5 ? 45 : 16.7)), [FULL], "a phone that is busy now and then keeps them all");
+  // saving its battery, an iPhone draws thirty times a second whatever there is to draw: also when it is busy opening the page at first
+  assert.equal(drawn(() => 33.3).at(-1), FULL);
+  assert.equal(drawn((_, k) => (k < 15 && k % 3 === 0 ? 66.7 : 33.3)).at(-1), FULL);
+  // slow at drawing: it gives up as many as it takes, and no more
+  const some = drawn((dots) => Math.max(16.7, 10 * dots * dots));
+  assert.ok(some.at(-1)! < 1.5 && some.at(-1)! > LEAST && some.length === 3, `${some}`);
+  assert.equal(drawn((dots) => 30 * dots * dots).at(-1), LEAST);
+  ok("a slow phone draws fewer dots; one that is only saving its battery keeps them all");
 }
 
 {

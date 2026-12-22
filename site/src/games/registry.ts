@@ -172,7 +172,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "drama-queens",
     name: t("戏精大赏", "Drama Queens"),
-    blurb: t("演一出狗血剧，揪出谁是小三", "Act out a soap opera. Find the culprit."),
+    blurb: t("照着念台词，揪出谁在撒谎", "Read your lines. Find the liar."),
     // one person at a table can play (monologues and readings, the room guessing out loud); one phone passed round takes three
     minPlayers: 1,
     maxPlayers: 15,
@@ -180,8 +180,8 @@ export const GAMES: GameMeta[] = [
     category: "brain",
     minutes: 20,
     ready: true,
-    newUntil: "2026-12-01",
-    solo: { min: 3, hint: t("手机传着看身份牌，演完再传着投票", "Pass it round to read the cards, then again to vote") },
+    newUntil: "2027-01-15",
+    solo: { min: 3, hint: t("手机传着看身份牌，演完全桌一起指", "Pass it round to read the cards, then everyone points") },
   },
   {
     id: "postit",
