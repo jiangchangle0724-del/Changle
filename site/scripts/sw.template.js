@@ -45,7 +45,7 @@ self.addEventListener("fetch", (event) => {
         return (await caches.open(CACHE_NAME)).match("/index.html");
       }
     })());
-  } else if (url.pathname.startsWith("/assets/")) {
+  } else if (/^\/(assets|art)\//.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);

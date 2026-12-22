@@ -23,6 +23,7 @@ import { useCodeField } from "../online/codeField";
 import { TvCorner, TvPenalties, TvReactions, useScreenFx } from "./moments";
 import { joinLink, siteHost, useQr, Wordmark } from "./parts";
 import { hasTvView, TvView } from "./views";
+import { Art } from "../ui/Art";
 import { Fit } from "./Frame";
 import { TvLoadingStage } from "./TvLoading";
 import "./states.css";
@@ -345,7 +346,6 @@ function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolean; onJo
   const qr = useQr(joinLink(code));
   const gid = ONLINE_GAMES[room.front] ?? "punchline";
   const meta = GAME_BY_ID[gid];
-  const Icon = meta.icon;
   // (a seat that just watches isn't one of the players the game needs)
   const need = Math.max(0, ONLINE_MIN[gid] - playersOf(room.seats).length);
   const [joining, setJoining] = useState(false);
@@ -398,7 +398,7 @@ function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolean; onJo
       <footer className="tv-front">
         <div className="tv-front-card" ref={card}>
           <span className="tv-front-icon">
-            <Icon size={46} strokeWidth={1.8} />
+            <Art name={meta.id} set="hero" eager />
           </span>
           <span className="tv-front-text">
             <span className="tv-front-kicker">{zh ? "桌上转到" : "On the table"}</span>
@@ -469,14 +469,13 @@ function TvGame({ room, v }: { room: RoomView; v: GameView }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const meta = GAME_BY_ID[v.id];
-  const Icon = meta.icon;
   return (
     <div className="tv-game" style={{ ["--gel" as string]: meta.gel } as React.CSSProperties}>
       <div className="tv-glow" aria-hidden="true" />
       <header className="tv-head tv-game-head">
         <Wordmark />
         <span className="tv-game-title">
-          <Icon size={30} strokeWidth={2} />
+          <Art name={meta.id} />
           <span>{zh ? meta.name.zh : meta.name.en}</span>
           <small>{zh ? meta.name.en : meta.name.zh}</small>
         </span>
@@ -507,7 +506,6 @@ function TvNowPlaying({ room, id }: { room: RoomView; id: GameId }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const meta = GAME_BY_ID[id];
-  const Icon = meta.icon;
   return (
     <div className="tv-now" style={{ ["--gel" as string]: meta.gel } as React.CSSProperties}>
       <div className="tv-glow" aria-hidden="true" />
@@ -516,7 +514,7 @@ function TvNowPlaying({ room, id }: { room: RoomView; id: GameId }) {
       </header>
       <div className="tv-now-card">
         <span className="tv-now-icon">
-          <Icon size={120} strokeWidth={1.5} />
+          <Art name={meta.id} set="hero" eager />
         </span>
         <h1 className="tv-now-name">{zh ? meta.name.zh : meta.name.en}</h1>
         <p className="tv-now-other">{zh ? meta.name.en : meta.name.zh}</p>

@@ -1,7 +1,6 @@
 import { ChevronRight, Copy, LogOut, Pencil, PersonStanding, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
-import { TopBar } from "../components/TopBar";
 import { api, ApiError } from "../lib/api";
 import { LIGHTS, setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
@@ -17,7 +16,10 @@ import { DeletePending } from "./DeletePending";
 import { EmailChange, EmailPending } from "./EmailChange";
 import { ProfileForm } from "./ProfileForm";
 import { MemberMark } from "./MemberMark";
+import { MeLinks } from "./MeLinks";
 import { MemberRow } from "./MemberRow";
+import { Art } from "../ui/Art";
+import { LangSwitch } from "../ui/LangSwitch";
 import { PageLoading } from "../games/GameLoading";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
@@ -27,12 +29,27 @@ export type Stats = { games: number; drinks: number; favorite: string | null; fr
 
 export const GENDER_LABEL: Record<string, [string, string]> = { female: ["女", "Female"], male: ["男", "Male"], nonbinary: ["非二元", "Non-binary"], private: ["", ""] };
 
-/** /me: your profile, the games you played, your friends (/me/friends). */
-export function MePage({ onBack }: { onBack: () => void }) {
-  return <ToastProvider><Profile onBack={onBack} /></ToastProvider>;
+/** /me, one of the site's four places (home/Dock.tsx): your profile, the games you played, your friends (/me/friends), this phone's settings. */
+export function MePage() {
+  return <ToastProvider><Profile /></ToastProvider>;
 }
 
-function Profile({ onBack }: { onBack: () => void }) {
+/** The same bar as the home page's, with the page's name in the wordmark's place. */
+function MeHead({ children }: { children?: ReactNode }) {
+  const { lang, setLang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <header className="home-head">
+      <h1 className="me-title">{zh ? "我的" : "Me"}</h1>
+      <div className="home-head-right">
+        {children}
+        <LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />
+      </div>
+    </header>
+  );
+}
+
+function Profile() {
   const toast = useToast();
   const { me, status, openSignIn, signOut, setMe } = useAccount();
   const { lang } = useStore();
@@ -97,14 +114,16 @@ function Profile({ onBack }: { onBack: () => void }) {
   if (!me)
     return (
       <div className="screen me">
-        <TopBar onBack={onBack} />
-        <div className="empty me-out">
-          <p className="me-out-title">{zh ? "登录后就有自己的主页" : "Sign in for a profile of your own"}</p>
-          <p>{zh ? "头像会出现在每一桌上，玩过的游戏都有记录，还能加好友聊天。" : "Your face shows at every table, your games are saved, and you can add friends and chat."}</p>
-          <button type="button" className="btn btn-primary btn-lg" onClick={() => openSignIn()}>
+        <MeHead />
+        <section className="me-out">
+          <Art name="wave" set="mascot" eager />
+          <h2>{zh ? "给自己留个座" : "Save yourself a seat"}</h2>
+          <p>{zh ? "登录以后，头像出现在每一桌上，玩过的都有记录，还能加好友聊天。不登录也能玩所有游戏。" : "Sign in and your face shows at every table, your games are saved, and you can add friends and chat. Every game works without it."}</p>
+          <button type="button" className="btn btn-moon btn-lg btn-block" onClick={() => openSignIn()}>
             {zh ? "登录 / 注册" : "Sign in or sign up"}
           </button>
-        </div>
+        </section>
+        <MeLinks member />
       </div>
     );
 
@@ -159,21 +178,18 @@ function Profile({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen me">
-      <TopBar
-        onBack={onBack}
-        right={
-          <button type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={zh ? "编辑主页" : "Edit profile"}>
-            <Pencil size={19} />
-          </button>
-        }
-      />
+      <MeHead>
+        <button type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={zh ? "编辑主页" : "Edit profile"}>
+          <Pencil size={19} />
+        </button>
+      </MeHead>
       <header className="me-head">
         <Face user={me} />
         <div className="me-id">
-          <h1 className="me-name">
+          <h2 className="me-name">
             {me.name}
             {me.member && <MemberMark lang={lang} />}
-          </h1>
+          </h2>
           <p className="me-tags">
             <span className="tag">{me.city}</span>
             {gender && <span className="tag">{gender}</span>}
@@ -260,6 +276,8 @@ function Profile({ onBack }: { onBack: () => void }) {
       <div role="tabpanel" id="me-friends-panel" aria-labelledby="me-friends-tab" hidden={tab !== "friends"} tabIndex={0}>
         {tab === "friends" && <FriendsPanel lists={lists} failed={friendsFailed} loading={friendsLoading} reload={() => void load()} />}
       </div>
+
+      <MeLinks />
 
       <div className="me-foot">
         {me.master && (

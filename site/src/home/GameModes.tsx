@@ -1,5 +1,6 @@
 import { Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { lazy, Suspense } from "react";
+import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { fill } from "../i18n";
 import { go } from "../router";
@@ -41,7 +42,7 @@ export default function GameModes(props: Props) {
           <RuleStrip id={g.id} frames={frames} gel={g.gel} />
         </Suspense>
       ) : (
-        <p className="game-card-how">{tr(custom && g.howCustom ? g.howCustom : g.how)}</p>
+        <p className="game-card-how">{tr((custom && HOW[g.id].custom) || HOW[g.id].how)}</p>
       )}
       <Modes {...props} />
     </>
@@ -54,6 +55,7 @@ function Modes({
   tvHelp,
   toggleHelp,
   need,
+  seats,
   onPlay,
   onQuickStart,
   onOnline,
@@ -168,8 +170,8 @@ function Modes({
               <strong>{tr(words.quickStart)}</strong>
               <small>
                 {need === (g.solo?.min ?? g.minPlayers)
-                  ? fill(tr(words.quickStartHint), { n: quickSeats(g) })
-                  : fill(tr(words.quickStartFill), { k: quickSeats(g) - ((g.solo?.min ?? g.minPlayers) - need) })}
+                  ? fill(tr(words.quickStartHint), { n: quickSeats(g, seats) })
+                  : fill(tr(words.quickStartFill), { k: quickSeats(g, seats) - ((g.solo?.min ?? g.minPlayers) - need) })}
               </small>
             </span>
           </button>

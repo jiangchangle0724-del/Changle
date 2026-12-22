@@ -1,0 +1,290 @@
+/* The wishlist (home/WishlistTab.tsx): loaded with it, not with the home page. */
+/* ---------- wishlist ---------- */
+.wish {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wish-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-bottom: 6px;
+}
+.wish-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+.wish-form .field {
+  background: var(--dusk);
+}
+.wish-form .field textarea {
+  min-width: 0;
+}
+.wish-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 2px;
+}
+.wish-field-head .field-label {
+  margin: 0 0 0 2px;
+}
+.wish-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.wish-count.is-ok {
+  color: var(--go);
+}
+.wish-field-hint {
+  margin: 0 0 7px 2px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.wish-form-row {
+  display: flex;
+  gap: 8px;
+}
+/* the promise: a wish that goes live earns its maker the gold frame and the limited outfits */
+.wish-reward {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 12px;
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, #ffcf5a 11%, var(--dusk));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, #ffcf5a 30%, transparent);
+}
+.wish-reward-face {
+  flex-shrink: 0;
+  margin: 5px;
+}
+/* signed out: a crown where your face would be, already in the frame */
+.avatar.wish-reward-crown {
+  width: 40px;
+  height: 40px;
+  background: var(--dusk-3);
+  color: #ffcf5a;
+}
+.wish-reward-text {
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.wish-reward-signin {
+  margin-top: 2px;
+  color: var(--haze);
+}
+.wish-reward-signin .link-btn {
+  margin: -6px 0;
+  padding: 6px 0;
+  font-size: inherit;
+  color: #ffcf5a;
+  text-decoration-color: color-mix(in oklab, #ffcf5a 50%, transparent);
+}
+.wish-name {
+  flex: 1;
+  min-width: 0;
+}
+.form-error {
+  color: var(--stop);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.wish-sort {
+  display: flex;
+}
+.wish-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wish-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-panel);
+  background: var(--dusk);
+  box-shadow: var(--shadow-flat);
+}
+.vote {
+  position: relative;
+  flex-shrink: 0;
+  width: 54px;
+  min-height: 58px;
+  border-radius: var(--r-field);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--dusk-2);
+  color: var(--haze);
+  font-weight: 800;
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--dur-enter),
+    color var(--dur-enter);
+}
+.vote.is-voted {
+  background: color-mix(in oklab, var(--gel-tangerine) 22%, var(--dusk-2));
+  color: var(--gel-tangerine);
+}
+.vote-plus {
+  position: absolute;
+  top: 2px;
+  font-weight: 800;
+  font-size: var(--text-sm);
+  color: var(--gel-tangerine);
+  pointer-events: none;
+}
+.wish-body {
+  min-width: 0;
+  flex: 1;
+}
+.wish-text {
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wish-desc {
+  margin-top: 3px;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* the rules, folded away until asked for */
+.wish-rules-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap);
+  margin: 0 0 -6px;
+  padding: 0 10px 0 0;
+  color: var(--moon);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.wish-chev {
+  color: var(--haze);
+  transition: transform var(--dur-emphasis) var(--ease-out);
+}
+[aria-expanded="true"] > .wish-chev {
+  transform: rotate(180deg);
+}
+.wish-reveal[hidden] {
+  display: none;
+}
+.wish-rules {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-small);
+  background: var(--dusk-2);
+  color: var(--haze);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.wish-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 7px;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.wish-kind,
+.wish-status {
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--dusk-3);
+  color: var(--haze);
+}
+.wish-status.is-planned {
+  background: color-mix(in oklab, var(--gel-amber) 20%, transparent);
+  color: var(--gel-amber);
+}
+.wish-status.is-done {
+  background: color-mix(in oklab, var(--go) 20%, transparent);
+  color: var(--go);
+}
+/* what got made, folded away under the open wishes */
+.wish-made {
+  display: flex;
+  flex-direction: column;
+}
+.wish-made-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 14px 0 12px;
+  border-radius: var(--r-panel);
+  background: var(--dusk);
+  box-shadow: var(--shadow-flat);
+  color: var(--haze);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: left;
+}
+.wish-made-tick,
+.wish-made-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--go) 18%, transparent);
+  color: var(--go);
+}
+.wish-made-tick {
+  width: 26px;
+  height: 26px;
+}
+.wish-made-n {
+  color: var(--color-text-2);
+}
+.wish-made-head .wish-chev {
+  margin-left: auto;
+}
+.wish-made .wish-list {
+  padding-top: 8px;
+}
+.wish-made-mark {
+  width: 34px;
+  height: 34px;
+  margin: 1px 4px 0;
+}
+.wish-item.is-made {
+  background: color-mix(in oklab, var(--dusk) 60%, var(--night));
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 10px;
+  color: var(--haze);
+  text-align: center;
+}
+

@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { COLLECTIONS } from "../src/games/collections";
+import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
 import { gameTitle, pathOf } from "../src/router";
 import { TOOLS, type ToolId } from "../src/tools/ids";
@@ -31,6 +32,10 @@ if (!/<title>[^<]*<\/title>/.test(html) || !/<meta name="description" content="[
 }
 const homeDescription = /<meta name="description" content="([^"]*)"/.exec(html)![1];
 
+/** Only the home page opens on the table drawn in index.html: every other page starts from an empty root. */
+const SHELL = /<div id="root">[\s\S]*?<\/script>\s*<\/div>/;
+if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in #root: did index.html change?");
+
 /** index.html with this page's head: title, description, canonical, Open Graph and Twitter card. */
 function page(p: { title: string; description: string; path: string; image: string | null }) {
   const tags = [
@@ -44,7 +49,7 @@ function page(p: { title: string; description: string; path: string; image: stri
     `<meta name="twitter:card" content="${p.image ? "summary_large_image" : "summary"}" />`,
   ];
   return (
-    html
+    (p.path === "/" ? html : html.replace(SHELL, '<div id="root"></div>'))
       // the tags index.html carries for the home page give way to this page's
       .replace(/\s*<link rel="canonical"[^>]*>/g, "")
       .replace(/\s*<meta (?:property="og:|name="twitter:)[^>]*>/g, "")
@@ -69,7 +74,7 @@ for (const g of GAMES.filter((g) => !g.hidden)) {
     `g/${g.slug}.html`,
     page({
       title: gameTitle(g.id),
-      description: `${g.how.zh}${players} 人。${g.blurb.en} ${players} players.`,
+      description: `${HOW[g.id].how.zh}${players} 人。${g.blurb.en} ${players} players.`,
       path: `/g/${g.slug}`,
       image: picture(g.slug) ?? picture("default"),
     }),
