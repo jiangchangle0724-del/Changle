@@ -2963,7 +2963,7 @@ try {
     console.log("C67: rapid Owner, More and Privacy navigation passed");
     // C80: a statement looked at is a step of the import's own list. A swipe from the edge leads back to the list, which
     // still holds what was read, and the page is put back where it stands; one more leads out of the import.
-    await cold.goBack();
+    await cold.getByRole("navigation").getByRole("button", { name: "Home", exact: true }).tap();
     await homeTitle(cold).waitFor();
     await settle();
     await cold.getByRole("navigation").getByRole("button", { name: "Import", exact: true }).tap();
