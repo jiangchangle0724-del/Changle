@@ -24,6 +24,41 @@ function kept(phase, more = {}) {
   const data = { undercovers: null, withBlank: false, adult: false, phase, pair: { a: { zh: "珍珠奶茶", en: "Bubble tea" }, b: { zh: "杨枝甘露", en: "Mango pomelo sago" } }, flip: false, seats, dealIndex: 0, round: 2, order: seats.filter((s) => s.alive).map((s) => s.player.id), turn: 1, tied: [], eliminated: eliminated === undefined ? null : seats[eliminated], winner: null, guessed: null, redeals: 0, ...rest };
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
 }
+
+/** 神回复 between four people, every answer in (party/punchline/Punchline.tsx `Kept`, version 2): the first round's four prompts, or `last`, the one they all answered */
+function punch(phase, tally = [], last = false) {
+  const four = people(4);
+  const ask = (zh, en, by, answers, counts) => ({ prompt: { zh, en }, authors: by.map((i) => `p${i}`), answers, counts });
+  const first = [
+    ask("老板凌晨两点发来的消息", "A message from your boss at 2 a.m.", [0, 1], ["在吗", "我也想辞职"], [0, 2]),
+    ask("老王的衣柜里藏着什么", "What 老王 keeps hidden in the closet", [1, 3], ["另一个老王", "我丢的那把伞"], [1, 1]),
+    ask("史上最敷衍的拜年短信", "The laziest New Year's text ever sent", [3, 2], ["同上", "收到请回复"], [2, 0]),
+    ask("给月亮写一句差评", "A one-star review of the moon", [2, 0], ["晚上太亮，白天又不来", "图片仅供参考"], [1, 1]),
+  ];
+  const all = [ask("给今晚的合照配一句文案", "A caption for tonight's group photo", [0, 1, 2, 3], ["谁眨眼了谁请客", "全员恶人", "拍照的人没入镜，因为他买单去了", "散会"], [5, 2, 4, 1])];
+  const none = (m) => m.answers.map(() => 0);
+  const data = {
+    round: last ? 2 : 1,
+    rounds: 2,
+    order: four,
+    matches: (last ? all : first).map((m) => ({ ...m, safety: m.answers.map(() => false), order: m.answers.map((_, i) => i), counts: none(m), points: none(m), sweep: null })),
+    phase: { at: 0, ...phase },
+    scores: last ? { p0: 500, p1: 1850, p2: 500, p3: 1850 } : {},
+    before: {},
+    tally,
+    drafts: {},
+    ideas: [],
+    about: [],
+    log: last ? first.map((m) => ({ ...m, round: 1, final: false, safety: [false, false], voters: 2, forfeit: false })) : [],
+    pending: null,
+    advancing: false,
+    writers: four.map((p) => p.id),
+    written: {},
+  };
+  return { "changle.game.punchline": { v: 2, at: "now", table: four.map((p) => `${p.id}:${p.name}`).join("|"), data } };
+}
+const go = ["click", ".pn-go:last-of-type"];
+const punchline = { path: "/g/punchline/play", players: 4 };
 const main = ".game-actions .btn-primary";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 
@@ -33,6 +68,22 @@ const scenes = [
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
   { name: "undercover-vote", path: "/g/undercover/play", players: 7, store: kept("vote"), steps: [goOn, ["wait", 1200], ["click", ".uc-p-hit", 1]], seconds: 8 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
+  { name: "punchline-setup", ...punchline, seconds: 7 },
+  { name: "punchline-pass", ...punchline, store: punch({ k: "pass", i: 0 }), steps: [goOn], seconds: 7 },
+  { name: "punchline-write", ...punchline, store: punch({ k: "pass", i: 1 }), steps: [goOn, ["wait", 1200], go], seconds: 9 },
+  { name: "punchline-vote", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [0, 0]), steps: [goOn], seconds: 8 },
+  { name: "punchline-sweep", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [0, 2]), steps: [goOn, ["wait", 1200], go], seconds: 8 },
+  { name: "punchline-last", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [5, 2, 4, 1], true), steps: [goOn, ["wait", 1200], go], seconds: 14 },
+  { name: "punchline-end", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [5, 2, 4, 1], true), steps: [goOn, ["wait", 1200], go, ["wait", 900], go], seconds: 16 },
+  {
+    // the first prompt, from the curtain to the stamp, and into the second
+    name: "punchline-film",
+    ...punchline,
+    store: punch({ k: "ready" }),
+    steps: [goOn, ["wait", 1200], go, ["wait", 8600], ["click", '.pn-band[data-slot="1"]'], ["wait", 600], ["click", '.pn-band[data-slot="1"]'], ["wait", 1100], go, ["wait", 6800], ["click", ".stamp-done"], ["wait", 700], go],
+    seconds: 32,
+    film: true,
+  },
   {
     // four people, from the deal to the truth
     name: "undercover-film",
