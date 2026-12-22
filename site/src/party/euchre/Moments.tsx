@@ -4,6 +4,17 @@ import type { ESuit } from "../../shared/protocol";
 import { suitPic } from "./art";
 import { seen, type Layout } from "./space";
 
+/** Words centred by eye: the blank that a Chinese "！" keeps after itself doesn't count. */
+export const Trim = ({ text }: { text: string }) =>
+  text.endsWith("！") ? (
+    <span className="eu-trim">
+      {text.slice(0, -1)}
+      <i className="eu-bang">！</i>
+    </span>
+  ) : (
+    <>{text}</>
+  );
+
 /** Trump is named: the suit drops onto the middle of the table, the table's lamps run round, and it goes to its coin. */
 export function Named({ L, suit, title, who, alone }: { L: Layout; suit: ESuit; title: string; who: string; alone: string | null }) {
   return (
@@ -11,7 +22,11 @@ export function Named({ L, suit, title, who, alone }: { L: Layout; suit: ESuit; 
       <img src={suitPic(suit)} alt="" draggable={false} />
       <strong>{title}</strong>
       <span>{who}</span>
-      {alone && <em>{alone}</em>}
+      {alone && (
+        <em>
+          <Trim text={alone} />
+        </em>
+      )}
     </div>
   );
 }
@@ -22,7 +37,9 @@ export type End = { title: string; why: string; points: string; tone: "good" | "
 export function HandEnd({ L, end }: { L: Layout; end: End }) {
   return (
     <div className={`eu-end is-${end.tone} ${end.big ? "is-big" : ""}`} style={{ left: L.cx, top: L.cy - L.R * 0.08, ["--r" as string]: `${L.R}px` } as CSSProperties}>
-      <strong>{end.title}</strong>
+      <strong>
+        <Trim text={end.title} />
+      </strong>
       <span className="eu-end-points tabular">{end.points}</span>
       <p>{end.why}</p>
     </div>

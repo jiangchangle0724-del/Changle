@@ -6,6 +6,7 @@ import { track } from "../../lib/track";
 import { team } from "../../shared/euchre";
 import type { EuchreView } from "../../shared/protocol";
 import { botPic } from "./art";
+import { Trim } from "./Moments";
 import type { Player } from "./report";
 import type { Who } from "./Seat";
 import type { Layout } from "./space";
@@ -86,7 +87,9 @@ export function Finale({ v, who, L, lang, sides, players, mode = "one", onAgain,
     <>
       <canvas className="eu-confetti" ref={canvas} aria-hidden="true" />
       <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"}`} style={{ left: L.cx, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
-        <strong>{title}</strong>
+        <strong>
+          <Trim text={title} />
+        </strong>
         <span className="tabular">
           {v.score[us]} : {v.score[1 - us]}
         </span>

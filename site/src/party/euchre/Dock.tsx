@@ -56,13 +56,16 @@ export function Ask({ L, ask, advice, go, coach, onCoach, up, no, lang }: { L: L
           </button>
         )}
         <p>
-          <span>{no ?? ask}</span>
-          {coach && advice && !no && <b key={advice}>{advice}</b>}
+          <span>{phrases(no ?? ask, zh)}</span>
+          {coach && advice && !no && <b key={advice}>{phrases(advice, zh)}</b>}
         </p>
       </div>
     </div>
   );
 }
+
+/** Chinese has no spaces to break a line at: each phrase, with the mark that ends it, stays in one piece. */
+const phrases = (text: string, zh: boolean): ReactNode => (zh ? text.match(/[^，。？！：]+[，。？！：]*/g)?.map((x, i) => <span key={i} className="eu-ph">{x}</span>) ?? text : text);
 
 /** Pass, or name trump. The one the whisper means glows. */
 export function Bids({ v, lang, alone, setAlone, onMove, advice, L }: { v: EuchreView; lang: Lang; alone: boolean; setAlone: (on: boolean) => void; onMove: (mv: EMove) => void; advice: Advice | null; L: Layout }) {
@@ -71,6 +74,8 @@ export function Bids({ v, lang, alone, setAlone, onMove, advice, L }: { v: Euchr
   if (!up) return null;
   const must = v.phase === "bid2" && v.mySeat === v.dealer;
   const say = advice?.move;
+  // (strong enough to go alone: first the switch for that glows, then the button that says it)
+  const solo = !!say && "alone" in say && !!say.alone && !alone;
   const pass = !must && (
     <button type="button" className={`eu-btn is-pass ${say?.t === "pass" ? "is-hint" : ""}`} onClick={() => onMove({ t: "pass" })}>
       {zh ? "不要" : "Pass"}
@@ -80,19 +85,19 @@ export function Bids({ v, lang, alone, setAlone, onMove, advice, L }: { v: Euchr
     <Row L={L}>
       {pass}
       {v.phase === "bid1" ? (
-        <button type="button" className={`eu-btn is-main ${say?.t === "order" ? "is-hint" : ""}`} onClick={() => onMove({ t: "order", alone })}>
+        <button type="button" className={`eu-btn is-main ${say?.t === "order" && !solo ? "is-hint" : ""}`} onClick={() => onMove({ t: "order", alone })}>
           <Suit suit={up} />
           {alone ? (zh ? `${suitWord(up, lang)}单干` : `${SuitWord(up, lang)}, alone`) : zh ? `要${suitWord(up, lang)}` : `Take ${suitWord(up, lang)}`}
         </button>
       ) : (
         SUITS.filter((s) => s !== up).map((s) => (
-          <button key={s} type="button" className={`eu-btn is-suit ${say?.t === "call" && say.suit === s ? "is-hint" : ""}`} onClick={() => onMove({ t: "call", suit: s, alone })} aria-label={zh ? `${suitWord(s, lang)}做主` : `Make ${suitWord(s, lang)} trump`}>
+          <button key={s} type="button" className={`eu-btn is-suit ${say?.t === "call" && say.suit === s && !solo ? "is-hint" : ""}`} onClick={() => onMove({ t: "call", suit: s, alone })} aria-label={zh ? `${suitWord(s, lang)}做主` : `Make ${suitWord(s, lang)} trump`}>
             <img src={coinPic(s)} alt="" draggable={false} />
             {SuitWord(s, lang)}
           </button>
         ))
       )}
-      <button type="button" className={`eu-alone ${alone ? "is-on" : ""} ${say && "alone" in say && say.alone && !alone ? "is-hint" : ""}`} aria-pressed={alone} onClick={() => setAlone(!alone)}>
+      <button type="button" className={`eu-alone ${alone ? "is-on" : ""} ${solo ? "is-hint" : ""}`} aria-pressed={alone} onClick={() => setAlone(!alone)}>
         <i aria-hidden="true" />
         <span>
           <b>{zh ? "单干" : "Alone"}</b>

@@ -14,7 +14,7 @@ import { Ranks } from "./Ranks";
 import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf, sceneOf, seatOf, socketOf, TURN_AT, wonPose, type Sprite } from "./scene";
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
-import { EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
+import { besideRail, EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
@@ -542,7 +542,7 @@ export function Table({
 
   return (
     <div className={`eu ${cls}`} ref={anchor} data-phase={v.phase}>
-      <div className={`eu-back ${cls} ${named?.alone || (v.alone && !over && live) ? "is-alone" : ""} ${ended && v.phase === "end" ? "is-over" : ""}`}>
+      <div className={`eu-back ${cls} ${named?.alone || (v.alone && !over && live) ? "is-alone" : ""} ${ended && v.phase === "end" ? "is-over" : ""} ${children ? "is-done" : ""}`}>
         <i className="eu-room" />
         <div className="eu-scene" ref={back}>
         {L && (
@@ -562,7 +562,6 @@ export function Table({
         {onHurry && <button type="button" className="eu-hurry" tabIndex={-1} aria-label={zh ? "快一点" : "Hurry up"} onClick={() => (over ? ended : up && !named) && onHurry()} />}
         {L && (
           <>
-            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
             <div className="eu-cards" style={{ left: L.cx, top: L.cy, ["--cw" as string]: `${L.cw}px` } as CSSProperties} aria-hidden="true">
               {list.map((s) => (
                 <CardView
@@ -576,6 +575,8 @@ export function Table({
                 />
               ))}
             </div>
+            {/* (whoever sits nearest is seen from behind: in front of the cards they hold) */}
+            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
             {RELS.filter((r) => r !== 0 || me === null).map((rel) => {
               const seat = seatOf(rel, base);
               return (
@@ -614,7 +615,7 @@ export function Table({
             )}
             {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} />}
             {corner && (
-              <div className="eu-corner" style={L.wide ? { right: 16, bottom: L.h - L.dock.top + 10 } : { right: 12, bottom: L.h - L.dock.top + 8 }}>
+              <div className="eu-corner" style={L.wide ? { right: 16, bottom: L.h - L.dock.top + 10 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
                 {corner}
               </div>
             )}

@@ -175,22 +175,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { mascot: "point", tint: 2, flip: true },
     }),
   ],
+  // (its own table: scripts/art/euchre_how.py)
   euchre: [
-    f("四个人两队，缺人电脑来坐", "Two teams of two. Computers fill empty chairs.", {
+    real("euchre-seats", f("四个人两队，缺人电脑来坐", "Two teams of two. Computers fill empty chairs.", {
       left: { mascot: "idle", tint: 0 },
       center: { prop: "card", label: "J" },
       right: { mascot: "idle", tint: 1, flip: true },
-    }),
-    f("一人出一张，最大的拿走这一墩", "Each plays a card; the highest takes the trick.", {
+    })),
+    pages("euchre-trick", f("一人出一张，最大的拿走这一墩", "Each plays a card; the highest takes the trick.", {
       left: { prop: "card", label: "A" },
       center: { prop: "card", label: "J", mark: "star", motion: "flip" },
       right: { prop: "card", label: "K" },
-    }),
-    f("叫主的一队抢到三墩就得分", "Name trump, then win three tricks to score.", {
+    })),
+    pages("euchre-three", f("叫主的一队抢到三墩就得分", "Name trump, then win three tricks to score.", {
       left: { mascot: "cheer", tint: 0 },
       center: { prop: "trophy", motion: "pop" },
       right: { mascot: "cheer", tint: 1 },
-    }),
+    })),
   ],
   dice: [
     f("轮流掷两颗骰子", "Take turns rolling two dice.", { players: 4, center: { prop: "dice", motion: "shake" } }),

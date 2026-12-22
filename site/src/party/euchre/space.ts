@@ -102,7 +102,7 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
   if (wide) {
     // the near rail goes behind the hand; the trick and the five places for it stay clear
     const p = clamp(48, h * 0.16, 84);
-    const R = Math.min(w * 0.25, (handTop - lift - 6 - top + 8 - p * 0.62) / 1.48);
+    const R = Math.min(w * 0.25, (handTop - lift - 6 - top + 6 - p * 0.8) / 1.48);
     const cy = handTop - lift - 6 - R * 0.72;
     const reach = cw * (0.76 * 4 + 1) * 0.5 + 18;
     return {
@@ -136,12 +136,16 @@ function faces(R: number, p: number, wide: boolean): Layout["face"] {
   const side = p * (wide ? 0.96 : 0.92);
   const at = seen(0.985, -0.61, 0.09, R);
   return {
-    0: { x: 0, y: seen(0, 1.16, 0.05, R).y, size: p * 0.62 },
+    // (low enough for their own cards to leave the face clear)
+    0: { x: 0, y: seen(0, 1.16, 0.05, R).y + p * 0.09, size: p * 0.62 },
     1: { x: -at.x - side * (wide ? 0.24 : 0.1), y: at.y - side * 0.33, size: side },
     2: { x: 0, y: -0.765 * R - p * 0.31, size: p },
     3: { x: at.x + side * (wide ? 0.24 : 0.1), y: at.y - side * 0.33, size: side },
   };
 }
+
+/** How far from the screen's edge a round button stands so that it sits on the near rail (never closer than 12). */
+export const besideRail = (L: Layout) => Math.max(12, L.w / 2 - L.R * 1.12 - 8);
 
 /* ------------------------------------------------------------------ places on the cloth */
 

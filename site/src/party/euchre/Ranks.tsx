@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { sameColor } from "../../shared/euchre";
 import type { ECard, ESuit, EuchreView } from "../../shared/protocol";
 import { cardName, Face, Suit } from "./Cards";
-import type { Layout } from "./space";
+import { besideRail, type Layout } from "./space";
 import { SuitWord, type Lang } from "./words";
 
 /** The seven trumps from the top: the jack, the other jack of its colour, then A K Q 10 9. */
@@ -32,7 +32,9 @@ export function Ranks({ v, L, lang }: { v: EuchreView; L: Layout; lang: Lang }) 
   }, [open]);
   if (!trump) return null;
   const gone = new Set([...(v.seen ?? []), ...v.trick].map((p) => p.card));
-  const bottom = L.wide ? L.h - L.dock.top + 34 : L.h - L.dock.top + 8;
+  const bottom = L.h - L.dock.top + 8;
+  // (held sideways, the lower left is where my partner whispers, in as many lines as it takes)
+  const at: CSSProperties = L.wide ? { left: 16, top: L.top + 58 } : { left: besideRail(L), bottom };
   return (
     <div className="eu-ranks" ref={box}>
       {open && (
@@ -57,7 +59,7 @@ export function Ranks({ v, L, lang }: { v: EuchreView; L: Layout; lang: Lang }) 
           </ul>
         </div>
       )}
-      <button type="button" className="eu-ranks-open" style={{ left: L.wide ? 16 : 12, bottom } as CSSProperties} aria-expanded={open} aria-label={zh ? `主牌是${SuitWord(trump, lang)}，看从大到小` : `${SuitWord(trump, lang)} are trump: see them in order`} onClick={() => setOpen(!open)}>
+      <button type="button" className="eu-ranks-open" style={at} aria-expanded={open} aria-label={zh ? `主牌是${SuitWord(trump, lang)}，看从大到小` : `${SuitWord(trump, lang)} are trump: see them in order`} onClick={() => setOpen(!open)}>
         <Suit suit={trump} />
         <small>{zh ? "主" : "trump"}</small>
       </button>

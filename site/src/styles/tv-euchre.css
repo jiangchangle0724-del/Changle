@@ -102,7 +102,7 @@
 .is-tv .eu-order span {
   font-size: 28px;
 }
-.is-tv .eu-over span {
+.is-tv .eu-over > span {
   font-size: 60px;
 }
 .is-tv .eu-finale {

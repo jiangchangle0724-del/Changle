@@ -92,6 +92,8 @@ export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (
   const mine = !watching && r.team === us;
   const who = side(r.team);
   const other = side((1 - r.team) as 0 | 1);
+  // (the label over the score says Us and Them; a sentence wants We and They)
+  const they = watching ? who : mine ? "We" : "They";
   switch (outcomeOf(r)) {
     case "euchre":
       return {
@@ -101,9 +103,9 @@ export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (
     case "alone":
       return { title: zh ? "单干，全拿！" : "Alone, all five!", why: zh ? `${maker}一个人拿下 5 墩` : `${maker} took all 5 without a partner` };
     case "march":
-      return { title: zh ? "五墩全拿！" : "All five!", why: zh ? `${who}叫了主，5 墩都是${watching ? "他们" : mine ? "我们" : "对方"}的` : `${who} named trump and took every trick` };
+      return { title: zh ? "五墩全拿！" : "All five!", why: zh ? `${who}叫了主，5 墩都是${watching ? "他们" : mine ? "我们" : "对方"}的` : `${they} named trump and took every trick` };
     default:
-      return { title: watching || mine ? (zh ? "成了！" : "Made it!") : zh ? "对方成了" : "They made it", why: zh ? `${who}叫了主，拿够了 3 墩` : `${who} named trump and took at least 3` };
+      return { title: watching || mine ? (zh ? "成了！" : "Made it!") : zh ? "对方成了" : "They made it", why: zh ? `${who}叫了主，拿够了 3 墩` : `${they} named trump and took at least 3` };
   }
 }
 
