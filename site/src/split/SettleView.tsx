@@ -12,7 +12,6 @@
 import { Check, Circle, CircleCheck, Copy, ImageOff, Scale, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
-import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
 import { sfx } from "../lib/sfx";
 import { sizeClass } from "../tools/money";
@@ -36,8 +35,9 @@ import { makeViewLink } from "./ViewLink";
 import { HubChoice } from "./Hub";
 import { isStale, type Made } from "./picture";
 import { Remind, remindedWhen } from "./Reminder";
+import { throwLights } from "./lights";
 import { record } from "./syncing";
-import { WorldPicture } from "./World";
+import { TurningWorld } from "./TurningWorld";
 import { worldOf } from "./worldname";
 import { say, W } from "./words";
 
@@ -94,7 +94,7 @@ export function SettleView({
   useEffect(() => {
     if (!reminding || !ledgerKey || !onServer) return;
     let live = true;
-    void makeViewLink(ledger.id, ledgerKey).then((got) => live && setLink(got));
+    void makeViewLink(ledger, ledgerKey).then((got) => live && setLink(got));
     return () => {
       live = false;
     };
@@ -253,7 +253,7 @@ export function SettleView({
       {square && (
         <div className={`split-square${stamping ? " is-stamping" : ""}`}>
           <div className="split-square-world" ref={burst}>
-            <WorldPicture world={worldOf(ledger)} big />
+            <TurningWorld world={worldOf(ledger)} big turnFor={stamping} />
             <p className="split-seal" aria-hidden="true">
               <span lang="zh-CN">{W.name.zh}</span>
               <span lang="en">{W.name.en}</span>
@@ -460,32 +460,4 @@ function withTicks(plan: Settlement, ticks: TickSlot[]): Settlement {
   pinned.sort((a, b) => slots.get(a.id)! - slots.get(b.id)!);
   for (const t of pinned) steps.splice(slots.get(t.id)!, 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id });
   return { ...plan, steps, others: plan.others.filter((t) => !slots.has(t.id)) };
-}
-
-/** As the seal lands: lights thrown up from it in everyone's colours, which fall and go out. */
-function throwLights(from: HTMLElement, tones: number[]) {
-  if (reduced() || !from.animate) return;
-  const time = tokenMs("--dur-emphasis") * 3;
-  const { width } = from.getBoundingClientRect();
-  for (let i = 0; i < 30; i++) {
-    const light = document.createElement("span");
-    light.className = `split-light is-tone-${tones[i % tones.length]}${i % 3 ? "" : " is-long"}`;
-    light.setAttribute("aria-hidden", "true");
-    from.append(light);
-    // (up and out, mostly up, then down past where it began)
-    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.5;
-    const far = width * (0.35 + Math.random() * 0.45);
-    const [x, y] = [Math.cos(angle) * far, Math.sin(angle) * far];
-    const turn = (Math.random() - 0.5) * 720;
-    const flight = light.animate(
-      [
-        { transform: "translate(0, 0) scale(0.4)", opacity: 1, easing: "cubic-bezier(0.1, 0.8, 0.3, 1)" },
-        { transform: `translate(${x}px, ${y}px) rotate(${turn / 2}deg) scale(1)`, opacity: 1, offset: 0.4, easing: "cubic-bezier(0.5, 0, 0.8, 0.5)" },
-        { transform: `translate(${x * 1.25}px, ${y + width * 0.7}px) rotate(${turn}deg) scale(0.7)`, opacity: 0 },
-      ],
-      { duration: time * (0.75 + Math.random() * 0.5), fill: "both" },
-    );
-    const over = () => light.remove();
-    flight.finished.then(over, over);
-  }
 }

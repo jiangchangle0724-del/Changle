@@ -193,12 +193,3 @@ export function randomLook(random: () => number = Math.random, unlocked: Readonl
   };
   return { hat: one('hat'), glasses: one('glasses'), eyes: one('eyes'), face: one('face'), arms: one('arms'), voice: one('voice') };
 }
-
-/** 换到这一项的上一个 / 下一个（扭蛋机里没扭到的跳过）。 */
-export function stepLook(look: Look, key: LookKey, dir: number, unlocked: ReadonlySet<string> = NONE): Look {
-  const list = choices(key, unlocked) as readonly string[];
-  const at = list.indexOf(look[key]);
-  // 现在戴的是没扭到的（别处扭的）：往后一个就是第一个
-  const i = at < 0 ? (dir > 0 ? 0 : list.length - 1) : (at + dir + list.length * 4) % list.length;
-  return { ...look, [key]: list[i] } as Look;
-}

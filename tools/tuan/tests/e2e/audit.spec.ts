@@ -205,12 +205,12 @@ async function merchant(browser: Browser, request: APIRequestContext) {
     const page = await merchantPhone();
     await catchCopies(page);
     const step = audit(page, "launch", "第一次开团");
-    const shop = page.locator(".panel", { hasText: name });
+    const shop = page.locator(".page-desk", { hasText: name });
     const next = () => page.locator(".dock").getByRole("button", { name: "下一步" }).click();
     const done = () => page.locator(".sheet").getByRole("button", { name: "确定" }).click();
-    await step("我的团", "打开新店", async () => {
+    await step("商家后台", "打开新店", async () => {
       await page.goto(`/tuan/my?shop=${slug}`);
-      await expect(shop.getByText("还没有开过团。")).toBeVisible();
+      await expect(shop.getByText("开店准备")).toBeVisible();
     });
     await step("商品", "点开一个团", async () => {
       await shop.getByRole("link", { name: "周末卖一批" }).click();

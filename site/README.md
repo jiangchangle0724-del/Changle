@@ -11,7 +11,7 @@
 | 真心话大冒险 Truth or Dare | 转瓶子 | 2+ |
 | 流氓十三张 Rogue Thirteen | 抽牌，A 到 K 各有规矩 | 2+ |
 | 最佳称号 Superlatives | 传手机偷偷投票 | 3+ |
-| 国王游戏 King's Game | 抽号码，国王下命令 | 3+ |
+| 国王游戏 King's Game | 拔签、敲鼓、国王下旨、造反 | 3+ |
 | 戏精大赏 Drama Queens | 几个人按剧本演，观众猜谁是坏人、给演技打星，演得最差的受罚；也可以两人飙同一句台词 | 3+ |
 | 额头便利贴 Post-it Note | 举到额头上，大家给提示；19 组词：经典、派对（有点辣、欢乐时光、爆笑瞬间）、世界（中日韩、东南亚、印度、中东、意大利、法国、拉美、加拿大） | 2+ |
 | 林波舞 Limbo | 手机测后仰角度；稳住（仰到位一动不动）、跟着动的杆（横杆上下浮动，跟丢超过 3 秒出局）、歪着过（还要往左或往右歪），派对每杆随机一种；盲仰：看不到角度凭感觉仰到目标，差最远的喝 | 2+ |
@@ -50,7 +50,7 @@
 - `src/data/truthDare.ts` 真心话 / 大冒险题目
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
-- `src/data/king.ts` 国王命令
+- `src/data/king.ts` 国王的圣旨（150 道，三档尺度；画面、3D 大殿和声音在 `src/party/king/`）
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。演技 PK 的每个演法（`PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
@@ -91,7 +91,7 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 `python3 scripts/dj_floor3d_check.py` 检查，公用手机当音箱用 `python3 scripts/dj_shared_check.py` 检查，同样都要关掉它。
 新页面走完一整晚用 `python3 scripts/dj_party_check.py` 检查；跨年和春节的零点倒数用 `python3 scripts/dj_midnight_check.py`
 检查，服务器要加 `--var DEV_ANY_DAY:1` 启动（哪天都能过零点，只有本地认）。
-点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。
+点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。在加拿大放不了的、不像一首歌那么长的（混进过十小时的合集）也会说。
 弹幕用 `python3 scripts/dj_danmu_check.py` 检查，音效板（先选分类再点音效）用 `python3 scripts/dj_sfx_check.py` 检查。
 音效的文件（`public/media/sfx/`）和清单（`src/shared/dj/sfx.ts`）从 Steve 的音效文件夹做出来：
 `python3 scripts/sfx_make.py <音效文件夹>`（要 ffmpeg 和 numpy；哪个文件是哪个音效、叫什么、在哪一类写在 `scripts/sfx_catalog.py`）。
@@ -110,6 +110,7 @@ npx tsx tests/performer.test.ts     # 猜歌名台上两个小人：每个舞步
 npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token
 npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的旧链接
 npx tsx tests/duration.test.ts      # 带时间的大冒险和国王命令：读出几秒，中英文说的时间一样
+npx tsx tests/king.test.ts          # 国王游戏：150 道圣旨（三档、几个人、中英文、不许有的词）、发签（多一支是国王自己的）、三选一、留影图上的断行
 npx tsx tests/hide.test.ts          # 藏在人群里在桌上的替身规则：主人开局、只开一次
 npx tsx tests/split.test.ts         # 两清的算账：尾差、净额、最少转账，1 万个随机账本
 npx tsx tests/split-second.test.ts  # 两清的算账再算一遍：Codex 只照规则另写的一份（tests/split/second.ts），同一批 1 万个账本上和 core 逐项对比
@@ -123,6 +124,7 @@ npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
+python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
 python3 scripts/ui_inventory.py     # 盘点裸写的颜色、字号、阴影（docs/ui-inventory.md），清理后再跑看数字
 python3 scripts/net_test.py         # 模拟几部手机把联机游戏玩一遍
 python3 scripts/watch_players_check.py # 三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人

@@ -207,7 +207,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `first` `{ yt }` or `{ id }` | anyone | 跨年 (below): this player wants a song as the new year's first, one they put forward (`[video id, title, singer]`, word-filtered) or one that is already (its video's id). One vote each; a song nobody wants any more goes; 12 at most. `first.list` in the view. |
 | `newyear` `{ key, yt? }` | the speaker | Midnight, as it counted it (`nye2027`, `cny2027`; only near that date, once each): the song on now ends and the new year's first goes in (`first: key` on it): the most wanted, else the next on the 歌单, else the speaker's own (`yt`). `first.done` is the key. |
 | `midnight` `{ on }` | the host | The countdown on (the default) or off: `first.on`. |
-| `plan` `{ songs, name? }` | anyone, and the shared phone | DJ 配歌 (below): the DJ's list for tonight, `[video id, title, singer]` each (12 at most, checked and word-filtered as a song found on YouTube is; none twice, none heard tonight or waiting), `name` in both languages. In place of the one before, whose songs waiting go. One a second a phone; an `fx` `plan`. |
+| `plan` `{ songs, name?, say? }` | anyone, and the shared phone | DJ 配歌 (below): the DJ's list for tonight, `[video id, title, singer]` each (12 at most, checked and word-filtered as a song found on YouTube is; none twice, none heard tonight or waiting), `name` in both languages, and `say`, the DJ's line for it. In place of the one before, whose songs waiting go. One a second a phone; an `fx` `plan`. |
 | `unplan` `{ yt? }` | whoever had it picked, the host | One song off the list, or all of it (its songs waiting go too). |
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
 | `voice` `{ on }` | the host | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
@@ -1168,11 +1168,21 @@ why, for whoever works here next:
   holds for it. One of them asked for is that player's from then on. `plan` in the view is what's left;
   its name stays after the last is taken, for the songs still on. The picking is `POST /api/ai/songs`
   (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate, three free a day with the site's other AI): it gets
-  the words, our song list by number and the numbers heard tonight, and answers with numbers, so only
-  songs we know come back. Used up, off, slow or wrong: the rules on the phone do it (`planOf`), and the
-  sheet says so. The words are kept nowhere.
+  the words, our song list by number (under the heading each song belongs to) and the numbers heard
+  tonight, says who's there and what mix that wants, and answers with numbers and four spares, so only
+  songs we know come back, two by one singer at most unless they asked for that singer. Used up, off,
+  slow or wrong: the rules on the phone do it (`planOf`), and the sheet says so. The words are kept
+  nowhere. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
+  list and says it (`announce.ts` `usePlanLine`, the 报幕 switch); the list's first song then comes in
+  without a 报幕 of its own.
 - **The party songs** (`data/djSongs.ts`) are made by `scripts/dj_songs/make.ts` from `wanted.txt`: add a
-  line, run it, look at what it found. It also says which videos are gone: run it once a month.
+  line, run it, look at what it found. It asks `/yt/look` about every one: gone, kept from Canada, not a
+  song's length. Run it once a month.
+- **A found video is asked about once more** (Dec 22; `worker/youtube.ts` `lookedAt`, one unit of YouTube's
+  day): `/yt/search`, `/yt/info` and `/yt/list` leave out what can't play in Canada, on another site or
+  without signing in, and say how long the rest are (`YtHit.s`, seconds). A search puts what's longer than
+  a song (`LONG_S`, ten minutes) after the songs; the phones show each one's length, a long one in amber,
+  and a pasted playlist's long ones start unticked. Answers kept from before have no lengths.
 - **The page opened at /dj is the page at /tv/CODE** (`router.ts` `readdress`). Till Dec 21 the first
   sheet closed on it (the shared phone's 点歌) took the page for another one and started it over, the
   music with it.

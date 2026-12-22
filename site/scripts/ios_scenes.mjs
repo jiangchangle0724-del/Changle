@@ -8,7 +8,8 @@
  *   node scripts/ios_scenes.mjs dist      one line per scene: its name, its address, seconds until the
  *                                         picture, and "film" when the whole of it is to be filmed
  *
- * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go).
+ * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go). `drive`: a
+ * script of the game's own instead (ios_look/), for one that takes more than that.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,6 +43,8 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
+  { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
@@ -80,9 +83,10 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
+writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
 const index = join(dist, "index.html");
 const html = readFileSync(index, "utf8");
-if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script></body>'));
+if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
 
 for (const s of scenes) {
   const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };
@@ -92,8 +96,9 @@ for (const s of scenes) {
     for (const [k, v] of Object.entries(SCENE.store ?? {})) localStorage.setItem(k, JSON.stringify({ ...v, at: Date.now() }));
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
+    if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, drive: s.drive, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

@@ -48,7 +48,7 @@ test("开店: the films one at a time in the reader's language, the questions, a
   await expect(page.locator(".sell-dock").getByRole("link", { name: "免费开店" })).toHaveAttribute("href", "/tuan/my/apply");
   await page.locator(".sell-end").scrollIntoViewIfNeeded();
   await expect(page.locator(".sell-dock")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "已经有店了？去「我的团」" })).toHaveAttribute("href", "/tuan/my");
+  await expect(page.getByRole("link", { name: "已经有店了？去商家后台" })).toHaveAttribute("href", "/tuan/my");
   await fits(page, "开店, at its end");
 
   // in English: the English words and films, the same one picked

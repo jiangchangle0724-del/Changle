@@ -8,8 +8,10 @@
  *                                                each: after midnight Pacific, when the day's allowance starts
  *
  * It asks through the site's own rooms server (the key stays in Cloudflare). A song that has its video keeps
- * it; every one is checked to be there still, and playable here, and what's gone or missing is said at the
- * end. Look at what it found ("+") before you commit it: the right song, the singer's own, one song only.
+ * it; every one is checked to be there still, and to play on our pages in Canada, and what's gone or missing
+ * is said at the end, and what's no song's length ("!": a ten-hour mix, a film). Look at what it found ("+")
+ * before you commit it: the right song, the singer's own, one song only. (lengths.py plays them in YouTube's
+ * own player instead, for when the rooms server can't say.)
  * One you know better: its id after the kinds, as `@VIDEOID`. The answers are kept in the system's
  * temporary folder, so running it again costs nothing.
  */
@@ -18,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { toSimplified } from "../../src/data/t2s";
-import { YT_ID, type YtHit } from "../../src/shared/dj/youtube";
+import { lengthOf, YT_ID, type YtHit } from "../../src/shared/dj/youtube";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "../../src/data/djSongs.ts");
@@ -102,26 +104,26 @@ if (missing().length) {
   }
 }
 
-// every one there still, and playable on another site (oEmbed: free)
-const gone = new Set<string>();
+// every one there still, playable on our pages in Canada, and as long as a song is (a unit for fifty)
 const all = [...new Set([...found.values()].map((x) => x.yt))];
-for (let i = 0; i < all.length; i += 8) {
-  await Promise.all(
-    all.slice(i, i + 8).map(async (yt) => {
-      const r = await fetch(`${API}info?id=${yt}`).catch(() => null);
-      if (r?.status === 404) gone.add(yt);
-    }),
-  );
+let can: Map<string, number> | null = new Map();
+for (let i = 0; can && i < all.length; i += 50) {
+  const d = (await (await fetch(`${API}look?ids=${all.slice(i, i + 50).join(",")}`)).json().catch(() => null)) as { can?: Record<string, number> } | null;
+  if (d?.can) for (const [yt, s] of Object.entries(d.can)) can.set(yt, s);
+  else can = null;
 }
+if (!can) console.log("YouTube didn't say which of them still play: none checked. Run it again later.");
 const used = new Set<string>();
 const rows: string[] = [];
 for (const w of wanted) {
   const f = found.get(w);
   if (!f) console.log(`- no video: ${w.t} / ${w.a}`);
-  else if (gone.has(f.yt)) console.log(`- its video is gone: ${w.t} / ${w.a} (${f.yt})`);
+  else if (can && !can.has(f.yt)) console.log(`- its video is gone, or can't play here: ${w.t} / ${w.a} (${f.yt})`);
   else if (used.has(f.yt)) console.log(`- the same video as another: ${w.t} / ${w.a} (${f.yt})`);
   else {
-    if (f.fresh) console.log(`+ ${w.t} / ${w.a}: ${f.fresh.t} @${f.fresh.a} (${f.yt})`);
+    const s = can?.get(f.yt) ?? 0;
+    if (f.fresh) console.log(`+ ${w.t} / ${w.a}: ${f.fresh.t} @${f.fresh.a} (${f.yt}, ${lengthOf(s)})`);
+    if (s && (s < 80 || s > 420)) console.log(`! ${lengthOf(s)} long: ${w.t} / ${w.a} (${f.yt})`);
     used.add(f.yt);
     rows.push(`  ${JSON.stringify([f.yt, w.t, w.a, w.kinds]).replace(/","/g, '", "')},`);
   }

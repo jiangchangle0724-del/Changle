@@ -18,7 +18,9 @@ import { PayCodeSet } from "./PaymentCode";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { ExportSheet } from "./ExportSheet";
 import { HistorySheet } from "./HistorySheet";
+import { freshNames } from "./familiar";
 import { InviteSheet } from "./Join";
+import { Known } from "./Known";
 import { LEDGER_NAME_MAX, NAME_MAX, PAY_MAX, inAnyEntry, nameTaken, tidy } from "./ops";
 import { Sentences } from "./parts";
 import { StorageSheet } from "./StorageSheet";
@@ -334,7 +336,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
       <Sheet open={people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
         <People ledger={ledger} me={me} lang={lang} />
       </Sheet>
-      <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} />
+      <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} me={me} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} />
     </>
   );
 }
@@ -350,9 +352,16 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
   const [next, setNext] = useState("");
   /** whose line is open, and their name and 收款方式 as they are being typed */
   const [open, setOpen] = useState<{ id: string; name: string; pay: string } | null>(null);
-  const fresh = tidy(next, NAME_MAX);
-  const taken = !!fresh && nameTaken(ledger, fresh);
-  const full = ledger.members.length >= MAX_MEMBERS;
+  // (several names at once, as in 开一个账本)
+  const here = ledger.members.map((m) => m.name);
+  const room = MAX_MEMBERS - here.length;
+  const full = room <= 0;
+  const fresh = freshNames(next, here, room);
+  const taken = !full && !fresh.length && !!tidy(next, NAME_MAX);
+  const add = (names: string[]) => {
+    for (const name of names) record(ledger.id, { do: "member", member: { id: newId(), name } });
+    if (names.length) setNext("");
+  };
   const locked = ledger.locked !== undefined;
   if (locked)
     return (
@@ -486,19 +495,19 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!fresh || taken || full) return;
-          if (record(ledger.id, { do: "member", member: { id: newId(), name: fresh } })) setNext("");
+          add(fresh);
         }}
       >
         <label htmlFor="split-add-person" className="field-label">
           {say(lang, "addPerson")}
         </label>
         <span className="field">
-          <input id="split-add-person" value={next} onChange={(e) => setNext(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "nameHint")} enterKeyHint="done" autoComplete="off" aria-describedby="split-add-person-note" />
-          <Button tone="quiet" size="sm" type="submit" disabled={!fresh || taken || full}>
+          <input id="split-add-person" value={next} onChange={(e) => setNext(e.target.value)} maxLength={NAME_MAX * 8} placeholder={say(lang, "nameHint")} enterKeyHint="done" autoComplete="off" aria-describedby="split-add-person-note" />
+          <Button tone="quiet" size="sm" type="submit" disabled={!fresh.length}>
             {say(lang, "add")}
           </Button>
         </span>
+        <Known here={here} room={room} ledger={ledger.id} onAdd={add} lang={lang} />
         <p className="split-note" id="split-add-person-note" role="status">
           {taken ? say(lang, "nameTaken") : full ? say(lang, "full", { n: MAX_MEMBERS }) : ""}
         </p>
