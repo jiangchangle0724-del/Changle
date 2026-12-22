@@ -170,7 +170,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
 
   const inGame = phase !== "setup" && seats.length > 0;
   const table = inGame ? seats.map((s) => s.player) : players;
-  const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}:${p.c}:${p.h}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const who = useCallback((id: string | undefined | null): Member | undefined => cast.find((m) => m.id === id), [cast]);
   const seatOf = (id: string | null | undefined) => seats.find((s) => s.player.id === id);
   const alive = useMemo(() => seats.filter((s) => s.alive), [seats]);
