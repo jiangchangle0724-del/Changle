@@ -427,6 +427,8 @@ def main():
 
         wide = pg.evaluate("() => window.__wide")
         ok(not wide, f"nothing sticks out sideways, in any frame ({wide})")
+        # (on the live site Cloudflare puts a script of its own in every page, for telling robots, and the page's policy turns it away: docs/briefs/undercover.md)
+        errs = [e for e in errs if "127.0.0.1" in BASE or "inline script" not in e]
         ok(not errs, f"no errors ({errs[:2]})")
         browser.close()
     print(f"\n{len(fails)} failure(s)" if fails else "\nall passed")

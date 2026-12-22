@@ -29,6 +29,7 @@
 - `site/tests/engine.test.ts` 里名字以 `undercover` 开头的测试：发词与投票；同一下点两次只走一步；词库本身（三个词库合起来每个词只出现一次、英文不超过 20 个字母）和一桌子抽遍全部才重复；成人档；温哥华；自己出题（别人的词不会发到你手机上、写的人不发词不投票、没抽到的留着、旧版手机照样能玩）；忌爆字里的字母词；人数跟着桌子变、离桌定胜负；别的桌子的玩法。用 `ucTest`，跑完把共用的随机数放回去：后面戏精的测试靠它抽角色。
 - `site/scripts/undercover_local_check.py`：单机从头玩四局（按住看词、松手就没了、换一组词、推转桌、忘了词、手滑不会抓错人、平票加赛、刷新接着玩、白板猜错和猜中、存结案报告、温哥华的词、自己出题）。`UI_LANG=en WIDTH=320` 换英文小屏。每一帧都看有没有东西伸出屏幕。`ENGINE=webkit` 换成 Safari 的内核（`python3 -m playwright install webkit` 装得上；没有显卡，画面会慢，3D 透视是平的，别拿它判断转桌的样子）；网址写 `https://changle.ca/` 就查线上（不算进访问统计）。
 - `site/scripts/undercover_net_check.py`：本地起房间服务和网站（HANDOFF.md），七部手机加一台电视从头玩两局，第二局自己出题。`TV_LANG=en` 换英文电视。
+- iPhone 模拟器：PR 正文写一行 `ios-look: undercover`，贴标签 `ios-look`，只拍这个游戏的八个画面和一段录像（`site/scripts/ios_scenes.mjs`）。苹果电脑要排队，不写这一行会拍全站，30 分钟拍不完就全没了。
 - `site/scripts/watch_test.py zh undercover`：两台电视和一部只看的手机，每一步都不漏词；`watch_players_check.py undercover`：只看的人不算玩家。
 
 ## 定过的事
