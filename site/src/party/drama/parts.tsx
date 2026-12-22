@@ -197,8 +197,9 @@ export function useStartle(twist: T | null | undefined, ms = 2600): boolean {
  * and the rest of the stage goes dark.
  * `onPick`: each can be tapped (someone watching throws at them); `aimed` has the ring at their feet.
  * `prize`: what the best are given, when it isn't the trophy (the night's awards, Gala.tsx).
+ * `waiting`: not on yet (the lots are still being drawn): their place is kept.
  */
-export function Cast({ actors, culprit, best, prize, tags, moods, speaking, talking = true, dress, palace, startled, onPick, aimed }: { actors: Actor[]; culprit?: string | null; best?: string[]; prize?: ReactNode; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; talking?: boolean; dress?: T; palace?: boolean; startled?: boolean; onPick?: (pid: string) => void; aimed?: string | null }) {
+export function Cast({ actors, culprit, best, prize, tags, moods, speaking, talking = true, dress, palace, startled, onPick, aimed, waiting }: { actors: Actor[]; culprit?: string | null; best?: string[]; prize?: ReactNode; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; talking?: boolean; dress?: T; palace?: boolean; startled?: boolean; onPick?: (pid: string) => void; aimed?: string | null; waiting?: string[] }) {
   const { lang } = useStore();
   return (
     <div className={`dm-cast n${actors.length} ${speaking ? "has-speaker" : ""}`}>
@@ -208,7 +209,7 @@ export function Cast({ actors, culprit, best, prize, tags, moods, speaking, talk
         const talks = speaking === a.pid;
         const mood: Mood = startled ? "scared" : (moods?.[a.pid] ?? (isBest ? "proud" : "calm"));
         return (
-          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""} ${aimed === a.pid ? "is-aimed" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
+          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""} ${aimed === a.pid ? "is-aimed" : ""} ${waiting?.includes(a.pid) ? "is-waiting" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
               <ActorFigure seat={a.seat} role={dress ?? a.dress ?? a.role} palace={palace ?? a.palace} mood={mood} talking={talks && talking} />
