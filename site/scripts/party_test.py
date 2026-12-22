@@ -637,6 +637,64 @@ def t_postit_film(browser):
         b.close()
 
 
+def t_postit_own(browser):
+    """自己写一本: written, pasted, taken off, sent as a link, taken by a friend, played."""
+    pg = phone(browser, "own", players=PLAYERS[:3])
+    pg.add_init_script("window.__sent = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__sent.push(d) } })")
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("radio", name="自己写", exact=True).click()
+    until(lambda: pg.get_by_role("button", name="写一本", exact=True).count())
+    pg.wait_for_timeout(700)
+    pg.get_by_role("button", name="写一本", exact=True).click()
+    field = pg.get_by_role("textbox", name="写一个词")
+    field.fill("老王的假发")
+    field.press("Enter")
+    wall = pg.locator(".pi-own-wall li")
+    ok(wall.count() == 1 and field.input_value() == "", "a word goes up, and the field is ready for the next")
+    pg.get_by_role("button", name="把这 3 个人写进去").click()
+    ok(wall.count() == 4, "everybody at the table in one tap")
+    pg.evaluate("(t) => { const d = new DataTransfer(); d.setData('text', t); document.querySelector('.pi-own-form input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) }", "1. 去年圣诞节那次唱歌\n2. 楼下奶茶店\n3. 老王的假发")
+    ok(until(lambda: wall.count() == 6), "a pasted list comes apart, without what is up already")
+    pg.get_by_role("button", name="撕掉：Steve").click()
+    ok(wall.count() == 5, "a tap takes one off")
+    pg.get_by_role("button", name="贴回去").click()
+    ok(wall.count() == 6, "and it can go back")
+    pg.get_by_role("textbox", name="这本叫什么").fill("我们公司")
+    pg.wait_for_timeout(300)
+    shot(pg, "pi-own")
+    pg.get_by_role("button", name="好了，6 个词").click()
+    ok(until(lambda: pg.get_by_role("radio", name="我们公司 (6 个词)").get_attribute("aria-checked") == "true"), "it stands on the shelf")
+    pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="发给朋友").click()
+    ok(until(lambda: pg.evaluate("() => window.__sent.length") == 1), "and goes to a friend")
+    link = pg.evaluate("() => window.__sent[0].url")
+    friend = phone(browser, "own-friend")
+    friend.goto(link, wait_until="networkidle")
+    ok(until(lambda: friend.locator(".pi-gift").count() == 1) and "6 个词" in friend.locator(".pi-gift").inner_text() and "奶茶" not in friend.locator(".pi-gift").inner_text(), "who is told how many words, not which")
+    friend.wait_for_timeout(600)
+    friend.get_by_role("button", name="收下，放到架子上").click()
+    ok(until(lambda: friend.locator(".sheet-backdrop").count() == 0) and friend.get_by_role("radio", name="我们公司 (6 个词)").get_attribute("aria-checked") == "true" and "#" not in friend.url, "and it is on their shelf, once")
+    errors([friend])
+    friend.context.close()
+    pg.get_by_role("button", name="开始", exact=True).click()
+    pg.get_by_role("button", name="准备好了", exact=True).click()
+    pg.locator(".heads-start").click()
+    pg.wait_for_selector(".heads-stage.is-play", timeout=9000)
+    pg.wait_for_timeout(900)
+    for _ in range(8):
+        pg.keyboard.press("ArrowDown")
+        pg.wait_for_timeout(350)
+    pg.keyboard.press(" ")
+    pg.get_by_role("button", name="这轮到这儿").click()
+    pg.wait_for_selector(".pi-haul", timeout=8000)
+    pg.wait_for_timeout(1800)
+    said = [x.split(":")[0] for x in pg.locator(".pi-haul-note").evaluate_all("(all) => all.map((n) => n.getAttribute('aria-label'))")]
+    ok(len(said) == 9 and set(said) == {"老王的假发", "Steve", "Mia", "Jay", "去年圣诞节那次唱歌", "楼下奶茶店"}, "played: every word before any comes round again")
+    errors([pg])
+    pg.context.close()
+
+
 def pi_scribble(pg):
     """Draw on the note with a finger: two eyes and a smile."""
     box = pg.locator(".pi-write-face").bounding_box()
@@ -2748,7 +2806,7 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_scroll, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_film, t_postit_online],
+    "postit": [t_postit_single, t_postit_own, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],

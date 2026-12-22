@@ -1,8 +1,7 @@
 # Runs every time the changle.ca site changes: types, the room engine's rules (incl. 到此一游's
 # hand-off), 藏在人群里's hand-off (tests/hide.test.ts), 一本正经's engine and card bank
 # (tests/straightface.test.ts), the DJ booth's player and stand-in DJ, the anime avatar's drawing
-# words, Name That Tune's performers (every move, frame by frame) and its records (tests/tune.test.ts:
-# every record's songs, the same four titles on a phone and on the server), the design tokens (docs/DESIGN.md),
+# words, Name That Tune's performers (every move, frame by frame), the design tokens (docs/DESIGN.md),
 # the site's addresses, the times read off timed dares for their countdowns, a production build (which
 # also writes one page per game for search engines and share cards), and the home page's first
 # download staying within its budget (scripts/budget.ts). The phone-in-a-browser scripts in
@@ -43,13 +42,26 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx tsx tests/engine.test.ts
+      # the slow ones side by side, longest first (a runner has four cores): one after another they were
+      # four of this job's five minutes, and every change waits for it. A quick new test goes below on a
+      # line of its own; one that takes more than five seconds goes in here
+      - run: >-
+          node scripts/together.mjs
+          "tsx tests/limbo-figure.test.ts"
+          "tsx tests/dj.test.ts"
+          "tsc --noEmit"
+          "tsx tests/split-sync.test.ts"
+          "tsx tests/figure.test.ts"
+          "tsx tests/engine.test.ts"
+          "tsx tests/split.test.ts"
+          "tsx tests/performer.test.ts"
+          "tsx tests/split-second.test.ts"
+          "tsx tests/wheel.test.ts"
+          "tsx tests/dancer.test.ts"
       - run: npx tsx tests/dice.test.ts
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
-      - run: npx tsx tests/dj.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-sound.test.ts
@@ -65,8 +77,6 @@ jobs:
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/tv-room.test.ts
-      - run: npx tsx tests/performer.test.ts
-      - run: npx tsx tests/tune.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
@@ -74,23 +84,22 @@ jobs:
       - run: npx tsx tests/cny-dates.test.ts
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
       - run: npx tsx tests/truth.test.ts
       - run: npx tsx tests/king.test.ts
-      - run: npx tsx tests/wheel.test.ts
+      - run: npx tsx tests/tune.test.ts
       - run: npx tsx tests/store.test.ts
+      - run: npx tsx tests/crowd.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/clock.test.ts
       - run: npx tsx tests/money.test.ts
       - run: npx tsx tests/price.test.ts
       - run: npx tsx tests/launch.test.ts
       - run: npx tsx tests/scan.test.ts
-      - run: npx tsx tests/split.test.ts
-      - run: npx tsx tests/split-second.test.ts
       - run: npx tsx tests/split-glance.test.ts
       - run: npx tsx tests/split-smart.test.ts
       - run: npx tsx tests/split-screens.test.ts
       - run: npx tsx tests/split-changes.test.ts
-      - run: npx tsx tests/split-sync.test.ts
       - run: npx tsx tests/split-phone.test.ts
       - run: npx tsx tests/split-sentence.test.ts
       - run: npx tsx tests/split-gesture.test.ts
@@ -99,10 +108,8 @@ jobs:
       - run: npx tsx tests/split-keys.test.ts
       - run: npx tsx tests/split-kept.test.ts
       - run: npx tsx tests/split-worlds.test.ts
-      - run: npx tsx tests/figure.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
-      - run: npx tsx tests/limbo-figure.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
@@ -117,10 +124,10 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-songs.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts
-      - run: npx tsx tests/dancer.test.ts
       - run: npx tsx tests/wish-desk.test.ts
       - run: npx tsx tests/wish-jar.test.ts
       - run: npm run build

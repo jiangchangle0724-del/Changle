@@ -934,7 +934,9 @@ export class RoomEngine {
       // (a player, as in ids(): someone just watching is never picked, voted for or waited on)
       has: (pid: string) => this.players().some((s) => s.id === pid),
       online: (pid: string) => this.d.seats.some((s) => s.id === pid && s.on),
+      name: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
       isHost: (pid: string) => pid === this.d.host,
+      nameOf: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
       isOwner: (pid: string) => this.d.seats.some((s) => s.id === pid && !!s.owner),
       anyDay: !!h.anyDay,
       next: (after, among) => step(after, among, 1),
