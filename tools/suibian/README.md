@@ -30,6 +30,8 @@ art, and commit `src/client/pictures/`; a test fails while a drawing is newer th
 a capsule that says what's chosen and opens a sheet (`ui/Sheet.tsx`) with only that question. The first screen of
 every step fits an iPhone with Safari's bars on it (390×664): the first restaurant is there whole, its two answers
 included.
+On a small phone the list's pictures are lower, so the first place's two answers show without scrolling (a browser
+test looks, on an iPhone SE in both languages).
 
 **Motion and feel.** What a finger holds is the finger: the table, a card in the deck and a sheet are moved by one
 transform written straight on them, let go at the finger's speed, and can be caught again on the way

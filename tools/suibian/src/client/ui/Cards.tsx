@@ -37,10 +37,16 @@ type View = (typeof VIEWS)[number][0];
 /** Somewhere to walk into at the meal's time, or not known not to be. */
 const isOpen = (c: CardView) => c.door !== "closed" && c.door !== "closing";
 
-/** What the table asked for, in words: the line's own ("自助烤肉"), or what round 1 liked, most first. Empty: nothing in particular. */
+/**
+ * What the table asked for, in words: the line's own ("自助烤肉"), or what round 1 liked, most first. A
+ * friend whose page is in the other language than the line reads what kind of food it is, in theirs.
+ * Empty: nothing in particular.
+ */
 export function wanting(v: RoomView): string {
-  if (v.words) return getLang() === "en" ? v.words[0].toUpperCase() + v.words.slice(1) : v.words;
   const liked = v.chips.filter((c) => c.likes > c.bans).sort((a, b) => b.likes - a.likes).map((c) => dishName(c.cuisine));
+  const en = getLang() === "en";
+  const foreign = !v.you.host && liked.length > 0 && /[\u3400-\u9fff]/.test(v.words ?? "") === en;
+  if (v.words && !foreign) return en ? v.words[0].toUpperCase() + v.words.slice(1) : v.words;
   return liked.slice(0, 2).join(t("listSep")) + (liked.length > 2 ? t("andMore", { n: liked.length }) : "");
 }
 

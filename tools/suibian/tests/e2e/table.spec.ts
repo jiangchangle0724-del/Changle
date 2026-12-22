@@ -46,7 +46,7 @@ const HERE: BrowserContextOptions = { geolocation: { latitude: 49.2266, longitud
 /** Say it in a line, and be at the places. */
 async function say(page: Page, line: string) {
   await page.locator(".say input").fill(line);
-  await page.getByRole("button", { name: "找店" }).click();
+  await page.locator(".say-go").click();
   await expect(page.locator(".phase-cards .filters")).toBeVisible();
 }
 /** The list has all its cards: they come a few a frame. */
@@ -1117,6 +1117,27 @@ test("one line goes straight to the places: 附近的川菜 is Sichuan, the clos
   await expect(page.locator(".change-when")).toHaveText(/ (12:00|18:30)$/);
   await expect(page.locator(".place .door")).toHaveCount(0);
   expect((await placeNames(page)).sort()).toEqual(["示例 · Kopitiam Penang", "示例 · Laksa King"]);
+
+  // A friend whose phone is in English reads what it is in English, not the line's own words.
+  await expect(page.locator(".filters")).toContainText("马来菜");
+  const friend = await phone(browser, "Sam", { locale: "en-US" });
+  await friend.goto(page.url());
+  await friend.locator(".diet-none").click();
+  await expect(friend.locator(".filters")).toContainText("Malaysian");
+  await expect(friend.locator(".filters")).not.toContainText("马来菜");
+});
+
+test("the first place's two answers show without scrolling, on the smallest iPhone too, in both languages", async ({ browser }) => {
+  for (const viewport of [{ width: 375, height: 553 }, { width: 390, height: 664 }]) for (const [locale, line] of [["zh-CN", "列治文的火锅"], ["en-US", "hot pot in richmond"]]) {
+    const page = await signedIn(browser, `small-${viewport.width}-${locale}`, { viewport, locale });
+    await say(page, line);
+    // (the line that says these are made-up places is only on a test server)
+    await page.addStyleTag({ content: ".demo { display: none !important; }" });
+    const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
+    const [answers, dock] = [await box(".place .approve"), await box(".dock")];
+    expect(answers.y + answers.height, `${viewport.width}x${viewport.height} ${locale}`).toBeLessThanOrEqual(dock.y);
+    await page.context().close();
+  }
 });
 
 test("a dish picked at home and nobody to wait for: straight to its restaurants; one that's closed can still be the one, and the result says when it opens", async ({ browser }) => {

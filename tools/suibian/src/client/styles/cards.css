@@ -35,6 +35,9 @@
 }
 .cover { position: relative; flex: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; margin: 0; height: clamp(calc(var(--tap) * 3), 24vh, calc(var(--tap) * 5)); background: color-mix(in oklab, var(--cloth) 34%, var(--color-surface)); }
 .cover .dish { width: auto; height: 86%; }
+/* On a small phone, a lower picture: the first place's two answers show without scrolling. */
+@media (max-height: 640px) { .places .cover { height: calc(var(--tap) * 2.4); } }
+@media (max-height: 580px) { .places .cover { height: calc(var(--tap) * 1.8); } }
 /* The dish kept the photo's place: it goes as the photo comes, or it would show through one that is faded (closed, 否决). */
 .cover > .dish { transition: opacity var(--dur-enter) var(--ease-out); }
 .cover.seen > .dish { opacity: 0; }
