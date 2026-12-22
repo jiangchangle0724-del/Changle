@@ -260,7 +260,7 @@ def t_tv(browser):
     P.lean_to(host, 24)
     P.lean_to(mia, 24)
     ok(until(lambda: len(P.view(host)["passed"]) == 2, 16000), "bar 1: both through")
-    ok(until(lambda: tv.locator(".tvlb .lbs.is-3d.is-up canvas").count() == 1, 40000) and until(lambda: (stats(tv) or {}).get("figures", 0) == 2, 20000), "the TV draws the 3D stage with both players")
+    ok(until(lambda: tv.locator(".tvlb .lbs.is-3d.is-up .limbo-3d canvas").count() == 1, 40000) and until(lambda: (stats(tv) or {}).get("figures", 0) == 2, 20000), "the TV draws the 3D stage with both players")
     P.lean_to(host, 0)
     P.lean_to(mia, 0)
     ok(until(lambda: P.view(host)["level"] == 1 and P.view(host)["phase"] == "go", 15000), "bar 2 is up")

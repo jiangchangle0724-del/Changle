@@ -26,14 +26,18 @@ const real = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo:
 const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`) });
 
 export const FRAMES: Partial<Record<GameId, Three>> = {
+  // (the game's own bottle, people and cards: scripts/art/truth_how.py)
   truth: [
-    f("转瓶子，停在谁面前就是谁", "Spin the bottle. It picks someone.", { players: 4, center: { prop: "bottle", motion: "spin" } }),
-    f("选真心话，或者大冒险", "Pick truth or dare.", { left: { prop: "ask" }, center: { mascot: "think", mark: "?" }, right: { prop: "dare" } }),
-    f("都不想做？就认罚", "Won't do either? Take the penalty.", {
-      left: { prop: "ask", mark: "cross" },
-      center: { mascot: "shy", mark: "!" },
-      right: { prop: "dare", mark: "cross" },
-    }),
+    real("truth-spin", f("转瓶子，停在谁面前就是谁", "Spin the bottle. It picks someone.", { players: 4, center: { prop: "bottle", motion: "spin" } })),
+    pages("truth-pick", f("选真心话，或者大冒险", "Pick truth or dare.", { left: { prop: "ask" }, center: { mascot: "think", mark: "?" }, right: { prop: "dare" } })),
+    real(
+      "truth-pay",
+      f("都不想做？就认罚", "Won't do either? Take the penalty.", {
+        left: { prop: "ask", mark: "cross" },
+        center: { mascot: "shy", mark: "!" },
+        right: { prop: "dare", mark: "cross" },
+      }),
+    ),
   ],
   // (the real table and its cards: scripts/art/rogue_how.py)
   rogue: [
@@ -213,21 +217,30 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   freeze: [
-    f("音乐一响就跳舞", "Dance while the music plays.", {
-      left: { prop: "music", motion: "bounce" },
-      center: { mascot: "dance", motion: "sway" },
-      right: { mascot: "dance", tint: 1, flip: true, motion: "sway" },
-    }),
-    f("音乐一停，全都定住", "When it stops, everyone freezes.", {
-      left: { prop: "music", mark: "cross" },
-      center: { mascot: "cheer" },
-      right: { mascot: "dance", tint: 1, flip: true },
-    }),
-    f(
-      "谁动了谁喝",
-      "Whoever moves, drinks.",
-      { center: { mascot: "dizzy", mark: "!" }, right: { prop: "glass" } },
-      { say: t("谁动了谁受罚", "Whoever moves takes the penalty."), scene: { center: { mascot: "dizzy", mark: "!" } } },
+    real(
+      "freeze-dance",
+      f("音乐一响就跳舞", "Dance while the music plays.", {
+        left: { prop: "music", motion: "bounce" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { mascot: "dance", tint: 1, flip: true, motion: "sway" },
+      }),
+    ),
+    real(
+      "freeze-wood",
+      f("音乐一停，全都变木头，别动", "When it stops, you're wood. Don't move.", {
+        left: { prop: "music", mark: "cross" },
+        center: { mascot: "cheer" },
+        right: { mascot: "dance", tint: 1, flip: true },
+      }),
+    ),
+    real(
+      "freeze-push",
+      f(
+        "谁动了，推倒谁，喝",
+        "Whoever moves goes over, and drinks.",
+        { center: { mascot: "dizzy", mark: "!" }, right: { prop: "glass" } },
+        { say: t("谁动了，推倒谁，受罚", "Whoever moves goes over, and takes the penalty."), scene: { center: { mascot: "dizzy", mark: "!" } } },
+      ),
     ),
   ],
   wheel: [
