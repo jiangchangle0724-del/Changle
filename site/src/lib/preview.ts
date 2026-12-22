@@ -13,6 +13,9 @@ import { bus, ctxTimeAt, type Bus } from "./audio/engine";
  */
 const KEEP = 2;
 const loads = new Map<string, Promise<AudioBuffer | null>>();
+/** previews Apple's server says it no longer has */
+const dead = new Set<string>();
+export const isDead = (url: string) => dead.has(url);
 
 function decode(c: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
   return new Promise((resolve, reject) => {
@@ -35,7 +38,10 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
     const b = bus();
     if (!b) return null;
     const r = await fetch(url, { mode: "cors", credentials: "omit" });
-    if (!r.ok) throw new Error(String(r.status));
+    if (!r.ok) {
+      if (r.status === 403 || r.status === 404 || r.status === 410) dead.add(url);
+      throw new Error(String(r.status));
+    }
     return await decode(b.c, await r.arrayBuffer());
   })().catch(() => null);
   loads.set(url, p);

@@ -1,6 +1,4 @@
-import { ExternalLink } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
-import { useStore } from "../../store";
 import type { Tint } from "./tint";
 import "./bloom.css";
 
@@ -10,7 +8,7 @@ export type Shown = { t: string; by: string; y?: number; cover: string | null; l
  * The song is out: its cover comes up off the record's label, the light turns to the cover's colours,
  * and the title stands under it as big as it goes. Over the record player, so nothing below moves.
  */
-export function Bloom({ song, tint, got }: { song: Shown; tint: Tint | null; got: boolean }) {
+export function Bloom({ song, tint, got, toy = "/art/v1/hero/tune.webp" }: { song: Shown; tint: Tint | null; got: boolean; /** in place of a cover, for a tune that has none */ toy?: string }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [song.cover]);
   const wide = [...song.t].reduce((n, ch) => n + (/[⺀-鿿가-힯぀-ヿ]/.test(ch) ? 2 : 1.1), 0);
@@ -21,7 +19,7 @@ export function Bloom({ song, tint, got }: { song: Shown; tint: Tint | null; got
         <img className="bl-cover" src={song.cover} crossOrigin="anonymous" alt="" draggable={false} onError={() => setBad(true)} />
       ) : (
         <span className="bl-cover bl-none" aria-hidden="true">
-          <img src="/art/v1/hero/tune.webp" alt="" draggable={false} />
+          <img src={toy} alt="" draggable={false} />
         </span>
       )}
       <div className="bl-title" role="status">
@@ -32,16 +30,5 @@ export function Bloom({ song, tint, got }: { song: Shown; tint: Tint | null; got
         </span>
       </div>
     </div>
-  );
-}
-
-/** The whole song, where it lives. */
-export function HearIt({ url }: { url: string }) {
-  const { lang } = useStore();
-  return (
-    <a className="bl-link" href={url} target="_blank" rel="noopener noreferrer">
-      {lang === "zh" ? "在 Apple Music 听整首" : "Hear it all on Apple Music"}
-      <ExternalLink size={14} aria-hidden="true" />
-    </a>
   );
 }

@@ -70,10 +70,12 @@ type Props = {
   className?: string;
   /** the turning part, for a record that flies in from its sleeve */
   discRef?: RefObject<HTMLDivElement | null>;
+  /** nothing on it yet */
+  empty?: boolean;
   zh: boolean;
 };
 
-export function Deck({ live, mood, gel, deep, prices, stage = null, hand, label, onGrab, onTurn, onLetGo, children, className = "", discRef, zh }: Props) {
+export function Deck({ live, mood, gel, deep, prices, stage = null, hand, label, onGrab, onTurn, onLetGo, children, className = "", discRef, empty = false, zh }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const spin = useRef<HTMLDivElement>(null);
   const arm = useRef<HTMLDivElement>(null);
@@ -260,7 +262,7 @@ export function Deck({ live, mood, gel, deep, prices, stage = null, hand, label,
   }, [prices]);
 
   return (
-    <div ref={root} className={`tt is-${mood} ${onTurn ? "is-loose" : ""} ${className}`} style={{ ["--tt-gel" as string]: gel, ["--tt-deep" as string]: deep, ["--tt-hand" as string]: hand ?? gel } as CSSProperties}>
+    <div ref={root} className={`tt is-${mood} ${onTurn ? "is-loose" : ""} ${empty ? "is-empty" : ""} ${className}`} style={{ ["--tt-gel" as string]: gel, ["--tt-deep" as string]: deep, ["--tt-hand" as string]: hand ?? gel } as CSSProperties}>
       <img className="tt-base" src="/art/v1/deck/base.webp" alt="" draggable={false} />
       <canvas className="tt-bulbs" ref={canvas} aria-hidden="true" />
       <div className="tt-disc" ref={discRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>

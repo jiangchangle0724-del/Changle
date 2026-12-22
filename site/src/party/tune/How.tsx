@@ -1,0 +1,101 @@
+import { Check, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+import { sfx } from "../../lib/sfx";
+import { useStore } from "../../store";
+import { Button } from "../../ui/Button";
+import { Sheet } from "../../ui/Sheet";
+import { Tabs } from "../../ui/Tabs";
+import "./how.css";
+
+/** easy: every title with its singer; hard: titles only, and all by the same singer; snap: a second at a time */
+export type Level = "easy" | "hard" | "snap";
+export type How = { level: Level; total: number };
+export const COUNTS = [5, 8, 12, 20];
+export const DEFAULT_HOW: How = { level: "easy", total: 8 };
+
+const KEY = "changle.tune.how";
+export function readHow(): How {
+  try {
+    const h = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<How> | null;
+    if (h && (h.level === "easy" || h.level === "hard" || h.level === "snap") && COUNTS.includes(h.total ?? 0)) return h as How;
+  } catch {
+    /* private mode, or something else's: the usual */
+  }
+  return DEFAULT_HOW;
+}
+export function keepHow(h: How) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(h));
+  } catch {
+    /* private mode: fine */
+  }
+}
+
+const LEVELS: { id: Level; zh: string; en: string; say: { zh: string; en: string } }[] = [
+  { id: "easy", zh: "轻松", en: "Easy", say: { zh: "歌一直放，四个歌名都写着歌手", en: "The song plays on. Every title shows its singer." } },
+  { id: "hard", zh: "难", en: "Hard", say: { zh: "只写歌名，四首都是同一个歌手的", en: "Titles only, all four by the same singer." } },
+  { id: "snap", zh: "一秒猜歌", en: "One second", say: { zh: "先放一秒，猜不出再放三秒，再不行一直放", en: "One second first. Stuck? Three. Still stuck? The rest." } },
+];
+export const levelName = (l: Level, zh: boolean) => {
+  const x = LEVELS.find((k) => k.id === l)!;
+  return zh ? x.zh : x.en;
+};
+export const songsWord = (n: number, zh: boolean) => (zh ? `${n} 首` : `${n} songs`);
+
+/** How it's played, all in one line; a tap opens the rest. `level`: false where there's none to choose (the music box). */
+export function HowPill({ how, onHow, level = true, disabled = false }: { how: How; onHow: (h: How) => void; level?: boolean; disabled?: boolean }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const [open, setOpen] = useState(false);
+  const words = level ? `${levelName(how.level, zh)} · ${songsWord(how.total, zh)}` : songsWord(how.total, zh);
+  if (disabled) return <span className="hw-pill is-still">{words}</span>;
+  return (
+    <>
+      <button type="button" className="hw-pill" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <SlidersHorizontal size={17} aria-hidden="true" />
+        {words}
+      </button>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        lang={lang}
+        title={zh ? "怎么玩" : "How to play"}
+        footer={
+          <Button size="lg" block onClick={() => setOpen(false)}>
+            {zh ? "好了" : "Done"}
+          </Button>
+        }
+      >
+        <div className="hw">
+          {level && (
+            <div className="hw-levels" role="radiogroup" aria-label={zh ? "难度" : "Level"}>
+              {LEVELS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={how.level === l.id}
+                  className="hw-level"
+                  onClick={() => {
+                    sfx.tick(0.8);
+                    onHow({ ...how, level: l.id });
+                  }}
+                >
+                  <span>
+                    <strong>{zh ? l.zh : l.en}</strong>
+                    <small>{zh ? l.say.zh : l.say.en}</small>
+                  </span>
+                  <i aria-hidden="true">{how.level === l.id && <Check size={18} strokeWidth={3.2} />}</i>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="hw-count">
+            <strong>{zh ? "放几首" : "How many"}</strong>
+            <Tabs variant="segmented" label={zh ? "放几首" : "How many songs"} items={COUNTS.map((n) => ({ key: String(n), label: String(n) }))} value={String(how.total)} onChange={(n) => onHow({ ...how, total: Number(n) })} />
+          </div>
+        </div>
+      </Sheet>
+    </>
+  );
+}

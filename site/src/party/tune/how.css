@@ -1,0 +1,84 @@
+/* 猜歌名: how it's played (How.tsx), one line on the shelf and one sheet behind it. */
+.hw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hw-pill svg {
+  flex: none;
+  color: var(--color-text-2);
+}
+.hw-pill:active:not(.is-still) {
+  background: var(--color-raised);
+}
+.hw {
+  display: grid;
+  gap: var(--space-6);
+  padding-bottom: var(--space-2);
+}
+.hw-levels {
+  display: grid;
+  gap: var(--space-2);
+}
+.hw-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  text-align: left;
+}
+.hw-level[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2.5px var(--gel);
+  background: color-mix(in srgb, var(--gel) 16%, var(--color-surface));
+}
+.hw-level span {
+  display: grid;
+  gap: 3px;
+}
+.hw-level strong {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.hw-level small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.hw-level i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--color-line);
+}
+.hw-level[aria-checked="true"] i {
+  background: var(--gel);
+  box-shadow: none;
+  color: var(--color-bg);
+}
+.hw-count {
+  display: grid;
+  gap: var(--space-2);
+}
+.hw-count strong {
+  font-size: var(--text-md);
+}

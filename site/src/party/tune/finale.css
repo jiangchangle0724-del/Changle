@@ -1,0 +1,235 @@
+/* 猜歌名: the end of a record (Finale.tsx). */
+.fin {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}
+.fin-paper {
+  position: absolute;
+  z-index: 3;
+  top: -60px;
+  left: calc(-1 * var(--gutter));
+  width: calc(100% + 2 * var(--gutter));
+  height: min(78svh, 680px);
+  pointer-events: none;
+}
+.fin-line {
+  margin: 0;
+  font: 800 var(--text-2xl) / var(--leading-tight) var(--font-display);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.fin-disc {
+  width: min(78%, 40svh, 330px);
+  margin: var(--space-2) auto;
+}
+
+/* ---- the podium ---- */
+.fin-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-2);
+  height: 300px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fin-podium.n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-inline: 12%;
+}
+/* the winner in the middle, as on any podium */
+.fin-podium li {
+  display: grid;
+  min-width: 0;
+}
+.fin-podium:not(.n2) li:nth-child(1) {
+  order: 2;
+}
+.fin-podium:not(.n2) li:nth-child(2) {
+  order: 1;
+}
+.fin-podium:not(.n2) li:nth-child(3) {
+  order: 3;
+}
+.fin-who {
+  z-index: 1;
+  height: 108px;
+  margin-bottom: -5px;
+  animation: fin-drop 620ms var(--ease-pop) calc(420ms + (2 - var(--k)) * 170ms) both;
+}
+.fin-podium .is-1 .fin-who {
+  height: 128px;
+}
+@keyframes fin-drop {
+  from {
+    transform: translateY(-90px);
+    opacity: 0;
+  }
+}
+.fin-step {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  height: 82px;
+  padding: var(--space-3) var(--space-1) 0;
+  border-radius: var(--r-field) var(--r-field) 0 0;
+  background: linear-gradient(180deg, var(--tc), color-mix(in srgb, var(--tc) 52%, var(--color-bg)) 150%);
+  box-shadow: inset 0 7px 0 rgb(255 255 255 / 0.32);
+  color: var(--color-bg);
+  transform-origin: 50% 100%;
+  animation: fin-rise 460ms var(--ease-out) calc((2 - var(--k)) * 170ms) both;
+}
+.fin-podium .is-1 .fin-step {
+  height: 150px;
+}
+.fin-podium .is-2 .fin-step {
+  height: 112px;
+}
+@keyframes fin-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.fin-step strong {
+  font: 800 var(--text-2xl) / 1 var(--font-display);
+}
+.fin-podium .is-1 .fin-step strong {
+  font-size: var(--text-3xl);
+}
+.fin-step > span {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fin-rest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fin-rest li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 6px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.fin-rest .bd {
+  width: 30px;
+  height: 36px;
+}
+.fin-rest b {
+  color: var(--tc);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+}
+
+/* ---- what played ---- */
+.fin-songs h3 {
+  margin: var(--space-2) 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.fin-songs ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fin-songs li > * {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: 6px 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.fin-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 7px;
+  object-fit: cover;
+  background: var(--color-surface);
+}
+.fin-cover.is-toy {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--gel) 60%, var(--color-surface));
+}
+.fin-cover.is-toy img {
+  width: 90%;
+}
+.fin-words {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.fin-words strong,
+.fin-words small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fin-words strong {
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.fin-words small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.fin-out {
+  flex: none;
+  color: var(--color-text-2);
+}
+.fin-got {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 66px;
+  color: var(--tc);
+}
+.fin-got .bd {
+  width: 28px;
+  height: 34px;
+}
+.fin-got b {
+  font: 800 var(--text-lg) / 1 var(--font-display);
+}
+.fin-got.is-none {
+  color: var(--color-text-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fin-who,
+  .fin-step {
+    animation: none;
+  }
+}
+.fin-note {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  text-align: center;
+}

@@ -1,4 +1,5 @@
 import { Share2 } from "lucide-react";
+import { REC } from "../../data/records";
 import { trackShare } from "../../lib/track";
 import { CATS, ERAS, parsePool, SOURCES } from "../../shared/songs";
 import { useStore } from "../../store";
@@ -10,6 +11,7 @@ import { specialBy, specialName } from "./specials";
 export function poolWords(pool: string, zh: boolean): string {
   const p = parsePool(pool);
   if (!p) return "";
+  if (p.rec) return zh ? `《${REC[p.rec].zh}》` : REC[p.rec].en;
   if (p.singer) {
     const s = specialBy(p.singer);
     const name = s ? specialName(s, zh) : p.singer;

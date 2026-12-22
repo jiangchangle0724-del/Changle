@@ -31,6 +31,9 @@ export function Buddy({ look, mood = "easy", i = 0, className = "" }: { look: Lo
   );
 }
 
+/** how many pads side by side: two people get one each side, four a corner each */
+export const padCols = (n: number) => (n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : 5);
+
 export type Pad = { id: string; name: string; look: Look; score: number; mood: BuddyMood; plus?: number };
 
 /**
@@ -42,7 +45,7 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
   const { lang } = useStore();
   const zh = lang === "zh";
   const n = pads.length;
-  const cols = n <= 3 ? n : n === 4 ? 4 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 12 ? 4 : 5;
+  const cols = padCols(n);
   return (
     <div
       className={`bz ${live ? "is-live" : ""} n${n}`}

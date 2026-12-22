@@ -4,7 +4,7 @@ import { POOL_CATS, POOL_ERAS } from "../../data/songPools";
 import { clipOf, TUNES, type Tune } from "../../data/tunes";
 import { gsap, reduced } from "../../lib/anim";
 import { playMelody, type TuneHandle } from "../../lib/music";
-import { loadPreview, playElement, playPreview, type PreviewHandle } from "../../lib/preview";
+import { isDead, loadPreview, playElement, playPreview, type PreviewHandle } from "../../lib/preview";
 import { curveAt, type BeatMap } from "../../lib/beats";
 import { isSfxEnabled } from "../../lib/sfx";
 import { CATS, DEFAULT_HOOK_MS, DEFAULT_POOL, ERAS, HOOK_MAX_MS, parsePool, poolOf, SNAP_SECONDS, SOURCES, specialOf, type CatKey, type EraKey, type SongPool, type SourceKey } from "../../shared/songs";
@@ -118,7 +118,7 @@ export function TuneTitle({ tune }: { tune: number }) {
 
 /* ---------- real songs ---------- */
 
-export type SongAudio = { url: string | null; buf: AudioBuffer | null; status: "idle" | "loading" | "ready" | "failed" | "muted" };
+export type SongAudio = { url: string | null; buf: AudioBuffer | null; status: "idle" | "loading" | "ready" | "failed" | "muted"; /** Apple no longer has it: nothing on this phone will play it */ dead?: boolean };
 
 /** Load a preview as soon as its URL is known; `status` says whether this phone can play it. */
 export function useSongAudio(url: string | null): SongAudio {
@@ -136,7 +136,7 @@ export function useSongAudio(url: string | null): SongAudio {
     let gone = false;
     setSt({ url, buf: null, status: "loading" });
     void loadPreview(url).then((buf) => {
-      if (!gone) setSt({ url, buf, status: buf ? "ready" : "failed" });
+      if (!gone) setSt({ url, buf, status: buf ? "ready" : "failed", dead: !buf && isDead(url) });
     });
     return () => {
       gone = true;
@@ -264,7 +264,7 @@ export function SnapPicker({ snap, onPick, disabled }: { snap: boolean; onPick: 
  *
  * `total`: how many songs the game is set to, for a singer with fewer.
  */
-export function PoolPicker({ pool, onPick, disabled, total }: { pool: string; onPick: (p: SongPool) => void; disabled?: boolean; total?: number }) {
+export function PoolPicker({ pool, onPick, disabled, total, singers = true }: { pool: string; onPick: (p: SongPool) => void; disabled?: boolean; total?: number; /** a singer's own record is another one on the shelf (Shelf.tsx) */ singers?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const singer = specialOf(pool);
@@ -297,14 +297,16 @@ export function PoolPicker({ pool, onPick, disabled, total }: { pool: string; on
   const few = special && total && special[4] < total ? special[4] : 0;
   return (
     <div className="tn-pool" role="group" aria-label={zh ? "歌单" : "Songs"}>
-      <div className="seg seg-sm" role="group" aria-label={zh ? "怎么选歌" : "Which songs"}>
-        <button type="button" aria-pressed={!singer} disabled={disabled} onClick={() => singer && onPick(byLang.current)}>
-          {zh ? "按语言" : "By language"}
-        </button>
-        <button type="button" aria-pressed={!!singer} disabled={disabled} onClick={() => setSheet(true)}>
-          {zh ? "歌手专场" : "One singer"}
-        </button>
-      </div>
+      {singers && (
+        <div className="seg seg-sm" role="group" aria-label={zh ? "怎么选歌" : "Which songs"}>
+          <button type="button" aria-pressed={!singer} disabled={disabled} onClick={() => singer && onPick(byLang.current)}>
+            {zh ? "按语言" : "By language"}
+          </button>
+          <button type="button" aria-pressed={!!singer} disabled={disabled} onClick={() => setSheet(true)}>
+            {zh ? "歌手专场" : "One singer"}
+          </button>
+        </div>
+      )}
       {singer ? (
         <>
           <div className="tn-pool-singer">
@@ -360,7 +362,7 @@ export function PoolPicker({ pool, onPick, disabled, total }: { pool: string; on
           {!disabled && <p className="tn-pool-hint">{zh ? "语言、类别和年代都能多选，点一下选上，再点一下取消" : "Pick as many languages, categories and decades as you like. Tap again to drop one."}</p>}
         </>
       )}
-      {!disabled && <SingerSheet open={sheet} onClose={() => setSheet(false)} current={singer} onPick={(who) => onPick(`@${who}`)} />}
+      {!disabled && singers && <SingerSheet open={sheet} onClose={() => setSheet(false)} current={singer} onPick={(who) => onPick(`@${who}`)} />}
     </div>
   );
 }

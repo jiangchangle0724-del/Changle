@@ -27,12 +27,12 @@
     opacity: 0;
   }
 }
-.bl-cover {
+.bl .bl-cover {
   position: absolute;
-  left: 21%;
-  top: 9%;
-  width: 58%;
-  aspect-ratio: 1;
+  left: 20%;
+  top: 5%;
+  width: 60%;
+  height: 60%;
   border-radius: 12px;
   object-fit: cover;
   background: var(--bl-deep);
@@ -53,12 +53,12 @@
     border-radius: 12px;
   }
 }
-.bl-none {
+.bl .bl-none {
   display: grid;
   place-items: center;
   background: linear-gradient(150deg, var(--bl-main), var(--bl-deep));
 }
-.bl-none img {
+.bl .bl-none img {
   width: 82%;
   height: 82%;
   object-fit: contain;
@@ -67,14 +67,27 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -3%;
+  bottom: 0;
   display: grid;
   justify-items: center;
+  align-content: end;
   gap: 5px;
-  padding: 34px var(--space-3) 2px;
-  background: linear-gradient(to top, var(--color-bg) 44%, color-mix(in srgb, var(--color-bg) 74%, transparent) 72%, transparent);
+  min-height: 42%;
+  padding: 0 var(--space-2);
   text-align: center;
   animation: bl-title 460ms var(--ease-pop) 200ms both;
+}
+/* the dark it stands on, from edge to edge of the phone */
+.bl::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 44% -50vw -2%;
+  background: linear-gradient(to top, var(--color-bg) 30%, color-mix(in srgb, var(--color-bg) 82%, transparent) 58%, transparent);
+  animation: bl-fade 400ms var(--ease-out) both;
+}
+.bl > .bl-title {
+  z-index: 1;
 }
 @keyframes bl-title {
   from {
@@ -116,16 +129,6 @@
   background: color-mix(in srgb, var(--bl-main) 24%, transparent);
   font-size: var(--text-xs);
   font-weight: 700;
-}
-.bl-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: var(--tap);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  text-decoration: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .bl-rays {

@@ -1,37 +1,50 @@
-import { TuneAction, TuneActionHost } from "./ShellActions";
-import { Check, Disc3, Eye, Music, Play, Radio, RotateCcw, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { TUNES } from "../../data/tunes";
+import { Mic, Play } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { REC, recOf, shelf, type RecordId } from "../../data/records";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { clearSaved, readSaved, tableOf } from "../../games/saved";
 import { GAME_BY_ID } from "../../games/registry";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
-import { holdBackground, type TuneHandle } from "../../lib/music";
-import { forgetPreviews, heardSongs, loadPreview, rememberSong, type PreviewHandle } from "../../lib/preview";
-import { shuffle } from "../../lib/random";
-import { haptic, sfx } from "../../lib/sfx";
-import { cardOf, DEFAULT_POOL, fourTitles, moodOf, pickSong, poolSize, previewUrl, shownChoices, SNAP_SECONDS, type Song, type SongPool, specialOf } from "../../shared/songs";
-import { usePenaltyText, useStore } from "../../store";
+import { holdBackground } from "../../lib/music";
+import { forgetPreviews } from "../../lib/preview";
+import { setLight } from "../../lib/motion";
+import { track as count } from "../../lib/track";
+import { DEFAULT_POOL } from "../../shared/songs";
 import { go } from "../../router";
+import { usePenaltyText, useStore } from "../../store";
 import { ToastProvider } from "../../ui/Toast";
-import { CHALLENGE_MAX, newSeed, readChallenge, type Challenge } from "./challenge";
-import { ChallengeIntro, ChallengeLink, ChallengeResult, ShareChallenge } from "./ChallengeParts";
-import { Leaderboard, NameFace } from "../common";
-import { AnswerPicker, clipSeconds, CoverLabel, hookOf, LevelPicker, playClip, PoolPicker, QuizChoices, SnapPicker, SongReveal, SongStatus, StageDots, startSong, tuneChoice, TuneTitle, useSongAudio, Vinyl } from "./parts";
-import { TuneStage, type StageCue, type StageTiming } from "./stage";
-import { beatsFor } from "../../lib/beats";
-import { builtIn, loadSongbook } from "./songbook";
+import { newSeed, readChallenge, type Challenge } from "./challenge";
+import { ChallengeIntro, ChallengeResult } from "./ChallengeParts";
+import { Sleeve } from "./Crate";
+import { DAILY_SONGS, dailyIds, dailyPool, dailySeed, dayKey, keepDaily, readDaily, type DailyDone } from "./daily";
+import { sleeveSlide } from "./deckSound";
+import { Finale } from "./Finale";
+import { boxOf, leaveBehind, type From } from "./flight";
+import { keepHow, readHow, type How } from "./How";
+import { Own, type OwnKept } from "./Own";
+import { ShareButton } from "./Share";
+import { Shelf } from "./Shelf";
+import { TuneAction, TuneActionHost } from "./ShellActions";
+import { loadFor } from "./songbook";
+import { specialBy, specialName } from "./specials";
+import { Table, type RoundLog, type TableKept, type Way } from "./Table";
+import { dealSongs, dealTunes, type Track } from "./tracks";
 import "../../styles/party.css";
 
-type Mode = "songs" | "melody" | "pads";
-/** one song of a game on one phone: who got it and for how much, and whether every phone has it (a challenge can send it on) */
-type RoundLog = { id: number; pid: string | null; pts: number; b: boolean };
-type SongKept = { kind: "songs"; round: number; song: Song | null; next: Song | null; played: number[]; avoid: number[]; revealed: boolean; revealedAt: number; stage: number; choices: Song[]; tried: number[]; log?: RoundLog[] };
-type MelodyKept = { kind: "melody"; round: number; tune: number; cards: number[]; stage: number; revealed: boolean; revealedAt: number; tried: number[]; options: number[] };
-type PadsKept = { kind: "pads"; first: string | null; locked: string[] };
-type KeepBase = { mode: Mode; pool: SongPool; quiz: boolean; hard?: boolean; snap?: boolean; total: number; scores: Record<string, number>; seed?: number; challenge?: Challenge | null };
-type Kept = KeepBase & { round: SongKept | MelodyKept | PadsKept };
+/** one game on one phone: the record, and how it's played */
+type Game = {
+  rec: RecordId;
+  pool: string;
+  way: Way;
+  hard: boolean;
+  total: number;
+  seed: number;
+  challenge: Challenge | null;
+  /** today's record: the day it is ("" for any other) */
+  day: string;
+};
+type Kept = { game: Game; tracks: Track[]; scores: Record<string, number>; table?: TableKept; own?: OwnKept };
+const VERSION = 2;
 
 function ClearTune() {
   useKeepProgress(null, false);
@@ -39,21 +52,21 @@ function ClearTune() {
 }
 
 /**
- * One phone. Melody mode: it plays the tune a few notes at a time, the table shouts, you tap
- * who got it. Buzzer mode: lay the phone flat in the middle; everyone gets a pad, first touch wins,
- * and the DJ plays songs from their own music app.
+ * 猜歌名 on one phone (made over Dec 21 2026): flip through the crate, put a record on, and slap your
+ * own 团子 the moment you know the song. The phone lies in the middle of the table: nobody holds it,
+ * nobody keeps score.
  */
 export function Tune({ onBack, challenge }: { onBack: () => void; challenge?: string }) {
   const { players } = useStore();
   // a challenge link: straight to it, unless it's the game this phone left half played
   useState(() => {
     if (!challenge) return;
-    const kept = readSaved<Kept>("tune", 1, tableOf(players));
-    if (kept && JSON.stringify(kept.data.challenge ?? null) !== JSON.stringify(readChallenge(challenge))) clearSaved("tune");
+    const kept = readSaved<Kept>("tune", VERSION, tableOf(players));
+    if (kept && JSON.stringify(kept.data.game?.challenge ?? null) !== JSON.stringify(readChallenge(challenge))) clearSaved("tune");
   });
   return (
     <ToastProvider>
-      <Resume<Kept> game="tune" version={1}>
+      <Resume<Kept> game="tune" version={VERSION}>
         {(saved) => <TuneGame onBack={onBack} saved={saved} code={challenge} />}
       </Resume>
     </ToastProvider>
@@ -61,140 +74,151 @@ export function Tune({ onBack, challenge }: { onBack: () => void; challenge?: st
 }
 
 function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | null; code?: string }) {
-  const firstSaved = useRef(saved);
   const { players, lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
   const people = useMemo(() => (players.length ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, zh]);
-  const [mode, setMode] = useState<Mode>(saved?.mode ?? "songs");
-  const [pool, setPool] = useState<SongPool>(saved?.pool ?? DEFAULT_POOL);
-  const [quiz, setQuiz] = useState(saved?.quiz ?? false);
-  const [hard, setHard] = useState(saved?.hard ?? false);
-  const [snap, setSnap] = useState(saved?.snap ?? false);
-  const [total, setTotal] = useState(saved?.total ?? 8);
-  const [phase, setPhase] = useState<"setup" | "play" | "end">(saved ? "play" : "setup");
-  const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
-  const [shellRound, setShellRound] = useState(saved && saved.round.kind !== "pads" ? saved.round.round : 1);
-  /** how many songs this game really is: a singer special with fewer than `total` plays them all */
-  const [rounds, setRounds] = useState<number | null>(null);
-  const [answerTurn, setAnswerTurn] = useState<string | null>(saved?.round.kind === "pads" ? saved.round.first : null);
+  const [today] = useState(() => new Date());
+  const recs = useMemo(() => shelf(zh, today).filter((r) => r.kind !== "own" || players.length > 1), [zh, today, players.length]);
+
+  const [asked, setAsked] = useState<Challenge | null>(() => (saved ? null : code ? readChallenge(code) : null));
+  const [phase, setPhase] = useState<"ask" | "shelf" | "play" | "end">(saved ? "play" : asked ? "ask" : "shelf");
+  const [at, setAt] = useState<RecordId>(saved?.game.rec ?? recs[0].id);
+  const [how, setHow] = useState<How>(readHow);
+  const [singer, setSinger] = useState(saved?.game.pool.startsWith("@") ? saved.game.pool.slice(1) : "");
+  const [singing, setSinging] = useState(false);
+  const [mix, setMix] = useState(DEFAULT_POOL);
+  const [daily, setDaily] = useState<DailyDone | null>(readDaily);
+
+  const [game, setGame] = useState<Game | null>(saved?.game ?? null);
+  const [tracks, setTracks] = useState<Track[]>(saved?.tracks ?? []);
+  const [dealt, setDealt] = useState(!!saved);
+  const [problem, setProblem] = useState<"" | "offline" | "empty">("");
   const [scores, setScores] = useState<Record<string, number>>(saved?.scores ?? {});
-  /** a friend's challenge (from the link, or kept from before a reload): the same songs, the same four titles */
-  const [challenge, setChallenge] = useState<Challenge | null>(() => (saved ? (saved.challenge ?? null) : code ? readChallenge(code) : null));
-  /** the four titles' shuffle: a challenge's own, or a fresh one for every game */
-  const [seed, setSeed] = useState(() => saved?.seed ?? challenge?.seed ?? newSeed());
-  /** the last game's songs, for the final scores: who got what, and what a challenge can send on */
   const [log, setLog] = useState<RoundLog[]>([]);
-  const [link, setLink] = useState("");
-  /** the challenge's songs this phone has (a song list from before or after the link's may lack some): null while loading */
-  const [found, setFound] = useState<number[] | null>(null);
-  useEffect(() => {
-    if (!challenge) return;
-    let live = true;
-    loadSongbook().then(
-      (book) => {
-        const have = new Set(builtIn(book).map((x) => x.id));
-        if (live) setFound(challenge.ids.filter((id) => have.has(id)));
-      },
-      () => live && setFound(challenge.ids),
-    );
-    return () => {
-      live = false;
-    };
-  }, [challenge]);
-  const keeping: KeepBase = { mode, pool, quiz, hard, snap, total, scores, seed, challenge };
+  const [round, setRound] = useState(1);
+  const [run, setRun] = useState(0);
+  const from = useRef<From | null>(null);
+  const first = useRef(saved);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const crate = useRef<HTMLDivElement>(null);
+  const disc = useRef<HTMLSpanElement>(null);
+  const deck = useRef<HTMLDivElement>(null);
+  const refs = useRef({ crate, disc, deck }).current;
   const penalty = usePenalty();
-  // the game has its own sound (the songs, the melodies, the DJ's music app): the lounge music waits
+
+  // the game has its own sound (the songs, the tunes, the players' own app): the lounge music waits
   useEffect(() => holdBackground(), []);
+  useEffect(() => () => forgetPreviews(), []);
 
-  // the buzzer board has room for eight
-  const ranked = mode === "pads" ? people.slice(0, 8) : people;
-  const finish = (final: Record<string, number>, songs: RoundLog[] = []) => {
-    setLog(songs);
-    setLink("");
-    setPhase("end");
-    sfx.win();
-    if (ranked.length < 2) return;
-    const vals = ranked.map((p) => final[p.id] ?? 0);
-    const lo = Math.min(...vals);
-    if (lo < Math.max(...vals)) {
-      const losers = ranked.filter((p) => (final[p.id] ?? 0) === lo).map((p) => p.name);
-      window.setTimeout(() => penalty.show({ who: losers, kind: "two", note: zh ? "猜歌名：最后一名" : "Name That Tune: last place" }), 1200);
+  /* ---------- a record goes on ---------- */
+
+  const dealing = useRef(0);
+  const deal = async (g: Game) => {
+    const n = ++dealing.current;
+    setProblem("");
+    setDealt(false);
+    setTracks([]);
+    if (g.rec === "own") return;
+    if (g.way === "tune") {
+      setTracks(dealTunes(g.total, g.seed));
+      return setDealt(true);
+    }
+    try {
+      const fixed = g.challenge ? g.challenge.ids : g.day ? dailyIds((await loadFor(g.pool)).base.map((s) => s.id), g.day) : undefined;
+      const all = await dealSongs({ pool: g.pool, total: g.total, hard: g.hard, seed: g.seed, fixed }, (t) => n === dealing.current && setTracks([t]));
+      if (n !== dealing.current) return;
+      if (!all) return setProblem("empty");
+      setTracks(all);
+      setDealt(true);
+    } catch {
+      if (n === dealing.current) setProblem("offline");
     }
   };
-
-  const start = (c: Challenge | null) => {
-    firstSaved.current = null;
-    if (c) {
-      setMode("songs");
-      setPool(c.pool);
-      setQuiz(c.quiz);
-      setHard(c.hard);
-      setSnap(c.snap);
-      setTotal(c.ids.length);
-    }
-    setSeed(c ? c.seed : newSeed());
+  const start = (g: Game) => {
+    const d = boxOf(refs.disc.current);
+    // (the sleeve's record is drawn 1.28 times its box, as the player's fills its own)
+    from.current = { deck: boxOf(refs.deck.current), disc: d && { ...d, w: d.w * 1.28, h: d.h * 1.28 } };
+    leaveBehind(refs.crate.current);
+    sleeveSlide();
+    first.current = null;
+    setGame(g);
     setScores({});
-    setShellRound(1);
-    setRounds(null);
-    setAnswerTurn(null);
+    setLog([]);
+    setRound(1);
+    setRun((r) => r + 1);
     setPhase("play");
+    void deal(g);
   };
-  /** back to choosing songs ourselves: the challenge's link leaves the address */
-  const ownGame = () => {
-    if (challenge) go({ kind: "game", id: "tune" }, true);
-    setChallenge(null);
-    if (![5, 8, 12, 20].includes(total)) setTotal(8);
-    setPhase("setup");
+  const open = () => {
+    const r = REC[at];
+    const day = dayKey();
+    if (r.kind === "singer" && !singer) return setSinging(true);
+    if (r.kind === "daily" && daily?.day === day && daily.zh === zh) return setPhase("end"), setGame(null);
+    const base = { rec: at, seed: newSeed(), challenge: null, day: "", hard: how.level === "hard", total: how.total };
+    if (r.kind === "melody") return start({ ...base, pool: "", way: "tune", hard: false });
+    if (r.kind === "own") return start({ ...base, pool: "", way: "whole" });
+    if (r.kind === "daily") return start({ ...base, pool: dailyPool(zh), way: "whole", hard: false, total: DAILY_SONGS, day, seed: dailySeed(day) });
+    const pool = r.kind === "singer" ? `@${singer}` : r.kind === "mix" ? mix : (r.pool ?? `#${r.id}`);
+    start({ ...base, pool, way: how.level === "snap" ? "snap" : "whole" });
   };
-  /** the table's best, to send on or to set against a challenge's */
-  const top = ranked.reduce<{ id: string; name: string; score: number } | null>((b, p) => ((scores[p.id] ?? 0) > (b?.score ?? -1) ? { id: p.id, name: p.name, score: scores[p.id] ?? 0 } : b), null);
-  // (a song this phone alone has, today's charts, can't be sent on; nor one twice)
-  const mine = log.filter((r, i) => r.b && log.findIndex((x) => x.id === r.id) === i).slice(0, CHALLENGE_MAX);
-  const sendOn: Challenge | null =
-    mode === "songs" && top && mine.length
-      ? { pool, quiz, hard, snap, seed, name: top.id === "me" ? "" : top.name, pts: mine.map((r) => (r.pid === top.id ? r.pts : 0)), ids: mine.map((r) => r.id) }
-      : null;
-  const actions =
-    phase === "setup" && challenge ? (
-      <>
-        <button type="button" className={`btn btn-lg ${found?.length === 0 ? "btn-primary" : "btn-ghost"}`} onClick={ownGame}>
-          {zh ? "自己选歌" : "Pick my own"}
-        </button>
-        {found?.length !== 0 && (
-          <button type="button" className="btn btn-primary btn-lg" disabled={!found} onClick={() => start(challenge)}>
-            <Play size={18} />
-            {zh ? "接受挑战" : "Take it on"}
-          </button>
-        )}
-      </>
-    ) : phase === "setup" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => start(null)}>
-        <Play size={18} />
-        {zh ? "开始" : "Start"}
-      </button>
-    ) : phase === "end" ? (
-      <>
-        {sendOn && <ShareChallenge c={sendOn} onLink={setLink} />}
-        <button type="button" className="btn btn-primary btn-lg" onClick={ownGame}>
-          {/* (with nobody set up on this phone, the game's card comes first, to add tonight's people) */}
-          {challenge && !players.length ? (zh ? "自己开一局" : "Start my own") : zh ? "再来一局" : "Play again"}
-        </button>
-      </>
-    ) : (
-      <div className="row" style={{ gap: "var(--space-3)", alignItems: "stretch" }} ref={setActionHost} />
-    );
+  const take = (c: Challenge) => start({ rec: recOf("songs", c.pool).id, pool: c.pool, way: c.snap ? "snap" : "whole", hard: c.hard, total: c.ids.length, seed: c.seed, challenge: c, day: "" });
+
+  // a song that's gone from Apple's shelves: a spare in its place, or one fewer
+  const rounds = game ? (dealt ? Math.min(game.total, tracks.length) : game.total) : 0;
+  const onDead = useCallback(
+    (i: number) =>
+      setTracks((ts) => {
+        const spare = ts.length > (game?.total ?? 0) ? ts[ts.length - 1] : null;
+        if (spare && i < ts.length - 1) return ts.slice(0, -1).map((t, k) => (k === i ? spare : t));
+        return ts.length > 1 ? ts.filter((_, k) => k !== i) : ts;
+      }),
+    [game?.total],
+  );
+
+  /* ---------- and comes off ---------- */
+
+  // today's record is for one: everyone gets the same five songs, and one go
+  const playing = game?.day ? [{ id: "me", name: zh ? "你" : "You" }] : people;
+  const finish = (songs: RoundLog[], final = scores) => {
+    setLog(songs);
+    setPhase("end");
+    if (game?.day) setDaily(keepDaily(game.day, zh, songs.map((s) => s.pts)));
+    if (playing.length < 2) return;
+    const vals = playing.map((p) => final[p.id] ?? 0);
+    const lo = Math.min(...vals);
+    if (lo === Math.max(...vals)) return;
+    const losers = playing.filter((p) => (final[p.id] ?? 0) === lo).map((p) => p.name);
+    window.setTimeout(() => penalty.show({ who: losers, kind: "two", note: zh ? "猜歌名：最后一名" : "Name That Tune: last place" }), 3200);
+  };
+  const toShelf = () => {
+    if (asked || game?.challenge) go({ kind: "game", id: "tune" }, true);
+    setAsked(null);
+    dealing.current++;
+    if (phase === "end") count("again", "tune", "one");
+    if (game && !game.day) setAt(recs.some((r) => r.id === game.rec) ? game.rec : recs[0].id);
+    setPhase("shelf");
+  };
+  const wrong = useCallback((name: string, then: () => void) => penalty.show({ who: [name], kind: "sip", note: zh ? "猜歌名：抢答错了" : "Name That Tune: wrong answer" }, then), [penalty, zh]);
+
+  const rec = REC[game?.rec ?? at];
+  const special = game?.pool.startsWith("@") ? specialBy(game.pool.slice(1)) : null;
+  const keepWith = (part: Partial<Kept>): Kept => ({ game: game!, tracks, scores, ...part });
 
   const rules = (
-    <p>
-      {zh
-        ? `真歌：手机放一首真歌的 30 秒试听，可以选语言（华语、粤语、英文、韩语、日语、越南语、世界名曲、全球热曲）、类别（老歌、流行、摇滚、民谣、说唱、电子舞曲、R&B、影视金曲）和年代（80 年代以前到 20 年代），也可以选歌手专场，整局只放一位歌手的歌，四个选项也全是这位歌手的；大家抢着喊歌名，越早喊对分越高：前 8 秒 3 分，18 秒前 2 分，之后 1 分。选择题：屏幕上四个歌名，大家喊选哪个，点对了再点是谁答的；可以选难，只写歌名，错的尽量是同一个歌手的歌。一秒猜歌：先放一秒，猜不出点「多放一点」放三秒，再不行一直放，猜到的时候放到第几段就是几分（3、2、1 分）。台上两个小人：男歌手的歌他唱她跳，女歌手的歌她唱他跳。揭晓以后还能去 Apple Music 听完整版。玩完可以发起挑战：把这局的歌发给朋友，同样的歌、同样的四个选项，看谁分高。旋律：手机放经典旋律，先放几个音，没人猜到就多放，不用联网也能玩。抢答器：手机平放在桌子中间，每人一个按钮，有人用自己的音乐 App 当 DJ 放歌，谁先按谁回答，对了加一分，${custom ? "错了受罚。最后得分最低的受罚。" : "错了喝一口。最后得分最低的喝两口。"}`
-        : `Real songs: the phone plays a 30-second preview of a real song. Pick a language (Chinese, Cantonese, English, Korean, Japanese, Vietnamese, world classics, global hits) a category (oldies, pop, rock, folk, hip-hop, dance, R&B, film & TV) and a decade (before 1980 to the 2020s), or one singer for a whole game of their songs, the four titles all theirs too. Everyone shouts the title. The sooner, the more it's worth: 3 points in the first 8 seconds, 2 before 18, then 1. Multiple choice: four titles on the screen, the table calls one, tap it, then tap who said it; on hard, titles only, the wrong ones by the same singer where possible. One second: one second of the song first, Play more for three seconds, then the rest; 3, 2 or 1 points by how much had played. The two performers on stage: a man's song, he sings and she dances; a woman's song, the other way round. After the reveal, open the full song on Apple Music. Afterwards, challenge a friend: they get the same songs and the same four titles, and try to beat your score. Melody: the phone plays a classic tune a few notes at a time, no internet needed. Buzzers: lay the phone flat in the middle, everyone gets a pad, someone plays DJ from their own music app. First touch answers: ${custom ? "right is a point, wrong takes the penalty. Lowest score takes the penalty." : "right is a point, wrong is a sip. Lowest score drinks two."}`}
-    </p>
+    <div>
+      <p>
+        {zh
+          ? `翻一翻，挑一张唱片，点「放这张」。歌响了，谁听出来就拍屏幕上自己的团子，唱片会停下，10 秒内从四个歌名里点出对的。越早越值钱：唱针在外圈 3 分，中圈 2 分，里圈 1 分。${custom ? "答错受罚" : "答错喝一口"}，这首歌也不能再抢。一个人玩，四个歌名一直在，点错一次少一分。`
+          : `Flip through the crate and put a record on. When you know the song, slap your own dumpling: the record stops, and you have 10 seconds to pick the right one of four titles. Sooner is worth more: 3 points on the outer ring, 2 on the middle one, 1 on the inner. ${custom ? "Wrong takes the penalty" : "Wrong is a sip"}, and you're out till the next song. Alone, the four titles are there from the start and each miss costs a point.`}
+      </p>
+      <p>{zh ? "想听清楚一点，用手把唱片往回转。想换玩法，点唱片下面的「轻松 · 8 首」：难，只写歌名；一秒猜歌，先只放一秒。" : "Want to hear a bit again? Turn the record back with a finger. To change how it's played, tap “Easy · 8 songs” under the record: Hard shows titles only, One second starts with just one second."}</p>
+      <p>{zh ? `八音盒不用联网。放你自己的歌：用你们的音乐 App 放，这里只管抢答和计分。${custom ? "最后一名受罚。" : "最后一名喝两口。"}` : `The Music Box needs no internet. Your Own Music: play from any app, this phone is the buzzers and the score. ${custom ? "Last place takes the penalty." : "Last place drinks two."}`}</p>
+    </div>
   );
 
   return (
-    <TuneActionHost.Provider value={actionHost}>
+    <TuneActionHost.Provider value={host}>
       {phase !== "play" && <ClearTune />}
       <GameShell
         title={GAME_BY_ID.tune.name}
@@ -202,700 +226,184 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
         onBack={onBack}
         penalty={penalty.call}
         onPenaltyDone={penalty.done}
-        roster={{ turn: phase === "play" && mode === "pads" ? (answerTurn ?? undefined) : undefined }}
-        status={phase === "play" && mode !== "pads" ? { kind: "round", current: shellRound, total: mode === "songs" && rounds ? rounds : total } : undefined}
-        actions={actions}
+        status={phase === "play" && game && game.rec !== "own" ? { kind: "round", current: Math.min(round, rounds || 1), total: rounds || undefined } : undefined}
+        actions={<div className="tb-acts" ref={setHost} />}
       >
-        <div className="tn">
-          {phase === "setup" && challenge && (
-            <>
-              <Vinyl spinning={false} label={<Music size={30} strokeWidth={2.4} />} />
-              <ChallengeIntro c={challenge} found={found} />
-            </>
-          )}
-          {phase === "setup" && !challenge && (
-            <>
-              <Vinyl spinning={false} label={<Music size={30} strokeWidth={2.4} />} />
-              <div className="seg" role="group">
-                <button type="button" aria-pressed={mode === "songs"} onClick={() => setMode("songs")}>
-                  <Radio size={15} /> {zh ? "真歌" : "Real songs"}
-                </button>
-                <button type="button" aria-pressed={mode === "melody"} onClick={() => setMode("melody")}>
-                  <Music size={15} /> {zh ? "旋律" : "Melody"}
-                </button>
-                <button type="button" aria-pressed={mode === "pads"} onClick={() => setMode("pads")}>
-                  <Disc3 size={15} /> {zh ? "抢答器" : "Buzzers"}
-                </button>
-              </div>
-              {mode === "songs" && <PoolPicker pool={pool} onPick={setPool} total={total} />}
-              {mode !== "pads" && <AnswerPicker quiz={quiz} onPick={setQuiz} />}
-              {/* (a singer special's four titles are all that singer's anyway) */}
-              {mode === "songs" && quiz && !specialOf(pool) && <LevelPicker hard={hard} onPick={setHard} />}
-              {mode === "songs" && <SnapPicker snap={snap} onPick={setSnap} />}
-              {mode !== "pads" ? (
-                <div className="seg seg-sm" role="group" style={{ alignSelf: "center" }}>
-                  {[5, 8, 12, 20].map((n) => (
-                    <button key={n} type="button" aria-pressed={total === n} onClick={() => setTotal(n)}>
-                      {zh ? `${n} 首` : `${n} songs`}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="hint" style={{ textAlign: "center" }}>
-                  {zh ? "把手机平放在桌子中间，DJ 用自己的音乐 App 放歌。" : "Lay the phone flat in the middle. The DJ plays songs from their own music app."}
-                  {people.length > 8 && (zh ? " 抢答器最多 8 个按钮，名单前 8 位参加。" : " The board has eight pads: the first eight names play.")}
-                </p>
-              )}
-            </>
-          )}
+        {phase === "ask" && asked && <Ask c={asked} onTake={() => take(asked)} onOwn={toShelf} refs={refs} />}
 
-          {phase === "play" && mode === "songs" && (
-            <SongRounds keeping={keeping} saved={firstSaved.current?.round.kind === "songs" ? firstSaved.current.round : null} onRound={setShellRound} onTotal={setRounds} total={total} pool={pool} quiz={quiz} hard={hard} snap={snap} seed={seed} fixed={challenge?.ids} people={people} scores={scores} setScores={setScores} onEnd={finish}
-              onOffline={() => {
-                // (no songs, no challenge: the melodies are a game of the table's own)
-                if (challenge) ownGame();
-                setMode("melody");
-              }}
-              onEmpty={ownGame}
-            />
-          )}
-          {phase === "play" && mode === "melody" && <MelodyRounds keeping={keeping} saved={firstSaved.current?.round.kind === "melody" ? firstSaved.current.round : null} onRound={setShellRound} total={total} quiz={quiz} people={people} scores={scores} setScores={setScores} onEnd={finish} />}
-          {phase === "play" && mode === "pads" && (
-            <Pads keeping={keeping} saved={firstSaved.current?.round.kind === "pads" ? firstSaved.current.round : null} onTurn={setAnswerTurn} people={people} scores={scores} setScores={setScores} onEnd={() => finish(scores)} onWrong={(name) => penalty.show({ who: [name], kind: "sip", note: zh ? "抢答错了" : "Wrong answer" })} />
-          )}
+        {phase === "shelf" && (
+          <Shelf
+            recs={recs}
+            at={at}
+            onAt={setAt}
+            onOpen={open}
+            how={how}
+            onHow={(h) => {
+              setHow(h);
+              keepHow(h);
+            }}
+            singer={singer}
+            onSinger={setSinger}
+            singerOpen={singing}
+            onSingerOpen={setSinging}
+            mix={mix}
+            onMix={setMix}
+            say={daily?.day === dayKey() && daily.zh === zh ? { daily: zh ? `今天 ${sum(daily.pts)} 分，满分 ${daily.pts.length * 3}。明天有新的` : `${sum(daily.pts)} of ${daily.pts.length * 3} today. A new one tomorrow` } : undefined}
+            refs={refs}
+            people={people}
+            edit
+          >
+            <TuneAction>
+              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={open}>
+                {REC[at].kind === "singer" && !singer ? <Mic size={19} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+                {REC[at].kind === "singer" && !singer ? (zh ? "选歌手" : "Pick a singer") : REC[at].kind === "daily" && daily?.day === dayKey() && daily.zh === zh ? (zh ? "看今天的成绩" : "Today's score") : zh ? "放这张" : "Put it on"}
+              </button>
+            </TuneAction>
+          </Shelf>
+        )}
 
-          {phase === "end" && mode === "songs" && challenge && top && log.length > 0 && <ChallengeResult c={challenge} ids={log.map((r) => r.id)} best={{ name: top.name, score: top.score }} />}
-          {phase === "end" && link && <ChallengeLink url={link} />}
-          {phase === "end" && (
-            <>
-              <h2 className="pl-board-title">{zh ? "最终得分" : "Final scores"}</h2>
-              <Leaderboard rows={ranked.map((p) => ({ id: p.id, name: p.name, score: scores[p.id] ?? 0, face: <NameFace name={p.name} size={40} /> }))} />
-            </>
-          )}
-        </div>
+        {phase === "play" && game?.rec === "own" && <Own key={run} rec={rec} people={people} scores={scores} setScores={setScores} saved={first.current?.own ?? null} keepWith={(own) => keepWith({ own })} from={from.current} onWrong={wrong} onEnd={() => finish([])} />}
+        {phase === "play" && game && game.rec !== "own" && !problem && (
+          <Table
+            key={run}
+            rec={rec}
+            tracks={tracks}
+            rounds={rounds}
+            dealt={dealt}
+            way={game.way}
+            people={playing}
+            scores={scores}
+            setScores={setScores}
+            saved={first.current?.table ?? null}
+            keepWith={(table) => keepWith({ table })}
+            from={from.current}
+            onRound={setRound}
+            onWrong={wrong}
+            onDead={onDead}
+            onEnd={finish}
+          />
+        )}
+        {phase === "play" && problem && (
+          <Stuck
+            what={problem}
+            onShelf={toShelf}
+            onBox={() => {
+              setProblem("");
+              start({ rec: "box", pool: "", way: "tune", hard: false, total: how.total, seed: newSeed(), challenge: null, day: "" });
+            }}
+          />
+        )}
+
+        {phase === "end" && (
+          <>
+            {game ? (
+              <Finale
+                key={run}
+                rec={rec}
+                people={playing}
+                scores={scores}
+                log={log}
+                tracks={tracks}
+                note={
+                  game.challenge && log.length > 0 ? (
+                    <ChallengeResult c={game.challenge} ids={log.map((r) => r.id)} best={bestOf(playing, scores)} />
+                  ) : game.day && daily ? (
+                    <DailyNote done={daily} zh={zh} />
+                  ) : null
+                }
+              />
+            ) : (
+              daily && <Finale rec={REC.daily} people={[{ id: "me", name: "" }]} scores={{ me: sum(daily.pts) }} log={daily.pts.map((pts, i) => ({ id: -1 - i, pid: "me", pts }))} tracks={[]} note={<DailyNote done={daily} zh={zh} />} />
+            )}
+            <TuneAction>
+              {game?.rec !== "own" && <ShareButton rec={game ? rec : REC.daily} recName={special ? specialName(special, zh) : undefined} people={game ? playing : [{ id: "me", name: "" }]} scores={game ? scores : { me: sum(daily?.pts ?? []) }} log={game ? log : (daily?.pts ?? []).map((pts, i) => ({ id: -1 - i, pid: "me", pts }))} tracks={tracks} day={game ? game.day : (daily?.day ?? "")} game={game} />}
+            </TuneAction>
+            <TuneAction>
+              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={toShelf}>
+                {zh ? "再来一张" : "Another record"}
+              </button>
+            </TuneAction>
+          </>
+        )}
       </GameShell>
     </TuneActionHost.Provider>
   );
 }
 
-/** Real songs on one phone: the preview plays, the table shouts, you reveal and tap who got it. */
-/** Multiple choice, wrong so far: take the table's penalty (a sip, or the one set in settings) and guess again. */
-function missLine(n: number, zh: boolean, custom: boolean) {
-  if (custom) return zh ? `猜错 ${n} 次了，受罚再猜` : `${n} wrong so far. Penalty, then try again.`;
-  return zh ? `猜错 ${n} 次了，喝一口再猜` : `${n} wrong so far. Sip and try again.`;
+const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+/** the table's best, to send on or to set against a challenge's */
+const bestOf = (people: { id: string; name: string }[], scores: Record<string, number>) => people.reduce((b, p) => ((scores[p.id] ?? 0) > b.score ? { name: p.name, score: scores[p.id] ?? 0 } : b), { name: people[0].name, score: scores[people[0].id] ?? 0 });
+
+function DailyNote({ done, zh }: { done: DailyDone; zh: boolean }) {
+  return <p className="fin-note">{done.run > 1 ? (zh ? `连续玩了 ${done.run} 天。明天零点换新唱片` : `${done.run} days running. A new record at midnight`) : zh ? "明天零点换新唱片，五首新歌" : "A new record at midnight: five new songs"}</p>;
 }
 
-function SongRounds({
-  keeping,
-  saved,
-  total,
-  pool,
-  quiz,
-  hard,
-  snap,
-  seed,
-  fixed,
-  people,
-  scores,
-  setScores,
-  onEnd,
-  onRound,
-  onTotal,
-  onOffline,
-  onEmpty,
-}: {
-  keeping: KeepBase;
-  saved: SongKept | null;
-  total: number;
-  pool: SongPool;
-  quiz: boolean;
-  hard: boolean;
-  /** one second: a snippet first, more on a tap (manual stages, like the melodies) */
-  snap: boolean;
-  /** the four titles' shuffle, the same for the same song on every phone with this seed */
-  seed: number;
-  /** a challenge: these songs, in this order (the ones this phone has) */
-  fixed?: number[];
-  people: { id: string; name: string }[];
-  scores: Record<string, number>;
-  setScores: (s: Record<string, number>) => void;
-  onEnd: (final: Record<string, number>, log: RoundLog[]) => void;
-  onRound: (round: number) => void;
-  onTotal: (rounds: number) => void;
-  onOffline: () => void;
-  onEmpty: () => void;
-}) {
+/** A friend's challenge, before taking it on: their record, their score. */
+function Ask({ c, onTake, onOwn, refs }: { c: Challenge; onTake: () => void; onOwn: () => void; refs: { crate: React.RefObject<HTMLDivElement | null>; disc: React.RefObject<HTMLSpanElement | null> } }) {
   const { lang } = useStore();
-  const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
-  const [book, setBook] = useState<Song[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [empty, setEmpty] = useState(false);
-  const played = useRef(new Set<number>(saved?.played ?? []));
-  const avoid = useRef(new Set(saved?.avoid ?? heardSongs()));
-  const [round, setRound] = useState(saved?.round ?? 1);
-  useLayoutEffect(() => onRound(round), [round, onRound]);
-  const [song, setSong] = useState<Song | null>(saved?.song ?? null);
-  const [next, setNext] = useState<Song | null>(saved?.next ?? null);
-  const [revealed, setRevealed] = useState(saved?.revealed ?? false);
-  const [revealedAt, setRevealedAt] = useState(saved?.revealedAt ?? 0);
-  const [stage, setStage] = useState(saved?.stage ?? 0);
-  const waiting = useRef(!!saved);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const handle = useRef<PreviewHandle | null>(null);
-  const [timing, setTiming] = useState<StageTiming | null>(null);
-  /** quiz: the four titles for this song, and the wrong ones the table has tried */
-  const [choices, setChoices] = useState<Song[]>(saved?.choices ?? []);
-  const [tried, setTried] = useState<number[]>(saved?.tried ?? []);
-  const choicesFor = useRef(saved?.song?.id ?? null);
-  /** the performers react: a cheer for the right title, a shrug for a wrong one */
-  const [cue, setCue] = useState<StageCue | null>(null);
-  /** who got each song so far (the final scores show it; a challenge sends it on) */
-  const log = useRef<RoundLog[]>(saved?.log ?? []);
-  useKeepProgress<Kept>({ ...keeping, round: { kind: "songs", round, song, next, played: [...played.current], avoid: [...avoid.current], revealed, revealedAt, stage: revealed ? stage : 0, choices, tried, log: log.current } }, true);
-
+  /** the songs this phone has (a list from before or after the link's may lack some): null while loading */
+  const [found, setFound] = useState<number[] | null>(null);
+  const rec = recOf("songs", c.pool);
+  const special = c.pool.startsWith("@") ? specialBy(c.pool.slice(1)) : null;
+  useEffect(() => setLight(rec.gel, 0.6), [rec.gel]);
   useEffect(() => {
-    loadSongbook().then(setBook, () => setFailed(true));
-  }, []);
-  /** as many songs as the game is set to, or all the pool has if fewer (one singer, a small decade) */
-  const special = specialOf(pool);
-  const size = useMemo(() => (book ? poolSize(book, pool) : 0), [book, pool]);
-  /** the built-in songs (every phone has them): the four titles come from these, and a challenge's songs */
-  const catalog = useMemo(() => (book ? builtIn(book) : null), [book]);
-  const ids = useMemo(() => new Set(catalog?.map((x) => x.id)), [catalog]);
-  const order = useMemo(() => (fixed && catalog ? fixed.map((id) => catalog.find((x) => x.id === id)).filter((x): x is Song => !!x) : null), [fixed, catalog]);
-  const rounds = order ? order.length : size ? Math.min(total, size) : total;
-  useLayoutEffect(() => onTotal(rounds), [rounds, onTotal]);
-
-  const pick = (list: Song[], also: number[] = []) => pickSong(list, pool, avoid.current, new Set([...played.current, ...also]), Math.random);
-
-  // the first song (and the one after it, so it can load early) once the list is in
-  useEffect(() => {
-    if (!book || song) return;
-    const first = order ? (order[0] ?? null) : pick(book);
-    if (!first) return setEmpty(true);
-    played.current.add(first.id);
-    setSong(first);
-    setNext(order ? (order[1] ?? null) : pick(book, [first.id]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book]);
-  // the song playing first, then the next one loads early (in that order: the phone keeps two)
-  const audio = useSongAudio(song ? previewUrl(song.p) : null);
-  useEffect(() => {
-    if (next) void loadPreview(previewUrl(next.p));
-  }, [next]);
-  useEffect(() => () => forgetPreviews(), []);
-  const canPlay = audio.status === "ready" || audio.status === "failed";
-  const beats = useMemo(() => (audio.url && audio.buf ? beatsFor(audio.url, audio.buf) : null), [audio.url, audio.buf]);
-  /** one second: where in the preview the snippets start (seconds), and whether one is playing */
-  const hookSec = useMemo(() => (snap ? hookOf(beats, audio.buf?.duration ?? 30) / 1000 : 0), [snap, beats, audio.buf]);
-  const [snipOn, setSnipOn] = useState(false);
-  const snipTimer = useRef(0);
-  useEffect(() => {
-    if (!song || !catalog || choicesFor.current === song.id) return;
-    choicesFor.current = song.id;
-    // (from this game's seed: a challenge sent on shows the same four, in the same order)
-    setChoices(fourTitles(song, catalog, seed, hard, pool));
-    setTried([]);
-  }, [song, catalog]);
-
-  const play = (from: number) => {
-    if (waiting.current) {
-      waiting.current = false;
-      if (!revealed) { setStage(0); setStartedAt(performance.now()); }
-    }
-    handle.current?.stop(0.1);
-    handle.current = startSong(audio, { offset: from, fadeIn: from ? 0.2 : 0.05 });
-    setTiming(handle.current ? { startPerf: performance.now(), offset: from } : null);
-  };
-  /** one second: play snippet `st` from the hook (1 s, 3 s, then the rest), or `seconds` of it at the reveal */
-  const playSnip = (st: number, seconds?: number) => {
-    if (waiting.current) {
-      waiting.current = false;
-      if (!revealed) setStartedAt(performance.now());
-    }
-    handle.current?.stop(0.05);
-    const short = seconds === undefined && st < SNAP_SECONDS.length;
-    const len = seconds ?? (short ? SNAP_SECONDS[st] : Math.max(1, (audio.buf?.duration ?? 30) - hookSec));
-    handle.current = startSong(audio, { offset: hookSec, seconds: len, fadeIn: short ? 0.03 : 0.2, fadeOut: short ? 0.12 : undefined });
-    if (seconds === undefined) setStage(st);
-    setTiming(handle.current ? { startPerf: performance.now(), offset: hookSec } : null);
-    setSnipOn(true);
-    window.clearTimeout(snipTimer.current);
-    snipTimer.current = window.setTimeout(() => setSnipOn(false), len * 1000 + 100);
-  };
-  // the song starts as soon as it has loaded; the points clock starts with it
-  useEffect(() => {
-    if (waiting.current || !canPlay || revealed) return;
-    if (snap) {
-      playSnip(0);
-      setStartedAt(performance.now());
-      return () => handle.current?.stop(0.08);
-    }
-    play(0);
-    setStartedAt(performance.now());
-    return () => handle.current?.stop(0.12);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canPlay, audio.url]);
-  useEffect(
-    () => () => {
-      handle.current?.stop(0.1);
-      window.clearTimeout(snipTimer.current);
-    },
-    [],
-  );
-  useEffect(() => {
-    // (one second: the table moves the stages on itself)
-    if (snap || startedAt === null || revealed) return;
-    const tick = () => {
-      const t = performance.now() - startedAt;
-      setStage(t < 8000 ? 0 : t < 18_000 ? 1 : 2);
+    let live = true;
+    loadFor(c.pool).then(
+      ({ base }) => {
+        const have = new Set(base.map((x) => x.id));
+        if (live) setFound(c.ids.filter((id) => have.has(id)));
+      },
+      () => live && setFound(c.ids),
+    );
+    return () => {
+      live = false;
     };
-    tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [startedAt, revealed]);
-
-  if (empty)
-    return (
-      <>
-        <p className="hint" style={{ textAlign: "center" }}>
-          {fixed
-            ? zh
-              ? "这个挑战的歌已经不在歌单里了，自己选一组歌玩吧。"
-              : "This challenge's songs aren't in the list any more. Pick some songs of your own."
-            : zh
-              ? "这个歌单还没有歌，换一个语言或类别试试。"
-              : "No songs in this pool yet. Try another language or category."}
-        </p>
-        <TuneAction>
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onEmpty}>
-            {zh ? "换歌单" : "Pick another"}
-          </button>
-        </TuneAction>
-      </>
-    );
-  if (failed)
-    return (
-      <>
-        <p className="hint" style={{ textAlign: "center" }}>
-          {zh ? "歌单没加载出来，可能没联网。可以先玩不用联网的旋律模式。" : "The song list didn't load; the phone may be offline. Melody mode works without internet."}
-        </p>
-        <TuneAction>
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onOffline}>
-            <Music size={18} />
-            {zh ? "换旋律模式" : "Switch to melody"}
-          </button>
-        </TuneAction>
-      </>
-    );
-  if (!song)
-    return (
-      <>
-        <Vinyl spinning={false} label="?" />
-        <p className="hint" style={{ textAlign: "center" }}>
-          {zh ? "正在挑歌" : "Picking songs"}
-        </p>
-      </>
-    );
-
-  const award = (pid: string | null) => {
-    waiting.current = false;
-    const nextScores = { ...scores };
-    if (pid) {
-      nextScores[pid] = (nextScores[pid] ?? 0) + [3, 2, 1][revealedAt];
-      sfx.correct();
-      haptic([12, 30, 12]);
-    }
-    setScores(nextScores);
-    rememberSong(song.id);
-    log.current = [...log.current, { id: song.id, pid, pts: pid ? [3, 2, 1][revealedAt] : 0, b: ids.has(song.id) }];
-    if (round >= rounds) {
-      handle.current?.stop(0.6);
-      return onEnd(nextScores, log.current);
-    }
-    const now = order ? (order[round] ?? null) : (next ?? (book ? pick(book) : null));
-    if (!now) return onEnd(nextScores, log.current);
-    handle.current?.stop(0.25);
-    window.clearTimeout(snipTimer.current);
-    setSnipOn(false);
-    played.current.add(now.id);
-    setRound((r) => r + 1);
-    setRevealed(false);
-    setStage(0);
-    setStartedAt(null);
-    setSong(now);
-    setNext(order ? (order[round + 1] ?? null) : book ? pick(book, [now.id]) : null);
-  };
-
-  const card = cardOf(song);
-  const reveal = () => {
-    setRevealedAt(stage);
-    setRevealed(true);
-    sfx.reveal();
-    // one second: now the bit everyone heard pieces of, for a while
-    if (snap) playSnip(stage, 10);
-  };
-  const live = snap ? snipOn : startedAt !== null;
+  }, [c]);
   return (
-    <>
-      <p className="tn-round tabular">{zh ? `第 ${round} 首，共 ${rounds} 首` : `Song ${round} of ${rounds}`}</p>
-      <TuneStage singer={song.g} playing={live} beats={beats} timing={timing} mood={moodOf(song)} songKey={song.id} cue={cue}>
-        <Vinyl spinning={live} label={revealed ? <CoverLabel art={card.art} /> : "?"} />
-      </TuneStage>
-      <StageDots stage={revealed ? revealedAt : stage} />
-      <SongStatus audio={audio} playing />
-      {quiz && choices.length === 4 && (
-        <QuizChoices
-          choices={shownChoices(choices, hard || !!special)}
-          mine={revealed ? song.id : null}
-          tried={tried}
-          answer={revealed ? song.id : null}
-          disabled={startedAt === null}
-          onPick={(id) => {
-            if (id === song.id) {
-              haptic([12, 30, 12]);
-              setCue({ kind: "right", at: performance.now() });
-              reveal();
-            } else {
-              setTried((t) => [...t, id]);
-              setCue({ kind: "wrong", at: performance.now() });
-              sfx.wrong();
-              haptic(30);
-            }
-          }}
-        />
-      )}
-      {quiz && !revealed && tried.length > 0 && <p className="tn-miss">{missLine(tried.length, zh, custom)}</p>}
-      {revealed ? (
-        <>
-          <SongReveal song={card} />
-          <p className="sup-ask">{quiz ? (zh ? "谁答对的？" : "Who got it?") : zh ? "谁先猜对的？" : "Who got it first?"}</p>
-          <div className="picker" style={{ justifyContent: "center" }}>
-            {people.map((p) => (
-              <button key={p.id} type="button" className="chip" onClick={() => award(p.id)}>
-                {p.name}
-                <small className="muted tabular">+{[3, 2, 1][revealedAt]}</small>
-              </button>
-            ))}
-          </div>
-          <TuneAction>
-            <button type="button" className="btn btn-lg btn-ghost btn-block" onClick={() => award(null)}>
-              {zh ? "没人猜到" : "Nobody got it"}
-            </button>
-          </TuneAction>
-        </>
-      ) : snap ? (
-        <>
-          <div className="row tn-snip-row">
-            <button type="button" className="btn btn-ghost btn-block" disabled={!canPlay} onClick={() => playSnip(stage)}>
-              <RotateCcw size={16} />
-              {zh ? "再放一遍" : "Play again"}
-            </button>
-            {stage < 2 && (
-              <button type="button" className="btn btn-ghost btn-block" disabled={!canPlay} onClick={() => playSnip(stage + 1)}>
-                <Radio size={16} />
-                {zh ? "多放一点" : "Play more"}
-              </button>
-            )}
-          </div>
-          <TuneAction>
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={reveal}>
-              <Eye size={18} />
-              {zh ? "揭晓歌名" : "Reveal the title"}
-            </button>
-          </TuneAction>
-        </>
-      ) : (
-        <>
-          <TuneAction>
-            <button type="button" className="btn btn-lg btn-ghost btn-block" disabled={!canPlay} onClick={() => play(0)}>
-              <RotateCcw size={16} />
-              {zh ? "从头再放" : "From the top"}
-            </button>
-          </TuneAction>
-          <TuneAction>
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={reveal}>
-              <Eye size={18} />
-              {zh ? "揭晓歌名" : "Reveal the title"}
-            </button>
-          </TuneAction>
-        </>
-      )}
-    </>
-  );
-}
-
-function MelodyRounds({
-  keeping,
-  saved,
-  total,
-  quiz,
-  people,
-  scores,
-  setScores,
-  onEnd,
-  onRound,
-}: {
-  keeping: KeepBase;
-  saved: MelodyKept | null;
-  total: number;
-  quiz: boolean;
-  people: { id: string; name: string }[];
-  scores: Record<string, number>;
-  setScores: (s: Record<string, number>) => void;
-  onEnd: (final: Record<string, number>) => void;
-  onRound: (round: number) => void;
-}) {
-  const { lang } = useStore();
-  const custom = usePenaltyText().isCustom;
-  const zh = lang === "zh";
-  const [first] = useState(() => {
-    const cards = saved ? [...saved.cards] : shuffle(TUNES.map((_, i) => i));
-    return { cards, tune: saved?.tune ?? cards.pop()! };
-  });
-  const deck = useRef<number[]>(first.cards);
-  const [round, setRound] = useState(saved?.round ?? 1);
-  useLayoutEffect(() => onRound(round), [round, onRound]);
-  const [tune, setTune] = useState(first.tune);
-  const [stage, setStage] = useState(saved?.stage ?? 0);
-  const [revealed, setRevealed] = useState(saved?.revealed ?? false);
-  /** how much had been played when the title came up: that sets the price */
-  const [revealedAt, setRevealedAt] = useState(saved?.revealedAt ?? 0);
-  const [spinning, setSpinning] = useState(false);
-  const handle = useRef<TuneHandle | null>(null);
-  const stopTimer = useRef(0);
-  const [timing, setTiming] = useState<StageTiming | null>(null);
-  const [tried, setTried] = useState<number[]>(saved?.tried ?? []);
-  const optionsFor = (t: number) => shuffle([t, ...shuffle(TUNES.map((_, i) => i).filter((i) => i !== t)).slice(0, 3)]);
-  const [options, setOptions] = useState(() => saved?.options ?? optionsFor(tune));
-  const waiting = useRef(!!saved);
-  useKeepProgress<Kept>({ ...keeping, round: { kind: "melody", round, tune, cards: deck.current, stage, revealed, revealedAt, tried, options } }, true);
-
-  const play = (st: number) => {
-    waiting.current = false;
-    handle.current?.stop();
-    handle.current = playClip(tune, st);
-    setStage(st);
-    setSpinning(true);
-    setTiming({ startPerf: performance.now(), offset: 0 });
-    window.clearTimeout(stopTimer.current);
-    stopTimer.current = window.setTimeout(() => setSpinning(false), clipSeconds(tune, st) * 1000 + 200);
-  };
-  useEffect(
-    () => () => {
-      handle.current?.stop();
-      window.clearTimeout(stopTimer.current);
-    },
-    [],
-  );
-  // the first clip plays as soon as the round starts
-  useEffect(() => {
-    if (waiting.current) return;
-    const id = window.setTimeout(() => play(0), 500);
-    return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tune]);
-
-  const award = (pid: string | null) => {
-    waiting.current = false;
-    const next = { ...scores };
-    if (pid) {
-      next[pid] = (next[pid] ?? 0) + [3, 2, 1][revealedAt];
-      sfx.correct();
-      haptic([12, 30, 12]);
-    }
-    setScores(next);
-    if (round >= total) return onEnd(next);
-    if (!deck.current.length) deck.current = shuffle(TUNES.map((_, i) => i));
-    setRound((r) => r + 1);
-    setRevealed(false);
-    setStage(0);
-    setTried([]);
-    const nextTune = deck.current.pop()!;
-    setTune(nextTune);
-    setOptions(optionsFor(nextTune));
-  };
-  const reveal = () => {
-    setRevealedAt(stage);
-    setRevealed(true);
-    play(2);
-    sfx.reveal();
-  };
-
-  return (
-    <>
-      <p className="tn-round tabular">{zh ? `第 ${round} 首，共 ${total} 首` : `Song ${round} of ${total}`}</p>
-      <TuneStage singer={0} playing={spinning} beats={null} timing={timing} fallbackBpm={TUNES[tune].bpm} songKey={`tune${tune}`}>
-        <Vinyl spinning={spinning} label={revealed ? "" : "?"} />
-      </TuneStage>
-      <StageDots stage={revealed ? revealedAt : stage} />
-      {quiz && (
-        <QuizChoices
-          choices={options.map((o) => tuneChoice(o, zh))}
-          mine={revealed ? tune : null}
-          tried={tried}
-          answer={revealed ? tune : null}
-          onPick={(id) => {
-            if (id === tune) {
-              haptic([12, 30, 12]);
-              reveal();
-            } else {
-              setTried((t) => [...t, id]);
-              sfx.wrong();
-              haptic(30);
-            }
-          }}
-        />
-      )}
-      {quiz && !revealed && tried.length > 0 && <p className="tn-miss">{missLine(tried.length, zh, custom)}</p>}
-      {revealed ? (
-        <>
-          <TuneTitle tune={tune} />
-          <p className="sup-ask">{quiz ? (zh ? "谁答对的？" : "Who got it?") : zh ? "谁先猜对的？" : "Who got it first?"}</p>
-          <div className="picker" style={{ justifyContent: "center" }}>
-            {people.map((p) => (
-              <button key={p.id} type="button" className="chip" onClick={() => award(p.id)}>
-                {p.name}
-                <small className="muted tabular">+{[3, 2, 1][revealedAt]}</small>
-              </button>
-            ))}
-          </div>
-          <TuneAction>
-            <button type="button" className="btn btn-lg btn-ghost btn-block" onClick={() => award(null)}>
-              {zh ? "没人猜到" : "Nobody got it"}
-            </button>
-          </TuneAction>
-        </>
-      ) : (
-        <>
-          <div className="row" style={{ gap: 10 }}>
-            <button type="button" className="btn btn-ghost btn-block" onClick={() => play(stage)}>
-              <RotateCcw size={16} />
-              {zh ? "再放一遍" : "Play again"}
-            </button>
-            {stage < 2 && (
-              <button type="button" className="btn btn-ghost btn-block" onClick={() => play(stage + 1)}>
-                <Music size={16} />
-                {zh ? "多放几个音" : "More notes"}
-              </button>
-            )}
-          </div>
-          <TuneAction>
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={reveal}>
-              <Eye size={18} />
-              {zh ? "揭晓歌名" : "Reveal the title"}
-            </button>
-          </TuneAction>
-        </>
-      )}
-    </>
-  );
-}
-
-function Pads({
-  keeping,
-  saved,
-  people,
-  scores,
-  setScores,
-  onEnd,
-  onWrong,
-  onTurn,
-}: {
-  keeping: KeepBase;
-  saved: PadsKept | null;
-  people: { id: string; name: string }[];
-  scores: Record<string, number>;
-  setScores: (s: Record<string, number>) => void;
-  onEnd: () => void;
-  onWrong: (name: string) => void;
-  onTurn: (pid: string | null) => void;
-}) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const [first, setFirst] = useState<string | null>(saved?.first ?? null);
-  useLayoutEffect(() => onTurn(first), [first, onTurn]);
-  const [locked, setLocked] = useState<string[]>(saved?.locked ?? []);
-  const [played, setPlayed] = useState(!!saved);
-  useKeepProgress<Kept>({ ...keeping, round: { kind: "pads", first, locked } }, played);
-  const buzz = (id: string, i: number) => {
-    if (first || locked.includes(id)) return;
-    setPlayed(true);
-    setFirst(id);
-    sfx.buzz(i);
-    haptic(30);
-  };
-  const judge = (ok: boolean) => {
-    if (!first) return;
-    const p = people.find((x) => x.id === first)!;
-    if (ok) {
-      setScores({ ...scores, [first]: (scores[first] ?? 0) + 1 });
-      sfx.correct();
-      setLocked([]);
-    } else {
-      setLocked((l) => [...l, first]);
-      sfx.wrong();
-      onWrong(p.name);
-    }
-    setFirst(null);
-  };
-  return (
-    <>
-      <div className={`pads n${Math.min(people.length, 8)}`}>
-        {people.slice(0, 8).map((p, i) => {
-          const color = AV_COLORS[colorFor(p.name)];
-          return (
-            <button
-              key={p.id}
-              type="button"
-              className={`pad ${first === p.id ? "is-first" : ""} ${first && first !== p.id ? "is-dim" : ""} ${locked.includes(p.id) ? "is-locked" : ""}`}
-              style={{ ["--pad" as string]: color }}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                buzz(p.id, i);
-              }}
-              onClick={(e) => {
-                // keyboard presses arrive as clicks with no pointer behind them
-                if (e.detail === 0) buzz(p.id, i);
-              }}
-              aria-label={p.name}
-            >
-              <span className="pad-name">{p.name}</span>
-              <span className="pad-score tabular">{scores[p.id] ?? 0}</span>
-            </button>
-          );
-        })}
+    <div className="shf-ask">
+      <div className="shf-ask-sleeve" ref={refs.crate}>
+        <Sleeve rec={rec} title={special ? specialName(special, zh) : undefined} now discRef={refs.disc} />
       </div>
-      {first ? (
-        <>
-          <TuneAction>
-            <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={() => judge(false)}>
-              <X size={18} />
-              {zh ? "不对" : "Wrong"}
-            </button>
-          </TuneAction>
-          <TuneAction>
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => judge(true)}>
-              <Check size={18} />
-              {zh ? "对了" : "Right"}
-            </button>
-          </TuneAction>
-        </>
-      ) : (
-        <>
-          <TuneAction>
-            <button type="button" className="btn btn-lg btn-ghost btn-block" onClick={() => setLocked([])}>
-              {zh ? "下一首" : "Next song"}
-            </button>
-          </TuneAction>
-          <TuneAction>
-            <button type="button" className="btn btn-lg btn-ghost btn-block" onClick={onEnd}>
-              {zh ? "结束，看分数" : "Finish"}
-            </button>
-          </TuneAction>
-        </>
+      <ChallengeIntro c={c} found={found} />
+      <TuneAction>
+        <button type="button" className={`btn btn-lg btn-block ${found?.length === 0 ? "btn-primary" : "btn-ghost"}`} onClick={onOwn}>
+          {zh ? "自己选歌" : "Pick my own"}
+        </button>
+      </TuneAction>
+      {found?.length !== 0 && (
+        <TuneAction>
+          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!found} onClick={onTake}>
+            <Play size={18} aria-hidden="true" />
+            {zh ? "接受挑战" : "Take it on"}
+          </button>
+        </TuneAction>
       )}
-    </>
+    </div>
+  );
+}
+
+/** No songs: the list didn't load, or this mix has none. */
+function Stuck({ what, onShelf, onBox }: { what: "offline" | "empty"; onShelf: () => void; onBox: () => void }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <div className="shf-stuck">
+      <img src="/art/v1/record/box.webp" alt="" width={180} height={180} />
+      <h2>{what === "offline" ? (zh ? "没连上网" : "No connection") : zh ? "这样挑，一首歌都没有" : "No songs in that mix"}</h2>
+      <p>{what === "offline" ? (zh ? "歌要联网才放得出来。八音盒不用。" : "Real songs need the internet. The Music Box doesn't.") : zh ? "少选一个类别或年代试试。" : "Try one category or decade fewer."}</p>
+      <TuneAction>
+        <button type="button" className={`btn btn-lg btn-block ${what === "offline" ? "btn-ghost" : "btn-primary"}`} onClick={onShelf}>
+          {zh ? "换一张" : "Another record"}
+        </button>
+      </TuneAction>
+      {what === "offline" && (
+        <TuneAction>
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onBox}>
+            {zh ? "放八音盒" : "Play the Music Box"}
+          </button>
+        </TuneAction>
+      )}
+    </div>
   );
 }
