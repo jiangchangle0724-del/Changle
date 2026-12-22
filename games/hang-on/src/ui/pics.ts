@@ -8,12 +8,12 @@ import type { EmoteId } from '../emotes';
 import { gloveBody } from './glyphs';
 
 const INK = '#2a1f3a';
-const ln = (w = 3.6): string => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+export const ln = (w = 3.6): string => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const L = { hi: '#a9dbff', c: '#4fb0f5', lo: '#2b83cf' };
 const R = { hi: '#ffdca0', c: '#ffa53c', lo: '#d9761a' };
 
 /** 一个糯米团：圆身子、底下一弯暗、左上一点亮。 */
-function ball(x: number, y: number, r: number, c = '#f58fae', lo = '#d5608a', hi = '#ffd0de', w = 3.6): string {
+export function ball(x: number, y: number, r: number, c = '#f58fae', lo = '#d5608a', hi = '#ffd0de', w = 3.6): string {
   return (
     `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>` +
     `<path d="M${x - r} ${y}a${r} ${r} 0 0 0 ${2 * r} 0a${r} ${r * 0.68} 0 0 1 ${-2 * r} 0z" fill="${lo}" opacity=".75"/>` +
@@ -22,7 +22,7 @@ function ball(x: number, y: number, r: number, c = '#f58fae', lo = '#d5608a', hi
   );
 }
 /** 一只眼睛：px、py 是眼珠往哪边看。 */
-const eye = (x: number, y: number, k = 1, px = 0, py = 0): string =>
+export const eye = (x: number, y: number, k = 1, px = 0, py = 0): string =>
   `<ellipse cx="${x}" cy="${y}" rx="${5.4 * k}" ry="${6.6 * k}" fill="#fff" ${ln(2.4)}/><circle cx="${x + px}" cy="${y + py}" r="${2.9 * k}" fill="${INK}"/><circle cx="${x + px - k}" cy="${y + py - 1.2 * k}" r="${k}" fill="#fff"/>`;
 /** 一只手套（手指朝上），蓝左橙右。 */
 function mitt(x: number, y: number, side: 'l' | 'r', turn = 0, k = 1): string {

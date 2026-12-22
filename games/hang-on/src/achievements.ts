@@ -16,7 +16,7 @@ export const ACHIEVEMENTS = [
   { id: 'lucky', icon: '🧧', zh: '红包到手', en: 'Lucky', howZh: '自己拿到一个红包', howEn: 'Pick up a red envelope yourself' },
   { id: 'gadget', icon: '🧊', zh: '道具达人', en: 'Gadgeteer', howZh: '用成一次道具', howEn: 'Use an item successfully' },
   { id: 'stinker', icon: '💨', zh: '熏到人了', en: 'Stinker', howZh: '放屁的时候旁边有人', howEn: 'Toot right next to someone' },
-  { id: 'chatty', icon: '💬', zh: '话痨', en: 'Chatterbox', howZh: '一局里说 10 句表情', howEn: 'Send 10 emotes in one game' },
+  { id: 'chatty', icon: '💬', zh: '话匣子', en: 'Chatterbox', howZh: '一局里说 10 句表情', howEn: 'Send 10 emotes in one game' },
   { id: 'dizzy', icon: '💫', zh: '眼冒金星', en: 'Seeing stars', howZh: '被摆锤撞晕一次', howEn: 'Get bonked by a pendulum' },
   { id: 'soup', icon: '🍲', zh: '掉进汤里', en: 'In the soup', howZh: '被涨上来的汤（水）淹到', howEn: 'Get caught by the rising soup (or water)' },
   // 到顶、赢了才算的

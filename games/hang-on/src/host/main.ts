@@ -1638,8 +1638,8 @@ const front = mountFront($('frame'), {
     // 联机桌上手机局还是电视局是桌子定的（桌上有没有大屏），不在这里换
     ...(matchMedia('(pointer: coarse)').matches && !tableNo ? { swap: { tv: !phoneMode, go: swapKind } } : {}),
     ...(tableNo ? { table: () => backToTable(true) } : {}),
-    // 做关用电脑：手机局里大家是来玩的
-    ...(phoneMode || touchHost ? {} : { editor: '/hang-on/editor/' }),
+    // 自己做一关（12-22 起手机上也能做）：只有遥控器的电视点不了，联机桌上大家等着，不放
+    ...(tableNo || matchMedia('(any-pointer: none)').matches ? {} : { editor: '/hang-on/editor/' }),
   },
   board: { title: () => boardTitle(today, daily.name ?? { zh: daily.id, en: daily.id }), load: () => fetchBoard(today, daily.id, boardId) },
 });

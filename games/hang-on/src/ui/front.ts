@@ -91,7 +91,7 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
   const menu = () => (model as HomeModel).menu;
 
   const map = (): void => {
-    show({ what: 'map', sheet: openMap(menu, o.cmd, closed) });
+    show({ what: 'map', sheet: openMap(menu, o.cmd, closed, o.options.editor) });
   };
   const invite = (): void => {
     if (!model?.code) return;

@@ -15,6 +15,8 @@
 .cell .shot { border-radius: 17px; box-shadow: 0 3px 0 var(--line); }
 .cell .shot::after { box-shadow: inset 0 0 0 3.5px var(--line); }
 .cell.on .nm { justify-self: start; max-width: 100%; box-sizing: border-box; padding: 2px 9px 3px; border-radius: 9px; background: var(--sun); }
+.map .make { margin-left: auto; text-decoration: none; }
+.map .make + .map-stars { margin-left: 4px; }
 .cell .num:is(.fest, .today) { padding: 5px 9px 5px 8px; background: var(--coral); color: var(--line); }
 .cell .num:is(.fest, .today) .ico { width: 16px; height: 16px; }
 .cell.daily .num { background: var(--grape); }
