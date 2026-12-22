@@ -162,8 +162,8 @@
   width: 440px;
 }
 /* (the small one by the table is this one, while it's here) */
-.tv-canvas:has(> .tv-come.is-lobby) .tv-side > :is(.tv-qr, .tv-call, .tv-or),
-.watch-canvas:has(> .tv-come.is-lobby) .tv-side > :is(.tv-qr, .tv-call, .tv-or) {
+.tv-canvas:has(> .tv-come.is-lobby) .tv-side > :not(.tv-wordmark),
+.watch-canvas:has(> .tv-come.is-lobby) .tv-side > :not(.tv-wordmark) {
   visibility: hidden;
 }
 
