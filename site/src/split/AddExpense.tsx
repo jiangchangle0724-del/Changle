@@ -23,8 +23,8 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";
 import { fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
-import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, startedFrom, type Draft, type How, type Kept } from "./draft";
-import { currencyName, decimalsOf, localDay, money, typed } from "./format";
+import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, spreadRest, startedFrom, typeFor, withRest, type Draft, type How, type Kept } from "./draft";
+import { currencyName, dayBefore, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
 import { doneLeaves, enterGoesTo } from "./keys";
 import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "./lines";
@@ -39,8 +39,9 @@ import { newId } from "./store";
 import { ClaimList, ClaimNotes, ClaimTotal, WhoPicker } from "./Claim";
 import { linesOf, progressOf, withPortion } from "./items";
 import { nextPayer } from "./next";
-import { expenseHistory, localCurrency, looksOff, preview, suggestNames } from "./smart";
+import { expenseHistory, localCurrency, looksOff, partsNow, preview, suggestNames } from "./smart";
 import { SentenceSheet } from "./Sentence";
+import { AddPersonSheet, Sharing } from "./Sharing";
 import { dropPhoto, readingOn, readItems, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, sameBill, saidOf, twinIn } from "./twins";
 import { say, type Word } from "./words";
@@ -99,8 +100,8 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   }));
   // (the kept draft as it was when this opened: the page may keep another as this one closes)
   const [kept] = useState(() => keptNow ?? null);
-  const [draft, setDraft] = useState<Draft>(() => kept?.draft ?? start.draft);
-  const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(sayIt ? "sentence" : null);
+  const [draft, setRaw] = useState<Draft>(() => kept?.draft ?? start.draft);
+  const [sheet, setSheet] = useState<"payer" | "share" | "person" | "currency" | "rate" | "details" | "sentence" | null>(sayIt ? "sentence" : null);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
   // rest of the details). A day picked here is never replaced by one read off a receipt.
@@ -114,6 +115,8 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   const away = abroad(draft, ledger);
   // the turn for the odd cents this expense has (or will get), so the parts shown are the parts recorded
   const rot = useMemo(() => editing?.rot ?? nextRot(ledger), [ledger, editing]);
+  // (whatever changes, by amounts whoever nobody typed a figure for takes up the rest: draft.ts, withRest)
+  const setDraft = (to: Draft | ((d: Draft) => Draft)) => setRaw((d) => withRest(typeof to === "function" ? to(d) : to, ledger, rot));
   // Only an editable ledger opens AddExpense. Freeze the suggestions as it opens, even across a meal boundary.
   const [suggestions] = useState(() => (editing ? [] : suggestNames(ledger, Date.now(), lang)));
   const [here, setHere] = useState(() => {
@@ -131,11 +134,11 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   };
   const showNames = suggestions.length > 0 && !draft.note.trim() && !draft.merchant.trim();
   const next = useMemo(() => nextPayer(ledger)?.id, [ledger]);
-  const [pickedPayer, setPickedPayer] = useState(false);
-  const defaultPayer = !editing && !like && !payer && !pickedPayer && !draft.refund && !draft.payers && draft.payer === start.draft.payer;
-  const turn = defaultPayer && next && next !== draft.payer ? ledger.members.find((m) => m.id === next) : undefined;
-  const part = preview(draft.how === "items" && editing?.items ? { ...draft, items: editing.items } : draft, ledger, me, rot, wrong ? null : amount);
-  const partLine = part && say(lang, part.word, { amount: money(part.amount, ledger.currency, lang) });
+  // (按小票, changing one the ledger has: its lines are claimed on everyone's phones, so they are the ledger's)
+  const asClaimed = draft.how === "items" && editing?.items ? { ...draft, items: editing.items } : draft;
+  const alone = ledger.members.length === 1;
+  const part = preview(asClaimed, ledger, me, rot, wrong ? null : amount);
+  const partLine = part && (alone ? say(lang, "soloPart") : say(lang, part.word, { amount: money(part.amount, ledger.currency, lang) }));
   const history = useMemo(() => expenseHistory(ledger, editing?.id), [ledger, editing?.id]);
   const warning = looksOff(draft, ledger, Date.now(), editing?.id, history);
   // A duplicate can age out while the phone sits open. Wake only on its next minute boundary.
@@ -449,16 +452,22 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   const hint = blank && signedIn && readingOn(ledger.id);
   // (按小票: how far the claiming has got, on the lines as the ledger has them when they are its)
   const claims = draft.how === "items" && draft.items ? progressOf(editing?.items ?? draft.items) : null;
-  const shareSummary = claims
+  const onlyOne = who.length === 1 ? ledger.members.find((m) => m.id === who[0]) : undefined;
+  const sharedNow = claims
     ? say(lang, "shareByItems", { n: claims.done, total: claims.of })
-    : !who.length
-    ? say(lang, "nobody")
-    : draft.how === "equal"
-      ? say(lang, who.length === ledger.members.length ? "everyoneEven" : "someEven", { n: who.length })
-      : say(lang, draft.how === "shares" ? "byShares" : "byAmounts", { n: who.length });
-  // why 记好了 can't be pressed yet, when it is the sharing that is off (an empty amount explains itself):
-  // said on the 分给谁 line, which is where it is put right
-  // several who paid: who they are, and what is wrong with what they paid, said on the payer's line
+    : draft.how === "items"
+      ? say(lang, "itemsTab")
+      : !who.length
+        ? say(lang, "nobody")
+        : draft.how !== "equal"
+          ? say(lang, draft.how === "shares" ? "byShares" : "byAmounts")
+          : onlyOne
+            ? onlyOne.id === me
+              ? say(lang, "onlyYou")
+              : say(lang, "onlyOne", { who: onlyOne.name })
+            : say(lang, "someEven", { n: who.length });
+  // Why 记好了 can't be pressed yet, when it is the paying or the sharing that is off (an empty amount
+  // explains itself): its row has a mark, and what is wrong is said right over the button it holds back.
   const paidSeveral = payersOf(draft, ledger);
   const paidWrong = payersProblem(draft, ledger);
   const paidOff =
@@ -467,16 +476,19 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
       : paidWrong?.what === "paidFew"
         ? say(lang, "paidFew")
         : paidWrong?.what === "paidOff"
-          ? say(lang, paidWrong.off > 0 ? "paidLeft" : "over", { amount: money(Math.abs(paidWrong.off), ledger.currency, lang) })
+          ? say(lang, paidWrong.off > 0 ? "whyPaidLeft" : "whyPaidOver", { amount: money(Math.abs(paidWrong.off), ledger.currency, lang) })
           : "";
   const off =
     amount && wrong?.what === "sum"
-      ? say(lang, wrong.off > 0 ? "left" : "over", { amount: money(wrong.off, ledger.currency, lang) })
+      ? say(lang, wrong.off > 0 ? "whyLeft" : "whyOver", { amount: money(wrong.off, ledger.currency, lang) })
       : amount && wrong?.what === "nobody"
-        ? say(lang, "nobody")
+        ? say(lang, "whyNobody")
         : amount && wrong?.what === "items"
           ? say(lang, draft.refund ? "itemsRefund" : "itemsFirst")
           : "";
+  const why = paidOff || off;
+  // what each bears, under their face (typed amounts as they are typed, adding up or not)
+  const parts = draft.how === "exact" ? Object.fromEntries(Object.entries(draft.amounts).map(([id, n]) => [id, toMinor(n, decimals) ?? 0])) : partsNow(asClaimed, ledger, rot, amount);
 
   return (
     <div className="split-page split-add">
@@ -519,7 +531,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
         }
       />
       <div className="split-add-main">
-        <div className={`split-add-amount${comes ? " is-abroad" : partLine || sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`} {...swipe}>
+        <div className={`split-add-amount ${comes ? "is-abroad" : "is-read"}${scanning ? " is-scanning" : ""}`} {...swipe}>
           <output
             className={`split-figure ${sizeClass(shown)}${draft.text ? "" : " is-empty"}${justRead && fresh ? " is-just-read" : ""}`}
             aria-label={say(lang, "amount")}
@@ -592,78 +604,70 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
             </Button>
           </div>
         )}
-        {showNames && (
-          <div className="split-suggestions">
-            {suggestions.map(({ name, category }) => {
-              const Icon = KIND_ICONS[category];
-              return (
-                <button key={name} type="button" className={`split-kind-choice ${CATEGORY_GEL[category]}`} onClick={() => setDraft((d) => ({ ...d, note: name, category }))}>
-                  <Icon aria-hidden="true" />
-                  <span>{name}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
         <div className="split-fields">
-          <div className="split-payer-row">
-            <button type="button" className="split-field" onClick={() => setSheet("payer")}>
-              <span>{say(lang, draft.refund ? "payerRefund" : "payer")}</span>
-              {/* several who paid: their names, or what is wrong with what they paid (as the line under it says what is wrong with the shares) */}
-              <strong>
-                {paidOff && <CircleAlert aria-hidden="true" />}
-                {paidOff || (paidSeveral ? namesOf(ledger, paidSeveral, me, lang).replace(/^./, (c) => c.toUpperCase()) || say(lang, "nobody") : nameFor(ledger, draft.payer, me, lang))}
-              </strong>
-              <ChevronRight aria-hidden="true" />
-            </button>
-            {turn && (
-              <button
-                type="button"
-                className="split-turn"
-                onClick={() => {
-                  setPickedPayer(true);
-                  setDraft((d) => ({ ...d, payer: turn.id }));
-                }}
-              >
-                <span>{say(lang, "turnOf", { name: turn.name })}</span>
-              </button>
-            )}
-          </div>
-          <button type="button" className="split-field" onClick={() => setSheet("share")}>
-            <span>{say(lang, "sharedBy")}</span>
-            <strong>
-              {off && <CircleAlert aria-hidden="true" />}
-              {off || shareSummary}
-            </strong>
-            <ChevronRight aria-hidden="true" />
-          </button>
-          {/* 详情: the day, what it was for, where and how it was paid (all in its sheet); its receipt photos at the end of the line */}
+          <Sharing
+            ledger={ledger}
+            me={me}
+            lang={lang}
+            paid={{
+              label: say(lang, draft.refund ? "payerRefund" : "payer"),
+              now: paidSeveral ? namesOf(ledger, paidSeveral, me, lang).replace(/^./, (c) => c.toUpperCase()) || say(lang, "nobody") : nameFor(ledger, draft.payer, me, lang),
+              off: !!paidOff,
+            }}
+            shared={{ label: say(lang, "sharedBy"), now: sharedNow, off: !!off }}
+            payers={paidSeveral ? Object.keys(paidSeveral) : [draft.payer]}
+            next={editing || draft.refund ? undefined : next}
+            sharers={who}
+            parts={parts}
+            even={draft.how === "equal"}
+            onPaid={() => setSheet("payer")}
+            onShared={() => setSheet("share")}
+            onPayer={(id) => setDraft((d) => ({ ...d, payer: id }))}
+            // (kept in the roster's order: the odd cents go round it)
+            onSharer={(id) => setDraft((d) => ({ ...d, among: d.among.includes(id) ? d.among.filter((x) => x !== id) : ledger.members.map((m) => m.id).filter((x) => x === id || d.among.includes(x)) }))}
+            onAdd={() => setSheet("person")}
+          />
+          {/* 详情: the day, what it was for, where and how it was paid (all in its sheet); a name to take in one
+              tap while there is none; and its receipt photos at the end of the line */}
           <div className="split-note-row">
-            <button type="button" className="split-field split-details-line" onClick={() => setSheet("details")}>
+            <button type="button" className={`split-field split-details-line${showNames ? " is-short" : ""}`} onClick={() => setSheet("details")}>
               <span>{say(lang, "details")}</span>
               <strong>
                 <span className="split-details-said">
                   {dayLabel(day, today, lang)}
-                  {detailsSaid ? ` · ${detailsSaid}` : <span className="split-details-empty"> · {say(lang, "noteHint")}</span>}
+                  {detailsSaid ? ` · ${detailsSaid}` : !showNames && <span className="split-details-empty"> · {say(lang, "noteHint")}</span>}
                 </span>
               </strong>
               <ChevronRight aria-hidden="true" />
             </button>
+            {showNames && (
+              <div className="split-suggestions">
+                {suggestions.map(({ name, category }) => {
+                  const Icon = KIND_ICONS[category];
+                  return (
+                    <button key={name} type="button" className={`split-kind-choice ${CATEGORY_GEL[category]}`} onClick={() => setDraft((d) => ({ ...d, note: name, category }))}>
+                      <Icon aria-hidden="true" />
+                      <span>{name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <PhotoButton ledger={ledger.id} files={files} sending={sending > 0} scanning={scanning} lang={lang} onPress={pressPhoto} />
             <PhotoPicker input={picker} onPick={(chosen) => void pick(chosen)} />
           </div>
         </div>
         <span className="ui-visually-hidden" role="status">
-          {off || (comes?.loud ? comes.text : sending ? say(lang, "photoSending") : (readLine ?? twinLine ?? (fresh && extrasLine ? extrasLine : "")))}
+          {comes?.loud ? comes.text : sending ? say(lang, "photoSending") : (readLine ?? twinLine ?? (fresh && extrasLine ? extrasLine : ""))}
         </span>
       </div>
       <div className="split-dock">
         <Keypad onKey={type} decimals={decimalsOf(draft.currency)} lang={lang} />
         <div className="split-check-line" role="status">
-          {warning && (
+          {(why || warning) && (
             <p className="split-caution">
               <CircleAlert aria-hidden="true" />
-              {warning.what === "extraDigit" ? say(lang, "extraDigit") : warning.minutes === 0 ? say(lang, "sameNow") : say(lang, "sameAgo", { n: warning.minutes })}
+              {why || (warning?.what === "extraDigit" ? say(lang, "extraDigit") : warning?.minutes === 0 ? say(lang, "sameNow") : say(lang, "sameAgo", { n: warning?.minutes ?? 0 }))}
             </p>
           )}
         </div>
@@ -680,10 +684,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
         lang={lang}
         title={say(lang, draft.refund ? "payerRefund" : "payer")}
         draft={draft}
-        onChange={(d) => {
-          setPickedPayer(true);
-          setDraft(d);
-        }}
+        onChange={setDraft}
       />
       <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} live={editing?.items ? editing : undefined} />
       <SentenceSheet
@@ -697,11 +698,11 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
         onFill={(d) => {
           // (a day said is a day picked: a receipt read afterwards doesn't change it)
           if (d.date !== draft.date) dayPicked.current = true;
-          if (d.payer !== draft.payer) setPickedPayer(true);
           setDraft(d);
           setSheet(null);
         }}
       />
+      <AddPersonSheet open={sheet === "person"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} onAdded={(id) => setDraft((d) => ({ ...d, among: [...d.among, id] }))} />
       <CurrencySheet open={sheet === "currency"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} value={draft.currency} onPick={pickCurrency} />
       <RateSheet open={sheet === "rate" && away} onClose={() => setSheet(null)} ledger={ledger} lang={lang} draft={draft} fx={fx} onChange={setDraft} />
       <DetailsSheet
@@ -947,10 +948,16 @@ function DetailsSheet({
 }) {
   const over = extrasOver(draft);
   const guess = guessed(draft);
+  // what most expenses never need is folded, and open when some of it is already filled in (off a receipt, or before)
+  const filled = DETAILS.some((k) => !!draft[k].trim()) || !!draft.tip || !!draft.tax || draft.refund;
+  const [more, setMore] = useState(filled);
+  useEffect(() => {
+    if (open) setMore(filled);
+  }, [open]);
   /** the text fields in the order shown (备注, then where and how it was paid): 下一项 goes down them, the last one's key is 完成 */
   const lines = useRef<(HTMLInputElement | null)[]>([]);
   const last = DETAILS.length;
-  const enterIn = (i: number) => (i < last ? enterGoesTo(() => lines.current[i + 1]) : doneLeaves);
+  const enterIn = (i: number) => (more && i < last ? enterGoesTo(() => lines.current[i + 1]) : doneLeaves);
   return (
     <Sheet
       open={open}
@@ -967,28 +974,8 @@ function DetailsSheet({
       <div className="split-details">
         <label className="split-field">
           <span>{say(lang, "note")}</span>
-          <input ref={(el) => void (lines.current[0] = el)} value={draft.note} onChange={(e) => onNote(e.target.value)} onKeyDown={enterIn(0)} maxLength={NOTE_MAX} placeholder={say(lang, "noteHint")} enterKeyHint="next" autoComplete="off" />
+          <input ref={(el) => void (lines.current[0] = el)} value={draft.note} onChange={(e) => onNote(e.target.value)} onKeyDown={enterIn(0)} maxLength={NOTE_MAX} placeholder={say(lang, "noteHint")} enterKeyHint={more ? "next" : "done"} autoComplete="off" />
         </label>
-        <label className="split-field">
-          <span>{say(lang, "spentDay")}</span>
-          <input type="date" value={day} min="2000-01-01" max={today} onChange={(e) => isDay(e.target.value) && e.target.value <= today && onDay(e.target.value)} />
-        </label>
-        {/* where it was bought and how it was paid: read off its receipt, or typed; each may stay empty */}
-        {DETAILS.map((k, i) => (
-          <label key={k} className="split-field">
-            <span>{say(lang, LINE_WORDS[k][0])}</span>
-            <input
-              ref={(el) => void (lines.current[i + 1] = el)}
-              value={draft[k]}
-              onChange={(e) => onLines({ [k]: e.target.value })}
-              onKeyDown={enterIn(i + 1)}
-              maxLength={DETAIL_MAX}
-              placeholder={say(lang, LINE_WORDS[k][1])}
-              enterKeyHint={i + 1 < last ? "next" : "done"}
-              autoComplete="off"
-            />
-          </label>
-        ))}
         {/* 分类: one of the seven, or none (then its words say which it counts as, kinds.ts); the one picked is let go with a second tap */}
         <div className="split-kinds" role="group" aria-labelledby="split-kinds-head">
           <h3 className="split-subhead" id="split-kinds-head">
@@ -1005,35 +992,69 @@ function DetailsSheet({
           </div>
           <p className="split-note">{draft.category ? say(lang, "categoryUnpick") : say(lang, guess ? "categoryGuess" : "categoryNone", { kind: say(lang, CATEGORY_WORD[guess ?? "other"]) })}</p>
         </div>
-        {/* 退款 (after the kind, before the tip and tax, which a refund hasn't): money that came back, shared the other way round (core/types.ts, refund) */}
-        <div className="split-refund">
-          <Pill kind="toggle" tone={draft.refund ? "tool" : "neutral"} selected={draft.refund} icon={Undo2} onToggle={onRefund}>
-            {say(lang, "refundToggle")}
-          </Pill>
-          <p className="split-note">{say(lang, "refundNote")}</p>
+        {/* the day: today and yesterday in one tap, any other in the phone's own picker */}
+        <div className="split-field split-day-line">
+          <span id="split-day-head">{say(lang, "spentDay")}</span>
+          <div className="split-pills" role="group" aria-labelledby="split-day-head">
+            {[today, dayBefore(today)].map((d) => (
+              <Pill key={d} kind="toggle" tone={day === d ? "tool" : "neutral"} selected={day === d} onToggle={() => onDay(d)}>
+                {dayLabel(d, today, lang)}
+              </Pill>
+            ))}
+          </div>
+          <input type="date" aria-labelledby="split-day-head" value={day} min="2000-01-01" max={today} onChange={(e) => isDay(e.target.value) && e.target.value <= today && onDay(e.target.value)} />
         </div>
-        <div className="split-extras" hidden={draft.refund}>
-          <h3 className="split-subhead">{say(lang, "extrasHead", { currency: lang === "zh" ? currencyName(draft.currency, lang) : draft.currency })}</h3>
-          {(["tip", "tax"] as const).map((k) => (
+        <button type="button" className="split-field split-more" aria-expanded={more} aria-controls="split-more" onClick={() => setMore(!more)}>
+          <span>{say(lang, "moreDetails")}</span>
+          <strong>{more ? "" : say(lang, "moreDetailsHint")}</strong>
+          <ChevronDown aria-hidden="true" />
+        </button>
+        <div className="split-more-lines" id="split-more" hidden={!more}>
+          {/* where it was bought and how it was paid: read off its receipt, or typed; each may stay empty */}
+          {DETAILS.map((k, i) => (
             <label key={k} className="split-field">
-              <span>{say(lang, k === "tip" ? "extrasTip" : "extrasTax")}</span>
+              <span>{say(lang, LINE_WORDS[k][0])}</span>
               <input
+                ref={(el) => void (lines.current[i + 1] = el)}
                 value={draft[k]}
-                onChange={(e) => onExtras({ [k]: asAmountText(e.target.value, decimalsOf(draft.currency)) })}
-                onKeyDown={doneLeaves}
-                inputMode="decimal"
-                enterKeyHint="done"
+                onChange={(e) => onLines({ [k]: e.target.value })}
+                onKeyDown={enterIn(i + 1)}
+                maxLength={DETAIL_MAX}
+                placeholder={say(lang, LINE_WORDS[k][1])}
+                enterKeyHint={i + 1 < last ? "next" : "done"}
                 autoComplete="off"
-                placeholder={money(0, draft.currency, lang)}
               />
             </label>
           ))}
-          {over && (
-            <p className="split-note is-off" role="status">
-              <CircleAlert aria-hidden="true" />
-              {say(lang, "extrasOver")}
-            </p>
-          )}
+          <div className="split-extras" hidden={draft.refund}>
+            {(["tip", "tax"] as const).map((k) => (
+              <label key={k} className="split-field">
+                <span>{say(lang, k === "tip" ? "extrasTip" : "extrasTax")}</span>
+                <input
+                  value={draft[k]}
+                  onChange={(e) => onExtras({ [k]: asAmountText(e.target.value, decimalsOf(draft.currency)) })}
+                  onKeyDown={doneLeaves}
+                  inputMode="decimal"
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  placeholder={money(0, draft.currency, lang)}
+                />
+              </label>
+            ))}
+            {over && (
+              <p className="split-note is-off" role="status">
+                <CircleAlert aria-hidden="true" />
+                {say(lang, "extrasOver")}
+              </p>
+            )}
+          </div>
+          {/* 退款: money that came back, shared the other way round (core/types.ts, refund); it has no tip or tax */}
+          <div className="split-refund">
+            <Pill kind="toggle" tone={draft.refund ? "tool" : "neutral"} selected={draft.refund} icon={Undo2} onToggle={onRefund}>
+              {say(lang, "refundToggle")}
+            </Pill>
+            <p className="split-note">{say(lang, "refundNote")}</p>
+          </div>
         </div>
       </div>
     </Sheet>
@@ -1110,6 +1131,12 @@ function PayerSheet({ open, onClose, ledger, me, next, lang, title, draft, onCha
             <li key={m.id} className={`split-person${toMinor(draft.payers?.[m.id] ?? "", decimals) ? "" : " is-out"}`}>
               <Face name={m.name} ledger={ledger} id={m.id} />
               {label(m)}
+              {wrong?.what === "paidOff" && wrong.off > 0 && !toMinor(draft.payers?.[m.id] ?? "", decimals) && (
+                <Button tone="quiet" size="sm" onClick={() => onChange({ ...draft, payers: { ...draft.payers, [m.id]: fromMinor(wrong.off, decimals) } })}>
+                  <span aria-hidden="true">{say(lang, "theRest")}</span>
+                  <span className="ui-visually-hidden">{say(lang, "theRestFor", { who: m.name, amount: money(wrong.off, ledger.currency, lang) })}</span>
+                </Button>
+              )}
               <span className="field split-person-field">
                 <input
                   inputMode={decimals ? "decimal" : "numeric"}
@@ -1214,6 +1241,7 @@ function ShareSheet({
   };
   const offerItems = (!!photo && canRead) || !!draft.items || draft.how === "items";
   const wrong = draftProblem(draft, ledger);
+  const spread = wrong?.what === "sum" && wrong.off > 0 ? spreadRest(draft, ledger) : null;
   const taking = sharers(draft, ledger, decimals);
   const parts = amount && (draft.how === "equal" || draft.how === "shares") ? portions(amount, splitOf(draft, decimals), rot, everyone) : {};
   const part = (id: string) => (parts[id] !== undefined ? money(parts[id], ledger.currency, lang) : "");
@@ -1331,10 +1359,11 @@ function ShareSheet({
               <span className="field split-person-field">
                 <input
                   inputMode={decimals ? "decimal" : "numeric"}
-                  value={draft.amounts[m.id] ?? ""}
-                  onChange={(e) => onChange({ ...draft, amounts: { ...draft.amounts, [m.id]: asAmountText(e.target.value, decimals) } })}
+                  // (a figure nobody typed is there as a hint: what the rest comes to for them)
+                  value={draft.rest?.includes(m.id) ? "" : (draft.amounts[m.id] ?? "")}
+                  onChange={(e) => onChange(typeFor(draft, m.id, asAmountText(e.target.value, decimals)))}
                   onKeyDown={doneLeaves}
-                  placeholder="0"
+                  placeholder={(draft.rest?.includes(m.id) && draft.amounts[m.id]) || "0"}
                   aria-label={say(lang, "amountFor", { who: m.name })}
                   autoComplete="off"
                   enterKeyHint="done"
@@ -1343,6 +1372,16 @@ function ShareSheet({
             </li>
           ))}
         </ul>
+      )}
+      {draft.how === "exact" && (
+        <>
+          {spread && (
+            <Button tone="quiet" size="sm" onClick={() => onChange(spread)}>
+              {say(lang, "spreadRest", { amount: wrong?.what === "sum" ? money(wrong.off, ledger.currency, lang) : "" })}
+            </Button>
+          )}
+          <p className="split-note">{say(lang, "restHint")}</p>
+        </>
       )}
       {draft.how === "items" &&
         (!lines ? (
