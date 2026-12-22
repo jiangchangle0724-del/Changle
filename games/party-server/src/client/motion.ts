@@ -10,6 +10,8 @@ type Ask = typeof DeviceMotionEvent & { requestPermission?: () => Promise<"grant
 export class MotionSense {
   on = false;
   denied = false;
+  /** When a reading last came (page clock): a phone can say yes and still never send one. */
+  heardAt = -Infinity;
   private readonly peaks = new PeakFinder();
   private g = { x: 0, y: 0, z: 0, set: false };
   private readonly listener = (e: DeviceMotionEvent) => this.sample(e);
@@ -20,6 +22,16 @@ export class MotionSense {
   /** Whether this is a phone or tablet with a sensor to ask for (a desktop has the type, but no readings). */
   static supported(): boolean {
     return typeof DeviceMotionEvent !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
+  }
+
+  /** Whether it has to ask first, in a tap (iPhones). The others just start. */
+  static asks(): boolean {
+    return typeof DeviceMotionEvent !== "undefined" && typeof (DeviceMotionEvent as Ask).requestPermission === "function";
+  }
+
+  /** On, and readings are coming in. */
+  get live(): boolean {
+    return performance.now() - this.heardAt < 1500;
   }
 
   /** Must run inside a tap (iPhones ask then). True when the sensor is on. */
@@ -56,6 +68,7 @@ export class MotionSense {
 
   /** (the checks' pretend hand) a reading without gravity, m/s², at this page's time `t` */
   feed(a: number, t: number) {
+    this.heardAt = performance.now();
     const peak = this.peaks.feed(a, t);
     if (peak !== null) this.onPeak(peak);
   }
