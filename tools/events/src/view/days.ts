@@ -302,12 +302,13 @@ export function deckOf(w: World, v: View, s: Shown = shownIn(w, v), must?: strin
 }
 
 /**
- * Which ticket a view opens on. Today, the first: the table is at the clock's own hour. A weekend, its
- * beginning. Any other day, its best, a little rather in the evening: New Year's Eve opened on a
- * résumé clinic at ten in the morning, and turning to the night's fireworks says what the day is.
+ * Which ticket a view opens on. Today, or a weekend under way, the first: the table is at the clock's
+ * own hour. Any other day, and a weekend to come, its best, a little rather in the evening: New Year's
+ * Eve opened on a résumé clinic at ten in the morning, and turning to the night's fireworks says what
+ * the day is; Christmas's weekend opened on Friday's dinner for six, with no picture and no address.
  */
 export function opensOn(cards: Card[], w: Pick<World, "today">, v: View): number {
-  if (v.weekend || v.day === w.today) return 0;
+  if (v.weekend ? cards[0]?.day === w.today : v.day === w.today) return 0;
   let at = 0;
   let most = -Infinity;
   cards.forEach((c, i) => {
