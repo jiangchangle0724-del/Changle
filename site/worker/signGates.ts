@@ -9,8 +9,9 @@
  *     it knows get in till tomorrow, so guessing gets nowhere and doesn't shut her out
  *   - from one network, phones that aren't known: sixty codes and a hundred and fifty tries an hour
  *     (thirty guests signing up at one party, twice over)
- *   - codes to addresses with no account yet: sixty a day (Resend's free day is a hundred mails for the
- *     whole site; whoever has an account can always sign in with what's left)
+ *   - of the mails Resend sends in a day (MAILS_A_DAY, a hundred on its free plan, for the whole site):
+ *     six in ten may go to addresses with no account yet, and all but fifteen to phones that aren't
+ *     known. What's left is for people signing in on their own phones, and for the owner's alarms
  *
  * A phone an account has signed in on holds a cookie only this server reads (index.ts, PHONE_COOKIE);
  * its fingerprint is kept here with the account, and goes when the account does.
@@ -37,8 +38,9 @@ export const GATES = {
   tries: { max: 150, ms: HOUR },
   /** wrong codes for one address, from phones it doesn't know */
   wrong: { max: 20, ms: DAY },
-  /** codes to addresses with no account */
+  /** codes to addresses with no account, and all codes asked for by phones that aren't known: the site's day (`share`) */
   strangers: { max: 60, ms: DAY },
+  unknown: { max: 85, ms: DAY },
 } as const;
 export type Gate = keyof typeof GATES;
 
@@ -50,9 +52,12 @@ export function gateTables(sql: Sql) {
 
 const row = (sql: Sql, k: string, now: number) => sql.exec(`SELECT n, until FROM gates WHERE k = ? AND until > ?`, k, now).toArray()[0];
 
+/** A gate's part of the site's mails for a day, when it may send more (or fewer) than a hundred. */
+export const share = (gate: "strangers" | "unknown", mails: unknown): number => Math.floor((GATES[gate].max / 100) * (Number(mails) > 0 ? Number(mails) : 100));
+
 /** Whether this gate is shut for `who`, without counting this one. */
-export function shut(sql: Sql, gate: Gate, who: string, now = Date.now()): boolean {
-  return Number(row(sql, `${gate}:${who}`, now)?.n ?? 0) >= GATES[gate].max;
+export function shut(sql: Sql, gate: Gate, who: string, now = Date.now(), max: number = GATES[gate].max): boolean {
+  return Number(row(sql, `${gate}:${who}`, now)?.n ?? 0) >= max;
 }
 
 /** When a gate opens again for `who` (now, if it's open). */
@@ -61,11 +66,11 @@ export function opensAt(sql: Sql, gate: Gate, who: string, now = Date.now()): nu
 }
 
 /** One more through a gate: false, and nothing counted, when it's shut. */
-export function pass(sql: Sql, gate: Gate, who: string, now = Date.now()): boolean {
+export function pass(sql: Sql, gate: Gate, who: string, now = Date.now(), max: number = GATES[gate].max): boolean {
   const k = `${gate}:${who}`;
   const g = row(sql, k, now);
   if (g) {
-    if (Number(g.n) >= GATES[gate].max) return false;
+    if (Number(g.n) >= max) return false;
     sql.exec(`UPDATE gates SET n = n + 1 WHERE k = ?`, k);
     return true;
   }

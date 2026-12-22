@@ -1516,7 +1516,19 @@ function fakeStripe(live: boolean) {
   assert.equal(late.json.dev, undefined, "nothing sent");
   assert.ok(annToo.json.dev, "sent");
   assert.equal((await code("ann@example.test", hers, "198.51.100.1")).json.busy, undefined);
+  assert.equal((await knock("/auth/verify", { email: "one-more@example.test", code: "000000", ask: late.json.ask }, stranger, "198.51.120.1")).json.error, "wrong");
+  assert.equal((await knock("/auth/verify", { email: "ann@example.test", code: "000000", ask: annToo.json.ask }, stranger, "198.51.120.2")).json.error, "wrong");
   ok("the day's codes for newcomers used up: whoever has an account is still sent one, and everyone asking is told the same");
+
+  s.db.prepare("DELETE FROM gates WHERE k LIKE 'code%'").run();
+  let went = 0;
+  for (let i = 0; i < 40; i++) {
+    s.db.prepare("DELETE FROM gates WHERE k LIKE 'code%'").run();
+    if ((await code("ann@example.test", stranger, `198.51.121.${i}`)).json.dev) went++;
+  }
+  assert.equal(went, 85 - 61);
+  assert.ok((await code("ann@example.test", hers, "198.51.100.1")).json.dev);
+  ok("the last fifteen mails of the day are for people on their own phones");
 }
 {
   const { hub, s } = await hubOn({ ADMIN_EMAILS: "boss@example.test,boss-too@example.test" });

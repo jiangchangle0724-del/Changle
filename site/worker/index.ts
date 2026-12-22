@@ -61,6 +61,8 @@ const BURST = 160;
 const PER_SECOND = 45;
 /** Sitting down asks the hub who this is: it counts as this many messages, so nobody does it all day. */
 const HELLO_COST = 12;
+/** Among a seat's keys: its first phone was put out by one let in after it, and hasn't been back since. */
+const PUT_OUT = "put-out";
 /** The lines one table takes: fifteen phones and their big screens, with room for the ones coming back. */
 const LINES_MAX = 80;
 const ORIGINS = [/^https:\/\/(www\.)?changle\.ca$/, /^https:\/\/([a-z0-9-]+\.)?changle-ets\.pages\.dev$/];
@@ -423,8 +425,6 @@ export class Room extends DurableObject<Env> {
    * same name (`opens`). Kept beside the table's own data, and never sent to anyone.
    */
   private keys: Record<string, string[]> = {};
-  /** seats whose first phone was put out by one let in later: when it comes back, the later ones' keys are gone */
-  private putOut = new Set<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -487,7 +487,17 @@ export class Room extends DurableObject<Env> {
     // a game's big data (the DJ booth's song list): fetched once, not sent with every view
     if (url.pathname.endsWith("/data")) return Response.json(engine.gameData(), { headers: { "Cache-Control": "no-store" } });
     if (req.headers.get("Upgrade") !== "websocket") return Response.json(engine.info());
-    if (this.ctx.getWebSockets().length >= LINES_MAX) return new Response("full", { status: 503 });
+    if (this.ctx.getWebSockets().length >= LINES_MAX) {
+      // (lines that never said who they are make room first)
+      for (const ws of this.ctx.getWebSockets())
+        if (!(ws.deserializeAttachment() as Attachment | null)?.pid)
+          try {
+            ws.close(4008, "say hello");
+          } catch {
+            /* gone */
+          }
+      if (this.sockets().length >= LINES_MAX) return new Response("full", { status: 503 });
+    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
@@ -500,17 +510,17 @@ export class Room extends DurableObject<Env> {
    * the seat has none of yet. Else only someone plainly the same person (RoomEngine.sameSitter): the
    * account the seat belongs to, whose key then comes first; or, the first phone gone, the same name,
    * after the first, which still opens the seat (and, put out by the other, shuts it out for good).
+   * `late`: let in after the first; `fresh`: only now.
    */
-  private opens(engine: RoomEngine, pid: string, print: string, name: string, who: Profile | null): string[] | null {
+  private opens(engine: RoomEngine, pid: string, print: string, name: string, who: Profile | null): { keys: string[]; late?: boolean; fresh?: boolean } | null {
     const held = this.keys[pid] ?? [];
-    if (!held.length) return print ? [print] : [];
-    if (!engine.d.seats.some((s) => s.id === pid)) return print ? [print] : [];
-    if (print && held[0] === print) return this.putOut.delete(pid) ? [print] : held;
-    if (held.includes(print)) return held;
+    if (!held.length || !engine.d.seats.some((s) => s.id === pid)) return { keys: print ? [print] : [] };
+    if (print && held[0] === print) return { keys: held[1] === PUT_OUT ? [print] : held };
+    if (print && held.includes(print)) return { keys: held, late: true };
     const by = engine.sameSitter(pid, name, who);
     if (!by) return null;
-    if (!print) return held;
-    return by === "account" ? [print, ...held].slice(0, 3) : [held[0], ...[...held.slice(1), print].slice(-2)];
+    if (by === "account") return { keys: print ? [print, ...held.filter((k) => k !== PUT_OUT)].slice(0, 3) : held };
+    return { keys: print ? [held[0], ...[...held.slice(1).filter((k) => k !== PUT_OUT), print].slice(-2)] : held, late: true, fresh: true };
   }
 
   /** A seat's keys from now on; the seats that are gone take theirs with them. */
@@ -560,7 +570,7 @@ export class Room extends DurableObject<Env> {
       // someone back on a phone the table doesn't know, as the seat that dropped: that seat is theirs
       const mine = !block && !screen ? engine.claim(pid, String(msg.name ?? ""), !!msg.create, who) : null;
       if (mine) {
-        await this.keepKeys(mine, this.opens(engine, mine, print, String(msg.name ?? ""), who) ?? []);
+        await this.keepKeys(mine, this.opens(engine, mine, print, String(msg.name ?? ""), who)?.keys ?? []);
         // (said to the table, like anyone sitting down: if it isn't them, their friends see it)
         engine.satDown(mine);
         await this.commit(engine.flush());
@@ -568,8 +578,8 @@ export class Room extends DurableObject<Env> {
         return;
       }
       // someone else's seat, by its id but without its key: they sit down as somebody new
-      const keys = block || screen ? [] : this.opens(engine, pid, print, String(msg.name ?? ""), who);
-      if (!keys) {
+      const seat = block || screen ? { keys: [] } : this.opens(engine, pid, print, String(msg.name ?? ""), who);
+      if (!seat) {
         this.send(ws, { t: "adopt", pid: strangerId() });
         return;
       }
@@ -585,15 +595,14 @@ export class Room extends DurableObject<Env> {
         engine.flush();
         return;
       }
-      const late = !!print && keys.indexOf(print) > 0;
-      if (late && !this.keys[pid]?.includes(print)) engine.satDown(pid);
-      ws.serializeAttachment({ pid, screen, ...(late ? { late } : {}) } satisfies Attachment);
-      if (!screen) await this.keepKeys(pid, keys);
+      if (seat.fresh) engine.satDown(pid);
+      ws.serializeAttachment({ pid, screen, ...(seat.late ? { late: true } : {}) } satisfies Attachment);
+      const putsOut = !!seat.late && this.sockets().some((s) => s.pid === pid && s.ws !== ws && !s.late);
+      if (!screen) await this.keepKeys(pid, putsOut ? [seat.keys[0], PUT_OUT, ...seat.keys.slice(1).filter((k) => k !== PUT_OUT)] : seat.keys);
       // one of the site owner's accounts (the DJ booth's private Lyria test listens to it)
       if (!screen) engine.setOwner(pid, owner || this.env.DEV_LYRIA_ANYONE === "1");
       // one socket per phone (or screen): an older one for the same id is retired
       for (const s of this.sockets()) if (s.pid === pid && s.ws !== ws) {
-        if (late && !s.late) this.putOut.add(pid);
         try {
           s.ws.serializeAttachment({ pid: "" } satisfies Attachment);
           s.ws.close(4000, "replaced");

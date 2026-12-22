@@ -20,7 +20,7 @@ import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./noti
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { eventReport, eventSchema, recordEvent } from "./events";
-import { forgetPhones, GATES, gateTables, knowPhone, knowsPhone, opensAt, pass, shut, type Gate } from "./signGates";
+import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
@@ -37,6 +37,8 @@ export type HubEnv = AiEnv & {
   /** the owner: the back office, and the only one let in while the site is paused */
   MASTER_EMAIL?: string;
   DEV_SHOW_CODES?: string;
+  /** how many mails Resend may send in a day, all together (100 on its free plan): signGates.ts shares them out */
+  MAILS_A_DAY?: string;
   /** local runs only: where mail is posted instead of Resend (scripts/fake_mail.mjs) */
   DEV_MAIL_URL?: string;
   ROOMS?: DurableObjectNamespace;
@@ -1096,16 +1098,23 @@ export class Hub extends DurableObject<HubEnv> {
     }
     if (!known && !pass(this.sql, "net", c.ip, now)) return err(429, "slow-down");
     const there = !!this.one(`SELECT 1 AS x FROM users WHERE email = ?`, email);
-    // the day's codes for newcomers used up: only whoever has an account is sent one. Everybody asking is
-    // told the same (`busy`), so nobody learns here which addresses have an account
-    const busy = !known && !(there ? !shut(this.sql, "strangers", "all", now) : pass(this.sql, "strangers", "all", now));
-    if (busy && !there)
-      this.alarmOwner("strangers", "今天给新人发的验证码到上限了", `今天已经给没有账号的邮箱发过 ${GATES.strangers.max} 次验证码，今天不再发新的，已有账号的人照常登录。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
+    // the site's mails for a day (signGates.ts): with newcomers' share used up, only whoever has an account
+    // is sent a code; with the unknown phones' share used up, nobody is but on their own phone. Everybody
+    // asking then is told the same (`busy`), and their code is waited for the same, so nobody learns here
+    // which addresses have an account
+    const [forNew, forAll] = [share("strangers", this.env.MAILS_A_DAY), share("unknown", this.env.MAILS_A_DAY)];
+    const busy = !known && (shut(this.sql, "strangers", "all", now, forNew) || shut(this.sql, "unknown", "all", now, forAll));
+    const goes = !busy || (there && !shut(this.sql, "unknown", "all", now, forAll));
+    if (busy) this.alarmOwner("strangers", "今天的验证码快发完了", `今天发给新人的验证码已经到上限（${forNew} 次）。已有账号的人在自己的手机上照常登录，新人要等明天。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
     for (const g of gates) pass(this.sql, g, email, now);
+    if (goes && !known) {
+      pass(this.sql, "unknown", "all", now, forAll);
+      if (!there) pass(this.sql, "strangers", "all", now, forNew);
+    }
     const sent = { sent: true, ask, ...(busy ? { busy: true } : {}) };
-    if (busy && !there) return ok(sent);
     this.sql.exec(`DELETE FROM asks WHERE expires < ?`, now);
-    this.sql.exec(`INSERT INTO asks (ask, email, hash, expires, attempts, sent_at, known, alone) VALUES (?, ?, ?, ?, 0, ?, ?, ?)`, ask, email, hash, now + CODE_TTL, now, known ? 1 : 0, b.v === 2 ? 0 : 1);
+    this.sql.exec(`INSERT INTO asks (ask, email, hash, expires, attempts, sent_at, known, alone) VALUES (?, ?, ?, ?, 0, ?, ?, ?)`, ask, email, goes ? hash : "", now + CODE_TTL, now, known ? 1 : 0, b.v === 2 ? 0 : 1);
+    if (!goes) return ok(sent);
     if (this.env.DEV_SHOW_CODES === "1") return ok({ ...sent, dev: code });
     try {
       await this.mail(email, code, lang);

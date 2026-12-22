@@ -115,6 +115,7 @@ function table() {
     setWebSocketAutoResponse: () => {},
     storage: { get: async (k: string) => structuredClone(kept.get(k)), put: async (k: string, v: unknown) => void kept.set(k, structuredClone(v)), setAlarm: async () => {}, deleteAll: async () => kept.clear() },
     getWebSockets: () => lines.filter((l) => !l.closed),
+    acceptWebSocket: (l: Line) => void lines.push(l),
   };
   const hub = { admit: async ({ auth }: { auth: string }) => ({ who: auth ? { uid: auth, name: auth, av: 0, ac: 0 } : null }), roomReport: async () => {} };
   const env = { HUB: { idFromName: () => "hub", get: () => hub } };
@@ -129,6 +130,19 @@ function table() {
       lines.push(l);
       await room.webSocketMessage(l as never, JSON.stringify({ t: "hello", pid, name, key, ...more }));
       return l;
+    },
+    /** lines opened and left silent */
+    crowd(n: number) { const more = Array.from({ length: n }, () => new Line()); lines.push(...more); return more; },
+    async knock() {
+      const G = globalThis as Record<string, unknown>;
+      const [pair, response] = [G.WebSocketPair, G.Response];
+      G.WebSocketPair = class { 0 = new Line(); 1 = new Line(); };
+      G.Response = class { status: number; constructor(_: unknown, o: { status: number }) { this.status = o.status; } };
+      try {
+        return (await room.fetch(new Request("https://x/room/ABCD/ws?code=ABCD", { headers: { Upgrade: "websocket" } }))).status;
+      } finally {
+        [G.WebSocketPair, G.Response] = [pair, response];
+      }
     },
     async leave(l: Line) { l.closed = 1; await room.webSocketClose(l as never, 1001); lines = lines.filter((x) => x !== l); },
   };
@@ -190,9 +204,13 @@ const K = (x: string) => x.repeat(24);
   const eve2 = await t.hello("ann-id", "Ann", K("e"));
   assert.equal(seat(eve2), "ann-id");
   assert.equal(back.closed, 4000);
+  await t.wake();
   assert.equal(seat(await t.hello("ann-id", "Ann", K("a"))), "ann-id");
   assert.ok(adopt(await t.hello("ann-id", "Ann", K("e"))) !== "ann-id");
   ok("put out of it by the other, it comes back and the other's key no longer opens it");
+  await t.wake();
+  assert.ok(adopt(await t.hello("ann-id", "Ann", K("e"))) !== "ann-id");
+  ok("nor after the table has slept");
 }
 {
   const t = table();
@@ -205,11 +223,31 @@ const K = (x: string) => x.repeat(24);
 }
 {
   const t = table();
+  await t.leave(await t.hello("ann-id", "Ann", K("a"), { create: true }));
+  const bob = await t.hello("bob-id", "Bob", K("b"));
+  const none = await t.hello("ann-id", "Ann");
+  assert.equal(seat(none), "ann-id");
+  assert.ok(bob.sent.some((m) => m.t === "event" && m.e?.k === "join" && m.e.pid === "ann-id"));
+  assert.equal(seat(await t.hello("ann-id", "Ann", K("a"))), "ann-id");
+  ok("the same with no key at all: the table is told, and the first phone still wins it back");
+}
+{
+  const t = table();
   const old = await t.hello("old-page", "Olga", undefined, { create: true });
   assert.equal(seat(old), "old-page");
   assert.equal(seat(await t.hello("old-page", "Olga", K("o"))), "old-page");
   assert.ok(adopt(await t.hello("old-page", "Eve", K("e"))));
   ok("a page from before keys keeps its seat, and the seat takes the first key it's shown");
+}
+
+{
+  const t = table();
+  const ann = await t.hello("ann-id", "Ann", K("a"), { create: true });
+  const idle = t.crowd(79);
+  assert.equal(await t.knock(), 101);
+  assert.ok(idle.every((l) => l.closed === 4008));
+  assert.equal(ann.closed, 0);
+  ok("lines that never say who they are don't keep anyone out of a table");
 }
 
 console.log(`\n${n} checks passed`);
