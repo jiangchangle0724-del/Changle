@@ -2,22 +2,25 @@
 // Every team's move plays here too, in step with the thrower's phone (ridePlan.ts): the dice, a
 // small push in after the token, the departures board flipping up the cities it passes, the stamp.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { money, spaceName, t } from "../i18n";
 import { audioReady, isMuted, sfx } from "../sound";
 import { serverNow } from "../store";
 import { useWakeLock } from "../wake";
-import { Board, latestFlight, reducedMotion } from "./Board";
-import { CityPoster } from "../art/posters";
-import { Countdown, GameTitle, TEAM_COLORS, TEAM_LETTERS, TeamFace, seatName, teamLabel } from "./common";
+import { Board, latestFlight, moodOf, reducedMotion } from "./Board";
+import { Countdown, GameTitle, TEAM_COLORS, moneyOrHidden, seatName, teamLabel, teamOf } from "./common";
+import { PlacePic } from "./AskParts";
 import { Departures } from "./Departures";
 import { quizItemText } from "./feedText";
+import { FitColumn } from "./Fit";
 import { ForfeitHold } from "./Forfeit";
-import { Over } from "./Finale";
-import { Arrival, Clock, Feed, Standings, lastId } from "./Game";
-import { useRerenderAt } from "./held";
-import { joinUrl, tableFrom } from "../base";
+import { TvFinale } from "./Finale";
+import { Arrival, Clock, Feed, lastId } from "./Game";
+import { useHeld, useRerenderAt } from "./held";
+import { FaceRing, wayTo } from "./Hud";
+import { CrownIcon, RobotIcon } from "./icons";
+import { file, joinUrl, tableFrom } from "../base";
 import { Qr } from "./Lobby";
 import { CardFace, MoneyFx, TvDice, useFreshCard, useTableCard } from "./Moments";
 import { doublesKind } from "./Doubles";
@@ -26,57 +29,123 @@ import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
 import { LocalSong, TvNowPlaying } from "./Local";
 import { rowsOf } from "./Ride";
-import { rideEnd, rideLand, rideReady, useTableMove, type RidePlan } from "./ridePlan";
+import { moveInPlay, rideEnd, rideLand, rideReady, useTableMove, type RidePlan } from "./ridePlan";
+import { warmTable } from "./warm3d";
 import { SambaLesson, useDanceClock } from "./Samba";
 import { Touchdown } from "./Touchdown";
 import { TriviaCard } from "./Trivia";
 import { IdleNote, useIdleWarn } from "./TurnClock";
-import { ReactBubbles } from "./Reactions";
+import { reactionWord, useSays } from "./Reactions";
 import { WorldBanner, WorldCard } from "./World";
+
+/** What's on it is read from a sofa: every size on the page goes by the screen's own (tv.css .on-tv). */
+function useTvPage() {
+  useLayoutEffect(() => {
+    document.documentElement.classList.add("on-tv");
+    return () => document.documentElement.classList.remove("on-tv");
+  }, []);
+}
 
 export function Screen({ v }: { v: RoomView }) {
   // (a TV left on the board shouldn't go dark between turns)
   useWakeLock(true);
+  useTvPage();
+  return v.phase === "lobby" ? <TvLobby v={v} /> : <TvGame v={v} />;
+}
+
+/** Before the game: the table, the code to scan, and everyone who's here as they come in. */
+function TvLobby({ v }: { v: RoomView }) {
   const table = tableFrom(v);
-  if (v.phase === "lobby")
-    return (
-      <main class="screen lobby-tv">
-        <div class="tv-posters" aria-hidden="true">
-          {["venice", "tokyo", "rio", "capetown", "hongkong"].map((id) => (
-            <div key={id} class="poster">
-              <CityPoster id={id} />
-            </div>
-          ))}
-        </div>
+  const people = v.teams.filter((x) => !x.bot && x.members.length > 0);
+  const host = v.members.find((m) => m.id === v.hostId);
+  // (the 3D table is fetched meanwhile, as on a phone)
+  useEffect(() => warmTable(), []);
+  return (
+    <main class="screen lobby-tv">
+      <div class="lobby-pic" aria-hidden="true" style={{ "--tall": `url(${file("3d/table-tall.webp")})`, "--wide": `url(${file("3d/table-wide.webp")})` }} />
+      <section class="tv-join">
         <GameTitle />
         <div class="join-tv">
-          <Qr text={joinUrl(v.code, table)} size={260} />
+          <Qr text={joinUrl(v.code, table, "qr")} size={260} />
           <div>
-            <p class="muted">{table ? t("tableCode") : t("room")}</p>
+            <p class="tv-scan">{t("scanIn")}</p>
             <p class={table ? "code tablecode" : "code num"}>{table ?? v.code}</p>
-            <p>{t(table ? "scanToJoinTable" : "scanToJoin", { host: location.host })}</p>
+            <p class="muted">{t(table ? "scanToJoinTable" : "scanToJoin", { host: location.host })}</p>
           </div>
         </div>
-        <ul class="teams tv">
-          {v.teams.map((team) => (
-            <li key={team.id} style={{ "--team": TEAM_COLORS[team.color] }}>
-              <TeamFace color={team.color} size={56} mood="happy" />
-              <span class="letter">{TEAM_LETTERS[team.color]}</span>
-              <b>{teamLabel(team)}</b>
-              <small class="muted">
-                {team.members
-                  .map((id) => v.members.find((m) => m.id === id)?.name)
-                  .filter(Boolean)
-                  .join("、")}
-              </small>
-            </li>
-          ))}
+        <p class="tv-wait">
+          <i />
+          {people.length === 0 ? t("tvNobody") : t("tvHostStarts", { name: host?.name || t("hostName") })}
+        </p>
+      </section>
+      {v.teams.length > 0 && (
+        <ul class="teams tv" aria-label={t("teams")}>
+          {v.teams.map((team) => {
+            const who = team.members.map((id) => v.members.find((m) => m.id === id)?.name).filter((n) => n && n !== team.name);
+            return (
+              <li key={team.id} class={team.bot ? "bot" : ""}>
+                <FaceRing color={team.color} size={120} p={null} mood="happy" />
+                {team.bot && (
+                  <i class="rival-bot" title={t("computerTeam")}>
+                    <RobotIcon size={26} />
+                  </i>
+                )}
+                <b>{teamLabel(team)}</b>
+                {who.length > 0 && <small>{who.join("、")}</small>}
+              </li>
+            );
+          })}
         </ul>
-        <SoundHint />
-      </main>
-    );
-  if (v.phase === "over") return <Over v={v} big />;
-  return <TvGame v={v} />;
+      )}
+      <SoundHint />
+    </main>
+  );
+}
+
+/** The teams along the top: who's playing, what each is worth and how near to winning (the ring round
+ * its face), its cash. What a move did to them shows as its token gets there; what a team says from its phone (a
+ * reaction) comes from under its plate. */
+function TvTeams({ v }: { v: RoomView }) {
+  const g = v.game!;
+  const s = g.s;
+  const hold = moveInPlay(v)?.ready ?? 0;
+  const ps = useHeld(s.ps, hold);
+  const worth = useHeld(g.worth, hold);
+  const best = Math.max(...worth.map((w, seat) => (ps[seat].out ? -1 : (w ?? -1))));
+  const leads = worth.filter((w, seat) => !ps[seat].out && w === best).length === 1;
+  const says = useSays(v);
+  return (
+    <ul class="tv-teams" data-n={ps.length}>
+      {ps.map((p, seat) => {
+        const team = teamOf(v, seat);
+        const away = !!team && !team.bot && !team.members.some((id) => v.members.find((m) => m.id === id)?.online);
+        const note = p.out ? t("out") : p.jail ? t("inJail") : team?.covered ? t("covered") : away ? t("away") : null;
+        return (
+          <li key={seat} data-team={seat} class={`${seat === s.turn && !p.out ? "turn" : ""}${p.out ? " out" : ""}${p.jail ? " jailed" : ""}`} style={{ "--team": TEAM_COLORS[team?.color ?? 0] }}>
+            <FaceRing color={team?.color ?? 0} size={92} p={wayTo(v, worth[seat])} mood={says.get(seat)?.r ?? moodOf(v, seat)} />
+            {leads && worth[seat] === best && !p.out && best >= 0 && (
+              <i class="tv-crown" title={t("leading")}>
+                <CrownIcon size={26} />
+              </i>
+            )}
+            <span class="tv-name">
+              <b>{seatName(v, seat)}</b>
+              {note && <small class="tag">{note}</small>}
+            </span>
+            <span class="tv-worth num">{moneyOrHidden(worth[seat])}</span>
+            <small class="tv-cash num">
+              {t("cash")} {moneyOrHidden(p.cash)}
+            </small>
+            {says.has(seat) && (
+              <b class="tv-say" key={says.get(seat)!.id} aria-hidden="true">
+                {reactionWord(says.get(seat)!.r)}
+              </b>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 /** When a move's card turns over (server time): on the space where the token waits for it to send it
@@ -106,9 +175,22 @@ function TvGame({ v }: { v: RoomView }) {
   // showing something else (TvCenter, below: an auction, a quiz, the silence, the turn clock).
   const midBusy = !!g.auction || !!g.quiz || (!!g.silenceUntil && g.silenceUntil > v.now) || !!idle;
   const onTable = useTableCard(v, midBusy ? null : card);
+  // The end: the table stays where it is (the same one, not built again), its camera on the winner.
+  if (v.phase === "over")
+    return (
+      <main class="screen over big finale">
+        <div class="tv-board" key="board">
+          <Board v={v} big globe finale={g.s.winner ?? 0} />
+        </div>
+        {/* (the teams' place along the top, kept: the table stays the size it was) */}
+        <div class="tv-top" data-hud="top" aria-hidden="true" />
+        <TvFinale v={v} />
+        <SoundHint />
+      </main>
+    );
   return (
     <main class="screen">
-      <div class="tv-board">
+      <div class="tv-board" key="board">
         <Board
           v={v}
           big
@@ -119,7 +201,6 @@ function TvGame({ v }: { v: RoomView }) {
               <TvDice v={v} played={lastMove.current} />
               <SetCall v={v} big />
               <DealCall v={v} big />
-              <ReactBubbles v={v} big />
               <WorldCard v={v} big />
             </>
           }
@@ -129,39 +210,42 @@ function TvGame({ v }: { v: RoomView }) {
         />
         {dance && <SambaLesson v={v} size="tv" />}
       </div>
-      <aside class={`tv-side${g.trivia ? " quiz-up" : ""}`}>
-        <div class="tv-head">
-          <Clock v={v} />
+      <header class="tv-top" data-hud="top">
+        <TvTeams v={v} />
+      </header>
+      <aside class={`tv-side${g.trivia ? " quiz-up" : ""}`} data-hud="right">
+
+        {/* What's happening now: whose turn it is and where they are, and whatever is on, one thing as
+            big as there's room for. Under it the last things that happened. */}
+        <FitColumn class="tv-now">
+          <TriviaCard v={v} big />
+          <Departures v={v} move={move} />
+          <Arrival v={v} after={landAt} />
+          <WorldBanner v={v} big />
+          <NewsBanner v={v} big />
+        </FitColumn>
+        <div class="tv-table">
+          <TvNowPlaying v={v} />
+          {g.bets && g.bets.yes + g.bets.no > 0 && (
+            <p class="muted">
+              {t("betQuestion", { team: seatName(v, g.bets.seat) })} {t("betOdds", { yes: g.bets.yes, no: g.bets.no })}
+            </p>
+          )}
+          <Feed v={v} n={4} said />
+          {v.settings.hideCash && <p class="hint cash-note">{t("cashHiddenNote")}</p>}
+        </div>
+      </aside>
+      {g.paused && <p class="tv-paused">{t("paused")}</p>}
+      {/* (in the corner of the table: how to come in, and what it takes to win) */}
+      <div class="tv-door">
+        <Qr text={joinUrl(v.code, table, "qr")} size={84} />
+        <p>
           <span class={table ? "code tablecode" : "code num"}>
             {table ? t("tableCode") : t("room")} {table ?? v.code}
           </span>
-          <Qr text={joinUrl(v.code, table)} size={84} />
-        </div>
-        {g.paused && <p class="banner">{t("paused")}</p>}
-        {/* What's happening now, and the table (standings and log): side by side where the screen is
-            wide enough, one under the other where it isn't. The log takes whatever room is left. */}
-        <div class="tv-cols">
-          {/* (the question, while one is up, heads the column: the top of the screen's side, every time) */}
-          <FitColumn class="tv-now">
-            <TriviaCard v={v} big />
-            <Departures v={v} move={move} />
-            <Arrival v={v} big after={landAt} />
-            <WorldBanner v={v} big />
-            <NewsBanner v={v} big />
-          </FitColumn>
-          <div class="tv-table">
-            <h2 class="departures">{t("departures")}</h2>
-            <Standings v={v} big />
-            <TvNowPlaying v={v} />
-            {g.bets && (
-              <p class="muted">
-                {t("betQuestion", { team: seatName(v, g.bets.seat) })} {t("betOdds", { yes: g.bets.yes, no: g.bets.no })}
-              </p>
-            )}
-            <Feed v={v} n={12} />
-          </div>
-        </div>
-      </aside>
+          <Clock v={v} />
+        </p>
+      </div>
       <MoneyFx v={v} after={rideReady(move)} />
       <Touchdown v={v} big after={rideEnd(move)} />
       <LocalSong v={v} />
@@ -191,57 +275,24 @@ function SoundHint() {
   return quiet ? <p class="sound-hint">{t("soundTap")}</p> : null;
 }
 
-/**
- * A column of cards that shrinks them when they'd run off the bottom (nobody scrolls a TV): an arrival
- * card, the news and a question can be taller than a smaller screen, in English especially. They're
- * laid out wider by the same factor, so the text wraps into fewer lines rather than getting squeezed.
- */
-function FitColumn({ class: cls, children }: { class: string; children: ComponentChildren }) {
-  const outer = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const o = outer.current;
-    const i = inner.current;
-    if (!o || !i) return;
-    const fit = () => {
-      i.classList.remove("shrunk");
-      const room = o.clientHeight;
-      const need = i.offsetHeight;
-      if (room > 0 && need > room) {
-        i.style.setProperty("--fit", (room / need).toFixed(3));
-        i.classList.add("shrunk");
-      }
-    };
-    // Straight away, before the change is painted, so a card never shows cut off. (Both observers report
-    // before the next paint; fit() changes only a class and a style, which neither of them watches.)
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(o);
-    const mo = new MutationObserver(fit);
-    mo.observe(i, { childList: true, subtree: true, characterData: true });
-    void document.fonts?.ready.then(fit);
-    return () => {
-      ro.disconnect();
-      mo.disconnect();
-    };
-  }, []);
-  return (
-    <div class={cls} ref={outer}>
-      <div class="fit" ref={inner}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function TvCenter({ v, card, idle }: { v: RoomView; card: ReturnType<typeof useFreshCard>; idle: ReturnType<typeof useIdleWarn> }) {
   const g = v.game!;
   if (g.auction)
     return (
       <div class="boardcenter big">
-        <p class="pending">{t("auction", { space: spaceName(g.auction.at) })}</p>
+        <div class="tv-lot">
+          <PlacePic at={g.auction.at} />
+          <p class="pending">{t("auction", { space: spaceName(g.auction.at) })}</p>
+        </div>
         <p class="huge num">{g.auction.price ? money(g.auction.price) : "$10"}</p>
-        <p>{g.auction.leader !== null ? seatName(v, g.auction.leader) : t("auctionNone")}</p>
+        {g.auction.leader !== null ? (
+          <p class="tv-leads">
+            <FaceRing color={teamOf(v, g.auction.leader)?.color ?? 0} size={92} p={null} mood="happy" />
+            {t("auctionLead", { team: seatName(v, g.auction.leader) })}
+          </p>
+        ) : (
+          <p>{t("auctionNone")}</p>
+        )}
         <Countdown until={g.auction.endsAt} label="soldIn" />
       </div>
     );

@@ -112,7 +112,7 @@ export function Nav({ at, go, places = PLACES, signOut, feedback, owner, survey 
       </ul>
       <div class="nav-foot nav-only-rail"><Language /></div>
       {(feedback || owner) && <div class="nav-foot nav-only-rail">
-        {survey && <button type="button" class="link-btn" onClick={survey}>{t("surveyLink")}</button>}
+        {survey && <button type="button" class="link-btn" onClick={survey}>{t("surveyTitle")}</button>}
         {feedback && <button type="button" class="link-btn" onClick={feedback}>{t("feedbackTitle")}</button>}
         {owner && <button type="button" class="link-btn" onClick={owner}>{t("ownerTitle")}</button>}
       </div>}

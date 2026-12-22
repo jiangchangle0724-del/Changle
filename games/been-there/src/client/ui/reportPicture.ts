@@ -5,14 +5,13 @@
 import qrcode from "qrcode-generator";
 import type { RoomView } from "../../room/protocol";
 import { CHARACTERS } from "../art/characters";
-import { BASE } from "../base";
+import { file } from "../base";
 import { getLang, money, other, t, type Key } from "../i18n";
 import { TEAM_COLORS, seatName, teamOf } from "./common";
+import { REPORT_LINK } from "./reportLink";
 import { awards, type Award } from "./tripReport";
 
 export const PICTURE = { w: 1080, h: 1350 };
-/** Where the code leads: the one-phone game, one tap from the table. (`from`: our own count of what brings people.) */
-export const REPORT_LINK = "https://changle.ca/trip/demo?from=poster";
 
 /** Today, the way the exit stamp prints it. */
 function today() {
@@ -81,11 +80,11 @@ export async function drawReport(v: RoomView, awardText: (a: Award) => string): 
   const order = s.ps.map((_, seat) => seat).sort((a, b) => (b === s.winner ? 1 : 0) - (a === s.winner ? 1 : 0) || g.worth[b] - g.worth[a]);
   const first = s.winner ?? order[0];
   const kindOf = (seat: number) => teamOf(v, seat)?.color ?? 0;
-  const face = (seat: number, hero: boolean) => `${BASE}/3d/portrait-${CHARACTERS[kindOf(seat) % CHARACTERS.length].key}${hero ? "-hero" : ""}.webp`;
+  const face = (seat: number, hero: boolean) => file(`3d/portrait-${CHARACTERS[kindOf(seat) % CHARACTERS.length].key}${hero ? "-hero" : ""}.webp`);
   // (the fonts a page hasn't used yet load first, or the canvas would draw in the fallback; the
   // pictures with them)
   const [table, hero, ...faces] = await Promise.all([
-    picture(`${BASE}/3d/table-tall.webp`),
+    picture(file("3d/table-tall.webp")),
     picture(face(first, true)),
     ...order.map((seat) => picture(face(seat, false))),
     ...[`800 96px ${displayZh}`, `800 56px ${display}`, `700 40px ${text}`, `400 30px ${text}`, `700 32px ${ui}`].map((f) => (document.fonts ? document.fonts.load(f).then(() => null, () => null) : null)),

@@ -500,8 +500,7 @@ export class Room {
 
   /**
    * `R`, `T`: the board's radius and how thick it is (the table is under it). The same room on a phone
-   * and on the big screen (whose board stands in the page with no frame round it: there the whole
-   * picture ends softly at its edges, the page's doing: styles.css .world3d.edge-soft).
+   * and on the big screen.
    */
   constructor(R: number, T: number) {
     const grain = wood();
