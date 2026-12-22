@@ -1,0 +1,402 @@
+/*
+ * 一本正经's dictionary (Dictionary.tsx). The cover's picture is a grey board: laid over the player's colour in
+ * hard light it is that colour, with the board's own light and shade. Everything is a share of the book's
+ * width (--dw), so the same book is in a hand, in a row of eight, and on the TV.
+ */
+.dict {
+  /* the book's own stuff: paper, ink, gold leaf (not the site's colours) */
+  --dict-paper: #fdf3dc;
+  --dict-edge: #e6d6b4;
+  --dict-edge-line: #c9b58c;
+  --dict-ink: #2b2140;
+  --dict-ink-2: #75698a;
+  --dict-red: #c8302f;
+  --dict-gold: #ffd479;
+  --dict-gold-deep: #b87a1e;
+  --dict-dark: #0b0720;
+
+  --dw: 270px;
+  position: relative;
+  width: var(--dw);
+  aspect-ratio: 3 / 4;
+  perspective: calc(var(--dw) * 3.4);
+  perspective-origin: 62% 42%;
+}
+.dict-tilt,
+.dict-tilt > * {
+  position: absolute;
+  inset: 0;
+}
+.dict-tilt {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+/* what it stands on: a soft pool of dark under it */
+.dict-shadow {
+  position: absolute;
+  inset: 88% 2% -9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--dict-dark) 85%, transparent), transparent);
+}
+/* the back cover, a little lower and to the right of the front one */
+.dict-back {
+  border-radius: calc(var(--dw) * 0.037);
+  background: color-mix(in srgb, var(--dc) 52%, var(--dict-dark));
+  transform: translate(2.4%, 2.6%);
+}
+/* the pages' edges between the two */
+.dict-tilt > .dict-block {
+  inset: 1.4% -1.1% -1.3% 0.6%;
+  border-radius: calc(var(--dw) * 0.015);
+  background:
+    repeating-linear-gradient(to right, transparent 0 1px, color-mix(in srgb, var(--dict-edge-line) 60%, transparent) 1px 2px) right / 4% 100% no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 1px, color-mix(in srgb, var(--dict-edge-line) 60%, transparent) 1px 2px) bottom / 100% 3% no-repeat,
+    var(--dict-edge);
+}
+.dict-tilt > .dict-page {
+  inset: 1.2% 2% 1.4% 0.8%;
+  overflow: hidden;
+  border-radius: calc(var(--dw) * 0.012);
+  background-color: var(--dict-paper);
+  background-size: 100% 100%;
+  background-blend-mode: multiply;
+  color: var(--dict-ink);
+  text-align: start;
+}
+.dict-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--dict-dark), color-mix(in srgb, var(--dict-dark) 35%, transparent) 55%, transparent);
+  pointer-events: none;
+}
+.dict-tilt > .dict-leaf {
+  inset: 1.2% 2% 1.4% 0.8%;
+  border-radius: calc(var(--dw) * 0.012);
+  background: linear-gradient(to right, var(--dict-edge), var(--dict-paper) 16%, var(--dict-paper) 88%, var(--dict-edge));
+  transform-origin: 0 50%;
+  backface-visibility: visible;
+}
+.dict-cover {
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  border-radius: calc(var(--dw) * 0.037);
+}
+.dict-cover > * {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.dict-front {
+  background-color: var(--dc);
+  background-size: 100% 100%;
+  background-blend-mode: hard-light;
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--dc) 60%, var(--dict-dark));
+}
+/* the end paper on the back of the cover: the player's colour, deep, with a frame of light */
+.dict-inside {
+  background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--dc) 72%, var(--dict-paper)), color-mix(in srgb, var(--dc) 62%, var(--dict-dark)));
+  box-shadow: inset 0 0 0 calc(var(--dw) * 0.02) color-mix(in srgb, var(--dc) 55%, var(--dict-dark));
+}
+.dict-foil {
+  background-size: 100% 100%;
+  filter: drop-shadow(0 0.5px 0 color-mix(in srgb, var(--dict-dark) 55%, transparent));
+}
+/* the light running over the gold as the cover turns */
+.dict-sheen {
+  background: linear-gradient(105deg, transparent 38%, var(--color-paper) 50%, transparent 62%) no-repeat;
+  background-size: 180% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  opacity: 0.8;
+}
+.dict-cover > .dict-face {
+  inset: 38% auto auto 55.7%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--dw) * 0.47);
+  height: calc(var(--dw) * 0.47);
+  margin: calc(var(--dw) * -0.235) 0 0 calc(var(--dw) * -0.235);
+  border-radius: 50%;
+}
+.dict-face > * {
+  /* a face any size, made to fill the ring */
+  width: 100% !important;
+  height: 100% !important;
+  font-size: calc(var(--dw) * 0.2) !important;
+}
+/* whose it is, on a little gold plate: dark on gold reads on every colour */
+.dict-cover > .dict-title {
+  inset: 70.5% 14% 13% 25.4%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 calc(var(--dw) * 0.025);
+  border-radius: calc(var(--dw) * 0.03);
+  background: linear-gradient(100deg, var(--dict-gold-deep), var(--dict-gold) 22%, #fff1c4 48%, var(--dict-gold) 74%, var(--dict-gold-deep));
+  box-shadow:
+    0 calc(var(--dw) * 0.006) calc(var(--dw) * 0.012) color-mix(in srgb, var(--dict-dark) 55%, transparent),
+    inset 0 0 0 calc(var(--dw) * 0.004) color-mix(in srgb, var(--dict-gold-deep) 70%, transparent);
+  color: #3d2408;
+  font-family: var(--font-display);
+  line-height: 1.12;
+  text-align: center;
+}
+.dict-title b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: calc(var(--dw) * 0.092);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dict-title small {
+  font-size: calc(var(--dw) * 0.05);
+  font-weight: 700;
+  opacity: 0.86;
+}
+
+/* ---------- in your hands ---------- */
+.peek {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+.peek-hold {
+  display: block;
+  padding: 0;
+  border-radius: var(--r-panel);
+  background: none;
+  text-align: inherit;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.peek-hold.is-held {
+  cursor: grabbing;
+}
+.peek .dict {
+  --dw: min(72vw, 300px, calc((100svh - var(--peek-rest, 372px)) * 0.75));
+}
+.peek-hint {
+  min-height: calc(var(--text-md) * var(--leading));
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.peek-hint.is-away {
+  opacity: 0;
+}
+
+/* ---------- the word, as the dictionary prints it (Entry.tsx) ---------- */
+.entry {
+  --entry-paper: #fdf3dc;
+  --entry-ink: #2b2140;
+  --entry-ink-2: #6d6183;
+  --entry-rule: #d8c59b;
+  --entry-red: #c8302f;
+  --entry-serif: "Iowan Old Style", "Palatino Linotype", "Georgia", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + var(--space-3));
+  border-radius: var(--r-small);
+  background-color: var(--entry-paper);
+  background-size: 100% 100%;
+  background-blend-mode: multiply;
+  color: var(--entry-ink);
+  box-shadow: var(--shadow-float);
+  text-align: start;
+}
+/* the red line down the side of the slip */
+.entry::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 var(--space-3);
+  border-inline-start: 1.5px solid color-mix(in srgb, var(--entry-red) 45%, transparent);
+}
+.entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 3px double var(--entry-rule);
+  color: var(--entry-ink-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.entry-pack {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.entry-pack img {
+  border-radius: 50%;
+}
+.entry .sf-dots i {
+  background: color-mix(in srgb, var(--entry-ink) 18%, transparent);
+}
+.entry .sf-dots i.is-on {
+  background: var(--entry-red);
+}
+.entry-word {
+  margin: var(--space-1) 0 0;
+  font-family: var(--entry-serif);
+  font-size: var(--text-3xl);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+.entry.is-long .entry-word {
+  font-size: var(--text-2xl);
+}
+.entry.is-xlong .entry-word {
+  font-size: var(--text-xl);
+}
+.entry-read {
+  color: var(--entry-ink-2);
+  font-family: var(--entry-serif);
+  font-size: var(--text-md);
+  font-style: italic;
+}
+.entry-def {
+  margin-top: var(--space-1);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.6;
+}
+/* the bars: one strip of ink run through every line of it (its ink is the text's, so nothing shows
+   through), pulled off from the start */
+.entry-run {
+  padding-block: 0.14em;
+  background: linear-gradient(var(--entry-ink), var(--entry-ink)) 100% 50% / 100% 100% no-repeat;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+}
+.entry.is-shown .entry-run {
+  background-size: 0 100%;
+}
+.entry.is-wiping .entry-run {
+  background-size: 0 100%;
+  animation: entry-wipe 1.15s cubic-bezier(0.45, 0.05, 0.4, 1) backwards;
+}
+@keyframes entry-wipe {
+  from {
+    background-size: 100% 100%;
+  }
+}
+.entry-fact {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--entry-rule);
+  color: var(--entry-ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+.entry-fact b {
+  margin-inline-end: var(--space-1);
+  color: var(--entry-red);
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry.is-wiping .entry-run {
+    animation-duration: 1ms;
+  }
+}
+
+/* the word alone, over a screen where something else is the matter */
+.wordline {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+.wordline strong {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.wordline.is-long strong {
+  font-size: var(--text-xl);
+}
+.wordline.is-xlong strong {
+  font-size: var(--text-lg);
+}
+.wordline span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+/* ---------- inside: one page for everyone (PartPage.tsx) ---------- */
+.part {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: calc(var(--dw) * 0.032);
+  padding: calc(var(--dw) * 0.07) calc(var(--dw) * 0.065) calc(var(--dw) * 0.05) calc(var(--dw) * 0.105);
+  font-size: max(14px, calc(var(--dw) * 0.058));
+  line-height: 1.55;
+}
+.part-word {
+  display: grid;
+  padding-bottom: calc(var(--dw) * 0.03);
+  border-bottom: 3px double var(--dict-edge-line);
+}
+.part-word strong {
+  font-family: "Iowan Old Style", "Palatino Linotype", "Georgia", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  font-size: calc(var(--dw) * 0.108);
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.part.is-long .part-word strong {
+  font-size: calc(var(--dw) * 0.084);
+}
+.part.is-xlong .part-word strong {
+  font-size: calc(var(--dw) * 0.064);
+}
+.part-word span,
+.part-tip {
+  color: var(--dict-ink-2);
+  font-size: max(12px, calc(var(--dw) * 0.048));
+}
+.part-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px calc(var(--dw) * 0.024);
+  font-weight: 800;
+}
+.part-role b {
+  padding: 1px calc(var(--dw) * 0.026);
+  border-radius: calc(var(--dw) * 0.02);
+  background: var(--dict-ink);
+  color: var(--dict-paper);
+  font-size: max(12px, calc(var(--dw) * 0.05));
+}
+.part-main {
+  font-size: max(15px, calc(var(--dw) * 0.066));
+  font-weight: 600;
+}
+.part-main em {
+  display: block;
+  margin: 1px 0;
+  padding-inline-start: calc(var(--dw) * 0.035);
+  border-inline-start: 3px solid var(--dict-edge-line);
+  font-style: normal;
+  font-weight: 700;
+}

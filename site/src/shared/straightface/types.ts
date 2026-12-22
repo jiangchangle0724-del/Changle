@@ -157,7 +157,14 @@ export type GameEvent =
   | { type: "BET"; playerId: string; targetId: string }
   | { type: "CLOSE_BETS"; byPlayerId: string }
   | { type: "ACCUSE"; byPlayerId: string; targetId: string }
-  | { type: "NEXT_ROUND" };
+  /**
+   * One phone: everyone pointed at someone at once, out loud ("一起指"), and after the reveal those who
+   * pointed at the honest one say so. `playerIds` is all of them: sent again it replaces the last one.
+   */
+  | { type: "POINTED"; playerIds: string[] }
+  | { type: "NEXT_ROUND" }
+  /** the table has had enough: the round on show counts, and the game ends there */
+  | { type: "FINISH" };
 
 /** What one phone may render. Built by privateView(); never contains anyone else's role. */
 export interface PrivateView {

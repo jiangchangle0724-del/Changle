@@ -1,0 +1,445 @@
+/*
+ * 一本正经's stage (Stage.tsx): the lectern under its lamp, the judge's questions, the faces and the tag,
+ * three two one, the gavel. The pictures are drawn by scripts/art/serious.py; the shares written here
+ * (where the ring is, how high a face stands) are theirs.
+ */
+
+/* ---------- a face with something on (who.tsx) ---------- */
+.worn {
+  position: relative;
+  display: inline-grid;
+  width: var(--ws);
+  height: var(--ws);
+  flex: none;
+}
+.worn-on,
+.worn-tag {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+/* the wig is drawn round a head: its picture is twice as wide as the head in the middle of it */
+.is-judge > .worn-on {
+  width: calc(var(--ws) * 1.92);
+  height: calc(var(--ws) * 1.92);
+  inset: calc(var(--ws) * -0.47) auto auto calc(var(--ws) * -0.46);
+}
+.is-honest > .worn-on {
+  width: calc(var(--ws) * 1.06);
+  height: calc(var(--ws) * 1.06);
+  inset: calc(var(--ws) * -0.64) auto auto calc(var(--ws) * -0.03);
+}
+.is-bluffer > .worn-on {
+  width: calc(var(--ws) * 0.94);
+  height: calc(var(--ws) * 0.94);
+  inset: calc(var(--ws) * 0.22) auto auto calc(var(--ws) * 0.03);
+}
+.worn-tag {
+  width: calc(var(--ws) * 0.56);
+  height: calc(var(--ws) * 0.56);
+  inset: auto calc(var(--ws) * -0.16) calc(var(--ws) * -0.12) auto;
+  rotate: 12deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .worn-on {
+    animation: worn-drop 420ms var(--ease-pop) backwards;
+  }
+  .worn-tag {
+    animation: worn-slap 340ms var(--ease-out) backwards;
+  }
+}
+@keyframes worn-drop {
+  from {
+    opacity: 0;
+    translate: 0 -60%;
+    rotate: -14deg;
+  }
+}
+@keyframes worn-slap {
+  from {
+    opacity: 0;
+    scale: 2.6;
+    rotate: -30deg;
+  }
+}
+
+/* ---------- the lectern ---------- */
+.lect {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  --lw: min(74vw, 292px, calc((100svh - var(--lect-rest, 452px)) * 0.94));
+}
+.lect-lamp {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--gutter)) 16%;
+  background:
+    radial-gradient(38% 15% at 50% 92%, color-mix(in srgb, var(--color-text) 22%, transparent), transparent 70%),
+    linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lc) 40%, transparent) 26%, color-mix(in srgb, var(--color-text) 9%, transparent) 90%, transparent);
+  clip-path: polygon(36% 0, 64% 0, 94% 100%, 6% 100%);
+  pointer-events: none;
+}
+.lect-set {
+  position: relative;
+  width: var(--lw);
+  aspect-ratio: 1;
+}
+.lect-art {
+  position: absolute;
+  inset: 5% 0 auto 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+/* the one explaining: behind the lectern, between its microphones */
+.lect-up {
+  position: absolute;
+  inset: 3.5% 0 auto;
+  display: grid;
+  justify-items: center;
+}
+.lect-up .worn {
+  --ws: calc(var(--lw) * 0.35) !important;
+}
+.lect-up .avatar {
+  width: 100% !important;
+  height: 100% !important;
+  font-size: calc(var(--lw) * 0.15) !important;
+  box-shadow: 0 0 calc(var(--lw) * 0.12) color-mix(in srgb, var(--lc) 60%, transparent);
+}
+/* the seconds, in its gold ring */
+.lect-ring {
+  position: absolute;
+  inset: 68.6% auto auto 50%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--lw) * 0.245);
+  height: calc(var(--lw) * 0.245);
+  translate: -50% -50%;
+}
+.lect-ring .timer-arc {
+  flex: none;
+  scale: calc(var(--lw) / 400px);
+}
+.lect-ring .timer-arc svg circle:first-child {
+  fill: none;
+}
+.lect-ring .timer-text {
+  font-size: 2.25rem;
+}
+.lect-ring.is-over {
+  animation: lect-over var(--dur-emphasis) var(--ease-out) 3;
+}
+@keyframes lect-over {
+  50% {
+    opacity: 0.3;
+  }
+}
+.lect-name {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: calc(var(--lw) * -0.04);
+  text-align: center;
+}
+.lect-name strong {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.lect-name span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+/* ---------- the judge's pile ---------- */
+.ask {
+  position: relative;
+  display: grid;
+}
+.ask-under {
+  position: absolute;
+  inset: 6px 10px -5px;
+  border-radius: var(--r-field);
+  background: color-mix(in srgb, var(--color-paper) 55%, var(--color-surface));
+}
+.ask-card {
+  --ask-paper: #fffaf0;
+  --ask-ink: #2b2140;
+  --ask-ink-2: #6d6183;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px var(--space-3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--ask-paper);
+  box-shadow: var(--shadow-float);
+  color: var(--ask-ink);
+  text-align: start;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.ask-card small {
+  color: var(--ask-ink-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.ask-card > span {
+  grid-column: 1;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.ask-more {
+  grid-area: 1 / 2 / 3 / 3;
+  color: var(--ask-ink-2);
+}
+
+/* ---------- the faces and the tag ---------- */
+.speakers {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+.speakers ol {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.speakers.can-tag ol {
+  padding-inline-end: 76px;
+}
+.speakers.is-many ol {
+  gap: var(--space-1);
+}
+.speakers li > * {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 54px;
+  padding: var(--space-1) 0;
+  border-radius: var(--r-field);
+}
+.speakers.is-many li > * {
+  width: 42px;
+}
+.speakers.is-many .worn {
+  --ws: 34px !important;
+}
+.speakers.is-many .worn .avatar {
+  width: 34px !important;
+  height: 34px !important;
+}
+.speakers-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.speakers .worn .avatar {
+  transition: box-shadow var(--dur-enter) var(--ease-out);
+}
+.speakers li.is-now .avatar {
+  box-shadow:
+    0 0 0 2px var(--color-bg),
+    0 0 0 4px var(--gel);
+}
+.speakers li.is-now .speakers-name {
+  color: var(--color-text);
+}
+.speakers li:not(.is-now, .is-done) .worn > .avatar {
+  opacity: 0.55;
+}
+.speakers li.is-over .worn {
+  scale: 1.22;
+}
+.speakers li .worn {
+  transition: scale var(--dur-enter) var(--ease-pop);
+}
+.speakers.is-picking li:not(.is-tagged) .worn > .avatar {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .speakers.is-picking li .worn {
+    animation: speakers-shy 480ms ease-in-out infinite alternate;
+  }
+  .speakers.is-picking li:nth-child(2n) .worn {
+    animation-delay: -240ms;
+  }
+}
+@keyframes speakers-shy {
+  from {
+    rotate: -4deg;
+  }
+  to {
+    rotate: 4deg;
+  }
+}
+.speakers-hint {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.tag-tool {
+  position: absolute;
+  inset: -6px 0 auto auto;
+  z-index: 6;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--color-bg) 80%, transparent));
+  cursor: grab;
+  touch-action: none;
+}
+.tag-tool img {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.tag-tool[aria-pressed="true"] {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* ---------- three, two, one ---------- */
+.countin {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
+  gap: var(--space-6);
+  width: 100%;
+  padding: calc(var(--safe-top) + var(--space-8)) var(--gutter) calc(var(--safe-bottom) + var(--space-8));
+  background: radial-gradient(90% 60% at 50% 50%, color-mix(in oklab, var(--gel) 46%, var(--color-bg)), var(--color-bg));
+  color: var(--color-text);
+  overflow: hidden;
+  animation: countin-in var(--dur-enter) var(--ease-out);
+}
+@keyframes countin-in {
+  from {
+    opacity: 0;
+  }
+}
+.countin-lead {
+  align-self: end;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-wrap: balance;
+}
+.countin-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(78vw, 340px);
+  aspect-ratio: 1;
+}
+.countin-hand {
+  width: 78%;
+  filter: drop-shadow(0 24px 30px color-mix(in srgb, var(--color-bg) 70%, transparent));
+  animation: countin-pop 300ms var(--ease-pop);
+}
+@keyframes countin-pop {
+  from {
+    opacity: 0;
+    scale: 1.7;
+    rotate: -14deg;
+  }
+}
+.countin-go {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: var(--text-poster);
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 40px color-mix(in srgb, var(--gel) 80%, transparent);
+  animation: countin-pop 260ms var(--ease-pop);
+}
+.countin-point {
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  margin: auto;
+  /* each comes in from its own side, finger first */
+  transform: rotate(var(--a)) translateY(min(58vw, 262px));
+}
+.countin.is-go .countin-lead {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .countin-point {
+    animation: countin-jab 420ms var(--ease-pop) backwards;
+    animation-delay: calc(var(--i) * 34ms);
+  }
+}
+@keyframes countin-jab {
+  from {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(110vw);
+  }
+}
+.countin-foot {
+  position: relative;
+  align-self: end;
+  min-height: calc(var(--text-lg) * 1.4);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- the gavel ---------- */
+.gavel {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(70% 46% at 50% 56%, color-mix(in oklab, var(--gel) 34%, transparent), transparent), color-mix(in srgb, var(--color-bg) 88%, transparent);
+}
+.gavel-set {
+  position: relative;
+  width: min(92vw, 420px);
+  aspect-ratio: 1;
+}
+.gavel-block {
+  position: absolute;
+  inset: auto auto 18% 2%;
+  width: 52%;
+}
+.gavel-art {
+  position: absolute;
+  inset: 6% 0 auto 4%;
+  width: 100%;
+  /* it swings about its grip (the picture's right-hand end) */
+  transform-origin: 94% 50%;
+}
+.gavel-flash {
+  position: absolute;
+  inset: 44% auto auto 4%;
+  width: 48%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--color-paper), color-mix(in srgb, var(--color-warning) 60%, transparent) 40%, transparent);
+  opacity: 0;
+}

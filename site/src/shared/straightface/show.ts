@@ -1,0 +1,40 @@
+/**
+ * The reveal's running order: the books open one at a time, those nobody named first (blank, blank…), a
+ * drum roll, then the one the judge named; if that one is blank too, a breath, and the honest one's. The
+ * phones and the big screen play it from here, and the rooms server waits this long before anyone drinks.
+ */
+export type Beat =
+  /** the judge's word, before any book opens */
+  | { at: number; k: "say" }
+  /** this book opens: is there a meaning in it? */
+  | { at: number; k: "open"; id: string; true: boolean }
+  /** all eyes on this one */
+  | { at: number; k: "roll"; id: string }
+  | { at: number; k: "end" };
+
+export function running(speakers: string[], accused: string, honest: string): Beat[] {
+  const rest = speakers.filter((id) => id !== accused && id !== honest);
+  const gap = rest.length > 4 ? 460 : 620;
+  const out: Beat[] = [{ at: 0, k: "say" }];
+  let t = 1000;
+  for (const id of rest) {
+    out.push({ at: t, k: "open", id, true: false });
+    t += gap;
+  }
+  t += 160;
+  out.push({ at: t, k: "roll", id: accused });
+  t += 1500;
+  out.push({ at: t, k: "open", id: accused, true: accused === honest });
+  if (accused !== honest) {
+    t += 1350;
+    out.push({ at: t, k: "roll", id: honest });
+    t += 800;
+    out.push({ at: t, k: "open", id: honest, true: true });
+  }
+  t += 1900;
+  out.push({ at: t, k: "end" });
+  return out;
+}
+
+/** How long it runs, in ms. */
+export const runningTime = (speakers: string[], accused: string, honest: string) => running(speakers, accused, honest).at(-1)!.at;

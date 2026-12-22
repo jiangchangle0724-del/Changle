@@ -4,6 +4,70 @@ import type { T } from "../../i18n";
 const t = (zh: string, en: string): T => ({ zh, en });
 
 export const S = {
+  // the whole game in two lines, under its toy
+  startLine: t("每人一本词典，只有一本印了释义。", "Everyone gets a dictionary. Only one has the meaning in it."),
+  startLine2: t("拿到空白的就现编，裁判来猜谁真的知道。", "Got a blank one? Make it up. The judge guesses who really knows."),
+  // the word goes up
+  barred: t("释义涂黑了，揭晓时才看得到。", "The meaning is blacked out until the reveal."),
+  judgeSits: t("这一轮裁判是 {name}，不用看词典", "{name} judges this round, and doesn't look"),
+  handOut: t("发词典，先给 {name}", "Hand out the dictionaries: {name} first"),
+  // your own dictionary
+  dictOf: t("的词典", "’s dictionary"),
+  peekHow: t("手机给 {name}，按住封面翻开看", "Phone to {name}. Press and hold the cover"),
+  peekAgain: t("还想看就再按住", "Hold it again for another look"),
+  peekHeld: t("松手就合上", "Let go and it shuts"),
+  peekLabel: t("按住，翻开 {name} 的词典", "Hold to open {name}’s dictionary"),
+  onlyYours: t("只有你这本印了释义", "Only yours has the meaning in it"),
+  misprint: t("这一页漏印了", "This page came out blank"),
+  honestDo: t("用自己的话讲出来，让裁判相信你。", "Tell it in your own words, and be believed."),
+  blufferDo: t("现编一个，说得跟真的一样。", "Make one up, and say it like you mean it."),
+  seedOne: t("可以说它是", "You could say it’s"),
+  seedTwo: t("或者", "or"),
+  passOn: t("看好了，传给 {name}", "Seen it. Pass to {name}"),
+  passBack: t("看好了，还给裁判 {name}", "Seen it. Back to {name}, the judge"),
+  peekFirst: t("先翻开看看", "Open it first"),
+  peekWait: t("记一记，马上能传", "Take it in. Nearly there"),
+  // the phone is the judge's
+  allSeen: t("大家都看过了", "Everyone has looked"),
+  phoneYours: t("{name}，手机归你，请他们一个一个讲。", "{name}, the phone is yours. Call them up one by one."),
+  judgeOpens: t("我是裁判，开讲", "I’m the judge. Begin"),
+  // explaining
+  nthOf: t("第 {i} 个，一共 {n} 个", "{i} of {n}"),
+  askLead: t("裁判可以问", "The judge could ask"),
+  askAnother: t("换一个", "Another one"),
+  tagHow: t("觉得谁在编，把问号拖到他脸上", "Think someone is making it up? Drag the ? onto them"),
+  tagPick: t("点一下那个人的脸", "Now tap their face"),
+  tagThis: t("疑点贴给 {name}", "Tag {name}"),
+  tagRule: t("贴对 +1，贴到老实人 −2", "Right: +1. The honest one: −2"),
+  nextIs: t("下一位：{name}", "Next: {name}"),
+  allPoint: t("都讲完了，一起指", "All done. Everyone point"),
+  allDecide: t("都讲完了，裁判决定", "All done. The judge decides"),
+  // three, two, one
+  pointLead: t("谁是老实人？伸出手指准备", "Who is the honest one? Fingers ready"),
+  pointGo: t("指！", "Point!"),
+  pointLook: t("别放下，裁判看清楚", "Hold it there. Judge, have a good look"),
+  // the verdict
+  accusePick: t("点一张脸", "Tap a face"),
+  accuseGavel: t("落槌，就是 {name}", "Gavel down: it’s {name}"),
+  // the show
+  showSaid: t("{judge} 说，老实人是 {name}", "{judge} says the honest one is {name}"),
+  showIsIt: t("{name} 的词典里有没有字？", "Is there anything in {name}’s?"),
+  showRight: t("{judge} 看穿了！", "{judge} saw right through it!"),
+  showWrong: t("{name} 是瞎编的！", "{name} made it all up!"),
+  showThenWho: t("那老实人是……", "So the honest one is…"),
+  showHonest: t("是 {name}！", "It’s {name}!"),
+  blufferShort: t("瞎编的", "bluffer"),
+  // what it was worth
+  resultRight: t("{judge} 看穿了 {name}", "{judge} read {name} right"),
+  resultFooled: t("{name} 骗过了 {judge}", "{name} fooled {judge}"),
+  pointedTap: t("刚才指对 {name} 的人，点自己的脸 +1", "Pointed at {name}? Tap your face: +1"),
+  pointedMe: t("{name} 指对了", "{name} pointed at the right one"),
+  nextRoundJudge: t("下一轮，裁判 {name}", "Next round: {name} judges"),
+  stopHere: t("就到这里", "Stop here"),
+  masterTitle: t("{name} 骗过了裁判！", "{name} fooled the judge!"),
+  masterDo: t("挑一个人{penalty}", "Pick someone to {penalty}"),
+  // the end
+  seeNight: t("看今晚词典", "See tonight’s dictionary"),
   // roles
   judge: t("裁判", "Judge"),
   honest: t("老实人", "The honest one"),
