@@ -10,6 +10,7 @@ import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../first-words";
 import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang, WaysTo } from "./common";
+import { MARK, Sign, signOf } from "./glyphs";
 import { homeDay, homeHeading } from "./greeting";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
@@ -430,18 +431,27 @@ function Starting() {
   );
 }
 
+/** What it does, for whoever is here for the first time. */
+const OFFERS = [["outImport", "outImportWhy", MARK.export], ["outSee", "outSeeWhy", signOf("investing")], ["outSafe", "outSafeWhy", MARK.lock]] as const;
+
 function SignedOut({ note }: { note?: Key }) {
   return (
-    <section class="hero">
+    <section class="hero door">
       <WalletArt />
-      <Title>{t("outTitle")}</Title>
-      <p class="lead">{t("outLead")}</p>
-      {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
-      <a class="btn btn-primary btn-lg btn-block" href="/enter">
-        {t("signIn")}
-      </a>
-      {standalone() && onIPhone() && <p class="hint">{t("signInSafari")}</p>}
-      <p class="hint">{t("outBeta")}</p>
+      <div class="door-words">
+        <Title>{t("outTitle")}</Title>
+        {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
+        <a class="btn btn-primary btn-lg btn-block" href="/enter">
+          {t("signIn")}
+        </a>
+        {standalone() && onIPhone() && <p class="hint">{t("signInSafari")}</p>}
+        {/* (it is by invitation still: anyone can look at the demo, made-up figures, in this tab) */}
+        <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>
+        <p class="hint">{t("outBeta")}</p>
+      </div>
+      <ul class="points">
+        {OFFERS.map(([what, why, sign]) => <li key={what}><Sign d={sign} /><div><strong>{t(what)}</strong><small>{t(why)}</small></div></li>)}
+      </ul>
     </section>
   );
 }
@@ -616,8 +626,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
-      {store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />}
-      <Dashboard vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
+      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
     </section>
   );
 }

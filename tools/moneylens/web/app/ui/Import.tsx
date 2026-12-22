@@ -20,7 +20,7 @@ import { afterSaving } from "../../../src/app/saving";
 import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../../../src/core/model";
 import type { PdfPage } from "../../../src/core/pdftext";
 import type { OpenVault } from "../../../src/vault/crypto";
-import type { Store, Synced } from "../../../src/vault/sync";
+import type { Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
@@ -506,21 +506,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
             <>
-            {/* (whose accounts may be imported, said again where it is done: CON-3, CON-6) */}
-            {step.at === "file" && !isDemo() && (
-              <p class="hint import-whose">
-                {t("importWhose")}
-                {read && (
-                  <>
-                    {" "}
-                    <button type="button" class="link-btn" onClick={() => read("terms")}>
-                      {t("importWhoseTerms")}
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
-            <FilePicker again={step.why !== undefined} chosen={(files) => {
+            <FilePicker again={step.why !== undefined} terms={isDemo() ? undefined : () => read?.("terms")} chosen={(files) => {
               many.current = null;
               fromDrop.current = null;
               if (files.length > 1) return void takeAll(files.map((file) => ({ file })));
@@ -782,7 +768,7 @@ const KINDS_READ = ["CSV", "OFX", "QFX", "PDF"] as const;
  * The file: chosen, or dropped on the picker from a computer's own file window (the same way in). While it is shown, a
  * file dropped anywhere else on the page is not opened by the browser in its place, which would leave the app.
  */
-function FilePicker({ chosen, again }: { chosen: (files: File[]) => void; again: boolean }) {
+function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void; again: boolean; terms?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   useEffect(() => {
@@ -850,6 +836,11 @@ function FilePicker({ chosen, again }: { chosen: (files: File[]) => void; again:
       <label class="btn btn-primary btn-block" for="statement-file">
         {t(again ? "importAnother" : "importChooseFile")}
       </label>
+      {/* (whose accounts may be imported, said again beside the button that does it: CON-3, CON-6) */}
+      {terms && <p class="hint drop-private">
+        {t("importWhose")}{" "}
+        <button type="button" class="link-btn" onClick={terms}>{t("importWhoseTerms")}</button>
+      </p>}
       <p class="hint drop-private">{t("importFileHint")}</p>
       {/* (the hardest step is before this one: finding the bank's own download. No bank is named: every bank is welcome) */}
       <details class="chart-details drop-help">
