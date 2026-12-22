@@ -989,6 +989,17 @@ const { net } = await import("../src/split/net");
   eq([!!store.heldOf("alone-04"), store.everyHeld().length], [true, 5], "and the one that couldn't be comes the next time");
   await comeBack();
   eq(said(), [], "all of it here, and gone over today: nothing is asked");
+  // (wiped, and no signal when it comes back: something new is started all the same, and the old ones still come once there is)
+  const before5 = answer;
+  answer = (a) => (a.path === "/split/api/phone/ledgers" ? "nothing" : before5(a));
+  await comeBack(true);
+  store.keepHeld({ ...join({ seq: 0, ledger: fresh("alone-06") }, K("q")) });
+  eq(store.everyHeld().length, 1, "wiped, and the spare can't be reached: only what is started now");
+  answer = before5;
+  await comeBack();
+  eq(store.everyHeld().map((h) => h.server.id).sort(), ["alone-01", "alone-02", "alone-03", "alone-04", "alone-06"], "the next time it can: the old ones are back beside it");
+  await comeBack();
+  eq(said(), [], "and that is that for today");
 
   // once a day, what the phone has and the spare hasn't goes there; nothing goes the other way
   onServer("alone-05", K("x"));

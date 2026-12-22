@@ -454,13 +454,14 @@ const today = () => new Date(Date.now()).toISOString().slice(0, 10);
 
 /**
  * This phone's own ledgers and the spare of them. A phone that keeps nothing of 两清's at all asks
- * for its ledgers, and has them back, keys and all: that is what the spare is for. Any other makes
- * sure, once a day, that the spare has what it has. It never works the other way: the spare takes
- * no ledger off a phone.
+ * for its ledgers, and has them back, keys and all: that is what the spare is for. (So does one that
+ * has never gone over them: it may have been cleared, had no signal, and started something new since.)
+ * Any other makes sure, once a day, that the spare has what it has. It never works the other way: the
+ * spare takes no ledger off a phone.
  */
 async function spare(): Promise<void> {
   const was = lastSpare();
-  const lost = blank();
+  const lost = blank() || !was.day;
   const own = () => everyHeld().filter((h) => h.made && !h.acct);
   if (!lost && !was.missing.length && (!own().length || was.day === today())) return;
   const got = await inTurn(() => phoneNet.list());

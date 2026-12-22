@@ -452,9 +452,12 @@
   overflow-x: clip;
   text-align: center;
 }
+/* (as big as the words and the buttons under it leave room for, so those are always in sight: a phone's
+   browser keeps up to a fifth of the screen for its bars. The first line is for a browser without svh.) */
 .split-show {
   position: relative;
-  width: min(100%, calc(var(--space-12) * 6.5));
+  width: min(100%, calc(var(--space-12) * 5));
+  width: min(100%, calc(var(--space-12) * 6.5), calc((100svh - var(--space-12) * 8.8) / 1.08));
   aspect-ratio: 1 / 1.08;
 }
 .split-show-one {
@@ -473,10 +476,11 @@
 .split-show-one.is-off {
   transform: translateX(-18%) scale(0.86) rotate(-4deg);
 }
+/* (a small phone's picture is narrower than 惠斯勒周末's English name, which broke in two over the ring) */
 .split-show-one > strong {
   position: absolute;
   inset-block-end: 0;
-  inset-inline: 0;
+  inset-inline: calc(-1 * var(--space-8));
   color: var(--color-text-2);
   font: 700 var(--text-md) / var(--leading-tight) var(--font-display);
 }
@@ -548,15 +552,21 @@
 @media (max-height: 720px) {
   .split-first {
     gap: var(--space-4);
-    padding-block: var(--space-2);
+    padding-block: var(--space-2) var(--space-4);
   }
   .split-show {
-    width: min(76%, calc(var(--space-12) * 5));
+    width: min(76%, calc((100svh - var(--space-12) * 8.2) / 1.08));
+  }
+}
+/* (English says it in three lines at the larger size, and two at this one) */
+@media (max-height: 760px) {
+  .split-first h2:lang(en) {
+    font-size: var(--text-xl);
   }
 }
 @media (max-height: 600px) {
   .split-show {
-    width: min(58%, calc(var(--space-12) * 4));
+    width: min(58%, calc((100svh - var(--space-12) * 7.9) / 1.08));
   }
   .split-first h2 {
     font-size: var(--text-xl);

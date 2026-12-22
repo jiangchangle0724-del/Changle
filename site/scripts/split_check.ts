@@ -8,7 +8,8 @@
  *                                           a picture of each, axe on each (the rules CI runs), nothing wider
  *                                           than the phone, nothing to press smaller than 44px
  *   npx tsx scripts/split_check.ts fits     记一笔 shows whole, with nothing to scroll, at the heights phones
- *                                           really give a web page (a browser's bars take a sixth of the screen)
+ *                                           really give a web page (a browser's bars take a sixth of the screen);
+ *                                           and so does the first page, to someone new, down to its last button
  *   npx tsx scripts/split_check.ts behave   the back button, links, a reload, two tabs, a browser that stores
  *                                           nothing, one without the clipboard, a real keyboard, the three motions;
  *                                           no signal and back, two phones on one ledger, a change that didn't
@@ -1342,12 +1343,35 @@ async function fits() {
     ],
     me: { [id]: "a" },
   };
+  // the first page, to someone new: the picture gives way, so that its three buttons are there without a scroll
+  const tall: [number, number, string][] = [[430, 739, "an iPhone 14 Pro Max in Safari"], [412, 732, "a Galaxy in Chrome"], [402, 678, "an iPhone 16 Pro in Safari"]];
+  for (const lang of ["zh", "en"] as const) {
+    for (const [w, h, phoneName] of [...sizes, ...tall]) {
+      const ctx = await phone(w, h, lang);
+      await speak(ctx, lang);
+      const page = await ctx.newPage();
+      watch(page);
+      await page.goto(`${base}/split`);
+      await page.locator(".split-first-actions").waitFor();
+      await page.waitForTimeout(400);
+      const m = (await page.evaluate(`(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const name = document.querySelector(".split-show-one strong");
+        return {
+          scrolls: document.scrollingElement.scrollHeight - window.innerHeight,
+          under: Math.round(window.innerHeight - box(".split-first-actions").bottom),
+          picture: Math.round(box(".split-show").width),
+          lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)),
+        };
+      })()`)) as { scrolls: number; under: number; picture: number; lines: number };
+      ok(m.scrolls <= 0 && m.under >= 0 && m.picture >= 160 && m.lines === 1, `${lang} ${w}x${h} (${phoneName}): the first page shows whole, its picture ${m.picture}px${m.scrolls > 0 ? `, but it scrolls ${m.scrolls}px` : ""}`);
+      await ctx.close();
+    }
+  }
   for (const lang of ["zh", "en"] as const) {
     for (const [w, h, phoneName] of sizes) {
       const ctx = await phone(w, h, lang);
       await speak(ctx, lang);
-      // (signed in: a ledger is made on the server only for a phone that is)
-      await signIn(ctx);
       await holding(ctx, saved);
       const page = await ctx.newPage();
       watch(page);

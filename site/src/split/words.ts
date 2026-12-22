@@ -18,7 +18,7 @@ export const W = {
   noLedgers: { zh: "还没有账本", en: "No ledgers yet" },
   firstTitle: { zh: "一起出去玩，钱的事交给两清", en: "Out together? Leave the money to us" },
   firstStep1: { zh: "边玩边记", en: "Note as you go" },
-  firstStep2: { zh: "朋友扫码加入", en: "Friends join by link" },
+  firstStep2: { zh: "朋友扫码加入", en: "Friends hop in" },
   firstStep3: { zh: "最后转一次", en: "Settle in one go" },
   trySample: { zh: "先看看示例", en: "See an example" },
   sampleBand: { zh: "这是示例，随便点", en: "An example: tap around" },
