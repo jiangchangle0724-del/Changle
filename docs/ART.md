@@ -19,7 +19,7 @@
   骰子团子换十五种颜色（`shared/looks.ts` 的 `SEAT_COLORS`，桌上没有两个人同色），头上戴一样东西。一层一张，都在同一个位置画的，叠起来就是一个人：
   `body-0`…`body-14`、`arm-0`…`arm-14`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
   `hat-*`（`HATS` 十六样加主人的 `crown`）。360 见方，脚在 86.7% 高的地方。加一顶帽子：`guests.py` 里画，`HATS` 末尾加名字，
-  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。有季节的（圣诞帽、羊角帽）在 `online/table/look.ts` 的 `inSeason`。
+  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
   联机桌中间的桌号牌是 `table/sign`。分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：

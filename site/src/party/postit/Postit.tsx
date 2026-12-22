@@ -6,6 +6,7 @@ import { Choice } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
+import { personHue } from "../../lib/people";
 import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
@@ -122,7 +123,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   // the pictures and the pen for what comes next
   useEffect(() => {
     void markerReady();
-    warm(noteArt(color), `${POSTIT_ART}/stuck-${color}.webp`, deckArt(deck.id), ...people.slice(0, 8).map((_, n) => `${POSTIT_ART}/who-${n % 15}.webp`));
+    warm(noteArt(color), `${POSTIT_ART}/stuck-${color}.webp`, deckArt(deck.id), ...people.slice(0, 8).map((_, n) => `${POSTIT_ART}/who-${personHue(n)}.webp`));
   }, [color, deck.id, people]);
 
   // coming back after a reload: a turn picks up behind the curtain, with its words and its time kept
@@ -316,7 +317,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const filmed = people.slice().sort((a, b) => scoreOf(b.id) - scoreOf(a.id)).flatMap((p) => film.films[p.id] ?? []);
   /** what is there to watch: this turn's, or at the end everybody's */
   const playable = phase.k === "final" ? filmed : filmed.filter((f) => f.id === watch);
-  const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: n % 15, score: scoreOf(p.id) }));
+  const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: personHue(n), score: scoreOf(p.id) }));
   const shown = () => {
     if (scored.current) return;
     scored.current = true;
@@ -428,7 +429,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
         {phase.k === "ready" && cur && (
           <div className="pass-curtain pi-hand" key={cur.id}>
-            <Who color={players.length ? i : 4} paper={color} className="pi-hand-who side-picture">
+            <Who color={players.length ? personHue(i) : 4} paper={color} className="pi-hand-who side-picture">
               <NoteSays note={null} zh={zh} />
             </Who>
             <p className="pass-lead">{resume.current?.i === i ? (zh ? `还有 ${resume.current.left} 秒，接着来` : `${resume.current.left}s left. Carry on`) : zh ? "轮到" : "Up next"}</p>

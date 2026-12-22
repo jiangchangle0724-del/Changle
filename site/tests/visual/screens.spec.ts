@@ -85,7 +85,7 @@ for (const screen of screens) {
       }));
     }, { lang: screen.lang ?? 'zh', roster: screen.empty ? [] : players, seat: screen.seat });
     await page.goto(screen.path, { waitUntil: 'networkidle' });
-    if (screen.action === 'players') await page.locator('.seats-names').click();
+    if (screen.action === 'players') await page.locator('.crew-who').click();
     if (screen.action === 'code') {
       await page.locator('#si-email').fill('reader@example.test');
       await page.locator('.signin button[type=submit]').click();
