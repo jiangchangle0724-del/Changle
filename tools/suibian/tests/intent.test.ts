@@ -2,7 +2,7 @@
 // call itself with a stand-in for the network. No key is used here.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CUISINES, INTENT_SCHEMA, MENU, NEIGHBOURHOODS, OCCASION_IDS, cleanIntent, intentAt, intentPrompt, vancouverDay, vancouverMs } from "../src/engine";
+import { CUISINES, INTENT_SCHEMA, MENU, NEIGHBOURHOODS, OCCASION_IDS, cleanIntent, intentAt, intentPrompt, NO_LIMITS, vancouverDay, vancouverMs } from "../src/engine";
 import { INTENT_MODEL, askClaude } from "../src/server/intent";
 
 // Saturday 2026-12-12, 15:00 in Vancouver.
@@ -29,9 +29,11 @@ test("intent: anything unknown is dropped as unsaid", () => {
   assert.deepEqual(cleanIntent(null), {});
   assert.deepEqual(cleanIntent("hotpot"), {});
   assert.deepEqual(
-    cleanIntent({ occasion: "party", day: 9, minutes: 2000, hood: "Paris", range: "fly10", likes: ["pizza", 3] }),
+    cleanIntent({ occasion: "party", day: -1, minutes: 2000, hood: "Paris", range: "fly10", likes: ["pizza", 3], limits: { budget: 3 } }),
     {},
   );
+  assert.deepEqual(cleanIntent({ day: 9 }), { day: 9 });
+  assert.deepEqual(cleanIntent({ day: 28, minutes: 720 }), { far: true, minutes: 720 }, "a day too far ahead isn't today");
   assert.deepEqual(
     cleanIntent({ occasion: "friends", day: 0, minutes: 1140, hood: "Richmond Centre / Aberdeen", range: "drive10", likes: ["hotpot", "hotpot", "kbbq"] }),
     { occasion: "friends", day: 0, minutes: 1140, hood: "Richmond", range: "drive10", likes: ["hotpot", "kbbq"] },
@@ -39,7 +41,7 @@ test("intent: anything unknown is dropped as unsaid", () => {
   );
   // "In the area" comes with naming one, and nearby only without.
   assert.deepEqual(cleanIntent({ range: "area", near: true, hood: "UBC" }), { hood: "UBC" });
-  assert.deepEqual(cleanIntent({ near: true, words: " 酸菜鱼 ", halal: true, bans: ["ramen", "x"] }), { near: true, bans: ["ramen"], words: "酸菜鱼", halal: true });
+  assert.deepEqual(cleanIntent({ near: true, words: " 酸菜鱼 ", limits: { halal: true, budget: 30 }, bans: ["ramen", "x"], open: true }), { near: true, bans: ["ramen"], words: "酸菜鱼", limits: { ...NO_LIMITS, halal: true, budget: 30 }, open: true });
   // A time with no day is today; nulls are unsaid.
   assert.deepEqual(cleanIntent({ occasion: null, day: null, minutes: 720, hood: null, range: null, likes: [] }), { day: 0, minutes: 720 });
 });
@@ -58,7 +60,8 @@ test("intent: the time lands where the picker can show it, or means now", () => 
   assert.equal(intentAt({ day: 0, minutes: 15 * 60 + 20 }, NOW), vancouverMs(sat, 15 * 60 + 30));
   assert.equal(intentAt({ day: 0, minutes: 15 * 60 + 10 }, NOW), null);
   assert.equal(intentAt({ day: 0, minutes: 12 * 60 }, NOW), null);
-  assert.equal(intentAt({ day: 1, minutes: 60 }, NOW), null);
+  assert.equal(intentAt({ day: 1, minutes: 6 * 60 }, NOW), vancouverMs(sun, 7 * 60), "early that day, not now");
+  assert.equal(intentAt({ day: 20, minutes: 18 * 60 }, NOW), vancouverMs(vancouverDay(NOW, 20), 18 * 60), "weeks ahead");
 });
 
 test("intent: one line goes to Claude Haiku with the shape, and its answer comes back cleaned", async () => {

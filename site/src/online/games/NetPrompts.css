@@ -1,4 +1,10 @@
 /* 我从来没有 on every phone online (NetPrompts.tsx): the same cards and faces as on one phone, and two big answers */
+/* (the English name is long: a little smaller on a phone, it stays on one line beside the table's buttons) */
+@media (max-width: 400px) {
+  .pn-screen .topbar-title .lead-en > :first-child {
+    font-size: min(var(--text-md), 3.5vw);
+  }
+}
 .pn {
   padding-top: 0;
   gap: var(--space-2);

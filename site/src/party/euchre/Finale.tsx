@@ -8,18 +8,10 @@ import { team } from "../../shared/euchre";
 import type { EuchreView } from "../../shared/protocol";
 import { botPic } from "./art";
 import { Trim } from "./Moments";
-import type { Player } from "./report";
+import { bestOf, renderReport, sharePicture, type Player } from "./report";
 import type { Who } from "./Seat";
 import type { Layout } from "./space";
 import type { Lang } from "./words";
-
-/** Whoever took the most tricks in the whole game; on a tie, the one who made more of the hands they named. */
-export function bestOf(v: EuchreView): number | null {
-  const t = v.tally;
-  if (!t || !t.taken.some((n) => n > 0)) return null;
-  const key = (s: number) => t.taken[s] * 100 + t.made[s] * 10 + t.alone[s];
-  return [0, 1, 2, 3].reduce((a, b) => (key(b) > key(a) ? b : a));
-}
 
 export function SeatPic({ who, seat, size, mood }: { who: Who; seat: number; size: number; mood: "happy" | "sad" | "idle" }) {
   if (who.bot) return <img src={botPic(who.bot, "front", mood)} width={size} height={size} alt="" draggable={false} data-seat={seat} />;
@@ -32,25 +24,18 @@ export function SeatPic({ who, seat, size, mood }: { who: Who; seat: number; siz
   return <span className="eu-seatpic">{who.face?.(Math.round(size * 0.74))}</span>;
 }
 
-let artist: Promise<typeof import("./report")> | null = null;
 /**
- * The code that draws the picture to send round: fetched a moment after the table (Board.tsx) and kept. The
- * site is updated many times a day, and a file asked for only at the end of a game may be gone by then.
+ * The picture to send round (report.ts), drawn while the confetti falls: a phone's share sheet opens only
+ * straight from the tap. Its code comes with the table, not when it's wanted: the site is updated many
+ * times a day, and by the end of a game a file still to be fetched can be gone.
  */
-export const loadReport = () =>
-  (artist ??= import("./report").catch((e) => {
-    artist = null;
-    throw e;
-  }));
-
-/** The picture to send round (report.ts), drawn while the confetti falls: a phone's share sheet opens only straight from the tap. */
 function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mode: "one" | "net") {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const made = useRef<Promise<Blob> | null>(null);
   const draw = () => {
     if (!players) return Promise.reject(new Error("nobody"));
-    return (made.current ??= loadReport().then((r) => r.renderReport({ lang, v, players })));
+    return (made.current ??= renderReport({ lang, v, players }));
   };
   useEffect(() => {
     made.current = null;
@@ -64,9 +49,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
     setBusy(true);
     setFailed(false);
     try {
-      const blob = await draw();
-      const { sharePicture } = await loadReport();
-      if (await sharePicture(blob)) track("share", "euchre", mode);
+      if (await sharePicture(await draw())) track("share", "euchre", mode);
     } catch {
       made.current = null;
       setFailed(true);

@@ -115,7 +115,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
   const wall = (
     <>
       <div ref={room} className="tvdr-room" />
-      {(v.phase !== "final" || flat) && <Wall at={board} onNeon={setNeon} inside={room} />}
+      {(v.phase !== "final" || flat) && <Wall at={board} onNeon={setNeon} inside={room} quiet={v.phase !== "draw"} />}
     </>
   );
 
