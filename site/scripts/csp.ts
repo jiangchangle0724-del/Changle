@@ -5,7 +5,9 @@
  * the fingerprint of the one script written in index.html itself.
  *
  * Something new from outside (a picture, a sound, an API) has to be let in here, under its kind.
- * scripts/csp_check.mjs opens every page and says what was turned away.
+ * scripts/csp_check.mjs opens every page and says what was turned away. (On the live site that also
+ * turns away the small script Cloudflare writes into every page to tell robots apart: its other
+ * checks don't need it.)
  */
 const ROOMS = "https://rooms.changle.ca wss://rooms.changle.ca";
 
@@ -13,9 +15,8 @@ export function csp(inline: string[], rooms = ROOMS): string {
   const only: Record<string, string[]> = {
     "default-src": ["'self'"],
     // our own files; the big screen's YouTube player; Cloudflare's visitor statistics; WebAssembly
-    // (the camera's motion model, served from /party/camera); the Tools tab's list of pages to get ready
-    // ahead (speculation rules: addresses only, nothing in them runs)
-    "script-src": ["'self'", ...inline, "'wasm-unsafe-eval'", "'inline-speculation-rules'", "https://www.youtube.com", "https://static.cloudflareinsights.com"],
+    // (the camera's motion model, served from /party/camera)
+    "script-src": ["'self'", ...inline, "'wasm-unsafe-eval'", "https://www.youtube.com", "https://static.cloudflareinsights.com"],
     // (styles written on elements: what moves, a person's colour)
     "style-src": ["'self'", "'unsafe-inline'"],
     // pictures drawn or chosen on the phone; faces; YouTube's and Apple's covers
@@ -23,7 +24,8 @@ export function csp(inline: string[], rooms = ROOMS): string {
     // Apple's half-minute previews
     "media-src": ["'self'", "data:", "blob:", "https://audio-ssl.itunes.apple.com"],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", "data:", "blob:", rooms, "https://itunes.apple.com", "https://audio-ssl.itunes.apple.com", "https://open.er-api.com", "https://cloudflareinsights.com"],
+    // (两清's live line is on changle.ca itself, named because older iPhones don't count wss: as "self")
+    "connect-src": ["'self'", "data:", "blob:", "wss://changle.ca", rooms, "https://itunes.apple.com", "https://audio-ssl.itunes.apple.com", "https://open.er-api.com", "https://cloudflareinsights.com"],
     "frame-src": ["https://www.youtube-nocookie.com", "https://www.youtube.com"],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
