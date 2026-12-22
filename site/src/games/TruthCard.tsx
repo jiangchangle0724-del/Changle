@@ -279,6 +279,7 @@ export function TruthCard({
   lang,
   from,
   text,
+  who,
   note,
   tags,
   corner,
@@ -296,6 +297,8 @@ export function TruthCard({
   /** where it lay before it was turned (null: it is simply there, a game picked up again) */
   from: DOMRect | null;
   text?: string;
+  /** whom it means by 左边的人 (truthRules.ts meant): their faces, and who they are */
+  who?: { faces: ReactNode[]; says: string; /** (one of them holds this phone) */ me?: boolean } | null;
   note?: string;
   tags?: ReactNode;
   corner?: ReactNode;
@@ -468,6 +471,16 @@ export function TruthCard({
               {corner}
             </header>
             {children ?? <CardWords text={text ?? ""} />}
+            {who && (
+              <p className="td-whom" data-me={who.me ? "" : undefined}>
+                <span className="td-whom-faces">
+                  {who.faces.map((face, i) => (
+                    <span key={i}>{face}</span>
+                  ))}
+                </span>
+                {who.says}
+              </p>
+            )}
             {note && <p className="td-note">{note}</p>}
             {foot}
           </article>

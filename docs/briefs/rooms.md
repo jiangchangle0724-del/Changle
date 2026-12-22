@@ -127,6 +127,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 真心话大冒险（2026-12-22，知会）：房间多了一个动作 `sit`（桌主给出全桌真实的座位顺序，从上往下看顺时针；`engine/room.ts`、`protocol.ts`）和 `RoomView.placed`（有没有排过；来了新人就没了）。`room.seats` 的顺序就是它，所以轮流、左右、对面都能照真的桌子来。游戏进行中默认不让换，规则里写了 `reseat` 的才行（现在只有真心话大冒险，两次转瓶子之间）。大厅还没用：`placed` 的时候主人两边可以坐他真的左右手边的人（`table/layout.ts`）。`TUCKED`（皇冠底下戴不下的帽子）搬到了 `shared/looks.ts`。另外 320 宽的手机上联机顶栏的游戏名会折成两行。
 - 心里有数（12-22）：`web/app/screenStyles.ts` 的 `stylesheet()` 直接往页面加 `<link rel="stylesheet">`，在 iPhone 上，那份文件到之前，页面上新出来的东西都不显示（Safari 的规矩，见「定过的事」）。先用 `rel="preload" as="style"` 下好，`onload` 里再换成样式：`const ahead = document.createElement("link"); ahead.rel = "preload"; ahead.as = "style"; ahead.href = …; ahead.onload = ahead.onerror = () => ahead.before(link)`。弱网最明显。
 - 抓紧了（12-22）：`games/hang-on/vite.config.ts` 也是 Vite，有三处晚加载，同一个毛病。把 `site/scripts/styles-ahead.ts` 拿过去，`plugins` 里加 `stylesAhead()` 就好。
 - 戏精大赏（12-22）：在联机桌上开始时要下 786 KB 的代码，别的游戏是 38 到 110 KB。最大的一块是 `ceremony`（572 KB，最后颁奖才用），然后是 `drama`（146 KB）。让颁奖那块到时候再下（`lazy`，开演时预先取），弱网的手机就不会在开头等。
