@@ -71,7 +71,8 @@
   全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
-- **真 iPhone 模拟器**：PR 上贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，录成片子（175 秒），在那次运行的附件里
+- **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，
+  录成片子（175 秒），在那次运行的附件里。不写那一行会把所有游戏都跑一遍，超过 30 分钟就被掐掉
 - 没有在真手机、真电视、真头像照片上试过
 
 ### 还剩什么
