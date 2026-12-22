@@ -20,6 +20,8 @@ import { tonesOf } from "./people";
 import { PosterSheet } from "./PosterSheet";
 import { lookOf, paintReview } from "./paint";
 import { reviewOf, reviewPicture, type Review } from "./review";
+import { WorldPicture } from "./World";
+import { worldOf } from "./worldname";
 import { say, W } from "./words";
 
 /** The kinds of spending shown as bars: the most first, the rest only in the list on 结清. */
@@ -111,7 +113,7 @@ function Story({ ledger, r, me, lang, year, onSettle, onSend }: { ledger: Ledger
       <Page cover>
         {() => (
           <>
-            <p className="split-review-eyebrow">{say(lang, "reviewTitle")}</p>
+            <WorldPicture world={worldOf(ledger)} big />
             <p className="split-review-name">{ledger.name}</p>
             <p className="split-review-sub">{r.days > 1 ? say(lang, "reviewDays", { from: day(r.first), to: day(r.last), n: r.days }) : say(lang, "reviewOneDay", { day: day(r.first) })}</p>
             <FacePile ledger={ledger} most={6} />

@@ -1,10 +1,11 @@
 /**
  * 小世界 (src/split/worlds.ts, worldname.ts): which little world a ledger's name asks for. `npx tsx tests/split-worlds.test.ts`
  */
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { WORLD_WORD } from "../src/split/lines";
 import { worldFor, worldOf } from "../src/split/worldname";
 import { isWorld, WORLDS, type World } from "../src/split/worlds";
-import { W } from "../src/split/words";
+import { FIRST_WORLDS, NAME_IDEAS, W } from "../src/split/words";
 
 let failed = 0;
 const eq = (got: unknown, want: unknown, msg: string) => {
@@ -38,6 +39,18 @@ eq(worldOf({ name: "惠斯勒周末", world: "mars" }), "snow", "one there is no
 eq([isWorld("snow"), isWorld("Snow"), isWorld(""), isWorld(null), isWorld("constructor")], [true, false, false, false, false], "a world is one of the list, exactly");
 eq(WORLDS.filter((w) => !W[WORLD_WORD[w]]?.zh || !W[WORLD_WORD[w]]?.en), [], "every world has a name in both languages");
 eq(new Set(WORLDS.map((w) => W[WORLD_WORD[w]].zh)).size, WORLDS.length, "no two worlds are called the same");
+
+// every world has its pictures (in a list, on a cover, to pick from) and its light
+const css = readFileSync("src/split/split.css", "utf8");
+eq(WORLDS.filter((w) => !["", "-lg", "-sm"].every((size) => existsSync(`src/split/worlds/${w}${size}.webp`))), [], "every world has its three pictures");
+eq(WORLDS.filter((w) => !new RegExp(`\\.is-world-${w} \\{ --world: var\\(--gel-\\w+\\); \\}`).test(css)), [], "and a light, one of the site's");
+eq(WORLDS.filter((w) => statSync(`src/split/worlds/${w}.webp`).size > 90_000 || statSync(`src/split/worlds/${w}-lg.webp`).size > 160_000 || statSync(`src/split/worlds/${w}-sm.webp`).size > 40_000), [], "none of them heavy for a phone on a bad signal");
+// the names that can be had in one tap, and the first page's ledgers, each show a world of their own
+for (const lang of ["zh", "en"] as const) {
+  const ideas = NAME_IDEAS[lang].map(worldFor);
+  eq([ideas.includes("table"), new Set(ideas).size], [false, ideas.length], `the ready names, ${lang}: ${ideas.join(", ")}`);
+}
+eq(FIRST_WORLDS.filter(([w, name]) => worldFor(name.zh) !== w || worldFor(name.en) !== w).map(([w]) => w), [], "the first page shows what those names would really get");
 
 if (failed) {
   console.error(`\n${failed} failed`);

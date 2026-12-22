@@ -1,0 +1,68 @@
+// The person's accounts on the home: what they come to, and each as a small card of its own colour, with what it holds
+// (or what went out of it in the last month it is known in) and how far it is known. A card opens its transactions and lifts to their head.
+import type { Net } from "../../../src/app/balances";
+import type { HomeAccount } from "../../../src/app/home";
+import type { AccountKind } from "../../../src/core/model";
+import type { Day } from "../../../src/core/dates";
+import { t } from "../first-words";
+import { monthName } from "./charts";
+import { amountText, kindText, moneyText } from "./common";
+import { Chevron } from "./glyphs";
+import { heldName } from "./MerchantName";
+import { dayText } from "./meters";
+
+/** A card lifted out of the row: what the account's transactions show at their head while they are read. */
+export type Lifted = { id: string; name: string; kind: AccountKind; currency: string; index: number; figure?: string; said?: string };
+
+/** The cards' own colours, in turn: an account keeps its colour while the accounts before it stay. */
+const CARD_COLOURS = 6;
+/** The cards that move by themselves when one is opened (styles.css names that many). */
+const NAMED = 8;
+/** The classes of the card in `index`: its colour, and (for the first ones) the name it moves under. */
+export const cardClass = (index: number): string => `acct-${index % CARD_COLOURS}${index < NAMED ? ` wc-${index}` : ""}`;
+
+export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeAccount[]; worth: Net[]; today: Day; open: (id: string, card: Lifted) => void; go: () => void }) {
+  const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null;
+  // (what to say under the heading: how far it has moved, how old it is, or what is missing)
+  const said = !known.length ? t(worth.length ? "worthInvite" : "worthNone")
+    : known.length < worth.length ? t("worthIncomplete")
+    : only ? only.asOf ? t("worthAsOf", { day: dayText(only.asOf, today) }) : only.change === null ? null : t("worthChange", { change: moneyText(only.change, only.currency) }) : null;
+  return <section class="accounts worth-card" aria-labelledby="dash-worth">
+    <h2 class="panel-head">
+      <button type="button" class="panel-go" onClick={go}>
+        <span class="sub"><span id="dash-worth">{t("worthTitle")}</span></span>
+        <span class="accounts-total">{known.map((net) => <span key={net.currency}>{amountText(net.today!, net.currency)}</span>)}</span>
+        <Chevron />
+      </button>
+    </h2>
+    {said && <p class="hint accounts-said">{said}</p>}
+    <ul class="wallet-cards">{accounts.map((a, i) => {
+      const figure = amountText(a.balance ?? a.spent, a.currency);
+      const under = a.balance === null ? t("monthSpent", { month: monthName(a.month) }) : a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind);
+      const due = a.due && (a.due.missing.length > 0 || a.due.behind);
+      const name = heldName(a.name);
+      return <li key={a.id} class={`wallet-card ${cardClass(i)}`}>
+        <button type="button" class="wallet-card-face" onClick={() => open(a.id, { id: a.id, name, kind: a.kind, currency: a.currency, index: i, figure, said: under })}>
+          <span class="wallet-card-name">{name}</span>
+          <span class="wallet-card-figure">{figure}</span>
+          <span class="wallet-card-facts">{due ? <span class="wallet-card-due">{t("cardDue")}</span> : under}</span>
+          <span class="sr-only">{t("homeAccountLines", { n: a.lines })}</span>
+        </button>
+      </li>;
+    })}</ul>
+  </section>;
+}
+
+/**
+ * The card an account's transactions open under, when they were opened from it: the same card, so that it is seen to
+ * lift out of the home and stay at their head (move.ts pairs the two by the name they move under).
+ */
+export function CardHead({ card }: { card: Lifted }) {
+  return <div class={`wallet-card ledger-card ${cardClass(card.index)}`}>
+    <div class="wallet-card-face">
+      <span class="wallet-card-name">{card.name}</span>
+      {card.figure && <span class="wallet-card-figure">{card.figure}</span>}
+      <span class="wallet-card-facts">{kindText(card.kind)}{card.said && card.said !== kindText(card.kind) ? ` · ${card.said}` : ""}</span>
+    </div>
+  </div>;
+}

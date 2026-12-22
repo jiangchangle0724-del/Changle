@@ -18,6 +18,9 @@ interface VisualAvatar {
   y: number;
 }
 
+/** the crowd's looks (people.ts, LOOKS: counted here, to keep three.js out of this download) */
+const LOOK_COUNT = 32;
+
 export function ArenaFallback(props: {
   avatars: AvatarView[];
   arena: ArenaId;
@@ -191,7 +194,8 @@ export function ArenaFallback(props: {
       {props.avatars.map((avatar, index) => (
         <div
           key={index}
-          class={`flat-avatar look-${index % 12} pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}`}
+          class={`flat-avatar pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}`}
+          style={{ "--look": `var(--look-${index % LOOK_COUNT})` }}
           ref={(node) => {
             avatarNodes.current[index] = node;
           }}

@@ -77,7 +77,8 @@ for (const kind of ["npc", "player", "trickster", "miss"] as const) {
     const attacker = game.characters.length - 1;
     assert.equal(game.characters[attacker].kind, "npc");
     const victim = game.characters.findIndex(body => kind === "player" ? body.ownerId === "player-one" : body.kind === kind);
-    for (const body of game.characters) Object.assign(body, { x: 8, y: 8 });
+    // (out of the way, and off every spot there's something to do at)
+    for (const body of game.characters) Object.assign(body, { x: 8, y: 34 });
     Object.assign(game.characters[attacker], { x: 40, y: 28, facing: 0, plan: { ...game.characters[attacker].plan, mode: "walk", x: 60, y: 28, until: 900 }, attackResolveAt: PUNCH_WINDUP_MS, pose: "windup" });
     if (victim >= 0) Object.assign(game.characters[victim], {
       x: 46, y: 28, blendUntil: 900, attackResolveAt: 800, decoyAt: 0
@@ -127,6 +128,6 @@ for (const kind of ["npc", "player", "trickster", "miss"] as const) {
     assert.equal(up.ownerId, hit.ownerId);
     assert.notEqual(up.pose, "stunned");
     assert.ok(Math.hypot(up.x - hit.x, up.y - hit.y) < 4);
-    assert.equal(result.events.length, 1);
+    assert.equal(result.events.length, 1, JSON.stringify(result.events));
   });
 }

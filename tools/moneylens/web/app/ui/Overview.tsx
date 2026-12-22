@@ -6,22 +6,25 @@ import { overviewOf, type CurrencyView, type Share } from "../../../src/app/over
 import { listed, type LinePick } from "../../../src/app/transactions";
 import { receivedFrom, spentOn } from "../../../src/core/analytics";
 import { tidyName } from "../../../src/core/tidyname";
-import type { Rhythm } from "../../../src/core/recurring";
+import type { Rhythm as Repeat } from "../../../src/core/recurring";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { Bars, categoryClass, monthName, monthText } from "./charts";
 import { moneyFlow, MoneyFlow, Ring, type FlowBand } from "./overview-charts";
 import { dayText } from "./meters";
+import { byThen, differenceText, MonthLine, Rhythm } from "./pace";
 import { Info } from "./Info";
+import { Story } from "./MonthCard";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
 /** The month before `month` (YYYY-MM). */
 const monthBefore = (month: string): string => addMonths(`${month}-01` as Day, -1).slice(0, 7);
 
-const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
+const RHYTHM: Record<Repeat, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
 
 /**
  * `review`: the review of a month gone by (Review.tsx), offered when the month shown is one. `spent`: a category's lines
@@ -107,23 +110,14 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
       </div>
       {view.currencies.map((c) => <section class="overview-currency" key={c.currency} aria-label={c.currency}>
         {view.currencies.length > 1 && <h2 class="sub">{c.currency}</h2>}
-        {/* the month's spending first, against the month before when there was one; then money in and left over */}
-        {(() => {
-          const before = c.flow.find((f) => f.month === monthBefore(view.month!));
-          const diff = before ? c.totals.spending - before.spending : null;
-          return <div class="panel overview-hero">
-            <p class="wallet-label">{t("overviewOut")}</p>
-            <p class="overview-hero-amount">{amountText(c.totals.spending, c.currency)}</p>
-            {diff !== null && <p class={`wallet-ahead ${diff === 0 ? "is-even" : diff > 0 ? "is-up" : "is-down"}`}>{diff === 0 ? t("overviewVsSame") : t(diff > 0 ? "overviewVsMore" : "overviewVsLess", { amount: amountText(Math.abs(diff), c.currency) })}</p>}
-            <dl class="overview-totals">
-              <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
-              <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>
-            </dl>
-          </div>;
-        })()}
+        <MonthHero key={view.month} c={c} month={view.month!} categoryText={categoryText} />
         <section class="panel overview-where">
           <h2 class="sub">{t("overviewSpending")}</h2>
           <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} month={view.month ?? undefined} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
+        </section>
+        <section class="panel overview-days" aria-labelledby={`days-${c.currency}`}>
+          <h2 class="sub" id={`days-${c.currency}`}>{t("overviewDays")}</h2>
+          <Rhythm current={c.current} previous={c.previous} month={view.month!} currency={c.currency} ended={view.month !== monthOf(today)} />
         </section>
         <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
           open={(pick) => { pin(); spent?.(pick); }} />
@@ -144,7 +138,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
         <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>
           <h2 class="sub" id={`flow-${c.currency}`}>{t("overviewFlow")}</h2>
-          <Bars rows={c.flow} currency={c.currency} />
+          <Bars rows={c.flow} currency={c.currency} folded />
         </section>
         <section class="panel">
           <div class="info-head">
@@ -171,6 +165,37 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
       </section>)}
     </>}
   </Shell>;
+}
+
+/**
+ * The month's spending first, day by day against the month before: a finger, the pointer or the keys run along the line,
+ * and the figure over it follows. Then money in and what was left over.
+ */
+function MonthHero({ c, month, categoryText }: { c: CurrencyView; month: string; categoryText: (id: string | null) => string }) {
+  // the day the line has been run to (an index into the month's days), or none: as far as the month has gone
+  const [at, setAt] = useState<number | null>(null);
+  const last = c.current.length - 1, index = at ?? last;
+  const spent = at === null ? c.totals.spending : c.current[at] ?? 0;
+  const before = c.flow.some((f) => f.month === monthBefore(month) && f.spending > 0);
+  const then = before ? byThen(c.previous, index) : undefined;
+  const diff = then === undefined ? null : spent - then;
+  const day = (i: number): string => dayText(`${month}-${String(i + 1).padStart(2, "0")}`, todayHere());
+  return <div class={`panel overview-hero${at === null ? "" : " is-running"}`}>
+    <p class="wallet-label">{at === null ? t("overviewOut") : t("walletThrough", { day: day(at) })}</p>
+    <p class="overview-hero-amount">{amountText(spent, c.currency)}</p>
+    {at === null ? c.standing && <Story standing={c.standing} month={month} currency={c.currency} categoryText={categoryText} />
+      : <p class="month-story">{diff !== null && differenceText(diff, c.currency)}</p>}
+    {last > 0 && <MonthLine current={c.current} previous={before ? c.previous : []} month={month} currency={c.currency} at={at} onAt={setAt} />}
+    {/* (which line is which month, and what the one before had come to by the same day) */}
+    {last > 0 && then !== undefined && <p class="month-line-key">
+      <span class="month-line-key-now">{monthName(month)}</span>
+      <span class="month-line-key-then">{monthName(monthBefore(month))} {amountText(then, c.currency)}</span>
+    </p>}
+    <dl class="overview-totals">
+      <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
+      <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>
+    </dl>
+  </div>;
 }
 
 type FlowProps = {

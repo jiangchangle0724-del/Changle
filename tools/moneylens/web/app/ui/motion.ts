@@ -13,7 +13,7 @@ type Pair = { name: "category" | "worth" | "overview"; index: number };
 const sources = {
   category: ".spend-pick .spend-name",
   worth: ".worth-card .sub > span:first-child",
-  overview: ".wallet-head > span:first-child",
+  overview: ".month-more > span:first-child",
 };
 function endpoint(pair: Pair, home: boolean) {
   if (home) return main().querySelectorAll<HTMLElement>(sources[pair.name])[pair.index];
@@ -101,7 +101,7 @@ export function navigation() {
   let edge: ReturnType<typeof edgeBack> | undefined;
   let generation = 0;
 
-  function listen(level: number, overview: Stop) {
+  function listen(level: number) {
     depth = level;
     active = true;
     const previous = history.scrollRestoration;
@@ -117,12 +117,10 @@ export function navigation() {
     const first = () => void preload().catch(noop);
     for (const type of ["pointerdown", "keydown"])
       window.addEventListener(type, first, { capture: true, once: true, signal: events.signal });
-    // The existing wallet chart has its own controls and scrubbing. Tapping the
-    // rest of the card is a shortcut to the same Overview as "See all".
+    // (what was pressed, for the turn of its click: the words on it may be the next screen's heading)
     const clicked = (e: MouseEvent) => {
       if (!(e.target instanceof Element)) return;
       source = e.target;
-      if (source.closest(".wallet-front") && !source.closest("button,a,input,select,.month-line,[role=slider],[data-open]")) overview();
       setTimeout(() => { source = null; }, 0);
     };
     document.addEventListener("click", clicked, true);
@@ -165,8 +163,8 @@ export function navigation() {
       const name = to === "ledger" ? "category" : to === "worth" || to === "overview" ? to : null;
       if (name) {
         const options = [...main().querySelectorAll(sources[name])];
-        const index = options.findIndex(node => node.closest("button, .wallet-front")?.contains(source));
-        if (index >= 0 || (name === "overview" && options.length)) pair = { name, index: Math.max(0, index) };
+        const index = options.findIndex(node => node.closest("button")?.contains(source));
+        if (index >= 0) pair = { name, index };
       }
     }
     if (level !== old) {

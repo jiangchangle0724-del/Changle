@@ -10,34 +10,35 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
-import { setLight } from "../lib/motion";
 import { back, go, mark } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import "../ui/base.css";
 import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
-import { expensesOf, settlement } from "./core";
+import { settlement } from "./core";
 import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
-import { Crew, ExpenseList, ExpenseSearch, LedgerPage, NextPayer, Standing, ViewTabs } from "./LedgerPage";
-import { Ledgers, useStartLedger } from "./Ledgers";
+import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
+import { Ledgers } from "./Ledgers";
 import { Bar } from "./parts";
-import { SEARCH_FROM } from "./search";
+import { Seats } from "./Seats";
 import { SettleView } from "./SettleView";
 import "./split.css";
+import { useStartLedger } from "./Start";
 import { heldOf } from "./store";
 import { holdSheets } from "./sheetdrag";
 import { setAccount, startSyncing, syncMine } from "./syncing";
 import { Viewing } from "./ViewLink";
 import { arrive, turn } from "./turns";
+import { toolLight, useWorldLight } from "./World";
+import { worldOf } from "./worldname";
 import { say } from "./words";
 
 export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
-  // a tool's light is amber: the room takes it while 两清 is open
+  // a tool's light is amber: the room takes it on the list; a ledger's page takes its world's (World.tsx)
   useEffect(() => {
-    const amber = getComputedStyle(document.documentElement).getPropertyValue("--type-tool").trim();
-    if (amber) setLight(amber);
-  }, []);
+    if (!id) toolLight();
+  }, [id]);
   // what this phone recorded and couldn't send goes up while 两清 is open, whichever screen is showing
   useEffect(() => startSyncing(), []);
   // a page turning (turns.ts) goes on once the new page is in: a ledger opened, the list back; or 两清 closed
@@ -76,12 +77,16 @@ function SamplePage() {
   const plan = useMemo(() => settlement(ledger), [ledger]);
   const [tab, setTab] = useState<"list" | "settle">("list");
   const [query, setQuery] = useState("");
+  const { searching, setSearching, searchField, openSearch } = useSearching();
   const graphPage = useRef({});
   const fromSite = useRef(!!mark()?.inSite && !mark()?.sheet);
   const toList = () => turn("back", () => (fromSite.current ? back() : go({ kind: "split" }, true)), true);
 
+  const world = worldOf(ledger);
+  const page = useWorldLight(world);
+
   return (
-    <div className="split-page split-viewing">
+    <div className={`split-page split-viewing is-world-${world}`} ref={page}>
       <Bar lang={lang} title={ledger.name} onBack={toList} />
       <div className="split-sample-band">
         <span>{say(lang, "sampleBand")}</span>
@@ -90,11 +95,10 @@ function SamplePage() {
       <ViewTabs lang={lang} view={tab} onChange={setTab} />
       {tab === "list" ? (
         <section className="split-panel" id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          <Standing ledger={ledger} me={SAMPLE_ME} lang={lang} rollFrom={null} />
-          <Crew ledger={ledger} lang={lang} />
-          <NextPayer ledger={ledger} me={SAMPLE_ME} lang={lang} />
-          {expensesOf(ledger).length >= SEARCH_FROM && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
-          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} landed={null} onLanded={() => {}} query={query} />
+          <Hero ledger={ledger} me={SAMPLE_ME} lang={lang} rollFrom={null} />
+          <Seats ledger={ledger} me={SAMPLE_ME} lang={lang} />
+          {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
+          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} landed={null} onLanded={() => {}} query={query} onSearch={searching || query ? undefined : openSearch} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">

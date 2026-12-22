@@ -1,0 +1,40 @@
+/* What the person has (WorthDetails.tsx). A dot for each month, a gap wherever a balance is missing. */
+.worth-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.worth-summary, .worth-total, .worth-trend, .worth-ledger, .worth-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.worth-summary { gap: var(--space-4); }
+.worth-amount {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: var(--leading-tight);
+}
+.worth-trend { margin-block-start: var(--space-2); }
+.worth-trend svg { width: 100%; fill: var(--cobalt); }
+.worth-trend path { fill: none; stroke: var(--cobalt); stroke-width: 2; }
+.worth-trend .worth-base { fill: none; stroke: var(--color-line); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
+.worth-account + .worth-account, .worth-total + .worth-total {
+  border-block-start: 1px solid var(--color-line);
+  padding-block-start: var(--space-4);
+}
+.worth-ledger { width: 100%; text-align: start; overflow-wrap: anywhere; }
+.worth-ledger, .worth-account .link-btn, .worth-history summary {
+  min-height: var(--tap-crowded);
+  padding-block: var(--space-2);
+}
+.worth-account .link-btn { padding-inline: 0; }
+.worth-history summary { cursor: pointer; color: var(--cobalt); font-weight: 700; }
+.worth-history dl, .worth-history dd { margin: 0; }
+.worth-history .worth-between { padding-block: var(--space-1); }
+.worth-form { margin-block: var(--space-3); }

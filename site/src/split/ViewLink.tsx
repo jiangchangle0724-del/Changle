@@ -17,14 +17,16 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import { Tabs } from "../ui/Tabs";
-import { expensesOf, settlement, type Ledger } from "./core";
+import { settlement, type Ledger } from "./core";
 import { viewKeyOf, viewLink, viewText } from "./invite";
-import { Crew, ExpenseList, ExpenseSearch, NextPayer, Standing } from "./LedgerPage";
-import { SEARCH_FROM } from "./search";
+import { ExpenseList, ExpenseSearch, Hero, useSearching } from "./LedgerPage";
 import { viewNet } from "./net";
 import { Bar, copyText, Sentences } from "./parts";
+import { Seats } from "./Seats";
 import { SettleView } from "./SettleView";
 import { say } from "./words";
+import { useWorldLight } from "./World";
+import { worldOf } from "./worldname";
 
 type SheetProps = {
   open: boolean;
@@ -172,6 +174,7 @@ export function Viewing({ id, view }: { id: string; view: string }) {
   const [seen, setSeen] = useState<Seen>("loading");
   const [tab, setTab] = useState<View>("list");
   const [query, setQuery] = useState("");
+  const { searching, setSearching, searchField, openSearch } = useSearching();
   /** the latest read asked for: an earlier one that answers after it is let go */
   const asked = useRef(0);
   const look = useCallback(async () => {
@@ -198,6 +201,7 @@ export function Viewing({ id, view }: { id: string; view: string }) {
   const ledger = typeof seen === "object" ? seen.ledger : null;
   const plan = useMemo(() => (ledger ? settlement(ledger) : null), [ledger]);
   const toList = () => go({ kind: "split" }, true);
+  const page = useWorldLight(ledger ? worldOf(ledger) : undefined);
 
   if (!ledger || !plan)
     return (
@@ -229,7 +233,7 @@ export function Viewing({ id, view }: { id: string; view: string }) {
     );
 
   return (
-    <div className="split-page split-viewing">
+    <div className={`split-page split-viewing is-world-${worldOf(ledger)}`} ref={page}>
       <Bar lang={lang} onBack={toList} title={ledger.name} />
       <Tabs<View>
         label={say(lang, "views")}
@@ -246,11 +250,10 @@ export function Viewing({ id, view }: { id: string; view: string }) {
       </p>
       {tab === "list" ? (
         <section className="split-panel" id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          {expensesOf(ledger).length > 0 && <Standing ledger={ledger} me={undefined} lang={lang} rollFrom={null} />}
-          <Crew ledger={ledger} lang={lang} />
-          <NextPayer ledger={ledger} me={undefined} lang={lang} />
-          {(expensesOf(ledger).length >= SEARCH_FROM || query) && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
-          <ExpenseList ledger={ledger} me={undefined} lang={lang} landed={null} onLanded={() => {}} query={query} />
+          <Hero ledger={ledger} me={undefined} lang={lang} rollFrom={null} />
+          <Seats ledger={ledger} me={undefined} lang={lang} />
+          {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
+          <ExpenseList ledger={ledger} me={undefined} lang={lang} landed={null} onLanded={() => {}} query={query} onSearch={searching || query ? undefined : openSearch} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
