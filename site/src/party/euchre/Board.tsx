@@ -7,6 +7,7 @@ import { cardName, Face } from "./Cards";
 import { useWhisper } from "./coach";
 import { Ask, askOf, Bids, ledSuit, Row } from "./Dock";
 import { Engine, type How, type Pose } from "./engine";
+import { loadReport } from "./Finale";
 import { Hand, type Thrown } from "./Hand";
 import { Markers, Score, Sockets, TablePic } from "./Hud";
 import { flyPoints, HandEnd, Named, slam } from "./Moments";
@@ -15,6 +16,7 @@ import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
 import { besideRail, EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
+import { afterTick, Tick } from "./Tick";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
@@ -112,7 +114,14 @@ export function Table({
     ro.observe(spot.parentElement!);
     return () => ro.disconnect();
   }, [tv, holds]);
-  useEffect(() => afterTable(() => warm(cardPics())), []);
+  useEffect(
+    () =>
+      afterTable(() => {
+        warm(cardPics());
+        if (!tv) void loadReport().catch(() => {});
+      }),
+    [tv],
+  );
   // held upright the table is at its biggest: no hint to turn the phone (ui/ScreenHints.tsx); held sideways, the one about the toolbar may come
   useEffect(() => {
     if (tv) return;
@@ -609,7 +618,8 @@ export function Table({
             {myTurn && bidding && <Bids v={v} lang={lang} alone={alone} setAlone={setAlone} onMove={send} advice={advice} L={L} />}
             {ended && next && !children && (
               <Row L={L} className="is-next">
-                <button type="button" className="eu-btn is-main" onClick={next.onPress}>
+                <button type="button" className="eu-btn is-main" onClick={() => afterTick(next.onPress)}>
+                  <Tick />
                   {next.label}
                 </button>
               </Row>

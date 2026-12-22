@@ -610,6 +610,7 @@
   touch-action: none;
 }
 .eu-key {
+  position: relative;
   flex: none;
   height: 100%;
   padding: 0;
@@ -927,6 +928,17 @@
 .eu-coach[aria-pressed="false"] img {
   opacity: 0.55;
   filter: grayscale(0.7);
+}
+
+/* what an iPhone ticks at (Tick.tsx): over the whole button, and nothing to see */
+.eu-tick {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: inherit;
+}
+.eu-tick input {
+  display: none;
 }
 
 /* ---------- the buttons ---------- */
