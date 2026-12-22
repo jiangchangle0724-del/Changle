@@ -426,6 +426,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* (one long word: Chainsmokers) */
+.djr-star b.is-long {
+  font-size: var(--text-xs);
+}
 .djr-star-head {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
@@ -524,14 +528,20 @@
   gap: 3px;
   min-width: 0;
 }
-.djr-song-t,
 .djr-song-a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (a long name on two lines, whole: "Rockin' Around The Christmas Tree") */
 .djr-song-t {
+  display: -webkit-box;
+  overflow: hidden;
   font: 700 var(--text-md) / 1.3 var(--font-text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .djr-song-a {
   color: var(--color-text-2);

@@ -30,7 +30,7 @@ export function Singers({ songs, zh, n, pick }: { songs: readonly DjSong[]; zh: 
             }}
           >
             <Cover yt={x.yt} name={x.a} />
-            <b>{x.a}</b>
+            <b className={/[a-z]{11}/i.test(x.a) ? "is-long" : undefined}>{x.a}</b>
           </button>
         </li>
       ))}
