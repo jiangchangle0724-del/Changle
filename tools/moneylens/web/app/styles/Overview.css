@@ -45,7 +45,7 @@
 .flow-head { font-weight: 700; }
 .flow-picture {
   display: grid;
-  grid-template-columns: minmax(0, min(22%, 9rem)) minmax(0, 1fr) minmax(0, min(22%, 9rem)); /* C74: ribbons get half the width at 390px */
+  grid-template-columns: fit-content(24%) minmax(0, 1fr) fit-content(31%); /* (each side as wide as its names need: the ribbons have the rest) */
   gap: var(--space-2);
   height: var(--chart-max-h);
 }
@@ -77,7 +77,9 @@
   font-variant-numeric: tabular-nums;
 }
 .flow-labels .flow-label { grid-template-columns: minmax(0, 1fr); }
-.flow-labels .flow-label > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (a name of two words may take two lines: cut short, it does not say what its colour is) */
+.flow-labels .flow-label > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.flow-labels .flow-label > strong { white-space: nowrap; }
 .flow-labels .chart-key { margin-inline-end: var(--space-1); }
 .flow-out .flow-label { text-align: end; }
 .flow-label:hover, .flow-open { color: var(--cobalt); }
