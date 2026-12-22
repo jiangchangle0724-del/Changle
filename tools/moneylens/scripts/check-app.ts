@@ -723,7 +723,7 @@ try {
   // (money out, as the person said, and the date as it was read)
   const shownLines = await page.locator("ul.lines").innerText();
   assert.match(shownLines, /CAFE MAPLE\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
-  assert.match(shownLines, /2026-10-01/);
+  assert.match(shownLines, /10 月 1 日/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
   await railLanguage(page, "English");
   await page.getByText("Into: new account “支票账户 1”", { exact: true }).waitFor();
@@ -1363,8 +1363,8 @@ try {
   await page.getByText("有 3 笔重复了：同一份账单导入了两次（比如两台设备都导入了）。").waitFor();
   await page.getByRole("button", { name: "看看重复的" }).click();
   assert.deepEqual(
-    (await page.locator(".panel li.list-sub").allInnerTexts()).map((line) => line.replace(/\s+/g, " ")).sort(),
-    ["2026-11-10 · BAKERY ON MAIN · -$6.75", "2026-11-10 · BAKERY ON MAIN · -$6.75", "2026-11-12 · HARDWARE STORE · -$23.10"],
+    (await page.locator(".copy-list li").allInnerTexts()).map((line) => line.replace(/\s+/g, " ")).sort(),
+    ["Bakery On Main -$6.75 11 月 10 日", "Bakery On Main -$6.75 11 月 10 日", "Hardware Store -$23.10 11 月 12 日"],
   );
   await screen(page, "ledger-twice");
   await page.getByRole("button", { name: "删掉这些重复的" }).click();
