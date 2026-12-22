@@ -37,7 +37,7 @@ import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { keptKey, pickUp, startedFrom, type Kept } from "./draft";
 import { WhoStep } from "./Join";
 import { categoryOf } from "./kinds";
-import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, sharedHow, syncLine } from "./lines";
+import { byDay, calledOf, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, sharedHow, syncLine } from "./lines";
 import { nextPayer } from "./next";
 import { Bar, Face, KindMark, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -60,7 +60,8 @@ import type { Held } from "./sync";
 import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
 import { matches, SEARCH_FROM } from "./search";
 import { ViewLinkSheet } from "./ViewLink";
-import { useWorldLight, WorldPicture, WorldSheet } from "./World";
+import { TurningWorld } from "./TurningWorld";
+import { useWorldLight, WorldSheet } from "./World";
 import { worldOf } from "./worldname";
 import { say } from "./words";
 
@@ -370,7 +371,7 @@ export function LedgerPage({ id }: { id: string }) {
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} onSignIn={sync.trouble === "signin" ? () => openSignIn() : undefined} />
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
+          <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
           {!locked && hasExpenses && (
             <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(null); setView("settle"); }} />
           )}
@@ -634,17 +635,17 @@ function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: bo
  * The top of a ledger: its little world (worlds.ts) on the turntable, and beside it where you stand
  * and who should pay next. With nothing recorded yet, a word to begin with.
  */
-export function Hero({ ledger, me, lang, rollFrom, onAdd, onWorld }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null; onAdd?: (who: string) => void; /** 换小世界: a tap on it (nothing, where it can't be changed) */ onWorld?: () => void }) {
+export function Hero({ ledger, me, lang, rollFrom, landed, onAdd, onWorld }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null; /** an expense just recorded: its world turns once for it */ landed?: string | null; onAdd?: (who: string) => void; /** 换小世界: a tap on it (nothing, where it can't be changed) */ onWorld?: () => void }) {
   const started = expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0;
   return (
     <div className="split-hero">
       {onWorld ? (
         <button type="button" className="split-hero-world" aria-label={say(lang, "worldPick")} onClick={onWorld}>
-          <WorldPicture world={worldOf(ledger)} />
+          <TurningWorld world={worldOf(ledger)} turnFor={landed} />
         </button>
       ) : (
         <span className="split-hero-world">
-          <WorldPicture world={worldOf(ledger)} />
+          <TurningWorld world={worldOf(ledger)} turnFor={landed} />
         </span>
       )}
       {started ? (
@@ -925,9 +926,9 @@ export function ExpenseList({
       {/* its kind of spending: picked, read off its receipt, or what its words say (kinds.ts) */}
       <KindMark kind={kind} />
       <span className="split-row-text">
-        {/* (what it was for; with no note, where: the business its receipt named) */}
+        {/* (what it was for; with no note, where: the business its receipt named; or its kind) */}
         <span className="split-row-title">
-          <strong className={e.note || e.merchant ? undefined : "is-quiet"}>{e.note || e.merchant || say(lang, "noNote")}</strong>
+          <strong className={calledOf(e, lang) ? undefined : "is-quiet"}>{calledOf(e, lang) ?? say(lang, "noNote")}</strong>
           {/* with receipt photos: a clip, which opening the expense shows */}
           {!!e.files?.length && (
             <>
@@ -976,7 +977,7 @@ export function ExpenseList({
                     {value(e)}
                   </div>
                 ) : onOpen && onAgain && onDelete ? (
-                  <SwipeRow what={e.note || e.merchant || say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
+                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
                     <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
                       {row(e)}
                     </button>
