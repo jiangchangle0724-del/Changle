@@ -115,7 +115,8 @@ test("a hall's sales are its tables: today on its home, then by period, by kind,
   await page.getByRole("button", { name: "按天" }).click();
   await expect(page.locator(".rep-caption")).toContainText("$200.00");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "导出每一段的销售" }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^八号台球（测试） 台面 \d{4}-\d{2}-\d{2}\.csv$/);
+  // (some browsers write a file's spaces as underscores)
+  expect(file.suggestedFilename()).toMatch(/^八号台球（测试）[ _]台面[ _]\d{4}-\d{2}-\d{2}\.csv$/);
 });
 
 test("an example hall from inside: a day's bookings, seven days and a year made up, and nothing left to set up", async ({ browser, request }) => {
