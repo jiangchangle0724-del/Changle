@@ -4,7 +4,7 @@ The room server and pages of 一起跳 · Dance Along. It wires the shared base 
 (types, clock sync, calibration, scoring, the room state machine: pure functions, read its
 `CONTRACTS.md`) and the move library in `games/dance` (20 moves, 6 dances, and `session-flow.ts`,
 which lays a dance out beat by beat) to a Cloudflare Worker, one Durable Object per room, and its
-pages: the TV's 3D stage, the phones, the moves to practise. The plan is `docs/dance-along.md`; the brief (what's done, what's next) is
+pages: the TV's 3D stage, the phones, one phone by itself, the moves to practise. The plan is `docs/dance-along.md`; the brief (what's done, what's next) is
 `docs/briefs/dance.md`. (打碟 · DJ Booth was planned on this base too; it was built in the site
 instead, `site/src/party/dj/`.)
 
@@ -104,7 +104,7 @@ instead, `site/src/party/dj/`.)
   puts everyone in their place (`places.ts`: the coach in the middle of what the words leave free,
   the players at both wings, one class on the right in a lesson, a line at the bow) and moves the
   camera. `dancer.ts` is a body: one model for the coach and all sixteen players
-  (`assets/dancer/dancer.gz`, 0.35 MB, modelled and rigged by `art/` in Blender; `pack.ts` reads
+  (`assets/dancer/dancer.gz`, 0.45 MB, modelled and rigged by `art/` in Blender; `pack.ts` reads
   it), faces drawn on the head, clothes and hats per song (`dress.ts`, `print.ts`), arms and legs
   reaching the coach's poses by IK (`bones.ts`), its glowing hand the one to follow. `troupe.ts` is
   the players: each one's 团子 in their colour, moving as hard as their phone does. `stickers.ts`
@@ -276,13 +276,33 @@ instead, `site/src/party/dj/`.)
   a drag, the phone's back button or Escape. Each phone tells the room its language (`lang`): the TV
   speaks the host's. The host's 「⋯」: the language, the camera, measuring the TV's delay, ending the
   room; `?timing` adds the 120 BPM metronome for the timing test in `docs/field-notes/2026-11-01.md`.
+- **One phone by itself, `/party/solo`** (a tablet or a laptop too): `solo.html` is the TV's page with
+  `class="solo"` (`SOLO` in `src/client/tv/solo.ts`): the stage, its room, the video, the sounds. The
+  phone's page (`/party/join?solo`) lies over it in a frame of its own, see-through where it shows
+  nothing, and joins that room as its only player and host, so a dance is judged, scored and drawn
+  exactly as it is with a TV. The two talk directly only for what a room can't do (`window.partySolo`):
+  a tap on the phone's page turning the stage's sound on, the next song's video got ready, how much of
+  the screen the phone's page takes. What it shows is `src/client/phone/solo.tsx`:
+  the songs under the coach showing them off (a tap on the stage picks the one it's showing); getting
+  ready, with the camera: the phone stood up, its player far enough back to be seen head to toe (said
+  out loud too, by the browser's own voice, as they're across the room), **both hands over the head for
+  0.9 s to start** (`raised` in `camera/sense.ts`), so nobody runs back from the phone; a bar while it
+  plays, with what the camera sees; the results, where both hands up again (1.5 s, from 5 s in: people
+  cheer first) dance it once more. Without a camera, or by choice, they follow along unscored. An iPhone
+  or Safari asks for one tap on the first song's video, before the player steps back. The camera rests
+  30 s after nobody needs it.
+  Upright (`src/client/tv/solo.css`): the video across the top (never under 200 px, nothing over it: the
+  frame is only a bar while a song plays), the move and what's next under it, the coach head to toe in
+  what's left (`Moment.heights`, measured from the page), the bar. On its side it's laid out as the TV.
+- **`/party`** (`src/client/start.tsx`): on this device by itself, or on the TV with everyone; whichever
+  this device is better at comes first.
 - **The pictures** are the stage's own dancer, photographed: `node scripts/covers.cjs [ids…]` (software
   3D in Chromium, a few minutes) draws `assets/covers/<song>.webp` and the 16 players' portraits,
   `assets/people/<look>.webp` (face), `-a` (waving), `-b` (cheering), from `art/covers.ts`. Add a song:
   give it its two lobby moves and its cover pose in `src/shared/signature.ts`, then draw its cover.
 - **Our own counter** (`src/client/track.ts`, grow-C1): the TV counts a dance started (`start`, later
-  ones `again`), a phone coming in (`join`: scan or code) and a card shared (`share`). Nothing about
-  anyone.
+  ones `again`), a phone coming in (`join`: scan or code) and a card shared (`share`); one phone by
+  itself counts as `one` instead of `tv`. Nothing about anyone.
 - **What the pages may load** (`scripts/build.mjs`, the `content-security-policy` in `dist/client/_headers`):
   our own files, YouTube's player, Cloudflare's visitor statistics, our counter. Something new from
   outside has to be let in there. The build also gives every file an address with a mark of what's in
@@ -307,8 +327,8 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs, the stage, the video's clock: 193 tests
-npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs, the stage, the video's clock, the sign to start: 196 tests
+npm run dev                            # http://127.0.0.1:8787/party (the TV: /party/screen, a phone: /party/join, one phone by itself: /party/solo)
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
 
@@ -357,6 +377,12 @@ team names, its bar while the dance plays (Red ahead), who won on the TV and on 
 tally, the TV's results fitting the screen (nobody scrolls a TV; `W=1280 H=720` for a short one),
 the tally kept in the lobby, turning it off, and no page errors. About a minute.
 
+`scripts/solo-check.cjs` (the same Worker) dances on one phone by itself with a pretend YouTube player and
+a pretend camera. Checked: one player, the host; it waits for the sign, and both hands up start the
+song; the video in sight, 200 px high or more, with nothing of ours over it; a word and the stars for the
+beats; a player like the coach scores; both hands up again after the results; Safari's one tap on the
+video asked for before the first song; no page errors. About a minute and a half.
+
 `scripts/camera-check.cjs` (the same Worker) dances the short test dance in the camera mode: Ann's
 and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), Ann dancing the
 coach's moves and Bob standing still; Cat's is Chromium's fake camera playing `CAMERA_Y4M` (a
@@ -365,6 +391,11 @@ real pose model, opened from the button. Checked: Ann on at least 80% of the bea
 most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob from their own joints
 with a word over Ann, the results' highlight is Ann's (played back), Ann's five stars lit, no page errors. Screenshots of the phones in the folder
 given. About a minute.
+
+`scripts/ios-look.mjs` plays a short dance in Apple's own Safari, an iPad simulator as the TV and an
+iPhone simulator as the host's phone, and photographs each step. It needs a Mac: put the label
+`party-look` on a pull request and GitHub runs it (`.github/workflows/party-look.yml`); the pictures are
+the run's artifact.
 
 The dancer's model is made by code: `art/` (Blender as a Python package: `pip install bpy numpy pillow scikit-image`,
 Python 3.11). `python art/pack.py` models, rigs, dresses and packs the whole of it into

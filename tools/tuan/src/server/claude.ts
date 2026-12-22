@@ -166,7 +166,8 @@ const WHAT: Record<WordKind, string> = {
 const TO: Record<"zh" | "en", string> = {
   en: `Write natural, plain English, as a good local shop would put it, not word for word. Names in sentence case ("Braised pork meatballs").
 A dish: the name Vancouver knows it by (siu mai, char siu, xiao long bao, mapo tofu, sponge cake), else what it is ("Pork belly with preserved mustard greens").
-Places: 大温 Greater Vancouver, 列治文 Richmond, 本拿比 Burnaby, 高贵林 Coquitlam, 高贵林港 Port Coquitlam, 满地宝 Port Moody, 素里 Surrey, 兰里 Langley, 新西敏 New Westminster, 三角洲 Delta, 白石 White Rock,
+A shop's own name: a made-up word in it in pinyin, as one word, and the rest in English (乐乐包子 "Lele Baozi", 阿梅家的饺子 "Amei's Dumplings").
+Places: 温哥华 Vancouver (the city), 大温 Greater Vancouver, 列治文 Richmond, 本拿比 Burnaby, 高贵林 Coquitlam, 高贵林港 Port Coquitlam, 满地宝 Port Moody, 素里 Surrey, 兰里 Langley, 新西敏 New Westminster, 三角洲 Delta, 白石 White Rock,
 枫树岭 Maple Ridge, 北温 North Vancouver, 西温 West Vancouver, 温东 East Vancouver, 温西 the west side of Vancouver. 自提 is pickup, 截单 is the order cutoff, 开团 opens a group buy, 接龙 is the group order list.
 No Chinese characters.`,
   zh: `Write natural Simplified Chinese as Chinese people in Greater Vancouver say it, short and plain, not word for word. Street addresses, brand names and people's names stay as they are.`,

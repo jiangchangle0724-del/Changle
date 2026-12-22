@@ -10,7 +10,7 @@ test("the owner can save a weekly cover and posters and copy the edited post", a
   await start(request, { title: buy, closesAt: Date.now() + 3_600_000 });
   const page = await phone(browser, { session: SESSION.owner });
   await catchCopies(page);
-  await page.goto("/tuan/my");
+  await page.goto("/tuan/my/owner");
   await page.getByRole("link", { name: "每周好物合集" }).click();
   await expect(page).toHaveURL(/\/tuan\/my\/owner\/weekly$/);
   const pics = page.locator(".poster-img");

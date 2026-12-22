@@ -1,0 +1,429 @@
+// 订单 (T81), of 商家后台's places (Desk.tsx): every group buy's orders of the last 30 days on one list,
+// each a card with the one thing it needs next as its one button (src/engine/desk.ts). It opens on
+// what's to be done, the most pressing first; a card done with ticks itself off and folds away, and a
+// toast takes a payment or a hand-over back. Or: what waits to be confirmed, to be paid, to be handed
+// over (by place and time), or all of them; or whatever is typed. A card opens its order (MyOffer.tsx,
+// ?order=). In an example shop's back office it can all be tried: nothing of it is sent.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { AmountChange, DeskPage, OrderMove } from "../../api";
+import { BASE } from "../../base";
+import { deskCounts, deskFinds, deskGroups, deskMoved, DESK_VIEWS, isView, partOf, stepOf, type DeskGroup, type DeskOrder, type DeskPart, type DeskView } from "../../engine/desk";
+import { plainDollars } from "../../engine/money";
+import { waitingHere } from "../../engine/here";
+import { clockOf } from "../../engine/slots";
+import { vancouverDay } from "../../engine/time";
+import { weighed } from "../../engine/types";
+import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
+import { said, slotDayWords, t, type Key } from "../i18n";
+import { replaceAddress } from "../nav";
+import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, qtyText, Skeleton } from "./common";
+import { confetti } from "./confetti";
+import { Desk, type DeskAt } from "./Desk";
+import { TroublePanel, useMerchant } from "./My";
+
+export function MyOrders() {
+  return (
+    <Desk at="orders" title={t("wbOrders")}>
+      {(desk) => <OrdersAt key={desk.shop.slug} desk={desk} />}
+    </Desk>
+  );
+}
+
+const VIEW_WORDS: Record<DeskView, Key> = { do: "wbDo", confirm: "wbConfirm", pay: "wbPay", hand: "wbHand", all: "wbEvery" };
+const PART_WORDS: Record<DeskPart, Key> = { here: "wbPartHere", issue: "issueChipOpen", confirm: "wbConfirm", weigh: "wbPartWeigh", today: "wbPartToday", paid: "wbPay", later: "wbPartLater" };
+const NONE_WORDS: Record<Exclude<DeskView, "do">, Key> = { confirm: "wbNoneConfirm", pay: "wbNonePay", hand: "wbNoneHand", all: "wbNoneYet" };
+
+/** What a card's one button does. `both`: paid and handed over at once, for someone paying as they pick up. */
+type Act = "confirm" | "paid" | "hand" | "both";
+/** …for an order in this view: at a pickup, handing over comes before anything else. null: nothing here (an open problem, or a weight to enter, is done on its own page). */
+function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "weigh" | "issue" | null {
+  if (order.status === "cancelled") return order.issue ? "issue" : null;
+  const handing = order.pickedAt === null && (view === "hand" || part === "here" || part === "today");
+  if (view === "do" && part === "issue") return "issue";
+  if (order.weigh && (handing || (view === "pay" && order.paidAt === null))) return "weigh";
+  if (handing) return order.paidAt === null ? "both" : "hand";
+  if (view === "pay" && order.paidAt === null) return "paid";
+  return stepOf(order);
+}
+/** The moves it takes: an order paid for or handed over is confirmed along the way. */
+const movesOf = (order: DeskOrder, act: Act): ("confirm" | "paid" | "hand")[] => [...(order.status === "new" ? (["confirm"] as const) : []), ...(act === "paid" || act === "both" ? (["paid"] as const) : []), ...(act === "hand" || act === "both" ? (["hand"] as const) : [])];
+
+function actWord(order: DeskOrder, act: Act | "weigh" | "issue"): string {
+  const amount = plainDollars(order.due);
+  if (act === "confirm") return t("confirm");
+  if (act === "weigh") return t("wbWeigh");
+  if (act === "issue") return t("wbAnswer");
+  if (act === "paid") return t("wbGot", { m: amount });
+  if (act === "both") return t(order.how === "delivery" ? "wbGotSent" : "wbGotHanded", { m: amount });
+  return t(order.post ? "wbPosted" : order.how === "delivery" ? "wbSent" : "wbHanded");
+}
+const orderHref = (order: DeskOrder): string => `${BASE}/my/t/${order.offerId}?${order.issue ? "issue" : "order"}=${order.code}`;
+const whoOf = (order: DeskOrder): string => order.name || `···· ${order.tail}`;
+
+/** How long a card done with stays, ticked, before it folds away (the fold itself ends it: this is for when no animation runs). */
+const SETTLE_MS = 1100;
+
+function OrdersAt({ desk }: { desk: DeskAt }) {
+  const { shop, home, looking, came, say, load: readHome } = desk;
+  const { page, setPage, trouble, load } = useMerchant<DeskPage>(deskPath(shop.slug), () => getDesk(shop.slug));
+  const [view, setView] = useState<DeskView>(() => {
+    const asked = new URLSearchParams(location.search).get("show");
+    return isView(asked) ? asked : "do";
+  });
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  // cards done with, as they were: they keep their place, ticked, until they've folded away
+  const [settling, setSettling] = useState<ReadonlyMap<string, DeskOrder>>(() => new Map());
+  // …and the ones that came to a new place because of it
+  const [arrived, setArrived] = useState<ReadonlySet<string>>(() => new Set());
+  const [sure, setSure] = useState(false);
+  const tick = useRef<HTMLSpanElement>(null);
+  const cleared = useRef(false);
+
+  // (read again whenever the home is: new orders come up here too)
+  const seen = useRef(home.now);
+  useEffect(() => {
+    if (seen.current === home.now) return;
+    seen.current = home.now;
+    void load();
+  }, [home.now]);
+  const show = (to: DeskView) => {
+    setView(to);
+    setSure(false);
+    setArrived(new Set());
+    replaceAddress(`${BASE}/my/orders${to === "do" ? "" : `?show=${to}`}`);
+  };
+  useEffect(() => {
+    if (!sure) return;
+    const timer = setTimeout(() => setSure(false), 4000);
+    return () => clearTimeout(timer);
+  }, [sure]);
+
+  const now = page?.now ?? home.now;
+  const orders = page?.orders ?? [];
+  // (a card settling stands where it was)
+  const standing = useMemo(() => orders.map((order) => settling.get(order.code) ?? order), [orders, settling]);
+  const looked = typed.trim() ? "all" : view;
+  const groups = useMemo(() => deskGroups(typed.trim() ? standing.filter((order) => deskFinds(order, typed)) : standing, looked, now), [standing, looked, typed, now]);
+  const counts = deskCounts(orders, now);
+
+  // the last of the list done with, by hand: a little paper for it
+  useEffect(() => {
+    if (!cleared.current || !page || groups.length || view !== "do") return;
+    cleared.current = false;
+    confetti(tick.current);
+  }, [groups.length, view]);
+
+  /** The home's own counts (今天's tiles, the bar's badge) follow, once the cards have settled. */
+  const soon = useRef<ReturnType<typeof setTimeout>>();
+  const follow = () => {
+    clearTimeout(soon.current);
+    if (!looking) soon.current = setTimeout(() => void readHome(), SETTLE_MS + 200);
+  };
+
+  if (trouble) return <TroublePanel trouble={trouble} onRetry={() => void load()} />;
+  if (!page) return <Skeleton />;
+
+  const put = (code: string, change: Partial<DeskOrder>) => setPage((was) => was && { ...was, orders: was.orders.map((order) => (order.code === code ? { ...order, ...change } : order)) });
+  const settled = (code: string) => {
+    setSettling((had) => {
+      if (!had.has(code)) return had;
+      const next = new Map(had);
+      next.delete(code);
+      return next;
+    });
+  };
+  /** Kept where it was, ticked, then folded away. */
+  function settle(done: readonly DeskOrder[]) {
+    setSettling((had) => new Map([...had, ...done.map((order) => [order.code, order] as const)]));
+    setArrived((had) => new Set([...had, ...done.map((order) => order.code)]));
+    for (const order of done) setTimeout(() => settled(order.code), SETTLE_MS);
+  }
+
+  /** One move, sent (or, at an example shop, only shown): what it changed, or why not. */
+  async function send(order: DeskOrder, move: "confirm" | "paid" | "hand", on = true): Promise<{ order: DeskOrder; changed?: AmountChange }> {
+    if (looking) {
+      const at = on ? Date.now() : null;
+      return { order: { ...order, rev: order.rev + 1, ...(move === "confirm" ? { status: "confirmed" as const } : move === "paid" ? { paidAt: at } : { pickedAt: at }) } };
+    }
+    const body: OrderMove = move === "confirm" ? { do: "confirm" } : move === "paid" ? { do: "paid", on, expectedRev: order.rev, expectedDue: order.due } : { do: "picked", on };
+    const got = await moveOrder(order.code, body);
+    return { order: { ...order, ...deskMoved(got.order as Parameters<typeof deskMoved>[0]) }, changed: got.changed };
+  }
+  const failed = (e: unknown) => {
+    const code = e instanceof ApiFail ? e.code : "failed";
+    say(t(code === "busy" ? "errMoveBusy" : code === "cancelled" ? "errCancelled" : code === "network" ? "netDown" : "failed"));
+    if (code !== "network") void load();
+  };
+
+  async function move(order: DeskOrder, act: Act) {
+    setBusy(order.code);
+    let at = order;
+    try {
+      for (const one of movesOf(order, act)) {
+        const got = await send(at, one);
+        at = got.order;
+        if (got.changed) {
+          // (weighed or refunded since: the amount is looked at before it's marked)
+          put(order.code, at);
+          say(t("wbChanged", { was: money(got.changed.expectedDue), now: money(got.changed.due) }));
+          return;
+        }
+      }
+    } catch (e) {
+      failed(e);
+      return;
+    } finally {
+      setBusy(null);
+    }
+    const left = orders.filter((one) => one.code !== order.code && partOf(one, now) !== null).length;
+    cleared.current = view === "do" && !left && partOf(at, now) === null;
+    settle([order]);
+    put(order.code, at);
+    follow();
+    const name = whoOf(order);
+    const word = act === "confirm" ? t("wbSaidConfirm", { name }) : act === "paid" ? t("wbSaidPaid", { name, m: money(order.due) }) : t(order.post ? "wbSaidPosted" : order.how === "delivery" ? "wbSaidSent" : "wbSaidHanded", { name });
+    // (whoever ordered was told it's confirmed: that isn't taken back. The rest was only written down.)
+    say(word, act === "confirm" ? undefined : { word: t("undoButton"), go: () => void back(at, act) });
+  }
+  async function back(order: DeskOrder, act: Act) {
+    say(null);
+    setBusy(order.code);
+    try {
+      let at = order;
+      for (const one of movesOf(order, act).filter((each) => each !== "confirm").reverse()) at = (await send(at, one, false)).order;
+      settled(order.code);
+      put(order.code, at);
+      follow();
+    } catch (e) {
+      failed(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+  /** Every order that waits to be confirmed, a group buy at a time. */
+  async function confirmAll(its: readonly DeskOrder[]) {
+    setSure(false);
+    setBusy("all");
+    try {
+      const done: DeskOrder[] = [];
+      for (const offerId of new Set(its.map((order) => order.offerId))) {
+        const theirs = its.filter((order) => order.offerId === offerId);
+        if (!looking) await moveOrders(offerId, "confirm", theirs.map((order) => order.code));
+        done.push(...theirs);
+      }
+      settle(done);
+      for (const order of done) put(order.code, { status: "confirmed", ...(looking ? {} : { rev: order.rev + 1 }) });
+      say(t("bulkDoneConfirm", { n: done.length }));
+      if (!looking) void load();
+    } catch (e) {
+      failed(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const waiting = groups.find((group) => group.part === "confirm" || looked === "confirm")?.orders.filter((order) => !settling.has(order.code)) ?? [];
+  return (
+    <>
+      <label class="search wb-find">
+        <IconSearch />
+        <span class="hidden-words">{t("wbFind")}</span>
+        <input type="search" value={typed} placeholder={t("wbFind")} autocomplete="off" enterkeyhint="search" onInput={(event) => setTyped(event.currentTarget.value)} />
+        {typed && (
+          <button type="button" class="wb-find-clear" aria-label={t("wbFindClear")} onClick={() => setTyped("")}>
+            <IconClose size={18} />
+          </button>
+        )}
+      </label>
+      {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
+
+      {looked === "pay" && counts.pay > 0 && (
+        <a class="wb-owed" href={`${BASE}/my/s/${shop.slug}/pay`}>
+          <span>
+            <strong>{t("wbOwed", { m: money(orders.reduce((sum, order) => sum + (order.status !== "cancelled" && order.paidAt === null ? order.due : 0), 0)) })}</strong>
+            <span class="hint">{t("wbOwedLine")}</span>
+          </span>
+          <IconNext />
+        </a>
+      )}
+
+      {groups.map((group) => (
+        <section key={group.key} class="wb-group" data-part={group.part} data-done={group.orders.every((order) => settling.has(order.code)) ? "" : undefined}>
+          <div class="wb-group-head">
+            <h2 class="wb-part-title">
+              {headOf(group, looked, now)} <span class="wb-part-n">{group.orders.length}</span>
+            </h2>
+            {(group.part === "confirm" || looked === "confirm") && waiting.length > 1 && (
+              <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} data-sure={sure ? "" : undefined} onClick={() => (sure ? void confirmAll(waiting) : setSure(true))}>
+                {t(sure ? "wbAllSure" : "wbAllConfirm", { n: waiting.length })}
+              </button>
+            )}
+          </div>
+          <ul>
+            {group.orders.map((order) => (
+              <Card
+                key={order.code}
+                order={order}
+                list={page.offers[order.offerId] ?? ""}
+                several={Object.keys(page.offers).length > 1}
+                act={actOf(order, looked, group.part ?? (looked === "all" ? partOf(order, now) : null))}
+                view={looked}
+                now={now}
+                busy={busy !== null}
+                done={settling.has(order.code)}
+                fresh={arrived.has(order.code)}
+                came={came.has(order.offerId) && order.status === "new"}
+                onAct={(act) => void move(order, act)}
+                onGone={() => settled(order.code)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      {!groups.length &&
+        (typed.trim() ? (
+          <p class="hint center">{t("wbFindNone")}</p>
+        ) : view === "do" && counts.all > 0 ? (
+          <div class="wb-done">
+            <span class="wb-done-tick" ref={tick} aria-hidden="true">
+              <IconCheck size={40} />
+            </span>
+            <h2>{t("wbClear")}</h2>
+            <p class="hint">{t("wbClearLine")}</p>
+          </div>
+        ) : !counts.all ? (
+          <div class="wb-done">
+            <h2>{t("wbNoneYet")}</h2>
+            <p class="hint">{t("wbNoneYetLine")}</p>
+            <a class="btn btn-primary" href={`${BASE}/my/shop?open=poster`}>
+              {t("shopPoster")}
+            </a>
+          </div>
+        ) : (
+          <p class="hint center">{t(NONE_WORDS[view as Exclude<DeskView, "do">])}</p>
+        ))}
+      {!typed.trim() && view === "all" && groups.length > 0 && <p class="hint center">{t(page.more ? "wbMostRecent" : "wbSince", { n: orders.length })}</p>}
+    </>
+  );
+}
+
+function headOf(group: DeskGroup, view: DeskView, now: number): string {
+  const today = vancouverDay(now);
+  if (group.part) return t(PART_WORDS[group.part]);
+  if (group.day) {
+    const { top, date } = slotDayWords(group.day, today);
+    return group.day === today ? `${top} · ${date}` : `${date} ${top}`;
+  }
+  if (group.place) {
+    const { slot, name, hours, how, post } = group.place;
+    const where = post ? t("post") : how === "delivery" ? `${t("delivery")} · ${said(name)}` : said(name);
+    if (!slot) return [where, said(hours)].filter(Boolean).join(" · ");
+    const { top, date } = slotDayWords(vancouverDay(slot.at), today);
+    return `${vancouverDay(slot.at) === today ? top : `${date} ${top}`} ${clockOf(slot.at)}–${clockOf(slot.end)} · ${where}`;
+  }
+  return t(VIEW_WORDS[view]);
+}
+
+/** The views along the top, how many orders each holds; the ink slides to the one shown. */
+function Views({ view, counts, onPick }: { view: DeskView; counts: Record<DeskView, number>; onPick: (view: DeskView) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const ink = useRef<HTMLSpanElement>(null);
+  const numbers = DESK_VIEWS.map((one) => counts[one]).join();
+  useLayoutEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row.current || !on) return;
+    ink.current?.style.setProperty("--ink-x", `${on.offsetLeft}px`);
+    ink.current?.style.setProperty("--ink-w", `${on.offsetWidth}px`);
+    const { scrollLeft, clientWidth } = row.current;
+    if (on.offsetLeft < scrollLeft || on.offsetLeft + on.offsetWidth > scrollLeft + clientWidth) row.current.scrollLeft = on.offsetLeft - (clientWidth - on.offsetWidth) / 2;
+  }, [view, numbers]);
+  return (
+    <div class="wb-views" role="group" aria-label={t("wbViews")} data-scroll-row="desk-views" ref={row}>
+      <span class="wb-views-ink" ref={ink} aria-hidden="true" />
+      {DESK_VIEWS.map((one) => (
+        <button type="button" key={one} class="wb-view" aria-pressed={one === view} onClick={() => onPick(one)}>
+          {t(VIEW_WORDS[one])}
+          {one !== "all" && counts[one] > 0 && <span class="wb-view-n">{counts[one]}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What's in it, in a line. */
+const goodsOf = (order: DeskOrder): string => order.lines.map((line) => (!weighed(line.unit) && line.qty === 1000 ? said(line.name) : `${said(line.name)} ×${qtyText(line.unit, line.qty)}`)).join(t("homeAnd"));
+
+/** An order in the list: whose it is, what's in it, where and when it goes, what it comes to; and its one button. */
+function Card({ order, list, several, act, view, now, busy, done, fresh, came, onAct, onGone }: { order: DeskOrder; list: string; several: boolean; act: ReturnType<typeof actOf>; view: DeskView; now: number; busy: boolean; done: boolean; fresh: boolean; came: boolean; onAct: (act: Act) => void; onGone: () => void }) {
+  const here = waitingHere(order, now);
+  // (to hand over: the heading says when; to be paid: every one of them isn't)
+  const timed = view !== "hand";
+  const gone = order.status === "cancelled";
+  const slot = order.slotAt !== null && order.slotEnd !== null ? { at: order.slotAt, end: order.slotEnd } : null;
+  const day = slot && slotDayWords(vancouverDay(slot.at), vancouverDay(now));
+  const word = act && actWord(order, act);
+  return (
+    <li class="wb-order" data-done={done ? "" : undefined} data-in={fresh && !done ? "" : undefined} data-came={came && !done ? "" : undefined} onAnimationEnd={(event) => done && event.target === event.currentTarget && onGone()}>
+      <div class="wb-order-in">
+        <div class="wb-order-card" data-gone={gone ? "" : undefined}>
+          <a class="wb-order-main" href={orderHref(order)}>
+            <span class="wb-order-top">
+              <strong class="wb-order-who">{whoOf(order)}</strong>
+              <span class="wb-order-seq">#{order.seq}</span>
+              <span class="wb-order-due">
+                {order.weigh && "≈ "}
+                {money(order.due)}
+              </span>
+            </span>
+            <span class="wb-order-goods">{goodsOf(order)}</span>
+            <span class="wb-order-where">
+              {here ? (
+                <span class="wb-order-here">
+                  <span class="here-dot" aria-hidden="true" />
+                  {now - order.hereAt! < 60_000 ? t("hereBadgeJust") : t("hereBadge", { n: Math.floor((now - order.hereAt!) / 60_000) })}
+                </span>
+              ) : (
+                <>
+                  {slot && timed ? <IconClock size={14} /> : <IconPin size={14} />}
+                  <span>
+                    {slot && day && timed && `${day.top} ${clockOf(slot.at)}–${clockOf(slot.end)} · `}
+                    {order.post ? t("post") : order.how === "delivery" ? `${t("delivery")}${order.place ? ` ${said(order.place)}` : ""}` : order.place}
+                    {several && ` · ${list ? said(list) : t("shopGoods")}`}
+                  </span>
+                </>
+              )}
+            </span>
+          </a>
+          <div class="wb-order-foot">
+            <span class="wb-order-states">
+              {order.issue && <span class="chip chip-bad">{t("issueChipOpen")}</span>}
+              {gone ? (
+                <span class="chip chip-bad">{t("statusCancelled")}</span>
+              ) : (
+                <>
+                  {order.status === "new" && act !== "confirm" && <span class="chip chip-new">{t("statFresh")}</span>}
+                  {order.recheck && <span class="chip chip-bad">{t("wbRecheck")}</span>}
+                  {(order.paidAt !== null || view !== "pay") && <span class={order.paidAt !== null ? "chip chip-good" : "chip"}>{t(order.paidAt !== null ? "statPaid" : "wbUnpaid")}</span>}
+                  {order.pickedAt !== null && <span class="chip chip-good">{t(order.post ? "wbWasPosted" : order.how === "delivery" ? "wbWasSent" : "wbWasHanded")}</span>}
+                </>
+              )}
+            </span>
+            {word &&
+              (act === "weigh" || act === "issue" ? (
+                <a class="btn btn-quiet btn-sm wb-order-act" href={orderHref(order)}>
+                  {word}
+                  <IconNext size={16} />
+                </a>
+              ) : (
+                <button type="button" class="btn btn-primary btn-sm wb-order-act" disabled={busy || done} aria-label={t("wbActOf", { act: word, name: whoOf(order) })} onClick={() => onAct(act as Act)}>
+                  {done ? <IconCheck size={20} /> : word}
+                </button>
+              ))}
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}

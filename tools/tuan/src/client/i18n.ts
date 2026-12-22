@@ -843,7 +843,7 @@ const STRINGS = {
   pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
 
   // ---------- a merchant ----------
-  myLink: { zh: "商家入口：我的团", en: "Merchants: my group buys" },
+  myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
 export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS;
@@ -906,12 +906,19 @@ export function showWritten(on: boolean): void {
   for (const listener of listeners) listener();
 }
 
+/** 商家后台: what a shop wrote stays as it wrote it (but for someone looking at an example shop's, src/client/my.tsx). */
+let own = false;
+export function ownWords(): void {
+  own = true;
+}
+
 /** What an answer brought: the merchant's texts in it, in the other language. */
 export function learn(more: Record<string, string> | undefined): void {
   if (!more) return;
   for (const [src, is] of Object.entries(more)) {
     saying.delete(src);
-    saying.set(src, is);
+    // (a dot between two parts stays with the first: no line begins with one)
+    saying.set(src, is.replaceAll(" · ", "\u00a0· "));
   }
   try {
     const names = [...saying].filter(([src]) => src.length <= 60 && langOf(src) !== lang).slice(-SAYING_KEPT);
@@ -921,7 +928,7 @@ export function learn(more: Record<string, string> | undefined): void {
   }
 }
 /** What a merchant wrote, in the reader's language: its translation, or as it is where it has none (or needs none). */
-export const said = (text: string): string => (!saying.size || written ? text : inLang(text, lang, saying));
+export const said = (text: string): string => (!saying.size || written || own ? text : inLang(text, lang, saying));
 /** A list the server made of a merchant's names ("水饺、扣肉…"), each as it's read here. */
 export const listSaid = (text: string): string => text.replace(/…$/, "").split(LISTED).map(said).join(t("homeAnd")) + (text.endsWith("…") ? "…" : "");
 /** Whether any of these texts is one the reader sees translated (or would, but for 看原文). */

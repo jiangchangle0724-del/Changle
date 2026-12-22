@@ -19,7 +19,7 @@ import { QUIET, coaching, useCoach } from "./coach";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, type Reading } from "./Cue";
 import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
-import { hourOf } from "./hours";
+import { SHOW, hourOf } from "./hours";
 import { Keepsake } from "./Keepsake";
 import { ModeLine } from "./Modes";
 import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
@@ -29,8 +29,9 @@ import { HOLD_MS, StandingNote, blindLine, blindOff, useBlindLock, useFollow, us
 import { usePortrait } from "./portrait";
 import { STYLES, keepStyle, lookAt, styleOf, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
+import { festiveNow } from "./season";
 import { LimboStage, seatHue, type StagePerson, type Still } from "./Stage";
-import { standings, useNetTally, type Standing } from "./tally";
+import { keepBest, standings, useNetTally, type Standing } from "./tally";
 import "../../styles/party.css";
 
 /** How long how a bar went has the stage: yours, before you see everyone else's; and everyone's, before the next bar comes down. */
@@ -258,6 +259,16 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   useEffect(() => setSkip(false), [winner]);
   const finale = !!winner && !skip && !reduced() && (!uncovered || crowned);
   const scores = useNetTally(v, played.current.angle, blind);
+  // my own deepest bar, which this phone remembers as it does on its own (blind lean has none)
+  const [record, setRecord] = useState(false);
+  useEffect(() => {
+    const deg = scores[me]?.deg ?? 0;
+    setRecord(ended && !blind && !watching && deg > 0 && keepBest(deg, nameOf(me), Date.now()));
+    // (once, as the game ends)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ended]);
+  /** a record has fireworks, and round New Year everybody does */
+  const fire = record || festiveNow() === "nye";
   // everybody's leans, and the best of them played again once the standings are up (not behind the poster)
   const tape = useNetTape(v, live && open, bar, played.current.angle, trying ? { id: me, lean: liveLean, side: kind === "tilt" ? pose.side : 0 } : null);
   const [keeping, setKeeping] = useState(false);
@@ -372,7 +383,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
       lang: zh ? "zh" : "en",
       word: nameOf(v.winner ?? ""),
       over: `${board[0].title[zh ? 0 : 1]}${blind ? "" : ` · ${markOf(board[0])}`}`,
-      angle: hourOf(shown.level),
+      angle: fire ? Math.max(SHOW, hourOf(shown.level)) : hourOf(shown.level),
       rows: board.map((r) => ({ place: r.place, name: nameOf(r.id), color: colors[r.id], title: r.title[zh ? 0 : 1], mark: markOf(r) })),
       sub: `${modeName(v.mode, zh)} · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
       scan: zh ? "扫码，看你能仰多低" : "How low can you go?",
@@ -406,8 +417,9 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           floodTone={take ? takeLight(take).tone : reading?.tone}
           names={lobby ? table.length <= 9 : !mine && !ended}
           celebrate={!!winner && uncovered && !take}
+          fire={fire}
           alone={phase === "count" || phase === "try"}
-          loud={mine ? 1 : 0}
+          loud={mine ? 1 : winner === me ? 0.6 : 0}
           cut={replay.cut}
           wipe={replay.wipe}
           free={free}
@@ -520,6 +532,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
 
           {ended && !finale && (
             <div className="lb-final">
+              {record && <p className="lb-record">{zh ? `你的新纪录：${scores[me]?.deg}°！` : `Your new record: ${scores[me]?.deg}°!`}</p>}
               {v.winner && (
                 <ol className="lb-board">
                   {board.map((r) => (

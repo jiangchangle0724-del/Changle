@@ -108,7 +108,7 @@ export async function notifyReviews(env: Env, shopId: string, now: number): Prom
   for (const email of to) {
     let reply: Sent;
     try {
-      reply = await doorOf(env).send({ app: "tuan", to: email, subject, text, link: `https://changle.ca${BASE}/my`, lang: "zh" });
+      reply = await doorOf(env).send({ app: "tuan", to: email, subject, text, link: `https://changle.ca${BASE}/my/shop?shop=${fresh.slug}&open=reviews`, lang: "zh" });
     } catch (e) {
       console.error("tuan review notice", e);
       reply = { status: "failed", why: "down" };

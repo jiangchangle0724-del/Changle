@@ -444,12 +444,24 @@ export function moodMarks(m: Mood): string {
   return "";
 }
 
-/** The whole puppet, still, as one picture (the poster; a card). */
-export function puppetSvg(l: Look, m: Mood = "calm", open = false): string {
+/**
+ * The whole puppet, still, as one picture with a size of its own (the poster; the credits). `arms`: how
+ * far each is lifted out from its pin, in degrees, the one on the left of the picture first.
+ */
+export function puppetSvg(l: Look, m: Mood = "calm", open = false, arms: [number, number] = [0, 0]): string {
   const p = puppetLayers(l);
   const f = faceArt(m);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${PUPPET_BOX}">${p.back}${p.armR}${p.body}${p.armL}${p.head}${f.eyes}${open ? f.open : f.shut}${puppetHat(l)}</svg>`;
+  // (the pins are where drama.css has them)
+  const left = arms[0] ? `<g transform="rotate(${arms[0]} 71.9 144.8)">${p.armL}</g>` : p.armL;
+  const right = arms[1] ? `<g transform="rotate(${-arms[1]} 128.1 144.8)">${p.armR}</g>` : p.armR;
+  const mouth = open ? f.open : f.shut;
+  // (Santa's beard would hide his mouth)
+  const top = l.top === "santa" ? puppetHat(l) + mouth : mouth + puppetHat(l);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="624" height="882" viewBox="${PUPPET_BOX}">${p.back}${right}${p.body}${left}${p.head}${f.eyes}${top}</svg>`;
 }
+
+/** A drawing as a picture's address. */
+export const svgUrl = (markup: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
 
 /* ------------------------------------------------------------------ who wears what */
 
@@ -514,7 +526,7 @@ const RULES: Rule[] = [
   [/工作人员|现场|道具|计分|管理员|志愿者|策划|协调|统筹|volunteer|staff|coordinator|planner|props/i, "hoodie", "headset", ["clipboard"]],
   [/评委|评审|法官|judge|jury/i, "suit", "bob", ["glasses", "clipboard"]],
   [/化妆师|造型师|设计师|stylist|makeup|designer/i, "dress", "pony", ["scarf"]],
-  [/霸总|老板(?!娘)|总裁|董事|富豪(?!夫|的)|主管|经理|经纪|科长|课长|部门负责人|主席|(?<!班)主任|大人物|\b(boss|ceo|manager|president|chair|tycoon|director)\b/i, "suit", "slick"],
+  [/霸总|老板(?!娘)|总裁|董事|富豪(?!夫|的)|主管|经理|经纪|科长|课长|部门负责人|主席|(?:^|[^班])主任|大人物|\b(boss|ceo|manager|president|chair|tycoon|director)\b/i, "suit", "slick"],
   [/富豪夫人|后妈|老板娘|项链的主人|tycoon's wife|stepmother/i, "dress", "long", ["pearls"]],
   [/秘书|人事|财务|行政|会计|审核|组长|班主任|老师|馆长|法律|顾问|学习委员|学霸|secretary|accountant|hr\b|teacher|adviser|lawyer/i, "office", "bob", ["glasses", "clipboard"]],
   [/实习生|应聘|新人$|新员工|新来的职员|职员|同事|销售|候选人|前辈|员工|店员|派遣|\b(intern|candidate|colleague|coworker|salesperson|new hire|junior)\b/i, "office", "short"],
