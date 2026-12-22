@@ -67,12 +67,30 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
     if (open && window.matchMedia("(hover: hover) and (pointer: fine)").matches) window.setTimeout(() => field.current?.focus({ preventScroll: true }), 60);
   }, [open]);
 
+  // on a short phone the keyboard leaves room for little: what is being written in stays clear of the button
+  const clear = () => {
+    const body = strip.current?.closest(".sheet-body");
+    const button = body?.querySelector(".write-send button");
+    const at = document.activeElement;
+    if (!button || !body!.contains(at) || !at!.matches("textarea, input")) return;
+    const over = (at === field.current ? strip.current! : at!).getBoundingClientRect().bottom + 16 - button.getBoundingClientRect().top;
+    if (over > 0) body!.scrollBy({ top: over });
+  };
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!open || !vv) return;
+    const later = () => requestAnimationFrame(clear);
+    vv.addEventListener("resize", later);
+    return () => vv.removeEventListener("resize", later);
+  }, [open]);
+
   // the box is as tall as what's in it
   useLayoutEffect(() => {
     const el = field.current;
     if (!el) return;
     el.style.height = "0";
     el.style.height = `${el.scrollHeight}px`;
+    clear();
   }, [text, open, lang]);
 
   const have = useMemo(() => already(text), [text]);
@@ -136,6 +154,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
       <form
         className="write"
         style={{ ["--paper" as string]: PAPERS[paper] } as CSSProperties}
+        onFocus={() => window.setTimeout(clear, 80)}
         onSubmit={(e) => {
           e.preventDefault();
           void send();

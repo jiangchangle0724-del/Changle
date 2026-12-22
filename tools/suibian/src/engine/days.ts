@@ -6,7 +6,7 @@ import type { Text } from "./types";
 
 // ---- numbers, as they're written in a line ----
 
-export const NUMBER = "(?:\\d+|[零〇一二三四五六七八九十百两廿卅]+)";
+export const NUMBER = "(?:\\d+|两?[零〇一二三四五六七八九十百廿卅]+|两)";
 
 export function numberOf(word: string): number {
   if (/^\d+$/.test(word)) return Number(word);
@@ -73,7 +73,7 @@ function easter(y: number): Date2 {
 }
 
 export const HOLIDAYS: Holiday[] = [
-  { zh: "元旦", en: "New Year's Day", on: fixed(1, 1), words: "new years day", said: true, shut: true },
+  { zh: "元旦", en: "New Year's Day", on: fixed(1, 1), words: "new years day|新年第一天|新年第一餐|新年当天", said: true, shut: true },
   { zh: "除夕", en: "Lunar New Year's Eve", on: lunar(0, -1), words: "年三十|大年三十|年夜饭|团年饭|chinese new year's eve|lunar new years eve|chinese new years eve", said: true, shut: true },
   { zh: "春节", en: "Lunar New Year", on: lunar(0), words: "大年初一|年初一|chinese new year", said: true, shut: true },
   { zh: "元宵节", en: "Lantern Festival", on: lunar(0, 14), words: "元宵", said: true },
@@ -115,8 +115,8 @@ export interface DaySaid {
   /** Days from today; more than a table can be planned for is said all the same. */
   day: number;
   sure: 0 | 1 | 2;
-  /** 今天 by itself: "今天订圣诞节的位子" is about Christmas. 今晚 is tonight whatever else is said. */
-  weak?: boolean;
+  /** 今天 by itself: "今天圣诞节大餐" is about Christmas. 下班 and 今天订 go by any other day: "drinks after work thursday". 今晚 is tonight whatever else is said. */
+  weak?: "holiday" | "any";
 }
 
 const daysTo = (y: number, m: number, d: number, today: Day) => Math.round((Date.UTC(y, m - 1, d) - Date.UTC(today.y, today.m - 1, today.d)) / 86_400_000);
@@ -148,8 +148,13 @@ const WEEKDAY_EN = /\b(next )?(sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:s|ne
 /** "sun" begins names of restaurants (Sun Sui Wah): the day only before a word that goes with a day. */
 const SUN_AFTER = /^\s*(?:$|[^\sa-z]|(?:at|around|night|morning|afternoon|evening|noon|brunch|breakfast|lunch|dinner|dim sum|in|for|with|or|and|near|hot|ramen|sushi|kbbq|korean)\b)/;
 /** A holiday's name in the words for the weeks around it, or for a party on some other day. */
-const AROUND_HOLIDAY = /^(?:假|期间|前后|以前|之前|以后|之后|前|后|季|聚|派对|趴|快乐|\s*(?:break|holidays?|party|parties|season|shopping|lights|market))/;
+const AROUND_HOLIDAY = /^(?:假|期间|前后|以前|之前|以后|之后|前|后|季|快乐|\s*(?:break|holidays?|season|shopping|lights|market))/;
+const PARTY = /^\s*(?:聚|派对|趴|party|parties)/;
+const SOME_DAY = /圣诞|christmas|xmas|万圣|halloween|春节|chinese new year|lunar new year$/;
 const HOLIDAY_WORDS = HOLIDAYS.flatMap((h) => [h.zh, h.en, ...(h.words ?? "").split("|")].filter(Boolean).map((w) => ({ w: w.toLowerCase().replace("b.c.", "bc"), h }))).sort((a, b) => b.w.length - a.w.length);
+
+const weakness = (text: string, after: string): Pick<DaySaid, "weak"> | undefined =>
+  /^(?:下班|after work)$/.test(text) || (/^今天$/.test(text) && /^(?:想|要|先|就)?(?:预?订|预约|定)/.test(after)) ? { weak: "any" } : /^(?:今天|今日|今儿|today)$/.test(text) ? { weak: "holiday" } : undefined;
 
 /** Every day a line names, in its order. `line`: lower case, simplified characters. */
 export function daysSaid(line: string, now: number): DaySaid[] {
@@ -162,7 +167,7 @@ export function daysSaid(line: string, now: number): DaySaid[] {
     const end = start + text.length;
     if (read.some(([a, b]) => a < end && start < b)) return;
     read.push([start, end]);
-    if (day !== undefined && day >= 0) out.push({ start, end, day, sure, ...(/^(?:今天|今日|今儿|today)$/.test(text) ? { weak: true } : {}) });
+    if (day !== undefined && day >= 0) out.push({ start, end, day, sure, ...(weakness(text, line.slice(end)) ?? {}) });
   };
   /** The next time a month's day comes round. */
   const next = (m: number, d: number) => {
@@ -213,7 +218,7 @@ export function daysSaid(line: string, now: number): DaySaid[] {
     for (let at = line.indexOf(w); at !== -1; at = line.indexOf(w, at + 1)) {
       const after = line.slice(at + w.length);
       if (/[a-z]/.test(w[0]) && (/[a-z0-9]/.test(line[at - 1] ?? "") || /^[a-z0-9]/.test(after))) continue;
-      if (AROUND_HOLIDAY.test(after)) continue;
+      if (AROUND_HOLIDAY.test(after) || (SOME_DAY.test(w) && PARTY.test(after))) continue;
       const [a, b] = [h.on(today.y), h.on(today.y + 1)];
       const here = a && daysTo(today.y, a[0], a[1], today);
       add(at, w, here !== undefined && here >= 0 ? here : b && daysTo(today.y + 1, b[0], b[1], today), 2);
@@ -224,6 +229,6 @@ export function daysSaid(line: string, now: number): DaySaid[] {
 
 /** The day a line means: a date it names, else a day (明天, 周六), else a holiday; the first of several. */
 export function dayOf(said: DaySaid[]): number | undefined {
-  const [date, near, holiday] = ([0, 1, 2] as const).map((sure) => said.find((x) => x.sure === sure));
-  return (date ?? (near?.weak ? (holiday ?? near) : near) ?? holiday)?.day;
+  const [date, near, holiday] = ([0, 1, 2] as const).map((sure) => said.find((x) => x.sure === sure && x.weak !== "any"));
+  return (date ?? (near?.weak ? (holiday ?? near) : near) ?? holiday ?? said[0])?.day;
 }

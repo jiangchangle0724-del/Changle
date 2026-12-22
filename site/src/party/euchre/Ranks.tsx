@@ -37,7 +37,7 @@ export function Ranks({ v, L, lang, who, us }: { v: EuchreView; L: Layout; lang:
   const name = (seat: number) => (seat === v.mySeat ? (zh ? "你" : "You") : who(seat).name);
   const bottom = L.h - L.dock.top + 8;
   // (held sideways, the lower left is where my partner whispers, in as many lines as it takes: it stands beside our score, or under it)
-  const at: CSSProperties = L.wide ? { left: 16, top: L.top + (scoreAt(L).edge < 76 ? 96 : 58) } : { left: besideRail(L), bottom };
+  const at: CSSProperties = L.wide ? { left: L.side, top: L.top + (scoreAt(L).edge < L.side + 60 ? 96 : 58) } : { left: besideRail(L), bottom };
   return (
     <div className="eu-ranks" ref={box}>
       {open && (

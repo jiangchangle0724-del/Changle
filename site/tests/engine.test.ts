@@ -16,6 +16,7 @@ import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as e
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { frontPage, storyOf, storyOfAct } from "../src/party/drama/frontPage";
 import { GALA_AFTER_PAY, GALA_NOW, STAMP_AFTER } from "../src/shared/dramaTimes";
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
@@ -273,6 +274,27 @@ test("tonight's record: games, penalties, wins, whoever left since", () => {
   t.act("p0", { a: "end" });
   n = night()!;
   ok(n.games.map((g) => g.g).join() === "dice,wheel,rogue" && of("p0").games === 3, "one game straight into the next counts too");
+});
+
+test("叫人 opened on a phone is passed on for the big screens, and closed again; nothing is kept", () => {
+  const t = setup(3);
+  const said = () => t.events.flatMap((e) => (e.k === "call" ? [`${e.pid}${e.on ? "+" : "-"}`] : [])).join(" ");
+  t.act("p1", { a: "call", on: false });
+  ok(said() === "", "closed without having been opened: nothing to say");
+  t.act("p1", { a: "call", on: true });
+  t.act("p1", { a: "call", on: true });
+  ok(said() === "p1+", "opened: said once, however often the phone says it");
+  t.act("p2", { a: "call", on: true });
+  t.act("p1", { a: "call", on: false });
+  t.act("p1", { a: "call", on: false });
+  ok(said() === "p1+ p2+ p1-", "each phone for itself, and closed once");
+  clock += 5_000;
+  t.act("p2", { a: "call", on: true });
+  ok(said() === "p1+ p2+ p1- p2+", "a phone back from a dropped line says so again");
+  t.act("p1", { a: "call", on: "yes" as unknown as boolean });
+  t.act("somebody", { a: "call", on: true });
+  ok(said() === "p1+ p2+ p1- p2+", "nonsense, and people who aren't at the table: nothing");
+  ok(!JSON.stringify(t.eng.d).includes("call"), "nothing of it stays with the table");
 });
 
 test("a player back on a phone the table doesn't know gets their own seat, not a second one", () => {
@@ -6464,7 +6486,9 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!t.view<V>("p0").acts?.length, "the log is for the curtain call only");
   // (for the front page: party/drama/frontPage.ts)
   const wronged = one.actors.find((a) => a !== one.target)!;
-  const r1 = t.view<V>("p0").result!;
+  const shown = t.view<V>("p0");
+  const r1 = shown.result!;
+  ok(JSON.stringify(frontPage(storyOf(shown)!, (p) => p)) === JSON.stringify(frontPage(storyOf(t.view<V>(one.watchers[2]))!, (p) => p)), "the same front page on every screen");
   ok(r1.framed?.pid === wronged && r1.framed.votes === 3, "the innocent everyone pointed at");
   // a rose for the bows
   t.advance(500);
@@ -6483,6 +6507,9 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(a1.mode === "show" && !!a1.title.zh && a1.cast.length === 2 && a1.cast.every((c) => !!c.role.zh && !!c.role.en), "what was played, and who played whom");
   ok(a1.culprit === one.target && !a1.caught && a1.fooled === 3, "act one: the culprit got away, fooling all three");
   ok(!!a1.label?.zh && !!a1.label.en && a1.framed?.pid === wronged && !a2.framed && !!a2.label, "and what they were called, and who was wronged");
+  ok(typeof a1.paper === "number" && a2.paper === a1.paper + 1, "the night's papers are numbered as they come out");
+  ok(JSON.stringify(frontPage(storyOfAct(a1, 0), (p) => p)) === JSON.stringify(frontPage(storyOf(shown)!, (p) => p)), "the act's front page again, word for word, however many roses the bows brought");
+  ok(!!a1.setup?.zh && !!a1.set?.scene && a1.counts?.[wronged] === 3 && a1.thrown?.[one.actors[0]]?.[0] === 1, "and what else the whole page tells");
   ok(a2.caught && a2.early.join() === two.watchers[0] && a2.right.length === 3, "act two: caught, and called early");
   ok(a1.cheer[one.actors[0]]?.[0] === 2 && a1.cheer[one.actors[1]]?.[1] === 1, "the act's roses (the bows' too) and tomatoes");
   ok(a1.best.join() === one.actors[0] && a1.stars[one.actors[0]] === 5, "the best actor and the stars");
@@ -6499,6 +6526,8 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!nightAwards(v, t.ids.filter((id) => id !== one.target)).some((a) => a.key === "liar"), "only those still at the table win");
   const flat = nightAwards({ acts: [], night: { a: [1, 0], b: [1, 0], c: [1, 0], d: [1, 0] } }, ["a", "b", "c", "d"]);
   ok(!flat.length, "four level on roses: nobody stands out, no award");
+  const level = (night: Record<string, [number, number]>) => nightAwards({ acts: [], night }, ["a", "b", "c", "d"]).find((x) => x.key === "fans")?.winners.join();
+  ok(level({ a: [2, 0], b: [2, 0], c: [2, 0], d: [1, 0] }) === undefined && level({ a: [2, 0], b: [2, 0], c: [1, 0], d: [1, 0] }) === "a,b", "three level: nobody's either; two share it");
   const even = { acts: [], night: { a: [2, 1] as [number, number], b: [2, 0] as [number, number] } };
   ok(nightAwards(even, ["a", "b"]).map((a) => a.key).join() === "tomato" && nightAwards(even, ["a", "b", "c"]).map((a) => a.key).join() === "tomato,fans", "two level is an award for two of three, not for both of two");
 });

@@ -1,5 +1,5 @@
 /** How wide a name is, in ems of the neon's letters: a Chinese character is one, a Latin letter about three quarters. */
-const ems = (s: string) => [...s].reduce((n, ch) => n + (/[⺀-￯]/.test(ch) ? 1.04 : ch === " " ? 0.36 : /[A-Z]/.test(ch) ? 0.84 : 0.7), 0);
+export const ems = (s: string) => [...s].reduce((n, ch) => n + (/[⺀-￯]/.test(ch) ? 1.04 : ch === " " ? 0.36 : /[A-Z]/.test(ch) ? 0.84 : 0.7), 0);
 
 /** The size its letters have to be for a name to fit the sign. */
 export const neonSize = (name: string) => Math.min(76, Math.round(720 / Math.max(1, ems(name))));

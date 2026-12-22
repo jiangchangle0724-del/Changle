@@ -51,7 +51,7 @@ export function BigCard({ card, from, to, say, act, below, onTap, max = 380 }: {
   else if (!leaving.current) leaving.current = to();
   const f: Flight = { from, to: leaving.current, mid, k: mid.k, w: width };
   return (
-    <div ref={box} className="rgb" aria-live="polite">
+    <div ref={box} className={`rgb ${card ? "is-here" : ""}`} aria-live="polite">
       <AnimatePresence custom={f}>
         {card && (
           <motion.div
