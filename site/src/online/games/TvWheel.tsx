@@ -64,7 +64,7 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
             {write.each === 1 ? tx("拿起手机，往转盘里塞一格", "Grab your phone and put a slice on") : tx(`拿起手机，每人塞 ${write.each} 格`, `Grab your phone: ${write.each === 2 ? "two" : "three"} slices each`)}
           </p>
           {waiting.length > 0 ? (
-            <TvLineup people={waiting.slice(0, 5).map((x) => ({ seat: x, state: "speaking" as const }))} big={200} className="tvw-who" />
+            <TvLineup people={waiting.slice(0, 5).map((x) => ({ seat: x, state: "speaking" as const }))} big={Math.min(200, Math.floor(620 / Math.min(5, waiting.length)))} className="tvw-who" />
           ) : (
             <p className="tvw-ready">{tx("人齐了，翻开！", "All in. Here it comes!")}</p>
           )}

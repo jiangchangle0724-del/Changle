@@ -269,13 +269,17 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (the game's own 3D wheel and its people: scripts/art/wheel_how.py)
   wheel: [
-    f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
-    f("换一套，或者自己写", "Swap the wheel, or write your own.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
-    f("转到什么，就做什么", "Spin it. Do what it lands on.", {
-      left: { prop: "wheel", motion: "spin" },
-      center: { mascot: "point", flip: true, mark: "!" },
-    }),
+    pages("wheel-full", f("转盘上写满要做的事", "The wheel is full of things to do.", { players: 4, center: { prop: "wheel" } })),
+    pages("wheel-write", f("也能大家来写，每人塞一格", "Or fill it together: everyone puts a slice on.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } })),
+    pages(
+      "wheel-land",
+      f("转到什么，就做什么", "Spin it. Do what it lands on.", {
+        left: { prop: "wheel", motion: "spin" },
+        center: { mascot: "point", flip: true, mark: "!" },
+      }),
+    ),
   ],
   undercover: [
     f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
