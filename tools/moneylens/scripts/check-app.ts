@@ -2961,6 +2961,36 @@ try {
     await title(cold, "Privacy and data").waitFor();
     assert.equal(await cold.evaluate("history.state?.moneylens"), "privacy", "one immediate More tap reopened the sheet");
     console.log("C67: rapid Owner, More and Privacy navigation passed");
+    // C80: a statement looked at is a step of the import's own list. A swipe from the edge leads back to the list, which
+    // still holds what was read, and the page is put back where it stands; one more leads out of the import.
+    await cold.goBack();
+    await homeTitle(cold).waitFor();
+    await settle();
+    await cold.getByRole("navigation").getByRole("button", { name: "Import", exact: true }).tap();
+    await cold.locator("#statement-file").waitFor({ state: "attached" });
+    await cold.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+    await cold.getByRole("heading", { name: "2 statements", exact: true }).waitFor();
+    await settle();
+    await cold.locator(".many-row").first().tap();
+    await cold.getByRole("heading", { name: "Check before saving", exact: true }).waitFor();
+    assert.equal(await cold.evaluate("history.state?.looking !== undefined && history.state?.depth === 2"), true);
+    const swipe = async () => {
+      await touch("touchStart", 18, 500);
+      await touch("touchMove", 70, 500);
+      await touch("touchMove", 190, 500);
+      await lift();
+    };
+    await swipe();
+    await cold.getByRole("heading", { name: "2 statements", exact: true }).waitFor();
+    await settle();
+    assert.equal(await cold.evaluate("history.state?.moneylens + (history.state?.looking ?? '')"), "import");
+    assert.equal(await cold.locator(".previous-screen, main.swiping").count(), 0);
+    assert.ok(Math.abs((await cold.locator("main").boundingBox())!.x - left) < 1, "the page stands where it stood");
+    await swipe();
+    await homeTitle(cold).waitFor();
+    await settle();
+    assert.equal(await cold.evaluate("history.state?.moneylens ?? null"), null);
+    console.log("C80: a swipe from the edge leads from a statement to its list, and from the list out of the import");
     console.log("C67: category push/pop, heading focus, scroll restoration, reduced motion, sheet pulls and standalone edge gestures passed");
     await cdp.detach();
     await cold.emulateMedia({ reducedMotion: "reduce" });

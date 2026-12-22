@@ -9,7 +9,7 @@ import { countUsage } from "./usage";
 // Statement text is shown as text only, and none of it is kept anywhere but in the vault (the reviews' obligations).
 import { unsorted } from "../../../src/app/sorting";
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
 import { currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
@@ -120,6 +120,41 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const turn = useRef(0);
   const ends = useRef({ locked, gone, signedOut });
   ends.current = { locked, gone, signedOut };
+  const at = useRef(step.at);
+  at.current = step.at;
+  /** Going back over the step a look took, by the page itself: what is shown has changed already. */
+  const quiet = useRef(false);
+  /** The list, and one of it, as the screen last drew them: for the page's history, which asks later. */
+  const ways = useRef({ list: (): void => undefined, look: (_key: number): void => undefined });
+
+  // One of the list being looked at is a step of the page's history: the phone's Back leads to the list, with all that
+  // was read still in it. Any other step is App's or the demo's to follow.
+  useEffect(() => {
+    const moved = (event: PopStateEvent): void => {
+      const next = event.state as { moneylens?: string; moneylensDemo?: string; looking?: number } | null;
+      if (!many.current || (next?.moneylens !== "import" && next?.moneylensDemo !== "import")) return;
+      event.stopImmediatePropagation();
+      if (quiet.current) return void (quiet.current = false);
+      if (next.looking === undefined && looking.current !== null) ways.current.list();
+      else if (next.looking !== undefined && at.current === "many") ways.current.look(next.looking);
+      window.dispatchEvent(new Event("stayed")); // (a page swiped away is put back: motion.ts)
+    };
+    window.addEventListener("popstate", moved, true);
+    return () => window.removeEventListener("popstate", moved, true);
+  }, []);
+
+  // What comes next is read from its top, by its heading; back in the list, from the statement that was looked at.
+  const was = useRef<{ at: Step["at"]; key: number | null }>({ at: step.at, key: null });
+  useLayoutEffect(() => {
+    const { at: before, key } = was.current;
+    was.current = { at: step.at, key: looking.current };
+    if (before === step.at || step.at === "saved" || step.at === "saving" || step.at === "reading") return;
+    const row = step.at === "many" && key !== null ? document.querySelector<HTMLElement>(`[data-statement="${key}"]`) : null;
+    if (row) return row.focus();
+    const heading = document.querySelector<HTMLElement>("main h2");
+    if (heading) (heading.tabIndex = -1), heading.focus({ preventScroll: true });
+    scrollTo({ top: 0, behavior: "instant" });
+  }, [step.at]);
 
   // This device's copy of the vault, in step with the server first: a line another device brought in is one this file may repeat (ACC-3).
   useEffect(() => {
@@ -316,8 +351,13 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   };
 
   /** One of the list, opened to be looked at: its question, its columns, or its lines; saved from there, or gone back from. */
-  const look = (item: Item): void => {
+  const look = (item: Item, step = true): void => {
     looking.current = item.key;
+    if (step) {
+      const { state } = history;
+      try { history.pushState({ ...state, depth: (Number(state?.depth) || 0) + 1, looking: item.key }, ""); }
+      catch { /* (Safari may refuse one too many: "back to the list" is still there) */ }
+    }
     pdfSource.current = item.at === "found" ? item.read.pages ?? null : null;
     if (item.at === "unclear") return setStep({ at: "unclear", text: item.text, table: item.table });
     if (item.at !== "found") return;
@@ -325,9 +365,26 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (questions.length && layout && read.text !== undefined) return setStep({ at: "ask", target, text: read.text, layout, statement, questions });
     setStep({ at: "preview", target, statement, layout, text: read.text, shown, alsoNew: [] });
   };
-  const toList = (): void => {
+  const showList = (): void => {
     looking.current = null;
     list(many.current?.items ?? []);
+  };
+  /** The page's history off the look's own step, if it still stands on it: nothing more is shown for it. */
+  const stepOff = (): void => {
+    if ((history.state as { looking?: number } | null)?.looking === undefined) return;
+    quiet.current = true;
+    history.back();
+  };
+  const toList = (): void => {
+    showList();
+    stepOff();
+  };
+  ways.current = {
+    list: showList,
+    look: (key) => {
+      const item = many.current?.items.find((one) => one.key === key);
+      if (item && (item.at === "found" || item.at === "unclear")) look(item, false);
+    },
   };
 
   /** The one being looked at turned out to be something else: that takes its place in the list. */
@@ -422,6 +479,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const told = (all: Done, words: Said): void => {
     const unread = (many.current?.items ?? []).flatMap((item) => (item.at === "refused" ? [item.why] : []));
     setStep({ at: "saved", ...all, ...words, ...(unread.length ? { unread } : {}) });
+    stepOff();
   };
 
   /** Done with the list: what was saved is said, and what is in the vault already waits in the inbox no more. */

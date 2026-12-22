@@ -68,7 +68,7 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
   const row = (item: Item, main: ComponentChildren, sub: ComponentChildren, end: ComponentChildren) => {
     const words = <><span class="many-words"><span>{main}</span>{sub && <span class="hint facts">{sub}</span>}</span>{end}</>;
     return <li key={`${item.key}-${item.at}`} class="many-come">
-      {!reading && (item.at === "found" || item.at === "unclear") ? <button type="button" class="many-row" onClick={() => look(item)}>{words}<Chevron /></button> : <div class="many-row">{words}</div>}
+      {!reading && (item.at === "found" || item.at === "unclear") ? <button type="button" class="many-row" data-statement={item.key} onClick={() => look(item)}>{words}<Chevron /></button> : <div class="many-row">{words}</div>}
     </li>;
   };
   const check = <span class="many-check">{t("manyCheck")}</span>;
