@@ -210,6 +210,7 @@ const version = createHash("sha256").update(JSON.stringify(revisions)).update(re
 const shell = ["/index.html", ...Array.from(html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(\/assets\/[^\"]+\.(?:js|css))"/g), (match) => match[1])];
 const worker = readFileSync(join(root, "scripts/sw.template.js"), "utf8")
   .replace("__VERSION__", JSON.stringify(version))
-  .replace("__SHELL__", JSON.stringify([...new Set(shell)]));
+  .replace("__SHELL__", JSON.stringify([...new Set(shell)]))
+  .replace("__FILES__", JSON.stringify(revisions.map(([path]) => /^assets\/([^/]+)$/.exec(path.replace(/\\/g, "/"))?.[1]).filter((f) => f && f !== "404.html").join(" ")));
 write("sw.js", worker);
 console.log(`postbuild: sitemap (${paths.length} URLs), service worker ${version} (${shell.length} shell files)`);
