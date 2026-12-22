@@ -44,7 +44,9 @@ How a table goes:
    starting from the area its network seems to be in; how far, from the phone's own position; what it's for). The
    dishes picked are liked already in their first round. Friends scan the code in
    the middle of the table, or tap the link; they never sign in. The host doesn't have to either for a few tables a
-   day (`GUEST_TABLES_A_DAY` in `wrangler.jsonc`, for the whole site; `src/server/guests.ts`), and signs in after that.
+   day (`GUEST_TABLES_A_DAY` in `wrangler.jsonc`, for the whole site; `src/server/guests.ts`), and signs in after that;
+   with 进门先登录 on for 随便 in changle.ca's back office, the front page asks first (`site/src/lib/door.ts`) and
+   nobody opens a table without signing in (`doorShut`, `src/server/who.ts`). A friend's link never asks.
    **Nobody to wait for?** Say it in a line (「周六晚上在 richmond 跟朋友吃自助烤肉」) and the arrow goes straight to the
    restaurants (Steve, 2026-12-21), as 直接看店 does for the dishes tapped. The table opens with its search already
    running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, and the first round is
@@ -286,7 +288,7 @@ street number ("150-8888 River Rd") still match.
 | `src/base.ts` | `BASE = "/eat"`: where the tool lives on changle.ca. |
 | `src/engine` | The rules: cuisines and round 1's menu (`cuisines.ts`), what the meal is for (`occasion.ts`), which searches to run (`search.ts`), diet limits (with the table of what each allergen is common in, `limits.ts`), what can still be ordered (`tips.ts`), what a place mainly serves (`dishes.ts`), wait estimates, the ranked list, counting votes. No network. |
 | `src/room` | One table from lobby to result. No network inside, so it's easy to test. |
-| `src/server` | The Cloudflare Worker: rooms (one Durable Object each), Google Places, who is signed in (a changle.ca account through the `SITE` binding, `who.ts`; Google for a while longer, `auth.ts`), the few tables a day without signing in (`guests.ts`), what signed-in people don't eat, our per-restaurant ratings, and a table's own title and preview for its link. |
+| `src/server` | The Cloudflare Worker: rooms (one Durable Object each), Google Places, who is signed in (a changle.ca account through the `SITE` binding, `who.ts`; Google goes through here for the whole of changle.ca, `auth.ts`: this Worker holds the key and hands the rooms server who it is), the few tables a day without signing in (`guests.ts`), what signed-in people don't eat, our per-restaurant ratings, and a table's own title and preview for its link. |
 | `src/client` | The phone pages (Preact), Chinese and English. One file a screen in `ui/`: `Home`, `Lobby`, `Mood` (round 1), `Waiting`, `Finding`, `Cards` (round 2, with `RankedList`, `SwipeDeck`, `Radar`, `Duel`), `Spin`, `Result`, `Rate`; `Table.tsx` only says which. Shared: `Susan` (the turning table), `Seats`, `Sheet`, `PlaceCard`. `art/` is the drawings, `physics.ts` what a finger can throw. Plus `privacy.html` and `terms.html`, plain HTML at `/eat/privacy` and `/eat/terms`. |
 | `src/data` | Kept by hand: `lists.json` (list badges) and `picks.json` (Steve's picks), matched to Google's places in `src/server/curated.ts`. |
 | `tests` | Rules and room tests (Node), and phones in a browser (`tests/e2e`, Playwright): a whole table, and the privacy and terms pages. |
@@ -333,8 +335,8 @@ Anyone can start a table; restaurants are made up and say so.
 **2. Google sign-in.** In [Google Cloud console](https://console.cloud.google.com/), create a
 project (e.g. "changle-ca"), then:
 1. APIs & Services → OAuth consent screen (also called "Google Auth Platform"): user type
-   **External**; app name 随便; support email yours. Data Access: only `openid` and `profile`
-   (no email needed). Branding: authorized domain `changle.ca`, home page
+   **External**; app name 随便; support email yours. Data Access: only `openid`, `email` and `profile`
+   (the email is for changle.ca's accounts; nothing here keeps it). Branding: authorized domain `changle.ca`, home page
    `https://changle.ca/eat`, privacy policy `https://changle.ca/eat/privacy`, terms
    `https://changle.ca/eat/terms` (Google won't let an external app be published without these;
    the two pages are `src/client/privacy.html` and `terms.html`, and must stay true to what the

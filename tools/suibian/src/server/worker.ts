@@ -28,7 +28,7 @@ import { type ClientMsg, type WireView } from "../room/protocol";
 import { Room, cleanRating, type Ask, type RoomEnv, type RoomState, type Want } from "../room/room";
 import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession, type AuthEnv } from "./auth";
 import { oneMore, type GuestDay } from "./guests";
-import { sessionOf, whoIs } from "./who";
+import { doorShut, sessionOf, whoIs } from "./who";
 import { demoPlaces, detailsGoogle, keepAbout, searchGoogle } from "./places";
 import { placePhoto } from "./photo";
 import { INTENTS_PER_DAY, askClaude } from "./intent";
@@ -262,11 +262,12 @@ function nearest(req: Request): string | undefined {
   return best.m < 15_000 ? best.n.en : undefined;
 }
 
-/** Starting a table counts toward the account's ten a day; without signing in, toward the few a day guests share. */
+/** Starting a table counts toward the account's ten a day; without signing in, toward the few a day guests share (none while the door is shut). */
 async function takeUse(env: Env, me: Me | null, req: Request, cid: string): Promise<Response | null> {
   if (!loginEnabled(env)) return null;
   const day = today();
   if (me) return (await user(env, me.sub).takeRoom(day, ROOMS_PER_DAY)) ? null : json({ error: "quota" }, 429);
+  if (await doorShut(env.SITE)) return json({ error: "login" }, 401);
   const net = await fingerprint(`${env.SESSION_SECRET}|${day}|${req.headers.get("cf-connecting-ip") ?? ""}`);
   const site = Math.max(0, Number(env.GUEST_TABLES_A_DAY ?? 0) || 0);
   return (await user(env, "guests").takeGuest({ day, phone: cid, net }, site)) ? null : json({ error: "login" }, 401);
