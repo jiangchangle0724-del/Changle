@@ -303,6 +303,11 @@ export class Room {
     return { exists: true, phase, players, full: players >= MAX_PLAYERS };
   }
 
+  /** whether that id still has a place here (its key is kept as long as it does) */
+  has(id: string): boolean {
+    return !!this.member(id);
+  }
+
   private member(id: string | null | undefined): Member | undefined {
     return id ? this.st.members.find((member) => member.id === id) : undefined;
   }

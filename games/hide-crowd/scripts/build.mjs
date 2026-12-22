@@ -6,6 +6,7 @@
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
 const out = "dist/client/hide";
@@ -30,7 +31,10 @@ for (const entry of await readdir("src/client/art", { recursive: true, withFileT
 const fontMarks = Object.fromEntries(await Promise.all(fonts.map(async (font) => [font, await mark(`src/client/fonts/${font}`)])));
 const markFonts = (text) => fonts.reduce((so, font) => so.replaceAll(`fonts/${font}`, `fonts/${font}?v=${fontMarks[font]}`), text);
 const FOR_GOOD = "  Cache-Control: public, max-age=31536000, immutable\n";
-await writeFile("dist/client/_headers", ["/hide/art/*", "/hide/fonts/*", "/hide/parts/*"].map((path) => `${path}\n${FOR_GOOD}`).join("\n"));
+// What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only, and
+// WebAssembly for the 3D models' decoder.
+const said = pageHeaders("/hide/*", { more: { "script-src": ["'wasm-unsafe-eval'"] } });
+await writeFile("dist/client/_headers", ["/hide/art/*", "/hide/fonts/*", "/hide/parts/*"].map((path) => `${path}\n${FOR_GOOD}`).join("\n") + said);
 
 // app.html, not index.html: the bare /hide leads to the game's card on changle.ca, which the Worker
 // decides, so no file may answer it first.

@@ -2,7 +2,9 @@
 //   node scripts/build.mjs           build once
 //   node scripts/build.mjs --watch   rebuild on change
 import * as esbuild from "esbuild";
-import { copyFile, cp, mkdir, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
 // Everything the Worker serves sits under /party, so the files do too (dist/client is the root).
@@ -36,6 +38,19 @@ await copyFile("assets/camera/pose_landmarker_lite.task", `${out}/camera/pose_la
 for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm", "vision_wasm_nosimd_internal.js", "vision_wasm_nosimd_internal.wasm"]) {
   await cp(`node_modules/@mediapipe/tasks-vision/wasm/${f}`, `${out}/camera/wasm/${f}`);
 }
+
+// What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only (the
+// one line written in index.html by its fingerprint). From elsewhere: YouTube's player, on the speaker's
+// page; and WebAssembly, for the camera's motion model.
+const inline = [...(await readFile("src/client/index.html", "utf8")).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+const youtube = ["https://www.youtube.com", "https://www.youtube-nocookie.com"];
+await writeFile(
+  "dist/client/_headers",
+  pageHeaders("/party/*", {
+    more: { "script-src": [...inline, "'wasm-unsafe-eval'", youtube[0]], "frame-src": youtube, "img-src": ["https://i.ytimg.com"] },
+    may: ["camera", "microphone", "gyroscope", "accelerometer"],
+  }),
+);
 
 if (watch) {
   await ctx.watch();

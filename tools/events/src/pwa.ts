@@ -5,6 +5,7 @@
 // the saved list (想去) still there from the phone. The site's own service worker
 // (site/scripts/sw.template.js) leaves /go alone, and this one is scoped to /go/: they never meet.
 import type { Lang } from "./labels";
+import { ourScript } from "./scripts";
 import { ICONS } from "./vendor/icons";
 
 /** The icons' addresses. */
@@ -119,7 +120,7 @@ async function file(e, r) {
  * browser's own prompt where there is one (Android, desktop Chrome), what to tap where there isn't
  * (Safari on iPhone and iPad), nothing where it can't be done (WeChat's browser) or it's done already.
  */
-export const APP_SCRIPT =
+export const APP_SCRIPT = ourScript(
   '(function(){try{var zh=document.documentElement.getAttribute("data-lang")!=="en",note=document.querySelector(".toast"),tm=0;' +
   'function say(m){if(!note)return;note.textContent=m;note.classList.add("on");clearTimeout(tm);tm=setTimeout(function(){note.classList.remove("on")},4200)}' +
   'if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("/go/sw.js",{scope:"/go/",updateViaCache:"none"}).catch(function(){})});' +
@@ -130,4 +131,4 @@ export const APP_SCRIPT =
   'addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;p.hidden=false});if(safari)p.hidden=false;' +
   'addEventListener("appinstalled",function(){p.hidden=true});' +
   'b.addEventListener("click",function(){if(ev){ev.prompt();var c=ev.userChoice;ev=null;if(c&&c.then)c.then(function(r){if(r&&r.outcome==="accepted")p.hidden=true})}else if(safari)say(zh?"点 Safari 的分享按钮，再点「添加到主屏幕」":"Tap Safari\'s Share button, then Add to Home Screen")})' +
-  "}catch(_){}})();";
+  "}catch(_){}})();");

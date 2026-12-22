@@ -23,6 +23,12 @@
   // reads the status there, because changle.ca's bot protection challenges GitHub's machines
   // (5 November 2026). Everything people use stays on changle.ca/go.
   "workers_dev": true,
+  // The guard at the door (site/worker/guard.ts): how often one network may ask for anything here (a page
+  // brings thirty small pictures with it), and for the whole list.
+  "ratelimits": [
+    { "name": "ASKS", "namespace_id": "7511", "simple": { "limit": 2400, "period": 60 } },
+    { "name": "LISTS", "namespace_id": "7512", "simple": { "limit": 60, "period": 60 } }
+  ],
   "routes": [
     { "pattern": "changle.ca/go", "zone_name": "changle.ca" },
     { "pattern": "changle.ca/go/*", "zone_name": "changle.ca" }

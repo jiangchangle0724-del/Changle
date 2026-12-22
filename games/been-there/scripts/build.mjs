@@ -4,7 +4,9 @@
 //   node scripts/build.mjs --watch   rebuild on change
 import * as esbuild from "esbuild";
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile, copyFile, rm } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
 // The commit the pages are built from, for their error reports (src/client/report.ts): Cloudflare's
@@ -124,6 +126,21 @@ await writeFile(`${out}/licences.txt`, LICENCES);
 /** The licences inside a single-file page, for the credits page to show. */
 const licenceBlock = () => `<script type="text/plain" id="licences">${LICENCES.replace(/<\//g, "<\\/")}</script>`;
 
+/**
+ * What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only, and
+ * no other site may show them. From elsewhere: Apple's half-minute song previews; and WebAssembly, for
+ * the 3D models' decoder. The demo is one file, so its script is let in by its fingerprint.
+ */
+async function headers(demoScript) {
+  const songs = ["https://itunes.apple.com", "https://audio-ssl.itunes.apple.com"];
+  const more = { "script-src": ["'wasm-unsafe-eval'"], "connect-src": songs, "media-src": songs, "img-src": ["https://rooms.changle.ca"] };
+  const may = ["gyroscope", "accelerometer"];
+  const print = `'sha256-${createHash("sha256").update(demoScript).digest("base64")}'`;
+  const policyOf = (text) => text.split("\n").find((line) => line.startsWith("  Content-Security-Policy:"));
+  const demo = pageHeaders("/trip/demo", { more: { ...more, "script-src": [...more["script-src"], print] }, may });
+  await writeFile("dist/client/_headers", `${pageHeaders("/trip/*", { more, may })}/trip/demo\n  ! Content-Security-Policy\n${policyOf(demo)}\n`);
+}
+
 // Inside a claude.ai artifact the page is wrapped for us and :root already clears the phone's
 // notch and home bar, so the screens drop their own top inset there.
 const ARTIFACT_CSS = `
@@ -147,6 +164,7 @@ async function demo() {
   // Artifact page (the artifact service adds the document skeleton).
   const artifact = `<title>到此一游试玩版</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>${css}${ARTIFACT_CSS}</style>\n${body}\n`;
   await writeFile("dist/demo.artifact.html", artifact);
+  await headers(js);
   console.log(`dist/demo.html ${(html.length / 1024).toFixed(0)} KB, dist/demo.artifact.html ${(artifact.length / 1024).toFixed(0)} KB`);
 }
 

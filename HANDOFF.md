@@ -201,8 +201,16 @@ with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
 load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
 `dist/_headers` by the build: something new from outside (a picture, a sound, an API) is let in there,
-and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. Each Worker sets
-its own on its page. Never load a script from another address without adding it there first.
+and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. An app beside the
+site writes its own in its build, with `site/scripts/headers.mjs` (`games/*/scripts`, `tools/suibian/scripts/build.mjs`);
+约时间, 温村好物, 玩什么 and MoneyLens set theirs in the Worker. Never load a script from another address without
+adding it there first.
+
+Every server has the same guard at its door, `site/worker/guard.ts`: how often one network may ask, before
+a room is woken (`mayPass` with the `ratelimits` in its `wrangler.jsonc`; each `namespace_id` is used once
+across changle.ca: 7301-7302 MoneyLens, 7401-7403 the rooms server, 7501-7516 the others), how fast a live
+line may talk (`Pace`), the keys to a room's seats (`SeatKeys`), how long a body may be (`smallBody`), and
+what an answer says of itself (`sealed`). A new Worker starts with it: copy how `games/hide-crowd` does.
 
 ## Settings (names only, never the values)
 

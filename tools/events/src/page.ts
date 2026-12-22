@@ -8,6 +8,7 @@ import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, SOURCE_ZH, STATUS_LA
 import { imgSrc } from "./pictures";
 import { APP_SCRIPT, appHead } from "./pwa";
 import { dayOf, filterEvents } from "./query";
+import { ourScript } from "./scripts";
 import { haystack, matches, searchTerms, SUGGESTIONS } from "./search";
 import { SLUG_JS, slugOf } from "./share";
 import { LEAFLET_VERSION } from "./vendor/leaflet";
@@ -212,7 +213,7 @@ const SAVED_SHEET = (lang: Lang) => {
   return `<dialog id="saved" class="sheet" aria-labelledby="saved-h"><div class="sheet-in"><div class="sheet-head"><h2 id="saved-h">${zh ? "想去" : "Saved"}</h2><button type="button" class="x" aria-label="${zh ? "关上" : "Close"}">${X_ICON}</button></div><ol class="saved-list"></ol><p class="saved-empty">${zh ? "还没有想去的。点活动时间下面的心，就放到这里。" : "Nothing saved yet. Tap the heart under an event's time to keep it here."}</p><button type="button" class="copy">${zh ? "复制清单，发给朋友" : "Copy the list to send"}</button><button type="button" class="share-plan" hidden>${SHARE_ICON}<span>${zh ? "发清单链接给朋友" : "Send the list as a link"}</span></button><a class="cal-all" hidden>${CAL_ICON}<span>${zh ? "全部加到手机日历" : "Add them to my calendar"}</span></a></div></dialog>`;
 };
 
-const SAVED_SCRIPT =
+const SAVED_SCRIPT = ourScript(
   '(function(){try{var H=document.documentElement,K="changle.go.saved.v1",zh=H.getAttribute("data-lang")!=="en",today=H.getAttribute("data-today")||"",' +
   'W=zh?["周日","周一","周二","周三","周四","周五","周六"]:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],X=' + "'" + X_ICON + "'" + ',' +
   'pill=document.querySelector(".saved-open"),dlg=document.getElementById("saved");if(!pill||!dlg||!dlg.showModal)return;' +
@@ -236,7 +237,7 @@ const SAVED_SCRIPT =
   'if(t.closest(".x")||t===dlg){shut();return}' +
   'var c=t.closest(".copy");if(c){var text=(zh?"想去的活动（changle.ca/go）":"Saved events (changle.ca/go)")+"\\n\\n"+sorted().map(function(s){return label(s)+"  "+s.t+(s.v?(zh?"｜":" | ")+s.v:"")+(s.u?"\\n"+s.u:"")}).join("\\n\\n")+"\\n\\n"+(zh?"一起看：":"All of them: ")+plan(),o=c.textContent,done=function(){c.textContent=zh?"已复制，去微信粘贴":"Copied";setTimeout(function(){c.textContent=o},2000)};' +
   'if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,function(){});else{var ta=el("textarea");ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(_){}ta.remove()}}});' +
-  'dlg.addEventListener("close",function(){if(history.state&&history.state.saved)history.back()});addEventListener("popstate",shut);sync()}catch(_){}})();';
+  'dlg.addEventListener("close",function(){if(history.state&&history.state.saved)history.back()});addEventListener("popstate",shut);sync()}catch(_){}})();');
 
 /** "322 Water St" and "322 Water St." are one place: compared without case, spaces or dots. */
 const plain = (s: string) => s.toLowerCase().replace(/[\s.,]/g, "");
@@ -837,7 +838,7 @@ main>.evp,main>.plan{grid-column:1/-1;width:100%;max-width:var(--page-max)}
 // doesn't come (src/pictures.ts) is asked for again as the picture itself, once; then a card's picture
 // is left out, a highlight without its picture leaves the row, and a row with none left goes. It's in
 // the head, so it's listening before the first picture asks.)
-export const SCRIPT = `document.documentElement.addEventListener("click",function(){});document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f;return}var c=t.closest(".hl li"),h=c&&c.closest(".hl");if(c){c.hidden=true;if(h&&!h.querySelector("li:not([hidden])"))h.hidden=true}else t.hidden=true},true);(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
+export const SCRIPT = ourScript(`document.documentElement.addEventListener("click",function(){});document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f;return}var c=t.closest(".hl li"),h=c&&c.closest(".hl");if(c){c.hidden=true;if(h&&!h.querySelector("li:not([hidden])"))h.hidden=true}else t.hidden=true},true);(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`);
 
 // (at the end of the page: the day chosen is scrolled into the middle of the strip, and a filter's
 // menu closes on a tap anywhere else)
@@ -960,7 +961,7 @@ const LEAFLET_HEAD = `<link rel="preconnect" href="https://tile.openstreetmap.or
  * a button that finds where you are (the browser asks first) and says how far each place is. With
  * reduced motion nothing glides. Without script, the places are listed under the map.
  */
-const MAP_SCRIPT = String.raw`document.addEventListener("DOMContentLoaded",function(){var el=document.getElementById("map"),raw=document.getElementById("map-data"),card=document.querySelector(".mapcard"),L=window.L;if(!el||!raw||!card||!L)return;var data;try{data=JSON.parse(raw.textContent)}catch(_){return}
+const MAP_SCRIPT = ourScript(String.raw`document.addEventListener("DOMContentLoaded",function(){var el=document.getElementById("map"),raw=document.getElementById("map-data"),card=document.querySelector(".mapcard"),L=window.L;if(!el||!raw||!card||!L)return;var data;try{data=JSON.parse(raw.textContent)}catch(_){return}
 var zh=document.documentElement.getAttribute("data-lang")!=="en",still=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches),note=document.querySelector(".toast"),tm=0;
 function say(m){if(!note)return;note.textContent=m;note.classList.add("on");clearTimeout(tm);tm=setTimeout(function(){note.classList.remove("on")},3200)}
 el.textContent="";el.classList.add("on");
@@ -992,7 +993,7 @@ new Locate().addTo(map);
 function core(){var ev=[];places.forEach(function(p){p.events.forEach(function(){ev.push(p)})});var la=ev.map(function(p){return p.lat}).sort(function(a,b){return a-b}),lo=ev.map(function(p){return p.lon}).sort(function(a,b){return a-b}),m=[la[la.length>>1],lo[lo.length>>1]];
 function d(p){var y=p.lat-m[0],x=(p.lon-m[1])*0.65;return x*x+y*y}var near=places.slice().sort(function(a,b){return d(a)-d(b)}),need=Math.ceil(ev.length*0.8),got=0,keep=[];for(var i=0;i<near.length&&got<need;i++){keep.push(near[i]);got+=near[i].events.length}return L.latLngBounds(keep.map(function(p){return[p.lat,p.lon]}))}
 if(places.length)map.fitBounds(core(),{padding:[40,40],maxZoom:14,animate:false});else map.setView([49.25,-123.1],11);
-map.on("zoomend",draw);draw()});`;
+map.on("zoomend",draw);draw()});`);
 
 /**
  * The cards' share buttons (shown only with script): the phone's own share sheet where there is one,
@@ -1000,7 +1001,7 @@ map.on("zoomend",draw);draw()});`;
  * which has no share sheet for a page, and where sharing fails, the same text copied, to paste in a
  * chat, and a line at the foot of the screen that says so (role=status: a screen reader reads it).
  */
-const SHARE_SCRIPT =
+const SHARE_SCRIPT = ourScript(
   '(function(){try{var H=document.documentElement,zh=H.getAttribute("data-lang")!=="en",W=zh?["周日","周一","周二","周三","周四","周五","周六"]:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],b=document.querySelectorAll(".share"),note=document.querySelector(".toast"),tm=0;for(var i=0;i<b.length;i++)b[i].hidden=false;' +
   'function say(m){if(!note)return;note.textContent=m;note.classList.add("on");clearTimeout(tm);tm=setTimeout(function(){note.classList.remove("on")},2400)}' +
   'function copy(text){var ok=function(){say(zh?"已复制，去微信粘贴":"Copied: paste it in a chat")},old=function(){var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(_){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok,old);else old()}' +
@@ -1009,7 +1010,7 @@ const SHARE_SCRIPT =
   'var url=location.origin+(c.getAttribute("data-u")||"/go/e/"+c.getAttribute("data-s")),name=c.getAttribute("data-t")||txt(c,".title"),p=(c.getAttribute("data-d")||"").split("-"),w=c.getAttribute("data-w")||txt(c,".when span"),day="";' +
   'if(p.length===3){var wd=W[new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()];day=zh?(+p[1])+"/"+(+p[2])+" "+wd:wd+" "+(+p[2])+" "+M[+p[1]-1]}' +
   'var v=c.getAttribute("data-v")||"",line=[[day,w].filter(Boolean).join(" "),v].filter(Boolean).join(zh?"｜":" | "),body=name+(line?"\\n"+line:"");' +
-  'if(navigator.share&&!/MicroMessenger/i.test(navigator.userAgent))navigator.share({title:name,text:body,url:url}).catch(function(err){if(!err||err.name!=="AbortError")copy(body+"\\n"+url)});else copy(body+"\\n"+url)})}catch(_){}})();';
+  'if(navigator.share&&!/MicroMessenger/i.test(navigator.userAgent))navigator.share({title:name,text:body,url:url}).catch(function(err){if(!err||err.name!=="AbortError")copy(body+"\\n"+url)});else copy(body+"\\n"+url)})}catch(_){}})();');
 
 /** A link preview's picture when the event has none of its own: the site's. */
 const OG_DEFAULT = "https://changle.ca/og/default.png";
@@ -1031,6 +1032,13 @@ export interface Head {
   more?: string;
   script?: string;
 }
+
+/** At the end of a page: the day chosen in the middle of its strip, and a menu of filters that closes when the reader taps elsewhere. */
+const ENDING = ourScript('try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}');
+/** The opening picture goes once the page is there. */
+const BOOTED = ourScript('document.getElementById("boot")?.remove()');
+/** The offline page's day is the day it's shown. */
+const TODAY_SCRIPT = ourScript('try{document.documentElement.setAttribute("data-today",new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver"}).format(new Date()))}catch(_){}');
 
 const BOOT = `<style>
 #boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:12px;padding:16px;text-align:center;background:#0e0c22;color:#f5f4fd;font:600 16px/1.5 system-ui}
@@ -1067,7 +1075,7 @@ export function shell(lang: Lang, langLink: string, body: string, today = "", he
     ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="${head.image ? "summary_large_image" : "summary"}">`
     : "";
   const alternates = (head.alternates ?? []).map(([lang, url]) => `<link rel="alternate" hreflang="${esc(lang)}" href="${esc(url)}">`).join("");
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${head.index ? "" : '<meta name="robots" content="noindex">'}<meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(lang)}${preview}${alternates}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body>${BOOT}<main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><script>document.getElementById("boot")?.remove()</script><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>${APP_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${head.index ? "" : '<meta name="robots" content="noindex">'}<meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(lang)}${preview}${alternates}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body>${BOOT}<main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><script>${BOOTED}</script><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>${APP_SCRIPT}</script><script>${ENDING}</script></body></html>`;
 }
 
 /**
@@ -1077,7 +1085,7 @@ export function shell(lang: Lang, langLink: string, body: string, today = "", he
  */
 export function renderOffline(lang: Lang, now: number): string {
   const zh = lang === "zh";
-  const day = '<script>try{document.documentElement.setAttribute("data-today",new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver"}).format(new Date()))}catch(_){}</script>';
+  const day = `<script>${TODAY_SCRIPT}</script>`;
   const body = `<p class="lead">${zh ? "没有网络，这一页还没存在手机上。" : "No network, and this page isn't kept on your phone yet."}</p><div class="list"><p class="offline">${zh ? "连上网再打开就好。打开过的页面都会存在手机上，没网的时候也能看；存过「想去」的话，点右上角就能看。" : "Open it again once you're online. The pages you open are kept on your phone to read with no network; anything you saved is under Saved, top right."}</p></div>`;
   return shell(lang, `/go/offline?lang=${zh ? "en" : "zh"}`, body, vanParts(now).date, { title: zh ? "没有网络 · 玩什么" : "Offline · What's On", more: day });
 }
@@ -1360,14 +1368,14 @@ export function renderPlan(pub: Published | null, slugs: string[], lang: Lang, n
  * whenever a page has some (localStorage "changle.go.filters.v1"). Left from a filtered page to an
  * unfiltered one (clearing them), they're forgotten rather than offered straight back.
  */
-const FILTERS_SCRIPT =
+const FILTERS_SCRIPT = ourScript(
   '(function(){try{var K="changle.go.filters.v1",u=new URL(location.href),p=u.searchParams,el=document.querySelector(".lastf"),zh=document.documentElement.getAttribute("data-lang")!=="en",keys=["cat","area","price"],now={},any=false;' +
   'keys.forEach(function(k){var v=p.get(k);if(v){now[k]=v;any=true}});if(any){localStorage.setItem(K,JSON.stringify(now));return}' +
   'var r=document.referrer?new URL(document.referrer):null;if(r&&r.origin===location.origin&&r.pathname.indexOf("/go")===0&&keys.some(function(k){return r.searchParams.get(k)})){localStorage.removeItem(K);return}' +
   'if(!el)return;var s=JSON.parse(localStorage.getItem(K)||"null");if(!s)return;var L=JSON.parse(el.getAttribute("data-labels")),names=[],q=new URLSearchParams();q.set("lang",zh?"zh":"en");p.forEach(function(v,k){if(k!=="lang"&&k!=="view")q.set(k,v)});' +
   'keys.forEach(function(k){if(s[k]&&L[k]&&L[k][s[k]]){names.push(L[k][s[k]]);q.set(k,s[k])}});if(p.get("view"))q.set("view",p.get("view"));if(!names.length)return;' +
   'var a=el.querySelector("a");a.textContent=(zh?"上次的筛选：":"Last filters: ")+names.join(" · ");a.setAttribute("href","/go/?"+q.toString());el.hidden=false;' +
-  'el.querySelector(".x").addEventListener("click",function(){localStorage.removeItem(K);el.hidden=true})}catch(_){}})();';
+  'el.querySelector(".x").addEventListener("click",function(){localStorage.removeItem(K);el.hidden=true})}catch(_){}})();');
 
 /** The page's foot: the calendar feeds, where the events and the weather come from, sending one in. */
 function footerOf(pub: Published, v: View, lang: Lang, weather: boolean): string {

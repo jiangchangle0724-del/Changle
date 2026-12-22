@@ -11,6 +11,7 @@
 import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
 import { cmp, dollars, fridayEvening, isFree, LIBRARY, nameKey, order, PASS, sharedPictures, shell, weatherWords, weekendOf } from "./page";
 import { dayOf } from "./query";
+import { ourScript } from "./scripts";
 import { slugOf } from "./share";
 import { addDays, vanParts } from "./time";
 import type { PublicEvent, Published } from "./types";
@@ -199,7 +200,7 @@ export const QR_WEEKEND = [
  * (WeChat's browser and Safari both offer it), and saves them all at once where the phone can
  * share files. The caption follows the picks.
  */
-const WEEKLY_SCRIPT = String.raw`document.addEventListener("DOMContentLoaded",function(){var raw=document.getElementById("weekly-data"),box=document.querySelector(".imgs"),all_=document.querySelector(".save-all"),capEl=document.querySelector(".cap textarea");if(!raw||!box)return;var D;try{D=JSON.parse(raw.textContent)}catch(_){return}
+const WEEKLY_SCRIPT = ourScript(String.raw`document.addEventListener("DOMContentLoaded",function(){var raw=document.getElementById("weekly-data"),box=document.querySelector(".imgs"),all_=document.querySelector(".save-all"),capEl=document.querySelector(".cap textarea");if(!raw||!box)return;var D;try{D=JSON.parse(raw.textContent)}catch(_){return}
 var zh=D.lang==="zh",cs=getComputedStyle(document.documentElement);function tok(n){return cs.getPropertyValue(n).trim()}
 var C={night:tok("--night"),dusk:tok("--dusk"),dusk2:tok("--dusk-2"),line:tok("--line"),moon:tok("--moon"),haze:tok("--haze"),gel:tok("--gel-amber"),mint:tok("--gel-mint")};
 var FONT='"PingFang SC","Hiragino Sans GB","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",-apple-system,system-ui,sans-serif',W=1080,H=1440,all=D.picks.concat(D.more),chosen=D.picks.map(function(p){return p.s}),cache={},round=0;
@@ -238,7 +239,7 @@ box.textContent="";pages.forEach(function(c,i){var f=document.createElement("fig
 document.addEventListener("change",function(e){var t=e.target;if(!t||t.name!=="pick")return;var s=t.value;if(t.checked){if(chosen.indexOf(s)<0)chosen.push(s)}else chosen=chosen.filter(function(v){return v!==s});if(!chosen.length){t.checked=true;chosen.push(s);return}draw()});
 if(all_)all_.addEventListener("click",function(){var ims=box.querySelectorAll("img");Promise.all(Array.prototype.map.call(ims,function(im,i){return fetch(im.src).then(function(r){return r.blob()}).then(function(b){return new File([b],"changle-weekend-"+(i+1)+".jpg",{type:"image/jpeg"})})})).then(function(files){if(navigator.canShare&&navigator.canShare({files:files}))navigator.share({files:files}).catch(function(){})})});
 var cp=document.querySelector(".copy-cap");if(cp&&capEl)cp.addEventListener("click",function(){var o=cp.textContent,done=function(){cp.textContent=zh?"已复制":"Copied";setTimeout(function(){cp.textContent=o},2000)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(capEl.value).then(done,function(){});else{capEl.select();try{document.execCommand("copy");done()}catch(_){}}});
-draw()});`;
+draw()});`);
 
 /** The page: the picks to tick, the pictures as they're drawn, the caption, the data the script draws from. */
 export function renderWeekly(pub: Published | null, lang: Lang, now = Date.now(), weather: Weather | null = null): string {

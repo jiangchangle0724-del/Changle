@@ -4,6 +4,7 @@
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
 // Everything the worker serves sits under /eat, so the files do too (dist/client is the root).
@@ -48,7 +49,12 @@ const pages = ["index.html", "privacy.html", "terms.html"];
 for (const file of pages) await copyFile(`src/client/${file}`, `${out}/${file}`);
 for (const file of await readdir("src/client/pictures")) await copyFile(`src/client/pictures/${file}`, `${out}/${file}`);
 await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
-await copyFile("src/client/_headers", "dist/client/_headers");
+// What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only (the
+// one line written in the plain pages by its fingerprint). From elsewhere: Google's photos of a place.
+const lines = (await Promise.all(pages.map((file) => readFile(`src/client/${file}`, "utf8")))).flatMap((html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]));
+const inline = [...new Set(lines)].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const more = { "script-src": inline, "img-src": ["https://*.googleusercontent.com"] };
+await writeFile("dist/client/_headers", (await readFile("src/client/_headers", "utf8")) + pageHeaders("/eat/*", { more, may: ["geolocation"] }));
 
 /** app.js → app.3f9c2a71.js, in every page: a phone keeps it until there's a new one, without asking. */
 async function named() {

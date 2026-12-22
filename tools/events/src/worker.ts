@@ -18,6 +18,7 @@
 //   POST /go/api/handoff the libraries' pages, from the GitHub job (signed in by GitHub; src/handoff.ts): kept for
 //                        the run, or read at once when the run has gone past the library (src/arrival.ts)
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { doorOf, mayPass, networkOf, smallBody, tooFast } from "../../../site/worker/guard";
 import { refreshWeather, WEATHER_KEY, type Weather } from "./weather";
 import { locateStep, placesCount, placeVenues, type VenueRow } from "./geo";
 import { AI_CRON, catchUp, translateStep } from "./ai";
@@ -66,7 +67,7 @@ const stepsOf = (env: Env, ctx?: ExecutionContext): StepRunner =>
   (ctx?.exports?.Steps as StepRunner | undefined) ?? { fetchSource: (a) => fetchStep(env, a), publish: (a) => publish(env, a.runId, a.note ?? null) };
 
 const json = (body: unknown, status = 200, cache = "no-store") =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, "access-control-allow-origin": "*" } });
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache } });
 
 /**
  * The published list. `live` (a request with its context: not a test, which keeps nothing from one to
@@ -97,10 +98,10 @@ async function republish(env: Env, ctx?: ExecutionContext): Promise<void> {
 /** POST /go/api/submit: an event sent in (src/submit.ts); the owner is told by mail, after the answer. */
 async function submitted(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   if (Number(req.headers.get("content-length") ?? 0) > 2_500_000) return json({ error: "too big" }, 413);
-  const body = await req.json().catch(() => null);
+  const body = await smallBody(req, 2_500_000);
   if (!body) return json({ error: "json" }, 400);
   await ensureSchema(env.DB);
-  const r = await receive(env, body, req.headers.get("cf-connecting-ip") ?? "unknown");
+  const r = await receive(env, body, networkOf(req.headers.get("cf-connecting-ip")) || "unknown");
   if (!r.ok) return json({ error: r.error }, r.status);
   if (r.id) {
     const told = noticeOwner(env, { id: r.id, link: r.link, text: r.text, title: r.draft?.title ?? null, hasImage: r.hasImage }).catch(() => "");
@@ -123,7 +124,7 @@ async function admin(req: Request, env: Env, path: string, ctx?: ExecutionContex
   }
   const one = /^\/go\/api\/admin\/submissions\/([a-z0-9]{6,16})$/.exec(path);
   if (one && req.method === "POST") {
-    const body = await req.json().catch(() => null);
+    const body = await smallBody(req, 64_000);
     const r = await decide(env, one[1], body, () => republish(env, ctx));
     return r.ok ? json(r) : json({ error: r.error }, r.status);
   }
@@ -141,7 +142,7 @@ async function listEvents(url: URL, env: Env, ics = false, live = false): Promis
     const label = ([zh, en]: readonly [string, string]) => `${zh} ${en}`;
     const name = ["玩什么 · What's On", ...q.cats.map((c) => label(CATEGORY_LABEL[c])), ...q.areas.map((a) => label(AREA_LABEL[a])), ...q.tags.map((t) => label(TAG_LABEL[t]))].join(" · ");
     const text = toIcs(events, { name, now: new Date() });
-    return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800", "access-control-allow-origin": "*" } });
+    return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800" } });
   }
   return json({ runId: pub.runId, generatedAt: pub.generatedAt, from, to, count: events.length, events }, 200, "public, max-age=300, stale-while-revalidate=3600");
 }
@@ -304,12 +305,18 @@ async function answer(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   // what everyone gets the same is kept at the edge for its five minutes (src/edge.ts); a test
   // (no context) keeps nothing from one request to the next
   const key = ctx && req.method === "GET" ? edgeKey(url, path, pickLang(url.searchParams, req.headers.get("accept-language"))) : null;
-  return key ? edged(caches.default, key, (p) => ctx!.waitUntil(p), () => get(req, env, url, path, true)) : get(req, env, url, path, !!ctx);
+  // (kept with its headers: a page's policy is of the scripts in it)
+  return key ? edged(caches.default, key, (p) => ctx!.waitUntil(p), async () => safe(await get(req, env, url, path, true))) : get(req, env, url, path, !!ctx);
 }
 
 export default {
   // (ctx is optional for the tests, which call fetch without one: the steps are then called directly)
   async fetch(req, env, ctx?: ExecutionContext) {
+    // the guard at the door (site/worker/guard.ts): how often one network may ask, for anything at all
+    // and for the whole list (its calendar files too, which a phone asks for a few times a day)
+    const net = doorOf(req);
+    const path = new URL(req.url).pathname;
+    if (!(await mayPass(env.ASKS, net)) || (path.startsWith("/go/api/") && !(await mayPass(env.LISTS, net)))) return tooFast();
     return safe(await answer(req, env, ctx));
   },
 

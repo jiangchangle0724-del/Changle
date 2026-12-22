@@ -57,6 +57,26 @@ export function seatId(): string {
   return id;
 }
 
+/** 这台手机坐下用的钥匙，只给服务器看（座位 id 房间里人人都收得到）。 */
+let keyHere = '';
+export function seatKey(): string {
+  if (keyHere) return keyHere;
+  const name = 'hang-on:key';
+  try {
+    const s = localStorage.getItem(name);
+    if (s && /^[0-9a-f]{32}$/.test(s)) return (keyHere = s);
+  } catch {
+    // 没有存储就现做一把
+  }
+  keyHere = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  try {
+    localStorage.setItem(name, keyHere);
+  } catch {
+    // 记不住就记不住
+  }
+  return keyHere;
+}
+
 export class PadLink {
   room: RoomView | null = null;
   private readonly sock: RoomSocket;
@@ -80,7 +100,7 @@ export class PadLink {
     base = location.origin,
   ) {
     this.sock = new RoomSocket(
-      () => wsUrl(code, { role: 'pad', id: seat, name }, base),
+      () => wsUrl(code, { role: 'pad', id: seat, key: seatKey(), name }, base),
       (m) => this.onMsg(m),
       (open) => {
         this.socketOpen = open;

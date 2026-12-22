@@ -19,6 +19,7 @@
 // Each room is one Durable Object: the single source of truth for that game. It saves itself after
 // every change, so a phone that drops (or a server restart) never loses the game.
 import { DurableObject } from "cloudflare:workers";
+import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { COORDS } from "../client/art/coords";
 import { WORLD_IDS, type WorldId } from "../engine/world";
 import type { ClientMsg, Settings } from "../room/protocol";
@@ -33,6 +34,9 @@ export interface Env {
   /** One box ("all") keeps every page's error reports. */
   REPORTS: DurableObjectNamespace<ReportBox>;
   ASSETS: Fetcher;
+  /** The guard at the door (site/worker/guard.ts): how often one network may ask, and open or load a room. */
+  ASKS?: Limiter;
+  OPENS?: Limiter;
   /** "1" only for local tests: lets a new room use faster timings. */
   ALLOW_TEST_SETTINGS?: string;
   /** "1" on a computer running the game by itself (npm run dev, the browser tests): keeps the game's own start page. */
@@ -42,6 +46,9 @@ export interface Env {
 const BASE = "/trip";
 const SAVE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const SAVE_DAYS = 90;
+/** What one phone may send: a burst of taps, then this many a second (the game itself sends a few a minute). */
+const BURST = 80;
+const PER_SECOND = 12;
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -129,65 +136,74 @@ export default {
     // Room and big-screen links (and the start page) are the app's page. Serve it for them directly
     // rather than relying on the browser sending Sec-Fetch-Mode (older iPhones don't), so a scanned
     // QR code always opens. (The file is app.html, served at /trip/app.)
-    if (path === "/" || /^\/(r\/\d{4}|tv(\/\d{4})?)\/?$/.test(path)) return env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req));
+    if (path === "/" || /^\/(r\/\d{4}|tv(\/\d{4})?)\/?$/.test(path)) return pageFor(req, await env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req)));
     const parts = path.split("/").filter(Boolean);
-    if (parts[0] !== "api") return env.ASSETS.fetch(req);
-
-    if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
-      const body = (await req.json().catch(() => ({}))) as Partial<Settings> &
-        Opening & {
-          test?: { speed?: number; testRounds?: number; dice?: unknown; inOrder?: unknown; triviaEvery?: unknown; worldEvery?: unknown; worldOrder?: unknown };
-        };
-      const settings: Partial<Settings> = {};
-      if (body.mode === "target" || body.mode === 15 || body.mode === 60) settings.mode = body.mode;
-      if (env.ALLOW_TEST_SETTINGS === "1" && body.test) {
-        if (typeof body.test.speed === "number") settings.speed = Math.min(1, Math.max(0.01, body.test.speed));
-        if (typeof body.test.testRounds === "number") settings.testRounds = Math.max(1, Math.round(body.test.testRounds));
-        if (Array.isArray(body.test.dice)) settings.dice = body.test.dice.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 6).slice(0, 40);
-        if (body.test.inOrder === true) settings.inOrder = true;
-        if (typeof body.test.triviaEvery === "number" && body.test.triviaEvery >= 0) settings.triviaEvery = body.test.triviaEvery;
-        if (typeof body.test.worldEvery === "number" && body.test.worldEvery > 0) settings.worldEvery = body.test.worldEvery;
-        if (Array.isArray(body.test.worldOrder)) settings.worldOrder = body.test.worldOrder.filter((id): id is WorldId => WORLD_IDS.includes(id));
-      }
-      for (let i = 0; i < 40; i++) {
-        const code = roomCode();
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, settings, { host: body.host, table: body.table })) return json({ code });
-      }
-      return json({ error: "busy" }, 503);
-    }
-
-    const code = parts[2];
-    if (parts[1] === "rooms" && code && /^\d{4}$/.test(code)) {
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      if (parts.length === 3 && req.method === "GET") return json(await stub.info());
-      if (parts[3] === "ws") {
-        // Header values are case-insensitive ("websocket" / "WebSocket" both appear in the wild).
-        if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
-        return stub.fetch(req);
-      }
-    }
-
-    if (parts[1] === "weather" && parts.length === 2 && req.method === "GET") return weather(ctx);
-    if (parts[1] === "trivia-sources" && parts.length === 2 && req.method === "GET") return json({ cities: triviaSources() });
-    if (parts[1] === "report" && parts.length === 2 && req.method === "POST") return report(req, env, ctx);
-    if (parts[1] === "reports" && parts.length === 2 && req.method === "GET") return json(await reportBox(env).summary());
-
-    if (parts[1] === "saves" && parts[3] === "load" && req.method === "POST") {
-      const save = (parts[2] ?? "").toUpperCase();
-      if (!/^[A-Z2-9]{6}$/.test(save)) return json({ error: "badCode" }, 400);
-      const file = await env.SAVES.get(env.SAVES.idFromName(save)).load();
-      if (!file) return json({ error: "noSave" }, 404);
-      const opening = (await req.json().catch(() => ({}))) as Opening;
-      for (let i = 0; i < 40; i++) {
-        const code = roomCode();
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).restore(code, file, { host: opening.host, table: opening.table })) return json({ code });
-      }
-      return json({ error: "busy" }, 503);
-    }
-
-    return json({ error: "notFound" }, 404);
+    if (parts[0] !== "api") return pageFor(req, await env.ASSETS.fetch(req));
+    // The guard at the door: before a room is woken, or a code tried.
+    const net = doorOf(req);
+    if (!(await mayPass(env.ASKS, net))) return tooFast();
+    const opens = req.method === "POST" && ((parts[1] === "rooms" && parts.length === 2) || parts[1] === "saves");
+    if (opens && !(await mayPass(env.OPENS, net))) return tooFast();
+    return sealed(await answer(req, env, ctx, parts));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Everything under /trip/api. */
+async function answer(req: Request, env: Env, ctx: ExecutionContext, parts: string[]): Promise<Response> {
+  if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
+    const body = ((await smallBody(req)) ?? {}) as Partial<Settings> &
+      Opening & {
+        test?: { speed?: number; testRounds?: number; dice?: unknown; inOrder?: unknown; triviaEvery?: unknown; worldEvery?: unknown; worldOrder?: unknown };
+      };
+    const settings: Partial<Settings> = {};
+    if (body.mode === "target" || body.mode === 15 || body.mode === 60) settings.mode = body.mode;
+    if (env.ALLOW_TEST_SETTINGS === "1" && body.test) {
+      if (typeof body.test.speed === "number") settings.speed = Math.min(1, Math.max(0.01, body.test.speed));
+      if (typeof body.test.testRounds === "number") settings.testRounds = Math.max(1, Math.round(body.test.testRounds));
+      if (Array.isArray(body.test.dice)) settings.dice = body.test.dice.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 6).slice(0, 40);
+      if (body.test.inOrder === true) settings.inOrder = true;
+      if (typeof body.test.triviaEvery === "number" && body.test.triviaEvery >= 0) settings.triviaEvery = body.test.triviaEvery;
+      if (typeof body.test.worldEvery === "number" && body.test.worldEvery > 0) settings.worldEvery = body.test.worldEvery;
+      if (Array.isArray(body.test.worldOrder)) settings.worldOrder = body.test.worldOrder.filter((id): id is WorldId => WORLD_IDS.includes(id));
+    }
+    for (let i = 0; i < 40; i++) {
+      const code = roomCode();
+      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, settings, { host: body.host, table: body.table })) return json({ code });
+    }
+    return json({ error: "busy" }, 503);
+  }
+
+  const code = parts[2];
+  if (parts[1] === "rooms" && code && /^\d{4}$/.test(code)) {
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+    if (parts.length === 3 && req.method === "GET") return json(await stub.info());
+    if (parts[3] === "ws") {
+      // Header values are case-insensitive ("websocket" / "WebSocket" both appear in the wild).
+      if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
+      return stub.fetch(req);
+    }
+  }
+
+  if (parts[1] === "weather" && parts.length === 2 && req.method === "GET") return weather(ctx);
+  if (parts[1] === "trivia-sources" && parts.length === 2 && req.method === "GET") return json({ cities: triviaSources() });
+  if (parts[1] === "report" && parts.length === 2 && req.method === "POST") return report(req, env, ctx);
+  if (parts[1] === "reports" && parts.length === 2 && req.method === "GET") return json(await reportBox(env).summary());
+
+  if (parts[1] === "saves" && parts[3] === "load" && req.method === "POST") {
+    const save = (parts[2] ?? "").toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(save)) return json({ error: "badCode" }, 400);
+    const file = await env.SAVES.get(env.SAVES.idFromName(save)).load();
+    if (!file) return json({ error: "noSave" }, 404);
+    const opening = ((await smallBody(req)) ?? {}) as Opening;
+    for (let i = 0; i < 40; i++) {
+      const code = roomCode();
+      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).restore(code, file, { host: opening.host, table: opening.table })) return json({ code });
+    }
+    return json({ error: "busy" }, 503);
+  }
+
+  return json({ error: "notFound" }, 404);
+}
 
 interface Attachment {
   id: string;
@@ -196,6 +212,7 @@ interface Attachment {
 export class RoomDO extends DurableObject<Env> {
   private room: Room | null = null;
   private readonly roomEnv: RoomEnv = { now: () => Date.now(), random: randomUnit };
+  private readonly pace = new Pace(BURST, PER_SECOND);
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -204,7 +221,8 @@ export class RoomDO extends DurableObject<Env> {
       if (!st) return;
       this.room = new Room(st, this.roomEnv);
       // Woken from hibernation or restarted: recount who is actually connected.
-      this.room.presence(ctx.getWebSockets().map((ws) => (ws.deserializeAttachment() as Attachment).id));
+      // (A socket turned away has no id: it's nobody's, and must not keep the room from starting.)
+      this.room.presence(ctx.getWebSockets().flatMap((ws) => (ws.deserializeAttachment() as Attachment | null)?.id ?? []));
     });
   }
 
@@ -261,8 +279,10 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    const how = this.pace.next(ws);
+    if (how === "cut") return cutOff(ws);
     const att = ws.deserializeAttachment() as Attachment | null;
-    if (!this.room || !att || typeof message !== "string" || message.length > 8192) return;
+    if (how === "skip" || !this.room || !att || typeof message !== "string" || message.length > 8192) return;
     let msg: ClientMsg;
     try {
       msg = JSON.parse(message);

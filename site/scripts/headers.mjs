@@ -43,7 +43,7 @@ export function policy(more = {}) {
 /** The lines of a `_headers` file for the pages at `path`. `may`: what the app asks the phone for (camera, microphone, …). */
 export function pageHeaders(path, { more = {}, may = [] } = {}) {
   const asked = ["camera", "microphone", "geolocation", "gyroscope", "accelerometer"].map((what) => `${what}=(${may.includes(what) ? "self" : ""})`);
-  const never = ["payment", "usb", "serial", "hid", "bluetooth", "midi", "browsing-topics"].map((what) => `${what}=()`);
+  const never = ["payment", "usb", "serial", "hid", "midi", "browsing-topics"].map((what) => `${what}=()`);
   const csp = `Content-Security-Policy: ${policy(more)}`;
   // (Cloudflare reads at most 2,000 characters of a line)
   if (csp.length > 1900) throw new Error(`the policy is ${csp.length} characters long: Cloudflare would leave it out`);

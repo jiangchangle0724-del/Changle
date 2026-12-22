@@ -3,6 +3,7 @@
 // script, in the page's look (src/page.ts: its tokens and night colors), Chinese or English.
 import { esc } from "./labels";
 import { CSS, SCRIPT } from "./page";
+import { ourScript } from "./scripts";
 import type { Lang } from "./types";
 
 const FORM_CSS = `
@@ -36,6 +37,18 @@ function page(lang: Lang, title: string, body: string, script: string): string {
   return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#0e0c22"><title>${esc(title)}</title><script>${SCRIPT}</script><style>${CSS}${FORM_CSS}</style></head><body><main><div class="bar"><a href="/go/?lang=${lang}">‹ ${zh ? "玩什么" : "What's On"}</a></div>${body}</main><script>${script}</script></body></html>`;
 }
 
+/** The submission form's script, in each language. */
+function submitScript(lang: Lang): string {
+  const t = (a: string, b: string) => (lang === "zh" ? a : b);
+  return `(function(){var f=document.getElementById("f"),m=document.getElementById("msg"),th=document.getElementById("thumb"),img="";
+function say(s){m.hidden=false;m.textContent=s}
+f.image.addEventListener("change",function(){var x=f.image.files&&f.image.files[0];img="";th.hidden=true;if(!x)return;var r=new FileReader();r.onload=function(){var i=new Image();i.onload=function(){var k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);img=c.toDataURL("image/jpeg",0.8);th.src=img;th.hidden=false};i.src=r.result};r.readAsDataURL(x)});
+f.addEventListener("submit",function(e){e.preventDefault();var b=f.querySelector("button");if(!f.link.value.trim()&&!f.text.value.trim()&&!img){say(${JSON.stringify(t("请至少贴一个链接、一段文字或一张图。", "Please add a link, some words or a picture."))});return}
+b.disabled=true;say(${JSON.stringify(t("正在交给我们，读一下内容要几秒钟……", "Sending, reading it takes a few seconds…"))});
+fetch("/go/api/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({link:f.link.value,text:f.text.value,image:img,contact:f.contact.value,website:f.website.value,lang:${JSON.stringify(lang)}})}).then(function(r){return r.json().then(function(j){return[r.status,j]})}).then(function(a){b.disabled=false;if(a[0]===200){f.reset();img="";th.hidden=true;say(a[1].draft&&a[1].draft.title?${JSON.stringify(t("收到了，谢谢！我们读出来是：", "Got it, thank you! We read it as: "))}+a[1].draft.title+(a[1].draft.start?" · "+a[1].draft.start.replace("T"," "):""):${JSON.stringify(t("收到了，谢谢！我们会看一下。", "Got it, thank you! We'll have a look."))})}else if(a[0]===429){say(${JSON.stringify(t("今天投稿太多了，明天再来吧。", "Too many today: please try again tomorrow."))})}else if(a[0]===413){say(${JSON.stringify(t("图片太大了，换一张小一点的。", "That picture is too big: try a smaller one."))})}else{say(${JSON.stringify(t("没交上，检查一下链接再试一次。", "That didn't go through: check the link and try again."))})}}).catch(function(){b.disabled=false;say(${JSON.stringify(t("网络不通，等一下再试。", "No connection: try again in a moment."))})})})})();`;
+}
+const SUBMIT_SCRIPT = { zh: ourScript(submitScript("zh")), en: ourScript(submitScript("en")) };
+
 /** /go/submit: a link, some words, a poster, a way to reach the sender (only the owner sees it). */
 export function renderSubmit(lang: Lang): string {
   const zh = lang === "zh";
@@ -52,19 +65,11 @@ export function renderSubmit(lang: Lang): string {
 <button class="go" type="submit">${t("交给我们", "Send it")}</button>
 <p class="msg" id="msg" role="status" hidden></p>
 </form>`;
-  const script = `(function(){var f=document.getElementById("f"),m=document.getElementById("msg"),th=document.getElementById("thumb"),img="";
-function say(s){m.hidden=false;m.textContent=s}
-f.image.addEventListener("change",function(){var x=f.image.files&&f.image.files[0];img="";th.hidden=true;if(!x)return;var r=new FileReader();r.onload=function(){var i=new Image();i.onload=function(){var k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);img=c.toDataURL("image/jpeg",0.8);th.src=img;th.hidden=false};i.src=r.result};r.readAsDataURL(x)});
-f.addEventListener("submit",function(e){e.preventDefault();var b=f.querySelector("button");if(!f.link.value.trim()&&!f.text.value.trim()&&!img){say(${JSON.stringify(t("请至少贴一个链接、一段文字或一张图。", "Please add a link, some words or a picture."))});return}
-b.disabled=true;say(${JSON.stringify(t("正在交给我们，读一下内容要几秒钟……", "Sending, reading it takes a few seconds…"))});
-fetch("/go/api/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({link:f.link.value,text:f.text.value,image:img,contact:f.contact.value,website:f.website.value,lang:${JSON.stringify(lang)}})}).then(function(r){return r.json().then(function(j){return[r.status,j]})}).then(function(a){b.disabled=false;if(a[0]===200){f.reset();img="";th.hidden=true;say(a[1].draft&&a[1].draft.title?${JSON.stringify(t("收到了，谢谢！我们读出来是：", "Got it, thank you! We read it as: "))}+a[1].draft.title+(a[1].draft.start?" · "+a[1].draft.start.replace("T"," "):""):${JSON.stringify(t("收到了，谢谢！我们会看一下。", "Got it, thank you! We'll have a look."))})}else if(a[0]===429){say(${JSON.stringify(t("今天投稿太多了，明天再来吧。", "Too many today: please try again tomorrow."))})}else if(a[0]===413){say(${JSON.stringify(t("图片太大了，换一张小一点的。", "That picture is too big: try a smaller one."))})}else{say(${JSON.stringify(t("没交上，检查一下链接再试一次。", "That didn't go through: check the link and try again."))})}}).catch(function(){b.disabled=false;say(${JSON.stringify(t("网络不通，等一下再试。", "No connection: try again in a moment."))})})})})();`;
-  return page(lang, t("投稿 · 玩什么", "Send us an event · What's On"), body, script);
+  return page(lang, t("投稿 · 玩什么", "Send us an event · What's On"), body, SUBMIT_SCRIPT[zh ? "zh" : "en"]);
 }
 
-/** /go/admin: the owner's page. The list comes from the API with the phone's changle.ca session. */
-export function renderAdmin(): string {
-  const body = `<h1>投稿 · Submissions</h1><p class="lead" id="who">正在看你是不是站长……</p><div class="subs" id="list"></div>`;
-  const script = `(function(){var tok="";try{tok=localStorage.getItem("changle.session")||""}catch(_){}
+/** The owner's page's script. */
+const ADMIN_SCRIPT = ourScript(`(function(){var tok="";try{tok=localStorage.getItem("changle.session")||""}catch(_){}
 var who=document.getElementById("who"),list=document.getElementById("list");
 function api(p,o){o=o||{};o.headers=Object.assign({authorization:"Bearer "+tok},o.headers||{});return fetch(p,o)}
 function el(t,a,txt){var e=document.createElement(t);for(var k in a||{})e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e}
@@ -81,6 +86,10 @@ var acts=el("div",{class:"acts"}),ok=el("button",{class:"go",type:"button"},"同
 function send(body){ok.disabled=no.disabled=true;api("/go/api/admin/submissions/"+s.id,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){return[r.ok,j]})}).then(function(a){if(a[0]){box.className="sub done";out.textContent=a[1].status==="approved"?"已上清单（几分钟内出现在 changle.ca/go）。":"已标成不要。"}else{ok.disabled=no.disabled=false;out.textContent="没成功："+(a[1].error||"")}}).catch(function(){ok.disabled=no.disabled=false;out.textContent="网络不通，等一下再试。"})}
 ok.addEventListener("click",function(){var n=function(v){return v.value.trim()===""?null:Number(v.value)};send({action:"approve",draft:{title:f.title.value,start:f.start.value,end:f.end.value,place:f.place.value,address:f.address.value,city:f.city.value,priceMin:n(f.priceMin),priceMax:n(f.priceMax),isFree:f.isFree.checked,url:f.url.value,description:f.description.value,eventbriteId:d.eventbriteId||null}})});
 no.addEventListener("click",function(){send({action:"reject"})})}else if(d.title){box.appendChild(el("p",{},d.title+(d.start?" · "+d.start.replace("T"," "):"")))}
-list.appendChild(box)}})();`;
-  return page("zh", "投稿 · 站长", body, script);
+list.appendChild(box)}})();`);
+
+/** /go/admin: the owner's page. The list comes from the API with the phone's changle.ca session. */
+export function renderAdmin(): string {
+  const body = `<h1>投稿 · Submissions</h1><p class="lead" id="who">正在看你是不是站长……</p><div class="subs" id="list"></div>`;
+  return page("zh", "投稿 · 站长", body, ADMIN_SCRIPT);
 }

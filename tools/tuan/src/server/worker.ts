@@ -118,6 +118,7 @@ import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, sha256, used } from "./gate";
+import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
 import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
@@ -2599,6 +2600,9 @@ const PAGE_HEADERS: Record<string, string> = {
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
   "x-robots-tag": "noindex, nofollow",
+  "strict-transport-security": "max-age=63072000; includeSubDomains",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 const plain = (text: string, status: number) => new Response(text, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
 
@@ -3099,12 +3103,15 @@ export default {
       return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
     }
     if (url.pathname === `${BASE}/api/e` && req.method === "POST") {
-      await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
+      if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
       return new Response(null, { status: 204 });
     }
     if (parts[0] !== "api") return page(req, env, url, parts);
+    // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
+    const net = whereFrom(req);
+    if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
     try {
-      return await api(req, env, ctx, url, parts.slice(1));
+      return sealed(await api(req, env, ctx, url, parts.slice(1)));
     } catch (e) {
       console.error("tuan", req.method, apiRoute(parts), errorKind(e));
       return refuse("failed");
