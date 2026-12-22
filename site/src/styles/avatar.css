@@ -5,8 +5,14 @@
 .mk {
   position: fixed;
   inset: 0;
-  z-index: 55;
   display: flex;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   justify-content: center;
   background: var(--night);
   color: var(--moon);

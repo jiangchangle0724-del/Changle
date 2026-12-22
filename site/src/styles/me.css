@@ -851,6 +851,32 @@ img.card-pic {
   color: var(--color-on-accent);
   font: 800 var(--text-xl) / 1 var(--font-display);
 }
+.fc-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fc-name svg {
+  width: 15px;
+  height: 15px;
+  color: var(--gel-amber);
+}
+.for-members {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  text-wrap: pretty;
+}
+.for-members .ui-art {
+  width: min(180px, 44vw);
+  height: auto;
+}
+.for-members p {
+  margin: 0;
+  max-width: 28ch;
+  line-height: var(--leading);
+}
 .fc:active .fc-pic {
   transform: scale(0.92);
 }

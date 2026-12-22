@@ -1604,6 +1604,47 @@ function fakeStripe(live: boolean) {
   void s;
 }
 
+// ---- AI avatars: a member's (Steve, Dec 22, 2026) ----
+{
+  const { hub, s } = await hubOn();
+  const boss = await join(hub, "boss@example.test", "boss-phone-0001");
+  const cat = await join(hub, "cat@example.test", "draw-phone-0001");
+  const dog = await join(hub, "dog@example.test", "draw-phone-0002");
+  const ask = (who: { token: string }) => hub.drawAllowance({ token: who.token, ticket: "" });
+  const draw = (who: { token: string }, limited = false) => hub.drawGate({ token: who.token, ticket: "", ip: "", limited });
+  const draws = async (who: { token: string }) => ((await req(hub, "GET", "/me", undefined, who.token)).json.user as Row).draws;
+
+  assert.deepEqual(await ask(cat), { left: 0, per: 20, members: true });
+  assert.deepEqual(await draw(cat), { error: "members" });
+  assert.equal(await draws(cat), false);
+  assert.deepEqual(await hub.drawGate({ token: "", ticket: "", ip: "" }), { error: "signin" });
+  ok("AI avatars: not without a membership");
+
+  assert.equal((await req(hub, "POST", "/admin/members", { email: "cat@example.test", months: 1 }, boss.token, "boss-phone-0001")).status, 200);
+  assert.equal(await draws(cat), true);
+  assert.deepEqual(await draw(cat), { key: "e:cat@example.test", left: 19 });
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7)]).toString("base64");
+  assert.equal((await req(hub, "PUT", "/me/figure", { full: jpeg, round: jpeg, mime: "image/jpeg", choices: {} }, cat.token)).status, 200);
+  assert.deepEqual(await ask(cat), { left: 19, per: 20 });
+  for (let i = 0; i < 19; i++) await draw(cat);
+  assert.deepEqual(await draw(cat), { error: "month" });
+  await hub.drawRefund({ key: "e:cat@example.test", ip: "" });
+  assert.deepEqual(await ask(cat), { left: 1, per: 20 });
+  assert.deepEqual(await draw(cat, true), { error: "locked" });
+  ok("AI avatars: a member draws, twenty a month, and choosing one doesn't end it");
+
+  await req(hub, "POST", "/admin/members", { email: "cat@example.test", end: true, uid: cat.id }, boss.token, "boss-phone-0001");
+  assert.deepEqual(await draw(cat), { error: "members" });
+  assert.equal((await req(hub, "DELETE", "/me/avatar", undefined, cat.token)).status, 200);
+  assert.equal(((await req(hub, "POST", "/me/figure/use", {}, cat.token)).json.user as Row).face, "anime");
+  ok("AI avatars: a membership over, the drawing you have is still yours to show");
+
+  assert.deepEqual(await draw(boss), { key: "e:boss@example.test", left: null });
+  s.db.prepare(`UPDATE users SET perks = 'wish' WHERE id = ?`).run(dog.id);
+  assert.ok("key" in (await draw(dog, true)));
+  ok("AI avatars: no limit for the owner; a wish come true draws its limited outfits");
+}
+
 console.log(`\nall ${n} passed`);
 // (the first hub in "stopped mid-try" still has its never-answered send on a 30-second timer)
 process.exit(0);

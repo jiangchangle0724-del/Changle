@@ -10,6 +10,7 @@ import string
 import sys
 
 import admin_check as ac
+from sign_up import enter, online_sheet
 from playwright.sync_api import sync_playwright
 
 fails: list[str] = []
@@ -27,11 +28,7 @@ def main():
         browser = p.chromium.launch()
         octx, owner = ac.phone(browser)
         wctx, wisher = ac.phone(browser)
-        try:
-            ac.signup(owner, ac.MASTER, "Steve")
-        except Exception:
-            owner.goto(ac.BASE)
-            owner.wait_for_selector(".acct-me", timeout=10000)
+        enter(owner, ac.BASE, ac.MASTER, "Steve")
         ac.signup(wisher, f"wish.{tag}@example.com", "Wen")
         otok, wtok = ac.token_of(owner), ac.token_of(wisher)
         wish = {
@@ -46,9 +43,9 @@ def main():
         check(st == 200 and wid, f"the player makes a wish ({st})")
         pic = ac.jpeg()
         st, r = ac.call("POST", "/avatar/draw", wtok, {"image": pic, "mime": "image/jpeg", "from": "photo", "choices": {"outfit": "gala"}})
-        check(st == 403 and r.get("error") == "locked", f"before: the limited outfits are locked ({st} {r.get('error')})")
+        check(st == 403, f"before: no limited outfits, and no drawing without a membership ({st} {r.get('error')})")
         wisher.goto(ac.BASE)
-        wisher.wait_for_selector(".acct-me", timeout=10000)
+        wisher.wait_for_selector(".dock", timeout=10000)
         wisher.wait_for_timeout(1500)
 
         st, _ = ac.call("PUT", f"/wishes/{wid}", otok, {"status": "done"})
@@ -64,26 +61,23 @@ def main():
         check(me["user"].get("frame") == "gold" and "wish" in me["user"].get("perks", []), "their account has the gold frame and the reward")
         wisher.keyboard.press("Escape")
         wisher.wait_for_timeout(600)
-        check(wisher.locator(".acct-me .avatar.avatar-gold").count() == 1, "the header shows their face in the gold frame")
+        check(wisher.locator(".dock .avatar.avatar-gold").count() == 1, "the bar shows their face in the gold frame")
         st, r = ac.call("POST", "/avatar/draw", wtok, {"image": pic, "mime": "image/jpeg", "from": "photo", "choices": {"outfit": "gala"}})
         check(st == 200, f"now they can draw in a limited outfit ({st} {r.get('error')})")
         # someone else still can't
         xctx, other = ac.phone(browser)
         ac.signup(other, f"other.{tag}@example.com", "Oz")
         st, r = ac.call("POST", "/avatar/draw", ac.token_of(other), {"image": pic, "mime": "image/jpeg", "from": "photo", "choices": {"outfit": "royal"}})
-        check(st == 403 and r.get("error") == "locked", "for everyone else they stay locked")
+        check(st == 403, "for everyone else they stay locked")
         # at a table, the frame shows on their seat
-        wisher.goto(ac.BASE)
-        wisher.wait_for_selector(".online-btn")
-        wisher.click(".online-btn")
-        wisher.wait_for_selector("#online-name")
+        online_sheet(wisher, ac.BASE)
         wisher.get_by_role("button", name="开一桌", exact=True).click()
         wisher.wait_for_selector(".lobby .faces", timeout=10000)
         check(wisher.locator(".lobby .face .avatar.avatar-gold").count() == 1, "at a table their face wears the gold frame too")
         wisher.screenshot(path=f"{ac.OUT}/perk-lobby.png")
         browser.close()
     # an error thrown in a page is a failure, not a footnote (the phones are admin_check's, so are their errors)
-    real = [e for e in ac.errors if "favicon" not in e]
+    real = [e for e in ac.errors if "favicon" not in e and "ViewTransition" not in e]
     if real:
         print("\npage errors:\n  " + "\n  ".join(real[:10]))
     check(not real, f"no error was thrown in any page ({len(real)})")

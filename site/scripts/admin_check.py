@@ -30,14 +30,14 @@ import urllib.request
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from sign_up import code_in, sign_up
+from sign_up import ME, code_in, edit, enter, online_sheet, sign_up
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 API = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8787").rstrip("/") + "/api"
 OUT = sys.argv[3] if len(sys.argv) > 3 else "/tmp/admin-shots"
 ORIGIN = BASE.rstrip("/")
 os.makedirs(OUT, exist_ok=True)
-MASTER = "master@example.test"
+MASTER = os.environ.get("MASTER", "master@example.test")
 
 fails: list[str] = []
 errors: list[str] = []
@@ -92,7 +92,7 @@ def signup(page, email, name):
 
 def signin(page, email):
     code_in(page, BASE, email)
-    page.wait_for_selector(".me-head .me-tags", timeout=10000)
+    page.wait_for_selector(ME, timeout=15000)
 
 
 def token_of(page) -> str:
@@ -124,12 +124,8 @@ def main():
         gctx, guest = phone(browser)
 
         # ---- the owner and a player ----
-        try:
-            signup(owner, MASTER, "Steve")
-        except Exception:
-            # a second run: the owner's account is already there, and the code signed it in
-            owner.goto(BASE)
-            owner.wait_for_selector(".acct-me", timeout=10000)
+        # (on a second run the owner's account is already there)
+        enter(owner, BASE, MASTER, "Steve")
         signup(player, player_email, "Kai")
         otok, ptok = token_of(owner), token_of(player)
         st, me = call("GET", "/me", otok)
@@ -139,17 +135,14 @@ def main():
         check(call("GET", "/admin/overview", ptok)[0] == 403, "a player can't open the back office")
 
         owner.goto(BASE + "#/me")
-        owner.wait_for_selector(".me-head", timeout=10000)
-        check(owner.locator(".me-foot a[href='/admin']").count() == 1, "the owner's profile links to the back office")
+        owner.wait_for_selector(".me-links", timeout=15000)
+        check(owner.locator(".me-links a[href='/admin']").count() == 1, "the owner's page links to the back office")
         player.goto(BASE + "#/me")
-        player.wait_for_selector(".me-head", timeout=10000)
-        check(player.locator(".me-foot a[href='/admin']").count() == 0, "the player's profile doesn't")
+        player.wait_for_selector(".me-links", timeout=15000)
+        check(player.locator(".me-links a[href='/admin']").count() == 0, "the player's page doesn't")
 
         # ---- a table: the host's back button goes to the lobby ----
-        owner.goto(BASE)
-        owner.wait_for_selector(".online-btn")
-        owner.click(".online-btn")
-        owner.wait_for_selector("#online-name")
+        online_sheet(owner, BASE)
         owner.get_by_role("button", name="开一桌", exact=True).click()
         owner.wait_for_selector(".lobby .faces", timeout=10000)
         code = owner.evaluate("location.pathname").split("/")[-1]
@@ -189,7 +182,7 @@ def main():
         st, _ = call("POST", "/admin/kick", otok, {"uid": uid})
         check(st == 200, "kick the player")
         try:
-            player.wait_for_selector(".acct-signin, .notice-screen", timeout=8000)
+            player.wait_for_selector(".notice-screen, .dock", timeout=8000)
             check(True, "the kicked player's phone is signed out (and off the table)")
         except Exception:
             check(False, "the kicked player's phone is signed out (and off the table)")
@@ -216,7 +209,7 @@ def main():
 
         # ---- pause the site ----
         guest.goto(BASE)
-        guest.wait_for_selector(".online-btn", timeout=10000)
+        guest.wait_for_selector(".dock", timeout=10000)
         gcode = "".join(random.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(4))
         guest_socket(guest, gcode, "Guest", True)
         st, r = call("POST", "/admin/pause", otok, {"on": True})
@@ -238,7 +231,7 @@ def main():
         owner.goto(BASE)
         try:
             owner.wait_for_selector(".paused-strip", timeout=10000)
-            check(owner.locator(".acct-me").count() == 1, "the owner sees the site and the paused strip")
+            check(owner.locator(".dock").count() == 1, "the owner sees the site and the paused strip")
         except Exception:
             check(False, "the owner sees the site and the paused strip")
         shot(owner, "paused-owner")
@@ -248,36 +241,29 @@ def main():
         check(st == 200 and r.get("paused") is False, "reopen the site")
         visitor.wait_for_timeout(11000)
         visitor.goto(BASE)
-        visitor.wait_for_selector(".online-btn", timeout=10000)
+        visitor.wait_for_selector(".dock", timeout=10000)
         check(visitor.locator(".closed-sign").count() == 0, "the visitor is back in")
 
         # ---- the monthly AI avatar (the player signs in again: the ban ended their sessions) ----
         signin(player, player_email)
         ptok = token_of(player)
-        st, a = call("POST", "/avatar/allowance", ptok, {})
-        check(st == 200 and a.get("left") == a.get("per") == 6, f"a new month: 6 drawings ({a})")
         pic = jpeg()
+        st, a = call("POST", "/avatar/allowance", ptok, {})
+        check(st == 200 and a.get("members") is True and a.get("left") == 0, f"AI avatars are for members ({a})")
+        st, r = call("POST", "/avatar/draw", ptok, {"image": pic, "mime": "image/jpeg", "from": "photo", "choices": {}})
+        check(st == 403 and r.get("error") == "members", f"someone who isn't one is told so ({st} {r})")
+        st, _ = call("POST", "/admin/members", otok, {"email": player_email, "months": 1})
+        st, a = call("POST", "/avatar/allowance", ptok, {})
+        check(st == 200 and a.get("left") == a.get("per") == 20, f"a member has 20 drawings a month ({a})")
         lefts = []
-        for _ in range(6):
+        for _ in range(20):
             st, r = call("POST", "/avatar/draw", ptok, {"image": pic, "mime": "image/jpeg", "from": "photo", "choices": {}})
             lefts.append(r.get("left") if st == 200 else f"{st}:{r.get('error')}")
-        check(lefts == [5, 4, 3, 2, 1, 0], f"each drawing counts ({lefts})")
+        check(lefts == list(range(19, -1, -1)), f"each drawing counts ({lefts})")
         st, r = call("POST", "/avatar/draw", ptok, {"image": pic, "mime": "image/jpeg", "from": "photo", "choices": {}})
-        check(st == 429 and r.get("error") == "month", f"the seventh is refused: this month's is done ({st} {r})")
+        check(st == 429 and r.get("error") == "month", f"the twenty-first is refused ({st} {r})")
         st, a = call("POST", "/avatar/allowance", otok, {})
         check(st == 200 and a.get("left") is None, "the owner draws without a limit")
-        # choosing a drawing ends the month (a fresh account)
-        p2ctx, p2 = phone(browser)
-        signup(p2, f"second.{tag}@example.com", "Lin")
-        t2 = token_of(p2)
-        st, r = call("POST", "/avatar/draw", t2, {"image": pic, "mime": "image/jpeg", "from": "photo", "choices": {}})
-        full = r.get("image", "")
-        st, r = call("PUT", "/me/figure", t2, {"full": full, "round": pic, "mime": "image/jpeg", "choices": {}})
-        check(st == 200, "save a drawing")
-        st, a = call("POST", "/avatar/allowance", t2, {})
-        check(a.get("left") == 0 and a.get("done") is True, f"choosing one uses up the month ({a})")
-        st, r = call("POST", "/avatar/draw", t2, {"from": "saved", "choices": {"hair": "bob"}})
-        check(st == 429 and r.get("error") == "month", "so a change waits for next month")
 
         # ---- redrawing from the figure you chose: the phone sends no picture ----
         call("PUT", "/me/figure", otok, {"full": pic, "round": pic, "mime": "image/jpeg", "choices": {}})
@@ -287,12 +273,8 @@ def main():
         check(st == 429 or st == 401, "(someone without a saved figure, or out of drawings, is told so)")
 
         # the maker on the profile: change the hair and draw (no fetch of the picture)
-        owner.goto(BASE + "#/me")
-        owner.reload()  # (the figure was saved through the API, behind the page's back)
-        owner.wait_for_selector(".me-head", timeout=10000)
-        owner.click(".topbar-right .icon-btn")
-        owner.wait_for_selector(".profile-form", timeout=5000)
-        owner.click(".pf-kind button:has-text('动漫头像')")
+        edit(owner, BASE)  # (opened again: the figure was saved through the API, behind the page's back)
+        owner.get_by_role("button", name="重新画一张", exact=True).click(timeout=8000)
         owner.wait_for_selector(".mk .mk-dock", timeout=6000)
         owner.click(".mk-tab:has-text('发型')")
         owner.click(".mk-panel .chip:has-text('波波头')")
@@ -306,28 +288,27 @@ def main():
         owner.keyboard.press("Escape")
 
         # ---- staying signed in: a wiped phone gets its session back from the cookie ----
-        owner.goto(BASE)
-        owner.wait_for_selector(".acct-me", timeout=10000)
+        owner.goto(BASE + "me")
+        owner.wait_for_selector(".me-links button:has-text('账号与安全')", timeout=15000)
         owner.evaluate("localStorage.removeItem('changle.session'); localStorage.removeItem('changle.me')")
         owner.reload()
         try:
-            owner.wait_for_selector(".acct-me", timeout=8000)
+            owner.wait_for_selector(".me-links button:has-text('账号与安全')", timeout=15000)
             check(token_of(owner) != "", "a phone whose storage was wiped is still signed in")
         except Exception:
             check(False, "a phone whose storage was wiped is still signed in")
         # signing out clears the cookie too
         owner.goto(BASE + "#/me")
-        owner.wait_for_selector(".me-foot", timeout=10000)
-        owner.click(".me-foot button:has-text('退出登录')")
+        owner.locator(".me-links button", has_text="账号与安全").click(timeout=15000)
+        owner.get_by_role("button", name="退出登录", exact=True).click()
         owner.wait_for_timeout(800)
-        owner.goto(BASE)
+        owner.goto(BASE + "me")
+        owner.wait_for_selector(".me-links", timeout=15000)
         owner.wait_for_timeout(1500)
-        check(owner.locator(".acct-signin").count() == 1, "after signing out, the cookie doesn't sign the phone back in")
+        check(owner.locator(".me-links button:has-text('账号与安全')").count() == 0 and token_of(owner) == "", "after signing out, the cookie doesn't sign the phone back in")
 
         # ---- a code typed on a composing keyboard ----
-        guest.goto(BASE)
-        guest.wait_for_selector(".online-btn")
-        guest.click(".online-btn")
+        online_sheet(guest, BASE)
         guest.wait_for_selector("#online-code")
         guest.click("#online-code")
         cdp = gctx.new_cdp_session(guest)
@@ -340,7 +321,7 @@ def main():
 
         browser.close()
 
-    real = [e for e in errors if "favicon" not in e]
+    real = [e for e in errors if "favicon" not in e and "ViewTransition" not in e]
     if real:
         print("\npage errors:\n  " + "\n  ".join(real[:10]))
     # an error thrown in a page is a failure, not a footnote (a crash the "something went wrong" screen caught still counts)

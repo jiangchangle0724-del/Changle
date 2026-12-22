@@ -101,11 +101,12 @@ const TICKET_TTL = 60 * 60_000;
 /** how far back the back office shows email changes, and may put an address back (`/admin/email/revert`) */
 const REVERT_WITHIN = 30 * 86_400_000;
 /**
- * AI avatars: one a month each. A month's go is a few drawings (the first, then changes to hair,
- * clothes and so on); choosing one ("use this one") ends the month's go. Per network and for
- * everyone together there is also a daily ceiling (the bill's). The owner and admins draw freely.
+ * AI avatars are a member's (Steve, Dec 22, 2026: 所有 AI 做的都是会员才有的功能; a toy everyone dresses
+ * for free). This many drawings a month: more than anyone wants, and a lid on what one account can
+ * cost. Per network and for everyone together there is a daily ceiling too (the bill's). The owner
+ * and admins draw freely.
  */
-export const DRAWS_PER_MONTH = 6;
+export const DRAWS_PER_MONTH = 20;
 const DRAWS_PER_IP = 40;
 const DRAWS_PER_DAY = 400;
 /** Signed in stays signed in: a session lasts five years past the last time it was used. */
@@ -639,8 +640,6 @@ export class Hub extends DurableObject<HubEnv> {
       );
       hideToy(this.sql, me.id);
       this.showFigure(me.id);
-      // choosing a drawing is this month's AI avatar
-      if (!this.drawsFree(me)) this.monthDone(`e:${me.email}`);
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // a figure saved before figures were cut out: the phone cuts it out now (no drawing counted)
@@ -1042,7 +1041,7 @@ export class Hub extends DurableObject<HubEnv> {
     const owner = this.isMaster(u);
     const t = toyOf(this.sql, u.id);
     const face = t?.shown ? "toy" : f.shown ? "anime" : u.av > 0 ? "photo" : "none";
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
   }
 
   /** What someone's page stands on its stage: their 公仔 when it's the face they show, else whether there's a drawn figure. */
@@ -1095,6 +1094,11 @@ export class Hub extends DurableObject<HubEnv> {
     return !!u && this.isAdmin(u);
   }
 
+  /** Members, whoever is let off the limit, and whoever's wish came true: the limited outfits they were promised are drawn. */
+  private mayDraw(u: U | null) {
+    return !!u && (this.drawsFree(u) || u.perks.includes("wish") || !!memberOf(this.sql, u.id, Date.now()));
+  }
+
   /** Who is asking to draw: a session, or a sign-up in progress (a ticket, no account yet). */
   private async drawer(g: { token: string; ticket: string }): Promise<{ who: string; u: U | null } | null> {
     if (g.token) {
@@ -1110,27 +1114,17 @@ export class Hub extends DurableObject<HubEnv> {
 
   private month(who: string) {
     const month = new Date().toISOString().slice(0, 7);
-    const r = this.one(`SELECT month, n, done FROM months WHERE k = ?`, who);
-    if (!r || r.month !== month) return { month, n: 0, done: false };
-    return { month, n: Number(r.n), done: Number(r.done) === 1 };
+    const r = this.one(`SELECT month, n FROM months WHERE k = ?`, who);
+    return { month, n: r?.month === month ? Number(r.n) : 0 };
   }
 
-  private monthDone(who: string) {
-    const month = new Date().toISOString().slice(0, 7);
-    this.sql.exec(
-      `INSERT INTO months (k, month, n, done) VALUES (?, ?, 0, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN month = excluded.month THEN n ELSE 0 END, done = 1, month = excluded.month`,
-      who,
-      month,
-    );
-  }
-
-  /** How many drawings are left this month (null: no limit), before anyone takes a photo. */
-  async drawAllowance(g: { token: string; ticket: string }): Promise<{ left: number | null; done: boolean; per: number } | { error: string }> {
+  /** How many drawings are left this month (null: no limit), before anyone takes a photo. `members`: none, for they are a member's. */
+  async drawAllowance(g: { token: string; ticket: string }): Promise<{ left: number | null; per: number; members?: true } | { error: string }> {
     const p = await this.drawer(g);
     if (!p) return { error: "signin" };
-    if (this.drawsFree(p.u)) return { left: null, done: false, per: DRAWS_PER_MONTH };
-    const m = this.month(p.who);
-    return { left: m.done ? 0 : Math.max(0, DRAWS_PER_MONTH - m.n), done: m.done, per: DRAWS_PER_MONTH };
+    if (this.drawsFree(p.u)) return { left: null, per: DRAWS_PER_MONTH };
+    if (!this.mayDraw(p.u)) return { left: 0, per: DRAWS_PER_MONTH, members: true };
+    return { left: Math.max(0, DRAWS_PER_MONTH - this.month(p.who).n), per: DRAWS_PER_MONTH };
   }
 
   /**
@@ -1147,16 +1141,17 @@ export class Hub extends DurableObject<HubEnv> {
     if (this.isBanned(p.who)) return { error: "banned" };
     const day = new Date().toISOString().slice(0, 10);
     const used = (k: string) => Number(this.one(`SELECT n FROM draws WHERE k = ? AND day = ?`, k, day)?.n ?? 0);
+    if (!this.mayDraw(p.u)) return { error: "members" };
     if (used("all") >= DRAWS_PER_DAY) return { error: "closed" };
     const m = this.month(p.who);
     if (!free) {
-      if (m.done || m.n >= DRAWS_PER_MONTH) return { error: "month" };
+      if (m.n >= DRAWS_PER_MONTH) return { error: "month" };
       if (g.ip && used(`ip:${g.ip}`) >= DRAWS_PER_IP) return { error: "limit" };
     }
     for (const k of ["all", ...(g.ip && !free ? [`ip:${g.ip}`] : [])])
       this.sql.exec(`INSERT INTO draws (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN day = excluded.day THEN n + 1 ELSE 1 END, day = excluded.day`, k, day);
     this.sql.exec(
-      `INSERT INTO months (k, month, n, done) VALUES (?, ?, 1, 0) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN month = excluded.month THEN n + 1 ELSE 1 END, done = CASE WHEN month = excluded.month THEN done ELSE 0 END, month = excluded.month`,
+      `INSERT INTO months (k, month, n, done) VALUES (?, ?, 1, 0) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN month = excluded.month THEN n + 1 ELSE 1 END, done = 0, month = excluded.month`,
       p.who,
       m.month,
     );

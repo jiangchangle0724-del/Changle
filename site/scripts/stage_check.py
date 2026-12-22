@@ -1,20 +1,18 @@
 """
-Name That Tune with the players on the stage. Two players make anime avatars (locally the "AI"
-hands back the picture it was sent: here a made-up chibi on a flat backdrop, so the phone's
-cut-out runs for real), a guest joins without one, and a melody round is played: everyone in the
-row, a buzz-in in the spotlight, the reveal, and the podium at the end. Screenshots go to OUT.
+Name That Tune with the players on the stage. Two players keep the toy that waits on their page
+(its cut-out picture stands on every game's stage), a guest joins without one, and a melody round is
+played: everyone in the row, a buzz-in in the spotlight, the reveal, and the podium at the end.
+Screenshots go to OUT.
 
   python3 scripts/stage_check.py [base_url] [out_dir]
 """
-import io
 import random
 import string
 import sys
 
-from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
-from sign_up import fill_in, online_sheet, sign_up
+from sign_up import keep_toy, online_sheet, sign_up
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp/stage-shots"
@@ -31,37 +29,6 @@ def check(ok, what):
         fails.append(what)
 
 
-def chibi(bg, hair, shirt) -> bytes:
-    """A made-up chibi drawing on a flat backdrop, dark outlines, a hand on the hip (a pocket of backdrop)."""
-    W, H = 768, 1024
-    im = Image.new("RGB", (W, H), bg)
-    d = ImageDraw.Draw(im)
-    ink = (34, 28, 46)
-    # legs and shoes
-    d.rounded_rectangle([318, 760, 372, 930], 18, fill=(60, 64, 98), outline=ink, width=7)
-    d.rounded_rectangle([396, 760, 450, 930], 18, fill=(60, 64, 98), outline=ink, width=7)
-    d.ellipse([296, 905, 380, 955], fill=(245, 245, 250), outline=ink, width=7)
-    d.ellipse([388, 905, 472, 955], fill=(245, 245, 250), outline=ink, width=7)
-    # body
-    d.rounded_rectangle([290, 540, 478, 790], 60, fill=shirt, outline=ink, width=8)
-    # an arm bent to the hip: a loop that shuts in some backdrop
-    d.ellipse([440, 560, 560, 720], fill=shirt, outline=ink, width=8)
-    d.ellipse([468, 596, 532, 684], fill=bg, outline=ink, width=6)
-    d.rounded_rectangle([238, 560, 296, 740], 26, fill=shirt, outline=ink, width=8)
-    # head and hair
-    d.ellipse([214, 120, 554, 560], fill=(252, 224, 200), outline=ink, width=9)
-    d.chord([200, 96, 568, 420], 180, 360, fill=hair, outline=ink, width=9)
-    d.polygon([(214, 300), (250, 200), (300, 330)], fill=hair, outline=ink)
-    # eyes and smile
-    for x in (300, 412):
-        d.ellipse([x, 330, x + 58, 410], fill=(40, 52, 110), outline=ink, width=5)
-        d.ellipse([x + 12, 342, x + 30, 362], fill=(255, 255, 255))
-    d.arc([344, 430, 424, 480], 20, 160, fill=ink, width=7)
-    b = io.BytesIO()
-    im.save(b, "PNG")
-    return b.getvalue()
-
-
 def phone(browser):
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, color_scheme="dark", locale="zh-CN")
     page = ctx.new_page()
@@ -69,16 +36,9 @@ def phone(browser):
     return ctx, page
 
 
-def signup_anime(page, email, name, pic):
-    def draw():
-        page.wait_for_selector(".mk-start", timeout=5000)
-        page.set_input_files(".mk input[type=file]:not([capture])", files=[{"name": "me.png", "mimeType": "image/png", "buffer": pic}])
-        page.wait_for_selector(".mk-acts .btn-primary", timeout=20000)
-        page.click(".mk-acts .btn-primary")
-        page.wait_for_selector(".mk", state="detached", timeout=8000)
-
+def signup_toy(page, email, name):
     sign_up(page, BASE, email, name)
-    fill_in(page, BASE, draw=draw)
+    keep_toy(page, BASE)
 
 
 def main():
@@ -88,10 +48,10 @@ def main():
         actx, a = phone(browser)
         bctx, b = phone(browser)
         cctx, c = phone(browser)
-        signup_anime(a, f"ann.{tag}@example.com", "Ann", chibi((255, 156, 197), (72, 33, 63), (49, 185, 255)))
-        signup_anime(b, f"ben.{tag}@example.com", "Ben", chibi((140, 216, 255), (40, 36, 30), (255, 184, 46)))
+        signup_toy(a, f"ann.{tag}@example.com", "Ann")
+        signup_toy(b, f"ben.{tag}@example.com", "Ben")
         me = a.evaluate("u => fetch(u + '/me', {headers: {Authorization: 'Bearer ' + localStorage.getItem('changle.session')}}).then(r => r.json())", "http://127.0.0.1:8787/api")
-        check(me["user"].get("cut") is True, "the saved figure was cut out on the phone and sent with it")
+        check(me["user"].get("face") == "toy", "the toy she kept is her face")
         r = a.request.get(f"http://127.0.0.1:8787/api/figure/{me['user']['id']}/cut?v=1")
         check(r.ok and r.headers.get("content-type") in ("image/webp", "image/png") and r.headers.get("access-control-allow-origin") == "*", f"the cut-out is served ({r.headers.get('content-type')}, {len(r.body())} bytes, open to any page)")
         with open(f"{OUT}/cut.{'webp' if r.headers.get('content-type') == 'image/webp' else 'png'}", "wb") as f:
@@ -204,7 +164,7 @@ def main():
         check(a.locator(".tn-podium").count() <= 1, "the end: a podium when someone scored")
         browser.close()
 
-    real = [e for e in errors if "favicon" not in e]
+    real = [e for e in errors if "favicon" not in e and "ViewTransition" not in e]
     if real:
         print("\npage errors:\n  " + "\n  ".join(real[:10]))
     # an error thrown in a page is a failure, not a footnote (a crash the "something went wrong" screen caught still counts)

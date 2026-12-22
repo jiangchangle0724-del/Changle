@@ -375,7 +375,7 @@ async function drawAvatar(req: Request, env: Env, hub: DurableObjectStub<Hub>, t
   const choices = cleanChoices(b.choices);
   const gate = await hub.drawGate({ token, ticket: typeof b.ticket === "string" ? b.ticket : "", ip, limited: LIMITED.includes(choices.outfit) });
   if ("error" in gate) {
-    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : gate.error === "banned" || gate.error === "locked" ? 403 : 429;
+    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : ["banned", "locked", "members"].includes(gate.error) ? 403 : 429;
     return json({ error: gate.error }, status);
   }
   const r = await drawPicture(env, pic, drawPrompt(choices, from === "photo" ? "photo" : "figure"));
