@@ -576,6 +576,13 @@ class Sfx {
     }
   }
 
+  /** 亮起一颗星、教学过了一步：叮的一声，一颗比一颗高。 */
+  star(i: number): void {
+    if (!this.ready || this.muted_) return;
+    const f = [784, 988, 1319, 1568][Math.max(0, Math.min(3, i))] as number;
+    this.tone({ freq: f, wave: 'triangle', dur: 0.32, vol: 0.2 });
+    this.tone({ freq: f * 2, wave: 'sine', dur: 0.42, vol: 0.09 });
+  }
   /** 界面的小声。 */
   tick(): void {
     if (!this.ready || this.muted_) return;

@@ -424,3 +424,31 @@ export function guessMerchant(description: string): string {
   const guess = withoutPlace(words).slice(0, 3).join(" ");
   return guess || before.slice(0, 3).join(" ");
 }
+
+/**
+ * The same guess as the statement writes it, its marks kept, for showing: "JOE'S PIZZA #12 VANCOUVER BC" gives "JOE'S
+ * PIZZA", where the guess is "JOE S PIZZA". Folded, it is the guess again, so that either finds the other; where the
+ * wording holds no such run of words (a web address, a number in the middle), it is the guess itself.
+ */
+export function writtenMerchant(description: string): string {
+  const guess = guessMerchant(description);
+  // (nothing but letters, digits, spaces and what is never part of a name: the guess has lost nothing)
+  if (/^[\p{L}\p{N}\s#*]*$/u.test(description)) return guess;
+  const text = description.normalize("NFKC").replace(/\*/g, " ");
+  return runOf(text, guess) ?? runOf(NOT_NAME.reduce((left, pattern) => left.replace(pattern, " "), text.toUpperCase()), guess) ?? guess;
+}
+
+/** The words of `text` that fold to `guess`, one after the other, without the marks at their ends. */
+function runOf(text: string, guess: string): string | undefined {
+  const words = text.split(/\s+/), folded = words.map(fold);
+  for (let from = 0; from < words.length; from++) {
+    if (!folded[from] || !guess.startsWith(folded[from]!)) continue;
+    let so = "";
+    for (let to = from; to < words.length; to++) {
+      if (folded[to]) so = so ? `${so} ${folded[to]}` : folded[to]!;
+      if (so === guess) return words.slice(from, to + 1).filter((w, i) => folded[from + i] || /^[&+–-]$/.test(w)).join(" ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+!)>]+$/gu, "");
+      if (!guess.startsWith(so)) break;
+    }
+  }
+  return undefined;
+}

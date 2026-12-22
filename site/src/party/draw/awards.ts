@@ -1,20 +1,20 @@
 import type { T } from "../../i18n";
 import type { DrawAward } from "../../shared/protocol";
 
-/** An award's name and what it's for, in the reader's language. */
+/** An award's name and what it's for, in the reader's language. (In English it can follow a name: Mia got "Cat" in 3s.) */
 export function awardText(a: DrawAward, zh: boolean): { title: string; why: string } {
   const n = a.n ?? 0;
   switch (a.id) {
     case "artist":
-      return zh ? { title: "神笔马良", why: `画被猜中 ${n} 次` } : { title: "Master artist", why: `Guessed right ${n} ${n === 1 ? "time" : "times"}` };
+      return zh ? { title: "神笔马良", why: `画被猜中 ${n} 次` } : { title: "Master artist", why: `Got guessed right ${n === 1 ? "once" : `${n} times`}` };
     case "eye":
-      return zh ? { title: "火眼金睛", why: `${n} 次第一个猜中` } : { title: "Sharpest eye", why: `First to get it ${n} ${n === 1 ? "time" : "times"}` };
+      return zh ? { title: "火眼金睛", why: `${n} 次第一个猜中` } : { title: "Sharpest eye", why: `Was first to get it ${n === 1 ? "once" : `${n} times`}` };
     case "fast":
       return zh ? { title: "闪电手", why: `${n} 秒猜中「${a.word?.zh ?? ""}」` } : { title: "Quickest guess", why: `Got "${a.word?.en ?? ""}" in ${n}s` };
     case "close":
-      return zh ? { title: "差一点先生", why: `${n} 次差一点` } : { title: "So close", why: `Nearly right ${n} times` };
+      return zh ? { title: "差一点先生", why: `${n} 次差一点` } : { title: "So close", why: `Was nearly right ${n === 1 ? "once" : `${n} times`}` };
     case "abstract":
-      return zh ? { title: "抽象派大师", why: `「${a.word?.zh ?? ""}」没人看出来` } : { title: "Abstract master", why: `Nobody saw "${a.word?.en ?? ""}" in it` };
+      return zh ? { title: "抽象派大师", why: `「${a.word?.zh ?? ""}」没人看出来` } : { title: "Abstract master", why: `Drew "${a.word?.en ?? ""}"; nobody saw it` };
   }
 }
 

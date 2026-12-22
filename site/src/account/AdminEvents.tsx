@@ -28,8 +28,22 @@ const sources: Record<string, T> = {
   direct: { zh: "直接访问", en: "Direct" },
   other: { zh: "其他", en: "Other" },
 };
+/** Tools that aren't in the games' registry, by the id they count under. */
+const tools: Record<string, T> = {
+  when: { zh: "约时间", en: "When Works" },
+  eat: { zh: "随便", en: "Whatever's Fine" },
+};
+/** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
+const steps = {
+  start: { zh: "建了", en: "Made" },
+  open: { zh: "朋友点开", en: "Opened" },
+  fill: { zh: "填好", en: "Filled in" },
+  set: { zh: "定了", en: "Settled" },
+  share: { zh: "发出去", en: "Passed on" },
+};
 type EventName = keyof typeof metrics;
-type Total = { day: string; e: EventName; n: number };
+type StepName = keyof typeof steps;
+type Total = { day: string; e: EventName | StepName; n: number };
 type Report = {
   today: string;
   totals: Total[];
@@ -44,13 +58,20 @@ function summarize({ today, totals, rows }: Report) {
   const counts = () => ({ visit: 0, start: 0, again: 0, join: 0, share: 0, pay: 0 });
   const now = counts(), recent = counts(), prior = counts();
   for (const { day, e, n } of totals) {
+    if (e === "open" || e === "fill" || e === "set") continue; // a tool's own steps: their place is further down
     if (day === today) now[e] += n;
     (day >= week ? recent : prior)[e] += n;
   }
   const starts = new Map<string, { total: number; one: number; net: number; tv: number }>();
   const visits = new Map<string, number>();
+  const walks = new Map<string, Record<StepName, number>>();
+  for (const { e, i } of rows) if (e === "open" || e === "fill" || e === "set") walks.set(i, { start: 0, open: 0, fill: 0, set: 0, share: 0 });
   for (const { day, e, i, m, s, n } of rows) {
     if (day < week) continue;
+    const walk = walks.get(i);
+    // made again with the same people is made, too
+    const step = e === "again" ? "start" : e;
+    if (walk && step in walk) walk[step as StepName] += n;
     if (e === "visit") visits.set(s, (visits.get(s) ?? 0) + n);
     if (e === "start") {
       const game = starts.get(i) ?? { total: 0, one: 0, net: 0, tv: 0 };
@@ -63,6 +84,7 @@ function summarize({ today, totals, rows }: Report) {
     periods: [now, recent, prior],
     games: [...starts].sort((a, b) => b[1].total - a[1].total).slice(0, 10),
     traffic: [...visits].sort((a, b) => b[1] - a[1]),
+    walks: [...walks].filter(([, walk]) => Object.values(walk).some(Boolean)).sort((a, b) => b[1].start - a[1].start),
   };
 }
 
@@ -83,9 +105,28 @@ function NumbersTable({ headings, highlight, children }: { headings: string[]; h
   );
 }
 
+/** A bar each, as long as its share of `of`; `note` stands after the number. */
+function Bars({ rows, of }: { rows: { key: string; name: string; n: number; note?: string }[]; of: number }) {
+  return (
+    // the numbers have a column of their own, so every bar has the same length to fill
+    <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", alignItems: "center", gap: "var(--space-2) var(--space-3)", margin: 0 }}>
+      {rows.map(({ key, name, n, note }) => (
+        <div key={key} style={{ display: "contents" }}>
+          <dt>{name}</dt>
+          <dd aria-hidden="true" style={{ margin: 0, background: "var(--color-raised)", borderRadius: "var(--r-pill)" }}>
+            <span style={{ display: "block", height: "var(--space-2)", width: `${of ? (n / of) * 100 : 0}%`, borderRadius: "var(--r-pill)", background: "var(--gel)" }} />
+          </dd>
+          <dd style={{ margin: 0 }}>{n}{note && <span style={muted}> · {note}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
   const zh = lang === "zh";
-  const { periods, games, traffic } = useMemo(() => summarize(report), [report]);
+  const { periods, games, traffic, walks } = useMemo(() => summarize(report), [report]);
+  const nameOf = (id: string) => GAMES.find((game) => game.id === id)?.name[lang] ?? tools[id]?.[lang] ?? (id === "other" ? sources.other[lang] : id);
   const percent = new Intl.NumberFormat(zh ? "zh-CN" : "en-CA", { style: "percent", maximumFractionDigits: 1 });
   const heading = { fontSize: "var(--text-md)", marginTop: "var(--space-4)", marginBottom: "var(--space-2)" };
   return (
@@ -108,28 +149,28 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
         <NumbersTable headings={zh ? ["游戏", "合计", "单机", "联机", "大屏"] : ["Game", "Total", "One phone", "Online", "TV"]} highlight={1}>
           {games.map(([id, g]) => (
             <tr key={id}>
-              <th scope="row" style={label}>{GAMES.find((game) => game.id === id)?.name[lang] ?? (id === "other" ? sources.other[lang] : id)}</th>
+              <th scope="row" style={label}>{nameOf(id)}</th>
               <td style={accent}>{g.total}</td><td>{g.one}</td><td>{g.net}</td><td>{g.tv}</td>
             </tr>
           ))}
         </NumbersTable>
       ) : <p style={muted}>{zh ? "这 7 天还没有开局。" : "No games started in the last 7 days."}</p>}
 
+      {walks.map(([id, walk]) => {
+        // how many of those at the step it depends on got this far
+        const share = (n: number, of: number, zhOf: string, enOf: string) => (of ? (zh ? `${zhOf} ${percent.format(n / of)}` : `${percent.format(n / of)} ${enOf}`) : undefined);
+        const notes: Partial<Record<StepName, string>> = { fill: share(walk.fill, walk.open, "点开的", "of opened"), set: share(walk.set, walk.start, "建了的", "of made") };
+        return (
+          <div key={id}>
+            <h3 style={heading}>{nameOf(id)}{zh ? "，走到哪一步 · 近 7 天" : ", step by step · Last 7 days"}</h3>
+            <Bars of={Math.max(...Object.values(walk))} rows={(Object.keys(steps) as StepName[]).map((step) => ({ key: step, name: steps[step][lang], n: walk[step], note: notes[step] }))} />
+          </div>
+        );
+      })}
+
       <h3 style={heading}>{zh ? "访问来源 · 近 7 天" : "Visits by source · Last 7 days"}</h3>
       {traffic.length ? (
-        <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "var(--space-2)", margin: 0 }}>
-          {traffic.map(([source, n]) => (
-            <div key={source} style={{ display: "contents" }}>
-              <dt>{(sources[source] ?? sources.other)[lang]}</dt>
-              <dd className="row" style={{ margin: 0, gap: "var(--space-3)" }}>
-                <span aria-hidden="true" style={{ flex: 1, background: "var(--color-raised)", borderRadius: "var(--r-pill)" }}>
-                  <span style={{ display: "block", height: "var(--space-2)", width: `${(n / periods[1].visit) * 100}%`, borderRadius: "var(--r-pill)", background: "var(--gel)" }} />
-                </span>
-                {n}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <Bars of={periods[1].visit} rows={traffic.map(([source, n]) => ({ key: source, name: (sources[source] ?? sources.other)[lang], n }))} />
       ) : <p style={muted}>{zh ? "这 7 天还没有访问。" : "No visits in the last 7 days."}</p>}
     </>
   );

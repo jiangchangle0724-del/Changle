@@ -1,4 +1,4 @@
-import { pkStyle } from "../../data/drama";
+import { pkStyle } from "../../data/dramaKit";
 import { INNOCENT } from "../../data/dramaScriptIds";
 import type { RoleScript } from "../../data/dramaScripts";
 import { GENERIC_BEATS } from "../../data/dramaTips";

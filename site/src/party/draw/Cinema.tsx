@@ -58,7 +58,8 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
             <li key={a.key}>
               <b>{a.title}</b>
               <span>
-                <strong>{a.who}</strong> {a.why}
+                {/* (in English it reads on from the name: Mia got "Cat" in 3s) */}
+                <strong>{a.who}</strong> {zh ? a.why : a.why.charAt(0).toLowerCase() + a.why.slice(1)}
               </span>
             </li>
           ))}

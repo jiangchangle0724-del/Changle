@@ -118,7 +118,7 @@ function Page({ zh, lap, top, awards, pieces, actions, alone }: LapProps) {
               <span className="lap-award-text">
                 <span className="lap-award-title">{a.title}</span>
                 <span className="hint">
-                  {a.who} · {a.why}
+                  {[a.who, a.why].filter(Boolean).join(" · ")}
                 </span>
               </span>
             </li>

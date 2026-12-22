@@ -13,6 +13,7 @@ import { DrawingPlate, type DrawingPlateHandle, type Tool } from "../components/
 import { BRUSHES, PLATE_LABELS } from "../components/plateLabels";
 import { INK_COLORS } from "../shared/protocol";
 import { NameFace } from "../party/common";
+import { Another } from "../party/draw/Another";
 import { awardLines, soloAwards, type SoloRound } from "../party/draw/awards";
 import { LapEnd, type Piece } from "../party/draw/LapEnd";
 import { digit } from "../party/draw/neon/digits";
@@ -382,9 +383,12 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             }),
           )}
           actions={
-            <button type="button" className="btn btn-lg btn-primary" onClick={anotherLap}>
-              {zh ? "再来一圈" : "Another lap"}
-            </button>
+            <>
+              <Another zh={zh} onAll={onBack} />
+              <button type="button" className="btn btn-lg btn-primary" onClick={anotherLap}>
+                {zh ? "再来一圈" : "Go again"}
+              </button>
+            </>
           }
         />
       </GameShell>

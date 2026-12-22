@@ -1197,50 +1197,57 @@ def t_postit(t):
     ok(t.wait_phase("write"), "postit: everyone writes a note")
     words = ["孙悟空", "皮卡丘", "熊猫"]
     for i, g in enumerate(t.players):
-        g.locator(".pi-note-input").fill(words[i])
-        g.get_by_role("button", name=L("贴上去", "Stick it on")).click()
+        g.get_by_role("button", name=L("打字", "Type it")).click()
+        g.locator(".pi-write-field").fill(words[i])
+        g.locator(".pi-write-go").click()
         if i == 0:
-            ok(until(lambda: t.tv.locator(".tvp .tvx-badge").count() == 1, 4000), "postit: who has written shows (never what, or for whom)")
+            ok(until(lambda: t.tv.locator(".tvp .is-written").count() == 1, 6000), "postit: a blank note goes on the forehead it was written for")
             no_secrets(t, words, "postit write")
             t.tv.wait_for_timeout(500)
             shot(t.screens, "pi-01-write")
     ok(t.wait_phase("play"), "postit: every note on a forehead")
     t.tv.wait_for_timeout(1000)
-    ok(t.tv.locator(".tvp-note").count() == 3 and t.tv.locator(".tvp-note.is-open").count() == 0, "postit: three blank notes on the screens")
+    ok(t.tv.locator(".tvp .pi-who-note").count() == 3 and "?" in t.tv.locator(".tvp-up").inner_text(), "postit: three blank notes on the screens, whoever is up standing large")
     no_secrets(t, words, "postit play")
     views_clean(t, "postit play")
     shot(t.screens, "pi-02-play")
     turn = by_pid(t, view(t.host)["turn"])
     others = [g for g in t.players if g is not turn]
-    turn.locator(".pi-ask input").fill(L("我是动物吗？", "Am I an animal?"))
-    turn.locator(".pi-ask button").click()
+    turn.locator(".pi-card").first.click()
     until(lambda: view(others[0])["asking"])
-    others[0].locator(".pi-reply.is-no").click()
-    others[1].locator(".pi-reply.is-yes").click()
-    ok(until(lambda: t.tv.locator(".tvp-replies .tvx-face-in").count() == 2, 4000), "postit: the question and everyone's yes or no")
+    others[0].locator(".pi-answer.is-no").click()
+    others[1].locator(".pi-answer.is-yes").click()
+    ok(until(lambda: t.tv.locator(".tvp-paddle").count() == 2 and t.tv.locator(".tvp-question").count() == 1, 4000), "postit: the question and everyone's yes or no")
     t.tv.wait_for_timeout(500)
     shot(t.screens, "pi-03-ask")
     # the watching phone held upright: the stage lies on its side, the notes still blank
     t.watcher.set_viewport_size({"width": 390, "height": 844})
-    ok(until(lambda: t.watcher.locator(".watch-turn.is-turned .tvp-note").count() == 3, 3000), "postit: held upright, the watching phone lays the stage on its side")
+    ok(until(lambda: t.watcher.locator(".watch-turn.is-turned .tvp .pi-who-note").count() == 3, 3000), "postit: held upright, the watching phone lays the stage on its side")
     t.watcher.wait_for_timeout(400)
     shot([t.watcher], "pi-03b-upright")
     t.watcher.set_viewport_size({"width": 844, "height": 390})
-    # a wrong guess, then the next player gets theirs
-    turn.locator(".pi-guess input").fill(L("不是这个", "Not this"))
-    turn.locator(".pi-guess button[type=submit]").click()
+    # said out loud, and wrong; then the next player gets theirs
+    turn.locator(".pi-know").click()
+    ok(until(lambda: t.tv.locator(".tvp-question.is-claim").count() == 1, 4000), "postit: somebody is about to guess")
+    for g in others:
+        g.locator(".pi-judge .is-no").click()
     ok(until(lambda: t.tv.locator(".tvp-guess.is-wrong").count() == 1, 4000), "postit: a wrong guess")
     clear_stamps(t.players)
     nxt = by_pid(t, view(t.host)["turn"])
-    other = next(g for g in t.players if g is not nxt)
-    word = view(other)["notes"][me(nxt)]["zh"]
+    rest = [g for g in t.players if g is not nxt]
+    word = view(rest[0])["notes"][me(nxt)]["zh"]
     clear_stamps([nxt], wait=False)
-    nxt.locator(".pi-guess input").fill(word)
-    nxt.locator(".pi-guess button[type=submit]").click()
-    ok(until(lambda: t.tv.locator(".tvp-note.is-open").count() == 1, 4000), f"postit: {nxt._name} got theirs, and now it shows")
+    nxt.locator(".pi-know").click()
+    until(lambda: all(g.locator(".pi-judge").count() for g in rest))
+    for g in rest:
+        g.locator(".pi-judge .is-yes").click()
+    ok(until(lambda: t.tv.locator(".tvp-shown .tvp-guess.is-ok").count() == 1 and word in t.tv.locator(".tvp-shown").inner_text().replace("\n", ""), 4000), f"postit: {nxt._name} got theirs, and the room reads it")
     no_secrets(t, [w for w in words if w != word], "postit, one guessed")
-    t.tv.wait_for_timeout(700)
+    t.tv.wait_for_timeout(1700)
     shot(t.screens, "pi-04-solved")
+    nxt.locator(".pi-reveal-pull").click()
+    until(lambda: nxt.locator(".pi-reveal.is-open").count() == 1, 6000)
+    nxt.locator(".pi-reveal-foot button").click()
     clear_stamps(t.players)
     t.end()
 
@@ -1306,7 +1313,7 @@ def eu_hidden(t, label):
             v = view(pg) or {}
             if v.get("mySeat") is not None or v.get("hand") or v.get("legal"):
                 return False
-            shown = set(pg.evaluate("() => [...document.querySelectorAll('.tvx [data-card]')].map((e) => e.dataset.card)"))
+            shown = set(pg.evaluate("() => [...document.querySelectorAll('.tvx .ec:not(.is-down)[data-face]')].map((e) => e.dataset.face)"))
             if shown & hands or not shown <= eu_table_cards(v):
                 return False
         return True
@@ -1317,9 +1324,11 @@ def t_euchre(t):
     t.start("euchre")
     ok(t.wait_phase("setup"), "euchre: the host seats the table")
     t.tv.wait_for_timeout(900)
-    ok(t.tv.locator(".tveu-seat").count() == 4 and t.tv.locator(".tveu-seat .eu-bot").count() == 1, "euchre: four seats, three players and a bot (the watcher isn't dealt in)")
+    ok(t.tv.locator(".tvx .eu-fig").count() == 4 and t.tv.locator(".tvx .eu-fig.is-bot").count() == 1, "euchre: four seats, three players and a bot (the watcher isn't dealt in)")
     shot(t.screens, "eu-01-setup")
-    t.host.get_by_role("button", name=L("先到 5 分", "First to 5")).click()
+    t.host.locator(".eu-lobby .game-setup").click()
+    t.host.get_by_role("button", name=L("5 分", "5"), exact=True).click()
+    t.host.keyboard.press("Escape")
     ok(until(lambda: view(t.tv)["target"] == 5), "euchre: first to five")
     t.host.get_by_role("button", name=L("发牌", "Deal"), exact=True).click()
     ok(until(lambda: view(t.tv)["phase"] in ("bid1", "bid2", "discard", "play"), 5000), "euchre: dealt")
@@ -1334,12 +1343,12 @@ def t_euchre(t):
         clear_stamps(t.players, wait=False)
         if v["phase"] in ("bid1", "bid2") and v["bids"] and v["phase"] not in shots:
             # look first (the bot may bid next), then the pictures
-            ok(until(lambda: t.tv.locator(".tveu-bid").count() >= 1 and t.tv.locator(".tveu-up").count() == 1, 3000), f"euchre: {v['phase']}: the card turned up and the bids so far")
+            ok(until(lambda: t.tv.locator(".tvx .eu-say").count() >= 1 and t.tv.locator(f'.tvx .ec[data-face="{v["upcard"]}"]').count() == 1, 3000), f"euchre: {v['phase']}: the card turned up and what they say")
             eu_hidden(t, f"euchre {v['phase']}")
             shot(t.screens if v["phase"] == "bid1" else [t.tv], f"eu-02-{v['phase']}")
             shots.add(v["phase"])
         if v["phase"] == "play" and len(v["trick"]) >= 2 and "play" not in shots:
-            ok(until(lambda: t.tv.locator(".tveu-trump").count() == 1, 3000), "euchre: trump and who called it")
+            ok(until(lambda: t.tv.locator(".tvx .eu-coin.is-on").count() == 1 and t.tv.locator(".tvx .eu-emblem.is-lit").count() == 1, 3000), "euchre: trump and who called it")
             eu_hidden(t, "euchre play")
             shot(t.screens, "eu-03-play")
             shots.add("play")
@@ -1350,26 +1359,26 @@ def t_euchre(t):
             shot([t.watcher], "eu-03b-upright")
             t.watcher.set_viewport_size({"width": 844, "height": 390})
         if v["phase"] == "play" and "play" in shots and not fresh:
-            fresh_tv(t, ".tveu-seat .ecard", "width", "46px", "euchre")
+            fresh_tv(t, ".tvx .eu-tag", "font-size", "28px", "euchre")
             fresh = True
             continue
         if v["phase"] == "trick" and "trick" not in shots:
             # (a trick stays up under two seconds: look first, then the pictures)
-            if until(lambda: t.tv.locator(".tveu-play .ecard.is-win").count() == 1, 1200):
+            if until(lambda: t.tv.locator(".tvx .ec.is-won").count() == 1, 1400):
                 ok(True, "euchre: the trick's winning card lights up")
                 t.tv.wait_for_timeout(400)
                 shot([t.tv, t.watcher], "eu-04-trick")
                 shots.add("trick")
         if v["phase"] == "hand":
             if "hand" not in shots:
-                ok(until(lambda: t.tv.locator(".tveu-result").count() == 1, 3000), "euchre: the hand's result")
-                t.tv.wait_for_timeout(700)
+                ok(until(lambda: t.tv.locator(".tvx .eu-end").count() == 1, 3000), "euchre: the hand's result")
+                # (the points fly over to the scoreboard first)
+                ok(until(lambda: [int(x) for x in t.tv.locator(".tvx .eu-score b").all_inner_texts()] == list(view(t.tv)["score"]), 5000), "euchre: the score on the TV is the table's")
                 shot(t.screens, "eu-05-hand")
-                ok([int(x) for x in t.tv.locator(".tveu-team b").all_inner_texts()] == list(view(t.tv)["score"]), "euchre: the score on the TV is the table's")
                 shots.add("hand")
             clear_stamps(t.players)
             # (the next hand deals itself after a few seconds: the host may not need to)
-            nxt = t.host.locator(".eu-result .btn-primary")
+            nxt = t.host.locator(".eu-dock.is-next button")
             if view(t.host)["phase"] == "hand" and nxt.count():
                 try:
                     nxt.first.dispatch_event("click", timeout=3000)
@@ -1391,7 +1400,7 @@ def t_euchre(t):
     ok("trick" in shots, "euchre: a finished trick was seen on the TV")
     ok(v["phase"] == "end" and max(v["score"]) >= 5, f"euchre: played to five ({v['score']})")
     clear_stamps(t.players)
-    ok(until(lambda: t.tv.locator(".tveu-result").count() == 1 and t.tv.locator(".tveu-team.is-win").count() == 1, 4000), "euchre: the winning team")
+    ok(until(lambda: t.tv.locator(".tvx .eu-finale li").count() == 4 and t.tv.locator(".tvx .eu-over").count() == 1, 7000), "euchre: the winning team, and what each of the four did")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "eu-06-end")
     t.end()

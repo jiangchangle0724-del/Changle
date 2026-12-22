@@ -1,4 +1,4 @@
-import { dollars, lineAmount } from "./money";
+import { dollars, lineAmount, MILLI } from "./money";
 import type { Sale } from "./sale";
 import { priceUnit, quantity, weighed, type Unit } from "./types";
 
@@ -37,6 +37,15 @@ export const unitNames: Record<Unit, { zh: string; en: string }> = {
   g: { zh: "克", en: "g" },
   oz: { zh: "盎司", en: "oz" },
 };
+
+const MANY: Partial<Record<Unit, string>> = { box: "boxes", bag: "bags", pack: "packs", portion: "portions" };
+/** An amount with its unit, as it's said: "2 袋", "1.5 lb"; in English "1 bag", "2 bags", and only "2" of what's sold each. */
+export function amountIn(unit: Unit, qty: number, lang: "zh" | "en"): string {
+  const n = quantity(unit, qty);
+  if (weighed(unit)) return `${n} ${unit}`;
+  if (lang === "zh") return `${n} ${unitNames[unit].zh}`;
+  return unit === "each" ? n : `${n} ${qty === MILLI ? unitNames[unit].en : MANY[unit]}`;
+}
 
 const codes = { g: "GRM", kg: "KGM", lb: "LBR", oz: "ONZ" };
 

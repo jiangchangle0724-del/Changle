@@ -77,8 +77,8 @@ export type Standing = {
   by: number;
   /** Too close to call it more or less. */
   near: boolean;
-  /** The category that did most of the difference, when one did. */
-  why?: { category: string | null; by: number };
+  /** The category that did most of the difference, when one did. (Lines nothing has filed are no reason: nobody knows what they were for.) */
+  why?: { category: string; by: number };
 };
 
 /**
@@ -94,7 +94,7 @@ export function standingOf(told: Told, currency: string, month: string, today: D
   return {
     span, by, near: Math.abs(by) * 100 < was.spending * 3,
     // (at least two fifths of the difference: less than that explains nothing)
-    ...(most && way * most.by * 5 >= Math.abs(by) * 2 && most.by !== 0 ? { why: { category: most.category, by: most.by } } : {}),
+    ...(most && most.category !== null && way * most.by * 5 >= Math.abs(by) * 2 && most.by !== 0 ? { why: { category: most.category, by: most.by } } : {}),
   };
 }
 

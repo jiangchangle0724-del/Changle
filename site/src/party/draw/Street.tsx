@@ -381,6 +381,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
           <button type="button" className="btn btn-lg btn-ghost st-keep" onClick={() => keep("street")} aria-label={zh ? "整条街存成图" : "Keep the street as a picture"}>
             <ImageDown size={20} aria-hidden="true" />
             <span>{zh ? "存成图" : "Picture"}</span>
+            <span className="st-short">{zh ? "存图" : "Save"}</span>
           </button>
           {actions}
         </div>

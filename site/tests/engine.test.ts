@@ -11,7 +11,8 @@ import { BOIL, fillOf, meterAt, TOSS } from "../src/shared/dj/boil";
 import { DANMU, DANMU_READY } from "../src/shared/dj/danmu";
 import { SFX, SFX_CATS, SFX_TIMES } from "../src/shared/dj/sfx";
 import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
-import { sortHand } from "../src/shared/euchre";
+import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, legalPlays as euLegal, newGame as euNew, nextHand as euNext, pauseFor as euPause, sortHand, SUITS as EU_SUITS, team as euTeam, trickWinner as euWinner, viewOf as euView, type EState } from "../src/shared/euchre";
+import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
@@ -50,7 +51,8 @@ import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/shared/prompts";
-import { guessMatches } from "../src/data/postit";
+import { guessMatches, wordsOf } from "../src/data/postit";
+import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -6211,6 +6213,151 @@ test("euchre: a phone that drops on its turn gets the computer after 15 s, one t
   ok(at().turn === b.turn, "back in time: not hurried");
 });
 
+/** a steady stream of numbers, so a failing deal can be dealt again */
+const euRand = (seed: number) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+/** a hand under way, made up: only what the test is about differs */
+const euState = (over: Partial<EState>): EState => ({
+  ...euNew(euRand(1), 0, 10),
+  dealer: 0, turn: 0, phase: "bid1", upcard: "QH", kitty: ["AS", "9H", "10H"], bids: [],
+  hands: [["JH", "JD", "AH", "KH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]],
+  ...over,
+});
+
+test("euchre: the computer players' sums: every card known, the best line is the best there is", () => {
+  const rand = euRand(7);
+  const next = (s: number, sitter: number | null) => ((s + 1) % 4 === sitter ? (s + 2) % 4 : (s + 1) % 4);
+  // the long way: every order of play there is
+  const brute = (hands: string[][], turn: number, trick: { seat: number; card: string }[], trump: "S" | "H" | "D" | "C", sitter: number | null, makers: 0 | 1): number => {
+    if (trick.length === (sitter === null ? 4 : 3)) {
+      const w = euWinner(trick, trump);
+      const one = euTeam(w) === makers ? 1 : 0;
+      return hands[w].length ? one + brute(hands, w, [], trump, sitter, makers) : one;
+    }
+    const all = euLegal(hands[turn], trick, trump).map((c) => brute(hands.map((h, i) => (i === turn ? h.filter((x) => x !== c) : h)), next(turn, sitter), [...trick, { seat: turn, card: c }], trump, sitter, makers));
+    return euTeam(turn) === makers ? Math.max(...all) : Math.min(...all);
+  };
+  let same = 0;
+  for (let k = 0; k < 60; k++) {
+    const d = euDeck().map((c) => ({ c, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.c);
+    const sitter = k % 5 === 0 ? Math.floor(rand() * 4) : null;
+    const hands = [0, 1, 2, 3].map((i) => (i === sitter ? [] : d.slice(i * 3, i * 3 + 3)));
+    const trump = EU_SUITS[Math.floor(rand() * 4)];
+    let turn = Math.floor(rand() * 4);
+    if (turn === sitter) turn = (turn + 1) % 4;
+    const makers = (sitter === null ? Math.floor(rand() * 2) : sitter % 2) as 0 | 1;
+    const bit = euBits(trump);
+    const got = new EuSolver(makers, sitter).from(hands.map((h) => h.reduce((a, c) => a | bit[c], 0)), turn, 0, 0, turn, 0);
+    if (got === brute(hands, turn, [], trump, sitter, makers)) same++;
+  }
+  ok(same === 60, `${same} of 60 deals the same as trying everything`);
+});
+
+test("euchre: 200 games between computer players: always by the rules, rarely stuck, and every trick counted", () => {
+  let hands = 0;
+  let stuck = 0;
+  let euchres = 0;
+  for (let g = 1; g <= 200; g++) {
+    const rand = euRand(g);
+    const st = euNew(rand, g % 4, 10);
+    let guard = 0;
+    while (st.phase !== "end" && guard++ < 4000) {
+      if (st.phase === "hand") euNext(st, rand);
+      else if (st.phase === "trick") {
+        euCollect(st);
+        if (!st.result) continue;
+        hands++;
+        if (st.result.euchre) euchres++;
+        const last = st.bids[st.bids.length - 1];
+        if (last.act === "call" && last.seat === st.dealer) stuck++;
+        ok(st.seen!.length === (st.sitter === null ? 20 : 15) && new Set(st.seen!.map((p) => p.card)).size === st.seen!.length, "every card played is remembered, once");
+      } else ok(euApply(st, st.turn, euBot(st, st.turn)), `a move the rules allow (${st.phase})`);
+    }
+    ok(st.phase === "end", "played to ten");
+    ok(st.tally!.taken.reduce((a, b) => a + b, 0) === st.handNo * 5, "the tally has every trick of the game");
+    ok(st.tally!.named.reduce((a, b) => a + b, 0) === st.handNo && st.tally!.made.every((n, i) => n <= st.tally!.named[i]), "...and who named trump, and how often it came off");
+  }
+  // (before, two hands in five went all the way round to a dealer who had to take what was left)
+  ok(stuck / hands < 0.02, `the dealer is left with it in ${((100 * stuck) / hands).toFixed(1)}% of hands`);
+  ok(euchres / hands > 0.08 && euchres / hands < 0.25, `a call goes wrong in ${((100 * euchres) / hands).toFixed(1)}% of hands: not timid, not wild`);
+});
+
+test("euchre: what your partner whispers: a move you may make, for the reason it gives", () => {
+  // both bowers, the ace and the king of the suit turned up, and the card comes to you
+  const strong = euState({});
+  const a = euAdvise(euMind(strong, 0))!;
+  ok(a.move.t === "order" && a.move.alone === true && a.why.k === "up-right", "the four biggest trumps: take it, alone");
+  const weak = euState({ turn: 1, dealer: 0 });
+  const b = euAdvise(euMind(weak, 1))!;
+  ok(b.move.t === "pass" && b.why.k === "no-few", "no hearts at all: pass, too few");
+  // everyone passed twice: the dealer has to name one, and never the suit turned down
+  const last = euState({ phase: "bid2", hands: [["9S", "10C", "9D", "QS", "10D"], ["JH", "JD", "AH", "KH", "AC"], ["10S", "9C", "QD", "KS", "AD"], ["JC", "JS", "QC", "KC", "KD"]] });
+  const c = euAdvise(euMind(last, 0))!;
+  ok(c.move.t === "call" && c.move.suit !== "H", "the dealer is told to name one");
+  ok(euApply(last, 0, c.move), "...and may");
+  // a full hand to throw one from
+  const six = euState({ phase: "discard", trump: "H", maker: 0, hands: [["JH", "JD", "AH", "KH", "QH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]] });
+  const d = euAdvise(euMind(six, 0))!;
+  ok(d.move.t === "discard" && d.move.card === "9S" && d.why.k === "bury-void", "the lone nine goes, and why");
+  // last to play, their ace on the table, one trump in hand: take it
+  const m = euMind(euState({ phase: "play", trump: "H", maker: 1, dealer: 3, turn: 3, upcard: "9H", hands: [["9C"], ["9D"], ["10C"], ["9H", "KD"]], trick: [{ seat: 0, card: "AC" }, { seat: 1, card: "QC" }, { seat: 2, card: "JS" }] }), 3);
+  const w = new EuWeigher(m, euRand(3));
+  for (let i = 0; i < 24; i++) w.more();
+  ok(w.ranked()[0].card === "9H" && euWhy(m, "9H").k === "win-last", "the little trump takes their ace");
+  ok(euWhy(m, "KD").k === "cant-win", "the king of another suit can't");
+});
+
+test("euchre: each seat sees its own: what the dealer buried, what is over, how hard a card fell", () => {
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "euchre" });
+  t.g("p0", "start");
+  const turnOf = () => t.view<V<"euchre">>("p0").turn;
+  const pidOf = (seat: number) => t.view<V<"euchre">>("p0").seats[seat].pid!;
+  const up = t.view<V<"euchre">>("p0").upcard!;
+  t.g(pidOf(turnOf()), "move", { mv: { t: "order" } });
+  const dealer = pidOf(t.view<V<"euchre">>("p0").dealer);
+  const mine = t.view<V<"euchre">>(dealer).hand;
+  ok(mine.length === 6 && mine.includes(up), "the dealer holds the card that was turned up");
+  const thrown = mine.find((c) => c !== up)!;
+  t.g(dealer, "move", { mv: { t: "discard", card: thrown } });
+  const others = ["p0", "p1", "p2", "p3"].filter((p) => p !== dealer);
+  ok(t.view<V<"euchre">>(dealer).buried === thrown, "the dealer remembers what they threw away");
+  ok(others.every((p) => t.view<V<"euchre">>(p).buried === null && !JSON.stringify(t.view<V<"euchre">>(p)).includes(`"${thrown}"`)), "nobody else is told");
+  ok(others.every((p) => t.view<V<"euchre">>(p).turned === up), "everyone saw what was turned up");
+  // a card thrown down hard: everyone's screen knows how hard, and only in tenths, never more than one
+  const first = pidOf(turnOf());
+  t.g(first, "move", { mv: { t: "play", card: t.view<V<"euchre">>(first).legal[0], hit: 7.1234 } });
+  ok(t.view<V<"euchre">>(others[0]).trick[0].hit === 1, "harder than hard is as hard as it gets");
+  const second = pidOf(turnOf());
+  t.g(second, "move", { mv: { t: "play", card: t.view<V<"euchre">>(second).legal[0], hit: 0.4321 } });
+  ok(t.view<V<"euchre">>("p0").trick[1].hit === 0.4, "in tenths");
+  const third = pidOf(turnOf());
+  t.g(third, "move", { mv: { t: "play", card: t.view<V<"euchre">>(third).legal[0], hit: "very" } });
+  ok(t.view<V<"euchre">>("p0").trick[2].hit === undefined, "anything else is just a card put down");
+  // the whisper works from that view and nothing else
+  const st = euState({ phase: "play", trump: "H", maker: 0, turn: 1, seen: [], hands: [["JH", "JD", "AH", "KH", "QH"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]], buried: "9S" });
+  const seats = [0, 1, 2, 3].map((i) => ({ pid: `p${i}`, bot: null }));
+  ok(euMindOfView(euView(st, null, seats)) === null, "no seat, no whisper");
+  const m = euMindOfView(euView(st, 1, seats))!;
+  ok(m.buried === null && m.hand.join() !== st.hands[0].join() && JSON.stringify(m).indexOf("JH") < 0, "a seat's mind holds no one else's cards");
+});
+
+test("euchre: the table takes its time over a deal and a call, and no longer", () => {
+  const half = () => 0.5;
+  const deal = euPause(euState({}), half);
+  const later = euPause(euState({ bids: [{ seat: 1, act: "pass" }] }), half);
+  ok(deal > later + 1500 && later < 1100, `nobody bids while the cards are in the air (${deal} ms, then ${later})`);
+  ok(euPause(euState({ phase: "discard", trump: "H", maker: 1 }), half) > later + 1000, "nor while trump is being announced");
+  ok(euPause(euState({ phase: "trick", trump: "H", maker: 1 }), half) >= 1300, "a finished trick lies there long enough to be seen");
+});
+
 test("player ids: plain characters, never an object's own key", () => {
   const e = new RoomEngine(freshRoom("ABCD", clock), host);
   ok(e.hello("constructor", "x", true) === "bad", "constructor refused");
@@ -7411,9 +7558,12 @@ test("dj: a song found on YouTube: every field checked, its name word-filtered f
   ok(!e.screenAct("tv-other", { x: "nosong", id: dead!.id }), "another screen can't take it off");
   ok(!sc("nosong", { id: "someone-else" }), "nor a word about a song that isn't up next");
   ok(sc("nosong", { id: dead!.id }), "the speaker's word that it won't play is taken");
-  const stripped = dv("p2").deck.up;
-  ok(stripped?.id === dead!.id && stripped.yt === undefined && stripped.ytT === undefined && stripped.ytNo === true, "the video comes off it, and its player's phone can say why");
+  const mended = dv("p2").deck.up;
+  ok(mended?.id === dead!.id && mended.yt === undefined && mended.ytT === undefined && mended.find === true && mended.lost === "zyxwvutsrqp", "the video comes off it, another to be found by its name (Dec 22)");
   ok(!sc("nosong", { id: dead!.id }), "said again: nothing more to do");
+  ok(sc("found", { id: dead!.id, yt: ["zyxwvutsrqp", "Gone song", "Chan"] }), "the same one found again");
+  const stripped = dv("p2").deck.up;
+  ok(stripped?.id === dead!.id && stripped.yt === undefined && stripped.find === undefined && stripped.ytNo === true, "is no use: no video for it");
   advance(70_000);
   sc("decks", { a: dv("p1").deck.a, b: dv("p1").deck.b });
   advance(6000);
@@ -8812,6 +8962,159 @@ test("just watching: the players are the ring and every list; a watcher is never
   ok(nothing(e.flush()) && !(e.view("p1").game as V<"dj">).total.p2, "dj: the watcher's 🔥 doesn't count");
   ok(e.screenAct("tv-wa", { x: "song", by: "p1", id: 5, code: 0 }) && e.flush().events.some((x) => x.k === "fx" && x.fx === "song" && x.pid === "p1"), "dj: the watching host still hears how their song went");
   seed = s0;
+});
+
+test("postit: questions off the cards, and what the table said is kept", sameDice(() => {
+  const t = postitTable(["猫", "狗", "龙", "鱼"]);
+  const asker = t.pv().turn;
+  const [a, b, c] = t.ids.filter((p) => p !== asker);
+  t.g(asker, "ask", { q: "animal", lang: "zh" });
+  ok(t.pv().asking === "我是动物吗？" && t.pv().askingT?.en === "Am I an animal?", "a card is a question in both languages");
+  for (const p of [a, b]) t.g(p, "reply", { r: "yes" });
+  ok(!t.pv().moveAt, "most said yes: they go on asking");
+  t.g(asker, "ask", { q: "animal", lang: "zh" });
+  ok(Object.keys(t.pv().replies).length === 2, "the same card tapped twice is one question");
+  t.g(asker, "ask", { aloud: true, lang: "zh" });
+  ok(t.pv().spoken === true && !Object.keys(t.pv().replies).length, "asked out loud: a new question, and the phones say so");
+  const kept = t.pv(b).clues?.[asker] ?? [];
+  ok(kept.length === 1 && kept[0].id === "animal" && kept[0].yes === 2 && kept[0].q?.zh === "我是动物吗？", `the answer to the last one is kept (${JSON.stringify(kept)})`);
+  t.g(a, "reply", { r: "no" });
+  ok(!t.pv().moveAt, "one no of three: not decided");
+  t.g(b, "reply", { r: "no" });
+  ok(!!t.pv().moveAt, "most of the table said no: the turn is about to move on");
+  t.g(b, "reply", { r: "yes" });
+  t.g(c, "reply", { r: "yes" });
+  ok(!t.pv().moveAt, "and stays when the answers turn round");
+  t.g(b, "reply", { r: "no" });
+  t.g(c, "reply", { r: "no" });
+  t.advance(9000);
+  ok(t.pv().turn !== asker && !t.pv().asking, "left alone, it moves on by itself");
+  ok((t.pv().clues?.[asker] ?? []).length === 2 && t.pv().clues![asker][1].q === null, "with the spoken one kept too");
+  // asked out loud with nothing tapped: the first answer makes it a question
+  const next = t.pv().turn;
+  t.g(asker, "reply", { r: "maybe" });
+  ok(t.pv().spoken === true && t.pv().replies[asker] === "maybe" && t.pv().turn === next, "an answer to a question nobody tapped is an answer");
+  // a guess stops the clock
+  for (const p of t.ids) if (p !== next) t.g(p, "reply", { r: "no" });
+  ok(!!t.pv().moveAt, "all said no");
+  t.g(next, "claim");
+  t.advance(20_000);
+  ok(t.pv().turn === next && t.pv().claim?.by === next, "a guess said in time holds the turn");
+}));
+
+test("postit: a guess said out loud is for the table to judge", sameDice(() => {
+  const t = postitTable(["猫", "狗", "龙", "鱼"]);
+  const one = t.pv().turn;
+  const [a, b, c] = t.ids.filter((p) => p !== one);
+  t.g(a, "claim");
+  ok(!t.pv().claim, "only whoever is up guesses");
+  t.g(one, "claim");
+  t.g(one, "judge", { ok: true });
+  ok(t.pv().claim?.yes.length === 0, "nobody judges their own");
+  t.g(one, "unclaim");
+  ok(!t.pv().claim, "thought better of it");
+  t.g(one, "claim");
+  t.g(a, "judge", { ok: true });
+  ok(t.pv().claim?.yes.length === 1 && !t.pv().solved.length, "one says right: not yet");
+  t.g(one, "unclaim");
+  ok(!!t.pv().claim, "too late to take it back");
+  t.g(b, "judge", { ok: true });
+  t.advance(1000);
+  ok(t.pv().solved.includes(one) && t.pv().guess?.ok === true && t.pv().guess?.spoken === true && !t.pens().length, "two agree: right, and nobody drinks");
+  ok(!!t.pv(one).notes[one] && !!t.pv().by?.[one], "their note is theirs to see now, and who wrote it");
+  const two = t.pv().turn;
+  const rest = t.ids.filter((p) => p !== two);
+  t.g(two, "claim");
+  t.g(rest[0], "judge", { ok: false });
+  t.g(rest[0], "judge", { ok: true });
+  t.g(rest[0], "judge", { ok: false });
+  ok(t.pv().claim?.no.length === 1 && t.pv().claim?.yes.length === 0, "a mind changed is still one voice");
+  t.g(rest[1], "judge", { ok: false });
+  t.advance(1000);
+  ok(!t.pv().claim && !t.pv().solved.includes(two) && t.pens().some((p) => p.who[0] === two && p.kind === "sip"), "two say no: a sip, and the turn moves on");
+  t.g("p0", "accept");
+  ok(t.pv().solved.includes(two), "the host can still count it");
+
+  // three at the table: one each way is a tie, and a tie is theirs
+  const w = postitTable(["猫", "狗", "龙"]);
+  const up = w.pv().turn;
+  const [x, y] = w.ids.filter((p) => p !== up);
+  w.g(up, "claim");
+  w.g(x, "judge", { ok: false });
+  w.g(y, "judge", { ok: true });
+  ok(w.pv().solved.includes(up), "even: whoever guessed gets it");
+  void c;
+}));
+
+test("postit: a note drawn with a finger", sameDice(() => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "postit" });
+  const pv = (pid = "p0") => t.view<V<"postit">>(pid);
+  t.g("p0", "write", { ink: "AbC-9_z~x.Q" });
+  ok(pv("p0").inks?.p1 === "AbC-9_z~x.Q" && !!pv("p0").notes.p1, "whoever drew it sees it");
+  ok(!pv("p1").inks?.p1 && !pv("p2").inks?.p1, "nobody else does while the notes are being written");
+  t.g("p1", "write", { ink: "<svg onload=x>" });
+  ok(!pv().written.includes("p2"), "only strokes are a drawing");
+  t.g("p1", "write", { ink: "x".repeat(9000) });
+  ok(!pv().written.includes("p2"), "and not a mile of them");
+  t.g("p1", "random");
+  t.g("p2", "random");
+  ok(pv().phase === "play" && pv("p2").inks?.p1 === "AbC-9_z~x.Q" && !pv("p1").inks?.p1, "in play everyone sees it but the one wearing it");
+  while (pv().turn !== "p1") t.g(pv().turn, "pass");
+  t.g("p1", "guess", { text: "是不是一只猫" });
+  ok(pv().claim?.by === "p1" && pv().claim?.text === "是不是一只猫", "a guess typed about a drawing is for the table too");
+  t.g("p0", "judge", { ok: true });
+  t.g("p2", "judge", { ok: true });
+  ok(pv("p1").solved.includes("p1") && pv("p1").inks?.p1 === "AbC-9_z~x.Q" && pv("p1").by?.p1 === "p0", "and then it is theirs to see");
+  // family mode: the deck's grown-up words stay in the box
+  const f = setup(2);
+  f.act("p0", { a: "start", game: "postit" });
+  f.g("p0", "pick", { id: "food", family: true });
+  const grown = new Set(HEADS_DECKS.find((d) => d.id === "food")!.words.map((w) => w.zh).filter((w) => !wordsOf(HEADS_DECKS.find((d) => d.id === "food")!, true).some((x) => x.zh === w)));
+  let bad = 0;
+  for (let i = 0; i < 80; i++) {
+    f.g("p0", "random");
+    if (grown.has(f.view<V<"postit">>("p0").notes.p1?.zh ?? "")) bad++;
+  }
+  ok(grown.size > 0 && bad === 0, `the host's phone is in family mode: no ${[...grown].slice(0, 3).join(", ")}`);
+}));
+
+test("postit: the one everybody was waiting for has gone", sameDice(() => {
+  const t = postitTable(["猫", "狗", "龙"]);
+  const one = t.pv().turn;
+  const [a, b] = t.ids.filter((p) => p !== one);
+  t.g(one, "claim");
+  t.g(a, "judge", { ok: true });
+  ok(!!t.pv().claim, "waiting for the other");
+  t.eng.setOnline(b, false);
+  t.eng.flush();
+  ok(!t.pv().claim && t.pv().solved.includes(one), "their phone dropped off: what the rest said stands");
+}));
+
+test("postit: there is always something left to ask", () => {
+  const ids = new Set(QUESTIONS.map((x) => x.id));
+  ok(ids.size === QUESTIONS.length, "every card has an id of its own");
+  ok(QUESTIONS.every((x) => [x.t, x.yes, x.no].every((y) => y.zh.trim() && y.en.trim())), "in both languages, answers and all");
+  ok(QUESTIONS.every((x) => !x.after || (ids.has(x.after[0]) && x.after[0] !== x.id)), "and follows from a card there is");
+  // play it out: any answers, never the same card twice, never one the answers rule out
+  let dull = 0;
+  for (let g = 0; g < 200; g++) {
+    const known: Record<string, "yes" | "no"> = {};
+    const asked: string[] = [];
+    for (let k = 0; k < 14; k++) {
+      const next = suggest(known, asked, ["mix", "food", "japan", "movies"][g % 4]);
+      if (next.length < 3) dull++;
+      if (!next.length) break;
+      ok(next.every((x) => !asked.includes(x.id)), "an asked card doesn't come back");
+      const one = next[(g * 7 + k * 3) % next.length];
+      asked.push(one.id);
+      const isKind = KINDS.includes(one.id as (typeof KINDS)[number]);
+      known[one.id] = (isKind ? k === g % 5 : (g + k) % 2 === 0) ? "yes" : "no";
+      const kind = KINDS.find((x) => known[x] === "yes");
+      ok(suggest(known, asked).every((x) => !kind || !x.kind || x.kind === kind), "nor one about something else entirely");
+    }
+  }
+  ok(dull === 0, `there are always a few to choose from (${dull})`);
 });
 
 test("postit: every one-phone deck reads in both languages, on a shelf, with no word twice", () => {
@@ -10219,6 +10522,66 @@ test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, 
   const c = dec21("NY23", ["Amy", "Ben"]);
   c.g("p2", "req", { yt: [vid(4), "Next", "B"] });
   ok(c.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && c.deck().up?.yt === vid(4) && c.deck().up?.first === "nye2027", "none put forward: the next on the 歌单 is it");
+});
+
+test("dj: a video that won't play here (Dec 22): another is found by the song's name, once, getting it ready or as it comes on; none, and the night goes on", () => {
+  const { g, sc, v, deck, land, advance } = dec21("LOST", ["Amy", "Ben", "Cat"]);
+  const heard = () => deck().heard.map((r) => r.text).join();
+  // getting it ready
+  g("p2", "req", { yt: [vid(1), "One", "Band"], to: "Amy" });
+  const one = deck().up!;
+  ok(one.yt === vid(1) && sc("nosong", { id: one.id }) && deck().up?.find === true && deck().up?.lost === vid(1) && !deck().up?.yt && deck().up?.to === "Amy", "getting it ready: its video off it, another to be found, the rest of it kept");
+  advance(DECK.jukeWaitMs + 500);
+  ok(!deck().drop && !deck().song, "the room waits for that a moment");
+  ok(sc("found", { id: one.id, yt: [vid(11), "One (Official)", "Band"] }) && deck().up?.yt === vid(11) && !deck().up?.find && !deck().up?.ytNo, "found: it plays that");
+  land();
+  ok(deck().song?.yt === vid(11) && heard() === "One", "whole");
+  // that one won't either, as it comes on: once is enough
+  g("p3", "req", { yt: [vid(2), "Two", "Band"] });
+  ok(sc("nosong", { id: deck().song!.id }) && deck().song === null && deck().up?.text === "Two" && heard() === "One", "that one won't either: over, the next comes");
+  land();
+  ok(deck().song?.yt === vid(2), "it does");
+  // as it comes on, with another up next
+  advance(DECK.reqGapMs);
+  g("p1", "req", { yt: [vid(3), "Three", "Band"] });
+  const two = deck().song!;
+  ok(deck().up?.text === "Three" && !sc("nosong", { id: "nobody" }) && sc("nosong", { id: two.id }), "refused as it came on");
+  ok(deck().song === null && deck().up?.id === two.id && deck().up?.find === true && deck().up?.lost === vid(2) && deck().up?.by === "p3" && deck().reqs.map((r) => r.text).join() === "Three" && heard() === "One", "back up next, nobody having heard it; what was up next waits after it");
+  ok(!sc("songdone", { id: two.id }), "the big screen's word that it's over, on its heels: nothing more");
+  sc("found", { id: two.id, yt: [vid(12), "Two (Official)", "Band"] });
+  land();
+  ok(deck().song?.yt === vid(12) && deck().song?.by === "p3" && heard() === "One,Two" && deck().up?.text === "Three", "another found: on, then the one that waited");
+  // none found: the room doesn't wait for ever
+  sc("nosong", { id: deck().up!.id });
+  sc("songdone", { id: deck().song!.id });
+  sc("found", { id: deck().up!.id });
+  ok(deck().up?.text === "Three" && deck().up?.ytNo === true && !deck().up?.find, "none found: said so");
+  const ready = () => sc("decks", { a: deck().a, b: deck().b });
+  ready();
+  land();
+  ok(deck().now?.text === "Three" && deck().song === null, "the DJ's remix in its place");
+  // no word from the big screen at all
+  advance(DECK.reqGapMs);
+  g("p2", "req", { yt: [vid(4), "Four", "Band"] });
+  for (let i = 0; i < 90 && deck().up?.text !== "Four"; i++) advance(1000);
+  sc("nosong", { id: deck().up!.id });
+  ready();
+  advance(DECK.findMs + 100);
+  land();
+  ok(deck().now?.text === "Four", `nothing heard back: on it goes (${deck().now?.text})`);
+  // one player, one video: with a song on, the next one's is first tried between the two, its quiet
+  // switch on the way already (what mostly happens). That's called off till the other one's found
+  g("p1", "req", { yt: [vid(5), "Five", "Band"] });
+  for (let i = 0; i < 90 && deck().up?.text !== "Five"; i++) advance(1000);
+  for (let i = 0; i < 90 && !deck().drop; i++) advance(500);
+  const five = deck().up!;
+  ok(!!deck().drop?.quiet && five?.yt === vid(5) && sc("nosong", { id: five.id }) && deck().drop === null && deck().up?.find === true && deck().up?.lost === vid(5), "refused with its switch on the way: called off, another to be found");
+  advance(2500);
+  ok(!deck().drop && deck().up?.id === five.id, "the DJ plays on meanwhile");
+  ok(sc("found", { id: five.id, yt: [vid(15), "Five (Live)", "Band"] }) && !!deck().drop?.quiet && deck().drop!.at - clock < 6000, "found, and nothing on: straight in");
+  land();
+  ok(deck().song?.yt === vid(15) && deck().now?.text === "Five", "whole, not a remix, not skipped");
+  ok(v().phase !== "end", "the night's still on");
 });
 
 test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song asked for waits: anyone's goes first; none played twice; a new one in its place; its own player's or the host's to drop; over a pause, another set and the host's 自动放 switch", () => {

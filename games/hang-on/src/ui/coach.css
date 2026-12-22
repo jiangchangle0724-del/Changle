@@ -1,0 +1,52 @@
+/* 第一次玩的教学（3.0）：卡片在要按的东西上面，尖角指着它；一根半透明的拇指在真的摇杆、手套上做给人看。 */
+.coach { position: absolute; inset: 0; z-index: 14; pointer-events: none; }
+.coach-card {
+  position: absolute;
+  left: 50%;
+  bottom: 24%;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 16px 12px;
+  border: 4px solid var(--line);
+  border-radius: 24px;
+  background: var(--sun);
+  color: var(--line);
+  box-shadow: 0 5px 0 var(--line), 0 14px 26px rgba(20, 10, 34, 0.4);
+  text-align: center;
+  text-wrap: balance;
+}
+.coach-card b { font: 800 clamp(18px, 5.6cqh, 25px)/1.25 var(--fd); }
+.coach-card span { font: 700 clamp(12.5px, 3.5cqh, 15px)/1.45 var(--fb); }
+.coach-card::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -13px; width: 18px; height: 18px; margin-left: -11px; border: 4px solid var(--line); border-left: 0; border-top: 0; border-radius: 0 0 6px; background: var(--sun); transform: rotate(45deg); }
+.coach-card .pips { display: flex; gap: 7px; margin-top: 5px; }
+.pips i { width: 13px; height: 13px; border: 3px solid var(--line); border-radius: 50%; background: rgba(42, 31, 58, 0.14); }
+.pips i.on { background: var(--mint); }
+.pips i.now { background: var(--paper); }
+.pips .ico { width: 24px; height: 24px; }
+/* 会了：卡片搬到正中间偏上，变绿 */
+.coach[data-step='done'] .coach-card, .coach.keys .coach-card { width: auto; max-width: min(430px, 80cqw); transform: translateX(-50%); padding-inline: 26px; }
+.coach[data-step='done'] .coach-card { bottom: 52%; background: var(--mint); }
+.coach.keys .coach-card { bottom: 12%; }
+.coach[data-step='done'] .coach-card::after, .coach.keys .coach-card::after { display: none; }
+.coach .skip { position: absolute; left: 50%; top: calc(62px + var(--st)); transform: translateX(-50%); min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--paper); font: 700 14.5px/1.2 var(--fb); text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 1px 0 var(--line), 0 0 6px var(--line), 0 0 6px var(--line); cursor: pointer; pointer-events: auto; }
+
+/* 拇指印：按下去、推过去、抬起来 */
+.ghost { position: absolute; left: 0; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, rgba(255, 255, 255, 0.98), rgba(255, 210, 63, 0.92) 62%); border: 4px solid var(--line); box-shadow: 0 0 0 9px rgba(255, 210, 63, 0.38); transform: translate(var(--ax), var(--ay)); opacity: 0.9; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .coach-card { animation: coach-in 0.34s var(--pop); }
+  .coach-card.hit { animation: coach-hit 0.42s var(--pop); }
+  .coach.nudge .coach-card { animation: coach-nudge 0.4s 2; }
+  .coach.bye { transition: opacity 0.25s; opacity: 0; }
+  .coach[data-step='reach'] .ghost { animation: ghost-push 1.9s cubic-bezier(0.4, 0, 0.3, 1) infinite; }
+  .coach[data-step='grab'] .ghost { animation: ghost-press 1.5s ease-in-out infinite; }
+  .coach[data-step='swap'] .ghost { animation: ghost-swap 1.7s ease-in-out infinite; }
+  @keyframes coach-in { from { opacity: 0; scale: 0.7; } }
+  @keyframes coach-hit { 0% { scale: 0.8; } 50% { scale: 1.08; } }
+  @keyframes coach-nudge { 25% { translate: -6px; } 75% { translate: 6px; } }
+  @keyframes ghost-push { 0% { opacity: 0; transform: translate(var(--ax), var(--ay)) scale(1.5); } 18% { opacity: 0.92; transform: translate(var(--ax), var(--ay)); } 55%, 80% { opacity: 0.92; transform: translate(var(--bx), var(--by)); } 100% { opacity: 0; transform: translate(var(--bx), var(--by)) scale(1.4); } }
+  @keyframes ghost-press { 0%, 100% { opacity: 0; transform: translate(var(--bx), var(--by)) scale(1.5); } 25%, 75% { opacity: 0.92; transform: translate(var(--bx), var(--by)); } }
+  @keyframes ghost-swap { 0%, 42% { opacity: 0.92; transform: translate(var(--ax), var(--ay)); } 50% { opacity: 0.6; } 58%, 92% { opacity: 0.92; transform: translate(var(--bx), var(--by)); } 100% { opacity: 0.6; transform: translate(var(--ax), var(--ay)); } }
+}

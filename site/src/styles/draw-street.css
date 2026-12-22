@@ -319,13 +319,30 @@
   margin: 0;
   font-size: var(--text-sm);
 }
-/* three of them (the host online): the picture is its sign alone */
+.st-short {
+  display: none;
+}
+/* three of them: the picture says less, on a narrow phone nothing but its sign */
 .st-actions:has(.st-done) > .st-keep {
   flex: none;
   width: 60px;
   padding: 0;
 }
 .st-actions:has(.st-done) > .st-keep span {
+  display: none;
+}
+@media (min-width: 380px) {
+  .st-actions:has(.st-done) > .st-keep {
+    width: auto;
+    padding-inline: var(--space-4);
+    white-space: nowrap;
+  }
+  .st-actions:has(.st-done) > .st-keep .st-short {
+    display: inline;
+  }
+}
+/* (the sheet's title says it already) */
+.st-next .next-up > h3 {
   display: none;
 }
 .st-actions > .st-done {
