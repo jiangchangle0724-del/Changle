@@ -6,6 +6,7 @@
 import type { T } from "../../i18n";
 import type { DanmuLine } from "./danmu";
 import type { FirstSong } from "./midnight";
+import type { Plan } from "./plan";
 
 /* ------------------------------------------------------------------ the night */
 
@@ -289,6 +290,8 @@ export type SongReq = {
    *  tonight's, from the song list, with its video), the table's (`SHARED_BY`); one at a time, the
    *  songs asked for always before it */
   auto?: true;
+  /** DJ 配歌 (Dec 21, plan.ts): one of the DJ's own list for tonight (`auto` too: the songs asked for go first) */
+  plan?: true;
   /** 唱歌模式: a song sung, as it ended: the table's cheers for it (for the night's poster) */
   cheers?: number;
   /** 跨年 (Dec 21, midnight.ts): the first song of a new year, by that midnight's key */
@@ -618,6 +621,10 @@ export type DjCommand =
   | { x: "first"; id: string }
   /** (Dec 21) the host: the countdown to midnight on or off */
   | { x: "midnight"; on: boolean }
+  /** (Dec 21) DJ 配歌 (plan.ts): the DJ's list for tonight (each: video, title, singer), in place of the one before */
+  | { x: "plan"; songs: [string, string, string][]; name?: [zh: string, en: string] }
+  /** (Dec 21) one song off the DJ's list (`yt`), or all of it: whoever had it picked, or the host */
+  | { x: "unplan"; yt?: string }
   /** take back a song asked for by name, waiting or up next (the host can take back anyone's) */
   | { x: "unreq"; id: string }
   /** DROP, pressed during the countdown; `c`: when, on this phone's estimate of the server's clock */
@@ -771,6 +778,9 @@ export type RoomState = {
   /** 跨年 (midnight.ts, Dec 21): the songs wanted as the new year's first; the last midnight this table
    *  counted down to, by its key; and the host's switch, on unless they turn it off */
   first: { list: FirstSong[]; done: string | null; on: boolean };
+  /** DJ 配歌 (plan.ts, Dec 21): the DJ's list for tonight, what's left of it, played whenever no song
+   *  asked for waits (empty once it's all played: its name stays for the ones still on) */
+  plan: Plan | null;
 };
 
 /**
