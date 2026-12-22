@@ -70,7 +70,7 @@
 .heat.all { background: var(--color-success); color: var(--color-on-accent); }
 .heat.all svg.lucide { color: inherit; }
 
-.body { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4) 0; }
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) var(--space-4) 0; }
 .body p { line-height: var(--leading); }
 .head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .head h3 { min-width: 0; font-size: var(--text-lg); font-weight: 800; letter-spacing: -0.01em; overflow-wrap: anywhere; text-wrap: balance; }
@@ -78,9 +78,12 @@
 .stars svg.lucide { width: var(--space-4); height: var(--space-4); color: var(--gel-amber); fill: currentColor; }
 .stars small { color: var(--color-text-2); font-size: var(--text-xs); }
 .intro { color: var(--color-text-2); font-size: var(--text-sm); text-wrap: pretty; }
+/* One line until the card is opened: on an iPhone the first card's two answers have to be on the screen. */
+.place:not(.opened):not(.compact) .intro { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; white-space: nowrap; }
 .facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); font-weight: 600; line-height: var(--leading); }
 .facts li { display: inline-flex; align-items: center; gap: var(--space-1); }
 .facts svg.lucide { width: var(--space-4); height: var(--space-4); color: var(--color-text-2); }
+.facts .soon, .facts .soon svg.lucide { color: var(--color-warning-ink); }
 .facts .wait-0, .facts .wait-0 svg.lucide { color: var(--color-success-ink); }
 .facts .wait-1, .facts .wait-1 svg.lucide { color: var(--color-warning-ink); }
 .facts .wait-2, .facts .wait-2 svg.lucide { color: var(--color-danger-ink); }

@@ -16,8 +16,10 @@ type AnswerLines = {
 };
 export const answerLines = new WeakMap<OpenVault, Map<string, AnswerLines>>();
 
-/** How many lines are drawn at first, and added at each "more". */
-export const PAGE = 100;
+/** How many lines are drawn at first: a few screens of them. More come as their end is neared (Ledger.tsx, `MoreLines`). */
+export const PAGE = 40;
+/** How many come at a time after that. */
+export const MORE = 80;
 
 export type LedgerPosition = { filter: string; search: string; most: number; open: string | null; entered: string | null; moved: string[] };
 /** Browser history is input too: accept only the shape this screen keeps. */
@@ -29,10 +31,11 @@ export function ledgerPositionIn(state: unknown): LedgerPosition | undefined {
     (v.open === null || typeof v.open === "string") && (v.entered === null || typeof v.entered === "string") && Array.isArray(v.moved) && v.moved.every((id) => typeof id === "string") ? v as LedgerPosition : undefined;
 }
 
+const WEEKDAY = { zh: new Intl.DateTimeFormat("zh-CN", { weekday: "short", timeZone: "UTC" }), en: new Intl.DateTimeFormat("en-CA", { weekday: "long", timeZone: "UTC" }) };
 export function dayName(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   const zh = getLang() === "zh";
-  const weekday = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { weekday: zh ? "short" : "long", timeZone: "UTC" }).format(date);
+  const weekday = (zh ? WEEKDAY.zh : WEEKDAY.en).format(date);
   return zh ? `${dayText(day, todayHere())} ${weekday}` : `${weekday}, ${dayText(day, todayHere())}`;
 }
 

@@ -4695,6 +4695,139 @@ test("drama: 跟读: a reading goes line by line and a duel one after the other,
   ok(v().cue?.kind === "beat" && v().cue?.twist === null, "a famous scene: its four steps, no twist");
 });
 
+test("drama: 现编一出: the table's ideas, a scene written from them with its lines, on next with anyone in it; its script stays between the actors and the screens", () => {
+  type V = V<"drama">;
+  const src = DRAMA_SCENES.find((x) => x.id === "office-party-speech")!;
+  const book = DRAMA_SCRIPTS[src.id];
+  const scene = (more: Record<string, unknown> = {}) => ({
+    title: src.title, setup: src.setup, kind: src.kind, level: "all", culprit: src.culprit, culpritCard: src.culpritCard, ask: src.ask, twist: src.twist, art: "love-ktv-dedication",
+    roles: src.roles.map((r, i) => ({ ...r, dress: ["boss", "event staff", "a towel"][i] })),
+    lines: { beats: DRAMA_GUIDES[src.id].beats, roles: book.roles, culprit: book.culprit },
+    ...more,
+  });
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "drama" });
+  const v = (p = "p4") => t.view<V>(p);
+  t.g("p1", "idea", { text: "老板的假发" });
+  ok(v().own === null, "nothing to throw ideas at until the host puts it on");
+  t.g("p0", "config", { mode: "pk" });
+  t.g("p1", "config", { own: true });
+  ok(!v().own, "only the host does");
+  t.g("p0", "config", { own: true });
+  ok(!!v().own && v().mode === "show", "现编一出 is on, and it's a scene with a culprit");
+
+  t.g("p1", "idea", { text: "  老板的\n假发  " });
+  t.g("p2", "idea", { text: "一只会说话的鹦鹉" });
+  t.g("p2", "idea", { text: "一只会说话的鹦鹉" });
+  t.g("p2", "idea", { text: "一".repeat(80) });
+  t.g("p2", "idea", { text: "第三个" });
+  t.g("p3", "idea", { text: "   " });
+  ok(v().own!.ideas.length === 3 && v().own!.ideas[0].text === "老板的 假发" && Array.from(v().own!.ideas[2].text).length === 60, "two each, no copies, no blanks, kept short");
+  t.g("p3", "unidea", { n: v().own!.ideas[0].n });
+  ok(v().own!.ideas.length === 3, "nobody else's to take back");
+  t.g("p2", "unidea", { n: v().own!.ideas[2].n });
+  t.g("p0", "unidea", { n: v().own!.ideas[0].n });
+  ok(v().own!.ideas.length === 1, "their own, or the host's to clear");
+  t.g("p1", "idea", { text: "年会" });
+
+  t.g("p1", "writing", { on: true });
+  ok(v().own!.writing === null, "the host's phone does the asking");
+  t.g("p0", "writing", { on: true });
+  const at = v().own!.writing!.at;
+  ok(at > 0 && v().own!.writing!.title === null, "everybody sees that it's being written");
+  t.g("p3", "idea", { text: "太晚了" });
+  ok(v().own!.ideas.length === 2, "too late for another idea");
+  t.advance(900);
+  t.g("p0", "writing", { on: true, title: src.title, roles: [{ name: src.roles[0].name, dress: "boss" }, { name: { zh: "", en: "" }, dress: "x" }, { name: src.roles[1].name, dress: "nonsense" }] });
+  ok(v().own!.writing!.at === at && v().own!.writing!.title?.zh === src.title.zh && v().own!.writing!.roles.length === 2 && v().own!.writing!.roles[1].dress === "", "and how far it has got");
+  t.g("p0", "writing", { on: false });
+  ok(v().own!.writing === null && v().own!.ideas.length === 2, "called off: the ideas are still there");
+  t.g("p0", "writing", { on: true });
+  t.advance(80_000);
+  ok(v().own!.writing === null, "a phone that went away doesn't leave the table waiting");
+
+  t.g("p1", "write", { ai: true, scene: scene() });
+  t.g("p0", "write", { ai: true, scene: scene({ lines: undefined }) });
+  t.g("p0", "write", { ai: true, scene: scene({ lines: { beats: [], roles: [], culprit: [] } }) });
+  ok(!v().mine.length, "not from a guest, and not without its lines");
+  t.g("p3", "write", { scene: { ...scene(), title: "手写的" } });
+  t.g("p0", "write", { ai: true, scene: scene({ title: { zh: "旧的", en: "An old one" } }) });
+  t.g("p2", "idea", { text: "一只会说话的鹦鹉" });
+  t.g("p1", "idea", { text: "年会" });
+  t.g("p0", "write", { ai: true, scene: scene() });
+  ok(v().mine.length === 2 && v().mine[0].title.zh === src.title.zh && v().mine[0].by === null && !v().own!.ideas.length && !v().own!.writing, "it's on next, before a written one, in place of one nobody played; the ideas are used up");
+
+  t.g("p0", "start");
+  const s = t.eng.d.game!.s as { cast: string[]; culprit: string; cue: number; mine: { scene: { lines?: unknown } }[] };
+  ok(v().scene?.title.zh === src.title.zh && s.cast.length === 3 && v().scene?.art === "love-ktv-dedication", "the scene the AI wrote, in the picture it borrows");
+  ok(v().cast[0].dress === "boss" && v().cast[2].dress === undefined, "everyone dressed, by name if the costume isn't one we have");
+  ok(v().credit?.name === "AI" && v().credit?.ideas?.join() === "p2,p1", "credited, with whose ideas they were");
+  const innocent = s.cast.find((x) => x !== s.culprit)!;
+  const out = t.ids.find((x) => !s.cast.includes(x))!;
+  ok(t.view<V>(s.culprit).scene!.lines!.culprit.length === 2 && !t.view<V>(innocent).scene!.lines!.culprit.length && !v(out).scene!.lines!.culprit.length, "what the culprit slips in is on the culprit's phone alone");
+  ok(!v(out).me && !JSON.stringify(v(out)).includes(src.roles[0].alibi.zh) && !JSON.stringify(v(out)).includes(src.culpritCard.zh), "and nobody's secret is on anyone else's");
+  for (const c of s.cast) t.g(c, "ready");
+  ok(v().phase === "act" && v().cue?.kind === "line" && v().cue?.n === 12, "line by line");
+  const c = dramaLiveCue(v())!;
+  ok(c.who === s.cast[0] && c.say?.zh === book.roles[0].steps[0].say.zh && c.beat?.zh === DRAMA_GUIDES[src.id].beats[0].zh && c.to === s.cast[1], "its own lines, and whom they're thrown at");
+  t.g("p0", "cut");
+  for (const p of t.ids.filter((x) => !s.cast.includes(x))) t.g(p, "vote", { guess: s.cast[0], stars: Object.fromEntries(s.cast.map((c) => [c, 4])) });
+  ok(v().phase === "reveal" && !v().scene?.lines, "the act over, the script is put away");
+  t.g(out, "idea", { text: "会飞的火锅" });
+  ok(v().own!.ideas.length === 1, "ideas for the next one while the faces are still red");
+  t.advance(20_000);
+  t.g("p0", "next");
+  ok(v().phase === "brief" && v().scene?.title.zh === "手写的" && !s.mine[0].scene.lines, "nothing new written: the next one waiting goes on, and the played script is dropped");
+
+  // written between acts and sent up at once; never past the last act
+  const y = setup(4);
+  y.act("p0", { a: "start", game: "drama" });
+  y.g("p0", "config", { own: true, total: 2 });
+  y.g("p0", "writing", { on: true, title: src.title, lines: 5, of: 12 });
+  ok(y.view<V>("p1").own!.writing!.lines === 5 && y.view<V>("p1").own!.writing!.of === 12, "how many lines it has done");
+  y.g("p0", "write", { ai: true, go: true, scene: scene() });
+  ok(y.view<V>("p1").phase === "brief" && y.view<V>("p1").round === 1 && y.view<V>("p1").scene?.title.zh === src.title.zh, "ready: the curtain goes up on it");
+  const over = () => {
+    for (const c of y.view<V>("p0").cast) y.g(c.pid, "ready");
+    y.g("p0", "cut");
+    y.advance(60_000);
+    y.advance(20_000);
+  };
+  over();
+  ok(y.view<V>("p0").phase === "reveal", "that act over");
+  y.g("p0", "write", { ai: true, go: true, scene: scene({ title: { zh: "第二出", en: "The second" } }) });
+  ok(y.view<V>("p1").phase === "brief" && y.view<V>("p1").round === 2 && y.view<V>("p1").scene?.title.zh === "第二出", "and the next, from the reveal");
+  over();
+  y.g("p0", "write", { ai: true, go: true, scene: scene({ title: { zh: "第三出", en: "The third" } }) });
+  ok(y.view<V>("p1").phase === "reveal" && y.view<V>("p1").round === 2, "two acts were two acts");
+
+  // two people: one alone on stage, with three secrets
+  const solo = DRAMA_SCENES.find((x) => x.id === "solo-parents-evening")!;
+  const u = setup(2);
+  u.act("p0", { a: "start", game: "drama" });
+  u.g("p0", "config", { own: true });
+  u.g("p0", "write", { ai: true, scene: scene() });
+  u.g("p0", "start");
+  ok(u.view<V>("p0").cast.length === 1 && u.view<V>("p0").scene?.title.zh !== src.title.zh, "three roles can't go on with two people");
+  const w = setup(2);
+  w.act("p0", { a: "start", game: "drama" });
+  w.g("p0", "config", { own: true });
+  w.g("p0", "write", { ai: true, scene: { ...solo, lines: { beats: DRAMA_GUIDES[solo.id].beats, roles: DRAMA_SCRIPTS[solo.id].roles, culprit: DRAMA_SCRIPTS[solo.id].culprit } } });
+  w.g("p0", "start");
+  const x = w.view<V>("p0");
+  ok(x.scene?.title.zh === solo.title.zh && x.cast.length === 1 && x.options?.length === 3 && x.next!.ok, "a monologue can");
+  w.g(x.cast[0].pid, "ready");
+  ok(w.view<V>("p0").cue?.n === 8, "a line, then a question, four times");
+
+  // another show: the ideas are put away with it
+  t.advance(1000);
+  const z = setup(4);
+  z.act("p0", { a: "start", game: "drama" });
+  z.g("p0", "config", { own: true });
+  z.g("p0", "config", { mode: "read" });
+  ok(z.view<V>("p1").own === null && z.view<V>("p1").mode === "read", "picking another show turns it off");
+});
+
 test("drama: 跟读: every script, for every cast it can have, turns into whole cues; a question finds whom it's for; the karaoke keeps a reading pace", () => {
   for (const sc of DRAMA_SCENES.filter((x) => DRAMA_SCRIPTS[x.id])) {
     const [lo, hi] = dramaSizes(sc);

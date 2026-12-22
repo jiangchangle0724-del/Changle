@@ -101,7 +101,7 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await scan("a good's own page");
   // the app's other two places: 我的, the carts
   await buyer.goto("/tuan/me");
-  await expect(buyer.locator(".me-order").first()).toBeVisible();
+  await expect(buyer.locator(".mine-ticket, .me-past .me-order").first()).toBeVisible();
   await scan("我的");
   await buyer.goto("/tuan/cart");
   await expect(buyer.locator(".me-cart, .me-none").first()).toBeVisible();

@@ -40,9 +40,8 @@ export type AskResult =
 
 function ledger(store: Store, today: Day) {
   const index = queryIndex(store);
-  index.rows = index.rows.filter(({ txn, account, classified }) => !account.closed && !account.excluded &&
-    txn.posted <= today && !wholeMove({ ...txn, currency: account.currency, category: classified.category }, id => index.kinds.get(id)));
-  return index;
+  return { ...index, rows: index.rows.filter(({ txn, account, classified }) => !account.closed && !account.excluded &&
+    txn.posted <= today && !wholeMove({ ...txn, currency: account.currency, category: classified.category }, id => index.kinds.get(id))) };
 }
 
 const key = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();

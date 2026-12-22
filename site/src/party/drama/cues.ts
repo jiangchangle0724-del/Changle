@@ -1,6 +1,6 @@
 import { pkStyle } from "../../data/drama";
 import { GENERIC_BEATS, roleGuide, sceneGuide } from "../../data/dramaGuide";
-import { INNOCENT, roleScript, SCRIPTS } from "../../data/dramaScripts";
+import { INNOCENT, roleScript, SCRIPTS, type RoleScript } from "../../data/dramaScripts";
 import type { T } from "../../i18n";
 import { cueAt, type CueKind } from "../../shared/dramaCue";
 import type { DramaView } from "../../shared/protocol";
@@ -50,8 +50,11 @@ const twistMs = (t: T) => Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).
 
 /** The four steps of the scene (or famous scene) on now. */
 export function beatsOf(v: Pick<DramaView, "scene" | "classic">): T[] {
-  return v.classic ? v.classic.beats : v.scene ? (sceneGuide(v.scene.id)?.beats ?? GENERIC_BEATS) : [];
+  return v.classic ? v.classic.beats : v.scene ? (v.scene.lines?.beats ?? sceneGuide(v.scene.id)?.beats ?? GENERIC_BEATS) : [];
 }
+
+/** What the actor in the cast's place `j` has been given to say: written with the scene, or in the script book. */
+export const scriptAt = (v: Pick<DramaView, "scene" | "cast">, j: number): RoleScript | undefined => v.scene?.lines?.roles[j] ?? roleScript(v.scene?.id, v.cast[j]?.role);
 
 /**
  * Who a question is thrown at: the role it calls by name, whole (大孙子，……) or short (舅舅，…… for
@@ -84,7 +87,7 @@ export function cueOf(v: V, i: number): LiveCue | null {
   if (kind === "read") return { ...base, say: v.read?.lines[i] ?? null };
   if (kind === "turn") return { ...base, say: v.pk?.line ?? null, trait: me ? (pkStyle(me.role)?.how ?? null) : null };
   if (kind === "line" && me) {
-    const script = roleScript(v.scene?.id, me.role);
+    const script = scriptAt(v, who ?? 0);
     const st = script?.steps[step];
     if (!script || !st) return base;
     // alone on stage: the line, then the question, a cue each
@@ -112,7 +115,7 @@ export function nextTurn(v: V, pid: string): LiveCue | null {
  * actor's, who has the real secret), or everyone else's, in the same box.
  */
 export function extraAt(v: Pick<DramaView, "scene" | "options">, step: number, culprit: boolean): T | null {
-  const list = (culprit || !!v.options) && v.scene ? (SCRIPTS[v.scene.id]?.culprit ?? []) : INNOCENT;
+  const list = (culprit || !!v.options) && v.scene ? (v.scene.lines?.culprit ?? SCRIPTS[v.scene.id]?.culprit ?? []) : INNOCENT;
   return list[step - 1] ?? null;
 }
 

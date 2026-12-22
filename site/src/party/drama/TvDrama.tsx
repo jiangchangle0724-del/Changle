@@ -11,7 +11,7 @@ import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvPodium, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, dressOf, TrophyArt, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, dressIn, dressOf, TrophyArt, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { moodFaces, revealMoods } from "./moods";
@@ -48,7 +48,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   // everyone on stage is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = v.cast.map((c) => {
     const s = seat(c.pid);
-    return { pid: c.pid, role: c.role, name: name(c.pid), face: (size: number) => <SeatFace seat={s} size={size} />, seat: s ?? { id: c.pid, name: name(c.pid), on: false } };
+    return { pid: c.pid, role: c.role, name: name(c.pid), face: (size: number) => <SeatFace seat={s} size={size} />, seat: s ?? { id: c.pid, name: name(c.pid), on: false }, ...dressIn(c) };
   });
 
   // the house bells, then the game's theme off stage and the scene's own music on it, on the

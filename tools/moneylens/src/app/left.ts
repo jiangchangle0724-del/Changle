@@ -18,6 +18,7 @@ import type { Store } from "../vault/sync";
 import { netWorth } from "./balances";
 import { goalsOf, progressOf } from "./goals";
 import { accounts, txns } from "./ledger";
+import { onceFor } from "./once";
 import { overviewData } from "./overview";
 import { inUse, reachOf } from "./reach";
 
@@ -174,7 +175,7 @@ export function billDays(r: Recurring, charges: readonly Line[], from: Day, to: 
 /** The home's data, as `overviewData` gives it, for every account that counts (not closed, not left out). */
 export function leftData(store: Store, today: Day): Data {
   const first = `${monthOf(today)}-01`;
-  return overviewData(store, { from: addMonths(first, -LOOKBACK_MONTHS), to: today, asOf: today });
+  return onceFor(store, `left ${today}`, () => overviewData(store, { from: addMonths(first, -LOOKBACK_MONTHS), to: today, asOf: today }));
 }
 
 /**

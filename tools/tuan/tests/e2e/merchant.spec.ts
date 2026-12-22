@@ -533,7 +533,7 @@ test("the goods are in: the merchant says so with a line, buyers see it on the g
   await buyer.getByRole("button", { name: "打开" }).click();
   // (said once, at the top: where the order is, then where and when, in the merchant's words)
   await expect(buyer.locator(".stage-title")).toHaveText("可以取货了");
-  await expect(buyer.locator(".pickup-code .fact")).toContainText(/周六下午 2 点以后，到各自的自提点取$/);
+  await expect(buyer.locator(".ticket-note")).toContainText(/周六下午 2 点以后，到各自的自提点取$/);
   await expect(buyer.locator(".arrived")).toHaveCount(0);
   await fits(buyer, "an order whose goods are in");
 
@@ -560,7 +560,7 @@ test("picking up: the buyer's pickup code opens their order on the merchant's pa
   await buyer.goto(`/tuan/o/${placed.order.code}`);
   await buyer.fill('input[name="tail"]', "0188");
   await buyer.getByRole("button", { name: "打开" }).click();
-  await expect(buyer.locator("h1 .code")).toHaveText(placed.order.code);
+  await expect(buyer.locator(".ticket .code")).toHaveText(placed.order.code);
   const link = `${baseURL}/tuan/my/t/${id}?pick=${placed.order.code}`;
   await expect(buyer.getByRole("img", { name: "取货码" }).locator("svg path")).toHaveAttribute("d", qrPath(encode(link, QR_OPTIONS).data));
   await fits(buyer, "an order with its pickup code");
@@ -593,8 +593,8 @@ test("picking up: the buyer's pickup code opens their order on the merchant's pa
 
   // handed over: the buyer's page (this phone remembers the order now) has no code to show
   await buyer.reload();
-  await expect(buyer.locator("h1 .code")).toHaveText(placed.order.code);
-  await expect(buyer.locator(".pickup-code")).toHaveCount(0);
+  await expect(buyer.locator(".ticket .code")).toHaveText(placed.order.code);
+  await expect(buyer.locator(".qr")).toHaveCount(0);
 });
 
 test("signing in right on the merchant's page: a code by email, a wrong one, then in; an email with no account yet signs up right there", async ({ browser, request }) => {
@@ -1402,14 +1402,14 @@ test("an order's page keeps itself up to date: the merchant confirms, takes the 
   expect((await request.post(`/tuan/api/my/offers/${at.id}`, { headers: as(SESSION.leader), data: { do: "arrived", note: "周六上午 10 点到 12 点" } })).ok()).toBe(true);
   await lookAgain();
   await expect(buyer.locator(".stage-title")).toHaveText("可以取货了");
-  await expect(buyer.locator(".pickup-code .fact")).toContainText(/周六上午 10 点到 12 点$/);
+  await expect(buyer.locator(".ticket-note")).toContainText(/周六上午 10 点到 12 点$/);
   await expect(buyer.locator(".toast")).toHaveText("到货了！");
   await fits(buyer, "an order's page, its goods in");
   expect((await merchant({ do: "picked", on: true })).ok()).toBe(true);
   await lookAgain();
   await expect(buyer.locator(".stage-title")).toHaveText("已交付");
   await expect(buyer.locator(".stage-line")).toHaveText("谢谢光顾。");
-  await expect(buyer.locator(".track-done")).toHaveCount(5);
+  await expect(buyer.locator(".ticket-stamp")).toContainText("已取货");
   // done: no more asking
   await expect(buyer.locator(".live")).toHaveCount(0);
 });

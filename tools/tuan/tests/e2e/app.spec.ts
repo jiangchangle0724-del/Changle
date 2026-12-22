@@ -49,7 +49,7 @@ test("an order opened on this phone opens again with no network, said to be as i
 
   await buyer.context().setOffline(true);
   await buyer.reload();
-  await expect(buyer.locator(".hero .code")).toHaveText(code);
+  await expect(buyer.locator(".ticket .code")).toHaveText(code);
   await expect(buyer.locator(".stage-title")).toHaveText("等商家确认");
   await expect(buyer.locator(".live")).toHaveText("没有网络：这是上次打开时的样子");
 

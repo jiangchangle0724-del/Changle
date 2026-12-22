@@ -48,13 +48,13 @@ test("a visitor orders at an example shop, told it's a demo, then sees the order
   await page.locator('form.page button[type="submit"]').click();
 
   await expect(page).toHaveURL(ORDER_URL);
-  await expect(page.locator(".demo-note")).toContainText("示例订单");
+  await expect(page.locator(".demo-banner")).toContainText("示例订单");
   // (nobody is told of it: no reminders to ask for, no 售后, no review)
   await expect(page.getByRole("button", { name: /提醒我|通知我/ })).toHaveCount(0);
-  const code = (await page.locator("h1 .code").innerText()).trim();
+  const code = (await page.locator(".ticket .code").innerText()).trim();
 
   // as the shop sees it: the visitor's order in part, the sample in full, and above it what this is
-  await page.locator(".demo-note").getByRole("link", { name: "看看商家那边怎么显示" }).click();
+  await page.locator(".demo-banner").getByRole("link", { name: "看商家那边" }).click();
   await expect(page).toHaveURL(`/tuan/my/t/${id}`);
   await expect(page.locator(".look-bar")).toContainText("只能看，不能改");
   const mine = page.locator(`#order-${code}`);
