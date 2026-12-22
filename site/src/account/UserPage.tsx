@@ -145,7 +145,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="me-grid">
         <div className="me-top">
           <div className="me-hero">
-            <BigName name={who.name} as="h1">
+            <BigName name={who.name} as="h1" behind={!!who.toy}>
               {d?.user.member && <MemberMark lang={lang} />}
             </BigName>
             {who.toy ? (
@@ -175,7 +175,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
               </a>
             </section>
           )}
-          {rel === "friends" && !!d?.recent.length && (
+          {rel === "friends" && !!d?.recent?.length && (
             <section className="me-sec">
               <Head title={zh ? "最近的局" : "Recent nights"} />
               <Nights rows={d.recent} me={who.name} lang={lang} />

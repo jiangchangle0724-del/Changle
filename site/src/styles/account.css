@@ -805,12 +805,15 @@ button.face-dot:disabled {
   min-width: 0;
   line-height: 1.2;
 }
-.chat-who strong {
+.chat-who strong,
+.chat-who small {
   overflow: hidden;
-  font-size: var(--text-md);
-  font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.chat-who strong {
+  font-size: var(--text-md);
+  font-weight: 800;
 }
 .chat-who small {
   color: var(--haze);

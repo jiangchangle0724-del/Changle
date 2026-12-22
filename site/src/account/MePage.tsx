@@ -139,7 +139,7 @@ function Mine({ me }: { me: SelfUser }) {
           ) : (
             <>
               <div className="me-hero">
-                <BigName name={me.name}>{me.member && <MemberMark lang={lang} />}</BigName>
+                <BigName name={me.name} behind={!!toy}>{me.member && <MemberMark lang={lang} />}</BigName>
                 {toy ? (
                   <ToyHero key="toy" toy={toy} color={color} still={cutOf(me)} label={zh ? "你的公仔，点一点，左右拖动可以转" : "Your Mini. Tap it, or drag sideways to turn it"} onStage={(s) => (stage.current = s)} />
                 ) : (

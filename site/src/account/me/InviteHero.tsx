@@ -94,7 +94,7 @@ export function InviteHero({ me, lang, onKept, onSignIn }: { me: SelfUser | null
   return (
     <>
       <div className="me-hero" onPointerDown={() => setAuto(false)}>
-        <BigName name={me ? me.name : zh ? "这是你？" : "Is it you?"} />
+        <BigName name={me ? me.name : zh ? "这是你？" : "Is it you?"} behind />
         <ToyHero toy={toy} color={color} greet={false} label={zh ? "一个公仔，左右拖动可以转" : "A Mini. Drag sideways to turn it"} onStage={setStage} onIs={setIs}>
           {null}
         </ToyHero>

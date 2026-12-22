@@ -30,8 +30,8 @@ export function setWidth(name: string): number {
   }
 }
 
-/** Someone's name, as big as the page is wide. */
-export function BigName({ name, as: As = "h2", children }: { name: string; as?: "h1" | "h2"; children?: ReactNode }) {
+/** Someone's name, as big as the page is wide. `behind`: a toy stands in front of it. */
+export function BigName({ name, as: As = "h2", behind, children }: { name: string; as?: "h1" | "h2"; behind?: boolean; children?: ReactNode }) {
   const [set, setSet] = useState(() => setWidth(name));
   // (measured again once the display face has loaded)
   useEffect(() => {
@@ -43,7 +43,7 @@ export function BigName({ name, as: As = "h2", children }: { name: string; as?: 
     };
   }, [name]);
   return (
-    <As className="hero-name" style={{ "--set": (set + 0.04).toFixed(3) } as CSSProperties}>
+    <As className={`hero-name${behind ? " is-behind" : ""}`} style={{ "--set": (set + 0.04).toFixed(3) } as CSSProperties}>
       <span>{name}</span>
       {children}
     </As>
