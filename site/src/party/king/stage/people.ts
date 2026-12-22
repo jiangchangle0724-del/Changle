@@ -297,6 +297,8 @@ export function makeFolk(kit: Kit) {
   };
 }
 
+const GLOW = 0.5;
+
 /** What someone's doing with themselves. */
 export type Act = "stand" | "eager" | "gaze" | "scared" | "cheer" | "hail" | "bow" | "dance" | "command" | "sit" | "sulk" | "duel" | "clap";
 
@@ -321,6 +323,9 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
   const skin = new THREE.MeshPhysicalMaterial({ roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.16 });
   const print = new THREE.MeshBasicMaterial({ map: folk.sheet.clone(), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
   print.map!.repeat.set(...FACE_REPEAT);
+  /** a glow of their own (the lamps being off somewhere else) */
+  const glow = new Spring(0, 0, 1.4, 1);
+  const shine = () => skin.emissive.copy(skin.color).multiplyScalar(away ? 0.02 : 0.14 + glow.x * GLOW);
   const part = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D = trunk) => {
     const o = new THREE.Mesh(g, m);
     to.add(o);
@@ -415,6 +420,9 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
     arms,
     /** where the hand is, for what it holds */
     hand: arms[1],
+    lit(on: boolean) {
+      glow.to = on ? 1 : 0;
+    },
     /** eyes open for a photograph (the next frame blinks on) */
     look() {
       paint(away ? "sleepy" : mood);
@@ -424,7 +432,7 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
       away = gone;
       skin.color.copy(color);
       if (gone) skin.color.lerp(grey, 0.72);
-      skin.emissive.copy(skin.color).multiplyScalar(gone ? 0.02 : 0.14);
+      shine();
       badgeMat.map?.dispose();
       badgeMat.map = initial(letter);
       badgeMat.needsUpdate = true;
@@ -559,6 +567,10 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
       if (card) c.left = c.right = 1;
       signUp.step(dt);
       if (calm) signUp.set(signUp.to);
+      if (Math.abs(glow.to - glow.x) > 0.004) {
+        glow.step(dt);
+        shine();
+      }
       got.step(dt);
       stick.scale.setScalar(Math.max(0.01, got.x));
       yaw.step(dt);
