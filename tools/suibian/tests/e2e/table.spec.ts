@@ -680,6 +680,42 @@ test("round 2: 换一批 brings the next places to the top, the votes kept; ever
   await expect(page.locator(".place.win h3")).toHaveText(top);
 });
 
+test("an iPhone's first screen in round 2 has a whole place on it, its two answers too, with words as long as Google's (2026-12-21)", async ({ browser }) => {
+  const page = await alone(browser, "阿真", async (p) => {
+    await p.setViewportSize({ width: 390, height: 664 });
+    // The demo's words are short. These are a real place's, near Metrotown.
+    await p.routeWebSocket(/\/ws\?/, (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((m) => {
+        const msg = JSON.parse(String(m));
+        const c = msg.view?.cards?.find((x: { rank: number }) => x.rank === 1);
+        if (c) {
+          Object.assign(c.place, { name: "The Meat Up BBQ", cuisine: "hotpot", dishes: ["skewers"], price: 40, priceTo: 60, rating: 4.8, ratings: 6791, badges: undefined });
+          Object.assign(c, { cuisines: ["hotpot", "chinese_bbq"], meters: 750, walkMin: 12, driveMin: 4, lastOrderAt: msg.view.now + 109 * 60_000, reasons: ["liked1", "topRated"], concerns: [], warnings: [] });
+        }
+        ws.send(JSON.stringify(msg));
+      });
+    });
+    await p.reload();
+    await expect(p.locator(".susan")).toBeVisible();
+  });
+  const first = page.locator(".place").first();
+  await expect(first.locator("h3")).toHaveText("The Meat Up BBQ");
+  await expect(first.locator(".intro")).toHaveText("火锅、中式烧烤 · 串串 · 750 米 · 人均 $40–60 · 主打烤串");
+  await expect(first.locator(".facts")).toContainText(/点到 \d{1,2}:\d\d/);
+  const line = (sel: string) => first.locator(sel).evaluate((el) => Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)));
+  expect([await line(".intro"), await line(".facts")]).toEqual([1, 1]);
+  await expect
+    .poll(async () => {
+      const yes = (await first.locator(".approve").boundingBox())!;
+      return yes.y + yes.height / 2 < (await page.locator(".dock").boundingBox())!.y;
+    })
+    .toBe(true);
+  // Opened, the line is there whole.
+  await first.getByRole("button", { name: "更多" }).click();
+  await expect.poll(() => first.locator(".intro").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});
+
 test("round 2 shows how many want each place, and who's leading; 好了 can be taken back in both rounds (Steve, 2026-12-02)", async ({ browser }) => {
   const [page, b, room] = await two(browser, "heat");
   const c = await phone(browser, "heat-c");
