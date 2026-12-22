@@ -23,3 +23,10 @@ test("a line not filed, a hidden category and one that is gone are never offered
   const got = usualCategories([...filed({ dining: 9, gone: 9, shopping: 1 }), { amount: -1, category: null }], categories, -1, 3);
   assert.deepEqual(got, ["shopping", "housing", "utilities"]);
 });
+
+test("a pay taken back does not make pay the first thing money goes out for", () => {
+  assert.deepEqual(usualCategories(filed({ pay: 4, dining: 1 }), CATEGORIES, -1, 3), ["dining", "housing", "utilities"]);
+  const all = usualCategories(filed({ pay: 4 }), CATEGORIES, -1, CATEGORIES.length);
+  assert.equal(all.length, CATEGORIES.length, "it is still there, in its own place at the end");
+  assert.ok(all.indexOf("pay") > all.indexOf("transfer"));
+});
