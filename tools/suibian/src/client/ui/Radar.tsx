@@ -5,13 +5,15 @@ import { Check, ChevronRight } from "lucide-preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TOP_COUNT } from "../../engine";
 import type { CardView } from "../../room/protocol";
-import { t } from "../i18n";
+import { hoodShort, t } from "../i18n";
 import { buzz, play, reduced } from "../motion";
-import { distance } from "./PlaceCard";
+import { distance, whereIs } from "./PlaceCard";
 import { EDGE, radarLayout } from "../radar";
 
 export function Radar(p: {
   cards: CardView[];
+  /** The area the table eats in: then the middle is only the area's, and no distance is said. */
+  area?: string | null;
   /** The range's distance: the edge ring. Places past it sit just outside, dimmer. */
   edgeMeters: number;
   /** The picked place's line was tapped: show its card. */
@@ -53,7 +55,7 @@ export function Radar(p: {
   return (
     <section class="radar">
       <div class="radar-scope">
-        <svg ref={svg} viewBox="-160 -160 320 320" role="group" aria-label={`${t("radarLabel", { n: p.cards.length, edge: distance(p.edgeMeters) })} ${t("radarHere")}`} onClick={tapAt}>
+        <svg ref={svg} viewBox="-160 -160 320 320" role="group" aria-label={p.area ? t("radarArea", { n: p.cards.length, area: hoodShort(p.area) }) : `${t("radarLabel", { n: p.cards.length, edge: distance(p.edgeMeters) })} ${t("radarHere")}`} onClick={tapAt}>
           <circle class="radar-disc" r={EDGE + 14} />
           <circle class="radar-ring" r={EDGE / 3} />
           <circle class="radar-ring" r={(EDGE * 2) / 3} />
@@ -61,7 +63,7 @@ export function Radar(p: {
           <line class="radar-axis" x1="0" y1={-EDGE} x2="0" y2={EDGE} />
           <line class="radar-axis" x1={-EDGE} y1="0" x2={EDGE} y2="0" />
           <text class="radar-north" x="0" y={-EDGE - 4}>{t("radarNorth")}</text>
-          <text class="radar-edge-label" x={EDGE * 0.72} y={-EDGE * 0.72 - 4}>{distance(p.edgeMeters)}</text>
+          {!p.area && <text class="radar-edge-label" x={EDGE * 0.72} y={-EDGE * 0.72 - 4}>{distance(p.edgeMeters)}</text>}
           {order.map((c) => {
             const id = c.place.id;
             const { x, y, out } = layout.get(id)!;
@@ -74,6 +76,7 @@ export function Radar(p: {
               p.matched.includes(id) ? "matched" : "",
               p.mine.includes(id) ? "mine" : "",
               p.veto === id ? "vetoed" : "",
+              c.door === "closed" ? "shut" : "",
               picked === id ? "selected" : "",
             ].filter(Boolean).join(" ");
             return (
@@ -83,7 +86,7 @@ export function Radar(p: {
                 transform={`translate(${x} ${y})`}
                 role="button"
                 tabindex={0}
-                aria-label={`${c.rank} · ${c.place.name} · ${distance(c.meters)}`}
+                aria-label={`${c.rank} · ${c.place.name} · ${whereIs(c)}`}
                 aria-pressed={picked === id}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -105,8 +108,8 @@ export function Radar(p: {
               </g>
             );
           })}
-          <circle class="radar-here-ring" r="9" />
-          <circle class="radar-here-dot" r="4.5" />
+          {!p.area && <circle class="radar-here-ring" r="9" />}
+          {!p.area && <circle class="radar-here-dot" r="4.5" />}
         </svg>
         <div class="radar-beam" ref={beam} aria-hidden="true" />
       </div>
@@ -114,7 +117,7 @@ export function Radar(p: {
         <button type="button" class="radar-picked press" onClick={() => p.onShow(chosen.place.id)}>
           <span class="rank num">{chosen.rank}</span>
           <span class="radar-name" aria-live="polite">{chosen.place.name}</span>
-          <span class="num muted small">{distance(chosen.meters)}</span>
+          <span class="num muted small radar-where">{chosen.door === "closed" ? t(chosen.at === undefined ? "shutNow" : "shutThen") : whereIs(chosen)}</span>
           {p.mine.includes(chosen.place.id) && <Check class="radar-mine" aria-hidden="true" />}
           <ChevronRight aria-hidden="true" />
         </button>

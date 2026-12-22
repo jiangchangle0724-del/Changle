@@ -23,8 +23,8 @@ export function RankedList(p: {
   top: number;
   /** What the meal is for (a card says when a place suits it). */
   occasion?: OccasionId;
-  /** Places open then but over someone's budget (the count says so). */
-  overBudget?: number;
+  /** Under it, before "show more": how many there are. */
+  foot?: ComponentChildren;
   /** The buttons under each card. */
   action: (c: CardView) => ComponentChildren;
   /** Places everyone at the table ticked and nobody vetoed (RoomView.match). */
@@ -40,16 +40,17 @@ export function RankedList(p: {
   const initial = useRef(new Map(p.cards.slice(0, shown).map((c, i) => [c.place.id, i])));
   const cards = p.order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
-  // Changing the order, the cards on screen slide to their new places instead of jumping there.
+  // Another order, or the closed ones taken away: the cards on screen slide to their new places instead of
+  // jumping there. Where they were is read here, while the page is still as it was.
   const list = useRef<HTMLDivElement>(null);
-  const before = useRef<{ order: string; at: Map<string, DOMRect> } | null>(null);
+  const arranged = cards.map((c) => c.place.id).join();
+  const before = useRef(arranged);
   const onScreen = () => Array.from(list.current?.querySelectorAll<HTMLElement>(":scope > .place") ?? []);
+  const from = before.current === arranged ? null : new Map(onScreen().map((el) => [el.dataset.place ?? "", el.getBoundingClientRect()]));
   useLayoutEffect(() => {
-    if (before.current && before.current.order !== p.order) slideFrom(before.current.at, onScreen());
-    return () => {
-      before.current = { order: p.order, at: new Map(onScreen().map((el) => [el.dataset.place ?? "", el.getBoundingClientRect()])) };
-    };
-  }, [p.order]);
+    before.current = arranged;
+    if (from) slideFrom(from, onScreen());
+  }, [arranged]);
   return (
     <>
       <div class="places" ref={list}>
@@ -63,10 +64,7 @@ export function RankedList(p: {
           </Fragment>
         ))}
       </div>
-      <p class="muted small center list-count">
-        {t("listCount", { n: p.cards.length })}
-        {p.overBudget ? t("listOver", { n: p.overBudget }) : ""}
-      </p>
+      {p.foot}
       {more > 0 && <Btn wide onClick={() => setShown(shown + STEP)}>{t("showMore", { n: more })}</Btn>}
     </>
   );

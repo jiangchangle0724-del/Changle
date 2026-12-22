@@ -2,7 +2,8 @@
 // their own words, and Claude fills in the home page's choices. The words are the only input: no
 // Google content goes in (the Maps terms, 3.2.3(c), forbid making new content from it).
 import { CUISINES, MENU } from "./cuisines";
-import { DINNER, NEIGHBOURHOODS, PLANNED_FROM, RANGES, isRange, planUntil, vancouverClock, vancouverDay, vancouverMs } from "./clock";
+import { NEIGHBOURHOODS, areaOf } from "./areas";
+import { DINNER, PLANNED_FROM, RANGES, isRange, planUntil, vancouverClock, vancouverDay, vancouverMs } from "./clock";
 import { OCCASIONS, OCCASION_IDS, type OccasionId } from "./occasion";
 import type { CuisineId, RangeId } from "./types";
 
@@ -12,17 +13,40 @@ export interface Intent {
   /** Days from today in Vancouver (0 today … 6) and the minutes after midnight; neither means now. */
   day?: number;
   minutes?: number;
-  /** One of NEIGHBOURHOODS, by its English name. */
+  /** One of NEIGHBOURHOODS, by its English name: they eat in it. */
   hood?: string;
+  /** "附近": around the phone, wherever that is. */
+  near?: boolean;
   range?: RangeId;
   /** Cuisines the person wants: their own round 1 starts with these liked. */
   likes?: CuisineId[];
+  /** Cuisines they said no to ("不吃火锅"). */
+  bans?: CuisineId[];
+  /** The food in their own words ("自助烤肉", "酸菜鱼"): searched for as typed, first. */
+  words?: string;
+  /** They said 清真: only halal will do. */
+  halal?: boolean;
 }
 
 /** The longest line we send. */
 export const INTENT_MAX = 200;
 
-const RANGE_IDS = Object.keys(RANGES) as RangeId[];
+/** The longest food in someone's own words that is searched for. */
+export const WORDS_MAX = 30;
+
+/**
+ * Food words as they may go to Google: short, one line, and nothing in them that isn't food (an
+ * address, a phone number, an email, a link).
+ */
+export function cleanWords(x: unknown): string | undefined {
+  if (typeof x !== "string") return undefined;
+  const s = x.replace(/[\s\u3000]+/g, " ").trim();
+  if (s.length < 2 || s.length > WORDS_MAX || /\d{3,}|[@<>{}\\]|https?:|www\./i.test(s)) return undefined;
+  return s;
+}
+
+/** What a line can ask for by itself; "in the area" comes with naming one. */
+const RANGE_IDS = (Object.keys(RANGES) as RangeId[]).filter((r) => r !== "area");
 const HOODS = NEIGHBOURHOODS.map((n) => n.en);
 const nullable = <T extends object>(schema: T) => ({ anyOf: [schema, { type: "null" }] as const });
 
@@ -56,7 +80,7 @@ export function intentPrompt(now: number): string {
     `occasion: ${list(OCCASION_IDS.map((id) => [id, `${OCCASIONS[id].zh} / ${OCCASIONS[id].en}`]))}.`,
     "day and minutes: when they eat. day = days from today (0 today, 1 tomorrow, up to 6); minutes = minutes after midnight (lunch with no time 720, dinner or tonight with no time 1110, dim sum (早茶), breakfast or brunch on a given day with no time 660). Now, or no time said: both null. A day without a time: that day and minutes null. Late night (宵夜) alone is the occasion latenight, not a time.",
     `hood: only when the line names a place, the nearest of: ${list(NEIGHBOURHOODS.map((n) => [n.en, n.zh]))}.`,
-    `range: how far. walk N minutes → the nearest of walk5, walk10, walk15, walk20, walk30; drive N minutes → the nearest of drive5, drive10, drive15, drive25, drive40; nearby (附近, near me) with no place named → walk10, but near a named place leave range null; anywhere or far is fine (不限) → any.`,
+    `range: how far. walk N minutes → the nearest of walk5, walk10, walk15, walk20, walk30; drive N minutes → the nearest of drive5, drive10, drive15, drive25, drive40; nearby (附近, near me): null; anywhere or far is fine (不限) → any.`,
     `likes: cuisines they want to eat, from: ${list(MENU.map((c) => [c, `${CUISINES[c].zh} / ${CUISINES[c].en}`]))}.`,
   ].join("\n");
 }
@@ -71,12 +95,18 @@ export function cleanIntent(x: unknown): Intent {
   if (isInt(o.day) && o.day >= 0 && o.day <= 6) out.day = o.day;
   if (isInt(o.minutes) && o.minutes >= 0 && o.minutes < 24 * 60) out.minutes = o.minutes;
   if (out.minutes !== undefined && out.day === undefined) out.day = 0;
-  if (typeof o.hood === "string" && HOODS.includes(o.hood)) out.hood = o.hood;
-  if (isRange(o.range)) out.range = o.range;
-  if (Array.isArray(o.likes)) {
-    const likes = [...new Set(o.likes.filter((c): c is CuisineId => typeof c === "string" && (MENU as string[]).includes(c)))].slice(0, 6);
-    if (likes.length) out.likes = likes;
-  }
+  const hood = areaOf(o.hood);
+  if (hood) out.hood = hood.en;
+  else if (o.near === true) out.near = true;
+  if (isRange(o.range) && o.range !== "area") out.range = o.range;
+  const foods = (x: unknown) => (Array.isArray(x) ? [...new Set(x.filter((c): c is CuisineId => typeof c === "string" && (MENU as string[]).includes(c)))].slice(0, 12) : []);
+  const likes = foods(o.likes);
+  if (likes.length) out.likes = likes;
+  const bans = foods(o.bans).filter((c) => !likes.includes(c));
+  if (bans.length) out.bans = bans;
+  const words = cleanWords(o.words);
+  if (words) out.words = words;
+  if (o.halal === true) out.halal = true;
   return out;
 }
 
