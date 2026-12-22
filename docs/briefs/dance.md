@@ -185,6 +185,8 @@
   - 网慢或者连不上 YouTube：以前会一直等下去，现在 20 到 30 秒没动静就说「连不上 YouTube」并回到选歌（电视和一台手机都一样）；歌还没到就举手也算数，歌一到自己开始；「下一首」的视频不让放，自动换另一首。歌还在准备时换一首，也不会放成上一首的视频了。`solo-check` 会查这几种情况。
   - 打开的头两秒：以前是「黑屏 → 连接中…… → 又黑一下 → 上台中…… → 歌单」，歌单要 2 秒多才出来。现在 `solo.html` 一到（0.3 秒）就画好整页（光圈从地上往两边亮起来、标题、歌单的底板，位置和真的歌单一样）；歌单不等房间也不等 3D，自己先出来就能点，点了的歌等房间开好自己开始；3D 舞台最后从同一个光圈里亮出来。电视页也先亮光圈。开房间时网断了一下会自己再试三次，真不行给「再试一次」按钮。
   - iPhone 第一首歌要在视频上点一下：以前视频还没来就让人退后站好，等视频来了又得走回来点。现在先说「先别走开，视频马上来」，点完再退后；这段时间也不念「举起双手开始」。
+  - 舞台准备好之前页面不卡：在 Steve 的电脑上量，第一次打开时显卡现算 23 个着色器，整页卡住 1.6 秒（手机只会更久），之后第一次出灯笼、放烟花、画动作贴纸还会各顿一下。现在 21 个全部在第一张画面之前就开始算，边算页面边能点（`World.prime`、`Show.warm`）；打光用的反射图提前算好放进文件（`assets/dancer/env.gz`，52 KB，`scripts/env.cjs`），不用每台手机自己算，画面对比过看不出差别。`scripts/shaders-check.cjs` 查有没有哪个是中途才算的，舞台上加了新东西跑一下。
+  - 分享链接有图了：`/party`、`/party/solo`、电视页、朋友扫码的链接以前发出去只有字，现在是财神老师带大家举手跳的一张图（`assets/share.jpg`，`scripts/share.cjs` 用舞台自己画的）。主站 `/g/dance-along` 用同一张（`site/public/og/dance-along.jpg`，#2036）。
 - 12-22 #1928 上线后接着做的（一台手机自己跳，从头到尾不用走回手机）：
   - 跳完手机出声说几颗星、下一首是什么；**举双手再跳一遍，举一只手跳下一首**，歌自己准备好就开始。结算页上这两个也是两块大按钮，手指点也行。
   - 每首歌的封面上亮着这台手机跳过的最好成绩（几颗星，只存在手机里），右上角是一共拿了几颗，破了自己的纪录写「新纪录！」。
@@ -265,6 +267,7 @@
 - 给 平台 · 房间与联机（2026-11-26，#809）：#654 交过来的三件都做好上线了。`?table=` 留在地址里；手机和舞台页顶上有「回到桌子 / Back to the table」（手机回 /t/桌号；舞台页回打开它的那页：电视 /tv/桌号，只看的手机 /t/桌号）；房间结束 1.5 秒后写好 `sessionStorage["dance.over"]`（舞台页也写 `dance.over.tv`）再回去；`GET /party/api/rooms/CODE` → `{ exists, phase }` 有了，`site/src/party/dance/link.ts` 照 `hidePhase` 接上了 `dancePhase`。不用再做什么；只是 `site/src/party/stage/link.ts` 第 94 行注释「Neither game sets it yet」现在不对了（一起跳会写），那是你们的文件，下次顺手改。
 - 平台 · 首页与上线：一起跳卡片（`site/src/home/GameSheet.tsx` 里 `g.stage` 那一段）的字按 Steve 11-11 说的改：第一个按钮「电视或电脑当舞台 / A TV or computer is the stage」改成「这台手机/电脑投屏电视 / Mirror this phone or computer to the TV」，小字改成「投到电视上当舞台，这台不参与游玩；大家用自己的手机跳 / It's the stage on the TV, not a player; everyone dances with their own phone」；点开以后的说明改成「把这台手机或电脑投屏到电视（iPhone、iPad、Mac 用 AirPlay），手机横过来，再点下面的按钮。电视上会出二维码，大家用自己的手机扫码加入。/ Mirror this phone or computer to the TV (AirPlay from an iPhone, iPad or Mac), turn a phone sideways, then tap the button below. A QR code comes up on the TV; everyone scans it with their own phone.」，按钮「就用这台设备当舞台」改成「开始当舞台 / Start the stage」。舞台页自己会处理横屏（这边已经做了），卡片只改字。
 - 游戏 · 打碟：知会一下，不用做什么。一起跳也用 YouTube 在电视上放歌（自己的 `games/party-server/src/client/tube.ts`，照打碟的规矩：一直露着、不下载、Safari 先点一下视频）。它跳舞要对准拍子，所以每 4 毫秒读一次视频的时钟，取最早的那个，误差几毫秒；打碟想更准可以参考。一起跳的 3D 老师是代码画的（`src/client/coach/`），打碟想换掉机器人也可以引。一起跳没有和打碟共用底座：打碟的「跟着跳」是主站里的另一套（10 个动作，每拍看手的加速度够不够 2.5 m/s²）；一起跳是 20 个动作、party-base 的打分。以后打碟想用一起跳的动作库或打分，`games/dance/` 和 `games/party-base/src/scoring.ts` 都是纯 TypeScript，可以直接引。一起跳接传感器（A2）时会参考打碟的 `site/src/party/dj/phone/DancePad.tsx`（iPhone 授权、去掉重力）。
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/party/people/*`、`/party/covers/*` 这些，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`games/party-server/src/server/worker.ts` 最后那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 
 ## 最近的改动
 

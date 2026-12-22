@@ -58,7 +58,11 @@ const S = {
   when_lunch1: ["明天午饭", "Lunch tomorrow"],
   when_dinner1: ["明天晚饭", "Dinner tomorrow"],
   whenOther: ["选个时间", "Pick a time"],
+  /** The meal's day is a holiday, or further ahead than Google has dated hours for. */
+  holidayHours: ["{day}很多店会改营业时间，先打电话问问", "Hours often change on {day}: call first"],
+  usualHours: ["这天还早，先按平常的营业时间算", "That's a while away: these are the usual hours"],
   whenDay: ["哪天", "Day"],
+  nextDay: ["次日 {time}", "{time}"],
   whenTime: ["几点", "Time"],
   today: ["今天", "Today"],
   tomorrow: ["明天", "Tomorrow"],
@@ -75,6 +79,8 @@ const S = {
   reconnecting: ["网络断了，正在重新连接…", "Connection lost. Reconnecting…"],
   lastMeal: ["上次的「{name}」好吃吗？", "How was {name}?"],
   rateIt: ["去评分", "Rate it"],
+  nextMeal: ["{when} 去「{name}」", "{name}, {when}"],
+  seeIt: ["看看", "See it"],
   demo: ["示例数据：餐厅是编的，Google 还没接上", "Sample data: these restaurants are made up; Google isn't connected yet"],
   // diet card
   dietCard: ["我的忌口", "What I don't eat"],
@@ -126,6 +132,12 @@ const S = {
   sayBusy: ["正在找…", "Looking…"],
   seePlaces: ["直接看店", "Show places"],
   sayDone: ["听懂了：{what}", "Got it: {what}"],
+  sayTooFar: ["现在最远能约到{until}，挑个近一点的日子吧", "Tables can be planned up to {until} for now. Try an earlier day"],
+  sayLost: ["还不认识「{what}」在哪儿，换个区名，或在上面选一个", "I don't know where {what} is. Name an area, or pick one above"],
+  sayNot: ["不去{what}，那去哪个区？写进这句话，或在上面选一个", "Not {what}. Where then? Add an area to the line, or pick one above"],
+  dontGo: ["不去{what}", "Not {what}"],
+  sayAny: ["随便，好吃就行", "Anywhere good"],
+  sayCant: ["「{what}」我还挑不出来，先按评分和远近排", "I can't pick by {what} yet, so the best nearby come first"],
   sayNothing: ["没听出想吃什么、在哪吃或什么时候，换个说法试试", "I couldn't tell what, where or when. Try other words"],
   stepsLabel: ["进度", "Progress"],
   stepGather: ["等人", "Gather"],
@@ -186,6 +198,8 @@ const S = {
     "有人对{what}严重过敏，这类菜常用，所以排在最后。去之前一定先问店里。",
     "Someone is severely allergic to {what}, which this kind of food often uses, so it's at the bottom. Ask the restaurant before you go.",
   ],
+  note_food: ["有人不吃{what}，这家的招牌菜多半离不开它。要去先看看还有什么别的。", "Someone doesn't eat {what}, and most of what this place is known for has it. See what else it has first."],
+  note_foodSevere: ["有人对{what}严重过敏，这家的招牌菜多半离不开它，所以排在最后，最好换一家。", "Someone is severely allergic to {what}, and most of what this place is known for has it, so it's at the bottom. Better pick another."],
   note_halal: [
     "有人只吃清真：这家没写清真，排在后面。可以问有没有清真肉，或者点素菜。",
     "Someone eats halal: this place doesn't say it is, so it's further down. Ask about halal meat, or order vegetarian.",
@@ -488,7 +502,8 @@ export const getLang = () => lang;
 /** A UI string with {placeholders} filled in. */
 export function t(key: Key, vars: Record<string, string | number> = {}, language: Lang = lang): string {
   const s = S[key]?.[language === "zh" ? 0 : 1] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`));
+  // "It opens 11:00 a.m." has its full stop already.
+  return s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)).replace(/([ap]\.m\.)\./g, "$1");
 }
 
 export const has = (key: string): key is Key => key in S;

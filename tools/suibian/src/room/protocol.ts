@@ -12,7 +12,7 @@ export type { Lang };
 export const TIMING = {
   /** The tie-break spinner. */
   spin: 4_500,
-  /** Rooms stay this long after the last activity, so people can rate the meal. */
+  /** Rooms stay this long after the last activity, and after the meal if it was planned, so people can rate it. */
   roomTtl: 3 * 24 * 3600_000,
   /**
    * A phone that drops off (someone opens the map app or locks the screen) still counts as at the
@@ -220,7 +220,7 @@ export function cardView(p: Place, rank: number, ctx: CardContext, extra: Partia
   const liked = extra.liked ?? [];
   const at = ctx.at !== undefined && ctx.at - ctx.now >= PLANNED_FROM ? ctx.at : undefined;
   // The week's opening hours stay on the server: the card says what they mean for this meal.
-  const { hours: _hours, opensNext: _next, asked: _asked, ...place } = p;
+  const { hours: _hours, hoursTo: _to, week: _week, opensNext: _next, asked: _asked, ...place } = p;
   const reach = reachOf(ctx.center, ctx.range);
   const door = doorOf(p, ctx.now, at);
   return {

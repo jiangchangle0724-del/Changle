@@ -536,9 +536,10 @@ export function botMove(st: EState, seat: number): EMove {
 
 /** Why: one short reason for each piece of advice (party/euchre/words.ts says it). */
 export type Why =
-  | { k: "up-right" | "up-many" | "up-ours" | "up-good"; suit: ESuit; n: number }
-  | { k: "no-theirs" | "no-few" | "no-weak"; suit: ESuit; n: number }
-  | { k: "call-right" | "call-many" | "call-good" | "call-stuck"; suit: ESuit; n: number }
+  /* `mine`: the card on the table comes to me, and is counted; `jack`: it is the biggest there is */
+  | { k: "up-right" | "up-many" | "up-ours" | "up-good" | "no-theirs" | "no-few" | "no-weak"; suit: ESuit; n: number; mine: boolean; jack: boolean }
+  /* `left`: the other jack of the colour is among the n */
+  | { k: "call-right" | "call-many" | "call-good" | "call-stuck"; suit: ESuit; n: number; left: boolean }
   | { k: "call-no" }
   | { k: "bury-void" | "bury-low"; suit: ESuit }
   | { k: "only" | "lead-pull" | "lead-boss" | "lead-low" | "lead-last" | "mate-has-it" | "win-last" | "win-trump" | "win-high" | "cant-win" };
@@ -557,13 +558,14 @@ export function adviseBid(m: Mind): Advice | null {
       const ours = team(m.seat) === team(m.dealer);
       const h = mine ? withUpcard(m.hand, m.upcard, c.suit) : m.hand;
       const n = countTrump(h, c.suit);
-      if (move.t === "order") return { move, sure: c.make, why: { k: h.includes(`J${c.suit}`) ? "up-right" : n >= 3 ? "up-many" : ours && !mine ? "up-ours" : "up-good", suit: c.suit, n } };
-      return { move, sure: c.make, why: { k: n <= 1 ? "no-few" : !ours && rankOf(m.upcard) !== "9" ? "no-theirs" : "no-weak", suit: c.suit, n } };
+      const said = { suit: c.suit, n, mine, jack: rankOf(m.upcard) === "J" };
+      if (move.t === "order") return { move, sure: c.make, why: { k: h.includes(`J${c.suit}`) ? "up-right" : n >= 3 ? "up-many" : ours && !mine ? "up-ours" : "up-good", ...said } };
+      return { move, sure: c.make, why: { k: n <= 1 ? "no-few" : !ours && rankOf(m.upcard) !== "9" ? "no-theirs" : "no-weak", ...said } };
     }
     const c = chanceCall(m)[0];
     if (move.t === "pass") return { move, sure: c.make, why: { k: "call-no" } };
     const n = countTrump(m.hand, c.suit);
-    return { move, sure: c.make, why: { k: m.hand.includes(`J${c.suit}`) ? "call-right" : n >= 3 ? "call-many" : m.seat === m.dealer && c.make < SURE2[1] ? "call-stuck" : "call-good", suit: c.suit, n } };
+    return { move, sure: c.make, why: { k: m.hand.includes(`J${c.suit}`) ? "call-right" : n >= 3 ? "call-many" : m.seat === m.dealer && c.make < SURE2[1] ? "call-stuck" : "call-good", suit: c.suit, n, left: m.hand.includes(`J${sameColor(c.suit)}`) } };
   }
   if (m.phase === "discard" && m.trump) {
     const card = worstCard(m.hand, m.trump);

@@ -300,6 +300,7 @@ Steve 要「看看 GitHub 上类似的开源工具，借鉴思路深度优化」
 - 工具 · 玩什么：正式页开了以后，给一个按日期打开的链接，比如 `/go?date=2026-11-21`。
 - 平台 · 首页与上线：A1 的 PR 在 `router.ts` 的 `elsewhere` 和 `sw.template.js` 里加了 `when`（照首页档案定的规矩），请知道有这么一行。
 - 平台 · 账号与头像（V2）：给一个读登录用户昵称和动漫头像的小接口。
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/when/assets/*`，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`tools/when/src/server/worker.ts` 里不是 `api` 的那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 
 ## 最近的改动
 

@@ -32,6 +32,8 @@ export function sayOf(mode: Mode, card: T, lang: Lang, name = "") {
 const HANGS = /^(了|的|过|着|地|得|们|吗|呢|吧|[，。！？、；：”’）…]+)$/;
 /** And the ones that lead into the next: no line ends with one (nor with an opening quote). */
 const LEADS = /^(第|不|没|很|太|最|更|再|又|也|都|就|还|才|被|把|跟|和|在|对|为|给|从|让|替|用|连|只|[“‘（])$/;
+/** (opening the word list takes longer than looking anything up in it) */
+let cutter: Intl.Segmenter | undefined;
 /**
  * A Chinese line in pieces that shouldn't be cut in half: at this size a break inside 同学 or 第一个
  * reads as a mistake. (Browsers cut Chinese anywhere; with these and `word-break: keep-all`, between
@@ -39,9 +41,10 @@ const LEADS = /^(第|不|没|很|太|最|更|再|又|也|都|就|还|才|被|把
  */
 export function words(text: string): string[] {
   if (typeof Intl === "undefined" || !("Segmenter" in Intl)) return [text];
+  cutter ??= new Intl.Segmenter("zh", { granularity: "word" });
   const out: string[] = [];
   let open = "";
-  for (const { segment } of new Intl.Segmenter("zh", { granularity: "word" }).segment(text)) {
+  for (const { segment } of cutter.segment(text)) {
     if (LEADS.test(segment)) open += segment;
     // (刚认识的人: the one word 的 leads to stays with it)
     else if (out.length && !open && (HANGS.test(segment) || (segment.length === 1 && out[out.length - 1].endsWith("的")))) out[out.length - 1] += segment;

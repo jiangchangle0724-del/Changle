@@ -21,6 +21,7 @@ import { useFuse } from "../../party/draw/useFuse";
 import { useLights } from "../../party/draw/useLights";
 import { useTyping } from "../../party/draw/useTyping";
 import { Wall } from "../../party/draw/Wall";
+import { Word } from "../../party/draw/Word";
 import { WordCards } from "../../party/draw/WordCards";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, type DrawView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
@@ -381,7 +382,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const cover = drawing && drawer ? "pens" : tapping ? "tiles" : null;
   return (
     <NetFrame title={UI.gameDraw} rules={rules} onLeave={onLeave} dock={!hand}>
-      <Wall at={board} onNeon={setNeon} />
+      <Wall at={board} onNeon={setNeon} quiet={v.phase === "pick" || (result && shown)} />
       <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
       <div
         ref={stage}
@@ -409,7 +410,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
           {drawing && drawer && (
             <>
               <span className="dg-peek is-word">
-                <span>{v.word ? tr(v.word) : ""}</span>
+                <Word text={v.word ? tr(v.word) : ""} most={9} />
               </span>
               {clock}
               <PadTools tool={tool} onTool={setTool} canUndo={inkNow.canUndo} empty={inkNow.empty} onUndo={() => plate.current?.undo()} onWipe={() => plate.current?.wipe()} />
@@ -420,7 +421,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
               {clock}
               {solved && v.word ? (
                 <p className="dg-answer is-got">
-                  <b className={zh ? "zh-display" : "en-display"}>{tr(v.word)}</b>
+                  <Word as="b" text={tr(v.word)} most={9} className={zh ? "zh-display" : "en-display"} />
                 </p>
               ) : tapping && pieces ? (
                 <Slots words={[Array.from({ length: size }, (_, i) => (picked[i] === undefined ? "" : pieces[picked[i]]))]} pieces={size < (zh ? hint?.zh ?? 0 : (hint?.en.match(/[_\p{L}\p{N}]/gu) ?? []).length)} label={hintLabel} no={!!echo} />
@@ -443,7 +444,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
           )}
           {result && shown && v.word && (
             <p className="dg-answer" lang={zh ? "zh-CN" : "en"}>
-              <b className={zh ? "zh-display" : "en-display"}>{tr(v.word)}</b>
+              <Word as="b" text={tr(v.word)} most={13} className={zh ? "zh-display" : "en-display"} />
               <small lang={zh ? "en" : "zh-CN"}>{zh ? v.word.en : v.word.zh}</small>
             </p>
           )}

@@ -25,6 +25,7 @@ import { useFuse } from "./useFuse";
 import { sparks, useLights } from "./useLights";
 import { hushVoice, say, wakeVoice } from "./voice";
 import { Wall } from "./Wall";
+import { Word } from "./Word";
 import "../../styles/draw.css";
 import "../../styles/draw-wall.css";
 import "../../styles/draw-solo.css";
@@ -170,7 +171,11 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
     let first = 0;
     let had = -1;
     let sure: Float32Array | null = null;
+    /** a slow phone looks less often: drawing comes first */
+    let rest = 0;
     const look = window.setInterval(() => {
+      if (rest-- > 0) return;
+      rest = 0;
       const lines = pad.current?.all() ?? [];
       if (!drawn(lines)) return;
       const now = performance.now();
@@ -179,6 +184,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
       if (points !== had) {
         had = points;
         sure = net.look(lines);
+        rest = Math.min(3, Math.floor((performance.now() - now) / 15));
         // its eyes are on the pen
         const last = lines[lines.length - 1];
         const x = last.p[last.p.length - 2] ?? 0.5;
@@ -350,7 +356,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
   const last = done[done.length - 1];
   return (
     <GameShell title={title} rules={rules} onBack={onBack} penalty={null} onPenaltyDone={() => {}} roster={{ hidden: true }}>
-      <Wall at={board} onNeon={setNeon} />
+      <Wall at={board} onNeon={setNeon} quiet={!shut && (phase === "hello" || over)} />
       <div className="dg is-solo" data-phase={phase} style={phase === "yes" && last ? ({ "--ink": mainColor(last.ink, GEL) } as CSSProperties) : undefined}>
         <div className="dg-top" key={`top-${drawing ? "draw" : over ? "over" : phase}`}>
           {phase === "hello" && <p className="dg-line">{shut ? (zh ? "团子猜画，会员才能玩" : "Dumpling plays with members") : today ? (zh ? "今天的六个词，大家都一样" : "Today's six: the same for everyone") : zh ? `今天的 ${ROUNDS} 个认出了 ${bestToday() ?? 0} 个，再来新的` : `${bestToday() ?? 0} of today's ${ROUNDS} so far. Now for new ones`}</p>}
@@ -358,7 +364,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
           {drawing && (
             <>
               <span className="dg-peek is-word">
-                <span>{tr(EYE_WORDS[word])}</span>
+                <Word text={tr(EYE_WORDS[word])} most={9} />
               </span>
               <span className="dg-clock tabular" data-last={secs <= 5 ? "" : undefined}>
                 {secs}
@@ -368,7 +374,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
           )}
           {over && (
             <p className="dg-answer" lang={zh ? "zh-CN" : "en"} data-lost={phase === "no" ? "" : undefined}>
-              <b className={zh ? "zh-display" : "en-display"}>{tr(EYE_WORDS[word])}</b>
+              <Word as="b" text={tr(EYE_WORDS[word])} most={13} className={zh ? "zh-display" : "en-display"} />
               <small lang={zh ? "en" : "zh-CN"}>{zh ? EYE_WORDS[word].en : EYE_WORDS[word].zh}</small>
             </p>
           )}

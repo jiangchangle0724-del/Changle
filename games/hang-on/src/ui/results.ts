@@ -9,7 +9,7 @@ import { onLang, tr } from '../i18n';
 import type { Look } from '../look';
 import type { Results } from '../net/protocol';
 import type { GameMode } from '../physics/world';
-import { resultsTitle, teamName } from '../results';
+import { resultsTitle, teamName, versus } from '../results';
 import { avatar, h, reducedMotion } from './dom';
 import { localBox } from './frame';
 import { envelope, ingot, star } from './glyphs';
@@ -26,6 +26,8 @@ export interface ResultsModel {
   people: ResultPerson[];
   /** 高手几秒。 */
   par?: number;
+  /** 一个人闯关：这一局以前自己最快几秒（影子那一次）；头一回到顶没有。 */
+  best?: number;
   /** 关名（「3. 筷子桥」）。 */
   level: string;
   hasNext: boolean;
@@ -116,7 +118,11 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
         { class: 'res-time' },
         icon('timer'),
         h('b', { id: 'winTime', text: time(r.time) }),
-        climb && m.par ? h('span', { class: fast ? 'fast' : '', text: fast ? tr(`比高手的 ${m.par} 秒还快！`, `Faster than the pros (${m.par} s)!`) : tr(`高手 ${m.par} 秒`, `Pros: ${m.par} s`) }) : null,
+        climb && m.best !== undefined
+          ? h('span', { class: r.time < m.best ? 'fast' : '', id: 'versus', text: versus(r.time, m.best) })
+          : climb && m.par
+            ? h('span', { class: fast ? 'fast' : '', text: fast ? tr(`比高手的 ${m.par} 秒还快！`, `Faster than the pros (${m.par} s)!`) : tr(`高手 ${m.par} 秒`, `Pros: ${m.par} s`) })
+            : null,
       ),
       r.envelopes && r.envelopes.got
         ? h('p', { class: 'res-env' }, envelope(true), tr(`这一局捡到 ${r.envelopes.got} / ${r.envelopes.of}`, `${r.envelopes.got} of ${r.envelopes.of} this run`), r.envelopes.fresh ? h('b', { text: tr(`，扭蛋机多了 ${r.envelopes.fresh} 个`, `, ${r.envelopes.fresh} new for the prize machine`) }) : null)

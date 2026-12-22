@@ -50,6 +50,53 @@ export function bringDumplings(colors: readonly (string | undefined)[]) {
     }
 }
 
+/** The body drawn, for before its picture comes. (These two are the same for everyone, and drawn once each.) */
+const FLAT = (
+  <svg viewBox="0 0 56 56" className="dp-flat">
+    <rect x="6" y="5" width="44" height="45.5" rx="15" className="dp-skin" />
+    {/* the light from above on a round shoulder, and the dark side underneath */}
+    <path d="M9 22V20A12 12 0 0 1 21 8H35A12 12 0 0 1 47 20V22C40 15.5 16 15.5 9 22Z" className="dp-shine" />
+    <path d="M6.6 39.5C9 46.5 14 50.5 21 50.5H35C42 50.5 47 46.5 49.4 39.5C44 46.5 36 47.5 28 47.5S12 46.5 6.6 39.5Z" className="dp-shade" />
+    <circle cx="28" cy="23" r="2.7" className="dp-pip" />
+    <ellipse cx="11.6" cy="40.2" rx="3.6" ry="2.3" className="dp-cheek" />
+    <ellipse cx="44.4" cy="40.2" rx="3.6" ry="2.3" className="dp-cheek" />
+  </svg>
+);
+/** Every face there is; the styles show one. */
+const FACES = (
+  <svg viewBox="0 0 56 56" className="dp-face">
+    <g className="dp-look">
+      <ellipse cx="18.2" cy="34.6" rx="3.2" ry="3.7" className="dp-ink" />
+      <ellipse cx="37.8" cy="34.6" rx="3.2" ry="3.7" className="dp-ink" />
+      <circle cx="17.2" cy="33.1" r="1.15" className="dp-glint" />
+      <circle cx="36.8" cy="33.1" r="1.15" className="dp-glint" />
+    </g>
+    <g className="dp-wide">
+      <circle cx="18" cy="33.2" r="6" className="dp-white" />
+      <circle cx="38" cy="33.2" r="6" className="dp-white" />
+      <circle cx="18.4" cy="33.6" r="2.9" className="dp-ink" />
+      <circle cx="37.6" cy="33.6" r="2.9" className="dp-ink" />
+      <circle cx="17.4" cy="32.4" r="1" className="dp-glint" />
+      <circle cx="36.6" cy="32.4" r="1" className="dp-glint" />
+    </g>
+    <path d={FACE.glad} className="dp-line dp-glad" />
+    <path d={FACE.ouch} className="dp-line dp-ouch" />
+    <path d={FACE.shut} className="dp-line dp-shut" />
+
+    <g className="dp-mouth">
+      <path d={FACE.smile} className="dp-line dp-smile" />
+      <ellipse cx="28" cy="42" rx="2.8" ry="3.4" className="dp-ink dp-oh" />
+      <path d={FACE.grin} className="dp-ink dp-grin" />
+      <path d={FACE.tongue} className="dp-tongue dp-grin" />
+      <path d={FACE.wobble} className="dp-line dp-wobble" />
+    </g>
+    <g className="dp-sweat">
+      <path d="M45.6 9.5Q50.4 16 47.2 18.5A2.9 2.9 0 0 1 42.8 16Q43 13 45.6 9.5Z" className="dp-drop" />
+      <circle cx="45" cy="16.2" r="0.9" className="dp-glint" />
+    </g>
+  </svg>
+);
+
 export function Dumpling({ color, face, className = "" }: { color?: string; face?: Face; className?: string }) {
   const [, again] = useState(0);
   const bodies = POSES.map((pose) => ({ pose, src: bodyOf(color, pose) }));
@@ -63,15 +110,7 @@ export function Dumpling({ color, face, className = "" }: { color?: string; face
       aria-hidden="true"
       style={color ? ({ "--dp": color } as CSSProperties) : undefined}
     >
-      <svg viewBox="0 0 56 56" className="dp-flat">
-        <rect x="6" y="5" width="44" height="45.5" rx="15" className="dp-skin" />
-        {/* the light from above on a round shoulder, and the dark side underneath */}
-        <path d="M9 22V20A12 12 0 0 1 21 8H35A12 12 0 0 1 47 20V22C40 15.5 16 15.5 9 22Z" className="dp-shine" />
-        <path d="M6.6 39.5C9 46.5 14 50.5 21 50.5H35C42 50.5 47 46.5 49.4 39.5C44 46.5 36 47.5 28 47.5S12 46.5 6.6 39.5Z" className="dp-shade" />
-        <circle cx="28" cy="23" r="2.7" className="dp-pip" />
-        <ellipse cx="11.6" cy="40.2" rx="3.6" ry="2.3" className="dp-cheek" />
-        <ellipse cx="44.4" cy="40.2" rx="3.6" ry="2.3" className="dp-cheek" />
-      </svg>
+      {FLAT}
       {bodies.map(
         ({ pose, src }, i) =>
           src && (
@@ -89,37 +128,7 @@ export function Dumpling({ color, face, className = "" }: { color?: string; face
             />
           ),
       )}
-      <svg viewBox="0 0 56 56" className="dp-face">
-        <g className="dp-look">
-          <ellipse cx="18.2" cy="34.6" rx="3.2" ry="3.7" className="dp-ink" />
-          <ellipse cx="37.8" cy="34.6" rx="3.2" ry="3.7" className="dp-ink" />
-          <circle cx="17.2" cy="33.1" r="1.15" className="dp-glint" />
-          <circle cx="36.8" cy="33.1" r="1.15" className="dp-glint" />
-        </g>
-        <g className="dp-wide">
-          <circle cx="18" cy="33.2" r="6" className="dp-white" />
-          <circle cx="38" cy="33.2" r="6" className="dp-white" />
-          <circle cx="18.4" cy="33.6" r="2.9" className="dp-ink" />
-          <circle cx="37.6" cy="33.6" r="2.9" className="dp-ink" />
-          <circle cx="17.4" cy="32.4" r="1" className="dp-glint" />
-          <circle cx="36.6" cy="32.4" r="1" className="dp-glint" />
-        </g>
-        <path d={FACE.glad} className="dp-line dp-glad" />
-        <path d={FACE.ouch} className="dp-line dp-ouch" />
-        <path d={FACE.shut} className="dp-line dp-shut" />
-
-        <g className="dp-mouth">
-          <path d={FACE.smile} className="dp-line dp-smile" />
-          <ellipse cx="28" cy="42" rx="2.8" ry="3.4" className="dp-ink dp-oh" />
-          <path d={FACE.grin} className="dp-ink dp-grin" />
-          <path d={FACE.tongue} className="dp-tongue dp-grin" />
-          <path d={FACE.wobble} className="dp-line dp-wobble" />
-        </g>
-        <g className="dp-sweat">
-          <path d="M45.6 9.5Q50.4 16 47.2 18.5A2.9 2.9 0 0 1 42.8 16Q43 13 45.6 9.5Z" className="dp-drop" />
-          <circle cx="45" cy="16.2" r="0.9" className="dp-glint" />
-        </g>
-      </svg>
+      {FACES}
     </span>
   );
 }

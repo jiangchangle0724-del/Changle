@@ -10,8 +10,11 @@ import { line as kept } from "../draft";
 import { t } from "../i18n";
 import { api } from "../net";
 
-/** `ask` applies what was understood, says it back in words (none: nothing it could use), and goes. */
-export function SayIt({ ask, ai, busy }: { ask: (i: Intent) => string[]; ai: boolean; busy: boolean }) {
+/** What a line came to: in words what was understood (none: nothing it could use), or why it can't be done. */
+export type Heard = { words: string[]; no?: string };
+
+/** `ask` applies what was understood, says it back, and goes. */
+export function SayIt({ ask, ai, busy }: { ask: (i: Intent) => Heard; ai: boolean; busy: boolean }) {
   // Back from the places, the line is still there to change.
   const [text, setText] = useState(() => kept.get() ?? "");
   const [reading, setReading] = useState(false);
@@ -28,14 +31,14 @@ export function SayIt({ ask, ai, busy }: { ask: (i: Intent) => string[]; ai: boo
     if (gone.current) return;
     const answer = res?.ok && res.data.intent && typeof res.data.intent === "object" && !Array.isArray(res.data.intent) ? cleanIntent(res.data.intent) : null;
     // No answer, or an empty one: the phone reads the line itself. What only it reads goes along either way.
-    const intent = answer && Object.keys(answer).length ? cleanIntent({ ...answer, near: here.near, words: here.words, halal: here.halal, bans: here.bans }) : here;
+    const intent = answer && Object.keys(answer).length ? cleanIntent({ ...answer, near: here.near, words: here.words, limits: here.limits, bans: here.bans, open: here.open, far: here.far, lost: here.lost, not: here.not, cant: here.cant }) : here;
     setReading(false);
-    const words = ask(intent);
+    const { words, no } = ask(intent);
     if (words.length) {
       (document.activeElement as HTMLElement | null)?.blur();
       kept.set(line);
     }
-    setNote(words.length ? t("sayDone", { what: words.join(" · ") }) : t("sayNothing"));
+    setNote(no ?? (words.length ? t("sayDone", { what: words.join(" · ") }) : t("sayNothing")));
   };
   const looking = reading || busy;
   return (
