@@ -6,7 +6,14 @@
   position: relative;
   flex: 1 1 0;
   min-height: 150px;
+}
+/* what stands on the picture, sized by the box. (Never on the box itself: Safari before 18.4 and Chrome
+   before 129 hold a fixed child inside a size container, and the picture is one) */
+.dc-front {
+  position: absolute;
+  inset: 0;
   container-type: size;
+  pointer-events: none;
 }
 /* behind everything on the page, in front of the room's light */
 .dc-sky {

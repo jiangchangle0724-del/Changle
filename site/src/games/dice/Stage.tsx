@@ -19,8 +19,31 @@ import "./stage.css";
 
 /** (the checks' browsers draw in software: they ask for the 3D, for the 3D with its frames timed, or for none) */
 const asked = () => (import.meta.env.DEV ? (window as unknown as { __diceGl?: boolean | "timed" }).__diceGl : undefined);
+/*
+ * A browser that gives a page up while it is drawing it live (a phone short of memory opens it again by
+ * itself) would do so again and again. So a note says while the picture is being drawn in front of somebody:
+ * a page that finds it still there stays with the photograph, for as long as this tab is open. Leaving,
+ * opening it again, or a tab that was put aside and thrown away take the note off, and don't count.
+ */
+const NOTE = "changle:dice-3d";
+const note = (what: "drawing" | "never" | null) => {
+  try {
+    if (what) sessionStorage.setItem(NOTE, what);
+    else sessionStorage.removeItem(NOTE);
+  } catch {
+    /* a private window */
+  }
+};
+const wentDown = () => {
+  try {
+    return sessionStorage.getItem(NOTE) !== null;
+  } catch {
+    return false;
+  }
+};
 /** once it failed on this phone it isn't tried again until the page is opened anew */
-let failed = false;
+let failed = wentDown();
+if (failed) note("never");
 /** the screen's own pixels, two to a dot at most; and a big screen never more of them than a chip can paint sixty times a second */
 const MOST = 2_600_000;
 const sharp = (w: number, h: number) => Math.min(Math.max(1, Math.min(2, window.devicePixelRatio || 1)), Math.max(0.5, Math.sqrt(MOST / Math.max(1, w * h))));
@@ -146,8 +169,17 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     ro.observe(canvas);
     window.addEventListener("scroll", place, { capture: true, passive: true });
 
+    /* (see NOTE) */
+    const noting = () => note(gl && document.visibilityState === "visible" ? "drawing" : null);
+    const away = () => note(null);
+    if (live3d) {
+      document.addEventListener("visibilitychange", noting);
+      window.addEventListener("pagehide", away);
+    }
+
     const fail = () => {
       failed = true;
+      note(null);
       up = false;
       setDeep(false);
       setLive3d(false);
@@ -235,8 +267,10 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
         try {
           const [{ createWorld }] = await Promise.all([import("./world"), document.fonts?.load(`800 40px "Unbounded Variable"`, "789").catch(() => null)]);
           if (gone) return;
+          note("drawing");
           const w = createWorld(canvas);
           gl = world.current = w;
+          noting();
           const gel = getComputedStyle(el).getPropertyValue("--gel").trim();
           if (/^#[0-9a-f]{6}$/i.test(gel)) w.gel(gel);
           place();
@@ -258,6 +292,11 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       ro.disconnect();
       window.removeEventListener("scroll", place, { capture: true });
       canvas.removeEventListener("webglcontextlost", lost);
+      if (live3d) {
+        document.removeEventListener("visibilitychange", noting);
+        window.removeEventListener("pagehide", away);
+        note(null);
+      }
       gl?.dispose();
       world.current = null;
     };
@@ -374,7 +413,8 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
         onClick={hand === "tap" ? onTap : undefined}
         onContextMenu={(e) => e.preventDefault()}
       />
-      {children}
+      {/* (measured by its own size: on the box itself that would shut the picture in, on phones before 2025) */}
+      <div className="dc-front">{children}</div>
     </div>
   );
 }
