@@ -68,6 +68,8 @@ export function nightAwards(v: Pick<DramaView, "acts" | "night">, ids: string[])
   const out: Award[] = [];
   const add = (key: AwardKey, title: T, ask: T, counts: Record<string, number>, min: number, stat: (n: number) => (zh: boolean) => string, tie?: Record<string, number>) => {
     const w = top(keep(counts), min, tie);
+    // (three at the table and all three level: an award for being there; only best actor can be everyone's)
+    if (w && key !== "best" && ids.length > 1 && w.winners.length === ids.length) return;
     if (w) out.push({ key, title, ask, ...w, stat: stat(w.n) });
   };
 
