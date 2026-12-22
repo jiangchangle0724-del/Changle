@@ -19,6 +19,13 @@ export const ucSfx = {
     burst(b, { dur: 0.016, decay: 0.05, f: 2300, q: 1.1, peak: 0.36, wet: 0.35 });
     strike(b, 820, [1, 2.76, 5.4], [0.5, 0.3, 0.16], [0.5, 0.3, 0.2], { peak: 0.12, wet: 0.5 });
   },
+  /** The office opens: the switch, and the shade gives a little ring. */
+  open() {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.01, decay: 0.03, f: 2100, q: 1.3, peak: 0.24, wet: 0.25 });
+    strike(b, 820, [1, 2.76, 5.4], [0.5, 0.3, 0.16], [0.5, 0.3, 0.2], { peak: 0.07, wet: 0.5 });
+  },
   /** The cage lands: iron on wood, and the bars go on ringing. */
   cage() {
     const b = bus();

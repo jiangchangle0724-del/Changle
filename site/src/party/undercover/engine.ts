@@ -318,16 +318,24 @@ export class StageEngine {
     this.wake();
   }
 
-  /** Everyone jumps onto the table, one just after another. */
+  private lamp = false;
+  private startled = false;
+  /** The lamp has come on for the first time (Stage.tsx: the pictures are here). */
+  open() {
+    this.lamp = true;
+    if (this.startled) this.enter();
+  }
+
+  /** Everyone jumps, one just after another: the light has found them. In the dark it waits for the lamp. */
   enter() {
-    if (this.reduced) return;
+    this.startled = !this.lamp || !this.started;
+    if (this.startled || this.reduced) return;
     const now = performance.now();
     this.order.forEach((id, i) => {
       const p = this.puppets.get(id);
       if (!p) return;
-      p.hop = { at: now + 90 + i * Math.min(80, 640 / this.order.length), ms: 460, h: this.room.R * 0.62 };
-      p.ds = { x: -this.place(p).s * 0.72, v: 0 };
-      p.dy = { x: this.room.R * 0.3, v: 0 };
+      p.hop = { at: now + 30 + i * Math.min(55, 440 / this.order.length), ms: 420, h: this.room.R * 0.34 };
+      p.squash.v += 1.4;
     });
     this.wake();
   }
@@ -402,11 +410,10 @@ export class StageEngine {
     const middle = shot.kind === "close" ? shot.id : shot.centre;
     if (middle === p.id) return { x: 0, y: -HUB_UP * Math.cos(Math.PI / 6) * R + R * 0.035, s: unit * (1.16 + Math.min(0.24, this.order.length * 0.014)), l: 1, z: 101, a: 1 };
     let angle = p.seat.x + this.rot.x;
-    if (middle) {
-      // whoever sits straight behind the one in the middle leans out to be seen
-      const d = shortest(Math.PI, angle);
-      angle += 0.46 * Math.exp(-((d / 0.44) ** 2));
-    }
+    // whoever sits straight behind the one in the middle leans out to be seen; and at a small table (big
+    // people, tall hats) whoever is straight behind the one at the front
+    const lean = middle ? 0.46 : this.order.length === 4 ? 0.42 : this.order.length === 6 ? 0.2 : 0;
+    if (lean) angle += lean * Math.exp(-((shortest(Math.PI, angle) / 0.44) ** 2));
     const g = onTable(angle);
     const far = (1 - Math.cos(angle)) / 2;
     return { x: g.x * R, y: g.y * R, s: unit * g.k, l: middle ? 0.12 : 1 - 0.62 * Math.pow(far, 0.8), z: 100 + Math.round(Math.cos(angle) * 60), a: 1 };
@@ -451,6 +458,7 @@ export class StageEngine {
     const dt = this.last ? Math.min(0.12, Math.max(0.001, (now - this.last) / 1000)) : 1 / 60;
     this.last = now;
     this.started = true;
+    if (this.startled && this.lamp) this.enter();
     let busy = this.turnTable(now, dt);
     busy = this.moveCamera(dt) || busy;
     for (const id of this.puppets.keys()) busy = this.movePuppet(this.puppets.get(id)!, now, dt) || busy;

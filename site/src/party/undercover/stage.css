@@ -28,6 +28,18 @@
   user-select: none;
   isolation: isolate;
 }
+/* until its pictures have come there's nothing to see; then it fades up, still in the dark */
+.uc-stage[data-wait] > * {
+  opacity: 0 !important;
+}
+.uc-stage:not([data-wait]) > :is(.uc-back, .uc-world) {
+  animation: uc-fade-up 320ms ease-out;
+}
+@keyframes uc-fade-up {
+  from {
+    opacity: 0;
+  }
+}
 .uc-stage[data-spin="free"],
 .uc-stage[data-spin="step"] {
   cursor: grab;

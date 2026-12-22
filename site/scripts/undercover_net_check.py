@@ -140,6 +140,10 @@ def said(pg, words):
     return pg.evaluate("(w) => window.__said.some((t) => t.includes(w))", words)
 
 
+def zh(pg):
+    return pg.evaluate("() => document.documentElement.lang").startswith("zh")
+
+
 def person(pg, name):
     """someone on the stage, by the name under them"""
     return pg.locator(f".uc-p-hit[aria-label^={json.dumps(name, ensure_ascii=False)}]")
@@ -147,7 +151,7 @@ def person(pg, name):
 
 def vote(pg, name):
     """tap them in the line-up, read what they said, and vote"""
-    b = pg.get_by_role("button", name=f"投 {name}" if pg._lang == "zh" else f"Vote {name}", exact=True)
+    b = pg.get_by_role("button", name=f"投 {name}" if zh(pg) else f"Vote {name}", exact=True)
     for _ in range(4):
         if b.count() == 0:
             press(pg, person(pg, name))

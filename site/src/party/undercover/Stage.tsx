@@ -6,6 +6,7 @@ import { UC_ART, type Member } from "./cast";
 import { StageEngine, type Shot } from "./engine";
 import { onTable } from "./layout";
 import { Puppet, type Look } from "./Puppet";
+import { ucSfx } from "./sounds";
 import { Yarn, type Thread } from "./Yarn";
 import "./stage.css";
 
@@ -14,6 +15,11 @@ export type Light = "on" | "low" | "off" | "siren" | "cold" | "party";
 
 const NO_LOOK: Look = {};
 const BULBS = 36;
+/** What the game shows later on, fetched while there's time: a hat must be there the moment the lamp comes on. */
+const LATER = ["card-back", "card-front", "wear/fedora", "wear/mask", "wear/cage-back", "wear/cage-front"];
+/** The first moments: nothing but eyes for this long, then the lamp, and everybody caught in it for this long. */
+const EYES_MS = 460;
+const CAUGHT_MS = 620;
 
 /**
  * 谁是卧底 · 团子分局, late at night: one lamp over a turning table, everyone at it a 骰子团子. The game
@@ -35,6 +41,7 @@ export function Stage({
   bulbs = null,
   free,
   engineRef,
+  onOpen,
   onWhirl,
   children,
   className = "",
@@ -59,6 +66,8 @@ export function Stage({
   /** px of the stage under the top bar, the words and the buttons */
   free: { top: number; bottom: number; left?: number; right?: number };
   engineRef?: RefObject<StageEngine | null>;
+  /** the pictures have come (until then it's dark) */
+  onOpen?: () => void;
   onWhirl?: (id: string) => void;
   children?: ReactNode;
   className?: string;
@@ -119,6 +128,49 @@ export function Stage({
   }, [engine, shotKey]);
   useLayoutEffect(() => engine.lookAt(watch), [engine, watch]);
 
+  /* ---- the pictures first, in the dark; then only eyes; then the lamp, and everyone jumps ---- */
+  const [open, setOpen] = useState<"wait" | "eyes" | "caught" | "on">("wait");
+  const opened = useRef(onOpen);
+  opened.current = onOpen;
+  const later = useRef<HTMLImageElement[]>([]);
+  useEffect(() => {
+    const ts: number[] = [];
+    let gone = false;
+    const go = () => {
+      if (gone) return;
+      gone = true;
+      opened.current?.();
+      const lamp = () => {
+        engine.open();
+        if (audioRunning()) ucSfx.open();
+        setOpen("caught");
+        ts.push(window.setTimeout(() => setOpen("on"), CAUGHT_MS));
+      };
+      if (reduced()) {
+        engine.open();
+        setOpen("on");
+      } else {
+        setOpen("eyes");
+        ts.push(window.setTimeout(lamp, EYES_MS));
+      }
+      ts.push(
+        window.setTimeout(() => {
+          later.current = LATER.map((f) => Object.assign(new Image(), { src: `${UC_ART}/${f}.webp` }));
+        }, 600),
+      );
+    };
+    const now = [...root.current!.querySelectorAll("img")].filter((i) => i.offsetParent);
+    void Promise.all(now.map((i) => i.decode().catch(() => {}))).then(go);
+    // a slow network: what has come by then is enough to begin
+    ts.push(window.setTimeout(go, 1800));
+    return () => {
+      gone = true;
+      ts.forEach((t) => window.clearTimeout(t));
+    };
+  }, [engine]);
+  const dark = open === "wait" || open === "eyes";
+  const caught = open === "caught" && shot.kind === "ring" && !shot.centre;
+
   /* ---- the finger: a push turns the table, a tap is for whoever is under it ---- */
   const press = useRef<{ id: number; turned: boolean } | null>(null);
   const at = (e: PointerEvent) => {
@@ -160,7 +212,8 @@ export function Stage({
     <div
       ref={root}
       className={`uc-stage ${className}`}
-      data-light={light}
+      data-light={dark ? "off" : light}
+      data-wait={open === "wait" || undefined}
       data-shot={shot.kind}
       data-centre={shot.kind === "close" || (shot.kind === "ring" && !!shot.centre) || undefined}
       data-spin={spin}
@@ -213,7 +266,7 @@ export function Stage({
         <div className="uc-dusk" />
         <div className="uc-cast">
           {cast.map((m, i) => (
-            <Puppet key={m.id} who={m} index={i} look={looks[m.id] ?? NO_LOOK} engine={engine} onTap={onTap} tapLabel={tapLabel?.(m.id)} />
+            <Puppet key={m.id} who={m} index={i} look={caught ? { ...looks[m.id], face: "shock" } : (looks[m.id] ?? NO_LOOK)} engine={engine} onTap={onTap} tapLabel={tapLabel?.(m.id)} />
           ))}
         </div>
         <div className="uc-lamp" aria-hidden="true">

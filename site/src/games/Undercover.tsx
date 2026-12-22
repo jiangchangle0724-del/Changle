@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { pick, shuffle } from "../lib/random";
@@ -20,6 +21,7 @@ import { Stamp } from "../party/undercover/Stamp";
 import { useTruth } from "../party/undercover/useTruth";
 import { brief, CountIn, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
 import { GameShell, usePenalty } from "./GameShell";
+import { GameToy } from "./GameToy";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { Sheet } from "../ui/Sheet";
@@ -149,6 +151,8 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   // 忘词了: whoever forgot takes the phone, taps their own name and holds the card once more
   const [peekOpen, setPeekOpen] = useState(false);
   const [paid, setPaid] = useState(false);
+  /** the game's toy, over from the home page's table, till the office's own pictures have come */
+  const [toy, setToy] = useState(!saved);
   const penalty = usePenalty();
   const engine = useRef<StageEngine | null>(null);
   const words = useRef<HTMLDivElement>(null);
@@ -757,6 +761,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           engineRef={engine}
           spin={phase === "setup" ? "free" : speaker ? "step" : "off"}
           onFront={onFront}
+          onOpen={() => setToy(false)}
           onWhirl={whirled}
           onTap={dark || phase === "end" ? undefined : tap}
           tapLabel={(id) => (phase === "vote" ? (suspect === id ? (zh ? "已选" : "chosen") : zh ? "点他" : "choose") : undefined)}
@@ -764,6 +769,13 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           label={zh ? "圆桌" : "The table"}
         />
         <canvas ref={paper} className="uc-confetti" aria-hidden="true" />
+        <AnimatePresence>
+          {toy && (
+            <motion.div className="uc-toy" exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.22, ease: "easeOut" }}>
+              <GameToy id="undercover" />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
       {count !== null && <CountIn n={count} lang={lang} onSkip={skipCount} />}
       <div className="uc-words" ref={words} aria-live="polite">

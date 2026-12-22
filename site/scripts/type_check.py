@@ -23,7 +23,7 @@ SCREENS = {
     "settings": ("/settings", ".sheet .hint"),
     "signin-code": ("/login", ".signin-lead"),
     "truth": ("/g/truth-or-dare/play", ".bottle-actions .hint"),
-    "undercover": ("/g/undercover/play", ".hint-ink"),
+    "undercover": ("/g/undercover/play", ".uc-head"),
     "postit": ("/g/post-it/play", ".pass-curtain .hint"),
     "profile": ("/me", ".me-bio"),
     "profile-edit": ("/me", ".sheet .hint"),

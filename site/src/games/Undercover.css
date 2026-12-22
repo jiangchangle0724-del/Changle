@@ -46,6 +46,16 @@
   background: linear-gradient(color-mix(in oklab, var(--color-bg) 94%, transparent) 46%, transparent);
   pointer-events: none;
 }
+/* the toy that came over from the home page (GameToy), where the loading screen had it */
+.uc-toy {
+  position: absolute;
+  inset: 0 0 var(--below, 240px);
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  padding-top: 64px;
+  pointer-events: none;
+}
 .screen:has(> .game-body .uc-fill) > .game-foot {
   z-index: 6;
   margin-top: var(--space-2);
