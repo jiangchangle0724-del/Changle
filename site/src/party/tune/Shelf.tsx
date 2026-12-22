@@ -1,6 +1,6 @@
 import { ListMusic, Mic, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { Rec, RecordId } from "../../data/records";
+import { subOf, type Rec, type RecordId } from "../../data/records";
 import { MOST } from "../../lib/crowd";
 import { setLight } from "../../lib/motion";
 import { useStore } from "../../store";
@@ -85,7 +85,7 @@ export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, on
             <em>{zh ? "调" : "Mix"}</em>
           </button>
         ) : (
-          <p>{say?.[rec.id] ?? (zh ? rec.sub.zh : rec.sub.en)}</p>
+          <p>{say?.[rec.id] ?? subOf(rec, zh)}</p>
         )}
       </div>
       <div className="shf-peek">

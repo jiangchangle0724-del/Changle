@@ -52,6 +52,10 @@ export function verdict(share: number, zh: boolean) {
   return zh ? "这张不熟，换一张试试" : "Not your record. Try another";
 }
 
+/** A name beside Chinese words: a space where Latin letters meet them (Steve 赢了), none after a Chinese name (小美赢了). */
+export const joined = (...parts: string[]) =>
+  parts.reduce((a, b) => (/[A-Za-z]$/.test(a) && /^[\u3400-\u9fff]/.test(b)) || (/[\u3400-\u9fff]$/.test(a) && /^[A-Za-z]/.test(b)) ? `${a} ${b}` : a + b);
+
 /** The one line at the end: who won, or what a score like that makes you. */
 export function headline(r: Result, zh: boolean) {
   const top = r.people[0]?.score ?? 0;
@@ -59,6 +63,6 @@ export function headline(r: Result, zh: boolean) {
   const won = top > 0 ? r.people.filter((p) => p.score === top).map((p) => p.name) : [];
   if (!won.length) return zh ? "一首都没猜到，再来一张" : "Not one! Another record?";
   if (won.length > 2) return zh ? `${won.length} 个人打平` : `A ${won.length}-way tie`;
-  if (won.length === 2) return zh ? `${won[0]}和${won[1]}打平` : `${won[0]} and ${won[1]} tie`;
-  return zh ? `${won[0]}赢了` : `${won[0]} wins`;
+  if (won.length === 2) return zh ? joined(won[0], "和", won[1], "打平") : `${won[0]} and ${won[1]} tie`;
+  return zh ? joined(won[0], "赢了") : `${won[0]} wins`;
 }

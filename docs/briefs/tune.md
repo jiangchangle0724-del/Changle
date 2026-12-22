@@ -39,7 +39,7 @@
 
 - `site/tests/tune.test.ts`（每张唱片的歌、手机和服务器给出同样的四个歌名、今日唱片、挑战链接、每人的样子）
 - `site/tests/engine.test.ts` 里名字以 `tune` 开头的测试（联机规则）
-- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `race` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
+- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
 
@@ -53,6 +53,8 @@
   - 难度只有三档：轻松（写歌手）、难（只写歌名，常常四首都是同一个歌手的）、一秒猜歌（一秒、三秒、一直放）。
   - 今日唱片：每天五首，所有人一样，一个人答，一天一次，记连续几天。日子按手机的当地时间，不存到服务器。
   - 几个人、什么屏幕，每个团子都站在自己的格子里：大小看格子的宽和高，取小的那个（`buzzers.css` 的 `--bd-most`）。平板竖着放在桌上，格子比手机大一倍，唱片机让出地方。
+  - 颜色跟着唱片走：房间的灯、「第几轮」、按钮和按钮下面的光，都是眼前这张唱片的颜色（一部手机是 `GameShell` 的 `gel`，联机写在 `.shf`、`.tb`、`.nt-acts` 上）。
+  - 团子就是首页上的那几个人：颜色和帽子用全站「谁来了」给的（`lib/crowd.ts` 的 `c` 和 `h`），从首页、唱片架、抢答器到颁奖台都一样。少几个人再加回来，还是原来的团子、原来的名字。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
   - 老的舞台和两个会跳舞的小人（`stage.tsx` `performer.ts` `moves.ts` `crew.tsx`、`tests/performer.test.ts`、`scripts/stage_check.py`）没有地方用了，文件还留着，删不删等 Steve 说。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
@@ -73,6 +75,8 @@
 - 挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`，`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。测试在 `site/tests/routes.test.ts`。
 - 平台（首页）：`site/src/games/ahead.ts` 让一个游戏在卡片打开时就先下载，别的游戏想要，加一行就行。
 - 打碟（dj）：`Floor3D.tsx` 多了两个可以不写的参数，`wear`（每人头上戴什么）和 `stagger`（两排错开站）；大屏的 `TvShow` 多了一个可以不写的 `gel`。
+- 共用的：`games/GameShell.tsx` 多了一个可以不写的 `gel`（游戏临时换一种颜色，按钮的光也跟着换）。
+- 共用的：两种弹层叠着开会出事。`ui/Sheet` 是系统的弹窗（最上层），`components/Sheet` 不是，从前者里直接打开后者（比如「谁来了」），它会藏在后面，看不见也点不到。先关自己，等 `--dur-exit` 过了再开下一个（见 `Who.tsx`）。
 - 共用的：罚酒事件多了 `quiet`（只记数，不盖章，`shared/protocol.ts`）；横过来的手机上，房间的灯光底下不再有一条硬边（`styles/landscape.css`）；`ui/Sheet` 打开时 iPhone 不再在最上面画一圈白线（焦点改成把小横条点亮，`ui/Sheet.css`）。
 
 ## 最近的改动

@@ -7,6 +7,8 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
              tab's process memory (also five times a second, for the peaks). The tab's memory must hold
              steady too, not just the JS heap: the old stage's lights once grew it by 150 MB a song, with
              the heap flat all along.
+`people`     how many, and who: one tap for the count, the same dumplings all the way from the home page's
+             list to the pads, and the site's own sheet for names and hats comes up where it can be touched.
 `race`       one phone, everyone's buzzer: two hands at once, a wrong answer sits the song out, time runs
              out, a reload carries on, the record turned by hand.
 `online`     a table of three phones where everyone picks, songs then the music box, memory sampled.
@@ -29,7 +31,7 @@ real one. Today's charts are left out, so every song is in src/data/songs.ts and
 knows the right title. Works against the dev server (a table's state is read from window.__room);
 `solo`, `race` and `daily` work against a production build too (`vite preview`).
 
-  python3 scripts/tune_quiz_check.py [base_url] [solo|race|online|buzz|stress|levels|snap|specials|challenge|daily|own|offline ...]
+  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|online|buzz|stress|levels|snap|specials|challenge|daily|own|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
   for a shorter run; SHOTS=dir for screenshots and the audio cache; HTTPS_PROXY is passed to the
   browser when set)
@@ -395,6 +397,43 @@ def solo(browser, box):
     mem.report()
     errs = errors_of([pg])
     ok(not errs, f"[{tag}] no console or page errors {errs[:4]}")
+    pg.context.close()
+
+
+def dressed(pg, of):
+    """Who stands there: each one's body and hat, by the pictures they're made of."""
+    return pg.evaluate("""s => [...document.querySelectorAll(s + ' .guest')].map(g => [...g.querySelectorAll('img')].map(i => i.src.split('/').pop().replace(/\\.\\w+$/, '')).filter(x => /^(body|hat)/.test(x)).join('+'))""", of)
+
+
+def people(browser):
+    """From the count to the names to the pads: the same people."""
+    pg = open_shelf(browser, "people", players=CREW, total=5)
+    crowd = dressed(pg, ".shf-crowd")
+    ok(len(crowd) == 4 and len(set(crowd)) == 4 and all("hat" in c for c in crowd), f"[people] the four on this phone's list, each their own ({crowd})")
+    pg.locator(".shf-crowd").click()
+    pg.wait_for_timeout(600)
+    grid = dressed(pg, ".wh-grid")
+    ok(len(grid) == 15 and grid[:4] == crowd, "[people] the same four in front, eleven more behind them")
+    for n in (9, 2, 5):
+        pg.locator(".wh-one").nth(n - 1).click()
+        pg.wait_for_timeout(250)
+        there = pg.evaluate("JSON.parse(localStorage.getItem('lazysusan.settings.v1')).players.map((p) => p.name)")
+        ok(len(there) == n and pg.locator(".wh-one.is-in").count() == n and dressed(pg, ".wh-grid") == grid, f"[people] {n}: one tap, and nobody turns into someone else ({there})")
+    pg.get_by_role("button", name="写上名字").click()
+    seats = pg.locator(".who-seat")
+    ok(until(lambda: pg.locator("dialog[open]").count() == 0 and seats.count() == 5, 4000) is not None, "[people] names: 谁来了 comes up once this sheet has gone")
+    pg.wait_for_timeout(700)
+    pg.locator(".who-field input").fill("小雨")
+    pg.locator(".who-field button[type=submit]").click(timeout=3000)
+    pg.locator(".who-done").click(timeout=3000)
+    pg.wait_for_timeout(700)
+    ok("小雨" in pg.locator(".shf-crowd").inner_text(), "[people] and it can be written on and closed")
+    now = dressed(pg, ".shf-crowd")
+    main_button(pg).click()
+    ok(step(pg, "play", 25000) is not None and dressed(pg, ".bz") == now, "[people] on the pads as they were on the shelf")
+    shot(pg, "people-pads")
+    errs = errors_of([pg])
+    ok(not errs, f"[people] no console or page errors {errs[:4]}")
     pg.context.close()
 
 
@@ -970,7 +1009,18 @@ def share_link(pg):
     ok(until(lambda: pg.locator(".shr-pic img").count() > 0, 10000) is not None, "[challenge] the poster is drawn")
     pg.get_by_role("button", name=re.compile("^(发挑战|发链接)$")).click()
     url = until(lambda: pg.evaluate("() => (window.__shared.find((x) => x.url) || {}).url"), 4000)
-    return url, pg.evaluate("() => (window.__shared.find((x) => x.url) || {}).text") or ""
+    text = pg.evaluate("() => (window.__shared.find((x) => x.url) || {}).text") or ""
+    # no share menu (WeChat, a computer): the link is copied, and the button itself says so
+    pg.evaluate("""() => {
+      Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.__copied = t; } } });
+    }""")
+    pg.get_by_role("button", name=re.compile("^(发挑战|发链接)$")).click()
+    said = pg.locator(".shr-acts button").first
+    ok(until(lambda: said.inner_text().strip() == "复制好了", 2000) is not None and url in pg.evaluate("window.__copied"), f"[challenge] with no share menu: copied, and it says so ({said.inner_text().strip()})")
+    ok(pg.locator(".shr-pic img").get_attribute("src").startswith("data:image/jpeg"), "[challenge] and the picture can be kept by holding it down in WeChat")
+    return url, text
 
 
 def play_as_told(friend, seen, tag):
@@ -1179,6 +1229,7 @@ def own(browser):
 
 ALL = {
     "solo": [lambda b: solo(b, False), lambda b: solo(b, True)],
+    "people": [people],
     "race": [race],
     "online": [online],
     "buzz": [buzz],

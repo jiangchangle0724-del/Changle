@@ -46,12 +46,28 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
 }
+.shr-acts.is-one {
+  grid-template-columns: 1fr;
+}
 .shr-say {
   margin: 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: 1.45;
   text-align: center;
+}
+.shr-say span {
+  display: inline-block;
+  white-space-collapse: preserve;
+  text-wrap: balance;
+}
+/* (in WeChat it takes two lines, and one once the link is copied: nothing moves) */
+.shr-acts.is-one + .shr-say {
+  min-height: 2.9em;
+}
+.shr-say.is-loud {
+  color: var(--color-text);
+  font-weight: 700;
 }
 @media (prefers-reduced-motion: reduce) {
   .shr-pic img {

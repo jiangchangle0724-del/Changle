@@ -54,6 +54,9 @@ export const CRATE: Rec[] = [
   { id: "own", zh: "放你自己的歌", en: "Your Own Music", sub: { zh: "用你的音乐 App 放歌，这里管抢答和计分", en: "Play from your own app: this is the buzzers and the score" }, gel: "#b6b4d0", deep: "#3b3570", kind: "own" },
 ];
 
+/** A record's line as it's shown: a name or a title in Latin letters isn't cut in two at the end of a line (Taylor Swift). */
+export const subOf = (r: Rec, zh: boolean) => (zh ? r.sub.zh.replace(/([A-Za-z]) (?=[A-Za-z])/g, "$1\u00a0") : r.sub.en);
+
 export const REC = Object.fromEntries(CRATE.map((r) => [r.id, r])) as Record<RecordId, Rec>;
 
 /** Hand-picked lists: the pool "#<id>" is one of them. */

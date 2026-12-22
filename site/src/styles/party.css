@@ -1444,9 +1444,6 @@ button.pl-answer:disabled {
 .tn-challenge-result.is-won .tn-challenge-vs p:first-child {
   box-shadow: inset 0 0 0 2px var(--gel);
 }
-.tn-challenge-link {
-  width: 100%;
-}
 /* one second, one phone: play the snippet again, or play more */
 .tn-snip-row {
   gap: var(--space-3);
