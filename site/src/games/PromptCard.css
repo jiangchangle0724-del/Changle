@@ -209,7 +209,7 @@
 }
 /* a wide one on the big screen is read from the sofa: on two lines, clear of its toy */
 @container (min-aspect-ratio: 1.55) and (min-height: 350px) {
-  .pd-text {
+  .pd-face > .pd-text {
     max-width: 76cqw;
   }
   .pd-text[data-size="1"] {
