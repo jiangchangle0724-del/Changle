@@ -54,7 +54,7 @@ export type GameShellProps = {
   /** round 3 (of 10), or the seconds left: in the top bar */
   status?: GameHeaderProps["status"];
   /** tonight's people under the top bar: whose turn it is (a player id) and who is out; each penalty adds a dot by its names */
-  roster?: { turn?: string; out?: string[] };
+  roster?: { turn?: string; out?: string[]; /** the game shows tonight's people itself (流氓十三张's table): no row of names */ hidden?: boolean };
   /** the screen's one or two buttons, at the bottom by the thumb; the main one goes last (on the right) */
   actions?: ReactNode;
   /** what can be chosen now: said in a few words above the buttons (淘汰赛 · 随机换歌), changed in a sheet */
@@ -63,6 +63,8 @@ export type GameShellProps = {
   recap?: ReactNode;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
   bleed?: boolean;
+  /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
+  figure?: ReactNode;
 };
 
 /**
@@ -88,6 +90,7 @@ export function GameShell({
   setup,
   recap,
   bleed,
+  figure,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -186,7 +189,7 @@ export function GameShell({
         extra={right}
         onLang={() => setLang(lang === "zh" ? "en" : "zh")}
       />
-      {roster && players.length > 0 && (
+      {roster && !roster.hidden && players.length > 0 && (
         // a row that scrolls sideways can be reached from the keyboard too (arrow keys scroll it)
         <div className={`game-roster${players.length > 6 ? " is-many" : ""}`} role="list" aria-label={ui("players")} ref={rosterRow} tabIndex={0}>
           {players.map((p, i) => {
@@ -230,7 +233,7 @@ export function GameShell({
         <div className="rules-text">{rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onLeave={leave} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} />
       <ScreenHints lang={lang} />
     </div>
     </MotionConfig>

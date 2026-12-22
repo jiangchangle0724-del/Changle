@@ -57,11 +57,11 @@ export function camTrouble(status: CamStatus, zh: boolean): string | null {
 }
 
 /**
- * The camera's picture: small in the corner while they dance (so the judge can aim it at the floor),
- * big through the hold with a box on everyone it sees, then the photo of the end of the hold with
- * whoever moved boxed in red. The picture stays on this phone.
+ * The camera's picture, behind the whole screen in the club's place: live while they dance, so the
+ * judge can aim it at the floor; a box on everyone it sees through the hold; then the photo of the end
+ * of the hold with whoever moved boxed in red. The picture stays on this phone.
  */
-export function CamPanel({ cam, big, status, people, moved, held, word }: { cam: FreezeCamera; big: boolean; status: CamStatus; people: number; moved: number; held: boolean; word?: string }) {
+export function CamView({ cam, status, people, moved, held }: { cam: FreezeCamera; status: CamStatus; people: number; moved: number; held: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const box = useRef<HTMLDivElement>(null);
@@ -70,22 +70,21 @@ export function CamPanel({ cam, big, status, people, moved, held, word }: { cam:
   }, [cam]);
   const trouble = camTrouble(status, zh);
   return (
-    <div className={`fz-cam ${big ? "is-big" : "is-mini"}`} ref={box}>
-      {big && word && <span className="fz-cam-word">{word}</span>}
+    <div className="fz-cam" ref={box}>
       {trouble ? (
         <span className="fz-cam-note">{trouble}</span>
       ) : (
         status === "on" && (
           <span className="fz-cam-chips">
             <span className="fz-chip tabular">
-              <Camera size={13} aria-hidden="true" />
-              {big ? (zh ? `看到 ${people} 人` : `${people} in view`) : people}
+              <Camera size={14} aria-hidden="true" />
+              {zh ? `看到 ${people} 人` : `${people} in view`}
             </span>
-            {big && held && <span className={`fz-chip tabular ${moved ? "is-moved" : ""}`}>{moved ? (zh ? `红框：${moved} 人动了` : `Red: ${moved} moved`) : zh ? "没看到谁动" : "Nobody seen moving"}</span>}
+            {held && <span className={`fz-chip tabular ${moved ? "is-moved" : ""}`}>{moved ? (zh ? `红框：${moved} 人动了` : `Red: ${moved} moved`) : zh ? "没看到谁动" : "Nobody seen moving"}</span>}
           </span>
         )
       )}
-      {big && status === "on" && (
+      {status === "on" && (
         <button type="button" className="fz-cam-flip" aria-label={zh ? "换前后摄像头" : "Switch camera"} onClick={() => void cam.flip()}>
           <RefreshCw size={18} />
         </button>

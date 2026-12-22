@@ -40,6 +40,7 @@ import "../../styles/dj-remote.css";
 import "../../styles/dj-tv.css";
 import { useDjNames } from "./names";
 import { useTint } from "./tint";
+import { PlanCard } from "./tv/PlanCard";
 import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, OverVideo, tintStyle } from "./tv/Stage";
 import { TossLayer } from "./tv/Toss";
 import { useMidnight } from "./midnight/clock";
@@ -476,6 +477,8 @@ export default function TvDj({ v }: { v: DjView }) {
       {live && v.phase !== "end" && <PhotoWall photos={wall.photos} nameOf={nameOf} covered={covered} zh={zh} />}
       {/* 唱歌模式: who sings, the cheers flying up; 唱完了 after */}
       {live && v.deck && <SingLayer v={v} zh={zh} nameOf={nameOf} />}
+      {/* DJ 配歌: a list for tonight, its records dealt out for a few seconds */}
+      {live && v.deck && v.phase !== "end" && !counting && <PlanCard v={v} zh={zh} nameOf={nameOf} />}
       {/* 点给谁: a dedicated song coming on, big over everything for a few seconds */}
       {live && v.deck && <GiftCard v={v} zh={zh} nameOf={nameOf} />}
 

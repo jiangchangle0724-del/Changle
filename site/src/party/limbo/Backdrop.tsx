@@ -234,9 +234,10 @@ export function Backdrop({
   } as CSSProperties;
   const aurora = Math.max(0, Math.min(1, (angle - 74) / 12));
   return (
-    <div className="lbs-back" style={css}>
+    <div className={`lbs-back is-${word?.tone ?? "moon"}`} style={css}>
       <div className="lbs-sky" ref={sky} aria-hidden="true">
         <i className="lbs-air" />
+        <i className="lbs-dusk" />
         <Stars show={hour.stars} />
         {aurora > 0 && (
           <div className="lbs-aurora" style={{ opacity: aurora }}>

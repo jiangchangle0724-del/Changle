@@ -14,9 +14,10 @@
  *                              "机器人没有跟着音乐一起跳"): its title (oEmbed) looked up in Deezer's
  *                              catalogue (no key, free), { bpm } or { bpm: null, why }
  *
- * A link's answer is cached at the edge for a day, a search's for a week (a song's videos hardly
+ * A link's answer is cached at the edge for a day, a search's for four weeks (a song's videos hardly
  * change, and a search costs a hundredth of the key's daily allowance: the same song asked for again
- * costs nothing), a tempo's for a month (an hour when nothing was found).
+ * costs nothing; a week till Dec 21, and 30 days is the most YouTube's rules let an answer be kept),
+ * a tempo's for a month (an hour when nothing was found).
  */
 import { otherList } from "./playlists";
 import { hitsOf, listHitsOf, songQueries, tracksOf, unescape, YT_ID, YT_LIST, type YtHit } from "../src/shared/dj/youtube";
@@ -34,7 +35,7 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   if (path !== "/yt/info" && path !== "/yt/search") return null;
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(`https://rooms.changle.ca/__yt${path}?${path === "/yt/info" ? `id=${url.searchParams.get("id") ?? ""}` : `q=${encodeURIComponent((url.searchParams.get("q") ?? "").trim().toLowerCase())}`}`);
-  const keep = path === "/yt/search" ? 7 * 86400 : 86400;
+  const keep = path === "/yt/search" ? 28 * 86400 : 86400;
   const send = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": status === 200 ? `public, max-age=${keep}` : "no-store" } });
   if (path === "/yt/info") {
     const id = url.searchParams.get("id") ?? "";

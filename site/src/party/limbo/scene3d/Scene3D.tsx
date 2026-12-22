@@ -43,9 +43,11 @@ export type Scene = {
   celebrate: boolean;
   /** how loud what falls in the water is here (0 to 1) */
   loud: number;
+  /** goes up when the picture jumps to something else at once (a replay) */
+  cut: number;
 };
 
-export type SceneHandle = Pick<World, "drag" | "release" | "pick" | "hop" | "still">;
+export type SceneHandle = Pick<World, "drag" | "release" | "tip" | "pick" | "hop" | "still">;
 
 /** The free part of the stage in its own pixels: whatever `el` covers. */
 export function freeOf(el: HTMLElement | null, stage: HTMLElement) {
@@ -113,7 +115,7 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
         const stop = stopNow();
         const w = createWorld(cv, { gel, hour: latest.current.hour, reduced: reduced(), drawn, festive: isXmas(new Date()), heard: (what) => (what === "splash" ? splash : plop)(latest.current.loud) });
         world = w;
-        handle.current = { drag: w.drag, release: w.release, pick: w.pick, hop: w.hop, still: w.still };
+        handle.current = { drag: w.drag, release: w.release, tip: w.tip, pick: w.pick, hop: w.hop, still: w.still };
 
         // how much of it this phone can draw: how sharp, and whether the water mirrors
         let tier = 0;
@@ -140,8 +142,11 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
         let shotWas = "";
         let hourWas: Hour | null = null;
         let partyWas = false;
+        let cutWas = latest.current.cut;
         const apply = (first: boolean) => {
           const p = latest.current;
+          const jump = p.cut !== cutWas;
+          cutWas = p.cut;
           const key = p.people.map((f) => `${f.id}|${f.color}|${f.name}|${f.seat}|${f.hair}|${f.at}|${f.sit ? 1 : 0}`).join(",");
           if (key !== synced) {
             synced = key;
@@ -160,7 +165,7 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
             const k = `${p.angle}|${p.side ?? 0}`;
             if (k !== barWas) {
               barWas = k;
-              w.setBar(p.angle, p.side ?? 0, first);
+              w.setBar(p.angle, p.side ?? 0, first || jump);
             }
           }
           for (const f of p.people) w.pose(f.id, { pose: f.pose, lean: f.lean ?? (f.pose === "lean" || f.pose === "pass" || f.pose === "fail" || f.pose === "fall" ? now : 0), side: f.side ?? (f.pose === "lean" ? (p.side ?? 0) : 0), phone: f.phone }, f.full);
@@ -174,6 +179,7 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
             partyWas = p.celebrate;
             w.celebrate(p.celebrate);
           }
+          if (jump) w.cut();
         };
 
         let shown = false;

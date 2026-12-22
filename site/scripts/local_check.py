@@ -87,10 +87,13 @@ with sync_playwright() as p:
         pg.locator(".game-actions .btn").first.click(); pg.wait_for_timeout(1200)
         if i == 0:
             snap(pg, "rogue-card.png")
-        pg.locator(".game-actions .btn").first.click(); pg.wait_for_timeout(700)
-        if pg.locator(".rule-card .picker").count():
+        # (the last button: a garden, a number to start from, or the card's own)
+        pg.locator(".game-actions button").last.click(); pg.wait_for_timeout(900)
+        if pg.locator(".rgp-left", has_text="跳过").count():
+            pg.locator(".rgp-left").click(); pg.wait_for_timeout(700)
+        elif pg.locator("button.rgt-touch").count():
             snap(pg, "rogue-pick.png")
-            pg.locator(".rule-card .picker .chip").first.click(); pg.wait_for_timeout(1300)
+            pg.locator("button.rgt-touch").first.click(); pg.wait_for_timeout(1300)
         if pg.locator(".stamp-layer").count():
             pg.locator(".stamp-done").click(); pg.wait_for_timeout(500)
     done(pg, "rogue")

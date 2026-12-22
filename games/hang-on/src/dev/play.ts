@@ -52,7 +52,10 @@ for (const key of ['helpAfter', 'helpLate'] as const) {
   const v = Number(query.get(key));
   if (v > 0) CFG[key] = v;
 }
+/** `?live=1`：正式玩的手感（3.0，手自己找附近能抓的地方）。默认不开：这里录的回放要和验收跑的一样。 */
+const live = query.get('live') === '1' && query.get('record') !== '1';
 let sim: Sim = await createSim(level, nPlayers, rules());
+sim.live = live;
 const devItem = query.get('item') ? cleanItem(query.get('item')) : null;
 const giveItems = (): void => sim.players.forEach((_, i) => sim.setItem(i, devItem));
 giveItems();
@@ -228,8 +231,6 @@ let acc = 0;
 const DT = CFG.step;
 let frameTimes: number[] = [];
 
-addEventListener('resize', () => stage.resize());
-
 function frame(now: number): void {
   const t0 = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -274,6 +275,7 @@ function showWin(): void {
 async function restart(): Promise<void> {
   sim.destroy();
   sim = await createSim(level, nPlayers, rules());
+  sim.live = live;
   giveItems();
   stage.setLevel(sim.level);
   winEl.hidden = true;
