@@ -2,16 +2,23 @@
 // opened, friends sit down by its link, everyone says what they can't eat, picks in both rounds, and
 // rates the meal. Everything is under /eat, as on changle.ca. (Rewritten for the 2026-12-21 design;
 // what each test protects is the same as before.)
-import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from "@playwright/test";
 
 /** What went wrong on any phone of the test: nothing should. */
 const troubles: string[] = [];
+/** Every phone of the test, put away after it. Left open, all fifty stayed at their tables until the last test, and GitHub's computer ran out of memory (2026-12-22). */
+const phones: BrowserContext[] = [];
 test.beforeEach(() => void (troubles.length = 0));
-test.afterEach(() => expect(troubles).toEqual([]));
+test.afterEach(async () => {
+  const seen = [...troubles];
+  await Promise.all(phones.splice(0).map((ctx) => ctx.close()));
+  expect(seen).toEqual([]);
+});
 
 /** `shut`: a sign-in is asked for at the front page (the rooms server's word, stood in for here). */
 async function phone(browser: Browser, name: string, options: BrowserContextOptions = {}, shut = false): Promise<Page> {
   const ctx = await browser.newContext({ ...test.info().project.use, ...options });
+  phones.push(ctx);
   await ctx.route("https://rooms.changle.ca/api/doors", (route) => route.fulfill({ json: { eat: shut }, headers: { "access-control-allow-origin": "*" } }));
   const page = await ctx.newPage();
   page.on("pageerror", (e) => troubles.push(`${name}: ${e.message}`));
