@@ -13,7 +13,7 @@ import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { balances, expensesOf, paidBy, portionsOf, transfersOf, type Ledger } from "./core";
 import { land } from "./fly";
-import { money } from "./format";
+import { brief, money } from "./format";
 import { nameFor, personStands, seated } from "./lines";
 import { nextPayer } from "./next";
 import { PersonSheet, toneOf } from "./People";
@@ -68,7 +68,7 @@ export function Seats({ ledger, me, lang, landed, onInvite, onEdit }: { ledger: 
                 {started && (
                   <>
                     <span className="split-seat-stands" aria-hidden="true">
-                      {net ? `${net > 0 ? "+" : "\u2212"}${amount}` : say(lang, "personSquare")}
+                      {net ? `${net > 0 ? "+" : "\u2212"}${brief(net, ledger.currency, lang)}` : say(lang, "personSquare")}
                     </span>
                     <span className="ui-visually-hidden">
                       {say(lang, stands.word)} {net ? amount : ""}

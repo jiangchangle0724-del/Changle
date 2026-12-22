@@ -1121,7 +1121,6 @@ const endStick = (e: PointerEvent): void => {
 };
 stickEl.addEventListener('pointerup', endStick);
 stickEl.addEventListener('pointercancel', endStick);
-addEventListener('resize', () => stage?.resize());
 
 // ---------------------------------------------------------------- 开始
 
