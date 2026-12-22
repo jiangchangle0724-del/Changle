@@ -16,7 +16,7 @@ import { quizItemText } from "./feedText";
 import { FitColumn } from "./Fit";
 import { ForfeitHold } from "./Forfeit";
 import { TvFinale } from "./Finale";
-import { Arrival, Clock, Feed, lastId } from "./Game";
+import { Arrival, Clock, Feed, arrivedAt, lastId } from "./Game";
 import { useHeld, useRerenderAt } from "./held";
 import { FaceRing, wayTo } from "./Hud";
 import { CrownIcon, RobotIcon } from "./icons";
@@ -27,6 +27,7 @@ import { doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
+import { TvOn } from "./RulesOn";
 import { LocalSong, TvNowPlaying } from "./Local";
 import { rowsOf } from "./Ride";
 import { moveInPlay, rideEnd, rideLand, rideReady, useTableMove, type RidePlan } from "./ridePlan";
@@ -168,6 +169,8 @@ function TvGame({ v }: { v: RoomView }) {
   // The arrival card comes up when the token lands.
   const landAt = move ? rideLand(move) : 0;
   useRerenderAt(landAt);
+  // (a city's card or a question is up in the column: the board over it says only who's awaited)
+  const brief = !!g.trivia || !!arrivedAt(v, landAt);
   const dance = useDanceClock(v);
   const idle = useIdleWarn(v);
   // With the 3D board in its room a drawn card comes off the real deck on the table and is held up for
@@ -219,7 +222,8 @@ function TvGame({ v }: { v: RoomView }) {
             big as there's room for. Under it the last things that happened. */}
         <FitColumn class="tv-now">
           <TriviaCard v={v} big />
-          <Departures v={v} move={move} />
+          <Departures v={v} move={move} brief={brief} />
+          <TvOn v={v} />
           <Arrival v={v} after={landAt} />
           <WorldBanner v={v} big />
           <NewsBanner v={v} big />
@@ -231,7 +235,7 @@ function TvGame({ v }: { v: RoomView }) {
               {t("betQuestion", { team: seatName(v, g.bets.seat) })} {t("betOdds", { yes: g.bets.yes, no: g.bets.no })}
             </p>
           )}
-          <Feed v={v} n={4} said />
+          <Feed v={v} n={3} said />
           {v.settings.hideCash && <p class="hint cash-note">{t("cashHiddenNote")}</p>}
         </div>
       </aside>
