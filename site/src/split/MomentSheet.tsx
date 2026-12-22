@@ -24,7 +24,7 @@ export function MomentSheet({ open, onClose, ledger, plan, lang }: { open: boole
       content={content}
       make={async () => {
         const m = momentOf(ledger, plan, lang, year);
-        return { canvas: await paintMoment(m, lookOf()), text: m.text };
+        return { canvas: await paintMoment(m, lookOf(m.world)), text: m.text };
       }}
     />
   );

@@ -1,0 +1,179 @@
+/**
+ * Several statements brought in together (C80): a month's files chosen at once, a file with more than one account in
+ * it, or everything that waits in the inbox. Each is read and previewed as one alone is (importing.ts, whose.ts,
+ * ledger.ts). Those with nothing to ask go in with one press, oldest first, each made ready again just before it is
+ * saved, on what the ones before it brought; one that leaves something open waits for the person to look at it.
+ *
+ * Nothing here reads a file, touches the page or the network (tests/batch.test.ts): a CSV's text is read again
+ * through the reader it is given, which on the page is the readers' worker.
+ */
+import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../core/model";
+import type { PdfPage } from "../core/pdftext";
+import type { Store } from "../vault/sync";
+import { questionsOf, type Question } from "./answers";
+import type { Reading, Refusal, Table } from "./importing";
+import { preview, save, storedTxns, type Preview, type Saved } from "./ledger";
+import { sameLayout, type Whose } from "./whose";
+
+/** The account a statement goes into: one the vault holds, or a new one to make. */
+export type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id"> }) & { because?: Whose["because"] };
+export const kindOf = (target: Target): AccountKind => ("held" in target ? target.held.kind : target.fresh.kind);
+export const currencyOf = (target: Target): string => ("held" in target ? target.held.currency : target.fresh.currency);
+export const nameOf = (target: Target): string => ("held" in target ? target.held.name : target.fresh.name);
+
+/** A statement as its file was first read: what it is made ready from each time, whatever was saved meanwhile. */
+export type Read = { from: "csv" | "ofx" | "pdf"; statement: ParsedStatement; layout?: CsvLayout; text?: string; pages?: readonly PdfPage[] };
+
+/** A statement made ready: the account it goes into, and what saving it would do. */
+export type Found = {
+  read: Read;
+  statement: ParsedStatement;
+  layout?: CsvLayout;
+  target: Target;
+  shown: Preview;
+  questions: Question[];
+  /** A CSV file of an account the vault knows that could not be read again as that account's. */
+  odd?: true;
+  /** A file that names no account, for days the account it seems to be of has other lines for: perhaps another account's. */
+  stray?: true;
+  /** Asked to be saved with the others, and refused: opened and saved alone, it says why. */
+  failed?: true;
+};
+
+/**
+ * One of the statements being brought in. `drop`: the inbox's file it came in, which goes once all of it is in. `name`:
+ * what the person's file is called, to tell them which one could not be read; it stays in the page's memory only.
+ */
+export type Item = { key: number; drop?: string; name?: string } & (
+  | { at: "reading" }
+  | { at: "refused"; why: Refusal }
+  | { at: "unclear"; text: string; table: Table }
+  | ({ at: "found" } & Found)
+  | { at: "saved"; account: string; from?: string; to?: string; added: number; skipped: number }
+);
+export type FoundItem = Item & { at: "found" };
+
+/** Why a statement is looked at before it goes in: a question the file leaves, a guess, or something that does not agree. */
+export type Look = "failed" | "asks" | "whose" | "guessed" | "mismatch" | "likely";
+
+export function lookOf(found: Found): Look | null {
+  if (found.failed) return "failed";
+  if (found.questions.length) return "asks";
+  if (found.stray) return "whose";
+  // (a CSV file never says what kind of account it is: once the first of a new account's is looked at and saved, the
+  // rest are found to be that account's, and go in together)
+  if (found.odd || ("fresh" in found.target && (found.target.because === "guess" || found.read.from === "csv"))) return "guessed";
+  if (found.shown.reconciliation.status === "mismatch") return "mismatch";
+  return found.shown.counts.likely > 0 ? "likely" : null;
+}
+
+/** Everything in it is in the account already. */
+export const nothingNew = (found: Found): boolean => found.shown.counts.fresh === 0 && found.shown.counts.likely === 0;
+
+/** One that can go in as it is, with the others. */
+export const isPlain = (item: Item): item is FoundItem => item.at === "found" && !nothingNew(item) && lookOf(item) === null;
+
+/** One the person has something to say of before it can go in. */
+export const isOpen = (item: Item): boolean => item.at === "unclear" || (item.at === "found" && !nothingNew(item) && lookOf(item) !== null);
+
+/** The first and the last day it covers: the statement's own, or its lines'. */
+export function spanOf(statement: ParsedStatement): { from?: string; to?: string } {
+  const days = statement.lines.map((line) => line.posted).sort();
+  const from = statement.from ?? days[0], to = statement.to ?? days.at(-1);
+  return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+
+/**
+ * Whether a file that names no account may be another account's than the one it is laid out as: the account has lines
+ * from other files on days inside it, and not one of its lines is among them. (Two accounts' exports from one bank look
+ * the same, and brought in together the second would go into the account just made for the first; two exports of one
+ * account that share days share those days' lines.)
+ */
+function isStray(store: Store, account: string, statement: ParsedStatement, shown: Preview): boolean {
+  if (statement.account.last4 || shown.counts.exact > 0 || shown.counts.likely > 0) return false;
+  const { from, to } = spanOf(statement);
+  return from !== undefined && to !== undefined && storedTxns(store, account).some((t) => t.importId !== undefined && t.posted > from && t.posted < to);
+}
+
+type Suggest = (statement: ParsedStatement, layout?: CsvLayout) => Target;
+/** Reads a CSV file's text again: as this kind of account, in this currency, with this layout. */
+type Again = (text: string, as: { kind: AccountKind; currency: string; layout?: CsvLayout }) => Promise<Reading>;
+
+/**
+ * Makes a statement ready for the vault as it stands now. A CSV file of an account the vault knows is read again as
+ * that account's, with the layout kept for it, or as its kind where the file does not say (as a file alone is:
+ * web/app/ui/Import.tsx, `took`).
+ */
+export async function ready(store: Store, read: Read, suggest: Suggest, again: Again): Promise<Found> {
+  const target = suggest(read.statement, read.layout);
+  let { statement, layout } = read;
+  let odd = false;
+  if (read.from === "csv" && read.text !== undefined && "held" in target) {
+    const { held, because } = target;
+    // (found by its number, a file laid out another way, a bank's new export say, is read as itself)
+    const kept = held.layout && (because !== "number" || (read.layout !== undefined && sameLayout(held.layout, read.layout))) ? (held.layout as CsvLayout) : undefined;
+    if (kept || statement.account.kind !== held.kind) {
+      const reading = await again(read.text, { kind: held.kind, currency: held.currency, ...(kept ? { layout: kept } : {}) });
+      const all = reading.is === "read" ? reading.statements : [];
+      const same = all.find((s) => s.account.last4 === read.statement.account.last4 && s.account.currency === read.statement.account.currency) ?? (all.length === 1 ? all[0] : undefined);
+      if (same && reading.is === "read") statement = same, layout = reading.layout;
+      else odd = true;
+    }
+  }
+  if ("fresh" in target) statement = { ...statement, account: { ...statement.account, currency: target.fresh.currency } };
+  // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
+  const shown = preview(store, statement, "held" in target ? target.held.id : "");
+  const questions = layout && read.text !== undefined ? questionsOf(statement) : [];
+  const stray = "held" in target && read.from === "csv" && isStray(store, target.held.id, statement, shown);
+  return { read, statement, target, shown, questions, ...(layout ? { layout } : {}), ...(odd ? { odd } : {}), ...(stray ? { stray } : {}) };
+}
+
+/** Saves one made ready, as the person sees it in the list. */
+export const saveFound = (store: Store, found: Found): Saved =>
+  save(store, found.shown, { account: "held" in found.target ? found.target.held.id : { name: found.target.fresh.name, kind: found.target.fresh.kind }, ...(found.layout ? { layout: found.layout } : {}) });
+
+/** What saving it left in the list. */
+export const savedItem = (item: Item, account: string, statement: ParsedStatement, { added, skipped }: { added: number; skipped: number }): Item =>
+  ({ key: item.key, ...(item.drop ? { drop: item.drop } : {}), at: "saved", account, ...spanOf(statement), added, skipped });
+
+/**
+ * Saves every one that can go in as it is, oldest first, and makes the rest ready again. Each is made ready anew just
+ * before it is saved: the one before it may have made its account, or brought lines it has too (then it waits to be
+ * looked at). `here`: whether the screen is still there; once it is not, nothing more is saved.
+ */
+export async function saveTogether(store: Store, items: readonly Item[], suggest: Suggest, again: Again, here: () => boolean): Promise<{ items: Item[]; saved: FoundItem[] }> {
+  const now = new Map(items.map((item) => [item.key, item]));
+  const saved: FoundItem[] = [];
+  const first = (item: FoundItem): string => spanOf(item.statement).from ?? "";
+  const go = items.filter(isPlain).sort((a, b) => (first(a) < first(b) ? -1 : first(a) > first(b) ? 1 : a.key - b.key));
+  for (const was of go) {
+    if (!here()) break;
+    const item: FoundItem = { ...was, ...(await ready(store, was.read, suggest, again)) };
+    if (!here()) break;
+    now.set(item.key, item);
+    if (!isPlain(item)) continue;
+    const done = saveFound(store, item);
+    if (!done.ok) {
+      now.set(item.key, { ...item, failed: true });
+      continue;
+    }
+    now.set(item.key, savedItem(item, done.account, item.statement, done));
+    saved.push(item);
+  }
+  return { items: here() ? await readyAgain(store, [...now.values()], suggest, again) : [...now.values()], saved };
+}
+
+/** The ones not saved yet, made ready for the vault as it stands now. */
+export async function readyAgain(store: Store, items: readonly Item[], suggest: Suggest, again: Again): Promise<Item[]> {
+  const out: Item[] = [];
+  for (const item of items)
+    out.push(item.at === "found" ? { key: item.key, ...(item.drop ? { drop: item.drop } : {}), ...(item.failed ? { failed: item.failed } : {}), at: "found", ...(await ready(store, item.read, suggest, again)) } : item);
+  return out;
+}
+
+/** The inbox's files all of whose statements are in the vault: they need not wait on the server any more. */
+export function finishedDrops(items: readonly Item[]): string[] {
+  const all = new Set(items.flatMap((item) => (item.drop ? [item.drop] : [])));
+  for (const item of items) if (item.drop && !(item.at === "saved" || (item.at === "found" && nothingNew(item)))) all.delete(item.drop);
+  return [...all];
+}

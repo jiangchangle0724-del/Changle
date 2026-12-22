@@ -1,12 +1,14 @@
 import * as THREE from "three";
+import { HEAD_Y, bodyShapes } from "./shapes";
 
 /**
- * Someone going under the bar, built from capsules at ball joints (no model to download): feet,
- * shins, thighs, hips, chest, arms, head. Posed every frame from a handful of joint angles, so the
- * phone's live lean drives the body directly: the knees go forward, the hips drop, the chest and
- * the head arch back, the arms come out for balance. Pass: through the bar and up with a cheer.
- * Fail: the bar catches the chest, a stumble back, and down on the floor. Fall: leaned much too far,
- * the arms wheel and over they go, flat on their back (the bar isn't touched).
+ * Someone going under the bar: a skeleton of ball joints with a shape on each (shapes.ts: no model
+ * to download). Posed every frame from a handful of joint angles, so the phone's live lean drives
+ * the body directly: the knees go forward, the hips drop, the chest and the head arch back, one arm
+ * comes out for balance and the other hand keeps the phone on the chest, the way it is played.
+ * Pass: through the bar and up with a cheer. Fail: the bar catches the chest, a stumble back, and
+ * down on the floor. Fall: leaned much too far, the arms wheel and over they go, flat on their back
+ * (the bar isn't touched).
  *
  * Units are metres; the figure stands 1.8 m, facing +z (toward the camera). Everything is leaning
  * about x: a positive rotation tips a hanging limb's end (its -y) toward -z, back, and an upright
@@ -14,13 +16,15 @@ import * as THREE from "three";
  * body arches back with negative ones too.
  */
 
-export type FigurePose = "idle" | "lean" | "pass" | "fail" | "fall";
+/**
+ * What someone is doing. At the bar: `idle`, `demo` (their turn next: showing how it goes, a small lean
+ * and back, over and over), `lean`, `pass`, `fail`, `fall`. Round it: `sit`, `wave`, `clap`, `gasp`,
+ * and `champ`, on the plinth.
+ */
+export type FigurePose = "idle" | "demo" | "lean" | "pass" | "fail" | "fall" | "sit" | "wave" | "clap" | "gasp" | "champ";
 
-/** What the game wants of this figure: the pose, and for a lean, how far back and to which side (degrees). */
-export type FigureState = { pose: FigurePose; lean: number; side: number; room?: ArmRoom };
-
-/** The materials every figure shares (skin, trousers and hair, shoes) and its own (the shirt, in its colour). */
-export type Wardrobe = { skin: THREE.Material; dark: THREE.Material; shoe: THREE.Material; shirt: THREE.Material };
+/** What the game wants of this figure: the pose, for a lean how far back and to which side (degrees), and whether they have the phone. */
+export type FigureState = { pose: FigurePose; lean: number; side: number; room?: ArmRoom; phone?: boolean; /** how far round their head is turned to look at something (radians, left is positive) */ look?: number };
 
 const RAD = Math.PI / 180;
 
@@ -44,8 +48,24 @@ const POLE_R = 0.04;
 const THIGH = 0.46;
 const SHIN = 0.44;
 const ANKLE = 0.08;
-/** Hips to shoulders. */
-const CHEST = 0.52;
+/** Hips to the neck, and where the arms hang from (out from the middle, and up from the waist). */
+const CHEST = 0.49;
+const SHOULDER_X = 0.192;
+const SHOULDER_Y = CHEST - 0.105;
+/** The arm: shoulder to elbow. */
+const UPPER_ARM = 0.26;
+/** The hips to where the body bends. */
+const WAIST = 0.08;
+
+/**
+ * The left arm with the phone: the elbow out, the hand flat on the lower corner of the phone, the
+ * phone flat on the chest. (Worked out once as two bones to a point: the angles below put the hand
+ * at (-0.052, 0.178, 0.15) from the waist.) The same whatever the body does: it hangs from the chest.
+ */
+const HOLD = { x: 32.3 * RAD, y: 53.3 * RAD, z: -48.4 * RAD, bend: -114.8 * RAD };
+/** The phone on the chest: where its middle is (from the waist) and how it lies back with it. */
+const PHONE_AT: [number, number, number] = [0, 0.262, 0.139];
+const PHONE_TIP = 4.8 * RAD;
 
 /** Where the hips are, feet planted, for this much knee bend: `t` the thigh's and `s` the shin's angle from vertical (radians). */
 function hips(t: number, s: number) {
@@ -58,7 +78,7 @@ function hips(t: number, s: number) {
  * a limbo dancer goes under the lowest bar.
  */
 const FOLD_THIGH = 87;
-const FOLD_SHIN = 61;
+const FOLD_SHIN = 69;
 const legsFor = (k: number) => ({ t: k * FOLD_THIGH * RAD, s: k * FOLD_SHIN * RAD });
 
 /**
@@ -124,6 +144,7 @@ export type Joints = {
   neckX: number;
   headY: number;
   shoulderX: [number, number]; // left, right
+  shoulderY: [number, number];
   shoulderZ: [number, number];
   elbow: [number, number];
   thigh: [number, number];
@@ -133,11 +154,20 @@ export type Joints = {
 };
 
 const JOINT_KEYS = ["x", "z", "hipY", "hipZ", "pelvisX", "chestX", "chestZ", "neckX", "headY", "scale"] as const;
-const PAIR_KEYS = ["shoulderX", "shoulderZ", "elbow", "thigh", "knee", "ankle"] as const;
+const PAIR_KEYS = ["shoulderX", "shoulderY", "shoulderZ", "elbow", "thigh", "knee", "ankle"] as const;
 
 export function standing(): Joints {
   const { y, z } = hips(0, 0);
-  return { x: 0, z: 0, hipY: y, hipZ: z, pelvisX: 0, chestX: 0, chestZ: 0, neckX: 0, headY: 0, shoulderX: [0, 0], shoulderZ: [-6 * RAD, 6 * RAD], elbow: [-14 * RAD, -14 * RAD], thigh: [0, 0], knee: [0, 0], ankle: [0, 0], scale: 1 };
+  return { x: 0, z: 0, hipY: y, hipZ: z, pelvisX: 0, chestX: 0, chestZ: 0, neckX: 0, headY: 0, shoulderX: [0, 0], shoulderY: [0, 0], shoulderZ: [-6 * RAD, 6 * RAD], elbow: [-14 * RAD, -14 * RAD], thigh: [0, 0], knee: [0, 0], ankle: [0, 0], scale: 1 };
+}
+
+/** The left hand to the chest, holding the phone there. */
+function holding(j: Joints, k = 1) {
+  j.shoulderX[0] += (HOLD.x - j.shoulderX[0]) * k;
+  j.shoulderY[0] += (HOLD.y - j.shoulderY[0]) * k;
+  j.shoulderZ[0] += (HOLD.z - j.shoulderZ[0]) * k;
+  j.elbow[0] += (HOLD.bend - j.elbow[0]) * k;
+  return j;
 }
 
 /** How far the arms are brought in along the body (0 out, 1 all the way in): both, or the left and the right. */
@@ -193,13 +223,16 @@ function measuredArms(si: number) {
   return table;
 }
 
+/** How far in along the body the arms are for a lean (`k`: 0 to 1) tilted `side` degrees: a tilt lying back turns the shoulders on the spot, and an arm out wide would swing round to the bar. */
+const lyingIn = (k: number, side: number) => Math.min(1, Math.abs(side) / 20) * Math.pow(k, 1.2) * 0.85;
+
 /** The least tuck that fits each arm on its own side of the row's midlines; no geometry work per frame. */
 export function tuckFor(deg: number, side: number, room: ArmRoom = OPEN_ROOM): [number, number] {
   const d = Math.max(0, Math.min(90, deg));
   const s = (Math.max(-90, Math.min(90, side)) + 90) / TILT_STEP;
   const di = Math.min(89, Math.floor(d));
   const si = Math.min(TILT_COUNT - 2, Math.floor(s));
-  const lying = Math.min(1, Math.abs(side) / 20) * (d / 90) ** 2 * 0.85;
+  const lying = lyingIn(d / 90, side);
   if (room[0] === Infinity && room[1] === Infinity) return [lying, lying];
   const table = measuredArms(si);
   const reach = (k: number, arm: number) => {
@@ -268,7 +301,7 @@ function leanPose(deg: number, side: number, crouch: number, tuck: Tuck = 0): Jo
   // and flat out beside it at a deep one, the elbows nearly straight (a forearm held up would be the
   // first thing to meet the bar). Tilted over at a deep lean they come in along the body: lying
   // back, a tilt turns the shoulders on the spot, and an arm out wide would swing round to the bar.
-  const lying = Math.min(1, Math.abs(side) / 20) * k * k * 0.85;
+  const lying = lyingIn(k, side);
   const arm = (i: 0 | 1) => {
     const tucked = Math.max(typeof tuck === "number" ? tuck : tuck[i], lying);
     return { out: ((24 + 58 * k) * (1 - tucked) + 12 * tucked) * RAD, fwd: -(36 * k * (1 - k)) * (1 - tucked) * RAD };
@@ -279,6 +312,8 @@ function leanPose(deg: number, side: number, crouch: number, tuck: Tuck = 0): Jo
   j.shoulderX = [left.fwd, right.fwd];
   const bend = -(22 + 18 * k - 32 * k * k) * RAD;
   j.elbow = [bend, bend];
+  // (the left one has the phone)
+  holding(j);
   // legs: knees forward, shins tilted, feet flat on the floor (the thighs hang from the pelvis, and
   // it is tipped back: that comes out again, or the knees ride up as high as the chest)
   j.thigh = [-t - j.pelvisX, -t - j.pelvisX];
@@ -287,25 +322,30 @@ function leanPose(deg: number, side: number, crouch: number, tuck: Tuck = 0): Jo
   return j;
 }
 
-/** Down on the floor after a miss: knees up, propped on the hands behind, head hanging. */
+/** Down on the floor after a miss: knees up, feet flat, propped on the hands behind, head hanging. */
 export function sitting(): Joints {
   const j = standing();
-  j.hipY = 0.2;
+  j.hipY = 0.125;
   j.hipZ = -0.1;
-  j.pelvisX = -24 * RAD;
-  j.chestX = 14 * RAD;
-  j.neckX = 22 * RAD;
+  j.pelvisX = -22 * RAD;
+  j.chestX = 10 * RAD;
+  j.neckX = 20 * RAD;
   j.headY = 0;
-  j.shoulderX = [50 * RAD, 50 * RAD];
+  j.shoulderX = [44 * RAD, 44 * RAD];
   j.shoulderZ = [-24 * RAD, 24 * RAD];
-  j.elbow = [-6 * RAD, -6 * RAD];
-  // thighs up and forward, shins back down to the feet
-  const t = 68 * RAD;
-  const s = 10 * RAD;
-  j.thigh = [-t, -t];
-  j.knee = [t + s, t + s];
-  j.ankle = [-s, -s];
+  j.elbow = [-8 * RAD, -8 * RAD];
+  // (each foot put flat on the floor in front and the leg bent to reach it: legs worked out by hand went through the floor)
+  footTo(j, 0, 0.52);
+  footTo(j, 1, 0.6);
   return j;
+}
+
+/** One leg bent so its foot stands flat on the floor, `dz` in front of the hips. */
+function footTo(j: Joints, i: 0 | 1, dz: number) {
+  const leg = legTo(j.hipY - 0.02, dz, ANKLE);
+  j.thigh[i] = leg.thigh - j.pelvisX;
+  j.knee[i] = leg.shin - leg.thigh;
+  j.ankle[i] = -leg.shin;
 }
 
 /**
@@ -321,10 +361,10 @@ export function onBack(): Joints {
   j.pelvisX = -72 * RAD;
   j.chestX = -18 * RAD;
   j.neckX = 10 * RAD;
-  // the left arm flung out; the right one by the side, along the floor (out wide too, it reached out of the picture for whoever lies at the right end of the row)
-  j.shoulderX = [0, 4 * RAD];
-  j.shoulderZ = [-104 * RAD, 16 * RAD];
-  j.elbow = [-24 * RAD, -18 * RAD];
+  // the left arm flung out, the phone still in the hand; the right one by the side, along the floor (out wide too, it reached out of the picture for whoever lies at the right end of the row)
+  j.shoulderX = [-48 * RAD, 20 * RAD];
+  j.shoulderZ = [-112 * RAD, 16 * RAD];
+  j.elbow = [-8 * RAD, -10 * RAD];
   if (!backHipY) {
     // both legs out level, so it is the back that finds the floor
     j.thigh = [-90 * RAD - j.pelvisX, -90 * RAD - j.pelvisX];
@@ -381,7 +421,7 @@ function fallLegs(j: Joints, since: number) {
   const out = easeInOut(clamp01((since - FALL_TEETER_S - FALL_DROP_S) / 0.45));
   for (const i of [0, 1] as const) {
     const straight = i === 0 ? out : 0;
-    const leg = legTo(j.hipY, slip + (BACK_LEG - BACK_FOOT) * straight - j.hipZ, ANKLE + (j.hipY - 0.008 - ANKLE) * straight);
+    const leg = legTo(j.hipY, slip + (BACK_LEG - BACK_FOOT) * straight - j.hipZ, ANKLE + 0.006 + (j.hipY - 0.014 - ANKLE) * straight);
     j.thigh[i] = leg.thigh - j.pelvisX;
     j.knee[i] = leg.shin - leg.thigh;
     // the sole flat on the floor; out straight, the heel on it and the toes up
@@ -392,11 +432,11 @@ function fallLegs(j: Joints, since: number) {
 /** Arms up, straight: through the bar. */
 export function cheering(): Joints {
   const j = standing();
-  j.shoulderZ = [-150 * RAD, 150 * RAD];
+  j.shoulderZ = [-152 * RAD, 150 * RAD];
   j.shoulderX = [-10 * RAD, -10 * RAD];
-  j.elbow = [-30 * RAD, -30 * RAD];
+  j.elbow = [-20 * RAD, -30 * RAD];
   j.chestX = -4 * RAD;
-  j.neckX = -10 * RAD;
+  j.neckX = -6 * RAD;
   return j;
 }
 
@@ -404,7 +444,7 @@ export function cheering(): Joints {
 export function jogging(stride: number): Joints {
   const j = standing();
   const s = Math.sin(stride);
-  j.hipY -= 0.05 - 0.025 * Math.abs(Math.cos(stride));
+  j.hipY -= 0.04 - 0.025 * Math.abs(Math.cos(stride));
   j.chestX = 7 * RAD;
   j.neckX = -4 * RAD;
   // one leg reaching forward as the other trails, its knee tucked up behind
@@ -467,7 +507,7 @@ const ROW_LEFT = -0.5;
 const ROW_SPAN = 1.25;
 const ROW_STEP = 0.5;
 const ROW_BACK = -0.32;
-const ALONE = -0.1;
+const ALONE = -0.2;
 
 /**
  * Where `n` players stand along the bar, left to right (`slot`, their x) and in which row (`depth`,
@@ -633,19 +673,112 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
     }
     case "fall":
       return falling(st, since, phase);
-    default: {
-      const j = standing();
+    case "demo": {
+      // how it goes, over and over: standing straight, back as far as the first bar asks, held, and up again
+      const u = (since % DEMO_S) / DEMO_S;
+      const back = easeInOut(clamp01((u - 0.22) / 0.2)) * (1 - easeInOut(clamp01((u - 0.66) / 0.14)));
+      const j = leaning(DEMO_DEG * back, 0);
+      const still = idling(t, phase, st.look);
       j.z = Z_BEFORE;
-      // weight from foot to foot, a breath, a look around
-      const w = Math.sin(t * 1.3 + phase);
-      j.x = w * 0.018;
-      j.chestZ = -w * 1.6 * RAD;
-      j.pelvisX = Math.sin(t * 2.1 + phase) * 0.6 * RAD;
-      j.shoulderX = [Math.sin(t * 1.3 + phase) * 4 * RAD, -Math.sin(t * 1.3 + phase) * 4 * RAD];
-      j.headY = Math.sin(t * 0.7 + phase * 1.7) * 9 * RAD;
+      j.x = still.x * (1 - back);
+      j.chestZ = still.chestZ * (1 - back);
+      j.headY = still.headY * (1 - back);
+      return j;
+    }
+    case "sit": {
+      const j = sitting();
+      j.z = Z_BEFORE;
+      const w = Math.sin(t * 1.1 + phase);
+      // up on the hands, looking on; the knees sway
+      j.chestX += (4 + 2 * w) * RAD;
+      j.neckX = (4 + 3 * Math.sin(t * 0.9 + phase)) * RAD;
+      j.headY = (st.look ?? 0) * 0.85 + w * 5 * RAD;
+      return j;
+    }
+    case "wave": {
+      const j = idling(t, phase, st.look);
+      if (st.phone) holding(j);
+      const u = easeOut(clamp01(since / 0.35));
+      // (from the shoulder: straight up and out, over to one side and back)
+      j.shoulderZ[1] = (6 + (146 + Math.sin(t * 8 + phase) * 15) * u) * RAD;
+      j.shoulderX[1] = -8 * RAD * u;
+      j.elbow[1] = (-18 + 4 * u) * RAD;
+      return j;
+    }
+    case "clap": {
+      // hopping and clapping, each to their own beat
+      const j = idling(t, phase, st.look);
+      const hop = Math.abs(Math.sin(t * 5.2 + phase));
+      const bend = 0.16 * (1 - hop);
+      const { t: th, s: sh } = legsFor(bend);
+      const h = hips(th, sh);
+      j.hipY = h.y + 0.075 * hop;
+      j.hipZ = h.z;
+      j.thigh = [-th, -th];
+      j.knee = [th + sh, th + sh];
+      j.ankle = [-sh, -sh];
+      const c = 0.5 + 0.5 * Math.sin(t * 17 + phase);
+      j.shoulderX = [-38 * RAD, -38 * RAD];
+      j.shoulderY = [(26 + 20 * c) * RAD, -(26 + 20 * c) * RAD];
+      j.shoulderZ = [-10 * RAD, 10 * RAD];
+      j.elbow = [-98 * RAD, -98 * RAD];
+      j.neckX = -6 * RAD;
+      return j;
+    }
+    case "gasp": {
+      // hands to the head
+      const j = idling(t, phase, st.look);
+      const u = easeOut(clamp01(since / 0.22));
+      j.chestX = -5 * RAD * u;
+      j.shoulderX = [-34 * RAD * u, -34 * RAD * u];
+      j.shoulderZ = [(-6 - 104 * u) * RAD, (6 + 104 * u) * RAD];
+      j.shoulderY = [48 * RAD * u, -48 * RAD * u];
+      j.elbow = [(-14 - 104 * u) * RAD, (-14 - 104 * u) * RAD];
+      return j;
+    }
+    case "champ": {
+      const j = crowdedArms(cheering(), OPEN_ROOM, true);
+      j.z = Z_BEFORE;
+      // one arm pumping, the phone held high in the other; a jump every so often
+      const pump = 0.5 + 0.5 * Math.sin(t * 6.4 + phase);
+      j.shoulderZ = [-158 * RAD, (118 + 34 * pump) * RAD];
+      j.elbow = [-16 * RAD, (-64 + 40 * pump) * RAD];
+      const cyc = (t * 0.55 + phase) % 1;
+      const jump = cyc < 0.36 ? Math.sin((cyc / 0.36) * Math.PI) : 0;
+      const dip = cyc > 0.9 ? (cyc - 0.9) / 0.1 : cyc >= 0.36 && cyc < 0.5 ? 1 - (cyc - 0.36) / 0.14 : 0;
+      const { t: th, s: sh } = legsFor(0.14 * dip + 0.1 * jump);
+      const h = hips(th, sh);
+      j.hipY = h.y + 0.17 * jump;
+      j.hipZ = h.z;
+      j.thigh = [-th, -th];
+      j.knee = [th + sh, th + sh];
+      j.ankle = [-sh, -sh];
+      j.headY = (st.look ?? 0) * 0.8 + Math.sin(t * 1.4) * 8 * RAD;
+      return j;
+    }
+    default: {
+      const j = idling(t, phase, st.look);
+      if (st.phone) holding(j);
       return j;
     }
   }
+}
+
+/** The demonstration: how long once through takes, and how far back it goes. */
+const DEMO_S = 4.4;
+const DEMO_DEG = 26;
+
+/** Standing about: weight from foot to foot, a breath, a look round. */
+function idling(t: number, phase: number, look = 0): Joints {
+  const j = standing();
+  j.z = Z_BEFORE;
+  const w = Math.sin(t * 1.3 + phase);
+  j.x = w * 0.018;
+  j.chestZ = -w * 1.6 * RAD;
+  j.pelvisX = Math.sin(t * 2.1 + phase) * 0.6 * RAD;
+  j.shoulderX = [Math.sin(t * 1.3 + phase) * 4 * RAD, -Math.sin(t * 1.3 + phase) * 4 * RAD];
+  j.headY = look * 0.85 + Math.sin(t * 0.7 + phase * 1.7) * 7 * RAD;
+  return j;
 }
 
 /**
@@ -682,7 +815,7 @@ function fallArms(j: Joints, room: ArmRoom = OPEN_ROOM) {
   const tuck = tuckFor(90, 0, room);
   for (const arm of [0, 1] as const) {
     if (room[arm] === Infinity) continue;
-    const out = (82 * (1 - tuck[arm]) + 12 * tuck[arm]) * RAD;
+    const out = (72 * (1 - tuck[arm]) + 12 * tuck[arm]) * RAD;
     j.shoulderZ[arm] = (arm ? 1 : -1) * Math.min(Math.abs(j.shoulderZ[arm]), out);
   }
   return j;
@@ -769,7 +902,7 @@ export function roundTheStand(from: { x: number; z: number }, to: { x: number; z
   };
 }
 
-/** One built figure: its root in the scene, and the joints to pose it by. */
+/** One built figure: its root, and the joints to pose it by. It is never drawn itself: `meshes` say where each part is, and the crew (crew.ts) draws everyone's together. */
 export type Rig = {
   root: THREE.Group;
   pelvis: THREE.Group;
@@ -782,91 +915,33 @@ export type Rig = {
   knees: [THREE.Group, THREE.Group];
   ankles: [THREE.Group, THREE.Group];
   chestMesh: THREE.Mesh;
-  shadow: THREE.Mesh;
+  /** what hangs from the back of the head (a ponytail): it swings, and nothing is measured on it */
+  tail: THREE.Group;
+  /** how the phone sits in the left hand: flat on the chest, and held up at the end of a raised arm */
+  grip: { chest: { p: THREE.Vector3; q: THREE.Quaternion }; up: { p: THREE.Vector3; q: THREE.Quaternion } };
+  /** pelvis, chest, neck, head, hair, face; the left arm (upper, fore, hand) and leg (thigh, shin, foot), the right ones; the phone */
   meshes: THREE.Mesh[];
 };
 
-/** The geometries every figure shares. */
+/** The shapes every figure shares. */
 export type Parts = ReturnType<typeof makeParts>;
 
 export function makeParts() {
-  const cap = (r: number, len: number, seg = 10) => new THREE.CapsuleGeometry(r, len, 4, seg);
-  const chest = cap(0.165, 0.3, 12);
-  chest.scale(1.08, 1, 0.68);
-  const pelvis = cap(0.1, 0.17, 10);
-  pelvis.rotateZ(Math.PI / 2);
-  pelvis.scale(1, 1, 0.85);
-  const head = new THREE.SphereGeometry(0.115, 18, 14);
-  head.scale(0.94, 1.06, 1);
-  // hair: a cap over the back and top of the head
-  const hair = new THREE.SphereGeometry(0.123, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
-  hair.scale(0.96, 1, 1.02);
-  hair.rotateX(-0.55);
-  hair.translate(0, 0.012, -0.012);
-  const eye = new THREE.SphereGeometry(0.014, 8, 6);
-  const eyes = eye.clone().translate(-0.038, 0.012, 0.106);
-  const eyeR = eye.clone().translate(0.038, 0.012, 0.106);
-  eye.dispose();
-  const foot = new THREE.CapsuleGeometry(0.045, 0.14, 3, 8);
-  foot.rotateX(Math.PI / 2);
-  foot.scale(1.05, 0.72, 1);
-  foot.translate(0, 0.045, 0.05);
+  const shapes = bodyShapes(THIGH, SHIN, ANKLE);
   return {
-    chest,
-    pelvis,
-    head,
-    hair,
-    eyes: mergeTwo(eyes, eyeR),
-    neck: new THREE.CylinderGeometry(0.042, 0.048, 0.09, 10),
-    upperArm: cap(0.047, 0.24),
-    forearm: cap(0.042, 0.23),
-    hand: new THREE.SphereGeometry(0.048, 10, 8),
-    thigh: cap(0.072, THIGH - 0.1),
-    shin: cap(0.056, SHIN - 0.08),
-    foot,
-    shadow: new THREE.PlaneGeometry(0.62, 0.62),
+    ...shapes,
     dispose() {
-      for (const g of [this.chest, this.pelvis, this.head, this.hair, this.eyes, this.neck, this.upperArm, this.forearm, this.hand, this.thigh, this.shin, this.foot, this.shadow]) g.dispose();
+      for (const g of Object.values(shapes)) g.dispose();
     },
   };
 }
 
-/** Two small geometries as one (the eyes), without pulling in the utils. */
-function mergeTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry) {
-  const pa = a.getAttribute("position");
-  const pb = b.getAttribute("position");
-  const na = a.getAttribute("normal");
-  const nb = b.getAttribute("normal");
-  const pos = new Float32Array((pa.count + pb.count) * 3);
-  const nor = new Float32Array((pa.count + pb.count) * 3);
-  pos.set(pa.array as Float32Array, 0);
-  pos.set(pb.array as Float32Array, pa.count * 3);
-  nor.set(na.array as Float32Array, 0);
-  nor.set(nb.array as Float32Array, pa.count * 3);
-  const ia = a.index!.array;
-  const ib = b.index!.array;
-  const idx = new Uint16Array(ia.length + ib.length);
-  idx.set(ia, 0);
-  for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + pa.count;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  a.dispose();
-  b.dispose();
-  return g;
-}
-
-/**
- * Build one figure. `shadowMat` is the soft blob under its feet (shared texture, its own opacity).
- * Meshes: 15 (the eyes are one), all low-poly, so a crowd stays cheap.
- */
-export function buildFigure(parts: Parts, w: Wardrobe, shadowMat: THREE.Material): Rig {
+/** Build one figure's skeleton, a shape on every joint. */
+export function buildFigure(parts: Parts): Rig {
   const meshes: THREE.Mesh[] = [];
-  const mesh = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, y = 0, z = 0) => {
-    const o = new THREE.Mesh(g, m);
-    o.position.set(0, y, z);
-    o.matrixAutoUpdate = true;
+  const mesh = (g: THREE.BufferGeometry, parent: THREE.Object3D, y = 0) => {
+    const o = new THREE.Mesh(g);
+    o.position.y = y;
     parent.add(o);
     meshes.push(o);
     return o;
@@ -879,37 +954,44 @@ export function buildFigure(parts: Parts, w: Wardrobe, shadowMat: THREE.Material
   };
   const root = new THREE.Group();
   const pelvis = joint(root, 0, hips(0, 0).y);
-  mesh(parts.pelvis, w.dark, pelvis, 0.02);
-  const chest = joint(pelvis, 0, 0.08);
-  const chestMesh = mesh(parts.chest, w.shirt, chest, 0.26);
+  mesh(parts.pelvis, pelvis);
+  const chest = joint(pelvis, 0, WAIST);
+  const chestMesh = mesh(parts.chest, chest);
   const neck = joint(chest, 0, CHEST - 0.02);
-  mesh(parts.neck, w.skin, neck, 0.04);
-  const head = joint(neck, 0, 0.09);
-  mesh(parts.head, w.skin, head, 0.1);
-  mesh(parts.hair, w.dark, head, 0.1);
-  mesh(parts.eyes, w.dark, head, 0.1);
+  mesh(parts.neck, neck, 0.02);
+  const head = joint(neck, 0, 0.052);
+  mesh(parts.head, head, HEAD_Y);
+  mesh(parts.hair, head, HEAD_Y);
+  mesh(parts.eyes, head, HEAD_Y);
+  const tail = joint(head, 0, HEAD_Y);
   const side = (sgn: -1 | 1): [THREE.Group, THREE.Group, THREE.Group, THREE.Group, THREE.Group] => {
-    const shoulder = joint(chest, sgn * 0.215, CHEST - 0.1);
-    mesh(parts.upperArm, w.shirt, shoulder, -0.13);
-    const elbow = joint(shoulder, 0, -0.26);
-    mesh(parts.forearm, w.skin, elbow, -0.12);
-    mesh(parts.hand, w.skin, elbow, -0.26);
-    const thigh = joint(pelvis, sgn * 0.1, -0.02);
-    mesh(parts.thigh, w.dark, thigh, -THIGH / 2);
+    const shoulder = joint(chest, sgn * SHOULDER_X, SHOULDER_Y);
+    mesh(parts.upperArm, shoulder);
+    const elbow = joint(shoulder, 0, -UPPER_ARM);
+    mesh(parts.forearm, elbow);
+    mesh(parts.hand, elbow, -0.26);
+    const thigh = joint(pelvis, sgn * 0.088, -0.02);
+    mesh(parts.thigh, thigh);
     const knee = joint(thigh, 0, -THIGH);
-    mesh(parts.shin, w.dark, knee, -SHIN / 2);
+    mesh(parts.shin, knee);
     const ankle = joint(knee, 0, -SHIN);
-    mesh(parts.foot, w.shoe, ankle, -ANKLE + 0.01);
+    mesh(parts.foot, ankle, 0);
     return [shoulder, elbow, thigh, knee, ankle];
   };
   const L = side(-1);
   const R = side(1);
-  const shadow = new THREE.Mesh(parts.shadow, shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.006;
-  shadow.renderOrder = -1;
-  root.add(shadow);
-  return { root, pelvis, chest, neck, head, shoulders: [L[0], R[0]], elbows: [L[1], R[1]], thighs: [L[2], R[2]], knees: [L[3], R[3]], ankles: [L[4], R[4]], chestMesh, shadow, meshes };
+  // the phone goes with the left hand: put where it lies flat on the chest while that hand holds it there
+  const phone = mesh(parts.phone, L[1]);
+  L[0].rotation.set(HOLD.x, HOLD.y, HOLD.z);
+  L[1].rotation.x = HOLD.bend;
+  root.updateMatrixWorld(true);
+  const want = new THREE.Matrix4().compose(new THREE.Vector3(...PHONE_AT), new THREE.Quaternion().setFromEuler(new THREE.Euler(PHONE_TIP, 0, 0)), new THREE.Vector3(1, 1, 1)).premultiply(chest.matrixWorld);
+  want.premultiply(L[1].matrixWorld.clone().invert()).decompose(phone.position, phone.quaternion, phone.scale);
+  const grip = {
+    chest: { p: phone.position.clone(), q: phone.quaternion.clone() },
+    up: { p: new THREE.Vector3(0, -0.335, 0.03), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI)) },
+  };
+  return { root, pelvis, chest, neck, head, shoulders: [L[0], R[0]], elbows: [L[1], R[1]], thighs: [L[2], R[2]], knees: [L[3], R[3]], ankles: [L[4], R[4]], chestMesh, tail, grip, meshes };
 }
 
 /**
@@ -917,6 +999,7 @@ export function buildFigure(parts: Parts, w: Wardrobe, shadowMat: THREE.Material
  * swells the chest. `tremor` (−1..1, the world's noise) is the strain of a deep lean: the chest, arms
  * and head shake with it and the hips dip a hair, the feet stay planted.
  */
+const PHONE = 18;
 export function applyJoints(rig: Rig, j: Joints, breath: number, tremor = 0) {
   rig.root.scale.setScalar(j.scale);
   rig.pelvis.position.set(0, j.hipY - Math.abs(tremor) * 0.004, j.hipZ);
@@ -926,19 +1009,18 @@ export function applyJoints(rig: Rig, j: Joints, breath: number, tremor = 0) {
   rig.neck.rotation.x = j.neckX + tremor * 1.2 * RAD;
   rig.head.rotation.set(0, j.headY, tremor * 0.9 * RAD);
   for (let i = 0; i < 2; i++) {
-    rig.shoulders[i].rotation.set(j.shoulderX[i] + tremor * 1.5 * RAD, 0, j.shoulderZ[i] + (i ? -1 : 1) * tremor * 2.6 * RAD);
+    rig.shoulders[i].rotation.set(j.shoulderX[i] + tremor * 1.5 * RAD * (i ? 1 : 0.3), j.shoulderY[i], j.shoulderZ[i] + (i ? -2.6 : 0.4) * tremor * RAD);
     rig.elbows[i].rotation.x = j.elbow[i];
     rig.thighs[i].rotation.x = j.thigh[i];
     rig.knees[i].rotation.x = j.knee[i];
     rig.ankles[i].rotation.x = j.ankle[i];
   }
-  // the blob under the feet: bigger and fainter the higher the hips
-  const lift = Math.max(0, Math.min(1, (j.hipY - 0.2) / 0.8));
-  rig.shadow.scale.setScalar((0.75 + 0.45 * lift) * j.scale);
-  rig.shadow.position.z = j.hipZ * 0.5 + 0.02;
-  (rig.shadow.material as THREE.MeshBasicMaterial).opacity = 0.5 - 0.22 * lift;
+  // the phone: flat on the chest while the left hand has it there, turned to face the way they do as that arm goes up
+  const k = Math.max(0, Math.min(1, (j.elbow[0] - HOLD.bend) / (-45 * RAD - HOLD.bend)));
+  const phone = rig.meshes[PHONE];
+  phone.position.lerpVectors(rig.grip.chest.p, rig.grip.up.p, k);
+  phone.quaternion.slerpQuaternions(rig.grip.chest.q, rig.grip.up.q, k);
 }
-
 
 // ---- measuring a pose: the bar's heights and the way under it come from the body as it is built
 
@@ -948,8 +1030,7 @@ let gauge: Gauge | null = null;
 /** A figure of its own to measure poses on, turned as the stage turns them; never drawn. */
 function gaugeRig(): Gauge {
   if (gauge) return gauge;
-  const m = new THREE.MeshBasicMaterial();
-  const rig = buildFigure(makeParts(), { skin: m, dark: m, shoe: m, shirt: m }, m);
+  const rig = buildFigure(makeParts());
   rig.root.rotation.y = FACE;
   gauge = { rig, parts: rig.meshes.map((mesh) => ({ mesh, at: mesh.geometry.getAttribute("position").array })) };
   return gauge;

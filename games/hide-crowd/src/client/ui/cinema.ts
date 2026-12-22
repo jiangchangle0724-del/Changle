@@ -1,10 +1,11 @@
 // The camera's big moves, as the big games make them, and the confetti: a round opens on a low shot
 // across the place that swings up into the game's view (2.4 s); someone's distraction turns the camera
 // towards the passer-by's swing for a moment (as the Steam game's pans away from the action); and once
-// a round is over and the last blow has landed in slow motion, the camera comes down to the winner,
-// dancing, while confetti bursts over them. A tagged player bursts into a little confetti too (as the
-// Steam game punches the confetti out of your friends). With reduced motion the camera stays where it
-// is and no confetti falls.
+// a round is over and the last blow has landed in slow motion, the camera comes down in front of the
+// winner, dancing in the middle of the crowd's ring (party.ts), while confetti bursts over them and goes
+// on raining. The results stand beside them, so the shot moves over to make room (`aside`). A tagged
+// player bursts into a little confetti too (as the Steam game punches the confetti out of your friends).
+// With reduced motion the camera stays where it is and no confetti falls.
 import * as THREE from "three";
 import { CLOSE_AFTER_MS, CLOSE_MS } from "./useLanded";
 
@@ -21,6 +22,13 @@ const GLANCE_OUT_MS = 600;
 const REPLAY_DISTANCE = 9.5;
 const REPLAY_IN_MS = 700;
 const REPLAY_OUT_MS = 650;
+/** the winner's shot: how far off, how steep, and how far it swings from side to side while they dance */
+const WINNER_DISTANCE = 9.2;
+const WINNER_PITCH = THREE.MathUtils.degToRad(25);
+const WINNER_SWING = 0.2;
+/** the confetti goes on falling: this often, this many at a time */
+const RAIN_EVERY_MS = 620;
+const RAIN = 15;
 
 export interface Cinema {
   /**
@@ -32,6 +40,10 @@ export interface Cinema {
   glance: (time: number, x: number, z: number, lastsMs: number) => void;
   /** the round is over (every frame from then on): where the winner stands, or null (a draw) */
   ending: (time: number, winner: { x: number; z: number } | null, reduced: boolean) => void;
+  /** the winner's photo for the poster: the same shot, square on and still (false: nobody won, the game's own view will do) */
+  portrait: (outEye: THREE.Vector3, outLook: THREE.Vector3) => boolean;
+  /** where on the screen the winner stands (-1 to 1 each way; the middle: 0, 0): the results take the rest */
+  aside: (x: number, y: number) => void;
   /** a tagged player, knocked off their feet at (x, z): a little burst of confetti out of them */
   pop: (time: number, x: number, z: number, reduced: boolean) => void;
   /** the confetti flies, flutters and falls */
@@ -52,13 +64,19 @@ const ease = (value: number) => {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 };
 
-/** `intro`: the round has just begun on this screen (a phone that joins mid-round gets no opening shot) */
-export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: boolean): Cinema {
+/** `intro`: the round has just begun on this screen (a phone that joins mid-round gets no opening shot); `lens`: the camera, for how much it sees */
+export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: boolean, lens: THREE.PerspectiveCamera): Cinema {
   let introAt: number | null = intro ? null : -Infinity;
   let endedAt: number | null = null;
   const winnerAt = new THREE.Vector3();
   let hasWinner = false;
   let burstDone = false;
+  let rainAt = 0;
+  /** where the winner's shot puts them on the screen, and where it's asked to */
+  const place = new THREE.Vector2();
+  const placeAsked = new THREE.Vector2();
+  const right = new THREE.Vector3();
+  const upward = new THREE.Vector3();
   const glanceAt = new THREE.Vector3();
   let glanceFrom = 0;
   let glanceUntil = 0;
@@ -101,6 +119,15 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
     for (let index = 0; index < CONFETTI; index++) {
       const angle = Math.random() * Math.PI * 2;
       card(time, winnerAt.x + Math.cos(angle) * 0.3, 2.7 + Math.random() * 0.5, winnerAt.z + Math.sin(angle) * 0.3, angle, 1.2 + Math.random() * 2.6, 0.8 + Math.random() * 1.8, 3_000 + Math.random() * 1_400, index);
+    }
+  };
+
+  /** a few more cards, from high over the ring */
+  const rain = (time: number) => {
+    for (let index = 0; index < RAIN; index++) {
+      const angle = Math.random() * Math.PI * 2;
+      const away = Math.sqrt(Math.random()) * 3;
+      card(time, winnerAt.x + Math.cos(angle) * away, 4.6 + Math.random() * 0.9, winnerAt.z + Math.sin(angle) * away, angle, 0.3 + Math.random() * 0.5, 0, 3_400 + Math.random() * 900, Math.floor(Math.random() * 97));
     }
   };
 
@@ -168,16 +195,22 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
       return;
     }
     if (!hasWinner) return;
-    // the winner: down to them, a little to the side, and a slow drift round while they dance
+    // the winner: down in front of them, where the ring is open, swinging slowly from side to side as they dance
     const since = time - endedAt - CLOSE_AFTER_MS;
     if (since <= 0) return;
     const c = ease(since / CLOSE_MS);
     const drift = Math.max(0, since - CLOSE_MS) / 1000;
-    const around = 0.18 + drift * 0.05;
-    closeLook.set(winnerAt.x, 1.15, winnerAt.z);
-    const distance = 10.5;
-    const pitch = THREE.MathUtils.degToRad(36);
-    closeEye.set(closeLook.x + Math.sin(around) * Math.cos(pitch) * distance, closeLook.y + Math.sin(pitch) * distance, closeLook.z + Math.cos(around) * Math.cos(pitch) * distance);
+    const around = Math.sin(drift * 0.32) * WINNER_SWING;
+    closeLook.set(winnerAt.x, 1.18, winnerAt.z);
+    // (a phone held upright sees less to the sides: from a little further off)
+    const off = WINNER_DISTANCE * (lens.aspect < 1 ? 1.35 : 1);
+    closeEye.set(closeLook.x + Math.sin(around) * Math.cos(WINNER_PITCH) * off, closeLook.y + Math.sin(WINNER_PITCH) * off, closeLook.z + Math.cos(around) * Math.cos(WINNER_PITCH) * off);
+    // (and over, so they stand where the results leave them room)
+    const tall = Math.tan(THREE.MathUtils.degToRad(lens.fov) / 2) * off;
+    right.set(Math.cos(around), 0, -Math.sin(around)).multiplyScalar(-place.x * tall * lens.aspect);
+    upward.set(-Math.sin(around) * Math.sin(WINNER_PITCH), Math.cos(WINNER_PITCH), -Math.cos(around) * Math.sin(WINNER_PITCH)).multiplyScalar(-place.y * tall);
+    closeEye.add(right).add(upward);
+    closeLook.add(right).add(upward);
     outEye.lerpVectors(eye, closeEye, c);
     outLook.lerpVectors(look, closeLook, c);
   };
@@ -234,8 +267,34 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
       if (winner) winnerAt.set(winner.x, 0, winner.z);
       if (!burstDone && hasWinner && !reduced && time - endedAt >= CLOSE_AFTER_MS + CLOSE_MS * 0.55) {
         burstDone = true;
+        rainAt = time + 1_500;
         burst(time);
       }
+      if (burstDone && !reduced && time >= rainAt) {
+        rainAt = time + RAIN_EVERY_MS;
+        rain(time);
+      }
+    },
+    aside(x, y) {
+      placeAsked.set(x, y);
+    },
+    portrait(outEye, outLook) {
+      if (!hasWinner) return false;
+      // (a photo catches the confetti in the air: a shower of it for this one frame, then the falling cards again)
+      for (let index = 0; index < 120; index++) {
+        dummy.position.set(winnerAt.x + (Math.random() - 0.5) * 7.5, 1.2 + Math.random() * 3, winnerAt.z - 2.2 + Math.random() * 5);
+        dummy.rotation.set(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3);
+        dummy.scale.setScalar(0.8 + Math.random() * 0.5);
+        dummy.updateMatrix();
+        pieces.setMatrixAt(index, dummy.matrix);
+        pieces.setColorAt(index, palette[index % palette.length]);
+      }
+      pieces.count = 120;
+      pieces.instanceMatrix.needsUpdate = true;
+      if (pieces.instanceColor) pieces.instanceColor.needsUpdate = true;
+      outLook.set(winnerAt.x, 1.32, winnerAt.z);
+      outEye.set(outLook.x, outLook.y + Math.sin(WINNER_PITCH) * 9.8, outLook.z + Math.cos(WINNER_PITCH) * 9.8);
+      return true;
     },
     restart() {
       replayFrom = null;
@@ -245,10 +304,13 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
       glanceUntil = 0;
       hasWinner = false;
       burstDone = false;
+      place.set(0, 0);
+      placeAsked.set(0, 0);
       flying.length = 0;
       pieces.count = 0;
     },
     update(time, delta) {
+      place.lerp(placeAsked, 1 - Math.exp(-delta / 260));
       if (!flying.length) return;
       const step = delta / 1000;
       let live = 0;

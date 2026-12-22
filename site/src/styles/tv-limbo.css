@@ -1,100 +1,45 @@
 /*
- * 林波舞 on the big screen (party/limbo/TvLimbo.tsx): the bar between its poles, large, everyone
- * going under it in the game's gel, who made it, and the last one under crowned.
+ * 林波舞 on the big screen (party/limbo/TvLimbo.tsx): the phones' stage (limbo.css) from edge to edge
+ * of the 1600 by 900 canvas, and along its foot the one line of what this bar asks.
  */
-
-.tvlb-top {
+.tvlb .lbs {
   position: absolute;
-  left: 120px;
-  right: 120px;
-  top: 130px;
+  z-index: 0;
+}
+/* what the camera frames in: under the neon name and the clock, over the line */
+.tvlb-free {
+  position: absolute;
+  inset: 108px 40px 100px;
+  pointer-events: none;
+}
+.tvlb .lbs-over {
+  font-size: 34px;
+  padding: 6px 26px;
+}
+.tvlb .lbs::after {
+  height: 26%;
+  opacity: 1;
+}
+.tvlb-foot {
+  position: absolute;
+  /* (clear of the join code in the corner) */
+  inset: auto 320px 28px;
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   text-align: center;
 }
-.tvlb-head {
-  margin: 0;
-}
-.tvlb-head .tvx-bi {
-  align-items: center;
-  font-size: 72px;
-}
 .tvlb-line {
-  max-width: 1100px;
+  max-width: 1300px;
   margin: 0;
   color: var(--moon);
   font-size: 34px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-weight: 800;
+  line-height: 1.25;
   text-wrap: balance;
-}
-.tvlb-ask {
-  margin: 0;
-  color: var(--moon);
-  font-size: 52px;
-  font-weight: 900;
-  animation: tvx-pop 0.45s var(--ease-pop) both;
-}
-.tvlb-count {
-  display: inline-block;
-  min-width: 1ch;
-  color: var(--gel);
-  font-family: var(--font-display);
-  font-size: 96px;
-  line-height: 1;
-  vertical-align: middle;
-}
-.tvlb-big {
-  margin: 0;
-  color: var(--gel);
-  font-family: var(--font-display);
-  font-size: 68px;
-  font-weight: 900;
-  line-height: 1.1;
-  text-shadow: 0 0 40px color-mix(in oklab, var(--gel) 45%, transparent);
-  text-wrap: balance;
-  animation: tvx-pop 0.5s var(--ease-pop) both;
-}
-.tvlb-big.is-out {
-  color: var(--stop);
-}
-.tvlb-big.is-in {
-  color: var(--go);
-}
-.tvlb-crown {
-  /* a winner's crown: the podium's colour (tv-show.css .tvx-crown) */
-  color: var(--gel-amber);
-  filter: drop-shadow(0 0 30px color-mix(in oklab, var(--gel-amber) 60%, transparent));
-  animation: tvx-pop 0.6s var(--ease-pop) both;
-}
-.tvlb-row {
-  position: absolute;
-  left: 80px;
-  right: 80px;
-  bottom: 120px;
-}
-
-/* the bar and everyone going under it, large */
-.tvlb-scene {
-  position: absolute;
-  left: 50%;
-  bottom: 40px;
-  translate: -50% 0;
-}
-.tvlb-scene .limbo-stage,
-.tvlb-scene .limbo-3d {
-  width: 800px;
-}
-/* the 3D stage's floor fades out at the sides and the foot instead of stopping at the canvas's
-   edge: on the TV's open stage there is no box round it as there is on a phone */
-.tvlb-scene .limbo-3d {
-  -webkit-mask-image: linear-gradient(to right, transparent, var(--night) 12%, var(--night) 88%, transparent), linear-gradient(to top, transparent, var(--night) 16%);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, transparent, var(--night) 12%, var(--night) 88%, transparent), linear-gradient(to top, transparent, var(--night) 16%);
-  mask-composite: intersect;
+  animation: lbs-fade 0.4s both;
 }
 
 /* the blind round: who has locked, then everyone's angle against the target */
@@ -122,7 +67,7 @@
   color: var(--moon);
 }
 .tvlb-locks li.is-out {
-  background: color-mix(in oklab, var(--stop) 24%, var(--dusk-2));
+  background: color-mix(in oklab, var(--stop) 30%, var(--dusk-2));
 }
 .tvlb-locks li.is-target {
   padding: 6px 20px;
@@ -132,12 +77,4 @@
 .tvlb-locks b {
   font-family: var(--font-display);
   font-size: 30px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tvlb-ask,
-  .tvlb-big,
-  .tvlb-crown {
-    animation: none;
-  }
 }

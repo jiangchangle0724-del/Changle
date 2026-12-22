@@ -4,7 +4,7 @@
  * underneath is invites.ts; the server keeps an invitation in the friend's account
  * (tools/split/src/room/protocol.ts).
  */
-import { Check, CircleAlert, LogIn, UserPlus, X } from "lucide-react";
+import { Check, CircleAlert, LogIn, Plus, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
@@ -22,11 +22,10 @@ import { shown } from "./sync";
 import { iAm, joinLedger } from "./syncing";
 import { say, type Word } from "./words";
 
-/** How many friends show before the rest are asked for: in the invitation sheet, and as pills while starting a ledger. */
-const FIRST_ROWS = 3;
+/** How many friends show as pills while starting a ledger, before the rest are asked for. */
 const FIRST_PILLS = 6;
-/** A face beside a friend's name: the size of a person's face in 两清's lists (split.css, .split-face). */
-const FACE = 32;
+/** A friend's face in the invitation sheet: a finger's worth, as everyone's at the ledger's own table (Seats.tsx). */
+const FACE = 48;
 
 /**
  * The signed-in account's friends, read again each time `on` turns on (a sheet opening): null until
@@ -54,24 +53,21 @@ function useFriends(on: boolean) {
 const TROUBLE: Partial<Record<Asked, Word>> = { away: "friendAway", friends: "friendNotFriend", locked: "friendLocked", limit: "friendLimit", signin: "friendSignIn" };
 
 /**
- * The invitation sheet's friends: each friend on changle.ca with a button that invites them (and
- * says once it has). Signed out, a line saying signing in brings them; with none, a line saying
- * where they come from. `ready`: the server has the ledger (until then nobody can be invited).
+ * The invitation sheet's friends: each friend on changle.ca by their face, in a row that slides
+ * sideways; a tap invites them, and the face says once it has. Signed out, a line saying signing in
+ * brings them; with none, nothing at all. `ready`: the server has the ledger (until then nobody can be invited).
  * `onLeave`: the sheet closes, for the site's sign-in, which is drawn under any sheet still open.
  */
 export function FriendsToInvite({ ledger, lang, open, ready, onLeave }: { ledger: Ledger; lang: Lang; open: boolean; ready: boolean; onLeave: () => void }) {
   const { openSignIn } = useAccount();
   const { friends, status, retry } = useFriends(open);
   useInvites();
-  const [all, setAll] = useState(false);
   const [trouble, setTrouble] = useState<{ who: string; asked: Asked } | null>(null);
-  // each time it opens: the first few, and nothing gone wrong
+  // each time it opens: nothing gone wrong
   useLayoutEffect(() => {
-    if (!open) return;
-    setAll(false);
-    setTrouble(null);
+    if (open) setTrouble(null);
   }, [open]);
-  if (status === "loading") return null;
+  if (status === "loading" || (Array.isArray(friends) && !friends.length)) return null;
   if (status !== "in")
     return (
       <section className="split-friends" aria-labelledby="split-friends-head">
@@ -114,30 +110,26 @@ export function FriendsToInvite({ ledger, lang, open, ready, onLeave }: { ledger
             {say(lang, "retry")}
           </Button>
         </>
-      ) : !friends.length ? (
-        <p className="split-note">{say(lang, "friendsNone")}</p>
       ) : (
         <>
-          <ul className="split-people">
-            {(all ? friends : friends.slice(0, FIRST_ROWS)).map((f) => {
+          <ul className="split-friend-row">
+            {friends.map((f) => {
               const asked = askedOf(ledger.id, f.id);
               const done = asked === "sent" || asked === "in";
               return (
-                <li key={f.id} className="split-person">
-                  <Avatar uid={f.id} name={f.name} av={f.av} ac={f.ac} size={FACE} />
-                  <span className="split-person-name">{f.name}</span>
-                  <Button tone="quiet" size="sm" icon={done ? Check : UserPlus} busy={asked === "busy"} disabled={!ready || done} onClick={() => void invite(f)}>
-                    {say(lang, asked === "sent" ? "friendInvited" : asked === "in" ? "friendIn" : "inviteShort")}
-                  </Button>
+                <li key={f.id}>
+                  <button type="button" className={`split-friend${done ? " is-done" : asked === "busy" ? " is-busy" : ""}`} disabled={!ready || done || asked === "busy"} onClick={() => void invite(f)}>
+                    <span className="split-friend-face">
+                      <Avatar uid={f.id} name={f.name} av={f.av} ac={f.ac} size={FACE} />
+                      <span className="split-friend-mark">{done ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}</span>
+                    </span>
+                    <span className="split-friend-name">{f.name}</span>
+                    <span className="split-friend-said">{say(lang, asked === "sent" ? "friendInvited" : asked === "in" ? "friendIn" : "inviteShort")}</span>
+                  </button>
                 </li>
               );
             })}
           </ul>
-          {!all && friends.length > FIRST_ROWS && (
-            <Button tone="quiet" size="sm" onClick={() => setAll(true)}>
-              {say(lang, "friendsMore", { n: friends.length - FIRST_ROWS })}
-            </Button>
-          )}
           <p className={`split-note${why ? " is-off" : ""}`} role="status">
             {why && <CircleAlert aria-hidden="true" />}
             {/* (the note is a row with room for a mark: its sentences sit together in one item of it) */}

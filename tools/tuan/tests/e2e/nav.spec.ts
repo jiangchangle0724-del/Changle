@@ -165,7 +165,7 @@ async function place(page: Page) {
   await typeWho(page, "Test Buyer", "6045550181");
   await page.locator('form.page button[type="submit"]').click();
   await expect(page).toHaveURL(ORDER_URL);
-  return (await page.locator("h1 .code").innerText()).trim();
+  return (await page.locator(".ticket .code").innerText()).trim();
 }
 
 test("placing an order pushes ?new=1 once, Back returns to the goods and stops order reads", async ({ browser, request }) => {

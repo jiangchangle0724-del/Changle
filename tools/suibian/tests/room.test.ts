@@ -290,6 +290,30 @@ test("ratings: about one per person over the table's life; the meal before 'star
   assert.equal(t.room.rate("11111111", r).status, "again");
 });
 
+test("another meal at the same table: who was only at the last one isn't drawn at this one, but what they can't eat still counts (2026-12-22)", () => {
+  const s = setup();
+  const { room, ids, advance } = s;
+  room.handle(ids[2], { t: "limits", limits: { allergies: { peanut: "severe" }, custom: [], halal: false, vegetarian: false, budget: 0 } });
+  toResult(s);
+  const absent = () => room.view(ids[0]).members.filter((m) => m.absent).map((m) => m.id);
+  room.leave(ids[1]);
+  room.leave(ids[2]);
+  assert.deepEqual(absent(), [], "phones in pockets while they eat");
+  advance(TIMING.lastMeal + 60_000);
+  assert.deepEqual(absent(), [], "still this meal");
+  room.handle(ids[0], { t: "again" });
+  assert.deepEqual(absent(), [ids[1], ids[2]]);
+  toResult(s);
+  assert.equal(room.view(ids[0]).table.allergies.peanut, "severe", "nobody's allergy is ever dropped");
+  // One of them opens the link again.
+  assert.ok(room.join(ids[1], `${ids[1]}-key-long-enough`, { lang: "zh" }));
+  assert.deepEqual(absent(), [ids[2]]);
+  // Someone who puts the phone away after it started is at this meal.
+  room.leave(ids[1]);
+  advance(TIMING.lastMeal * 2);
+  assert.deepEqual(absent(), [ids[2]]);
+});
+
 test("a table runs at most MAX_SEARCHES searches, then says to start a new one", () => {
   const s = setup();
   const { room, ids } = s;

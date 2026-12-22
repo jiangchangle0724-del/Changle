@@ -8,8 +8,9 @@ import { hasScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
 import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";
-import { cueAt, cuePlan, FREE_MS, TURN_MS, type CuePlan } from "../../dramaCue";
-import { cleanScene, hasText } from "../../dramaScene";
+import { cueAt, cuePlan, FREE_MS, STEPS, TURN_MS, type CuePlan } from "../../dramaCue";
+import { isDress } from "../../../data/dramaSets";
+import { cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
 
@@ -67,6 +68,10 @@ import { clean, intIn, t, type Api, type GameDef } from "../api";
  * (`cue`), the twist lands with the third step instead of on the clock, and after the last cue the
  * stage is free for a minute. The clock is only the most an act can take.
  *
+ * 现编一出 (Dec 21): the table throws in ideas, and an AI writes the next scene from them, with every
+ * line (`worker/aiScene.ts`: the host's phone asks for it and hands it over). The room keeps the ideas
+ * and shows everyone how far the writer has got; the scene itself waits with the written ones.
+ *
  * Players can write scenes too: one written at the table is played next (its writer on stage, so
  * they never guess their own story); the host's phone also brings scenes from the public library
  * (written by players, approved by the site's owner), which mix in with the built-in ones.
@@ -80,7 +85,14 @@ type Want = "act" | "watch";
 type Vote = { guess: string | null; stars: Record<string, number> };
 type Call = NonNullable<DramaView["calls"]>[number];
 /** A scene a player wrote: here at the table (`by` is their seat) or for the public library (`credit`). */
-type Written = { id: string; scene: DramaScene; by: string | null; credit: string };
+type Written = {
+  id: string;
+  scene: DramaScene;
+  by: string | null;
+  credit: string;
+  /** 现编一出: written by the AI, from the ideas of these people */
+  ideas?: string[];
+};
 type S = {
   phase: DramaView["phase"];
   mode: Mode;
@@ -104,6 +116,11 @@ type S = {
   lib: Written[];
   /** how many scenes have been written here (for their ids) */
   wn: number;
+  /** 现编一出: on, the ideas waiting (numbered), and while the AI is at it, since when and what it has so far */
+  own: boolean;
+  ideas: { n: number; by: string; text: string }[];
+  ideaN: number;
+  writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null;
   /** a generic secret for each role its writer left blank, and a generic twist */
   fill: Record<string, number>;
   twistPick: number;
@@ -208,13 +225,15 @@ const ACTS_KEPT = 40;
 const inHouse = (s: S, pid: string, api: Api) => (s.phase === "act" || s.phase === "reveal") && api.has(pid) && !s.cast.includes(pid);
 
 /** A line of one's own for the stage: one line, no invisible marks, the worst words starred out. */
-function ownWords(text: unknown): string {
+function ownWords(text: unknown, most: number = DANMU.chars): string {
   const raw = typeof text === "string" ? text.replace(/[\r\n\t]+/g, " ") : "";
-  const line = clean(raw, DANMU.chars * 4).replace(/[​-‏‪-‮⁠-⁩﻿]/g, "");
-  return maskDanmu(Array.from(line).slice(0, DANMU.chars).join("").trim());
+  const line = clean(raw, most * 4).replace(/[​-‏‪-‮⁠-⁩﻿]/g, "");
+  return maskDanmu(Array.from(line).slice(0, most).join("").trim());
 }
 /** the most on stage at once */
 export const MAX_CAST = 8;
+/** 现编一出: the writer never takes this long: past it, nobody is writing (the host's phone went away) */
+const WRITING_MS = 70_000;
 
 /**
  * How many act at once when nobody has volunteered: at least two, and keep two people watching
@@ -336,18 +355,20 @@ function lineup(s: S, api: Api) {
 }
 
 /**
- * The next scene written at this table, if it can be played now: its writer and at least one more.
+ * The next scene written at this table that can be played now: its writer (if it has one here) and
+ * enough others. Under three at the table everyone but the actor guesses, so only a monologue goes on.
  * `turns` false only counts them (a view mustn't roll dice).
  */
 function nextWritten(s: S, api: Api, turns = true): { w: Written; order: string[] } | null {
-  const w = s.mine.find((x) => !s.used.includes(x.id));
-  if (!w) return null;
   const { ids, vol, free } = lineup(s, api);
+  const few = ids.length < 3;
+  const w = s.mine.find((x) => !s.used.includes(x.id) && (!few || isSolo(x.scene)));
+  if (!w) return null;
   // its writer is always on stage (so nobody guesses a story they wrote), then the volunteers
   const writer = w.by && ids.includes(w.by) ? w.by : null;
   const sort = (list: string[]) => (turns ? byTurns(s, list, api) : list);
   const order = [...(writer ? [writer] : []), ...sort(vol.filter((p) => p !== writer)), ...sort(free.filter((p) => p !== writer))];
-  return order.length >= 2 ? { w, order: order.slice(0, w.scene.roles.length) } : null;
+  return order.length >= Math.min(2, w.scene.roles.length) ? { w, order: order.slice(0, w.scene.roles.length) } : null;
 }
 
 /**
@@ -373,7 +394,7 @@ function upNext(s: S, api: Api): { lo: number; hi: number; ok: boolean; auto: bo
   }
   // fewer than three at the table: one acts a monologue, the rest guess
   const few = ids.length < 3;
-  const w = few ? null : nextWritten(s, api, false);
+  const w = nextWritten(s, api, false);
   if (w) return { lo: w.order.length, hi: w.order.length, ok: true, auto: false };
   if (vol.length) {
     const k = few ? 1 : Math.min(MAX_CAST, vol.length);
@@ -473,6 +494,8 @@ function newRound(s: S, api: Api) {
   s.order = [];
   s.classic = null;
   s.read = null;
+  // (a scene that has been played keeps its name for the list, not its script: it's the bulk of the table)
+  for (const w of s.mine) if (s.used.includes(w.id)) delete w.scene.lines;
   const { ids, vol, free } = lineup(s, api);
   if (s.mode === "read") {
     // one reader: a volunteer, else one of those who don't mind; whoever has read least first
@@ -504,7 +527,7 @@ function newRound(s: S, api: Api) {
     // a scene written here tonight goes first; else one for the volunteers, all of them (up to
     // eight); else two to a few of those who don't mind. Fewer than three at the table: a monologue
     const few = ids.length < 3;
-    const mine = few ? null : nextWritten(s, api);
+    const mine = nextWritten(s, api);
     let pick: Option & { k: number };
     let people: string[];
     if (mine) {
@@ -545,10 +568,10 @@ function newRound(s: S, api: Api) {
   api.fx("card");
 }
 
-/** The act on now has lines for its actors to read: a 新手 table, a scene with a script. */
+/** The act on now has lines for its actors to read: written with it, or a 新手 table and a scene with a script. */
 function scripted(s: S): boolean {
   const scene = current(s);
-  return s.mode === "show" && s.diff === "starter" && !!scene && !s.cur && hasScript(scene.id);
+  return s.mode === "show" && !!scene && (!!scene.lines || (s.diff === "starter" && !s.cur && hasScript(scene.id)));
 }
 
 /** 跟读: how the act on now is cut into cues. */
@@ -665,8 +688,8 @@ function card(s: S, pid: string): DramaCard | null {
   if (s.mode === "classic" || s.mode === "read") return { secret: t("", ""), culprit: false, task: t("", "") };
   const scene = current(s);
   if (!scene) return null;
-  // 新手 has lines to say and no secret task on top
-  const task = s.diff === "starter" ? t("", "") : TASKS[sceneDiff(s)][s.tasks[pid] ?? 0];
+  // with lines to say there's no secret task on top
+  const task = s.diff === "starter" || scene.lines ? t("", "") : TASKS[sceneDiff(s)][s.tasks[pid] ?? 0];
   // a monologue: the actor's real secret, and what to do about it
   if (isSolo(scene)) return { secret: scene.culpritCard, culprit: false, task };
   const role = scene.roles[s.roles[s.cast.indexOf(pid)]];
@@ -680,11 +703,22 @@ function twistOf(s: S, scene: DramaScene): T {
   return hasText(scene.twist) ? scene.twist : ANY_TWISTS[s.twistPick % ANY_TWISTS.length];
 }
 
-/** What a written scene arrives as from a phone (the form, or the public library). */
+/** What a written scene arrives as from a phone (the form, the AI writer, or the public library). */
 function written(raw: unknown, id: string, by: string | null, credit: string): Written | null {
   const r = cleanScene(raw);
   if ("error" in r) return null;
   return { id, scene: { ...r.scene, id }, by, credit };
+}
+
+/** A long night keeps the table small: past sixteen, the oldest played scenes go. */
+function trimmed(s: S, list: Written[]): Written[] {
+  const out = [...list];
+  while (out.length > 16) {
+    const old = out.findIndex((x) => s.used.includes(x.id) && x.id !== s.cur?.id);
+    if (old < 0) break;
+    out.splice(old, 1);
+  }
+  return out;
 }
 
 /** A monologue's answer: where the true secret sits in the order the audience saw. */
@@ -761,7 +795,8 @@ function reveal(s: S, api: Api) {
   const reading = s.mode === "read";
   // best actor is a contest: a monologue has nobody to beat. A reading has a bar instead: five
   // stars from everyone takes the trophy, under three pays
-  const best = reading ? rated.filter((pid) => stars[pid] >= 5) : rated.length > 1 ? rated.filter((pid) => stars[pid] === hi) : [];
+  // (everyone level on three, as when nobody was moved to rate anyone, is nobody's trophy)
+  const best = reading ? rated.filter((pid) => stars[pid] >= 5) : rated.length > 1 && (lo < hi || hi >= 4) ? rated.filter((pid) => stars[pid] === hi) : [];
   // with everyone level, nobody stands out as the worst
   const worst = reading ? rated.filter((pid) => stars[pid] < READ_PASS) : rated.length && lo < hi ? rated.filter((pid) => stars[pid] === lo) : [];
 
@@ -868,6 +903,8 @@ function finish(s: S, api: Api) {
   const ids = api.ids();
   const lo = Math.min(...ids.map((pid) => s.scores[pid] ?? 0));
   const last = ids.filter((pid) => (s.scores[pid] ?? 0) === lo);
+  const hi = Math.max(0, ...ids.map((pid) => s.scores[pid] ?? 0));
+  if (hi > Math.max(0, lo)) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
   if (last.length && last.length < ids.length) {
     const say = penaltyText(s, api);
     stampLater(s, api, last, "two", t("戏精大赏：最后一名", "Drama Queens: last place"), say, 3000);
@@ -886,8 +923,9 @@ export const drama: GameDef<S> = {
       diff: "starter",
       pen: "drink",
       voice: true,
-      total: 5,
-      plan: 5,
+      // (three, so a first table gets as far as the awards; 再演三幕 is a tap away)
+      total: 3,
+      plan: 3,
       round: 0,
       used: [],
       scene: null,
@@ -895,6 +933,10 @@ export const drama: GameDef<S> = {
       mine: [],
       lib: [],
       wn: 0,
+      own: false,
+      ideas: [],
+      ideaN: 0,
+      writing: null,
       fill: {},
       twistPick: 0,
       want: {},
@@ -950,6 +992,10 @@ export const drama: GameDef<S> = {
     s.read ??= null;
     s.plan ??= s.total;
     s.stamp ??= null;
+    s.own ??= false;
+    s.ideas ??= [];
+    s.ideaN ??= 0;
+    s.writing ??= null;
     s.calls ??= [];
     s.locks ??= {};
     s.voice ??= true;
@@ -966,7 +1012,10 @@ export const drama: GameDef<S> = {
     switch (g.x) {
       case "config": {
         if (!host || s.phase !== "setup") return;
-        if (g.mode === "show" || g.mode === "pk" || g.mode === "classic" || g.mode === "read") s.mode = g.mode;
+        if (g.mode === "show" || g.mode === "pk" || g.mode === "classic" || g.mode === "read") {
+          s.mode = g.mode;
+          if (g.mode !== "show") s.own = false;
+        }
         if (g.cset === "zh" || g.cset === "en") s.cset = g.cset;
         if (g.rset === "zh" || g.rset === "en" || g.rset === "both") s.rset = g.rset;
         if (Array.isArray(g.rkinds)) s.rkinds = READ_KINDS.map((k) => k.key).filter((k) => (g.rkinds as unknown[]).includes(k));
@@ -975,6 +1024,10 @@ export const drama: GameDef<S> = {
         if (g.diff === "starter" || g.diff === "easy" || g.diff === "hard") s.diff = g.diff;
         if (g.pen === "drink" || g.pen === "move" || g.pen === "prank") s.pen = g.pen;
         if (typeof g.voice === "boolean") s.voice = g.voice;
+        if (typeof g.own === "boolean") {
+          s.own = g.own;
+          if (g.own) s.mode = "show";
+        }
         const total = intIn(g.total, 1, 20);
         if (total !== null && g.total !== undefined) s.total = s.plan = total;
         return;
@@ -1161,20 +1214,69 @@ export const drama: GameDef<S> = {
         Object.assign(s, { phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, cue: 0, cueSince: 0, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
         return;
       }
+      case "idea": {
+        // 现编一出: anyone throws in a word or a sentence for the next scene (the worst words starred out)
+        if (!s.own || s.writing || !api.ids().includes(pid) || (s.phase !== "setup" && s.phase !== "reveal")) return;
+        const text = ownWords(g.text, IDEA_CHARS);
+        if (!text || s.ideas.length >= IDEAS_MOST || (!host && s.ideas.filter((x) => x.by === pid).length >= IDEAS_EACH) || s.ideas.some((x) => x.text === text)) return;
+        s.ideas.push({ n: ++s.ideaN, by: pid, text });
+        return;
+      }
+      case "unidea": {
+        // whoever threw it in, or the host, takes it back
+        if (s.writing) return;
+        s.ideas = s.ideas.filter((x) => x.n !== g.n || (x.by !== pid && !host));
+        return;
+      }
+      case "writing": {
+        // the host's phone has asked the AI for a scene, and passes on what it has so far
+        if (!host || !s.own || (s.phase !== "setup" && s.phase !== "reveal")) return;
+        if (g.on !== true) {
+          s.writing = null;
+          api.clear("writing");
+          return;
+        }
+        const pair = (x: unknown, most: number): T => {
+          const o = (x ?? {}) as { zh?: unknown; en?: unknown };
+          return { zh: clean(o.zh, most), en: clean(o.en, most * 2) };
+        };
+        const title = pair(g.title, 30);
+        s.writing = {
+          at: s.writing?.at ?? api.now,
+          title: hasText(title) ? title : null,
+          roles: (Array.isArray(g.roles) ? (g.roles as { name?: unknown; dress?: unknown }[]) : []).slice(0, MOST_ROLES).map((r) => ({ name: pair(r?.name, 16), dress: isDress(r?.dress) ? r.dress : "" })).filter((r) => hasText(r.name)),
+          lines: intIn(g.lines, 0, MOST_ROLES * STEPS) ?? 0,
+          of: intIn(g.of, 0, MOST_ROLES * STEPS) ?? 0,
+        };
+        if (s.writing.at === api.now) api.timer("writing", api.now + WRITING_MS);
+        return;
+      }
       case "write": {
+        // 现编一出: the AI's scene, from the host's phone. Nobody at the table wrote it, so anybody can
+        // be in it; the ideas it was made of are used up
+        if (g.ai === true) {
+          if (!host || !s.own || (s.phase !== "setup" && s.phase !== "reveal")) return;
+          const w = written(g.scene, `a${++s.wn}`, null, "AI");
+          if (!w?.scene.lines) return;
+          w.ideas = [...new Set(s.ideas.map((x) => x.by))];
+          // it's on next: before any other waiting (and an earlier one nobody got round to goes)
+          s.mine = trimmed(s, [w, ...s.mine.filter((x) => s.used.includes(x.id) || !x.ideas)]);
+          s.ideas = [];
+          s.writing = null;
+          api.clear("writing");
+          // and straight up with the curtain, if there's an act left to play it in
+          if (g.go !== true || !upNext(s, api).ok || (s.phase === "reveal" && (s.round >= s.total || !stampSettled(s, api)))) return;
+          s.round = s.phase === "setup" ? 1 : s.round + 1;
+          newRound(s, api);
+          return;
+        }
         // anyone at the table may add a scene; it's played next
         if (!api.ids().includes(pid)) return;
         const waiting = s.mine.filter((w) => !s.used.includes(w.id));
         if (waiting.length >= 8 || waiting.filter((w) => w.by === pid).length >= 4) return;
         const w = written(g.scene, `w${++s.wn}`, pid, "");
         if (!w) return;
-        s.mine.push(w);
-        // a long night keeps the table small: the oldest played scenes go
-        while (s.mine.length > 16) {
-          const old = s.mine.findIndex((x) => s.used.includes(x.id) && x !== s.cur);
-          if (old < 0) break;
-          s.mine.splice(old, 1);
-        }
+        s.mine = trimmed(s, [...s.mine, w]);
         return;
       }
       case "unwrite": {
@@ -1203,6 +1305,7 @@ export const drama: GameDef<S> = {
 
   timer(s, key, _data, api) {
     if (key === "stamp") stampNow(s, api);
+    else if (key === "writing") s.writing = null;
     else if (key === "brief" && s.phase === "brief") startAct(s, api);
     // (a table that goes cue by cue gets it on its cue: never in the middle of the second step)
     else if (key === "twist" && s.phase === "act" && !s.cue) twist(s, api);
@@ -1259,10 +1362,29 @@ export const drama: GameDef<S> = {
       voice: s.voice ?? true,
       round: s.round,
       total: s.total,
-      scene: live && scene ? { id: scene.id, kind: scene.kind, title: scene.title, setup: scene.setup, ask: scene.ask, culprit: scene.culprit, ...(scene.group ? { group: scene.group } : {}) } : null,
+      scene:
+        live && scene
+          ? {
+              id: scene.id,
+              kind: scene.kind,
+              title: scene.title,
+              setup: scene.setup,
+              ask: scene.ask,
+              culprit: scene.culprit,
+              ...(scene.group ? { group: scene.group } : {}),
+              ...(scene.art ? { art: scene.art } : {}),
+              // (its lines, for whoever is on, in the order they speak; the culprit's extras for them alone)
+              ...(scene.lines && (s.phase === "brief" || s.phase === "act")
+                ? { lines: { beats: scene.lines.beats, roles: s.roles.map((i) => scene.lines!.roles[i]), culprit: s.culprit === pid ? scene.lines.culprit : [] } }
+                : {}),
+            }
+          : null,
       cast: live
         ? s.cast.map((c, j) => {
-            if (scene) return { pid: c, role: scene.roles[s.roles[j]].name, brief: scene.roles[s.roles[j]].brief };
+            if (scene) {
+              const { name, brief, dress } = scene.roles[s.roles[j]];
+              return { pid: c, role: name, brief, ...(dress ? { dress } : {}) };
+            }
             // a famous scene: the part, how to play it, and the line to open with
             if (cl) return { pid: c, role: cl.roles[s.roles[j]].name, brief: cl.roles[s.roles[j]].play, first: cl.roles[s.roles[j]].first };
             // a reading: the way it's read, and this piece's own direction
@@ -1301,10 +1423,11 @@ export const drama: GameDef<S> = {
       // 谢幕: the night's acts, for the awards and the credits
       acts: s.phase === "end" ? s.acts : [],
       says: s.phase === "act" || s.phase === "reveal" ? s.says : [],
-      credit: live && s.cur ? { pid: s.cur.by, name: s.cur.credit } : null,
+      credit: live && s.cur ? { pid: s.cur.by, name: s.cur.credit, ...(s.cur.ideas ? { ideas: s.cur.ideas } : {}) } : null,
       // what's been written here: titles only, the cards stay secret until played
       mine: s.mine.map((w) => ({ id: w.id, title: w.scene.title, by: w.by, played: s.used.includes(w.id) })),
       lib: s.lib.length,
+      own: s.own ? { ideas: s.ideas ?? [], writing: s.writing ?? null } : null,
       want: Object.fromEntries(Object.entries(s.want ?? {}).filter(([p]) => ids.includes(p))),
       next: upNext(s, api),
       peer: live && peerVote(s, api),

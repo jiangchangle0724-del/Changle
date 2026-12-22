@@ -92,22 +92,15 @@ def main():
         a.screenshot(path=f"{OUT}/2-postit.png")
         to_lobby(a, (b, c, d))
 
-        # Limbo: under the bar, leaning back
+        # Limbo: the four of them in the picture (how they lean, pass and fall: party_test.py limbo)
         start(a, "Limbo")
-        a.wait_for_selector(".lb .btn-primary.btn-lg", timeout=8000)
-        a.click(".lb .btn-primary.btn-lg")
         try:
-            a.wait_for_selector(".limbo-people .lineup-fig[data-pose='lean']", timeout=12000)
-            a.wait_for_timeout(1200)
-            check(a.locator(".limbo-people .lineup-fig").count() == 4, "Limbo: everyone still in stands under the bar, leaning back")
+            a.wait_for_selector(".lbs.is-up", timeout=20000)
+            a.wait_for_timeout(900)
+            check(len(a.evaluate("() => (window.__limbo3d || {}).poses || []")) == 4, "Limbo: the four of them in the picture, by the bar")
         except Exception:
-            check(False, "Limbo: the leaning row")
+            check(False, "Limbo: the picture of everyone")
         a.screenshot(path=f"{OUT}/3-limbo.png")
-        b.click("button:has-text('我过了')")
-        c.click("button:has-text('没过')")
-        a.wait_for_timeout(1500)
-        a.screenshot(path=f"{OUT}/3b-limbo.png")
-        check(a.locator(".limbo-people .lineup-fig[data-pose='pass']").count() >= 1 and a.locator(".limbo-people .lineup-fig[data-pose='fail']").count() >= 1, "Limbo: one made it (a tick), one fell over")
         to_lobby(a, (b, c, d))
 
         # Freeze Dance: dancing
