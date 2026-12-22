@@ -146,6 +146,11 @@ export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | n
   return row ? shopOf(row) : null;
 }
 
+export async function shopById(db: D1Database, id: string): Promise<Shop | null> {
+  const slug = (await db.prepare("SELECT slug FROM shops WHERE id = ?").bind(id).first<Row>())?.slug;
+  return typeof slug === "string" ? shopBySlug(db, slug) : null;
+}
+
 /** A group buy with its shop, goods, pickup points and delivery areas; null when there's no such group buy. */
 export async function loadBook(db: D1Database, offerId: string): Promise<OfferBook | null> {
   const [offers, items, points, rules] = await db.batch<Row>([
@@ -195,10 +200,11 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   const { results } = await db
     .prepare(
       `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.gst, o.pst, o.tip, o.pieces, o.created_at, o.slot_at, o.slot_end,
-         f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, s.slug, s.name, s.status AS shop_status,
-         COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars
+         f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, f.arrived_at, s.slug, s.name, s.look, s.status AS shop_status,
+         COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars,
+         CASE o.how WHEN 'pickup' THEN COALESCE(json_extract(o.agreement, '$.point.name'), p.name) ELSE COALESCE(json_extract(o.agreement, '$.rule.label'), r.label) END AS place
        FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
-       LEFT JOIN delivery_rules r ON r.id = o.rule_id LEFT JOIN reviews v ON v.order_code = o.code
+       LEFT JOIN delivery_rules r ON r.id = o.rule_id LEFT JOIN pickup_points p ON p.id = o.pickup_id LEFT JOIN reviews v ON v.order_code = o.code
        WHERE o.code IN (${codes.map(() => "?").join(", ")})`,
     )
     .bind(...codes)
@@ -208,16 +214,19 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
     const picked = r.picked_at !== null && r.picked_at !== undefined;
     const stars = numOrNull(r.stars);
     const start = inHandsAt({ status, pickedAt: numOrNull(r.picked_at), receivedAt: numOrNull(r.received_at), post: r.rule_kind === "post" });
+    const { color, logo } = lookOf(text(r.look));
     return {
       code: text(r.code),
       offerId: text(r.offer_id),
       phone: text(r.phone),
       title: r.kind === "store" ? "" : text(r.title),
       store: r.kind === "store",
-      shop: { slug: text(r.slug), name: text(r.name) },
+      shop: { slug: text(r.slug), name: text(r.name), color, logo },
       status,
       picked,
       how: r.how === "delivery" && r.rule_kind === "post" ? "post" : (r.how as How),
+      place: text(r.place),
+      arrived: r.arrived_at !== null && r.arrived_at !== undefined,
       due: dueOf({ goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), refunded: num(r.refunded) }),
       pieces: num(r.pieces),
       createdAt: num(r.created_at),
@@ -1803,7 +1812,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status = 'new') AS fresh,
              (SELECT COUNT(*) FROM issues i WHERE i.offer_id = f.id AND i.closed_at IS NULL) AS issues,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled' AND o.final IS NULL) AS unweighed,
-             (SELECT COALESCE(SUM(MAX(0, ${HOME_AMOUNT} - o.off - o.refunded)), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total,
+             (SELECT COALESCE(SUM(MAX(0, MAX(0, ${HOME_AMOUNT} - o.off) + o.gst + o.pst + o.tip - o.refunded)), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total,
              (EXISTS (SELECT 1 FROM pickup_points p WHERE p.offer_id = f.id)
                OR EXISTS (SELECT 1 FROM delivery_rules d WHERE d.offer_id = f.id))
                AND EXISTS (SELECT 1 FROM items i WHERE i.offer_id = f.id AND i.price > 0

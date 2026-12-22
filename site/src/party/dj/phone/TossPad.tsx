@@ -7,9 +7,11 @@
 import { ChevronsUp, Mic } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { haptic } from "../../../lib/sfx";
+import { art } from "../../../lib/art";
 import { TOSS, TOSS_FACES } from "../../../shared/dj/boil";
 import type { DjView } from "../../../shared/protocol";
 import type { MeterNow } from "../meter";
+import { BigToy, Toy } from "../toys";
 import type { G } from "./ask";
 
 const RING = 2 * Math.PI * 82;
@@ -87,9 +89,10 @@ export function TossPad({ v, g, zh, nameOf, me, meter, others }: { v: DjView; g:
     const y0 = at.top + at.height / 2 - area.top + dy;
     const up = Math.min(-0.9, Math.max(-3.4, vy));
     const ms = Math.min(620, Math.max(240, (y0 + 140) / -up));
-    const c = document.createElement("span");
+    const c = document.createElement("img");
     c.className = "djr-toss-fly";
-    c.textContent = TOSS_FACES[k].face;
+    c.src = art("thumb", TOSS_FACES[k].toy);
+    c.alt = "";
     c.style.left = `${x0}px`;
     c.style.top = `${y0}px`;
     box.append(c);
@@ -163,7 +166,11 @@ export function TossPad({ v, g, zh, nameOf, me, meter, others }: { v: DjView; g:
           <>
             <Mic size={18} aria-hidden="true" />
             {singing ? (zh ? "你在唱！歌词在电视上" : "You're on! The lyrics are on the TV") : zh ? `${nameOf(singer.by)} 在唱，甩给 TA` : `${nameOf(singer.by)} is singing: cheer them on`}
-            {(singer.cheers ?? 0) > 0 && <b className="tabular">👏 {singer.cheers}</b>}
+            {(singer.cheers ?? 0) > 0 && (
+              <b className="tabular">
+                <Toy name="clap" /> {singer.cheers}
+              </b>
+            )}
           </>
         ) : (
           <>
@@ -179,7 +186,7 @@ export function TossPad({ v, g, zh, nameOf, me, meter, others }: { v: DjView; g:
         </svg>
         <button type="button" className="djr-pad-face" aria-label={zh ? `甩一个${TOSS_FACES[k].zh}` : `Throw ${TOSS_FACES[k].en}`} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), launch(0, 0, 0, -1.5))}>
           <span ref={face} key={k}>
-            {TOSS_FACES[k].face}
+            <BigToy name={TOSS_FACES[k].toy} />
           </span>
         </button>
         {run > 2 && (
@@ -191,15 +198,15 @@ export function TossPad({ v, g, zh, nameOf, me, meter, others }: { v: DjView; g:
       <span ref={pct} className="djr-toss-heat tabular" />
       <div className="djr-faces" role="group" aria-label={zh ? "选一个表情" : "Pick a face"}>
         {TOSS_FACES.map((f, i) => (
-          <button key={f.face} type="button" aria-pressed={k === i} aria-label={zh ? f.zh : f.en} onClick={() => { haptic(6); setK(i); }}>
-            <span aria-hidden="true">{f.face}</span>
+          <button key={f.toy} type="button" aria-pressed={k === i} aria-label={zh ? f.zh : f.en} onClick={() => { haptic(6); setK(i); }}>
+            <Toy name={f.toy} />
           </button>
         ))}
       </div>
       <p className="djr-toss-others" aria-live="off">
         {others.map((o) => (
           <span key={o.id}>
-            {o.name} {TOSS_FACES[o.k]?.face}
+            {o.name} {TOSS_FACES[o.k] && <Toy name={TOSS_FACES[o.k].toy} />}
             {o.n > 1 ? `×${o.n}` : ""}
           </span>
         ))}

@@ -201,6 +201,8 @@ export class Tube {
   private blockedSaid = false;
   /** it was heard before the room paused it (播放 carries it on from there, its sound on) */
   private wasOn = false;
+  /** how loud a song plays here (100: whole) */
+  private loud = 100;
   private timer = 0;
   private tick = 0;
   private broken = new Set<string>();
@@ -209,6 +211,12 @@ export class Tube {
 
   constructor(private h: Hooks) {
     this.armed = !tapFirst();
+  }
+
+  /** Its sound down under something else for a while (the last seconds of the year), or back up. An iPhone's player has no volume of its own: nothing there. */
+  low(on: boolean) {
+    this.loud = on ? 18 : 100;
+    if (this.p && this.live) this.p.setVolume(this.loud);
   }
 
   /** How long the video in the player is, in seconds (0: not known yet). */
@@ -284,7 +292,7 @@ export class Tube {
       // quiet: it gave way already); not heard yet, it starts over from where the room says it is
       if (this.wasOn) {
         this.p.unMute();
-        this.p.setVolume(100);
+        this.p.setVolume(this.loud);
         this.p.playVideo();
         // (nothing to learn about how fast a start is from this one)
         this.askedAt = 0;
@@ -579,7 +587,7 @@ export class Tube {
       const p = this.p;
       if (this.gone || !p || !this.going) return;
       p.unMute();
-      p.setVolume(100);
+      p.setVolume(this.loud);
       this.to("start", "starting");
     }, Math.max(0, when - 15 - performance.now()));
   }
@@ -588,7 +596,7 @@ export class Tube {
     const p = this.p;
     if (this.gone || !p || !this.going) return;
     p.unMute();
-    p.setVolume(100);
+    p.setVolume(this.loud);
     p.playVideo();
     this.askedAt = performance.now();
     this.quiet = false;
@@ -652,7 +660,7 @@ export class Tube {
             // (its moment came while it loaded: from its start, with sound, now; the DJ waits to hear it)
             p.seekTo(0, true);
             p.unMute();
-            p.setVolume(100);
+            p.setVolume(this.loud);
             this.to("start", "starting");
             return;
           }
@@ -749,7 +757,7 @@ export class Tube {
             this.quiet = false;
             p.seekTo(this.from, true);
             p.unMute();
-            p.setVolume(100);
+            p.setVolume(this.loud);
             this.from = 0;
             this.to("start", "starting");
             return;

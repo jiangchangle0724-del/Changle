@@ -93,10 +93,14 @@ type S = {
   /** everyone's lean right now, this bar (a few times a second from each phone; the TV and the others' stages lean with it) */
   leans: Record<string, number>;
   sensors: string[];
+  /** the hairstyle each player picked for themselves (a number the phones know the meaning of); none: the seat's */
+  looks?: Record<string, number>;
   winner: string | null;
 };
 
 const COUNT_MS = 3500;
+/** The first bar's: three seconds more, for the phones to get from everyone's hands onto their chests. */
+const FIRST_COUNT_MS = 6500;
 const WINDOW_MS = 15_000;
 const BETWEEN_MS = 7000;
 
@@ -186,8 +190,9 @@ function startLevel(s: S, api: Api) {
     s.locks = {};
     s.bar = classicBar();
   } else s.bar = barFor(kindFor(s.mode, s.phase === "ready" ? null : barOf(s).kind, api.int, s.level), s.level, api.int);
+  const first = s.phase === "ready";
   s.phase = "go";
-  s.startAt = api.now + COUNT_MS;
+  s.startAt = api.now + (first ? FIRST_COUNT_MS : COUNT_MS);
   s.endsAt = s.startAt + (s.mode === "blind" ? WINDOW_MS : barWindowMs(s.bar));
   s.passed = [];
   s.failed = [];
@@ -232,6 +237,7 @@ function settle(s: S, api: Api) {
     s.winner = winners[0] ?? null;
     const losers = failed.filter((pid) => !winners.includes(pid));
     if (losers.length) api.penalty(losers, "sip", missed(s, losers), { delay: cardAfter(s, losers) });
+    api.won(winners);
     api.fx("win", s.winner ?? undefined);
     return;
   }
@@ -264,6 +270,7 @@ function settle(s: S, api: Api) {
   if (s.alive.length <= 1 && s.out.length) {
     s.phase = "end";
     s.winner = s.alive[0] ?? null;
+    api.won(s.alive);
     api.fx("win", s.winner ?? undefined);
     return;
   }
@@ -290,6 +297,7 @@ function settleBlind(s: S, api: Api) {
   if (s.alive.length <= 1) {
     s.phase = "end";
     s.winner = s.alive[0] ?? null;
+    api.won(s.alive);
     api.fx("win", s.winner ?? undefined);
     return;
   }
@@ -398,6 +406,12 @@ export const limbo: GameDef<S> = {
         } else s.sensors = s.sensors.filter((p) => p !== pid);
         return;
       }
+      case "look": {
+        const n = typeof g.n === "number" && Number.isInteger(g.n) ? g.n : -1;
+        if (n < 0 || n > 63 || s.looks?.[pid] === n) return api.quiet();
+        (s.looks ??= {})[pid] = n;
+        return;
+      }
       case "again": {
         if (!host || s.phase !== "end") return;
         Object.assign(s, { phase: "ready", bar: classicBar(), level: 0, musicAt: 0, target: 0, locks: {}, alive: api.ids(), passed: [], failed: [], fell: [], out: [], best: {}, gap: {}, leans: {}, winner: null });
@@ -421,6 +435,7 @@ export const limbo: GameDef<S> = {
     s.passed = s.passed.filter((p) => p !== pid);
     s.failed = s.failed.filter((p) => p !== pid);
     s.fell = s.fell?.filter((p) => p !== pid);
+    if (s.looks) delete s.looks[pid];
     if (s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1 && s.out.length) {
       api.clear("end");
       api.clear("next");
@@ -455,6 +470,7 @@ export const limbo: GameDef<S> = {
       gap: s.gap ?? {},
       leans: s.leans ?? {},
       sensors: s.sensors,
+      looks: s.looks ?? {},
       winner: s.winner,
     };
   },

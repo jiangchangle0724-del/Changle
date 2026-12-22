@@ -1,0 +1,219 @@
+// 在线预约 on a shop's page (T80), first of all it offers: is it open, how many tables are free this
+// minute (a mark each, lit while it's free), and the next few times someone could come, each a tap away
+// from booking it. It keeps itself true: what's taken is read again while the page is looked at. And a
+// booking still to come as a ticket one line high, for 我的 and home. The page to book on, and a
+// booking's own, are ui/Book.tsx, which comes only when it's wanted.
+import { Fragment } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { BookingCard, BookingNow } from "../../api";
+import { BASE } from "../../base";
+import { bookingClock, dayNow, dayOf, freeNow, openAt, soonest, spareNow, type BookingKind, type BookingUnit } from "../../engine/booking";
+import { plainDollars } from "../../engine/money";
+import { clockOf } from "../../engine/slots";
+import { vancouverDay } from "../../engine/time";
+import { getBook, keepBookings, lookBookings, myBookings } from "../api";
+import { getLang, slotDayWords, t } from "../i18n";
+import { brandStyle, IconClock, IconNext } from "./common";
+
+/** "3 张台", "1 table" */
+export const unitCount = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "unitDesk" : unit === "room" ? "unitRoom" : unit === "court" ? "unitCourt" : unit === "seat" ? "unitSeat" : "unitTable", { n });
+/** "1.5 小时", "45 minutes" */
+export const longText = (minutes: number): string => (minutes >= 60 && minutes % 30 === 0 ? t("longHours", { n: minutes / 60 }) : t("longMinutes", { n: minutes }));
+/** "今天 19:00", "明天 14:00", "周六 12月26日 14:00" */
+export function whenShort(at: number, now: number): string {
+  const { top, date } = slotDayWords(vancouverDay(at), vancouverDay(now));
+  const near = at - now < 2 * 86_400_000;
+  return near ? `${top} ${clockOf(at)}` : `${top} ${date} ${clockOf(at)}`;
+}
+/** …said inside a sentence: "opens tomorrow 10:00" */
+export const whenIn = (at: number, now: number): string => (getLang() === "en" ? whenShort(at, now).replace(/^T(oday|omorrow)\b/, "t$1") : whenShort(at, now));
+
+/** Facts in a line, each kept whole when the line breaks: never "2 号" and then "台". */
+export function Facts({ parts, class: more = "hint" }: { parts: readonly (string | false | null | undefined)[]; class?: string }) {
+  const said = parts.filter((part): part is string => !!part);
+  return (
+    <span class={more}>
+      {said.map((part, at) => (
+        <Fragment key={at}>
+          <span class="fact-part">
+            {part}
+            {at < said.length - 1 && " ·"}
+          </span>{" "}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** What it costs: "$18 / 小时", "$55 / 次"; "" where the shop doesn't say. */
+export const priceLine = (kind: Pick<BookingKind, "price" | "minutes">): string => (kind.price === null ? "" : t(kind.minutes === null ? "bookPerHour" : "bookPerTime", { m: plainDollars(kind.price) }));
+
+/** The server's clock as this page goes on: read once, then this phone's own hand moves it. */
+export function useClock(now: number, every = 30_000): number {
+  const ahead = useRef(now - Date.now());
+  const [at, setAt] = useState(now);
+  useEffect(() => {
+    ahead.current = now - Date.now();
+    setAt(now);
+  }, [now]);
+  useEffect(() => {
+    const timer = setInterval(() => setAt(Date.now() + ahead.current), every);
+    return () => clearInterval(timer);
+  }, [every]);
+  return at;
+}
+
+/** One kind's tables, a mark each: lit ones are free. */
+function Spots({ free, count, label }: { free: number; count: number; label: string }) {
+  return (
+    <span class="spots" role="img" aria-label={label}>
+      {Array.from({ length: Math.min(count, 16) }, (_, at) => (
+        <span key={at} class={at < free ? "spot spot-free" : "spot"} />
+      ))}
+    </span>
+  );
+}
+
+/** How often what's taken is read again while the page is in sight. */
+const LOOK_AGAIN = 45_000;
+
+export function BookCard({ slug, booking, now }: { slug: string; booking: BookingNow; now: number }) {
+  const [seen, setSeen] = useState({ booking, now });
+  useEffect(() => setSeen({ booking, now }), [booking, now]);
+  useEffect(() => {
+    const again = () => {
+      if (!document.hidden) void getBook(slug).then(({ plan, held, now: at }) => setSeen({ booking: { plan, held }, now: at }), () => undefined);
+    };
+    const timer = setInterval(again, LOOK_AGAIN);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [slug]);
+  const clock = useClock(seen.now);
+  const { plan, held } = seen.booking;
+  const open = openAt(plan, clock);
+  const free = freeNow(plan, held, clock);
+  const spare = spareNow(plan, held, clock);
+  const next = soonest(plan, held, clock, 4);
+  const book = `${BASE}/s/${slug}/book`;
+  const live = plan.live && open.open;
+  return (
+    <section class="shop-part book-card" aria-labelledby="book-title">
+      <div class="book-head">
+        <h2 class="shop-part-title" id="book-title">
+          {t("bookTitle")}
+        </h2>
+        <span class="book-hours">
+          <IconClock size={16} />
+          {open.open ? t("bookTill", { time: clockOf(open.until) }) : open.next !== null ? t("bookOpens", { when: whenIn(open.next, clock) }) : ""}
+        </span>
+      </div>
+      <div class="panel book-panel">
+        {live && (
+          <p class="book-now" data-full={spare.free === 0 ? "" : undefined}>
+            <span class="live-dot" aria-hidden="true" />
+            <strong>{spare.free > 0 ? t("bookFreeNow", { what: unitCount(plan.unit, spare.free) }) : t("bookFullNow")}</strong>
+          </p>
+        )}
+        <ul class="book-has">
+          {plan.kinds.map((kind, at) => (
+            <li key={kind.id}>
+              <span class="book-has-what">
+                <strong>{kind.name}</strong>
+                {kind.price !== null && <span class="hint">{priceLine(kind)}</span>}
+              </span>
+              {plan.shared ? (
+                kind.minutes !== null && <span class="hint">{longText(kind.minutes)}</span>
+              ) : live && kind.count > 1 ? (
+                <Spots free={free[at].free} count={kind.count} label={t("bookFreeOf", { name: kind.name, n: free[at].free, of: kind.count })} />
+              ) : (
+                <span class="hint">{unitCount(plan.unit, kind.count)}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {next.length > 0 && (
+          <div class="book-next">
+            <span class="field-label">{t("bookSoonest")}</span>
+            <div class="book-next-times" data-scroll-row="book">
+              {next.map((one) => (
+                <a key={one.at} class="slot book-time" href={`${book}?at=${one.at}&kind=${one.kind}`}>
+                  {/* (00:30 tonight is still tonight there) */}
+                  {dayOf(plan, one.at) === dayNow(plan, clock) ? clockOf(one.at) : whenShort(one.at, clock)}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+        <a class="btn btn-primary btn-block" href={book}>
+          {t("bookTimes")}
+        </a>
+      </div>
+    </section>
+  );
+}
+
+// ---------- on 我的 and on home ----------
+
+/** A booking still to come (or on now), as the smaller tickets of orders are: the day on its stub, the way to its own page. */
+function BookingTicket({ card, now }: { card: BookingCard; now: number }) {
+  const { top, date } = slotDayWords(vancouverDay(card.at), vancouverDay(now));
+  return (
+    <a class="ticket mine-ticket" style={brandStyle(card.shop.color)} href={`${BASE}/b/${card.code}`}>
+      <span class="ticket-day">
+        <strong>{top}</strong>
+        <span>{date}</span>
+      </span>
+      <span class="mine-ticket-words">
+        <span class="mine-ticket-top">
+          <strong class="mine-ticket-shop">{card.shop.name}</strong>
+        </span>
+        <span class="mine-ticket-what">
+          {bookingClock(card.at, card.end)} · {card.what}
+        </span>
+        <span class="mine-ticket-end">
+          <span class={card.status === "new" ? "chip chip-new" : "chip chip-good"}>{t(card.status === "new" ? "bkChipWait" : card.status === "here" ? "bkChipHere" : "bkChipOk")}</span>
+          <span class="code">{card.code}</span>
+        </span>
+      </span>
+      <IconNext size={16} />
+    </a>
+  );
+}
+
+const ahead = (card: BookingCard, now: number): boolean => (card.status === "new" || card.status === "confirmed" || card.status === "here") && card.end > now;
+
+/** This phone's bookings still to come, drawn from what it remembers and then as they stand; nothing where it has none. */
+export function MyBookings() {
+  const [cards, setCards] = useState(() => myBookings().map((one) => one.card));
+  useEffect(() => {
+    const held = myBookings();
+    if (!held.some((one) => ahead(one.card, Date.now()))) return;
+    lookBookings(held.map(({ code, tail }) => ({ code, tail }))).then(
+      ({ bookings }) => {
+        keepBookings(bookings);
+        setCards(myBookings().map((one) => one.card));
+      },
+      () => undefined,
+    );
+  }, []);
+  const now = Date.now();
+  const coming = cards.filter((card) => ahead(card, now)).sort((a, b) => a.at - b.at);
+  if (!coming.length) return null;
+  return (
+    <section class="home-block" aria-labelledby="my-bookings">
+      <h2 class="home-title" id="my-bookings">
+        {t("meBookings")}
+      </h2>
+      <ul class="mine-tickets">
+        {coming.map((card) => (
+          <li key={card.code}>
+            <BookingTicket card={card} now={now} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

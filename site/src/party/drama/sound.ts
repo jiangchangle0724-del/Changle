@@ -127,6 +127,22 @@ export const dramaSfx = {
     burst(b, { dur: 0.24, attack: 0.05, type: "bandpass", f: 900, f2: 3200, q: 1.4, peak: 0.035 * vol, wet: 0.3 });
   },
 
+  /** 现编一出: a typewriter's key, never twice the same. */
+  key(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.003, decay: 0.028, type: "bandpass", f: 2300 + Math.random() * 1500, q: 1.1, peak: 0.13 * vol, wet: 0.12 });
+    tone(b, { f: 210 + Math.random() * 60, peak: 0.03 * vol, attack: 0.001, decay: 0.03, wet: 0.1 });
+  },
+
+  /** The bell at the end of a line. */
+  bell(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    note(b, "bell", { f: midiHz(91), peak: 0.06 * vol });
+    burst(b, { at: 0.16, dur: 0.16, attack: 0.03, type: "bandpass", f: 1500, f2: 700, q: 1.6, peak: 0.04 * vol, wet: 0.2 });
+  },
+
   /** Last seconds of a scene. */
   tick(last: boolean) {
     sfx.clock(last);

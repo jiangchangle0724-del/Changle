@@ -35,6 +35,19 @@ export type HostAction =
 /** 分两队比赛: 0 is 红队 (Red), 1 is 蓝队 (Blue). */
 export type Team = 0 | 1;
 
+/**
+ * How a phone follows its player: in their hand (the motion sensor), its camera on them, or not at
+ * all yet (none: nobody has given it leave), and then nothing it says is a miss.
+ */
+export type How = "hand" | "camera" | "none";
+
+/** What the room knows of each player besides party-base's: their 团子 (shared/looks.ts), how their phone follows them, the song they'd like. */
+export interface Person {
+  look: number;
+  how: How;
+  want?: string;
+}
+
 export type ClientMsg =
   /** Anyone: answered at once with a pong. Phones use its speakerAt, the speaker its serverAt. */
   | { t: "ping"; id: number }
@@ -49,6 +62,12 @@ export type ClientMsg =
   | { t: "tap"; at: number }
   /** A phone's language, when it connects and when it's switched: the TV speaks its host's. */
   | { t: "lang"; lang: Lang }
+  /** How this phone follows its player, when it connects and when that changes. */
+  | { t: "how"; how: How }
+  /** Another 团子, please: this one, or the next one round nobody has. */
+  | { t: "look"; look: number }
+  /** 点歌: a song (or a dance) this player would like next; null: never mind. */
+  | { t: "want"; id: string | null }
   /** The speaker after calibrateFromTaps(): how late the room hears its sound. */
   | { t: "calibrated"; audioOffsetMs: number }
   /** (was a phone's 我在 button, gone 12-10; old pages may still send it: the big screen lights the name up) */
@@ -61,8 +80,9 @@ export type ClientMsg =
    */
   | { t: "beats"; from: number; offs: (number | null)[] }
   /**
-   * A phone while a dance plays, a few times a second: how much its player is moving (0 to 1), and
-   * with the first one after a beat is judged, that beat's verdict (g: the beat is a gold move).
+   * A phone, a few times a second while a dance plays (and between dances when it's shaken: its 团子
+   * on the TV hops with it): how much its player is moving (0 to 1), and with the first one after a
+   * beat is judged, that beat's verdict (g: the beat is a gold move).
    * Passed on to the speaker (each player's little dancer on the TV, the gold moves' cheer) and not
    * kept: the beats above are what counts.
    */
@@ -96,9 +116,10 @@ export type ServerMsg =
    * calibrated: this room has measured its TV's delay (校准). learned: it has learned it from how
    * everyone danced instead. lang: the host's phone's language, which the TV speaks (it has no
    * buttons of its own); absent until the host's phone has said. teams: 分两队比赛 is on, and who is
-   * on which team; teamWins: the dances [Red, Blue] have won since the teams were dealt.
+   * on which team; teamWins: the dances [Red, Blue] have won since the teams were dealt. people: each
+   * player's 团子, how their phone follows them, and the song they'd like.
    */
-  | { t: "state"; state: RoomState; routine: RoutineInfo | null; results: Results | null; calibrated?: boolean; learned?: boolean; lang?: Lang; teams?: Record<string, Team>; teamWins?: [number, number] }
+  | { t: "state"; state: RoomState; routine: RoutineInfo | null; results: Results | null; people?: Record<string, Person>; calibrated?: boolean; learned?: boolean; lang?: Lang; teams?: Record<string, Team>; teamWins?: [number, number] }
   /** serverAt: the room's clock when the ping came in; speakerAt: the speaker's then (null: no speaker yet). */
   | { t: "pong"; id: number; serverAt: number; speakerAt: number | null }
   | { t: "tap"; at: number; playerId: string }

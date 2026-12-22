@@ -133,17 +133,17 @@ export async function flagCard(sql: SqlStorage, device: string, b: Record<string
 }
 
 type Card = { kind: "truth" | "dare"; zh: string; en: string };
-type Answer = {
+export type Answer = {
   content?: { type?: string; name?: string; input?: Record<string, unknown> }[];
   usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number };
 };
 
 // Whole words, not single characters: 剪刀石头布 and 刀叉 are fine.
-const BLOCK = [
+export const BLOCK = [
   /色情|做爱|性爱|性行为|裸[体照露]|脱衣|毒品|吸毒|大麻|海洛因|可卡因|冰毒|自残|自伤|自杀|割腕|武器|枪支|手枪|步枪|开枪|刀子|菜刀|匕首|砍刀|炸弹|手榴弹/,
   /\b(sex(?:ual\w*)?|porn\w*|nud[ei]\w*|naked|strip(?:ping)?|drugs?|weed|cannabis|marijuana|heroin|cocaine|meth|self[- ]?harm\w*|suicid\w*|kill (?:your|my|him|her)self|weapons?|guns?|pistols?|rifles?|knife|knives|bombs?)\b/i,
 ];
-const FAMILY_BLOCK = [
+export const FAMILY_BLOCK = [
   /酒|喝醉|干杯|约会|恋爱|暗恋|表白|告白|相爱|谈恋爱|情侣|初恋|前任|心动|喜欢的人|[男女]朋友|接吻|亲吻|相亲|暧昧/,
   /\b(alcohol\w*|booze|beers?|wines?|vodka|whiske?y|cocktails?|tequila|champagne|drunk|rum|liquor|gin|sake|brandy|dating|dates?|crush(?:es)?|boyfriends?|girlfriends?|romantic|flirt\w*|kiss\w*|ex(?:es)?)\b/i,
 ];
@@ -197,10 +197,28 @@ function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
   );
 }
 
-// A fetch yields to other hub requests. Reserve a turn in memory, never a free use in the database.
-const pending = new WeakMap<SqlStorage, Set<string>>();
+// A fetch yields to other hub requests. Reserve a turn in memory, never a free use in the database:
+// who has a call out, how much of this month to hold back for it, and when to stop waiting for it.
+const pending = new WeakMap<SqlStorage, Map<string, { hold: number; until: number }>>();
+const HOLD = 1_000;
 
-type Off = "key" | "cap" | "limit" | "timeout" | "error";
+/** Take a turn for `uid`, unless they have a call out already or the month is nearly spent. */
+function reserve(sql: SqlStorage, uid: string, microUsd: number, capUsd: number, now: number, hold: number, ms: number): boolean {
+  const busy = pending.get(sql) ?? new Map<string, { hold: number; until: number }>();
+  pending.set(sql, busy);
+  let held = 0;
+  for (const [k, b] of busy) {
+    if (b.until <= now) busy.delete(k);
+    else held += b.hold;
+  }
+  // Near the cap, leave room for earlier calls to settle before another table starts one.
+  if (busy.has(uid) || microUsd + held >= capUsd * 1_000_000) return false;
+  busy.set(uid, { hold, until: now + ms });
+  return true;
+}
+const release = (sql: SqlStorage, uid: string) => pending.get(sql)?.delete(uid);
+
+export type Off = "key" | "cap" | "limit" | "timeout" | "error";
 
 /** Whether AI may run now, and for whom: the key, this month's spend against the cap, the account or phone. */
 function gate(sql: SqlStorage, env: AiEnv, account: string | undefined, device: string, now: number) {
@@ -220,12 +238,7 @@ async function ask<T>(
   tell = false,
 ): Promise<{ value: T; left: number | null } | { off: Off | "rejected" }> {
   const { uid, key, month, capUsd, microUsd, day } = g;
-  const busy = pending.get(sql) ?? new Set<string>();
-  if (busy.has(uid)) return { off: "error" };
-  // Near the cap, leave room for earlier calls to settle before another table starts one.
-  if (microUsd + busy.size * 1_000 >= capUsd * 1_000_000) return { off: "error" };
-  pending.set(sql, busy);
-  busy.add(uid);
+  if (!reserve(sql, uid, microUsd, capUsd, now, HOLD, 15_000)) return { off: "error" };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -256,8 +269,33 @@ async function ask<T>(
     return { off: controller.signal.aborted ? "timeout" : "error" };
   } finally {
     clearTimeout(timer);
-    busy.delete(uid);
+    release(sql, uid);
   }
+}
+
+/**
+ * A long, streamed call is made by the Worker, not the hub (worker/aiScene.ts), so the hub is free
+ * for everyone else meanwhile: it says whether the call may start, and who it is for.
+ */
+export function openCall(sql: SqlStorage, env: AiEnv, account: string | undefined, master: boolean, device: string, now: number, hold: number, ms: number): { off: Off } | { uid: string } {
+  const g = gate(sql, env, account, device, now);
+  if (g.off) return { off: g.off };
+  if (!g.uid) return { off: "error" };
+  const s = standingOf(sql, g.uid, now, master);
+  if (!s.member && !s.master && s.left.ai === 0) return { off: "limit" };
+  return reserve(sql, g.uid, g.microUsd, g.capUsd, now, hold, ms) ? { uid: g.uid } : { off: "error" };
+}
+
+/** It is over: what it cost is recorded either way, and a use is taken only for a scene that arrived. */
+export function closeCall(sql: SqlStorage, uid: string, usage: Answer["usage"][], ok: boolean, master: boolean, now: number): { left: number | null } | { off: Off } {
+  const day = dayOf(now);
+  release(sql, uid);
+  for (const u of usage) recordCost(sql, day.slice(0, 7), u);
+  if (!ok) return { off: "error" };
+  const used = useTool(sql, uid, "ai", now, master);
+  if (!used.ok) return { off: "limit" };
+  sql.exec(`INSERT INTO ai_daily (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1`, day);
+  return { left: used.left };
 }
 
 export async function aiCards(

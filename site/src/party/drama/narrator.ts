@@ -95,9 +95,10 @@ export function opening(v: DramaView, zh: boolean): string {
 /**
  * The narrator through the night, on the screen that plays the show (`on`): the premise while the
  * cards are read, the twist, the calls from the house, and at the reveal the culprit and the best
- * of the act. (The curtain call's awards are read by its ceremony: ceremony.tsx.)
+ * of the act. `wait`: ms before the premise, while the lots for who's on are drawn (Casting.tsx).
+ * (The curtain call's awards are read by its ceremony: ceremony.tsx.)
  */
-export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pid: string) => string) {
+export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pid: string) => string, wait = 0) {
   const lang: Lang = zh ? "zh" : "en";
   const said = useRef(new Set<string>());
   const timers = useRef<number[]>([]);
@@ -123,7 +124,7 @@ export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pi
   useEffect(() => {
     if (!on || v.phase !== "brief" || !once(`brief|${act}`)) return;
     const text = opening(v, zh);
-    if (text) later(1600, text);
+    if (text) later(1600 + wait, text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, v.phase, act]);
 

@@ -316,13 +316,16 @@ export default {
   async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
     try {
       const said = await mailIn(message, env);
-      if (said !== null) message.setReject(said);
+      if (said !== null) turnAway(message, said);
     } catch (e) {
       console.error("moneylens: mail failed", e instanceof Error ? e.name : typeof e);
-      message.setReject("MoneyLens could not take this message now. Please try again later.");
+      turnAway(message, "MoneyLens could not take this message now. Please try again later.");
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** Turns a message away, saying why. (Cloudflare ends the line with a full stop of its own: with ours the sender read two.) */
+const turnAway = (message: ForwardableEmailMessage, why: string): void => message.setReject(why.replace(/\.$/, ""));
 
 /** What a sender is told when a message is turned away (in English: it goes back to whatever mail server sent it). */
 const MAIL_SAYS: Readonly<Record<string, string>> = {

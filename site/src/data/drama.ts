@@ -2,6 +2,7 @@ import type { T } from "../i18n";
 import { CAST_SCENES } from "./dramaCasts";
 import { GROUP_SCENES } from "./dramaGroups";
 import { HOT_SCENES } from "./dramaHot";
+import type { RoleScript } from "./dramaScripts";
 
 /**
  * 戏精大赏 · Drama Queens: the scene library.
@@ -52,7 +53,12 @@ export type DramaRole = {
   brief: T;
   /** this actor's private card when innocent: a secret of their own that makes them look guilty */
   alibi: T;
+  /** what they wear, when the name doesn't say (an AI-written scene: `Dress` in `dramaSets.ts`) */
+  dress?: string;
 };
+
+/** A scene's own lines: its four steps, what each role says at each, and two things the culprit slips in. */
+export type SceneLines = { beats: T[]; roles: RoleScript[]; culprit: T[] };
 
 export type DramaScene = {
   /** unique, kebab-case */
@@ -79,6 +85,10 @@ export type DramaScene = {
   twist: T;
   /** set in one community's everyday life, for tables that pick it (none: anyone's) */
   group?: DramaGroup;
+  /** a scene written at the table (现编一出): the built-in scene whose picture it borrows (`dramaSets.ts`) */
+  art?: string;
+  /** and its lines, written with it (a built-in scene's are in `dramaScripts.ts`) */
+  lines?: SceneLines;
 };
 
 const t = (zh: string, en: string): T => ({ zh, en });

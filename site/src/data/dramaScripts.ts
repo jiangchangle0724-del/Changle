@@ -14,7 +14,8 @@ import { SCENES } from "./drama";
  * languages; short enough to read off a phone mid-scene; and a role that is always on stage (within
  * the scene's `min`) never names one that may not be. Written for two audiences, not translated.
  */
-export type ScriptStep = { say: T; ask: T };
+/** `to`: whom the question is for, a place among the scene's roles, when it's known (an AI-written scene); else it's read from the words. */
+export type ScriptStep = { say: T; ask: T; to?: number };
 export type RoleScript = { trait: T; steps: ScriptStep[] };
 export type SceneScript = { roles: RoleScript[]; culprit: T[] };
 

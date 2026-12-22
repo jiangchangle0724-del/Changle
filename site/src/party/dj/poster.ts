@@ -80,12 +80,12 @@ export function statsOf(p: Poster, zh: boolean): [number, string][] {
 }
 
 /** Who was what tonight: at most three, the singer first. */
-export function honorsOf(p: Poster, zh: boolean, nameOf: (pid: string) => string): { face: string; what: string; who: string; n: string | null }[] {
+export function honorsOf(p: Poster, zh: boolean, nameOf: (pid: string) => string): { toy: string; what: string; who: string; n: string | null }[] {
   return [
-    p.star && { face: "🎤", what: zh ? "今晚麦霸" : "Top singer", who: nameOf(p.star.pid), n: p.star.n > 0 ? (zh ? `${p.star.n} 次喝彩` : `${p.star.n} cheers`) : null },
-    p.bdays.length > 0 && { face: "🎂", what: zh ? "生日快乐" : "Happy birthday", who: p.bdays.join(zh ? "、" : ", "), n: null },
-    p.asker && { face: "🎵", what: zh ? "点歌王" : "Top picker", who: nameOf(p.asker.pid), n: zh ? `${p.asker.n} 首` : `${p.asker.n} songs` },
-    p.spark && { face: "🔥", what: zh ? "气氛担当" : "Hype", who: nameOf(p.spark.pid), n: zh ? `${p.spark.n} 个表情` : `${p.spark.n} thrown` },
+    p.star && { toy: "mic", what: zh ? "今晚麦霸" : "Top singer", who: nameOf(p.star.pid), n: p.star.n > 0 ? (zh ? `${p.star.n} 次喝彩` : `${p.star.n} cheers`) : null },
+    p.bdays.length > 0 && { toy: "cake", what: zh ? "生日快乐" : "Happy birthday", who: p.bdays.join(zh ? "、" : ", "), n: null },
+    p.asker && { toy: "tune", what: zh ? "点歌王" : "Top picker", who: nameOf(p.asker.pid), n: zh ? `${p.asker.n} 首` : `${p.asker.n} songs` },
+    p.spark && { toy: "fire", what: zh ? "气氛担当" : "Hype", who: nameOf(p.spark.pid), n: zh ? `${p.spark.n} 个表情` : `${p.spark.n} thrown` },
   ]
     .filter((x) => !!x)
     .slice(0, 3);

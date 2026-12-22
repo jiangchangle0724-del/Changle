@@ -10,6 +10,7 @@ import { netWorth } from "./balances";
 import { budgetsOf } from "./budgets";
 import { MIN_LINES, USUAL_MONTHS, usualAmount, wholeMove } from "./insightBasics";
 import { accounts, BOOK, txns } from "./ledger";
+import { onceFor } from "./once";
 import { overviewData, paceOf } from "./overview";
 import { nearTwice, twice, type LinePick } from "./transactions";
 
@@ -296,7 +297,9 @@ function ledgers(store: Store, today: Day) {
 
 /** All amounts stay in their own currency. Rank is expressed in nominal whole currency
  * units for ordering alone, so a three-decimal currency gets no artificial advantage. */
-export function insightsOf(store: Store, today: Day): Insight[] {
+export const insightsOf = (store: Store, today: Day): Insight[] => onceFor(store, `insights ${today}`, () => findAll(store, today));
+
+function findAll(store: Store, today: Day): Insight[] {
   const month = monthOf(today), first = month + "-01";
   const { groups, kindOf } = ledgers(store, today);
   const eligible = [...groups].filter(([, g]) => g.current.size >= MIN_LINES);
