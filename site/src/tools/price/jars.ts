@@ -35,6 +35,8 @@ export type Scene = {
   face: Face;
   shut: Pose;
   open: Pose;
+  /** from here to here is the row the jars belong to, where it isn't the whole width: one scrolled past either end is cut off there */
+  clip?: [number, number];
 };
 
 const TAU = Math.PI * 2;
@@ -134,15 +136,16 @@ export class Jars {
   private sheetV = 0;
   private sheetTo = 0;
   private held = false;
+  private give = 0;
   private m = { x: 0, y: 0, vx: 0, vy: 0, r: 0, size: 96, mode: "off" as "off" | "stand" | "jump" | "in", jar: "", face: "idle" as Face, until: 0, bob: 0 };
-  /** the sheet moved: 0 is away, 1 is out (a little past either end while it settles) */
-  onSheet: (at: number) => void = () => {};
+  /** the sheet moved: 0 is away, 1 is out (a little past either end while it settles); and where the shelf's edge is now */
+  onSheet: (at: number, floor: number) => void = () => {};
   /** the dumpling landed in the best buy */
   onLand: () => void = () => {};
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly look: { ink: RGB; amber: RGB; font: string; faces: Partial<Record<Face, string>>; still?: boolean; dpr?: number; gap?: number },
+    private readonly look: { ink: RGB; amber: RGB; font: string; faces: Partial<Record<Face, string>>; still?: boolean; dpr?: number; /** only the jars: no shelf under them, nobody behind them */ bare?: boolean },
   ) {
     this.ctx = canvas.getContext("2d")!;
     for (const [name, src] of Object.entries(look.faces) as [Face, string][]) {
@@ -173,8 +176,12 @@ export class Jars {
     this.paint();
   }
 
-  show(scene: Scene) {
+  /** `glide`: the shelf goes to a new height rather than being there at once (more, or less, stands under it). */
+  show(scene: Scene, glide = false) {
+    const was = glide && this.scene && !this.look.still ? this.pose().floor : null;
     this.scene = scene;
+    this.give = 0;
+    if (was !== null) this.give = was - this.pose().floor;
     const ids = new Set(scene.jars.map((j) => j.id));
     for (const id of this.jars.keys()) if (!ids.has(id)) this.jars.delete(id);
     this.order = scene.jars.map((j) => j.id);
@@ -228,15 +235,18 @@ export class Jars {
     for (const j of this.jars.values()) this.fill(j);
     if (this.look.still) {
       this.sheetAt = to;
-      this.onSheet(to);
+      this.told();
     }
     this.wake();
+  }
+  private told() {
+    if (this.scene) this.onSheet(this.sheetAt, this.pose().floor);
   }
   /** Have it where it belongs, without the way there. */
   place(at: 0 | 1) {
     this.sheetAt = this.sheetTo = at;
-    this.sheetV = 0;
-    this.onSheet(at);
+    this.sheetV = this.give = 0;
+    this.told();
   }
   /** Follow a finger. */
   drag(at: number) {
@@ -249,9 +259,14 @@ export class Jars {
   get out() {
     return this.sheetAt;
   }
-  private pose(at = this.sheetAt): Pose {
+  /** Where the shelf is with the sheet there, once it has stopped gliding; and where it is this moment. */
+  private rest(at: number): Pose {
     const { shut, open } = this.scene!;
     return { floor: shut.floor + (open.floor - shut.floor) * at, tall: Math.max(40, shut.tall + (open.tall - shut.tall) * at) };
+  }
+  private pose(): Pose {
+    const p = this.rest(this.sheetAt);
+    return { floor: p.floor + this.give, tall: Math.max(40, p.tall + this.give) };
   }
 
   /* ---------- hands on it ---------- */
@@ -327,7 +342,7 @@ export class Jars {
       this.spare -= S;
       this.step(calm);
     }
-    this.onSheet(this.sheetAt);
+    this.told();
     this.paint();
     const going = now < this.awake || this.m.mode === "jump" || this.drops.length > 0 || this.held || Math.abs(this.sheetTo - this.sheetAt) > 0.0005;
     if (going) this.raf = requestAnimationFrame(this.frame);
@@ -339,6 +354,7 @@ export class Jars {
       this.sheetV += ((this.sheetTo - this.sheetAt) * 330 - this.sheetV * 33) * S;
       this.sheetAt += this.sheetV * S;
     }
+    this.give *= 1 - S * 14;
     for (const j of this.jars.values()) {
       j.pv += ((j.x - j.px) * 170 - j.pv * 24) * S;
       j.px += j.pv * S;
@@ -443,7 +459,8 @@ export class Jars {
 
   private settle() {
     if (!this.held) this.sheetAt = this.sheetTo;
-    this.onSheet(this.sheetAt);
+    this.give = 0;
+    this.told();
     for (const j of this.jars.values()) {
       j.px = j.x;
       j.pv = j.lv = 0;
@@ -488,7 +505,8 @@ export class Jars {
   private standing() {
     const js = this.order.map((id) => this.jars.get(id)!);
     const p = this.pose();
-    const x = js.length > 1 ? (js[0].px + js[1].px) / 2 : this.w / 2;
+    // between the first two, or beside the only one
+    const x = js.length > 1 ? (js[0].px + js[1].px) / 2 : js.length ? js[0].px + js[0].w / 2 + this.m.size * 0.34 : this.w / 2;
     return { x, y: p.floor - 15 - FOOT * this.m.size };
   }
   private stand() {
@@ -504,7 +522,7 @@ export class Jars {
     if (from && m.mode === "in") this.dent(from, from.px, 0.5);
     const j = this.jars.get(to);
     // it lands where the jar will be: the keypad may be on its way out
-    const p = this.pose(this.sheetTo);
+    const p = this.rest(this.sheetTo);
     const goal = j ? { x: j.x, y: this.seat(j, this.filled(j, j.fill, p)) } : { x: this.standing().x, y: p.floor - 15 - FOOT * m.size };
     const over = Math.min(m.y, j ? p.floor - p.tall : goal.y) - m.size * (j ? 0.42 : 0.3);
     const up = Math.max(24, m.y - over);
@@ -543,7 +561,7 @@ export class Jars {
   /** Which sweets are in: those up to the level it is going to, with the sheet where it is going to. */
   private fill(j: Jar) {
     if (j.kind === "volume" || !this.scene) return;
-    const tallest = this.pose(this.scene.shut.tall > this.scene.open.tall ? 0 : 1);
+    const tallest = this.rest(this.scene.shut.tall > this.scene.open.tall ? 0 : 1);
     const g = this.box(j, tallest);
     const stock = `${j.kind} ${j.w} ${Math.round(tallest.tall)} ${j.color.join()}`;
     if (j.stock !== stock) {
@@ -553,7 +571,7 @@ export class Jars {
       j.bits = pile(g.ix * 2 - 2, g.inner - g.high + j.r, j.r, j.seed).map((b, i) => ({ ...b, on: were[i]?.on ?? false, size: were[i]?.size ?? 0, dy: 0, vy: 0, ox: 0, ov: 0, wait: 0 }));
       j.shades = [0, 1, 2, 3].map((k) => this.sweet(j.color, j.r, k, j.kind));
     }
-    const p = this.pose(this.sheetTo);
+    const p = this.rest(this.sheetTo);
     const to = this.box(j, p);
     const up = to.inner - this.filled(j, j.fill, p);
     let n = 0;
@@ -600,6 +618,10 @@ export class Jars {
     const { amber } = this.look;
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     x.clearRect(0, 0, this.w, this.h);
+    if (this.look.bare) {
+      for (const j of this.jars.values()) this.jar(j);
+      return;
+    }
     const { floor } = this.pose();
     // the top of the shelf, seen a little from above
     const deep = 26;
@@ -610,6 +632,13 @@ export class Jars {
     x.fillRect(0, floor - deep, this.w, deep + 12);
     x.fillStyle = css(mix(amber, WHITE, 0.74));
     x.fillRect(0, floor - deep, this.w, 1.5);
+    const { clip } = this.scene;
+    x.save();
+    if (clip) {
+      x.beginPath();
+      x.rect(clip[0], 0, clip[1] - clip[0], this.h);
+      x.clip();
+    }
     if (this.m.mode === "stand" || (this.m.mode === "jump" && !this.m.jar && this.m.vy > 0)) {
       this.shade(this.m.x, floor - 14, this.m.size * 0.27, Math.max(0, 1 - (this.standing().y - this.m.y) / 90) * 0.26);
       this.buddy();
@@ -630,6 +659,7 @@ export class Jars {
       x.fill();
     }
     if (this.m.mode === "jump" && (this.m.jar || this.m.vy <= 0)) this.buddy();
+    x.restore();
   }
 
   /** A soft round shadow on the shelf. */
@@ -896,27 +926,23 @@ export class Jars {
     const put = (sprite: HTMLCanvasElement, px: number, py: number, size: number) => x.drawImage(sprite, px - (s / 2) * size, py - (s / 2) * size, s * size, s * size);
     // the row behind, darker, so the gaps in front aren't see-through
     for (const b of seen) put(j.shades[3], left + (ix * 2 - 2 - b.x) + b.ox, inner - b.up + b.dy - j.r * 0.7, b.size);
-    const brim = inner - this.filled(j) - j.r * 0.7;
-    let seated = !inside;
-    for (const b of seen) {
-      // the top ones are in front of whoever sits in them
-      if (!seated && b.up > brim) {
-        this.buddy();
-        seated = true;
-      }
+    const draw = (b: Bit) => {
       const px = left + b.x + b.ox;
       const py = inner - b.up + b.dy;
-      if (j.kind !== "count") {
-        put(j.shades[b.shade], px, py, b.size);
-        continue;
-      }
+      if (j.kind !== "count") return put(j.shades[b.shade], px, py, b.size);
       x.save();
       x.translate(px, py);
       x.rotate(b.turn * 0.25 - 0.75);
       put(j.shades[b.shade], 0, 0, b.size);
       x.restore();
-    }
-    if (!seated) this.buddy();
+    };
+    if (!inside) return seen.forEach(draw);
+    // the top ones are in front of whoever sits in them, up to the chin (an egg is as big as a face)
+    const up = inner - this.filled(j);
+    const over = (b: Bit) => b.up > up - j.r * 0.7 && b.up + j.r < up + BODY * 0.2 * this.m.size;
+    seen.forEach((b) => over(b) || draw(b));
+    this.buddy();
+    seen.forEach((b) => over(b) && draw(b));
   }
 }
 

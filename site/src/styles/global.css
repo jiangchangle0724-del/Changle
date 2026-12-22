@@ -155,10 +155,14 @@ body {
   outline: none;
 }
 
-:focus-visible {
+/* ([data-finger], main.tsx: a finger is in use, not a keyboard) */
+:where(html:not([data-finger])) :focus-visible {
   outline: 2px solid var(--moon);
   outline-offset: 3px;
   border-radius: var(--r-small);
+}
+html[data-finger] :focus-visible:not(input, textarea, select) {
+  outline: none;
 }
 
 ::-webkit-scrollbar {

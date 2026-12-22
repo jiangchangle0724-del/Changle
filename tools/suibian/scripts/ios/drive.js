@@ -21,7 +21,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const frame = () => new Promise((r) => requestAnimationFrame(r));
   const q = (s) => document.querySelector(s);
-  const there = async (s, ms = 15000) => {
+  const there = async (s, ms = 60000) => {
     for (const end = performance.now() + ms; performance.now() < end; await wait(20)) if (q(s)) return q(s);
     throw new Error(`no ${s} on ${location.pathname}, ${document.body.className} ${q("main")?.className}`);
   };

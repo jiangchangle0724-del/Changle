@@ -9602,6 +9602,764 @@ html[data-step="back"]::view-transition-new(apply-step) {
   }
 }
 
+/* from the 开店 page to the halls' (T94) */
+.sell-hall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--gel-jade) 34%, var(--night));
+  color: var(--color-paper);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.sell-hall:active {
+  transform: scale(0.98);
+}
+.sell-hall > :first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.sell-hall strong {
+  font-size: var(--text-lg);
+}
+
+/* ---------- the halls' page (T94: Hall.tsx): a billiards hall seen from above, at night, while an evening goes by under it ---------- */
+.hall-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.hall-evening {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.hall-stage {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) var(--space-4);
+  background: linear-gradient(var(--color-bg) 92%, transparent);
+}
+.hall-floor {
+  display: block;
+  width: 100%;
+  height: min(46vh, 29rem);
+  height: min(46svh, 29rem);
+  font-family: var(--font-text);
+  font-weight: 800;
+  text-anchor: middle;
+}
+.hall-floor text {
+  fill: var(--color-paper);
+  font-variant-numeric: tabular-nums;
+}
+.hall-wall {
+  fill: var(--night);
+}
+.hall-ground {
+  fill: color-mix(in oklab, var(--gel-tangerine) 13%, var(--night-2));
+}
+.hall-boards {
+  fill: none;
+  stroke: color-mix(in oklab, var(--gel-tangerine) 22%, var(--night-2));
+}
+.hall-dark {
+  fill: var(--night);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity calc(var(--dur-emphasis) * 2) var(--ease-out);
+}
+[data-shut] .hall-dark {
+  opacity: 0.6;
+}
+.hall-door {
+  fill: var(--gel-amber);
+}
+.hall-floor .hall-time {
+  fill: var(--gel-honey);
+  text-anchor: end;
+}
+/* the screen on the wall: how many are free, green; a number called, amber */
+.hall-screen rect {
+  fill: color-mix(in oklab, var(--gel-mint) 20%, var(--night));
+  stroke: color-mix(in oklab, var(--gel-mint) 60%, var(--night));
+  stroke-width: 2;
+  transition:
+    fill var(--dur-emphasis) var(--ease-out),
+    stroke var(--dur-emphasis) var(--ease-out);
+}
+.hall-screen text {
+  fill: var(--gel-mint);
+}
+.hall-screen[data-calls] rect {
+  fill: var(--gel-amber);
+  stroke: var(--gel-honey);
+}
+.hall-screen[data-calls] text {
+  fill: var(--night);
+}
+/* somebody from above: shoulders and arms in what they wear, and a head */
+.hall-wear {
+  --wear: var(--gel-honey);
+  fill: var(--wear);
+}
+.hall-wear path {
+  fill: none;
+  stroke: var(--wear);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+.hall-wear .hall-head {
+  fill: color-mix(in oklab, var(--gel-tangerine) 34%, var(--night));
+  stroke: color-mix(in oklab, var(--night) 40%, var(--wear));
+}
+.hall-wear[data-wears="rose"] {
+  --wear: var(--gel-rose);
+}
+.hall-wear[data-wears="cyan"] {
+  --wear: var(--gel-cyan);
+}
+.hall-wear[data-wears="lemon"] {
+  --wear: var(--gel-lemon);
+}
+.hall-wear[data-wears="periwinkle"] {
+  --wear: var(--gel-periwinkle);
+}
+.hall-wear[data-wears="tangerine"] {
+  --wear: var(--gel-tangerine);
+}
+.hall-wear[data-wears="lime"] {
+  --wear: var(--gel-lime);
+}
+.hall-wear[data-wears="honey"] {
+  --wear: var(--gel-honey);
+}
+.hall-cue {
+  fill: none;
+  stroke: var(--gel-honey);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+/* the front desk: its phone rings when somebody books or takes a number; two Cokes go to table 3 from here */
+.hall-desk {
+  fill: color-mix(in oklab, var(--gel-tangerine) 52%, var(--night));
+}
+.hall-phone rect {
+  fill: var(--gel-cyan);
+}
+.hall-phone circle {
+  fill: var(--gel-cyan);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.hall-phone[data-lit] circle {
+  opacity: 0.35;
+  transform: scale(1.9);
+}
+.hall-phone[data-rings] circle {
+  animation: hall-ring calc(var(--dur-emphasis) * 4) var(--ease-out) 4;
+}
+@keyframes hall-ring {
+  0% {
+    opacity: 0.7;
+    transform: none;
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.hall-staff {
+  transform: translate(284px, 374px);
+  transition: transform calc(var(--dur-emphasis) * 3) var(--ease-out);
+}
+.hall-staff[data-out] {
+  transform: translate(132px, 166px);
+}
+/* whoever took a number comes to the door, moves up as the line does, and walks in when it's called */
+.hall-waits {
+  opacity: 0;
+  transform: translate(10px, 423px);
+  transition:
+    opacity var(--dur-emphasis) var(--ease-out),
+    transform calc(var(--dur-emphasis) * 3) var(--ease-out);
+}
+.hall-waits[data-at] {
+  opacity: 1;
+}
+.hall-waits[data-at="first"] {
+  transform: translate(56px, 423px);
+}
+.hall-waits[data-at="second"] {
+  transform: translate(90px, 423px);
+}
+.hall-waits[data-at="called"] {
+  transform: translate(332px, 176px);
+}
+.hall-waits circle {
+  fill: var(--gel-rose);
+}
+.hall-waits text {
+  fill: var(--night);
+}
+/* a table: its lamp, its rail, its cloth */
+.hall-warm {
+  stop-color: var(--gel-honey);
+}
+.hall-lamp,
+.hall-light {
+  opacity: 0;
+  transition: opacity calc(var(--dur-emphasis) * 2) var(--ease-out);
+}
+.hall-rail {
+  fill: color-mix(in oklab, var(--gel-tangerine) 38%, var(--night));
+  stroke: transparent;
+  stroke-width: 2.5;
+  transition: stroke var(--dur-emphasis) var(--ease-out);
+}
+.hall-cloth {
+  fill: color-mix(in oklab, var(--gel-jade) 20%, var(--night));
+  transition: fill calc(var(--dur-emphasis) * 2) var(--ease-out);
+}
+.hall-pockets {
+  fill: var(--night);
+}
+.hall-table[data-is="on"] .hall-lamp {
+  opacity: 0.36;
+}
+.hall-table[data-is="on"] .hall-light {
+  opacity: 0.2;
+}
+.hall-table[data-is="on"] .hall-cloth {
+  fill: color-mix(in oklab, var(--gel-jade) 56%, var(--night));
+}
+.hall-table[data-is="free"] .hall-rail {
+  stroke: color-mix(in oklab, var(--gel-mint) 70%, transparent);
+}
+.hall-table[data-is="soon"] .hall-rail {
+  stroke: var(--gel-amber);
+}
+[data-shut] .hall-table .hall-rail {
+  stroke: transparent;
+}
+.hall-no {
+  fill: var(--color-paper);
+}
+.hall-floor .hall-n {
+  fill: var(--night);
+}
+.hall-floor .hall-says {
+  text-anchor: end;
+}
+.hall-table[data-is="soon"] .hall-says {
+  fill: var(--gel-honey);
+}
+.hall-table[data-is="free"] .hall-says {
+  fill: var(--gel-mint);
+}
+/* a game: three shots, one after another, and again. Whoever's turn it is leans in, the balls roll and come to rest.
+   Each table is somewhere else in its game. */
+.hall-play {
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.hall-table[data-is="on"] .hall-play {
+  opacity: 1;
+}
+.hall-table {
+  --game: calc(var(--dur-emphasis) * 27);
+  --since: 0;
+}
+.hall-table[data-game="1"] {
+  --since: 0.21;
+}
+.hall-table[data-game="2"] {
+  --since: 0.62;
+}
+.hall-table[data-game="3"] {
+  --since: 0.44;
+}
+.hall-table[data-game="4"] {
+  --since: 0.83;
+}
+.hall-table[data-game="5"] {
+  --since: 0.1;
+}
+.hall-ball {
+  --ax: 0px;
+  --ay: 0px;
+  --bx: 0px;
+  --by: 0px;
+}
+.hall-ball[data-color="paper"] {
+  fill: var(--color-paper);
+}
+.hall-ball[data-color="coral"] {
+  fill: var(--gel-coral);
+}
+.hall-ball[data-color="amber"] {
+  fill: var(--gel-amber);
+}
+.hall-ball[data-color="blue"] {
+  fill: var(--gel-blue);
+}
+.hall-table[data-is="on"] .hall-ball {
+  animation: hall-roll var(--game) var(--ease-out) calc(var(--game) * var(--since) * -1) infinite;
+}
+.hall-table[data-is="on"] .hall-player {
+  animation: hall-turn var(--game) var(--ease-out) calc(var(--game) * var(--since) * -1) infinite;
+}
+.hall-table[data-is="on"] .hall-player[data-who="1"] {
+  animation-name: hall-other-turn;
+}
+/* (scrolled past: nobody sees it, so nobody plays) */
+.hall-stage[data-past] .hall-ball,
+.hall-stage[data-past] .hall-player {
+  animation-play-state: paused;
+}
+@keyframes hall-roll {
+  0%,
+  5% {
+    transform: none;
+  }
+  16%,
+  38% {
+    transform: translate(var(--ax), var(--ay));
+  }
+  49%,
+  71% {
+    transform: translate(var(--bx), var(--by));
+  }
+  82%,
+  100% {
+    transform: none;
+  }
+}
+/* (the first and the third turn are one's, the second the other's) */
+@keyframes hall-turn {
+  0%,
+  14%,
+  60%,
+  80%,
+  100% {
+    transform: none;
+  }
+  3%,
+  69% {
+    transform: translateY(-3px);
+  }
+  5%,
+  71% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes hall-other-turn {
+  0%,
+  28%,
+  48%,
+  100% {
+    transform: none;
+  }
+  36% {
+    transform: translateY(-3px);
+  }
+  38% {
+    transform: translateY(-9px);
+  }
+}
+.hall-cans {
+  fill: var(--gel-coral);
+  stroke: var(--color-paper);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.hall-cans[data-in] {
+  opacity: 1;
+  transition-delay: calc(var(--dur-emphasis) * 2);
+}
+/* the evening's parts, one at a time under the hall */
+.hall-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 var(--space-8);
+  list-style: none;
+}
+.hall-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 50vh;
+  min-height: 50svh;
+  padding: var(--space-4) 0 var(--space-12);
+}
+.hall-step h3 {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.hall-step > p {
+  color: var(--color-text-2);
+}
+.hall-step > .hall-at {
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.hall-card {
+  padding-top: var(--space-3);
+}
+.hall-step[data-now] .hall-card {
+  animation: hall-card-in var(--dur-emphasis) var(--ease-out);
+}
+@keyframes hall-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-4));
+  }
+}
+/* what's on a phone at that moment, or on the wall */
+.eve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 22rem;
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+  font-variant-numeric: tabular-nums;
+}
+.eve-free,
+.eve-ok {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--success-ink);
+  font-weight: 800;
+}
+.eve-free {
+  font-size: var(--text-lg);
+}
+.eve-times {
+  display: flex;
+  gap: var(--space-2);
+}
+.eve-times span {
+  flex: 1;
+  padding: var(--space-2) 0;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  font-weight: 700;
+  text-align: center;
+}
+.eve-times [data-on] {
+  background: var(--press);
+  color: var(--on-press);
+}
+.eve-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  max-width: 22rem;
+}
+.eve-tiles > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-success) 18%, var(--color-paper));
+  box-shadow: inset 0 0 0 2px var(--color-success);
+  color: var(--success-ink);
+  font-variant-numeric: tabular-nums;
+}
+.eve-tiles > [data-on] {
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
+}
+.eve-tiles small {
+  align-self: flex-end;
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.eve-tiles strong {
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+.eve-ticket {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-4);
+}
+.eve-ticket > strong {
+  padding-right: var(--space-4);
+  border-right: 2px dashed var(--color-line);
+  font-size: var(--text-4xl);
+  line-height: 1;
+}
+.eve-ticket p {
+  display: flex;
+  flex-direction: column;
+}
+.eve-ticket span {
+  color: var(--color-text-2);
+}
+.eve-wall {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 22rem;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--r-field);
+  background: var(--night);
+  box-shadow: var(--shadow-float);
+  color: var(--color-paper);
+}
+.eve-wall > strong {
+  color: var(--gel-amber);
+  font-size: var(--text-4xl);
+  line-height: 1;
+}
+.eve-wall p {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.eve-wall b {
+  font-size: var(--text-lg);
+}
+.eve-wall span {
+  color: color-mix(in oklab, var(--color-paper) 78%, transparent);
+  font-size: var(--text-sm);
+}
+.eve-felt {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  background: color-mix(in oklab, var(--gel-jade) 34%, var(--night));
+  color: var(--color-paper);
+}
+.eve-felt p {
+  display: flex;
+  flex-direction: column;
+}
+.eve-felt strong {
+  font-size: var(--text-2xl);
+  line-height: 1.1;
+}
+.eve-felt .eve-line {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.eve-bill {
+  margin: 0;
+}
+.eve-bill > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.eve-bill dd {
+  margin: 0;
+}
+.eve-bill > :last-child {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line-soft);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.eve-day > :first-child {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.eve-day strong {
+  font-size: var(--text-2xl);
+  line-height: 1.1;
+}
+.eve-day span {
+  color: var(--color-text-2);
+}
+.eve-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  height: 4.5rem;
+}
+.eve-bars i {
+  --n: 0;
+  flex: 1;
+  height: calc(var(--n) * 100%);
+  border-radius: var(--r-small) var(--r-small) 0 0;
+  background: var(--color-raised);
+}
+.eve-bars [data-most] {
+  background: var(--type-tool);
+}
+/* what it takes, who else it's for, and the ways into the example hall */
+.hall-needs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hall-needs li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.hall-needs li > :first-child {
+  flex-shrink: 0;
+}
+.hall-needs li > :last-child {
+  display: flex;
+  flex-direction: column;
+}
+.hall-line {
+  text-align: left;
+}
+.hall-see {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hall-see > li {
+  display: grid;
+}
+.hall-look {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: 9rem;
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-md);
+  line-height: 1.25;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.hall-look:active {
+  transform: scale(0.97);
+}
+.hall-look > strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.hall-pic {
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1;
+}
+.hall-look[data-n="0"] {
+  background: color-mix(in oklab, var(--color-success) 40%, var(--color-paper));
+  color: var(--night);
+}
+.hall-look[data-n="2"] {
+  background: color-mix(in oklab, var(--gel-jade) 36%, var(--night));
+}
+.hall-look[data-n="3"] {
+  background: var(--type-tool);
+  color: var(--night);
+}
+.hall-for {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hall-for li {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  font-weight: 700;
+}
+@media (min-width: 900px) {
+  /* the hall stands beside the evening instead of over it */
+  .hall.page {
+    max-width: 1040px;
+  }
+  .hall .sell-hero {
+    max-width: 40rem;
+  }
+  .hall-needs {
+    flex-direction: row;
+    gap: var(--space-8);
+  }
+  .hall-needs li {
+    flex: 1;
+    align-items: flex-start;
+  }
+  .hall-see {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-3);
+  }
+  .hall-look {
+    min-height: 11rem;
+  }
+  .hall .sell-end .btn {
+    max-width: 24rem;
+  }
+  .hall-evening {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 var(--space-12);
+  }
+  .hall-evening > h2 {
+    grid-column: 1 / -1;
+  }
+  .hall-stage {
+    align-self: start;
+    margin: 0;
+    padding: var(--space-6) 0;
+    background: none;
+  }
+  .hall-floor {
+    height: min(78vh, 36rem);
+  }
+  .hall-step {
+    justify-content: center;
+    min-height: 70vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hall-table[data-is="on"] .hall-ball,
+  .hall-table[data-is="on"] .hall-player,
+  .hall-phone[data-rings] circle,
+  .hall-step[data-now] .hall-card {
+    animation: none;
+  }
+}
+
 /* 装修店铺: one open section, with the storefront's live header in reach. */
 .shop-section {
   min-width: 0;

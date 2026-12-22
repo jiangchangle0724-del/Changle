@@ -225,8 +225,10 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-/** To the phone's share sheet, or as this phone can (lib/handOut). */
-export async function shareNight(night: NightView, o: { lang: Lang; custom: boolean }) {
-  const zh = o.lang === "zh";
-  if (await handOut(await drawNight(night, o), { lang: o.lang, title: zh ? "今晚战绩" : "Tonight" })) trackShare("night");
+/** 今晚战绩 drawn and handed out. */
+export const shareNight = async (night: NightView, o: { lang: Lang; custom: boolean }) => sharePicture(await drawNight(night, o), o.lang === "zh" ? "今晚战绩" : "Tonight", "night", o.lang);
+
+/** Out of this phone, as it can (lib/handOut). `as`: what the back office counts it as. */
+export async function sharePicture(file: File, title: string, as: string, lang: Lang) {
+  if (await handOut(file, { lang, title })) trackShare(as);
 }

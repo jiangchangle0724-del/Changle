@@ -139,7 +139,7 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
       return <Words slug={id} />;
     }
     default: {
-      const { NotFound } = await import("./ui/Home");
+      const { NotFound } = await import("./ui/NotFound");
       return <NotFound />;
     }
   }
