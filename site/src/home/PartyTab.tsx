@@ -43,7 +43,7 @@ export function PartyTab({
   onPlay: (id: GameId) => void;
   onWishlist: () => void;
 }) {
-  const { players, fillSeats, family } = useStore();
+  const { players, fillSeats, setCount, family } = useStore();
   // Shared tokens have exact copies in other apps. Only the Lunar New Year needs the lacquer palette.
   const cny = homeSeason(nyeNow()) === "cny";
   useEffect(() => {
@@ -104,7 +104,10 @@ export function PartyTab({
         onClose={() => onCard(null)}
         onPlay={play}
         onQuickStart={quickStart}
-        onAddPeople={() => setPlayersOpen(true)}
+        onAddPeople={() => {
+          if (!players.length) setCount(4);
+          setPlayersOpen(true);
+        }}
         onOnline={(id) => setOnline({ open: true, game: id })}
         onWishlist={onWishlist}
       />

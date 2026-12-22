@@ -56,33 +56,86 @@ export function awardsOf(people: readonly string[], tally: Readonly<Record<strin
 }
 
 /**
+ * 越玩越深: how deep the `n`th card of a game wants to be (DEPTH in data/prompts.ts: 1 is 日常, 4 is
+ * 辣). It starts in the shallows, gets to the bottom by the twentieth or so, and every fourth card
+ * comes up for air. A table that asked for 辣 starts a step further down.
+ */
+export const depthAt = (n: number, spicy = false) => (n % 4 === 3 ? 1.5 : Math.min(4, (spicy ? 2 : 1) + n / 6));
+/** How many of the next cards that fit are looked at for one of the right depth (a few would soon be only those passed over). */
+const LOOK = 40;
+/** How a game picks among them: how many cards it has dealt, how deep each place in the list goes, and its dice. */
+export type Pace = { n: number; depth: (i: number) => number; random?: () => number };
+
+/** What `deal` needs to know of a card. */
+type Listed = { cat: string; off?: boolean };
+
+/**
  * 分类: the next card for the categories in `packs`. `pile` holds the places (in `cards`) not dealt
  * yet, of every category, dealt from the end; the card comes out of it. Once it holds none of
  * `packs`, those cards are shuffled back in first (all but `current`, unless that's the only one).
- * `allow` can rule cards out for now (点名卡 with too few players): they stay in the pile.
+ * `allow` can rule cards out for now (点名卡 with too few players): they stay in the pile. A card
+ * that's been put away (`off`) is never dealt. With `pace` it's one of the next few, the likelier
+ * the nearer it is to how deep the game is by now.
  */
 export function deal(
   pile: number[],
-  cards: readonly { cat: string }[],
+  cards: readonly Listed[],
   packs: readonly string[],
   shuffle: <X>(a: readonly X[]) => X[],
   current: number | null = null,
   allow: (i: number) => boolean = () => true,
+  pace?: Pace,
 ): number {
-  const fits = (i: number) => packs.includes(cards[i]?.cat ?? "") && allow(i);
-  let at = pile.length - 1;
-  while (at >= 0 && !fits(pile[at])) at--;
-  if (at < 0) {
+  const fits = (i: number) => !!cards[i] && !cards[i].off && packs.includes(cards[i].cat) && allow(i);
+  const coming = () => {
+    const at: number[] = [];
+    for (let k = pile.length - 1; k >= 0 && at.length < (pace ? LOOK : 1); k--) if (fits(pile[k])) at.push(k);
+    return at;
+  };
+  let next = coming();
+  if (!next.length) {
     const all = cards.map((_, i) => i).filter((i) => fits(i) && !pile.includes(i));
     const back = all.filter((i) => i !== current);
     pile.push(...shuffle(back.length ? back : all));
-    at = pile.length - 1;
+    next = coming();
   }
-  return pile.splice(at, 1)[0];
+  let pick = next[0];
+  if (pace && next.length > 1) {
+    const want = depthAt(pace.n, packs.includes("spicy"));
+    // (far too deep for now isn't dealt at all, while there's anything else)
+    const weight = next.map((k) => (pace.depth(pile[k]) - want > 2 ? 0 : Math.exp(-0.7 * Math.abs(pace.depth(pile[k]) - want))));
+    let roll = (pace.random ?? Math.random)() * weight.reduce((sum, w) => sum + w, 0);
+    pick = next.find((_, j) => (roll -= weight[j]) < 0) ?? pick;
+  }
+  return pile.splice(pick, 1)[0];
 }
 
 /** How many of `packs`' cards are still in `pile`. */
-export const leftIn = (pile: readonly number[], cards: readonly { cat: string }[], packs: readonly string[]) => pile.filter((i) => packs.includes(cards[i]?.cat ?? "")).length;
+export const leftIn = (pile: readonly number[], cards: readonly Listed[], packs: readonly string[], allow: (i: number) => boolean = () => true) =>
+  pile.filter((i) => !!cards[i] && !cards[i].off && packs.includes(cards[i].cat) && allow(i)).length;
+
+/*
+ * 加料卡: now and then a card comes with a twist on who drinks. 双倍: two sips. 反转: the other way
+ * round, whoever hasn't (谁最有可能: point at who's least likely). 连坐: whoever has takes someone
+ * down with them, so it needs three.
+ */
+export const TWISTS = ["double", "flip", "pair"] as const;
+export type Twist = (typeof TWISTS)[number];
+/** None in the first few cards, and a few plain ones between two of them: about one card in seven. */
+const TWIST_FROM = 5;
+const TWIST_GAP = 4;
+const TWIST_ODDS = 0.28;
+
+/** The twist card number `n` comes with, if any. `since`: how many cards ago the last one was; `last`: which it was. */
+export function twistFor(n: number, since: number, last: Twist | null, players: number, random: () => number = Math.random): Twist | null {
+  if (n < TWIST_FROM || since < TWIST_GAP || random() >= TWIST_ODDS) return null;
+  const pool = TWISTS.filter((t) => t !== last && (t !== "pair" || players >= 3));
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+}
+
+/** Online the answers flip one by one: when the last of `n` players' has (ms; the phones and the big screen count the same). */
+export const PROMPTS_FLIP = 110;
+export const promptsFlips = (n: number) => 260 + PROMPTS_FLIP * n;
 
 /*
  * 点名卡: a card with {who} names a player at the table, picked when it's dealt. That player sits

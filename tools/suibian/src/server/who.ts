@@ -66,3 +66,19 @@ export async function whoIs(token: string, site: Pick<Fetcher, "fetch">, cache: 
   await cache.put(key, new Response(JSON.stringify(who), { headers: { "content-type": "application/json", "cache-control": `max-age=${KEEP_SECONDS}` } })).catch(() => {});
   return { ok: true, who };
 }
+
+let door: { at: number; shut: boolean } | null = null;
+/**
+ * Does the front page ask for a sign-in (进门先登录 in changle.ca's back office)? Then nobody opens a table
+ * without one either. The rooms server's answer is kept for a minute; without one, it's as it last was.
+ */
+export async function doorShut(site: Pick<Fetcher, "fetch"> | undefined, now = Date.now()): Promise<boolean> {
+  if (!site || (door && now - door.at < 60_000)) return door?.shut ?? false;
+  try {
+    const res = (await site.fetch("https://rooms.changle.ca/api/doors")) as unknown as Response;
+    if (res.ok) door = { at: now, shut: ((await res.json()) as { eat?: unknown }).eat === true };
+  } catch {
+    // as it last was
+  }
+  return door?.shut ?? false;
+}

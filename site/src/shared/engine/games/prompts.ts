@@ -1,12 +1,22 @@
-import { CARDS, CATS, isCat, MILD, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
+import { CARDS, CATS, DEPTH, isCat, MILD, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, counted, deal, fold, hasWho, leftIn, pickWho, WHO_MIN, type Fingers } from "../../prompts";
-import { range, type Api, type GameDef } from "../api";
+import { asFingers, counted, deal, fillWho, fold, hasWho, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
+import { clean, range, type Api, type GameDef } from "../api";
+
+/** A card someone at the table wrote, dropped in unseen and unsigned (12-22). */
+type Slip = { id: string; mode: Mode; text: string; by: string };
+/** The most of them a table can have waiting, and the longest one. */
+export const PROMPT_SLIPS = 60;
+export const PROMPT_SLIP_TEXT = 40;
+/** One the AI wrote for tonight (worker/aiPrompts.ts), and how many come at once. */
+type Written = { zh: string; en: string };
+export const PROMPT_AI = 10;
 
 /*
  * 我从来没有 and 谁最有可能 online. The host picks the 分类 (`packs`) the cards come from. A room
  * kept from before 分类 has `heat` instead (2: 辣 only) and its decks under old names; one from
- * before 尺度 and 数手指 has neither, nor `fingers`, `lost` or `tally`. Both play on (see norm).
+ * before 尺度 and 数手指 has neither, nor `fingers`, `lost` or `tally`; one from before 12-22 has
+ * nothing below `lastWho`. They all play on (see norm).
  */
 type S = {
   mode: Mode;
@@ -29,6 +39,20 @@ type S = {
   /** 点名卡: the player the card that's out names (they sit it out), and the one named before */
   who?: string | null;
   lastWho?: string | null;
+  /** cards dealt this game */
+  n?: number;
+  /** the card that's out is one of the table's own: its words, as written */
+  own?: string | null;
+  slips?: Slip[];
+  slipN?: number;
+  /** the AI's for tonight, sent over by the host's phone: waiting, per game, and the one that's out */
+  ai?: Partial<Record<Mode, Written[]>>;
+  aiCard?: Written | null;
+  /** 加料卡: the one that's out, whether the host has them on, how long ago the last one was and which */
+  twist?: "double" | "flip" | null;
+  twists?: boolean;
+  twistAgo?: number;
+  lastTwist?: "double" | "flip" | null;
 };
 type N = S & { packs: Cat[] };
 
@@ -48,14 +72,65 @@ function norm(s: S): N {
 }
 
 const ANSWER_MS = 30_000;
-const cardOf = (s: S) => (s.card === null ? undefined : CARDS[s.mode][s.card]);
+const cardOf = (s: S): { zh: string; en: string; cat?: Cat } | undefined => s.aiCard ?? (s.own ? { zh: s.own, en: s.own } : s.card === null ? undefined : CARDS[s.mode][s.card]);
 /** in the order the switches show them */
 const ordered = (packs: Cat[]) => CATS.map((k) => k.id).filter((id) => packs.includes(id));
 
-function noteFor(s: S) {
+/** The card, on the stamp: said in full, with the name of whoever it names. */
+function noteFor(s: S, api: Api) {
   const c = cardOf(s);
   if (!c) return undefined;
-  return s.mode === "never" ? { zh: `我曾经${c.zh}`, en: `Never have I ever ${c.en}` } : { zh: `在座谁最有可能${c.zh}`, en: `Most likely to ${c.en}` };
+  const name = s.who ? (api.nameOf?.(s.who) ?? "") : "";
+  const zh = fillWho(c.zh, name || "TA", "zh");
+  const en = fillWho(c.en, name || "them", "en");
+  return s.mode === "never" ? { zh: `我曾经${zh}`, en: `Never have I ever ${en}` } : { zh: `在座谁最有可能${zh}`, en: `Most likely to ${en}` };
+}
+
+/** The next card goes out: the AI's for tonight first; then one the table wrote, turn about with the deck's; or the deck's. */
+function draw(s: N, api: Api) {
+  const ids = api.ids();
+  const n = (s.n ?? 0) + 1;
+  s.n = n;
+  s.who = null;
+  s.card = null;
+  s.aiCard = s.ai?.[s.mode]?.shift() ?? null;
+  const waiting = (s.slips ?? []).filter((x) => x.mode === s.mode);
+  const slip = waiting.length && !s.own && !s.aiCard ? waiting[api.int(waiting.length)] : null;
+  if (s.aiCard) s.own = null;
+  else if (slip) {
+    s.own = slip.text;
+    s.slips = (s.slips ?? []).filter((x) => x.id !== slip.id);
+  } else {
+    s.own = null;
+    const cards = CARDS[s.mode];
+    const piles = (s.piles ??= {});
+    const pile = (piles[s.mode] ??= api.shuffle(range(cards.length)));
+    // 点名卡 only with three or more players: the one named sits the card out
+    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cards[i].cat], random: () => api.rand() });
+    s.who = hasWho(cards[s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
+    if (s.who) s.lastWho = s.who;
+  }
+  // 加料卡: 双倍 and 反转 (连坐 needs a hand to pull someone in with; phones answer in secret)
+  const ago = (s.twistAgo ?? 0) + 1;
+  const twist = s.twists === false || s.fingers || s.who ? null : (twistFor(n, ago, s.lastTwist ?? null, 2, () => api.rand()) as "double" | "flip" | null);
+  s.twist = twist;
+  s.twistAgo = twist ? 0 : ago;
+  if (twist) s.lastTwist = twist;
+  s.ans = {};
+  s.votes = {};
+  s.result = null;
+  s.phase = "answer";
+  s.endsAt = api.now + ANSWER_MS;
+  api.timer("answer", s.endsAt);
+}
+
+/** On to whoever reads next. Someone folded their last finger: everyone's come back up for the next game. */
+function pass(s: S, api: Api) {
+  if (s.result?.out?.length) {
+    s.lost = {};
+    s.tally = {};
+  }
+  s.reader = api.next(s.reader);
 }
 
 function reveal(s: S, api: Api) {
@@ -63,6 +138,7 @@ function reveal(s: S, api: Api) {
   api.clear("answer");
   s.phase = "reveal";
   const players = api.ids();
+  const flip = s.twist === "flip";
   let guilty: string[];
   if (s.mode === "never") {
     // (the player a 点名卡 names sits it out)
@@ -75,17 +151,22 @@ function reveal(s: S, api: Api) {
     s.result = { yes, counts: null, votes: null, top: null, only, all };
     s.tally = counted(s.tally ?? {}, yes, "y");
     if (only) s.tally = counted(s.tally, [only], "o");
-    guilty = yes;
+    // 反转: whoever hasn't (said so: no answer is no answer)
+    guilty = flip ? playing.filter((id) => s.ans[id] === false) : yes;
   } else {
     const counts: Record<string, number> = {};
     for (const [voter, target] of Object.entries(s.votes)) if (api.has(voter) && api.has(target)) counts[target] = (counts[target] ?? 0) + 1;
     const max = Math.max(0, ...Object.values(counts));
     const top = max > 0 ? Object.keys(counts).filter((id) => counts[id] === max) : [];
     s.result = { yes: null, counts, votes: { ...s.votes }, top };
-    s.tally = counted(s.tally ?? {}, top, "v");
+    // (反转 votes for the least likely: no title for that)
+    if (!flip) s.tally = counted(s.tally ?? {}, top, "v");
     guilty = top;
   }
-  const delay = s.mode === "never" ? 1400 : 1600;
+  s.result.drink = guilty;
+  // the stamp waits until every answer has flipped and everyone has seen what they came to
+  // (谁最有可能 has more to look at: who picked whom)
+  const delay = promptsFlips(players.length) + (s.mode === "never" ? 1100 : 1700);
   // 数手指: each one caught folds a finger; whoever folds their last one finishes their drink, after
   // the others' sip, and the next card starts a new game
   const fingers = s.fingers ?? 0;
@@ -94,11 +175,11 @@ function reveal(s: S, api: Api) {
     const folded = fold(s.lost ?? {}, guilty, fingers);
     s.lost = folded.lost;
     out = folded.out;
-    if (out.length) s.tally = counted(s.tally, out, "x");
+    if (out.length) s.tally = counted(s.tally ?? {}, out, "x");
   }
   s.result.out = out;
   const rest = guilty.filter((id) => !out.includes(id));
-  if (rest.length) api.penalty(rest, "sip", noteFor(s), { delay });
+  if (rest.length) api.penalty(rest, s.twist === "double" ? "two" : "sip", noteFor(s, api), { delay });
   if (out.length) api.penalty(out, "full", { zh: `${fingers} 根手指都弯下去了，这局结束`, en: `All ${fingers} fingers down. Game over.` }, { delay: rest.length ? delay + 600 : delay });
   api.fx("reveal");
 }
@@ -112,7 +193,10 @@ function everyoneIn(s: S, api: Api) {
 function toDraw(s: S, api: Api) {
   s.phase = "draw";
   s.card = null;
+  s.own = null;
+  s.aiCard = null;
   s.who = null;
+  s.twist = null;
   s.result = null;
   api.clear("answer");
 }
@@ -135,6 +219,9 @@ export const prompts: GameDef<S> = {
       votes: {},
       result: null,
       piles: {},
+      n: 0,
+      slips: [],
+      twists: true,
     };
   },
 
@@ -143,20 +230,10 @@ export const prompts: GameDef<S> = {
     const host = api.isHost(pid);
     switch (g.x) {
       case "draw": {
-        if (s.phase !== "draw" || (pid !== s.reader && !host)) return;
-        const piles = (s.piles ??= {});
-        const pile = (piles[s.mode] ??= api.shuffle(range(CARDS[s.mode].length)));
-        const ids = api.ids();
-        // 点名卡 only with three or more players: the one named sits the card out
-        s.card = deal(pile, CARDS[s.mode], s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(CARDS[s.mode][i]));
-        s.who = hasWho(CARDS[s.mode][s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
-        if (s.who) s.lastWho = s.who;
-        s.ans = {};
-        s.votes = {};
-        s.result = null;
-        s.phase = "answer";
-        s.endsAt = api.now + ANSWER_MS;
-        api.timer("answer", s.endsAt);
+        // from the reveal, one tap by whoever reads next is both: on to them, and their card
+        if (s.phase === "reveal" && (host || pid === s.reader || pid === api.next(s.reader))) pass(s, api);
+        else if (s.phase !== "draw" || (pid !== s.reader && !host)) return;
+        draw(s, api);
         api.fx("card", pid);
         return;
       }
@@ -181,13 +258,44 @@ export const prompts: GameDef<S> = {
       }
       case "next": {
         if (s.phase !== "reveal" || (pid !== s.reader && !host)) return;
-        // someone folded their last finger: everyone's come back up for the next game
-        if (s.result?.out?.length) s.lost = {};
-        s.reader = api.next(s.reader);
-        s.phase = "draw";
-        s.card = null;
-        s.who = null;
-        s.result = null;
+        pass(s, api);
+        toDraw(s, api);
+        return;
+      }
+      case "add": {
+        // a card of their own, from any player's phone: nobody sees whose
+        const m: Mode = g.mode === "likely" ? "likely" : "never";
+        const text = clean(g.text, PROMPT_SLIP_TEXT);
+        const slips = (s.slips ??= []);
+        if (!text || !api.has(pid) || slips.length >= PROMPT_SLIPS || slips.some((x) => x.mode === m && x.text === text)) return;
+        s.slipN = (s.slipN ?? 0) + 1;
+        slips.push({ id: `o${s.slipN}`, mode: m, text, by: pid });
+        return;
+      }
+      case "clearOwn": {
+        if (host) s.slips = [];
+        return;
+      }
+      case "ai": {
+        // tonight's ten, from the host's phone (it asked for them): next up, in place of any left over
+        if (!host || !Array.isArray(g.cards)) return;
+        const cards = (g.cards as unknown[]).slice(0, PROMPT_AI).flatMap((c) => {
+          const { zh, en } = (c ?? {}) as { zh?: unknown; en?: unknown };
+          const card = { zh: clean(zh, 60), en: clean(en, 140) };
+          return card.zh && card.en ? [card] : [];
+        });
+        if (cards.length) (s.ai ??= {})[g.mode === "likely" ? "likely" : "never"] = cards;
+        return;
+      }
+      case "skip": {
+        // one of the AI's isn't fit to play: it goes, nobody drinks, and the same reader has the next one
+        if (!host || !s.aiCard || s.phase !== "answer") return;
+        draw(s, api);
+        api.fx("card", pid);
+        return;
+      }
+      case "twists": {
+        if (host && typeof g.on === "boolean") s.twists = g.on;
         return;
       }
       case "mode": {
@@ -235,7 +343,7 @@ export const prompts: GameDef<S> = {
     if (s.phase === "answer" && everyoneIn(s, api)) reveal(s, api);
   },
 
-  view(st, pid): PromptsView {
+  view(st, pid, api): PromptsView {
     const s = norm(st);
     const c = cardOf(s);
     const pile = s.piles?.[s.mode];
@@ -245,13 +353,25 @@ export const prompts: GameDef<S> = {
       packs: s.packs,
       phase: s.phase,
       reader: s.reader,
-      card: c ? { zh: c.zh, en: c.en, cat: c.cat } : null,
+      next: api.next(s.reader),
+      n: s.n ?? 0,
+      card: c ? { zh: c.zh, en: c.en, ...(c.cat ? { cat: c.cat } : {}) } : null,
+      own: !!s.own,
+      ai: !!s.aiCard,
+      aiLeft: s.ai?.[s.mode]?.length ?? 0,
       who: s.who ?? null,
+      twist: s.twist ?? null,
+      twists: s.twists !== false,
       endsAt: s.endsAt,
       answered: s.mode === "never" ? Object.keys(s.ans) : Object.keys(s.votes),
       mine: s.mode === "never" ? s.ans[pid] ?? null : s.votes[pid] ?? null,
       result: s.phase === "reveal" ? s.result : null,
-      left: pile ? leftIn(pile, CARDS[s.mode], s.packs) : CARDS[s.mode].filter((x) => s.packs.includes(x.cat)).length,
+      left: leftIn(pile ?? range(CARDS[s.mode].length), CARDS[s.mode], s.packs, (i) => api.ids().length >= WHO_MIN || !hasWho(CARDS[s.mode][i])),
+      slips: {
+        never: (s.slips ?? []).filter((x) => x.mode === "never").length,
+        likely: (s.slips ?? []).filter((x) => x.mode === "likely").length,
+        mine: (s.slips ?? []).filter((x) => x.by === pid).length,
+      },
       fingers: s.fingers ?? 0,
       lost: s.lost ?? {},
       tally: s.tally ?? {},

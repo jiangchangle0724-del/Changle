@@ -11,7 +11,7 @@ import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
 import { ceremonyAt, ceremonySteps, nightAwards, nightNumbers, partIn, ranking, type Award, type AwardKey, type CerStep, type Part } from "./awards";
-import { AwardScene, Bows, named, useGuests } from "./Gala";
+import { AwardScene, Bows, named, Opening, useGuests } from "./Gala";
 import { art, MaskArt, TrophyArt, type Actor, type Face } from "./parts";
 import type { Poster } from "./poster";
 import { CLAPPER, EAGLE_EYE, LENS, QUILL, ROSE, standalone, TOMATO } from "./props";
@@ -406,7 +406,7 @@ export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold, onLive, chi
     const you = (pid: string) => (pid === me ? (zh ? "你" : "You") : nameOf(pid));
     return (
       <div className="dm-cer is-live">
-        <AwardScene key={step.i} a={a} i={step.i} n={awards.length} open={step.open} guest={guest} icon={<AwardIcon k={a.key} />} cheer={mine ? "mine" : "table"} />
+        <AwardScene key={step.i} a={a} i={step.i} n={awards.length} open={step.open} guest={guest} icon={<AwardIcon k={a.key} />} cheer={mine ? "mine" : "table"} rise={!step.i} sound={sound && isHost} />
         {step.open ? (
           <p className={`dm-gala-say ${mine ? "is-mine" : ""}`} role="status" key="won">
             <strong>{mine && a.winners.length === 1 ? (zh ? "是你！" : "It's you!") : named(mine ? [me, ...a.winners.filter((pid) => pid !== me)] : a.winners, you, zh)}</strong>
@@ -421,17 +421,10 @@ export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold, onLive, chi
   if (live)
     return (
       <div className="dm-cer is-live">
-        <section className="dm-playbill dm-cer-intro">
-          {step.k === "intro" && (
-            <span className="dm-finale-trophy" aria-hidden="true">
-              <TrophyArt />
-            </span>
-          )}
-          <p className="dm-act">{zh ? "谢幕" : "Curtain call"}</p>
-          <h2 className="dm-title">{step.k === "intro" ? (zh ? "颁奖典礼" : "The Awards") : zh ? "今晚的演出到此结束" : "That's the show"}</h2>
-          {step.k === "pre" && <p className="dm-wait-note">{zh ? "颁奖典礼马上开始" : "The awards are next"}</p>}
+        <Opening v={v} ids={ids} guest={guest} intro={step.k === "intro"} sound={sound && isHost} />
+        <p className="dm-gala-say">
           <NightLine v={v} zh={zh} />
-        </section>
+        </p>
       </div>
     );
   return (
