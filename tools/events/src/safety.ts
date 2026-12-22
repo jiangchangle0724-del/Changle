@@ -19,6 +19,7 @@ export const policy = async (): Promise<string> =>
     "style-src 'self' 'unsafe-inline'",
     // the events' pictures (always asked for over https), a poster being sent in (data:), one let in (blob:)
     "img-src 'self' https: data: blob:",
+    // (rooms.changle.ca: the site's own count of visits, src/client/track.ts)
     "connect-src 'self' https://rooms.changle.ca https://cloudflareinsights.com https://static.cloudflareinsights.com",
     "font-src 'self' data:",
     "frame-src 'none'",

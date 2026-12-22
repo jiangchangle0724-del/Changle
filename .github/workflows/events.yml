@@ -1,5 +1,6 @@
 # Runs every time 玩什么 · What's On changes: the parsers on saved feeds and a whole morning run,
-# inside the Workers runtime (local D1 and KV, no network). This folder, and the site's design tokens,
+# inside the Workers runtime (local D1 and KV, no network); then the page itself in a phone's browser,
+# Chromium and WebKit, on a hand-made list (tests/e2e). This folder, and the site's design tokens,
 # which the page at /go copies (tests/page.test.ts checks they still match).
 name: events
 
@@ -38,3 +39,34 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  # The page used as people do, in both phones' engines, side by side.
+  e2e:
+    name: e2e (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    defaults:
+      run:
+        working-directory: tools/events
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/events/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }}
+        env:
+          CI: "1"
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: playwright-report-events-${{ matrix.browser }}
+          path: tools/events/playwright-report
+          retention-days: 7

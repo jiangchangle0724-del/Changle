@@ -1,40 +1,38 @@
 // The pages for submissions (src/submit.ts): /go/submit, where anyone sends an event, and /go/admin,
 // where the site's owner reads, corrects and lets them in. Both are the Worker's own HTML with a little
-// script, in the page's look (src/page.ts: its tokens and night colors), Chinese or English.
-import { esc } from "./labels";
-import { CSS, SCRIPT } from "./page";
+// script, in the app's look (src/plain.ts), Chinese or English.
+import type { Lang } from "./labels";
+import { plainPage } from "./plain";
 import { ourScript } from "./scripts";
-import type { Lang } from "./types";
+import { vanParts } from "./time";
 
 const FORM_CSS = `
 input,textarea{-webkit-user-select:text;user-select:text}
 form,.subs{display:flex;flex-direction:column;gap:var(--space-4);margin-top:var(--space-6)}
-label{display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--text-sm);color:var(--haze)}
-input[type=text],input[type=url],input[type=email],input:not([type]),textarea{font:inherit;font-size:var(--text-md);color:var(--moon);background:var(--dusk);border:1px solid var(--line);border-radius:var(--r-field);padding:var(--space-3);min-height:var(--tap)}
+label{display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--text-sm);color:var(--ink-2)}
+input[type=text],input[type=url],input[type=email],input:not([type]),textarea{font:inherit;font-size:var(--text-md);color:var(--ink);background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-field);padding:var(--space-3);min-height:var(--tap)}
 textarea{min-height:8rem;resize:vertical}
 label>input,label>textarea{width:100%;min-width:0}
-label:has(>input[type=checkbox]){flex-direction:row;align-items:center;gap:var(--space-3);min-height:var(--tap);color:var(--moon)}
-input[type=checkbox]{width:1.5rem;height:1.5rem;accent-color:var(--gel);order:-1}
-input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
-.file{display:flex;align-items:center;justify-content:center;min-height:var(--tap-crowded);border:1px dashed var(--line);border-radius:var(--r-field);color:var(--moon)}
+label:has(>input[type=checkbox]){flex-direction:row;align-items:center;gap:var(--space-3);min-height:var(--tap);color:var(--ink)}
+input[type=checkbox]{width:1.5rem;height:1.5rem;accent-color:var(--gel-amber);order:-1}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--gel-amber);outline-offset:2px}
+.file{display:flex;align-items:center;justify-content:center;min-height:var(--tap-crowded);border:1px dashed var(--hair);border-radius:var(--r-field);color:var(--ink)}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .thumb{max-width:100%;max-height:16rem;border-radius:var(--r-field);display:block}
-button{font:inherit;min-height:var(--tap-crowded);padding:0 var(--space-6);border-radius:var(--r-pill);border:1px solid var(--line);background:var(--dusk);color:var(--moon)}
-button.go{background:var(--gel);border-color:var(--gel);color:var(--on-gel);font-weight:600}
-button:disabled{opacity:.6}
-.note{color:var(--haze);font-size:var(--text-sm);margin:0}
-.msg{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--r-field);background:var(--dusk);border:1px solid var(--line)}
+form button,.subs button{font:inherit;min-height:var(--tap-crowded);padding:0 var(--space-6);border-radius:var(--r-pill);border:1px solid var(--hair);background:var(--surface);color:var(--ink)}
+.plain button.go{background:var(--gel-amber);border-color:var(--gel-amber);color:var(--night);font-weight:600}
+.plain button:disabled{opacity:.6}
+.note{color:var(--ink-2);font-size:var(--text-sm);margin:0}
+.msg{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--r-field);background:var(--surface);border:1px solid var(--hair)}
 .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
-.sub{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--r-field);background:var(--dusk)}
-.sub .raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--haze);font-size:var(--text-sm);margin:0}
+.sub{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--hair);border-radius:var(--r-field);background:var(--surface)}
+.sub .raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-2);font-size:var(--text-sm);margin:0}
 .sub .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
 .sub .acts{display:flex;gap:var(--space-3);flex-wrap:wrap}
-.sub.done{opacity:.6}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
+.sub.done{opacity:.6}`;
 
-function page(lang: Lang, title: string, body: string, script: string): string {
-  const zh = lang === "zh";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#0e0c22"><title>${esc(title)}</title><script>${SCRIPT}</script><style>${CSS}${FORM_CSS}</style></head><body><main><div class="bar"><a href="/go/?lang=${lang}">‹ ${zh ? "玩什么" : "What's On"}</a></div>${body}</main><script>${script}</script></body></html>`;
+function page(lang: Lang, title: string, body: string, script: string, other?: string): string {
+  return plainPage({ lang, title, back: [`/go/?lang=${lang}`, lang === "zh" ? "玩什么" : "What's On"], other, body, css: FORM_CSS, script, hour: vanParts(Date.now()).hour });
 }
 
 /** The submission form's script, in each language. */
@@ -65,7 +63,7 @@ export function renderSubmit(lang: Lang): string {
 <button class="go" type="submit">${t("交给我们", "Send it")}</button>
 <p class="msg" id="msg" role="status" hidden></p>
 </form>`;
-  return page(lang, t("投稿 · 玩什么", "Send us an event · What's On"), body, SUBMIT_SCRIPT[zh ? "zh" : "en"]);
+  return page(lang, t("投稿 · 玩什么", "Send us an event · What's On"), body, SUBMIT_SCRIPT[lang], `/go/submit?lang=${zh ? "en" : "zh"}`);
 }
 
 /** The owner's page's script. */

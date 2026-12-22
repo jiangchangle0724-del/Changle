@@ -5,7 +5,6 @@
 // the saved list (想去) still there from the phone. The site's own service worker
 // (site/scripts/sw.template.js) leaves /go alone, and this one is scoped to /go/: they never meet.
 import type { Lang } from "./labels";
-import { ourScript } from "./scripts";
 import { ICONS } from "./vendor/icons";
 
 /** The icons' addresses. */
@@ -47,7 +46,7 @@ export function manifestOf(lang: Lang, night: string): string {
 
 /** In each page's head: the manifest, and the iPhone's icon, name and status bar. */
 export function appHead(lang: Lang): string {
-  return `<link rel="manifest" href="/go/manifest.webmanifest?lang=${lang}"><link rel="apple-touch-icon" href="/go/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="${lang === "zh" ? "玩什么" : "What's On"}">`;
+  return `<link rel="manifest" href="/go/manifest.webmanifest?lang=${lang}"><link rel="apple-touch-icon" href="/go/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="${lang === "zh" ? "玩什么" : "What's On"}">`;
 }
 
 /**
@@ -62,14 +61,16 @@ export const KEEP_PAGES = 40;
 /**
  * The service worker, at /go/sw.js (scope /go/). A page is asked for from the network first, always,
  * and kept when it comes; with no network, the copy kept of that very address, else the last list
- * opened, else the offline page (fetched when it installs). The map's library and the icons: kept
- * once (their addresses change with them). A new version (`go-…-v2`) clears the old caches.
+ * opened, else the offline page (fetched when it installs). The two weeks' data goes the same way.
+ * What's under /go/a (the script, the city, the toys), the map's library and the icons are kept once:
+ * their addresses change with them, and those of earlier deploys go when a new page comes. A new
+ * version (`go-…-v3`) clears the old caches.
  */
 export const SERVICE_WORKER = `// 玩什么's service worker (tools/events/src/pwa.ts), scoped to /go/.
-const PAGES = "go-pages-v1", FILES = "go-files-v1", LAST = "/go/?last", KEEP = ${KEEP_PAGES};
+const PAGES = "go-pages-v2", FILES = "go-files-v2", LAST = "/go/?last", KEEP = ${KEEP_PAGES};
 const PAGE = ${KEPT_PAGE.toString()};
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(FILES).then((c) => c.addAll(["/go/offline?lang=zh", "/go/offline?lang=en"])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(FILES).then((c) => c.addAll(["/go/offline?lang=zh", "/go/offline?lang=en", "/go/a/v1/mascot/look.webp"])).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
@@ -83,7 +84,8 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(r.url);
   if (u.origin !== location.origin) return;
   if (r.mode === "navigate" && PAGE.test(u.pathname)) e.respondWith(page(e, r, u));
-  else if (/^\\/go\\/(assets\\/|icon-|apple-touch-icon)/.test(u.pathname)) e.respondWith(file(e, r));
+  else if (u.pathname === "/go/api/deck") e.respondWith(data(e, r));
+  else if (/^\\/go\\/(a\\/|assets\\/|icon-|apple-touch-icon)/.test(u.pathname)) e.respondWith(file(e, r, u));
 });
 async function page(e, r, u) {
   const c = await caches.open(PAGES);
@@ -94,7 +96,7 @@ async function page(e, r, u) {
       e.waitUntil((async () => {
         await c.put(r, copy);
         if (last) await c.put(LAST, last);
-        const keys = (await c.keys()).filter((k) => !k.url.endsWith(LAST));
+        const keys = (await c.keys()).filter((k) => !k.url.endsWith(LAST) && !k.url.includes("/go/api/"));
         for (const k of keys.slice(0, Math.max(0, keys.length - KEEP))) await c.delete(k);
       })());
     }
@@ -104,31 +106,26 @@ async function page(e, r, u) {
     return (await c.match(r)) || (await c.match(LAST)) || (await caches.match("/go/offline?lang=" + (lang === "en" ? "en" : "zh"))) || Response.error();
   }
 }
-async function file(e, r) {
+async function data(e, r) {
+  const c = await caches.open(PAGES);
+  try {
+    const res = await fetch(r);
+    if (res.ok) e.waitUntil(c.put(r, res.clone()));
+    return res;
+  } catch (err) {
+    return (await c.match(r)) || Response.error();
+  }
+}
+async function file(e, r, u) {
   const c = await caches.open(FILES);
   const hit = await c.match(r);
   if (hit) return hit;
   const res = await fetch(r);
-  if (res.ok) e.waitUntil(c.put(r, res.clone()));
+  if (res.ok) e.waitUntil((async () => {
+    // a new deploy's script: the last one's goes
+    if (/\\/app-[^/]+$/.test(u.pathname)) for (const k of await c.keys()) if (/^\\/go\\/a\\/[^/]+\\.js$/.test(new URL(k.url).pathname)) await c.delete(k);
+    await c.put(r, res.clone());
+  })());
   return res;
 }
 `;
-
-/**
- * Each page's: the service worker registered once it has loaded; with no network, a word that this
- * is the copy kept; and the way to put 玩什么 on the phone's home screen (the footer's button): the
- * browser's own prompt where there is one (Android, desktop Chrome), what to tap where there isn't
- * (Safari on iPhone and iPad), nothing where it can't be done (WeChat's browser) or it's done already.
- */
-export const APP_SCRIPT = ourScript(
-  '(function(){try{var zh=document.documentElement.getAttribute("data-lang")!=="en",note=document.querySelector(".toast"),tm=0;' +
-  'function say(m){if(!note)return;note.textContent=m;note.classList.add("on");clearTimeout(tm);tm=setTimeout(function(){note.classList.remove("on")},4200)}' +
-  'if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("/go/sw.js",{scope:"/go/",updateViaCache:"none"}).catch(function(){})});' +
-  'if(navigator.onLine===false&&!/\\/go\\/offline/.test(location.pathname))say(zh?"没有网络：这是上次打开时存下的":"Offline: this is the copy kept when you last opened it");' +
-  'var p=document.querySelector(".install");if(!p)return;var b=p.querySelector("button"),ev=null,ua=navigator.userAgent||"";' +
-  'if((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone||/MicroMessenger/i.test(ua))return;' +
-  'var ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),safari=ios&&!/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);' +
-  'addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;p.hidden=false});if(safari)p.hidden=false;' +
-  'addEventListener("appinstalled",function(){p.hidden=true});' +
-  'b.addEventListener("click",function(){if(ev){ev.prompt();var c=ev.userChoice;ev=null;if(c&&c.then)c.then(function(r){if(r&&r.outcome==="accepted")p.hidden=true})}else if(safari)say(zh?"点 Safari 的分享按钮，再点「添加到主屏幕」":"Tap Safari\'s Share button, then Add to Home Screen")})' +
-  "}catch(_){}})();");

@@ -133,10 +133,11 @@ export default {
     }
     if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return Response.redirect(new URL(`${BASE}/`, url).toString(), 302);
     const path = url.pathname.slice(BASE.length) || "/";
-    // On changle.ca a game starts from a table, so the game's own start page and a bare /tv lead to
-    // the game's card and to changle.ca's big screen. (A computer running the game by itself keeps them.)
+    // On changle.ca the game's own address (typed off a poster) is the one-phone game, one tap from
+    // playing, with the way to a table of phones in it; where the visit came from goes along. A bare /tv is
+    // changle.ca's big screen. (A computer running the game by itself keeps its start page and that.)
     if (env.STANDALONE !== "1") {
-      if (path === "/") return Response.redirect(new URL("/#/g/trip", url).toString(), 302);
+      if (path === "/") return Response.redirect(new URL(`${BASE}/demo${url.search}`, url).toString(), 302);
       if (/^\/tv\/?$/.test(path)) return Response.redirect(new URL("/tv", url).toString(), 302);
     }
     // Room and big-screen links (and the start page) are the app's page. Serve it for them directly

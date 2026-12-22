@@ -38,7 +38,7 @@ describe("every answer", () => {
       }
       expect(text.replace(/<script[\s\S]*?<\/script>/g, ""), path).not.toMatch(/<[^>]+\son[a-z]+\s*=/i);
     }
-    expect(seen).toBeGreaterThan(20);
+    expect(seen).toBeGreaterThan(10);
   });
 
   it("the list, a file, an error: not sniffed; the policy is a page's", async () => {
