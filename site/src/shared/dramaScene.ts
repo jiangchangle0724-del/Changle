@@ -10,7 +10,7 @@
  * languages, with its lines (`lines`), what each role wears and the picture it borrows; for one actor
  * it is a monologue, with three secrets (the real one first).
  */
-import { KINDS, type DramaDiff, type DramaKind, type DramaLevel, type DramaRole, type DramaScene, type SceneLines } from "../data/drama";
+import { KINDS, type DramaDiff, type DramaKind, type DramaLevel, type DramaRole, type DramaScene, type SceneLines } from "../data/dramaKit";
 import { BORROWED_ART, isDress } from "../data/dramaSets";
 import type { T } from "../i18n";
 import { clean } from "./engine/api";
