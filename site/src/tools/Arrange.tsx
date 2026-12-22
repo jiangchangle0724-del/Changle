@@ -36,6 +36,7 @@ export function Arrange({
   longest,
   words,
   full,
+  foot,
 }: {
   open: boolean;
   onClose: () => void;
@@ -53,6 +54,8 @@ export function Arrange({
   words: { hint: string; add: string; find: string; none: string; full: string };
   /** the list takes no more */
   full: boolean;
+  /** under everything */
+  foot?: ReactNode;
 }) {
   const zh = lang === "zh";
   const [find, setFind] = useState("");
@@ -236,6 +239,7 @@ export function Arrange({
           {!shown.length && <p className="arrange-none">{words.none}</p>}
         </div>
       )}
+      {foot && <div className="arrange-foot">{foot}</div>}
     </Sheet>
   );
 }

@@ -1,6 +1,6 @@
 /**
- * Draws a city's window: its sky at that instant, the sun or tonight's moon on its way across, a few
- * clouds, the hills and the skyline, windows that light up as people there come home and go dark as
+ * Draws a city's window: its sky at that instant, the sun or tonight's moon on its way across, the
+ * clouds there (as many as the forecast has; a few, without one), the hills and the skyline, windows that light up as people there come home and go dark as
  * they turn in. The same picture on the page and in the one people send round (poster.ts).
  *
  * Canvas, because every color in it moves with the time: while a finger drags, all the windows are
@@ -8,10 +8,12 @@
  */
 import type { City } from "../tz";
 import { dice } from "./dice";
+import { skyAt, type Fall, type Sky, type Weather } from "../../shared/sky";
+import { paintFall } from "./fall";
 import { feastAt, type Kind } from "./feast";
 import { burstsAt, paintFireworks, paintGlints, stillBeat } from "./fireworks";
 import { palm, pine, poly, rect, SCENES, type Scene } from "./scenes";
-import { css, hex, litShare, mix, moonPhase, palette, smooth, sunAltitude, watchAt, type Rgb } from "./sky";
+import { css, dull, hex, litShare, mix, moonPhase, palette, smooth, sunAltitude, watchAt, type Rgb } from "./sky";
 
 /** The height the drawings are made for; a taller window is the same picture, larger. */
 const HIGH = 92;
@@ -29,6 +31,10 @@ const WALLS = ["#f3f8fc", "#d9e8f4", "#c3dcee", "#ffe9d6"];
 const GROUNDS: Record<Scene["ground"], Rgb> = { water: hex("#4b9fdc"), sand: hex("#e9cd97"), bushes: hex("#58b98c"), grass: hex("#58b98c") };
 const LEAF = hex("#3f9c76");
 const TRUNK = hex("#9a7350");
+/** how much of the sky is cloud where there's no forecast: a few, for company */
+const USUAL = 0.3;
+/** how white the ground and the roofs are while it snows */
+const LYING: Partial<Record<Fall, number>> = { sleet: 0.3, flurry: 0.55, snow: 0.86, blizzard: 1 };
 /** the shade behind the white words, at its deepest */
 const SHADE = 0.42;
 /** how near the middle of town: 1 there, 0 at the window's edges, where the words are and everything stands lower */
@@ -195,7 +201,7 @@ function build(name: string, width: number): Built {
     trunks: some(palms.map((p) => p.trunk).join("")),
     waves: s.ground === "water" ? Array.from({ length: Math.round(w / 24) }, () => [r() * w, 1.6 - r() * 8, 4 + r() * 12]) : [],
     stars: Array.from({ length: Math.round(w / 5) }, () => [r() * w, r(), r()]),
-    clouds: Array.from({ length: 3 }, () => ({ x: r() * (w + 130), y: 0.32 + r() * 0.26, k: 0.7 + r() * 0.7, v: 0.5 + r() * 0.6, a: r(), b: r() })),
+    clouds: Array.from({ length: 11 }, () => ({ x: r() * (w + 130), y: 0.32 + r() * 0.26, k: 0.7 + r() * 0.7, v: 0.5 + r() * 0.6, a: r(), b: r() })),
   };
   kept.set(key, out);
   return out;
@@ -219,10 +225,12 @@ export type View = {
   south: boolean;
   /** a year is beginning there: fireworks */
   feast: Kind | null;
+  /** what the forecast says for that instant, if it goes there */
+  weather: Weather | null;
 };
 
-/** What a city's window shows at an instant; `offset` is the minutes its clocks are ahead of UTC. */
-export function viewOf(city: City, ms: number, offset: number): View {
+/** What a city's window shows at an instant; `offset` is the minutes its clocks are ahead of UTC, `forecast` its weather. */
+export function viewOf(city: City, ms: number, offset: number, forecast?: Sky): View {
   const watch = watchAt(city.at, ms);
   const across = (ms - watch.from) / Math.max(1, watch.to - watch.from);
   return {
@@ -236,6 +244,7 @@ export function viewOf(city: City, ms: number, offset: number): View {
     phase: moonPhase(ms),
     south: city.at[0] < 0,
     feast: feastAt(city, ms)?.kind ?? null,
+    weather: forecast ? skyAt(forecast, ms) : null,
   };
 }
 
@@ -247,19 +256,27 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
-/** Fill the rectangle (0, 0, width, height) of the context with a city's window. `beat`, in seconds, moves what moves by itself, the fireworks; without one the picture stands still. */
-export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height: number, view: View, beat?: number) {
+/** Fill the rectangle (0, 0, width, height) of the context with a city's window. `beat`, in seconds, moves what moves by itself, the fireworks; without one the picture stands still. `falling`: rain and snow are drawn too (on the page they're a layer of their own: fall.ts). */
+export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height: number, view: View, { beat, falling }: { beat?: number; falling?: boolean } = {}) {
   const size = height / HIGH;
   const w = width / size;
   const floor = HIGH - GROUND + Math.min(5.5, Math.max(0, ROOMY - height) * 0.4);
   const b = build(view.scene, w);
   const { scene, middle } = b;
   const { altitude: alt, up, across } = view;
-  const sky = palette(alt, view.morning);
+  const wx = view.weather;
+  const cover = wx ? USUAL + (wx.cover - USUAL) * wx.sure : USUAL;
+  const fall: Fall = wx && wx.sure > 0.5 ? wx.fall : "";
+  /** how grey the day is; and how much of the sun or the moon is behind it */
+  const grey = smooth(0.42, 1, cover) * (fall && fall !== "fog" ? 0.94 : 0.8);
+  const veil = smooth(0.45, 0.95, cover);
+  const lying = scene.ground === "water" ? 0 : (LYING[fall] ?? 0);
+  const roofed = LYING[fall] ?? 0;
+  const sky = grey > 0 ? dull(palette(alt, view.morning), grey) : palette(alt, view.morning);
   const dark = smooth(1, -9, alt);
   const night = smooth(-5, -14, alt);
   const day = smooth(3, 15, alt);
-  const golden = smooth(-6, 0, alt) * (1 - smooth(4, 13, alt));
+  const golden = smooth(-6, 0, alt) * (1 - smooth(4, 13, alt)) * (1 - grey * 0.8);
   // the landmarks stand in floodlight through the evening, dimmer once the city is asleep
   const flood = dark * (view.feast || view.hour > 12 ? 1 : view.hour < 1 ? 1 - view.hour * 0.5 : view.hour < 5 ? 0.5 : 0.75);
   /** a thing's own color by day, its outline against the sky by night */
@@ -276,9 +293,10 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   ctx.fillStyle = air;
   ctx.fillRect(0, 0, w, HIGH);
 
-  if (night > 0)
+  const stars = night * (1 - smooth(0.3, 0.9, cover));
+  if (stars > 0)
     for (const [x, y, bright] of b.stars) {
-      ctx.fillStyle = css([226, 232, 255], night * (0.3 + 0.7 * bright) * (1 - y * 0.7));
+      ctx.fillStyle = css([226, 232, 255], stars * (0.3 + 0.7 * bright) * (1 - y * 0.7));
       ctx.beginPath();
       ctx.arc(x, 3 + y * 58, 0.32 + bright ** 3 * 0.8, 0, 7);
       ctx.fill();
@@ -302,16 +320,19 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   const y = floor - 3 - Math.sin(Math.PI * across) * 60;
   if (up) {
     const low = 1 - smooth(2, 16, alt);
-    glow(ctx, x, y, 92 + 30 * low, mix([255, 246, 205], [255, 142, 78], low), [[0, 0.85], [0.16, 0.42 + 0.14 * low], [0.45, 0.14 + 0.08 * low]]);
+    const seenSun = 1 - veil;
+    // (behind cloud it's a paler place in the grey)
+    const g = 1 - veil * 0.72;
+    glow(ctx, x, y, 92 + 30 * low, mix(mix([255, 246, 205], [255, 142, 78], low), sky.horizon, veil * 0.7), [[0, 0.85 * g], [0.16, (0.42 + 0.14 * low) * g], [0.45, (0.14 + 0.08 * low) * g]]);
     shade();
-    ctx.fillStyle = css(mix([255, 252, 236], [255, 224, 158], low));
+    ctx.fillStyle = css(mix([255, 252, 236], [255, 224, 158], low), seenSun);
     ctx.beginPath();
     ctx.arc(x, y, 10.5, 0, 7);
     ctx.fill();
   } else if (view.feast) shade();
   // (the moon stands back for the fireworks)
   else {
-    const a = smooth(2, -5, alt);
+    const a = smooth(2, -5, alt) * (1 - veil * 0.94);
     glow(ctx, x, y, 52, [186, 200, 255], [[0, 0.38 * a], [0.35, 0.13 * a]]);
     shade();
     const r = 9.5;
@@ -336,15 +357,19 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   }
 
   const puff = mix(mix(WHITE, sky.horizon, 0.25 + golden * 0.45), [120, 134, 190], dark);
+  const under = mix(puff, sky.middle, grey * 0.55);
   const span = w + 130;
-  for (const c of b.clouds) {
+  b.clouds.forEach((c, i) => {
+    // the first three come by a little cloud, the rest as it closes in
+    const a = i < 3 ? smooth(i * 0.1 - 0.03, i * 0.1 + 0.08, cover) : smooth(0.36 + (i - 3) * 0.075, 0.5 + (i - 3) * 0.075, cover);
+    if (a <= 0) return;
     const cx = ((((c.x + (view.ms / 3_600_000) * 34 * c.v) % span) + span) % span) - 65;
-    const cy = c.y * HIGH;
-    const k = c.k;
+    const k = c.k * (1 + 0.55 * grey);
+    const cy = (c.y - 0.12 * grey * (i % 2)) * HIGH;
     const g = ctx.createLinearGradient(0, cy - 9 * k, 0, cy + 4 * k);
     // (thinner behind the words)
-    g.addColorStop(0, css(puff, (0.66 - dark * 0.46) * (0.3 + 0.7 * smooth(0.36, 0.72, inward(cx, w)))));
-    g.addColorStop(1, css(puff, 0));
+    g.addColorStop(0, css(under, (0.66 - dark * 0.46) * a * (0.3 + 0.7 * smooth(0.36, 0.72, inward(cx, w)))));
+    g.addColorStop(1, css(under, 0));
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(cx - 26 * k, cy + 4 * k);
@@ -355,7 +380,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     ctx.lineTo(cx + 27 * k, cy + 4 * k);
     ctx.closePath();
     ctx.fill();
-  }
+  });
 
   const bursts = view.feast ? burstsAt(view.scene, w, view.feast, beat ?? stillBeat(view.scene, w, view.feast)) : null;
   if (bursts) paintFireworks(ctx, bursts, floor);
@@ -367,7 +392,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     ctx.fillStyle = css(color);
     ctx.fill(path, rule);
   };
-  fill(b.far, sky.far);
+  /** fresh snow, in the light there is */
+  const white = mix(mix([238, 244, 251], sky.horizon, 0.18), sky.near, dark * 0.62);
+  fill(b.far, mix(sky.far, white, roofed * 0.34));
   if (b.snow) fill(b.snow, mix(sky.far, mix(WHITE, sky.horizon, 0.3 + golden * 0.3), 0.85 - night * 0.62));
   if (flood > 0) {
     ctx.save();
@@ -377,7 +404,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     ctx.restore();
   }
   for (const t of b.walls) fill(t.path, mix(seen(t.color), sky.far, 0.22 - day * 0.1));
-  if (b.roofs) fill(b.roofs, mix(seen(b.roof), sky.far, 0.15));
+  if (b.roofs) fill(b.roofs, mix(mix(seen(b.roof), sky.far, 0.15), white, roofed * 0.88));
 
   ctx.save();
   ctx.translate(middle, 0);
@@ -391,9 +418,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     }
   ctx.restore();
 
-  fill(b.near, mix(sky.near, GROUNDS[scene.ground], day * 0.85));
+  fill(b.near, mix(mix(sky.near, GROUNDS[scene.ground], day * 0.85 * (1 - grey * 0.45)), white, lying * 0.94));
   if (b.trunks) fill(b.trunks, mix(sky.near, TRUNK, day * 0.8));
-  if (b.trees) fill(b.trees, mix(sky.near, LEAF, day * 0.85));
+  if (b.trees) fill(b.trees, mix(mix(sky.near, LEAF, day * 0.85 * (1 - grey * 0.35)), white, roofed * 0.6));
 
   // (nobody goes to bed before the fireworks)
   const share = view.feast ? 0.9 : litShare(view.hour);
@@ -437,9 +464,9 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     ctx.stroke();
   }
   // the sun's or the moon's own path on the water
-  if (b.waves.length && !view.feast) {
+  if (b.waves.length && !view.feast && veil < 0.8) {
     ctx.lineCap = "round";
-    ctx.strokeStyle = css(up ? mix([255, 252, 236], [255, 200, 130], 1 - day) : [214, 222, 255], up ? 0.75 : 0.4 * night);
+    ctx.strokeStyle = css(up ? mix([255, 252, 236], [255, 200, 130], 1 - day) : [214, 222, 255], (up ? 0.75 : 0.4 * night) * (1 - veil));
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     for (let i = 0; i < 5; i++) {
@@ -457,4 +484,21 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     paintGlints(ctx, bursts, floor);
   }
   ctx.restore();
+
+  if (fall === "fog") {
+    // it lies along the ground and round the landmark, and leaves the words alone
+    const mist = mix(sky.low, sky.horizon, 0.5 - 0.3 * dark);
+    const low = ctx.createLinearGradient(0, height * 0.66, 0, height);
+    low.addColorStop(0, css(mist, 0));
+    low.addColorStop(0.45, css(mist, 0.7));
+    low.addColorStop(1, css(mist, 0.86));
+    ctx.fillStyle = low;
+    ctx.fillRect(0, height * 0.66, width, height * 0.34);
+    ctx.save();
+    ctx.translate(width / 2, height * 0.64);
+    ctx.scale(1, (height * 0.42) / (width * 0.24));
+    glow(ctx, 0, 0, width * 0.24, mist, [[0, 0.74], [0.6, 0.5]]);
+    ctx.restore();
+  }
+  if (falling && fall) paintFall(ctx, width, height, fall, size);
 }
