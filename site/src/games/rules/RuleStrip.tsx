@@ -63,10 +63,18 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
   const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene } : f);
   const { scene } = shown(frames[at]);
 
+  // photographs of the game: all three are asked for as the card opens, so a step never waits for one
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    setLost(false);
+    for (const { photo } of frames) if (photo) new Image().src = photo;
+  }, [frames]);
+  const photo = lost ? undefined : frames[at].photo;
+
   return (
     <section className="rule-strip" aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>
       <div
-        className="rs-stage"
+        className={photo ? "rs-stage has-photo" : "rs-stage"}
         aria-hidden="true"
         onPointerDown={(e) => {
           swipe.current = { x: e.clientX, y: e.clientY };
@@ -88,25 +96,31 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
       >
         <div
           key={at}
-          className={`rs-scene${scene.players ? " has-players" : ""}`}
+          className={`rs-scene${scene.players && !photo ? " has-players" : ""}`}
           style={{ "--rs-from": dir < 0 ? "calc(-1 * var(--space-3))" : "var(--space-3)" } as CSSProperties}
         >
-          {scene.left && (
-            <span className="rs-slot rs-left">
-              <Piece actor={scene.left} />
-            </span>
+          {photo ? (
+            <img className="rs-photo" src={photo} alt="" width={1080} height={454} decoding="async" draggable={false} onError={() => setLost(true)} />
+          ) : (
+            <>
+              {scene.left && (
+                <span className="rs-slot rs-left">
+                  <Piece actor={scene.left} />
+                </span>
+              )}
+              {scene.center && (
+                <span className="rs-slot rs-center">
+                  <Piece actor={scene.center} />
+                </span>
+              )}
+              {scene.right && (
+                <span className="rs-slot rs-right">
+                  <Piece actor={scene.right} />
+                </span>
+              )}
+              {scene.players && <Players n={scene.players} />}
+            </>
           )}
-          {scene.center && (
-            <span className="rs-slot rs-center">
-              <Piece actor={scene.center} />
-            </span>
-          )}
-          {scene.right && (
-            <span className="rs-slot rs-right">
-              <Piece actor={scene.right} />
-            </span>
-          )}
-          {scene.players && <Players n={scene.players} />}
         </div>
       </div>
       {/* all three captions share one cell, so the strip is as tall as the longest and never jumps */}

@@ -5,7 +5,7 @@
 // it can't give (the bug Steve saw: the team on turn when a question came up got three answers that did
 // nothing). The host can turn it off in the lobby. Screenshots of each size go to test-results/quiz-*.png.
 import { devices, expect, test, type Page } from "@playwright/test";
-import { closeAll, createRoom, explain, fits, joinWithTeam, newPhone, tap, track, watch, type Phone } from "./phones";
+import { closeAll, createRoom, explain, fits, flip, joinWithTeam, newPhone, quizOff, tap, track, watch, withRules, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -306,7 +306,6 @@ test("抢答在小手机、横着拿的手机、英文 iPhone SE（最长的题�
   await longQuestions(english);
   for (const p of [small, sideways]) await joinWithTeam(p, code);
   await english.page.goto(`/trip/r/${code}`);
-  await english.page.getByRole("button", { name: "New team" }).click();
   await expect(english.page.locator(".teams li.mine")).toBeVisible();
   await start(small);
   const phones = [small, sideways, english];
@@ -409,11 +408,11 @@ test("房主在大厅关掉「城市抢答」：整局都不出题", async ({ br
   const b = await newPhone(browser, "乙", opts);
   await joinWithTeam(a, code);
   await joinWithTeam(b, code);
-  const box = a.page.getByRole("checkbox", { name: /城市抢答/ });
-  await expect(box, "on unless the host turns it off").toBeChecked();
-  await expect(b.page.getByRole("checkbox", { name: /城市抢答/ }), "only the host has the switch").toHaveCount(0);
-  await box.uncheck();
-  await expect(box).not.toBeChecked();
+  await expect(b.page.getByRole("button", { name: "玩法设置" }), "only the host has the switch").toHaveCount(0);
+  await withRules(a, async (sheet) => {
+    await expect(sheet.getByRole("switch", { name: /城市抢答/ }), "on unless the host turns it off").toBeChecked();
+    await flip(sheet, /城市抢答/, false);
+  });
   await start(a);
   const turns = async () => (await a.page.locator(".feed li").allInnerTexts()).length;
   // (with the switch on, every landing on a city would bring a question in this test room: several turns' worth)
@@ -444,7 +443,7 @@ test("回合计时：一队 60 秒不动，所有人看到 15 秒倒计时，然
   const b = await newPhone(browser, "乙", opts);
   await joinWithTeam(a, code);
   await joinWithTeam(b, code);
-  await a.page.getByRole("checkbox", { name: /城市抢答/ }).uncheck();
+  await quizOff(a);
   await start(a);
   // Whoever's turn it is does nothing.
   const idler = (await a.page.locator(".banner.me").count()) ? a : b;
@@ -462,7 +461,7 @@ test("回合计时：一队 60 秒不动，所有人看到 15 秒倒计时，然
   for (const p of [a, b, tv]) expect(p.errors, `${p.name}: page errors`).toEqual([]);
 });
 
-test("英文 iPhone SE：没填名字叫 Player 1，「(you)」用英文括号，经过的城市名不被截断", async ({ browser, request }) => {
+test("英文 iPhone SE：没填名字叫 Player 1，自己那队写着 You，经过的城市名不被截断", async ({ browser, request }) => {
   test.setTimeout(120_000);
   // the first throw, 4 + 5: past Cairo, Cape Town, Buenos Aires and Mexico City to Rio
   const code = await createRoom(request, { test: { speed: 0.6, dice: [4, 5] } });
@@ -472,11 +471,12 @@ test("英文 iPhone SE：没填名字叫 Player 1，「(you)」用英文括号�
   for (const p of [a, b]) {
     await p.page.goto(`/trip/r/${code}`);
     await expect(p.page.locator(".lobby")).toBeVisible({ timeout: 20_000 });
-    await p.page.getByRole("button", { name: "New team" }).click();
     await expect(p.page.locator(".teams li.mine")).toBeVisible();
   }
-  await expect(a.page.locator(".teams li.mine .muted")).toHaveText("Player 1 (you)");
-  await expect(b.page.locator(".teams li.mine .muted")).toHaveText("Player 2 (you)");
+  for (const [p, name] of [[a, "Player 1"], [b, "Player 2"]] as const) {
+    await expect(p.page.locator(".teams li.mine b")).toHaveText(name);
+    await expect(p.page.locator(".teams li.mine .muted")).toHaveText("You");
+  }
   await expect(a.page.locator(".lobby")).not.toContainText("（");
   await a.page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(a.page.locator(".game")).toBeVisible();

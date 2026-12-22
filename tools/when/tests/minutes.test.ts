@@ -3,7 +3,7 @@
 // Run with `npx tsx --test tests/minutes.test.ts`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { atTime, best, cleanTimes, counted, eatLink, mealLabel, mealTime, meet, MIN_SPAN, reason, resultText, resultWords, spanLabel, tally, toIcs, whenLabel } from "../src/engine";
+import { atTime, best, cleanTimes, counted, eatLink, mealTime, meet, MIN_SPAN, reason, resultText, resultWords, spanLabel, tally, toIcs, whenLabel } from "../src/engine";
 import { entriesOf } from "../src/engine/minutes";
 import type { Answers, Person, Times } from "../src/engine";
 import { EventRoom, memoryStore } from "../src/room/event";
@@ -15,10 +15,15 @@ const at = (h: number, m = 0) => h * 60 + m;
 const person = (id: string, answers: Answers, times?: Times): Person => ({ id, name: id, must: false, proxy: false, answers, times, at: 0 });
 
 test("the words for a time", () => {
-  assert.equal(spanLabel([at(19, 30), at(22)]), "19:30–22:00");
-  assert.equal(spanLabel(EVENING), "18:00–23:59");
+  assert.equal(spanLabel([at(19, 30), at(22)], "zh"), "19:30–22:00");
+  assert.equal(spanLabel(EVENING, "zh"), "18:00–24:00");
+  // English says which half of the day once when both ends are in it, and midnight by its name
+  assert.equal(spanLabel([at(19, 30), at(22)], "en"), "7:30–10 pm");
+  assert.equal(spanLabel([at(11), at(14)], "en"), "11 am–2 pm");
+  assert.equal(spanLabel(EVENING, "en"), "6 pm–midnight");
+  assert.equal(spanLabel([0, at(6)], "en"), "12–6 am");
   assert.equal(whenLabel(SAT, "eve", "zh", at(19, 30), at(22)), "11月21日 周六 晚上 19:30–22:00");
-  assert.equal(whenLabel(SAT, "eve", "en", at(19, 30), at(22)), "Sat, Nov 21, 19:30–22:00");
+  assert.equal(whenLabel(SAT, "eve", "en", at(19, 30), at(22)), "Sat, Nov 21, 7:30–10 pm");
   assert.equal(whenLabel(SAT, "eve", "zh"), "11月21日 周六 晚上", "no minutes: the slot as always");
 });
 
@@ -57,7 +62,7 @@ test("the best stretch of an evening: who suits it, and for how long", () => {
   assert.deepEqual(best1([free("a", at(18), at(20)), free("b", at(19, 30), at(23)), free("c", at(19, 45), at(23))]), { yes: ["b", "c"], maybe: [], from: at(19, 45), to: at(23) });
   // half an hour is: then three beat two
   assert.deepEqual(best1([free("a", at(18), at(20, 15)), free("b", at(19, 30), at(23)), free("c", at(19, 45), at(23))]), { yes: ["a", "b", "c"], maybe: [], from: at(19, 45), to: at(20, 15) });
-  // someone who could move things doesn't narrow the free people's time; they count when they
+  // someone who will try doesn't narrow the free people's time; they count when they
   // could make all of it, as a set time counts them
   assert.deepEqual(best1([free("a", at(19), at(23)), free("m", at(20), at(21), 1)]), { yes: ["a"], maybe: [], from: at(19), to: at(23) });
   assert.deepEqual(best1([free("a", at(19), at(23)), free("m", at(18, 30), at(23, 30), 1)]), { yes: ["a"], maybe: ["m"], from: at(19), to: at(23) });
@@ -94,7 +99,7 @@ test("the best three go by the best stretch; the grid still counts everyone who 
   // two who must be there with no half hour in common: out
   const bothMust = people.map((p) => (p.id === "c" ? p : { ...p, must: true }));
   assert.equal(evening2(bothMust).out, "must");
-  // someone who must be there and could only move things still bounds the time
+  // someone who must be there and will only try still bounds the time
   const group = [person("a", { [EVE]: 2 }), person("b", { [EVE]: 2 }, { [EVE]: [at(19), at(23)] }), { ...person("m", { [EVE]: 1 }, { [EVE]: [at(20), at(21, 30)] }), must: true }];
   assert.deepEqual(evening2(group).meet, { yes: ["a", "b"], maybe: ["m"], from: at(20), to: at(21, 30) });
   // must-be-there who didn't answer: out, as always
@@ -112,7 +117,7 @@ test("a set time counts who is free for all of it", () => {
   // no minutes, or the whole evening: everyone who answered it
   assert.deepEqual(atTime(evening, people, "periods"), { ...evening, meet: null });
   assert.deepEqual(atTime(evening, people, "periods", ...EVENING), { ...evening, meet: null });
-  assert.equal(reason(atTime(evening, people, "periods"), people, "zh"), "3 个人里 2 个有空，m 可以调");
+  assert.equal(reason(atTime(evening, people, "periods"), people, "zh"), "3 个人里 2 个有空，m 尽量来");
   // not by the period: the slot as it is
   const half = tally({ days: [SAT], grain: "half", people, minPeople: 1 }).find((t) => t.slot === EVE)!;
   assert.equal(atTime(half, people, "half", at(19), at(21)), half);
@@ -164,7 +169,6 @@ test("the calendar, the words for the group and the meal start at the minutes th
   );
   assert.equal(mealTime("eve", at(19, 30)), "19:30");
   assert.equal(mealTime("dawn", at(1, 5)), "01:05");
-  assert.equal(mealLabel("eve", "en", at(19, 30)), "7:30 p.m.");
-  assert.match(eatLink({ code: "abcdefgh", day: SAT, part: "eve", from: at(19, 30), coming: 3 }), /&time=19%3A30&/);
-  assert.match(eatLink({ code: "abcdefgh", day: SAT, part: "eve", coming: 3 }), /&time=18%3A30&/, "no minutes: dinner at 18:30");
+  assert.match(eatLink({ day: SAT, part: "eve", from: at(19, 30) }), /&time=19%3A30&/);
+  assert.match(eatLink({ day: SAT, part: "eve" }), /&time=18%3A30&/, "no minutes: dinner at 18:30");
 });

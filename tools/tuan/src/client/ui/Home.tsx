@@ -24,9 +24,10 @@ import { vancouverDay } from "../../engine/time";
 import { priceUnit, SHOP_KINDS, weighed, type ShopKind } from "../../engine/types";
 import { booted, forgetSearches, getForYou, getHome, keepShop, keepStands, keptGoods, keptShops, lookMine, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
 import { getLang, leftText, slotDayWords, t, whenText } from "../i18n";
-import { brandStyle, IconNext, IconSearch, Keep, KindIcon, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, IconCalendar, IconNext, IconSearch, Keep, KindIcon, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
 import { CountSeal, Medal } from "./Badges";
 import { MineTicket, stageOf, toCome } from "./Ticket";
+import { MyBookings, unitCount } from "./BookCard";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
@@ -38,6 +39,9 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Give new shops a month in the spotlight to help them get their first orders. */
 const NEW_SHOP_DAYS = 30;
+
+/** Between a name and its tag: a space goes when the line breaks there, where a margin would push the tag in. */
+const GAP = "\u2002";
 
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
@@ -442,6 +446,7 @@ export function Home({ search }: { search: URLSearchParams }) {
         </div>
       ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
+      {!q && <MyBookings />}
       {!q && <Mine />}
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
@@ -655,7 +660,7 @@ function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["co
             <strong class="deal-title">{offer.title}</strong>
             <span class="deal-shop">
               {offer.shop.name}
-              {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+              {offer.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
             </span>
             {/* (no picture to say what's in it: its first goods do) */}
             {!offer.photo && offer.goods.length > 0 && <span class="deal-goods">{offer.goods.slice(0, 5).join(t("homeAnd"))}</span>}
@@ -688,7 +693,7 @@ function Soon({ offer }: { offer: HomeOffer }) {
           <span class="soon-when">{t("opensAt", { when: whenText(offer.opensAt!) })}</span>
           <span class="hint">
             {offer.shop.name}
-            {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            {offer.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
           </span>
         </span>
         <IconNext size={16} />
@@ -728,14 +733,21 @@ function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { sh
         <span class="store-body">
           <strong class="store-name">
             {shop.name}
-            {isNew && <span class="store-new">{t("homeNewTag")}</span>}
-            {shop.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            {isNew && <>{GAP}<span class="store-new">{t("homeNewTag")}</span></>}
+            {shop.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
             {/* 勋章: how many it has earned, in a seal */}
-            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <CountSeal n={shop.badges ?? 0} />}
+            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <> <CountSeal n={shop.badges ?? 0} /></>}
           </strong>
           <span class="store-meta">
             {shop.reviews > 0 && <Rating stars={shop.stars} count={shop.reviews} />}
             <span class="store-kind">{kindWord(shop.kind)}</span>
+            {/* 在线预约 (T80) */}
+            {shop.books && (
+              <span class="store-books">
+                {shop.books.free ? <span class="live-dot" aria-hidden="true" /> : <IconCalendar size={14} />}
+                {shop.books.free ? t("bookFreeNow", { what: unitCount(shop.books.unit, shop.books.free) }) : t("bookChip")}
+              </span>
+            )}
             {shop.health && (
               <span class={shop.health === 2 ? "store-health store-health-on" : "store-health"}>
                 <Medal kind="shop" badge={{ id: "health", level: shop.health, top: 2 }} size="xs" />

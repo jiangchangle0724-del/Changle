@@ -4,6 +4,7 @@
     python draw.py fire cake          the party's own (party.py: thrown faces, song moods, sounds): alone only
     python draw.py mascot             骰子团子's moods
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
+    python draw.py bottle die-3 ...   what stands on a game's own stage (props.py); `props`: all of them
     python draw.py all
     python draw.py --draft king       small and quick, into scripts/art/out only
 
@@ -17,6 +18,7 @@ from kit import *
 from inlay import inlay
 from models import ALL, GAMES
 from party import PARTY
+from props import PROPS, TUMBLE
 from table import table
 
 ALL.update(PARTY)
@@ -30,7 +32,9 @@ MOODS = dict(
 args = sys.argv[1:]
 draft = "--draft" in args
 names = [a for a in args if not a.startswith("--")]
-if "all" in names: names = ["table", "mascot", *(n for n in ALL if n != "cloche")]
+if "all" in names: names = ["table", "mascot", "props", *(n for n in ALL if n != "cloche")]
+if "props" in names: names = [n for x in names for n in ([f"prop:{p}" for p in PROPS] if x == "props" else [x])]
+names = [f"prop:{n}" if n in PROPS and n not in ALL and n != "table" else n for n in names]
 px, samples = (lambda n: n // 2, 20) if draft else (lambda n: n, 40)
 
 
@@ -61,6 +65,14 @@ for name in names:
         png = f"{OUT}/table.png"; table(png, px(1296), samples * 2); webp(png, "table/base", 1296, 80)
         png = f"{OUT}/cloche.png"; toy("cloche", True, png); webp(png, "table/cloche", 448)
         if not draft: inlay(os.path.join(ART, "table"))
+    elif name.startswith("prop:"):
+        name = name[5:]; make, big, small = PROPS[name]
+        png = f"{OUT}/prop-{name}.png"; reset(); make(); render(png, px(big), samples)
+        if not name.startswith("tumble-"): webp(png, f"prop/{name}", small, 80)
+        elif not draft and name == f"tumble-{TUMBLE - 1}":  # the frames go to the page as one strip
+            strip = Image.new("RGBA", (small * TUMBLE, small))
+            for k in range(TUMBLE): strip.paste(Image.open(f"{OUT}/prop-tumble-{k}.png").convert("RGBA").resize((small, small), Image.LANCZOS), (small * k, 0))
+            strip.save(f"{OUT}/prop-tumble.png"); webp(f"{OUT}/prop-tumble.png", "prop/tumble", small * TUMBLE, 76)
     elif name == "mascot":
         for mood, pose in MOODS.items():
             png = f"{OUT}/mascot-{mood}.png"

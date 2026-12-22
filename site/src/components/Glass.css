@@ -1,0 +1,76 @@
+.glass {
+  position: relative;
+  display: block;
+}
+.glass > *,
+.glass-beer > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--side);
+  max-width: none;
+  height: var(--side);
+  margin: calc(var(--side) / -2) 0 0 calc(var(--side) / -2);
+  pointer-events: none;
+}
+.glass-beer {
+  clip-path: inset(var(--top) 0 0 0);
+}
+.glass-foam {
+  transform: translateY(var(--rise)) scaleX(var(--wide));
+}
+/* a few bubbles on their way up */
+.glass-beer > i {
+  position: absolute;
+  bottom: 20%;
+  left: calc(50% + var(--side) * var(--x));
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-paper) 75%, transparent);
+  opacity: 0;
+}
+.glass-beer > i:nth-of-type(1) {
+  --x: -0.09;
+}
+.glass-beer > i:nth-of-type(2) {
+  --x: 0.04;
+}
+.glass-beer > i:nth-of-type(3) {
+  --x: 0.12;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glass-beer,
+  .glass-foam {
+    transition:
+      clip-path 900ms var(--ease-out),
+      transform 900ms var(--ease-out),
+      opacity var(--dur-enter);
+  }
+  .glass-beer > i {
+    animation: glass-bubble 2.6s ease-in infinite;
+  }
+  .glass-beer > i:nth-of-type(2) {
+    animation-delay: 0.9s;
+    animation-duration: 3.1s;
+  }
+  .glass-beer > i:nth-of-type(3) {
+    animation-delay: 1.7s;
+  }
+}
+@keyframes glass-bubble {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3px, calc(var(--side) * -0.62));
+  }
+}

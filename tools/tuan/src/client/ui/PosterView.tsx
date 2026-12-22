@@ -4,10 +4,10 @@ import { useEffect, useState } from "preact/hooks";
 import { inWeChat, t } from "../i18n";
 import { Sheet, useLang } from "./common";
 
-export function PosterView({ name, draw, onClose }: { name: string; draw: () => Promise<Blob>; onClose: () => void }) {
+export function PosterView({ name, draw, onClose, title = t("posterTitle") }: { name: string; draw: () => Promise<Blob>; onClose: () => void; title?: string }) {
   useLang();
   return (
-    <Sheet title={t("posterTitle")} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <PosterPicture name={name} draw={draw} />
     </Sheet>
   );
