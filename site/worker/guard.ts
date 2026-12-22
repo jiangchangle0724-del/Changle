@@ -3,6 +3,9 @@
  * its requests come in (the `ratelimits` bindings: free, nothing written down), before a table or
  * the hub is woken for it. The numbers in wrangler.jsonc are far above a room full of phones on one
  * Wi-Fi and far below a script. Plain functions, so tests/guard.test.ts runs them on their own.
+ *
+ * Every server of changle.ca uses this file: the rooms server here, and the ones of games/* and
+ * tools/*, which import it from there. (So nothing in it is only the rooms server's.)
  */
 
 /** A `ratelimits` binding. There is none in the tests, where nobody is counted. */
@@ -18,9 +21,9 @@ export function networkOf(ip: string | null | undefined): string {
   if (!a.includes(":")) return a;
   // (its last 32 bits may be written as an IPv4 address: two groups like the others)
   const v4 = /:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(a);
-  const hex = (hi: string, lo: string) => (Number(hi) * 256 + Number(lo)).toString(16);
+  const hex = (hi?: string, lo?: string) => (Number(hi) * 256 + Number(lo)).toString(16);
   const full = v4 ? `${a.slice(0, v4.index)}:${hex(v4[1], v4[2])}:${hex(v4[3], v4[4])}` : a;
-  const [head, tail] = full.split("::");
+  const [head, tail] = full.split("::") as [string, string?];
   const front = head ? head.split(":") : [];
   const back = tail ? tail.split(":") : [];
   // (`::` stands for as many groups of zeros as are missing)
@@ -43,6 +46,13 @@ export async function mayPass(limiter: Limiter | undefined, key: string): Promis
   }
 }
 
+/** The network this request comes from. */
+export const doorOf = (req: Request): string => networkOf(req.headers.get("CF-Connecting-IP"));
+
+/** The answer to a network that asks too fast (the apps beside the site; the rooms server has its own, `slowDown`). */
+export const tooFast = (): Response =>
+  new Response(JSON.stringify({ error: "slow-down" }), { status: 429, headers: { ...ANSWER_HEADERS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "retry-after": "60" } });
+
 /** This server running on a computer by itself (`wrangler dev`): Cloudflare never says that of a request of its own. */
 export const isLocal = (req: Request): boolean => ["127.0.0.1", "::1"].includes(req.headers.get("CF-Connecting-IP") ?? "");
 
@@ -56,6 +66,50 @@ export const ANSWER_HEADERS: Record<string, string> = {
   "Referrer-Policy": "no-referrer",
   "Strict-Transport-Security": "max-age=31536000",
 };
+
+/** An answer with those on it, where it doesn't say something of its own. (A live line's is left as it is.) */
+export function sealed(res: Response): Response {
+  if (res.status === 101) return res;
+  const out = new Response(res.body, res);
+  for (const [name, value] of Object.entries(ANSWER_HEADERS)) if (!out.headers.has(name)) out.headers.set(name, value);
+  return out;
+}
+
+/* ---------------- how fast a live line may talk ---------------- */
+
+/**
+ * How fast one live line may talk: `burst` messages at once, then `perSecond`. What comes faster is
+ * left out ("skip"), and a line that never lets up is to be closed ("cut"): every message costs
+ * something even when nobody reads it. Counted in memory only: a table that slept starts anew.
+ */
+export class Pace {
+  private readonly lines = new WeakMap<object, { left: number; at: number }>();
+  private readonly burst: number;
+  private readonly perSecond: number;
+
+  constructor(burst: number, perSecond: number) {
+    this.burst = burst;
+    this.perSecond = perSecond;
+  }
+
+  /** One more message on this line (a heavy one counts for `cost`). */
+  next(line: object, now = Date.now(), cost = 1): "take" | "skip" | "cut" {
+    const a = this.lines.get(line) ?? { left: this.burst, at: now };
+    a.left = Math.min(this.burst, a.left + (Math.max(0, now - a.at) / 1000) * this.perSecond) - cost;
+    a.at = now;
+    this.lines.set(line, a);
+    return a.left >= 0 ? "take" : a.left < -this.burst ? "cut" : "skip";
+  }
+}
+
+/** Closes a line that never lets up. */
+export function cutOff(ws: { close(code: number, reason: string): void }): void {
+  try {
+    ws.close(4029, "slow down");
+  } catch {
+    // already closed
+  }
+}
 
 /* ---------------- a seat's key ---------------- */
 

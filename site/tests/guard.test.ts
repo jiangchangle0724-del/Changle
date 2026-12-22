@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { isLocal, keyPrint, mayPass, networkOf, strangerId } from "../worker/guard";
+import { cutOff, doorOf, isLocal, keyPrint, mayPass, networkOf, Pace, sealed, strangerId, tooFast } from "../worker/guard";
 import { forgetPhones, GATES, gateTables, knowPhone, knowsPhone, opensAt, pass, shut } from "../worker/signGates";
 import worker, { Room, type Env } from "../worker/index";
 import { validPid } from "../src/shared/engine/room";
@@ -56,6 +56,32 @@ assert.equal(turned.status, 429);
 assert.equal(turned.headers.get("Retry-After"), "60");
 assert.equal((await worker.fetch(req("24.86.10.9", {}, "https://rooms.changle.ca/room/ABCD/info"), busy, ctx)).status, 429);
 ok("a network that asks too fast is told to wait, and no table is woken");
+
+/* ---------------- what the apps beside the site share (games/*, tools/*) ---------------- */
+
+assert.equal(doorOf(req("2604:3d08:1234:5600::1")), "2604:3d08:1234:5600::/64");
+assert.equal(doorOf(req(null)), "");
+assert.deepEqual([tooFast().status, tooFast().headers.get("Retry-After"), await tooFast().json()], [429, "60", { error: "slow-down" }]);
+const own = sealed(new Response("{}", { status: 201, headers: { "content-type": "application/json", "content-security-policy": "sandbox" } }));
+assert.deepEqual([own.status, own.headers.get("X-Content-Type-Options"), own.headers.get("Content-Security-Policy"), await own.text()], [201, "nosniff", "sandbox", "{}"]);
+const away = sealed(Response.redirect("https://changle.ca/tv", 302));
+assert.deepEqual([away.status, away.headers.get("location"), away.headers.get("X-Content-Type-Options")], [302, "https://changle.ca/tv", "nosniff"]);
+ok("an app's answers say the same of themselves, and keep what they say already");
+
+const pace = new Pace(5, 1);
+const line = {};
+const said = (at: number) => pace.next(line, at);
+assert.deepEqual(Array.from({ length: 5 }, () => said(0)), Array(5).fill("take"));
+assert.equal(said(0), "skip");
+assert.equal(pace.next({}, 0), "take");
+assert.equal(said(3000), "take");
+assert.deepEqual(new Set(Array.from({ length: 6 }, () => said(3000))), new Set(["take", "skip"]));
+assert.equal(said(3000), "cut");
+let closed: unknown[] = [];
+cutOff({ close: (...a: unknown[]) => void (closed = a) });
+assert.deepEqual(closed, [4029, "slow down"]);
+cutOff({ close: () => { throw new Error("closed already"); } });
+ok("a line may talk in bursts; one that never lets up is cut off, and only that one");
 
 /* ---------------- signing in ---------------- */
 

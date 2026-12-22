@@ -12,7 +12,7 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodePiece, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
-import { ANSWER_HEADERS, isLocal, keyPrint, mayPass, networkOf, strangerId, type Limiter } from "./guard";
+import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
 export { Hub };
 // the door other changle.ca Workers send mail through (a named entrypoint: service bindings only)
@@ -416,8 +416,8 @@ export class Room extends DurableObject<Env> {
   private alarmAt: number | undefined = undefined;
   /** the DJ booth's song files from phones: the bytes each phone sent the big screen this minute (songPiece) */
   private songBytes = new Map<string, { at: number; bytes: number }>();
-  /** how many messages each line may still send now (see PER_SECOND) */
-  private allowance = new WeakMap<WebSocket, { left: number; at: number }>();
+  /** how fast each line may talk (see PER_SECOND) */
+  private pace = new Pace(BURST, PER_SECOND);
   /**
    * The keys to each seat, as fingerprints. A seat's id is no secret (everyone at the table is sent
    * it, to say whose turn it is), so the id alone doesn't open the seat: the phone that sat down there
@@ -433,14 +433,11 @@ export class Room extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LINE_ASK, LINE_OK));
   }
 
-  /** False once a line has sent far more than any finger can: the rest is dropped until it calms down. */
+  /** False once a line has sent far more than any finger can: the rest is dropped until it calms down, and a line that never does is closed. */
   private mayTalk(ws: WebSocket, cost = 1) {
-    const now = Date.now();
-    const a = this.allowance.get(ws) ?? { left: BURST, at: now };
-    a.left = Math.min(BURST, a.left + ((now - a.at) / 1000) * PER_SECOND) - cost;
-    a.at = now;
-    this.allowance.set(ws, a);
-    return a.left > 0;
+    const how = this.pace.next(ws, Date.now(), cost);
+    if (how === "cut") cutOff(ws);
+    return how === "take";
   }
 
   private async load(code?: string): Promise<RoomEngine> {
