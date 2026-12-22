@@ -31,7 +31,7 @@ export function SayIt({ ask, ai, busy }: { ask: (i: Intent) => Heard; ai: boolea
     if (gone.current) return;
     const answer = res?.ok && res.data.intent && typeof res.data.intent === "object" && !Array.isArray(res.data.intent) ? cleanIntent(res.data.intent) : null;
     // No answer, or an empty one: the phone reads the line itself. What only it reads goes along either way.
-    const intent = answer && Object.keys(answer).length ? cleanIntent({ ...answer, near: here.near, words: here.words, limits: here.limits, bans: here.bans, open: here.open, far: here.far, lost: here.lost, not: here.not, cant: here.cant }) : here;
+    const intent = answer && Object.keys(answer).length ? cleanIntent({ ...answer, near: here.near, words: here.words, limits: here.limits, bans: here.bans, open: here.open, far: here.far, lost: here.lost, not: here.not, has: here.has, cant: here.cant }) : here;
     setReading(false);
     const { words, no } = ask(intent);
     if (words.length) {
