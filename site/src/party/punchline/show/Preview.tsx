@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Avatar } from "../../../account/Avatar";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Avatar, AV_COLORS } from "../../../account/Avatar";
 import type { PunchMatch, PunchView } from "../../../shared/protocol";
 import { headToHeadPoints } from "../../../shared/punchline";
 import { useStore } from "../../../store";
@@ -106,11 +106,51 @@ function view(scene: string, phaseAt: number): PunchView {
     case "scores":
       return { ...base, phase: "scores", endsAt: 0 };
     case "end":
-      return { ...base, round: 3, phase: "end", endsAt: 0, winners: ["p2"], last: ["p4"] };
+      return {
+        ...base,
+        round: 3,
+        phase: "end",
+        endsAt: 0,
+        winners: ["p2"],
+        last: ["p4"],
+        best: [
+          { round: 1, final: false, prompt: { zh: "外星人来到地球后发的第一条朋友圈", en: "The first post aliens make after landing on Earth" }, text: "这里的人类会自己给自己拍照，还加滤镜", by: "p2", votes: 6, of: 6, sweep: true },
+          { round: 2, final: false, prompt: { zh: "「在路上了」其实在哪", en: "Where \"on my way\" really is" }, text: "床上，但是坐起来了", by: "p1", votes: 5, of: 6, sweep: false },
+        ],
+        titles: { p2: "king", p1: "sweep", p0: "short", p3: "novel", p4: "crickets", p5: "stock" },
+      };
     default:
       return base;
   }
 }
+
+const LONG = [
+  "这是一个特别特别长的答案，因为有人就是不听劝，非要把八十个字全部写满才肯交给下一个人，写到最后连他自己都忘了题目是什么，真的很长",
+  "Honestly I would rather walk home in the rain than explain this to my landlord",
+  "哈",
+  "Supercalifragilisticexpialidocious-donaudampfschifffahrtsgesellschaft",
+  "🦆🦆🦆 鸭子，全是鸭子！！！",
+  "No",
+  "一句话说不清楚，两句话又太多，所以我决定用三句话，来回答这个其实根本没有人在乎答案的问题",
+  "It's not a phase, Mom, it's a well-diversified portfolio of poor decisions",
+];
+/** The worst a table can do: the longest answers, names that don't fit, everyone writing. */
+function worst(v: PunchView): PunchView {
+  const text = (i: number) => LONG[i % LONG.length];
+  const prompt = { zh: "半夜两点，亚历山德拉·冯·洪堡最想删掉的一段记忆，以及她为什么每次都偏偏在这个时候想起来", en: "At 2 a.m., the memory Alexandra von Humboldt would pay to delete, and why it only ever comes back right now" };
+  const m = v.match && {
+    ...v.match,
+    prompt,
+    answers: (v.match.final ? IDS : IDS.slice(0, 2)).map((id, i) => ({ ...(v.match!.answers[i] ?? v.match!.answers[0]), text: text(v.match!.final ? i : i + 6), ...(v.match!.answers[0].by ? { by: id } : {}) })),
+  };
+  return { ...v, players: IDS, audience: [], writing: IDS.slice(3), match: m, scores: Object.fromEntries(IDS.map((id, i) => [id, 12_850 - i * 1500])), before: Object.fromEntries(IDS.map((id, i) => [id, i * 900])), winners: IDS.slice(0, 3), last: ["p7"], best: v.best && [{ ...v.best[0], prompt, text: text(0) }], titles: v.titles && { p0: "king", p1: "sweep", p2: "crickets", p3: "novel", p4: "stock", p5: "support", p6: "steady", p7: "brief" } };
+}
+/** `votes=4,4,3,1,1,1`: the last round's hands, for a look at a tie. */
+function cast(v: PunchView, votes: number[]): PunchView {
+  if (!v.match?.final || v.phase !== "result") return v;
+  return { ...v, match: { ...v.match, answers: v.match.answers.map((a, i) => ({ ...a, votes: votes[i] ?? 0, voters: IDS.filter((_, j) => j !== i).slice(0, votes[i] ?? 0) })) } };
+}
+const HUGE = ["亚历山德拉·冯·洪堡", "Bartholomew J.", "小", "WWWWWWWWWWWW", "李", "🦄🦄🦄🦄", "Maximiliane", "阿不都热合曼·买买提"];
 
 export function ShowPreview() {
   const { lang } = useStore();
@@ -118,8 +158,17 @@ export function ShowPreview() {
   const scene = params.get("scene") ?? "present";
   const mode = (params.get("mode") as "tv" | "phone") ?? "tv";
   const t = Number(params.get("t") ?? 6);
+  // `t`: seconds into the scene; `hold`: the clock stands still there (a picture of that moment)
   const [phaseAt] = useState(() => Date.now() - t * 1000);
-  const v = useMemo(() => view(scene, phaseAt), [scene, phaseAt]);
+  const hold = params.has("hold");
+  const now = useCallback(() => (hold ? phaseAt + t * 1000 : Date.now()), [hold, phaseAt, t]);
+  const bad = params.has("worst");
+  const hands = params.get("votes");
+  const v = useMemo(() => {
+    const it = bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt);
+    return hands ? cast(it, hands.split(",").map(Number)) : it;
+  }, [scene, phaseAt, bad, hands]);
+  const [counts, setCounts] = useState<number[]>(() => v.match?.answers.map(() => 0) ?? []);
   const [k, setK] = useState(1);
   useEffect(() => {
     if (mode !== "tv") return;
@@ -130,11 +179,11 @@ export function ShowPreview() {
   }, [mode]);
   const who = (pid: string) => {
     const i = IDS.indexOf(pid);
-    const name = NAMES[i] ?? "?";
-    return { name, face: (size: number) => <Avatar name={name} ac={i * 3} size={size} /> };
+    const name = (bad ? HUGE : NAMES)[i] ?? "?";
+    return { name, face: (size: number) => <Avatar name={name} ac={i * 3} size={size} />, color: AV_COLORS[(i * 3) % AV_COLORS.length] };
   };
-  const stage = <Stage v={v} who={who} now={() => Date.now()} mode={mode} sound={false} lang={lang} me="p0" onVote={() => {}} />;
-  if (mode === "phone") return <div style={{ padding: 16, maxWidth: 420, margin: "0 auto" }}>{stage}</div>;
+  const stage = <Stage v={v} who={who} now={now} mode={mode} sound={false} lang={lang} me={params.has("hands") ? null : "p0"} onVote={() => {}} tally={params.has("hands") && v.match ? { counts, of: v.match.final ? 5 : 4, set: setCounts } : undefined} />;
+  if (mode === "phone") return <div className="screen">{stage}</div>;
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "#07040a", overflow: "hidden" }}>
       <div style={{ width: 1600, height: 900, transform: `scale(${k})`, flex: "none" }}>{stage}</div>

@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { art } from "../../lib/art";
-import type { Hat } from "../../shared/looks";
+import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import "./guest.css";
 
 /** idle: smiling and blinking; left, right, down: looking that way; the rest are what they say. */
@@ -46,7 +46,7 @@ function useHere(name: string) {
 }
 
 const Layer = ({ name, className, later, onLoad }: { name: string; className?: string; later?: boolean; onLoad?: () => void }) => (
-  <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} draggable={false} onLoad={onLoad} onError={onLoad} data-main={onLoad && ""} />
+  <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} fetchPriority={onLoad && !later ? "high" : undefined} draggable={false} onLoad={onLoad} onError={onLoad} data-main={onLoad && ""} />
 );
 
 /**
@@ -57,14 +57,22 @@ export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", classNa
   const arms = ARMS[mood];
   const body = useHere(`body-${c}`);
   const face = useHere(`face-${FACE[mood]}`);
-  // (body and face come up together: two eyes hanging in the air, with the rest on its way, are no friend of anyone's)
+  // (body and face come up together: two eyes hanging in the air, with the rest on its way, are no friend of anyone's.
+  // Until then, on a slow line, somebody in their colour already sits there: guest.css)
   const box = useRef<HTMLSpanElement>(null);
   const [whole, setWhole] = useState(false);
+  const late = useRef(false);
   const look = () => setWhole((was) => was || [...box.current!.querySelectorAll<HTMLImageElement>("[data-main]")].every((i) => i.complete));
   useLayoutEffect(look, []);
+  // (seen as a block of colour first, for a frame or more: then the picture wakes up in its place)
+  useEffect(() => {
+    if (whole) return;
+    const id = requestAnimationFrame(() => (late.current = true));
+    return () => cancelAnimationFrame(id);
+  }, [whole]);
   return (
     // (each breathes and blinks in their own time)
-    <span ref={box} className={`guest ${className}`} data-mood={mood} data-whole={whole ? "" : undefined} style={{ ["--own" as string]: `${-((c * 7) % 11) * 0.43}s` }} aria-hidden="true">
+    <span ref={box} className={`guest ${className}`} data-mood={mood} data-whole={whole ? "" : undefined} data-late={(whole && late.current) || undefined} style={{ ["--own" as string]: `${-((c * 7) % 11) * 0.43}s`, ["--c" as string]: SEAT_COLORS[c] }} aria-hidden="true">
       <span className="guest-body">
         {arms === "both" && <Layer className="guest-arm is-left" name={`arm-${c}`} />}
         {arms && <Layer className="guest-arm is-right" name={`arm-${c}`} />}

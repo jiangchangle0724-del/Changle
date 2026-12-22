@@ -434,43 +434,149 @@ def t_superlatives_whisper(browser):
 
 # ------------------------------------------------------------------ punchline
 
+def tap_answer(pg, slot):
+    """A finger on an answer: the two sides (and the final's stripes) lie one over the other, so it goes where that one shows."""
+    x, y = pg.evaluate("""slot => {
+        const s = document.querySelector('.pn-stage').getBoundingClientRect(), row = document.querySelector(`button.pn-row[data-slot="${slot}"]`);
+        if (row) { const r = row.getBoundingClientRect(); return [s.width * 0.3, r.top + r.height / 2]; }
+        const wide = !!document.querySelector('.pn-duel.is-wide'), line = document.querySelector('.pn-line').getBoundingClientRect();
+        return wide ? [slot ? line.x + 60 : line.x - 60, s.height * 0.35] : [s.width * 0.8, slot ? line.y + 44 : line.y - 44];
+    }""", slot)
+    pg.mouse.click(x, y)
+
+
+def write_answers(pg, answers, n=0):
+    """Everything this phone has to write, one prompt at a time in the same box."""
+    while pg.locator(".pn-chat textarea").count() and pg.locator(".pn-chat textarea").input_value() == "":
+        pg.locator(".pn-chat textarea").fill(answers[n % len(answers)])
+        pg.locator(".pn-send").click()
+        pg.wait_for_timeout(450)
+        n += 1
+    return n
+
+
 def t_punchline_single(browser):
-    pg = phone(browser, "solo", players=PLAYERS[:3])
+    pg = phone(browser, "solo", players=PLAYERS[:3], h=664)
     pg.goto(BASE + "#/g/punchline", wait_until="networkidle")
-    pg.wait_for_selector(".pl-prompt")
-    pg.get_by_role("button", name="开始").click()
+    if pg.locator(".game-setup").count() == 0:
+        pg.get_by_role("button", name="开始").click()
+    ok(until(lambda: pg.locator(".game-setup").count() == 1), "what can be chosen is one line above the button")
+    pg.wait_for_timeout(700)
+    pg.locator(".game-actions .btn-primary").click()
+    answers = ["冰箱里住着一只企鹅", "老板说今天放假", "外卖小哥是我前任", "我的猫会说英语", "月亮其实是个灯泡", "恐龙只是想减肥"]
     for i in range(3):
-        pg.wait_for_selector(".pass-curtain")
+        pg.wait_for_selector(".pn-curtain.is-shut .pn-front-name")
+        pg.wait_for_timeout(700)
         if i == 0:
-            pg.wait_for_timeout(3600)
             shot(pg, "pl-pass")
-        pg.locator(".game-actions .btn-primary").click()
-        pg.wait_for_selector(".pl-solo-write textarea")
-        boxes = pg.locator(".pl-solo-write textarea")
-        for j in range(boxes.count()):
-            if i == 2 and j == 1:
-                pg.get_by_role("button", name="想不出来？给我一个（分数减半）").last.click()
-                continue
-            boxes.nth(j).fill(["冰箱里住着一只企鹅", "老板说今天放假", "外卖小哥是我前任", "我的猫会说英语", "月亮其实是个灯泡", "恐龙只是想减肥"][(i * 2 + j) % 6])
+        ok(pg.locator(".pn-chat").count() == 0, "with the curtain shut there is nothing behind it to see")
+        pg.locator(".pn-go").click()
+        pg.wait_for_selector(".pn-chat textarea")
+        ok(pg.evaluate("document.activeElement?.tagName") == "TEXTAREA", "the curtain opens with the keyboard ready")
+        pg.wait_for_timeout(900)
+        if i == 2:
+            # nothing comes: the die throws three stock answers, and one of them goes in at half points
+            pg.locator(".pn-send.is-die").click()
+            ok(until(lambda: pg.locator(".pn-idea").count() == 3), "the die gives three to pick from")
+            pg.locator(".pn-idea").nth(1).click()
+            ok("减半" in pg.locator(".pn-out-note").inner_text(), "a stock answer says it scores half")
+            pg.locator(".pn-send").click()
+            pg.wait_for_timeout(500)
         if i == 0:
             shot(pg, "pl-write")
-        pg.locator(".game-actions button[type=submit]").click()
-    pg.wait_for_selector(".sh-stage .sh-ans")
-    pg.wait_for_timeout(4200)
+            pg.locator(".pn-chat textarea").fill(answers[0])
+            pg.locator(".pn-chat textarea").press("Enter")
+            pg.wait_for_timeout(500)
+            pg.locator(".pn-steps button").first.click()
+            ok(pg.locator(".pn-chat textarea").input_value() == answers[0], "the first answer can be gone back to")
+            pg.locator(".pn-steps button").nth(1).click() if pg.locator(".pn-steps button").nth(1).is_enabled() else pg.locator(".pn-send").click()
+            pg.wait_for_timeout(500)
+        write_answers(pg, answers, i * 2 + 1)
+    ok(until(lambda: pg.locator(".pn-front-host").count() == 1), "all in: the phone goes in the middle")
+    pg.locator(".pn-go").click()
+    pg.wait_for_selector(".pn-duel")
+    ok(until(lambda: pg.locator(".pn-stage").get_attribute("data-lit") == "1", 9000), "the prompt first, then the answers light the screen")
     shot(pg, "pl-present")
-    pg.get_by_role("button", name="念完了，开始举手").click()
-    pg.wait_for_selector(".pl-tally-row")
-    pg.locator(".pl-tally-row").first.locator("button[aria-label$='多一票']").click()
+    pg.locator(".pn-go").click()
+    ok(until(lambda: pg.locator("button.pn-band").count() == 2), "the vote: both answers can be tapped")
     pg.wait_for_timeout(500)
+    tap_answer(pg, 1)
+    pg.wait_for_timeout(700)
+    ok(pg.locator('.pn-votes[data-slot="1"] .pn-glove').count() == 1, "a tap is a hand on that answer")
+    tap_answer(pg, 0)
+    pg.wait_for_timeout(700)
+    ok(pg.locator('.pn-votes[data-slot="0"] .pn-glove').count() == 1 and pg.locator('.pn-votes[data-slot="1"] .pn-glove').count() == 0, "every hand is counted: one more here comes over from there")
+    # and by pulling the line between them, all the way over
+    grip = pg.locator(".pn-call.is-grip").bounding_box()
+    pg.mouse.move(grip["x"] + 20, grip["y"] + 20)
+    pg.mouse.down()
+    for k in range(1, 9):
+        pg.mouse.move(grip["x"] + 20, grip["y"] + 20 - k * 30)
+        pg.wait_for_timeout(20)
+    pg.mouse.up()
+    pg.wait_for_timeout(700)
+    ok(pg.locator('.pn-votes[data-slot="1"] .pn-glove').count() == 1, "the line can be pulled to where the hands are")
     shot(pg, "pl-board")
-    pg.get_by_role("button", name="揭晓是谁写的").click()
-    pg.wait_for_selector(".sh-by")
-    pg.wait_for_timeout(4600)
+    pg.locator(".pn-go").click()
+    ok(until(lambda: pg.locator(".pn-name").count() == 2), "the names come out")
+    pg.wait_for_timeout(3000)
     shot(pg, "pl-result")
-    ok(pg.locator(".sh-sweep").count() == 0, "one vote is not a sweep (needs two)")
-    ok(pg.locator(".sh-token .pl-hand").count() == 1, "the counted hand shows up on the answer")
-    pg.wait_for_timeout(1200)
+    ok(pg.locator(".pn-sweep").count() == 0, "one vote is not a sweep (needs two)")
+    pg.wait_for_timeout(2600)
     clear_stamps([pg])
+    # left in the middle and come back to: the same show, the same scores
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name="继续这局").click()
+    ok(until(lambda: pg.locator(".pn-duel").count() == 1), "after a reload the game goes on where it was")
+    errors([pg])
+    pg.context.close()
+    punchline_said(browser)
+
+
+def punchline_said(browser):
+    """开口说: no typing. Two at a time say theirs, and the hands go up."""
+    pg = phone(browser, "said", players=PLAYERS[:4], h=664)
+    pg.goto(BASE + "#/g/punchline", wait_until="networkidle")
+    if pg.locator(".game-setup").count() == 0:
+        pg.get_by_role("button", name="开始").click()
+    pg.wait_for_selector(".game-setup")
+    pg.wait_for_timeout(700)
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="开口说").click()
+    pg.locator(".game-setup-done button").click()
+    pg.wait_for_timeout(500)
+    ok("开口说" in pg.locator(".game-setup").inner_text(), "the setup line says it is spoken")
+    pg.locator(".game-actions .btn-primary").click()
+    ok(until(lambda: pg.locator(".pn-front-round.is-alone").count() == 1), "nobody is handed the phone: the round's name, and the show")
+    pg.wait_for_timeout(600)
+    pg.locator(".pn-go").click()
+    ok(until(lambda: pg.locator(".pn-turn-clock").count() == 1, 9000), "once the prompt is read, whoever is first has fifteen seconds")
+    first = pg.locator('.pn-say[data-slot="0"] .pn-sr').inner_text()
+    ok(first in [p["name"] for p in PLAYERS[:4]] and first in pg.locator(".pn-call.is-how").inner_text(), "their name has the whole screen")
+    pg.wait_for_timeout(700)
+    shot(pg, "pl-said-turn")
+    pg.locator(".pn-go").last.click()
+    ok(until(lambda: pg.locator('.pn-votes[data-slot="1"] .pn-turn-clock').count() == 1), "then the other one's turn")
+    pg.locator(".pn-go.is-die").click()
+    ok(until(lambda: "念出来" in pg.locator(".pn-call.is-how").inner_text()), "nothing comes to mind: the die gives a line to read out")
+    ok(pg.locator(".pn-go.is-die").count() == 0, "once")
+    pg.locator(".pn-go").last.click()
+    ok(until(lambda: pg.locator("button.pn-band").count() == 2), "then the hands")
+    pg.wait_for_timeout(1500)
+    for _ in range(2):
+        tap_answer(pg, 0)
+        pg.wait_for_timeout(300)
+    pg.locator(".pn-go").last.click()
+    ok(until(lambda: pg.locator(".pn-sweep").count() == 1), "every hand for one of them: a punchline")
+    ok(pg.locator('.pn-say[data-slot="0"] .pn-sr').inner_text() == first, "it is still their name up there")
+    pg.wait_for_timeout(5200)
+    clear_stamps([pg])
+    # left in the middle and come back to
+    pg.locator(".pn-go").last.click()
+    pg.wait_for_timeout(500)
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name="继续这局").click()
+    ok(until(lambda: pg.locator(".pn-turn-clock").count() == 1, 9000), "after a reload it is still said, not written")
     errors([pg])
     pg.context.close()
 
@@ -479,34 +585,58 @@ def t_punchline_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_game(host, everyone, "punchline")
+    for g in everyone:
+        g.wait_for_selector(".pn-chat textarea", timeout=8000)
     shot(host, "pl-net-write")
     answers = ["我的手机先睡了", "Wi-Fi 叫 别偷了", "外星人要求退货", "冰箱在开会", "猫已读不回", "老板也想辞职"]
     n = 0
     for g in everyone:
-        # one prompt at a time: the next box comes up once the last one is sent
-        ok(g.locator(".pl-write form textarea").count() == 1, f"{g._name}: one box at a time")
-        while g.locator(".pl-write form textarea").count():
-            g.locator(".pl-write form textarea").first.fill(answers[n % len(answers)])
-            g.locator(".pl-write form button[type=submit]").first.click()
-            g.wait_for_timeout(150)
-            n += 1
+        ok(g.locator(".pn-chat textarea").count() == 1, f"{g._name}: one box at a time")
+        n = write_answers(g, answers, n)
         if g is not everyone[-1]:  # (the last one's answers end the writing)
-            ok(g.locator(".pl-write .pl-sent").count() == 2, f"{g._name}: both answers sent, each on its own line")
-    ok(until(lambda: view(host)["phase"] == "vote"), "all answers in: voting starts")
+            ok(until(lambda: g.locator(".pn-writer").count() == 3), f"{g._name}: both sent, and who is still writing")
+            ok(all(x["done"] for x in view(g)["mine"]), f"{g._name}: the room has both")
+    ok(until(lambda: view(host)["phase"] == "vote", 25000), "all answers in: read out, then voting starts")
     host.wait_for_timeout(500)
     voter = next(g for g in everyone if view(g)["match"]["canVote"])
-    ok(voter.locator(".sh-stage.is-phone").count() == 1, "no TV in the room: every phone plays the show")
+    ok(voter.locator(".pn-stage.is-phone").count() == 1, "no TV in the room: every phone plays the show")
     voter.wait_for_timeout(400)
     shot(voter, "pl-net-vote")
-    voter.locator(".sh-ans.is-tappable").first.click()
+    tap_answer(voter, 0)
     ok(until(lambda: view(host)["phase"] == "result"), "the only voter voted: result")
     host.wait_for_timeout(1200)
     shot(host, "pl-net-result")
     v = view(host)
-    ok(sum((a["votes"] or 0) for a in v["match"]["answers"]) == 1, "one vote counted")
+    ok(v["match"]["answers"][0]["votes"] == 1 and v["match"]["answers"][1]["votes"] == 0, "one vote counted, on the answer that was tapped")
     clear_stamps(everyone)
     host.get_by_role("button", name="下一题").click()
-    ok(until(lambda: view(host)["phase"] in ("vote", "result")), "next matchup")
+    ok(until(lambda: view(host)["phase"] in ("present", "vote", "result") and view(host)["match"]["n"] == 2), "next matchup")
+    # on to the end, the host pressing on, and then once more from the start
+    for _ in range(90):
+        v = view(host)
+        if v["phase"] == "end":
+            break
+        if v["phase"] == "write":
+            host.wait_for_timeout(3800)
+            for g in everyone:
+                n = write_answers(g, answers, n)
+            until(lambda: view(host)["phase"] != "write")
+        else:
+            clear_stamps(everyone)
+            host.wait_for_timeout(650)
+            if view(host)["phase"] == v["phase"] and host.locator(".pn-foot .host-btn").count():
+                host.locator(".pn-foot .host-btn").first.click()
+            host.wait_for_timeout(200)
+    ok(view(host)["phase"] == "end", "three rounds, to the prizes")
+    host.wait_for_timeout(13800)
+    clear_stamps(everyone)
+    host.get_by_role("button", name="再来一局").click()
+    ok(until(lambda: view(host)["phase"] == "write" and view(host)["round"] == 1), "the host plays again")
+    host.wait_for_timeout(3900)
+    for g in everyone:
+        ok(until(lambda: g.locator(".pn-chat textarea").count() == 1), f"{g._name}: new prompts to answer, though the last game had a first and a second one too")
+        n = write_answers(g, answers, n)
+    ok(until(lambda: view(host)["phase"] == "present"), "and with everyone's in, the show starts")
     errors(everyone)
     for g in everyone:
         g.context.close()

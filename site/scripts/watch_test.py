@@ -626,10 +626,10 @@ def t_drama(t):
 def t_punchline(t):
     t.start("punchline")
     for s in t.screens:
-        ok(until(lambda s=s: s.locator(".sh-stage.is-tv").count() == 1, 8000), f"punchline: the {s._name} plays the whole show")
+        ok(until(lambda s=s: s.locator(".pn-stage.is-tv").count() == 1, 8000), f"punchline: the {s._name} plays the whole show")
     t.tv.wait_for_timeout(3600)
     shot(t.screens, "pl-01-write")
-    ok(t.watcher.locator(".sh-writer").count() == 3, "punchline: the watcher sees the three writers, and isn't one")
+    ok(t.watcher.locator(".pn-writer").count() == 3, "punchline: the watcher sees the three writers, and isn't one")
     # the host who switches to watching keeps the host's buttons: the game waits on them
     host = t.host
     host.locator(".table-btn").click()
