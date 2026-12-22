@@ -13,10 +13,10 @@ import { handsOf } from "./hands";
 import type { Pack } from "./pack";
 import { printOf } from "./print";
 import { Stickers } from "./stickers";
-import { Troupe, type PlayerNow } from "./troupe";
+import { Troupe, type Line, type PlayerNow } from "./troupe";
 import { World } from "./world";
 
-export type Scene = "lobby" | "title" | "dance" | "still" | "results";
+export type Scene = "lobby" | "title" | "learn" | "dance" | "still" | "results";
 
 export interface Moment {
   scene: Scene;
@@ -36,6 +36,10 @@ export interface Moment {
   players: readonly PlayerNow[];
   /** the results' star, on the turntable */
   star: string | null;
+  /** this dance's teaching has words, on the left: everybody on the coach's right */
+  lesson: boolean;
+  /** how much of the picture's width the words (and the video) take on the left and on the right */
+  sides: readonly [left: number, right: number];
   /** page clock (ms) */
   local: number;
 }
@@ -143,9 +147,20 @@ export class Show {
     // (upright: the coach fills the width, low in the picture; there's a video over it)
     if (asp < 1) return { tall: Math.max(3.1, 1.96 / asp), y: Math.max(3.1, 1.96 / asp) * 0.31 + 0.02, eye: 1.5, pan: 0 };
     const narrow = asp < 1.5;
-    if (m.scene === "lobby") return { tall: narrow ? 3.7 : 3.25, y: narrow ? 1.22 : 1.06, eye: 1.62, pan: narrow ? -0.17 : -0.155 };
-    if (m.scene === "results") return { tall: narrow ? 3.9 : 3.30, y: narrow ? 1.35 : 1.18, eye: 1.55, pan: 0 };
-    return { tall: narrow ? 3.7 : 3.08, y: narrow ? 1.28 : 1.04, eye: 1.72, pan: 0 };
+    const v: View =
+      m.scene === "lobby" ? { tall: narrow ? 3.7 : 3.25, y: narrow ? 1.22 : 1.04, eye: 1.62, pan: 0 }
+      : m.scene === "results" ? { tall: narrow ? 4.1 : 3.62, y: narrow ? 1.42 : 1.34, eye: 1.62, pan: 0 }
+      : { tall: narrow ? 3.7 : 3.08, y: narrow ? 1.28 : 1.04, eye: 1.72, pan: 0 };
+    const [left, right] = m.sides;
+    if (m.scene === "lobby" || m.scene === "results") v.pan = (left - right) / 2;
+    else {
+      // the coach in the middle, unless what's beside it would cover an arm
+      const arm = 0.95 / (v.tall * asp);
+      const low = left + arm - 0.5;
+      const high = 0.5 - right - arm;
+      v.pan = low > high ? (low + high) / 2 : Math.min(high, Math.max(low, 0));
+    }
+    return v;
   }
 
   frame(m: Moment) {
@@ -196,10 +211,9 @@ export class Show {
     feet.push([this.coach.mesh.position.x + pose.rx + pose.px, this.coach.mesh.position.z + pose.rz + pose.pz, 0.98 * this.coach.mesh.scale.x]);
 
     // ---- everybody
-    const wide = ((v.tall * this.w) / Math.max(1, this.h)) * (0.5 - Math.abs(v.pan));
-    feet.push(
-      ...this.troupe.frame({ players: m.players, line: m.scene === "results" ? "bow" : "wings", star: m.star, scene: m.scene === "title" ? "still" : m.scene, doing: m.doing, p: m.p, secs: this.secs, local: now, dt, wide, frac }),
-    );
+    const line: Line = m.scene === "results" ? "bow" : m.lesson && (m.scene === "learn" || m.scene === "title") ? "class" : "wings";
+    const wide = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
+    feet.push(...this.troupe.frame({ players: m.players, line, away: m.scene === "title" && !this.reduced, star: m.star, scene: m.scene === "title" ? "still" : m.scene === "learn" ? "dance" : m.scene, doing: m.doing, p: m.p, secs: this.secs, local: now, dt, wide, frac }));
     this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);
     this.stickers.tick();
     this.fresh = false;
@@ -245,8 +259,10 @@ export class Show {
       if (c.t >= 1) this.change = null;
     }
     const aside = m.scene === "results" && m.star !== null;
-    const to = aside ? { x: 0.98, z: -0.72, s: 0.86, y: -0.28 } : { x: 0, z: 0, s: 1, y: 0 };
-    const k = this.fresh || this.reduced ? 1 : 1 - Math.exp(-dt * 4);
+    // (the results: the turntable is the star's, so the coach goes off)
+    const to = aside ? { x: 4.6, z: -0.9, s: 0.9, y: -0.6 } : { x: 0, z: 0, s: 1, y: 0 };
+    const k = this.fresh || this.reduced ? 1 : 1 - Math.exp(-dt * 3);
+    mesh.visible = mesh.position.x < 4.4;
     mesh.position.x += (to.x - mesh.position.x) * k;
     mesh.position.z += (to.z - mesh.position.z) * k;
     this.size += (to.s - this.size) * k;

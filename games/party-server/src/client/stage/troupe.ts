@@ -32,7 +32,8 @@ export interface PlayerNow {
   wrong?: { mask: number; at: number };
 }
 
-export type Line = "wings" | "bow";
+/** Where they stand: both sides of the coach, all on its right (the words are on the left), or in a row for the results. */
+export type Line = "wings" | "class" | "bow";
 
 /** Where the k-th on a side stands (x out from the middle, z towards the room), nearest first. */
 const WING: readonly (readonly [number, number])[] = [
@@ -60,13 +61,25 @@ export interface Spot {
 export function wings(sides: readonly (1 | -1)[], wide: number): Spot[] {
   const count = { r: 0, l: 0 };
   const most = Math.max(sides.filter((x) => x > 0).length, sides.filter((x) => x < 0).length);
-  const s = most <= 1 ? 0.76 : most <= 2 ? 0.70 : most <= 4 ? 0.64 : 0.58;
+  const s = most <= 1 ? 0.72 : most <= 2 ? 0.66 : most <= 4 ? 0.62 : 0.56;
   const far = Math.max(...WING.slice(0, Math.max(1, most)).map(([x, z]) => x / (1 + -z * 0.15)));
   const k = Math.min(1.06, Math.max(0.42, (wide - 0.36) / far));
   return sides.map((side) => {
     const i = side > 0 ? count.r++ : count.l++;
     const [x, z] = WING[Math.min(i, WING.length - 1)]!;
     return { x: side * x * k, z, s: s * Math.min(1, 0.45 + 0.55 * k + 0.02) };
+  });
+}
+
+/** A lesson: everybody on the coach's right, in rows of three, each row between the shoulders of the one before it. */
+export function rows(n: number, wide: number): Spot[] {
+  const from = 1.32;
+  const each = Math.max(0.36, (wide * 0.97 - 0.26 - from) / 2);
+  const s = Math.min(n <= 3 ? 0.64 : 0.56, each * 1.1);
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / 3);
+    const inRow = Math.min(3, n - row * 3);
+    return { x: from + (i % 3) * each + (row % 2 ? each * 0.5 : inRow === 1 ? each : inRow === 2 ? each * 0.5 : 0), z: 0.30 - row * 0.80, s };
   });
 }
 
@@ -121,16 +134,19 @@ export class Troupe {
   /** How somebody comes on: called as each lands (the page plays a sound). */
   onLand: ((id: string) => void) | null = null;
 
-  frame(o: { players: readonly PlayerNow[]; line: Line; star: string | null; scene: "lobby" | "dance" | "results" | "still"; doing: Doing; p: number; secs: number; local: number; dt: number; wide: number; frac: number }): [number, number, number][] {
+  frame(o: { players: readonly PlayerNow[]; line: Line; away: boolean; star: string | null; scene: "lobby" | "dance" | "results" | "still"; doing: Doing; p: number; secs: number; local: number; dt: number; wide: number; frac: number }): [number, number, number][] {
     const { players, dt, local, secs } = o;
     const here = new Set(players.map((p) => p.id));
     const rest = o.line === "bow" ? players.filter((p) => p.id !== o.star) : players;
     let spots: Spot[];
     if (o.line === "bow") spots = bow(rest.length, o.wide, true);
+    else if (o.line === "class") spots = rows(players.length, o.wide);
     else {
       let k = 0;
       spots = wings(players.map((p) => (p.team !== undefined ? (p.team ? 1 : -1) : k++ % 2 ? -1 : 1)), o.wide);
     }
+    // (a song's name in lights: they wait in the wings, and hop on as the dance begins)
+    if (o.away) spots = spots.map((q) => ({ ...q, x: q.x + Math.sign(q.x) * 2.2 }));
     const feet: [number, number, number][] = [];
     for (const [i, p] of players.entries()) {
       const starring = o.line === "bow" && p.id === o.star;
@@ -152,8 +168,10 @@ export class Troupe {
       }
       const far = Math.hypot(m.at.x - to.x, m.at.z - to.z);
       const k = this.reduced ? 1 : 1 - Math.exp(-dt * 6);
-      m.at.x += (to.x - m.at.x) * k;
-      m.at.z += (to.z - m.at.z) * k;
+      // (across the stage: round behind the coach)
+      const behind = far > 0.7 && (Math.sign(to.x) !== Math.sign(m.at.x) || Math.abs(m.at.x) < 1.1) && o.line !== "bow";
+      m.at.x += (to.x - m.at.x) * (behind ? k * 0.6 : k);
+      m.at.z += ((behind ? -1.3 : to.z) - m.at.z) * k;
       m.at.s += (to.s - m.at.s) * k;
       if (far > 0.25 && m.hop <= 0.001 && !this.reduced) m.hopV = 1.3;
       this.pose(m, p, o, i, starring);
@@ -182,7 +200,7 @@ export class Troupe {
     const own = o.secs + i * 1.73;
     let pose;
     let doing: Doing = { kind: "idle" };
-    if (p.live && o.scene === "dance") {
+    if (p.live && (o.scene === "dance" || starring)) {
       if (!m.eased || m.eased.length !== p.live.length) m.eased = Float32Array.from(p.live);
       const k = 1 - Math.exp(-dt / 0.055);
       for (let q = 0; q < p.live.length; q++) m.eased[q]! += (p.live[q]! - m.eased[q]!) * k;
@@ -206,25 +224,27 @@ export class Troupe {
         doing = starring ? o.doing : { kind: i % 3 === 1 ? "clap" : "cheer" };
         pose = starring ? poseOf(o.doing, o.p, o.secs) : poseOf(doing, (local / 1000) * 1.9 + i * 0.37, own);
       } else {
-        const e = Math.min(1, Math.max(0, p.e * 1.7 - 0.12));
+        // the lobby: shake your phone and your 团子 dances with the coach, as hard as you do
+        const e = o.scene === "lobby" ? Math.min(1, Math.max(0, p.e * 1.7 - 0.12)) : 0;
         const idle = poseOf({ kind: "idle" }, 0, own);
-        pose = e > 0.02 ? mix(idle, poseOf({ kind: "cheer" }, (local / 1000) * 2.6, own), e, false) : idle;
-        if (e > 0.4) doing = { kind: "cheer" };
+        const along: Doing = o.doing.kind === "move" ? o.doing : { kind: "cheer" };
+        pose = e > 0.02 ? mix(idle, poseOf(along, along.kind === "move" ? o.p : (local / 1000) * 2.6, own), e, false) : idle;
+        if (e > 0.4) doing = along;
       }
     }
     // hands, a face for how it's going
     d.setHands(...handsOf(doing, o.p));
     if (p.hitAt > m.hitAt) {
       m.hitAt = p.hitAt;
-      if (!this.reduced) m.hopV = Math.max(m.hopV, 0.75 + 0.28 * (p.rating ?? 2));
-      d.light(HIT, 0.20);
+      if (!this.reduced && m.hop < 0.03) m.hopV = Math.max(m.hopV, 0.75 + 0.28 * (p.rating ?? 2));
+      d.light(HIT, 0.07);
       m.face = RATE_FACE[p.rating ?? 2]!;
       m.faceUntil = local + 700;
     }
     if (p.goldAt > m.goldAt) {
       m.goldAt = p.goldAt;
       d.light(GOLD, 0.75);
-      if (!this.reduced) m.hopV = 2.6;
+      if (!this.reduced && m.hop < 0.12) m.hopV = 2.4;
       m.face = "star";
       m.faceUntil = local + 1400;
     }
@@ -252,7 +272,7 @@ export class Troupe {
     }
     if (age >= FALL) {
       m.hopV -= 11.5 * dt;
-      m.hop += m.hopV * dt;
+      m.hop = Math.min(0.42, m.hop + m.hopV * dt);
       if (m.hop <= 0) {
         if (m.hopV < -0.9) m.squash = Math.max(m.squash, Math.min(1, -m.hopV / 3.4));
         m.hop = 0;

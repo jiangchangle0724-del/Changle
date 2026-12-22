@@ -63,6 +63,7 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
 
 /** The two hands at a beat position (p: 0 is count 1). */
 export function handsOf(d: Doing, p: number): [HandShape, HandShape] {
+  if (d.kind === "invite") return ["point", "fist"];
   const h = d.kind === "move" ? HANDS[d.id] : d.kind === "cheer" ? "vee" : undefined;
   if (!h) return ["open", "open"];
   let pair: Pair = "open";

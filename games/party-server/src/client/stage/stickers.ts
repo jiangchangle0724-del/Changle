@@ -2,7 +2,7 @@
 // out with a white edge like a sticker. The TV shows the move that's on as a strip of them, and the
 // next one coming, so nobody has to read. Drawn by the stage's own graphics chip while a song gets
 // ready, one at a time between frames.
-import { AmbientLight, DirectionalLight, NoToneMapping, OrthographicCamera, SRGBColorSpace, Scene, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
+import { AmbientLight, Color, DirectionalLight, NoToneMapping, OrthographicCamera, SRGBColorSpace, Scene, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { poseOf } from "../coach/moves";
 import { exaggerate } from "../coach/pose";
 import { faceOf, styleOf } from "../coach/style";
@@ -29,6 +29,8 @@ export class Stickers {
   private busy = false;
   private readonly made = new Map<string, HTMLCanvasElement>();
   onReady: (() => void) | null = null;
+  /** the checks draw in software, where waiting for the picture takes ten seconds: all of them at once instead */
+  atOnce = false;
 
   constructor(
     private readonly r: WebGLRenderer,
@@ -36,9 +38,9 @@ export class Stickers {
     env: Texture | null,
   ) {
     this.scene.environment = env;
-    this.scene.environmentIntensity = 1.25;
-    this.scene.add(new AmbientLight("#ffffff", 0.5));
-    const key = new DirectionalLight("#fff6ea", 1.9);
+    this.scene.environmentIntensity = 1.0;
+    this.scene.add(new AmbientLight("#ffffff", 0.32));
+    const key = new DirectionalLight("#fff6ea", 1.6);
     key.position.set(-2, 4, 6);
     this.scene.add(key);
     this.cam.position.set(0, 1.32, 8);
@@ -77,9 +79,40 @@ export class Stickers {
   /** Draw the next one, if there is one: between frames, never two at once. */
   tick() {
     if (this.busy || !this.dancer) return;
+    if (this.atOnce) {
+      if (!this.queue.length) return;
+      for (let job = this.queue.shift(); job; job = this.queue.shift()) {
+        this.draw(job);
+        const px = new Uint8Array(W * H * 4);
+        this.r.setRenderTarget(this.target);
+        this.r.readRenderTargetPixels(this.target, 0, 0, W, H, px);
+        this.r.setRenderTarget(null);
+        this.made.set(job.key, cutOut(px));
+      }
+      this.onReady?.();
+      return;
+    }
     const job = this.queue.shift();
     if (!job) return;
     this.busy = true;
+    this.draw(job);
+    const px = new Uint8Array(W * H * 4);
+    this.r
+      .readRenderTargetPixelsAsync(this.target, 0, 0, W, H, px)
+      .then(() => {
+        this.made.set(job.key, cutOut(px));
+        // (a room that has danced everything: the oldest go)
+        while (this.made.size > 260) this.made.delete(this.made.keys().next().value as string);
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.busy = false;
+        this.onReady?.();
+      });
+  }
+
+  private draw(job: { move: string; at: number }) {
+    if (!this.dancer) return;
     const d = this.dancer;
     const st = styleOf(this.song);
     const doing = { kind: "move", id: job.move } as const;
@@ -103,18 +136,6 @@ export class Stickers {
     r.setClearColor("#0e0c22", 1);
     r.toneMapping = tone;
     r.shadowMap.autoUpdate = auto;
-    const px = new Uint8Array(W * H * 4);
-    r.readRenderTargetPixelsAsync(this.target, 0, 0, W, H, px)
-      .then(() => {
-        this.made.set(job.key, cutOut(px));
-        // (a room that has danced everything: the oldest go)
-        while (this.made.size > 260) this.made.delete(this.made.keys().next().value as string);
-      })
-      .catch(() => {})
-      .finally(() => {
-        this.busy = false;
-        this.onReady?.();
-      });
   }
 
   dispose() {
@@ -124,7 +145,6 @@ export class Stickers {
     this.made.clear();
   }
 }
-import { Color } from "three";
 const WHITE = new Color("#ffffff");
 
 /** The picture, right way up, with a white edge round it. */

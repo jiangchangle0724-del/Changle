@@ -16,6 +16,7 @@ import {
   InstancedMesh,
   LatheGeometry,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -191,7 +192,7 @@ void main() {
     this.mirrorOff.push(full);
 
     // ---- the floor: near black, a mirror a little rough, rings of light running out on each beat
-    this.mirror = new WebGLRenderTarget(16, 16, { minFilter: LinearFilter, magFilter: LinearFilter, samples: 0 });
+    this.mirror = new WebGLRenderTarget(16, 16, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, samples: 0 });
     this.owned.push(this.mirror);
     this.floor = this.shader({
       uniforms: { uMir: { value: this.mirror.texture }, uMat: { value: new Matrix4() }, uMirOn: { value: 1 }, uA: { value: this.cA }, uB: { value: this.cB }, uN: { value: this.cN }, uT: { value: 0 }, uBeat: { value: 0 }, uOn: { value: 0 }, uHype: { value: 0 }, uSpin: { value: 0 }, uFlash: { value: 0 }, uPx: { value: new Vector2(1 / 640, 1 / 360) } },
@@ -234,23 +235,22 @@ void main() {
   float fres = 0.16 + 0.84 * pow(1.0 - max(v.y, 0.0), 3.6);
   vec3 ref = vec3(0.0);
   if (uMirOn > 0.5) {
-    // a little rough: seven looks along a short upright smear, longer the further from the feet, and a slow ripple
+    // a little rough: seven looks at a softened picture along a short upright smear, and a slow ripple
     vec2 uv = vM.xy / vM.w;
-    vec2 rip = (vec2(noise(vW.xz * 7.0), noise(vW.zx * 7.0 + 9.0)) - 0.5) * vec2(0.0045, 0.003);
-    float g = hash(gl_FragCoord.xy) - 0.5;
+    vec2 rip = (vec2(noise(vW.xz * 7.0), noise(vW.zx * 7.0 + 9.0)) - 0.5) * vec2(0.0040, 0.0026);
     float ws = 0.0;
     for (int i = 0; i < 7; i++) {
-      float k = (float(i) + g) / 3.0 - 1.0;
-      float wt = exp(-k * k * 2.2);
-      vec3 s1 = texture2D(uMir, uv + rip + vec2(uPx.x * k * 1.7 * (mod(float(i), 2.0) * 2.0 - 1.0), uPx.y * k * 6.5)).rgb;
-      ref += s1 / (1.0 + 0.55 * max(s1.r, max(s1.g, s1.b))) * wt;
+      float k = float(i) / 3.0 - 1.0;
+      float wt = exp(-k * k * 2.0);
+      vec3 s1 = textureLod(uMir, uv + rip + vec2(0.0, uPx.y * k * 7.5), 1.5 + abs(k) * 0.9).rgb;
+      ref += s1 * wt;
       ws += wt;
     }
     ref /= ws;
   }
   col += glow;
   col = mix(col, gold * 0.62, min(1.0, inlay) * inside * 0.75);
-  col += ref * mix(0.30, 0.90, fres) * mix(1.0, 1.1, inside);
+  col += ref * mix(0.34, 0.92, fres) * mix(1.0, 1.1, inside);
   // away into the light behind
   gl_FragColor = vec4(col, smoothstep(8.2, 3.0, length(vW.xz - vec2(0.0, 0.9))));
   #include <tonemapping_fragment>
@@ -388,7 +388,7 @@ void main() {
   vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
   float flip = 0.35 + 0.65 * abs(sin(vSpin * 1.7));
   vec3 col = vS.x < 0.34 ? uN : vS.x < 0.67 ? mix(uA, vec3(1.0), 0.45) : vec3(1.0);
-  float m = 0.0; float k = int(uKind + 0.5) == 6 ? 1.0 : 1.0;
+  float m = 0.0;
   int kind = int(uKind + 0.5);
   if (kind == 0) { m = step(max(abs(q.x) / 0.30, abs(q.y) / (0.52 * flip)), 1.0); vec3 cc = vS.z < 0.25 ? vec3(1.0, 0.37, 0.64) : vS.z < 0.5 ? vec3(1.0, 0.82, 0.24) : vS.z < 0.75 ? vec3(0.19, 0.73, 1.0) : vec3(0.71, 0.91, 0.23); col = cc * cc; }
   else if (kind == 1) { vec2 e = q / vec2(0.34 * flip + 0.1, 0.62); m = smoothstep(1.0, 0.86, length(e)) ; col = mix(vec3(1.0, 0.42, 0.55), vec3(1.0, 0.80, 0.86), vS.z); }
@@ -728,7 +728,16 @@ void main() {
       r.clear();
       const tone = r.toneMapping;
       r.toneMapping = 0;
+      // (its picture has no room for more than white: the neon in it at its own colour, not burnt out)
+      const { tmp } = this;
+      tmp.c.copy(this.tube.color);
+      this.tube.color.copy(this.cN).multiplyScalar(0.62);
+      const uK = this.halo.uniforms.uK!;
+      const k = uK.value as number;
+      uK.value = k * 0.45;
       r.render(scene, m);
+      this.tube.color.copy(tmp.c);
+      uK.value = k;
       r.toneMapping = tone;
       gl.frontFace(gl.CCW);
       r.setRenderTarget(null);
