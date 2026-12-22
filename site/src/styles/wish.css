@@ -449,6 +449,11 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-float);
 }
+/* (it lies over the three buttons: once it's there, they are gone, their light and their focus too) */
+.wish-go:has(~ .wish-after) {
+  visibility: hidden;
+  transition: visibility 0s var(--dur-emphasis);
+}
 .wish-after strong {
   padding-right: var(--tap);
   font-size: var(--text-lg);
@@ -528,6 +533,7 @@
   -webkit-line-clamp: 2;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .wish-row-text small {
   color: var(--color-text-2);

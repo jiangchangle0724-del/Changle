@@ -108,7 +108,7 @@ export function Home({
         {/* a tab whose file is still on the way (a slow network, right after opening): its shape, not a blank (C5) */}
         <Suspense
           fallback={
-            <div className="tab-loading" aria-busy="true">
+            <div className={tab === "wish" ? "tab-loading is-jar" : "tab-loading"} aria-busy="true">
               <span className="ui-visually-hidden">{labels.loading[lang]}</span>
             </div>
           }

@@ -42,7 +42,7 @@ export const W = {
   failed: t("没成功，检查一下网络。", "That didn't go through. Check your connection."),
   // the sheet it is written in
   ask: t("想玩什么，或者想要什么工具？", "What would you like to play, or to have?"),
-  placeholder: t("比如：狼人杀，每人用自己的手机", "Say: Werewolf, everyone on their own phone"),
+  placeholder: t("比如：狼人杀，\n每人用自己的手机", "Say: Werewolf, everyone on their own phone"),
   stuck: t("没想好？点一个开头", "Not sure yet? Start with one of these"),
   detail: t("再说细一点", "Say a little more"),
   detailHint: t("怎么玩、几个人、在哪玩，想到什么写什么", "How it goes, how many, where: whatever comes to mind"),

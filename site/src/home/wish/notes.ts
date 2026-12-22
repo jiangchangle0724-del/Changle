@@ -29,7 +29,8 @@ export const wishSfx = {
     const b = bus();
     if (!b) return;
     const n = SCALE[paper % SCALE.length] - 12;
-    [0, 4, 7].forEach((d, i) => marimba(b, { f: midiHz(n + d), at: i * 0.055, peak: 0.1 }));
+    // (heard again and again: softer than what happens once)
+    [0, 4, 7].forEach((d, i) => marimba(b, { f: midiHz(n + d), at: i * 0.055, peak: 0.062 }));
   },
   /** the paper opens */
   paper() {
