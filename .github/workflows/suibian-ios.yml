@@ -2,7 +2,8 @@
 # this opens both versions in Apple's iPhone simulator, where the page goes through itself (tools/suibian/scripts/ios).
 # The run's summary says how long the screen stood still at each step; its artifact has pictures and a film
 # of each (`gh run download`). Chromium on Linux can't show what only Safari does. Free on a public repository.
-# Nothing here blocks a merge.
+# Nothing here blocks a merge. "Before" is main as the pull request found it, or the commit named by a line
+# "ios-suibian: before <its 40 letters>" in the pull request's text.
 name: suibian ios
 
 on:
@@ -21,7 +22,8 @@ concurrency:
 jobs:
   look:
     if: github.event.label.name == 'ios-suibian' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: macos-latest
+    # (the newer arm Macs are few and every chat waits for them; an Intel one comes at once, with the same simulators)
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - name: Take the label off, so putting it on again runs this again
@@ -35,9 +37,17 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           path: after
           persist-credentials: false
+      - name: What to compare with
+        id: before
+        run: |
+          named=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -nE 's/^ios-suibian: before ([0-9a-f]{40})$/\1/p' | head -1)
+          echo "sha=${named:-$BASE}" | tee -a "$GITHUB_OUTPUT"
+        env:
+          TEXT: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ steps.before.outputs.sha }}
           path: before
           persist-credentials: false
       - uses: actions/setup-node@v6

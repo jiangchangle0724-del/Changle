@@ -44,7 +44,7 @@ export interface Env {
   OPENS?: Limiter;
   /** changle.ca's rooms server: whose site session this is (who.ts). */
   SITE?: Fetcher;
-  /** Its door for AI features: three uses a day for each account, members without limit (docs/membership.md). */
+  /** Its door for AI features: for members only (docs/membership.md). */
   MEMBER?: { use(uid: string, tool: string): Promise<{ ok: boolean }> };
   /** Its door for signing in to changle.ca itself with Google (auth.ts). */
   SIGNIN?: AuthEnv["SIGNIN"];
