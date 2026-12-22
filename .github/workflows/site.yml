@@ -40,6 +40,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx tsx tests/engine.test.ts
+      - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts

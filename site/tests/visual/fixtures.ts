@@ -1,6 +1,28 @@
 import { test as base, expect } from '@playwright/test';
 
 export const players = ['小明', 'Ann', 'Ben', '小雨', 'Cathy'].map((name, i) => ({ id: `p${i}`, name }));
+/**
+ * Online tables that exist only here, by their code: who is there, and where this phone ("me") sits. At DDDD
+ * it has no name yet, so it stands at the door and asks who is there (`/info`).
+ */
+const me = 'visual-phone';
+const HATS = ['party', 'chef', 'cat', 'steamer', 'bunny', 'shades', 'egg', 'sprout', 'phones', 'flower', 'beanie', 'halo', 'horns', 'bow', 'party'];
+const NAMES = ['小明', 'Ann', 'Ben', '小雨', 'Cathy', '阿May', 'Ken', '思琪', 'Leo', '大雄', 'Nina', '阿强', 'Sophie', '老王', 'Alexander'];
+const COLORS = [4, 1, 9, 2, 10, 3, 5, 0, 6, 8, 11, 12, 13, 7, 14];
+const table = (n: number, mine: number, more: Record<number, object> = {}) =>
+  Array.from({ length: n }, (_, i) => ({ id: i === mine ? me : `p${i}`, name: NAMES[i], on: true, c: COLORS[i], h: HATS[i], ...more[i] }));
+const night = {
+  games: [{ g: 'king', ms: 540000 }, { g: 'undercover', ms: 900000 }], last: null,
+  people: table(6, 0).map((s, i) => ({ id: s.id, name: s.name, c: s.c, h: s.h, games: 2, won: [2, 0, 1, 0, 0, 0][i], pens: [1, 4, 0, 2, 1, 2][i], reacts: [0, 1, 6, 0, 2, 0][i], pokes: 0 })),
+};
+const tables: Record<string, { seats: ReturnType<typeof table>; host?: string; front?: number; night?: object }> = {
+  HHHH: { seats: table(6, 0, { 2: { want: 'king' }, 4: { want: 'king' }, 5: { on: false } }), night },
+  GGGG: { seats: table(5, 3, { 1: { want: 'draw' } }), front: 4 },
+  SSSS: { seats: table(1, 0) },
+  FFFF: { seats: table(15, 6) },
+  DDDD: { seats: table(4, -1) },
+};
+
 export const test = base.extend<{ isolatedNetwork: void }>({
   isolatedNetwork: [async ({ context, page, baseURL }, use) => {
     const unexpected: string[] = [];
@@ -23,19 +45,30 @@ export const test = base.extend<{ isolatedNetwork: void }>({
         await route.fulfill({ json: replies[path] ?? {} });
       } else if (url.origin === baseURL) {
         await route.continue();
+      } else if (url.hostname === 'rooms.changle.ca' && url.pathname.endsWith('/info')) {
+        const seats = tables[url.pathname.split('/')[2]]?.seats ?? [];
+        await route.fulfill({ json: { exists: !!seats.length, seated: seats.length, online: seats.length, host: seats[0]?.name ?? '', game: null, full: false, table: seats.map((s, i) => ({ c: s.c, h: s.h, on: s.on, ...(i ? {} : { host: true }) })) } });
       } else {
         unexpected.push(`External ${url.origin}${url.pathname}`);
         await route.abort();
       }
     });
     await context.routeWebSocket('**/*', ws => {
-      // Synthetic TV lobby; no socket ever connects to a server.
+      // Synthetic lobbies, on the TV and on a phone; no socket ever connects to a server.
       ws.onMessage(raw => {
+        // (a phone asking whether the line is up: shared/protocol.ts, LINE_ASK)
+        if (raw === '?') return ws.send('!');
         const message = JSON.parse(String(raw));
+        const code = new URL(ws.url()).pathname.split('/')[2];
+        const at = tables[code];
+        if (message.t === 'hello' && !message.screen && at) return ws.send(JSON.stringify({
+          t: 'room', now: 1793559600000,
+          room: { code, you: me, host: at.seats[0].id, seats: at.seats, penalty: '', front: at.front ?? 0, game: null, playing: null, screens: 0, v: 1, ...(at.night ? { night: at.night } : {}) },
+        }));
         if (message.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: message.c, s: 1793559600000 }));
         if (message.t === 'hello' && message.screen) ws.send(JSON.stringify({
           t: 'room', now: 1793559600000,
-          room: { code: new URL(ws.url()).pathname.split('/')[2], you: '', host: 'p0', seats: players.map(p => ({ ...p, on: true })), penalty: '', front: 0, game: null, playing: null, screens: 1, v: 1 },
+          room: { code, you: '', host: 'p0', seats: table(5, -1, { 1: { want: 'king' } }), penalty: '', front: 0, game: null, playing: null, screens: 1, v: 1 },
         }));
       });
     });

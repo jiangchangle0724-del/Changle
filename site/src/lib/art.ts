@@ -4,8 +4,9 @@
  *   hero   alone, large (a game's card, the TV)
  *   thumb  alone, small (boards, lists)
  *   mascot 骰子团子's moods; table: the lazy Susan's parts
+ *   guest  the people at an online table, in layers: body-<colour>, arm-<colour>, face-<mood>, hat-<name>
  * They are cached for a year (public/_headers), so a redrawn picture goes into a new v<n>, never over an old one.
  */
-export type ArtSet = "dish" | "hero" | "thumb" | "mascot";
+export type ArtSet = "dish" | "hero" | "thumb" | "mascot" | "guest";
 export const ART = "/art/v1";
 export const art = (set: ArtSet, name: string) => `${ART}/${set}/${name}.webp`;

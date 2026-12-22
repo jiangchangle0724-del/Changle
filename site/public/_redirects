@@ -24,3 +24,9 @@
 /split/:ledger/sport /split-in/sport 200
 /split/:ledger/music /split-in/music 200
 /split/* /split 200
+
+# An online table's own address (/t/ABCD, as invite links and QR codes have it) gets the table's page
+# (dist/t.html, scripts/postbuild.ts), for the same reason: a chat app's preview says 来坐.
+/t/* /t 200
+# ... and so does the big screen's (/tv/ABCD; /tv finds dist/tv.html by itself).
+/tv/* /tv 200

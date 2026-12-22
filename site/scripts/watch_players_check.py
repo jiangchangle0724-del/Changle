@@ -49,10 +49,11 @@ def mirrors(watcher, tag):
 
 
 def watching(pg, on):
-    """This phone's own seat just watches (or plays again): the switch in the table sheet."""
+    """This phone's own seat just watches (or plays again): from the table sheet to 投到电视."""
     pg.locator(".table-btn").click()
     pg.wait_for_timeout(400)
-    btn = pg.locator(".table-watch button")
+    pg.locator(".ts-tv").click()
+    btn = pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone"))
     if (btn.get_attribute("aria-pressed") == "true") != on:
         btn.click()
     mine = lambda: next(s for s in room(pg)["seats"] if s["id"] == me(pg))

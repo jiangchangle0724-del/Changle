@@ -102,6 +102,7 @@
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22）：`online/games/TvRogue.tsx` 186、187 行，拍照那段的闪光和照片是兄弟，`key` 都是 `it.phase`，React 会警告重复（可能少画一个）；改成 `flash-…`、`photo-…` 就好。另外 `scripts/watch_test.py rogue` 在 main 上有几条红的（「draw 8」「10 and its line on the screens」这类），从主人报牌那次以后。
 - 平台 · 全站设计：**新图没部署完之前别去打开它的地址**。`/art/` 下不存在的路径回的是首页的 HTML，还带着「存一年」的头，那个机房从此就把它当图发出去（2026-12-22 我这样弄坏过 `rogue/table.webp`，只好换名成 `round-table.webp`）。根治的办法是让 `/art/*`、`/sounds/*` 里没有的文件老实回 404。（12-22 命运转盘的对话改好了：`postbuild.ts` 的「Missing files」，这几个文件夹里没有的文件都回 404、不存。）
 - 平台 · 联机：`net_test.py`、`watch_test.py` 开桌那一步（`seat_table`）还在找名字叫「联机」的按钮，现在是「每人用自己的手机」→ 名字 →「开一桌」，客人在 `/t/桌号` 填名字按「入座」。流氓十三张那几段已经按新画面改好，借一个能开桌的函数跑过，全过。
 - 平台 · 联机：顶栏那个人数按钮（`NetFrame.tsx` 的 `.table-btn`）读屏的名字是「这桌 3RZG」，上面写的是「4」，axe 4.14 报 label-content-name-mismatch（serious）。名字里带上人数就好。
