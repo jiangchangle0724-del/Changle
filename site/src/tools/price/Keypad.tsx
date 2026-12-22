@@ -93,6 +93,7 @@ const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
  * The tool's own number keys, big enough to hit while pushing a cart, and out of the way of what they
  * change (a phone's keyboard covers half the screen, and has no × or .99). `strip` is the row above them:
  * the currencies for a price, the units for a size. `last` is the key a size has instead of .99.
+ * (`data-copy-off`: held by the site's owner, a key is still a key, not words to edit: account/CopyEditor.tsx)
  */
 export function Keypad({ lang, last, strip, side, go, onKey, onGo }: { lang: Lang; last: ".99" | "×"; strip: ReactNode; side: ReactNode; go: string; onKey: (key: Key) => void; onGo: () => void }) {
   const press = usePress((key) => onKey(key as Key));
@@ -101,20 +102,20 @@ export function Keypad({ lang, last, strip, side, go, onKey, onGo }: { lang: Lan
       <div className="pad-strip">{strip}</div>
       <div className="pad-keys" role="group" aria-label={say(lang, "keypad")} {...press}>
         {DIGITS.map((d) => (
-          <button key={d} type="button" className="pad-key" data-key={d} style={{ gridArea: `k${d}` }}>
+          <button key={d} type="button" className="pad-key" data-key={d} data-copy-off style={{ gridArea: `k${d}` }}>
             {d}
           </button>
         ))}
-        <button type="button" className="pad-key is-dot" data-key="." style={{ gridArea: "dot" }} aria-label={say(lang, "point")}>
+        <button type="button" className="pad-key is-dot" data-key="." data-copy-off style={{ gridArea: "dot" }} aria-label={say(lang, "point")}>
           .
         </button>
-        <button type="button" className="pad-key" data-key="0" style={{ gridArea: "k0" }}>
+        <button type="button" className="pad-key" data-key="0" data-copy-off style={{ gridArea: "k0" }}>
           0
         </button>
-        <button type="button" className="pad-key is-small" data-key={last} style={{ gridArea: "last" }} aria-label={say(lang, last === "×" ? "times" : "cents")}>
+        <button type="button" className="pad-key is-small" data-key={last} data-copy-off style={{ gridArea: "last" }} aria-label={say(lang, last === "×" ? "times" : "cents")}>
           {last}
         </button>
-        <button type="button" className="pad-key" data-key="back" style={{ gridArea: "back" }} aria-label={say(lang, "erase")}>
+        <button type="button" className="pad-key" data-key="back" data-copy-off style={{ gridArea: "back" }} aria-label={say(lang, "erase")}>
           <Delete aria-hidden="true" />
         </button>
         {side}

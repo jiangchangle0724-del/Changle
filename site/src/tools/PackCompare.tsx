@@ -412,6 +412,7 @@ export function PackCompare({
           className="shop-jars"
           ref={canvas}
           aria-hidden="true"
+          data-copy-off
           onPointerDown={(e) => {
             const { x, y } = spot(e);
             if (jars.current?.poke(x, y)) buzz(8);
@@ -450,6 +451,7 @@ export function PackCompare({
             className="shop-tags"
             ref={tags}
             data-n={n}
+            data-copy-off
             onScroll={(e) => {
               const from = canvas.current!.getBoundingClientRect().left;
               jars.current?.slide([...e.currentTarget.children].map((el) => {
@@ -590,6 +592,7 @@ export function PackCompare({
         <button
           type="button"
           className="pad-grip"
+          data-copy-off
           aria-label={say(lang, "hidePad")}
           onClick={() => {
             if (!pull.current?.moved) act({ t: "hide" });

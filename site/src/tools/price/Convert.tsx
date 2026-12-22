@@ -158,7 +158,7 @@ export function Convert({ lang, rates, error, onRetry, onCompare }: { lang: Lang
             </span>
           </span>
           {known && (
-            <span className="unit-figure">
+            <span className="unit-figure" data-copy-off>
               <span className="unit-money" style={{ "--len": symbol.length + shown.length } as CSSProperties}>
                 <i>{symbol}</i>
                 <span className="tag-typed">{shown}</span>
