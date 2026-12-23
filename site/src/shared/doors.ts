@@ -8,6 +8,8 @@ export const DOORS = ["eat", "go", "tuan"] as const;
 export type Door = (typeof DOORS)[number];
 export type Doors = Record<Door, boolean>;
 export const isDoor = (d: unknown): d is Door => typeof d === "string" && (DOORS as readonly string[]).includes(d);
+/** How they stand until the owner turns one himself (Steve, 2026-12-22: 随便 asks at the door; 玩什么 and 温村好物 are looked at first). */
+export const STANDING: Doors = { eat: true, go: false, tuan: false };
 export const doorsFrom = (kept: unknown): Doors => {
   const x = (kept && typeof kept === "object" ? kept : {}) as Record<string, unknown>;
   return Object.fromEntries(DOORS.map((d) => [d, x[d] === true])) as Doors;
