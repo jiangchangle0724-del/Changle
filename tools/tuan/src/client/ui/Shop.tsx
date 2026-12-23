@@ -273,7 +273,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
 
   if (problem === "gone") {
     return (
-      <div class="page">
+      <div class="page page-room page-mid">
         <TopBar />
         <div class="empty">
           <h1>{t("shopGoneTitle")}</h1>
@@ -287,7 +287,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   }
   if (!page) {
     return (
-      <div class={problem ? "page" : "page page-cover"}>
+      <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
         <TopBar />
         {problem ? (
           <div class="empty">
@@ -471,7 +471,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   return (
     <>
     {shop.demo && <DemoBanner slug={shop.slug} books={!!page.booking && !page.store && !page.offers.length} />}
-    <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
+    <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar />
       {preview && <div class="preview-note" role="status">{preview()}</div>}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
@@ -571,6 +571,8 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
         <Reach look={look} heading={null} />
       </section>
 
+      {/* (on a computer beside its head, which stays in sight: T99) */}
+      <div class="room-main">
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
       {/* 定制 (T83): with goods to show, one line high; for a shop that only makes to order, all of it */}
@@ -618,6 +620,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       <a class="link-btn foot-link" href={`${BASE}/sell`}>
         {t("footOpen")}
       </a>
+      </div>
 
       {/* the cart, as on their page: to it, or straight to checkout */}
       {store && inCart.length > 0 && (

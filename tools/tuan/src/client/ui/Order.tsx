@@ -310,7 +310,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 
   if (!page) {
     return (
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -403,9 +403,11 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         </a>
       </div>
     )}
-    <div class="page page-grouped">
+    <div class="page page-grouped page-room page-order">
       <TopBar />
 
+      {/* (on a computer its ticket stays in sight at the left, the rest at the right: T99) */}
+      <div class="room-side">
       {/* where it is and what's next, in a line (said aloud as it changes), then its steps at a glance */}
       <section class="hero receipt-head">
         {fresh && !gone && (
@@ -450,6 +452,9 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       </Ticket>
       {/* (told on the phone, locked or not, as it moves: push.tsx) */}
       {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
+      </div>
+
+      <div class="room-main">
 
       {/* in their hands: what they think of it (src/engine/review.ts) */}
       {!shop.demo && <ReviewPanel page={page} code={code} tail={tail} asked={asked} onPage={setPage} />}
@@ -581,6 +586,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {t(offer.kind === "store" ? "toShop" : "toOffer")}
       </a>
       <p class="foot">{t("footMoney")}</p>
+      </div>
 
       {asking && (
         <Sheet

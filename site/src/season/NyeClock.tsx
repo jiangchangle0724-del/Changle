@@ -20,14 +20,17 @@ const Digits = ({ n }: { n: number }) => (
   </>
 );
 
-/** How long still: the days large while there are any, the hours on the day itself, the last ten seconds one at a time. */
-export function Countdown({ happy, year, left }: ReturnType<typeof newYear>) {
+/**
+ * How long still: the days large while there are any, the hours on the day itself, the last ten seconds one at a time.
+ * `done`: it has come, and what stands there now. (The Lunar New Year's page has the same: Cny.tsx.)
+ */
+export function Clock({ left, until, done }: { left: number; until: string; done?: { big: string; line: string } }) {
   const { tr } = useStore();
-  if (happy)
+  if (done)
     return (
       <div className="nye-clock is-happy">
-        <strong className="nye-gold nye-year">{year}</strong>
-        <p className="nye-until">{tr(nye.happyNewYear)}</p>
+        <strong className="nye-gold nye-year">{done.big}</strong>
+        <p className="nye-until">{done.line}</p>
       </div>
     );
   if (left <= 10) return <div className="nye-clock is-final" role="timer"><strong className="nye-gold nye-final" key={left}>{left}</strong></div>;
@@ -35,7 +38,7 @@ export function Countdown({ happy, year, left }: ReturnType<typeof newYear>) {
   const [h, m, s] = [Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
   return (
     <div className="nye-clock" role="timer" data-near={!days || undefined}>
-      <p className="nye-until">{fill(tr(nye.until), { year })}</p>
+      <p className="nye-until">{until}</p>
       {days > 0 && (
         <p className="nye-days">
           <b className="nye-gold">{days}</b>
@@ -51,4 +54,9 @@ export function Countdown({ happy, year, left }: ReturnType<typeof newYear>) {
       </p>
     </div>
   );
+}
+
+export function Countdown({ happy, year, left }: ReturnType<typeof newYear>) {
+  const { tr } = useStore();
+  return <Clock left={left} until={fill(tr(nye.until), { year })} done={happy ? { big: String(year), line: tr(nye.happyNewYear) } : undefined} />;
 }

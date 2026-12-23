@@ -113,7 +113,7 @@ export function TableView({ slug, spot }: { slug: string; spot: string }) {
 
   if (!page)
     return (
-      <div class="page page-grouped" data-waiting={trouble ? undefined : ""}>
+      <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
           <div class="empty">
@@ -180,7 +180,7 @@ function Table({ page, place, wants, played, onSend, onSay }: { page: TablePage;
   }
 
   return (
-    <div class={picked.length ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={picked.length ? "page page-grouped page-with-dock page-room page-mid" : "page page-grouped page-room page-mid"}>
       <TopBar />
       <section class="felt" data-unit={page.unit} data-state={stay ? "on" : over ? "over" : page.live ? "idle" : undefined} aria-label={place}>
         <div class="felt-cloth">

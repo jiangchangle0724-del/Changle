@@ -111,7 +111,8 @@ function Sought({ ask, ago }: { ask: Ask; ago: number }) {
   const Range = rangeIcon(ask.range);
   const parts: [part: string, sign: JSX.Element, text: string][] = [["range", <Range aria-hidden="true" />, rangeShort(ask.range, ask.area)], ["when", <Clock aria-hidden="true" />, whenLabel(ask.at)]];
   if (ask.what) parts.unshift(["what", <Heart aria-hidden="true" />, ask.what]);
-  for (const id of ask.has) parts.push([id, <HasSign id={id} />, tx(HAS[id])]);
+  // (「能带狗的」 with no food in it is looked for as 可以带狗的餐厅: said once is enough)
+  for (const id of ask.has) if (!HAS[id].said.test(ask.what)) parts.push([id, <HasSign id={id} />, tx({ zh: HAS[id].zh, en: HAS[id].tag })]);
   if (!nothing(ask.limits)) parts.push(["diet", <Salad aria-hidden="true" />, dietWords(ask.limits)]);
   return (
     <p class="sought" style={{ "--ago": `${ago}ms` }}>

@@ -287,13 +287,16 @@
   .season-tag small {
     display: none;
   }
+  .season-tag {
+    padding-right: var(--space-2);
+  }
 }
 @media (max-width: 349px) {
   .season-tag .ui-art {
     display: none;
   }
   .season-tag {
-    padding-inline: var(--space-3);
+    padding-inline: var(--space-2);
   }
 }
 
