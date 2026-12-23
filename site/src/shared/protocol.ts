@@ -161,7 +161,7 @@ export type RoomEvent =
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
-  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string }
+  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left) */
   | { k: "spark"; pid: string; x: number; y: number }
   /** 拍一拍: `by` tapped `pid` on the head */
@@ -539,6 +539,8 @@ export type SuperView = {
   opener: string | null;
   /** the host is in family mode: no 18+ pack, no titles about drinking */
   family: boolean;
+  /** no voice reads the titles out (party/superlatives/host.ts); absent from an older server */
+  quiet?: boolean;
   awards: Record<string, SuperAward[]>;
   /** how often each voter voted for the winner (the mind reader of the night, at the ceremony) */
   hits: Record<string, number>;
@@ -1358,6 +1360,8 @@ export type Action =
   /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
   | { a: "fire"; say: FireSay; pid?: string }
   | { a: "spark"; x: number; y: number }
+  /** the host's phone, a few seconds before the year turns where they are (`key`: which midnight, `at`: when) */
+  | { a: "eve"; key: string; at: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */

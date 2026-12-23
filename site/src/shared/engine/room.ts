@@ -22,6 +22,7 @@ import {
   type Stroke,
   type StrokeOp,
 } from "../protocol";
+import { midnightOk } from "../dj/midnight";
 import { freeColor, isHat, seedColor, type Hat } from "../looks";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
@@ -573,6 +574,15 @@ export class RoomEngine {
         this.nextFire = at + FIRE_AGAIN_MS;
         this.out.soon = true;
         this.event({ k: "fire", by: pid, say: a.say, at, ...(a.pid !== undefined ? { pid: a.pid } : {}) });
+        return;
+      }
+      case "eve": {
+        // midnight is the host's; over a game too, except 打碟, which has a countdown of its own
+        const now = this.h.now();
+        if (pid !== d.host || d.game?.id === "dj" || !midnightOk(a.key, now, this.h.anyDay) || !(a.at > now + 1000 && a.at < now + 15_000) || this.nextFire === a.at + FIRE_AGAIN_MS) return;
+        this.nextFire = a.at + FIRE_AGAIN_MS;
+        this.out.soon = true;
+        this.event({ k: "fire", by: pid, say: "newyear", at: a.at, eve: a.key });
         return;
       }
       case "spark": {

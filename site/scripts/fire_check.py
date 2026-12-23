@@ -37,6 +37,14 @@ def opened(g):
     return g.evaluate("(window.__kept?.opened ?? []).filter((t) => performance.now() - t < 1500).length")
 
 
+# when the first rocket goes up on this page, by the machine's own clock
+WATCH = """() => {
+  window.began = 0;
+  const look = () => (document.querySelector('.fire[data-step="on"]') ? (window.began = Date.now()) : requestAnimationFrame(look));
+  look();
+}"""
+
+
 def until(f, ms=6000):
     end = time.time() + ms / 1000
     while time.time() < end:
@@ -78,19 +86,18 @@ with sync_playwright() as p:
     cat.locator(".cast-phone").first.tap()
     cat.wait_for_selector(".watch-note", timeout=8000)
     everyone = [amy, ben, may, tv, cat]
+    [g.evaluate(WATCH) for g in everyone]
 
     # a guest, for somebody: from their card
     ben.locator(".rt-tag", has_text="May").first.tap(force=True)
     ben.locator(".who-act", has_text="Fireworks" if EN else "放烟花").tap()
     say(ben, "Happy birthday" if EN else "生日快乐")
     ok(until(lambda: all(g.locator(".fire").count() for g in everyone), 5000), "every phone, the TV and the phone that is the TV count down")
-    starts, end = {}, time.time() + 9
-    while len(starts) < len(everyone) and time.time() < end:
-        for i, g in enumerate(everyone):
-            if i not in starts and g.locator('.fire[data-step="on"]').count():
-                starts[i] = time.time()
-    apart = max(starts.values()) - min(starts.values()) if starts else 9
-    ok(len(starts) == len(everyone) and apart < 0.6, f"and start together ({apart * 1000:.0f} ms apart, as far as this script can see)")
+    for g in everyone:
+        g.wait_for_selector('.fire[data-step="on"]', timeout=9000)
+    starts = [g.evaluate("window.began") for g in everyone]
+    apart = max(starts) - min(starts)
+    ok(apart < 600, f"and start together ({apart} ms apart, on this machine)")
     ok("May" in amy.locator(".fire-name").inner_text() and may.locator(".fire-words small").count() == 1, "her name is in the sky, and her own phone says it's for her")
     ok([g.locator(".fire.is-screen").count() for g in everyone] == [0, 0, 0, 1, 1] and cat.locator(".fire-tap").count() == 0, "a screen watches: the taps are the phones'")
     until(lambda: opened(tv) == 0 and opened(amy) == 0, 7000)
@@ -101,19 +108,26 @@ with sync_playwright() as p:
     ok(until(lambda: opened(tv) > x0 and opened(amy) > 0 and opened(may) > 0, 4000), "a finger on one phone is a rocket on the others and on the TV")
     if SHOTS:
         [g.screenshot(path=f"{SHOTS}/fire-{n}.png") for n, g in (("amy", amy), ("may", may), ("tv", tv), ("cat", cat))]
+    amy.locator(".fire-out").tap()
+    ok(until(lambda: amy.locator(".fire").count() == 0, 2000) and ben.locator(".fire").count() == 1 and tv.locator(".fire").count() == 1, "× is for that phone alone")
+    amy.locator(".rt-tag", has_text="Ben").first.tap(force=True)
+    amy.locator(".who-act", has_text="Fireworks" if EN else "放烟花").tap()
+    amy.wait_for_timeout(700)
+    ok(amy.locator(".fire-say").first.is_disabled(), "not two at once: the sheet says how long it is")
+    amy.locator(".sheet-close").first.tap()
     may.wait_for_selector(".fire-keep", timeout=6000)
+    may.locator(".fire-keep").tap()
+    may.wait_for_selector(".picture-out img", timeout=15000)
+    may.wait_for_timeout(700)
+    if SHOTS:
+        may.screenshot(path=f"{SHOTS}/fire-kept.png")
     with may.expect_download(timeout=15000) as d:
-        may.locator(".fire-keep").tap()
+        may.get_by_role("button", name="Save the picture" if EN else "保存图片").tap()
     ok(re.match(r"changle-\d{4}-\d\d-\d\d\.png", d.value.suggested_filename), "a picture of it to keep")
     if SHOTS:
         d.value.save_as(f"{SHOTS}/fire-picture.png")
-    may.locator(".fire-out").tap()
-    ok(until(lambda: may.locator(".fire").count() == 0, 2000) and ben.locator(".fire").count() == 1 and tv.locator(".fire").count() == 1, "× is for that phone alone")
-    may.locator(".rt-tag", has_text="Ben").first.tap(force=True)
-    may.locator(".who-act", has_text="Fireworks" if EN else "放烟花").tap()
-    may.wait_for_timeout(700)
-    ok(may.locator(".fire-say").first.is_disabled(), "not two at once: the sheet says how long it is")
-    may.locator(".sheet-close").first.tap()
+    may.keyboard.press("Escape")
+    may.wait_for_selector(".picture-out", state="detached")
     ok(until(lambda: not any(g.locator(".fire").count() for g in everyone), 40000), "nobody taps any more: it ends by itself, everywhere")
 
     # for the whole table, from the shouts; then the host starts a game under it
@@ -123,7 +137,7 @@ with sync_playwright() as p:
     amy.locator(".emote-fire").tap()
     say(amy, "Cheers" if EN else "干杯")
     amy.wait_for_selector('.fire[data-step="on"]', timeout=9000)
-    ok(amy.locator(".fire-name").count() == 0 and amy.locator(".fire-row > .fire-toy").count() == 1, "for everyone: no name, the toy in the middle")
+    ok(amy.locator(".fire-name").count() == 0 and amy.locator(".is-mid .fire-toy").count() == 1, "for everyone: no name, the toy in the middle")
     amy.locator(".fire-out").tap()
     amy.wait_for_selector(".fire", state="detached")
     amy.locator(".lobby .btn-primary").first.tap()

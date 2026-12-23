@@ -116,13 +116,13 @@ const read = <T>(p: Phone, key: string) => p.page.evaluate((k) => (window as unk
  * (the probe notes it in the page the moment it does: a busy page can have the stamp down and the move
  * put away between two looks from here).
  *
- * It always comes down on a page that draws a frame while it's due: for these 8 spaces, from 2.5 s
- * after the throw until the move ends at 3.35 s (ridePlan.ts timesFor). GitHub's WebKit run draws
+ * It always comes down on a page that draws a frame while it's due: for these 8 spaces, from 3.2 s
+ * after the throw until the move ends at 4.07 s (room/beats.ts timesFor). GitHub's WebKit run draws
  * without a GPU on two shared cores, and during a ride a frame can take it a second: with no frame in
  * that 0.85 s the move is put away by the clock with no stamp ever drawn (ridePlan.ts useMovePlan, as
  * for a phone that slept through it), which is as it should be. Only that is let off, and never on
  * Chromium. (The throw is the server's, up to 0.2 s after the press: a frame is counted as one the
- * stamp was due in from 2.7 s after the press.)
+ * stamp was due in from 3.42 s after the press.)
  */
 async function stampDown(p: Phone, browserName: string): Promise<boolean> {
   await p.page.waitForFunction(() => !!(window as unknown as { marks: Record<string, number> }).marks.land || !document.querySelector(".stage .ride"), null, { timeout: 12_000, polling: 100 });
@@ -131,7 +131,7 @@ async function stampDown(p: Phone, browserName: string): Promise<boolean> {
     return { marks: w.marks, frames: w.frames };
   });
   if (marks.land) return true;
-  const due = frames.filter((t) => t > marks.press + 2_700 && t < marks.press + 3_350).map((t) => t - marks.press);
+  const due = frames.filter((t) => t > marks.press + 3_420 && t < marks.press + 4_070).map((t) => t - marks.press);
   expect(browserName !== "chromium" && !due.length, `the stamp comes down (it didn't; frames drawn while it was due, ms after the press: ${due.join(", ") || "none"})`).toBe(true);
   console.log(`no frame was drawn while the stamp was due (${browserName}): the move was put away by the clock, with no stamp`);
   return false;
@@ -143,7 +143,7 @@ async function atRest(p: Phone) {
   return { tf, lean: Number(tf.match(/rotateX\(([\d.]+)deg\)/)?.[1] ?? 0) };
 }
 
-test("我们掷骰：骰子当场就转，镜头推进、跟走、出发牌逐格翻、盖章、拉回，决定在 5.7 秒内回来", async ({ browser, request, contextOptions, browserName }) => {
+test("我们掷骰：骰子当场就转，镜头推进、跟走、出发牌逐格翻、盖章、拉回，决定在 5.9 秒内回来", async ({ browser, request, contextOptions, browserName }) => {
   test.setTimeout(150_000);
   // 3 + 5 from Departure: past Cairo, Cape Town and Buenos Aires to Mexico City.
   const { p, roll } = await ourFirstThrow(browser, request, contextOptions, [3, 5]);
@@ -170,11 +170,11 @@ test("我们掷骰：骰子当场就转，镜头推进、跟走、出发牌逐�
   await expect(p.page.locator('.decide[data-kind="ban"]')).toBeVisible();
   const marks = await read<Record<string, number>>(p, "marks");
   const decided = Date.now() - marks.press;
-  expect(decided, "from the press to the question, at most 4 s more than the 1.7 s before").toBeLessThan(5_700);
+  expect(decided, "from the press to the question, at most 4.2 s more than the 1.7 s before").toBeLessThan(5_900);
   if (stamped) {
-    expect(marks.land - marks.press, "the stamp lands on the beat (dice 0.6 s, push 0.3 s, 8 spaces at 0.2 s)").toBeGreaterThan(2_300);
+    expect(marks.land - marks.press, "the stamp lands on the beat (dice 0.6 s, push 0.3 s, 8 spaces at 0.29 s)").toBeGreaterThan(3_000);
     // (GitHub's WebKit run can draw it with the move's last frame, a frame there taking up to a second)
-    expect(marks.land - marks.press).toBeLessThan(browserName === "chromium" ? 3_400 : 3_700);
+    expect(marks.land - marks.press).toBeLessThan(browserName === "chromium" ? 4_100 : 4_400);
   }
   // Then it's over: the board rests as it did (leaning back as a board on a table does), and the token
   // is back on it.

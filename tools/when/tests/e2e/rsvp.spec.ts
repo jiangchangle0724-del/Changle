@@ -110,7 +110,7 @@ test("my answer to one time, changed on its sheet, before it's set and after", a
   await expect(sheet(stranger).locator(".seg")).toHaveCount(0);
 });
 
-test("no signal while saying so: it says it didn't work, keeps trying, and gets through by itself", async ({ browser, request }) => {
+test("no signal while saying so: the sheet says it isn't saved yet, keeps trying, and gets through by itself", async ({ browser, request }) => {
   const p = await plan(request, "没信号", { days, people: { Steve: on(days, "eve:4") }, host: "Steve" });
   await act(request, p, { do: "settle", slot: SET });
   const late = await open(browser, p);
@@ -118,7 +118,7 @@ test("no signal while saying so: it says it didn't work, keeps trying, and gets 
   await main(late).click();
   await sheet(late).locator("input").fill("Leo");
   await sheet(late).getByRole("button", { name: "入座" }).click();
-  await expect(late.locator(".toast")).toHaveText("没成，再试一次");
+  await expect(sheet(late).getByRole("alert")).toHaveText("没存上，会自动再试");
   await expect(sheet(late).getByRole("button", { name: "入座" })).toBeEnabled();
   await late.unroute("**/when/api/e/*/me");
   // the sheet goes by itself once it's through

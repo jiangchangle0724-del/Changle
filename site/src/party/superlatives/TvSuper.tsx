@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { seatColor } from "../../account/Avatar";
 import { PACK_NAMES, PACKS } from "../../data/superlatives";
-import { useRoomEvent } from "../../online/RoomContext";
+import { useRoom, useRoomEvent } from "../../online/RoomContext";
 import { HIDDEN } from "../../shared/engine/games/superlatives";
 import type { SuperView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, useArrivals, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Art } from "../../ui/Art";
+import { useNightHost } from "./host";
 import { bestOf, lastTitles, type Won } from "./last";
 import { Cast, Doll } from "./night/Cast";
-import { useNightHost } from "./host";
 import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
 import { House, KINDS, type HouseHandle } from "./night/House";
 import { Sign } from "./night/Sign";
@@ -58,7 +58,10 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
     if (e.fx === "throw") house.current?.toss(e.pid, KINDS[e.data[0]] ?? "rose");
   });
   useArrivals(v.phase === "vote" ? v.voted : [], sound);
-  const mc = useNightHost(v, sound, zh ? "zh" : "en", unsealed);
+  // (one voice in the room: a phone that only watches leaves it to the host's, unless it is the host's, or was asked to play the show)
+  const { screen, isHost, room } = useRoom();
+  const speaks = !v.quiet && (screen || isHost || (room?.screens ?? 0) > 0);
+  const mc = useNightHost(v, sound && speaks, zh ? "zh" : "en", unsealed);
 
   const scene: Scene = v.phase === "setup" ? "wait" : v.phase === "vote" ? "ballot" : v.phase === "open" ? "open" : v.phase === "reveal" ? "win" : v.phase === "ceremony" ? "photo" : "hush";
   const voted = v.voted.filter((id) => players.some((p) => p.id === id));

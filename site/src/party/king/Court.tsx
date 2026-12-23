@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { reduced } from "../../lib/anim";
-import { feelOn, type Feel } from "../../lib/tick";
+import { feelOn, type Feel } from "../../lib/feel";
 import { Flat, type FlatRef } from "./Flat";
 import { giveUp3D, testSharp, want3D } from "./gl";
 import { playCue, playDrum } from "./sound";

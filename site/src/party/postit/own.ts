@@ -31,8 +31,15 @@ const tidy = (s: string) =>
     .replace(/[\p{Cc}\p{Zl}\p{Zp}\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
-export const nameOf = (s: string) => cut(tidy(s), OWN.name);
 const HAN = /[㐀-鿿]/;
+/** What a pad is called: as much as its cover takes, and no word of English cut in two if it can be helped. */
+export const nameOf = (s: string) => {
+  const t = tidy(s);
+  if (HAN.test(t)) return cut(t, OWN.name);
+  const most = OWN.name + 8;
+  const at = [...t].length > most ? t.slice(0, most + 1).lastIndexOf(" ") : -1;
+  return at > 3 ? t.slice(0, at) : cut(t, most);
+};
 /** 中文=English, either way round: one word in both languages. (1+1=2 is just a word.) */
 const two = (w: string): T | null => {
   const m = /^([^=＝]+)[=＝]([^=＝]+)$/.exec(w);

@@ -1,3 +1,4 @@
+import { Tick } from "../lib/tick";
 import type { PillProps } from "./types";
 import "./Pill.css";
 export function Pill(props: PillProps) {
@@ -17,6 +18,7 @@ export function Pill(props: PillProps) {
       onClick={() => props.onToggle(!props.selected)}
     >
       {content}
+      <Tick />
     </button>
   ) : (
     <span className={className}>{content}</span>

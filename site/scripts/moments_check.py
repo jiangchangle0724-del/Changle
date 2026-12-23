@@ -11,7 +11,7 @@ import sys
 
 sys.argv = sys.argv[:1] + sys.argv[1:]
 import king_moves as K
-import stage_check as sc  # (the chibi pictures, phones and the anime sign-up)
+import stage_check as sc  # (phones, and signing up with a toy)
 
 from playwright.sync_api import sync_playwright
 
@@ -53,8 +53,8 @@ def main():
         bctx, b = sc.phone(browser)
         cctx, c = sc.phone(browser)
         dctx, d = sc.phone(browser)
-        sc.signup_anime(a, f"ana.{tag}@example.com", "Ana", sc.chibi((255, 156, 197), (72, 33, 63), (49, 185, 255)))
-        sc.signup_anime(b, f"bo.{tag}@example.com", "Bo", sc.chibi((140, 216, 255), (40, 36, 30), (255, 184, 46)))
+        sc.signup_toy(a, f"ana.{tag}@example.com", "Ana")
+        sc.signup_toy(b, f"bo.{tag}@example.com", "Bo")
         a.goto(BASE)
         a.wait_for_selector(".dock-join")
         a.click(".dock-join")

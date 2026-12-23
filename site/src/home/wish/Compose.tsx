@@ -4,6 +4,7 @@ import { Sheet } from "../../components/Sheet";
 import type { Lang } from "../../i18n";
 import { haptic, homeSfx as sfx } from "../../lib/homeAudio";
 import { reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import { savedName, saveName } from "../../online/config";
 import { cut, likely, long, tidyLine, tidyLines, WISH_LONG, WISH_MORE, WISH_NAME, wishProblem, type Wish } from "../../shared/wish";
 import { Art } from "../../ui/Art";
@@ -181,6 +182,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
               }}
             >
               <span className="star-pic" style={{ ["--n" as string]: i } as CSSProperties} aria-hidden="true" />
+              <Tick />
             </button>
           ))}
         </div>

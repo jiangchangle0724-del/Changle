@@ -2,7 +2,7 @@
 import { type Ctx, type Look, person, type Pics } from "../../games/posterKit";
 import type { SeatView } from "../../shared/protocol";
 import { isSeated } from "../../shared/seat";
-import type { Mood } from "./Guest";
+import { plain, type Mood } from "./mood";
 import { CROWN, drawMood, moodsOf, type Moods } from "./moods";
 
 /** The 公仔 of everyone at the table who shows one, to draw them as it (`sitter`). */
@@ -13,7 +13,7 @@ export const minisOf = async (seats: readonly SeatView[]) => new Map(await Promi
  * what's under the line they stand on, so a 公仔 ends there, or softly, as on the page (guest.css).
  */
 export function sitter(ctx: Ctx, pic: Pics, who: Look, mini: Moods | null | undefined, mood: Mood, crown: boolean, x: number, y: number, size: number, ends?: "line" | "softly") {
-  if (!mini) return person(ctx, pic, who, mood, crown, x, y, size);
+  if (!mini) return person(ctx, pic, who, plain(mood), crown, x, y, size);
   const own = document.createElement("canvas");
   own.width = own.height = Math.ceil(size);
   const g = own.getContext("2d")!;
