@@ -56,10 +56,9 @@ jobs:
 
   touch:
     needs: build
-    # (not macos-latest: every other look at an iPhone here waits for those, and on a busy day GitHub gives up on
-    # a job after an hour. Nor an Intel one: with no graphics chip a page like ours takes minutes to draw.
-    # Cancelled without a word? Put the label on again)
-    runs-on: macos-15
+    # (not an Intel one, though those are free at once: with no graphics chip a page like ours takes minutes to
+    # draw. "Not acquired by Runner": GitHub had no Mac for it within the hour, put the label on again; nights go best)
+    runs-on: macos-latest
     timeout-minutes: 30
     defaults:
       run:
