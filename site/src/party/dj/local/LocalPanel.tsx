@@ -9,10 +9,10 @@ import type { NotAdded } from "./crate";
 type Booth = ReturnType<typeof useBooth>;
 
 const WHY: Record<NotAdded, { zh: string; en: string }> = {
-  kind: { zh: "不是歌的文件", en: "Not a sound file" },
-  short: { zh: "太短，不到 45 秒", en: "Too short, under 45 seconds" },
-  long: { zh: "太长，超过 15 分钟", en: "Too long, over 15 minutes" },
-  unreadable: { zh: "放不了，可能是加密的会员歌", en: "Can't be played, maybe a protected download" },
+  kind: { zh: "不是歌也不是视频", en: "Not a song or a video" },
+  short: { zh: "太短，歌要 45 秒以上，视频要 5 秒以上", en: "Too short: songs from 45 seconds, videos from 5" },
+  long: { zh: "太长，歌 15 分钟以内，视频 30 分钟以内", en: "Too long: songs up to 15 minutes, videos up to 30" },
+  unreadable: { zh: "放不了，可能是加密的会员歌，或者这个浏览器不认这种视频", en: "Can't be played: maybe a protected download, or a kind of video this browser doesn't know" },
 };
 
 /**
@@ -66,8 +66,8 @@ export function LocalPanel({ booth, v }: { booth: Booth; v: DjView }) {
           </div>
           <p className="dj-local-note">
             {zh
-              ? "选这台电脑里的歌（MP3、M4A、WAV 这些），只在这里放，不上传。DJ 会听出每首的速度，下一首调速对上拍子，Drop 的时候切进它最响的那段。会员下载的歌是加密的，放不了。"
-              : "Pick songs on this computer (MP3, M4A, WAV and the like). They play here and aren't uploaded. The DJ hears each one's tempo, matches the next to the beat, and a drop lands on its loudest part. Protected downloads from music apps can't be played."}
+              ? "选这台电脑里的歌或视频（MP3、M4A、MP4 这些），只在这里放，不上传，关掉再开还在，7 天后自动清掉。DJ 会听出每首的速度，下一首调速对上拍子，Drop 的时候切进它最响的那段。会员下载的歌是加密的，放不了。"
+              : "Pick songs or videos on this computer (MP3, M4A, MP4 and the like). They play here and aren't uploaded, and stay for 7 days. The DJ hears each one's tempo, matches the next to the beat, and a drop lands on its loudest part. Protected downloads from music apps can't be played."}
           </p>
           <div className="dj-local-add">
             <button type="button" className="tv-btn" onClick={() => files.current?.click()}>
@@ -78,7 +78,7 @@ export function LocalPanel({ booth, v }: { booth: Booth; v: DjView }) {
               <FolderOpen size={24} aria-hidden="true" />
               {zh ? "选一个文件夹" : "Choose a folder"}
             </button>
-            <input ref={files} type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.ogg,.opus" hidden onChange={(e) => (add(e.target.files), (e.target.value = ""))} />
+            <input ref={files} type="file" multiple accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.ogg,.opus,.mp4,.m4v,.mov,.webm" hidden onChange={(e) => (add(e.target.files), (e.target.value = ""))} />
             <input
               ref={folder}
               type="file"

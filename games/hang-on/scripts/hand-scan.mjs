@@ -42,6 +42,10 @@ async function scan(physics, level, players, seconds, seed) {
   sim.loosen?.();
   const plan = sim.players.map(() => ({ until: 0, ax: 0, ay: 0, gl: 0, gr: 0 }));
   const bad = sim.players.map(() => [0, 1].map(() => ({ t: 0, a: 0 })));
+  // 胳膊穿过硬东西（抓着的时候不算）：松手以后还穿着多久
+  const pierced = sim.players.map(() => [0, 1].map(() => 0));
+  let through = { t: 0 };
+  let throughAll = 0;
   let worst = { t: 0 };
   let total = 0;
   // 被弹飞：掉得再久、弹簧弹得再高也到不了 3500 px/s；胳膊摆错了地方，关节一拉就是一万多
@@ -68,6 +72,11 @@ async function scan(physics, level, players, seconds, seed) {
     sim.players.forEach((p, i) =>
       p.arms.forEach((arm, k) => {
         const b = bad[i][k];
+        const q = arm.pts.length ? arm.pts : [arm.hand];
+        const in1 = !p.dead && !arm.grip && !sim.armHeld?.(arm) && q.slice(1).some((e, j) => [0.15, 0.35, 0.5, 0.65, 0.85].some((f) => sim.insideSolid({ x: q[j].x + (e.x - q[j].x) * f, y: q[j].y + (e.y - q[j].y) * f })));
+        pierced[i][k] = in1 ? pierced[i][k] + dt * 3 : 0;
+        if (pierced[i][k] > 0.3) throughAll += dt * 3;
+        if (pierced[i][k] > through.t) through = { t: pierced[i][k], at: sim.time, p: i, hand: k ? '右' : '左', body: [p.body.x, p.body.y].map(Math.round), h: [arm.hand.x, arm.hand.y].map(Math.round), aim: [p.aim.x, p.aim.y].map((v) => +v.toFixed(1)) };
         const mag = Math.hypot(p.aim.x, p.aim.y);
         const angle = Math.atan2(p.aim.y, p.aim.x);
         if (p.dead || arm.grip || arm.slipCd > 0 || p.itemOn === 'freeze' || mag < 0.6) return void (b.t = 0);
@@ -90,7 +99,7 @@ async function scan(physics, level, players, seconds, seed) {
     );
   }
   sim.destroy();
-  return { id: level.id, players, seed, worst, total, boom };
+  return { id: level.id, players, seed, worst, total, boom, through, throughAll };
 }
 
 if (!isMainThread) {
@@ -152,9 +161,11 @@ if (!isMainThread) {
     for (const r of over.slice(0, 40)) console.log(`${r.id} ${r.players} 人 第 ${r.seed} 遍：最久 ${r.worst.t.toFixed(2)} 秒（第 ${r.worst.at.toFixed(1)} 秒，${r.worst.p + 1} 号${r.worst.hand}手 ${r.worst.h}，身子 ${r.worst.body}，要去 ${r.worst.want}），一共 ${r.total.toFixed(1)} 秒`);
     const ok = done.filter((r) => !r.error);
     const all = ok.reduce((n, r) => n + r.total, 0);
+    const cut = ok.filter((r) => r.through.t > 0.3).sort((a, b) => b.through.t - a.through.t);
+    for (const r of cut.slice(0, 20)) console.log(`${r.id} ${r.players} 人 第 ${r.seed} 遍：胳膊穿着东西 ${r.through.t.toFixed(2)} 秒（第 ${r.through.at.toFixed(1)} 秒，${r.through.p + 1} 号${r.through.hand}手 ${r.through.h}，身子 ${r.through.body}，摇杆 ${r.through.aim}），一共 ${r.throughAll.toFixed(1)} 秒`);
     const flung = ok.filter((r) => r.boom).sort((a, b) => b.boom.v - a.boom.v);
     for (const r of flung.slice(0, 20)) console.log(`${r.id} ${r.players} 人 第 ${r.seed} 遍：${r.boom.p + 1} 号被弹飞，第 ${r.boom.at.toFixed(2)} 秒，${r.boom.v.toFixed(0)} px/s，在 ${r.boom.body}`);
-    console.log(`${ok.length} 次，每次 ${seconds} 秒；卡过 ${max} 秒以上的 ${over.length} 次；一共卡了 ${all.toFixed(0)} 秒；最久 ${Math.max(0, ...ok.map((r) => r.worst.t)).toFixed(2)} 秒；被弹飞 ${flung.length} 次`);
+    console.log(`${ok.length} 次，每次 ${seconds} 秒；卡过 ${max} 秒以上的 ${over.length} 次；一共卡了 ${all.toFixed(0)} 秒；最久 ${Math.max(0, ...ok.map((r) => r.worst.t)).toFixed(2)} 秒；被弹飞 ${flung.length} 次；胳膊穿着东西 0.3 秒以上的 ${cut.length} 次，一共 ${ok.reduce((n, r) => n + r.throughAll, 0).toFixed(0)} 秒，最久 ${Math.max(0, ...ok.map((r) => r.through.t)).toFixed(2)} 秒`);
     process.exitCode = over.length || failed.length ? 1 : 0;
   } finally {
     await rm(temporary, { recursive: true, force: true });
