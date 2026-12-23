@@ -26,9 +26,9 @@ function hold(name: string) {
   }
   return picture.decode();
 }
-/** The latest picture that is here: a face or a colour stays until the next one can take its place. */
-function useHere(name: string) {
-  const [shown, show] = useState(name);
+/** The latest picture that is here: a face or a colour stays until the next one can take its place. `first`: what somebody who has just come starts with, when this one isn't here and that is. */
+function useHere(name: string, first = name) {
+  const [shown, show] = useState(() => (!isHere(name) && isHere(first) ? first : name));
   useEffect(() => {
     if (name === shown) return;
     let on = true;
@@ -55,7 +55,7 @@ export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", c
   const mood = plain(felt);
   const arms = ARMS[mood];
   const body = useHere(`body-${c}`);
-  const face = useHere(`face-${FACE[mood]}`);
+  const face = useHere(`face-${FACE[mood]}`, "face-smile");
   // (body and face come up together: two eyes hanging in the air, with the rest on its way, are no friend of anyone's.
   // Until then, on a slow line, somebody in their colour already sits there: guest.css; one that didn't come is asked
   // for again: lib/pictures.ts)

@@ -3,13 +3,12 @@ import { recapDate } from "../../games/recapPoster";
 import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { SEAT_COLORS } from "../../shared/looks";
-import type { FireSay, SeatView } from "../../shared/protocol";
+import type { SeatView } from "../../shared/protocol";
 import { seatColor } from "../../account/Avatar";
-import { TUCKED } from "../table/Guest";
+import { TUCKED, type Mood } from "../table/Guest";
 import { load } from "../../games/posterKit";
 import { sharePicture } from "../table/nightPoster";
 import { minisOf, sitter } from "../table/sitterPicture";
-import { crowdDoes, SAYS } from "./says";
 
 /** Whoever scans it opens a table of their own. */
 const LINK = "https://changle.ca/?from=poster";
@@ -22,14 +21,24 @@ const SHORE = 1000;
 export type Kept = { pic: HTMLCanvasElement; water: number };
 
 /** This table's fireworks as a picture: their own sky, over the city, with everyone under it. */
-export async function drawFire({ kept, row, back, one, host, say, lang }: {
+export async function drawFire({ kept, row, back, one, middle, host, top, year, words, toy: held, crowd, lang }: {
   kept: Kept | null;
   /** as they stood on the phone */
   row: SeatView[];
   back: { left: SeatView[]; right: SeatView[] };
   one?: SeatView;
+  /** who has what it's for in front of them: `one`, or whoever is in the middle */
+  middle?: SeatView;
   host: string;
-  say: FireSay;
+  /** over the words: their name, or the year */
+  top?: string;
+  /** it's the year, and it's the news */
+  year?: boolean;
+  words: string;
+  /** what stands with them */
+  toy: string;
+  /** what everyone is doing (says.ts, crowdDoes) */
+  crowd: Mood;
   lang: Lang;
 }) {
   const behind = [...back.left, ...back.right];
@@ -45,7 +54,7 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   }
   const [city, toy, guests, qr, minis] = await Promise.all([
     load(`${ART}/tv/city.webp`),
-    load(art("hero", SAYS[say].art)),
+    load(art("hero", held)),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
     minisOf([...row, ...behind]),
@@ -116,32 +125,38 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
     c.shadowBlur = 0;
     return fit;
   };
-  if (one) line(one.name, 158, 72, 820);
-  line(SAYS[say].say[lang], one ? 292 : 236, zh ? 148 : 116, 960, pink);
+  if (year) {
+    line(top!, 196, 168, 900);
+    line(words, 330, zh ? 118 : 92, 960, pink);
+  } else {
+    if (top) line(top, 158, 72, 820);
+    line(words, top ? 292 : 236, zh ? 148 : 116, 960, pink);
+  }
 
   /* ---------- everyone on the shore, a big table in two rows ---------- */
   const big = 330;
   const mid = one ? big * 0.62 : 0;
   const pic = (n: string) => pics.get(n)!;
   const ground = 1236;
-  // where each of a row stands, left to right, with room in the middle for whoever it is for
+  // where each of a row stands, left to right, and whoever it is for between them
   const places = (left: number, right: number, size: number) => {
     const step = Math.min(size * 0.64, (W - 80 - mid) / Math.max(1, left + right));
     const from = W / 2 - ((left + right) * step + mid) / 2;
-    return Array.from({ length: left + right }, (_, i) => from + (i + 0.5) * step + (i >= left ? mid : 0));
+    return { xs: Array.from({ length: left + right }, (_, i) => from + (i + 0.5) * step + (i >= left ? mid : 0)), between: from + left * step + mid / 2 };
   };
   const at = one ? row.findIndex((s) => s.id === one.id) : row.length;
   const front = row.filter((s) => s.id !== one?.id);
   const size = behind.length ? 206 : 230;
-  const stand = (list: SeatView[], xs: number[], y: number) => list.forEach((s, i) => sitter(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), crowdDoes(say), s.id === host, xs[i], y, size, "softly"));
   const fore = places(at, front.length - at, size);
-  stand(behind, places(back.left.length, back.right.length, size), ground - size * 0.56);
-  stand(front, fore, ground);
-  // (between the two halves of the front row)
-  const middle = one && front.length ? ((fore[at - 1] ?? fore[at] - mid) + (fore[at] ?? fore[at - 1] + mid)) / 2 : W / 2;
-  if (one) sitter(c, pic, { c: seatColor(one), h: one.h }, minis.get(one.id), crowdDoes(say), one.id === host, middle, ground - 84, big, "softly");
-  const t = one ? 208 : 190;
-  c.drawImage(toy, middle - t / 2, ground - t * 0.62, t, t);
+  const stand = (s: SeatView, x: number, y: number, wide = size) => sitter(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), crowd, s.id === host, x, y, wide, "softly");
+  const farther = places(back.left.length, back.right.length, size).xs;
+  behind.forEach((s, i) => stand(s, farther[i], ground - size * 0.56));
+  front.forEach((s, i) => s.id !== middle?.id && stand(s, fore.xs[i], ground));
+  // whoever it's for (or stands in the middle), up behind what it's for
+  const x = one ? fore.between : (fore.xs[front.findIndex((s) => s.id === middle?.id)] ?? W / 2);
+  if (middle) stand(middle, x, ground - (one ? 84 : 74), one ? big : size);
+  const t = one ? 208 : 186;
+  c.drawImage(toy, x - t / 2, ground - t * 0.62, t, t);
 
   /* ---------- when, and where to do it again ---------- */
   const q = 132;
@@ -168,4 +183,4 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), SAYS[o.say].say[o.lang], "fire", o.lang);
+export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), o.words, "fire", o.lang);

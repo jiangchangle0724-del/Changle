@@ -7,13 +7,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OccasionId } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { t } from "../i18n";
-import { slideFrom } from "../motion";
+import { duration, slideFrom } from "../motion";
 import { Btn } from "./common";
 import { PlaceCard, type Vote } from "./PlaceCard";
 
 /** Smaller cards at first, and how many more each "show more" adds. */
 const STEP = 10;
-/** Drawn at once, about a screenful; the rest a few at a time right after, so a new screen never waits for a card nobody sees yet. */
+/** Drawn at once, about a screenful. The rest come one a frame, once the screen has arrived or a finger touches it. */
 const FIRST = 3;
 
 export function RankedList(p: {
@@ -41,11 +41,23 @@ export function RankedList(p: {
   const [shown, setShown] = useState(p.top + STEP);
   const [drawn, setDrawn] = useState(FIRST);
   const wanted = Math.min(shown, p.cards.length);
+  /** The screen is still sliding in: a card nobody sees yet would only make it stumble. */
+  const [arriving, setArriving] = useState(true);
   useEffect(() => {
-    if (drawn >= wanted) return;
-    const next = requestAnimationFrame(() => setDrawn(drawn + FIRST));
+    if (!arriving) return;
+    const here = () => setArriving(false);
+    const timer = setTimeout(here, duration("emphasis"));
+    for (const what of ["pointerdown", "scroll"]) addEventListener(what, here, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const what of ["pointerdown", "scroll"]) removeEventListener(what, here);
+    };
+  }, [arriving]);
+  useEffect(() => {
+    if (arriving || drawn >= wanted) return;
+    const next = requestAnimationFrame(() => setDrawn(drawn + 1));
     return () => cancelAnimationFrame(next);
-  }, [drawn, wanted]);
+  }, [arriving, drawn, wanted]);
   const initial = useRef(new Map(p.cards.slice(0, shown).map((c, i) => [c.place.id, i])));
   const cards = p.order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
@@ -62,7 +74,7 @@ export function RankedList(p: {
   }, [arranged]);
   return (
     <>
-      {/* Busy while the rest are on their way, a few a frame. */}
+      {/* Busy while the rest are on their way. */}
       <div class="places" ref={list} aria-busy={drawn < wanted || undefined}>
         {cards.slice(0, Math.min(shown, drawn)).map((c, i) => (
           <Fragment key={c.place.id}>

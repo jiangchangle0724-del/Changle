@@ -321,8 +321,16 @@ describe("a code on a table", () => {
     expect((await mine()).table).toBe(`${mark}-snooker-1`);
   });
 
+  /** An example hall with somebody at its tables now: who's there is made up from its id and the hour, and at some there's nobody just now. */
+  async function busyHall() {
+    for (let tries = 0; ; tries++) {
+      const at = await hall({ demo: true });
+      if (tries === 30 || (await board(at.slug, `tuan-look--${at.slug}`)).wants.length) return at;
+    }
+  }
+
   it("at an example hall is looked at and played with, and nothing is kept", async () => {
-    const { slug, mark } = await hall({ demo: true });
+    const { slug, mark } = await busyHall();
     const desk = await board(slug, `tuan-look--${slug}`);
     expect(desk.wants.length).toBeGreaterThan(0);
     const asked = await ask(slug, `${mark}-pool-1`, { what: "order", lines: [{ id: "coke", n: 1 }] });
@@ -337,7 +345,7 @@ describe("a code on a table", () => {
       const res = await worker.fetch(new Request(`https://changle.ca/tuan/s/${slug}/table`, { redirect: "manual" }), env);
       return [res.status, res.headers.get("location")];
     };
-    const { slug, mark } = await hall({ demo: true });
+    const { slug, mark } = await busyHall();
     const [status, to] = await go(slug);
     expect(status).toBe(302);
     // (a table somebody plays at: its page has a clock to show)

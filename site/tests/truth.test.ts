@@ -237,7 +237,7 @@ ok(named.length > 60 && lost.length === 1 && lost[0].zh.includes("最好看的�
 const apart = named.filter((p) => meant(p.zh, four, "a") && meant(p.en, four, "a")?.side !== meant(p.zh, four, "a")?.side);
 ok(!apart.length, `the English says the same seat (${apart.map((p) => p.en).join(" | ")})`);
 const who = (text: string, order: { id: string; name: string }[], up: string) => row(meant(text, order, up)?.who ?? []);
-ok(who("左边的人", four, "a") === "b" && who("右边的人", four, "a") === "d" && who("对面的人", four, "a") === "c" && who("旁边的人", four, "a") === "bd", "clockwise from above, the next one is on the left");
+ok(who("左边的人", four, "a") === "b" && who("右边的人", four, "a") === "d" && who("对面的人", four, "a") === "c" && who("旁边的人", four, "a") === "bd" && who("左右两边的人", four, "a") === "bd", "clockwise from above, the next one is on the left");
 ok(who("左边的人", four, "d") === "a" && who("右边的人", four, "a") === "d", "round the end of the list too");
 const five = [...four, { id: "e", name: "E" }];
 ok(who("对面的人", five, "a") === "c" && who("对面的人", five, "d") === "a", "an odd table: across is the nearer one on the left");
