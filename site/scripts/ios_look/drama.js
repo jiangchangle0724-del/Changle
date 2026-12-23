@@ -71,6 +71,8 @@
     while ($(".dm-card-back").length) {
       tap($(".dm-card-back")[0]);
       await wait(k === 1 ? 2400 : 900);
+      // (the paper has two sides on one phone: turned over, then handed on)
+      if ($(".dm-card-front.is-side0").length) (await press(200), await wait(k === 1 ? 2400 : 900));
       await press(200);
       await wait(800);
     }
