@@ -90,7 +90,7 @@ product's name or picture as a reference. The prompts' main points are recorded 
 属于 **AI 生成图片**。提示词只描述要画的东西，不使用其他产品的名称或图片作参考；提示词要点
 记录在 `tools/when/src/client/art/README.md`。
 
-# 额头便利贴 · Post-it Note: the marker pen, the paper and the pictures
+# 额头便利贴 · Sticky Note: the marker pen, the paper and the pictures
 
 * **The marker pen** the notes are written with (`site/src/party/postit/paper/marker*.woff2`, since
   2026-12-22) is [霞鹜漫黑 LXGW Marker Gothic](https://github.com/lxgw/LxgwMarkerGothic), SIL Open Font

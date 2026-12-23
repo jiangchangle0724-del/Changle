@@ -105,7 +105,7 @@ export async function paintPoster({ lang, rows, words, paper, deck, when = new D
   const names = winners.map((r) => r.name);
   const who = names.length > 2 ? (zh ? `${names.slice(0, 2).join("、")}等 ${names.length} 人` : `${names.slice(0, 2).join(", ")} +${names.length - 2}`) : names.join(zh ? "、" : " & ");
   const head = !top ? (zh ? "一张都没撕下来" : "Not one note got") : zh ? `${who} 猜对 ${top} 个` : `${who}: ${top} right`;
-  const { canvas, ctx } = begin(head, `${zh ? "额头便利贴" : "Post-it Note"} · ${deck[lang]} · ${dated(when, zh)}`, hex);
+  const { canvas, ctx } = begin(head, `${zh ? "额头便利贴" : "Sticky Note"} · ${deck[lang]} · ${dated(when, zh)}`, hex);
 
   /* everyone, the winner in the middle and biggest, a pile of notes on each head */
   const many = order.length;
@@ -193,7 +193,7 @@ export async function paintTable({ lang, table, when = new Date() }: TableInput)
     markerReady(),
     document.fonts?.load(`800 60px "Unbounded Variable"`).catch(() => null),
   ]);
-  const { canvas, ctx } = begin(zh ? "今晚我们额头上是……" : "Tonight we were…", `${zh ? "额头便利贴" : "Post-it Note"} · ${dated(when, zh)}`, paperHex("lemon"));
+  const { canvas, ctx } = begin(zh ? "今晚我们额头上是……" : "Tonight we were…", `${zh ? "额头便利贴" : "Sticky Note"} · ${dated(when, zh)}`, paperHex("lemon"));
   const n = table.length;
   const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4;
   const rows = Math.ceil(n / cols);
@@ -243,5 +243,5 @@ export const pngOf = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, fai
 export function posterName(at: number) {
   const d = new Date(at);
   const two = (n: number) => String(n).padStart(2, "0");
-  return `changle-post-it-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.png`;
+  return `changle-sticky-note-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.png`;
 }
