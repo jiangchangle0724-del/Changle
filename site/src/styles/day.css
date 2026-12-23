@@ -58,6 +58,17 @@
 :root[data-page="day"] body {
   background: var(--color-bg);
 }
+/* opened from the phone's home screen, its own clock and battery stand over the page, in white whatever is under them */
+@media (display-mode: standalone) {
+  :root[data-page="day"] body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
+    height: var(--safe-top);
+    background: var(--night);
+  }
+}
 /* morning light from the top of the page, in place of the room's */
 :root[data-page="day"] .room-light {
   background: radial-gradient(90% 46% at 50% -6%, color-mix(in oklab, var(--gel-amber) 26%, transparent), transparent 72%), var(--color-bg);

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house|-cup].mp3 and src/games/rogueHostLines.ts.
+"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house|-cup|-cam].mp3 and src/games/rogueHostLines.ts.
 
 He (a 团子, by the sound of him) calls every card as it lands, so nobody has to lean over the phone to
 read it, and referees the rounds. Three files a language, fetched only when a table needs them: the
 thirteen cards as they come (and the calls), the same for a table with its own penalty (`pay`: nobody is
-told to drink), and the other ways of playing a rank (`house`); the king's cup (`cup`) has one of its own.
+told to drink), and the other ways of playing a rank (`house`); the king's cup (`cup`) has one of its own,
+and so has what the camera saw (`cam`).
 
 Made the way scripts/freeze_voice.py makes 木头人蹦迪's voice, with its helpers: Kokoro (Apache-2.0, a
 small open speech model that runs on this computer; LICENSES.md). Set-up and models: see there. Then:
@@ -98,6 +99,12 @@ LINES = {
             "cupPay": "国王杯！先不罚，存进杯子里！",
             "cupLastPay": "最后一个国王！攒的罚，全归你！",
         },
+        # 照相机: what the camera saw while they held still
+        "cam": {
+            "caught": ("抓到了！别想赖！", 1.12),
+            "both": ("抓到了，两个！别想赖！", 1.1),
+            "steady": ("可以啊，没人动！", 1.12),
+        },
     },
     "en": {
         "base": {
@@ -166,6 +173,11 @@ LINES = {
             "cupLast": "Last king! Drink the whole cup!",
             "cupPay": "King's cup! Save one up!",
             "cupLastPay": "Last king! They're all yours!",
+        },
+        "cam": {
+            "caught": "Gotcha! You moved!",
+            "both": "Gotcha! Both of you!",
+            "steady": "Wow! Nobody moved!",
         },
     },
 }
@@ -283,7 +295,7 @@ def main():
         return
     with open(TS, "w") as f:
         f.write("/** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */\n")
-        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\" | \"cup\", HostFile>> = {\n")
+        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\" | \"cup\" | \"cam\", HostFile>> = {\n")
         for lang, files in table.items():
             f.write(f"  {lang}: {{\n")
             for part, (file, where) in files.items():
