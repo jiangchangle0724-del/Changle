@@ -163,3 +163,57 @@ test("with a big screen up, everyone in the lobby is already in its crowd: a pho
   expect(v.players.every((p) => p.score === 0)).toBe(true);
   noErrors(steve, mia, tv);
 });
+
+test("变回玩家 and 退出: the two ways off the big screen, asked first when people are looking at it, and never pressed unseen", async ({ browser, request }) => {
+  const code = await newRoom(request, { table: "ABCD", test: { roundMs: 60_000 } });
+  const tv = await screen(browser, 1280, 720);
+  // the site's pages, as stand-ins
+  await tv.route((url) => url.pathname === "/" || url.pathname === "/t/ABCD", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>site</title><p>site</p>" }));
+  const way = (name: string) => tv.locator(".tv-ways").getByRole("button", { name });
+  const asked = tv.locator("dialog.tv-ask");
+  const wake = async () => {
+    await tv.mouse.move(300, 400);
+    await tv.mouse.move(330, 420);
+  };
+
+  // nobody there yet: it plays at once, and the table's page is told it isn't a screen any more
+  await tv.goto(`/hide/tv/${code}?table=ABCD&flat=1`);
+  await expect(tv.locator(".tv-lobby")).toBeVisible();
+  await wake();
+  for (const name of ["变回玩家", "退出"]) expect((await way(name).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await way("变回玩家").click();
+  await tv.waitForURL(/\/t\/ABCD$/);
+  expect(JSON.parse((await tv.evaluate(() => sessionStorage.getItem("lazysusan.intent")))!)).toMatchObject({ code: "ABCD", create: false, play: true });
+
+  // people in the room: 退出 asks, and Enter stays
+  await tv.goto(`/hide/tv/${code}?table=ABCD&flat=1`);
+  const steve = await phone(browser, "Steve");
+  const mia = await phone(browser, "Mia");
+  await steve.goto(`/hide/r/${code}?table=ABCD&flat=1`);
+  await mia.goto(`/hide/r/${code}?table=ABCD&flat=1`);
+  await expect(tv.locator(".tv-lobby .seats")).toContainText("Mia");
+  await wake();
+  await way("退出").click();
+  await expect(asked).toContainText("大家在手机上接着玩");
+  await tv.keyboard.press("Enter");
+  await expect(asked).toHaveCount(0);
+
+  // in a round they go while nobody touches anything, and a tap there only brings them back
+  await steve.getByRole("button", { name: "开始" }).click();
+  await until(tv, (v) => v.phase === "playing");
+  const at = (await way("退出").boundingBox())!;
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+  await tv.mouse.move(x, y);
+  await expect(tv.locator(".tv-ways")).toHaveCSS("opacity", "0", { timeout: 20_000 });
+  await tv.mouse.down();
+  await tv.mouse.up();
+  await expect(tv.locator(".tv-ways")).toHaveCSS("opacity", "1");
+  await expect(asked).toHaveCount(0);
+  await tv.waitForTimeout(600);
+  await tv.mouse.move(x + 4, y);
+  await tv.mouse.click(x, y);
+  await asked.getByRole("button", { name: "退出" }).click();
+  await tv.waitForURL((url) => url.pathname === "/");
+  expect((await view(steve))!.phase).toBe("playing");
+  noErrors(tv, steve, mia);
+});
