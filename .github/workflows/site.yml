@@ -131,6 +131,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/passkeys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/oops.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-line.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-songs.test.ts
