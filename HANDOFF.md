@@ -289,6 +289,10 @@ for everyone near that data centre. A page that arrives before the app's files l
 | 玩什么 (`tools/events`) | `TICKETMASTER_KEY` (Ticketmaster; skipped without it), `EVENTBRITE_TOKEN` (Eventbrite: the private token of an API key on Steve's own account; skipped without it), `EVENTS_HANDOFF_KEY` (optional, never needed live: the libraries' hand-over from a run outside GitHub) | `ALLOW_TEST` (local and tests only) |
 | 心里有数 (`tools/moneylens`) | none | `ORIGIN`, `MAIN_SITE`, `GATE`, `ALLOWED_ACCOUNTS` (who is let in: account ids, which are not secrets), and optionally `QUOTA_VAULT_BYTES`, `QUOTA_WRITES_PER_DAY`; all in `wrangler.jsonc` |
 
+Once a day (03:41) `.github/workflows/site-patrol.yml` walks the live site (`site/scripts/patrol.mjs`: every page and
+every game's first screen, in both languages, and whether Cloudflare's newest build of every part went well). What is
+wrong becomes an issue that mentions Steve, and closes itself once it's put right.
+
 GitHub Actions use no secrets. `.github/workflows/events-libraries.yml` (each morning at 05:50 it
 hands the Vancouver and Richmond libraries' pages to the What's On Worker) signs in with GitHub's own
 OIDC token, which the Worker checks against GitHub's public keys (`tools/events/src/oidc.ts`,
