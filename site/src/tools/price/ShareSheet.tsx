@@ -61,7 +61,7 @@ export function ShareSheet({ lang, open, picture, onClose, faces }: ShareProps &
             <img src={made.url} alt={say(lang, "shareTitle")} width={1080} height={1440} />
           </>
         ) : (
-          <div className="share-wait" role="status">
+          <div className="share-tag-wait" role="status">
             {say(lang, made === null ? "shareFailed" : "shareWait")}
           </div>
         )}

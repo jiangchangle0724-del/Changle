@@ -1,7 +1,7 @@
 // 桌码 (T91): the rules (src/engine/table.ts), then the Worker with a local D1: a hall says what its tables may ask
 // for, somebody at one scans its code, and what's brought goes on their bill. Made-up people only.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type CodesSetup, type Made, type MyHome, type ReportPage, type TablePage, type WantMoved } from "../src/api";
 import { billOf, extrasSum, moveBooking, readExtras, readMove, withExtras, type Booking, type BookingPlan, type Extra } from "../src/engine/booking";
 import { makeCode } from "../src/engine/ids";
@@ -9,6 +9,7 @@ import { shopTableMessage } from "../src/engine/push";
 import { byTable, codesIn, linesIn, moveWant, OPEN_ORDERS, readCodes, readWant, readWantMove, sampleBrought, sampleWants, spotIn, spotRef, stayAt, tablesOf, type MenuItem, type TableCodes, type TableWant } from "../src/engine/table";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 
 const MIN = 60_000;
 const NOW = Date.parse("2026-12-26T20:00:00Z");
@@ -173,6 +174,9 @@ describe("an example hall's tables", () => {
 // ---------- the Worker ----------
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `198.51.105.${++nth}`;
@@ -182,7 +186,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, ses
   if (session) headers.set("authorization", `Bearer ${session}`);
   if (body !== undefined) headers.set("content-type", "application/json");
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
-  return { status: res.status, data: (await res.json()) as T };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, session, data);
+  return { status: res.status, data };
 }
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const key = () => makeCode(() => Math.random(), 24);

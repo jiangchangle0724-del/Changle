@@ -28,33 +28,33 @@ export function useScreenAnchor(ref: RefObject<HTMLElement | null>, active: bool
     const place = () => {
       for (const own of ["position", "inset", "height", "--screen-h"]) s.removeProperty(own);
       if (root.dataset.turned) return;
+      // (what Safari says of the visual viewport counts while the keyboard is up, and only then: once it has been
+      // up, that can stay wrong for good, and a sheet stands a keyboard's height off. Steve, 2026-12-22)
+      const typing = document.activeElement?.matches("input, textarea, select");
+      const h = typing ? vv.height : window.innerHeight;
       s.position = "absolute";
       s.bottom = "auto";
-      s.setProperty("--screen-h", vv.height + "px");
+      s.setProperty("--screen-h", h + "px");
       // (its own height counted off, not a `translate` of -100%: with that left out for a moment, as while a sheet's
       // way in plays on an iPhone, the sheet stands under the screen and only the dimmed page is seen)
-      s.top = vv.pageTop + (bottom ? vv.height - el.offsetHeight : 0) + "px";
-      if (!bottom) s.height = vv.height + "px";
+      s.top = (typing ? vv.pageTop : window.scrollY) + (bottom ? h - el.offsetHeight : 0) + "px";
+      if (!bottom) s.height = h + "px";
     };
     const grown = bottom && "ResizeObserver" in window ? new ResizeObserver(place) : null;
     grown?.observe(el);
     const stop = (e: TouchEvent) => {
       if (scrolls && !(e.target as Element).closest?.(scrolls)) e.preventDefault();
     };
-    const on = ["scroll", "resize"];
     place();
-    for (const t of on) {
-      window.addEventListener(t, place);
-      vv.addEventListener(t, place);
-    }
-    el.addEventListener("touchmove", stop, { passive: false });
+    const off = new AbortController();
+    const { signal } = off;
+    for (const at of [window, vv]) for (const t of ["scroll", "resize"]) at.addEventListener(t, place, { signal });
+    // (a field in it tapped, or left: the keyboard is a moment behind)
+    for (const t of ["focusin", "focusout"]) el.addEventListener(t, () => window.setTimeout(place, 60), { signal });
+    el.addEventListener("touchmove", stop, { passive: false, signal });
     return () => {
       grown?.disconnect();
-      for (const t of on) {
-        window.removeEventListener(t, place);
-        vv.removeEventListener(t, place);
-      }
-      el.removeEventListener("touchmove", stop);
+      off.abort();
     };
   }, [ref, active, bottom, scrolls]);
 }

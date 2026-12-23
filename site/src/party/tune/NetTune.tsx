@@ -11,6 +11,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { NetFrame } from "../../online/NetFrame";
 import { usePlayers, useWatching } from "../../online/players";
 import { useCue, useRoom } from "../../online/RoomContext";
+import { NextDish } from "../../online/table/NextDish";
 import type { SeatView, TuneView } from "../../shared/protocol";
 import { DEFAULT_POOL, type SongRow } from "../../shared/songs";
 import { usePenaltyText, useStore } from "../../store";
@@ -142,7 +143,8 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
           <Choose v={v} looks={looks} people={players} onGone={(f) => (from.current = f)} />
         ) : end && result ? (
           <>
-            <Finale r={result} />
+            {/* (the site's row of reactions, which has the way on to another game in it, isn't on this screen) */}
+            <Finale r={result} foot={isHost && <NextDish />} />
             <div className="nt-acts is-end" style={{ ["--gel" as string]: rec.gel } as CSSProperties}>
               {result.worth.length > 0 && <ShareButton r={result} />}
               {isHost ? (

@@ -1588,7 +1588,7 @@ li[data-coming] {
   font-weight: 600;
 }
 .share-body img,
-.share-wait {
+.share-tag-wait {
   width: min(100%, 45vh);
   height: auto;
   aspect-ratio: 3 / 4;
@@ -1599,7 +1599,7 @@ li[data-coming] {
 .share-body img {
   -webkit-touch-callout: default;
 }
-.share-wait {
+.share-tag-wait {
   display: grid;
   place-items: center;
   padding: var(--space-6);

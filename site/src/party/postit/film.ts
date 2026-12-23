@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { T } from "../../i18n";
 import { setRecording } from "../../lib/audio/core";
 import type { Turn } from "./head";
+import { trouble } from "./trouble";
 
 /*
  * 回放: the phone on a forehead looks straight at everybody giving clues, so it can film them. Only when
@@ -121,6 +122,7 @@ export async function whatRecords(stream: MediaStream, patience = 2000): Promise
     });
     if (works) return mimeType;
   }
+  trouble(`nothing records, of ${types.length} kinds`);
   return types[0];
 }
 
@@ -136,6 +138,11 @@ async function openCamera(): Promise<MediaStream> {
     throw e;
   }
 }
+/** (somebody who says no, or has no camera, is no trouble) */
+const noCamera = (e: unknown) => {
+  if (!(e instanceof Error && ["NotAllowedError", "NotFoundError"].includes(e.name))) trouble("the camera didn't open", e);
+  return null;
+};
 function closeCamera(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop());
   setRecording(false);
@@ -232,7 +239,11 @@ export class Reel {
     await Promise.race([this.done, new Promise((r) => window.setTimeout(r, 4000))]);
     ended?.();
     const blob = new Blob(this.chunks, { type: this.type.split(";")[0] });
-    if (blob.size < EMPTY || ms < 1000) return null;
+    if (ms < 1000) return null;
+    if (blob.size < EMPTY) {
+      trouble(`an empty film, ${blob.size} bytes of ${this.type}`);
+      return null;
+    }
     const over = Math.min(this.over, ms);
     this.script.end(null, over);
     const url = URL.createObjectURL(blob);
@@ -286,7 +297,7 @@ export function useFilm() {
       type.current ??= await whatRecords(stream);
       return stream;
     });
-    opening.current = mine.catch(() => null);
+    opening.current = mine.catch(noCamera);
     const stream = await opening.current;
     // (a turn that didn't wait for this has it already)
     const taken = camera.current === opening.current;
@@ -307,9 +318,9 @@ export function useFilm() {
     if (camera.current) return;
     if (opening.current) return void (camera.current = opening.current);
     if (!on.current) return;
-    camera.current = openCamera().catch(() => {
+    camera.current = openCamera().catch((e) => {
       setRecording(false);
-      return null;
+      return noCamera(e);
     });
   }, []);
 
@@ -327,8 +338,9 @@ export function useFilm() {
         if (early.current.word) r.script.word(early.current.word, 0);
         reel.current = r;
         setRolling(true);
-      } catch {
+      } catch (e) {
         reel.current = null;
+        trouble("the film didn't start", e);
       }
       early.current = null;
     });
