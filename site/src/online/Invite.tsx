@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import { useRoom } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
+import { CallFriends } from "./table/CallFriends";
 
 /**
  * 叫人: the table's QR code at the size of a hand to hold out, and the link to send. While it is open, a big screen
@@ -45,6 +46,7 @@ export function InviteSheet({ open, onClose, code }: { open: boolean; onClose: (
             </button>
           )}
         </div>
+        {open && <CallFriends code={code} seats={room?.seats ?? []} />}
       </div>
     </Sheet>
   );
