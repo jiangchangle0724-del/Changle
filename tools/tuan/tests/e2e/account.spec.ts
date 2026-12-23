@@ -68,6 +68,14 @@ test("a sign-in that ran out is asked for again as the order goes in, and nobody
   await page.locator('form.page button[type="submit"]').click();
   await expect(page.getByRole("heading", { name: "登录一下，就能下单" })).toBeVisible();
 
+  // (at an example shop anyone may see how an order goes, the switch on or off)
+  const example = await start(request, {}, { demo: true });
+  const visitor = await phone(browser, { first: true });
+  await visitor.goto(example.url);
+  await add(visitor, "五常大米 10kg");
+  await dock(visitor).getByRole("button", { name: "去结算" }).click();
+  await expect(visitor.locator("form.page")).toBeVisible();
+
   const open = await phone(browser);
   await open.goto(url);
   await add(open, "五常大米 10kg");

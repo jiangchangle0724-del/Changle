@@ -8,7 +8,7 @@ import { can } from "../../engine/helpers";
 import { savedDraft } from "../api";
 import { amountOf, t, type Key } from "../i18n";
 import { Columns, Desk, useWide, type DeskAt } from "./Desk";
-import { IconBox, IconHourglass } from "./icons-my";
+import { IconBox, IconHourglass, IconPodium } from "./icons-my";
 import { offerState } from "./My";
 import { OfferRow, StoreWay } from "./Lists";
 
@@ -64,6 +64,18 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
             </a>
           ) : (
             !asking && <StoreWay slug={shop.slug} />
+          )}
+          {/* 推上热门 (MyTop.tsx): once there's something to sell */}
+          {!asking && shop.offers.some((offer) => offerState(offer, now) === "open") && can(shop.rights, "goods") && (
+            <a class="wb-way wb-way-wide" data-way="top" href={`${BASE}/my/s/${shop.slug}/top`}>
+              <span class="wb-way-icon" aria-hidden="true">
+                <IconPodium />
+              </span>
+              <span class="wb-way-said">
+                <strong>{t("wbTop")}</strong>
+                <span class="hint">{t("wbTopLine")}</span>
+              </span>
+            </a>
           )}
         </div>
       )}

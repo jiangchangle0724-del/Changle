@@ -15,14 +15,18 @@ import { headword } from "./Entry";
 import { pagesOf, type NightData, type NightRow } from "./Night";
 import { points, useSay } from "./say";
 import { useCalmSheet } from "./sheet";
+import { moreSong } from "./song";
 import { S } from "./text";
 import type { Who } from "./who";
 import { inWeChat } from "../../split/share";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** What draws the picture, fetched in the first round: by the end of the evening there may be no signal, or a newer site. */
-export const warmPicture = () => void import("./picture").catch(() => undefined);
+/** What draws the picture, and the type everyone's name is set in there, fetched in the first round: by the end of the evening there may be no signal, or a newer site. */
+export function warmPicture(names: string[]) {
+  void import("./picture").catch(() => undefined);
+  void moreSong(names.join(""));
+}
 
 /** The cheering at the top of the evening's page is over by then. */
 const AHEAD = 3200;

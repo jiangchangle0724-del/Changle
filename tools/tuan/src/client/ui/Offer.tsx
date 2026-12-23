@@ -26,7 +26,7 @@ import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/s
 import { flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, fromTop, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { amountOf, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
@@ -461,7 +461,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       </div>
     );
   }
-  if (checkout && !again && signFirst) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={() => setCheckout(false)} />;
+  // (an example shop never asks: anyone may see how an order goes there)
+  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={() => setCheckout(false)} />;
   if (again || checkout) {
     const summary = (
       <Checkout
@@ -1646,6 +1647,8 @@ function Checkout({
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
+    // (热门 15: and what in it was opened from the top of home)
+    const byTop = was ? [] : fromTop(page.offer.id, lines.map(({ item }) => item));
     const order: OrderInput = {
       key: newKey(), quote, name, phone: was ? "" : phone, wechat, note,
       how: how === "pickup" ? "pickup" : "delivery",
@@ -1657,7 +1660,7 @@ function Checkout({
       ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
       ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}),
       ...(from ? { from } : {}),
-      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }),
+      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined, ...(byTop.length ? { top: byTop } : {}) }),
     };
     onSubmitOrder();
     setBusy(true);

@@ -165,3 +165,58 @@ test("大屏右边那栏有记录：1366x768 和 1920x1080 上，排名下面显
     expect(tv.errors).toEqual([]);
   }
 });
+
+test("大屏上的「变回玩家」和「退出」：没人时直接走，有人在看先问一句，看不见的按钮按不到", async ({ browser, request, contextOptions }) => {
+  const code = await createRoom(request, { table: "ABCD" });
+  const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  track(ctx);
+  const tv: Phone = { name: "大屏", ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
+  watch(tv, tv.page);
+  const page = tv.page;
+  // (the site's own pages, as stand-ins; they fade into one another as ours do, or Chrome calls it an error)
+  const site = "<!doctype html><title>site</title><style>@view-transition { navigation: auto; }</style><p>site</p>";
+  await page.route((url) => url.pathname === "/" || url.pathname === "/t/ABCD", (route) => route.fulfill({ contentType: "text/html", body: site }));
+  const way = (name: string) => page.locator(".tv-ways").getByRole("button", { name });
+  const asked = page.locator("dialog.tv-ask");
+  const wake = async () => {
+    await page.mouse.move(300, 400);
+    await page.mouse.move(330, 420);
+  };
+  await page.goto(`/trip/tv/${code}?table=ABCD`);
+  await expect(page.locator(".lobby-tv")).toBeVisible({ timeout: 20_000 });
+  await wake();
+  for (const name of ["变回玩家", "退出"]) expect((await way(name).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await way("变回玩家").click();
+  await page.waitForURL(/\/t\/ABCD$/);
+  expect(JSON.parse((await page.evaluate(() => sessionStorage.getItem("lazysusan.intent")))!)).toMatchObject({ code: "ABCD", create: false, play: true });
+
+  await page.goto(`/trip/tv/${code}?table=ABCD`);
+  const p = await newPhone(browser, "东", contextOptions);
+  await joinWithTeam(p, code);
+  await p.page.getByRole("button", { name: "加一个电脑队" }).click();
+  await expect(page.locator(".tv-wait")).toContainText("人齐了", { timeout: 20_000 });
+  await wake();
+  await way("退出").click();
+  await expect(asked).toContainText("大家在手机上接着玩");
+  await page.keyboard.press("Enter");
+  await expect(asked).toHaveCount(0);
+
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(page.locator(".screen .boardwrap")).toBeVisible();
+  await expect(page.locator(".tv-ways.is-game")).toHaveCount(1);
+  const at = (await way("退出").boundingBox())!;
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+  await page.mouse.move(x, y);
+  await expect(page.locator(".tv-ways")).toHaveCSS("opacity", "0", { timeout: 20_000 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator(".tv-ways")).toHaveCSS("opacity", "1");
+  await expect(asked).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.mouse.move(x + 4, y);
+  await page.mouse.click(x, y);
+  await asked.getByRole("button", { name: "退出" }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  expect(tv.errors).toEqual([]);
+  expect(p.errors).toEqual([]);
+});

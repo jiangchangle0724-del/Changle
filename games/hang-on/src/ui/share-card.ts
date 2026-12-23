@@ -362,6 +362,8 @@ export function openPicture(o: { title: () => string; alt: string; draw: () => P
       file = new File([blob], 'hang-on.jpg', { type: 'image/jpeg' });
       // 微信里长按存图只认写在地址里的图，所以给 data: 的，不给 blob: 的
       img.src = c.toDataURL('image/jpeg', 0.9);
+      // 等图真解出来再亮出键：大图在手机上要解一会儿，框里不先空着
+      await img.decode().catch(() => undefined);
       url = URL.createObjectURL(blob);
       save.href = url;
       save.download = 'hang-on.jpg';

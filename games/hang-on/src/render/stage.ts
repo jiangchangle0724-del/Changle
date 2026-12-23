@@ -23,6 +23,7 @@ import { Dumpling, STINK } from './dumpling';
 import { Festive } from './festive';
 import type { FestId } from '../fest';
 import type { PlateId } from './plates';
+import { drawStop, nextStop, Wayfind } from './wayfind';
 import { moodOf } from './mood';
 import { Foreground } from './fore';
 import { FrameWatch } from './framewatch';
@@ -139,6 +140,11 @@ export class Stage {
   private leadDots: { x: number; y: number; a: number }[] = [];
   /** 手机局：画面外面的队友在边上点一个头。 */
   private readonly edgeG = new Graphics();
+  private readonly wayfind = new Wayfind();
+  /** 左右两边让开多少（刘海、摄像头那个黑条），CSS 像素。 */
+  private notch = 0;
+  /** 正在玩（不是大厅、倒数、回放）：好一会儿没往前走就指路（wayfind.ts）。 */
+  guide = false;
   /** 这部手机是第几个人；电视（大家一起看）是 -1。 */
   private meNow = -1;
   /** 镜头往摇杆推的方向多看多少（世界像素，慢慢跟）。 */
@@ -270,6 +276,9 @@ export class Stage {
     if (W === this.W && H === this.H) return;
     this.W = W;
     this.H = H;
+    // 横拿的 iPhone 一头有摄像头那个黑条：边上的小牌子、队友的头往里让（--sl、--sr 是页面写好的安全边距）
+    const css = getComputedStyle(this.app.canvas);
+    this.notch = Math.max(0, ...['--sl', '--sr'].map((v) => parseFloat(css.getPropertyValue(v)) || 0));
     this.app.renderer.resize(W, H);
     this.backdrop?.resize(W, H);
     this.festive?.resize(W, H);
@@ -1006,7 +1015,7 @@ export class Stage {
     this.drawTrails(sim);
     this.syncPlayers(sim);
     this.drawLeads(sim, dt);
-    this.drawEdges(sim);
+    this.drawEdges(sim, dt);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖
     const slips = sim.rules?.mode === 'last';
     if (!sim.won) this.row = null;
@@ -1138,14 +1147,15 @@ export class Stage {
   }
 
   /** 手机局：队友跑到画面外面去了，在边上点一个他颜色的头，尖角指着他。 */
-  private drawEdges(sim: SimView): void {
+  private drawEdges(sim: SimView, dt: number): void {
     const g = this.edgeG.clear();
+    this.drawWay(g, sim, dt);
     if (this.meNow < 0 || sim.level.arena) return;
     this.drawChaser(g, sim);
     if (sim.players.length < 2) return;
     sim.players.forEach((p, i) => {
       if (i === this.meNow || p.dead || p.done) return;
-      const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: 34, top: 84, bottom: 30 });
+      const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: Math.max(34, this.notch + 22), top: 84, bottom: 30 });
       if (!at) return;
       const c = Math.cos(at.angle);
       const s = Math.sin(at.angle);
@@ -1159,6 +1169,18 @@ export class Stage {
         g.circle(at.x + e + c * 1.1, at.y - 1.5 + s * 1.1, 1.6).fill(0x2a1f3a);
       }
     });
+  }
+
+  /** 下一盏灯（都亮了就是终点）在画面外面、又好一会儿没离它更近：边上一个小牌子指着它。电视上看走得最前的那个人。 */
+  private drawWay(g: Graphics, sim: SimView, dt: number): void {
+    const to = this.guide && !sim.won && sim.rules?.mode !== 'race' ? nextStop(sim.level, sim.checkpoint) : null;
+    const who = (this.meNow >= 0 ? [sim.players[this.meNow]] : sim.players).filter((p) => p && !p.dead && !p.done) as PlayerView[];
+    if (!to || !who.length) return this.wayfind.rest();
+    const tv = this.meNow < 0;
+    const d = Math.min(...who.map((p) => Math.hypot(p.body.x - to.x, p.body.y - to.y)));
+    const at = edgeSpot(this.toScreen(to), this.W, this.H, tv ? { x: 70, top: 120, bottom: 70 } : { x: Math.max(40, this.notch + 28), top: 96, bottom: 44 });
+    const a = this.wayfind.update(`${sim.level.id}:${sim.checkpoint}`, d, !!at, dt);
+    if (at && a > 0.02) drawStop(g, at, to.goal, a, this.reduced ? 0 : this.t, hex(this.pal.lampOn), hex(this.pal.flag), tv ? 1.7 : 1);
   }
 
   /** 手机局：卷屏的追兵还在画面外面，边上告诉你它在哪、多近。 */

@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName } from "../src/data/punchline";
-import { bitsOf, nudge, soft, wordsOf } from "../src/party/punchline/show/words";
+import { bitsOf, glued, nudge, plain, soft, wordsOf } from "../src/party/punchline/show/words";
 
 const cut = (text: string) => wordsOf(text).join("|");
 /** whether a line could end inside this word of the text */
@@ -36,7 +36,13 @@ const all = [...PUNCH_PROMPTS, ...PUNCH_NAMED.map((p) => withName(p, "小林")),
 for (const text of all) {
   const words = wordsOf(text);
   assert.equal(words.join(""), text);
-  assert.equal(soft(text).replace(/\u200b/g, ""), text);
+  const marked = soft(text);
+  assert.equal(plain(marked), text);
+  // (Safari parts a quote from its marks unless it is told not to: every one has a mark of ours on both sides)
+  if (/[「」『』《》“”]/.test(text)) {
+    assert.ok(glued(marked), `${text} doesn't say where a line may not end`);
+    assert.ok(!/[^\u200b\u2060\s][「『《“」』》”]|[「『《“」』》”][^\u200b\u2060\s]/.test(marked), `a mark is loose in ${JSON.stringify(marked)}`);
+  }
   for (const w of words) {
     assert.ok(!/^[，。！？、：；」』）》的了吗呢吧]/.test(w), `a line could start with ${w} in ${cut(text)}`);
     assert.ok(!/[「『（《第最不]$/.test(w) || words.at(-1) === w, `a line could end with ${w} in ${cut(text)}`);
@@ -49,6 +55,12 @@ console.log(`ok   ${all.length} prompts and stock lines: no line starts with a c
 
 for (const text of ["hello world", "Wi-Fi", "6666666", "", "  ", "。。。", "😂😂😂", "哈", "啊啊啊啊啊啊啊啊啊啊啊啊", "（）", "「", "的的的的的的的的的的", "不不不不不不不不不不", "a，b，c", "12345678901234567890", "これはペンです", "안녕하세요 여러분"]) assert.equal(wordsOf(text).join(""), text || wordsOf(text).join(""));
 assert.equal(soft("The worst thing to say on a first date"), "The worst thing to say on a first date");
+assert.equal(soft("A new name for your Wi-Fi").replace(/\u2060/g, "|"), "A new name for your Wi|-|Fi");
+// (an emoji of several pieces, an accent in two, a Korean name)
+for (const text of ["「👨‍👩‍👧 一家」的晚饭", "「👍🏽」是什么意思", "「Zoe\u0301」的一天", "「민준」在哪", "Chloé 的「早八」"]) {
+  assert.equal(plain(soft(text)), text);
+  assert.ok(!/\u200d\u2060|\u2060\u200d|\u2060[\u0300-\u036f\u{1f3fb}-\u{1f3ff}]/u.test(soft(text)), `an emoji or a letter comes apart in ${JSON.stringify(soft(text))}`);
+}
 console.log("ok   Whatever people type comes out as they typed it.");
 
 assert.equal(nudge("不好意思，"), 0.25);

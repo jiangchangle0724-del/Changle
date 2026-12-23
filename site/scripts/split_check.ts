@@ -60,6 +60,12 @@
  *   npx tsx scripts/split_check.ts monthly  每月的账 (smart.ts, monthlyDue): last month's rent asked for on its day, taken to
  *                                           记一笔 as it was and saved, the next one asked for, left for this month; at 320
  *                                           in English; axe
+ *   npx tsx scripts/split_check.ts count    what is counted of all this (lib/track.ts): a ledger started, another, a
+ *                                           friend's phone in it for the first time, who they are, all square; once each,
+ *                                           and nothing about whose
+ *   npx tsx scripts/split_check.ts movein   从 Splitwise 搬过来: its file chosen, everyone's face with what they stood at
+ *                                           there, who you are, moved, and the same on the server; a file that isn't
+ *                                           one, another currency, six hundred lines at once
  *   npx tsx scripts/split_check.ts say      一句话 at the ledger's foot (SayIt.tsx): the row it will be under the words,
  *                                           recorded from there and taken back, several at once, 改一改, another
  *                                           currency, shut in one step, Enter on a phone and on a computer, and over
@@ -115,7 +121,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "movein", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5030,6 +5036,15 @@ async function sayingIt() {
   await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
   ok(true, "撤销 on the toast takes it back");
 
+  // a name by itself is who paid, in one line too
+  await way.click();
+  await field.fill("晚饭 186 阿甲");
+  ok((await rows()).join().startsWith("晚饭 阿甲付 · 3 人平分"), `a name right after the sum: ${(await rows()).join()}`);
+  await field.fill("打车 24 我");
+  ok((await rows()).join().startsWith("打车 你付"), `我, and nothing more: ${(await rows()).join()}`);
+  await pa.keyboard.press("Escape");
+  await onLedger();
+
   // several at once: a list as it stands in a chat
   await way.click();
   await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
@@ -5258,6 +5273,163 @@ async function monthing() {
     ok(!(await line.count()), "and it stays away on this phone");
     await a.close();
   }
+}
+
+// ---------- count: how far people get ----------
+/** Steve's back office counts how far people get in 两清 (2026-12-23): made, opened by a friend, in, all square. Totals only: what is sent says the step and the tool, never a ledger, a name or a phone. */
+async function counting() {
+  if (!local) {
+    console.log("count: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const sent: string[] = [];
+  /** a phone that doesn't say a script drives it (one that does isn't counted), whose counts end here */
+  const counted = async () => {
+    const c = await phone(390, 664, "zh");
+    await c.addInitScript({ content: `Object.defineProperty(navigator, "webdriver", { get: () => false });` });
+    await c.route("**/api/ev", (route) => {
+      const said = route.request().postDataJSON() as Record<string, string>;
+      if (said.e !== "visit") sent.push(`${said.e} ${said.i} ${said.m}`);
+      ok(Object.keys(said).sort().join() === "e,i,m,s" && Object.values(said).every((v) => /^[a-z-]{1,16}$/.test(v)), `counted: ${JSON.stringify(said)}, nothing else`);
+      return route.fulfill({ status: 204 });
+    });
+    return c;
+  };
+  const a = await counted();
+  const pa = await open(a, true);
+  await start(pa, "数一数", ["阿甲"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  ok(sent.splice(0).join() === "start split -", "a first ledger: made");
+  await spend(pa, "90");
+  const { server, key } = (await keptBy(pa)).held[0];
+  const link = `${base}/split/${server.id}#k=${key}`;
+  await pa.goto(`${base}/split`);
+  await start(pa, "又一本", ["阿乙"]);
+  ok(sent.splice(0).join() === "again split -", "a second one on the same phone: again");
+  // a friend, on a phone of their own
+  const b = await counted();
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(link);
+  await pb.getByRole("button", { name: re("阿甲") }).first().waitFor();
+  ok(sent.splice(0).join() === "open split net", "a friend taps the link: opened");
+  await pb.reload();
+  await pb.getByRole("button", { name: re("阿甲") }).first().click();
+  await button(pb, "addExpense").waitFor();
+  ok(sent.splice(0).join() === "fill split net", "says which one they are: in (and the page opened again counts nothing)");
+  await pb.goto(link);
+  await button(pb, "addExpense").waitFor();
+  ok(!sent.splice(0).length, "the link tapped once more: nothing, they are in");
+  // the last transfer marked: all square
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator(".split-rows").first().locator(".split-row", { hasNotText: t("paid") }).first().click();
+  await marking(pb).click();
+  await closed(pb);
+  await pb.locator(".split-square").waitFor();
+  await pb.waitForTimeout(600);
+  ok(sent.splice(0).join() === "set split -", "the last one paid: all square");
+  await a.close();
+  await b.close();
+}
+
+// ---------- movein: 从 Splitwise 搬过来 ----------
+/** A group's file from Splitwise becomes a ledger where everyone stands as they did (movein.ts; its sums are tests/split-movein.test.ts's). */
+async function movingIn() {
+  if (!local) {
+    console.log("movein: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const HEAD = "Date,Description,Category,Cost,Currency,Steve Jiang,小王,Amy Wong,Jason\n\n";
+  const file = (name: string, body: string) => ({ name, mimeType: "text/csv", buffer: Buffer.from(body, "utf8") });
+  const trip = file(
+    "whistler-trip_2026-12-20_export.csv",
+    `${HEAD}2026-12-12,Cabin,Hotel,840.00,CAD,630.00,-210.00,-210.00,-210.00
+2026-12-12,"Dinner, at Araxi",Dining out,248.00,CAD,-62.00,186.00,-62.00,-62.00
+2026-12-13,加油,Gas/fuel,72.35,CAD,-18.09,-18.09,54.27,-18.09
+2026-12-13,Groceries,Groceries,100.00,CAD,-20.00,-30.00,-50.00,100.00
+2026-12-14,Jason paid Steve J.,Payment,60.00,CAD,-60.00,0.00,0.00,60.00
+
+2026-12-20,Total balance, , ,CAD,469.91,-72.09,-267.73,-130.09
+`,
+  );
+  for (const [lang, width, height] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const t = (w: Word) => W[w][lang];
+    const a = await phone(width, height, lang);
+    const pa = await a.newPage();
+    watch(pa, true);
+    await pa.goto(`${base}/split`);
+    await pa.getByRole("button", { name: t("start"), exact: true }).first().click();
+    const sheet = pa.getByRole("dialog");
+    const way = sheet.getByRole("button", { name: t("moveIn") });
+    await way.scrollIntoViewIfNeeded();
+    await pa.waitForTimeout(500);
+    await pa.screenshot({ path: join(out, `movein-0-${lang}-${width}x${height}.png`) });
+    await way.click();
+    await sheet.getByText(t("moveInWhy")).waitFor();
+    await pa.waitForTimeout(500);
+    const go = sheet.locator(".ui-sheet-footer .ui-button-primary");
+    ok((await go.innerText()).trim() === t("moveInChoose") && (await sheet.locator(".split-steps li").count()) === 3, `${lang}: how to get it, in three lines, and one button`);
+    await pa.screenshot({ path: join(out, `movein-1-${lang}-${width}x${height}.png`) });
+    const pick = sheet.locator('input[type="file"]');
+    await pick.setInputFiles(file("notes.csv", "Name,Phone\nA,1\n"));
+    await sheet.getByText(t("moveInNotIt")).waitFor();
+    ok(true, `${lang}: another file says it isn't one, and asks again`);
+    await pick.setInputFiles(trip);
+    await sheet.locator(".split-seats.is-picking").waitFor();
+    await pa.waitForTimeout(600);
+    const seats = async () => (await sheet.locator(".split-seat").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+    const stood = (await sheet.locator(".split-seat-stands").allInnerTexts()).map((x) => x.trim());
+    ok(stood.join(" ") === "+$469.91 −$72.09 −$267.73 −$130.09", `${lang}: everyone, with what they stood at: ${(await seats()).join(" | ")}`);
+    ok((await sheet.locator("input:not([type=file])").inputValue()) === "Whistler trip" && !!(await sheet.locator(".is-world-snow").count()), `${lang}: called what its file is, on the snowy mountain`);
+    ok(await go.isDisabled(), `${lang}: ${(await go.innerText()).trim()}`);
+    await pa.screenshot({ path: join(out, `movein-2-${lang}-${width}x${height}.png`) });
+    await sheet.locator(".split-seat").first().click();
+    ok((await go.innerText()).trim() === t("moveInDo") && (await go.isEnabled()), `${lang}: a tap says which one you are`);
+    await sheet.locator(".split-move-sum").scrollIntoViewIfNeeded();
+    await pa.waitForTimeout(300);
+    console.log(`     ${(await sheet.locator(".split-move-sum").innerText()).replace(/\s+/g, " ")}`);
+    await pa.screenshot({ path: join(out, `movein-3-${lang}-${width}x${height}.png`) });
+    const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${lang}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+    await go.click();
+    await pa.locator("#split-list .split-row").first().waitFor({ state: "attached" });
+    await pa.getByRole("dialog").getByText(say(lang, "inviteTitle")).first().waitFor();
+    ok(true, `${lang}: its page is up, with the invitation open`);
+    await pa.waitForFunction(`(() => { const h = JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0]; return h.made && h.waiting.length === 0; })()`);
+    const held = (await keptBy(pa)).held[0];
+    ok(held.server.entries.length === 5 && !held.lost.length, `${lang}: all five are on the server, none refused`);
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    await pa.waitForTimeout(900);
+    await pa.screenshot({ path: join(out, `movein-4-${lang}-${width}x${height}.png`) });
+    const now = (await pa.locator(".split-seats .split-seat-stands").allInnerTexts()).map((x) => x.trim());
+    ok(now.join(" ") === stood.join(" "), `${lang}: and everyone stands there: ${now.join(" ")}`);
+    await a.close();
+  }
+
+  // six hundred lines, some of them in yen: moved at once, and all of them taken by the server
+  const a = await phone(390, 664, "zh");
+  await a.route("**/fx", (r) => r.fulfill({ json: { rates: { USD: 1, CAD: 1.4, JPY: 150, CNY: 7.1 }, at: Date.now(), source: "a stand-in" } }));
+  const pa = await open(a, true);
+  await pa.goto(`${base}/split`);
+  await pa.getByRole("button", { name: W.start.zh, exact: true }).first().click();
+  const sheet = pa.getByRole("dialog");
+  await sheet.getByRole("button", { name: W.moveIn.zh }).click();
+  const many = Array.from({ length: 600 }, (_, i) => (i % 5 ? `2026-${String(1 + (i % 11)).padStart(2, "0")}-15,Lunch ${i},Dining out,40.00,CAD,-10.00,30.00,-10.00,-10.00` : `2026-03-15,Ramen ${i},Dining out,4000,JPY,3000,-1000,-1000,-1000`)).join("\n");
+  await sheet.locator('input[type="file"]').setInputFiles(file("export.csv", `${HEAD}${many}\n2026-03-16,Tuk-tuk,Taxi,300,THB,225,-75,-75,-75\n`));
+  await sheet.locator(".split-seats.is-picking").waitFor();
+  await sheet.getByText(say("zh", "moveInStrange", { n: 1, codes: "THB" })).waitFor();
+  await sheet.locator(".split-seat").nth(1).click();
+  console.log(`     ${(await sheet.locator(".split-move-sum").innerText()).replace(/\s+/g, " ")}`);
+  await pa.screenshot({ path: join(out, "movein-many-zh-390x664.png") });
+  const began = Date.now();
+  await sheet.locator(".ui-sheet-footer .ui-button-primary").click();
+  await pa.locator("#split-list .split-row").first().waitFor({ state: "attached" });
+  const shown = Date.now() - began;
+  await pa.waitForFunction(`(() => { const h = JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0]; return h.made && h.waiting.length === 0; })()`, undefined, { timeout: 30000 });
+  const held = (await keptBy(pa)).held[0];
+  ok(held.server.entries.length === 600 && !held.lost.length, `600 lines: its page after ${shown} ms, all of them on the server after ${Date.now() - began} ms`);
+  await a.close();
 }
 
 // ---------- moment: 两清时刻 ----------
@@ -8391,6 +8563,8 @@ if (what === "all" || what === "items") await upToAFinger(itemizing);
 if (what === "all" || what === "sentence") await upToAFinger(sentencing);
 if (what === "all" || what === "say") await upToAFinger(sayingIt);
 if (what === "all" || what === "monthly") await upToAFinger(monthing);
+if (what === "all" || what === "count") await counting();
+if (what === "all" || what === "movein") await movingIn();
 if (what === "all" || what === "moment") await upToAFinger(momenting);
 if (what === "all" || what === "graph") await upToAFinger(graphing);
 if (what === "all" || what === "next") await upToAFinger(nexting);

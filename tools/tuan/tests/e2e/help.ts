@@ -22,10 +22,10 @@ export function whole(route: Route): Promise<APIResponse> {
   return route.fetch({ headers });
 }
 
-/** A shop of its own and a group buy in it, open for a day: tests/sample.ts, with `more` on top. The leader's account runs the shop. */
-export async function start(request: APIRequestContext, more: Record<string, unknown> = {}): Promise<{ id: string; url: string; slug: string }> {
+/** A shop of its own and a group buy in it, open for a day: tests/sample.ts, with `more` on top (`of`: on top of the shop's own). The leader's account runs the shop. */
+export async function start(request: APIRequestContext, more: Record<string, unknown> = {}, of: Record<string, unknown> = {}): Promise<{ id: string; url: string; slug: string }> {
   const slug = `rice-${word()}`;
-  const shop = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "大米团（测试）", about: "每周一团，周五到货。", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注里写订单号", members: ["leader@example.com"] } });
+  const shop = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "大米团（测试）", about: "每周一团，周五到货。", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注里写订单号", members: ["leader@example.com"], ...of } });
   expect(shop.status(), await shop.text()).toBe(200);
   const made = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), ...more } });
   expect(made.status(), await made.text()).toBe(201);

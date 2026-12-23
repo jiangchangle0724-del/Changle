@@ -29,9 +29,9 @@ async function call<T>(method: string, path: string, { session, account, tail, b
 const key = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24);
 
 /** A shop with a group buy open for a day. */
-async function groupBuy(): Promise<OfferPage> {
+async function groupBuy(demo = false): Promise<OfferPage> {
   const slug = `acct-${crypto.randomUUID().slice(0, 6)}`;
-  expect((await call("POST", "/admin/shops", { session: SESSION.owner, body: { slug, name: "小安的厨房", contact: "微信 test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com"] } })).status).toBe(200);
+  expect((await call("POST", "/admin/shops", { session: SESSION.owner, body: { slug, demo, name: "小安的厨房", contact: "微信 test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com"] } })).status).toBe(200);
   const made = await call<Made>("POST", `/my/shops/${slug}/offers`, { session: SESSION.leader, body: offerDoc(Date.now() + DAY) });
   expect(made.status).toBe(201);
   return (await call<OfferPage>("GET", `/offers/${made.data.id}`)).data;
@@ -57,6 +57,14 @@ describe("下单先登录", () => {
     expect(JSON.stringify(sheet.data)).toContain("小安");
     const who = ACCOUNTS[SESSION.visitor] as { id: string; email: string };
     expect([who.id, who.email].filter((word) => JSON.stringify(sheet.data).includes(word))).toEqual([]);
+  });
+
+  it("an example shop asks nobody: anyone may see how an order goes there", async () => {
+    await rooms("/test/doors?order=1");
+    worker = await fresh();
+    const offer = await groupBuy(true);
+    expect((await send(offer, "604-555-0149")).status).toBe(201);
+    expect((await send(offer, "604-555-0149", SESSION.nobody)).status).toBe(201);
   });
 
   it("lets anyone order with the switch off, and when the rooms server doesn't say", async () => {

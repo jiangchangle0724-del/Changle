@@ -43,7 +43,7 @@ const STRINGS = {
   orderBefore: { zh: "下单截止 {when}", en: "Order by {when}" },
   privacyLink: { zh: "隐私说明", en: "Privacy" },
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
-  privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop. We also record random device and session IDs, city, language and how you arrived." },
+  privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店，还有首页「热门 15」里的商品被看到和点开几次。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop, and how often goods in Top 15 on home are seen and opened. We also record random device and session IDs, city, language and how you arrived." },
   privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。登录下单时，订单还会记着是哪个 changle.ca 账号下的，换了手机才找得到；店家看不到这个账号。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you. An order placed while signed in also keeps which changle.ca account it's from, so you can find it on another phone. The shop doesn't see that account." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
@@ -52,6 +52,9 @@ const STRINGS = {
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
+  /** changle.ca's front page */
+  hall: { zh: "大厅", en: "Home" },
+  toHall: { zh: "回大厅", en: "Back to changle.ca's home page" },
   switchLang: { zh: "English", en: "中文" },
   close: { zh: "关闭", en: "Close" },
   loading: { zh: "正在打开", en: "Opening" },
@@ -90,6 +93,17 @@ const STRINGS = {
 
   // ---------- home ----------
   homeLine: { zh: "点开就能下单，钱直接付给店家。", en: "Open one, order, and pay the shop directly." },
+  // 热门 15 (ui/Top.tsx)
+  topTitle: { zh: "热门 15", en: "Top 15" },
+  topBest: { zh: "卖得最好", en: "Best sellers" },
+  topBestLine: { zh: "这 30 天的真实订单", en: "Real orders, last 30 days" },
+  topPlace: { zh: "第 {n} 名", en: "No. {n}" },
+  topBought: { zh: "{n} 人买过", en: "{n} bought" },
+  topPicks: { zh: "今天推荐", en: "Today's picks" },
+  topAd: { zh: "推广", en: "Promoted" },
+  topExample: { zh: "示例", en: "Example" },
+  topExampleLine: { zh: "开了店，就能把自己的东西放上来，现在免费。", en: "Got a shop? Your goods can stand here, free for now." },
+  topExampleGo: { zh: "放上来", en: "Add yours" },
   homeWhen: { zh: "哪天取？", en: "Which day?" },
   dayAny: { zh: "都行", en: "Any" },
   // a group buy's ticket on home: a word over each fact on its stub
@@ -418,7 +432,7 @@ const STRINGS = {
   reviewThanks: { zh: "谢谢你的评价", en: "Thanks for your review" },
   rowBack: { zh: "往回看", en: "Back" },
   rowOn: { zh: "看后面的", en: "More" },
-  tabHome: { zh: "首页", en: "Home" },
+  tabHome: { zh: "首页", en: "Shops" },
   tabCart: { zh: "购物车", en: "Cart" },
   tabMe: { zh: "我的", en: "Me" },
   tabsLabel: { zh: "主菜单", en: "Main" },

@@ -206,6 +206,7 @@ html[data-standalone] .foot,
 }
 .bar:has(.bar-back) { --side: calc(var(--space-8) * 2); }
 .bar:has(.bar-lang) { --side: calc(var(--space-12) + var(--space-6)); }
+.bar:has(.bar-hall) { --side: calc(var(--space-12) * 2); }
 .bar::before {
   content: "";
   position: absolute;
@@ -227,6 +228,27 @@ html[data-standalone] .foot,
   font-weight: 600;
   white-space: nowrap;
 }
+/* the way back to changle.ca's front page: the house and its word on a pill, as on every game and tool */
+.bar-hall {
+  position: relative;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  color: var(--color-text);
+  font-weight: 800;
+}
+.bar-hall::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--space-1) 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line-soft);
+}
+/* (in English its word would be the same as this app's own Home at the bottom: the house alone) */
+:lang(en) .bar-hall { padding: 0; justify-content: center; }
+:lang(en) .bar-hall .bar-back-words { display: none; }
 /* (where the letters are large for the width, the arrow alone: the words are still read out) */
 @container (max-width: 18rem) {
   .bar-back-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

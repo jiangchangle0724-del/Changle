@@ -16,6 +16,7 @@
 //   /tuan/my/s/<shop>/customs    定制: what it's been asked to make, and /customs/<code>, one of them
 //   /tuan/my/s/<shop>/custom     定制的设置: what it makes to order, and what it asks about it
 //   /tuan/my/s/<shop>/words      中英对照: what the shop wrote and how it reads in the other language
+//   /tuan/my/s/<shop>/top        推上热门: its goods at the top of home (热门 15), for some days, and what came of it
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
@@ -138,6 +139,10 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
     case "words": {
       const { Words } = await import("./ui/Words");
       return <Words slug={id} />;
+    }
+    case "top": {
+      const { MyTop } = await import("./ui/MyTop");
+      return <MyTop slug={id} />;
     }
     default: {
       const { NotFound } = await import("./ui/NotFound");

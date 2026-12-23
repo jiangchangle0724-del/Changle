@@ -1131,9 +1131,9 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
   }
 }
 
-/** 下单先登录: an order is found again from any phone signed in to the account it was placed from. */
-export async function keepAccount(db: D1Database, code: string, account: string): Promise<void> {
-  await db.prepare("UPDATE orders SET account = ?2 WHERE code = ?1").bind(code, account).run();
+/** 下单先登录: an order is found again from any phone signed in to the account it was placed from. `own`: one of the shop's own people placed it (热门 15 doesn't count it). */
+export async function keepAccount(db: D1Database, code: string, account: string, own: boolean): Promise<void> {
+  await db.prepare("UPDATE orders SET account = ?2, own = ?3 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
 }
 /** Orders a phone held before it signed in, the account's from now on (each one nobody's until then). */
 export async function claimOrders(db: D1Database, codes: string[], account: string): Promise<void> {
@@ -1141,7 +1141,9 @@ export async function claimOrders(db: D1Database, codes: string[], account: stri
 }
 /** An account deleted: its orders are no account's. Returns how many there were. */
 export async function forgetAccount(db: D1Database, account: string): Promise<number> {
-  return (await db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account).run()).meta.changes;
+  // (热门 15: what it put up stays its shop's, and says nobody's name)
+  const [orders] = await db.batch([db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account), db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account)]);
+  return orders.meta.changes;
 }
 /** The orders placed from an account, newest first, with what a phone keeps of each. */
 export async function ordersOfAccount(db: D1Database, account: string, max: number): Promise<{ code: string; phone: string; offerId: string; title: string; shop: string; at: number }[]> {

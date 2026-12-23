@@ -41,7 +41,7 @@ import {
   useRoundSounds
 } from "./roundFx";
 import { freshEvents } from "../fresh";
-import type { NetStats } from "../line";
+import { countPictures, type NetStats } from "../line";
 import { readyAgain, type Press } from "../moves";
 import { wallNow } from "../now";
 import { coast, COAST_MS, drawn } from "../predict";
@@ -303,6 +303,8 @@ export function Play(props: {
     },
     [props.send]
   );
+  // (how the phone keeps up with its pictures: the menu says, and the room's log)
+  useEffect(() => (game.phase === "playing" ? countPictures() : undefined), [game.phase]);
   const punchAt = pressed.punch?.at ?? 0;
   /** (your 团子's own face over your body goes with the fist, not with the room's frame of it) */
   const punching = !!punchAt && wallNow() - punchAt < PUNCH_WINDUP_MS + PUNCH_OUT_MS;

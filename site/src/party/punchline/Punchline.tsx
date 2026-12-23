@@ -1,11 +1,12 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName } from "../../data/punchline";
+import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, withName } from "../../data/punchline";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { Toggle } from "../../games/Setup";
+import { nyeNow } from "../../router";
 import type { PenaltyCall } from "../../components/PenaltyStamp";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
@@ -188,10 +189,14 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (r < of) {
       const pool = poolOf(choices.packs);
       const personal = new Set(choices.named ? shuffle(range(n)).slice(0, namedOf(n)) : []);
+      // (at Christmas, or over the Lunar New Year, one of the round's is about that, while this phone has any left)
+      const season = choices.packs.length ? null : seasonPack(nyeNow().getTime());
+      const left = season ? pool.filter((i) => PUNCH_PROMPTS[i].in === season && !seen.prompts.includes(i)) : [];
+      const festive = left.length ? shuffle(range(n).filter((k) => !personal.has(k)))[0] : -1;
       ms = range(n).map((k) => {
         const pair = [ord[k].id, ord[(k + 1) % n].id];
         const one = personal.has(k) ? subject(pair) : undefined;
-        return blank(one ? withName(PUNCH_NAMED[pickCard(range(PUNCH_NAMED.length), seen.named)], one) : PUNCH_PROMPTS[pickCard(pool, seen.prompts)], pair);
+        return blank(one ? withName(PUNCH_NAMED[pickCard(range(PUNCH_NAMED.length), seen.named)], one) : PUNCH_PROMPTS[pickCard(k === festive ? left : pool, seen.prompts)], pair);
       });
     } else ms = [blank(PUNCH_FINAL[pickCard(range(PUNCH_FINAL.length), seen.finals)], ord.map((p) => p.id))];
     writeKept(phone.current);
@@ -513,7 +518,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setup={
         phase.k === "setup"
           ? {
-              says: [...saysHow(how, zh), choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
+              says: [...saysHow(how, zh), choices.voice && canSpeak() && (zh ? "主持人念题" : "Voice")],
               children: (
                 <>
                   <HowForm how={how} onChange={choose} />

@@ -2,7 +2,7 @@ import { canDraw3d, setWorld3d, world3dWanted } from "./want3d";
 import { useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { BUZZ, allowShake, buzz, canBuzz, canShake } from "../controls";
-import { BASE, backToTable, tableFrom } from "../base";
+import { BASE, backToTable, onChangle, tableFrom } from "../base";
 import { toggleFullscreen } from "../fullscreen";
 import { getLang, setLang, t, type Key } from "../i18n";
 import { MAP_SIZES, prefs } from "../prefs";
@@ -10,7 +10,7 @@ import { setMuted } from "../sound";
 import { getState, send, update } from "../store";
 import { setMapSize } from "./Board";
 import { HowTo } from "./HowTo";
-import { FullIcon, HelpIcon, PauseIcon, PlayIcon, TvIcon } from "./icons";
+import { FullIcon, HelpIcon, HouseIcon, PauseIcon, PlayIcon, TvIcon } from "./icons";
 import { Switch } from "./Switch";
 import { Btn, Sheet, useShakeState } from "./common";
 import { Credits } from "./Credits";
@@ -129,6 +129,13 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
     <Sheet title={t("menu")} onClose={onClose}>
       <div class="settings">
         <div class="set-tiles">
+          {/* (the game is kept: on this phone for one phone's, on the server for a room's) */}
+          {!table && onChangle() && (
+            <a class="set-tile" href="/" aria-label={t("toHall")}>
+              <HouseIcon />
+              {t("hall")}
+            </a>
+          )}
           {playing && v!.you.host && (
             <button type="button" class="set-tile" aria-pressed={g.paused} onClick={() => send({ t: "pause", on: !g.paused })}>
               {g.paused ? <PlayIcon /> : <PauseIcon />}
