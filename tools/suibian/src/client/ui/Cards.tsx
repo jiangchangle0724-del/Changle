@@ -218,8 +218,7 @@ export function Cards({ v }: { v: RoomView }) {
             cards={list}
             top={TOP_COUNT}
             afterTop={lead && v.moreLeft > 0 ? <MoreBatch v={v} /> : undefined}
-            foot={list.length > 0 && <Count v={v} list={main} overBudget={wanted.length ? v.wantedOver : v.overBudget} left={v.left} />}
-            end={list.length > 0 && <End v={v} />}
+            foot={list.length > 0 && <><Count v={v} list={main} overBudget={wanted.length ? v.wantedOver : v.overBudget} left={v.left} /><End v={v} /></>}
           />
           {more.length > 0 && (
             <section class="others">
@@ -231,8 +230,8 @@ export function Cards({ v }: { v: RoomView }) {
           )}
         </>
       )}
-      <p class="google muted small center">
-        {!v.demo && <>{t("google")}{" · "}</>}
+      <p class="list-end muted small center">
+        {!v.demo && <><span class="google">{t("google")}</span>{" · "}</>}
         <button type="button" class="btn link-btn how press" onClick={() => setHow(true)}>{t("how")}</button>
       </p>
       <Dock

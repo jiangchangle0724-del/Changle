@@ -40,7 +40,7 @@
 .name-form { display: grid; gap: var(--space-3); }
 .name-form input { text-align: center; font-size: var(--text-lg); font-weight: 700; }
 .round.big { flex: none; width: calc(var(--tap) + var(--space-3)); height: calc(var(--tap) + var(--space-3)); background: var(--color-surface); }
-.budget-low .link-btn, .list-count .link-btn, .google .link-btn { display: inline; min-height: 0; padding: var(--space-4) var(--space-1); margin: calc(var(--space-4) * -1) 0; text-decoration: underline; text-underline-offset: 0.2em; }
+.budget-low .link-btn, .list-count .link-btn, .list-end .link-btn { display: inline; min-height: 0; padding: var(--space-4) var(--space-1); margin: calc(var(--space-4) * -1) 0; text-decoration: underline; text-underline-offset: 0.2em; }
 /* What you picked, set down in the middle. */
 .hub-dishes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; width: calc(var(--s) * 0.56); }
 .hub-dishes .dish { width: 50%; height: auto; }

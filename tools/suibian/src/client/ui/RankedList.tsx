@@ -1,6 +1,6 @@
 // Every place in range and budget, best first: the top as full cards with photos, then smaller cards
-// that open with "More", ten more at a time, so a long list stays quick to scroll. Each phone can show
-// it nearest first instead (Steve, 2026-11-25): only its own order; the table's ranking and the votes
+// that open with "More". They are drawn ten more at a time, a screen ahead of whoever scrolls, so a long
+// list is quick and goes on as far as a finger does (2026-12-23). Each phone can show it nearest first instead (Steve, 2026-11-25): only its own order; the table's ranking and the votes
 // don't change.
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -11,7 +11,7 @@ import { duration, slideFrom } from "../motion";
 import { Btn } from "./common";
 import { PlaceCard, type Vote } from "./PlaceCard";
 
-/** Smaller cards at first, and how many more each "show more" adds. */
+/** Smaller cards at first, and how many come next. */
 const STEP = 10;
 /** Drawn at once, about a screenful. The rest come one a frame, once the screen has arrived or a finger touches it. */
 const FIRST = 3;
@@ -29,10 +29,8 @@ export function RankedList(p: {
   top: number;
   /** What the meal is for (a card says when a place suits it). */
   occasion?: OccasionId;
-  /** Under it, before "show more": how many there are. */
+  /** After the last of them: how many there are, and whether there are any to find. */
   foot?: ComponentChildren;
-  /** After the last of them, where "show more" was: whether there are any to find. */
-  end?: ComponentChildren;
   /** Places everyone at the table ticked and nobody vetoed (RoomView.match). */
   matched?: string[];
   /** Under the full cards at the top, in best-match order ("换一批"). */
@@ -78,12 +76,16 @@ export function RankedList(p: {
   };
   const cards = p.order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
-  // Whoever has seen them all and asked for more (接着找) sees the first of those without another tap.
-  const had = useRef(cards.length);
-  useLayoutEffect(() => {
-    if (cards.length > had.current && shown >= had.current) setShown(Math.max(shown, had.current + STEP));
-    had.current = cards.length;
-  }, [cards.length]);
+  // The next ones come by themselves, once those before them are drawn and the end is a screen away. (The
+  // button is for whoever gets there first, and for a browser that can't tell.)
+  const next = useRef<HTMLDivElement>(null);
+  const ready = more > 0 && drawn >= wanted;
+  useEffect(() => {
+    if (!ready || !next.current || typeof IntersectionObserver === "undefined") return;
+    const near = new IntersectionObserver((seen) => seen.some((x) => x.isIntersecting) && setShown((n) => n + STEP), { rootMargin: "0px 0px 100% 0px" });
+    near.observe(next.current);
+    return () => near.disconnect();
+  }, [ready, shown]);
   // Another order, or the closed ones taken away: the cards on screen slide to their new places instead of
   // jumping there. Where they were is read here, while the page is still as it was.
   const list = useRef<HTMLDivElement>(null);
@@ -107,8 +109,7 @@ export function RankedList(p: {
           </Fragment>
         ))}
       </div>
-      {p.foot}
-      {more > 0 ? <Btn wide onClick={() => setShown(shown + STEP)}>{t("showMore", { n: more })}</Btn> : p.end}
+      {more > 0 ? <div class="more-near" ref={next}><Btn wide onClick={() => setShown(shown + STEP)}>{t("showMore", { n: more })}</Btn></div> : p.foot}
     </>
   );
 }

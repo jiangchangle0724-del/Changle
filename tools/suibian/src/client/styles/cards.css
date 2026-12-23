@@ -37,7 +37,11 @@
 .cover .dish { width: auto; height: 86%; }
 /* On a small phone, a lower picture: the first place's two answers show without scrolling. */
 @media (max-height: 640px) { .places .cover { height: calc(var(--tap) * 2.4); } }
-@media (max-height: 580px) { .places .cover { height: calc(var(--tap) * 1.8); } }
+@media (max-height: 580px) {
+  .places .cover { height: calc(var(--tap) * 1.8); }
+  /* (what speaks for it: once it's opened) */
+  .places .place:not(.opened) .reasons { display: none; }
+}
 /* The dish kept the photo's place: it goes as the photo comes, or it would show through one that is faded (closed, 否决). */
 .cover.seen > .dish { opacity: 0; }
 .cover .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
@@ -258,7 +262,7 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .place-sheet .head h3 { display: none; }
 
 .more-batch { display: grid; gap: var(--space-1); text-align: center; }
-.google { padding-block: var(--space-2); }
+p.google, .list-end { padding-block: var(--space-2); }
 .hint { font-weight: 600; }
 .lead-chip {
   font: inherit;
@@ -288,7 +292,7 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
   .page:has(.deck-stack) { height: 100vh; min-height: 0; overflow: hidden; }
   @supports (height: 100dvh) { .page:has(.deck-stack) { height: 100dvh; } }
 }
-.page:has(.deck-stack) .google { display: none; }
+.page:has(.deck-stack) .list-end { display: none; }
 .deck { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-8); min-height: 0; }
 .deck-stack { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .deck-card { grid-area: 1 / 1; min-height: 0; transform-origin: 50% 100%; will-change: transform; }

@@ -61,6 +61,13 @@ const listed = async (page: Page) => {
   await expect(page.locator(".place").first()).toBeVisible();
   await expect(page.locator(".places[aria-busy=true]")).toHaveCount(0);
 };
+/** Scrolled to the end: the list goes on as far as a finger does. */
+const toTheEnd = (page: Page) =>
+  expect(async () => {
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator(".more-near")).toHaveCount(0, { timeout: 200 });
+    await expect(page.locator(".places[aria-busy=true]")).toHaveCount(0, { timeout: 200 });
+  }).toPass({ timeout: 15_000 });
 const placeNames = async (page: Page) => (await listed(page), page.locator(".place h3").allInnerTexts());
 
 /** 开一桌, in the middle of the table. */
@@ -310,9 +317,8 @@ test("three phones pick a restaurant", async ({ browser }) => {
   await expect(host.locator(".place .facts").first()).not.toContainText("分钟");
   await host.locator(".others-show").click();
   await expect(host.getByRole("heading", { name: "别的店" })).toBeVisible();
+  await toTheEnd(host);
   const others = Number((await host.locator(".others .list-count").textContent())!.match(/\d+/)![0]);
-  const more = host.getByRole("button", { name: /^再看 \d+ 家$/ });
-  for (let i = 0; i < 5 && (await more.count()); i++) await more.click();
   await expect(host.locator(".others .place")).toHaveCount(others);
   await expect(host.locator(".others .place.compact")).toHaveCount(others);
   // b said no to Italian: Nonna's is still there, further down, saying why once it's opened.
@@ -472,9 +478,7 @@ test("a business dinner: a budget too low for it is pointed out; places plainly 
   await expect(page.locator(".place").first()).toBeVisible();
   // The top says why it suits; the dessert café, the brunch place and the burger place are last, saying why.
   await expect(page.locator(".place").first().locator(".reason", { hasText: "适合商务宴请" })).toBeVisible();
-  const more = page.getByRole("button", { name: /^再看 \d+ 家$/ });
-  for (let i = 0; i < 5 && (await more.count()); i++) await more.click();
-  await listed(page);
+  await toTheEnd(page);
   const last3 = await page.locator(".place h3").evaluateAll((hs) => hs.slice(-3).map((h) => h.textContent));
   expect(last3.sort()).toEqual(["示例 · Burger Lab", "示例 · Moonlight Dessert Café", "示例 · Sunrise Brunch Co."]);
   await expect(page.locator(".place", { hasText: "Moonlight Dessert Café" }).locator(".note")).toHaveText("不太适合商务宴请：这是甜品面包店，排在后面。");
@@ -1172,20 +1176,18 @@ test("all of it (Steve, 2026-12-22): the list says how many there are; at its en
   // (demo mode: a whole city has a dozen more to find)
   const tab = page.locator("[data-view=list] small");
   const n = Number(await tab.innerText());
-  const next = page.getByRole("button", { name: /^再看 \d+ 家$/ });
-  const all = async () => {
-    for (let i = 0; i < 12 && (await next.count()); i++) await (await next.click(), listed(page));
-  };
-  await all();
+  // They come as you scroll, not all at once.
+  expect(await page.locator(".place").count()).toBeLessThan(n);
+  await toTheEnd(page);
   await expect(page.locator(".place")).toHaveCount(n);
   await expect(page.locator(".list-count")).toHaveText(new RegExp(`^已找到 ${n} 家`));
   await page.locator(".place").last().locator(".approve").click();
   await page.getByRole("button", { name: "还有更多，接着找" }).click();
-  // Ten of them are there without another tap, after the ones that were; the vote stays.
+  // They go on where the button was, after the ones that were there; the vote stays.
   await expect(tab).toHaveText(String(n + 12));
-  await expect(page.locator(".place")).toHaveCount(n + 10);
+  await expect.poll(() => page.locator(".place").count()).toBeGreaterThan(n);
   await expect(page.locator(".vote.approve[aria-pressed=true]")).toHaveCount(1);
-  await all();
+  await toTheEnd(page);
   await expect(page.locator(".place")).toHaveCount(n + 12);
   await expect(page.locator(".list-count")).toHaveText(new RegExp(`^共 ${n + 12} 家.*能找到的都在这了`));
   await expect(page.locator(".dig")).toHaveCount(0);
@@ -1197,11 +1199,13 @@ test("all of it (Steve, 2026-12-22): the list says how many there are; at its en
   await page.locator("[data-budget='20']").click();
   await page.locator(".diet-done").click();
   await expect(page.locator(".sheet")).toHaveCount(0);
+  await toTheEnd(page);
   await expect(page.locator(".list-count")).toContainText(/另有 \d+ 家超出预算/);
   await page.locator(".list-count .change-budget").click();
   await page.locator("[data-budget='0']").click();
   await page.locator(".diet-done").click();
   await expect(tab).toHaveText(String(n + 12));
+  await toTheEnd(page);
   await expect(page.locator(".list-count")).not.toContainText("预算");
 });
 

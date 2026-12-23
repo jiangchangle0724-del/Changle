@@ -109,7 +109,7 @@ How a table goes:
    that's the places built on it, by their name, what they mainly serve or their kind (`src/engine/foods.ts`:
    台北牛肉面, a burger place, a steakhouse); for the others the table's summary is the reminder to ask. The top six are full cards (when
    nothing was liked, at most two per cuisine; only places nobody has a problem with); the rest are
-   shorter cards that open, ten more at a time. Every card has its rank, a short intro (cuisine,
+   shorter cards that open; the list goes on by itself as you scroll. Every card has its rank, a short intro (cuisine,
    what it mainly serves from its name and Google type, price range), distance and rough walking
    and driving minutes, rating, last-order time, a wait estimate (green, amber, red), call and map buttons,
    and Google's AI summary when it has one. 想去 as many as you'd go to; one secret 否决 each.
