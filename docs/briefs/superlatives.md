@@ -21,6 +21,8 @@
   - `poster.ts`、`PosterSheet.tsx`：大合照和个人卡（1080×1440，带二维码 `?from=poster`）
   - `moment.ts`：每个画面开始时回到顶部；刚换上来的按钮 350 毫秒内不接受点击（防连点）
   - `seats.ts`：记住这局见过的座位，离桌的人还有名字和颜色
+  - `lines.ts`：主持人的台词表 `HOST` 和录音的名字；`host.ts`：什么时候说什么、哪台设备说
+- 主持人的录音：`site/public/sounds/superlatives/<zh|en>/<名字>.mp3`，每个文件名是那句话算出来的（`nameOf`），所以**改了称号的字就等于没有录音**，那一句不念，不报错。录音脚本 `site/scripts/superlatives_voices.ts`，在 GitHub 的「superlatives voices」workflow 里跑（钥匙在 secrets 里）：`--list` 看缺哪些，`missing` 只补缺的，`try` 试音。花 Steve 的 MiniMax 余额，先问他。
 - 图：`site/public/art/v1/awards/`，脚本 `site/scripts/art/awards.py`；游戏卡的三张实拍和分享链接的大图 `site/scripts/art/superlatives_how.py`（docs/ART.md）
 - 内容：`site/src/data/superlatives.ts`：232 个称号，7 个题库 `PACKS`（年终盘点、日常、饭桌、温村、职场、过年全家、辣一点 18+），默认开日常、饭桌、温村（年底不一样，见「定过的事」）；其中 10 个标了和喝酒有关，全家模式不出（`packsFor`、`defaultPacks`、`deckFor(packs, family)`）。辣一点是成人题库（Steve 2026-11-26）：一夜情、床上、前任这类，点到为止，不写露骨描写，不涉及未成年和强迫。
 - 首页卡片 `site/src/games/registry.ts`、玩法三格 `site/src/games/rules/frames.ts`、长说明 `site/src/games/how.ts`：都是共用文件，只改 `superlatives` 那一项。联机画面的类型 `SuperView` 在 `site/src/shared/protocol.ts`。海报弹层的样式和别的游戏还在借的老样式在 `site/src/styles/party.css`。
@@ -28,7 +30,8 @@
 ## 测试
 
 - `site/tests/engine.test.ts`：名字以 `superlatives` 开头的几组，都包在 `ownDice` 里（发牌的洗牌次数随题库长度变，不能影响后面靠随机数的别家测试）
-- `site/scripts/party_test.py superlatives`：一起指、悄悄投、偷偷问（单机）、小屏和横屏八个人、联机一整局、联机偷偷问
+- `site/tests/superlatives-host.test.ts`：台词表每句都有录音，没有多余的文件，没有两句重名；哪些称号还没录会打印出来（不算错）
+- `site/scripts/party_test.py superlatives`：一起指、悄悄投、偷偷问（单机）、主持人说了什么、小屏和横屏八个人、联机一整局、联机偷偷问
 - `site/scripts/watch_test.py zh superlatives`：大屏和只看的手机
 - `site/scripts/watch_players_check.py superlatives`：只看的人不在台上、不在名单里
 - Safari：PR 打 `ios-look` 标签，苹果的 iPhone 模拟器会拍 `superlatives-film`、`superlatives-envelope-film`、`superlatives-photo` 三段（`site/scripts/ios_scenes.mjs`）；本机也能装 Playwright 的 WebKit 先看（信封没拆时露出里衬就是这样发现的）
@@ -59,18 +62,22 @@
 - **卡片上印称号**（2026-12-22）：卡片举起来会挡住灯牌，所以最上面一行印着这个奖是什么，两边一道金线；拉的时候也是称号先露出来，然后奖杯、脸，名字最后。
 - **年终盘点**（2026-12-22）：讲「今年」和「明年」的 36 个称号。12-01 到 2-20 能选，12-15 到 1-10 默认开，顶替「日常」（`yearTurns`，按温哥华的日子）。开着的时候一个隔一个出，第一个一定是它（`inTurn`），海报的灯牌写「年度颁奖夜」。里面有当年的事（世界杯），每年 11 月换一遍。
 - **iPhone 也有手感**（2026-12-22，`lib/tick.tsx`）：点人、点按钮响一下，拉信封一格一格，往台上扔东西每个手指各算各的。信封上铺的那层开关比信封大一圈（`night.css` 的 `[data-feel]`），手指落在旁边也算。
+- **主持人念称号**（2026-12-22，Steve 点头）：灯牌降下来 0.4 秒后念，第一个奖前面说「欢迎来到年度颁奖夜」，最后一个说「今晚最后一个奖」，中间几种说法轮着来；换一个只念新的。数三二一也喊。封口一断说「得奖的是……」，**名字不念**，留给拿着卡的人。得奖的人站稳了（1.7 秒）再夸一句，别盖住小号。自己写的称号没有录音，自己念。偷偷问的题不念。
+- **一间屋子只有一个声音**：有大屏就大屏说；没有就主人的手机说；别人的手机和只看的手机都不说（主人自己在只看，就由他那部说）。主人关掉，大屏也跟着闭嘴（`quiet`，和选题库一样走 `config`），这部手机下次也记得。
+- 用录好的人声，不用浏览器自带的朗读：iPhone 上它会把网页别的声音停掉。MiniMax `speech-2.8-hd`，中文 `Chinese (Mandarin)_Male_Announcer`，英文 `English_magnetic_voiced_man`：正经播音腔念搞笑称号，反差最大。整套中英文 508 句，2026-12-22 花了大约 US$1.06（含试音和五句重录）。
 - 信封拆了封又放回去的，点一下也会自己打开（原来只能再拉，按钮又没了）。
 - 量舞台的时候台下的人还在屏幕底下没升上来，不能算成地方不够（`room.ts` 的 `data-measured`）：以前五个人以下的桌子会因此少一行提示，帽子还盖住字。
 
 ## 还剩什么
 
-- 主持人念称号的声音（中英文）：林波舞的英语人声是用 MiniMax 录的（`site/scripts/limbo_voices.py` 和它的 workflow，钥匙在 GitHub 的 secrets 里），称号是固定的 232 条，可以照样录一遍；名字留给开奖的人念，正好。录音花 Steve 的 MiniMax 余额，声音也要他挑，先问。不用浏览器自带的语音：iPhone 上它会停掉网页别的声音。
+- 主持人换声音：试音（中文 5 个、英文 4 个）2026-12-22 发给 Steve 了，现在用的是中文 1 号、英文 1 号。他要换就跑 workflow：`what=all`、`only=zh`（或 en）、`zh_voice=…`，一种语言 US$0.35 到 0.63。
+- 每年 11 月换「年终盘点」的题以后，把新的几条补录一遍（几分钱）。
 - AI 按这桌人出称号：走现有的 AI 路由（`site/worker/ai.ts`），受每月上限管，**只给会员**（Steve 2026-12-22：「所有AI 做的都是VIP才有的功能」）。
 - iPhone 上的手感云端试不了，要 Steve 拿真机拉一次信封。
 
 ## 交给别的对话
 
-- 跨年页 `/nye` 的「今晚玩这 5 个」（`site/src/season/nyeText.ts`）：最佳称号这几周默认开着年终盘点，就是一场年度颁奖夜，可以换一个进去。
+- 首页：320 宽的小手机上，英文名 Superlatives 在三列的格子里会断成两行（`ui/Tile.css` 的 `.ui-tile-title`，16px 要 96 宽，格子只有 88）。
 - 用 `games/rogueDrinkers.tsx` 的游戏（流氓十三张、真心话、国王）：传 `hats`，喝酒的团子就戴着自己的帽子，最佳称号已经这样。
 - 大屏：`tv/moments.tsx` 里旧的 `TvPenalties` 没人用了（现在是 `tv/penalty.tsx`），可以删。
 - 全站设计：惩罚印章 `.stamp-layer` 是对话框但没有名字，axe 报 `aria-dialog-name`（`components/PenaltyStamp`）。
@@ -83,6 +90,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 最佳称号：主持人念称号（中英文真人声），上了跨年页的第一张
 - 2026-12-22 最佳称号：年终盘点题库、卡片上印称号、iPhone 的手感、喝酒也戴着帽子，修了小桌子的舞台被当成地方不够
 - 2026-12-22 最佳称号：颁奖夜（剧场、信封、往台上扔东西、大合照和海报、单机默认一起指、联机轮流开奖、大屏同一套舞台、全家模式）
 - 2026-11-26 最佳称号：偷偷问模式（Paranoia），单机、联机、大屏
@@ -110,3 +118,4 @@
 - 2026-11-20 复查：全部测试在最新 main 上通过，没发现新 bug。做了三项升级（见「定过的事」）。交给别的对话的四条（房间三条、游戏壳一条）还没人做。这次对话没连上 Steve 的电脑，都在云端做的。
 - 2026-11-26 Steve 让看 GitHub 和网上的同类游戏，借鉴着深度优化。GitHub 上只有几十行的小作业；有东西的是 Jackbox 的 Role Models（投中大多数得分、最后拼一个总称号）、几款 Most Likely To 应用（分类题库、自定义题、情侣模式）、桌游圈的变体（Paranoia 偷偷问、同一个人连赢三轮换人、全票/平票、两指投票、获奖者申辩）。Steve 选了四项：题库、颁奖海报、揭晓花样 + 读心术奖、偷偷问模式。分四个 PR 做完（#842 题库、#848 揭晓花样和读心术奖、#855 海报、偷偷问见最近的改动），中间加了一个 #850 把辣一点改成 18+ 成人题库（Steve 说原来的不够辣）。
 - 2026-12-22 Steve：「完整的扫描，找出问题……迭代大升级……我希望这是你见过世面的最惊艳的产品」。扫描出的老问题：单机 6 个人 8 个奖要传 48 次手机；揭晓是平的，2.6 秒后印章就盖住得奖的人；联机的按钮和票数条被表情栏挡住，得奖的人画了两遍；一起指没有真的倒数；典礼是一张被截断的名单，没得奖的人只有「今晚低调」；海报是 emoji 名单，没有二维码；偷偷问不管自定惩罚都写「喝一口」；没管全家模式。都在这次改版里改了。Codex 的额度到 12-26 才恢复，WorkBuddy 的钥匙报 401，所以全是自己写的。
+- 2026-12-22 晚 Steve：「可以」（把最佳称号放进跨年页，再用他的 MiniMax 余额录主持人的声音）。跨年页 `/nye` 大人局第一张就是它，标着「年度颁奖」，换下你画我猜（还在带小朋友那边）。录音每一句都用语音识别听过一遍，和字对得上；手机上连着音效录下来再听，也听得清。#2156 上线后在线上中英文各玩一轮，也这样录下来听过。这边听不了好不好听，要 Steve 自己听。临时分支 `voices/superlatives-try`、`voices/superlatives-all` 是录音用的，没用了，删不删问 Steve。

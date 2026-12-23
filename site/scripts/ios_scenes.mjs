@@ -13,7 +13,8 @@
  * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
  * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
  * those, what draws 3D here, and every error so far across the top of the page), ["type", selector, words],
- * ["scroll", px]. `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
+ * ["scroll", px], ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
+ * report). `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
  * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
  * (ios_look/wishes.js).
  *
@@ -97,6 +98,13 @@ function euchre(more = {}) {
 }
 const hearts = { phase: "play", trump: "H", maker: 1, upcard: null, bids: [], tricks: [1, 0] };
 const card = ["click", ".eu-key[data-ok]", 0]; // any card that may be played
+
+/** 林波舞 at somebody's turn (party/limbo/Limbo.tsx `Kept`, version 1) */
+function limbo() {
+  const p = people(4);
+  const data = { mode: "classic", level: 0, bar: { kind: "classic", hold: 0, side: 0, swing: 0, period: 0, moveMs: 0 }, alive: p.map((x) => x.id), passed: [], failed: [], best: {}, phase: { k: "ready", i: 0 }, target: 30, locks: {}, pending: null };
+  return { "changle.game.limbo": { v: 1, at: "now", table: p.map((x) => `${x.id}:${x.name}`).join("|"), data } };
+}
 
 const main = ".game-actions .btn-primary";
 const stamp = ".stamp-layer .stamp-foot button";
@@ -345,12 +353,20 @@ const scenes = [
   { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
+  // 林波舞: three people, two bars, and the best of it made into a film by Safari itself (ios_look/limbo.js leans the phone: it takes a sensor)
+  // (not filmed: the runner's Mac has its hands full drawing the stage, and it is what the last picture says that counts)
+  { name: "limbo-video", path: "/g/limbo/play", players: 3, steps: [["wait", 10]], drive: "limbo", seconds: 330 },
   // 你画我猜: a lap on one phone to the neon street at its end, and 画给团子猜, for one (ios_look/draw.js does the drawing)
   { name: "draw-lid", path: "/g/draw-and-guess/play", players: 3, seconds: 8 },
   { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
   // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
   { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
+  // 大厅 from a game under way: the tally it opens, the same from the phone's back, and that twice is the hall. In
+  // 林波舞, over its 3D floor, where Steve's iPhone once dimmed the page and showed no sheet (2026-12-22)
+  { name: "hall-tally", path: "/g/limbo/play", players: 4, store: limbo(), steps: [goOn, ["wait", 3500], ["click", ".game-screen header button", 0], ["wait", 2500], ["at", "dialog[open]"], ["report"]], seconds: 16, film: true },
+  { name: "hall-back", path: "/g/limbo/play", players: 4, store: limbo(), steps: [goOn, ["wait", 3500], ["back"], ["wait", 2500], ["at", "dialog[open]"], ["report"]], seconds: 16 },
+  { name: "hall-back-twice", path: "/g/limbo/play", players: 4, store: limbo(), steps: [goOn, ["wait", 3500], ["back"], ["wait", 900], ["back"], ["wait", 3000], ["at", "dialog[open]"], ["report"]], seconds: 18 },
   // 公仔, 我的, a chat's stickers, a friend's call, a table of 公仔, signing in and up
   ...ACCOUNT,
 ];
@@ -399,6 +415,17 @@ const driver = async () => {
     }
     if (what === "scroll") {
       window.scrollTo(0, a);
+      continue;
+    }
+    // the phone's own back button
+    if (what === "back") {
+      history.back();
+      continue;
+    }
+    if (what === "at") {
+      const [el, vv] = [document.querySelector(a), window.visualViewport];
+      const r = el?.getBoundingClientRect();
+      notes.push(`${location.pathname}  ${a}: ${r ? `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} opacity ${getComputedStyle(el).opacity}` : "none"}; scrolled ${Math.round(scrollY)}, seen ${Math.round(vv.pageTop)}+${Math.round(vv.height)}`);
       continue;
     }
     if (what === "until") {

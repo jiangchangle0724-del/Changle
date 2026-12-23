@@ -20,11 +20,12 @@ import { CueSign, EdgeRing, readBlind, readFollow, readPose, type Reading } from
 import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
 import { SHOW, hourOf } from "./hours";
-import { Keepsake } from "./Keepsake";
+import type { Reel } from "./film/film";
+import { useKeepsake } from "./Keepsake";
 import { ModeLine } from "./Modes";
 import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import type { Poster } from "./poster";
-import { highlights, takeLight, takeWord, useNetTape, useReplay } from "./replay";
+import { highlights, inOrder, takeLight, takeWord, useNetTape, useReplay } from "./replay";
 import { HOLD_MS, StandingNote, blindLine, blindOff, useBlindLock, useFollow, useLean, useLinger, useMoment, usePose, useStanding, useUncovered } from "./parts";
 import { usePortrait } from "./portrait";
 import { STYLES, keepStyle, lookAt, styleOf, styled, tableColors } from "./scene3d/looks";
@@ -269,9 +270,10 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   }, [ended]);
   /** a record has fireworks, and round New Year everybody does */
   const fire = record || festiveNow() === "nye";
-  // everybody's leans, and the best of them played again once the standings are up (not behind the poster)
+  // everybody's leans, and the best of them played again once the standings are up (not behind the sheet with the poster and the film)
   const tape = useNetTape(v, live && open, bar, played.current.angle, trying ? { id: me, lean: liveLean, side: kind === "tilt" ? pose.side : 0 } : null);
   const [keeping, setKeeping] = useState(false);
+  const [filming, setFilming] = useState(false);
   const replay = useReplay(!!winner && !finale && !keeping && !reduced(), () => highlights(tape.current.clips()).filter((h) => seat(h.who)));
   const take = replay.take;
 
@@ -391,6 +393,23 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
       people: (...how) => snap.current?.(...how),
     };
   };
+  const reel = (): Reel | null => {
+    const clips = inOrder(highlights(tape.current.clips()), (id) => !!seat(id));
+    if (!clips.length || !v.winner) return null;
+    return {
+      zh,
+      gel: GAME_BY_ID.limbo.gel,
+      people: table.map((s, i) => ({ id: s.id, name: nameOf(s.id), color: colors[s.id], seat: i, hair: lookAt(looks, s.id, i) })),
+      clips,
+      star: v.winner,
+      word: nameOf(v.winner),
+      tag: { name: zh ? "林波之王" : "Limbo champion", text: markOf(board[0]) },
+      angle: hourOf(shown.level),
+      level: shown.level,
+      day: new Date().toLocaleDateString(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric" }),
+    };
+  };
+  const keep = useKeepsake({ ended: ended && !!v.winner && !finale, poster, reel, onOpen: setKeeping, onFilm: setFilming });
   const phase = lobby ? "setup" : ended ? "end" : live && mine ? (!open ? "count" : reading ? "try" : "verdict") : "table";
   const sensorOff = !watching && sensors !== "on";
   const noSensor = sensors === "none" || sensors === "denied";
@@ -422,6 +441,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           loud={mine ? 1 : winner === me ? 0.6 : 0}
           cut={replay.cut}
           wipe={replay.wipe}
+          rest={filming}
           free={free}
           still={snap}
           onPick={
@@ -546,7 +566,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                 </ol>
               )}
               <div className="lb-ends">
-                {v.winner && <Keepsake poster={poster} onOpen={setKeeping} />}
+                {v.winner && keep.button}
                 {isHost ? (
                   <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
                     {zh ? "再来一局" : "Play again"}
@@ -559,6 +579,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           )}
         </div>
       </div>
+      {keep.sheet}
     </NetFrame>
   );
 }

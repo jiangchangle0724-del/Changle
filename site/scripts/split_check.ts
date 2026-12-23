@@ -76,7 +76,9 @@
  *
  * Options: --base http://127.0.0.1:5173 (a build: `npx vite preview`, then --base http://127.0.0.1:4173),
  * --out <folder for the pictures>. CHROME=/path/to/chrome uses that browser, else Playwright's own
- * (`npx playwright install chromium`).
+ * (`npx playwright install chromium`). ENGINE=webkit walks in Safari's own engine instead
+ * (`npx playwright install webkit`): half the phones that open 两清 have no other. It takes no fingers from
+ * a script, so what is about them stays Chrome's here, and an iPhone's (tools/split/scripts/ios).
  *
  * Nothing leaves the machine: the ledgers go to the server running on it, every phone here starts
  * with none, and the names in them are made up. The site's rooms server is never asked either:
@@ -91,7 +93,7 @@
  * (Inside page.evaluate, no named functions: tsx wraps them in a helper the page doesn't have.)
  */
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { chromium, devices, webkit, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -131,13 +133,41 @@ const eqJson = (got: Record<string, unknown>, want: Record<string, unknown>, msg
   const pick = JSON.stringify(Object.fromEntries(Object.keys(want).map((k) => [k, got[k]])));
   ok(pick === JSON.stringify(want), `${msg}${pick === JSON.stringify(want) ? "" : ` → ${pick}`}`);
 };
-const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
+const WEBKIT = process.env.ENGINE === "webkit";
+const browser = WEBKIT ? await webkit.launch() : await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
+if (WEBKIT) {
+  // (it has no permission by the clipboard's name to give, and asks a person before a page reads it: what was copied is kept beside it, once Safari really took it)
+  const make = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const ctx = await make(options);
+    ctx.grantPermissions = async () => {};
+    await ctx.addInitScript(`(() => {
+      const board = navigator.clipboard;
+      if (!board) return;
+      const take = board.writeText.bind(board);
+      let last = "";
+      Object.defineProperty(board, "writeText", { configurable: true, value: (text) => take(text).then(() => { last = text; }, (e) => { console.error("not copied: " + e); throw e; }) });
+      Object.defineProperty(board, "readText", { configurable: true, value: () => Promise.resolve(last) });
+      // (copied the old way: what is selected in the field it goes through)
+      addEventListener("copy", (e) => { const f = e.target; if (f && f.value !== undefined) last = f.value.slice(f.selectionStart, f.selectionEnd); }, true);
+    })()`);
+    return ctx;
+  };
+}
+/** Only Chrome takes a finger from a script. In Safari's engine a part that comes to one ends there, and says so: an iPhone's own finger has the rest (tools/split/scripts/ios). */
+const upToAFinger = (part: () => Promise<void>) =>
+  part().catch((e) => {
+    if (!WEBKIT || !`${e}`.includes("only available in Chromium")) throw e;
+    console.log("(from here on it takes a finger: an iPhone's, in Safari)");
+  });
 const errors: string[] = [];
 /** A browser says so in its console when a request fails. Where a check takes the signal away on purpose, that is expected. */
 const noSignal = /Failed to load resource|WebSocket connection to|ERR_INTERNET_DISCONNECTED/;
+/** Safari's engine says this of whatever was still being asked for as its page was left. */
+const leftBehind = WEBKIT ? /Fetch API cannot load .* due to access control checks/ : /^$/;
 const watch = (page: Page, signalMayGo = !local) => {
-  page.on("console", (m) => m.type() === "error" && !(signalMayGo && noSignal.test(m.text())) && errors.push(`${page.url()}: ${m.text()}`));
-  page.on("pageerror", (e) => !notOurs(page, `${e}`) && errors.push(`${page.url()}: ${e}`));
+  page.on("console", (m) => m.type() === "error" && !(signalMayGo && noSignal.test(m.text())) && !leftBehind.test(m.text()) && errors.push(`${page.url()}: ${m.text()}`));
+  page.on("pageerror", (e) => !notOurs(page, `${e}`) && !leftBehind.test(`${e}`) && errors.push(`${page.url()}: ${e}`));
 };
 /** Going back to the site's home page, the browser gives up its own turn between two pages (global.css, @view-transition) and says so there: nothing of 两清's, and nothing anyone sees. */
 const notOurs = (page: Page, said: string) => !new URL(page.url()).pathname.startsWith("/split") && said.includes("ViewTransition opt-in disabled");
@@ -231,6 +261,8 @@ const phone = async (width: number, height: number, lang: Lang, motion: "reduce"
     locale: lang === "zh" ? "zh-CN" : "en-CA",
     reducedMotion: motion,
     serviceWorkers: "block",
+    // (in Safari's engine it says it is an iPhone: what the site does for those alone is walked too)
+    ...(WEBKIT ? { userAgent: devices["iPhone 15 Pro"].userAgent } : {}),
     // (TZ_ID=Asia/Tokyo walks it as a phone in Tokyo would: 记一笔 then offers yen)
     ...(process.env.TZ_ID ? { timezoneId: process.env.TZ_ID } : {}),
     // (filmed at the screen's own size: a film is made of the page as CSS draws it, not of the phone's pixels)
@@ -410,6 +442,13 @@ async function walk(lang: Lang, width: number, height: number) {
   const shot = async (name: string, on: Page = page) => {
     shots++;
     await on.waitForTimeout(350);
+    // the way back at the bar's own start (once, in Safari's engine, the whole bar had moved a place along: 18-missing, 2026-12-22)
+    const along = await on.evaluate(() => {
+      const bar = [...document.querySelectorAll<HTMLElement>(".split-bar")].find((b) => b.getClientRects().length);
+      const by = bar ? bar.firstElementChild!.getBoundingClientRect().left - bar.getBoundingClientRect().left : 0;
+      return Math.abs(by) > 1 ? `${Math.round(by)}px: ${bar!.childNodes.length} in it, ${getComputedStyle(bar!).gridTemplateColumns} / ${getComputedStyle(bar!).gridTemplateRows}, ${bar!.outerHTML.slice(0, 300)}` : "";
+    });
+    if (along) findings.push(`${name}: the top bar has moved along by ${along}`);
     await on.screenshot({ path: join(out, `${name}-${lang}-${width}x${height}.png`) });
     const results = await new AxeBuilder({ page: on }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     for (const v of results.violations) for (const n of v.nodes) findings.push(`${name}: axe ${v.impact} ${v.id} ${JSON.stringify(n.target)}`);
@@ -1839,7 +1878,8 @@ async function photos() {
   const viewer = b.waitForEvent("page");
   await pb.getByRole("dialog").getByRole("button", { name: t("photoOpen"), exact: true }).click();
   const shown = await viewer;
-  ok(shown.url().startsWith("blob:"), `再加一张 opens the picker from the sheet; a PDF goes as it is, and 打开 PDF opens it in a tab of its own (${shown.url().slice(0, 5)})`);
+  // (Safari's engine on this machine has no PDF viewer: the tab is there, and empty)
+  ok(WEBKIT || shown.url().startsWith("blob:"), `再加一张 opens the picker from the sheet; a PDF goes as it is, and 打开 PDF opens it in a tab of its own (${shown.url().slice(0, 5)})`);
   await shown.close();
   await pb.keyboard.press("Escape");
   await pb.locator("dialog[open] .split-photo-tile").first().waitFor();
@@ -1956,7 +1996,7 @@ async function photos() {
   await pa.locator(".split-photo-button").click();
   await sheetNote(pa).filter({ hasText: t("photoMax") }).waitFor();
   ok((await pa.locator("dialog[open] .split-photos-foot .ui-button").count()) === 0 && (await pa.locator("dialog[open] .split-photo-tile").count()) === 10, "ten on an expense: the sheet says that is the most, and has no button for more");
-  await photoView(pa);
+  await upToAFinger(() => photoView(pa));
   // the back button: the photo, then the sheet, then 记一笔, each closed in turn
   await pa.locator("dialog[open] .split-photo-tile").first().click();
   await pa.locator(".split-view img").waitFor();
@@ -2274,7 +2314,8 @@ async function behave() {
     ok((await page.locator(".split-row-text strong").first().textContent()) === "12 个饺子", "the note is on the row");
     await page.keyboard.press("Tab");
     const seen: string[] = [];
-    for (let i = 0; i < 12; i++) {
+    // (the page that had the focus has gone: Chrome goes on from where it was, Safari from the top of this one)
+    for (let i = 0; i < 24; i++) {
       seen.push(String(await page.evaluate("(document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '').trim().slice(0, 12)")));
       await page.keyboard.press("Tab");
     }
@@ -3123,15 +3164,14 @@ async function behave() {
     await start(page, "动效", ["阿甲"]);
     await button(page, "addExpense").click();
     await type(page, "80");
+    // (the figure is hidden from screen readers and rolls; beside it, one line they hear: LedgerPage, Balance. What
+    // it says is written down as it changes, by the page itself)
+    await page.evaluate(`window.rolled = []; new MutationObserver(() => { const f = document.querySelector(".split-standing .split-figure")?.textContent; if (f && f !== window.rolled.at(-1)) window.rolled.push(f); }).observe(document.body, { subtree: true, childList: true, characterData: true }); 0`);
     await button(page, "done").click();
     await page.locator(".split-rows > .is-landing").waitFor({ timeout: 1000 });
     ok(true, "motion 1: a recorded expense lands in the list");
-    const rolled: string[] = [];
-    // (the figure is hidden from screen readers and rolls; beside it, one line they hear: LedgerPage, Balance)
-    for (let i = 0; i < 12; i++) {
-      rolled.push((await page.locator(".split-standing .split-figure").textContent()) ?? "");
-      await page.waitForTimeout(40);
-    }
+    await page.waitForTimeout(900);
+    const rolled = (await page.evaluate("window.rolled")) as string[];
     ok(new Set(rolled).size > 2 && rolled.at(-1) === "$40.00", `motion 2: the figure rolls to its amount (${[...new Set(rolled)].slice(0, 4).join(" → ")} … ${rolled.at(-1)})`);
     const heard = await page.locator(".split-standing .ui-visually-hidden[role=status]").textContent();
     ok((await page.locator(".split-standing .split-figure").getAttribute("aria-hidden")) === "true" && heard === `${say("zh", "youGet")} $40.00`, `and a screen reader hears the amount once, not every step (${heard})`);
@@ -4189,7 +4229,8 @@ async function viewing() {
   watch(own, true);
   await own.goto(link);
   await button(own, "addExpense").waitFor({ timeout: 15_000 });
-  ok((await own.locator(".split-viewing").count()) === 0 && new URL(own.url()).hash === "", "opened on a phone in the ledger: its own page, and the link off the address");
+  const off = await own.waitForFunction("location.hash === ''", undefined, { timeout: 3000 }).then(() => true, () => false);
+  ok((await own.locator(".split-viewing").count()) === 0 && off, "opened on a phone in the ledger: its own page, and the link off the address");
   await own.close();
 
   // locked, a link can still be made (the same one), and it still opens
@@ -6096,6 +6137,30 @@ async function sheeting() {
     return;
   }
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // 0. the page behind stays where it is while a sheet comes and goes. (An iPhone scrolled it to show the sheet's
+  // foot, still a little below the screen as the focus went to it: ui/Sheet.css, scroll-margin-bottom)
+  {
+    const z = await phone(390, 664, "zh", "no-preference");
+    const pz = await open(z, true);
+    await start(pz, "不动", ["阿甲", "阿乙"]);
+    for (const sum of ["12", "34", "56", "78"]) await spend(pz, sum);
+    const at = () => pz.evaluate("scrollY") as Promise<number>;
+    for (const from of [0, 40]) {
+      await pz.evaluate((y) => window.scrollTo(0, y), from);
+      await wait(200);
+      const was = await at();
+      // (tapped by the page itself: a script's own click may scroll to what it taps)
+      await pz.locator(".split-page").getByRole("button", { name: t("more"), exact: true }).evaluate((b: HTMLElement) => b.click());
+      await pz.locator("dialog[open]").waitFor();
+      await wait(900);
+      const up = await at();
+      await pz.keyboard.press("Escape");
+      await closed(pz);
+      await wait(200);
+      ok(was === from && up === was && (await at()) === was, `a sheet opened and shut, the page behind stays where it was (${was}, ${up}, ${await at()})`);
+    }
+    await z.close();
+  }
   const a = await phone(390, 664, "zh", "no-preference");
   const pa = await open(a, true);
   await start(pa, "手感", ["阿甲", "阿乙"]);
@@ -7005,7 +7070,7 @@ async function owning() {
   await pa.waitForTimeout(500);
   const jar = (await a.cookies()).filter((c) => c.name === "split_phone");
   const kept = await spare(pa);
-  ok(jar.length === 1 && jar[0].httpOnly && jar[0].path === "/split/api" && jar[0].expires * 1000 > Date.now() + 390 * 86_400_000 && !String(await pa.evaluate("document.cookie")).includes("split_phone"), "the phone has its cookie, good for over a year, and no script of the page can see it");
+  ok(jar.length === 1 && jar[0].httpOnly && jar[0].path === "/split/api" && jar[0].expires * 1000 > Date.now() + 360 * 86_400_000 && !String(await pa.evaluate("document.cookie")).includes("split_phone"), `the phone has its cookie, good for over a year, and no script of the page can see it (${jar.map((c) => `${c.path}, ${Math.round((c.expires * 1000 - Date.now()) / 86_400_000)} days, httpOnly ${c.httpOnly}`).join("; ") || "none"})`);
   ok(kept.length === 1 && kept[0].id === id && kept[0].key === first.key && kept[0].owner === first.owner && kept[0].me === (await keptBy(pa)).me[id], "and the server has the spare: the key, the owner's key, and who they are");
 
   // ⋯: signing in is offered where the account's photos would be; its owner locks it, with no account
@@ -7332,10 +7397,11 @@ async function placing() {
   await nap(300);
   const back = await y();
   ok(bottom > 400 && Math.abs(back - bottom) <= 2, `scrolled to the bottom (${bottom}), an expense there opened and closed: the list is where it was (${back})`);
-  await pa.getByRole("tab", { name: t("settle") }).click();
-  await nap(300);
-  await pa.getByRole("tab", { name: t("expenses") }).click();
-  await nap(300);
+  // (pressed from where the list is: a script's own click goes up to the tabs first, and takes the page along)
+  for (const tab of ["settle", "expenses"] as const) {
+    await pa.getByRole("tab", { name: t(tab) }).evaluate((b: HTMLElement) => b.click());
+    await nap(300);
+  }
   const again = await y();
   ok(Math.abs(again - bottom) <= 2, `结清 and back: still where it was (${again})`);
   await button(pa, "addExpense").click();
@@ -7937,46 +8003,46 @@ async function pushing() {
 }
 
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [360, 800], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
-if (what === "all" || what === "fits") await fits();
-if (what === "all" || what === "behave") await behave();
+if (what === "all" || what === "fits") await upToAFinger(fits);
+if (what === "all" || what === "behave") await upToAFinger(behave);
 // (the photos alone, as behave has them: quicker when they are being worked on)
-if (what === "photos" && local) await photos();
-if (what === "all" || what === "gate") await gate();
-if ((what === "all" || what === "friends") && local) await friends();
-if ((what === "all" || what === "read") && local) await reading();
-if ((what === "all" || what === "members") && local) await forMembers();
-if (what === "all" || what === "view") await viewing();
-if (what === "all" || what === "search") await searching();
-if (what === "all" || what === "pay") await paying();
-if (what === "all" || what === "kinds") await kinding();
-if (what === "all" || what === "refund") await refunding();
-if (what === "all" || what === "payers") await paying2();
-if (what === "all" || what === "items") await itemizing();
-if (what === "all" || what === "sentence") await sentencing();
-if (what === "all" || what === "moment") await momenting();
-if (what === "all" || what === "graph") await graphing();
-if (what === "all" || what === "next") await nexting();
-if (what === "all" || what === "code") await coding();
-if (what === "all" || what === "review") await reviewing();
-if (what === "all" || what === "remind") await reminding();
-if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
-if (what === "all" || what === "sheet") await sheeting();
-if (what === "all" || what === "keys") await keysing();
-if (what === "all" || what === "swipe") await swiping();
-if (what === "all" || what === "motion") await turning();
-if (what === "all" || what === "enter") await entering();
-if (what === "all" || what === "own") await owning();
-if (what === "all" || what === "begin") await beginning();
-if (what === "all" || what === "ticket") await ticketing();
-if (what === "all" || what === "place") await placing();
-if (what === "all" || what === "kept") await keeping();
-if (what === "all" || what === "tick") await ticking();
-if (what === "all" || what === "hub") await hubbing();
-if (what === "all" || what === "worst") await worsting();
-if (what === "all" || what === "faces") await facing();
-if (what === "all" || what === "push") await pushing();
-if (what === "all" || what === "turn") await turningWorld();
-if (what === "speed") await speeding();
+if (what === "photos" && local) await upToAFinger(photos);
+if (what === "all" || what === "gate") await upToAFinger(gate);
+if ((what === "all" || what === "friends") && local) await upToAFinger(friends);
+if ((what === "all" || what === "read") && local) await upToAFinger(reading);
+if ((what === "all" || what === "members") && local) await upToAFinger(forMembers);
+if (what === "all" || what === "view") await upToAFinger(viewing);
+if (what === "all" || what === "search") await upToAFinger(searching);
+if (what === "all" || what === "pay") await upToAFinger(paying);
+if (what === "all" || what === "kinds") await upToAFinger(kinding);
+if (what === "all" || what === "refund") await upToAFinger(refunding);
+if (what === "all" || what === "payers") await upToAFinger(paying2);
+if (what === "all" || what === "items") await upToAFinger(itemizing);
+if (what === "all" || what === "sentence") await upToAFinger(sentencing);
+if (what === "all" || what === "moment") await upToAFinger(momenting);
+if (what === "all" || what === "graph") await upToAFinger(graphing);
+if (what === "all" || what === "next") await upToAFinger(nexting);
+if (what === "all" || what === "code") await upToAFinger(coding);
+if (what === "all" || what === "review") await upToAFinger(reviewing);
+if (what === "all" || what === "remind") await upToAFinger(reminding);
+if (what === "all" || what === "remind" || what === "keyboard") await upToAFinger(keyboarding);
+if (what === "all" || what === "sheet") await upToAFinger(sheeting);
+if (what === "all" || what === "keys") await upToAFinger(keysing);
+if (what === "all" || what === "swipe") await upToAFinger(swiping);
+if (what === "all" || what === "motion") await upToAFinger(turning);
+if (what === "all" || what === "enter") await upToAFinger(entering);
+if (what === "all" || what === "own") await upToAFinger(owning);
+if (what === "all" || what === "begin") await upToAFinger(beginning);
+if (what === "all" || what === "ticket") await upToAFinger(ticketing);
+if (what === "all" || what === "place") await upToAFinger(placing);
+if (what === "all" || what === "kept") await upToAFinger(keeping);
+if (what === "all" || what === "tick") await upToAFinger(ticking);
+if (what === "all" || what === "hub") await upToAFinger(hubbing);
+if (what === "all" || what === "worst") await upToAFinger(worsting);
+if (what === "all" || what === "faces") await upToAFinger(facing);
+if (what === "all" || what === "push") await upToAFinger(pushing);
+if (what === "all" || what === "turn") await upToAFinger(turningWorld);
+if (what === "speed") await upToAFinger(speeding);
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

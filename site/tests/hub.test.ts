@@ -1294,7 +1294,7 @@ function fakeStripe(live: boolean) {
   const overview = async () => (await req(hub, "GET", "/admin/overview", undefined, boss.token, "boss-phone-0001")).json as { waiting: Record<string, Row[]>; mails: Row[]; todo: Row };
   const ids = (rows: Row[]) => rows.map((r) => (r.p as Row).id);
 
-  assert.deepEqual((await overview()).todo, { scenes: 0, cards: 0, unlocked: true, pay: "none" }, "nothing sent in, no lock on the back office, nobody can pay");
+  assert.deepEqual((await overview()).todo, { scenes: 0, cards: 0, unlocked: true, pay: "none", oops: 0 }, "nothing sent in, no lock on the back office, nobody can pay");
   for (const device of ["ann-phone-0001", "ben-phone-0001"]) assert.equal((await req(hub, "POST", "/sf/report", { card: CARDS[0].id, reason: "wrong" }, undefined, device)).status, 200);
   assert.equal((await overview()).todo.cards, 1, "one card flagged on two phones is one thing to look at");
   ok("back office: what waits for the owner is counted on top");

@@ -92,7 +92,7 @@ async function phone(lang: Lang) {
   await expect(page.locator(".nye-days")).toHaveText(zh ? "2天" : "2Days");
   await expect(page.locator(".nye-hms")).toHaveText("03:04:06");
   await expect(page.locator(".nye-until")).toHaveText(until[lang]);
-  await expect(page.locator(".cny .ui-tile")).toHaveCount(slugs.length);
+  await expect(page.locator(".cny .nye-board .ui-tile")).toHaveCount(slugs.length);
   await expect(page.locator(".nye-note")).toHaveText(zh
     ? "从这里开的游戏会打开全家模式（设置里可以关）"
     : "Games opened here turn on Family mode (you can turn it off in Settings)");
@@ -149,13 +149,18 @@ async function phone(lang: Lang) {
   const family = () => page.evaluate(() => JSON.parse(localStorage.getItem("lazysusan.settings.v1") || "{}").family);
   await expect.poll(family).toBe(false);
   for (const [i, slug] of slugs.entries()) {
-    await page.locator(".cny .ui-tile").nth(i).click();
+    await page.locator(".cny .nye-board .ui-tile").nth(i).click();
     await expect(page).toHaveURL("/g/" + slug);
     await expect(page.locator(".game-card-names")).toBeVisible();
     await expect.poll(family).toBe(true);
     await expect(page.locator(".library-head button").filter({ hasText: zh ? "全家模式" : "Family" })).toHaveAttribute("aria-pressed", "true");
     await page.goBack();
   }
+  // (and one to dance to)
+  await expect(page.locator(".cny .ui-tile-wide")).toContainText(zh ? "恭喜发财" : "New Year songs");
+  await page.locator(".cny .ui-tile-wide").click();
+  await expect(page).toHaveURL("/g/dance-along");
+  await page.goBack();
   await page.locator(".nye-tv-card").click();
   await expect(page).toHaveURL("/cny/tv");
   await page.close();
@@ -194,7 +199,7 @@ async function dates(lang: Lang) {
   await expect(page.locator(".nye-year")).toHaveText("元宵快乐");
   await page.goto("/cny?now=2027-02-21T00:00:00");
   await expect(page.locator(".nye-until")).toHaveText(zh ? "距离猴年还有" : "Until the Year of the Monkey");
-  await expect(page.locator(".cny .ui-tile")).toHaveCount(slugs.length);
+  await expect(page.locator(".cny .nye-board .ui-tile")).toHaveCount(slugs.length);
   // with less motion nothing burns or falls: an envelope opens where the finger is
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/cny?now=2027-02-06T00:00:00");

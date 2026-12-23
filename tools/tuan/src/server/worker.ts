@@ -90,7 +90,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type WordsPage, type CodesSetup, type TablePage, type WantMoved } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -108,11 +108,11 @@ import { labelAt } from "../engine/label";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
 import { photosOf, readLook } from "../engine/look";
-import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf } from "../engine/review";
+import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
-import { WORD_MAX } from "../engine/words";
+import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
@@ -134,7 +134,7 @@ import { contactHint, type AiItem, type AiXhs } from "../api";
 import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
+import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
@@ -145,7 +145,7 @@ import { changeWaiter, clearDemoLine, lineOf, lineSums, takeNumber, toldNext, wa
 import { MARK_LENGTH, moveWant, readCodes, readWant, readWantMove, sampleBrought, sampleWants, spotIn, spotRef, stayAt, WANT_MS, type At, type TableCodes, type TableWant } from "../engine/table";
 import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantById, wantsAt, wantsOf, wantSums } from "./table";
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customPhotos, customRef, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, type CustomMove, type CustomPlan } from "../engine/custom";
-import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
+import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema } from "./schema";
 import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
@@ -204,7 +204,10 @@ import {
   allReviews,
   answerReview,
   hideReview,
-  orderReview,
+  reviewOf,
+  visitsReviewed,
+  publicReview,
+  type Reviewed,
   inviterOf,
   invitesOf,
   nameOfOrder,
@@ -236,6 +239,7 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
+  notesAbout,
   deskOrdersOf,
   ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts,
   reportDaysOf,
@@ -1148,7 +1152,7 @@ function reviewReady(order: Order, now: number) {
  */
 async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now: number): Promise<OrderPage> {
   const [review, invites, inviter, asked, issue] = await Promise.all([
-    orderReview(db, order.code),
+    reviewOf(db, { order: order.code }),
     invitesOf(db, order.code, INVITES_SHOWN),
     order.invitedBy ? nameOfOrder(db, order.invitedBy) : null,
     reviewReady(order, now) === null ? orderQuestions(db, order.code, ORDER_QUESTIONS) : [],
@@ -1258,14 +1262,66 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
   const why = reviewReady(found.order, now);
   if (why) return refuse(why);
   // (its pictures: ones its buyer sent from its order's page first)
-  if (!(await sentForReview(db, found.order.code, read.review.photos))) return refuse("photo");
-  if (!(await addReview(db, found.order, found.book.shop.id, read.review, now))) return refuse("reviewed");
-  await stepped(db, found.order.code, "reviewed", null, now, String(read.review.stars));
-  // (after the buyer has their answer; a mail that fails doesn't fail the review)
-  const told = notifyReviews(env, found.book.shop.id, now).catch((e) => console.error("tuan review notice", e));
+  const { order } = found;
+  if (!(await sentForReview(db, { order: order.code }, read.review.photos))) return refuse("photo");
+  if (!(await addReview(db, { order: order.code, name: shortName(order.name), goods: reviewGoods(order.lines) }, found.book.shop.id, read.review, now))) return refuse("reviewed");
+  await stepped(db, order.code, "reviewed", null, now, String(read.review.stars));
+  await tellReviewed(env, ctx, found.book.shop.id, now);
+  return json((await withOwn(db, found.book, order, now)) satisfies OrderPage, 201);
+}
+/** Its shop's people hear of a review, after its buyer has their answer; a mail that fails doesn't fail the review. */
+async function tellReviewed(env: Env, ctx: ExecutionContext | undefined, shopId: string, now: number): Promise<void> {
+  const told = notifyReviews(env, shopId, now).catch((e) => console.error("tuan review notice", e));
   if (ctx) ctx.waitUntil(told);
   else await told;
-  return json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage, 201);
+}
+
+/** A visit by the name its review and its pushes use. */
+const visitRef = (kind: VisitKind, code: string): string => (kind === "booking" ? bookingRef : customRef)(code);
+/** A visit someone holds (its code and the last four of its number), its shop, and its page as it stands. */
+async function findVisit(req: Request, db: D1Database, kind: VisitKind, codeText: string, now: number) {
+  if (kind === "booking") {
+    const found = await findBooking(req, db, codeText, now);
+    return found instanceof Response ? found : { shop: found.shop, one: found.one, page: async () => ({ ...bookingPage(found.shop, found.plan, found.one, now), ...(await saidOf(db, found.shop, kind, found.one)) }) satisfies BookingPage };
+  }
+  const found = await findCustom(req, db, codeText, now);
+  return found instanceof Response ? found : { shop: found.shop, one: found.one, page: () => customPage(db, found.shop, found.one, now) };
+}
+/** Once a visit is over: its review, and whether its page may send one (T100). Never at an example shop. */
+async function saidOf(db: D1Database, shop: Shop, kind: VisitKind, one: Pick<Booking, "code" | "status"> | Pick<KeptCustom, "code" | "status">): Promise<VisitSaid> {
+  if (shop.demo || visitShut(one.status)) return {};
+  const review = await reviewOf(db, { visit: visitRef(kind, one.code) });
+  return { review: review && seenReview(review), mayReview: !review };
+}
+const seenReview = ({ shopId: _shop, ...review }: NonNullable<Awaited<ReturnType<typeof reviewOf>>>): PublicReview => publicReview(review);
+
+/** Whoever booked a time, or had something made, reviews it once it's over; once, as an order's buyer does. */
+async function reviewVisit(req: Request, env: Env, ctx: ExecutionContext | undefined, kind: VisitKind, codeText: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const found = await findVisit(req, db, kind, codeText, now);
+  if (found instanceof Response) return found;
+  const { shop, one } = found;
+  if (shop.demo) return refuse("demo");
+  const read = readReview(await body(req, REVIEW_BODY_MAX));
+  if (!read.ok) return refuse(read.error);
+  const why = visitShut(one.status);
+  if (why) return refuse(why);
+  const visit = visitRef(kind, one.code);
+  if (!(await sentForReview(db, { visit }, read.review.photos))) return refuse("photo");
+  if (!(await addReview(db, { visit, name: one.name && shortName(one.name), goods: one.what }, shop.id, read.review, now))) return refuse("reviewed");
+  await tellReviewed(env, ctx, shop.id, now);
+  return json(await found.page(), 201);
+}
+/** A picture for a visit's review, sent before it goes in, as an order's is. */
+async function visitPhoto(req: Request, env: Env, kind: VisitKind, codeText: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const found = await findVisit(req, db, kind, codeText, now);
+  if (found instanceof Response) return found;
+  if (found.shop.demo) return refuse("demo");
+  const why = visitShut(found.one.status);
+  if (why) return refuse(why);
+  const visit = visitRef(kind, found.one.code);
+  return (await reviewOf(db, { visit })) ? refuse("reviewed") : keepReviewPhoto(req, env, found.shop.id, { visit }, now);
 }
 
 /**
@@ -1281,28 +1337,36 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number, fo
   // (订单有问题: a picture of what went wrong is sent the same way, while a problem may be raised and none has been)
   const why = forIssue ? issueShut(found.order, now) : reviewReady(found.order, now);
   if (why) return refuse(why);
-  if (forIssue ? await orderIssue(db, found.order.code) : await orderReview(db, code)) return refuse(forIssue ? "issued" : "reviewed");
+  if (forIssue ? await orderIssue(db, found.order.code) : await reviewOf(db, { order: found.order.code })) return refuse(forIssue ? "issued" : "reviewed");
+  if (!forIssue) return keepReviewPhoto(req, env, found.book.shop.id, { order: found.order.code }, now);
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
-  const id = forIssue ? crypto.randomUUID().replaceAll("-", "") : await photoId(copies.large);
-  const gate = `${forIssue ? "iphoto" : "rphoto"}:${found.order.code}`;
+  const id = crypto.randomUUID().replaceAll("-", "");
+  const gate = `iphoto:${found.order.code}`;
   if ((await used(db, gate, now)) >= REVIEW_PHOTOS_PER_ORDER || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
   await bump(db, gate, now);
-  if (forIssue) {
-    await env.PHOTOS.put(issuePhotoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
-    await env.PHOTOS.put(issuePhotoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
-    await noteIssuePhoto(db, found.order.code, id, now);
-    await bump(db, PHOTOS_ALL, now);
-    return json({ id } satisfies Made, 201);
-  }
+  await env.PHOTOS.put(issuePhotoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
+  await env.PHOTOS.put(issuePhotoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
+  await noteIssuePhoto(db, found.order.code, id, now);
+  await bump(db, PHOTOS_ALL, now);
+  return json({ id } satisfies Made, 201);
+}
+async function keepReviewPhoto(req: Request, env: Env, shopId: string, of: Reviewed, now: number): Promise<Response> {
+  const db = env.DB;
+  const copies = await copiesOf(req);
+  if (!copies) return refuse("photo");
+  const id = await photoId(copies.large);
+  const gate = `rphoto:${"order" in of ? of.order : of.visit}`;
+  if ((await used(db, gate, now)) >= REVIEW_PHOTOS_PER_ORDER || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
+  await bump(db, gate, now);
   if (!(await hasPhoto(db, id))) {
     await env.PHOTOS.put(photoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
     await env.PHOTOS.put(photoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
     if (copies.medium) await env.PHOTOS.put(photoKey(id, "m"), copies.medium.bytes, { metadata: { type: copies.medium.type } });
-    await keepPhoto(db, id, found.book.shop.id, copies.large.length + copies.small.length + (copies.medium?.bytes.length ?? 0), now, !!copies.medium);
+    await keepPhoto(db, id, shopId, copies.large.length + copies.small.length + (copies.medium?.bytes.length ?? 0), now, !!copies.medium);
     await bump(db, PHOTOS_ALL, now);
   } else if (copies.medium) await keepMedium(env, id, copies.medium);
-  await noteReviewPhoto(db, found.order.code, id, now);
+  await noteReviewPhoto(db, of, id, now);
   return json({ id } satisfies Made, 201);
 }
 
@@ -1467,20 +1531,20 @@ async function myReviews(db: D1Database, who: Who, slug: string): Promise<Respon
 async function answerOne(req: Request, db: D1Database, who: Who, code: string, now: number): Promise<Response> {
   const input = await body(req, REVIEW_BODY_MAX);
   if (!input) return refuse("bad");
-  const review = ORDER_RE.test(code) ? await orderReview(db, code) : null;
+  const review = ORDER_RE.test(code) ? await reviewOf(db, { order: code }) : REVIEW_REF_RE.test(code) ? await reviewOf(db, { ref: code }) : null;
   // (a review that isn't theirs and no review at all are answered alike)
   if (!review) return refuse("notfound");
   if (!(await may(db, who, review.shopId, "talk"))) return refuse((await isMember(db, review.shopId, who.email)) ? "forbidden" : "notfound");
   if ("hidden" in input) {
     if (!who.owner) return refuse("forbidden");
     if (typeof input.hidden !== "boolean") return refuse("bad");
-    await hideReview(db, code, input.hidden);
+    await hideReview(db, review.ref, input.hidden);
   }
   if ("reply" in input) {
     if (typeof input.reply !== "string") return refuse("bad");
-    await answerReview(db, code, cleanLines(input.reply, REPLY_MAX), now);
+    await answerReview(db, review.ref, cleanLines(input.reply, REPLY_MAX), now);
   }
-  const fresh = await orderReview(db, code);
+  const fresh = await reviewOf(db, { ref: review.ref });
   return fresh ? json(((({ shopId: _shop, ...one }) => one)(fresh)) satisfies MyReview) : refuse("notfound");
 }
 
@@ -1576,13 +1640,21 @@ async function opensPush(req: Request, env: Env, offerId: string, now: number): 
   return json({ on } satisfies PushState);
 }
 
+/** What a merchant wrote, for something the server itself says in a reader's language (a calendar's event, T103): these texts looked up, each said by what it gives. */
+async function sayer(db: D1Database, lang: "zh" | "en", slug: string, texts: string[]): Promise<(text: string) => string> {
+  const words = new Map(Object.entries((await wordsOn(db, { slug, texts }).catch(() => null)) ?? {}));
+  return (text) => inLang(text, lang, words);
+}
+
 /** 加到日历: a group buy's opening as a calendar file (src/engine/opens.ts opensIcs), while it's still to open. */
 async function opensCalendar(db: D1Database, url: URL, offerId: string, now: number): Promise<Response> {
   const book = await publicBook(db, offerId);
   const opensAt = book && stateOf(book, now) === "soon" ? opensAhead(book.offer, now) : null;
   if (!book || opensAt === null) return refuse("notfound");
-  const event = { id: offerId, title: book.offer.title, shop: book.shop.name, opensAt, closesAt: book.offer.closesAt, url: `https://changle.ca${BASE}/t/${offerId}` };
-  return new Response(opensIcs(event, readLang(url.searchParams.get("lang")), now), {
+  const lang = readLang(url.searchParams.get("lang"));
+  const say = await sayer(db, lang, book.shop.slug, [book.offer.title, book.shop.name]);
+  const event = { id: offerId, title: say(book.offer.title), shop: say(book.shop.name), opensAt, closesAt: book.offer.closesAt, url: `https://changle.ca${BASE}/t/${offerId}` };
+  return new Response(opensIcs(event, lang, now), {
     headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": `inline; filename="opens-${offerId}.ics"`, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" },
   });
 }
@@ -2297,7 +2369,7 @@ async function seeBooking(req: Request, db: D1Database, code: string, now: numbe
   const { shop, plan, one } = found;
   // (桌码, T91: they're there, and their table has a page of its own)
   const codes = plan && one.status === "here" && shop.status === "live" ? await codesOf(db, shop.id) : null;
-  return json({ ...bookingPage(shop, plan, one, now), ...(codes?.on ? { table: spotRef(codes.mark, atOf(plan!, one)) } : {}) } satisfies BookingPage);
+  return json({ ...bookingPage(shop, plan, one, now), ...(codes?.on ? { table: spotRef(codes.mark, atOf(plan!, one)) } : {}), ...(await saidOf(db, shop, "booking", one)) } satisfies BookingPage);
 }
 
 /** Whoever made it calls it off, or moves it to another time (and another kind), until it starts. */
@@ -2333,6 +2405,14 @@ async function changeMyBooking(req: Request, env: Env, ctx: ExecutionContext | u
   return json(bookingPage(shop, plan, fresh, now) satisfies BookingPage);
 }
 
+/** (T100) one that's over may be reviewed, but at an example shop… */
+const sayable = (shop: Shop, one: Pick<Booking, "status"> | Pick<KeptCustom, "status">): { mayReview?: boolean } => (shop.demo || visitShut(one.status) ? {} : { mayReview: true });
+/** …unless it has been already. */
+async function unsaid<Card extends { code: string; mayReview?: boolean }>(db: D1Database, kind: VisitKind, cards: Card[]): Promise<Card[]> {
+  const said = await visitsReviewed(db, cards.filter((one) => one.mayReview).map((one) => visitRef(kind, one.code)));
+  return cards.map((one) => (one.mayReview ? { ...one, mayReview: !said.has(visitRef(kind, one.code)) } : one));
+}
+
 /** 我的 and home: the bookings a phone holds, each with its last four. */
 async function seeMyBookings(req: Request, db: D1Database, now: number): Promise<Response> {
   const input = await body(req, REVIEW_BODY_MAX);
@@ -2357,9 +2437,9 @@ async function seeMyBookings(req: Request, db: D1Database, now: number): Promise
       shops.set(one.shopId, shop && { shop, plan: await planOf(db, shop.id) });
     }
     const at = shops.get(one.shopId);
-    if (at) bookings.push({ code, what: one.what, unit: at.plan?.unit ?? "table", at: one.at, end: one.end, people: one.people, status: one.status, byShop: one.byShop, shop: { slug: at.shop.slug, name: at.shop.name, color: at.shop.look.color, logo: at.shop.look.logo } });
+    if (at) bookings.push({ code, what: one.what, unit: at.plan?.unit ?? "table", at: one.at, end: one.end, people: one.people, status: one.status, byShop: one.byShop, ...sayable(at.shop, one), shop: { slug: at.shop.slug, name: at.shop.name, color: at.shop.look.color, logo: at.shop.look.logo } });
   }
-  return json({ bookings: bookings.sort((x, y) => x.at - y.at), now } satisfies MyBookingsPage);
+  return json({ bookings: (await unsaid(db, "booking", bookings)).sort((x, y) => x.at - y.at), now } satisfies MyBookingsPage);
 }
 
 async function bookingPush(req: Request, env: Env, code: string, now: number): Promise<Response> {
@@ -2375,7 +2455,11 @@ async function bookingCalendar(db: D1Database, url: URL, slug: string, now: numb
   const end = Number(url.searchParams.get("end"));
   const kind = plan?.kinds.find((one) => one.id === url.searchParams.get("kind"));
   if (!shop || !plan || !Number.isSafeInteger(at) || !Number.isSafeInteger(end) || at < now - 86_400_000 || end <= at || end - at > 86_400_000 || at > now + 90 * 86_400_000) return refuse("notfound");
-  const text = bookingIcs({ slug: shop.slug, shop: shop.name, what: kind?.name ?? plan.kinds[0].name, at, end, address: plan.address, url: `https://changle.ca${BASE}/me` }, readLang(url.searchParams.get("lang")), now);
+  const lang = readLang(url.searchParams.get("lang"));
+  const what = kind?.name ?? plan.kinds[0].name;
+  const say = await sayer(db, lang, shop.slug, [shop.name, what]);
+  // (the address as the shop wrote it: a map reads it)
+  const text = bookingIcs({ slug: shop.slug, shop: say(shop.name), what: say(what), at, end, address: plan.address, url: `https://changle.ca${BASE}/me` }, lang, now);
   return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'inline; filename="booking.ics"', "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
 }
 
@@ -2629,13 +2713,28 @@ async function tablePage(db: D1Database, { shop, plan, codes, at }: Table, now: 
     unit: plan.unit,
     live: plan.live,
     stay: stay && { at: stay.at, since, until: stay.loose ? null : stay.end, price: stay.price, rates: stay.rates, whole: stay.whole, extras: stay.extras },
-    over: left && bill && { at: left.doneAt!, minutes: bill.minutes, amount: bill.amount },
+    over: left && bill && { at: left.doneAt!, minutes: bill.minutes, amount: bill.amount, ...(await starsAt(db, left)) },
     rule: { billStep, billLeast, week, shut },
     menu: codes.menu,
     wants: wants.map(({ id, what, lines, status, createdAt, updatedAt }) => ({ id, what, lines, status, createdAt, updatedAt })),
     next: next?.at ?? null,
     now,
   };
+}
+/** (T100) the stars whoever just left gave it, or null while they may; nothing for those who only sat down and got up. */
+const starsAt = async (db: D1Database, left: Booking): Promise<{ stars?: number | null }> => (left.doneAt! - (left.hereAt ?? left.at) < VISIT_LEAST_MS ? {} : { stars: (await reviewOf(db, { visit: visitRef("booking", left.code) }))?.stars ?? null });
+/** 在桌上评价 (T100): whoever has just had their bill closed says how it was from the table's own page, which its code opens; one a visit. Nobody's name: "现场的客人". */
+async function reviewTable(env: Env, ctx: ExecutionContext | undefined, { shop, plan, codes, at }: Table, input: Record<string, unknown>, now: number): Promise<Response> {
+  const db = env.DB;
+  if (shop.demo) return refuse("demo");
+  const read = readReview({ stars: input.stars, words: input.words });
+  if (!read.ok) return refuse(read.error);
+  // (the visit they saw closed, by when it was; a little longer than it shows, for whoever is still writing)
+  const left = plan.live ? await lastStay(db, shop.id, at, now - 2 * TABLE_OVER_MS) : null;
+  if (!left || left.doneAt !== input.at || !("stars" in (await starsAt(db, left)))) return refuse("notyet");
+  if (!(await addReview(db, { visit: visitRef("booking", left.code), name: "", goods: left.what }, shop.id, read.review, now))) return refuse("reviewed");
+  await tellReviewed(env, ctx, shop.id, now);
+  return json((await tablePage(db, { shop, plan, codes, at }, now)) satisfies TablePage, 201);
 }
 async function seeTable(db: D1Database, slug: string, ref: string, now: number): Promise<Response> {
   const found = await tableIn(db, slug, ref);
@@ -2649,6 +2748,7 @@ async function askTable(req: Request, env: Env, ctx: ExecutionContext | undefine
   if ((await bump(db, `table:${await networkOf(req)}`, now)) > WANTS_PER_NETWORK) return refuse("limit");
   const found = await tableIn(db, slug, ref);
   if (found instanceof Response) return found;
+  if (input.what === "review") return reviewTable(env, ctx, found, input, now);
   const { shop, plan, codes, at } = found;
   const open = shop.demo ? [] : (await wantsAt(db, shop.id, at, now - WANT_MS)).filter((one) => one.status === "new");
   const read = readWant(input, codes, open);
@@ -2731,10 +2831,11 @@ async function saveSetup(req: Request, db: D1Database, who: Who, slug: string, n
 const BOARD_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Who may work a shop's board, as they may its orders; a name and a number only for those who may see its customers. */
-async function boardFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; see: (one: Booking) => Booking } | null> {
+async function boardFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; whole: boolean; see: (one: Booking) => Booking } | null> {
   const member = await roleAt(db, who, shop.id);
   if (!member || !can(member.rights, "handle")) return null;
-  return { rights: member.rights, see: seeAs(member.role === "full" || can(member.rights, "customers"), !!who.look) };
+  const whole = member.role === "full" || can(member.rights, "customers");
+  return { rights: member.rights, whole, see: seeAs(whole, !!who.look) };
 }
 /** A booking for somebody of the shop's: whole for those who may see its customers, else without the name and most of the number. (The made-up ones on an example shop's board are nobody's: shown whole.) */
 const seeAs = (whole: boolean, look: boolean) => (one: Booking): Booking =>
@@ -2747,7 +2848,7 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const member = await boardFor(db, who, shop);
   if (!member) return refuse("forbidden");
   const plan = await planOf(db, shop.id);
-  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], past: {}, line: [], codes: null, wants: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
+  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], past: {}, notes: {}, line: [], codes: null, wants: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
   const days = boardDays(plan, now);
   // (a booking looked for by its code: its own day)
   const see = tidyOrderCode(url.searchParams.get("see") ?? "");
@@ -2762,14 +2863,15 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const stretches = days.map((one) => ({ day: one, ...stretchOf(plan, one) }));
   const [real, counts, newest, line, codes, wants] = await Promise.all([bookingsBetween(db, shop.id, from, until, now), countsOf(db, shop.id, stretches), newestOf(db, shop.id, now), plan.line ? waitersOf(db, shop, plan, now, now - LINE_LEFT_MS) : [], codesOf(db, shop.id), wantsOf(db, shop.id, now)]);
   // (…and so is whoever was due just before midnight and isn't here yet)
-  const all = withSamples(shop, plan, [...new Set([day, today])], real, now).filter((one) => one.status === "here" || one.status === "new" || (one.at >= from && one.at < until) || (day === today && one.status === "confirmed" && one.at < from && one.end > now));
+  const all = withSamples(shop, plan, [...new Set([day, today])], real, now).filter((one) => one.status === "here" || one.status === "new" || (one.at >= from && one.at < until) || (one.at < from && one.end > from && standing(one)) || (day === today && one.status === "confirmed" && one.at < from && one.end > now));
   // (whoever is still to come, or here, and gave a number)
   const known = all.filter((one) => one.phone && (one.status === "new" || one.status === "confirmed" || one.status === "here"));
-  const pasts = await pastOf(db, shop.id, known.filter((one) => ORDER_RE.test(one.code)).map((one) => phoneKey(one.phone)), now);
+  const keys = known.filter((one) => ORDER_RE.test(one.code)).map((one) => phoneKey(one.phone));
+  const [pasts, notes] = await Promise.all([pastOf(db, shop.id, keys, now), member.whole ? notesAbout(db, shop.id, keys) : {}]);
   const past = Object.fromEntries(known.map((one): [string, Past] => [one.code, ORDER_RE.test(one.code) ? (pasts.get(phoneKey(one.phone)) ?? { came: 0, last: null, missed: 0 }) : samplePast(shop.id, one.phone, now)]));
   if (shop.demo) for (const one of days) counts.set(one, (counts.get(one) ?? 0) + sampleBookings(plan, shop.id, one, now).filter((each) => each.source !== "walkin").length);
   return json({
-    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), past, line: line.map((one) => seeWaiter(member.see, one)), codes, wants: !codes?.on ? [] : shop.demo ? sampleWants(codes, shop.id, plan, all, now) : wants, days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
+    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), past, notes, line: line.map((one) => seeWaiter(member.see, one)), codes, wants: !codes?.on ? [] : shop.demo ? sampleWants(codes, shop.id, plan, all, now) : wants, days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
     newest: newest && { code: newest.code, day: dayOf(plan, newest.at), at: newest.at, end: newest.end, what: newest.what, name: member.see(newest).name }, rights: member.rights, now,
   } satisfies BoardPage);
 }
@@ -2957,6 +3059,7 @@ async function customPage(db: D1Database, shop: Shop, one: KeptCustom, now: numb
     shop: { slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, pays, demo: !!shop.demo, color, logo, look: { wechat, phone, email, instagram } },
     place: plan?.address ?? "",
     words: plan?.note ?? "",
+    ...(await saidOf(db, shop, "custom", one)),
     now,
   };
 }
@@ -3116,9 +3219,9 @@ async function seeMyCustoms(req: Request, db: D1Database, now: number): Promise<
     if ((await checkTail(db, network, code, tail, one?.phone, now)) || !one) continue;
     if (!shops.has(one.shopId)) shops.set(one.shopId, await shopById(db, one.shopId));
     const shop = shops.get(one.shopId);
-    if (shop) customs.push({ code, what: one.what, day: one.day, status: one.status, price: one.quote?.price ?? null, fresh: one.forBuyer, shop: { slug: shop.slug, name: shop.name, color: shop.look.color, logo: shop.look.logo } });
+    if (shop) customs.push({ code, what: one.what, day: one.day, status: one.status, price: one.quote?.price ?? null, fresh: one.forBuyer, ...sayable(shop, one), shop: { slug: shop.slug, name: shop.name, color: shop.look.color, logo: shop.look.logo } });
   }
-  return json({ customs, now } satisfies MyCustomsPage);
+  return json({ customs: await unsaid(db, "custom", customs), now } satisfies MyCustomsPage);
 }
 
 async function customPush(req: Request, env: Env, code: string, now: number): Promise<Response> {
@@ -3164,12 +3267,13 @@ async function saveCustomSetup(req: Request, db: D1Database, who: Who, slug: str
 }
 
 /** Who may work on what a shop's been asked for, as they may its orders; a name, a number and an address only for those who may see its customers. A visitor to an example shop's back office sees nothing another visitor wrote or sent. */
-async function customsFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; see: (one: KeptCustom) => ShopCustom } | null> {
+async function customsFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; whole: boolean; see: (one: KeptCustom) => ShopCustom } | null> {
   const member = await roleAt(db, who, shop.id);
   if (!member || !can(member.rights, "handle")) return null;
   const whole = member.role === "full" || can(member.rights, "customers");
   return {
     rights: member.rights,
+    whole,
     see: ({ forBuyer, forShop, ...one }) => ({
       ...one,
       ...(whole ? {} : { name: who.look ? maskName(one.name) : "", phone: `••••••${tailOf(one.phone)}`, address: one.address ? "•••" : "" }),
@@ -3179,7 +3283,7 @@ async function customsFor(db: D1Database, who: Who, shop: Shop): Promise<{ right
     }),
   };
 }
-async function customForShop(db: D1Database, who: Who, code: string): Promise<{ shop: Shop; one: KeptCustom; rights: readonly Right[]; see: (one: KeptCustom) => ShopCustom } | Response> {
+async function customForShop(db: D1Database, who: Who, code: string): Promise<{ shop: Shop; one: KeptCustom; rights: readonly Right[]; whole: boolean; see: (one: KeptCustom) => ShopCustom } | Response> {
   const one = ORDER_RE.test(code) ? await customByCode(db, code) : null;
   const shop = one && (await shopById(db, one.shopId));
   if (!one || !shop) return refuse("notfound");
@@ -3222,13 +3326,14 @@ async function writeDownCustom(req: Request, db: D1Database, who: Who, slug: str
 }
 
 /** One of them with what's written on it, as the shop's people see it. */
-async function shopCustomPage(db: D1Database, who: Who, { shop, one, rights, see }: { shop: Shop; one: KeptCustom; rights: readonly Right[]; see: (one: KeptCustom) => ShopCustom }, now: number): Promise<ShopCustomPage> {
-  const [plan, photos, days] = await Promise.all([customPlanOf(db, shop.id), customPhotosOf(db, [one.code]).then((all) => all.get(one.code) ?? []), takenDays(db, shop.id, one.day)]);
+async function shopCustomPage(db: D1Database, who: Who, { shop, one, rights, whole, see }: { shop: Shop; one: KeptCustom; rights: readonly Right[]; whole: boolean; see: (one: KeptCustom) => ShopCustom }, now: number): Promise<ShopCustomPage> {
+  const key = phoneKey(one.phone);
+  const [plan, photos, days, about] = await Promise.all([customPlanOf(db, shop.id), customPhotosOf(db, [one.code]).then((all) => all.get(one.code) ?? []), takenDays(db, shop.id, one.day), whole ? notesAbout(db, shop.id, [key]) : null]);
   const notes = who.look ? [] : await notesOf(db, one.code, photos);
   const counted = one.status === "agreed" || one.status === "making" || one.status === "ready" || one.status === "done";
   return {
     custom: see({ ...one, photos: photos.filter((photo) => photo.note === THE_THING).map((photo) => photo.id) }), notes,
-    shop: { slug: shop.slug, name: shop.name, look: shop.look, demo: !!shop.demo }, plan, thatDay: Math.max(0, (days[one.day] ?? 0) - (counted ? 1 : 0)), rights, now,
+    shop: { slug: shop.slug, name: shop.name, look: shop.look, demo: !!shop.demo }, plan, thatDay: Math.max(0, (days[one.day] ?? 0) - (counted ? 1 : 0)), ...(about && { about: about[key] ?? null }), rights, now,
   };
 }
 async function myCustom(db: D1Database, who: Who, code: string, now: number): Promise<Response> {
@@ -3485,6 +3590,13 @@ const PAGE_HEADERS: Record<string, string> = {
 };
 const plain = (text: string, status: number) => new Response(text, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
 
+/** What a merchant wrote, as a page's card says it to whoever asked for it (T103): by the translations its own data carries; as it's written where nobody said what they read. */
+function cardWords(req: Request, boot: { data: unknown } | undefined): { lang: "zh" | "en" | null; say: (text: string) => string; other: (text: string) => string | undefined } {
+  const lang = askedLang(req.headers.get("accept-language"));
+  const words = new Map(Object.entries((boot?.data as Worded | undefined)?.saying ?? {}));
+  return { lang, say: (text) => (lang ? inLang(text, lang, words) : text), other: (text) => words.get(text) };
+}
+
 /**
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
@@ -3520,7 +3632,8 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   const inAttribute = attribute(named);
   // a group buy's card also says what's in it, and shows its first picture (where the app shows a card's picture);
   // a shop's, its line and its cover
-  const goods = card?.line ? attribute(card.line) : card?.goods.length ? attribute(card.goods.slice(0, 6).join("、") + (card.goods.length > 6 ? "…" : "")) : null;
+  const between = card?.goods.some((one) => langOf(one) === "zh") ? "、" : ", ";
+  const goods = card?.line ? attribute(card.line) : card?.goods.length ? attribute(card.goods.slice(0, 6).join(between) + (card.goods.length > 6 ? "…" : "")) : null;
   const picture = card?.photo ? `${url.origin}${BASE}/img/${card.photo}` : (card?.image ?? null);
   // a page search engines may list (a shop that's shown): its line as its description, its one
   // address, and what it is as data (written as text: "<" can't end the script it's in)
@@ -3549,13 +3662,14 @@ function homeFirst(data: HomePage, now: number): string | null {
 }
 
 /** A shop as search engines read it (schema.org): what kind of place, its name, line, address, picture, and how to reach it where it says. */
-function storeData(shop: Shop, url: string, line: string, image: string | null): Record<string, unknown> {
+function storeData(shop: Shop, url: string, line: string, image: string | null, also?: string): Record<string, unknown> {
   const type = shop.kind === "bakery" ? "Bakery" : shop.kind === "kitchen" ? "FoodEstablishment" : "Store";
   const phone = shop.look.phone.length === 10 ? `+1${shop.look.phone}` : shop.look.phone ? `+${shop.look.phone}` : undefined;
   return {
     "@context": "https://schema.org",
     "@type": type,
     name: shop.name,
+    alternateName: also,
     description: line || undefined,
     url,
     image: image ?? undefined,
@@ -3669,7 +3783,9 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     }
     if (!data) return shell(env, url, null, 404);
     const shot = customPhotos(data.plan)[0] ?? data.shop.look.cover ?? data.shop.look.logo;
-    return shell(env, url, `定制 · ${data.shop.name}`, 200, false, { goods: [], photo: shot, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/custom`, data }), "/s/:slug/custom"));
+    const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/custom`, data }), "/s/:slug/custom");
+    const { lang, say } = cardWords(req, boot);
+    return shell(env, url, `${lang === "en" ? "Made to order" : "定制"} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: shot }, undefined, boot);
   }
   if (n === 3 && a === "s" && SLUG_RE.test(b) && (parts[2] === "book" || parts[2] === "line")) {
     let data: BookPage | null = null;
@@ -3681,7 +3797,10 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
-    return shell(env, url, `${parts[2] === "line" ? "取号排队" : "在线预约"} · ${data.shop.name}`, 200, false, { goods: [], photo: data.shop.look.cover ?? data.shop.look.logo, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book"));
+    const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book");
+    const { lang, say } = cardWords(req, boot);
+    const does = parts[2] === "line" ? (lang === "en" ? "Take a number" : "取号排队") : lang === "en" ? "Book a time" : "在线预约";
+    return shell(env, url, `${does} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: data.shop.look.cover ?? data.shop.look.logo }, undefined, boot);
   }
   // 桌码 (T91): a table's page, by the code on it, with how it stands in it
   if (n === 3 && a === "s" && SLUG_RE.test(b) && SPOT_RE.test(parts[2])) {
@@ -3727,13 +3846,18 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       console.error("tuan page", "/s/:slug", errorKind(e));
     }
     const canonical = `${url.origin}${BASE}/s/${shop.slug}`;
-    const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null) } : undefined;
     const boot = await bootOf(env.DB, async () => {
       const data = await shopData(env.DB, shop.slug, Date.now());
       return data && { path: `/shops/${shop.slug}`, data };
     }, "/s/:slug");
+    // (a name in one language has the other's after it where nobody said which they read, as a search engine or a chat
+    // making the link's card for everybody in it doesn't: 云朵烘焙 Cloud Bakery)
+    const { lang, say, other } = cardWords(req, boot);
+    const also = other(shop.name);
+    const title = lang ? say(shop.name) : [shop.name, also].filter(Boolean).join(" ");
+    const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null, also) } : undefined;
     // (its cover, the first thing its page shows, is asked for as the page arrives: the medium copy its page asks for)
-    return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found, boot, shop.look.cover && PHOTO_RE.test(shop.look.cover) ? `${BASE}/img/${shop.look.cover}/m` : null);
+    return shell(env, url, title, 200, listed, { goods: [], photo, line: say(line) }, found, boot, shop.look.cover && PHOTO_RE.test(shop.look.cover) ? `${BASE}/img/${shop.look.cover}/m` : null);
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
     let head: Awaited<ReturnType<typeof offerHead>>;
@@ -3751,7 +3875,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return data && { path: `/offers/${b}`, data };
     }, "/t/:offer");
     // (a shop's own goods: the shop's name is its title)
-    return shell(env, url, head.store ? head.shop : `${head.title} · ${head.shop}`, 200, false, head, undefined, boot);
+    const { say } = cardWords(req, boot);
+    return shell(env, url, head.store ? say(head.shop) : `${say(head.title)} · ${say(head.shop)}`, 200, false, { ...head, goods: head.goods.map(say) }, undefined, boot);
   }
   // one of a group buy's goods, on a page of its own
   if (n === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) {
@@ -3769,12 +3894,17 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const item = book?.items.find((one) => one.id === parts[2]);
     if (!book || !item) return shell(env, url, null, 404);
     // (sent on, its link's card has its price and its words' first line, and its first picture, or the shop's)
-    const words = item.detail.split("\n").find((one) => one.trim()) ?? "";
     const now = Date.now();
+    const boot = await bootOf(env.DB, async () => {
+      const data = await offerData(env.DB, book.offer.id, now, book);
+      return data && { path: `/offers/${book.offer.id}`, data };
+    }, "/t/:offer/:item");
+    const { say } = cardWords(req, boot);
+    const words = say(item.detail).split("\n").find((one) => one.trim()) ?? "";
     const quote = labelAt(item, now, "en");
     const line = `${dollars(quote.price)}${weighed(item.unit) || item.unit === "box" ? ` / ${quote.per}` : ""}${words ? ` · ${words}` : ""}`;
     const photo = item.photo ?? book.shop.look.cover ?? book.shop.look.logo;
-    const title = `${item.variant ? `${item.name} · ${item.variant}` : item.name} · ${book.shop.name}`;
+    const title = [item.name, item.variant, book.shop.name].filter(Boolean).map(say).join(" · ");
     // (a good with options is one good: its first option's page is the one address)
     const first = book.items.find((one) => one.section === item.section && one.name === item.name) ?? item;
     const canonical = `${url.origin}${BASE}/t/${book.offer.id}/${first.id}`;
@@ -3782,10 +3912,6 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const available = stateOf(book, now) === "open" && (left === null || left >= item.least);
     const images = item.photo ? [item.photo, ...item.photos].map((id) => `${url.origin}${BASE}/img/${id}`) : [];
     const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available, now) } : undefined;
-    const boot = await bootOf(env.DB, async () => {
-      const data = await offerData(env.DB, book.offer.id, now, book);
-      return data && { path: `/offers/${book.offer.id}`, data };
-    }, "/t/:offer/:item");
     return shell(env, url, title, 200, listed, { goods: [], photo, line }, found, boot);
   }
   return shell(env, url, null, 404);
@@ -3837,6 +3963,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && get) return seeBooking(req, db, b, now);
     if (n === 2 && post) return changeMyBooking(req, env, ctx, b, now);
     if (n === 3 && c === "push" && post) return bookingPush(req, env, b, now);
+    if (n === 3 && c === "review" && post) return reviewVisit(req, env, ctx, "booking", b, now);
+    if (n === 3 && c === "shots" && post) return visitPhoto(req, env, "booking", b, now);
   }
   // 定制 (T83)
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "custom" && get) return seeCustomOffer(db, b, now);
@@ -3848,6 +3976,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "notes" && post) return writeMyCustom(req, env, ctx, b, now);
     if (n === 3 && c === "photos" && post) return customPhoto(req, env, url, b, now);
     if (n === 3 && c === "push" && post) return customPush(req, env, b, now);
+    if (n === 3 && c === "review" && post) return reviewVisit(req, env, ctx, "custom", b, now);
+    if (n === 3 && c === "shots" && post) return visitPhoto(req, env, "custom", b, now);
     if ((n === 4 || (n === 5 && parts[4] === "s")) && c === "photos" && get) return customPicture(req, env, ctx, tidyOrderCode(b), d ?? "", n === 5, now);
   }
   if (n === 3 && a === "reviews" && REVIEW_REF_RE.test(b ?? "") && c === "helpful" && post) return helpOne(req, db, b, now);
@@ -4143,7 +4273,9 @@ export default {
         // 商家发券: the coupons shops sent, told by day like the rest of what isn't an order's own
         await tellGifts(env, Date.now()).catch((e) => console.error("tuan gifts", e));
         // 评价提醒: orders in their buyers' hands a few hours, asked about once
-        await askReviews(env, Date.now()).catch((e) => console.error("tuan review ask", e));
+        const asked = await askReviews(env, Date.now()).catch((e) => (console.error("tuan review ask", e), REVIEW_PHONES_PER_RUN));
+        // (T100: and visits that are over, with what's left of the same few phones a run)
+        await askVisits(env, Date.now(), REVIEW_PHONES_PER_RUN - asked).catch((e) => console.error("tuan visit ask", e));
       }
     })();
     if (ctx) ctx.waitUntil(run);

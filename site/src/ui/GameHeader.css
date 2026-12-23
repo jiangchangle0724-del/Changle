@@ -10,9 +10,6 @@
   margin-inline: calc(-1 * var(--space-2));
   color: var(--color-text);
 }
-.ui-game-header > .ui-button {
-  justify-self: start;
-}
 .ui-game-header-center {
   min-width: 0;
   text-align: center;

@@ -27,6 +27,11 @@ def shot(pg, out, tag):
     pg.screenshot(path=os.path.join(out, f"{tag}-{pg._name}.png"))
 
 
+def member(pg):
+    """This phone is a member's, and may ask the AI to write (the members' only, since Dec 22)."""
+    pg.route("**/ai/status*", lambda r: r.fulfill(json={"on": True, "left": 2}, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}))
+
+
 def phase(pg):
     return (view(pg) or {}).get("phase")
 
@@ -67,7 +72,14 @@ def turn_card(pg):
     clear_stamps([pg], wait=False)
     pg.locator(".dm-card-back").click()
     pg.wait_for_timeout(1000)
-    return pg.locator(".dm-card-front").inner_text()
+    words = pg.locator(".dm-card-front").inner_text()
+    # (on one phone the paper has another side: how to play it)
+    if pg.locator(".dm-card-front.is-side0").count():
+        press(pg, 200)
+        until(lambda: pg.locator(".dm-card-front.is-side1").count() == 1, 3000)
+        pg.wait_for_timeout(900)
+        words += "\n" + pg.locator(".dm-card-front").inner_text()
+    return words
 
 
 def hold(pg, ms=1700):

@@ -6,6 +6,7 @@
 import { bookingClock, bookingWhen, labelOf, type Booking, type BookingPlan, type BookingUnit } from "./booking";
 import type { CustomRequest } from "./custom";
 import type { Issue } from "./issue";
+import { visitKind } from "./review";
 import type { Waiter } from "./line";
 import type { TableWant } from "./table";
 import { amountChanged } from "./summary";
@@ -178,6 +179,13 @@ export function reviewAskMessage(lang: PushLang, book: OfferBook, order: Order):
   const zh = lang === "zh";
   const where = `${book.shop.name} · ${offerName(book, zh)}`;
   return { t: zh ? "这一单怎么样？" : "How was your order?", b: zh ? `${where} · 点一下写评价` : `${where} · Tap to review it`, u: `/tuan/o/${order.code}?review=1`, g: `review-${order.code}` };
+}
+
+/** …and of a visit (T100): a time booked and over, or something made to order. */
+export function visitAskMessage(lang: PushLang, visit: string, one: { code: string; what: string; shop: string }): PushMessage {
+  const [zh, booked] = [lang === "zh", visitKind(visit) === "booking"];
+  const t = booked ? (zh ? "这次来得怎么样？" : "How was your visit?") : zh ? "做得合心意吗？" : "How did it turn out?";
+  return { t, b: `${one.shop} · ${one.what} · ${zh ? "点一下写评价" : "Tap to review it"}`, u: `/tuan/${booked ? "b" : "c"}/${one.code}?review=1`, g: `review-${visit}` };
 }
 
 // Leave names, notes and all free text behind the authenticated page.

@@ -12,7 +12,8 @@
 .day .ui-game-header {
   margin-inline: 0 calc(-1 * var(--space-1));
 }
-.day .ui-game-header .ui-button-icon {
+.day .ui-game-header .ui-button-icon,
+.day .ui-hall::before {
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
 }

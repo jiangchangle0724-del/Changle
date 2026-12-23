@@ -106,7 +106,9 @@ export function Wheel({ at, onPick, lift = false }: { at: Activity; onPick: (act
   // the title says another kind of gathering now: its dish comes round, the short way
   useEffect(() => {
     if (ACTIVITIES[wrap(Math.round(pos.current))] === at && !frame.current) return;
-    if (byHand.current && ACTIVITIES[wrap(said.current)] === at) return;
+    // while a hand is turning it, or has just let go, what the title says is this table's own words coming
+    // back; on a slow phone they come back late, for a dish already gone by, and it doesn't turn back to that
+    if (byHand.current && (drag.current || frame.current)) return;
     byHand.current = false;
     const want = ACTIVITIES.indexOf(at);
     const now = Math.round(pos.current);
@@ -120,7 +122,8 @@ export function Wheel({ at, onPick, lift = false }: { at: Activity; onPick: (act
     // it comes in turning, once; but for someone back from a gathering it has just grown out of that one's table
     let there = true;
     void seen.then((carried) => {
-      if (carried || !there || still()) return;
+      // (nor is it thrown back under a hand that was quicker)
+      if (carried || !there || byHand.current || drag.current || still()) return;
       pos.current -= 2.4;
       place();
       spin(ACTIVITIES.indexOf(at));

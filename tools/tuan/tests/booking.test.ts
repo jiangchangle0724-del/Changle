@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type BookPage, type HomePage, type Made, type MyBookingsPage, type MyHome, type PushState, type ShopPage } from "../src/api";
-import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, charged, dayNow, fitLabels, freeNow, freePlaces, heldBy, hoursOn, labelOf, lengthsOf, markOf, momentOf, moveBooking, openAt, piecesOf, priceAt, readBooking, readBookingPlan, readLabels, readMove, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
+import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, charged, dayNow, fitLabels, freeNow, freePlaces, heldBy, hoursOn, labelOf, lastEnd, lengthsOf, markOf, momentOf, moveBooking, openAt, piecesOf, priceAt, readBooking, readBookingPlan, readLabels, readMove, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
 import { bookingNotice } from "../src/engine/notice";
 import { bookingMessage, shopBookingMessage } from "../src/engine/push";
 import { makeCode } from "../src/engine/ids";
@@ -133,6 +133,36 @@ describe("days and hours", () => {
     const days = bookingDays({ ...HALL, shut: ["2026-12-27"] }, at(12 * 60));
     expect(days).toHaveLength(14);
     expect(days.slice(0, 4)).toEqual([{ day: SAT, open: true }, { day: "2026-12-27", open: false }, { day: "2026-12-28", open: false }, { day: "2026-12-29", open: true }]);
+  });
+});
+
+describe("open round the clock", () => {
+  const ALL = HALL.week.map(() => ({ from: 0, to: 1440 }));
+  const NET: BookingPlan = { ...HALL, week: ALL };
+  const now = at(12 * 60);
+  it("takes a booking over midnight, and says it doesn't close", () => {
+    const starts = (plan: BookingPlan) => startTimes(plan, pool, SAT, 120, [], now).map((one) => clockOf(one.at));
+    expect(starts(NET).slice(-3)).toEqual(["22:30", "23:00", "23:30"]);
+    expect(lastEnd(NET, SAT)).toBe(2880);
+    expect(openAt(NET, now)).toEqual({ open: true, until: momentOf("2027-01-02", 1440) });
+    // the next day is a holiday, or begins at eleven: all out by midnight
+    for (const plan of [{ ...NET, shut: ["2026-12-27"] }, { ...NET, week: ALL.map((day, n) => (n === 0 ? { from: 660, to: 1440 } : day)) }]) {
+      expect(starts(plan).slice(-1)).toEqual(["22:00"]);
+      expect(openAt(plan, now)).toEqual({ open: true, until: at(1440) });
+    }
+    // one that runs into the day is in the way of that day's first
+    const over: Held = { kind: "snooker", place: 1, at: at(23 * 60), end: at(25 * 60) };
+    const early = startTimes(NET, { ...snooker, count: 1 }, "2026-12-27", 60, [over], now);
+    expect(early.slice(0, 3).map((one) => one.free)).toEqual([0, 0, 1]);
+  });
+  it("charges each side of midnight by its own day", () => {
+    const kind = { ...pool, rates: [{ days: [0, 6], from: 0, to: 1440, price: 2200 }] };
+    // Sunday 23:00 to Monday 01:00: the weekend's price, then the week's
+    expect(piecesOf(kind, momentOf("2026-12-27", 23 * 60), 120, NET)).toEqual([
+      { at: momentOf("2026-12-27", 23 * 60), minutes: 60, price: 2200 },
+      { at: momentOf("2026-12-28", 0), minutes: 60, price: 1800 },
+    ]);
+    expect(piecesOf(kind, momentOf(SAT, 23 * 60), 120, NET)).toEqual([{ at: momentOf(SAT, 23 * 60), minutes: 120, price: 2200 }]);
   });
 });
 
@@ -554,6 +584,19 @@ describe("the shop's board", () => {
     await book(slug, { phone: "6045550103", at: tomorrow(10) });
     const home = (await call<MyHome>("GET", "/my", undefined, { session: SESSION.leader })).data;
     expect(home.shops.find((one) => one.slug === slug)?.booking).toMatchObject({ on: true, fresh: 1 });
+  });
+
+  it("at a place open round the clock, one that began the day before is on the next day's board too", async () => {
+    const slug = await hall();
+    const late = (await own(slug, { kind: "snooker", at: tomorrow(23), minutes: 180, name: "夜猫子", phone: "6045550166" })).data.booking;
+    expect(late.end - late.at).toBe(180 * MIN);
+    const after = vancouverDay(late.at + 6 * HOUR);
+    const next = (await call<BoardPage>("GET", `/my/shops/${slug}/bookings?day=${after}`, undefined, { session: SESSION.leader })).data;
+    expect(next).toMatchObject({ day: after });
+    expect(next.bookings.map((one) => one.code)).toEqual([late.code]);
+    // (counted once, on the day it begins)
+    expect(next.days.filter((one) => one.n > 0).map((one) => one.day)).toEqual([vancouverDay(late.at)]);
+    expect(said(await own(slug, { kind: "snooker", at: late.at + 2 * HOUR, minutes: 60, place: late.place, name: "陈太" }))).toBe("409 full");
   });
 
   it("finds a booking by its code whatever its day, says which is the newest, and shuts a table opened by mistake", async () => {

@@ -247,7 +247,7 @@ function Shell() {
               </Suspense>
             ) : (
               // (an online table opened by its link has its own first picture until its file is here: scripts/openings.ts)
-              <Suspense fallback={route.kind !== "room" && Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
+              <Suspense fallback={route.kind !== "room" && Loading && <Loading.PageLoading lang={lang} hall={HALLS.has(route.kind)} />}>{screen}</Suspense>
             )}
           </ScreenGuard>
         </Scene>
@@ -257,6 +257,8 @@ function Shell() {
   );
 }
 
+/** (pages whose way back is the hall's own button, while they load too) */
+const HALLS = new Set<Route["kind"]>(["tool", "finance", "collection", "split", "nye", "cny"]);
 const CopyEditor = lazy(() => import("./account/CopyEditor").then((m) => ({ default: m.CopyEditor })));
 /** The master account's long-press editing of the site's words (account/CopyEditor.tsx). */
 function CopyEditing() {

@@ -28,6 +28,7 @@ import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
 import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
+import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
@@ -270,6 +271,7 @@ export class Hub extends DurableObject<HubEnv> {
     // 一本正经: how each card plays, and the cards players flag (worker/straightface.ts)
     sfSchema(q);
     eventSchema(this.sql);
+    oopsSchema(this.sql);
     aiSchema(q);
     // what signing in counts while the hub sleeps, and the phones an account knows (worker/signGates.ts)
     gateTables(this.sql);
@@ -334,6 +336,7 @@ export class Hub extends DurableObject<HubEnv> {
     const { method: m, path } = c;
     const b = (c.body ?? {}) as Record<string, unknown>;
     if (path === "/ev" && m === "POST") return recordEvent(this.sql, c.ip, b);
+    if (path === "/oops" && m === "POST") return recordOops(this.sql, c.ip, b);
     const me = c.token ? await this.session(c.token) : null;
     // `owner`: it's his account (let in while the site is paused, no limits on the AI). `master`: and
     // his rights are open on this phone (see `unlocked`): nobody else's data or pages without that
@@ -2339,6 +2342,11 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const now = Date.now();
     if (path === "/admin/ai" && m === "GET") return ok(aiReport(this.sql, this.env, now));
     if (path === "/admin/events" && m === "GET") return ok(eventReport(this.sql, b.days, now));
+    if (path === "/admin/oops" && m === "GET") return ok(oopsReport(this.sql, now));
+    if (path === "/admin/oops/fixed" && m === "POST") {
+      oopsFixed(this.sql, b.id);
+      return ok(oopsReport(this.sql, now));
+    }
 
     // ---- members: everyone with a membership, and the owner giving or ending one (docs/membership.md) ----
     if (path === "/admin/members" && m === "GET") return ok({ members: listMembers(this.sql, now), lifeLeft: lifeLeft(this.sql) });
@@ -2461,6 +2469,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
           cards: Number(this.one(`SELECT COUNT(DISTINCT card) AS n FROM sf_reports WHERE status = 'new'`)?.n ?? 0),
           unlocked: !hasKeys(this.sql, me.id),
           pay: modeOf(this.env.STRIPE_SECRET_KEY?.trim()) ?? "none",
+          oops: oopsLately(this.sql, now),
         },
       });
     }

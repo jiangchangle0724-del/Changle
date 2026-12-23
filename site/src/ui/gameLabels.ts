@@ -1,7 +1,7 @@
 /** The words of the controls inside a game (GameHeader, RosterChip, PenaltyCard): they load with the
  * games, not in the home page's first download (labels.ts has what the home page's controls say). */
 export const gameLabels = {
-  back: { zh: "返回", en: "Back" },
+  hall: { zh: "回大厅", en: "Home" },
   remove: { zh: "移除", en: "Remove" },
   away: { zh: "暂时离开", en: "Away" },
   gone: { zh: "已离开", en: "Left" },

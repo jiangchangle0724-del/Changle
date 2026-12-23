@@ -25,7 +25,7 @@ import { WORLD_IDS, type WorldId } from "../engine/world";
 import type { ClientMsg, Settings } from "../room/protocol";
 import { Room, type Opening, type RoomEnv, type RoomState, type SaveFile } from "../room/room";
 import { triviaSources } from "../room/trivia";
-import { WEATHER_TTL, parseWeather, weatherUrl, type WeatherReport } from "../room/weather";
+import { WEATHER_TTL, parseWeather, weatherUrls, type WeatherReport } from "../room/weather";
 import { browserOf, keepReport, makeLimiter, readReport, reportSummary, topFrame, type ReportIn, type ReportStore } from "./reports";
 
 export interface Env {
@@ -58,9 +58,9 @@ const roomCode = () => String(1000 + Math.floor(randomUnit() * 9000));
 const saveCode = () => Array.from({ length: 6 }, () => SAVE_ALPHABET[Math.floor(randomUnit() * SAVE_ALPHABET.length)]).join("");
 
 // The weather: kept in this isolate's memory and in Cloudflare's cache (which works on changle.ca,
-// not on workers.dev), so Open-Meteo hears from the game about once every 15 minutes.
+// not on workers.dev), so the site's weather hears from the game about once every 15 minutes.
 let weatherMemo: { report: WeatherReport; until: number } | null = null;
-const WEATHER_CACHE_KEY = "https://been-there.cache/weather-v1";
+const WEATHER_CACHE_KEY = "https://been-there.cache/weather-v2";
 // (The DOM types, which the pages share, don't know Cloudflare's default cache.)
 const edgeCache = () => (caches as unknown as { default: Cache }).default;
 
@@ -73,15 +73,18 @@ async function weather(ctx: ExecutionContext): Promise<Response> {
   if (weatherMemo && now < weatherMemo.until) return reply(weatherMemo.report, weatherMemo.until - now);
   const hit = await edgeCache().match(WEATHER_CACHE_KEY).catch(() => undefined);
   if (hit) return hit;
-  let report: WeatherReport = { at: now, cities: {} };
-  try {
-    const res = await fetch(weatherUrl(COORDS), { signal: AbortSignal.timeout(5000) });
-    if (res.ok) report = parseWeather(await res.json(), Object.keys(COORDS), now);
-  } catch {
-    // No weather this time; the pages simply don't show it.
-  }
-  // An empty answer is asked again in a minute rather than kept for 15.
-  const ttl = Object.keys(report.cities).length ? WEATHER_TTL : 60_000;
+  const ids = Object.keys(COORDS);
+  // (an answer that doesn't come leaves its cities out; the pages simply don't show their weather)
+  const answers = await Promise.all(
+    weatherUrls(ids).map((url) =>
+      fetch(url, { signal: AbortSignal.timeout(8000) })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ),
+  );
+  const report = parseWeather(answers, now);
+  // With a city missing it's asked again in a minute rather than kept for 15.
+  const ttl = ids.every((id) => report.cities[id]) ? WEATHER_TTL : 60_000;
   weatherMemo = { report, until: now + ttl };
   const res = reply(report, ttl);
   ctx.waitUntil(edgeCache().put(WEATHER_CACHE_KEY, res.clone()).catch(() => {}));

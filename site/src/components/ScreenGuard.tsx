@@ -2,6 +2,7 @@ import { Component, Suspense, useState, type ErrorInfo, type ReactNode } from "r
 import { readPlayed } from "../games/played";
 import { GAME_BY_ID } from "../games/registry";
 import { isStaleBuild, loadAfresh } from "../lib/freshness";
+import { oops } from "../lib/oops";
 import { Guest } from "../online/table/Guest";
 import { go, pathOf } from "../router";
 import { useStore } from "../store";
@@ -23,7 +24,7 @@ const FINE: State = { failed: false, error: undefined, wait: "" };
 
 /**
  * When something on a screen breaks, the rest of the app keeps going: a calm note with a way back
- * in place of the screen, instead of a blank page. (The error goes to the console for us.) When
+ * in place of the screen, instead of a blank page. (What broke goes to the back office: lib/oops.ts.) When
  * what broke is a file of the site's that didn't load (the site was updated, no signal), it waits until
  * the file or the new version is there and opens it by itself (lib/freshness.ts); trying again then means
  * loading the page afresh, as the old file won't come back.
@@ -42,6 +43,7 @@ export class ScreenGuard extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("screen", error, info.componentStack);
+    oops(isStaleBuild(error) ? "file" : "screen", error);
     this.wait(error);
   }
 
@@ -128,7 +130,7 @@ function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRet
             )}
             {onHome && (
               <button type="button" className="btn btn-ghost btn-block" onClick={onHome}>
-                {zh ? "回首页" : "Home"}
+                {zh ? "回大厅" : "Home"}
               </button>
             )}
           </div>

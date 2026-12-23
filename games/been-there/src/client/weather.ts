@@ -1,5 +1,5 @@
-// The weather right now in the 22 cities, from the game's own server (/api/weather, which asks
-// Open-Meteo). Asked for once and kept 15 minutes; if it can't be had, nothing shows.
+// The weather right now in the 22 cities, from the game's own server (/api/weather, which has it
+// from MET Norway). Asked for once and kept 15 minutes; if it can't be had, nothing shows.
 import { useEffect, useState } from "preact/hooks";
 import { WEATHER_TTL, weatherKind, type CityWeather, type WeatherReport } from "../room/weather";
 import { BASE } from "./base";

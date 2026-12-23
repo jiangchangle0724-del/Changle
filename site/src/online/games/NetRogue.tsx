@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
-import { CUP_ALL, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
+import { CUP_ALL, perRank, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
 import { seatArt } from "../../games/rogueArt";
 import { BigCard, TURN_MS } from "../../games/rogueBig";
 import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
@@ -86,6 +86,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const drawer = v.drawer === me;
   const busy = !!v.interrupt;
   const pay = custom ? (zh ? "受罚" : "pays") : zh ? "喝" : "drinks";
+  const per = perRank(!!v.quick);
 
   useYourTurn(upNext === me && idle && !busy);
   // the pictures this deck can turn up, and her voice, before they are needed
@@ -443,11 +444,12 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             moods={tb.faces}
             marks={marks}
             stock={v.stock}
+            per={per}
             lit={tb.lit}
             sober={custom}
             dim={!!big}
           >
-            {tb.cup && <KingsCup {...tb.cup} next={tb.kings === 1} sound={alone && drawer} wait={pens.length > 0} />}
+            {tb.cup && <KingsCup {...tb.cup} per={per} next={tb.kings === 1} sound={alone && drawer} wait={pens.length > 0} />}
             {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
           </RoundTable>
           <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up)}>
@@ -456,8 +458,8 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
           {/* before a deck's first card the host says how the kings play */}
           {isHost && v.phase === "draw" && !v.log?.length && !shuffling && v.left > 0 && !busy && !ask && (
             <div className="rgn-setup">
-              <SetupLine says={setupSays(house, zh, false)}>
-                <RogueSetup house={house} onPick={(rank, id) => g("house", { rank, id })} rules={rules} voice={false} />
+              <SetupLine says={setupSays(house, zh, !!v.quick)}>
+                <RogueSetup house={house} onPick={(rank, id) => g("house", { rank, id })} quick={!!v.quick} onQuick={(on) => g("quick", { on })} rules={rules} voice={false} />
               </SetupLine>
             </div>
           )}
@@ -471,7 +473,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             onTap={drawer && (rule?.kind === "hold" || rule?.kind === "pick") ? tb.letGo : undefined}
           />
         </div>
-        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={v.stock ?? []} log={v.log ?? []} people={people} recap={out} onShuffle={canDeal ? deal : undefined} recapExtra={canDeal ? <ShakeHint shake={shake} /> : undefined} deck={v.deck ?? 1} />
+        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={v.stock ?? []} per={per} log={v.log ?? []} people={people} recap={out} onShuffle={canDeal ? deal : undefined} recapExtra={canDeal ? <ShakeHint shake={shake} /> : undefined} deck={v.deck ?? 1} />
         <Interrupts v={v} colors={colors} sound={sound} offset={offset} arming={arming} onSkip={skipCamera} onArmed={armed} />
       </NetFrame>
     </HouseContext.Provider>

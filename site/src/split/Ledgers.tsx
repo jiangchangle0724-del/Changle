@@ -110,6 +110,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
     <div className="split-page">
       <Bar
         lang={lang}
+        hall
         onBack={onBack}
         title={<BiTitle name={W.name} size="sm" />}
         right={
