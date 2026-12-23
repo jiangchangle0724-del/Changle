@@ -2,15 +2,13 @@ import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
-import { fetchFaces, Guest, type Mood } from "../online/table/Guest";
-import type { Hat } from "../shared/looks";
+import { fetchFaces, type Mood } from "../online/table/Guest";
 import { fingersLeft, PROMPTS_FLIP, type Fingers } from "../shared/prompts";
 import { prop } from "../ui/props";
 import "./PromptPeople.css";
 
-export type One = { id: string; name: string };
-/** Someone as they came tonight: their color (by its number, shared/looks.ts), what they put on, the host's crown. */
-export type Look = { c: number; hat?: Hat | null; crown?: boolean; /** online: gone for the moment */ asleep?: boolean };
+/** `hue`: the number of their color tonight (shared/looks.ts) */
+export type One = { id: string; name: string; hue: number };
 
 /** How many side by side: one row up to six (on a short phone up to eight), two rows for more. */
 const across = (n: number) => (n <= 6 ? n : Math.ceil(n / 2));
@@ -22,11 +20,11 @@ const faceShort = (n: number) => (n <= 6 ? 42 : n <= 8 ? 34 : 32);
 const faceNet = (n: number) => (n <= 6 ? faceSize(n) : n <= 8 ? 40 : 35);
 
 /**
- * Everyone at the table, under the card all night: the 骰子团子 they are on the home page and in the lobby,
- * in their own color and what they put on, with a face that plays along (online, someone with a photo of
- * their own has that). On one phone whoever has done it taps their own; online they show who has answered,
- * take the votes in 谁最有可能, and turn over one by one at the reveal. By each, the sips so far, or with
- * 数手指 the fingers still up.
+ * Everyone at the table, under the card all night: whoever they are on the home page and in the lobby (骰子团子
+ * in their own color and what they put on; online, their own 公仔 or photo if they have one), with a face that
+ * plays along. On one phone whoever has done it taps their own; online they show who has answered, take the
+ * votes in 谁最有可能, and turn over one by one at the reveal. By each, the sips so far, or with 数手指 the
+ * fingers still up.
  */
 export function PromptPeople({
   people,
@@ -51,11 +49,12 @@ export function PromptPeople({
   glad = [],
   voters,
   photo,
-  look,
+  stand,
   tight = false,
 }: {
   people: One[];
-  look: (id: string) => Look | null;
+  /** them, as they came tonight, with this face (Guest.tsx; online their own 公仔 if they have one, Sitter.tsx) */
+  stand: (id: string, mood: Mood) => ReactNode;
   picked: readonly string[];
   /** 点名卡 names them: they sit this one out */
   named: string | null;
@@ -97,11 +96,11 @@ export function PromptPeople({
   const zh = lang === "zh";
   const n = people.length;
   // (a face or an arm that's asked for only when it's needed comes late)
-  const colors = people.map((p) => look(p.id)?.c).join();
+  const hues = people.map((p) => p.hue).join();
   useEffect(() => {
     fetchFaces();
-    for (const c of colors.split(",")) if (c) new Image().src = art("guest", `arm-${c}`);
-  }, [colors]);
+    for (const c of hues.split(",")) if (c) new Image().src = art("guest", `arm-${c}`);
+  }, [hues]);
   if (!n) return null;
   const size = tight ? faceNet(n) : faceSize(n);
   const settled = gain > 0 || !!lit;
@@ -134,7 +133,6 @@ export function PromptPeople({
         const back = !sits && (star ? p.id !== star : lit ? !lit.includes(p.id) : false);
         const from = voters?.[p.id] ?? [];
         const own = photo?.(p.id, size);
-        const as = own ? null : look(p.id);
         const so = fingers ? (zh ? `还剩 ${left} 根手指` : `${left} fingers left`) : sips ? (custom ? (zh ? `罚了 ${sips} 次` : `${sips} so far`) : zh ? `喝了 ${sips} 口` : `${sips} sips so far`) : "";
         return (
           <button
@@ -148,8 +146,8 @@ export function PromptPeople({
               if (onTap && !sits) onTap(p.id);
             }}
           >
-            <span className={`pd-one-face${as ? " is-guest" : ""}`} aria-hidden="true">
-              {own ?? (as && <Guest c={as.c} hat={as.hat} crown={as.crown} mood={as.asleep ? "sleep" : moodOf(p.id, i)} />)}
+            <span className={`pd-one-face${own ? "" : " is-guest"}`} aria-hidden="true">
+              {own ?? stand(p.id, moodOf(p.id, i))}
               {cup && <img className="pd-one-cup" src={art("thumb", custom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />}
               {answered?.includes(p.id) && (
                 <span className="pd-one-in">

@@ -10,6 +10,7 @@ import { track } from "../lib/track";
 import { speedOf, step, type Speed, type Trail } from "../lib/trail";
 import { CARDS, CATS, MILD, type Cat, type Mode } from "../data/prompts";
 import { UI } from "../i18n";
+import { Guest } from "../online/table/Guest";
 import { awardsOf, FINGERS, type Fingers } from "../shared/prompts";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -392,12 +393,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const names = (list: readonly string[]) => list.map(nameOf).join(zh ? "、" : ", ");
   /** Names inside a Chinese sentence: a Latin one gets a space each side. */
   const inZh = (list: readonly string[]) => names(list).replace(/^(?=[\x21-\x7e])/, " ").replace(/(?<=[\x21-\x7e])$/, " ");
-  const people = players.map((p) => ({ id: p.id, name: p.name }));
-  /** Everyone as they are on the home page tonight: their color, and what they put on. */
-  const look = (id: string) => {
-    const i = players.findIndex((p) => p.id === id);
-    return i < 0 ? null : { c: personHue(i), hat: players[i].h };
-  };
+  const people = players.map((p, i) => ({ id: p.id, name: p.name, hue: personHue(i) }));
   /** The gold card: whoever got a title; at the end of 数手指, everyone still in it. */
   const glad = up.kind !== "titles" ? [] : over ? players.map((p) => p.id).filter((id) => !t.out.includes(id)) : awardsOf(players.map((p) => p.id), t.tally).flatMap((a) => a.who);
 
@@ -886,7 +882,10 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </div>
           <PromptPeople
             people={people}
-            look={look}
+            stand={(id, mood) => {
+              const i = players.findIndex((p) => p.id === id);
+              return <Guest c={people[i].hue} hat={players[i].h} mood={mood} />;
+            }}
             picked={paid ? paid.who : chosen}
             named={up.who}
             star={paid?.kind === "only" ? paid.who[0] : null}

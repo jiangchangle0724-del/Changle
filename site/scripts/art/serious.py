@@ -307,6 +307,8 @@ THINGS = {
     "part-judge": ((lambda: team(judge)), 720, 480), "part-honest": ((lambda: team(honest)), 720, 480), "part-bluffer": ((lambda: team(bluffer)), 720, 480),
     "judge-right": ((lambda: team(judge, "right")), 720, 480), "judge-fooled": ((lambda: team(judge, "fooled")), 720, 480), "bluffer-master": ((lambda: team(bluffer, "master")), 720, 480),
     "bluffer-caught": ((lambda: team(bluffer, "caught")), 720, 480),
+    # (the reveal's book fills the screen, and they stand out of it: half as wide again as a phone, at three dots a point)
+    "part-honest-big": ((lambda: team(honest)), 1600, 1200), "part-bluffer-big": ((lambda: team(bluffer)), 1600, 1200),
 }
 
 

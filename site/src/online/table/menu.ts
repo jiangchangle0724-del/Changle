@@ -39,7 +39,7 @@ export function nextDish(games: GameMeta[], seats: readonly SeatView[], had: rea
   return can.sort((a, b) => had.lastIndexOf(a.id) - had.lastIndexOf(b.id))[0];
 }
 
-const LAST = ["end", "ceremony", "final"];
+const LAST = ["end", "ceremony", "final", "finished"];
 /** A game's last screen, the one with 再来一局 on it. (The games that go round and round, like 真心话大冒险, have none.) */
 export const isOver = (v: GameView | null | undefined) => !!v && "phase" in v && LAST.includes(v.phase);
 

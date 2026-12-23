@@ -980,8 +980,15 @@ first knowing which group buy it came in.
   its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
 * **On a computer** (900 px and wider; T84): the places stand down the side and stay there, 今天, 商品 and 店铺 have
-  their parts in two columns (`Columns`, `useWide` in `ui/Desk.tsx`), and the orders are two or three in a row. What
-  a place leads to is a phone's column still.
+  their parts in two columns (`Columns` in `ui/Desk.tsx`), and the orders are two or three in a row. Every page a place
+  leads to keeps them at its side too, in the very same spot (T96: `ui/Rail.tsx`, which a phone never fetches, in the
+  frame of `ui/Frame.tsx`; `PART_OF` says which place a page is part of): the report, payments and an editor have
+  their parts beside each other (`.beside`), customers and a group buy's orders are two in a row, and what waits to be
+  saved stays at the page's foot. The board keeps the whole screen: it's the front desk's own.
+* **顾客手机上的样子** (T97; 1200 px and wider): beside 装修店铺 stands the shop's own page in a phone, wearing every
+  look, word and notice as it's picked or typed, before anything is saved (`ui/Mirror.tsx`, fetched only there). It is
+  the real page, `/tuan/s/<shop>?mirror`, the one page our own site may frame; it's told of each change and where on
+  it that shows (`SHOWS` in `ui/ShopEdit.tsx`), and goes there. It can be scrolled, not tapped, and isn't counted.
 * **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
   over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
   on its page (商家的话, below); a shop's own people see what they wrote.
@@ -1177,8 +1184,8 @@ across. With no picture at all, its color as before.
 
 A new group buy is written a step at a time, as the plan's bar asks ("a grandmother who can't use a
 computer can open one", Claude doc「温村好物 升级与赚钱方案」; Steve's "继续", 2026-12-12,
-`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page with
-every part of it there.
+`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page
+(改商品和团, below).
 
 - **The steps**, across the top, each a tap away, the one being written lit and those before it
   ticked: 商品 (its name, a note, the goods, or the last one to start from), 时间和取货 (when it
@@ -1192,6 +1199,33 @@ every part of it there.
   holds one step (`wiz`) for all of them; a sheet over a step adds its own, and back closes the sheet.
 - **Put up**, its page opens on sending it on (`/tuan/my/t/<id>?new`, which the address then
   loses): 「开团了！发到群里吧」 with the group-chat text to copy, the poster and the link.
+
+## 改商品和团
+
+Changing a shop's goods or a group buy that's up, on one page (`/tuan/my/t/<id>/edit`, `ui/Editor.tsx`; T95). It had
+every setting open one under another, 3,000 px of them with the save at the very end, and a good's sheet had how
+much there is of it, what changes most, near its foot.
+
+- **What changes most comes first**: a group buy's name and closing time, then the goods. The rest is a row each
+  (`Fold`): 取货和送货, 预约时间, 满减和优惠码, 说明, 接龙名单, each saying what's set in it, so nothing set is out of
+  sight. A row opens by itself when what's wrong is in it (`PART_OF`), and 取货和送货 starts open while there's
+  nowhere to pick up or bring to yet.
+- **A good's sheet** the same way: its picture and name, how it's sold, its price beside how much there is, a line
+  about it, allergens where the shop sells food (`sellsFood`); then 份量、分类、更多照片, 款式, 优惠, 套餐 and
+  限购、整箱、税. Once it's ordered how it's sold can't change, so nothing about that is asked.
+- **先不卖** takes a good off sale without taking it out: there's as much of it as is ordered already, so buyers see
+  卖完了. Tapped again, it has back what it had.
+- **The save stays under the thumb** once anything has changed, with 不要了 beside it. Changes are kept on the phone
+  until they're saved (`KeptChange`, for that version of it only), so a call or a closed page loses nothing; a tap on
+  the way to any other page asks first. A draft has its 开始接单 there.
+
+## 改了还没保存
+
+Every settings page of the back office does the same with a change until it's saved (T98, `ui/Unsaved.tsx`): 装修店铺,
+在线预约设置, 桌码 and 定制, as the editor above. The bar with 不要了 and 保存 is there only while there's something to
+save. A change is kept on this phone as it's made and is back when the page is opened again (上次改的还没保存), unless
+the shop has changed since: a plan is one thing (`useEdits`), 装修店铺 goes field by field (`LeftFields`). A tap on a
+link to another page is held and asked about (`useLeaving`): saved on the way, it goes on to where it was going.
 
 ## 定时开团和开团提醒
 

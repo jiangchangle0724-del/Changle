@@ -22,6 +22,7 @@ import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
+import { Sitter } from "../table/Sitter";
 import { photoOf } from "./truthSeat";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
@@ -55,7 +56,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const who = v.who ?? null;
   const aboutMe = never && !!who && who === me;
   const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
-  const people: One[] = players.map((s) => ({ id: s.id, name: s.name }));
+  const people: One[] = players.map((s) => ({ id: s.id, name: s.name, hue: seatColor(s) }));
   const face = (pid: string, size: number) => <SeatFace seat={seatOf(pid)} size={size} />;
   const names = (ids: readonly string[]) => joinNames(ids.map(nameOf), lang);
   const slips = v.slips ?? { never: 0, likely: 0, mine: 0 };
@@ -307,9 +308,9 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             lang={lang}
             face={face}
             photo={(pid, size) => photoOf(seatOf(pid), size)}
-            look={(pid) => {
+            stand={(pid, mood) => {
               const s = seatOf(pid);
-              return s ? { c: seatColor(s), hat: s.h, crown: pid === room?.host, asleep: !s.on } : null;
+              return s && <Sitter seat={s} crown={pid === room?.host} mood={s.on ? mood : "sleep"} />;
             }}
             tight
             turned={revealing ? turned : undefined}

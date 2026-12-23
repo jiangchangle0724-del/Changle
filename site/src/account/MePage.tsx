@@ -120,6 +120,16 @@ function Mine({ me }: { me: SelfUser }) {
   const color = colorOfUser(me);
   const toy = me.face === "toy" || (!me.face && me.toy) ? me.toy : undefined;
 
+  // (a toy from before there was a picture of it at a table: drawn now, once, when it has said hello)
+  useEffect(() => {
+    if (!toy || me.seated !== false) return;
+    const id = window.setTimeout(() => {
+      const s = stage.current;
+      if (s?.loaded) void import("./toy/pictures").then((m) => m.seatNow(s)).then(setMe, () => {});
+    }, 6000);
+    return () => window.clearTimeout(id);
+  }, [toy, me.seated, setMe]);
+
   /** the toy as it stands, for the card */
   const snap = () => {
     const s = stage.current;

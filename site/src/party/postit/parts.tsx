@@ -23,9 +23,9 @@ export function sittersOf(order: string[], seats: SeatView[], nameOf: (id: strin
   });
 }
 
-/** Someone with their note on. `known`: it may be shown (it is never the reader's own). */
-export function Forehead({ p, v, zh, both = false, className = "", mood }: { p: Sitter; v: PostitView; zh: boolean; both?: boolean; className?: string; /** they have done something worth a face */ mood?: "cheer" | "tipsy" }) {
-  const note = v.notes[p.id];
+/** Someone with their note on: a question mark for whoever isn't to know yet. */
+export function Forehead({ p, v, zh, both = false, secret = false, className = "", mood }: { p: Sitter; v: PostitView; zh: boolean; both?: boolean; /** it is about to be shown some other way: not here, not yet */ secret?: boolean; className?: string; /** they have done something worth a face */ mood?: "cheer" | "tipsy" }) {
+  const note = secret ? null : v.notes[p.id];
   if (mood)
     return (
       <span className={`pi-who ${className}`}>
@@ -34,7 +34,7 @@ export function Forehead({ p, v, zh, both = false, className = "", mood }: { p: 
     );
   return (
     <Who color={p.color} paper={p.paper} className={className}>
-      <NoteSays note={note} ink={v.inks?.[p.id]} zh={zh} both={both} />
+      <NoteSays note={note} ink={secret ? undefined : v.inks?.[p.id]} zh={zh} both={both} />
     </Who>
   );
 }

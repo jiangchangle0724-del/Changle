@@ -3,14 +3,15 @@ import { SEATS, spot, STEP, FRONT } from "../../home/round";
 import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { trackShare } from "../../lib/track";
-import { type Ctx, fitName, load, person } from "../../games/posterKit";
+import { type Ctx, fitName, load } from "../../games/posterKit";
 import { recapDate } from "../../games/recapPoster";
 import { handOut } from "../../lib/handOut";
 import { SEAT_COLORS } from "../../shared/looks";
-import type { NightPerson, NightView } from "../../shared/protocol";
+import type { NightPerson, NightView, SeatView } from "../../shared/protocol";
 import { FACE, type Mood } from "./Guest";
 import { seating, type Place } from "./layout";
 import { nightAwards, nightLength, served } from "./nightAwards";
+import { minisOf, sitter } from "./sitterPicture";
 
 /** What the picture's link says: whoever scans it opens a table of their own. */
 const LINK = "https://changle.ca/?from=poster";
@@ -38,8 +39,11 @@ function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
   }
 }
 
+/** `seats`: who is still at the table, to show the ones who have a 公仔 as it */
+type PosterOf = { lang: Lang; custom: boolean; seats?: readonly SeatView[] };
+
 /** 今晚战绩 as a picture: the evening's table with everyone at it, what was served, who got what. */
-export async function drawNight(night: NightView, { lang, custom }: { lang: Lang; custom: boolean }) {
+export async function drawNight(night: NightView, { lang, custom, seats = [] }: PosterOf) {
   const zh = lang === "zh";
   const style = getComputedStyle(document.documentElement);
   const token = (key: string) => style.getPropertyValue(`--${key}`).trim();
@@ -65,7 +69,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
     if (p.h) names.add(`hat-${p.h}`);
   }
   for (const a of awards) names.add(`face-${FACE[a.mood]}`);
-  const [base, inlay, bulbs, sign, lid, dishes, guests, qr] = await Promise.all([
+  const [base, inlay, bulbs, sign, lid, dishes, guests, qr, minis] = await Promise.all([
     load(`${ART}/table/base.webp`),
     load(`${ART}/table/inlay.svg`),
     load(`${ART}/table/bulbs.svg`),
@@ -74,6 +78,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
     Promise.all(games.map((g) => load(art("dish", g)))),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
+    minisOf(seats),
     document.fonts.ready,
   ]);
   const pics = new Map(guests);
@@ -126,7 +131,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
   for (const p of [...order].sort((a, b) => at.get(a.id)!.z - at.get(b.id)!.z)) {
     const place = at.get(p.id)!;
     const { x, y } = px(place);
-    person(ctx, pic, p, moodOf(p), p.id === best?.id, x, y, 190 * U * place.k);
+    sitter(ctx, pic, p, minis.get(p.id), moodOf(p), p.id === best?.id, x, y, 190 * U * place.k);
   }
 
   /* ---------- the table ---------- */
@@ -197,7 +202,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
     box(x, y, w, high, 34, SEAT_COLORS[p.c]);
     // (in a window of night: their own colour on their own colour would be nobody)
     box(x + 9, y + 9, 150, high - 18, 26, ink);
-    person(ctx, pic, p, a.mood, a.key === "winner", x + 84, y + high - 1, 196);
+    sitter(ctx, pic, p, minis.get(p.id), a.mood, a.key === "winner", x + 84, y + high - 1, 196, "line");
     const tx = x + 182;
     const tw = w - 182 - 24;
     const more = a.who.length > 1 ? (zh ? ` 等 ${a.who.length} 人` : ` +${a.who.length - 1}`) : "";
@@ -226,7 +231,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
 }
 
 /** 今晚战绩 drawn and handed out. */
-export const shareNight = async (night: NightView, o: { lang: Lang; custom: boolean }) => sharePicture(await drawNight(night, o), o.lang === "zh" ? "今晚战绩" : "Tonight", "night", o.lang);
+export const shareNight = async (night: NightView, o: PosterOf) => sharePicture(await drawNight(night, o), o.lang === "zh" ? "今晚战绩" : "Tonight", "night", o.lang);
 
 /** Out of this phone, as it can (lib/handOut). `as`: what the back office counts it as. */
 export async function sharePicture(file: File, title: string, as: string, lang: Lang) {
