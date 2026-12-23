@@ -150,6 +150,8 @@ function cast(v: PunchView, votes: number[]): PunchView {
   if (!v.match || v.phase !== "result") return v;
   return { ...v, match: { ...v.match, sweep: null, answers: v.match.answers.map((a, i) => ({ ...a, votes: votes[i] ?? 0, voters: IDS.filter((_, j) => j !== i).slice(0, votes[i] ?? 0) })) } };
 }
+/** `blank=1`: the second of the two left it blank. */
+const blank = (v: PunchView): PunchView => (v.match && v.phase === "result" ? { ...v, match: { ...v.match, forfeit: true, sweep: null, answers: v.match.answers.map((a, i) => ({ ...a, text: i ? "" : a.text, votes: 0, voters: [], points: i ? 0 : 500 })) } } : v);
 const HUGE = ["亚历山德拉·冯·洪堡", "Bartholomew J.", "小", "WWWWWWWWWWWW", "李", "🦄🦄🦄🦄", "Maximiliane", "阿不都热合曼·买买提"];
 
 export function ShowPreview() {
@@ -164,10 +166,12 @@ export function ShowPreview() {
   const now = useCallback(() => (hold ? phaseAt + t * 1000 : Date.now()), [hold, phaseAt, t]);
   const bad = params.has("worst");
   const hands = params.get("votes");
+  const none = params.has("blank");
   const v = useMemo(() => {
     const it = bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt);
+    if (none) return blank(it);
     return hands ? cast(it, hands.split(",").map(Number)) : it;
-  }, [scene, phaseAt, bad, hands]);
+  }, [scene, phaseAt, bad, hands, none]);
   const [counts, setCounts] = useState<number[]>(() => v.match?.answers.map(() => 0) ?? []);
   const [k, setK] = useState(1);
   useEffect(() => {

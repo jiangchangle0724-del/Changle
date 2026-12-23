@@ -25,6 +25,8 @@ const CLOSES = /^[，。！？、：；」』）》”’…～~.,!?:;)\]]+$/;
 /** Leads into what comes next (也, 就不, 还是): no line ends with one. */
 const LEADS = /^(?:[第不没别很太最更再又也都就还才刚被把跟和与但先在对为给从让替帮用连只每各这那哪某几两一二三四五六七八九十是会能想要该可你我他她它谁]{1,2}|[大小新老好]|.?[不没最很]|[「『（《“‘(\[]+|\d+%?)$/;
 const TOKENS = /[\u3005-\u9fff]+|\s+|[「『（《“‘]+|[，。！？、：；」』）》”’…～~]+|[^\s\u3005-\u9fff「『（《“‘，。！？、：；」』）》”’…～~]+/g;
+/** Something quoted, longer than a word: one breathes before it (老板说｜「我们是一家人」). */
+const QUOTED = /^[「『《“（][^「」『』《》“”（）]{4,}[」』》”）]$/;
 /** How many of something, and still no word of what. */
 const COUNTS = /[\d一二三两四五六七八九十几半这那每]\s?[个只条张件句本把块杯份道位台间辆部首篇头碗瓶群桌]$/;
 /** As long as it gets by sticking together. */
@@ -85,6 +87,9 @@ function find(text: string): string[] {
     } else if (CLOSES.test(w)) {
       out[n] = last + w;
       open = false;
+    } else if (open && QUOTED.test(w) && n > 0 && !ended(out[n - 1]) && wide(out[n - 1]) + wide(last) <= LONG) {
+      out.splice(n - 1, 2, out[n - 1] + last, w);
+      open = little = false;
     } else if (open && (little || !leads || n === 0 || ended(out[n - 1])) && wide(last) < (leads ? 3 : LONG - 1)) {
       out[n] = last + w;
       open = leads;
@@ -113,9 +118,28 @@ function find(text: string): string[] {
  */
 export const nudge = (line: string) => (/[，。！？、：；」』）》]\s*$/.test(line) ? 0.25 : 0) - (/^[「『（《]/.test(line) ? 0.25 : 0);
 
-/** A place where a line may end, to a browser: no width, nothing to see (and nothing to the owner's 改字: lib/copyPatch.ts). */
+/** A place where a line may end, to a browser, and one where it may not: no width, nothing to see (nor to the owner's 改字: lib/copyPatch.ts). */
 const SOFT = "\u200b";
-/** A prompt as one piece of text with those places marked, for `word-break: keep-all`; the text as it is when there is nothing to mark. */
+const HARD = "\u2060";
+/** More than words and stops. Between plain ones `word-break: keep-all` does it; Safari 26 with it ends a line right after 「 and starts one with 」 or the comma after it. */
+const TRICKY = /[^\p{L}\p{N}\s，。！？、：；…]/u;
+/** two characters a browser could part, neither of them half of something (an emoji's pieces, an accent) */
+const PAIR = /([\p{L}\p{N}\p{P}\p{Sm}\p{Sc}\p{Sk}])(?=([\p{L}\p{N}\p{P}\p{Sm}\p{Sc}\p{Sk}]))/gu;
+/** (a letter or a digit of a language with spaces: two of those stay together by themselves) */
+const spelled = (c: string) => /[\p{L}\p{N}]/u.test(c) && !/[\u3005-\u9fff\uac00-\ud7af]/.test(c);
+const glue = (word: string) => word.replace(PAIR, (a: string, _a: string, b: string) => (spelled(a) && spelled(b) ? a : a + HARD));
+
+/**
+ * A text as one piece with the places marked where a line may end, for `word-break: keep-all`; one with a quote
+ * or the like in it says where a line may not end too, and needs no such rule (`glued`). As it is when there is nothing to mark.
+ */
 export function soft(text: string): string {
-  return HAN.test(text) && cut("") ? wordsOf(text).join(SOFT) : text;
+  // (Wi-｜Fi, T-｜shirt)
+  if (!HAN.test(text)) return text.replace(/\b(\w{1,2})-(?=\w)/g, `$1${HARD}-${HARD}`);
+  if (!cut("")) return text;
+  const words = wordsOf(text);
+  return (TRICKY.test(text) ? words.map(glue) : words).join(SOFT);
 }
+export const glued = (marked: string) => marked.includes(HARD);
+/** ...and the text without its marks. */
+export const plain = (marked: string) => marked.replace(/[\u200b\u2060]/g, "");

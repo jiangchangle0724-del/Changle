@@ -4,7 +4,7 @@ import { ART } from "../../../lib/art";
 import { prop } from "../../../ui/props";
 import type { PunchView } from "../../../shared/protocol";
 import type { Tally } from "./hands";
-import { bitsOf, soft, wordsOf } from "./words";
+import { bitsOf, glued, soft, wordsOf } from "./words";
 
 /** Someone in the show: what they are called, their face, and the color they have all night. */
 export type Who = (pid: string) => { name: string; face: (size: number) => ReactNode; color: string };
@@ -113,10 +113,16 @@ export function Letters({ text }: { text: string }) {
 }
 
 /** Words that may take more than a line, each line ending between words. It stays one piece of text, so the owner can change it (lib/copyPatch.ts). */
-export function Line({ as: Tag = "strong", text, className = "", ...rest }: { as?: "strong" | "p" | "span"; text: string } & Omit<HTMLAttributes<HTMLElement>, "children">) {
+export function Line({ as: Tag = "strong", text, className = "", style, ...rest }: { as?: "strong" | "p" | "span"; text: string } & Omit<HTMLAttributes<HTMLElement>, "children">) {
   const marked = soft(text);
   return (
-    <Tag className={marked === text ? className : `${className} pn-soft`} lang={HAN.test(text) ? "zh-CN" : "en"} {...rest}>
+    <Tag
+      className={marked === text ? className : `${className} ${glued(marked) ? "pn-glued" : "pn-soft"}`}
+      // (half of a 「 is empty: in the middle, or under another line, it starts where it looks to)
+      style={/^[「『（《]/.test(text) ? { textIndent: "-0.5em", ...style } : style}
+      lang={HAN.test(text) ? "zh-CN" : "en"}
+      {...rest}
+    >
       {marked}
     </Tag>
   );

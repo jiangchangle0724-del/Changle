@@ -56,7 +56,7 @@ function punch(phase, tally = [], last = false) {
   const four = people(4);
   const ask = (zh, en, by, answers, counts) => ({ prompt: { zh, en }, authors: by.map((i) => `p${i}`), answers, counts });
   const first = [
-    ask("老板凌晨两点发来的消息", "A message from your boss at 2 a.m.", [0, 1], ["在吗", "我也想辞职"], [0, 2]),
+    ask("老板说「我们是一家人」，你回", "\"We're a family here,\" says the boss. You say", [0, 1], ["收到", "那遗产怎么分"], [0, 2]),
     ask("老王的衣柜里藏着什么", "What 老王 keeps hidden in the closet", [1, 3], ["另一个老王", "我丢的那把伞"], [1, 1]),
     ask("史上最敷衍的拜年短信", "The laziest New Year's text ever sent", [3, 2], ["同上", "收到请回复"], [2, 0]),
     ask("给月亮写一句差评", "A one-star review of the moon", [2, 0], ["晚上太亮，白天又不来", "图片仅供参考"], [1, 1]),

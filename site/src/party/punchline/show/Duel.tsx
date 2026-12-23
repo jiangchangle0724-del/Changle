@@ -196,7 +196,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     });
     el.style.setProperty("--name-up", `${Math.max(9, Math.min(20, foot - (short ? 48 : 56)))}px`);
     // (side by side the sticker stands in the foot, next to the votes: a phone on its side has little height for it)
-    el.style.setProperty("--note", wide ? `${bottom - foot * (tv ? 0.62 : 0.5)}px` : "50%");
+    el.style.setProperty("--note", `${wide ? bottom - foot * (tv ? 0.62 : 0.5) : (top + bottom) / 2}px`);
     if (word) word.style.width = wide && !tv ? `${Math.min(w * 0.34, 300, (Math.min(foot * 1.2, half * 0.44) * 0.92 * word.width) / word.height)}px` : "";
     plan.current = { wide, w, h, top, bottom, lean, foot, act, pad, tv, text, sweep: m.sweep ?? -1, word: { w: word?.offsetWidth ?? 0, h: (word?.offsetHeight ?? 0) + (wide ? 0 : (word?.offsetWidth ?? 0) * 0.07) }, votes: [0, 1].map((slot) => (tally && !shown ? tally.counts[slot] : counts[slot]) > 0), names: [0, 1].map((slot) => el.querySelector<HTMLElement>(`.pn-act[data-slot="${slot}"] .pn-name`)?.offsetWidth ?? 0), grip };
     el.style.setProperty("--grip", `${gripOf(box)}px`);
@@ -227,7 +227,8 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         tl.fromTo(q(".pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.05);
         cue(tl, sound, 0.05, () => sfx.woodblock(1.3, 0.9));
       } else if (shown) {
-        if (!wide) tl.fromTo(held.current, { v: 1 }, { v: 0, duration: 0.4, ease: "power2.out", onUpdate: () => place(s.v) }, 0);
+        // (the note of a tie, or of a blank, stands on the line where the handle was: the words close up when it goes)
+        if (!wide) tl.fromTo(held.current, { v: 1 }, { v: 0, duration: 0.4, ease: "power2.out", onUpdate: () => place(s.v) }, winner < 0 || m.forfeit ? beatsOf(m, winner, !!tally).names / 1000 : 0);
         reveal(tl, q, s, { v, m, tally, winner, loser, total, sound, voice, lang, tv, box, canvas, tx, who });
       }
     },
@@ -677,20 +678,25 @@ type Reveal = {
   who: StageProps["who"];
 };
 
+/** When it is decided, when the masks come off, when the points count up and when the drinks are due. */
+function beatsOf(m: PunchMatch, winner: number, tally: boolean): { decide: number; names: number; points: number; stamp: number } {
+  if (!m.forfeit) return tally ? HANDS_BEATS : RESULT_BEATS;
+  const f = forfeitBeats(m.prompt, m.answers[winner].text);
+  return { decide: f.names - 700, names: f.names, points: f.points, stamp: f.stamp };
+}
+
 function reveal(tl: Timeline, q: Q, s: Dial, o: Reveal) {
   const { m, winner, loser, total, sound, tv, tally } = o;
   const counts = m.answers.map((a) => a.votes ?? 0);
   const stage = q(".pn-band")[0]?.closest(".pn-stage");
   const swept = m.sweep !== null;
   const last = winner < 0 ? 0.5 : shareOf(counts[0], counts[1]);
-  let beats: { decide: number; names: number; points: number; stamp: number } = tally ? HANDS_BEATS : RESULT_BEATS;
+  const beats = beatsOf(m, winner, !!tally);
 
   if (m.forfeit) {
     // nobody saw this one yet: the prompt, and the only answer there is
     const only = winner;
-    const f = forfeitBeats(m.prompt, m.answers[only].text);
-    const at = f.answerAt / 1000;
-    beats = { decide: f.names - 700, names: f.names, points: f.points, stamp: f.stamp };
+    const at = forfeitBeats(m.prompt, m.answers[only].text).answerAt / 1000;
     if (stage) tl.set(stage, { attr: { "data-lit": "0" } }, 0);
     tl.set(q(".pn-line, .pn-band, .pn-edge, .pn-say, .pn-act"), { autoAlpha: 0 }, 0);
     tl.fromTo(q(".pn-bubble"), { y: 80, scale: 0.6, rotate: -7 }, { y: 0, scale: 1, rotate: 0, duration: 0.6, ease: "back.out(1.5)" }, 0.05);

@@ -518,7 +518,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setup={
         phase.k === "setup"
           ? {
-              says: [...saysHow(how, zh), choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
+              says: [...saysHow(how, zh), choices.voice && canSpeak() && (zh ? "主持人念题" : "Voice")],
               children: (
                 <>
                   <HowForm how={how} onChange={choose} />
