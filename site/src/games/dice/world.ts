@@ -1200,6 +1200,15 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     uDrift: { value: 0 },
     uStir: { value: 0 },
     uWas: { value: 0 },
+    uSeen: { value: 0 },
+    uTurn: { value: 0 },
+    uWide: { value: 0.5 },
+    uSize: { value: 1 },
+    uTall: { value: 400 },
+    uAt: { value: new THREE.Vector2() },
+    uFrom: { value: new THREE.Vector2() },
+    uSide: { value: 1 },
+    uPours: { value: new THREE.Vector2() },
   };
   const dive = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
@@ -1214,12 +1223,67 @@ export function createWorld(canvas: HTMLCanvasElement): World {
         varying vec2 vUv;
         uniform float uTime, uDive, uLine, uFizz, uAspect, uFoam, uHave, uOut, uDrift, uStir, uWas;
         uniform vec2 uUp, uMouth, uSpout;
+        uniform float uSeen, uTurn, uWide, uSize, uTall;
+        uniform float uSide;
+        uniform vec2 uAt, uFrom, uPours;
+        // (premultiplied: a over b)
+        vec4 over_(vec4 a, vec4 b){ return a + b * (1.0 - a.a); }
         void main(){
           // half the glass, from its middle to its mouth, is 1 (whichever way round the phone shows it): its
           // bubbles and its froth stay as large as they are when the picture turns
           bool side_ = abs(uMouth.x) > 0.5;
           vec2 p = vec2(vUv.x * uAspect, vUv.y) / (side_ ? uAspect : 1.0);
           float across = side_ ? 1.0 / uAspect : uAspect;
+          // somebody else's, seen from outside: it is turned, and what is beside it is the room (inside: 1 in the glass)
+          float inside = 1.0, foot = 0.0, weir = 0.0;
+          vec4 behind = vec4(0.0), rind = vec4(0.0);
+          if (uSeen > 0.002) {
+            vec2 s = vec2(vUv.x * uAspect, vUv.y);
+            vec2 o = (s - uAt) / uSize;
+            float co = cos(uTurn), si = sin(uTurn);
+            p = vec2(o.x * co - o.y * si, o.x * si + o.y * co);
+            // (a little narrower at its foot)
+            across = uWide * (1.0 - uSeen * 0.09 * (1.0 - clamp(p.y, -1.0, 1.0)));
+            // round, looked at a little from above: its mouth is an ellipse, and so is its foot
+            float bow = 0.09 * uSeen * sqrt(max(0.0, 1.0 - (p.x * p.x) / (across * across)));
+            float corner = 0.12 * uSeen * smoothstep(0.1, -0.1, p.y);
+            vec2 b = vec2(abs(p.x) - across, p.y > 0.0 ? p.y - 1.0 - bow : -p.y - 1.0 + 0.06 * uSeen - bow * 0.9) + corner;
+            float sd = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - corner;
+            float px = 1.6 / (uSize * uTall);
+            inside = smoothstep(px, -px, sd);
+            // (what is in it lies on a thick floor, bowed as the foot is)
+            float floor_ = -0.84 - bow * 0.9;
+            foot = smoothstep(floor_ - px, floor_ + px, p.y);
+            float near_ = p.y - 1.0 + bow, far_ = p.y - 1.0 - bow;
+            float mouth_ = exp(-near_ * near_ * 7000.0) + 0.55 * exp(-far_ * far_ * 9000.0) + 0.1 * smoothstep(-0.004, 0.004, near_);
+            float body = smoothstep(0.004, -0.004, near_);
+            float thru_ = across - abs(p.x);
+            float wall_ = (exp(-(thru_ - 0.018) * (thru_ - 0.018) * 9000.0) + 0.24 * exp(-thru_ * 13.0)) * body;
+            float streak = body * foot * (0.2 * smoothstep(0.05, 0.0, abs(p.x / across + 0.7)) + 0.1 * smoothstep(0.02, 0.0, abs(p.x / across - 0.78)));
+            float block = (1.0 - foot) * body * (0.16 + 0.5 * exp(-(p.y - floor_) * (p.y - floor_) * 5000.0) + 0.34 * exp(-(sd + 0.02) * (sd + 0.02) * 5000.0) + 0.24 * smoothstep(0.3, 0.0, abs(p.x / across + 0.4)));
+            float lit = clamp((mouth_ + wall_ + streak + block) * inside, 0.0, 1.0) * uSeen;
+            rind = vec4(mix(vec3(0.5, 0.58, 1.0), vec3(1.0, 0.98, 1.0), clamp(mouth_ + wall_, 0.0, 1.0)) * lit, lit);
+            // the room steps back, and a glow stays round the glass
+            float halo = exp(-max(sd, 0.0) * 8.0) * (1.0 - inside) * uSeen;
+            behind = vec4(vec3(0.3, 0.16, 0.62) * halo * 0.3, (0.36 * (1.0 - inside) + 0.1 * inside) * uSeen);
+            // the beer sinks towards the lip it runs over, until it is as thin there as what falls from it
+            float deep_ = max(0.0, uLine - dot(uSpout, uUp) - 0.1);
+            weir = deep_ * exp(-pow(max(0.0, 1.0 - p.y) * 3.0, 1.4)) * smoothstep(0.0, 0.5, uOut) * uSeen;
+            // what runs over its lip: out a little, and straight down
+            if (uPours.x > uPours.y) {
+              float fall = uFrom.y - s.y;
+              float past = max(fall, 0.0);
+              float mid = uFrom.x + uSide * uSize * (0.012 + 0.15 * (1.0 - exp(-past * 3.0))) + 0.006 * sin(fall * 17.0 - uTime * 21.0) * smoothstep(0.1, 0.8, past);
+              float thick = uSize * (0.092 - 0.036 * smoothstep(0.0, 1.2, past)) * (0.6 + 0.4 * uOut) * (1.0 + 0.16 * sin(fall * 9.0 - uTime * 26.0) * smoothstep(0.15, 0.9, past));
+              float fx = (s.x - mid) / thick;
+              // (its top is round: it comes over the edge)
+              float ends = smoothstep(-0.11 * uSize - 0.02, -0.11 * uSize + 0.02, fall - 0.1 * uSize * fx * fx * step(fall, 0.0)) * smoothstep(uPours.x, uPours.x - 0.08, fall) * smoothstep(uPours.y - 0.02, uPours.y + 0.14, fall + 0.02);
+              float st = smoothstep(1.0, 0.8, abs(fx)) * ends;
+              float thread = vnoise(vec2(fx * 3.4, fall * 2.4 - uTime * 7.0)) * vnoise(vec2(fx * 6.0 + 4.0, fall * 4.0 - uTime * 11.0));
+              vec3 sc = mix(vec3(0.6, 0.15, 0.004), vec3(0.95, 0.42, 0.03), 1.0 - fx * fx) + vec3(1.0, 0.62, 0.2) * thread * 0.8 + vec3(1.0, 0.92, 0.74) * smoothstep(0.2, 0.0, abs(fx + 0.42)) * 0.55;
+              behind = over_(vec4(sc * st, st), behind);
+            }
+          }
           // in the glass: how near its side (−1 to 1), how far up it (−1 at its foot, 1 at its mouth)
           float wall = (p.x * uMouth.y - p.y * uMouth.x) / across;
           float high = dot(p, uMouth);
@@ -1231,7 +1295,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float wave = 0.018 * sin(q.x * 7.0 + uTime * 2.6) + 0.012 * sin(q.x * 12.0 - uTime * 3.4);
           float rough = 0.042 * sin(q.x * 4.6 - uTime * 8.0) + 0.026 * sin(q.x * 9.7 + uTime * 11.0) + 0.012 * sin(q.x * 19.0 - uTime * 17.0);
           // (it dips where it runs out)
-          float line = uLine + wave * (0.5 + uFizz) + rough * uStir - uOut * 0.09 * exp(-gone * gone * 7.0);
+          float line = uLine + wave * (0.5 + uFizz) + rough * uStir - uOut * 0.09 * exp(-gone * gone * 7.0) * (1.0 - uSeen) - weir;
           float d = line - q.y;                                  // below the surface: above 0
           float edge = max(fwidth(d), 0.001);
           // the glass closes in from the sides as the eye comes to it
@@ -1244,7 +1308,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
             float dome2 = bubbles(vec2(x * 12.0 + 3.0, 4.5 + uTime * 0.09)).x;
             tops = 0.03 * vnoise(vec2(x * 2.6, uTime * 0.14)) + 0.05 * sqrt(max(0.0, 1.0 - dome * dome)) + 0.018 * sqrt(max(0.0, 1.0 - dome2 * dome2));
           }
-          float beer = smoothstep(-edge, edge, d + tops) * in_ * uHave;
+          float beer = smoothstep(-edge, edge, d + tops) * in_ * uHave * mix(1.0, foot, uSeen);
 
           /* the glass in front of it all: its lip along the mouth, its sides, the signs outside in them */
           float come = smoothstep(0.62, 1.0, uDive);
@@ -1258,6 +1322,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float pink = left_ * smoothstep(0.022, 0.012, abs(in1 - 0.14 - 0.02 * high)) + (1.0 - left_) * smoothstep(0.012, 0.006, abs(in1 - 0.2 - 0.02 * high));
           float blue = left_ * smoothstep(0.02, 0.011, abs(in1 - 0.23 - 0.02 * high)) + (1.0 - left_) * smoothstep(0.024, 0.014, abs(in1 - 0.12 - 0.02 * high));
           vec3 shine = vec3(0.62, 0.7, 1.0) * (lip + glint * 0.55) + (vec3(1.0, 0.2, 0.5) * pink + vec3(0.16, 0.5, 1.0) * blue) * tall * 0.62;
+          // (seen from outside it has edges of its own)
+          shine = mix(shine, (vec3(1.0, 0.2, 0.5) * pink + vec3(0.16, 0.5, 1.0) * blue) * tall * 0.5, uSeen);
           shine *= come;
 
           /* the froth it left where it has been: a ring for every mouthful, running down in tongues */
@@ -1283,7 +1349,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           vec3 froth_ = vec3(1.0, 0.86, 0.62);
           float over = clamp(dry + max(shine.r, max(shine.g, shine.b)), 0.0, 1.0);
           float alpha = beer + (1.0 - beer) * over;
-          if (alpha < 0.004) discard;
+          if (max(alpha * inside, max(behind.a, rind.a)) < 0.004) discard;
           vec3 dryC = (froth_ * dry + shine) / max(over, 0.001);
 
           vec3 deep = vec3(0.2, 0.024, 0.0), amber = vec3(0.62, 0.135, 0.002), gold = vec3(0.92, 0.36, 0.02);
@@ -1333,7 +1399,13 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           c = mix(c, cream, inFoam);
           }
           c += shine * 0.5;
-          gl_FragColor = vec4(mix(dryC, c, beer / max(alpha, 0.001)), alpha);
+          vec4 all_ = vec4(mix(dryC, c, beer / max(alpha, 0.001)), alpha);
+          if (uSeen > 0.002) {
+            float g = all_.a * inside;
+            all_ = over_(vec4(rind.rgb * 0.9, rind.a * 0.8), over_(vec4(all_.rgb * g, g), behind)) * smoothstep(0.3, 0.75, uDive);
+            all_.rgb /= max(all_.a, 0.001);
+          }
+          gl_FragColor = all_;
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -1381,9 +1453,10 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     time.value = t;
     // (the glass is the phone's own; the room behind it stays level)
     const deep = smooth((L.dive - 0.45) / 0.5);
-    const roll = Math.atan2(L.up.x, L.up.y) * deep;
+    const roll = L.roll * deep;
     stand(L.eye, L.shakeX, L.shakeY, L.room, roll);
-    upNow.set(Math.sin(roll), Math.cos(roll));
+    if (L.seen) upNow.set(L.up.x, L.up.y);
+    else upNow.set(Math.sin(roll), Math.cos(roll));
 
     /* the light of the moment */
     if (L.mood > 0.02) toneTo = TONES[L.tone];
@@ -1544,6 +1617,16 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       diveUniforms.uDrift.value = L.drift;
       diveUniforms.uStir.value = L.stir;
       diveUniforms.uWas.value = L.was;
+      diveUniforms.uSeen.value = L.seen;
+      diveUniforms.uTurn.value = L.turn;
+      diveUniforms.uWide.value = L.wide;
+      diveUniforms.uSize.value = L.size;
+      // (half its height, in the picture's own points: how fine an edge can be)
+      diveUniforms.uTall.value = (H * renderer.getPixelRatio()) / 2;
+      diveUniforms.uAt.value.set(L.at.x, L.at.y);
+      diveUniforms.uFrom.value.set(L.from.x, L.from.y);
+      diveUniforms.uSide.value = L.side;
+      diveUniforms.uPours.value.set(L.pours[0], L.pours[1]);
     }
     backUniforms.uAspect.value = W / H;
 

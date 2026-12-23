@@ -189,6 +189,9 @@
   opacity: 0 !important;
   transition: opacity 0.25s;
 }
+.tvdc .dc-left[data-aside] {
+  translate: 470px 0;
+}
 .tvdc .dc-left > span {
   gap: 26px;
 }

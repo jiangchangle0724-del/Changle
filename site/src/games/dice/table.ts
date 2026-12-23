@@ -1,7 +1,7 @@
 import { POUR_RATE, ROLL_MS, sipsOf, SWELL } from "../../shared/engine/games/dice";
 import type { DiceFling } from "../../shared/protocol";
 import { bowlAt, LIFT_MS, OPENING, poseAt, RIM, throwOf, type Hit, type Throw } from "./throw";
-import { heldAs, holds, mouthAt, onScreen, sipsLeft, spout, surface, tipOf, upAt, type Vec } from "./tip";
+import { heldAs, holds, mouthAt, needs, onScreen, sipsLeft, spout, surface, tipOf, upAt, type Vec } from "./tip";
 
 /*
  * What is happening on the table, moment by moment: where the dice are (lying, in somebody's hand, in
@@ -36,6 +36,22 @@ export type Look = {
   stir: number;
   /** how full it was when it was handed over: up to there the froth sticks to the glass */
   was: number;
+  /** how far the room is turned in the picture, so that it stays level while the phone is tipped (radians) */
+  roll: number;
+  /**
+   * Somebody else's glass, once they tip it, is seen from outside: 0, the screen is the glass; 1, it is in front of
+   * you, whole. It is turned so far (radians, clockwise), so wide for a height of 1 (halves of both), so large on
+   * the screen, and there (halves of the screen's height, from its middle).
+   */
+  seen: number;
+  turn: number;
+  wide: number;
+  size: number;
+  at: Vec;
+  /** and what runs out of it: where from, to which side, how far down it has come, and how far down its end is already */
+  from: Vec;
+  side: 1 | -1;
+  pours: readonly [number, number];
   /** somebody drinks: not yet, tipping the glass, by the button, or done; how many sips are still to go; and how far what is written there is turned, so it reads level (degrees, clockwise) */
   drinking: "wait" | "tip" | "hold" | "done" | null;
   left: number;
@@ -157,6 +173,8 @@ const REACH = 2.5;
 const FALL = 190;
 /** how long a sweet is on its way out of the glass */
 const FLY = 780;
+/** half as wide as this for half its height: the glass others are seen drinking from */
+const TALL = 0.5;
 /** tipped, it runs out this fast at most, in glasses a second: a full one is gone in about three */
 const SWIG = 0.36;
 /** nothing runs until it is tipped this far, in degrees: reading what the stamp says never spills it */
@@ -240,6 +258,15 @@ export class Table {
   private out = new Spring(0, 0.24);
   private stir = new Spring(0, 0.5);
   private drift = 0;
+  /** The picture can show somebody else's glass from outside (3D only: the photograph has no such glass). */
+  whole = false;
+  private seen = new Spring(0, 0.85);
+  private turning = new Spring(0, 0.34);
+  /** (its beer swings past where the glass is, and back) */
+  private swing = new Spring(0, 0.44, 0.3);
+  /** when it last went down in theirs; when it began to run out of it, and when it stopped */
+  private drank = -1e9;
+  private ranOut = [-1e9, -1e9];
   private runs = false;
   private was = 0;
   /** whoever drinks here tells the others how far they have got (online) */
@@ -290,6 +317,15 @@ export class Table {
       drift: 0,
       stir: 0,
       was: 0,
+      roll: 0,
+      seen: 0,
+      turn: 0,
+      wide: 0.5,
+      size: 1,
+      at: { x: 0, y: 0 },
+      from: { x: 0, y: 0 },
+      side: 1,
+      pours: [0, 9],
       drinking: null,
       left: 0,
       face: 0,
@@ -500,6 +536,8 @@ export class Table {
   tipped = false;
   endSip() {
     this.done++;
+    // (theirs was turned in the picture, not the room)
+    if (this.sip && !this.sip.mine) for (const [i, q] of this.up.entries()) q.set(i);
     this.sip = null;
     this.heard = null;
   }
@@ -627,7 +665,7 @@ export class Table {
     } else if (this.sip) this.sipNow(now, dt);
     else this.level.step(dt);
     L.level = clamp(this.level.x, 0, 1.02);
-    L.line = surface(L.level, L.up, this.screen.wide) + this.over.x * (L.mouth.x ? 1 : this.screen.wide);
+    L.line = surface(L.level, L.up, L.wide) + this.over.x * (L.mouth.x ? 1 : L.wide);
     // the head: thicker while it runs, a last swell once the bottle is up, then it settles
     const since = this.swellAt < 0 ? -1 : now - this.swellAt;
     this.head.to = this.pour ? 0.045 : since >= 0 && since < 900 ? SWELL + (this.spilledAt > 0 ? 0.03 : 0) : 0.036;
@@ -754,7 +792,7 @@ export class Table {
     }
 
     /* the glass */
-    const mouth = (L.mouth = mouthAt(turn - this.handed));
+    const mouth = (L.mouth = g && !g.mine ? { x: 0, y: 1 } : mouthAt(turn - this.handed));
     const own = !!g?.mine && !!s && !!flat;
     const here = own ? heldAs(flat.x, flat.y, s[2], mouth) : { up: mouth, over: 0 };
     // Empty, somebody else's is put down again, gently; one's own is down when the phone is. The table itself
@@ -772,6 +810,8 @@ export class Table {
     };
     const was = L.up;
     L.up = to(this.up, how.up);
+    this.fromOutside(now, dt, g, down);
+    L.roll = g && !g.mine && this.whole ? 0 : Math.atan2(L.up.x, L.up.y);
     const read = to(this.read, here.up);
     L.face = own ? Math.atan2(read.x, read.y) / (Math.PI / 180) : 0;
     this.over.to = how.over;
@@ -788,7 +828,8 @@ export class Table {
       if (g.told) {
         out = clamp((g.told.k - g.done) * 7);
         if (far > TIPPED || out > 0.05) g.tipped = now;
-      } else if (own) {
+      } else if (!g.mine) out = this.whole && !this.still && (g.auto || g.hold) ? 0.7 : 0;
+      else if (own) {
         // (it may have been handed over on its side: first it has to stand. And the stamp lands before anything runs)
         if (far < STEADY || now - g.at > 3200) g.ready = true;
         if (g.ready && far > STEADY && now - g.at > 450) {
@@ -811,7 +852,7 @@ export class Table {
     this.out.to = out;
     L.out = clamp(this.out.step(dt));
     if (this.runs !== L.out > (this.runs ? 0.08 : 0.25)) this.news.push({ kind: "run", on: (this.runs = !this.runs) });
-    L.spout = spout(L.up, mouth, wide);
+    L.spout = spout(L.up, mouth, L.wide);
     // along the surface, towards the corner it leaves by
     this.drift += L.out * dt * 1.3 * clamp((L.spout.x * L.up.y - L.spout.y * L.up.x) * 3, -1, 1);
     L.drift = this.drift;
@@ -821,7 +862,68 @@ export class Table {
     L.drinking = !g || this.sweetsAt ? null : g.done >= 1 ? "done" : now - g.tipped < 700 ? "tip" : g.hold || g.auto || g.done > 0.004 ? "hold" : "wait";
     L.left = g ? sipsLeft(1 - g.done, 1, sipsOf(g.from - g.to)) : 0;
     // (with reduced motion nothing is drawn in between: there every bit of a turn counts)
-    return woken || swings > (this.still ? 0.002 : 0.03) || L.out > 0.01 || L.stir > 0.02;
+    const falls = L.pours[1] < 2 && L.pours[0] > L.pours[1];
+    return woken || swings > (this.still ? 0.002 : 0.03) || L.out > 0.01 || L.stir > 0.02 || !this.seen.resting || !this.turning.resting || falls;
+  }
+
+  /**
+   * Somebody else's glass, as they drink. On their own phone the phone is the glass and the beer stays level by
+   * itself; here the screen stands still, so beer lying across it would only look wrong. The glass comes out of
+   * the screen instead, and is tipped in front of everyone, its beer level and running out over its lip. It is
+   * tipped as far as they tip theirs, and at least as far as it takes for what runs out to run: they may be
+   * holding the button, or bringing the phone over towards themselves.
+   */
+  private fromOutside(now: number, dt: number, g: Sip | null, down: boolean) {
+    const L = this.look;
+    const { wide } = this.screen;
+    const theirs = g && !g.mine && this.whole && !this.still ? g : null;
+    if (theirs && theirs.done < 1 && (L.out > 0.1 || theirs.auto || theirs.hold)) this.drank = now;
+    let tip = theirs?.told && !down ? theirs.told.tip : 0;
+    const lips = needs(L.level, L.wide);
+    if (theirs && !down && theirs.done < 1 && now - this.drank < 420) tip = (tip < -6 ? -1 : 1) * Math.max(Math.abs(tip), lips + 9);
+    if (theirs && Math.abs(tip) > 12) {
+      this.seen.to = 1;
+      // (and the words make way for it)
+      theirs.tipped = now;
+    }
+    // (it goes with the picture it is in)
+    if ((!g && L.dive < 0.35) || g?.mine || !this.whole) this.seen.set(0);
+    const k = clamp(this.seen.step(dt));
+    // (the short way round, if it has gone right over)
+    this.turning.to = tip + 360 * Math.round((this.turning.x - tip) / 360);
+    this.turning.response = this.swing.response = down ? 0.95 : 0.34;
+    this.swing.to = this.turning.to;
+    for (const q of [this.turning, this.swing])
+      if (this.seen.to) q.step(dt);
+      else q.set(0);
+    const a = (this.turning.x * Math.PI) / 180;
+    const [c, n] = [Math.cos(a), Math.sin(a)];
+    L.seen = k;
+    L.turn = a;
+    // a tall glass; as large as it can be and still lie on its side; on a wide screen beside what is written there
+    L.wide = wide + (TALL - wide) * k;
+    L.size = 1 + (Math.min(0.76, wide * 0.86) - 1) * k;
+    L.at = { x: (wide > 1 ? -0.3 * wide : 0) * k, y: (wide > 1 ? 0.06 : 0.2) * k };
+    if (k) {
+      // level with the room, but for a little swing
+      const lies = a + (clamp(this.swing.x - this.turning.x, -11, 11) * Math.PI) / 180;
+      L.up = { x: -Math.sin(lies), y: Math.cos(lies) };
+    }
+    // (once it is there)
+    const ran = this.ranOut[0] > this.ranOut[1];
+    const runs = k > 0.2 && L.out > 0.12 && Math.abs(this.turning.x) > lips - (ran ? 9 : 2);
+    if (runs !== ran) this.ranOut[runs ? 0 : 1] = now;
+    // (what has left it falls where it was, whatever the glass does then)
+    if (runs || L.pours[1] > 2) {
+      const lip = spout(L.up, L.mouth, L.wide);
+      L.from = { x: L.at.x + L.size * (lip.x * c + lip.y * n), y: L.at.y + L.size * (lip.y * c - lip.x * n) };
+      L.side = n < 0 ? -1 : 1;
+    }
+    const fell = (at: number) => {
+      const t = Math.min(2, (now - at) / 1000);
+      return 0.9 * t + 4.4 * t * t;
+    };
+    L.pours = k ? [fell(this.ranOut[0]), runs ? 0 : fell(this.ranOut[1])] : [0, 9];
   }
 
   private sipNow(now: number, dt: number) {

@@ -236,6 +236,15 @@
 .dc-left[data-on] {
   opacity: 1;
 }
+/* (somebody else's glass, tipping in front of everyone: it is written under it; on the big screen beside it) */
+.dc-left[data-aside] {
+  translate: 0 25dvh;
+}
+@media (orientation: landscape) {
+  .dc-left[data-aside] {
+    translate: 26dvw 0;
+  }
+}
 .dc-left > span {
   display: flex;
   align-items: baseline;

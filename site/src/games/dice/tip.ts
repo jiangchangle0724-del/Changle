@@ -94,6 +94,18 @@ export function holds(up: Vec, mouth: Vec, wide: number, over = 0): number {
   return clamp(below(lowest - over * across, up, wide) * 1.08 - 0.08);
 }
 
+/** How far such a glass has to be tipped for this much of it to be at its lip, in degrees. */
+export function needs(full: number, wide: number): number {
+  const top = { x: 0, y: 1 };
+  let [a, b] = [0, 100];
+  for (let i = 0; i < 12; i++) {
+    const c = (a + b) / 2;
+    if (holds(upAt(c, top), top, wide) > full) a = c;
+    else b = c;
+  }
+  return b;
+}
+
 /** Where it runs out: the lower corner of the mouth; upright, its middle. */
 export function spout(up: Vec, mouth: Vec, wide: number): Vec {
   const { along, across } = size(mouth, wide);

@@ -205,7 +205,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     const fail = () => {
       failed = true;
       note(null);
-      up = false;
+      up = table.whole = false;
       setDeep(false);
       setLive3d(false);
       gl?.dispose();
@@ -238,6 +238,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     let seen = -1;
     let drinking: string | null = null;
     let goneAt = 0;
+    let aside = false;
     let going: number | null = null;
     /** while somebody drinks: the words make way for the beer (table.css), and how much is left stands in it, level */
     const drinks = (L: ReturnType<Table["frame"]>) => {
@@ -257,6 +258,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       const n = drinking && drinking !== "wait" ? L.left : null;
       if (n !== going) setLeft((going = n));
       if (count.current) count.current.style.rotate = `${L.face.toFixed(1)}deg`;
+      if (L.seen > 0 !== aside) count.current?.toggleAttribute("data-aside", (aside = !aside));
       const flat = beer.current;
       if (flat && !up) {
         flat.style.setProperty("--roll", `${((Math.atan2(L.up.x, L.up.y) * 180) / Math.PI).toFixed(1)}deg`);
@@ -311,7 +313,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       e.preventDefault();
       if (gone) return;
       if (canvasNo >= 3) return fail();
-      up = false;
+      up = table.whole = false;
       setDeep(false);
       setCanvasNo(canvasNo + 1);
     };
@@ -332,7 +334,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
           if (gone || gl !== w) return;
           settle(1);
           w.render(table.frame(performance.now()), performance.now());
-          up = true;
+          up = table.whole = true;
           dirty = true;
           setDeep(true);
         } catch {
