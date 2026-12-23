@@ -41,7 +41,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
                 <span class="rt-sign"><img src="/art/v1/table/sign.webp" alt="" width="384" height="384" decoding="sync" /><span class="rt-sign-code"></span></span>
               </div>`;
 
-  const head = (name: string) => [`<meta name="robots" content="noindex" />`, `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`, ...filesOf(html, built, name)];
+  const head = (...names: string[]) => [`<meta name="robots" content="noindex" />`, `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`, ...new Set(names.flatMap((name) => filesOf(html, built, name)))];
 
   /** Beside the picture: the table's number, a few words in the reader's language, and taking it all away in time. */
   const script = (address: string, up: string, words: string) => `
@@ -126,7 +126,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
       </div></div>`;
   return {
     table: {
-      head: head("OnlineRoom"),
+      head: head("screens", "OnlineRoom"),
       script: tableScript,
       root: over(
         `<div class="room-light"></div>
@@ -144,7 +144,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
       ),
     },
     tv: {
-      head: head("TvApp"),
+      head: head("screens", "TvApp"),
       script: tvScript,
       root: over(
         `<div class="tv-fit">${room}<div class="tv-canvas has-room is-loose">
@@ -167,8 +167,8 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
 }
 
 /** The page with its opening in it, and the room lit as the app lights it (or the light would glide there in front of everyone). */
-export function withOpening(page: string, opening: Opening): string {
-  const lit = page.replace('<html lang="zh-CN">', `<html lang="zh-CN" style="--light: ${gel}">`).replace('<div id="root"></div>', () => opening.root);
+export function withOpening(page: string, opening: Opening, light = gel): string {
+  const lit = page.replace('<html lang="zh-CN">', `<html lang="zh-CN" style="--light: ${light}">`).replace('<div id="root"></div>', () => opening.root);
   if (!lit.includes("--light") || !lit.includes('id="shell"')) throw new Error("no first picture in the page: did index.html change?");
   return lit;
 }

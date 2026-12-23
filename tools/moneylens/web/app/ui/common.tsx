@@ -53,14 +53,28 @@ export const IconWarn = () =>
     2,
   );
 
-/** An installed demo needs a way back to the app without going through the main site. */
+/** The way back to changle.ca's front page (lucide's house, as on the site). */
+const IconHouse = () =>
+  svg(
+    20,
+    <>
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </>,
+    2.4,
+  );
+/** An installed demo needs a way back to the app without going through the main site. Anywhere else the way out is
+ *  changle.ca's own: the same house and word at the top left as every game and tool (site/src/ui/HallButton.tsx). */
 export function TopBar({ backToApp = false, language = false }: { backToApp?: boolean; language?: boolean }) {
   const lang = useLang();
   return (
     <header class="bar">
-      {(backToApp || !standalone()) && <a class="bar-back" href={backToApp ? "/" : "https://changle.ca/tools"}>
+      {backToApp ? <a class="bar-back" href="/">
         <IconBack />
-        <span class="bar-back-words">{t(backToApp ? "back" : "backToTools")}</span>
+        <span class="bar-back-words">{t("back")}</span>
+      </a> : !standalone() && <a class="bar-back bar-hall" href="https://changle.ca/tools" aria-label={t("toHall")}>
+        <IconHouse />
+        <span class="bar-back-words">{t("hall")}</span>
       </a>}
       <span class="bar-brand">
         <svg class="bar-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16" /><circle cx="28" cy="28" r="13" /><path d="M38 38l12 12" /></svg>

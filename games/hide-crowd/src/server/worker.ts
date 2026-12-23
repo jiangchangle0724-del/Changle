@@ -10,7 +10,7 @@
 //   /practice, /credits        → the same page: one phone against the crowd, and where the art comes from
 //   anything else              → the game's files (dist/client/hide)
 //
-// Each room is one Durable Object, near its players (roomOf). While a round is on it moves the crowd 20 times
+// Each room is one Durable Object, the nearest of a handful (nearest.ts). While a round is on it moves the crowd 20 times
 // a second in memory and sends every screen the new frame, and a punch has a step and a frame of its own
 // as it begins and as it lands (`plan`); it stores the room only when something worth keeping
 // changes (someone joins, a vote, a tag, the end of a round), so a round costs a few dozen writes, not
@@ -20,6 +20,7 @@ import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, SeatKeys, smallBody, to
 import { SIMULATION_STEP_MS } from "../engine";
 import type { ClientMsg, Lang, Role } from "../room/protocol";
 import { Room, type Opening, type RoomState, type TestSettings } from "../room/room";
+import { nearest, type Found } from "./nearest";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<HideRoom>;
@@ -41,19 +42,28 @@ interface Attachment {
 /**
  * Where the rooms live. A Durable Object stays for good where it was first asked for, and the 9,000 codes
  * come round again: a room whose code a test in another part of the world had tried first was 60 ms further
- * from everyone here (2026-12-22: one code answered in 38 ms, the next in 100). So a room is made by whoever
- * opens it if that's in the west of North America, and asked for there otherwise; and by new names (`near:`),
- * to leave the old places behind.
+ * from everyone here (2026-12-22: one code answered in 38 ms, the next in 100). So a new room is the nearest
+ * of a handful to whoever opens it (nearest.ts), and its codes have new names (`near:`), to leave the old
+ * places behind. A code nobody has used is asked for in the west of North America, where most of us are,
+ * unless `beside` whoever's asking.
  */
-const FAR_WEST = -105;
-function roomOf(env: Env, req: Request, code: string) {
-  const at = req.cf as { continent?: string; longitude?: string } | undefined;
-  const here = at?.continent === "NA" && Number(at.longitude) < FAR_WEST;
-  return env.ROOMS.get(env.ROOMS.idFromName(`near:${code}`), here ? undefined : { locationHint: "wnam" });
+const roomOf = (env: Env, code: string, beside = false) => env.ROOMS.get(env.ROOMS.idFromName(`near:${code}`), beside ? undefined : { locationHint: "wnam" });
+/** the codes a new room is offered at a time (half of them beside whoever opens it), and an answer this quick is as near as it gets: no second handful */
+const HANDFUL = 6;
+const CLOSE_MS = 12;
+const HANDFULS_MOST = 7;
+async function freeRooms(env: Env) {
+  const found: Found<ReturnType<typeof roomOf>>[] = [];
+  for (let handful = 1; handful <= HANDFULS_MOST; handful++) {
+    const codes = Array.from({ length: HANDFUL }, roomCode);
+    found.push(...(await nearest(codes.map((code, index) => ({ code, room: roomOf(env, code, index % 2 === 0) })))));
+    if (found.length && (handful > 1 || found[0].away <= CLOSE_MS)) break;
+  }
+  return found.sort((a, b) => a.away - b.away);
 }
 /** The room someone comes to: that one, or one opened before the names changed, where it is (they're all gone three hours after 2026-12-23: then this can go). */
-async function roomWith(env: Env, req: Request, code: string) {
-  const near = roomOf(env, req, code);
+async function roomWith(env: Env, code: string) {
+  const near = roomOf(env, code);
   if (await near.here()) return near;
   const before = env.ROOMS.get(env.ROOMS.idFromName(code));
   return (await before.here()) ? before : near;
@@ -131,16 +141,14 @@ async function answer(req: Request, env: Env, parts: string[]): Promise<Response
         ...(typeof stall === "number" && Number.isInteger(stall) && stall >= 0 && stall < 4 ? { stall } : {})
       };
     }
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const code = roomCode();
-      const stub = roomOf(env, req, code);
-      if (await stub.init(code, { host: opening.host, table: opening.table, penalty: opening.penalty, play }, test)) return json({ code });
+    for (const { code, room } of await freeRooms(env)) {
+      if (await room.init(code, { host: opening.host, table: opening.table, penalty: opening.penalty, play }, test)) return json({ code });
     }
     return json({ error: "busy" }, 503);
   }
 
   if (parts[1] === "rooms" && parts[2] && /^\d{4}$/.test(parts[2])) {
-    const stub = await roomWith(env, req, parts[2]);
+    const stub = await roomWith(env, parts[2]);
     if (parts.length === 3 && req.method === "GET") return json(await stub.info());
     if (parts[3] === "ws") {
       if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });

@@ -154,7 +154,8 @@ def online(browser):
         until(lambda: phase(host) in ("peek", "finished"), 8000)
 
     ok(phase(host) == "finished" and rounds == 4, f"four rounds, then the end ({rounds})")
-    ok(all(w in seen_words[:3] for w in [x[0] for x in WORDS.values()]), f"the three words came first ({seen_words})")
+    # (the last one waits a round when its own writer is the judge)
+    ok(all(w in seen_words for w in [x[0] for x in WORDS.values()]) and all(w in [x[0] for x in WORDS.values()] for w in seen_words[:2]), f"the three words came first ({seen_words})")
     learned = [l["term"]["zh"] for l in view(host)["learned"]]
     ok(all(w[0] in learned for w in WORDS.values()), f"the end lists them ({learned})")
     sent = [x for g in phones for x in g._sf if x[0] == "/sf/round"]

@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { sfx } from "../lib/sfx";
+import { track } from "../lib/track";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -144,6 +145,7 @@ export function SettleView({
   const burst = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!stamping) return;
+    track("set", "split");
     const lands = window.setTimeout(() => {
       sfx.slam(0.8);
       haptic([24, 40, 12]);

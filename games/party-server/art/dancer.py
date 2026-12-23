@@ -115,7 +115,8 @@ def ankle(s):
 
 
 # ---------- hands (the screen's right one; the left is its mirror). In the hand's own frame: fingers
-# along -y, the palm faces +z, the thumb on the -x side
+# along -y, the palm faces +z, the thumb on the +x side: towards the front when the arm hangs, towards
+# the head when it's raised
 G = 1.42  # cartoon gloves: bigger than life, so they read across a room
 
 
@@ -141,7 +142,8 @@ def hand(kind):
     fs, th = fingers(kind)
 
     def f(Q):
-        P = Q / G
+        # (the fingers are listed from the thumb's side, which is +x: turned over here)
+        P = Q / G * [-1, 1, 1]
         d = smin(ell(P, (0, -0.036, 0.004), (0.042, 0.042, 0.028)), rod(P, (0, 0.006, 0), (0, -0.030, 0.002), 0.029, 0.034), 0.02)
         for j in fs:
             d = smin(d, bend(P, j, [0.0180, 0.0175, 0.0180]), 0.008)

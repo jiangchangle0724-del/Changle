@@ -3,7 +3,8 @@ import { areaOf, type CuisineId, type Lang, type Text } from "../engine";
 
 const S = {
   title: ["随便", "Whatever's Fine"],
-  toTools: ["工具", "Tools"],
+  hall: ["大厅", "Home"],
+  toHall: ["回大厅", "Back to changle.ca's home page"],
   pickTitle: ["定了", "The pick"],
   stamp: ["就它了！", "This one!"],
   posterBrand: ["随便 · changle.ca/eat", "Whatever's Fine · changle.ca/eat"],
@@ -281,7 +282,7 @@ const S = {
   ],
   winnerOverBudget: ["这家超出了后来有人填的预算，可以重新来一轮。", "This place is over a budget someone added later: you could start over."],
   hoursUnknown: ["Google 上没有营业时间，去之前先打个电话", "Google has no opening hours for it: call before you go"],
-  home: ["回首页", "Home"],
+  home: ["回到随便", "Back to the start"],
   stepBack: ["上一步", "Back"],
   duelOffer: ["两人对决", "Duel"],
   duelOfferNote: ["前 {n} 家两两 PK，每场各选一家；选得不一样，就轮流做主", "The top {n} face off two at a time. You each pick one per match; when you differ, you take turns deciding"],

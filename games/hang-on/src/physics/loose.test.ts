@@ -149,6 +149,56 @@ describe('每一关', () => {
   });
 });
 
+describe('升降台压下来（蒸汽上菜井、汤圆填渠，12-22）', () => {
+  // 站在井底等，升降台从头顶慢慢下来，一直降到离地 6 px
+  const lift = { x: 200, y: 400, w: 250, h: 24, path: [{ x: 200, y: 770 }], speed: 90, wait: 3, material: 'metal' };
+  const level: Level = {
+    id: 'lift-test',
+    world: 'kitchen',
+    w: 1600,
+    h: 1000,
+    spawn: { x: 325, y: 776 },
+    goal: { x: 1400, y: 100, w: 100, h: 100 },
+    rects: [{ x: 0, y: 800, w: 1600, h: 200, kind: 'ground' }],
+    movers: [lift],
+    deathY: 1200,
+  };
+  const wait = async (loose: boolean, hold = false): Promise<{ inside: number; y: number; top: number; deaths: number }> => {
+    const s = await createSim(level, 1);
+    s.live = true;
+    if (loose) s.loosen();
+    const p = s.players[0]!;
+    let sunk = 0;
+    let top = 0;
+    for (let i = 0; i < 8 / dt; i++) {
+      s.setInput(0, { ax: 0, ay: hold ? 1 : 0, gl: hold, gr: hold });
+      s.step(dt);
+      if (inside(s).embedDepth(p.body) > 0) sunk += dt;
+      top = Math.max(top, Math.hypot(p.body.vx, p.body.vy));
+    }
+    const out = { inside: sunk, y: p.body.y, top, deaths: p.deaths };
+    s.destroy();
+    return out;
+  };
+  test('负对照：不打开的话，人陷在台子里头好一会儿', async () => {
+    expect((await wait(false)).inside).toBeGreaterThan(0.4);
+  });
+  test('马上站到台子上面，不陷进去，也不会被弹飞', async () => {
+    const r = await wait(true);
+    expect(r.inside).toBeLessThan(0.12);
+    expect(r.y, '在台子上面').toBeLessThan(770 - 20);
+    expect(r.top).toBeLessThan(900);
+    expect(r.deaths).toBe(0);
+  });
+  test('手里抓着地的：多等一会儿，还压着就松手上去', async () => {
+    const r = await wait(true, true);
+    expect(r.inside).toBeLessThan(0.35);
+    expect(r.y).toBeLessThan(770 - 20);
+    // 一上去两只手又抓住台面，身子被拽一下，一步就停
+    expect(r.top).toBeLessThan(CFG.looseJump);
+  });
+});
+
 describe('玩到一半卡住', () => {
   const base: Level = {
     id: 'loose-test',

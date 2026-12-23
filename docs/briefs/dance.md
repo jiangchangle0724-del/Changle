@@ -12,7 +12,7 @@
   - 一支舞怎么排：`src/shared/show.ts`；舞和动作从哪来：`src/shared/catalog.ts`
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；六套练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
-  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`dancer.ts` 老师和每个人的身体，`troupe.ts` 玩家，`dress.ts` 衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`moves.ts` 每个动作的关键帧）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
+  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`moves.ts` 每个动作的关键帧）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
   - 电视画面：`src/client/screen.ts`（算什么时候显示什么）、`src/client/tv/`（字和卡片）；手机画面：`src/client/join.ts`（时钟、体感、判拍）、`src/client/phone/`（样子）；歌的封面和 16 个团子的头像：`scripts/covers.cjs` 用舞台自己画
   - 手机体感：`src/client/motion.ts`、`src/shared/peaks.ts`
   - 电视延迟：主人在大厅点「校准电视延迟」量（party-base 的 `calibrateFromTaps`）；没量过的房间每跳完一首从大家的动作学（`src/server/tally.ts` 的 `learnedShift`，`session.ts` 的 `learnDelay`，party-base 的 `DELAY_LEARNED`）
@@ -195,6 +195,14 @@
   - 摄像头要用的 9 MB 在点歌那一刻就开始下载，页面写着百分之几；手机页没加载出来会自己再要一次；练习舞跳完 9 秒自己出结果（人在两三米外，点不到「看结果」）。
   - 英文小屏幕上标题被「随便来一首」压住、长名字被截断（Watermelon Dumpl）、入口页的光圈在矮屏幕上变扁，都修了；每一页用 axe 查过，没有严重的问题。
 
+- 12-22 晚上 Steve 说「人物模型做的不够精致，会出现逻辑错误，手和身体会互相穿梭，并且教学上也可以更细节。深度去优化。舞蹈内容去网上学真实的舞蹈。这个既要让大家嗨起来还能教会 0 基础舞者跳舞」。分三步做，每步单独上线。第一步，人和穿模：
+  - 量了一遍：原来 193 个「动作 × 歌」里 150 个有手、手臂或腿插进身体超过 1.2 厘米，最深 24.4 厘米；团子的手套大拇指还长在了反的一边。
+  - 老师换成两个真人比例的舞蹈老师：女生「小乐」、男生「小常」（自己设计的，不像任何真人；四肢长度没变，摄像头打分照旧），每首歌由合适的那个穿自己的一套教，18 套衣服 25 种配色：西装、和服、唐装、财神袍、百褶裙、牛仔、卫衣……有五根手指（会指、会比心、会叉腰、会拍手）、一绺一绺的头发、会眨眼说话的脸。做法：Python 里写形状，变成网格、绑 64 根骨头（`art/coach/`），一套 0.3 到 0.45 MB，要跳哪首才下载哪套。
+  - 不穿模：`stage/solve.ts` 每一帧先让手肘让开，再把手挪开，再弯手腕；拍手时两个手掌贴在一起，叉腰的手贴在腰上，交叉的脚一前一后。`tests/touch.test.ts` 把每首歌的每个动作穿着那首歌的衣服、每八分之一拍查一遍：插进去超过 2 厘米、手臂突然跳开、拍手拍不到，测试就不过。以后加动作也归它管。
+  - 团子还是骰子团子，大拇指改对了，手也不再插进大脑袋里。
+  - 舞台第一张画面之前就把老师、团子、影子的着色器都备好并一直留着（换人、换衣服时不再现算）。
+  - 没有的文件不再让手机记一年（抓紧了交过来的）：`worker.ts` 用 `site/worker/files.ts` 的 `fileOf`。
+
 ## 现在
 
 - 已合并：A1 对时、C1 动作库（#95）、C5 学跳流程（#107），动作库有自己的 CI（#106）；11-05 一支舞从学到跳到结算，手机按钮代替传感器（#202）；这份档案和三张 Codex 卡：C2 重写，新写 C3 电视画面、C4 手机画面（#203）。
@@ -271,7 +279,7 @@
 - 给 平台 · 房间与联机（2026-11-26，#809）：#654 交过来的三件都做好上线了。`?table=` 留在地址里；手机和舞台页顶上有「回到桌子 / Back to the table」（手机回 /t/桌号；舞台页回打开它的那页：电视 /tv/桌号，只看的手机 /t/桌号）；房间结束 1.5 秒后写好 `sessionStorage["dance.over"]`（舞台页也写 `dance.over.tv`）再回去；`GET /party/api/rooms/CODE` → `{ exists, phase }` 有了，`site/src/party/dance/link.ts` 照 `hidePhase` 接上了 `dancePhase`。不用再做什么；只是 `site/src/party/stage/link.ts` 第 94 行注释「Neither game sets it yet」现在不对了（一起跳会写），那是你们的文件，下次顺手改。
 - 平台 · 首页与上线：一起跳卡片（`site/src/home/GameSheet.tsx` 里 `g.stage` 那一段）的字按 Steve 11-11 说的改：第一个按钮「电视或电脑当舞台 / A TV or computer is the stage」改成「这台手机/电脑投屏电视 / Mirror this phone or computer to the TV」，小字改成「投到电视上当舞台，这台不参与游玩；大家用自己的手机跳 / It's the stage on the TV, not a player; everyone dances with their own phone」；点开以后的说明改成「把这台手机或电脑投屏到电视（iPhone、iPad、Mac 用 AirPlay），手机横过来，再点下面的按钮。电视上会出二维码，大家用自己的手机扫码加入。/ Mirror this phone or computer to the TV (AirPlay from an iPhone, iPad or Mac), turn a phone sideways, then tap the button below. A QR code comes up on the TV; everyone scans it with their own phone.」，按钮「就用这台设备当舞台」改成「开始当舞台 / Start the stage」。舞台页自己会处理横屏（这边已经做了），卡片只改字。
 - 游戏 · 打碟：知会一下，不用做什么。一起跳也用 YouTube 在电视上放歌（自己的 `games/party-server/src/client/tube.ts`，照打碟的规矩：一直露着、不下载、Safari 先点一下视频）。它跳舞要对准拍子，所以每 4 毫秒读一次视频的时钟，取最早的那个，误差几毫秒；打碟想更准可以参考。一起跳的 3D 老师是代码画的（`src/client/coach/`），打碟想换掉机器人也可以引。一起跳没有和打碟共用底座：打碟的「跟着跳」是主站里的另一套（10 个动作，每拍看手的加速度够不够 2.5 m/s²）；一起跳是 20 个动作、party-base 的打分。以后打碟想用一起跳的动作库或打分，`games/dance/` 和 `games/party-base/src/scoring.ts` 都是纯 TypeScript，可以直接引。一起跳接传感器（A2）时会参考打碟的 `site/src/party/dj/phone/DancePad.tsx`（iPhone 授权、去掉重力）。
-- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/party/people/*`、`/party/covers/*` 这些，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`games/party-server/src/server/worker.ts` 最后那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
+- 来自 抓紧了（2026-12-22）：没有的文件回 404 却让手机记一年。改好了（12-22 晚上，`fileOf`），不用再做。
 
 ## 最近的改动
 

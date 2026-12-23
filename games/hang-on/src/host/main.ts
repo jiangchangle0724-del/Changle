@@ -18,7 +18,7 @@ import { EMOTE_GAP_MS, EMOTES, FART_GAP_MS, FART_REACH, fartKind, type EmoteId }
 import { emotePicker } from '../emote-picker';
 import { AchvRound, type AchvId, type Award } from '../achievements';
 import { loadAchvs, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
-import { installReports, reportError, watchCanvas, type ReportContext } from '../report';
+import { installReports, reportError, reportStuck, watchCanvas, type ReportContext } from '../report';
 import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
 import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
 import { decodeLevel, isCustom } from '../custom';
@@ -321,6 +321,7 @@ function openMenu(): void {
       if (phase === 'playing') music.setPhase('playing');
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
+    ...(phase === 'playing' && localOn() && sim.canBack ? { back: { start: sim.checkpoint < 0, go: () => void sim.back(localIndex()) } } : {}),
     lobby: () => link?.act({ type: 'LOBBY' }),
     ...(localOn()
       ? {
@@ -1985,6 +1986,7 @@ function sendStatus(): void {
 
 function onEvents(): void {
   for (const ev of sim.events) {
+    if (ev.type === 'stuck') reportStuck(ev, sim.players[ev.player]?.arms.map((a) => a.hand) ?? [], sim.time);
     // 成就（11-25）：松手、召唤、接住、红包、道具、被撞晕、掉进汤里
     award(roundNow().onEvent(ev));
     // 精彩回放（11-26）：值得回放的事记一下，从事前 3 秒录到事后 1.5 秒
@@ -2353,6 +2355,8 @@ function frameBody(now: number): void {
   if (homeDirty || (phase === 'lobby' && now - homeAt > 1000)) showHome();
   stage.home = phase === 'lobby' ? front.scene() : null;
   stage.podium = phase === 'results' && !replay ? results.scene() : null;
+  // 好一会儿没往前走就指路；手把手教的时候先不插嘴
+  stage.guide = phase === 'playing' && !replay && !coach?.open;
   const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
   stage.ghost = ghost ? { p: ghost, name: tr('最快的你', 'Your best'), look: playerLook(0) } : null;
   broadcast(now);
