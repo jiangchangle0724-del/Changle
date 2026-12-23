@@ -1,4 +1,4 @@
-// A new room is the nearest free one of a handful (server nearest.ts).
+// A new room is the nearest free one of a dozen (server nearest.ts).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nearest } from "../src/server/nearest";
@@ -17,12 +17,21 @@ test("the nearest comes first, however long it took to be made; a taken one isn'
   const found = await nearest([
     { code: "far", room: room(80) },
     { code: "taken", room: room(2, 0, true) },
-    { code: "near", room: room(8, 45) },
-    { code: "middle", room: room(30) }
+    { code: "near", room: room(18, 120) },
+    { code: "middle", room: room(45) }
   ]);
-  assert.deepEqual(names(found).slice(0, 2), ["near", "middle"]);
-  assert.ok(!names(found).includes("taken"));
-  assert.ok(found[0].away >= 7 && found[0].away < 28, `${found[0].away} ms: its distance, not its making`);
+  assert.deepEqual(names(found), ["near", "middle", "far"]);
+  assert.ok(found[0].away >= 17 && found[0].away < 42, `${found[0].away} ms: its distance, not its making`);
+});
+
+test("one that's as near as it gets is taken at once", async () => {
+  const from = Date.now();
+  const found = await nearest([
+    { code: "here", room: room(3, 20) },
+    { code: "far", room: room(90) }
+  ]);
+  assert.deepEqual(names(found), ["here"]);
+  assert.ok(Date.now() - from < 90);
 });
 
 test("nobody waits for one that never answers, or for one that fails", async () => {
@@ -30,10 +39,10 @@ test("nobody waits for one that never answers, or for one that fails", async () 
   const found = await nearest<Asked>([
     { code: "lost", room: { here: () => new Promise<boolean>(() => undefined) } },
     { code: "broken", room: { here: () => Promise.reject(new Error("no")) } },
-    { code: "here", room: room(10) }
+    { code: "there", room: room(20) }
   ]);
-  assert.deepEqual(names(found), ["here"]);
-  assert.ok(Date.now() - from < 400);
+  assert.deepEqual(names(found), ["there"]);
+  assert.ok(Date.now() - from < 600);
 });
 
 test("none free: none offered, and at once", async () => {

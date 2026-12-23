@@ -3,7 +3,7 @@ import type { StagePerson } from "../Stage";
 import { SHOW, hourAt, showAt } from "../hours";
 import { limboStyle } from "../music";
 import { takeLight, takeWord, type Highlight } from "../replay";
-import { wants3d } from "../scene3d/gl";
+import { films3d } from "../scene3d/gl";
 import type { ShotName } from "../scene3d/shots";
 import { createWorld, slowly, type World } from "../scene3d/world";
 import { festiveNow } from "../season";
@@ -37,13 +37,21 @@ export type Reel = {
   day: string;
 };
 
-/** How big it can be (its width), and how many bits a second that takes. */
-const SIZES = [
-  { wide: 1080, bits: 7_000_000 },
-  { wide: 720, bits: 3_600_000 },
-];
-/** A phone that would take longer than this over the big one makes the small one (seconds). */
-const PATIENCE_S = 24;
+/** One way to make it: how wide, how many bits a second that takes, with everybody drawn flat, and how long it may take (seconds, going by its first pictures) before the next way is tried instead. */
+type Way = { wide: number; bits: number; flat?: boolean; within: number };
+const BIG = { wide: 1080, bits: 7_000_000 };
+const SMALL = { wide: 720, bits: 3_600_000 };
+/** The best first. A film with flat people in it (as a phone that can't keep up with the 3D has them on its stage) is better than none, and than minutes of waiting. */
+const ways = (): Way[] => {
+  const all: Way[] = films3d()
+    ? [{ ...BIG, within: 24 }, { ...SMALL, within: 60 }, { ...SMALL, flat: true, within: Infinity }]
+    : [{ ...BIG, flat: true, within: 24 }, { ...SMALL, flat: true, within: Infinity }];
+  const small = dev()?.wide;
+  // (18 by 32: whole, even numbers of pixels either way)
+  return small ? all.map((w) => ({ ...w, wide: 18 * Math.round((small * w.wide) / BIG.wide / 18), bits: 2_500_000, within: Infinity })) : all;
+};
+/** Nothing has come of a picture (or of the last of it) for this long (seconds): this way isn't going to work. */
+const STUCK_S = 30;
 /** The stage works in a phone's own pixels, so names and all come out as big as they are in the game. */
 const PHONE = 360;
 /** The part of the picture the stage has to itself (Stage.tsx's `free`), on that phone. */
@@ -53,9 +61,13 @@ const FREE_CLOSE = { top: { x: PHONE / 2, y: 235, w: PHONE, h: 408 }, photo: { x
 /** The last words come up this long after the champion does (seconds). */
 const CLOSE_S = 1.5;
 
-class TooSlow extends Error {}
-/** The phone went off to do something else half way, and took the graphics with it: worth another go. */
-class Interrupted extends Error {}
+class TooSlow extends Error {
+  name = "TooSlow";
+}
+/** The phone took the 3D's graphics away half way (it went off to do something else, or it needed them): what's left can still be drawn. */
+class Interrupted extends Error {
+  name = "Interrupted";
+}
 /** This browser writes no kind of video: trying again won't help. */
 class NoFilms extends Error {
   name = "NoFilms";
@@ -72,6 +84,15 @@ const breathe = () =>
     pipe.port1.onmessage = () => go();
     pipe.port2.postMessage(0);
   });
+/** An encoder that takes a picture and never answers would keep everybody waiting for ever (Safari's has done that: mediabunny's issue 587). */
+const soon = async <T>(work: Promise<T>, secs = STUCK_S): Promise<T> => {
+  let id = 0;
+  try {
+    return await Promise.race([work, new Promise<never>((_, no) => (id = window.setTimeout(() => no(new Error("no answer")), secs * 1000)))]);
+  } finally {
+    window.clearTimeout(id);
+  }
+};
 
 /** The evening of a turn: its own bar's, so the film goes from sunset to night. */
 const FIRST = 20;
@@ -132,10 +153,10 @@ const wordsOf = (r: Reel) => ["LIMBO", r.word, r.tag.name ?? "", r.tag.text, r.d
 
 export type Shooting = { signal: AbortSignal; /** how far it is (0 to 1) */ progress(p: number): void };
 
-/** One go at it, this big. */
-async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { wide: number; bits: number }, codec: VideoCodec, sound: AudioCodec | null, type: { display: string; body: string }, last: boolean, { signal, progress }: Shooting): Promise<Blob> {
+/** One go at it, this way. (`mark`: where it has got to, for whoever has to find out why it didn't come out.) */
+async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, way: Way, codec: VideoCodec, sound: AudioCodec | null, type: { display: string; body: string }, mark: { at: string }, { signal, progress }: Shooting): Promise<Blob> {
   const { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality } = await import("mediabunny");
-  const k = size.wide / W;
+  const k = way.wide / W;
   const fps = dev()?.fps ?? FPS;
   const css = getComputedStyle(on);
   const stop = css.getPropertyValue("--stop").trim() || "#ff4d6d";
@@ -145,17 +166,18 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
   people.addEventListener("webglcontextlost", () => (lost = true));
   const heard: Heard[] = [];
   let at = 0;
-  const world = createWorld(people, { gel: reel.gel, hour: hourAt(FIRST), reduced: false, drawn: !wants3d(), festive: festiveNow(), heard: (what) => heard.push({ what, at }) });
+  const world = createWorld(people, { gel: reel.gel, hour: hourAt(FIRST), reduced: false, drawn: !!way.flat, festive: festiveNow(), heard: (what) => heard.push({ what, at }) });
   const tall = (PHONE * H) / W;
-  const view = (v: typeof FREE) => world.resize(PHONE, tall, size.wide / PHONE, v);
+  const view = (v: typeof FREE) => world.resize(PHONE, tall, way.wide / PHONE, v);
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
-  const picture = new CanvasSource(on, { codec, quality: new Quality({ bitrate: size.bits }), keyFrameInterval: 2 });
+  const picture = new CanvasSource(on, { codec, quality: new Quality({ bitrate: way.bits }), keyFrameInterval: 2 });
   output.addVideoTrack(picture, { frameRate: fps });
   const band = sound ? new AudioBufferSource({ codec: sound, quality: new Quality({ bitrate: 160_000 }) }) : null;
   if (band) output.addAudioTrack(band);
-  const check = () => {
+  /** (`drawing`: once every picture is in, the 3D may go) */
+  const check = (drawing = true) => {
     if (signal.aborted) throw new DOMException("called off", "AbortError");
-    if (lost) throw new Interrupted();
+    if (lost && drawing) throw new Interrupted();
   };
   try {
     view(FREE);
@@ -172,7 +194,7 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
     for (let i = 0; i < 6; i++) world.frame((clock += 0.09));
     heard.length = 0;
 
-    await output.start();
+    await soon(output.start());
     const count = Math.round(script.total * fps);
     const dt = 1 / fps;
     const top = script.shots[script.shots.length - 1];
@@ -180,6 +202,7 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
     let began = 0;
     let pace = 1;
     for (let i = 0; i < count; i++) {
+      mark.at = `${i}/${count}`;
       check();
       at = i * dt;
       const n = filmAt(script, at);
@@ -193,35 +216,40 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
       // (time on the stage goes a little faster or slower while they are under the bar, so they come up on the beat)
       const { people: here } = world.frame((clock += dt * pace));
       const how = n.take?.stage === "how";
-      const way = how ? (here.find((p) => p.id === n.take!.clip.who)?.way ?? 0) : 0;
-      if (!way || n.shot.k !== "turn") pace = 1;
-      else if (pace === 1 && at < n.shot.through) pace = slowly(way, dt) / (n.shot.through - n.shot.how);
+      const along = how ? (here.find((p) => p.id === n.take!.clip.who)?.way ?? 0) : 0;
+      if (!along || n.shot.k !== "turn") pace = 1;
+      else if (pace === 1 && at < n.shot.through) pace = slowly(along, dt) / (n.shot.through - n.shot.how);
       else if (at >= n.shot.through) pace = 1;
       painter.draw({ dt, horizon: (world.horizon() * W) / PHONE, yaw: world.yaw(), people, say, near: light?.near ?? 0, flood: light?.flood ?? 0, tone: light?.tone ?? "gel", dusk: how, wipe: n.wipe, close: Math.max(0, close / 0.7) });
-      await picture.add(at, dt);
+      await soon(picture.add(at, dt));
       progress((i / count) * 0.94);
       await breathe();
-      // (the first few are the slow ones: everything is being made ready)
+      // (the first few are the slow ones: everything is being made ready. Eight more show whether there's any hope, thirty whether it's worth it)
       if (i === 14) began = performance.now();
-      if (i === 44 && !last && ((performance.now() - began) / 30) * count > PATIENCE_S * 1000) throw new TooSlow();
+      if (i === 22 || i === 44) {
+        const secs = (((performance.now() - began) / (i - 14)) * count) / 1000;
+        if (secs > way.within * (i === 22 ? 2 : 1)) throw new TooSlow(`${Math.round(secs)} s`);
+      }
     }
+    mark.at = "the sound";
     picture.close();
     if (band) {
       // (a film without its sound is better than none)
-      const mix = await filmSound(script, reel, heard).catch(() => hush(script.total));
-      check();
-      await band.add(mix);
+      const mix = await soon(filmSound(script, reel, heard), STUCK_S * 2).catch(() => hush(script.total));
+      check(false);
+      await soon(band.add(mix));
       band.close();
     }
+    mark.at = "the end";
     progress(0.98);
-    await output.finalize();
-    check();
+    await soon(output.finalize());
+    check(false);
     const { buffer } = output.target;
     if (!buffer || buffer.byteLength < 10_000) throw new Error("nothing written");
     progress(1);
     return new Blob([buffer], { type: "video/mp4" });
   } catch (e) {
-    if (output.state === "started" || output.state === "pending") await output.cancel().catch(() => undefined);
+    if (output.state === "started" || output.state === "pending") await soon(output.cancel(), 5).catch(() => undefined);
     throw e;
   } finally {
     world.dispose();
@@ -249,10 +277,10 @@ async function soundOf(): Promise<AudioCodec | null> {
     return (out.target.buffer?.byteLength ?? 0) > 200;
   };
   try {
-    if (await writes().catch(() => false)) return "aac";
+    if (await soon(writes(), 10).catch(() => false)) return "aac";
     const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
     registerAacEncoder();
-    return (await writes()) ? "aac" : null;
+    return (await soon(writes(), 15)) ? "aac" : null;
   } catch {
     return null;
   }
@@ -266,20 +294,25 @@ export async function makeFilm(reel: Reel, on: HTMLCanvasElement, how: Shooting)
   const work: Shooting = { signal: how.signal, progress: (p) => how.progress((most = Math.max(most, p))) };
   const [type, sound] = await Promise.all([typefaces(wordsOf(reel)), soundOf()]);
   const script = filmScript(reel.clips, limboStyle(Math.max(3, reel.level)).bpm);
-  const sizes = dev()?.wide ? [{ wide: dev()!.wide!, bits: 2_500_000 }] : SIZES;
-  for (const [i, size] of sizes.entries()) {
-    // (every chat and album plays H.264; the others are for a computer that can't write it)
-    const codec = await getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: size.wide, height: (size.wide * H) / W, frameRate: FPS, quality: new Quality({ bitrate: size.bits }) });
-    if (!codec) continue;
-    const last = i === sizes.length - 1;
+  /** what went wrong with each way */
+  const notes: string[] = [];
+  let flatOnly = false;
+  for (const way of ways()) {
+    if (flatOnly && !way.flat) continue;
+    const mark = { at: "the start" };
+    let codec: VideoCodec | null = null;
     try {
-      return await shoot(reel, script, on, size, codec, sound, type, last, work);
+      // (every chat and album plays H.264; the others are for a computer that can't write it)
+      codec = await soon(getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: way.wide, height: (way.wide * H) / W, frameRate: FPS, quality: new Quality({ bitrate: way.bits }) }));
+      if (codec) return await shoot(reel, script, on, way, codec, sound, type, mark, work);
     } catch (e) {
-      // (too slow at that size, or it said it could write one that big and couldn't)
-      if (last || how.signal.aborted || e instanceof Interrupted) throw e;
+      // (too slow that way, or it said it could write one that big and couldn't, or the 3D was taken away)
+      if (how.signal.aborted) throw e;
+      if (e instanceof Interrupted) flatOnly = true;
+      notes.push(`${way.wide}${way.flat ? " flat" : ""} ${codec} at ${mark.at}: ${e instanceof Error ? `${e.name} ${e.message}`.trim() : String(e)}`);
     }
   }
-  throw new NoFilms();
+  throw notes.length ? new Error(`limbo film: ${notes.join("; ")}`) : new NoFilms();
 }
 
 export type { Shot };

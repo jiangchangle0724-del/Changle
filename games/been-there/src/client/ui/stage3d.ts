@@ -102,6 +102,8 @@ export const stage: {
   /** The camera over the board, the board's width it was worked out for, and the element it moved. */
   cam: { c: Cam; size: number; el: Element } | null;
   ride: RideNow | null;
+  /** Where each team's token stood on its space before it was last sent on, by seat (board units). */
+  stood: Map<number, { x: number; y: number }>;
   /** Walks the board is playing, by seat. A ride takes precedence, a flight follows the token. */
   walks: Map<number, Walk>;
   /** The room the 3D board sits in, as it looks now (world3d/room.ts): its far wall and the window's
@@ -135,7 +137,7 @@ export const stage: {
    * plays each on the board at the same moment, as coins from traveler to traveler (world3d/coins.ts).
    * Written by the page, read by the layer. */
   pays: PayNow[];
-} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, stamp: null, pays: [] };
+} = { cam: null, ride: null, stood: new Map(), walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, stamp: null, pays: [] };
 
 /** The page is about to play these payments, at `at` (the performance clock). Old ones are dropped. */
 export function notePays(list: Omit<PayNow, "at">[], at: number): void {

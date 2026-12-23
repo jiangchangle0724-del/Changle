@@ -138,4 +138,4 @@
 - 2026-12-22 分享出去的图：
   - 首页自己的链接一直在发老图（深蓝底一个小标志）。新图 `og/default.jpg` 早就画好了，但出包时先找 .png，旁边那张老的 `default.png` 被拿走了。现在先找 .jpg；工具页、按场合挑也跟着换了。
   - 还在用老平面标志的五个游戏换成自己的 3D 画面：谁是卧底（`scripts/art/undercover_how.py`）、到此一游、神回复、七八九、打碟（`scripts/art/link_pictures.py`）。
-  - 谁是卧底和神回复卡片上「怎么玩」的三张也换成它们自己的舞台（`undercover_how.py`、`punchline_how.py`；第一篇小红书就发谁是卧底）。还是线条图标的只剩藏在人群里和一起跳，由它们自己的对话画。
+  - 谁是卧底和神回复卡片上「怎么玩」的三张也换成它们自己的舞台（`undercover_how.py`、`punchline_how.py`；第一篇小红书就发谁是卧底）。最后两个还是线条图标的也换了：藏在人群里用它自己的摄影棚（`games/hide-crowd/tools/studio/card.mjs`），一起跳用它自己的舞台（`scripts/art/dance_how.py`），22 个游戏的 66 张里没有一张是线条图标了；一起跳的三句话改成现在的样子（投到电视或者一台手机、老师先教、跳完亮星星）。

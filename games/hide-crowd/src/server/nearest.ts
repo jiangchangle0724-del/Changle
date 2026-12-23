@@ -1,8 +1,8 @@
-// A new room is the nearest of a handful (Steve, 2026-12-22: "多人联机玩起来还是会有延迟"). A Durable Object
+// A new room is the nearest of a dozen (Steve, 2026-12-22: "多人联机玩起来还是会有延迟"). A Durable Object
 // stays for good where its code was first asked for, and where that is can't be chosen, only hinted at:
 // ten codes asked for in western North America answered Vancouver in 10 to 83 ms, ten asked for from there
 // in 28 to 43 (2026-12-23). So the Worker, which runs right beside whoever opens the room, offers itself a
-// few codes, sees which free one answers first, and takes that.
+// dozen codes, sees how far each free one is, and takes the nearest.
 
 export interface Offer<T> {
   code: string;
@@ -13,8 +13,13 @@ export interface Found<T> extends Offer<T> {
   away: number;
 }
 
-/** once one has answered, the others get this much longer: one that was slow to be made may still be nearer */
-const GRACE_MS = 60;
+/** an answer this quick is as near as it gets: nobody else is waited for */
+const CLOSE_MS = 12;
+/**
+ * once one has answered, the others get this much longer: a nearer one may only have been slower to be made
+ * (with 60 ms, seven rooms of ten opened from Vancouver were 27 to 43 ms away, and three 10)
+ */
+const GRACE_MS = 220;
 /** and none is waited for longer than this */
 const LONGEST_MS = 3_000;
 
@@ -33,8 +38,10 @@ export async function nearest<T extends { here(): Promise<boolean> }>(offers: re
         if (await offer.room.here()) return;
         const from = Date.now();
         if (await offer.room.here()) return;
-        found.push({ ...offer, away: Date.now() - from });
-        if (found.length === 1) setTimeout(done, GRACE_MS);
+        const away = Date.now() - from;
+        found.push({ ...offer, away });
+        if (away <= CLOSE_MS) done();
+        else if (found.length === 1) setTimeout(done, GRACE_MS);
       };
       void ask()
         .catch(() => undefined)
