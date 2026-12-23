@@ -41,7 +41,8 @@ export function Called({ ring }: { ring: Ring }) {
   useEffect(() => {
     const { who, msg } = ring;
     const code = tableIn(msg.body);
-    if (!who || !code || no.current.has(code) || window.location.pathname === `/t/${code}`) return;
+    // (at that table already, or in the chat with them, where the call is a card of its own)
+    if (!who || !code || no.current.has(code) || [`/t/${code}`, `/chat/${who.id}`].includes(window.location.pathname)) return;
     setInfo(null);
     setCall((c) => ({ who, code, n: (c?.n ?? 0) + 1 }));
     sfx.pop();
