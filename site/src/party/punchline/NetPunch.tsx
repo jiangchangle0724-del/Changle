@@ -21,7 +21,7 @@ import { Chat, isHalf, Sent, useIdeas, type Draft } from "./parts";
 import { Go } from "./ShellActions";
 import { titleS } from "./show/Backstage";
 import { useCountdown } from "./show/clock";
-import { Comedian, pic, ROWS, SIDES } from "./show/pieces";
+import { Comedian, Line, pic, ROWS, SIDES } from "./show/pieces";
 import { useLaughs } from "./show/laughs";
 import { Stage, type Who } from "./show/Stage";
 import { TurnClock } from "./show/Turn";
@@ -125,9 +125,12 @@ export function NetPunch({ v, onLeave }: { v: PunchView; onLeave: () => void }) 
       <div className="pn is-net" data-phase={v.phase}>
         {page}
         {v.phase === "write" && !asks.length && !v.how?.say && titled && (
-          <p className="pn-watching" role="status">
-            {v.audience.includes(me) ? (zh ? "这局你是观众：不用写，等着投票，下一局你先写" : "You're in the audience: no writing, just voting. You write first next game") : zh ? "这一轮你负责投票" : "You're voting this round"}
-          </p>
+          <Line
+            as="p"
+            className="pn-watching"
+            role="status"
+            text={v.audience.includes(me) ? (zh ? "这局你是观众：不用写，等着投票，下一局你先写" : "You're in the audience: no writing, just voting. You write first next game") : zh ? "这一轮你负责投票" : "You're voting this round"}
+          />
         )}
         <Foot v={v} who={who} chatting={chatting} onDie={throwLine} />
       </div>
@@ -315,12 +318,12 @@ function Pad({ v, who, children }: { v: PunchView; who: Who; children?: ReactNod
   return <StandingPad v={v} who={who} />;
 }
 
-function Big({ mascot, line, small, children }: { mascot: string; line: ReactNode; small?: ReactNode; children?: ReactNode }) {
+function Big({ mascot, line, small, children }: { mascot: string; line: string; small?: string; children?: ReactNode }) {
   return (
     <div className="pn-pad">
       <img className="pn-pad-toy" src={art("mascot", mascot)} alt="" draggable={false} />
-      <strong className="pn-pad-line">{line}</strong>
-      {small && <p className="pn-pad-small">{small}</p>}
+      <Line className="pn-pad-line" text={line} />
+      {small && <Line as="p" className="pn-pad-small" text={small} />}
       {children}
     </div>
   );
@@ -335,12 +338,12 @@ function OnStage({ v, m, now }: { v: PunchView; m: PunchMatch; now: () => number
   const a = m.answers[m.turn!];
   return (
     <div className="pn-pad is-flood is-on" style={{ ["--side" as string]: sideOf(m, m.turn!) } as React.CSSProperties}>
-      <p className="pn-pad-ask">{zh ? m.prompt.zh : m.prompt.en}</p>
+      <Line className="pn-pad-ask" text={zh ? m.prompt.zh : m.prompt.en} />
       <span className="pn-pad-toy">
         <Comedian side={m.turn === 0 ? 0 : 1} pose="talk" />
       </span>
-      <strong className="pn-pad-line">{a.safety ? (zh ? "念出来！" : "Read it out!") : zh ? "轮到你，说一句！" : "You're up. Say yours!"}</strong>
-      {a.safety && <p className="pn-pad-quote">{a.text}</p>}
+      <Line className="pn-pad-line" text={a.safety ? (zh ? "念出来！" : "Read it out!") : zh ? "轮到你，说一句！" : "You're up. Say yours!"} />
+      {a.safety && <Line as="p" className="pn-pad-quote" text={a.text} />}
       <TurnClock m={m} phaseAt={v.phaseAt} now={now} sound={false} lang={lang} />
     </div>
   );
@@ -355,8 +358,8 @@ function Yours({ m, text }: { m: PunchMatch; text: string }) {
       <span className="pn-pad-toy">
         <Comedian side={m.mine === 0 ? 0 : 1} pose="talk" />
       </span>
-      <strong className="pn-pad-line">{zh ? "台上有你的，别笑场" : "One of these is yours. Keep a straight face"}</strong>
-      <p className="pn-pad-quote">{text}</p>
+      <Line className="pn-pad-line" text={zh ? "台上有你的，别笑场" : "One of these is yours. Keep a straight face"} />
+      <Line as="p" className="pn-pad-quote" text={text} />
     </div>
   );
 }
@@ -389,7 +392,7 @@ function ResultPad({ v, m }: { v: PunchView; m: PunchMatch }) {
             <Comedian side={slot === 0 ? 0 : 1} pose={won ? "win" : (m.final ? n > 0 : n === top && n > 0) ? "wow" : "lose"} />
           </span>
         )}
-        {line && <strong className="pn-pad-line">{line}</strong>}
+        {line && <Line className="pn-pad-line" text={line} />}
         <b className="pn-pad-points tabular">+{mine.points ?? 0}</b>
         {!m.forfeit && !m.final && <p className="pn-pad-small">{zh ? `${n} 票` : `${n} ${n === 1 ? "vote" : "votes"}`}</p>}
         {mine.safety && <p className="pn-pad-small">{zh ? "现成的答案，分数减半" : "Stock answer: half points"}</p>}

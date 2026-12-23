@@ -48,6 +48,14 @@ export function titleBeats(tl: gsap.core.Timeline, q: (sel: string) => HTMLEleme
   tl.to(q(".pn-title"), { autoAlpha: 0, y: -60, scale: 0.8, duration: 0.35, ease: "power2.in" }, s - 0.35);
 }
 
+/** On a phone: the least a face and its name take, side by side, and the space between two. */
+const LEAST = 62;
+const GAP = 8;
+/** The words over the faces with the time left, the host's advice under them (both with the space beside them), and what stays free above and below. */
+const HEAD = 124;
+const TIP = 76;
+const AIR = 24;
+
 /**
  * While everyone writes: who is still at it (three dots, like a chat), who has sent theirs (an answer
  * nobody can read yet), the time left, and the host with something to say about being funny.
@@ -76,8 +84,19 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
   // (a small phone, or one on its side: who is still writing matters more than the host's advice)
   const top = box.top + hemOf(box);
   const room = box.bottom - top;
-  const tight = !tv && room < 190 + Math.ceil(v.players.length / Math.max(1, Math.floor((box.w - 32) / 84))) * 124;
-  const face = tv ? (v.players.length > 6 ? 116 : 136) : tight ? 46 : 54;
+  const n = v.players.length;
+  // the same number in every row: three and two rather than four and one, and five side by side where they fit
+  const across = Math.max(1, box.w - 32);
+  const rows = Math.ceil(n / Math.max(1, Math.floor((across + GAP) / (LEAST + GAP))));
+  const per = Math.ceil(n / rows);
+  const most = Math.min(76, Math.floor((across - (per - 1) * GAP) / per));
+  /** how tall the faces are together: the dots over each, the face, the name (show.css), and the space between rows */
+  const tall = (w: number, face: number) => rows * (w * 0.4 + face + 12 + 21) + (rows - 1) * 16;
+  const full = Math.min(54, most - 8);
+  const tight = !tv && room < tall(most, full) + HEAD + AIR;
+  const tip = tv || (!tight && room >= tall(most, full) + HEAD + TIP + AIR);
+  const face = tv ? (n > 6 ? 116 : 136) : tight ? Math.min(46, most - 8) : full;
+  const wide = tight ? Math.min(66, most) : most;
   return (
     <div className="pn-write" ref={root} style={{ paddingTop: tv ? 0 : top, paddingBottom: tv ? 0 : box.h - box.bottom }}>
       <RoundTitle v={v} lang={lang} tx={tx} />
@@ -91,12 +110,12 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
             </b>
           )}
         </header>
-        <ul className={`pn-writers n${v.players.length}`}>
+        <ul className={`pn-writers n${n}`} style={tv ? undefined : ({ ["--w"]: `${wide}px`, maxWidth: per * wide + (per - 1) * GAP + 1 } as React.CSSProperties)}>
           {v.players.map((pid) => (
             <Writer key={pid} done={!v.writing.includes(pid)} sound={sound} color={who(pid).color} face={who(pid).face(face)} name={pid === me ? tx("你", "You") : who(pid).name} seed={pid} />
           ))}
         </ul>
-        {!tight && <Host lang={lang} at={v.phaseAt} now={now} />}
+        {tip && <Host lang={lang} at={v.phaseAt} now={now} />}
       </div>
     </div>
   );
@@ -118,13 +137,14 @@ function Writer({ done, sound, color, face, name, seed }: { done: boolean; sound
   }, [done, sound]);
   // (how long the blacked-out words look says nothing: it comes from their seat)
   const w = [...seed].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const first = 34 + (w % 4) * 6;
   return (
     <li className={`pn-writer ${done ? "is-done" : ""}`} ref={ref} style={{ ["--c" as string]: color } as React.CSSProperties}>
       <span className="pn-said" aria-hidden="true">
         {done ? (
           <>
-            <i style={{ width: `${34 + (w % 4) * 6}%` }} />
-            <i style={{ width: `${26 + (w % 3) * 8}%` }} />
+            <i style={{ width: `${first}%` }} />
+            <i style={{ width: `${Math.min(26 + (w % 3) * 8, 86 - first)}%` }} />
             <i style={{ width: `${48 + (w % 5) * 7}%` }} />
           </>
         ) : (

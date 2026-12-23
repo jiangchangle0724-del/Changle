@@ -1,6 +1,7 @@
 import { Download, Share } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
 import { useStore } from "../../store";
@@ -81,6 +82,7 @@ export function PosterSheet({ open, onClose, input, net = false }: { open: boole
             {shareable && (
               <Button size="lg" block icon={Share} onClick={() => void share()}>
                 {zh ? "发给朋友" : "Send it"}
+                <Tick />
               </Button>
             )}
             {!shareable && !weChat && (
@@ -94,6 +96,7 @@ export function PosterSheet({ open, onClose, input, net = false }: { open: boole
                 }}
               >
                 {zh ? "保存图片" : "Save the picture"}
+                <Tick />
               </Button>
             )}
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { nudge } from "./words";
 
 /*
  * Giant type. An answer is a word or eighty characters, on a phone or across a TV: it is set at the
@@ -56,7 +57,25 @@ export function fit(el: HTMLElement, w: number, h: number, min: number, max: num
   range.selectNodeContents(el);
   const k = el.getBoundingClientRect().width / Math.max(1, el.offsetWidth) || 1;
   const ink = Math.min(el.offsetWidth, range.getBoundingClientRect().width / k || el.offsetWidth);
-  return { size, w: Math.max(1, ink), h: Math.max(1, el.offsetHeight) };
+  const block = { size, w: Math.max(1, ink), h: Math.max(1, el.offsetHeight) };
+  level(el, size);
+  return block;
+}
+
+/** Each line in the middle to the eye: one that ends in a full-width mark moves over by the half of it that is empty. */
+function level(el: HTMLElement, size: number) {
+  const bits = [...el.querySelectorAll<HTMLElement>(".pn-bit")];
+  if (!bits.length) return;
+  const tops = bits.map((b) => b.offsetTop);
+  let from = 0;
+  bits.forEach((_, i) => {
+    if (i + 1 < bits.length && Math.abs(tops[i + 1] - tops[i]) < size * 0.6) return;
+    const row = bits.slice(from, i + 1);
+    const by = nudge(row.map((b) => b.textContent).join(""));
+    const left = by ? `${by}em` : "";
+    for (const b of row) if (b.style.left !== left) b.style.left = left;
+    from = i + 1;
+  });
 }
 
 /** The stage in its own px, and how much of it the bars above and below leave free. */
