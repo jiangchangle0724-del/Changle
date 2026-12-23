@@ -92,12 +92,48 @@
   max-width: none;
   pointer-events: none;
 }
-.jar-scene {
+.jar-scene,
+.jar::before {
   top: 0;
   left: 50%;
   width: calc(var(--u) * 561);
   height: calc(var(--u) * 414);
   transform: translateX(-50%);
+}
+/* On a slow line, until its picture has come: the same one, 72 pixels wide (a kilobyte) and out of focus. The
+   real one comes up over it when all of it is there, and then the stars (Jar.tsx). */
+.jar-scene {
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.jar[data-laid] .jar-scene {
+  opacity: 1;
+}
+.jar::before {
+  content: "";
+  position: absolute;
+  background: url("data:image/webp;base64,UklGRgIEAABXRUJQVlA4WAoAAAAQAAAARwAANAAAQUxQSDUBAAART6CgbRs2VBbdvxERWErOpyrgCACbNnK5Y+Tj0fLh5iSHG9PIdyPfrUzbTYWRW783qSwfrhH9nwDxHwwAAHwpRESN0ks0jwhqHte1h+ByASUAbBwsZvjEvoZkpKaFxzUYOOwjSlFaai+YAMSvAH5imYIYewgGRBhn+IwGUAAQ6jjHF8qEkqHGIQ+QHmrpIZIyJUKt+UINA+IhfwojPyqOY40y9LB2/Nq31tr63fEwT7B+fNyzxI8pDlOxzjsZp6BrGc8yLveWddelxWNHHbpM9cxXsOO0HtcHadWy5yn3fCVKg2+C0uJb+WpNvjnKJ1+Zcs5XpBi+HEX0ueqC3OJaoa1y5WmizbMnHE2fo55zERcco8L90m1acB70afUpwWteKKc5wR4evdasrd1tDQm/AUBGfEsAVlA4IKYCAABwDgCdASpIADUAPyV0s1KuJiSirnqsWcAkiWwAyjRnv0m9IE/RTt0ud700Deav8tNMxmE6VCGbb/f6i6blXluRQFzpOjfCi4Ex2RJiH4u/MNsa/dOadbyCpS5fv4lKFP6u409w+hMJPTJYa4q5V3CQpptx+madF+/jHxIgAP74eTnd4eQoX+8515TzWiqg82Jn/jfpkT1UzygqwWNz2K45dnwtK3kMGUCNqdQXf7f3PjTxK+HIwaCtn6NmNwD9XitQsg0nif7sP5E6wre7Bv42WWeaxJVg8t88zxJ5zV8aqoL0pQ0AUGgUxXsGfgdwBX/yp0e+B0wwz/iSvnC2QqTM5p+LZ7hISwd/O5wsymoECl4bclcvoXKDuDQ2GqhvMQdCYa2GAkXuCE+aBHiZPoD+86AGn1cAnkRIB885U6oQo071lWm8kaCTXHM7GA0ElsYT4BAvMmY4qqPk0wwazHmv7hS4pYcNpK7enUUR7+hhw+Nqli9M5FgwQ3ftsqXxOiZ+IJokSSwdeSxzGyYS/sy/CW+DAYlYeR1UG9Dp/5X1R8bWC3EW9shSmhQ/p2AXtwi0cziQpLaR6rkszb8tYpvuEnwYqmXDHY+GvnRvLHRMOhgfUIY+Jhz3PTg6iJRDq854qJQ7rlfs6sZVJtJXD/NhqgAm9upQt4ofrvQR1+RDFmCw36SGSAsRrb4zrOC5+SS7ITlnAJUJ23iCbMnK0AwclGc24JxpBnmViBT6spoGU4a+ueyXsJfw3BQBY23pEUl/et1GTh1gUiooaSelruveoMBJhCDF8UymPi0oVgx6qnz+pdWXvXJhzDpt6rNz/Wmenyt6FeO4JGHzNjwJZ1H7j8QgeWS/PzJt8l7AVHXGZLFVrMNDv/cSDLkwS4fRuou/jGU4AAA=") 0 0 / 100% 100%;
+  filter: blur(calc(var(--u) * 4));
+  transition: opacity var(--dur-emphasis) var(--ease-out) var(--dur-emphasis);
+  pointer-events: none;
+}
+.jar[data-laid]::before {
+  opacity: 0;
+}
+/* The page's first picture, there before any script (scripts/openingWish.ts): what the app brings before its jar
+   isn't drawn twice. */
+#shell[data-app] > :is(.room-light, .dock),
+#shell[data-app] .home-head,
+#root:has(~ #shell) .tab-loading {
+  visibility: hidden;
+}
+/* (the light comes up softly under a browser's own bar, which is as dark as the night: no straight edge between them) */
+.room-light:has(~ .app .home-wish)::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--space-12) * 1.5);
+  background: linear-gradient(var(--night), transparent);
 }
 /* the stars, and the sky over the jar they fall from: up to the top of the page (Jar.tsx measures it) */
 .jar-stars {
@@ -806,11 +842,21 @@
   position: sticky;
   z-index: 1;
   bottom: calc(-1 * var(--space-6));
-  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-6));
-  padding: var(--space-4) 0 var(--space-6);
-  background: linear-gradient(transparent, var(--color-sheet) var(--space-4));
+  margin: var(--space-1) 0 calc(-1 * var(--space-6));
+  padding: 0 0 var(--space-6);
+  /* (one plain colour: Safari 27 fills what is behind its bar with the colour of whatever sticks to the foot of the
+     page. A gradient is none to it, and it took the button's light) */
+  background: var(--color-sheet);
   --gel: var(--paper);
   --glow: none;
+}
+.write-send::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--space-4);
+  background: linear-gradient(transparent, var(--color-sheet));
+  pointer-events: none;
 }
 
 /* ---------- one wish, all of it ---------- */

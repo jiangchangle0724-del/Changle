@@ -25,16 +25,25 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
         if n: found.append((int(m[1]), int(m[2]), int(n[1]), bool(n[2]), d["udid"], d["name"]))
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 echo "simulator $ID"
+# the site opens in the phone's language: Chinese first, as most of its visitors have it (written down before the
+# phone starts: a running one that is told has to start again, and that is minutes)
+PREFS="$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Library/Preferences"; mkdir -p "$PREFS"
+defaults write "$PREFS/.GlobalPreferences" AppleLanguages -array zh-Hans-CA en-CA
+defaults write "$PREFS/.GlobalPreferences" AppleLocale -string zh_CA
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+if ! xcrun simctl spawn "$ID" defaults read "Apple Global Domain" AppleLanguages | grep -q zh-Hans; then
+  xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
+  xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
+  xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+fi
+echo "up after $SECONDS s"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
-# the site opens in the phone's language: Chinese first, as most of its visitors have it
-xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
-xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
-xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
 curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:4173/
 
 # Safari's first start shows its own welcome; get that over with on a blank page
 xcrun simctl openurl "$ID" "http://127.0.0.1:4173/robots.txt"; sleep 25
+# (iOS 27 is busy with itself for its first minutes on these machines, and a page takes a quarter of a minute to draw)
+if [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ]; then xcrun simctl openurl "$ID" "http://127.0.0.1:4173/"; sleep 300; fi
 if [ -z "${ONLY:-}" ]; then
 xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/home.mp4" & FILM=$!
 sleep 3

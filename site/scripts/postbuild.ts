@@ -22,6 +22,7 @@ import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { type Built, filesOf, openings, withOpening } from "./openings";
+import { openingWish, WISH_LIGHT } from "./openingWish";
 
 const SITE = "https://changle.ca";
 const NAME = "开席 Lazy Susan";
@@ -108,8 +109,6 @@ const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark
 for (const id of toolIds) {
   write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id] }));
 }
-// 许愿罐 at /wish (one wish's address, /wish/<id>, is this page too, so a shared one previews as the jar: public/_redirects)
-write("wish.html", page({ title: `许愿罐 The Wish Jar · ${NAME}`, description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.", path: "/wish", image: picture("wish") ?? picture("default") }));
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
 const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split" };
@@ -166,6 +165,22 @@ write(
     opening.tv,
   ),
 );
+// 许愿罐 at /wish (one wish's address, /wish/<id>, is this page too, so a shared one previews as the jar: public/_redirects), with its first picture in it: openingWish.ts
+const wishOpening = openingWish(html, built);
+write(
+  "wish.html",
+  withOpening(
+    page({
+      title: `许愿罐 The Wish Jar · ${NAME}`,
+      description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.",
+      path: "/wish",
+      image: picture("wish") ?? picture("default"),
+      head: wishOpening.head,
+    }),
+    wishOpening,
+    WISH_LIGHT,
+  ),
+);
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
 write(
@@ -196,9 +211,9 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 const paths = ["/", "/tools", "/wish", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html and tv.html themselves and
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html and wish.html themselves and
 // of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, wishOpening.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)
