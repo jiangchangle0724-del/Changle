@@ -119,9 +119,8 @@ async function licences() {
     parts.push(`=== ${name}\n${url}\n\n${text.trim()}\n`);
   }
   parts.push(
-    "=== The travelers (3d/*.glb)\nhttp://www.makehumancommunity.org/\n\n" +
-      "The people are MakeHuman / MPFB bodies, skins, hair and clothes (CC0 1.0, public domain dedication: https://creativecommons.org/publicdomain/zero/1.0/), built with humanforge (MIT, https://github.com/abdulrehman043/humanforge). " +
-      "Their idle, walk, run and nod moves are Mixamo motion captures (Adobe, https://www.mixamo.com/, used within this game under Mixamo's terms), taken from three.js's examples and fitted to these bodies; their other gestures and their things (camera, pillow, flag, backpack, suitcase, globe, hat) were made for this game.\n",
+    "=== The travelers (3d/*.toy)\n\n" +
+      "The six vinyl toys, their faces, their things and the way they move were made for this game (scripts/toys), out of the same shapes as changle.ca's own toys.\n",
   );
   parts.push("=== Weather data\nhttps://open-meteo.com/\n\nWeather data by Open-Meteo.com, licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\n");
   parts.push(

@@ -59,6 +59,9 @@
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
 - `tv/set`：一台电视，屏幕那块留空，网页往里放东西（`site/scripts/art/telly.py`，屏幕在图里的位置它会打印出来，网页的在 `online/table/tv-set.css`）；
   `tv/lobby-zh` `tv/lobby-en` 是空着的大屏真的样子（`site/scripts/tv_set_shots.py`）。组件是 `online/table/TvSet.tsx`。
+- `cny/`：春节页的唐人街（`site/scripts/art/cny.py`，不照着片打街那座牌楼描，是我们自己的）：`street` 是牌楼和两边的老楼（2160 × 1080，天空透明，烟花能放在屋顶后面；
+  牌楼占中间 45% 宽，路面在底下 13.5%），`cracker` 是一个鞭炮的四个面，`packet` 是飘下来的红包的四个姿势，`open` 是打开的红包（600 × 660，卡片和红纸空着，网页把字写上去）。
+  怎么晃、怎么炸在 `src/season/crackers.ts`。牌楼整张要画 10 分钟，先用 `--draft` 看。
 - 分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。

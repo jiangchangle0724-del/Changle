@@ -77,7 +77,7 @@ function apart<K extends PageScript>(name: K, load: () => Promise<unknown>): { p
     }, []);
     if (got) return <>{render(got.pages)}</>;
     return (
-      <div class="page page-grouped" data-waiting={failed ? undefined : ""}>
+      <div class="page page-grouped page-room page-mid" data-waiting={failed ? undefined : ""}>
         <TopBar />
         {failed ? (
           <div class="empty">

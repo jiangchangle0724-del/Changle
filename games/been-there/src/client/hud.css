@@ -1834,11 +1834,6 @@ html:has(.game) {
 .lobby-card h1 small {
   color: #e4e1f6;
 }
-@media (max-height: 620px) and (max-aspect-ratio: 11/10) {
-  .lobby-card h1 {
-    --logo: 58px;
-  }
-}
 .lobby-goal {
   color: var(--gold);
   font: 700 1rem/1.35 var(--font);
@@ -2193,6 +2188,48 @@ html:has(.game) {
   height: 8px;
   border-radius: 50%;
   background: var(--gold);
+}
+/* (a phone's browser with its bars up, and any phone shorter than a whole iPhone: the card a size down and
+   the picture up a little, so the six travelers stand clear of it. boot.html moves its picture the same) */
+@media (max-height: 780px) and (max-aspect-ratio: 11/10) {
+  .lobby {
+    padding-top: calc(var(--st) + clamp(72px, 100dvh - 452px, 300px));
+  }
+  .lobby-pic::before {
+    background-position: 50% -36px;
+  }
+  .lobby-card {
+    gap: 10px;
+  }
+  .lobby-card::before {
+    top: -40px;
+    background: linear-gradient(transparent, rgba(16, 13, 38, 0.66) 56px, rgba(16, 13, 38, 0.9) 140px, #100d26 230px);
+  }
+  .lobby-card h1 {
+    --logo: 52px;
+  }
+  .lobby-card h1 small {
+    display: none;
+  }
+  .lobby-card .teams button {
+    min-height: 88px;
+    gap: 2px;
+  }
+  .lobby-card .teams .face-ring,
+  .add-face {
+    --ring: 52px !important;
+    width: 52px;
+    height: 52px;
+  }
+  .stepper {
+    height: 48px;
+  }
+  .stepper button {
+    height: 44px;
+  }
+  .btn.big {
+    min-height: 58px;
+  }
 }
 @media (min-aspect-ratio: 11/10) and (min-width: 560px) {
   .lobby {
