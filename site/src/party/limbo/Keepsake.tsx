@@ -86,6 +86,12 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
   const latest = useRef({ poster, reel });
   latest.current = { poster, reel };
   const films = useMemo(() => ended && canFilm() && latest.current.reel() !== null, [ended]);
+  // (the site can be updated while a game goes on, and then the code it would ask for at the end is gone: these few KB
+  // come early, once the stage has all it needs)
+  useEffect(() => {
+    const id = window.setTimeout(() => void Promise.all([import("./poster"), canFilm() && import("./film/film")]).catch(() => undefined), 5000);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Kind>("film");
