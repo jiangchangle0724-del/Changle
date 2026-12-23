@@ -17,8 +17,8 @@ export type Given = { state: EventState } & Partial<Pick<Snapshot, "me" | "host"
  */
 export type Hello = { t: "hi"; key: string };
 
-/** POST /when/api/events */
-export type CreateBody = { title: string; days: Day[]; grain: Grain };
+/** POST /when/api/events. `places`: a call between these cities (engine/call.ts), by the world clock's ids. */
+export type CreateBody = { title: string; days: Day[]; grain: Grain; places?: string[] };
 /** The admin code is shown once, here, and never again. */
 export type Created = { code: string; adminCode: string; state: EventState };
 

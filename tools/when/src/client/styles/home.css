@@ -397,6 +397,34 @@
   padding: calc(var(--fade) + 4px) var(--gutter) calc(var(--safe-bottom) + var(--space-3));
   background: linear-gradient(transparent, var(--table) var(--fade));
 }
+/* a call between places: which, and what they'll see */
+.home-places {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+.home-places svg {
+  flex: none;
+}
+.home-places span {
+  display: grid;
+}
+.home-places b {
+  font-weight: 800;
+}
+.home-places small {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+/* where there's little height the days need the line (the gathering's page says it too) */
+@media (max-height: 620px) {
+  .home-places small {
+    display: none;
+  }
+}
 .steps {
   display: flex;
   flex-wrap: wrap;

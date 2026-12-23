@@ -33,6 +33,8 @@ import { ActorFigure } from "./Puppet";
 import { NextButton, StageBill, StageCut, useActCue, useLate, useTalking, useTopOf, useTwistHold } from "./Act";
 import { BallotForm, Hands } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
+import { useAlong, useEarOpen } from "./along";
+import { Reader, ReaderButtons, ReaderWay } from "./Reader";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { usePicture } from "./PictureSheet";
 import { Press } from "./press";
@@ -232,9 +234,12 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const cue = useActCue(v);
   const hold = useTwistHold(v, cue, Date.now);
   const talking = useTalking(v, cue, Date.now);
-  const settle = useSettle(`${v.round}|${v.phase}|${cue?.i ?? ""}|${hold.holding}|${step.k}|${"i" in step ? step.i : ""}|${v.ready.length}|${v.voted.length}|${v.cast.map((c) => c.pid).join(",")}`);
-  // the game's theme off stage, the scene's own music on it
-  useDramaMusic(v, sound);
+  const settle = useSettle(`${v.round}|${v.phase}|${v.mode === "read" ? "" : (cue?.i ?? "")}|${hold.holding}|${step.k}|${"i" in step ? step.i : ""}|${v.ready.length}|${v.voted.length}|${v.cast.map((c) => c.pid).join(",")}`);
+  // 朗读: the phone is in the reader's hand, and goes along with them (their voice, or at a pace)
+  const along = useAlong(v, cue, true, zh, Date.now, (to) => act(host, "cue", { at: v.cue?.i ?? 0, to }), () => act(host, "cut"));
+  const listening = useEarOpen() && (v.phase === "brief" || v.phase === "act");
+  // the game's theme off stage, the scene's own music on it (a phone that's listening makes no sound of its own)
+  useDramaMusic(v, sound && !listening);
   // 抽签: when nobody volunteered, the light goes round the names before the story
   const briefAt = v.endsAt - BRIEF_MS;
   const casting = useCasting(v, ids.length, briefAt, Date.now);
@@ -242,7 +247,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the act whose mask came off under a held thumb: its drum has rolled already
   const heldFor = useRef(0);
   // 旁白: the phone tells the room what it's about, what to do and who did it
-  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, ids.length), { hands: true, quick: heldFor.current === v.round });
+  useNarration(v, sound && !listening && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, ids.length), { hands: true, quick: heldFor.current === v.round });
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
   // each a puppet, in the colour the player's face has everywhere else (it goes by their name here)
@@ -383,6 +388,16 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         }
       }
     }
+  } else if (v.phase === "act" && cue && along) {
+    // (the reader holds the phone and reads from it: all words, no stage, and nothing to tap)
+    turn = cue.who ?? undefined;
+    actions = <ReaderButtons a={along} settle={settle} />;
+    body = (
+      <>
+        <Reader a={along} v={v} c={cue} />
+        <ReaderWay a={along} />
+      </>
+    );
   } else if (v.phase === "act" && cue) {
     // 跟读: the phone lies on the table with the line on it, or goes from hand to hand; a tap, the next
     const next = (back?: boolean) => act(host, "cue", { at: cue.i, ...(back ? { back: true } : {}) });
@@ -390,23 +405,16 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     actions = <CueButtons c={cue} role="table" talking={talking || Date.now() < cue.starts} crowd={!!v.crowd} nextName={cue.next ? nameOf(cue.next) : undefined} onNext={settle(() => next())} onBack={() => next(true)} onCut={settle(() => act(host, "cut"))} onSkip={hold.holding ? hold.skip : undefined} />;
     body = (
       <>
-        {/* (the reader holds the phone and reads from it: all words, no stage) */}
-        {v.mode !== "read" &&
-          stage(
-            true,
-            true,
-            <>
-              {cue.kind === "beat" && !cue.free && <SceneClock endsAt={v.endsAt} total={v.actMs} now={Date.now} />}
-              {!cue.free && <StageCut clock={cue.kind === "beat"} onCut={settle(() => act(host, "cut"))} />}
-              {slate && <Slate onDone={() => setSlate(false)} />}
-            </>,
-          )}
-        <CueCard v={v} c={cue} actors={actors} now={Date.now} hold={hold} onTap={() => next()} />
-        {v.mode === "read" && (
-          <button type="button" className="dm-act-link" onClick={settle(() => act(host, "cut"))}>
-            {zh ? "不读了，去打星" : "Stop here and vote"}
-          </button>
+        {stage(
+          true,
+          true,
+          <>
+            {cue.kind === "beat" && !cue.free && <SceneClock endsAt={v.endsAt} total={v.actMs} now={Date.now} />}
+            {!cue.free && <StageCut clock={cue.kind === "beat"} onCut={settle(() => act(host, "cut"))} />}
+            {slate && <Slate onDone={() => setSlate(false)} />}
+          </>,
         )}
+        <CueCard v={v} c={cue} actors={actors} now={Date.now} hold={hold} />
       </>
     );
   } else if (v.phase === "vote") {

@@ -4,10 +4,12 @@
 // same activities, each with the title it writes.
 import type { Lang } from "./types";
 
-export type Activity = "hotpot" | "games" | "karaoke" | "hike" | "movie" | "ball" | "own" | "birthday" | "drinks" | "bbq" | "meal" | "coffee";
+export type Activity = "hotpot" | "games" | "karaoke" | "hike" | "movie" | "ball" | "own" | "birthday" | "drinks" | "bbq" | "meal" | "coffee" | "call";
 
 /** The dishes as they stand round the home page's turntable, clockwise from the one in front. "own" is the covered one: write your own. */
 export const ACTIVITIES: readonly Activity[] = ["hotpot", "games", "karaoke", "hike", "movie", "ball", "own", "birthday", "drinks", "bbq", "meal", "coffee"];
+/** The same for a call between places (call.ts), which starts with the phone in front: nobody passes a hot pot through a screen. */
+export const CALL_ACTIVITIES: readonly Activity[] = ACTIVITIES.map((activity) => (activity === "hotpot" ? "call" : activity));
 
 const TITLES: Record<Exclude<Activity, "own">, Record<Lang, string>> = {
   hotpot: { zh: "吃火锅", en: "Hot pot" },
@@ -21,6 +23,7 @@ const TITLES: Record<Exclude<Activity, "own">, Record<Lang, string>> = {
   bbq: { zh: "吃烧烤", en: "BBQ" },
   meal: { zh: "吃顿饭", en: "Dinner" },
   coffee: { zh: "喝咖啡", en: "Coffee" },
+  call: { zh: "视频聊天", en: "Video call" },
 };
 /** The title an activity writes; none for "own". */
 export const activityTitle = (activity: Activity, lang: Lang): string => (activity === "own" ? "" : TITLES[activity][lang]);
@@ -42,6 +45,8 @@ const WORDS: readonly (readonly [Exclude<Activity, "own">, RegExp])[] = [
   ["drinks", /喝酒|小酌|酒吧|喝一杯|喝两杯|精酿|啤酒|红酒|鸡尾酒|微醺|蹦迪|\b(?:drinks?|bar|pub|beers?|wine|cocktails?|brewery|happy\s?hour|club(?:bing)?)\b/i],
   ["coffee", /咖啡|奶茶|下午茶|喝茶|茶话|甜品|蛋糕|\b(?:coffee|cafe|café|tea|boba|bubble\s?tea|dessert)\b/i],
   ["meal", /吃|饭|餐|早茶|点心|饺子|寿司|拉面|米线|烤鸭|海鲜|小龙虾|自助|食|宵夜|\b(?:eat|eats|dinner|lunch|brunch|breakfast|supper|dim\s?sum|sushi|ramen|pho|pizza|noodles?|dumplings?|potluck|food|meal|feast|steak)\b/i],
+  // (last: a birthday or a game over video is that first)
+  ["call", /视频|通话|语音|打电话|电话会|网聊|连线|连麦|\b(?:(?:video|phone|group|family|catch[\s-]?up)\s?(?:call|chat)|call\s(?:mom|mum|dad|home|grandma|grandpa)|face\s?time|zoom|skype|google\s?meet)\b/i],
 ];
 
 /** What a title is about; "own" when it says nothing this knows. */

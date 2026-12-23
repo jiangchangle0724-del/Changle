@@ -307,6 +307,8 @@ const scenes = [
   { name: "serious-word-en", path: SERIOUS, players: 5, lang: "en", steps: wordUp, seconds: 9 },
   { name: "serious-peek", path: SERIOUS, players: 5, steps: [...wordUp, ["wait", 2400], ["click", main], ["wait", 1000], ["hold", ".peek-grip", 0]], seconds: 13 },
   // (it follows the round wherever it goes: ios_look/serious.js)
+  // (a simulator that has just started takes a minute and a half over its first page: a film alone goes after this one)
+  { name: "serious-wait", path: SERIOUS, players: 4, seconds: 100, asked: true },
   { name: "serious-film", path: SERIOUS, players: 4, drive: "serious", seconds: 105, film: true },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },

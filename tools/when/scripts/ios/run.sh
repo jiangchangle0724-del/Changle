@@ -105,7 +105,9 @@ for speed in sys.argv[2:]:
     lines += [f"**Speed {speed}** · {r['screen']} · {r['agent']}" + (f" · stopped: {r['stopped']}" if r["stopped"] else ""), "", "| page | title | carried | what flew | whole at once | ms after the tap | took, ms | longest without a frame, ms |", "|---|---|---|---|---|---|---|---|"]
     for n in r["notes"]:
         if "error" in n: lines.append(f"| error | {n['error']} | | | | | | |"); continue
-        if "keyboard" in n: lines.append(f"| with the keyboard up | {n['keyboard']} | | | | | | |"); continue
+        for what, words in (("keyboard", "with the keyboard up"), ("bill", "the slip on the ticket"), ("restored", "put back as it was left")):
+            if what in n: lines.append(f"| {words} | {n[what]} | | | | | | |"); break
+        if "page" not in n: continue
         lines.append("| " + " | ".join(str(n.get(k, "–")) for k in ("page", "title", "carried", "flew", "whole", "afterTap", "took", "longest")) + " |")
     lines.append("")
 print("\n".join(lines))
