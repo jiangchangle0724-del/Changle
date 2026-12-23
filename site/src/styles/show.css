@@ -560,6 +560,9 @@ button.pn-band:focus-visible {
   max-width: none;
   height: auto;
 }
+.pn-duel[data-short="1"] .pn-vs {
+  width: 76px;
+}
 .is-tv .pn-vs {
   width: 250px;
 }

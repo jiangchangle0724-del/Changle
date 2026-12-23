@@ -49,14 +49,14 @@ type Plan = {
   /** whether there are votes to make room for on each side, and how wide the name beside the face is */
   votes: boolean[];
   names: number[];
-  /** how far the handle on the line reaches into the halves above and below it (one phone, held upright), while it is there */
+  /** how far what stands on the line (VS, or the handle that counts hands) reaches into the halves above and below it on an upright phone, while it is there */
   grip: number;
 };
 
 export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang, onVote, tally, laugh = 0, box, canvas }: DuelProps) {
   const root = useRef<HTMLDivElement>(null);
   const plan = useRef<Plan | null>(null);
-  /** 1 while the handle is on the line; once it's gone the words take its room */
+  /** 1 while something stands on the line; once it's gone the words take its room */
   const held = useRef({ v: 1 });
   const tv = mode === "tv";
   const wide = box.w > box.h * 1.15;
@@ -109,7 +109,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       const foot = p.foot * kf;
       const t = p.text[slot];
       const roomW = rw - 2 * p.pad;
-      // (no words under the handle: below the line they start after it)
+      // (no words under what stands on the line: below it they start after that)
       const grip = p.grip * held.current.v;
       const under = slot ? Math.max(0, grip - lean * 0.8) : 0;
       // (upright, a sweep's sticker goes under the answer; side by side, next to the winner)
@@ -185,15 +185,15 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const lean = wide ? (tv ? 46 : 14) : Math.min(22, w * 0.045);
     const boxW = (wide ? w / 2 - lean : w) - 2 * pad;
     const boxH = half - foot - pad * 0.6;
-    const grip = tally && !wide ? gripOf(box) / 2 + CLEAR : 0;
+    // (the name and the points stand beside the face, no higher than the foot, where the words end: smaller type on a short phone)
+    const short = !tv && foot < 76;
+    el.dataset.short = short ? "1" : "0";
+    const grip = wide ? 0 : (tally ? gripOf(box) : (el.querySelector<HTMLElement>(".pn-vs")?.offsetHeight ?? 0)) / 2 + CLEAR;
     if (!shown) held.current.v = 1;
     const text = [0, 1].map((slot) => {
       const t = el.querySelector<HTMLElement>(`.pn-say[data-slot="${slot}"] .pn-say-text`);
       return t ? grown(t, fit(t, boxW, boxH - (slot ? Math.max(0, grip - lean * 0.8) : 0), tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76)) : { w: 1, h: 1 };
     });
-    // (the name and the points stand beside the face, no higher than the foot, where the words end: smaller type on a short phone)
-    const short = !tv && foot < 76;
-    el.dataset.short = short ? "1" : "0";
     el.style.setProperty("--name-up", `${Math.max(9, Math.min(20, foot - (short ? 48 : 56)))}px`);
     // (side by side the sticker stands in the foot, next to the votes: a phone on its side has little height for it)
     el.style.setProperty("--note", wide ? `${bottom - foot * (tv ? 0.62 : 0.5)}px` : "50%");
@@ -227,7 +227,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         tl.fromTo(q(".pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.05);
         cue(tl, sound, 0.05, () => sfx.woodblock(1.3, 0.9));
       } else if (shown) {
-        if (tally) tl.fromTo(held.current, { v: 1 }, { v: 0, duration: 0.4, ease: "power2.out", onUpdate: () => place(s.v) }, 0);
+        if (!wide) tl.fromTo(held.current, { v: 1 }, { v: 0, duration: 0.4, ease: "power2.out", onUpdate: () => place(s.v) }, 0);
         reveal(tl, q, s, { v, m, tally, winner, loser, total, sound, voice, lang, tv, box, canvas, tx, who });
       }
     },
