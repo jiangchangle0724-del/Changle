@@ -10,11 +10,12 @@ import { frameFloor, frameFloorIn, type FloorBox, type ScreenMargins, type Scree
 import { isHeld, wallNow } from "../now";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
 import { hourAt, roundHour } from "../daylight";
+import { ownBlend, OwnPunch } from "../moves";
 import { carried, drawn } from "../predict";
 import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, MATCH_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_SPEED, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt, topOf } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
-import type { NetStats } from "./Room";
+import type { NetStats } from "../line";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
 import { lookOf, peopleKit, Person, SCENE_PER_WORLD, setRim, setShine, type Mood, type PeopleKit } from "../people";
@@ -60,10 +61,13 @@ interface Props {
   receivedAt: number;
   /** this phone's round trip to the room (ms): its own body is drawn that much further on (predict.ts) */
   lead?: number;
+  /** a frame between two of the room's steps (GameView.off) */
+  off?: number;
   /** the line to the room, for the ?fps=1 numbers */
   net?: NetStats;
-  /** this phone's latest punch (its clock): the wind-up shows at once, before the room's frame of it */
+  /** this phone's latest punch, and when it last blended in (its clock): seen at once, before the room's frame of it (moves.ts) */
   punchAt?: number;
+  blendAt?: number;
   impactId: number;
   impactType: "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
   /** the other ways to play: what they have to show on the floor (modeFx.ts) */
@@ -820,7 +824,9 @@ export function Arena3D(props: Props) {
   const receivedAt = useRef(props.receivedAt);
   const lead = useRef(props.lead ?? 0);
   const net = useRef(props.net);
+  const off = useRef(props.off ?? 0);
   const punchAt = useRef(props.punchAt ?? 0);
+  const blendAt = useRef(props.blendAt ?? 0);
   const impact = useRef(props.impactId);
   const impactType = useRef(props.impactType);
   const youLabel = useRef(props.youLabel);
@@ -860,7 +866,9 @@ export function Arena3D(props: Props) {
   receivedAt.current = props.receivedAt;
   lead.current = props.lead ?? 0;
   net.current = props.net;
+  off.current = props.off ?? 0;
   punchAt.current = props.punchAt ?? 0;
+  blendAt.current = props.blendAt ?? 0;
   impact.current = props.impactId;
   impactType.current = props.impactType;
   youLabel.current = props.youLabel;
@@ -1300,20 +1308,10 @@ export function Arena3D(props: Props) {
     let drillCalled = false;
     /** a tag has just come in: the body it knocks down bursts into confetti */
     let tagPop = false;
-    /** this phone's punch whose wind-up the room's frames have shown (from then on, theirs is the pose) */
-    let punchShown = 0;
-    /** this phone's own body: a punch winds up at once, until the room's frames of it come (a punch the rules turn down unwinds) */
-    const ownPose = (pose: Pose, now: number): Pose => {
-      const at = punchAt.current;
-      if (!at || punchShown === at) return pose;
-      // (knocked down meanwhile, the room's frame shows it: the punch is over, and isn't wound up again after)
-      if (pose === "windup" || pose === "punch" || pose === "stunned") {
-        punchShown = at;
-        return pose;
-      }
-      // (from a dance or a blend too: the rules take a punch from any of them)
-      return now - at < PUNCH_WINDUP_MS + lead.current + 150 ? "windup" : pose;
-    };
+    /** this phone's own body: a punch by this phone's clock, and blending in at once (moves.ts) */
+    const ownPunch = new OwnPunch();
+    const ownPose = (pose: Pose, now: number): Pose =>
+      ownPunch.pose(ownBlend(pose, blendAt.current, now, receivedAt.current, lead.current), punchAt.current, now, receivedAt.current, lead.current);
     // what each body's face and head react to (people.ts): the bangs of the last moment or so, the
     // fireworks overhead, the horn or the gong to watch. Worked out from where a body is, the same for all.
     const bangs: Array<{ x: number; z: number; at: number }> = [];
@@ -1584,7 +1582,7 @@ export function Arena3D(props: Props) {
         // (no guessing ahead while stunned, the rules ignore the stick then, nor once the round is over,
         // nor in a replay)
         const mine = !!avatar.me && !replay;
-        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, frameNow, lead.current, maxSpeed.current, drift.current, topOf(modeShown));
+        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, frameNow, lead.current, maxSpeed.current, drift.current, topOf(modeShown), off.current, mine ? { bodies: snapshot, me: index } : undefined);
         const worldX = on.x;
         const worldY = on.y;
         const velocityX = on.vx;
