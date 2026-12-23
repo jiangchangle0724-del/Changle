@@ -22,7 +22,7 @@ export function NextGame({ onStart }: { onStart: (id: GameId) => void }) {
   return (
     <button
       type="button"
-      className="night-next"
+      className="sf-night-next"
       onClick={(e) => {
         // its picture goes along to its own opening (GameToy.tsx)
         takeOff(e.currentTarget.querySelector(".ui-art"));

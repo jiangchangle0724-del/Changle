@@ -164,7 +164,7 @@ function Lab() {
           <div key={c.id}>
             <div className="sf-word" data-word={c.id} data-where="up"><Entry term={c.term} pack={c.pack} level={c.level} /></div>
             <div className="sf-result" data-word={c.id} data-where="after"><Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown /></div>
-            <ol className="night-deck" data-word={c.id} data-where="night"><li><Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className="slip" /></li></ol>
+            <ol className="sf-night-deck" data-word={c.id} data-where="night"><li><Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className="sf-slip" /></li></ol>
           </div>
         ))}
       </div>
