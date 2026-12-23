@@ -17,7 +17,7 @@ import { Hero } from "./Hero";
 import { LateSheet } from "../components/ScreenGuard";
 import { cameBack } from "./back";
 import { GameSheet, quickSeats } from "./GameSheet";
-import { placeLeft } from "./places";
+import { placeLeft, turnTo } from "./places";
 
 const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
 const InstallCard = lazy(() => import("./InstallCard"));
@@ -64,6 +64,7 @@ export function PartyTab({
     return () => clearTimeout(id);
   }, []);
 
+  useState(() => card && turnTo(card));
   const board = useMemo(() => onTheTable(family), [family]);
   const [played] = useState(readPlayed);
   const [again] = useState(() => cameBack(played));

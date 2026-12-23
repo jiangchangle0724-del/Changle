@@ -13,6 +13,14 @@ const words = {
   step: { zh: "第 {n} 步，共 3 步", en: "Step {n} of 3" },
 } satisfies Record<string, T>;
 
+/** Whether a picture can be shown at once: the page has it already (a shared card's own first picture: scripts/cards.ts, where it always can). */
+function cached(src: string) {
+  if (typeof Image === "undefined") return true;
+  const img = new Image();
+  img.src = src;
+  return img.complete;
+}
+
 /** 看图就会: a game's rules as three pictures with a short line each. */
 export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [RuleFrame, RuleFrame, RuleFrame]; gel: string }) {
   const { tr } = useStore();
@@ -62,9 +70,12 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
 
   const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene, photo: f.custom.photo ?? f.photo } : f);
   const { scene, photo: shot } = shown(frames[at]);
+  // the first frame is there with the card; only from the first step on does one come in
+  const stepped = useRef(false);
+  if (at) stepped.current = true;
 
   // photographs of the game: all three are asked for as the card opens, so a step seldom waits for one
-  const [here, setHere] = useState<readonly string[]>([]);
+  const [here, setHere] = useState<readonly string[]>(() => frames.flatMap((f) => shown(f).photo ?? []).map(tr).filter(cached));
   useEffect(() => {
     let open = true;
     for (const { photo } of frames.map(shown)) {
@@ -88,7 +99,7 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
   const drawn = !photo || early.current.yes;
 
   return (
-    <section className="rule-strip" aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>
+    <section className={stepped.current ? "rule-strip" : "rule-strip is-first"} aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>
       <div
         className="rs-stage"
         aria-hidden="true"

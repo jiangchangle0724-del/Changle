@@ -134,7 +134,8 @@ notices: `oops("error", e)`. A standalone app can send the same to `POST https:/
   (`src/shared/copy.ts`; the back office's 改字 lists them). The code keeps the original words, so
   live text can differ from it: never read text back from the page to decide anything.
 * The way back to the front page is 大厅 (`site/src/ui/HallButton.tsx`; an app of its own has the same one) at the
-  top left of every game and tool. An arrow is one step back inside something. A table's own lobby is 桌上.
+  top left of every game and tool. An arrow is one step back inside something. A table's own lobby is 桌上. A big
+  screen has 退出 instead, beside 变回玩家 (`site/src/tv/ways.tsx`).
 * A sheet closes on the phone's back button (`useBackCloses`); a page keeps its address.
 * Motion uses token durations and easings; with reduced motion, nothing slides or shakes.
 * The home page's first download has a CI budget (`site/scripts/budget.ts`); load new parts later.

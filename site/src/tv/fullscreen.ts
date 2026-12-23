@@ -25,11 +25,12 @@ export function useFullscreen() {
       /* the browser said no: the page works as it is */
     }
   }, []);
-  const toggle = useCallback(() => {
-    if (!isFull()) return enter();
+  const leave = useCallback(() => {
+    if (!isFull()) return;
     if (doc().exitFullscreen) void doc().exitFullscreen().catch(() => {});
     else doc().webkitExitFullscreen?.();
-  }, [enter]);
+  }, []);
+  const toggle = useCallback(() => (isFull() ? leave() : enter()), [enter, leave]);
   const first = useRef(waiting);
   first.current = waiting;
   useEffect(() => {
@@ -37,7 +38,7 @@ export function useFullscreen() {
       setFull(isFull());
       if (isFull()) setWaiting(false);
     };
-    const busy = (e: Event) => (e.target as Element | null)?.closest?.("button, a, input, textarea, label, form");
+    const busy = (e: Event) => (e.target as Element | null)?.closest?.("button, a, input, textarea, label, form, [role=dialog]");
     const onClick = (e: MouseEvent) => first.current && !busy(e) && enter();
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as Element | null)?.closest?.("input, textarea")) return;
@@ -55,5 +56,5 @@ export function useFullscreen() {
       window.removeEventListener("keydown", onKey);
     };
   }, [enter, toggle]);
-  return { can: canFull(), full, waiting, toggle };
+  return { can: canFull(), full, waiting, toggle, leave };
 }
