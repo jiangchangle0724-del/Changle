@@ -10,7 +10,11 @@ import { Avatar, AV_COLORS, colorFor } from "./Avatar";
 import { PageLoading } from "../games/GameLoading";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
+import { useLastTable } from "../online/lastTable";
+import { Seated } from "../online/table/BackToTable";
+import { CALL_LASTS, callTo, tableIn } from "../shared/calls";
 import { readSticker, stickerOf, type MoveId } from "../shared/toy";
+import { TableCall } from "./TableCall";
 import { curtain, Sticker } from "./toy/Sticker";
 import { StickerTray } from "./toy/StickerTray";
 
@@ -54,6 +58,7 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
   const [text, setText] = useState("");
   const [below, setBelow] = useState(0);
   const [tray, setTray] = useState(false);
+  const table = useLastTable(status === "in");
   const box = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLOListElement>(null);
   const keep = useRef<{ h: number; y: number } | null>(null);
@@ -197,7 +202,7 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
     const tid = retry ?? -++temp.current;
     if (retry === undefined) {
       setLines((cur) => [...(cur ?? []), { id: tid, from: me.id, body, at: Date.now(), read: false, state: "sending", fresh: true }]);
-      if (!readSticker(body)) setText("");
+      if (!readSticker(body) && !tableIn(body)) setText("");
       requestAnimationFrame(() => toBottom(true));
     } else setLines((cur) => cur?.map((x) => (x.id === tid ? { ...x, state: "sending" } : x)) ?? cur);
     sfx.pop();
@@ -316,6 +321,8 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
                   )}
                   {isSticker(m.body) ? (
                     <StickerLine body={m.body} lang={lang} fresh={m.fresh} />
+                  ) : tableIn(m.body) ? (
+                    <TableCall code={tableIn(m.body)!} at={m.at} mine={mine} name={me?.name ?? ""} lang={lang} />
                   ) : emoji ? (
                     <span className="bubble-emoji" title={clockOf(m.at, lang)}>
                       {m.body.trim()}
@@ -359,6 +366,13 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
               box.current?.focus();
             }}
           >
+            {/* (at a table that's going on: this friend could come and sit there) */}
+            {table && !lines?.some((x) => tableIn(x.body) === table.code && x.from === me?.id && x.state !== "failed" && Date.now() - x.at < CALL_LASTS) && (
+              <button type="button" className="chat-call" onClick={() => void send(callTo(table.code))}>
+                {table.info.online > 0 && <Seated info={table.info} />}
+                {zh ? `叫 TA 来 ${table.code} 桌坐` : `Call them over to table ${table.code}`}
+              </button>
+            )}
             {tray && <StickerTray toy={me?.toy} lang={lang} onPick={sendMove} />}
             <div className="chat-row">
               <button type="button" className="chat-mini" aria-expanded={tray} aria-label={tray ? (zh ? "收起公仔表情" : "Close the stickers") : zh ? "公仔表情" : "Mini stickers"} onClick={openTray}>

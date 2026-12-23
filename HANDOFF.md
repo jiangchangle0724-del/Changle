@@ -203,8 +203,9 @@ sheet does nothing at all (`tests/handout.test.ts` keeps it so).
 from a site table through a small hand-off: `site/src/party/trip/link.ts`, the stand-in rules in
 `site/src/shared/engine/games/trip.ts`, and `NetTrip.tsx` and `TripSolo.tsx`. Use this when a game
 needs its own server, art or big-screen show. A new one gets its own folder under `games/`, routes
-under changle.ca, a Cloudflare Workers Builds connection with that folder as root, and a workflow
-like `.github/workflows/been-there.yml`. Another session has been working on 到此一游: check its
+under changle.ca, a line in `site/public/_redirects` (so `/name?from=wx` finds it too), a Cloudflare
+Workers Builds connection with that folder as root, and a workflow like
+`.github/workflows/been-there.yml`. Another session has been working on 到此一游: check its
 open PRs before changing `games/been-there`.
 
 `games/hide-crowd` (藏在人群里 · Hide in the Crowd, at changle.ca/hide) is made the same way: a

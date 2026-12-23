@@ -17,7 +17,7 @@
 
 每人用自己的手机：同时看词典，整轮按住下面的按钮随时能再看；问号在裁判手机上拖；押注在手机上点脸，揭晓前谁都不知道；观众点讲台下面的脸押人。演出（槌子、翻书）每部手机和电视一起放，放完罚则才盖章。
 
-结束是「今晚词典」：每个人都是一个词条（按今晚干了什么配词性、释义、例句），加上学到的词，能存成图。
+结束是「今晚词典」：每个人都是一个词条（按今晚干了什么配词性、释义、例句），加上学到的词，能存成图，下面一行「换个游戏」同一桌人接着玩别的。
 
 ## 文件
 
@@ -25,9 +25,9 @@
 - 联机规则：`site/src/shared/engine/games/straightface.ts`（房间服务器跑）
 - 画面：`site/src/party/straightface/`
   - `StraightFace.tsx` 一部手机，`NetStraightFace.tsx` 联机的手机，`TvStraightFace.tsx` 电视；`Round.tsx` 是前两个共用的一轮画面
-  - `Dictionary.tsx` 词典（`DictBook`、按住翻开的 `usePeek`/`PeekBook`：翻开时凑到眼前，在顶栏和按钮之间能放多大就多大，`--near`），`PartPage.tsx` 翻开的那一页（字自己缩到放得下），`Entry.tsx` 印着词的纸条，`Stage.tsx` 讲台、问题牌、脸和问号、三二一、槌子，`Show.tsx` 翻书和分数（裁判点名的那本飞到台前、放大，掀开一条缝又合上，再翻开；飞多远、放多大现量，每种屏幕多大看 `--hero`），`Night.tsx` 今晚词典，`share.tsx`+`picture.ts` 存成图，`own.tsx` 自己出题的表单，`parts.tsx` 设置、词包、报卡
-  - `text.ts` 所有的字（中英成对），`things.ts` 3D 图的清单，`who.tsx` 脸和脸上戴的（电视上的人是联机桌的骰子团子：`stand` 是整个人，讲台上那位会挥手、眼睛左右瞟，冠军举着手戴学士帽；戴假发、光环、学士帽时先摘掉自己的帽子），`fit.ts` 一个词大概多宽（按字母一个个量的，长名字缩小，不断开；看全部 400 张卡放不放得下：`proto/serious.html?s=pages|words|slips&w=word|side|result`），`sounds.ts` 音效
-  - `room.ts`+`short.css` 矮屏幕：按 Safari 上下栏都在时真正剩下的高度分四档（`.sf[data-room]`），SE 的 553 像素和横屏都放得下；要改矮屏只改这两个文件。`sheet.ts` 抽屉顶上在苹果手机上会多一圈白线，先在这里挡住（见「交给别的对话」）
+  - `Dictionary.tsx` 词典（`DictBook`、按住翻开的 `usePeek`/`PeekBook`：翻开时凑到眼前，在顶栏和按钮之间能放多大就多大，`--near`），`PartPage.tsx` 翻开的那一页（字自己缩到放得下），`Entry.tsx` 印着词的纸条，`Stage.tsx` 讲台、问题牌、脸和问号、三二一、槌子，`Show.tsx` 翻书和分数（裁判点名的那本飞到台前、放大，掀开一条缝又合上，再翻开；飞多远、放多大现量，每种屏幕多大看 `--hero`，竖着的手机上占满屏幕），`Night.tsx` 今晚词典，`NextGame.tsx` 一部手机最后一屏的「换个游戏」（联机的是平台的 `NextDish.tsx`），`share.tsx`+`picture.ts` 存成图（最后一屏出来 3 秒后先画好，点了马上有；画图的代码第一轮就取好，中途网站更新也不怕），`own.tsx` 自己出题的表单，`parts.tsx` 设置、词包、报卡
+  - `text.ts` 所有的字（中英成对），`things.ts` 3D 图的清单，`who.tsx` 脸和脸上戴的（电视上的人是联机桌的骰子团子：`stand` 是整个人，讲台上那位会挥手、眼睛左右瞟，冠军举着手戴学士帽；戴假发、光环、学士帽时先摘掉自己的帽子；登录的人有自己的公仔时站的就是公仔，`drawn`，大小另写），`fit.ts` 一个词大概多宽（按字母一个个量的，长名字缩小，不断开；看全部 400 张卡放不放得下：`proto/serious.html?s=pages|words|slips&w=word|side|result`），`sounds.ts` 音效
+  - `room.ts`+`short.css` 矮屏幕：按 Safari 上下栏都在时真正剩下的高度分四档（`.sf[data-room]`），SE 的 553 像素和横屏都放得下；要改矮屏只改这两个文件。`upright.ts` 竖着拿时不出「横过来玩」的提示、换一屏从最上面开始。`sheet.ts` 抽屉打开时把焦点给抽屉自己（苹果手机上那圈白线，平台 12-22 用 `data-finger` 在根上修了，这个文件可以不要了）
 - 词库：`site/src/data/straightface.ts`（400 张，21 个包）；包的清单单独在 `straightfacePacks.ts`，联机的手机和电视只加载这个，下载里没有释义。`straightfaceAsks.ts` 裁判的 46 个问题、瞎编的 16 条和老实人的 6 条小提示；`straightfaceNight.ts` 今晚词典的 18 条
 - 图：3D 的词典、讲台、槌子、假发、光环、胡子、问号、学士帽、骰子团子的各种表情在 `public/art/v1/prop/`，用 `site/scripts/art/serious.py`（Blender）画；卡片上的三张和发链接带的那张用 `site/scripts/art/serious_how.py` 拍（`proto/serious.html?s=how`）。词包图标在 `party/straightface/art/packs/`
 - 战绩和报卡：服务器 `site/worker/straightface.ts`（三张表，挂在 `hub.ts`），手机 `feedback.ts`，后台 `AdminCards.tsx`
@@ -40,6 +40,7 @@
   - `scripts/straightface_check.py` 一部手机：5 人中文整局、375×667 英文、横屏、9 人、3 人；按住才显示、等的时间一样、中途离开能接着玩、自己的惩罚不提喝酒
   - `scripts/straightface_net_check.py` 联机：4 部手机、一个只看的、电视，4 轮；释义不漏、罚则等演出放完、演出只放一遍（房间里有人进出、发表情都不重播）。`TV_LANG=en` 换英文电视
   - `scripts/straightface_own_check.py` 自己出题；`scripts/straightface_crowd_check.py` 观众；`scripts/straightface_admin_check.py` 后台那块
+  - `scripts/straightface_styles_check.py` 把全站别的样式表（一百四十来个）都加载进来，逐屏量一遍，一样都不许动。一个页面用过的样式表不会走，两处重名就互相影响：12-22 查出最后一屏的 `.night` 和「我的」页面重名，登录的人先看过「我的」再玩，今晚词典塌成一小块。我的类名都带 `sf-`，或者先跑这个
 - `scripts/straightface_live_check.py` 对着 changle.ca 跑整局，只看屏幕上的字；报数、计数器和访客统计都由脚本自己接住，不进线上的数
 
 ## 定过的事
@@ -57,6 +58,9 @@
 画面
 - 一屏一件事，主按钮在拇指边；小手机、横屏、9 个人、英文长词都不用滚就看得到要按的和分数（375×667 起；360×640 上长释义要滚一下）。联机的顶栏在局里写第几轮。
 - 3D 图里没有字、没有数字；偷看身份的画面不放能看出身份的图（旁边的人看得到图，看不到字）。
+- 词典是竖的，竖着拿最大，所以不劝人横过来；翻书那一刻，裁判点名的那本占满屏幕。
+- 联机小手机上，按钮那一行自己贴在底边（`data-follow="no"`），平台那套「新按钮出来就滚过去」不管它，不然最小的 iPhone 一到结果就滚过了头，看不到谁看穿了谁。
+- iPhone 网页不能震动，主按钮、问题牌、给自己加分的脸用 `lib/tick` 的 `<Tick />` 轻轻一震。按住翻书的那个按钮没放：垫一层开关怕影响按住。
 - 减少动态时不动；动画只用 `lib/anim`、motion 和 CSS。联机里房间一有动静视图就换一份新的，画面的计时只认人的 id，不认对象（12-22 修过：演出会从头重播）。
 
 词库
@@ -78,6 +82,7 @@
 
 - 2026-12-22 大改版（升级 9）：上面写的就是它。以前每轮 28 下、裁判开口前要等 67 秒，现在 20 下、40 秒；以前刷新就没了，现在 12 小时内能接着玩；以前 9 个人停不下来，现在随时能停。
 - 上线以来还没有人打完过一轮（12-22 看过线上的数，全是 0）。
+- 真的 iPhone Safari 看过了（12-22，模拟器拍的整局）：3D 翻书、撕黑条、彩带、字都对，字是锐的。
 
 ## 还剩什么
 
@@ -88,15 +93,18 @@
 
 ## 交给别的对话
 
-- 来自 平台 · 房间与联机（12-22 下午）：`party/straightface/night.css` 的 `.slip` 和许愿罐的 `.slip`（`styles/wish.css`，`position: absolute`）同名。先看过许愿罐再玩一本正经，那张纸会跑位。改成你自己的名字（比如 `.sf-slip`）就好。
 - 平台 · 首页与上线：`site/local-shots` 有 1380 张检查截图进了仓库（147 MB），拖慢下载和 CI，建议整个文件夹忽略掉（一本正经的已经忽略）。
 - 平台 · 首页与上线：`lib/confetti.ts` 清画布用的是第一次撒纸屑时的宽高，画布变大以后边上会留下几片，循环里换成 `canvas.width/height` 就好。
-- 平台 · 首页与上线：在苹果手机上，全站用 `ui/Sheet` 的抽屉（四十来处）一打开，顶上的把手就有一圈白线：`showModal()` 把焦点给了第一个按钮，Safari 哪怕是手指点开的也算 `:focus-visible`（用 Playwright 的 WebKit 点开任何一个就能看到，Chromium 看不到）。改法：`showModal()` 之后把焦点给抽屉自己（`tabIndex=-1`、`outline: none`），和 `components/Sheet.tsx` 一样。一本正经先用 `sheet.ts` 挡住自己的，改好以后可以删。
+- 平台 · 设计（12-22）：重名的样式可以这样一次查全：先加载这个页面，再把 `src` 里别的样式表全 `import` 进来，同一刻量「有」和「没有」两遍，变了的就是撞名（`scripts/straightface_styles_check.py`，一局两分钟）。比只看名字准，别的游戏也用得上。
+- 平台 · 设计（12-22）：英文下「横过来玩」提示的 Got it 折成两行（`ui/ScreenHints.css`，`.ui-hint-row` 的按钮加 `flex: none; white-space: nowrap`）；而且它整张盖在屏幕底边，正好压住「开始」，等第一次点了什么再出来，或者放到顶上会好些。
+- 平台 · 首页与上线（12-22）：`components/PlayerPicker.tsx` 的脸可以放一个 `<Tick />`，选人时 iPhone 也有手感。
 - 真心话大冒险（或平台）：`tests/ai.test.ts --screenshots` 偶尔失败：`show()` 看到「加题」还在就去点，其实设置抽屉正在关，等 30 秒超时（2026-12-22 #1977 遇到一次）。先等抽屉关完再看就稳了。
 - 平台 · 首页与上线：`games/Resume.tsx` 的「这局还在，回来继续？」是一整页空白，可以把那个游戏的玩具（`GameToy`）放上去。
 
 ## 最近的改动
 
+- 2026-12-22 最后一屏的样式改成自己的名字：登录的人先看过「我的」（或者许愿罐）再来玩，今晚词典不再塌掉
+- 2026-12-22 翻书那一刻占满屏幕（两个人物重画成 1200 像素），竖着拿不再劝人横过来，今晚词典的图先画好，最后一屏能「换个游戏」，iPhone 上按钮有手感，最小的 iPhone 上结果不再滚过头
 - 2026-12-22 掰料从每张卡 2 条加到 4 条（中英各 800 条新的），每个瞎编的人分到不同的两条（`engine.ts` 的 `PAIRS`）；翻开的词典凑到眼前；长英文词在电视上不再断成两截
 - 2026-12-22 一本正经：大改版（升级 9），词典、讲台、翻书演出、今晚词典，一部手机、联机和电视全部重做，卡片和分享链接的图换成游戏自己的
 - 2026-11-11 词库 400 张（升级 8，PR #359）；观众押注（7，#337）；自己出题（6，#330）；结束页分享图（5，#318）；战绩和报卡（4，#295）

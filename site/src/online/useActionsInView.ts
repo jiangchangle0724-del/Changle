@@ -39,7 +39,8 @@ function band(screen: HTMLElement, body: HTMLElement): Band {
 }
 
 function shown(el: HTMLElement) {
-  if (el.closest("[aria-hidden='true'], [inert]")) return false;
+  // (data-follow="no": a game's own row that stands at the foot by itself, or something small that can wait below)
+  if (el.closest("[aria-hidden='true'], [inert], [data-follow='no']")) return false;
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
 }

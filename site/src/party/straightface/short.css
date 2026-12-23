@@ -19,10 +19,10 @@
   gap: var(--space-1);
   padding-block: var(--space-3);
 }
-.sf[data-room~="less"] :is(.sf-result, .night-deck) .entry:not(.is-xlong) {
+.sf[data-room~="less"] :is(.sf-result, .sf-night-deck) .entry:not(.is-xlong) {
   --word: var(--text-2xl);
 }
-.sf[data-room~="less"] :is(.sf-result, .night-deck) .entry-def {
+.sf[data-room~="less"] :is(.sf-result, .sf-night-deck) .entry-def {
   font-size: var(--text-md);
   line-height: 1.55;
 }
@@ -30,28 +30,28 @@
   padding-top: var(--space-4);
 }
 /* the end: the winner in one line, and the slip in sight above the buttons */
-.sf[data-room~="less"] .night {
+.sf[data-room~="less"] .sf-night {
   gap: var(--space-2);
 }
-.sf[data-room~="less"] .night-top {
+.sf[data-room~="less"] .sf-night-top {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-4);
   padding-top: var(--space-8);
 }
-.sf[data-room~="less"] .night-top .worn {
+.sf[data-room~="less"] .sf-night-top .worn {
   --ws: 56px !important;
 }
-.sf[data-room~="less"] .night-top .worn > .avatar {
+.sf[data-room~="less"] .sf-night-top .worn > .avatar {
   width: 56px !important;
   height: 56px !important;
 }
 /* (two or three in first place: their caps side by side, and the line a size smaller) */
-.sf[data-room~="less"] .night-top:has(.worn + .worn) h2 {
+.sf[data-room~="less"] .sf-night-top:has(.worn + .worn) h2 {
   font-size: var(--text-lg);
 }
-.sf[data-room~="less"] .night-deck {
+.sf[data-room~="less"] .sf-night-deck {
   padding-block: var(--space-2);
 }
 
@@ -69,7 +69,7 @@
 .sf[data-room~="close"] .lect {
   --lect-rest: 488px;
 }
-.sf[data-room~="close"] .night-at {
+.sf[data-room~="close"] .sf-night-at {
   display: none;
 }
 
@@ -174,7 +174,7 @@
   grid-area: 1 / 2;
   align-self: center;
 }
-.sf[data-room~="small"] .slip {
+.sf[data-room~="small"] .sf-slip {
   gap: var(--space-1);
   min-height: 0;
   padding-block: var(--space-3) var(--space-2);
@@ -247,17 +247,17 @@
 .sf[data-room~="least"] .sf-result .entry {
   padding-block: var(--space-2);
 }
-.sf[data-room~="least"] .night-top {
+.sf[data-room~="least"] .sf-night-top {
   padding-top: var(--space-6);
 }
-.sf[data-room~="least"] .night-top .worn {
+.sf[data-room~="least"] .sf-night-top .worn {
   --ws: 40px !important;
 }
-.sf[data-room~="least"] .night-top .worn > .avatar {
+.sf[data-room~="least"] .sf-night-top .worn > .avatar {
   width: 40px !important;
   height: 40px !important;
 }
-.sf[data-room~="least"] .night-top h2 {
+.sf[data-room~="least"] .sf-night-top h2 {
   font-size: var(--text-lg);
 }
 
@@ -324,29 +324,33 @@
     padding-block: var(--space-2);
   }
   /* the end: tonight's pages at the right, who won at the left */
-  .night {
+  .sf-night {
     gap: var(--space-2);
   }
-  .night-top {
+  .sf-night-top {
     padding-top: 0;
   }
-  .night-tabs,
-  .night-at {
+  .sf-night-tabs,
+  .sf-night-at {
     display: none;
   }
-  .night-deck {
+  .sf-night-deck {
     margin: 0;
     padding: 0;
   }
-  .night-deck .slip {
+  /* (no room for another line: ‹ has the next games) */
+  .sf-night-next {
+    display: none;
+  }
+  .sf-night-deck .sf-slip {
     gap: var(--space-1);
     min-height: 0;
     padding-block: var(--space-3) var(--space-2);
   }
-  .night-deck .entry:not(.is-xlong) {
+  .sf-night-deck .entry:not(.is-xlong) {
     --word: var(--text-2xl);
   }
-  .night-deck .slip .entry-def {
+  .sf-night-deck .sf-slip .entry-def {
     font-size: var(--text-md);
     line-height: 1.5;
   }
@@ -358,7 +362,7 @@
   .show .show-row {
     --cols: var(--n) !important;
     --dw: min(calc((100vw - 72px) / var(--n) - 14px), calc((100svh - 200px) * 0.68)) !important;
-    gap: var(--space-3);
+    --across: var(--space-3) !important;
   }
   /* everyone points in from the sides: there is no room over or under the word */
   .countin {
@@ -401,6 +405,10 @@
   }
   .net-screen:has(.sf-net) > .react-dock::before {
     content: none;
+  }
+  /* (at the end the way to the next game stands beside them: right across, there is nothing at the picture's foot) */
+  .net-screen:has(.sf-net) > .react-dock.has-next {
+    margin-inline-start: -16px;
   }
   /* (nobody presses anything while the books open, or with a keyboard over half the screen) */
   .net-screen:has(.sf-phase:is([data-phase="show"], [data-phase="write"])) > .react-dock {
@@ -465,7 +473,7 @@
   .sf-word .sf-fan .dict {
     --dw: 58px;
   }
-  .night-deck .slip-did {
+  .sf-night-deck .sf-slip-did {
     display: none;
   }
   /* (how the word is read was up with the word itself) */

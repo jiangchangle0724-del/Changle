@@ -1,6 +1,5 @@
 import { ChevronRight, LogOut, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
-import { seatColor } from "../account/Avatar";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
@@ -8,7 +7,7 @@ import { MAX_SEATS, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useRoom } from "./RoomContext";
-import { Guest } from "./table/Guest";
+import { Sitter } from "./table/Sitter";
 import "./table/sheets.css";
 
 /** Penalties a table can take instead of drinking, ready to tap (24 characters at most, as the server keeps them). */
@@ -38,7 +37,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
             return (
               <li key={s.id}>
                 <button type="button" className="ts-person" onClick={() => (mine ? onDress() : onPerson(s))}>
-                  <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
+                  <Sitter seat={s} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
                   <b>{s.name}</b>
                   <small>{tag}</small>
                 </button>
@@ -81,7 +80,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </button>
           <button type="button" className="ts-toggle" aria-pressed={music && sound} disabled={!sound} onClick={() => setMusic(!music)}>
             <Music aria-hidden="true" />
-            {ui("music")}
+            {zh ? ui("music") : "Music"}
           </button>
           <span className="ts-lang">
             <LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />
@@ -91,7 +90,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
         {onFire && (
           <button
             type="button"
-            className="ts-tv"
+            className="ts-fire"
             onClick={() => {
               onClose();
               onFire();
@@ -258,8 +257,8 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
           {zh ? "回到桌上" : "To the table"}
         </button>
       </div>
-      <button type="button" className="link-btn" style={{ marginTop: 16, alignSelf: "center" }} onClick={onLeave}>
-        <LogOut size={14} /> {zh ? "我要离开这桌" : "I'm leaving the table"}
+      <button type="button" className="link-btn exit-leave" onClick={onLeave}>
+        <LogOut size={14} aria-hidden="true" /> {zh ? "我要离开这桌" : "I'm leaving the table"}
       </button>
     </Sheet>
   );

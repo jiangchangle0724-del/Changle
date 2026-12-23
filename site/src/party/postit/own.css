@@ -163,6 +163,15 @@
   width: 16px;
   height: 16px;
 }
+/* (on the narrowest phones the words alone, so they stay in one line with how many there are) */
+@media (max-width: 359px) {
+  .pi-own-row {
+    gap: var(--space-1);
+  }
+  .pi-own-row svg {
+    display: none;
+  }
+}
 
 /* ---- from a friend ---- */
 .pi-gift {

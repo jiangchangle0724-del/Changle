@@ -88,8 +88,6 @@
   }
   .game-body > .card-stage,
   .net-body > .card-stage,
-  .game-body > .dice-stage,
-  .net-body > .dice-stage,
   .game-body > .wheel-svg,
   .net-body > .wheel-svg,
   .game-body .tn-stage,
@@ -195,7 +193,6 @@
   }
   /* online, the reactions row sits along the bottom */
   .net-body > .card-stage,
-  .net-body > .dice-stage,
   .net-body > .wheel-svg,
   .net-body .tn-stage,
   .net-body .tn > .vinyl,
@@ -203,11 +200,6 @@
   .net-body .dm-stagebox,
   .net-body .side-picture {
     bottom: 60px;
-  }
-  /* online, the four titles two by two, so they all fit beside the stage */
-  .net-body .tn-quiz,
-  .net-body .tn-options {
-    grid-template-columns: 1fr 1fr;
   }
   /* sizes that were set for a phone's width now follow its height */
   .vinyl-disc {
@@ -231,18 +223,6 @@
   .net-body > .wheel-svg {
     height: calc(100% - 106px);
     max-height: 100%;
-  }
-  .card-stage .pcard-scene,
-  .card-stage .rule-card {
-    max-height: 76vh;
-  }
-  .game-body > .dice-stage,
-  .net-body > .dice-stage {
-    flex-direction: row;
-    justify-content: center;
-    gap: 14px;
-    transform: scale(0.88);
-    transform-origin: 50% 50%;
   }
   .deck-stack {
     min-height: 0;
@@ -288,9 +268,6 @@
   :is(.game-body, .net-body) > .card-flow > .cloche-wrap {
     grid-column: 1;
     min-height: 150px !important;
-  }
-  :is(.game-body, .net-body) > .card-flow > .cloche-wrap .prompt-card {
-    min-height: 150px;
   }
   :is(.game-body, .net-body) > .card-flow > .cloche-wrap ~ * {
     grid-column: 2;

@@ -14,7 +14,7 @@ import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
-import { Dumpling, type Face } from "../../games/TruthDumpling";
+import type { Face } from "../../games/TruthDumpling";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
@@ -33,7 +33,7 @@ import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { HostButton, useYourTurn, Waiting } from "./common";
-import { hueOf, photoOf, useBottleAt, useRing, useSway, wearOf } from "./truthSeat";
+import { hueOf, Sits, sitting, toyOf, useBottleAt, useRing, useRises, useSway, wearOf } from "./truthSeat";
 import "../../games/TruthDare.css";
 
 /** The cork's way up and down (TruthTable), after which the two cards come up. */
@@ -302,7 +302,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
      a whisper is nobody else's business */
   const shot = useShot();
   const picture: Kept | null =
-    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), name: chosenSeat.name, dry: custom } : null;
+    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom } : null;
   const lying = useRef<{ card: Kept | null; id: string; was: TruthTally | undefined } | null>(null);
   if (v.phase === "card" && v.chosen && (picture || secret)) lying.current = { card: picture, id: v.chosen, was: v.tally?.[v.chosen] };
   useEffect(() => {
@@ -371,14 +371,16 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
 
   const roomMood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : secret && !v.named ? "secret" : "card";
   const host = room?.host;
+  const rises = useRises(seats, host);
   const ring = useMemo(
-    () => seats.map((s) => ({ id: s.id, name: s.name, color: hueOf(s), avatar: photoOf(s), wear: s.uid && s.av ? undefined : wearOf(s, host), dots: v.tally?.[s.id]?.p, away: !s.on, me: s.id === me })),
-    [seats, v.tally, me, host],
+    () => seats.map((s, i) => ({ id: s.id, name: s.name, color: hueOf(s), ...sitting(s, host), rise: rises[i], dots: v.tally?.[s.id]?.p, away: !s.on, me: s.id === me })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [seats, v.tally, me, host, rises.join()],
   );
-  const people = ring.map((s) => ({ id: s.id, name: s.name, face: s.avatar ?? <Dumpling color={s.color} wear={s.wear} /> }));
+  const people = seats.map((s) => ({ id: s.id, name: s.name, face: <Sits seat={s} host={host} /> }));
   const namedAt = v.named ? seats.findIndex((s) => s.id === v.named) : -1;
   /** 左边的人, 对面的人…: who that is, once the table knows how they really sit (with two there's only the other one) */
-  const whom = open && !secret && v.prompt && (placed || seats.length === 2) ? meant(v.prompt.zh, ring, v.chosen) : null;
+  const whom = open && !secret && v.prompt && (placed || seats.length === 2) ? meant(v.prompt.zh, seats, v.chosen) : null;
   const meansMe = !!whom?.who.some((s) => s.id === me);
   useYourTurn(meansMe);
   const addCards = v.slips && (
@@ -530,7 +532,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       <WhisperNamed
         by={nameOf(v.chosen)}
         name={nameOf(v.named)}
-        face={namedAt >= 0 && (photoOf(seats[namedAt], 44) ?? <Dumpling color={hueOf(seats[namedAt])} wear={wearOf(seats[namedAt], host)} face={coin ? "picked" : "near"} />)}
+        face={namedAt >= 0 && <Sits seat={seats[namedAt]} host={host} face={coin ? "picked" : "near"} size={44} />}
         lang={lang}
         mine={chosenMe}
       />
@@ -628,11 +630,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               ref={carry}
               place={place}
               name={name}
-              face={
-                photoOf(chosenSeat, 104) ?? (
-                  <Dumpling color={hueOf(chosenSeat)} wear={wearOf(chosenSeat, host)} face={fating ? "near" : !open || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} />
-                )
-              }
+              face={<Sits seat={chosenSeat} host={host} face={fating ? "near" : !open || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} size={104} />}
             >
               {v.rand && (
                 <Pill icon={Dices} tone="neutral">
@@ -670,7 +668,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                     {picture && shot.onCard(picture)}
                   </span>
                 }
-                who={whom && { faces: whom.who.map((s) => s.avatar ?? <Dumpling color={s.color} wear={s.wear} />), says: meantSays(whom, zh, me), me: meansMe }}
+                who={whom && { faces: whom.who.map((s) => <Sits seat={s} host={host} />), says: meantSays(whom, zh, me), me: meansMe }}
                 note={v.kind === "dare" && v.prompt && saysNo(v.prompt.zh) ? tr(SAY_NO) : undefined}
                 foot={seconds !== null && v.prompt ? <TruthFuse key={v.prompt.zh} seconds={seconds} lang={lang} /> : undefined}
               >

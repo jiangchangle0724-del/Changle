@@ -22,8 +22,8 @@
   - 单机 `Punchline.tsx`，联机的手机 `NetPunch.tsx`，大屏 `TvPunch.tsx`
   - 写答案的聊天、骰子、幕布 `parts.tsx`；这局怎么玩的那几个选项 `HowForm.tsx`（单机和联机共用）；这台手机记住的选择和出过的题 `piles.ts`；主按钮 `ShellActions.tsx`
   - 海报 `Keepsake.tsx`（弹出来的那页）、`poster.ts`（画图，用到才下载）
-  - 舞台 `show/`（单机、联机、大屏共用）：入口 `Stage.tsx`；两个答案对决 `Duel.tsx`；最后一轮 `Final.tsx`；等大家写 `Backstage.tsx`；比分 `Race.tsx`；颁奖 `Ending.tsx`；小零件 `pieces.tsx`；字号和舞台大小 `fit.ts`；跟着房间的钟走的动画 `clock.ts`；举手数票 `hands.ts`；念题 `voice.ts`；开口说的倒计时和提示 `Turn.tsx`；桌上有人点「哈哈」`laughs.ts`；名字和头像 `who.tsx`
-  - 开发时的预览页 `show/Preview.tsx`：`/dev/show?scene=result&mode=tv&t=5&hold=1`，`scene` 有 write、write2、present、vote、result、sweep、fpresent、fvote、fresult、scores、end，加 `&worst=1` 是最长的字、最长的名字、写满八个人
+  - 舞台 `show/`（单机、联机、大屏共用）：入口 `Stage.tsx`；两个答案对决 `Duel.tsx`；最后一轮 `Final.tsx`；等大家写 `Backstage.tsx`；比分 `Race.tsx`；颁奖 `Ending.tsx`；小零件 `pieces.tsx`；字号和舞台大小 `fit.ts`；中文在哪里能换行 `words.ts`；跟着房间的钟走的动画 `clock.ts`；举手数票 `hands.ts`；念题 `voice.ts`；开口说的倒计时和提示 `Turn.tsx`；桌上有人点「哈哈」`laughs.ts`；名字和头像 `who.tsx`
+  - 开发时的预览页 `show/Preview.tsx`：`/dev/show?scene=result&mode=tv&t=5&hold=1`，`scene` 有 write、write2、present、vote、result、sweep、fpresent、fvote、fresult、scores、end，加 `&worst=1` 是最长的字、最长的名字、写满八个人，`&votes=2,2` 是平局
 - 样式：`site/src/styles/show.css`（`.pn-` 开头，整套）；手机横拿时的几条在 `landscape.css`（共用文件，只改 `.pn` 那几段）。`party.css` 里 `.pl-` 开头的几段现在是别的游戏在用
 - 内容：`site/src/data/punchline.ts`：对决题 200 道（每道属于一个题包：脑洞、网上冲浪、打工人、谈恋爱、家里人、温哥华、过年），点名题 36 道（`{A}` 换成在座的人），决赛题 16 道，骰子的现成答案 90 句，主持人的写作提示，称号。加题只往每组最后加，不改原来的顺序，开着的桌发到一半的牌才不会乱
 - 图：`site/public/art/v1/show/`（两个演员各 5 个表情、金话筒、王冠、拐杖、幕布、VS、「神回复」和三轮的立体字），用 `site/scripts/art/show.py` 画（docs/ART.md）
@@ -32,10 +32,12 @@
 ## 测试
 
 - `site/tests/engine.test.ts` 里名字以 `punchline` 开头的测试
+- `site/tests/punchline.test.ts`：大字只在词和词之间换行（全部题目和现成答案都过一遍）
 - `site/scripts/party_test.py punchline`（单机和联机）
 - `site/scripts/tv_test.py`（大屏上的整局神回复）
 - `site/scripts/watch_test.py zh punchline`（两台大屏和一部只看的手机，再来一局）
 - CI 的截图对比里有单机首屏一张：`site/tests/visual/__screenshots__/game-punchline.png`
+- Safari 的内核云端就能装：`python3 -m playwright install webkit`，把检查脚本里的 `p.chromium.launch` 换成 `p.webkit.launch`。iPhone 的 Safari 顶上底下两条栏都在时，390×844 的手机只剩 390×664，SE 只剩 375×553，要按这两个尺寸看
 
 ## 定过的事
 
@@ -52,11 +54,13 @@
   - 罚酒章等演完再盖；主人提前点「下一题」，先把揭晓一次放完、章盖在这一题上，再自己往下走，不会盖到下一题上。
   - 现成答案（骰子）分数减半，不进「今晚最佳」。
   - 开口说：十五秒到了只响一声，不会自动换人，桌上的人说了算；最多 8 个人上台，和写的一样轮流。联机时台上的人自己点「说完了」，主人也能点下一个；四十秒没人点（手机放下了、掉线了）才自己往下走。
+  - 大字只在词和词之间换行（「购物车」「拍照」不会断开），行尾是逗号时那一行往右挪半个字，看着才居中。浏览器不认识的词在 `show/words.ts` 的 `WHOLE` 里加。题目还是一整段文字，后台「改字」照样能改。
   - 联机的玩法不另开一页让主人先设置：开局马上能写，想换的主人点那一行（多一步，全桌都要等）。
 
 ## 现在
 
 - 2026-12-22 上线 2.0：单机、联机、大屏都换成新舞台。规则测试、`party_test.py punchline`、`tv_test.py`、`watch_test.py zh punchline` 都过；单机在 390×664、375×547、320×568、390×844、横屏 844×350、电脑 1280×720 上从头玩到海报，中英文、减少动态、自定义惩罚、写满 80 个字都走过，开口说也在这几种屏幕上走过（3 到 9 人）；联机走过 3、4、10 人，有大屏和没大屏，有人交白卷。
+- 2026-12-22 又用 Safari 的内核从头玩了一遍（单机、五人和七人联机、大屏，中英文，390×664、375×553、320×568），横着拿的 844×340、667×331 和 iPad 也走了，修了只有在 iPhone 那么矮的画面上才看得出的几处：中间那块「数完了」压住字、等大家写的人挤到幕布底下、输的那句太小、名字压住贴纸、横过来时贴纸和「平局」压住答案。
 - 要在真手机上看的（云端试不了）：iPhone 上幕布拉开时键盘跟不跟着出来、念题的声音好不好听、拖那条线的手感。
 
 ## 还剩什么
@@ -65,7 +69,6 @@
 
 ## 交给别的对话
 
-- 平台 · 大屏：「点一下屏幕，进入全屏」那条（`tv/TvApp.tsx` 的 `FirstClick`）没人点就一直在最上面的正中，神回复的题目正好在那里，被它挡住。建议进了游戏几秒后收起来，或者挪到角上。
 - 平台 · 全站设计：「把手机交给」卡片（`party/common.tsx` 的 `PassCurtain`，`party.css` 的 `.pass-name`，字号写死 34px）。320 宽的手机竖着拿，Christopher、Maximiliano 这种长英文名会从词中间断成两行，四个传手机的游戏都这样。建议名字长时字号跟着缩小（用 token）。神回复横屏那一列已经在 `landscape.css` 自己那段改了。
 - 平台 · 房间与联机：联机反应栏的按钮（干杯、好、哈哈、喝，`online.css` 的 `.react-btn`）只有 42px 高，规矩是至少 44、挨在一起的 48；顶上的桌号按钮（`NetFrame.tsx` 的 `.table-btn`）axe 报 label-content-name-mismatch：看得到的字不在它的 aria-label 里。11-20 神回复全面检查时量到的，每个联机游戏都一样。
 
@@ -73,6 +76,7 @@
 
 最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 Safari 的内核里整场看过一遍：大字按词换行；数票的手柄不压字；等大家写时人排得整齐；小屏上输的那句看得清；大屏的「点一下进入全屏」在神回复里挪到角上，不挡题目（`show.css`，只管 `.pn-stage` 在的时候）
 - 2026-12-22 联机：主人能换玩法（题包、两轮三轮、点名题），联机也能「开口说」，有没有大屏都行；手机横过来写答案时题目不再被顶上的栏挡住
 - 2026-12-22 神回复 2.0：新舞台、聊天一样写答案、幕布、开口说、点名题和题包、念题、颁奖和海报；最后一轮并列第一的都戴王冠；iPhone 上数一只手震一下（`lib/tick.tsx`）
 - 2026-11-20 Punchline: the write button says how many are left and takes you to the empty box; names fit beside the club on a phone on its side

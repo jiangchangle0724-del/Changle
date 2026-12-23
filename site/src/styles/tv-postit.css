@@ -169,6 +169,9 @@
   animation: tvp-bubble 0.45s var(--ease-pop) both;
 }
 .tvp-turn {
+  box-sizing: border-box;
+  /* (as tall as a question in one line: the others stand still when one goes up) */
+  min-height: 142px;
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 48px;

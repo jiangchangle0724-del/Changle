@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { recapLink } from "../../games/recapPoster";
 import type { Lang } from "../../i18n";
 import { ART } from "../../lib/art";
+import { nudge, wordsOf } from "./show/words";
 
 /**
  * 神回复's poster: the night's best line, as large as it goes, the way it looked on the stage (two bands of
@@ -36,7 +37,6 @@ const SIDES = ["#e765f0", "#31b9ff"];
 const CUT = [1050, 962];
 
 const HAN = /[\u3000-\u9fff\uff00-\uffef]/;
-const words = (text: string) => text.match(/[「『（《“‘]*[\u3005-\u9fff\uff00-\uffef][，。！？、：；」』）》”’…~～]*|[^\s\u3005-\u9fff\uff00-\uffef]+\s*|\s+/g) ?? [text];
 
 /** The words on as many lines as they need at this width. */
 function wrap(c: CanvasRenderingContext2D, bits: string[], width: number): string[] {
@@ -54,7 +54,7 @@ function wrap(c: CanvasRenderingContext2D, bits: string[], width: number): strin
 
 /** Set as large as fits the box, with lines of about the same length. */
 function set(c: CanvasRenderingContext2D, text: string, font: (px: number) => string, w: number, h: number, max: number, min: number, lead: number) {
-  const bits = words(text);
+  const bits = wordsOf(text);
   let px = max;
   let rows: string[] = [];
   for (; px >= min; px -= 2) {
@@ -166,14 +166,14 @@ export async function paintPoster(p: Poster): Promise<HTMLCanvasElement> {
   c.lineTo((W - bw) / 2 + 66, by + bh + 38);
   c.fill();
   c.fillStyle = INK;
-  ask.rows.forEach((r, i) => say(r, W / 2, by + 26 + ask.lead * (i + 0.5) + ask.px * 0.35, ask.px));
+  ask.rows.forEach((r, i) => say(r, W / 2 + nudge(r) * ask.px, by + 26 + ask.lead * (i + 0.5) + ask.px * 0.35, ask.px));
 
   // the line itself
   const top = by + bh + 44;
   const foot = CUT[1] - 226;
   const line = set(c, p.line, heavy, W - 2 * EDGE, foot - top, 190, 44, 1.2);
   const start = top + (foot - top - line.rows.length * line.lead) / 2;
-  line.rows.forEach((r, i) => say(r, W / 2, start + line.lead * (i + 0.5) + line.px * 0.35, line.px));
+  line.rows.forEach((r, i) => say(r, W / 2 + nudge(r) * line.px, start + line.lead * (i + 0.5) + line.px * 0.35, line.px));
 
   // who said it: the comedian on the line, and their name beside
   if (comic) c.drawImage(comic, EDGE - 26, CUT[0] - 268, 262, 262);

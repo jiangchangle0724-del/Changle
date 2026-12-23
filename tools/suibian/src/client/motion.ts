@@ -14,6 +14,7 @@ export function duration(token: "enter" | "exit" | "emphasis"): number {
  * iOS 26.5 and it could take the focus from a text field (ChatGPT's review).
  */
 export function buzz(pattern: number | number[]) {
+  if (navigator.userActivation?.hasBeenActive === false) return;
   try { navigator.vibrate?.(pattern); } catch { /* Unsupported or blocked by the phone. */ }
 }
 

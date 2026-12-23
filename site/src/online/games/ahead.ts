@@ -6,6 +6,7 @@ const FIRST_SCENE: Partial<Record<GameId, string[]>> = {
   truth: ["table"],
   dice: ["glass", "beer", "foam"],
   prompts: ["hand-5"],
+  straightface: ["dict-cover", "dict-foil", "dict-page"],
 };
 
 /** Asked for while everyone is still looking at the game's dish, so that its curtain never goes up on an empty stage. */
