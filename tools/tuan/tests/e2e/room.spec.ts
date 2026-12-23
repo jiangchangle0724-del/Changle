@@ -10,8 +10,9 @@ const NET = { "cf-connecting-ip": "198.51.100.87" };
 const WIDE = { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false, extraHTTPHeaders: NET };
 const box = async (what: Locator) => (await what.boundingBox())!;
 const places = (page: Page) => page.locator(".bar-places");
-/** `left` stands beside `right`, wholly. */
+/** `left` stands beside `right`, wholly (once both have come to rest: a page still sliding in moves between the two readings). */
 async function beside(left: Locator, right: Locator, where: string) {
+  await still(left.page());
   const [a, b] = [await box(left), await box(right)];
   expect(a.x + a.width, where).toBeLessThanOrEqual(b.x + 1);
 }
