@@ -27,7 +27,7 @@ b { position: fixed; left: 60px; bottom: 40px; font-size: 24px; font-weight: 700
 
 (async () => {
   const js = (await esbuild.build({ entryPoints: [path.join(root, "art/share.ts")], bundle: true, format: "iife", write: false, logLevel: "warning", absWorkingDir: root })).outputFiles[0].text;
-  const files = { "/": ["text/html", page], "/page.js": ["text/javascript", js], "/dancer.gz": ["application/octet-stream", fs.readFileSync(path.join(root, "assets/dancer/dancer.gz"))], "/unbounded.woff2": ["font/woff2", fs.readFileSync(path.join(root, "src/client/fonts/unbounded.woff2"))] };
+  const files = { "/": ["text/html", page], "/page.js": ["text/javascript", js], "/dancer.gz": ["application/octet-stream", fs.readFileSync(path.join(root, "assets/dancer/dancer.gz"))], ...Object.fromEntries(fs.readdirSync(path.join(root, "assets/coach")).map((f) => [`/coach/${f}`, ["application/octet-stream", fs.readFileSync(path.join(root, "assets/coach", f))]])), "/unbounded.woff2": ["font/woff2", fs.readFileSync(path.join(root, "src/client/fonts/unbounded.woff2"))] };
   const srv = http.createServer((q, r) => { const f = files[q.url.split("?")[0]]; if (!f) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": f[0] }); r.end(f[1]); }).listen(0);
   const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   // (drawn twice as big, then brought down: smooth edges)

@@ -1,17 +1,19 @@
-// The songs' covers and the players' portraits, drawn by the TV's own dancer (src/client/stage): the
-// coach in each song's costume, caught in its pose (shared/signature.ts), and each 团子: its face, and
+// The songs' covers and the players' portraits, drawn by the TV's own dancers (src/client/stage): the
+// teacher dressed for each song, caught in its pose (shared/signature.ts), and each 团子: its face, and
 // itself standing and jumping. Run by scripts/covers.cjs, which saves them as assets/covers/<id>.webp
 // and assets/people/<look>.webp, <look>-a.webp, <look>-b.webp.
 import { AmbientLight, Color, DirectionalLight, NeutralToneMapping, PMREMGenerator, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer } from "three";
 import { poseOf } from "../src/client/coach/moves";
 import { exaggerate } from "../src/client/coach/pose";
 import { faceOf, styleOf } from "../src/client/coach/style";
-import { Dancer, type FaceName } from "../src/client/stage/dancer";
-import { costumeOf, playerDress } from "../src/client/stage/dress";
-import { handsOf } from "../src/client/stage/hands";
+import { Dancer } from "../src/client/stage/dancer";
+import { playerDress } from "../src/client/stage/dress";
+import { gripsOf, handsOf } from "../src/client/stage/hands";
 import { envScene } from "../src/client/stage/light";
 import { unpack } from "../src/client/stage/pack";
-import { printOf } from "../src/client/stage/print";
+import { outfitOf } from "../src/client/stage/outfits";
+import type { Teacher } from "../src/client/stage/teacher";
+import { Wardrobe } from "../src/client/stage/wardrobe";
 import { LOOKS } from "../src/shared/looks";
 import { COVERED, signatureOf } from "../src/shared/signature";
 import { isSongId } from "../src/shared/songs";
@@ -36,9 +38,10 @@ async function ready() {
   key.position.set(-2.6, 4.6, 5.2);
   scene.add(key);
   const cam = new PerspectiveCamera(20, 1, 0.1, 40);
-  const coach = new Dancer(pack);
+  const wardrobe = new Wardrobe((n) => `/coach/${n}.gz`);
+  let coach: Teacher | null = null;
   const player = new Dancer(pack, { small: true, build: { head: 1.3 } });
-  for (const d of [coach, player]) d.mesh.castShadow = d.mesh.receiveShadow = false;
+  player.mesh.castShadow = player.mesh.receiveShadow = false;
 
   /** The scene at w × h, as a webp's data URL. */
   const take = (w: number, h: number, q: number): string => {
@@ -100,19 +103,24 @@ async function ready() {
     cam.lookAt(x, y, 0);
   };
 
-  function cover(id: string, w: number, h: number, q = 0.86, as?: { move: string; at: number }): string {
+  async function cover(id: string, w: number, h: number, q = 0.86, as?: { move: string; at: number }): Promise<string> {
     const song = isSongId(id) ? id : null;
     const sig = signatureOf(id)!;
     const [move, at] = as ? [as.move, as.at] : sig.pose;
     scene.remove(player.mesh);
+    if (coach) {
+      scene.remove(coach.mesh);
+      coach.dispose();
+    }
+    await wardrobe.suit(outfitOf(song).suit);
+    coach = wardrobe.dressed(song)!;
+    coach.mesh.castShadow = coach.mesh.receiveShadow = false;
     scene.add(coach.mesh);
-    const d = costumeOf(song);
-    coach.wear({ ...d, print: printOf(d.marked) });
     const doing = { kind: "move", id: move } as const;
     const st = styleOf(song);
     const pose = exaggerate(poseOf(doing, at, 0), st.big);
-    coach.setFace((faceOf(move, at) ?? (st.face === "smile" ? "grin" : st.face)) as FaceName);
-    coach.setHands(...handsOf(doing, at));
+    coach.setFace(faceOf(move, at) ?? (st.face === "smile" ? "grin" : st.face));
+    coach.setHands(...gripsOf(doing, at));
     coach.bones.still();
     coach.frame({ ...pose, rx: 0, rz: 0, px: pose.px * 0.4 }, 0);
     const t = themeOf(song);
@@ -131,7 +139,7 @@ async function ready() {
   }
 
   function person(k: number, w: number, h: number, q = 0.86): string {
-    scene.remove(coach.mesh);
+    if (coach) scene.remove(coach.mesh);
     scene.add(player.mesh);
     player.wear(playerDress(k));
     player.setFace("grin");
@@ -144,7 +152,7 @@ async function ready() {
   }
   /** The whole 团子: standing with a hand up (0), or in the air with both (1), for its player's phone. */
   function whole(k: number, up: boolean, w: number, h: number, q = 0.86): string {
-    scene.remove(coach.mesh);
+    if (coach) scene.remove(coach.mesh);
     scene.add(player.mesh);
     player.wear(playerDress(k));
     player.setFace(up ? "laugh" : "grin");
