@@ -479,10 +479,10 @@ def on_its_side(pg, tag):
         look = """() => { const r = (s) => { const b = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()); return [Math.min(...b.map((x) => x.top)), Math.max(...b.map((x) => x.bottom))].map(Math.round) };
           const act = r('.tb-acts .btn, .nt-acts .btn'), names = r('.fin-step > span'), line = r('.fin-line'), step = r('.fin-step');
           const under = document.elementFromPoint(innerWidth * 0.75, innerHeight - 2); return { act, names, line, step, songs: r('.fin-songs')[0], under: !!under?.closest('.fin') } }"""
+        pg.evaluate("document.querySelectorAll('.game-body, .net-body').forEach((e) => (e.scrollTop = 0))")
+        pg.wait_for_timeout(200)
         first = pg.evaluate(look)
-        pg.evaluate("document.querySelector('.fin-foot, .fin-songs li:last-child').scrollIntoView({ block: 'end' })")
-        pg.mouse.move(w * 0.75, h * 0.5)
-        pg.mouse.wheel(0, 3000)
+        pg.evaluate("document.querySelectorAll('.game-body, .net-body').forEach((e) => (e.scrollTop = e.scrollHeight))")
         pg.wait_for_timeout(500)
         last = pg.evaluate(look)
         shot(pg, f"{tag}-end-side-{w}")
