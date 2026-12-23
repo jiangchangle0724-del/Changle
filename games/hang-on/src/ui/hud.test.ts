@@ -32,6 +32,6 @@ describe('how far along the level', () => {
     // 坐着升降台上去、还没到第二个检查点：在第一段和第二段中间，不往后跳
     expect(alongOf(zigzag, { x: 3404, y: 1700 }, 0)).toBeLessThanOrEqual((k[1] as number) + 1e-6);
     // 抄近路没踩到检查点、人已经在后面一段旁边：照旧往前走
-    expect(alongOf(zigzag, { x: 1900, y: 340 }, 4)).toBeGreaterThan(k[5] as number);
+    expect(alongOf(zigzag, { x: 1900, y: 340 }, 3)).toBeGreaterThan(k[4] as number);
   });
 });
