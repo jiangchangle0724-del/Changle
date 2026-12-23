@@ -43,7 +43,7 @@ export function Rules({ zh, custom, net = false }: { zh: boolean; custom: Return
       <p>
         {zh
           ? `想换题库或玩法，${net ? "主人" : ""}随时点灯牌下面的「换题库」${net ? "" : "，或者右上角的 ⋯"}。拍完合照也能换了再来几个。`
-          : `For other titles, or another way to play, ${net ? "the host taps" : "tap"} Packs under the sign at any time${net ? "" : ", or the ⋯ at the top"}. After the photo too, for a few more.`}
+          : `For other titles, or another way to play, ${net ? "the host taps" : "tap"} Packs under the sign at any time${net ? "" : ", or the ⋯ at the top"}. You can switch after the photo too, before a few more.`}
       </p>
     </>
   );
