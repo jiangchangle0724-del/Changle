@@ -17,7 +17,7 @@ import { useGameRun } from "./GameRun";
 import { GameTally } from "./GameTally";
 import { rememberPlayed } from "./played";
 import { useKeeping } from "./Resume";
-import type { GameId } from "./registry";
+import { GAME_BY_ID, type GameId } from "./registry";
 import { clearSaved, writeSavedDots } from "./saved";
 import "../ui/base.css";
 import "./GameShell.css";
@@ -264,7 +264,7 @@ export function GameShell({
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
-      <ScreenHints lang={lang} />
+      <ScreenHints lang={lang} rotate={!game || !GAME_BY_ID[game]?.upright} />
     </div>
     </MotionConfig>
   );

@@ -38,6 +38,8 @@ export type GameMeta = {
   maxPlayers: number;
   /** stage gel: the color the room turns when this game is up */
   gel: string;
+  /** made for a phone held upright: nobody is told to turn it sideways for a bigger picture (ui/ScreenHints) */
+  upright?: boolean;
   /** built and playable today; the rest show as coming soon */
   ready: boolean;
   /**
@@ -338,7 +340,8 @@ export const GAMES: GameMeta[] = [
     category: "online",
     minutes: 20,
     ready: true,
-    newUntil: "2026-12-01",
+    newUntil: "2027-01-15",
+    upright: true,
     solo: { min: 3, hint: t("手机传一圈，偷偷写答案", "Pass it round and write in secret") },
   },
   {
