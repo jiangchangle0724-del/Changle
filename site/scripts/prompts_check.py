@@ -211,12 +211,12 @@ def table(browser):
                 return True
             for g in here():
                 if v["phase"] != "answer":
-                    f = g.locator(".pn-foot .btn:not([disabled])")
+                    f = g.locator(".pdn-foot .btn:not([disabled])")
                     if f.count():
                         tap(f)
                         break
-                elif g.locator(".pn-answer:not([disabled])").count():
-                    tap(g.locator(".pn-answer:not([disabled])"))
+                elif g.locator(".pdn-answer:not([disabled])").count():
+                    tap(g.locator(".pdn-answer:not([disabled])"))
                 elif v["mode"] == "likely" and g.locator(".pd-one:not([aria-disabled])").count():
                     tap(g.locator(".pd-one:not([aria-disabled])"))
             if view(host)["phase"] == "answer":
@@ -231,7 +231,7 @@ def table(browser):
         did.append(f"{a} {g._name} {v['phase']}")
         try:
             if a == "act":
-                x = g.locator(".pn-foot .btn:not([disabled])") if v["phase"] != "answer" else g.locator(".pn-answer") if v["mode"] == "never" else g.locator(".pd-one:not([aria-disabled])")
+                x = g.locator(".pdn-foot .btn:not([disabled])") if v["phase"] != "answer" else g.locator(".pdn-answer") if v["mode"] == "never" else g.locator(".pd-one:not([aria-disabled])")
                 if x.count():
                     tap(x.nth(rnd.randrange(x.count())))
             elif a == "settings":
@@ -243,8 +243,8 @@ def table(browser):
                         tap(f.nth(rnd.randrange(f.count())))
                         host.wait_for_timeout(rnd.choice([60, 300]))
                 tap(host.locator("dialog[open]").get_by_role("button", name="好了", exact=True))
-            elif a == "own" and g.locator('.pn-pen[aria-label="自己出题"]').count():
-                tap(g.locator(".pn-pen"))
+            elif a == "own" and g.locator('.pdn-pen[aria-label="自己出题"]').count():
+                tap(g.locator(".pdn-pen"))
                 g.wait_for_timeout(500)
                 g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
                 tap(g.locator("dialog[open] button[type=submit]"))

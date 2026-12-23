@@ -226,7 +226,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     .filter(Boolean)
     .join(" · ");
   const top = (
-    <div className="pn-top">
+    <div className="pdn-top">
       {isHost ? (
         <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetupOpen(true)}>
           <SlidersHorizontal aria-hidden="true" />
@@ -234,7 +234,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
           <span className="game-setup-change">{zh ? "换" : "Change"}</span>
         </button>
       ) : (
-        <p className="pn-says">{says}</p>
+        <p className="pdn-says">{says}</p>
       )}
       <button type="button" className="pd-undo" onClick={() => setRecapOpen(true)} aria-label={zh ? "这局小结" : "This game so far"}>
         <Trophy size={20} aria-hidden="true" />
@@ -276,8 +276,8 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
       );
 
   return (
-    <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave} className="pn-screen">
-      <div className={`pd-table pn${players.length > 6 ? " is-many" : ""}`}>
+    <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave} className="pdn-screen">
+      <div className={`pd-table pdn${players.length > 6 ? " is-many" : ""}`}>
         {top}
         <PromptDeck>
           <AnimatePresence initial={false}>
@@ -316,11 +316,11 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             {v.phase === "answer" && isHost && (watching || aboutMe || v.mine !== null) ? (
               <HostButton onClick={() => g("force")}>{zh ? "直接开" : "Now"}</HostButton>
             ) : v.ai && isHost ? (
-              <button type="button" className="pd-undo pn-pen" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
+              <button type="button" className="pd-undo pdn-pen" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
                 <Flag size={20} aria-hidden="true" />
               </button>
             ) : !watching && (
-              <button type="button" className="pd-undo pn-pen" onClick={() => setOwnOpen(true)} aria-label={zh ? "自己出题" : "Write your own card"}>
+              <button type="button" className="pd-undo pdn-pen" onClick={() => setOwnOpen(true)} aria-label={zh ? "自己出题" : "Write your own card"}>
                 <PenLine size={20} aria-hidden="true" />
                 {slips.never + slips.likely > 0 && <b className="tabular">{slips.never + slips.likely}</b>}
               </button>
@@ -367,14 +367,14 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             }
           />
 
-          <div className="pn-foot">
+          <div className="pdn-foot">
             {never && v.phase === "answer" && !watching && !aboutMe && (
-              <div className="pn-answers">
-                <button type="button" className={`pn-answer is-yes${v.mine === false ? " is-less" : ""}`} aria-pressed={v.mine === true} onClick={() => (haptic(14), sound && sfx.pluck(7, 0.8), g("ans", { yes: true }))}>
+              <div className="pdn-answers">
+                <button type="button" className={`pdn-answer is-yes${v.mine === false ? " is-less" : ""}`} aria-pressed={v.mine === true} onClick={() => (haptic(14), sound && sfx.pluck(7, 0.8), g("ans", { yes: true }))}>
                   <img src={family ? prop("hand-4") : art("thumb", pen.isCustom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />
                   {zh ? "做过" : "I have"}
                 </button>
-                <button type="button" className={`pn-answer is-no${v.mine === true ? " is-less" : ""}`} aria-pressed={v.mine === false} onClick={() => (haptic(14), sound && sfx.pluck(4, 0.8), g("ans", { yes: false }))}>
+                <button type="button" className={`pdn-answer is-no${v.mine === true ? " is-less" : ""}`} aria-pressed={v.mine === false} onClick={() => (haptic(14), sound && sfx.pluck(4, 0.8), g("ans", { yes: false }))}>
                   <img src={art("thumb", "prompts")} alt="" width={288} height={288} draggable={false} />
                   {zh ? "没做过" : "Never"}
                 </button>

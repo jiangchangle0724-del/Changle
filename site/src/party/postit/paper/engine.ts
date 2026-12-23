@@ -1,3 +1,4 @@
+import { trouble } from "../trouble";
 import { SHADE_FRAG, SHADE_VERT, SHEET_FRAG, SHEET_VERT } from "./shaders";
 
 /**
@@ -110,6 +111,7 @@ export class Paper {
       return gl ? new Paper(canvas, gl) : null;
     } catch (e) {
       if (import.meta.env.DEV) console.warn("paper:", e);
+      trouble("no paper", e);
       return null;
     }
   }

@@ -14,13 +14,15 @@ const OPENS = /[“《（「『(]$/;
 /** anything longer isn't kept in one piece: it might not fit */
 const LONGEST = 8;
 
+const NUMBER = /^\d[\d,.]*$/;
+const COUNTED = /^[㐀-鿿]{1,3}(?![㐀-鿿])/;
 const ONE = /^[㐀-鿿]$/;
 const HAN_ONLY = /^[㐀-鿿]+$/;
 
 /**
  * Chinese cut where its lines may break: whole words, each with the marks that stay with it. A character on
  * its own goes with the word before (发言的, 工作着) or else the one after (天台): the dictionary cuts 麦克风
- * into 麦克 and 风, and a line that starts with 的 reads badly anyway.
+ * into 麦克 and 风, and a line that starts with 的 reads badly anyway. A number stays with what it counts (2 票).
  */
 export function phrases(text: string): string[] {
   const out: string[] = [];
@@ -29,7 +31,11 @@ export function phrases(text: string): string[] {
     const n = Array.from(before).length;
     const marks = !!before && !/^\s/.test(p) && !/\s$/.test(before) && (CLOSES.test(p) || OPENS.test(before));
     const lone = HAN_ONLY.test(before) && ((ONE.test(p) && n <= 3) || (n === 1 && /^[㐀-鿿]{1,3}/.test(p)));
-    if (marks || lone) out[out.length - 1] += p;
+    // (with or without the space between them)
+    const gap = /^\s$/.test(before) ? 1 : 0;
+    const counts = COUNTED.test(p) && NUMBER.test(out[out.length - 1 - gap] ?? "");
+    if (counts && gap) out.splice(-2, 2, out[out.length - 2] + before + p);
+    else if (marks || lone || counts) out[out.length - 1] += p;
     else out.push(p);
   }
   return out;

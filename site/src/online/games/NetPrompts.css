@@ -1,24 +1,24 @@
 /* 我从来没有 on every phone online (NetPrompts.tsx): the same cards and faces as on one phone, and two big answers */
 /* (the English name is long: a little smaller on a phone, it stays on one line beside the table's buttons) */
 @media (max-width: 400px) {
-  .pn-screen .topbar-title .lead-en > :first-child {
+  .pdn-screen .topbar-title .lead-en > :first-child {
     font-size: min(var(--text-md), 3.5vw);
   }
 }
-.pn {
+.pdn {
   padding-top: 0;
   gap: var(--space-2);
 }
-.pn-top {
+.pdn-top {
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
-.pn-top > .game-setup {
+.pdn-top > .game-setup {
   min-height: var(--tap);
 }
-.pn-says {
+.pdn-says {
   flex: 1;
   margin: 0;
   /* (in the middle of the page, not of what the button beside it leaves) */
@@ -29,48 +29,48 @@
   line-height: var(--tap);
   text-align: center;
 }
-.net-body > .pn > .pd-deck {
+.net-body > .pdn > .pd-deck {
   min-height: 150px;
   margin-top: var(--space-6);
 }
 /* a big table: two rows of people, and the card gives way to them */
-.net-body > .pn.is-many > .pd-deck {
+.net-body > .pdn.is-many > .pd-deck {
   min-height: 124px;
 }
-.pn.is-many .pd-one-from {
+.pdn.is-many .pd-one-from {
   height: 18px;
   margin-top: -5px;
 }
 @media (max-height: 720px) {
-  .net-body > .pn.is-many > .pd-deck {
+  .net-body > .pdn.is-many > .pd-deck {
     margin-top: var(--space-3);
     margin-bottom: var(--space-3);
   }
-  .pn.is-many .has-voters > .pd-one {
+  .pdn.is-many .has-voters > .pd-one {
     padding-top: 4px;
   }
 }
-.pn .pd-layer {
+.pdn .pd-layer {
   touch-action: auto;
   cursor: default;
 }
-.pn-foot {
+.pdn-foot {
   display: grid;
   align-content: end;
   min-height: 64px;
 }
 /* 全家版's stage: 换一个 beside the way on */
-.pn-foot:has(> .btn + *) {
+.pdn-foot:has(> .btn + *) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: center;
   gap: var(--space-3);
 }
-.pn-answers {
+.pdn-answers {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
 }
-.pn-answer {
+.pdn-answer {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -87,31 +87,31 @@
     opacity var(--dur-enter) var(--ease-out),
     background-color var(--dur-enter) var(--ease-out);
 }
-.pn-answer img {
+.pdn-answer img {
   width: 40px;
   height: 40px;
   margin-inline-start: -8px;
   object-fit: contain;
 }
-.pn-answer.is-yes[aria-pressed="true"] {
+.pdn-answer.is-yes[aria-pressed="true"] {
   background: var(--stop);
   color: var(--night);
 }
-.pn-answer.is-no[aria-pressed="true"] {
+.pdn-answer.is-no[aria-pressed="true"] {
   background: var(--moon);
   color: var(--night);
 }
-.pn-answer.is-less {
+.pdn-answer.is-less {
   opacity: 0.55;
 }
-.pn-answer:active {
+.pdn-answer:active {
   scale: 0.96;
 }
 /* the way to write a card, and how many are waiting */
-.pn-pen {
+.pdn-pen {
   position: relative;
 }
-.pn-pen b {
+.pdn-pen b {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -123,26 +123,26 @@
   font: 800 var(--text-xs) / 20px var(--font-text);
 }
 /* (the host's 直接开 is wider than the round buttons it stands in for) */
-.pn .pd-ask:has(> .host-btn) {
+.pdn .pd-ask:has(> .host-btn) {
   grid-template-columns: var(--tap) minmax(0, 1fr) auto;
 }
-.pn .pd-ask > .host-btn {
+.pdn .pd-ask > .host-btn {
   min-height: 38px;
   padding-inline: var(--space-3);
 }
 /* a short phone */
 @media (max-height: 600px) {
-  .net-body > .pn > .pd-deck {
+  .net-body > .pdn > .pd-deck {
     margin-top: var(--space-4);
     margin-bottom: var(--space-3);
   }
-  .pn-foot,
-  .pn-answer {
+  .pdn-foot,
+  .pdn-answer {
     min-height: 54px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pn-answer:active {
+  .pdn-answer:active {
     scale: none;
   }
 }

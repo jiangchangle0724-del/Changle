@@ -50,7 +50,7 @@ def deal(everyone):
     host = everyone[0]
     for _ in range(12):
         n = view(host)["n"]
-        host.locator(".pn-foot .btn").first.click()
+        host.locator(".pdn-foot .btn").first.click()
         ok(until(lambda: view(host)["phase"] == "answer" and view(host)["n"] != n), "card dealt")
         time.sleep(0.8)
         v = view(host)
@@ -65,7 +65,7 @@ def deal(everyone):
 
 def answer(phones, yes):
     for g in phones:
-        g.locator(".pn-answer.is-yes" if g in yes else ".pn-answer.is-no").click()
+        g.locator(".pdn-answer.is-yes" if g in yes else ".pdn-answer.is-no").click()
         time.sleep(0.2)
 
 
@@ -106,7 +106,7 @@ with sync_playwright() as p:
 
     # ---- Cat wakes and taps straight away, on the old screen
     wake(cat)
-    cat.locator(".pn-answer.is-yes").click()
+    cat.locator(".pdn-answer.is-yes").click()
     shot(cat, "tapped-on-wake")
     radio_on(cat)
     ok(until(lambda: view(cat)["card"] == card1, 10000), "Cat's phone catches up to the new card")
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     ok(view(cat)["mine"] is None, "Cat's own phone shows no answer either")
     shot(cat, "caught-up")
     # now a tap on the current screen counts
-    cat.locator(".pn-answer.is-no").click()
+    cat.locator(".pdn-answer.is-no").click()
     ok(until(lambda: me(cat) in view(host)["answered"], 4000), "an answer to the current card counts")
     ok(until(lambda: view(cat)["mine"] is False, 4000), "...and shows on her phone")
     errors(everyone)
@@ -130,7 +130,7 @@ with sync_playwright() as p:
     lock(cat)
     time.sleep(1.5)
     wake(cat)
-    cat.locator(".pn-answer.is-yes").click()
+    cat.locator(".pdn-answer.is-yes").click()
     radio_on(cat)
     ok(until(lambda: me(cat) in view(host)["answered"], 10000), "nothing moved on while the phone was away: the tap after waking counts")
     ok(until(lambda: view(cat)["mine"] is True, 4000), "...and shows on her phone")

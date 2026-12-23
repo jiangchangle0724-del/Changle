@@ -1,7 +1,7 @@
 // 定制 (T83): the rules (src/engine/custom.ts), then the Worker with a local D1: a cake shop's plan, someone
 // asking with a picture, the price, the yes, two after the last cake of a day at once, and who may see what.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type HomePage, type Made, type MyCustomsPage, type MyHome, type PushState, type ReportPage, type ShopCustomPage, type ShopPage, type WordsPage } from "../src/api";
 import { customDays, customFrom, customOver, customOwed, customPlanIn, customRef, CUSTOMS_PER_PHONE, daysTo, deskPart, exampleMove, moveCustom, quoteOver, readCustom, readCustomMove, readCustomNote, readCustomPlan, sampleCustoms, type CustomMove, type CustomPlan, type CustomRequest } from "../src/engine/custom";
 import { makeCode } from "../src/engine/ids";
@@ -10,6 +10,7 @@ import { customMessage, shopCustomMessage } from "../src/engine/push";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 import { JPEG_BASE64 } from "./photo";
 
 const DAY = 86_400_000;
@@ -236,6 +237,9 @@ describe("an example shop, and what's said", () => {
 // ---------- the Worker ----------
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `198.51.100.${++nth}`;
@@ -251,7 +255,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, sen
   if (sent.tail) headers.set(TAIL_HEADER, sent.tail);
   if (body !== undefined && !(body instanceof FormData)) headers.set("content-type", "application/json");
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body) }), env);
-  return { status: res.status, data: (await res.json()) as T };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, sent.session, data);
+  return { status: res.status, data };
 }
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const key = () => makeCode(() => Math.random(), 24);
