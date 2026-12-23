@@ -2354,6 +2354,8 @@ function frameBody(now: number): void {
   if (homeDirty || (phase === 'lobby' && now - homeAt > 1000)) showHome();
   stage.home = phase === 'lobby' ? front.scene() : null;
   stage.podium = phase === 'results' && !replay ? results.scene() : null;
+  // 好一会儿没往前走就指路；手把手教的时候先不插嘴
+  stage.guide = phase === 'playing' && !replay && !coach?.open;
   const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
   stage.ghost = ghost ? { p: ghost, name: tr('最快的你', 'Your best'), look: playerLook(0) } : null;
   broadcast(now);

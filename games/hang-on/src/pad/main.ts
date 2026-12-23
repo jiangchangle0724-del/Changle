@@ -682,6 +682,7 @@ function tick(now: number): void {
   }
   showPlay();
   coachFrame(dt);
+  if (view) view.teaching = !!coach?.open;
 }
 requestAnimationFrame(tick);
 
