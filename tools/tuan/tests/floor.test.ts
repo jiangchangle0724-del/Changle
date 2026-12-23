@@ -1,7 +1,7 @@
 // 台面 (T86): the rules (src/engine/floor.ts), then the Worker with a local D1: how a hall's tables stand
 // on its home, and what they came to in its sales report.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiError, BoardMoved, BookingPage, BookingSetup, Made, MyHome, ReportPage } from "../src/api";
 import { momentOf, type Booking, type BookingPlan } from "../src/engine/booking";
 import { due, floorCsv, floorNow, floorOf, rowsOf, sampleFloor, spotsOf, stateOf, type FloorRow } from "../src/engine/floor";
@@ -238,6 +238,29 @@ describe("a hall's report", () => {
     expect((await home(free)).booking!.priced).toBe(false);
     // the home's seven days say the same
     expect((await home(slug)).booking!.days!.reduce((sum, day) => sum + day.amount, 0)).toBe(24500);
+  });
+
+  it("past midnight still ends with the evening that's on, and so does its home's 今天", async () => {
+    // (one open till two in the morning, and one right through)
+    for (const week of [HALL.week, HALL.week.map(() => ({ from: 0, to: 1440 }))]) {
+      const slug = await hall({ week });
+      const tonight = vancouverDay(Date.now());
+      vi.useFakeTimers({ toFake: ["Date"], now: momentOf(tonight, 1440 + 32) });
+      try {
+        const code = await open(slug, "party", 1);
+        expect(said(await call("POST", `/my/bookings/${code}`, { do: "done" }, SESSION.leader))).toBe("ok");
+        expect((await home(slug)).booking!.days!.at(-1)).toEqual({ day: tonight, n: 1, amount: 20000 });
+        expect((await report(slug)).data.floor!.periods.at(-1)).toMatchObject({ day: tonight, n: 1, amount: 20000 });
+        // the night goes on till six, whoever counts the till after closing: then the next day is on
+        vi.setSystemTime(momentOf(tonight, 1440 + 5 * 60));
+        expect((await home(slug)).booking!.days!.at(-1)).toMatchObject({ day: tonight, n: 1 });
+        vi.setSystemTime(momentOf(tonight, 1440 + 6 * 60 + 1));
+        expect((await home(slug)).booking!.days!.slice(-2)).toMatchObject([{ day: tonight, n: 1 }, { n: 0 }]);
+        expect((await report(slug)).data.floor!.periods.slice(-2)).toMatchObject([{ day: tonight, n: 1 }, { n: 0 }]);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
   });
 
   it("charges for time by the hall's rule (计费规则, T89): what a table came to is settled when it's closed", async () => {
