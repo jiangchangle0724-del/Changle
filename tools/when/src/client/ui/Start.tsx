@@ -2,13 +2,14 @@
 // when it suits you, with how many it suits; and the host's sheet to choose those times.
 import { User } from "lucide-preact";
 import { useState } from "preact/hooks";
-import { clock, leadingStart, startChoices, startTally, STARTS_MAX, STARTS_MIN } from "../../engine";
+import { leadingStart, startChoices, startTally, STARTS_MAX, STARTS_MIN } from "../../engine";
 import type { Person } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
 
 /** `me`: this phone's row; someone without one says who they are on the way (`onVote` sees to it). The host sets the time most people tapped. */
 export function StartPoll({
+  time,
   arriving,
   times,
   people,
@@ -18,6 +19,8 @@ export function StartPoll({
   onSet,
   onChange,
 }: {
+  /** how the page says a time of that day */
+  time: (minutes: number) => string;
   /** asked while the ticket lay open: it comes in with a pop */
   arriving: boolean;
   times: number[];
@@ -28,7 +31,7 @@ export function StartPoll({
   onSet: (at: number) => void;
   onChange: () => void;
 }) {
-  const lang = useLang();
+  useLang();
   const tally = startTally(times, people);
   const lead = leadingStart(tally);
   const mine = me?.starts ?? [];
@@ -46,10 +49,10 @@ export function StartPoll({
               type="button"
               aria-pressed={on}
               style={{ "--i": String(i) }}
-              aria-label={t("startCountLabel", { time: clock(at, lang), n: ids.length })}
+              aria-label={t("startCountLabel", { time: time(at), n: ids.length })}
               onClick={() => onVote(on ? mine.filter((x) => x !== at) : [...mine, at])}
             >
-              <b>{clock(at, lang)}</b>
+              <b>{time(at)}</b>
               {/* how many it suits, once anyone has said */}
               {ids.length > 0 && (
                 <small>
@@ -64,7 +67,7 @@ export function StartPoll({
       {host && (
         <div class="starts-host">
           <button type="button" class="btn btn-sm btn-ink" disabled={lead === null} onClick={() => lead !== null && onSet(lead)}>
-            {lead === null ? t("startNoVotes") : t("startSet", { time: clock(lead, lang) })}
+            {lead === null ? t("startNoVotes") : t("startSet", { time: time(lead) })}
           </button>
           <button type="button" class="link-btn" onClick={onChange}>
             {t("startChange")}
@@ -76,8 +79,8 @@ export function StartPoll({
 }
 
 /** The host chooses the times to ask about: the half hours the set time allows. */
-export function StartSheet({ window, asked, onSend, onStop, onClose }: { window: [number, number]; asked: number[]; onSend: (times: number[]) => void; onStop: () => void; onClose: () => void }) {
-  const lang = useLang();
+export function StartSheet({ time, window, asked, onSend, onStop, onClose }: { time: (minutes: number) => string; window: [number, number]; asked: number[]; onSend: (times: number[]) => void; onStop: () => void; onClose: () => void }) {
+  useLang();
   const choices = startChoices(window);
   // asking again: what was asked; asking first: the first three it allows
   const [picked, setPicked] = useState<number[]>(() => (asked.length ? asked.filter((at) => choices.includes(at)) : choices.slice(0, 3)));
@@ -97,7 +100,7 @@ export function StartSheet({ window, asked, onSend, onStop, onClose }: { window:
       <div class="chips starts-pick" role="group" aria-label={t("startTitle")}>
         {choices.map((at) => (
           <button key={at} type="button" class="chip" aria-pressed={picked.includes(at)} onClick={() => toggle(at)}>
-            {clock(at, lang)}
+            {time(at)}
           </button>
         ))}
       </div>

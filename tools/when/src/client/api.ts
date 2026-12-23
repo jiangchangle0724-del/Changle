@@ -76,11 +76,11 @@ export const keepDraft = (code: string, row: { answers: Answers; times: Times })
   Object.keys(row.answers).length > 0 ? write(`when.draft.${code}`, JSON.stringify(row)) : drop(`when.draft.${code}`);
 export const dropDraft = (code: string): void => drop(`when.draft.${code}`);
 /** That draft, as far as it still fits the gathering; null when there is none. */
-export function keptDraft(code: string, state: Pick<EventState, "days" | "grain">): { answers: Answers; times: Times } | null {
+export function keptDraft(code: string, state: Pick<EventState, "days" | "grain" | "hours">): { answers: Answers; times: Times } | null {
   try {
     const kept = JSON.parse(read(`when.draft.${code}`) ?? "null") as { answers?: unknown; times?: unknown } | null;
-    const answers = cleanAnswers(kept?.answers, new Set(slotsOf(state.days, state.grain)));
-    return Object.keys(answers).length > 0 ? { answers, times: cleanTimes(kept?.times, answers, state.grain) } : null;
+    const answers = cleanAnswers(kept?.answers, new Set(slotsOf(state.days, state.grain, state.hours)));
+    return Object.keys(answers).length > 0 ? { answers, times: cleanTimes(kept?.times, answers, state.grain, state.hours) } : null;
   } catch {
     return null;
   }
@@ -93,8 +93,8 @@ export function keptDraft(code: string, state: Pick<EventState, "days" | "grain"
 export const keepAdminCode = (code: string, adminCode: string): void => write(`when.admin.${code}`, adminCode);
 export const adminCodeOf = (code: string): string | null => read(`when.admin.${code}`);
 
-/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again; `me` (since 2026-12-22): its row there. `n` (since 2026-12-22): how many had answered when this phone last looked. `bill` (since 2026-12-23): the ledger it has seen on the ticket, by when that was put there. */
-export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; me?: string; n?: number; bill?: number };
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again; `me` (since 2026-12-22): its row there. `n` (since 2026-12-22): how many had answered when this phone last looked. `bill` (since 2026-12-23): the ledger it has seen on the ticket, by when that was put there. `places` (since 2026-12-23): a call between these. */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; me?: string; n?: number; bill?: number; places?: string[] };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");

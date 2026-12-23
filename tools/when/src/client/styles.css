@@ -675,6 +675,14 @@ h1.bar-title {
   flex-direction: column;
   min-width: 0;
 }
+.row-clock {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.row-clock > span {
+  display: grid;
+}
 .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));

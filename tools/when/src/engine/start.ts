@@ -4,7 +4,7 @@
 // which reads "18:30 开始"), and goes into the words for the group chat, the calendar and 随便.
 import { MIN_SPAN } from "./minutes";
 import { partRange } from "./slots";
-import type { Grain, Person, Settled } from "./types";
+import type { Grain, Hours, Person, Settled } from "./types";
 
 /** A start is on the quarter hour; the host is offered the half hours. */
 export const START_STEP = 15;
@@ -16,9 +16,9 @@ export const STARTS_MAX = 5;
  * at least MIN_SPAN before it ends. A start set before doesn't narrow it. Null where there are no
  * minutes (a gathering asked by the half day or the whole day) or nothing is set.
  */
-export function startWindow(grain: Grain, settled: Settled | null): [number, number] | null {
+export function startWindow(grain: Grain, settled: Settled | null, hours?: Hours): [number, number] | null {
   if (!settled) return null;
-  const range = partRange(grain, settled.part);
+  const range = partRange(grain, settled.part, hours);
   if (!range) return null;
   const windowed = settled.from !== undefined && settled.to !== undefined;
   const first = windowed ? settled.from! : range[0];

@@ -108,6 +108,18 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+/* a call between places goes by the hour: the hours in large, and what part of the day they are here
+   under them. Hours with minutes in them (India's) break after the dash, and have room for "20:45–" */
+.grid[data-call="minutes"] {
+  --grid-side: max(40px, calc(min(var(--text-sm), 3.9vw) * 3.2));
+}
+.grid[data-call] .grid-part b {
+  font-size: min(var(--text-sm), 3.9vw);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
 .grid-notes {
   display: flex;
   flex-wrap: wrap;
@@ -560,6 +572,11 @@
   }
   .grid-band {
     gap: 3px;
+  }
+  /* ("Today", in English) */
+  .grid-day[data-today] small {
+    padding-inline: 2px;
+    font-size: min(var(--text-xs), 3.5vw);
   }
 }
 @media (prefers-reduced-motion: reduce) {
