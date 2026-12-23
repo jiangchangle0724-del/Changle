@@ -4,7 +4,7 @@
  */
 .round-table {
   /* (on a short screen smaller, so that what is under it is on the screen too: --rest, how much of the height that takes) */
-  --u: min(min(100vw, 560px) / 390 * 0.77, max(0.58px, (100svh - var(--rest, 200px)) / 470));
+  --u: min(min(100vw, 560px) / 390 * 0.77, max(var(--least, 0.58px), (100svh - var(--rest, 200px)) / 470));
   --hub: 246;
   height: calc(var(--u) * 470);
   overflow: visible;

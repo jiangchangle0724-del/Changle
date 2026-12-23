@@ -22,6 +22,11 @@
 .round-table.is-calling {
   --rest: 236px;
 }
+/* (and a row of friends to call: CallFriends.tsx) */
+.lobby:has(.call-friends) .round-table {
+  --rest: 290px;
+  --least: 0.55px;
+}
 .lobby-light {
   position: absolute;
   inset: calc(-1 * var(--bar-h)) calc(-1 * var(--gutter)) 0;
@@ -665,7 +670,7 @@
     padding-inline: 0;
   }
   .lobby .round-table .call-card {
-    width: 172px;
+    --wide: 172px;
     margin: calc(var(--u) * -118) 0 0 -86px;
     padding: var(--space-3) var(--space-3) var(--space-1);
   }
