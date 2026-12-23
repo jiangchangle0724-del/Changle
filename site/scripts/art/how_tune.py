@@ -1,11 +1,12 @@
 """猜歌名's three pictures for its card (看图就会, docs/briefs/design.md) and the one its link carries when somebody
 shares it (public/og/name-that-tune.png), in 3D: the game's own screens on a phone, its record player, its people.
 
-    python how_tune.py <shots> [--draft] [1 2 3 og] [zh en]
+    python how_tune.py <shots> [--draft] [1 2 3 og cover] [zh en]
 
 <shots>: what tune_shots.py took of the running game. Into public/art/v1/how/tune-<n>.<lang>.webp, about two minutes
 a picture on two cores. A picture that is live is never changed in place (docs/ART.md): give the new one a new name.
-The link's picture is kept a day at most and may be."""
+The link's picture is kept a day at most and may be. `cover` (only when asked for, and it needs no shots) is the scene
+for a post's cover, out/cover-tune.png: ../tune_film/pictures.py puts the words on it."""
 import os, random, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +21,7 @@ from models import hand_glove, note
 SHOTS = sys.argv[1]
 args = sys.argv[2:]
 draft = "--draft" in args
-which = [a for a in args if a in ("1", "2", "3", "og")] or ["1", "2", "3", "og"]
+which = [a for a in args if a in ("1", "2", "3", "og", "cover")] or ["1", "2", "3", "og"]
 langs = [a for a in args if a in ("zh", "en")] or ["zh", "en"]
 OUT, PUBLIC = os.path.join(HERE, "out"), os.path.join(HERE, "../../public")
 W, H = 1080, 454
@@ -186,6 +187,25 @@ def og():
         o = note(col); group([o], loc, rot, k)
 
 
+def cover():
+    """everyone dancing on the record while it turns"""
+    room("violet", "pink", at=(0.0, 0.0, 1.38), pitch=27, dist=10.7, lens=62, wall="#2b1c6a", floor="#1a1242", key=1.15, left=7.5)
+    bpy.data.materials["floor"].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.42
+    K, mid = 1.72, (0.0, 0.0, 0.17)
+    with Collect() as c:
+        base_shape(); wax((0, 0, 0.012), 1, ("hits", "#b072ff"), (-90, 0, 0))
+        with Collect() as a: arm_shape()
+        group([o for o in a.objs if o.parent is None], (0.98, 0.98, 0.05), (0, 0, -31), 0.86)
+    group([o for o in c.objs if o.parent is None], mid, (0, 0, 0), K)
+    bulb = bpy.data.materials["bulb"].node_tree.nodes["Principled BSDF"]; bulb.inputs["Emission Color"].default_value = srgb("#d9b8ff"); bulb.inputs["Emission Strength"].default_value = 5.0
+    on = lambda deg, r: (mid[0] + r * K * math.cos(math.radians(deg)), mid[1] + r * K * math.sin(math.radians(deg)), mid[2] + 0.05)
+    for deg, r, n, hat, up, yaw, arms, mood, tilt in ((128, 0.80, 3, "phones", 0.30, 12, "cheer", "happy", 6), (52, 0.80, 4, "party", 0.44, -12, "cheer", "wow", -5), (196, 0.74, 0, "shades", 0.0, 18, "left", "smile", 8), (-16, 0.76, 1, "cat", 0.04, -16, "cheer", "happy", -7), (268, 0.60, 2, "party", 0.20, 0, "cheer", "happy", 5)):
+        x, y, z = on(deg, r); guest(n, hat, (x, y, z + up), 0.76, yaw, arms, mood, tilt=tilt)
+    for col, loc, k, rot in (("pink", (-1.70, 0.6, 2.16), 0.48, (0, -12, 10)), ("cyan", (1.74, 0.9, 2.26), 0.44, (0, 14, -12)), ("lemon", (0.10, 1.4, 2.42), 0.36, (0, 8, 4))):
+        o = note(col); group([o], loc, rot, k)
+    confetti(70, (-2.5, 2.5), (-0.8, 1.8), (0.8, 3.0), 11, 0.075)
+
+
 def lettered(png):
     """the link's picture, with the game's name on it"""
     im = Image.open(png).convert("RGB").resize((1200, 630), Image.LANCZOS)
@@ -210,8 +230,9 @@ if "og" in which:
     # (256 colours, scattered where one runs into the next: a quarter of the size, and no steps to see)
     if not draft: im.quantize(palette=im.quantize(256, method=Image.Quantize.MEDIANCUT), dither=Image.Dither.FLOYDSTEINBERG).save(os.path.join(PUBLIC, "og/name-that-tune.png"), optimize=True)
     print("drew the link's picture", flush=True)
+if "cover" in which: cover(); print(shoot("cover-tune", (1080, 1440), 80), flush=True)
 for n in which:
-    if n == "og": continue
+    if n in ("og", "cover"): continue
     for lang in langs:
         t = time.time(); {"1": one, "2": two, "3": three}[n](lang); png = shoot(f"how-tune-{n}.{lang}", (W, H))
         if not draft: Image.open(png).convert("RGB").save(os.path.join(PUBLIC, f"art/v1/how/tune-{n}.{lang}.webp"), "WEBP", quality=82, method=6)
