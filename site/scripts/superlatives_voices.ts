@@ -1,7 +1,7 @@
 /**
  * 最佳称号's host, recorded with MiniMax voices (Steve, 2026-12-22): every title in the deck and what the
  * host says between them, in both languages, into public/sounds/superlatives/<zh|en>/<name>.mp3. The words
- * come from src/data/superlatives.ts and src/party/superlatives/host.ts themselves, and so do the names.
+ * come from src/data/superlatives.ts and src/party/superlatives/lines.ts themselves, and so do the names.
  *
  * Needs a MiniMax API key and group id from the environment (never in the repository or a chat): run it with
  * the "superlatives voices" workflow, which has them. It costs Steve's MiniMax balance: ask him first.
@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TITLES } from "../src/data/superlatives";
-import { HOST, nameOf, type Tongue } from "../src/party/superlatives/host";
+import { HOST, nameOf, type Tongue } from "../src/party/superlatives/lines";
 
 const SITE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(SITE, "public", "sounds", "superlatives");
@@ -180,7 +180,7 @@ async function main() {
   const readme = join(OUT, "README.md");
   const before = existsSync(readme) ? readFileSync(readme, "utf8") : "";
   const by = (lang: Tongue) => (langs.includes(lang) ? voices[lang] : (new RegExp(`${lang}: \`([^\`]+)\``).exec(before)?.[1] ?? "?"));
-  writeFileSync(readme, `# 最佳称号的主持人 / The awards night's host\n\nMade by \`site/scripts/superlatives_voices.ts\` with MiniMax \`${MODEL}\` (zh: \`${by("zh")}\`, en: \`${by("en")}\`). Each file is named by its words (\`nameOf\` in \`site/src/party/superlatives/host.ts\`). A new title has no recording until the script has run again; until then it isn't read out.\n`);
+  writeFileSync(readme, `# 最佳称号的主持人 / The awards night's host\n\nMade by \`site/scripts/superlatives_voices.ts\` with MiniMax \`${MODEL}\` (zh: \`${by("zh")}\`, en: \`${by("en")}\`). Each file is named by its words (\`nameOf\` in \`site/src/party/superlatives/lines.ts\`). A new title has no recording until the script has run again; until then it isn't read out.\n`);
   console.log(`billed ${billed} characters`);
   if (failed.length) {
     console.error(`${failed.length} not recorded:\n${failed.join("\n")}`);

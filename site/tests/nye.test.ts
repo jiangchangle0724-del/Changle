@@ -194,7 +194,7 @@ async function tv() {
   await expect(page.locator(".nye-qr svg")).toBeVisible();
   await shot(page, "tv-greeting");
   await page.clock.fastForward(20_000);
-  await expect(game).toHaveText("Undercover");
+  await expect(game).toHaveText("Truth or Dare");
   await shot(page, "tv-rotation");
   await page.close();
   console.log("ok TV 1920×1080, QR, final 10 → 1, rollover, greeting, 20-second rotation");

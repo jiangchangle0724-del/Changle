@@ -1,5 +1,5 @@
 /**
- * 最佳称号's host (src/party/superlatives/host.ts): each line's recording is found by its words, so a word
+ * 最佳称号's host (src/party/superlatives/lines.ts): each line's recording is found by its words, so a word
  * changed here or in the script that records them (scripts/superlatives_voices.ts) is a line nobody hears.
  * A title without a recording is fine (it just isn't read out); the lines between the titles all have one.
  * Run from site/: npx tsx tests/superlatives-host.test.ts
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { TITLES } from "../src/data/superlatives";
-import { HOST, leadIn, nameOf, type Tongue } from "../src/party/superlatives/host";
+import { HOST, leadIn, nameOf, type Tongue } from "../src/party/superlatives/lines";
 
 const at = (lang: Tongue, file = "") => join("public/sounds/superlatives", lang, file);
 

@@ -12,41 +12,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { T } from "../../i18n";
 import { bus, duck, voice, type Bus } from "../../lib/audio/engine";
+import { saidNow } from "../../lib/copy";
 import type { SuperView } from "../../shared/protocol";
+import { HOST, leadIn, nameOf, type Cue, type Tongue } from "./lines";
 
-export type Tongue = "zh" | "en";
-const t = (zh: string, en: string): T => ({ zh, en });
-
-/** What the host says besides the titles; several ways, where a night would hear it again and again. */
-export const HOST = {
-  welcome: [t("欢迎来到颁奖夜！", "Welcome to awards night!")],
-  year: [t("欢迎来到年度颁奖夜！", "Welcome to the awards of the year!")],
-  next: [t("下一个奖！", "Next award!"), t("接下来这个奖！", "And now, this one!"), t("坐稳了，下一个奖！", "Hold on to your seats!"), t("重头戏来了！", "Here comes a big one!")],
-  last: [t("今晚最后一个奖！", "The last award of the night!")],
-  goes: [t("得奖的是……", "And the award goes to..."), t("这个奖，颁给……", "And the winner is..."), t("信封里的名字是……", "And the name in the envelope is...")],
-  won: [
-    t("恭喜！实至名归！", "Congratulations! Well deserved!"),
-    t("掌声在哪里？", "Come on, let's hear it!"),
-    t("来，说两句！", "Speech! Speech!"),
-    t("不意外，一点都不意外！", "No surprise there!"),
-    t("这个奖，没人跟你抢！", "Nobody else even came close!"),
-    t("众望所归！", "The people have spoken!"),
-  ],
-  tie: [t("平手！一起上台！", "It's a tie! Come on up, all of you!")],
-  three: [t("三！", "Three!")],
-  two: [t("二！", "Two!")],
-  one: [t("一！", "One!")],
-  point: [t("指！", "Point!")],
-  photo: [t("来，全场大合照！", "Group photo, everybody!")],
-} satisfies Record<string, T[]>;
-export type Cue = keyof typeof HOST;
-
-/** A recording's name: its words, as a number in letters (the script names what it makes by this too). */
-export function nameOf(line: string): string {
-  let h = 2166136261;
-  for (const c of new TextEncoder().encode(line)) h = Math.imul(h ^ c, 16777619) >>> 0;
-  return h.toString(36).padStart(7, "0");
-}
 const urlOf = (line: string, lang: Tongue) => `/sounds/superlatives/${lang}/${nameOf(line)}.mp3`;
 
 /** What has been fetched, by address; what was heard longest ago goes first (a night of twelve awards needs a couple of dozen). */
@@ -179,7 +148,8 @@ export function useHost(on: boolean, lang: Tongue): Host {
         const { lang } = now.current;
         const words = lines.flatMap((l) => {
           if (!l) return [];
-          if (typeof l !== "string") return [l[lang]];
+          // (a title Steve has reworded on the live site, lib/copy.ts: its sign says something else now)
+          if (typeof l !== "string") return saidNow(l[lang], lang) === l[lang] ? [l[lang]] : [];
           const ways: T[] = HOST[l];
           const i = put.has(l) ? (put.get(l)! + 1 + Math.floor(Math.random() * Math.max(1, ways.length - 1))) % ways.length : Math.floor(Math.random() * ways.length);
           put.set(l, i);
@@ -224,6 +194,3 @@ export function useNightHost(v: Pick<SuperView, "phase" | "round" | "total" | "p
     },
   };
 }
-
-/** How a title is announced: the night's first with a welcome, the last as the last; one swapped for another in the same round (`again`) just read. */
-export const leadIn = (o: { round: number; total: number; year: boolean; again: boolean }): Cue | null => (o.again ? null : o.round === 1 ? (o.year ? "year" : "welcome") : o.round >= o.total ? "last" : "next");
