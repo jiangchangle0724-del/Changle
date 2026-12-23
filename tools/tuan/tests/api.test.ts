@@ -2090,8 +2090,8 @@ describe("顾客名单", () => {
     const first = (await list()).data;
     expect({ total: first.total, again: first.again }).toEqual({ total: 2, again: 1 });
     expect(first.customers).toEqual([
-      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0, note: "", tags: [] },
-      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0, note: "", tags: [] },
+      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, visits: 0, made: 0, coming: false, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0, note: "", tags: [] },
+      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, visits: 0, made: 0, coming: false, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0, note: "", tags: [] },
     ]);
     // a coupon to the ones picked: only the shop's own customers get one
     const send = (phones: unknown) => post<GiftsPage>(`/my/shops/${at.slug}/gifts`, { who: "picked", phones, off: 500, min: 0, days: 7, note: "" }, { session: SESSION.leader });

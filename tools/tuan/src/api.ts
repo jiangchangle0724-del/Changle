@@ -458,6 +458,8 @@ export interface BoardPage {
   bookings: Booking[];
   /** who's been before (T92), by the code of a booking still to come, or of whoever is here; those who give no number aren't in it */
   past: Record<string, Past>;
+  /** 顾客备注和标签 (T101): the shop's word about whoever is still to come or here, by the last ten digits of their number; none for those who may not see its customers */
+  notes: Record<string, CustomerNote>;
   /** 排队等位 (T85): who waits this evening, and who has just left the line; none where the shop has no line */
   line: Waiter[];
   /** 桌码 (T91): what its tables ask for that nobody has seen to, and what can be put on a bill; null: it has no codes */
@@ -591,6 +593,8 @@ export interface ShopCustomPage {
   plan: CustomPlan | null;
   /** how many it makes for that day already, this one not counted */
   thatDay: number;
+  /** 顾客备注和标签 (T101): the shop's word about whoever asked, or null; left out for those who may not see its customers */
+  about?: CustomerNote | null;
   rights: readonly Right[];
   now: number;
 }
@@ -673,7 +677,12 @@ export interface Customer {
   phone: string;
   wechat: string;
   orders: number;
-  /** cents, less what deals took off */
+  /** (T101) times they've come (在线预约), and things made to order for them (定制) */
+  visits: number;
+  made: number;
+  /** they've a time booked and haven't come yet (with nothing had at all and this not so, they've asked for something to be made) */
+  coming: boolean;
+  /** cents, less what deals took off: orders, visits as they were billed, and what was made */
   spent: number;
   first: number;
   last: number;

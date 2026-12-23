@@ -1,9 +1,10 @@
 // 评价：来过的、定做的也能评 (T100): a time booked and over, whoever walked in and has just paid, and something made to
 // order, each reviewed once by whoever had it. The rules (src/engine/review.ts), then the Worker with a local D1.
-// Made-up people only.
+// 顾客名单 of such places (T101): times booked and things made to order make customers as orders do, and what a shop notes
+// about one is on its board and on what they asked for. Made-up people only.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type BoardMoved, type BookingPage, type BookingSetup, type CodesSetup, type CustomPage, type CustomSetup, type HomePage, type Made, type MyBookingsPage, type MyCustomsPage, type MyReview, type PublicReview, type ReviewsPage, type ShopCustomPage, type ShopPage, type TablePage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type CodesSetup, type CustomPage, type CustomSetup, type CustomersPage, type GiftsPage, type HelpersPage, type HomePage, type Made, type MyBookingsPage, type MyCustomsPage, type MyReview, type PublicReview, type ReviewsPage, type ShopCustomPage, type ShopPage, type TablePage } from "../src/api";
 import type { BookingPlan } from "../src/engine/booking";
 import type { CustomPlan } from "../src/engine/custom";
 import { makeCode } from "../src/engine/ids";
@@ -280,5 +281,67 @@ describe("评价提醒", () => {
     await markVisitsAsked(env.DB, found, now);
     expect(await ours()).toEqual([]);
     await markVisitsAsked(env.DB, [], now);
+  });
+});
+
+describe("顾客名单 of a place people come to", () => {
+  const list = async (slug: string) => (await call<CustomersPage>("GET", `/my/shops/${slug}/customers`, undefined, LEADER)).data;
+  const note = (slug: string, number: string, body: object, sent: Sent = LEADER) => call("POST", `/my/shops/${slug}/customers/${number}`, body, sent);
+
+  it("has everybody who booked and wasn't a no: how often they came, what they paid, and those still on their way", async () => {
+    const { slug } = await shop();
+    const first = await book(slug, "王小明", "604-555-0131");
+    await act(first, "here", "done");
+    expect(said(await call("POST", `/my/bookings/${first}`, { do: "charge", amount: 3600 }, LEADER))).toBe("ok");
+    const again = await book(slug, "小明", "(604) 555-0131");
+    await act(again, "here");
+    await book(slug, "李阿姨", "604-555-0132");
+    const missed = await book(slug, "赵六", "604-555-0133");
+    await act(missed, "noshow");
+    const page = await list(slug);
+    expect({ total: page.total, again: page.again }).toEqual({ total: 2, again: 1 });
+    expect(page.customers.map(({ key, name, orders, visits, made, coming, spent }) => ({ key, name, orders, visits, made, coming, spent }))).toEqual(
+      expect.arrayContaining([
+        { key: "6045550131", name: "小明", orders: 0, visits: 2, made: 0, coming: false, spent: 3600 },
+        { key: "6045550132", name: "李阿姨", orders: 0, visits: 0, made: 0, coming: true, spent: 0 },
+      ]),
+    );
+    expect(page.customers).toHaveLength(2);
+    // a coupon is for goods, and goes to a phone with an order: it says it reaches nobody here
+    const gifts = `/my/shops/${slug}/gifts`;
+    expect((await call<GiftsPage>("GET", gifts, undefined, LEADER)).data.buyers).toEqual({ all: 0, again: 0, recent: 0 });
+  });
+
+  it("notes about one are on the board, for those who may see customers", async () => {
+    const { slug } = await shop();
+    const code = await book(slug, "王小明", "604-555-0134");
+    expect(said(await note(slug, "6045550199", { note: "", tags: ["VIP"] }))).toBe("404 notfound");
+    expect(said(await note(slug, "6045550134", { note: "喜欢靠窗那张", tags: ["VIP", "教练"] }))).toBe("ok");
+    const board = async (sent: Sent) => (await call<BoardPage>("GET", `/my/shops/${slug}/bookings`, undefined, sent)).data;
+    expect((await board(LEADER)).notes).toEqual({ "6045550134": { note: "喜欢靠窗那张", tags: ["VIP", "教练"] } });
+    expect(said(await call<HelpersPage>("POST", `/my/shops/${slug}/helpers`, { do: "add", email: "helper@example.com", rights: ["handle"] }, LEADER))).toBe("ok");
+    const theirs = await board({ session: SESSION.helper });
+    expect(theirs.bookings.some((one) => one.code === code)).toBe(true);
+    expect(theirs.notes).toEqual({});
+    expect(JSON.stringify(await mine(code, "0134"))).not.toMatch(/靠窗|教练/);
+    // whoever didn't come has one too: it's worth writing down
+    await act(code, "noshow");
+    expect(said(await note(slug, "6045550134", { note: "放过一次鸽子", tags: [] }))).toBe("ok");
+  });
+
+  it("counts what was made for them once they've said yes, and their order's page has the note", async () => {
+    const { slug } = await shop();
+    expect(said(await call<CustomSetup>("POST", `/my/shops/${slug}/custom`, CAKES, LEADER))).toBe("ok");
+    const { code } = (await call<CustomPage>("POST", `/shops/${slug}/customs`, { key: key(), kind: "cake", answers: {}, words: "一只小兔子", day: vancouverDay(Date.now() + 5 * DAY), how: "pickup", name: "王小美", phone: "604-555-0135" })).data.custom;
+    expect((await list(slug)).customers).toMatchObject([{ key: "6045550135", made: 0, coming: false, spent: 0 }]);
+    expect(said(await call("POST", `/my/customs/${code}`, { do: "quote", price: 8800, deposit: 0, words: "", days: 3 }, LEADER))).toBe("ok");
+    expect(said(await call("POST", `/customs/${code}`, { do: "agree", price: 8800 }, { tail: "0135" }))).toBe("ok");
+    expect((await list(slug)).customers).toMatchObject([{ key: "6045550135", name: "王小美", made: 1, spent: 8800 }]);
+    const page = async () => (await call<ShopCustomPage>("GET", `/my/customs/${code}`, undefined, LEADER)).data;
+    expect((await page()).about).toBeNull();
+    expect(said(await note(slug, "6045550135", { note: "对花生过敏的朋友一起来", tags: ["熟客"] }))).toBe("ok");
+    expect((await page()).about).toEqual({ note: "对花生过敏的朋友一起来", tags: ["熟客"] });
+    expect(said(await call("POST", `/my/customs/${code}`, { do: "cancel", words: "" }, LEADER))).toBe("ok");
+    expect((await list(slug)).customers).toEqual([]);
   });
 });

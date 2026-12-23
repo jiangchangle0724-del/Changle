@@ -514,17 +514,21 @@ export async function stampsOf(db: D1Database, held: readonly { slug: string; ph
 
 // ---------- 商家发券 (src/engine/gifts.ts) ----------
 
-/** A shop's buyers by number (with an order that stands, the latest last order first), as who a sending reaches: `all`, `again` (two orders or more) or `recent`. */
+/** A shop's buyers by number (with an order that stands, the latest last order first), as who a sending reaches: `all`, `again` (two orders or more) or `recent`. (A coupon goes to a phone that holds an order there, and is for goods: whoever only booked, or only had something made, isn't one.) */
 const BUYERS_OF = `SELECT o.phone_key, COUNT(*) AS n, MAX(o.created_at) AS last FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND o.phone_key != '' GROUP BY o.phone_key`;
 
 /**
- * 顾客名单: a shop's customers, one for each number with an order there that stands, the latest
- * first (`limit` at most): the name, number and WeChat of their latest order; how many orders and
- * what they came to (less what deals took off; weighed goods as weighed, else as ordered); their
- * first and latest (the latest WeChat they gave, where their latest order has none); how many
- * orders their links brought (拼单); and the shop's coupons they hold,
- * good and unused. And how many customers there are, and how many came back.
+ * What a shop's customers have had there, a row each, by their number: orders that stand; since T101 times booked that
+ * stand too ("visit" once they've come, "coming" till then), and what was asked for to order and not called off ("made"
+ * once they've said yes to its price, "asked" till then). `?1`: the shop.
  */
+const HAD_OF = `SELECT o.phone_key, o.name, o.phone, o.wechat, 'order' AS had, o.created_at AS at, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS paid
+    FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND o.phone_key != ''
+  UNION ALL SELECT phone_key, name, phone, '', CASE WHEN status IN ('here', 'done') THEN 'visit' ELSE 'coming' END, CASE WHEN status IN ('here', 'done') THEN COALESCE(here_at, at) ELSE created_at END, COALESCE(amount, 0)
+    FROM bookings WHERE shop_id = ?1 AND status IN ('new', 'confirmed', 'here', 'done') AND phone_key != ''
+  UNION ALL SELECT phone_key, name, phone, '', CASE WHEN agreed_at IS NULL THEN 'asked' ELSE 'made' END, created_at, CASE WHEN agreed_at IS NULL THEN 0 ELSE COALESCE(price, 0) END
+    FROM customs WHERE shop_id = ?1 AND status NOT IN ('declined', 'cancelled') AND phone_key != ''`;
+
 /** 收款对账: a shop's orders since `since`, the newest first, `limit` at most, as matching a payment needs them. */
 export async function payOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<PayOrder[]> {
   const { results } = await db
@@ -630,21 +634,28 @@ export async function reportGoodsOf(db: D1Database, shopId: string, since: numbe
   return results.map((r) => ({ name: text(r.name), unit: r.unit as Unit, qty: num(r.qty), orders: num(r.orders), amount: num(r.amount) }));
 }
 
+/**
+ * 顾客名单: a shop's customers, one for each number that has had something there (HAD_OF) or is on its way, the latest first
+ * (`limit` at most): the name they last gave, their number and the latest WeChat; how many orders, visits and things made
+ * for them, and what those came to (less what deals took off; weighed goods as weighed, else as ordered); their first and
+ * latest; how many orders their links brought (拼单); and the shop's coupons they hold, good and unused. And how many
+ * customers there are, and how many came back.
+ */
 export async function customersOf(db: D1Database, shopId: string, now: number, limit: number): Promise<{ customers: Customer[]; total: number; again: number; tags: { tag: string; n: number }[] }> {
   const [rows, counts, brought, held, kept] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT k, name, phone, wechat, n, spent, first, last FROM (
-           SELECT o.phone_key AS k, o.name, o.phone, o.created_at AS last,
-             FIRST_VALUE(o.wechat) OVER (PARTITION BY o.phone_key ORDER BY o.wechat = '', o.created_at DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS wechat,
-             COUNT(*) OVER w AS n, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) OVER w AS spent, MIN(o.created_at) OVER w AS first,
-             ROW_NUMBER() OVER (PARTITION BY o.phone_key ORDER BY o.created_at DESC) AS r
-           FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND o.phone_key != ''
-           WINDOW w AS (PARTITION BY o.phone_key)
+        `SELECT k, name, phone, wechat, orders, visits, made, coming, spent, first, last FROM (
+           SELECT phone_key AS k, phone, at AS last,
+             FIRST_VALUE(name) OVER (PARTITION BY phone_key ORDER BY name = '', at DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS name,
+             FIRST_VALUE(wechat) OVER (PARTITION BY phone_key ORDER BY wechat = '', at DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS wechat,
+             SUM(had = 'order') OVER w AS orders, SUM(had = 'visit') OVER w AS visits, SUM(had = 'made') OVER w AS made, SUM(had = 'coming') OVER w AS coming, SUM(paid) OVER w AS spent, MIN(at) OVER w AS first,
+             ROW_NUMBER() OVER (PARTITION BY phone_key ORDER BY at DESC) AS r
+           FROM (${HAD_OF}) WINDOW w AS (PARTITION BY phone_key)
          ) WHERE r = 1 ORDER BY last DESC LIMIT ?2`,
       )
       .bind(shopId, limit),
-    db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(n >= 2), 0) AS again FROM (${BUYERS_OF})`).bind(shopId),
+    db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(n >= 2), 0) AS again FROM (SELECT SUM(had IN ('order', 'visit', 'made')) AS n FROM (${HAD_OF}) GROUP BY phone_key)`).bind(shopId),
     db.prepare("SELECT inv.phone_key AS k, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN orders inv ON inv.code = o.invited_by WHERE f.shop_id = ? AND o.status != 'cancelled' GROUP BY inv.phone_key").bind(shopId),
     db.prepare("SELECT g.phone_key AS k, COUNT(*) AS n FROM gifts g WHERE g.shop_id = ? AND g.until > ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.gift_id = g.id AND o.status != 'cancelled') GROUP BY g.phone_key").bind(shopId, now),
     db.prepare("SELECT phone_key AS k, note, tags FROM customer_notes WHERE shop_id = ?").bind(shopId),
@@ -653,16 +664,32 @@ export async function customersOf(db: D1Database, shopId: string, now: number, l
   const by = (result: D1Result<Row>) => new Map(result.results.map((r) => [text(r.k), num(r.n)]));
   const [friends, coupons] = [by(brought), by(held)];
   return {
-    customers: rows.results.map((r) => ({ key: text(r.k), name: text(r.name), phone: text(r.phone), wechat: text(r.wechat), orders: num(r.n), spent: num(r.spent), first: num(r.first), last: num(r.last), brought: friends.get(text(r.k)) ?? 0, coupons: coupons.get(text(r.k)) ?? 0, note: notes.get(text(r.k))?.note ?? "", tags: notes.get(text(r.k))?.tags ?? [] })),
+    customers: rows.results.map((r) => ({ key: text(r.k), name: text(r.name), phone: text(r.phone), wechat: text(r.wechat), orders: num(r.orders), visits: num(r.visits), made: num(r.made), coming: num(r.coming) > 0, spent: num(r.spent), first: num(r.first), last: num(r.last), brought: friends.get(text(r.k)) ?? 0, coupons: coupons.get(text(r.k)) ?? 0, note: notes.get(text(r.k))?.note ?? "", tags: notes.get(text(r.k))?.tags ?? [] })),
     total: num(counts.results[0]?.total),
     again: num(counts.results[0]?.again),
     tags: tagsInUse([...notes.values()]),
   };
 }
 
-/** 顾客备注和标签: a number is a shop's customer when it has an order there, standing or not. */
+/** 顾客备注和标签: a number is a shop's customer when it has an order there, standing or not; has booked, come, or didn't; or had something made. */
 export async function isCustomer(db: D1Database, shopId: string, key: string): Promise<boolean> {
-  return (await db.prepare("SELECT 1 FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.phone_key = ? LIMIT 1").bind(shopId, key).first()) !== null;
+  return (
+    (await db
+      .prepare(
+        `SELECT 1 FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ?1 AND o.phone_key = ?2
+         UNION ALL SELECT 1 FROM bookings WHERE shop_id = ?1 AND phone_key = ?2 UNION ALL SELECT 1 FROM customs WHERE shop_id = ?1 AND phone_key = ?2 LIMIT 1`,
+      )
+      .bind(shopId, key)
+      .first()) !== null
+  );
+}
+
+/** 顾客备注和标签: the shop's word about these numbers, those it has one about. */
+export async function notesAbout(db: D1Database, shopId: string, keys: readonly string[]): Promise<Record<string, CustomerNote>> {
+  const some = [...new Set(keys)].filter(Boolean);
+  if (!some.length) return {};
+  const { results } = await db.prepare("SELECT phone_key AS k, note, tags FROM customer_notes WHERE shop_id = ? AND phone_key IN (SELECT value FROM json_each(?))").bind(shopId, JSON.stringify(some)).all<Row>();
+  return Object.fromEntries(results.map((r) => [text(r.k), { note: text(r.note), tags: tagsIn(r.tags) }]));
 }
 
 /** 顾客备注和标签: a customer's note and tags kept (nothing kept for none). */

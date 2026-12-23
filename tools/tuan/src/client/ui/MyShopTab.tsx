@@ -12,7 +12,7 @@ import { t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
 import { brandStyle, CopyButton, IconCalendar, IconNext, IconStar, IconTongues, kindWord } from "./common";
 import { IconMade } from "./CustomCard";
-import { Columns, Desk, Face, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, Desk, Face, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { GiftSheet } from "./Gifts";
 import { IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
@@ -146,7 +146,8 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
               <span>{t("custTile")}</span>
             </Row>
           )}
-          {may("customers") && shop.status === "live" && (
+          {/* (a coupon is for goods) */}
+          {may("customers") && shop.status === "live" && !booksOnly(shop) && (
             <Row icon={<IconTicket />} onClick={() => setSheet("gifts")}>
               <span>{t("giftTile")}</span>
             </Row>

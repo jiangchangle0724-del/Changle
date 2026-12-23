@@ -1142,6 +1142,12 @@ back. Found by a name, a number or a WeChat ID, sorted by the latest, the most o
 spent. Some picked (or all shown), 给他们发券 opens the coupon sheet for just them (`who: "picked"`,
 the numbers' last ten digits, only the shop's own customers reached).
 
+Since T101 (2026-12-22) whoever booked a time or had something made is a customer too (`HAD_OF` in
+`src/server/store.ts`): 来过 5 次 counts the times they came and what each was billed, 定做 2 次 what they
+agreed to and its price; someone still on their way says 还没来过, someone who has only asked for a price
+问过定制, and who didn't come or was called off isn't there. Only those with an order can be picked: a
+coupon is for goods, and goes to a phone that holds an order there.
+
 ## 顾客备注和标签
 
 A shop's people keep their own word about a customer (Steve's "继续", 2026-12-04; a tap on one in
@@ -1153,6 +1159,13 @@ for none. The list shows each one's tags and note, finds them by a note too, and
 shop's tags (each with how many have it) to see one group, to pick them and send them a coupon. The
 group buy's order cards show the tags and note of their number (`MyOfferPage.notes`). Buyers never
 see any of it.
+
+Since T101 (2026-12-22) the same note is read and written wherever the person turns up
+(`ui/CustomerNote.tsx`: `Known`, the slip it stands on, `NoteForm` and `NameTags`): from a booking's
+sheet on the board, whose rows have the tags after the name (`BoardPage.notes`, by the number's last ten
+digits), and from something made to order (`ShopCustomPage.about`). Any number that has booked, come or
+not, or asked for something can have one. Both are sent only to those with the right to see customers
+(`customers`); a helper at the desk without it sees the booking and no note.
 
 ## 商品问答
 

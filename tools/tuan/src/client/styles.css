@@ -2451,7 +2451,44 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding-top: var(--space-1);
+  margin: 0;
+}
+/* somebody at a place people come to (BoardParts.tsx): who it is and their number, whether they've been before,
+   and what the shop knows about them, on a slip of its own (CustomerNote.tsx) */
+.person {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.person > .who-card,
+.known {
+  width: 100%;
+}
+/* a name in a list, the shop's tags for them after it */
+.name-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+}
+.known {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--type-tool) 10%, var(--color-sheet));
+}
+.known-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+.known .link-btn {
+  flex: none;
+  min-width: var(--tap);
 }
 .who-mark {
   flex-shrink: 0;

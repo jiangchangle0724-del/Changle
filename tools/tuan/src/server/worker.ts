@@ -239,6 +239,7 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
+  notesAbout,
   deskOrdersOf,
   ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts,
   reportDaysOf,
@@ -2818,10 +2819,11 @@ async function saveSetup(req: Request, db: D1Database, who: Who, slug: string, n
 const BOARD_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Who may work a shop's board, as they may its orders; a name and a number only for those who may see its customers. */
-async function boardFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; see: (one: Booking) => Booking } | null> {
+async function boardFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; whole: boolean; see: (one: Booking) => Booking } | null> {
   const member = await roleAt(db, who, shop.id);
   if (!member || !can(member.rights, "handle")) return null;
-  return { rights: member.rights, see: seeAs(member.role === "full" || can(member.rights, "customers"), !!who.look) };
+  const whole = member.role === "full" || can(member.rights, "customers");
+  return { rights: member.rights, whole, see: seeAs(whole, !!who.look) };
 }
 /** A booking for somebody of the shop's: whole for those who may see its customers, else without the name and most of the number. (The made-up ones on an example shop's board are nobody's: shown whole.) */
 const seeAs = (whole: boolean, look: boolean) => (one: Booking): Booking =>
@@ -2834,7 +2836,7 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const member = await boardFor(db, who, shop);
   if (!member) return refuse("forbidden");
   const plan = await planOf(db, shop.id);
-  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], past: {}, line: [], codes: null, wants: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
+  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], past: {}, notes: {}, line: [], codes: null, wants: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
   const days = boardDays(plan, now);
   // (a booking looked for by its code: its own day)
   const see = tidyOrderCode(url.searchParams.get("see") ?? "");
@@ -2852,11 +2854,12 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const all = withSamples(shop, plan, [...new Set([day, today])], real, now).filter((one) => one.status === "here" || one.status === "new" || (one.at >= from && one.at < until) || (day === today && one.status === "confirmed" && one.at < from && one.end > now));
   // (whoever is still to come, or here, and gave a number)
   const known = all.filter((one) => one.phone && (one.status === "new" || one.status === "confirmed" || one.status === "here"));
-  const pasts = await pastOf(db, shop.id, known.filter((one) => ORDER_RE.test(one.code)).map((one) => phoneKey(one.phone)), now);
+  const keys = known.filter((one) => ORDER_RE.test(one.code)).map((one) => phoneKey(one.phone));
+  const [pasts, notes] = await Promise.all([pastOf(db, shop.id, keys, now), member.whole ? notesAbout(db, shop.id, keys) : {}]);
   const past = Object.fromEntries(known.map((one): [string, Past] => [one.code, ORDER_RE.test(one.code) ? (pasts.get(phoneKey(one.phone)) ?? { came: 0, last: null, missed: 0 }) : samplePast(shop.id, one.phone, now)]));
   if (shop.demo) for (const one of days) counts.set(one, (counts.get(one) ?? 0) + sampleBookings(plan, shop.id, one, now).filter((each) => each.source !== "walkin").length);
   return json({
-    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), past, line: line.map((one) => seeWaiter(member.see, one)), codes, wants: !codes?.on ? [] : shop.demo ? sampleWants(codes, shop.id, plan, all, now) : wants, days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
+    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), past, notes, line: line.map((one) => seeWaiter(member.see, one)), codes, wants: !codes?.on ? [] : shop.demo ? sampleWants(codes, shop.id, plan, all, now) : wants, days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
     newest: newest && { code: newest.code, day: dayOf(plan, newest.at), at: newest.at, end: newest.end, what: newest.what, name: member.see(newest).name }, rights: member.rights, now,
   } satisfies BoardPage);
 }
@@ -3252,12 +3255,13 @@ async function saveCustomSetup(req: Request, db: D1Database, who: Who, slug: str
 }
 
 /** Who may work on what a shop's been asked for, as they may its orders; a name, a number and an address only for those who may see its customers. A visitor to an example shop's back office sees nothing another visitor wrote or sent. */
-async function customsFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; see: (one: KeptCustom) => ShopCustom } | null> {
+async function customsFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; whole: boolean; see: (one: KeptCustom) => ShopCustom } | null> {
   const member = await roleAt(db, who, shop.id);
   if (!member || !can(member.rights, "handle")) return null;
   const whole = member.role === "full" || can(member.rights, "customers");
   return {
     rights: member.rights,
+    whole,
     see: ({ forBuyer, forShop, ...one }) => ({
       ...one,
       ...(whole ? {} : { name: who.look ? maskName(one.name) : "", phone: `••••••${tailOf(one.phone)}`, address: one.address ? "•••" : "" }),
@@ -3267,7 +3271,7 @@ async function customsFor(db: D1Database, who: Who, shop: Shop): Promise<{ right
     }),
   };
 }
-async function customForShop(db: D1Database, who: Who, code: string): Promise<{ shop: Shop; one: KeptCustom; rights: readonly Right[]; see: (one: KeptCustom) => ShopCustom } | Response> {
+async function customForShop(db: D1Database, who: Who, code: string): Promise<{ shop: Shop; one: KeptCustom; rights: readonly Right[]; whole: boolean; see: (one: KeptCustom) => ShopCustom } | Response> {
   const one = ORDER_RE.test(code) ? await customByCode(db, code) : null;
   const shop = one && (await shopById(db, one.shopId));
   if (!one || !shop) return refuse("notfound");
@@ -3310,13 +3314,14 @@ async function writeDownCustom(req: Request, db: D1Database, who: Who, slug: str
 }
 
 /** One of them with what's written on it, as the shop's people see it. */
-async function shopCustomPage(db: D1Database, who: Who, { shop, one, rights, see }: { shop: Shop; one: KeptCustom; rights: readonly Right[]; see: (one: KeptCustom) => ShopCustom }, now: number): Promise<ShopCustomPage> {
-  const [plan, photos, days] = await Promise.all([customPlanOf(db, shop.id), customPhotosOf(db, [one.code]).then((all) => all.get(one.code) ?? []), takenDays(db, shop.id, one.day)]);
+async function shopCustomPage(db: D1Database, who: Who, { shop, one, rights, whole, see }: { shop: Shop; one: KeptCustom; rights: readonly Right[]; whole: boolean; see: (one: KeptCustom) => ShopCustom }, now: number): Promise<ShopCustomPage> {
+  const key = phoneKey(one.phone);
+  const [plan, photos, days, about] = await Promise.all([customPlanOf(db, shop.id), customPhotosOf(db, [one.code]).then((all) => all.get(one.code) ?? []), takenDays(db, shop.id, one.day), whole ? notesAbout(db, shop.id, [key]) : null]);
   const notes = who.look ? [] : await notesOf(db, one.code, photos);
   const counted = one.status === "agreed" || one.status === "making" || one.status === "ready" || one.status === "done";
   return {
     custom: see({ ...one, photos: photos.filter((photo) => photo.note === THE_THING).map((photo) => photo.id) }), notes,
-    shop: { slug: shop.slug, name: shop.name, look: shop.look, demo: !!shop.demo }, plan, thatDay: Math.max(0, (days[one.day] ?? 0) - (counted ? 1 : 0)), rights, now,
+    shop: { slug: shop.slug, name: shop.name, look: shop.look, demo: !!shop.demo }, plan, thatDay: Math.max(0, (days[one.day] ?? 0) - (counted ? 1 : 0)), ...(about && { about: about[key] ?? null }), rights, now,
   };
 }
 async function myCustom(db: D1Database, who: Who, code: string, now: number): Promise<Response> {
