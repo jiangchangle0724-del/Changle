@@ -108,7 +108,8 @@ export class Street {
   private get prog() {
     return this.works.prog;
   }
-  private get gone() {
+  /** taken down, or the phone took its graphics back */
+  get gone() {
     return this.over || this.works.gone;
   }
 
@@ -501,28 +502,41 @@ export class Street {
     const { gl, W, H } = this;
     const all = new Uint8ClampedArray(W * H * 4);
     const bytes = new Uint8Array(all.buffer);
-    const hold = gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes.length, gl.STREAM_READ);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.out!.fb);
-    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    for (let i = 0; done && i < 120 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await breath();
+    try {
+      await this.fetch(bytes, breath);
+    } catch {
+      /* the plain way, then */
+    }
     if (this.gone) throw new Error("gone");
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold);
-    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    gl.deleteSync(done);
-    gl.deleteBuffer(hold);
     // (nothing in it is see-through: a phone that can't do it so is asked the plain way)
     if (bytes[3] !== 255) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.out!.fb);
       gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
     }
-    if (bytes[3] !== 255) throw new Error("nothing came");
+    if (bytes[3] !== 255) throw new Error("the picture came out empty");
     return new ImageData(all, W, H);
+  }
+  private async fetch(bytes: Uint8Array, breath: () => Promise<void>) {
+    const { gl, W, H } = this;
+    const hold = gl.createBuffer();
+    try {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes.length, gl.STREAM_READ);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.out!.fb);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      for (let i = 0; done && i < 120 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await breath();
+      gl.deleteSync(done);
+      if (this.gone) return;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes);
+    } finally {
+      // (the street on the screen shares this card: nothing of ours stays bound)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.deleteBuffer(hold);
+    }
   }
 
   /** Taken down: what is its own goes, what it was drawn with stays for the next one. */

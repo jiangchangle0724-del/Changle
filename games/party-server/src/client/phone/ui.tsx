@@ -196,10 +196,10 @@ export function Shelves({ v, d }: P) {
     <div class="shelves picker">
       {host && row(tr("大家想跳", "Asked for"), "", wanted)}
       {festive && newYear}
-      {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !!s.aligned && !s.festive))}
-      {row(tr("跟着拍子动", "Feel the beat"), tr("最简单", "the easiest"), ids((s) => !s.aligned && !s.festive))}
+      {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive))}
+      {row(tr("派对金曲", "Party anthems"), tr("MV 里的招牌动作", "the moves from the videos"), ids((s) => !!s.anthem))}
       {!festive && newYear}
-      {row(tr("练习舞", "Practice dances"), tr("自带音乐，没网也行", "with their own tunes"), ROUTINES.map((r) => r.id))}
+      {row(tr("从零学舞步", "Real steps, from zero"), tr("自带音乐，没网也行", "with their own tunes"), ROUTINES.map((r) => r.id))}
     </div>
   );
 }
@@ -270,7 +270,7 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
   const song = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const title = song ? songTitle(song) : r ? routineName(r) : (danceName(id) ?? "");
-  const tags = song ? [song.festive ? tr("新年舞", "A New Year dance") : song.aligned ? tr("原版舞", "Its own dance") : tr("简单跟拍", "Simple steps"), difficultyName(song.difficulty)] : r ? [difficultyName(r.difficulty)] : [];
+  const tags = song ? [song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("MV 招牌动作", "Moves from the video") : tr("原版舞", "Its own dance"), difficultyName(song.difficulty)] : r ? [difficultyName(r.difficulty)] : [];
   const n = ([0, 1] as const).map((t) => v.mates.filter((m) => m.team === t).length);
   const go = (m: Mode, label: string, note: string, cls: string) => {
     const show = buildShow(id, m);
@@ -490,7 +490,7 @@ function After({ v, d }: P) {
       <section class="podium" key={key}>
         <img class="podium-me" src={face(v.me?.look ?? 0, s && s.stars >= 2 ? "-b" : "-a")} alt="" width="400" height="480" />
         {s ? <Stars n={s.stars} fresh={fresh} /> : null}
-        <h1 class="after-title">{!p ? tr("这一首你没有动手机", "Your phone didn't move this time") : s!.superstar ? tr("超级巨星！", "SUPERSTAR!") : captionOf(s!.stars, false, getLang() === "zh")}</h1>
+        <h1 class="after-title">{!p ? tr("这一首没看到你跳", "We didn't see you dance this time") : s!.superstar ? tr("超级巨星！", "SUPERSTAR!") : captionOf(s!.stars, false, getLang() === "zh")}</h1>
         <p class="after-score">{p ? (r!.difficulty === "easy" ? tr(`你跟上了 ${p.participation}% 的拍子`, `You moved on ${p.participation}% of the beats`) : tr(`得分 ${p.participation}`, `Score ${p.participation}`)) : tr("下一首拿着手机跳，或者开摄像头跳。", "Dance the next one with it in your hand, or use its camera.")}</p>
         {p && (
           <p class="after-tags">

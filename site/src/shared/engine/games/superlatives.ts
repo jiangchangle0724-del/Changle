@@ -12,7 +12,8 @@ import { byPenalty, clean, t, type Api, type GameDef } from "../api";
  * a round goes: the vote, or "paranoia" (偷偷问): one person alone reads the title and names
  * someone out loud; the one named drinks to see what it was, or stays curious. The one named
  * asks the next one. The ceremony shows every title at the end, seen or not. The packs and the way a
- * round goes can also change in the middle of the night, and before a few more awards at its end.
+ * round goes can also change in the middle of the night, and before a few more awards at its end; and the
+ * host can call the photograph before the last award (收场).
  */
 export type SuperMode = "vote" | "whisper";
 type S = {
@@ -153,16 +154,18 @@ function openRound(s: S, api: Api, asker: string | null | undefined) {
   else openVote(s, api);
 }
 
+/** The night's end: the photograph, and the whole table's toast after it. */
+function ceremony(s: S, api: Api) {
+  s.phase = "ceremony";
+  api.fx("win");
+  const most = Math.max(0, ...Object.values(s.awards).map((l) => l.length));
+  if (most) api.won(Object.keys(s.awards).filter((pid) => s.awards[pid].length === most));
+  stampLater(s, api, TOAST_MS);
+}
+
 /** Paranoia: the next round (or the ceremony after the last), the one named asking. */
 function nextRound(s: S, api: Api, asker: string | null | undefined) {
-  if (s.round >= s.total) {
-    s.phase = "ceremony";
-    api.fx("win");
-    const most = Math.max(0, ...Object.values(s.awards).map((l) => l.length));
-    if (most) api.won(Object.keys(s.awards).filter((pid) => s.awards[pid].length === most));
-    stampLater(s, api, TOAST_MS);
-    return;
-  }
+  if (s.round >= s.total) return ceremony(s, api);
   s.round += 1;
   draw(s, api);
   openRound(s, api, asker);
@@ -222,9 +225,8 @@ function seal(s: S, api: Api) {
   api.timer("open", s.endsAt);
 }
 
-/** The card is out: the winner has the award. */
-function reveal(s: S, api: Api) {
-  api.clear("open");
+/** The award is its winners', and what the vote said of everyone is added to the night. */
+function give(s: S) {
   const counts = s.counts ?? {};
   for (const w of s.winners) (s.awards[w] ??= []).push({ ...s.title, n: counts[w] });
   s.nods ??= {};
@@ -233,6 +235,12 @@ function reveal(s: S, api: Api) {
   for (const [voter, target] of Object.entries(s.votes)) if (s.winners.includes(target)) s.hits[voter] = (s.hits[voter] ?? 0) + 1;
   const one = s.winners.length === 1 ? s.winners[0] : null;
   s.streak = one ? { id: one, n: s.streak?.id === one ? s.streak.n + 1 : 1 } : null;
+}
+
+/** The card is out: the winner has the award. */
+function reveal(s: S, api: Api) {
+  api.clear("open");
+  give(s);
   s.phase = "reveal";
   api.fx("award", s.winners[0]);
   stampLater(s, api, STAMP_MS);
@@ -400,6 +408,20 @@ export const superlatives: GameDef<S> = {
         // (the alarm running a touch late: the stamp lands before the next moment, not on it)
         stampNow(s, api);
         nextRound(s, api, s.named ?? s.asker ?? pid);
+        return;
+      }
+      case "photo": {
+        // 收场: the photograph now, before the last award, with what has been given so far. A title nobody has won
+        // yet goes; one whose votes are in, still in its envelope, is given first
+        const given = s.phase === "vote" || s.phase === "ask" ? s.round - 1 : s.round;
+        if (!host || s.phase === "setup" || s.phase === "ceremony" || given < 1) {
+          api.quiet();
+          return;
+        }
+        for (const key of ["vote", "open", "stamp", "ask", "dare"]) api.clear(key);
+        if (s.phase === "open") give(s);
+        s.round = s.total = given;
+        ceremony(s, api);
         return;
       }
       case "more": {

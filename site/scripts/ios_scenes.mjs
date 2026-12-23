@@ -17,6 +17,7 @@
  * report), ["tilt", [from, to], ms, face] (the phone rolled over to its right by so many degrees, its screen
  * `face` degrees from lying on its back, 75 if not said: made-up sensors, allowed at once). `drive`: a script of
  * the game's own instead (ios_look/), for one that takes more than that.
+ * `clock`: what time it is on the phone as the scene opens, as its own clock would say it ("2026-12-31T23:59:50").
  * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
  * (ios_look/wishes.js).
  *
@@ -163,6 +164,12 @@ const SERIOUS = "/g/in-all-seriousness/play";
 const wordUp = [["wait", 2600], ["click", main]];
 
 const scenes = [
+  // the front door and a shared game's card; New Year's Eve and the lunar one on the evening itself, and midnight
+  { name: "front-door", path: "/", players: 5, seconds: 9 },
+  { name: "front-card", path: "/g/undercover", players: 0, seconds: 7 },
+  { name: "nye-evening", path: "/nye", players: 5, clock: "2026-12-31T21:10:20", seconds: 8 },
+  { name: "nye-midnight", path: "/nye", players: 5, clock: "2026-12-31T23:59:46", seconds: 24, film: true },
+  { name: "cny-evening", path: "/cny", players: 5, clock: "2027-02-05T21:10:20", seconds: 8 },
   // an online table, from its link: the door, everyone round it, the host's hand, 随便转, 上菜, shouts (ios_look/table.mjs plays the others)
   { name: "table-film", path: `/t/${CODE}`, players: 0, raw: { "lazysusan.pid": PID, "changle.dressed": "1" }, steps: [["wait", 3500], ["click", ".join-card button[type=submit]"], ["wait", 23500], ["report"]], seconds: 31, film: true },
   // the same people, fireworks over them, everybody tapping at once (online/fire); this phone taps too
@@ -365,12 +372,14 @@ const scenes = [
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
   // 林波舞: two people, one bar, and the best of it made into a film by Safari itself (ios_look/limbo.js leans the phone: it takes a sensor)
-  // (not filmed: the runner's Mac has its hands full drawing the stage, and it is what the last picture says that counts)
-  { name: "limbo-video", path: "/g/limbo/play", players: 2, steps: [["wait", 10]], drive: "limbo", seconds: 420 },
+  // (not filmed: the runner's Mac has its hands full drawing the stage, and it is what the last picture says that counts.
+  // `asked`: only when it's asked for by name. GitHub's simulators can't write a video at all, 2026-12-23, docs/briefs/limbo.md)
+  { name: "limbo-video", path: "/g/limbo/play", players: 2, steps: [["wait", 10]], drive: "limbo", seconds: 420, asked: true },
   // 你画我猜: a lap on one phone to the neon street at its end, and 画给团子猜, for one (ios_look/draw.js does the drawing)
   { name: "draw-lid", path: "/g/draw-and-guess/play", players: 3, seconds: 8 },
-  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
+  // (the lap last: a Mac that has only just started is too slow for it)
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
+  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
   // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
   { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
   // 大厅 from a game under way: the tally it opens, the same from the phone's back, and that twice is the hall. In
@@ -548,6 +557,19 @@ const DRIVES = readdirSync(new URL("ios_look/", import.meta.url)).flatMap((f) =>
 for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {
+  // (an evening that isn't tonight)
+  const ahead = Number(sessionStorage.getItem("ios.clock"));
+  const Real = Date;
+  if (ahead)
+    window.Date = class extends Real {
+      constructor(...x) {
+        if (x.length) super(...x);
+        else super(Real.now() + ahead);
+      }
+      static now() {
+        return Real.now() + ahead;
+      }
+    };
   const said = (window.iosErrors = []);
   const keep = (x) => said.length < 12 && said.push(String(x?.stack ?? x).slice(0, 300));
   addEventListener("error", (e) => keep(e.error ?? e.message));
@@ -585,7 +607,7 @@ if (!existsSync(engine)) {
 
 const MEMBER = { id: "u1", name: NAMES[0], city: "", gender: "private", bio: "", av: 0, ac: 0, handle: "", since: 1, email: "", phone: "", admin: false, member: { tier: "gift", until: null, since: 1 } };
 const only = (process.env.ONLY ?? "").split(/[\s,]+/).filter(Boolean);
-for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.startsWith(x))) : scenes) {
+for (const s of scenes.filter((s) => (only.length ? only.some((x) => s.name.startsWith(x)) : !s.asked))) {
   const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: s.penalty ?? "" };
   const page = () => {
     localStorage.clear();
@@ -596,6 +618,8 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
+    if (SCENE.clock) sessionStorage.setItem("ios.clock", String(new Date(SCENE.clock) - Date.now()));
+    else sessionStorage.removeItem("ios.clock");
     if (SCENE.wishes) sessionStorage.setItem("ios.wishes", "1");
     else sessionStorage.removeItem("ios.wishes");
     for (const [k, v] of [["ios.api", SCENE.api], ["ios.live", SCENE.live]]) v ? sessionStorage.setItem(k, JSON.stringify(v)) : sessionStorage.removeItem(k);
@@ -606,6 +630,6 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     }
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, wishes: s.wishes, api: s.api ? ANSWERS : undefined, live: s.live, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, clock: s.clock, wishes: s.wishes, api: s.api ? ANSWERS : undefined, live: s.live, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

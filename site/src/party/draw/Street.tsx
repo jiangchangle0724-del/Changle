@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, ImageDown, RotateCcw, Share2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { reduced, setLight } from "../../lib/motion";
+import { oops } from "../../lib/oops";
 import { haptic } from "../../lib/sfx";
 import { Cinema } from "./Cinema";
 import { brushes, keep as makePicture } from "./keep";
@@ -79,7 +80,8 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     let s: Street;
     try {
       s = new Street(streetWorks());
-    } catch {
+    } catch (e) {
+      oops("error", e);
       letGo();
       latest.current.onFlat();
       return;

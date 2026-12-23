@@ -18,6 +18,7 @@ import { unpackSuit } from "../src/client/stage/suit";
 import { LOBBY_BEAT_MS, demoAt, demoOrder } from "../src/client/tv/demo";
 import { LOOKS } from "../src/shared/looks";
 import { COVERED, signatureOf } from "../src/shared/signature";
+import { ROUTINES } from "../src/shared/catalog";
 import { SONGS, songMoves } from "../src/shared/songs";
 import { HOUSE, themeOf, themed } from "../src/shared/themes";
 
@@ -67,7 +68,7 @@ describe("the teachers' suits", () => {
 describe("the dancer's bones", () => {
   /** How far each bone is from where it was, turned within its own body (radians). */
   const apart = (a: Bones, b: Bones) => Math.max(...a.list.filter((x) => x.name !== "root").map((x, i) => x.quaternion.angleTo(b.list.filter((y) => y.name !== "root")[i]!.quaternion)));
-  const posed = (turn: number, stand = 0, id = "clap-2x", p = 1.5) => {
+  const posed = (turn: number, stand = 0, id = "march-clap", p = 1.5) => {
     const bones = new Bones(pack);
     const mesh = new Group();
     mesh.add(bones.root);
@@ -80,23 +81,24 @@ describe("the dancer's bones", () => {
     return bones;
   };
   it("turned round, sleeves and trouser legs turn with the body", () => {
-    for (const id of ["clap-2x", "raise-arms", "horse-lasso"]) for (const turn of [0.7, Math.PI / 2, Math.PI, -2]) assert.ok(apart(posed(0, 0, id), posed(turn, 0, id)) < 0.01, `${id} turned ${turn.toFixed(1)}: ${apart(posed(0, 0, id), posed(turn, 0, id)).toFixed(2)}`);
+    for (const id of ["march-clap", "side-wave", "horse-lasso"]) for (const turn of [0.7, Math.PI / 2, Math.PI, -2]) assert.ok(apart(posed(0, 0, id), posed(turn, 0, id)) < 0.01, `${id} turned ${turn.toFixed(1)}: ${apart(posed(0, 0, id), posed(turn, 0, id)).toFixed(2)}`);
   });
   it("and on a turning turntable too", () => {
     for (const stand of [0.6, 2, Math.PI]) assert.ok(apart(posed(0), posed(0, stand)) < 0.01, `the turntable at ${stand}: ${apart(posed(0), posed(0, stand)).toFixed(2)}`);
   });
 });
 
-describe("each song's own look", () => {
+describe("each dance's own look", () => {
+  const DANCES = [...SONGS, ...ROUTINES].map((d) => d.id).sort();
   it("has a costume and colours", () => {
-    assert.deepEqual(Object.keys(OUTFITS).sort(), SONGS.map((s) => s.id).sort());
+    assert.deepEqual(Object.keys(OUTFITS).sort(), DANCES);
     assert.equal(outfitOf(null), TRACKSUIT);
-    assert.deepEqual([...themed()].sort(), SONGS.map((s) => s.id).sort());
+    assert.deepEqual([...themed()].sort(), DANCES);
     assert.equal(themeOf(null), HOUSE);
   });
 
-  it("no two songs share all their colours", () => {
-    assert.equal(new Set(SONGS.map((s) => { const t = themeOf(s.id); return `${t.a}${t.b}${t.neon}`; })).size, SONGS.length);
+  it("no two dances share all their colours", () => {
+    assert.equal(new Set(DANCES.map((id) => { const t = themeOf(id); return `${t.a}${t.b}${t.neon}`; })).size, DANCES.length);
   });
 
   it("shows its own moves in the lobby, and has a cover", () => {

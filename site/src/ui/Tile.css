@@ -70,6 +70,7 @@
   color: var(--color-text-2);
   font: 600 var(--text-xs) / var(--leading) var(--font-text);
   font-variant-numeric: tabular-nums;
+  word-break: keep-all;
 }
 .ui-tile-meta svg {
   width: var(--text-xs);

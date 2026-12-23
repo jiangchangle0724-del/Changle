@@ -42,8 +42,9 @@ if (process.argv.includes("--screenshots")) {
       await page.goto(origin + "/tools");
       const tile = page.locator('#tool-when a');
       await tile.waitFor();
-      const paths = await page.locator(".tools a").evaluateAll(cards =>
-        cards.map(card => (card as HTMLAnchorElement).pathname.replace(/^\/go\/$/, "/go")));
+      // (见山 is at an address of its own, which the browser opens without a panel)
+      const paths = await page.locator(".tools a").evaluateAll(cards => (cards as HTMLAnchorElement[])
+        .filter(card => card.origin === location.origin).map(card => card.pathname.replace(/^\/go\/$/, "/go")));
       assert.deepEqual(ids(paths), Object.keys(colors).sort());
       const spec = page.locator('script[type="speculationrules"]');
       await spec.waitFor({ state: "attached" });

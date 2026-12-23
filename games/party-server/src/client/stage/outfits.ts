@@ -25,7 +25,7 @@ const BROWN = "#5a332b";
 const BLACK = "#2a2230";
 const STEEL = "#4a4d6e";
 
-/** Their own clothes: hers in the lobby and for the practice dances. */
+/** Their own clothes: hers in the lobby and for the real steps one by one. */
 export const TRACKSUIT = her("track-g", { hair: BROWN, tie: "#ff5fa2", top: "#8f7bff", trim: WHITE, rib: WHITE, pants: "#2c2955", rib2: "#2c2955", cord: of("#ffe14a", "plain"), whistle: of("#ff5fa2", "plain", [0.25, 0.1, 0.05]), shoe: "#8f7bff", shoe2: WHITE, shoe3: "#ffe14a", sole: WHITE, sole2: "#ff5fa2" }, { tips: ["#ff5fa2", 0.45, 1.0, 0.8], stripe: WHITE, lines: 3 });
 
 const SUITED = { trunk: 0.013, arms: 0.002, legs: 0.001 };
@@ -65,6 +65,15 @@ export const OUTFITS: Record<string, Outfit> = {
   "song-bai-xin-nian": her("goat-g", { hair: "#7a4a33", wool: of("#fffaf0", "cloth", [0.95, 0, 0.08]), wool2: of("#ffd3c4", "cloth"), gold: of("#e0a24a", "plain", [0.4, 0.1, 0.03]), top: of("#fff6e6", "cloth", [0.92, 0, 0.06]), rib: of("#ffe7c4", "knit"), scarf: of("#e5304a", "cloth"), skirt: "#e5304a", waist: of("#ffc83d", "satin"), sock: WHITE, sock2: "#e5304a", shoe: of("#e5304a", "plain", [0.4, 0, 0]), shoe2: "#ffc83d", sole: WHITE }, { fit: { trunk: 0.018, arms: 0.007, legs: 0, skirt: [0.17, 0.235] } }),
   "song-huan-le-zhong-guo-nian": her("tang-g", { hair: "#4a2a22", tie: of("#ffc83d", "satin"), top: of("#ff8c42", "satin"), trim: of("#e5203a", "satin"), trim2: of("#e5203a", "satin"), skirt: of("#e5203a", "satin"), waist: of("#ffc83d", "satin"), sock: "#ffe9c2", sock2: "#e5203a", shoe: of("#e5203a", "plain"), shoe2: "#ffc83d", sole: WHITE }, { fit: SKIRTED(0.19, 0.225, 0.014) }),
   "song-celebration": her("disco-g", { hair: "#c98a4a", glass: of("#17142e", "plain", [0.05, 0.3, 0]), frame: of("#ffc83d", "metal", [0.3, 0.8, 0.1]), top: of("#ffc83d", "satin"), trim: of("#ff4f9a", "satin"), inner: "#ff4f9a", pants: of("#7a3bff", "satin"), waist: of("#ff4f9a", "satin"), shoe: of("#ff4f9a", "metal", [0.22, 0.6, 0.05]), shoe2: "#ffc83d", sole: WHITE }, { tips: ["#ff4f9a", 0.4, 1, 0.8], fit: SHIRTED }),
+  // ---- the practice dances
+  "square-easy": her("track-g", { hair: BROWN, tie: "#ffd23d", top: "#19bfae", trim: WHITE, rib: WHITE, pants: "#16314e", rib2: "#16314e", cord: of("#ffe14a", "plain"), whistle: of("#ff5fa2", "plain", [0.25, 0.1, 0.05]), shoe: "#19bfae", shoe2: WHITE, shoe3: "#ffe14a", sole: WHITE, sole2: "#ffd23d" }, { stripe: WHITE, lines: 3 }),
+  "pop-easy": her("pop-g", { hair: "#5c3426", tie: of("#ff7a4d", "satin"), top: "#ffd23d", rib: WHITE, skirt: of("#ff6b4a", "cloth"), waist: of(WHITE, "satin"), sock: WHITE, sock2: "#ff6b4a", shoe: WHITE, shoe2: "#ffb82e", shoe3: "#ff6b4a", sole: WHITE, sole2: "#ff6b4a" }, { marked: { mark: "smile", color: "#17142e" }, printAt: [1.225, 0.17], fit: SKIRTED(0.16, 0.235) }),
+  // the northeast's red and green
+  "square-medium": her("tang-g", { hair: BLACK, tie: of("#1fa36f", "satin"), top: of("#e5204a", "satin"), trim: of("#ffc83d", "metal", [0.32, 0.6, 0.08]), trim2: of("#1fa36f", "satin"), skirt: of("#1f9d6b", "satin"), waist: of("#ffc83d", "satin"), sock: WHITE, sock2: "#1f9d6b", shoe: of("#e5204a", "plain"), shoe2: "#ffc83d", sole: WHITE }, { fit: SKIRTED(0.19, 0.225, 0.014) }),
+  "pop-medium": her("jeans-g", { hair: "#4a2a52", bow: of("#ffe14a", "satin"), top: "#ff6fb5", rib: WHITE, pants: of("#4a78e0", "denim"), waist: of(WHITE, "plain"), shoe: WHITE, shoe2: "#ff6fb5", shoe3: "#ffe14a", sole: WHITE, sole2: "#4a78e0" }, { tips: ["#ff6fb5", 0.45, 1.0, 0.8], marked: { mark: "bolt", color: "#ffe14a" }, printAt: [1.165, 0.17], fit: { trunk: 0.009, arms: 0, legs: 0 } }),
+  // the shuffler in the square after dark
+  "square-hard": him("track-b", { hair: STEEL, hat: "#17142e", hat2: "#c6ff3d", top: "#1b1838", trim: "#c6ff3d", rib: "#c6ff3d", pants: "#1b1838", rib2: "#1b1838", shoe: WHITE, shoe2: "#c6ff3d", shoe3: "#17142e", sole: WHITE, sole2: "#c6ff3d" }, { stripe: "#c6ff3d", lines: 3 }),
+  "pop-hard": him("hoodie-b", { hair: "#7a4a2c", hat: "#7a2cff", hat2: "#3dffe0", top: "#7a2cff", rib: "#3dffe0", pants: of("#2f2a63", "denim"), turnup: of("#8d86d8", "denim"), waist: of("#ff8f3d", "plain"), shoe: WHITE, shoe2: "#ff8f3d", shoe3: "#7a2cff", sole: WHITE, sole2: "#3dffe0" }, { marked: { mark: "bolt", color: "#ffe14a" }, printAt: [1.20, 0.17], fit: { trunk: 0.018, arms: 0.007, legs: 0.004 } }),
 };
 
 export const outfitOf = (song: string | null | undefined): Outfit => (song ? (OUTFITS[song] ?? TRACKSUIT) : TRACKSUIT);
