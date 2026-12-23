@@ -10,12 +10,12 @@
  * already recorded says so in place of the line under the amount (twins.ts).
  */
 import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, CopyPlus, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
 import { MembersAiLine } from "../member/MembersAi";
-import { useRates, type FxState } from "../tools/fx";
+import type { FxState } from "../tools/fx";
 import { CURRENCIES, isCode, sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
@@ -24,7 +24,7 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";
 import { fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
-import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, spreadRest, startedFrom, typeFor, withRest, type Draft, type How, type Kept } from "./draft";
+import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, newExpense, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, spreadRest, startedFrom, typeFor, withRest, type Draft, type How, type Kept } from "./draft";
 import { currencyName, dayBefore, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
 import { doneLeaves, enterGoesTo } from "./keys";
@@ -32,7 +32,7 @@ import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "
 import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, type Detail } from "./ops";
 import { CATEGORIES, CATEGORY_GEL, type Category } from "./categories";
 import { guessed } from "./kinds";
-import { Bar, Face, KIND_ICONS, Keypad, useSwipeDelete } from "./parts";
+import { Bar, Face, KIND_ICONS, Keypad, TodaysRates, useSwipeDelete } from "./parts";
 import { megabytes, TROUBLE_WORD, WARN_AT } from "./photos";
 import { PhotoButton, PhotoPicker, PhotosSheet } from "./Photos";
 import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
@@ -58,8 +58,8 @@ type Props = {
   payer?: string;
   /** for a new one, the expense it starts as a copy of (再记一笔), spent today */
   like?: Expense;
-  /** for a new one, 一句话记一笔 open from the start (the ledger's own way in) */
-  saying?: boolean;
+  /** for a new one, what 一句话 already said of it (改一改, SayIt.tsx): it starts filled in */
+  told?: Draft;
   /** while changing one: 再记一笔, a new expense like it (the same as sliding its row aside) */
   onAgain?: (e: Expense) => void;
   lang: Lang;
@@ -82,21 +82,14 @@ const shortName = (currency: string, lang: Lang) => (lang === "zh" ? currencyNam
 /** Where this phone remembers it has said an account's photos are filling up (said once, until they go back under). */
 const WARNED = "changle.split.photoWarned";
 
-/** Today's rates, asked for only while something on the screen wants them (the site's own source, tools/fx.ts: one request, then once a minute). */
-function TodaysRates({ onChange }: { onChange: (fx: FxState) => void }) {
-  const { rates, at, source, loading, error } = useRates();
-  useEffect(() => onChange({ rates, at, source, loading, error }), [rates, at, source, loading, error]);
-  return null;
-}
-
-export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
+export function AddExpense({ ledger, me, editing, payer, like, told, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
   // What 记一笔 starts as without a kept draft: a blank one, one like another, or the expense as
   // saved; and what that was, to tell a kept draft whose expense has changed since (draft.ts, Kept).
   const [start] = useState(() => ({
-    draft: editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : blankDraft(ledger, me, Date.now(), payer),
+    draft: editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : told ?? blankDraft(ledger, me, Date.now(), payer),
     files: editing?.files ?? [],
     from: startedFrom(editing ?? like),
   }));
@@ -104,19 +97,12 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   const [kept] = useState(() => keptNow ?? null);
   const [draft, setRaw] = useState<Draft>(() => kept?.draft ?? start.draft);
   const [sheet, setSheet] = useState<"payer" | "share" | "person" | "currency" | "rate" | "details" | "sentence" | null>(null);
-  // 一句话 at the ledger's foot opens 记一笔 with its sheet up. (Put up once this page is there, and not with it: what
-  // the back button closes stands in the order it opened, and closing one takes whatever is above it along. The sheet
-  // first and the page on top, 填上 shut the page itself and nothing was filled in: live 12-21 to 12-22.)
-  const cameToSay = useRef(!!sayIt);
-  useLayoutEffect(() => {
-    if (cameToSay.current) setSheet("sentence");
-  }, []);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
   // rest of the details). A day picked here is never replaced by one read off a receipt.
   const today = localDay(Date.now());
   const day = draft.date || localDay(editing?.at ?? Date.now());
-  const dayPicked = useRef(kept?.dayPicked ?? false);
+  const dayPicked = useRef(kept?.dayPicked ?? !!told?.date);
   const [fx, setFx] = useState<FxState | null>(null);
   const amount = amountOf(draft, ledger);
   const wrong = draftProblem(draft, ledger);
@@ -387,14 +373,10 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
     const to = saying(draft, ledger);
     if (!to || sending) return;
     const id = editing ? editing.id : newId();
-    const { paidIn, files: _unsaid, tip, tax, date, merchant, place, payment, category, refund, payers, items, ...said } = to;
     // a new expense goes as it is recorded here, its turn for the odd cents included: the parts shown are the parts everyone gets
     const done = editing
       ? record(ledger.id, { do: "edit", entry: id, to: { ...to, files: files.length ? files : null } })
-      : record(ledger.id, {
-          do: "expense",
-          expense: { kind: "expense", id, at: Date.now(), ...said, rot, ...(paidIn ? { paidIn } : {}), ...(files.length ? { files } : {}), ...(tip ? { tip } : {}), ...(tax ? { tax } : {}), ...(date ? { date } : {}), ...(merchant ? { merchant } : {}), ...(place ? { place } : {}), ...(payment ? { payment } : {}), ...(category ? { category } : {}), ...(refund ? { refund } : {}), ...(payers ? { payers } : {}), ...(items ? { items } : {}) },
-        });
+      : record(ledger.id, { do: "expense", expense: newExpense(to, { id, at: Date.now(), rot, files }) });
     // (refused only when the ledger changed under this screen: someone on another phone got there first)
     if (!done) return toast(say(lang, "notSaved"), { tone: "warning" });
     // (a tick you feel as it lands in the list)
@@ -715,11 +697,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
       <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} member={member} live={editing?.items ? editing : undefined} />
       <SentenceSheet
         open={sheet === "sentence"}
-        onClose={() => {
-          setSheet(null);
-          // (shut with nothing filled in, it leads back to where 一句话 was tapped)
-          if (cameToSay.current) onClose();
-        }}
+        onClose={() => setSheet(null)}
         ledger={ledger}
         me={me}
         lang={lang}
@@ -728,7 +706,6 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
         onFill={(d) => {
           // (a day said is a day picked: a receipt read afterwards doesn't change it)
           if (d.date !== draft.date) dayPicked.current = true;
-          cameToSay.current = false;
           setDraft(d);
           setSheet(null);
         }}

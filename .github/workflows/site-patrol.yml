@@ -1,0 +1,43 @@
+# changle.ca: the live site walked once a day (site/scripts/patrol.mjs). Every page and every game's first screen, in
+# both languages on a phone's screen, and whether Cloudflare's newest build of every part went well. What's wrong
+# becomes an issue here that mentions Steve, so GitHub emails him; it says more only when that changes, and closes it
+# once a day goes well again. It signs in with the job's own GitHub token, which may only write issues here: no
+# secret anywhere, nothing to set.
+# Only on its schedule or by hand (Actions > site-patrol > Run workflow), never on pull requests.
+name: site-patrol
+
+on:
+  schedule:
+    # GitHub's cron is UTC. B.C. keeps UTC-7 all year since March 2026: 10:41 UTC is 03:41 in Vancouver.
+    - cron: "41 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  issues: write
+
+concurrency:
+  group: site-patrol
+  cancel-in-progress: false
+
+jobs:
+  patrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Walk the live site, and open, update or close the issue
+        run: node scripts/patrol.mjs --issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

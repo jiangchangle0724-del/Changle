@@ -57,7 +57,7 @@ export function Sheet({
   if (open) keptArt.current = art;
 
   // on an iPhone the backdrop covers the screen by its own numbers, not position: fixed, and a finger
-  // on it doesn't scroll the page away underneath (ui/screenAnchor)
+  // on it doesn't scroll the page away underneath; on Android it does over the keyboard (ui/screenAnchor)
   useScreenAnchor(back, mounted, false, ".sheet-body");
 
   // a finger drags it down from its top, or from anywhere on it that isn't scrolled down
@@ -105,6 +105,8 @@ export function Sheet({
     upSince.current = performance.now();
     // (opened again while a throw was still carrying it out: what the drag left on it comes off, as when a dialog closes)
     card.current.dispatchEvent(new Event("close"));
+    // a shared card is on the screen before the app is (scripts/cards.ts): this one takes its place as it stands
+    if (document.getElementById("shell")) return;
     play(back.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
     play(card.current, [{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 550, easing: EASE.settle });
   }, [mounted, open]);

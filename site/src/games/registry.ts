@@ -75,7 +75,10 @@ export type GameMeta = {
    * stage gel above stays the game's own light): drink 喝酒局, brain 动脑, body 动身体, online 线上
    */
   category: Exclude<Category, "tool">;
-  /** Explicit all-ages badge. Family mode also keeps other non-drinking games on the board. */
+  /**
+   * Explicit all-ages badge. Family mode also keeps other non-drinking games on the board, and of the
+   * drinking ones those that have an edition for the family (我从来没有's 全家版).
+   */
   family?: true;
   /** how long a round usually takes, in minutes (on its card) */
   minutes: number;
@@ -215,9 +218,11 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "prompts",
+    family: true,
     slug: "never-have-i-ever",
     name: t("我从来没有", "Never Have I Ever"),
-    blurb: t("做过的喝，谁最有可能", "Done it? Drink. Plus Most Likely To."),
+    // (a drink for friends, a finger for the family: it says neither)
+    blurb: t("做过的认罚，谁最有可能", "Done it? Pay up. Plus Most Likely To."),
     minPlayers: 2,
     maxPlayers: 15,
     gel: "#4be38f",

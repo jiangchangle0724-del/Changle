@@ -115,6 +115,10 @@
   position: absolute;
   inset: 0;
 }
+/* (an iPhone's pads, under a finger that hasn't lifted yet: Table.tsx) */
+.tb-below.has-titles > .bz {
+  opacity: 0;
+}
 /* four titles need more room than two rows of pads: they rise over the foot of the player, which is
    standing still anyway */
 .tb:not(.is-solo) .tb-below.has-titles {

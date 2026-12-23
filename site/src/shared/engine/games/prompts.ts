@@ -1,6 +1,6 @@
-import { CARDS, CATS, DEPTH, isCat, MILD, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
+import { CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, MILD, SHOWS, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, counted, deal, fillWho, fold, hasWho, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
+import { asFingers, counted, deal, FAMILY_FINGERS, fillWho, fold, hasWho, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
 import { clean, range, type Api, type GameDef } from "../api";
 
 /** A card someone at the table wrote, dropped in unseen and unsigned (12-22). */
@@ -16,7 +16,8 @@ export const PROMPT_AI = 10;
  * 我从来没有 and 谁最有可能 online. The host picks the 分类 (`packs`) the cards come from. A room
  * kept from before 分类 has `heat` instead (2: 辣 only) and its decks under old names; one from
  * before 尺度 and 数手指 has neither, nor `fingers`, `lost` or `tally`; one from before 12-22 has
- * nothing below `lastWho`. They all play on (see norm).
+ * nothing below `lastWho`. They all play on (see norm). A family table is one with 全家版's 分类 (the
+ * host's phone picks them when it's in 全家模式): a card costs a finger there, never a drink.
  */
 type S = {
   mode: Mode;
@@ -72,9 +73,15 @@ function norm(s: S): N {
 }
 
 const ANSWER_MS = 30_000;
-const cardOf = (s: S): { zh: string; en: string; cat?: Cat } | undefined => s.aiCard ?? (s.own ? { zh: s.own, en: s.own } : s.card === null ? undefined : CARDS[s.mode][s.card]);
-/** in the order the switches show them */
-const ordered = (packs: Cat[]) => CATS.map((k) => k.id).filter((id) => packs.includes(id));
+const cardOf = (s: S): { zh: string; en: string; cat?: Cat } | undefined => {
+  const card = s.card === null ? undefined : CARDS[s.mode][s.card];
+  return s.aiCard ?? (s.own ? { zh: s.own, en: s.own } : card && { zh: card.zh, en: card.en, cat: catAt(card, s.packs ?? MILD) });
+};
+/** in the order the switches show them; a table is a family one or it isn't */
+const ordered = (packs: Cat[]) => {
+  const theirs = FAMILY_ALL.filter((id) => packs.includes(id));
+  return theirs.length ? theirs : CATS.map((k) => k.id).filter((id) => packs.includes(id));
+};
 
 /** The card, on the stamp: said in full, with the name of whoever it names. */
 function noteFor(s: S, api: Api) {
@@ -106,7 +113,7 @@ function draw(s: N, api: Api) {
     const piles = (s.piles ??= {});
     const pile = (piles[s.mode] ??= api.shuffle(range(cards.length)));
     // 点名卡 only with three or more players: the one named sits the card out
-    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cards[i].cat], random: () => api.rand() });
+    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand() });
     s.who = hasWho(cards[s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
     if (s.who) s.lastWho = s.who;
   }
@@ -133,7 +140,7 @@ function pass(s: S, api: Api) {
   s.reader = api.next(s.reader);
 }
 
-function reveal(s: S, api: Api) {
+function reveal(s: N, api: Api) {
   if (s.phase !== "answer") return;
   api.clear("answer");
   s.phase = "reveal";
@@ -178,6 +185,12 @@ function reveal(s: S, api: Api) {
     if (out.length) s.tally = counted(s.tally ?? {}, out, "x");
   }
   s.result.out = out;
+  if (isFamily(s.packs)) {
+    // a finger is all it costs; whoever has none left is called on stage (on the phones and the big screen, not by a stamp)
+    if (out.length) s.result.act = api.customPenalty ? null : SHOWS[api.int(SHOWS.length)];
+    api.fx("reveal");
+    return;
+  }
   const rest = guilty.filter((id) => !out.includes(id));
   if (rest.length) api.penalty(rest, s.twist === "double" ? "two" : "sip", noteFor(s, api), { delay });
   if (out.length) api.penalty(out, "full", { zh: `${fingers} 根手指都弯下去了，这局结束`, en: `All ${fingers} fingers down. Game over.` }, { delay: rest.length ? delay + 600 : delay });
@@ -310,7 +323,24 @@ export const prompts: GameDef<S> = {
         // any time: the card that's out stays, the next one comes from the new 分类
         if (!host || !Array.isArray(g.packs)) return;
         const packs = ordered((g.packs as unknown[]).filter(isCat));
-        if (packs.length) s.packs = packs;
+        if (!packs.length) return;
+        // to a family table, or back: another game, with everyone's fingers up (or not counted)
+        if (isFamily(packs) !== isFamily(s.packs)) {
+          s.fingers = isFamily(packs) ? FAMILY_FINGERS : 0;
+          s.lost = {};
+          s.tally = {};
+          if (s.phase !== "draw") toDraw(s, api);
+        }
+        s.packs = packs;
+        return;
+      }
+      case "act": {
+        // 换一个: another little act for whoever is on stage, from their own phone or the host's
+        const { result } = s;
+        if (s.phase !== "reveal" || !result?.act || !(host || result.out?.includes(pid))) return;
+        const others = SHOWS.filter((x) => x.zh !== result.act?.zh);
+        result.act = others[api.int(others.length)];
+        api.fx("card", pid);
         return;
       }
       case "heat": {
@@ -321,7 +351,7 @@ export const prompts: GameDef<S> = {
       }
       case "fingers": {
         // between cards only, and a new count starts a new game
-        if (!host || s.phase !== "draw") return;
+        if (!host || s.phase !== "draw" || (isFamily(s.packs) && !asFingers(g.n))) return;
         s.fingers = asFingers(g.n);
         s.lost = {};
         return;
@@ -351,6 +381,7 @@ export const prompts: GameDef<S> = {
       id: "prompts",
       mode: s.mode,
       packs: s.packs,
+      family: isFamily(s.packs),
       phase: s.phase,
       reader: s.reader,
       next: api.next(s.reader),

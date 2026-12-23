@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { CoverCard, PromptCard, PromptDeck } from "../../games/PromptCard";
+import { isFamily } from "../../data/prompts";
+import { CoverCard, PromptCard, PromptDeck, ShowCard } from "../../games/PromptCard";
 import { reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
-import type { PromptsView } from "../../shared/protocol";
-import { asFingers, fingersLeft, PROMPTS_FLIP } from "../../shared/prompts";
+import type { PromptsView, SeatView } from "../../shared/protocol";
+import { asFingers, fingersLeft, PROMPTS_FLIP, PROMPTS_STAGE } from "../../shared/prompts";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, joinNames, RoundTag, TvBoard, TvClock, TvLineup, TvShow, useArrivals, useLang, useSeats, type Person } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
+import { prop } from "../../ui/props";
+import { useRoom } from "../RoomContext";
 import "../../styles/tv-prompts.css";
 
 const ANSWER_MS = 30_000;
@@ -39,15 +42,19 @@ function useTurned(on: boolean, n: number, play: (i: number) => void) {
  * 我从来没有 (and 谁最有可能) on the big screen: the same card as on the phones, as large as it goes,
  * who has answered (never what) and the clock; then everyone turns over one by one: who has done it
  * (nobody, everybody, or the only one, who tells the story), or who the table thinks is the most
- * likely, and who picked whom. With 数手指 everyone's fingers stand at the side, and the one who
- * folds their last loses the game.
+ * likely, and who picked whom. With 数手指 everyone stands under the card all game with a hand up, as
+ * many fingers as they have left, and the one who folds their last loses the game; at a family table
+ * they're called on stage, with a little act to do.
  */
 export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
   const { zh, tx } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, seat, name } = useSeats();
+  const { room: table } = useRoom();
   const pen = usePenaltyText();
   const never = v.mode === "never";
+  // 全家版: a card costs a finger, nobody drinks
+  const family = isFamily(v.packs ?? []);
   const fingers = asFingers(v.fingers);
   const lost = v.lost ?? {};
   useArrivals(v.answered, sound);
@@ -62,38 +69,87 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
     else sfx.woodblock(0.9, 0.4);
   });
   const told = v.phase === "reveal" && turned >= players.length;
+  const calls = family && told && !!r?.out?.length;
+  const [staged, setStaged] = useState(false);
+  useEffect(() => {
+    if (!calls) return setStaged(false);
+    const roll = window.setTimeout(() => sound && sfx.drumroll(1), 700);
+    const up = window.setTimeout(() => {
+      setStaged(true);
+      if (sound) sfx.showtime();
+    }, PROMPTS_STAGE);
+    return () => (window.clearTimeout(roll), window.clearTimeout(up));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calls]);
   const tag = <RoundTag>{never ? tx("我从来没有", "Never have I ever") : tx("谁最有可能", "Most likely to")}</RoundTag>;
   const reader = seat(v.reader);
   const out = r?.out ?? [];
   const names = (ids: string[]) => joinNames(ids.map((pid) => name(pid)), zh);
-  const hands =
-    fingers > 0 ? (
-      <TvBoard
-        rows={players.map((s) => ({ seat: s, score: fingersLeft(fingers, lost, s.id), hot: told && drink.includes(s.id) }))}
-        unit={tx("根", "left")}
-        title={<Bi t={{ zh: "手指", en: "Fingers" }} />}
-        className="tvpr-hands"
-      />
-    ) : null;
+  const hands = fingers > 0;
+  /** Their hand beside them: a finger folds as their face turns over, not before. */
+  const hand = (s: SeatView, i: number) => {
+    if (!hands) return undefined;
+    const left = fingersLeft(fingers, lost, s.id) + (v.phase === "reveal" && i >= turned && drink.includes(s.id) ? 1 : 0);
+    return (
+      <span key={left} className={`tvpr-hand${left <= 1 ? " is-last" : ""}`}>
+        <img src={prop(`hand-${Math.min(5, left)}`)} alt="" width={288} height={288} />
+        <b className="tabular">{left}</b>
+      </span>
+    );
+  };
   const answering = players.length - (never && v.who ? 1 : 0);
-  const room = `tvpr${hands ? " has-hands" : ""}`;
-  const sip = v.twist === "double" ? pen.line({ zh: "喝两口", en: "two sips" }, { zh: "罚两次", en: "the penalty twice" }) : pen.line({ zh: "喝一口", en: "a sip" }, { zh: "受罚", en: "the penalty" });
+  const room = `tvpr${hands ? ` has-hands${never ? "" : " is-votes"}` : ""}`;
+  // (a long row stops short of the corner with the table's code)
+  const row = `tvpr-line-up${hands || players.length > 6 ? " is-long" : ""}`;
+  // under the card all game, so no taller than what's left there, hat and all (in 谁最有可能 a row for whoever picked them comes off it)
+  const tall = never ? 174 : 160;
+  const big = !hands ? 226 : players.length <= 4 ? tall : players.length <= 6 ? tall / 0.86 : 200;
+  const under = (from: SeatView[] = []) => (hands && !never ? <span className="tvpr-from">{from.length > 0 && <FacesIn seats={from} size={36} max={players.length > 8 ? 3 : 5} />}</span> : undefined);
+  const sip = v.twist === "double" ? pen.line({ zh: "喝两口", en: "two sips" }, { zh: "罚两次", en: "the penalty twice" }) : family ? tx("弯一根手指", "a finger down") : pen.line({ zh: "喝一口", en: "a sip" }, { zh: "受罚", en: "the penalty" });
 
-  if (v.phase === "draw" || !v.card)
+  if (v.phase === "draw" || !v.card) {
+    const turn = tx(`轮到 ${name(v.reader)} 抽一张，念出来`, `${name(v.reader)} draws one and reads it out`);
     return (
       <TvShow game="prompts" className={`${room} is-draw`} phase={v.phase} round={tag}>
         <div className="tvpr-main is-row">
           <div className="tvpr-deck">
             <PromptDeck>
-              <CoverCard mode={v.mode} lang={lang} how={never ? tx("偷偷选做过没做过，一张脸一张脸翻开", "Answer in secret, then the faces turn over one by one") : tx("偷偷点一个人，看谁点了谁", "Secretly tap someone, then see who picked whom")} />
+              <CoverCard mode={v.mode} lang={lang} family={family} how={never ? tx("偷偷选做过没做过，一张脸一张脸翻开", "Answer in secret, then the faces turn over one by one") : tx("偷偷点一个人，看谁点了谁", "Secretly tap someone, then see who picked whom")} />
+            </PromptDeck>
+          </div>
+          {hands ? (
+            <div className="tvpr-says">
+              <h1 className="tvpr-verdict">{family ? tx(`每人 ${fingers} 根手指`, `${fingers} fingers each`) : tx(`数 ${fingers} 根手指`, `${fingers} fingers each`)}</h1>
+              <p className="tvpr-line">{turn}</p>
+            </div>
+          ) : (
+            <div className="tvpr-turn">
+              {reader && <TvLineup people={[{ seat: reader, state: "speaking" }]} big={280} className="tvpr-who" />}
+              <p className="tvpr-line">{turn}</p>
+            </div>
+          )}
+        </div>
+        {hands && <TvLineup people={players.map((s, i) => ({ seat: s, state: s.id === v.reader ? "speaking" : "idle", badge: hand(s, i), under: under() }))} big={big} className={row} />}
+      </TvShow>
+    );
+  }
+
+  const own = (table?.penalty ?? "").trim();
+  const act = r?.act ?? (own ? { zh: own, en: own } : null);
+  if (staged && act)
+    return (
+      <TvShow game="prompts" className="tvpr is-draw is-stage" phase="stage" round={tag}>
+        <div className="tvpr-main is-row">
+          <div className="tvpr-deck" key={act.zh}>
+            <PromptDeck>
+              <ShowCard lang={lang} who={names(out)} act={act} />
             </PromptDeck>
           </div>
           <div className="tvpr-turn">
-            {reader && <TvLineup people={[{ seat: reader, state: "speaking" }]} big={280} className="tvpr-who" />}
-            <p className="tvpr-line">{tx(`轮到 ${name(v.reader)} 抽一张，念出来`, `${name(v.reader)} draws one and reads it out`)}</p>
+            <TvLineup people={out.flatMap((pid) => seat(pid) ?? []).map((s) => ({ seat: s, state: "win" as const }))} big={300} className="tvpr-who" />
+            <p className="tvpr-line">{tx("掌声！", "Give it up!")}</p>
           </div>
         </div>
-        {hands}
       </TvShow>
     );
 
@@ -105,20 +161,35 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
     </div>
   );
 
-  if (v.phase === "answer")
+  if (v.phase === "answer") {
+    const ask = never ? tx("在手机上偷偷选", "In secret, on your phone") : flip ? tx("在手机上偷偷点一个最不可能的", "On your phone, tap the least likely") : tx("在手机上偷偷点一个人", "On your phone, tap someone");
+    const count = `${v.answered.length}/${answering}`;
     return (
       <TvShow game="prompts" className={`${room} is-answer`} phase={v.phase} round={tag} clock={<TvClock endsAt={v.endsAt} total={ANSWER_MS} sound={sound} />}>
-        <div className="tvpr-main">
-          {card}
-          <p className="tvpr-answered">
-            <span>{never ? tx("在手机上偷偷选", "In secret, on your phone") : flip ? tx("在手机上偷偷点一个最不可能的", "On your phone, tap the least likely") : tx("在手机上偷偷点一个人", "On your phone, tap someone")}</span>
-            <FacesIn seats={v.answered.map((pid) => seat(pid))} size={64} />
-            <span className="tabular">{tx(`${v.answered.length}/${answering}`, `${v.answered.length}/${answering}`)}</span>
-          </p>
-        </div>
-        {hands}
+        {hands ? (
+          <>
+            <div className="tvpr-main is-row">
+              {card}
+              <div className="tvpr-says">
+                <h1 className="tvpr-verdict tabular">{count}</h1>
+                <p className="tvpr-line">{ask}</p>
+              </div>
+            </div>
+            <TvLineup people={players.map((s, i) => ({ seat: s, state: v.answered.includes(s.id) ? "done" : "idle", tag: s.id === v.who ? <span className="tvpr-named">{tx("说的是 TA", "It's them")}</span> : undefined, badge: hand(s, i), under: under() }))} big={big} className={row} />
+          </>
+        ) : (
+          <div className="tvpr-main">
+            {card}
+            <p className="tvpr-answered">
+              <span>{ask}</span>
+              <FacesIn seats={v.answered.map((pid) => seat(pid))} size={64} />
+              <span className="tabular">{count}</span>
+            </p>
+          </div>
+        )}
       </TvShow>
     );
+  }
 
   // the reveal: who just lost the game comes before anything else
   const lostLine = told && out.length ? <h1 className="tvpr-verdict is-out">{tx(`${names(out)} 输了！`, `${names(out)}: out of fingers!`)}</h1> : null;
@@ -131,6 +202,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
       const has = yes.includes(s.id);
       return {
         seat: s,
+        badge: hand(s, i),
         state: !seen ? "idle" : has || drink.includes(s.id) ? "spot" : "dim",
         tag: s.id === v.who ? <span className="tvpr-named">{tx("说的是 TA", "It's them")}</span> : seen && has ? <span className="tvpr-yes">{tx("做过", "Has")}</span> : seen && flip && drink.includes(s.id) ? <span className="tvpr-yes is-flip">{tx("没做过，喝", "Never: drinks")}</span> : undefined,
       };
@@ -146,7 +218,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
           : only
             ? tx(`只有 ${name(only)} 做过！`, `Only ${name(only)} has!`)
             : tx(`${yes.length} 个人做过`, `${yes.length} of you have`);
-    const small = flip ? null : !yes.length ? tx("没人做过，都不用喝", "Nobody has, nobody drinks") : only ? tx("讲讲是怎么回事", "Story time: tell us everything") : all ? pen.line({ zh: "一起举杯", en: "Raise your glasses" }, { zh: "一起受罚", en: "Everyone pays" }) : sip;
+    const small = flip ? null : !yes.length ? family ? tx("没人做过，手指都留着", "Nobody has. Every finger stays up") : tx("没人做过，都不用喝", "Nobody has, nobody drinks") : only ? tx("讲讲是怎么回事", "Story time: tell us everything") : all ? (family ? tx("一起弯一根", "A finger down each") : pen.line({ zh: "一起举杯", en: "Raise your glasses" }, { zh: "一起受罚", en: "Everyone pays" })) : sip;
     return (
       <TvShow game="prompts" className={`${room} is-reveal`} phase={v.phase} round={tag}>
         <div className="tvpr-main is-row">
@@ -160,8 +232,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
             )}
           </div>
         </div>
-        <TvLineup people={people} big={226} className="tvpr-line-up" />
-        {hands}
+        <TvLineup people={people} big={big} className={row} />
       </TvShow>
     );
   }
@@ -169,6 +240,38 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
   const votes = r?.votes ?? {};
   // every vote counted so far: the faces under each name are whoever picked them
   const cast = players.slice(0, turned).filter((s) => votes[s.id]);
+  const it = told && top.length ? (flip ? tx(`最不可能：${names(top)}`, `Least likely: ${names(top)}`) : tx(`就是 ${names(top)}！`, `It's ${names(top)}!`)) : tx("没人投票", "No votes");
+  if (hands)
+    return (
+      <TvShow game="prompts" className={`${room} is-reveal`} phase={v.phase} round={tag}>
+        <div className="tvpr-main is-row">
+          {card}
+          <div className="tvpr-says">
+            {told && (
+              <>
+                {lostLine ?? <h1 className="tvpr-verdict">{it}</h1>}
+                {top.length > 0 && <p className="tvpr-line">{lostLine ? it : sip}</p>}
+              </>
+            )}
+          </div>
+        </div>
+        {/* whoever picked each of them stands under their name */}
+        <TvLineup
+          people={players.map((s, i) => {
+            const from = cast.filter((x) => votes[x.id] === s.id);
+            return {
+              seat: s,
+              state: !told ? "idle" : top.includes(s.id) ? "spot" : "dim",
+              badge: hand(s, told ? i : players.length),
+              tag: from.length ? <span className="tvpr-named tabular">{tx(`${from.length} 票`, `${from.length} vote${from.length > 1 ? "s" : ""}`)}</span> : undefined,
+              under: under(from),
+            };
+          })}
+          big={big}
+          className={row}
+        />
+      </TvShow>
+    );
   const rows = players.map((s) => {
     const from = cast.filter((x) => votes[x.id] === s.id);
     return { seat: s, score: from.length, hot: told && top.includes(s.id), note: from.length ? <FacesIn seats={from} size={34} max={9} /> : undefined };
@@ -181,8 +284,8 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
           <div className="tvpr-says">
             {told && (
               <>
-                {lostLine ?? <h1 className="tvpr-verdict">{top.length ? (flip ? tx(`最不可能：${names(top)}`, `Least likely: ${names(top)}`) : tx(`就是 ${names(top)}！`, `It's ${names(top)}!`)) : tx("没人投票", "No votes")}</h1>}
-                {top.length > 0 && !lostLine && <p className="tvpr-line">{sip}</p>}
+                <h1 className="tvpr-verdict">{it}</h1>
+                {top.length > 0 && <p className="tvpr-line">{sip}</p>}
               </>
             )}
           </div>

@@ -5,9 +5,10 @@
 // `relays`); the crowd walks here, by the rules themselves (engine createWarmUp): 20 steps a second in
 // the page, nothing for the server to work out. Nobody hides and nothing counts: it's to find yourself,
 // learn the stick, and knock a friend over before the first round.
-import { advanceMatch, characterForOwner, createWarmUp, enterCrowd, INPUT_STALE_MS, leaveCrowd, SIMULATION_STEP_MS, startPunch, type ArenaId, type MatchState, type Vector } from "../engine";
+import { advanceMatch, characterForOwner, createWarmUp, enterCrowd, INPUT_STALE_MS, leaveCrowd, nextPunch, SIMULATION_STEP_MS, startPunch, type ArenaId, type MatchState, type Vector } from "../engine";
 import type { AvatarView } from "../room/protocol";
 import { wallNow } from "./now";
+import { turned } from "./stick";
 
 export interface Guest {
   seat: number;
@@ -37,6 +38,9 @@ export interface Playground {
 /** how long the big screen stays on the floor after someone drops in, and after the last push or punch */
 export const DROPPED_IN_MS = 7_500;
 export const PLAYED_MS = 14_000;
+
+/** no two steps closer than this, however many thumbs turn at once (a television's browser is a slow one) */
+const SOONEST_MS = 20;
 
 const idOf = (seat: number) => `seat-${seat}`;
 const seatOf = (id: string | null) => (id?.startsWith("seat-") ? Number(id.slice(5)) : -1);
@@ -82,16 +86,27 @@ export class WarmUp {
     if (arena !== this.state.arena) this.state = { ...this.state, arena };
   }
 
-  stick(seat: number, x: number, y: number, now: number): void {
-    if (!this.names.has(seat)) return;
+  /** A phone's stick, as it is now: whether it was pushed, let go of or turned, for everyone to see at once. */
+  stick(seat: number, x: number, y: number, now: number): boolean {
+    if (!this.names.has(seat)) return false;
     if (x || y) this.play(now + PLAYED_MS);
+    const before = this.sticks.get(seat)?.v ?? { x: 0, y: 0 };
     this.sticks.set(seat, { v: { x, y }, at: now });
+    return turned(before, { x, y });
   }
 
-  punch(seat: number, now: number): void {
-    if (!this.names.has(seat)) return;
+  /** A phone's punch: whether it was thrown. */
+  punch(seat: number, now: number): boolean {
+    if (!this.names.has(seat)) return false;
     this.play(now + PLAYED_MS);
+    const before = this.state;
     this.state = startPunch(this.state, idOf(seat), now);
+    return this.state !== before;
+  }
+
+  /** when a punch on its way next begins or lands (null: none is) */
+  nextPunch(): number | null {
+    return nextPunch(this.state);
   }
 
   step(now: number): WarmFrame {
@@ -134,15 +149,36 @@ export class WarmUp {
 
 export function openPlayground(options: { arena: ArenaId; from?: MatchState | null; onFrame: (frame: WarmFrame) => void; onBonk: (by: number, who: number) => void }): Playground {
   const warm = new WarmUp(options.arena, wallNow(), Math.floor(Math.random() * 0x7fffffff), options.onBonk, options.from);
-  const timer = window.setInterval(() => {
+  let steppedAt = 0;
+  let between: number | undefined;
+  const step = (at = 0) => {
+    window.clearTimeout(between);
     // (a hidden page's crowd stands still: its first step back is one step, the rules cap it)
-    if (!document.hidden) options.onFrame(warm.step(wallNow()));
-  }, SIMULATION_STEP_MS);
+    if (document.hidden) return;
+    steppedAt = Math.max(at, wallNow());
+    options.onFrame(warm.step(steppedAt));
+    // (a punch lands when it's due, not with the step after)
+    const lands = warm.nextPunch();
+    if (lands !== null && lands < steppedAt + SIMULATION_STEP_MS) between = window.setTimeout(() => step(lands), lands - steppedAt);
+  };
+  // a push, a turn or a punch is seen at once, not with the next step: a thumb in the lobby is a guest's
+  // first word with the game, and the big screen is already a trip from the phone
+  const soon = () => {
+    if (wallNow() - steppedAt >= SOONEST_MS) step();
+  };
+  const timer = window.setInterval(() => step(), SIMULATION_STEP_MS);
   return {
     gather: (guests) => warm.gather(guests, wallNow()),
     go: (arena) => warm.go(arena),
-    stick: (seat, x, y) => warm.stick(seat, x, y, wallNow()),
-    punch: (seat) => warm.punch(seat, wallNow()),
-    close: () => window.clearInterval(timer)
+    stick: (seat, x, y) => {
+      if (warm.stick(seat, x, y, wallNow())) soon();
+    },
+    punch: (seat) => {
+      if (warm.punch(seat, wallNow())) soon();
+    },
+    close: () => {
+      window.clearInterval(timer);
+      window.clearTimeout(between);
+    }
   };
 }
