@@ -72,9 +72,18 @@ async function drag(what, dx, dy, ms = 350) {
   const [[x, y], [x2, y2]] = [onGlass(p), onGlass({ ...p, x: p.x + dx, y: p.y + dy })];
   shell(`input swipe ${x} ${y} ${x2} ${y2} ${ms}`);
 }
+/** Nothing has moved for a while (the emulator draws a few frames a second, and its keyboard takes seconds to come up). */
+async function atRest(what) {
+  let [was, since] = ["", Date.now()];
+  for (const end = Date.now() + 15000; Date.now() < end && Date.now() - since < 1200; await wait(150)) {
+    const { top, seen, above } = (await what.count()) ? await at(what) : {};
+    if (`${top} ${seen} ${above}` !== was) [was, since] = [`${top} ${seen} ${above}`, Date.now()];
+  }
+}
 /** What reached the page since the last time this was asked. */
 const heard = () => page.evaluate(() => `${Math.round(performance.now())}: ${window.heard.splice(0).join(", ")}`).catch(() => "");
 async function look(when, things) {
+  await atRest(Object.values(things)[0]);
   console.log(`  ${when}: ${await heard()}`);
   for (const [name, what] of Object.entries(things)) {
     if (!(await what.count())) say(when, name, "not there", false);
