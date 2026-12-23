@@ -15,7 +15,7 @@ type Hold = { id: number; from: number; to: number; y0: number; y: number; dy: n
 const BRINK = 64;
 
 /** One more they could add. */
-export type More = { id: string; name: string; other: string; find: string };
+export type More = { id: string; name: string; other: string; find: string; /** what it's listed under, once there are many */ group?: string };
 
 /**
  * The sheet behind 城市 and 货币: the list in its own order, dragged by the grip on its left, taken
@@ -36,6 +36,7 @@ export function Arrange({
   longest,
   words,
   full,
+  foot,
 }: {
   open: boolean;
   onClose: () => void;
@@ -53,6 +54,8 @@ export function Arrange({
   words: { hint: string; add: string; find: string; none: string; full: string };
   /** the list takes no more */
   full: boolean;
+  /** under everything */
+  foot?: ReactNode;
 }) {
   const zh = lang === "zh";
   const [find, setFind] = useState("");
@@ -63,6 +66,15 @@ export function Arrange({
     const q = find.trim().toLowerCase();
     return q ? more.filter((m) => m.find.toLowerCase().includes(q)) : more;
   }, [find, more]);
+  // under their headings, by name alone; what a search finds is one short list, in both languages
+  const groups = useMemo(() => {
+    const by = new Map<string, More[]>();
+    for (const m of shown) {
+      const g = find.trim() ? "" : (m.group ?? "");
+      by.set(g, [...(by.get(g) ?? []), m]);
+    }
+    return [...by];
+  }, [find, shown]);
 
   // dragging a row: it follows the finger, the others make room, and the new order is kept as it's let go
   const list = useRef<HTMLUListElement>(null);
@@ -211,9 +223,15 @@ export function Arrange({
           <input type="search" value={find} placeholder={words.find} aria-label={words.find} enterKeyHint="search" onChange={(e) => setFind(e.target.value)} />
         </label>
       )}
-      {!full && (
-        <div className="arrange-adds">
-          {shown.map((m) => (
+      {!full && !shown.length && <p className="arrange-none">{words.none}</p>}
+      {!full && groups.map(([group, some]) => (
+        <div className="arrange-adds" key={group} role={group ? "group" : undefined} aria-label={group || undefined}>
+          {group && (
+            <h4 className="arrange-area" aria-hidden="true">
+              {group}
+            </h4>
+          )}
+          {some.map((m) => (
             <button
               key={m.id}
               type="button"
@@ -229,13 +247,13 @@ export function Arrange({
             >
               <Plus size={16} aria-hidden="true" />
               {m.name}
-              <small lang={zh ? "en" : "zh-CN"}>{m.other}</small>
+              {!group && <small lang={zh ? "en" : "zh-CN"}>{m.other}</small>}
               <Tick />
             </button>
           ))}
-          {!shown.length && <p className="arrange-none">{words.none}</p>}
         </div>
-      )}
+      ))}
+      {foot && <div className="arrange-foot">{foot}</div>}
     </Sheet>
   );
 }

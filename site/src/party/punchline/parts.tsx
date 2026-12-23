@@ -9,6 +9,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { IDEAS } from "../../shared/punchline";
 import { useStore } from "../../store";
 import { prop, warm } from "../../ui/props";
+import { Line } from "./show/pieces";
 
 /** What someone has written so far: the words, and which stock answer they came from, if any (it scores half). */
 export type Draft = { text: string; idea?: number };
@@ -161,7 +162,7 @@ export function Chat({
               </span>
             )}
           </span>
-          <strong id="pn-ask">{main}</strong>
+          <Line id="pn-ask" text={main} />
           {other !== main && <span className="pn-in-other">{other}</span>}
         </div>
       </div>

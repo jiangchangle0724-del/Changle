@@ -76,6 +76,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 真心话大冒险（2026-12-22，重要）：那天 11:55 到 13:55 全站一次都没发布成功。Cloudflare Pages 一次只做一个，每个分支的预览和 main 排同一条队；有人再合并，排着的那次 main 就被跳过、新的排到队尾，忙的时候永远轮不到。治本是关掉预览（Cloudflare → changle → Settings → Build → Branch control → Preview branch: None，要 Steve 同意）；在那之前，分支的提交说明以 `[CF-Pages-Skip]` 开头就不排队（合并进 main 的那条不能带）。查有没有真发布：合并提交上的「Cloudflare Pages」检查要变成 completed。
 - 游戏 · 一起跳：首页上线做完了（卡片、路由、`/g/dance-along/play` 跳到 `/party/screen`、手机的「用手机加入」到 `/party/join`）。合并上线后拿掉你档案「还剩什么」里「首页卡片还在即将上线」那条和「交给别的对话」里给这边的那条。
 - 随便、约时间、温村好物（12-22）：从手机桌面的图标打开时没有浏览器边框，iPhone 自己的时间和电量是白字，浅色页面上看不见。给顶上 `env(safe-area-inset-top)` 那么高垫一条深色就好，哪个更划算是现成的例子（`src/tools/price/price.css` 的 `.shop-bar::before`）。在浏览器里这条高度是 0，不影响。
 - 有自己结束画面的游戏（12-22）：结束画面放上「下一道」，一行：`<NextUp after="游戏 id" onStart={run.next} onAll={…} />`，`run` 是 `useGameRun()`（`games/NextUp.tsx`，GameShell 的小结和结束页已经有了）。

@@ -24,6 +24,9 @@ export type DuelProps = StageProps & { m: PunchMatch; tx: Tx; box: Box; canvas: 
 
 /** An answer is set this much larger than it stands beside another, and scaled down from there: it is never blown up, so it is never soft. */
 const GROW = 1.7;
+/** How tall the handle on the line is (a short phone gets a smaller one), and the air between it and the words. */
+const gripOf = (box: Box) => (box.h < 600 ? 44 : 52);
+const CLEAR = 5;
 
 /** What the layout works from, in the stage's own px. */
 type Plan = {
@@ -46,11 +49,15 @@ type Plan = {
   /** whether there are votes to make room for on each side, and how wide the name beside the face is */
   votes: boolean[];
   names: number[];
+  /** how far the handle on the line reaches into the halves above and below it (one phone, held upright), while it is there */
+  grip: number;
 };
 
 export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang, onVote, tally, laugh = 0, box, canvas }: DuelProps) {
   const root = useRef<HTMLDivElement>(null);
   const plan = useRef<Plan | null>(null);
+  /** 1 while the handle is on the line; once it's gone the words take its room */
+  const held = useRef({ v: 1 });
   const tv = mode === "tv";
   const wide = box.w > box.h * 1.15;
   const shown = v.phase === "result";
@@ -102,31 +109,35 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       const foot = p.foot * kf;
       const t = p.text[slot];
       const roomW = rw - 2 * p.pad;
+      // (no words under the handle: below the line they start after it)
+      const grip = p.grip * held.current.v;
+      const under = slot ? Math.max(0, grip - lean * 0.8) : 0;
       // (upright, a sweep's sticker goes under the answer; side by side, next to the winner)
       const word = p.sweep === slot && !wide ? p.word.h : 0;
-      const roomH = Math.max(1, rh - foot - word - p.pad * 0.6);
+      const roomH = Math.max(1, rh - under - foot - word - p.pad * 0.6);
       // (side by side on a phone, the handle on the line stands between the two counts)
       const clear = p.pad + (wide ? 58 : 0);
       if (p.sweep === slot) {
         if (p.tv) move(".pn-sweep", (x0 + x1) / 2 + rw * 0.25, y1 - foot * 0.56);
-        else if (wide) move(".pn-sweep", slot ? x0 + clear + 62 * kf + p.word.w / 2 : x1 - clear - 62 * kf - p.word.w / 2, y1 - foot * 0.56);
+        else if (wide) move(".pn-sweep", slot ? x0 + clear + 62 * kf + p.word.w / 2 : x1 - clear - 62 * kf - p.word.w / 2, y1 - foot * 0.5);
         else move(".pn-sweep", w / 2, y1 - foot - word / 2 - 4);
       }
       const act = p.act * kf;
       let kt = Math.min(1, roomW / t.w, roomH / t.h);
       let tx = (x0 + x1) / 2;
-      let ty = y0 + p.pad * 0.3 + roomH / 2;
+      let ty = y0 + under + p.pad * 0.3 + roomH / 2;
       // upright, an answer pushed into the last strip of the screen stands beside its comedian, not over them
       const aside = wide ? 0 : Math.min(1, Math.max(0, (0.86 - part) / 0.3));
       if (aside > 0) {
         const votes = p.votes[slot] ? (p.names[slot] ? 40 : 92) * kf : 0;
         const by = act + p.names[slot] * kf;
         const free = rw - by - votes - 2.4 * p.pad;
-        const k2 = Math.min(1.2 / GROW, free / t.w, (rh - p.pad * 0.7) / t.h);
+        const taken = slot ? under : grip;
+        const k2 = Math.min(1.2 / GROW, free / t.w, (rh - taken - p.pad * (p.grip ? 0.35 : 0.7)) / t.h);
         const x2 = slot ? p.pad + votes + free / 2 : x1 - p.pad - votes - free / 2;
         kt += (k2 - kt) * aside;
         tx += (x2 - tx) * aside;
-        ty += (y0 + rh / 2 - ty) * aside;
+        ty += (y0 + under + (rh - taken) / 2 - ty) * aside;
       }
       move(`.pn-say[data-slot="${slot}"]`, tx, ty, Math.max(0.24 / GROW, kt));
       // the comedian stands on the line (or the floor), the votes beside
@@ -164,7 +175,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const bh = bubble?.offsetHeight ?? 0;
     const bubbleTop = tv ? 26 : box.top + (wide ? 0 : 4);
     if (bubble) bubble.style.top = `${bubbleTop}px`;
-    const word = el.querySelector<HTMLElement>(".pn-word");
+    const word = el.querySelector<HTMLImageElement>(".pn-word");
     // (what the table should do hangs on the bubble's edge: on a phone on its side the words start under that)
     const top = bubbleTop + bh + (tv ? 18 : wide ? (tally && !desk ? 20 : 8) : 15);
     const bottom = tv ? h : box.bottom - 6;
@@ -174,11 +185,21 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const lean = wide ? (tv ? 46 : 14) : Math.min(22, w * 0.045);
     const boxW = (wide ? w / 2 - lean : w) - 2 * pad;
     const boxH = half - foot - pad * 0.6;
+    const grip = tally && !wide ? gripOf(box) / 2 + CLEAR : 0;
+    if (!shown) held.current.v = 1;
     const text = [0, 1].map((slot) => {
       const t = el.querySelector<HTMLElement>(`.pn-say[data-slot="${slot}"] .pn-say-text`);
-      return t ? grown(t, fit(t, boxW, boxH, tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76)) : { w: 1, h: 1 };
+      return t ? grown(t, fit(t, boxW, boxH - (slot ? Math.max(0, grip - lean * 0.8) : 0), tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76)) : { w: 1, h: 1 };
     });
-    plan.current = { wide, w, h, top, bottom, lean, foot, act, pad, tv, text, sweep: m.sweep ?? -1, word: { w: word?.offsetWidth ?? 0, h: word?.offsetHeight ?? 0 }, votes: [0, 1].map((slot) => (tally && !shown ? tally.counts[slot] : counts[slot]) > 0), names: [0, 1].map((slot) => el.querySelector<HTMLElement>(`.pn-act[data-slot="${slot}"] .pn-name`)?.offsetWidth ?? 0) };
+    // (the name and the points stand beside the face, no higher than the foot, where the words end: smaller type on a short phone)
+    const short = !tv && foot < 76;
+    el.dataset.short = short ? "1" : "0";
+    el.style.setProperty("--name-up", `${Math.max(9, Math.min(20, foot - (short ? 48 : 56)))}px`);
+    // (side by side the sticker stands in the foot, next to the votes: a phone on its side has little height for it)
+    el.style.setProperty("--note", wide ? `${bottom - foot * (tv ? 0.62 : 0.5)}px` : "50%");
+    if (word) word.style.width = wide && !tv ? `${Math.min(w * 0.34, 300, (Math.min(foot * 1.2, half * 0.44) * 0.92 * word.width) / word.height)}px` : "";
+    plan.current = { wide, w, h, top, bottom, lean, foot, act, pad, tv, text, sweep: m.sweep ?? -1, word: { w: word?.offsetWidth ?? 0, h: (word?.offsetHeight ?? 0) + (wide ? 0 : (word?.offsetWidth ?? 0) * 0.07) }, votes: [0, 1].map((slot) => (tally && !shown ? tally.counts[slot] : counts[slot]) > 0), names: [0, 1].map((slot) => el.querySelector<HTMLElement>(`.pn-act[data-slot="${slot}"] .pn-name`)?.offsetWidth ?? 0), grip };
+    el.style.setProperty("--grip", `${gripOf(box)}px`);
     el.style.setProperty("--act", `${act}px`);
     el.style.setProperty("--face", tv ? "1" : String(Math.min(desk ? 1.7 : 1, act / 100)));
     el.style.setProperty("--lean", `${lean}px`);
@@ -205,7 +226,10 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         if (tally) tl.fromTo(q(".pn-vs"), { scale: 1 }, { scale: 0, duration: 0.2, ease: "back.in(2)" }, 0);
         tl.fromTo(q(".pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.05);
         cue(tl, sound, 0.05, () => sfx.woodblock(1.3, 0.9));
-      } else if (shown) reveal(tl, q, s, { v, m, tally, winner, loser, total, sound, voice, lang, tv, box, canvas, tx, who });
+      } else if (shown) {
+        if (tally) tl.fromTo(held.current, { v: 1 }, { v: 0, duration: 0.4, ease: "power2.out", onUpdate: () => place(s.v) }, 0);
+        reveal(tl, q, s, { v, m, tally, winner, loser, total, sound, voice, lang, tv, box, canvas, tx, who });
+      }
     },
     root,
     v.phaseAt,
@@ -767,7 +791,8 @@ function reveal(tl: Timeline, q: Q, s: Dial, o: Reveal) {
     tl.set(hook, { autoAlpha: 1 }, at);
     tl.fromTo(hook, { x: off }, { x: 0, duration: 0.42, ease: "power3.out" }, at);
     tl.to(q(`${act} .pn-face`), { rotate: loser ? 14 : -14, duration: 0.14, ease: "power2.out" }, at + 0.4);
-    tl.to([...hook, ...q(`${act} .pn-face`), ...q(`${act} .pn-name`)], { x: off, duration: 0.5, ease: "back.in(1.4)" }, at + 0.52);
+    // (a pull back before it goes: on a phone the answer is right beside)
+    tl.to([...hook, ...q(`${act} .pn-face`), ...q(`${act} .pn-name`)], { x: off, duration: 0.5, ease: `back.in(${tv ? 1.4 : 0.7})` }, at + 0.52);
     cue(tl, sound, at, () => sfx.whoosh(0.35));
     cue(tl, sound, at + 0.4, () => sfx.woodblock(0.8, 1));
     cue(tl, sound, at + 0.56, () => sfx.whoosh(0.5, false));
