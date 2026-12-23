@@ -5416,6 +5416,12 @@ async function tabling() {
     await b.ctx.close();
   }
 
+  // the ticket was being read in English, on a phone that speaks Chinese: so is 记一笔, and what's said after it
+  const f = await atTable("zh");
+  await tapped(f.page, { lang: "en" });
+  ok((await f.page.getByRole("button", { name: W.done.en, exact: true }).count()) === 1 && (await f.page.locator("html").getAttribute("lang")) === "en", "read in English on the ticket: in English here too");
+  await f.ctx.close();
+
   // another ledger is on the ticket already
   const c = await atTable("zh");
   c.answer = 409;

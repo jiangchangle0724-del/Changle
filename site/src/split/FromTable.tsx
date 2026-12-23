@@ -19,6 +19,7 @@ import { blankDraft } from "./draft";
 import { money } from "./format";
 import { categoryOf } from "./kinds";
 import { startLedger } from "./ops";
+import { useSpoken } from "./spoken";
 import { newId, useSaved } from "./store";
 import { readyLedger, undoLedger } from "./syncing";
 import type { Table } from "./table";
@@ -34,6 +35,7 @@ const PATIENCE = 5_000;
 
 export function FromTable({ table }: { table: Table }) {
   const { lang } = useStore();
+  useSpoken(table.lang);
   const { me: user } = useAccount();
   const saved = useSaved();
   const [again] = useState(saved.held.length > 0);
