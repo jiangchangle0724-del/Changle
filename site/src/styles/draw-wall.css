@@ -46,6 +46,15 @@
   height: 44px;
   transform: scaleY(-1);
 }
+/* (a phone held sideways has no bar at its bottom, and the board's own light reaches down there) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .dg-edges::before {
+    height: 36px;
+  }
+  .dg-edges::after {
+    display: none;
+  }
+}
 
 .dg {
   /* a panel over the bricks */
