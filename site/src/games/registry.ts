@@ -196,7 +196,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     ready: true,
     newUntil: "2027-01-15",
-    solo: { min: 0, hint: t("举到额头上，大家给提示", "Hold it to your forehead, the room gives clues") },
+    solo: { min: 0, hint: t("举到额头上，大家给提示", "Phone to forehead, the room gives clues") },
   },
   {
     id: "limbo",
