@@ -8,18 +8,26 @@ import { closeAll, createRoom, fits, joinWithTeam, newPhone, playUntil, quizOff,
 
 test.afterEach(closeAll);
 
-/** Write down every world effect the board starts (each plays for three seconds and is gone). */
+/** Write down every world effect the board starts (each plays for three seconds and is gone), and every
+ * 号外 card's headline (at this test's pace a card is up for two seconds, and a slow machine may only get
+ * round to the second screen after that). */
 const watchBoard = (page: Page) =>
   page.evaluate(() => {
-    const w = window as unknown as { __wf: string[] };
+    const w = window as unknown as { __wf: string[]; __news: string[] };
     w.__wf = [];
+    w.__news = [];
     new MutationObserver((list) => {
       for (const m of list)
         for (const n of m.addedNodes)
-          if (n instanceof Element) for (const el of [n, ...n.querySelectorAll(".wf")]) if (el.matches(".roundboard .wf")) w.__wf.push(el.getAttribute("class") ?? "");
+          if (n instanceof Element) {
+            for (const el of [n, ...n.querySelectorAll(".wf")]) if (el.matches(".roundboard .wf")) w.__wf.push(el.getAttribute("class") ?? "");
+            for (const el of [n, ...n.querySelectorAll(".world-card")])
+              if (el.matches(".world-card")) w.__news.push(`${el.classList.contains("big") ? "big: " : ""}${el.querySelector("h2")?.textContent ?? ""}`);
+          }
     }).observe(document.body, { subtree: true, childList: true });
   });
 const played = (p: Phone) => p.page.evaluate(() => (window as unknown as { __wf: string[] }).__wf);
+const news = (p: Phone) => p.page.evaluate(() => (window as unknown as { __news: string[] }).__news);
 
 const fitsWindow = (page: Page) =>
   page.evaluate(() => {
@@ -48,8 +56,8 @@ test("世界大动荡：号外卡片手机和大屏都有，地图上陨石砸�
   await expect(card.locator("h2")).toHaveText("陨石坠落");
   await expect(card.locator(".world-line")).toContainText("陨石砸中了");
   await expect(card.locator(".world-strip")).toContainText("号外");
-  await expect(tv.page.locator(".world-card.big h2")).toHaveText("陨石坠落", { timeout: 5_000 });
-  await expect(b.page.locator(".world-card h2")).toHaveText("陨石坠落", { timeout: 5_000 });
+  await expect.poll(() => news(tv), { timeout: 15_000 }).toContain("big: 陨石坠落");
+  await expect.poll(() => news(b), { timeout: 15_000 }).toContain("陨石坠落");
   await fits(a, "号外", ".world-card");
   expect(await fitsWindow(tv.page)).toBe(true);
 
