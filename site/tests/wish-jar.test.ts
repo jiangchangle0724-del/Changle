@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { GAMES } from "../src/games/registry";
 import { clauses } from "../src/home/wish/Clauses";
 import { already, gameAt } from "../src/home/wish/have";
+import { nextOut } from "../src/home/wish/jar/next";
 import { FULL, LEAST, Pace } from "../src/home/wish/jar/pace";
 import { PAPERS } from "../src/home/wish/jar/papers";
 import { anyTurn, MOST, Pile, sizeFor } from "../src/home/wish/jar/pile";
@@ -155,6 +156,29 @@ ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
   assert.equal(already("能不能加个分账的")?.href, "/split");
   assert.equal(gameAt("/tools"), null);
   ok(`all ${open.length} games are known by both their names; what we don't have isn't claimed`);
+}
+
+{
+  // 换一颗, again and again (what is out isn't in the jar meanwhile): everything once before anything twice, and
+  // after that never one that was out a moment ago
+  for (const count of [1, 2, 3, 8, 13, 60])
+    for (let round = 0; round < 40; round++) {
+      const luck = seeded(count * 100 + round);
+      const seen: number[] = [];
+      const ids = Array.from({ length: count }, (_, k) => k + 1);
+      for (let k = 0; k < count * 4; k++) {
+        const got = nextOut(ids.filter((id) => count === 1 || id !== seen.at(-1)), seen, luck);
+        assert.ok(got !== null && ids.includes(got));
+        if (k < count) assert.ok(!seen.includes(got), `${count} in the jar: number ${k + 1} had been out already`);
+        else if (count > 3) assert.ok(!seen.slice(-Math.floor(count / 2) + 1).includes(got), `${count} in the jar: back too soon`);
+        if (seen.includes(got)) seen.splice(seen.indexOf(got), 1);
+        seen.push(got);
+      }
+    }
+  assert.equal(nextOut([], [1, 2]), null);
+  // (all but one's own are new: one's own comes last)
+  for (let round = 0; round < 40; round++) assert.notEqual(nextOut([7, 8, 9], [8], seeded(round)), 8);
+  ok("another star is one nobody has seen, until they have all been out; then one from a while ago");
 }
 
 {
