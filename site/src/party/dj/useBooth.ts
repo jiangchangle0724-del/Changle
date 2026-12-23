@@ -9,6 +9,7 @@ import { loadClip, type Clip } from "./clip/clip";
 import { DeckDriver, type Grid } from "./deck/driver";
 import { FakeDj } from "./fake/FakeDj";
 import { CRATE_MAX, readSong, songId, SONG_FILES, type NotAdded } from "./local/crate";
+import { clearShelf, keepFile, shelved } from "./local/shelf";
 import { LocalDj, type LocalSong } from "./local/LocalDj";
 import { FINAL, LyriaDj, type LyriaWhy } from "./lyria/LyriaDj";
 import { Speaker } from "./speaker/speaker";
@@ -41,9 +42,9 @@ export type BoothDj = {
 export type Adding = { done: number; total: number; name: string };
 
 /** A song file a player's phone is sending (songwire.ts): its pieces so far. */
-type Incoming = { by: string; id: string; n: number; size: number; name: string; type: string; parts: (Uint8Array | null)[]; got: number; at: number };
-/** Songs from the phones are kept in this computer's memory (not on its disk): this much at most. */
-const PHONE_SONGS_BYTES = 400 * 1024 * 1024;
+type Incoming = { by: string; id: string; n: number; size: number; name: string; type: string; parts: (Blob | null)[]; got: number; at: number };
+/** Songs and videos from the phones are kept on this computer (local/shelf.ts): this much at most a night. */
+const PHONE_SONGS_BYTES = 2 * 1024 * 1024 * 1024;
 /** files coming in at once (each phone sends one at a time: everyone can, since Nov 13), and how
  *  long one may go quiet before it's given up on */
 const INCOMING_MAX = 6;
@@ -68,6 +69,9 @@ type PageBooth = {
   /** song files the host's phone is sending, and the bytes of those already added */
   incoming: Map<string, Incoming>;
   fromPhone: number;
+  /** the files kept from before are back on the list (local/shelf.ts): till then nobody's told there are none */
+  shelf: "no" | "asked" | "back";
+  table: string;
   /** which one the speaker is playing */
   using: Source;
   /** Lyria said no for good at this table (not the owner's, no key, the month's cap) */
@@ -94,6 +98,8 @@ function pageBooth(): PageBooth {
       queue: Promise.resolve(),
       incoming: new Map(),
       fromPhone: 0,
+      shelf: "no",
+      table: "",
       using: "fake",
       blocked: null,
       speaker: null,
@@ -192,7 +198,7 @@ const WAKE_ONCE_MS = 700;
  */
 function addSongs(b: PageBooth, files: File[], told?: (f: File, r: SongSent, id: string) => void, by?: string) {
   const todo = files.filter((f) => {
-    const ok = SONG_FILES.test(f.name) || f.type.startsWith("audio/");
+    const ok = SONG_FILES.test(f.name) || /^(audio|video)\//.test(f.type);
     if (!ok) told?.(f, "kind", "");
     return ok;
   });
@@ -213,8 +219,10 @@ function addSongs(b: PageBooth, files: File[], told?: (f: File, r: SongSent, id:
       const r = await readSong(f, id);
       if (typeof r === "string") b.failed = [...b.failed, { name: f.name, why: r }].slice(-20);
       else {
-        b.crate = [...b.crate, by ? { ...r, by } : r];
+        const one = by ? { ...r, by } : r;
+        b.crate = [...b.crate, one];
         b.local.setCrate(b.crate);
+        void keepFile(one, b.table);
       }
       told?.(f, typeof r === "string" ? r : "added", id);
       tell(b);
@@ -241,11 +249,12 @@ function takePiece(b: PageBooth, p: { h: SongPiece; bytes: Uint8Array }, told: (
   let f = b.incoming.get(key);
   if (!f) {
     if (b.incoming.size >= INCOMING_MAX) return;
-    f = { by, id: p.h.id, n: p.h.n, size: p.h.size, name: p.h.name, type: p.h.type, parts: new Array<Uint8Array | null>(p.h.n).fill(null), got: 0, at: now };
+    f = { by, id: p.h.id, n: p.h.n, size: p.h.size, name: p.h.name, type: p.h.type, parts: new Array<Blob | null>(p.h.n).fill(null), got: 0, at: now };
     b.incoming.set(key, f);
   }
   if (f.n !== p.h.n || f.size !== p.h.size || f.parts[p.h.i]) return;
-  f.parts[p.h.i] = p.bytes;
+  // (as blobs: the browser keeps them where it likes, a big video not all in the page's memory)
+  f.parts[p.h.i] = new Blob([p.bytes as Uint8Array<ArrayBuffer>]);
   f.got += 1;
   f.at = now;
   if (f.got < f.n) return;
@@ -254,7 +263,7 @@ function takePiece(b: PageBooth, p: { h: SongPiece; bytes: Uint8Array }, told: (
   if (b.fromPhone + f.size > PHONE_SONGS_BYTES) return told(by, num, "full", "");
   const size = f.size;
   // (the same file sent again has the same id: its name and size)
-  const file = new File(f.parts as Uint8Array<ArrayBuffer>[], f.name, { type: f.type, lastModified: 0 });
+  const file = new File(f.parts as Blob[], f.name, { type: f.type, lastModified: 0 });
   addSongs(
     b,
     [file],
@@ -674,11 +683,29 @@ export function useBooth({
   }, [speaker]);
 
   const addFiles = useCallback((files: File[]) => addSongs(booth, files), [booth]);
+  // what this computer kept from before this page opened, back on its list
+  const restore = useCallback(
+    (table: string) => {
+      booth.table = table;
+      if (booth.shelf !== "no") return;
+      booth.shelf = "asked";
+      void shelved(table).then((kept) => {
+        const here = new Set(booth.crate.map((s) => s.id));
+        const more = kept.filter((s) => !here.has(s.id));
+        booth.crate = [...more, ...booth.crate].slice(-CRATE_MAX);
+        if (more.length) booth.local.setCrate(booth.crate);
+        booth.shelf = "back";
+        tell(booth);
+      });
+    },
+    [booth],
+  );
   const takeSongPiece = useCallback((p: { h: SongPiece; bytes: Uint8Array }, told: (by: string, id: number, r: SongSent, song: string) => void) => takePiece(booth, p, told), [booth]);
   const clearSongs = useCallback(() => {
     booth.crate = [];
     booth.failed = [];
     booth.fromPhone = 0;
+    void clearShelf();
     booth.local.setCrate([]);
     tell(booth);
   }, [booth]);
@@ -701,5 +728,8 @@ export function useBooth({
     addFiles,
     takeSongPiece,
     clearSongs,
+    restore,
+    /** the files kept from before are back on the list, or there were none */
+    restored: booth.shelf === "back",
   };
 }

@@ -14,10 +14,10 @@ export type SongPiece = { id: string; i: number; n: number; size: number; name: 
 
 /** a piece's bytes (the last one has the rest) */
 export const PIECE_BYTES = 256 * 1024;
-/** the biggest song file a phone sends (a long song at a high bitrate) */
-export const SONG_BYTES = 30 * 1024 * 1024;
-/** the most a phone sends a minute (two big songs) */
-export const PHONE_BYTES_MIN = 2 * SONG_BYTES;
+/** the biggest file a phone sends: a video of a few minutes (before Dec 22 songs alone, 30 MB) */
+export const SONG_BYTES = 200 * 1024 * 1024;
+/** the most a phone sends a minute */
+export const PHONE_BYTES_MIN = 300 * 1024 * 1024;
 
 const MAGIC = [0x53, 0x4f, 0x4e, 0x47];
 const HEAD_MAX = 1024;

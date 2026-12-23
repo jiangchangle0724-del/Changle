@@ -101,7 +101,7 @@ export type Source = "fake" | "lyria" | "local";
  * name, to show and to ask for. `t` its title, `a` its artist, `bpm` its tempo, `s` its seconds;
  * `by`, the player whose phone sent it (none: added on the computer itself).
  */
-export type CrateSong = { id: string; t: string; a: string; bpm: number; s: number; by?: string };
+export type CrateSong = { id: string; t: string; a: string; bpm: number; s: number; by?: string; /** (Dec 22) a video, its picture on the TV too */ v?: 1 };
 /** the host's songs a night keeps at most (their names go to the room in one message) */
 export const CRATE_MAX = 200;
 
@@ -301,11 +301,13 @@ export type SongReq = {
   first?: string;
   /** the phone's own mark on what it asked for (Dec 21): how it knows the song on the 歌单 is that tap's */
   key?: string;
+  /** (Dec 22) `local` is a video: its picture plays on the TV too */
+  video?: true;
   /** 导入歌单 from another app (网易云 `ne`, QQ 音乐 `qq`, Spotify `sp`): a song named in its playlist,
    *  its name and singer the app's (word-filtered, for the whole table); `find`, its video still to be
    *  found on YouTube, which the speaker does once it's up next (one search a song that plays; none
    *  found: the DJ's remix) */
-  from?: "ne" | "qq" | "sp";
+  from?: "ne" | "qq" | "sp" | "am";
   find?: true;
 };
 
@@ -386,6 +388,8 @@ export type DeckState = {
     id: string;
     yt?: string;
     local?: string;
+    /** (Dec 22) that file is a video */
+    video?: true;
     by: string;
     at: number;
     /** 唱歌模式: its player sings it, `cheers` the table's so far; `full`, the room put its video
@@ -593,7 +597,7 @@ export type DjCommand =
   | { x: "autonext"; on: boolean }
   /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel]; or another app's
    *  (`from`), each [name, singer], their videos found later */
-  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" }
+  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" | "am" }
   /** the speaker: the video it found on YouTube for the song up next named in another app's playlist (none: `yt` left out) */
   | { x: "found"; id: string; yt?: [string, string, string] }
   /** the speaker: a photo from player `by` is on the wall */

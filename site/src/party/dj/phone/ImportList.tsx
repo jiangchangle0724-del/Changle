@@ -1,9 +1,10 @@
 /**
  * 导入歌单 (Steve on Dec 2): a playlist's link pasted in the 点歌 box shows its songs, the first ones
  * this player has room for ticked; they go onto the night's 歌单 together, theirs, in that order.
- * A YouTube playlist: its videos that can play on the TV (the first 50). A 网易云, QQ 音乐 or Spotify
- * one (a share text with its link in it too): its songs' names and singers (the first 50), each found
- * on YouTube when its turn comes (party/dj/find.ts).
+ * A YouTube playlist: its videos that can play on the TV (the first 50). A 网易云, QQ 音乐, Spotify or
+ * Apple Music one, or an album there (a share text with its link in it too): its songs' names and singers
+ * (the first 50), each found on YouTube when its turn comes (party/dj/find.ts). A link that turns out to be
+ * one song's goes back to the box as its name (`one`), and is looked for like any other.
  */
 import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -24,25 +25,26 @@ const APP: Record<ListFrom | "yt", { zh: string; en: string }> = {
   ne: { zh: "网易云音乐", en: "NetEase Cloud Music" },
   qq: { zh: "QQ 音乐", en: "QQ Music" },
   sp: { zh: "Spotify", en: "Spotify" },
+  am: { zh: "Apple Music", en: "Apple Music" },
 };
 
 /** `yt`: its picture's video, when it's known; `s`: how long that is */
 type Row = { key: string; t: string; a: string; yt?: string; s?: number };
 type Got = { name: string; rows: Row[]; pick: (keys: Set<string>) => ListPicked } | "none" | "nokey" | "quota" | "link" | "read" | "offline" | null;
 
-async function load(src: ListSource): Promise<Exclude<Got, null>> {
+async function load(src: ListSource): Promise<Exclude<Got, null> | { one: NamedSong }> {
   if (src.kind === "yt") {
     const r = await ytList(src.id);
     if (typeof r === "string") return r;
     return { name: r.name, rows: r.hits.map((h) => ({ key: h.id, yt: h.id, s: h.s, ...tidy(h) })), pick: (keys) => ({ yt: r.hits.filter((h) => keys.has(h.id)) }) };
   }
   const r = await otherList(src.url);
-  if (typeof r === "string") return r;
+  if (typeof r === "string" || "one" in r) return r;
   const rows = r.songs.map((s, i) => ({ key: String(i), t: s.t, a: s.a }));
   return { name: r.name, rows, pick: (keys) => ({ from: r.from, names: r.songs.filter((_, i) => keys.has(String(i))) }) };
 }
 
-export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; zh: boolean; room: number; send: (p: ListPicked) => void; cancel: () => void }) {
+export function ImportList({ src, zh, room, send, one, cancel }: { src: ListSource; zh: boolean; room: number; send: (p: ListPicked) => void; one: (s: NamedSong) => void; cancel: () => void }) {
   const [got, setGot] = useState<Got>(null);
   const [tries, setTries] = useState(0);
   const [on, setOn] = useState<Set<string>>(new Set());
@@ -54,6 +56,10 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
     load(src).then(
       (r) => {
         if (gone) return;
+        if (typeof r === "object" && "one" in r) {
+          one(r.one);
+          return;
+        }
         setGot(r);
         // (not what's longer than a song: a concert, an hour of one song over; a tap still adds it)
         if (typeof r === "object") setOn(new Set(r.rows.filter((x) => (x.s ?? 0) <= LONG_S).slice(0, room).map((x) => x.key)));
@@ -77,7 +83,8 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
       </button>
     </div>
   );
-  const what = zh ? `导入${app.zh}歌单` : `Import a ${app.en} playlist`;
+  // (what the link opens isn't known until it's followed: a playlist, an album, one song)
+  const what = src.kind === "yt" ? (zh ? "导入 YouTube 歌单" : "Import a YouTube playlist") : zh ? `打开${/^[A-Z]/.test(app.zh) ? " " : ""}${app.zh}的链接` : `Opening a ${app.en} link`;
   if (got === null)
     return (
       <div className="djr-list">
@@ -90,8 +97,8 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
     const say: Record<Exclude<Got, null | object>, { zh: string; en: string }> = {
       offline: { zh: `没连上${app.zh}，检查一下网络`, en: `Couldn't reach ${app.en}. Check your connection` },
       read: { zh: `${app.zh}这会儿没回应，过一会儿再试`, en: `${app.en} didn't answer just now. Try again in a while` },
-      none: { zh: "这个歌单打不开：可能是私人的、空的，或者删了", en: "This playlist won't open: it may be private, empty, or gone" },
-      link: { zh: "这个链接打不开歌单，换一个歌单的分享链接试试", en: "That link doesn't open a playlist. Try the playlist's share link" },
+      none: { zh: "这个打不开：可能是私人的、空的，或者删了", en: "This won't open: it may be private, empty, or gone" },
+      link: { zh: "这个链接里没有歌。歌单、专辑、单曲的分享链接都行", en: "No songs behind that link. A playlist's, an album's or a song's share link works" },
       quota: { zh: "今天 YouTube 的查询用完了，明天再导入", en: "Today's YouTube lookups are used up. Import it tomorrow" },
       nokey: { zh: "导入歌单要先开通 YouTube 搜索", en: "Importing needs YouTube search switched on first" },
     };

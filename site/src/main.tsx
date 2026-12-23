@@ -14,6 +14,7 @@ import App from "./App";
 import { missed } from "./lib/freshness";
 import { listen, oops } from "./lib/oops";
 import { watchPictures } from "./lib/pictures";
+import { IOS } from "./ui/screenAnchor";
 
 listen();
 
@@ -37,6 +38,9 @@ window.addEventListener("vite:preloadError", (e) => {
 });
 
 watchPictures();
+
+// (an iPhone loses track of its screen once the keyboard has been up: lib/unstick puts it right)
+if (IOS) document.addEventListener("focusin", () => void import("./lib/unstick").then((m) => m.startUnstick()), { once: true });
 
 // Chrome offers once, soon after the page opens, to put the site on the phone's home screen: kept for whoever asks (lib/install.ts)
 window.addEventListener("beforeinstallprompt", (e) => {
