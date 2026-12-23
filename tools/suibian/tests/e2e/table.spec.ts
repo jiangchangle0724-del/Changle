@@ -1128,8 +1128,10 @@ test("a line asks for parking: the places that have it come first and say which 
 test("while it looks, the screen says what was understood, before the table has even answered; the list's capsules say the same", async ({ browser }) => {
   const page = await signedIn(browser, "line-sought", HERE);
   let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
-  await page.route("**/eat/api/rooms", async (route) => (await held, route.continue()));
+  let held = Promise.resolve();
+  const hold = () => (held = new Promise<void>((done) => (answer = done)));
+  await page.route(/\/eat\/api\/rooms(\/\d{4}\/ask)?$/, async (route) => (await held, route.continue()));
+  void hold();
   await page.locator(".say input").fill("周六晚上 市中心 好停车的日料 不吃牛肉");
   await page.locator(".say-go").click();
   const said = page.locator(".phase-finding .sought [data-part]");
@@ -1137,6 +1139,14 @@ test("while it looks, the screen says what was understood, before the table has 
   const [what, range, when, , diet] = await said.allInnerTexts();
   answer();
   for (const [part, text] of Object.entries({ what, range, when, diet })) await expect(page.locator(`.filters [data-part=${part}]`)).toHaveText(text.trim());
+  // With no food in it, what the place has is what's looked for: said once.
+  await page.locator(".topbar .back").click();
+  void hold();
+  await page.locator(".say input").fill("能带狗的");
+  await page.locator(".say-go").click();
+  await expect(said).toHaveText(["可以带狗的餐厅", "市中心", "现在"]);
+  answer();
+  await expect(page.locator(".filters")).toBeVisible();
 });
 
 test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {

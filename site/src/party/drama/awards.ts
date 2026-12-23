@@ -154,9 +154,9 @@ export function tonightsParts(v: Pick<DramaView, "acts">): Record<string, Part> 
  */
 export type CerStep = { k: "pre" } | { k: "intro" } | { k: "award"; i: number; open: boolean } | { k: "podium" } | { k: "montage" } | { k: "credits" } | { k: "done" };
 
-/** seconds: the opening, an award's nominees, its winner, the podium */
+/** seconds: the opening, an award's nominees (while the narrator says which it is), its winner, the podium */
 const INTRO_S = 3.6;
-const NOMINATE_S = 2.4;
+const NOMINATE_S = 2.7;
 const WIN_S = 4.6;
 const PODIUM_S = 8;
 /** the credits roll: longer for a longer night */

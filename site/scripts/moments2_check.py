@@ -79,7 +79,7 @@ def main():
         to_lobby(a, (b, c, d))
 
         # Post-it: everyone writes a note for the next person; then the table, a note on each
-        start(a, "Post-it Note")
+        start(a, "Sticky Note")
         for i, pg in enumerate(pages):
             pg.get_by_role("button", name=re.compile("打字|Type it")).click()
             pg.fill(".pi-write-field", ["孙悟空", "Pikachu", "埃菲尔铁塔", "Batman"][i])
