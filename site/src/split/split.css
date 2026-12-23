@@ -3738,6 +3738,14 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-dock-way:active {
   transform: scale(0.965);
 }
+/* (nothing read yet to be changed: as quiet as the button beside it) */
+.split-dock-way:disabled {
+  color: var(--color-text-2);
+  cursor: default;
+}
+.split-dock-way:disabled svg {
+  color: inherit;
+}
 /* on the narrowest phones, in English, 查看链接 is its link alone, beside 发结清图 (the word still read out) */
 @media (max-width: 359px) {
   :lang(en) .split-view-label {
@@ -5215,6 +5223,11 @@ a.split-send-link {
 .split-sentence-field textarea {
   font-size: var(--text-lg);
 }
+/* (as tall as what is in it, where the browser can: a line at first over the keyboard) */
+.split-sentence-field.is-typing textarea:not(:placeholder-shown) {
+  field-sizing: content;
+  max-height: 6lh;
+}
 .split-sentence-read {
   display: grid;
   gap: var(--space-2);
@@ -5240,6 +5253,59 @@ a.split-send-link {
   font-weight: 700;
   overflow-wrap: anywhere;
   animation: split-pop var(--dur-enter) var(--ease-pop) both;
+}
+/* 一句话 at the ledger's foot (SayIt.tsx): what was said, as the row it will be. In a dashed box until it is
+   recorded; the mark of what it was for comes with a small pop as the words change it */
+.split-say-note {
+  margin-block: var(--space-3) 0;
+}
+.split-say-note + .split-say-note {
+  margin-block-start: var(--space-1);
+}
+.split-say-rows {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 1px dashed var(--color-line);
+  border-radius: var(--r-panel);
+  list-style: none;
+  animation: split-pop var(--dur-enter) var(--ease-out) both;
+}
+.split-say-rows > .split-row {
+  width: auto;
+  margin: 0;
+  padding-inline: var(--space-3);
+}
+.split-say-rows > li + li {
+  border-top: 1px solid var(--color-line-soft);
+  border-radius: 0;
+}
+/* over a phone's keyboard, where a small phone has some 270px left, the row is what has to be in sight: the title goes
+   (the sheet keeps its name for whoever hears it), the ✕ sits beside the handle, and the foot is as low as its button */
+.ui-sheet:has(.is-typing) > .ui-sheet-heading {
+  margin-block-start: calc(-1 * var(--tap));
+  padding-block-end: 0;
+}
+.ui-sheet:has(.is-typing) > .ui-sheet-heading h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.ui-sheet:has(.is-typing) > .ui-sheet-body {
+  padding-block-end: var(--space-3);
+}
+.ui-sheet:has(.is-typing) > .ui-sheet-footer {
+  padding-block: var(--space-2);
+}
+.ui-sheet:has(.is-typing) .split-dock-way {
+  min-height: var(--tap-crowded);
+}
+.split-sentence-field.is-typing {
+  margin-block-start: 0;
+}
+.split-say-rows .split-kind-mark {
+  animation: split-pop var(--dur-enter) var(--ease-pop) both;
+}
+[role="status"] > .split-sentence-parts {
+  margin-block-start: var(--space-3);
 }
 .split-sentence-none {
   color: var(--color-text-2);

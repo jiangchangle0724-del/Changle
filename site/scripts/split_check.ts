@@ -106,7 +106,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -4878,42 +4878,6 @@ async function sentencing() {
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   ok((await pa.locator("#split-list .split-row", { hasText: "晚饭" }).count()) === 1 && (await pa.locator(".split-standing").innerText()).includes("$93"), "saved as any other: its row, and I owe 阿甲 $93 (half of $186)");
-  // the ledger's own way in, 一句话 at its foot: 记一笔 comes with the sheet up
-  const way = pa.locator(".split-dock .split-dock-way", { hasText: t("waySentence") });
-  /** On the ledger, with nothing open over it and no entry of anything's left on the history. */
-  const onLedger = async () => {
-    await way.waitFor();
-    await closed(pa);
-    await pa.waitForTimeout(300);
-    return !(await pa.locator(".split-keys").count()) && !(await pa.evaluate("history.state?.sheet"));
-  };
-  await way.click();
-  await field.waitFor();
-  ok(await field.evaluate((e) => e === document.activeElement), "一句话 at the ledger's foot opens ready to type into");
-  await field.pressSequentially("打车 24 阿乙付的", { delay: 15 });
-  await sheet.getByRole("button", { name: t("sentenceFill") }).click();
-  await closed(pa);
-  await pa.waitForTimeout(400);
-  ok((await pa.locator(".split-add-amount output").allTextContents()).join() === "$24" && (await pa.locator(".split-fields .split-field strong").first().innerText()) === "阿乙", "填上 there fills in 记一笔, which stays to be looked over: $24, 阿乙 paid");
-  await button(pa, "done").click();
-  await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
-  ok(await onLedger(), "saved: its row on the ledger, and nothing left open");
-  await way.click();
-  await field.waitFor();
-  await pa.keyboard.press("Escape");
-  ok(await onLedger(), "shut with nothing filled in, it leads back to the ledger, in one step");
-  await way.click();
-  await field.waitFor();
-  await pa.goBack();
-  ok(await onLedger(), "and so does the phone's own back");
-  await way.click();
-  await field.waitFor();
-  await field.pressSequentially("停车 6", { delay: 15 });
-  await field.press("Enter");
-  await closed(pa);
-  await pa.locator(".split-keys").waitFor();
-  await pa.goBack();
-  ok(await onLedger(), "filled in and not saved, the phone's back leaves 记一笔 for the ledger");
   // in English, on the narrowest phone, and paid in yen
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
@@ -4939,6 +4903,205 @@ async function sentencing() {
   await closed(pa);
   ok((await pa.locator(".split-add-amount output").textContent()) === "JP¥1,500" && (await pa.locator(".split-currency").innerText()).includes("JPY"), "填上 in yen: the amount in yen, and the currency picked as if by hand");
   await a.close();
+}
+
+// ---------- say: 一句话 at the ledger's foot ----------
+/**
+ * 一句话 at the ledger's foot (SayIt.tsx, 2026-12-22): over the ledger, ready to type into; the row it will be under the
+ * words as they come; recorded from there and taken back; several at once, a line each, held against what the list says
+ * they come to; 改一改 to 记一笔; no amount, another currency, no rates; shut in one step, however; what Enter does on a
+ * phone and on a computer; and over a small phone's keyboard the row still in sight.
+ */
+async function sayingIt() {
+  if (!local) {
+    console.log("say: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "一句话", ["阿甲", "阿乙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  const sheet = pa.getByRole("dialog");
+  const field = sheet.locator("textarea");
+  const way = pa.locator(".split-dock .split-dock-way", { hasText: t("waySentence") });
+  const flat = (texts: string[]) => texts.map((x) => x.replace(/\s+/g, " ").trim());
+  const rows = async () => flat(await sheet.locator(".split-say-rows > li").allInnerTexts());
+  const listed = async () => flat(await pa.locator("#split-list .split-rows .split-row").allInnerTexts());
+  const notes = async () => flat(await sheet.locator(".split-say-note").allInnerTexts());
+  const save = sheet.locator(".ui-sheet-footer .ui-button-primary");
+  const edit = sheet.locator(".ui-sheet-footer .split-dock-way");
+  const tidy = async (on: Page = pa) => (await new AxeBuilder({ page: on }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  /** On the ledger, with nothing open over it and no entry of anything's left on the history. */
+  const onLedger = async () => {
+    await way.waitFor();
+    await closed(pa);
+    await pa.waitForTimeout(300);
+    return !(await pa.locator(".split-keys").count()) && !(await pa.evaluate("history.state?.sheet"));
+  };
+
+  await way.click();
+  await field.waitFor();
+  ok((await field.evaluate((e) => e === document.activeElement)) && !(await pa.locator(".split-keys").count()), "一句话 opens over the ledger, ready to type into");
+  ok((await notes()).length === 2 && (await save.isDisabled()) && (await edit.isDisabled()), `nothing typed: how it works, and nothing to press (${(await notes()).join(" ")})`);
+  await field.pressSequentially("晚饭", { delay: 10 });
+  ok(!(await rows()).length && (await notes()).join() === t("sayAmount") && (await save.isDisabled()) && (await edit.isEnabled()), `no amount yet: ${(await notes()).join()} (what it was can go to 记一笔 all the same)`);
+  await field.pressSequentially(" 186 阿甲付的 我和阿乙平分", { delay: 10 });
+  const [dinner] = await rows();
+  ok((await rows()).length === 1 && dinner === "晚饭 阿甲付 · 2 人平分 · 餐饮 $186.00 借入 $93.00", `the row it will be, as in the list: ${dinner}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-zh-390x664.png") });
+  let found = await tidy();
+  ok(!found.length, `the sheet: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await save.click();
+  await pa.locator("#split-list .split-row").first().waitFor();
+  ok((await onLedger()) && (await listed()).join() === dinner, "记好了: that row is in the list, and nothing is left open");
+  await pa.screenshot({ path: join(out, "say-saved-zh-390x664.png") });
+  await pa.getByRole("button", { name: t("undo"), exact: true }).click();
+  await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
+  ok(true, "撤销 on the toast takes it back");
+
+  // several at once: a list as it stands in a chat
+  await way.click();
+  await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
+  const three = await rows();
+  ok(three.length === 3 && three[0].startsWith("酒店 阿甲付 · 3 人平分") && three[1].startsWith("超市 你付") && three[2].startsWith("加油 昨天 · 阿乙付"), `a line each: ${three.join(" | ")}`);
+  const said = await notes();
+  ok(said.length === 2 && said[0] === t("saySumRight", { sum: "$630.60" }) && said[1] === t("sayUnread", { what: "周末账单" }), `and under them: ${said.join(" ")}`);
+  ok((await save.innerText()).trim() === t("sayDoneMany", { n: 3 }) && !(await edit.count()), `the button says how many: ${(await save.innerText()).trim()}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-several-zh-390x664.png") });
+  found = await tidy();
+  ok(!found.length, `several rows: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await field.fill("酒店 420 阿甲\n超市 138.6 我\n合计 600");
+  ok((await notes()).join() === t("saySumOff", { sum: "$558.60", total: "$600.00" }), `a list that doesn't add up says so: ${(await notes()).join()}`);
+  await save.click();
+  await pa.locator("#split-list .split-row", { hasText: "超市" }).waitFor();
+  ok((await onLedger()) && (await listed()).length === 2, "both recorded at once");
+  const [first, second] = (await pa.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].server.entries.concat(JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].waiting.map((w) => w.change.expense)).slice(-2)`)) as { rot: number; at: number }[];
+  ok(!!first && !!second && second.rot !== first.rot && second.at > first.at, "each with its own turn for the odd cents, in the order they were said");
+  await pa.getByRole("button", { name: t("undo"), exact: true }).click();
+  await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
+  ok(true, "and taken back at once");
+
+  // 改一改: into 记一笔, filled in, and back from there
+  await way.click();
+  await field.fill("12月1日 打车 24 阿乙付的");
+  await edit.click();
+  await closed(pa);
+  await pa.locator(".split-keys").waitFor();
+  const fields = await pa.locator(".split-fields .split-field strong").allInnerTexts();
+  ok((await pa.locator(".split-add-amount output").allTextContents()).join() === "$24" && fields[0] === "阿乙" && fields[2].includes("打车") && fields[2].includes("12"), `改一改: 记一笔 filled in, to be looked over (${fields.join(" / ")})`);
+  await button(pa, "done").click();
+  await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
+  ok(await onLedger(), "saved there: its row on the ledger, and nothing left open");
+  await way.click();
+  await field.fill("停车 6");
+  await edit.click();
+  await pa.locator(".split-keys").waitFor();
+  await pa.goBack();
+  ok(await onLedger(), "not saved there, the phone's back leads to the ledger");
+
+  // shut in one step, whichever way
+  await way.click();
+  await field.fill("咖啡 5");
+  await pa.keyboard.press("Escape");
+  ok((await onLedger()) && (await listed()).length === 1, "Esc: back on the ledger, nothing recorded");
+  await way.click();
+  await field.waitFor();
+  await pa.goBack();
+  ok(await onLedger(), "and so by the phone's own back");
+  await way.click();
+  ok((await field.inputValue()) === "", "opened again it is empty");
+
+  // in another currency, with rates and with none to be had
+  await field.fill("拉面 1500 日元 我付的");
+  await sheet.locator(".split-say-rows").waitFor();
+  ok((await rows())[0].includes("JP¥1,500") && (await save.isEnabled()), `in yen, by today's rate: ${(await rows())[0]}`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await noRates(a, pa);
+  await pa.reload();
+  await way.click();
+  await field.fill("拉面 1500 日元 我付的");
+  await sheet.locator(".split-say-note", { hasText: t("sayNoRate") }).waitFor({ timeout: 15_000 });
+  ok((await save.isDisabled()) && (await edit.isEnabled()), "with no rate to be had: it says so, and 记一笔 can take it from there");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // Enter: on a phone the next line
+  await way.click();
+  await field.fill("咖啡 5");
+  await field.press("Enter");
+  ok((await field.inputValue()) === "咖啡 5\n" && (await sheet.isVisible()), "on a phone Enter starts the next line");
+  // over a small phone's keyboard the row it makes is still in sight
+  await pa.setViewportSize({ width: 375, height: 553 });
+  await field.fill("昨天 晚饭 186 阿甲付的");
+  await pa.evaluate(() => {
+    const vv = window.visualViewport!;
+    Object.defineProperty(vv, "height", { configurable: true, value: document.documentElement.clientHeight - 280 });
+    vv.dispatchEvent(new Event("resize"));
+  });
+  await pa.waitForTimeout(500);
+  if (WEBKIT) {
+    // (only on an iPhone does a sheet stand on the keyboard: ui/screenAnchor)
+    const seen = await pa.evaluate(() => {
+      const row = document.querySelector(".split-say-rows")!.getBoundingClientRect();
+      const body = document.querySelector("dialog[open] .ui-sheet-body")!.getBoundingClientRect();
+      const x = document.querySelector("dialog[open] .ui-sheet-heading button")!.getBoundingClientRect();
+      const foot = document.querySelector("dialog[open] .ui-sheet-footer")!.getBoundingClientRect();
+      return { row: row.bottom <= body.bottom + 0.5 && row.top >= body.top, foot: foot.bottom <= 273.5, x: Math.round(x.width) + "x" + Math.round(x.height), at: `${Math.round(row.top)}–${Math.round(row.bottom)} in ${Math.round(body.top)}–${Math.round(body.bottom)}` };
+    });
+    ok(seen.row && seen.foot && seen.x === "44x44", `375×553 with the keyboard up: the row whole over the button (${seen.at}), ✕ still ${seen.x}`);
+    await pa.screenshot({ path: join(out, "say-keyboard-zh-375x553.png"), clip: { x: 0, y: 0, width: 375, height: 273 } });
+  }
+  await a.close();
+
+  // on a computer Enter records it, and Shift with it starts the next line
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-CA", reducedMotion: "reduce", serviceWorkers: "block" });
+  await rooms(c);
+  const pc = await open(c, true);
+  await pc.getByRole("button", { name: say("en", "start"), exact: true }).first().click();
+  await pc.getByRole("dialog").getByRole("textbox").first().fill("Cabin");
+  if (await pc.getByLabel(say("en", "yourName"), { exact: true }).count()) await pc.getByLabel(say("en", "yourName"), { exact: true }).fill("Steve");
+  await pc.getByLabel(say("en", "whoIn"), { exact: true }).fill("Mia, Dave");
+  await pc.getByLabel(say("en", "whoIn"), { exact: true }).press("Enter");
+  await pc.getByRole("dialog").getByRole("button", { name: say("en", "startIt"), exact: true }).click();
+  await pc.locator("dialog[open]").waitFor();
+  await pc.keyboard.press("Escape");
+  await closed(pc);
+  await pc.locator(".split-dock-way").nth(1).click();
+  const line = pc.getByRole("dialog").locator("textarea");
+  await line.pressSequentially("dinner 186, Mia paid", { delay: 5 });
+  await line.press("Shift+Enter");
+  await line.pressSequentially("taxi 24 me", { delay: 5 });
+  ok((await pc.getByRole("dialog").locator(".split-say-rows > li").count()) === 2, "in English, on a computer: Shift+Enter starts the next line");
+  await line.press("Enter");
+  await closed(pc);
+  const both = flat(await pc.locator("#split-list .split-rows .split-row").allInnerTexts());
+  ok(both.length === 2 && both[0].startsWith("taxi You paid") && both[1].startsWith("dinner Mia paid"), `Enter records them: ${both.join(" | ")}`);
+  await c.close();
+
+  // English at 320: the rows and what is under them inside the phone
+  const e = await phone(320, 568, "en");
+  const pe = await open(e, true);
+  await pe.getByRole("button", { name: say("en", "start"), exact: true }).first().click();
+  await pe.getByRole("dialog").getByRole("textbox").first().fill("Weekend");
+  if (await pe.getByLabel(say("en", "yourName"), { exact: true }).count()) await pe.getByLabel(say("en", "yourName"), { exact: true }).fill("Steve");
+  await pe.getByLabel(say("en", "whoIn"), { exact: true }).fill("Wilhelmina, Dave");
+  await pe.getByLabel(say("en", "whoIn"), { exact: true }).press("Enter");
+  await pe.getByRole("dialog").getByRole("button", { name: say("en", "startIt"), exact: true }).click();
+  await pe.locator("dialog[open]").waitFor();
+  await pe.keyboard.press("Escape");
+  await closed(pe);
+  await pe.locator(".split-dock-way").nth(1).click();
+  await pe.getByRole("dialog").locator("textarea").fill("Weekend\ncabin 1420.50 Wilhelmina\nTotal 1500");
+  await pe.waitForTimeout(400);
+  await pe.screenshot({ path: join(out, "say-en-320x568.png") });
+  const inside = await pe.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((el) => el.closest(".ui-visually-hidden") || el.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(inside, `in English on a 320 phone it all fits (${flat(await pe.locator("dialog[open] .split-say-note").allInnerTexts()).join(" ")})`);
+  found = await tidy(pe);
+  ok(!found.length, `in English: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await e.close();
 }
 
 // ---------- moment: 两清时刻 ----------
@@ -7953,6 +8116,7 @@ if (what === "all" || what === "refund") await refunding();
 if (what === "all" || what === "payers") await paying2();
 if (what === "all" || what === "items") await itemizing();
 if (what === "all" || what === "sentence") await sentencing();
+if (what === "all" || what === "say") await sayingIt();
 if (what === "all" || what === "moment") await momenting();
 if (what === "all" || what === "graph") await graphing();
 if (what === "all" || what === "next") await nexting();

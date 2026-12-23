@@ -7,6 +7,7 @@ import { change, timings } from "./reveal";
 import { axis } from "./gesture";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
+import { useRates, type FxState } from "../tools/fx";
 import { Button } from "../ui/Button";
 import type { Decimals, Ledger } from "./core";
 import { money } from "./format";
@@ -488,3 +489,9 @@ export function SendLink({ href, icon: Icon, children, onSend }: { href: string;
   );
 }
 
+/** Today's rates, asked for only while something on the screen wants them (the site's own source, tools/fx.ts: one request, then once a minute). */
+export function TodaysRates({ onChange }: { onChange: (fx: FxState) => void }) {
+  const { rates, at, source, loading, error } = useRates();
+  useEffect(() => onChange({ rates, at, source, loading, error }), [rates, at, source, loading, error]);
+  return null;
+}
