@@ -14,11 +14,11 @@ import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { getBook, keepBookings, LINE_MOVED, lookBookings, myBookings, numbersNow } from "../api";
-import { getLang, slotDayWords, t } from "../i18n";
+import { getLang, said, slotDayWords, t } from "../i18n";
 import { aboutText, longText, useClock, whenIn, whenShort } from "./clock";
 import { brandStyle, IconClock, IconNext } from "./common";
 
-export { aboutText, longText, spanText, useClock, whenIn, whenShort } from "./clock";
+export { aboutText, dayIn, longText, spanText, useClock, whenIn, whenShort } from "./clock";
 
 /** "3 张台", "1 table" */
 export const unitCount = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "unitDesk" : unit === "room" ? "unitRoom" : unit === "court" ? "unitCourt" : unit === "seat" ? "unitSeat" : "unitTable", { n });
@@ -152,7 +152,7 @@ export function WaitHere({ slug, plan, waits }: { slug: string; plan: BookingNow
   return (
     <div class="wait-here">
       <span class="wait-what">
-        <strong>{!plan.live ? t("lineWalkIn") : every ? t("lineAll") : t("lineSome", { names: names.join(getLang() === "en" ? ", " : "、") })}</strong>
+        <strong>{!plan.live ? t("lineWalkIn") : every ? t("lineAll") : t("lineSome", { names: names.map(said).join(getLang() === "en" ? ", " : "、") })}</strong>
         <Facts parts={[n > 0 ? t("lineWaiting", { n }) : t("lineNobody"), abouts.length > 0 && t("lineAbout", { time: aboutText(Math.min(...abouts)) })]} />
       </span>
       <a class={plan.live && every ? "btn btn-primary" : "btn btn-quiet"} href={`${BASE}/s/${slug}/line${waits.length === 1 ? `?kind=${waits[0].kind}` : ""}`}>

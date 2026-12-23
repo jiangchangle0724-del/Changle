@@ -205,9 +205,9 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
       {!looking && (
         <section class="wb-part" aria-labelledby="wb-phone">
           <h2 class="wb-part-title" id="wb-phone">
-            {t("wbPhone")}
+            {t(wide ? "wbDevice" : "wbPhone")}
           </h2>
-          {live && may("handle") && <DingRow say={say} />}
+          {live && may("handle") && <DingRow books={booksOnly(shop)} say={say} />}
           <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>
         </section>
       )}

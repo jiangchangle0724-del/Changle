@@ -411,7 +411,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
           >
             <h1 class="panel-title">{t("lnTailTitle")}</h1>
             <label class="field">
-              <span class="field-label">{t("tailLabel")}</span>
+              <span class="field-label">{t("lnTailLabel")}</span>
               <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
             </label>
             {problem && (

@@ -269,21 +269,41 @@ export interface BoardToday {
   demo: boolean;
   bookings: Booking[];
   first: boolean;
+  /** the few that come soonest after today (T106): a salon's next one is often tomorrow's */
+  later: Booking[];
   /** 桌码 (T91): what its tables may ask for */
   codes: TableCodes | null;
 }
+const LATER = 3;
 export async function boardsToday(db: D1Database, slugs: readonly string[], now: number): Promise<Map<string, BoardToday>> {
   const out = new Map<string, BoardToday>();
   if (!slugs.length) return out;
-  const { results } = await db.prepare(`SELECT id, slug, booking, codes, demo FROM shops WHERE booking != '' AND slug IN (${slugs.map(() => "?").join(", ")})`).bind(...slugs).all<Row>();
-  for (const row of results) {
+  const { results } = await db
+    .prepare(
+      `SELECT id, slug, booking, codes, demo,
+         EXISTS (SELECT 1 FROM bookings INDEXED BY bookings_booked WHERE shop_id = shops.id AND source != 'walkin' AND source = 'online') OR EXISTS (SELECT 1 FROM line WHERE shop_id = shops.id AND phone != '') AS first
+       FROM shops WHERE booking != '' AND slug IN (${slugs.map(() => "?").join(", ")})`,
+    )
+    .bind(...slugs)
+    .all<Row>();
+  const halls = results.flatMap((row) => {
     const plan = bookingPlanIn(row.booking);
-    if (!plan) continue;
-    const shopId = text(row.id);
-    const { from, until } = stretchOf(plan, dayNow(plan, now));
-    const [bookings, first] = await Promise.all([bookingsBetween(db, shopId, from, until, now), db.prepare("SELECT 1 FROM bookings INDEXED BY bookings_booked WHERE shop_id = ?1 AND source != 'walkin' AND source = 'online' UNION ALL SELECT 1 FROM line WHERE shop_id = ?1 AND phone != '' LIMIT 1").bind(shopId).first<Row>()]);
-    out.set(text(row.slug), { plan, shopId, demo: num(row.demo) === 1, bookings, first: first !== null, codes: codesIn(row.codes) });
-  }
+    return plan ? [{ row, plan, shopId: text(row.id), ...stretchOf(plan, dayNow(plan, now)) }] : [];
+  });
+  if (!halls.length) return out;
+  // (one question for all of them, a few rows each: the site's owner has every hall on his home)
+  const [later, ...days] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ${COLS} FROM json_each(?1) AS hall JOIN bookings ON bookings.rowid IN
+           (SELECT rowid FROM bookings INDEXED BY bookings_standing WHERE shop_id = hall.value->>'id' AND status IN ${STANDING} AND end_at > hall.value->>'until' AND at >= hall.value->>'until' ORDER BY end_at LIMIT ${LATER})`,
+      )
+      .bind(JSON.stringify(halls.map(({ shopId, until }) => ({ id: shopId, until }))))
+      .all<Row>(),
+    ...halls.map(({ shopId, from, until }) => bookingsBetween(db, shopId, from, until, now)),
+  ]);
+  const next = later.results.map(bookingOf);
+  halls.forEach(({ row, plan, shopId }, n) => out.set(text(row.slug), { plan, shopId, demo: num(row.demo) === 1, bookings: days[n], first: num(row.first) === 1, later: next.filter((one) => one.shopId === shopId), codes: codesIn(row.codes) }));
   return out;
 }
 

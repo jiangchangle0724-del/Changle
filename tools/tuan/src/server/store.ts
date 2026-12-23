@@ -17,7 +17,7 @@ import type { GrowthRows } from "../engine/growth";
 import { vancouverDay, vancouverTime } from "../engine/time";
 import { appliedIn, codeDeal, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
 import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ReportSource, ShopGood, ShopNews } from "../api";
-import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
+import type { Decision, NewApplication } from "../engine/apply";
 import { periodOf, reportFrom, type ReportDay, type ReportGood } from "../engine/report";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -2012,14 +2012,14 @@ export async function runsOrAsked(db: D1Database, email: string): Promise<boolea
 
 /** A new application: its shop, still pending and run by the account that asked, and the asking. False when the shop's address is taken. */
 export async function insertApplication(db: D1Database, app: NewApplication, email: string, shopId: string, now: number): Promise<boolean> {
-  const { slug, words, note } = app;
+  const { slug, words, note, declared } = app;
   try {
     await db.batch([
       db
         .prepare("INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at, pays, permits, look) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)")
         .bind(shopId, slug, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, now, ...factsOf(words), app.look ? storedLook(app.look) : ""),
       db.prepare("INSERT INTO shop_members (shop_id, email, added_at) VALUES (?, ?, ?)").bind(shopId, email, now),
-      db.prepare("INSERT INTO applications (shop_id, email, note, declared, state, sent_at) VALUES (?, ?, ?, ?, 'waiting', ?)").bind(shopId, email, note, DECLARATION, now),
+      db.prepare("INSERT INTO applications (shop_id, email, note, declared, state, sent_at) VALUES (?, ?, ?, ?, 'waiting', ?)").bind(shopId, email, note, declared, now),
     ]);
     return true;
   } catch (e) {
@@ -2032,13 +2032,13 @@ export async function insertApplication(db: D1Database, app: NewApplication, ema
  * ticked again now. Waiting for the owner from now on. False when the new address is another shop's.
  */
 export async function resendApplication(db: D1Database, shopId: string, app: NewApplication, now: number): Promise<boolean> {
-  const { slug, words, note } = app;
+  const { slug, words, note, declared } = app;
   try {
     await db.batch([
       db
         .prepare("UPDATE shops SET slug = ?2, name = ?3, kind = ?4, category = ?5, about = ?6, contact = ?7, pay = ?8, permit = ?9, tagline = ?10, pays = ?11, permits = ?12, look = COALESCE(?13, look) WHERE id = ?1 AND status = 'pending'")
         .bind(shopId, slug, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, ...factsOf(words), app.look ? storedLook(app.look) : null),
-      db.prepare("UPDATE applications SET note = ?2, declared = ?3, state = 'waiting', sent_at = ?4 WHERE shop_id = ?1 AND state IN ('waiting', 'returned')").bind(shopId, note, DECLARATION, now),
+      db.prepare("UPDATE applications SET note = ?2, declared = ?3, state = 'waiting', sent_at = ?4 WHERE shop_id = ?1 AND state IN ('waiting', 'returned')").bind(shopId, note, declared, now),
     ]);
     return true;
   } catch (e) {
@@ -2054,9 +2054,9 @@ export async function openApplications(db: D1Database, limit: number): Promise<A
 
 /** The application a shop came from, with who asked: null when it didn't come from one. */
 export async function applicationAt(db: D1Database, slug: string) {
-  return db.prepare(`SELECT s.id AS shopId, s.name, a.email, a.state, ${REVIEW_SNAPSHOT} AS snapshot
+  return db.prepare(`SELECT s.id AS shopId, s.name, ${S_KIND}, a.email, a.state, ${REVIEW_SNAPSHOT} AS snapshot
     FROM shops s JOIN applications a ON a.shop_id = s.id WHERE s.slug = ?`).bind(slug)
-    .first<{ shopId: string; name: string; email: string; state: ApplicationState; snapshot: string }>();
+    .first<{ shopId: string; name: string; kind: ShopKind; email: string; state: ApplicationState; snapshot: string }>();
 }
 
 /**

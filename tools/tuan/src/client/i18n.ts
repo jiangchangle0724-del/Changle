@@ -78,6 +78,8 @@ const STRINGS = {
   permitBees: { zh: "养蜂登记（BC）", en: "BC beekeeper registration" },
   permitOrganic: { zh: "有机认证", en: "Certified organic" },
   permitBusiness: { zh: "市政府营业执照", en: "City business licence" },
+  permitLiquor: { zh: "酒牌（BC 省）", en: "BC liquor licence" },
+  permitPersonal: { zh: "美容美发卫生批准（卫生局）", en: "Health approval for personal services" },
   permitCosmetic: { zh: "化妆品通报（加拿大卫生部）", en: "Health Canada cosmetic notification" },
   permitOther: { zh: "其他", en: "Other" },
   copyContact: { zh: "复制联系方式", en: "Copy this" },

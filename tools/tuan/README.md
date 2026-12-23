@@ -49,7 +49,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/goods` | 商品: the shop's own goods and its group buys, by how they stand; what's running low and what sells best; starting another. |
 | `/tuan/my/shop` | 店铺: the shop's card with 装修店铺, its link, its posters; its buyers (reviews, questions, customers, coupons), its business (matching payments, the sales report), its people. |
 | `/tuan/my/owner` | 站长: the site's owner alone. The shops asking to open, the panel that sets a shop up and starts a group buy from a document, growth and the week's roundup. |
-| `/tuan/my/apply` | Asking to open a shop, a step at a time, the way delivery apps take a new shop in: what it sells (a tile a kind, one tap and on), its name and link (the card buyers will see drawn as it's typed; a name in Latin letters gives a link to start from), how buyers reach it and pay (all of it can wait), and last a word for the site's owner and the declaration (its line, and its small print under it). A bar along the top fills a segment a step; going on, the step slides off to the left as the next comes in (a view transition), going back the other way. What's typed is kept on this phone until it's sent, the step with it. It can be filled in signed out: signing in comes last, where it's sent, and then it's sent. Sent: a tick drawn in a green circle, a burst of paper, where it stands, and the way to a first group buy. An asking sent back opens at its last step, with the owner's word; an account with a shop is sent home. |
+| `/tuan/my/apply` | Asking to open a shop, a step at a time, the way delivery apps take a new shop in: what it does (a tile a kind, one tap and on; from the halls' page, `?book`, places people come to stand first), its name and link (the card buyers will see drawn as it's typed; a name in Latin letters gives a link to start from), how buyers reach it and pay (all of it can wait), and last a word for the site's owner and the declaration (its line, and its small print under it). A bar along the top fills a segment a step; going on, the step slides off to the left as the next comes in (a view transition), going back the other way. What's typed is kept on this phone until it's sent, the step with it. It can be filled in signed out: signing in comes last, where it's sent, and then it's sent. Sent: a tick drawn in a green circle, a burst of paper, where it stands, and the way to a first group buy (to its bookings, for a hall or a salon). An asking sent back opens at its last step, with the owner's word; an account with a shop is sent home. |
 | `/tuan/my/t/<group buy>` | A group buy for its merchant: every order (who, how to reach them, what, where it goes), marking it confirmed, paid, handed over or cancelled, writing down what the scale said, and the two sheets (what to get ready, what goes where) with a button that copies each, and every order as a spreadsheet to download (CSV: one row a line, `src/engine/csv.ts`; WeChat can't save files, so there the page says to open it in a browser). Two ways to send it on: the 接龙 text for a group chat to copy (what it is, when it closes, the link, what can still be had, and the orders so far, with names only when the group buy's page shows them: `src/engine/chain.ts`), and a poster (`src/client/ui/poster.ts`: drawn on the phone, 1080 by 1440, the first goods that fit as cards and a QR code of the link, made with `uqr`, always ink on paper whatever the page's colors; fetched only when asked for; shown by `ui/PosterView.tsx`, where in WeChat it's saved or sent by a long press, elsewhere also by a button). The new-order mail's button leads here. At the pickup point, 取货核销 finds an order by its code or its phone's last digits and shows its card, to mark it paid and handed over; a scanned pickup code opens it on that order, and the address forgets the code. |
 | `/tuan/my/new/<shop>` | Starting a group buy in a shop: its name, the goods, when it closes, where the goods go. With `?from=<group buy>` it starts from that one. What's typed is kept on the phone until it's sent. |
 | `/tuan/my/t/<group buy>/edit` | Changing a group buy: the same page, filled in. What an order names (an item, a pickup point, a delivery area) can change but not go. Its 满减 and codes are set here too (below). |
@@ -493,11 +493,14 @@ they agree after a crowd of orders, changes and cancellations at once.
   (`/tuan/s/<slug>`), a note for the owner alone, and the declaration ticked (that they hold the
   permits the food they sell needs and answer for it; changle.ca only shows and passes orders on).
   Which wording they ticked and when is kept (`applications`; the wording's name is `DECLARATION`).
+  A place people come to, a hall or a salon (`booksFirst` in `src/engine/shop.ts`, T106), is asked in its own words:
+  a hall's name in the empty field, its permits first (a liquor licence; for a salon the health authority's approval),
+  and a declaration about its service (`PLACE_DECLARATION`).
   The shop is made at once, `pending`: no page, its group buys hidden from buyers (404), no
   orders; its merchant can get a first group buy ready. While the asking is open it can be sent
   again, changed, address too. The owner answers (`POST /tuan/api/admin/applications/<slug>`): let
   it in (the shop goes `live`), send it back with a word on what to change, or say no (it stays
-  shut, and that account doesn't ask again). Each side hears by mail: the owner of an asking (only
+  shut, and that account doesn't ask again). (A hall sets its bookings up while it waits: they open with the shop.) Each side hears by mail: the owner of an asking (only
   the shop's name, its kind and who asked: the rest stays behind the sign-in), the merchant of the
   answer. The owner's address is kept when the owner opens their home here (`owners`).
 - **Changing a group buy** (`src/engine/edit.ts`): the merchant's page sends the whole document
@@ -813,8 +816,12 @@ what it comes to, and people pay there.
   Each booking keeps the prices it was made with, and once closed what it came to
   (`migrations/0074_billed.sql`): a price raised tomorrow changes neither.
 * **Its settings** (`/tuan/my/s/<shop>/booking`, `ui/BookSetup.tsx`; the right `page`): the first time
-  it asks only what kind of place it is and fills in what's usual there (`presetPlan`). It also draws
-  a sign for the door, a large code to scan (`drawSign` in `ui/poster.ts`).
+  it asks only what kind of place it is, the likely ones first, and fills in what's usual there (`presetPlan`). It also
+  draws a sign for the door, a large code to scan (`drawSign` in `ui/poster.ts`). The first save opens it for bookings,
+  so a sheet says what to do next (`Opened`, T106): the sign, the page as customers see it, the board; at a shop still
+  waiting for the site's owner, that it's ready.
+* **With nobody left to come today** the board has the next day somebody booked a tap away, and 今天 names whoever comes
+  next, whatever the day (`later` in `boardsToday`, T106): a salon's next booking is often tomorrow's.
 * **An example shop's board** is played with: its bookings are made up from the date, the same for
   everyone (`sampleBookings`, nothing kept), and what's done on the board stays on that phone.
   Bookings visitors make at an example shop go after seven days, as their orders do.
@@ -1000,7 +1007,8 @@ The merchant's side as an app of its own (T81; from the scan Steve asked for on 
 first knowing which group buy it came in.
 
 * **Its places** (`ui/Desk.tsx`) stand along the bottom, as a phone app's do: 今天, 订单, 商品, 店铺, and 站长 for
-  the site's owner. An account sees the ones it has a right for (`placesOf`). They all draw from the merchant's
+  the site's owner; at a shop that takes bookings its floor too (台面, 房间, 场地; 预约 at a salon; T106), which opens the
+  board, with how much waits there. An account sees the ones it has a right for (`placesOf`). They all draw from the merchant's
   home, read once and kept, so going from one to the next draws at once and finds each where it was scrolled to.
 * **今天** (`ui/Today.tsx`): three tiles, what waits to be confirmed, to be paid and to be handed over, each a tap
   from the list of them; how its tables stand, for a shop that takes bookings (台面, above); the next booked times to hand over; today's

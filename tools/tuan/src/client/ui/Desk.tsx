@@ -1,7 +1,7 @@
 // 商家后台 (T81): what each of its places shares. The shop it's about across the top (several: a tap
 // to change it), and the places along the bottom, as a phone app has them: 今天 (Today.tsx), 订单
 // (MyOrders.tsx), 商品 (MyGoods.tsx), 店铺 (MyShopTab.tsx), and 站长 (SiteTab.tsx) for the site's
-// owner. All of them draw from the merchant's home, read once and kept, so going from one to the
+// owner; at a shop that takes bookings its floor too (台面, T106), which is a screen of its own (Board.tsx). All of them draw from the merchant's home, read once and kept, so going from one to the
 // next draws at once. New orders come up by themselves on any of them, and ring.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -22,9 +22,22 @@ import { useSoundReady } from "./sound";
 
 export { useWide } from "./Frame";
 
-export const PLACES = ["today", "orders", "goods", "shop", "site"] as const;
+export const PLACES = ["today", "floor", "orders", "goods", "shop", "site"] as const;
 export type Place = (typeof PLACES)[number];
-const AT: Record<Place, { href: string; word: Key }> = {
+/** 台面 (T106): whose it is, what its places are called, and how much there waits for the shop. */
+interface Floor {
+  slug: string;
+  unit: BookingUnit;
+  n?: number;
+}
+export const floorOf = (shop: MyShop | null | undefined): Floor | undefined => (shop?.booking ? { slug: shop.slug, unit: shop.booking.unit, n: shop.booking.fresh + shop.booking.wants } : undefined);
+/** The places as they were last on this phone, while the merchant's home is on its way: the floor with whose it is. */
+export function placesWere(): { places: Place[]; floor?: Floor } {
+  const saved = savedPlaces();
+  const [slug, unit] = (saved.find((one) => one.startsWith("=")) ?? "").slice(1).split(":");
+  return { places: saved.filter((one): one is Place => (PLACES as readonly string[]).includes(one) && (one !== "floor" || !!unit)), floor: unit ? { slug, unit: unit as BookingUnit } : undefined };
+}
+const AT: Record<Exclude<Place, "floor">, { href: string; word: Key }> = {
   today: { href: `${BASE}/my`, word: "wbToday" },
   orders: { href: `${BASE}/my/orders`, word: "wbOrders" },
   goods: { href: `${BASE}/my/goods`, word: "wbGoods" },
@@ -39,6 +52,7 @@ export function placesOf(owner: boolean, shop: MyShop | undefined): Place[] {
   const may = (...rights: Parameters<typeof can>[1][]) => !!shop && rights.some((right) => can(shop.rights, right));
   const open: Record<Place, boolean> = {
     today: true,
+    floor: may("handle") && shop!.status !== "pending" && !!shop!.booking,
     orders: may("handle") && shop!.status !== "pending" && !booksOnly(shop!),
     goods: may("goods"),
     shop: may("page", "people", "talk", "customers", "numbers"),
@@ -48,6 +62,7 @@ export function placesOf(owner: boolean, shop: MyShop | undefined): Place[] {
 }
 const freshAt = (shop: MyShop): number => shop.offers.reduce((n, offer) => n + offer.fresh, 0) + (shop.booking?.fresh ?? 0);
 
+export const IconFloor = () => svg(24, <path class="tab-fill" d="M5.500 4h4a1.500 1.500 0 0 1 1.500 1.500v4A1.500 1.500 0 0 1 9.500 11h-4A1.500 1.500 0 0 1 4 9.500v-4A1.500 1.500 0 0 1 5.500 4zM14.500 4h4A1.500 1.500 0 0 1 20 5.500v4a1.500 1.500 0 0 1-1.500 1.500h-4A1.500 1.500 0 0 1 13 9.500v-4A1.500 1.500 0 0 1 14.500 4zM5.500 13h4a1.500 1.500 0 0 1 1.500 1.500v4A1.500 1.500 0 0 1 9.500 20h-4A1.500 1.500 0 0 1 4 18.500v-4A1.500 1.500 0 0 1 5.500 13zM14.500 13h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500z" />, 2);
 // (drawn like the buyer's tab bar: lines at rest, the shape filled in where you are)
 const ICONS: Record<Place, () => ReturnType<typeof svg>> = {
   today: () =>
@@ -59,6 +74,8 @@ const ICONS: Record<Place, () => ReturnType<typeof svg>> = {
       </>,
       2,
     ),
+  // (its tables seen from above, as the board shows them)
+  floor: () => <IconFloor />,
   orders: () =>
     svg(
       24,
@@ -89,17 +106,18 @@ const ICONS: Record<Place, () => ReturnType<typeof svg>> = {
   site: () => svg(24, <path class="tab-fill" d="M4.500 18.500L3 7.500l5 4 4-6.500 4 6.500 5-4-1.500 11z" />, 2),
 };
 
-/** The places along the bottom; how many orders wait to be confirmed, over 订单. */
-export function Places({ at, places, fresh = 0, asking = 0 }: { at: Place; places: readonly Place[]; fresh?: number; asking?: number }) {
+/** The places along the bottom; how many orders wait to be confirmed, over 订单, and what waits at the tables, over 台面. */
+export function Places({ at, places, floor, fresh = 0, asking = 0 }: { at: Place; places: readonly Place[]; floor?: Floor; fresh?: number; asking?: number }) {
   if (places.length < 2) return null;
-  const counts: Partial<Record<Place, number>> = { orders: fresh, site: asking };
+  const counts: Partial<Record<Place, number>> = { floor: floor?.n, orders: fresh, site: asking };
   return (
     <nav class="tabbar" style={{ "--tabs": places.length }} aria-label={t("myTitle")}>
       {places.map((place) => {
         const Icon = ICONS[place];
         const n = counts[place] ?? 0;
+        const { href, word } = place === "floor" ? { href: `${BASE}/my/s/${floor?.slug}/bookings`, word: floor?.unit === "seat" ? t("floorBook") : floorWord(floor?.unit ?? "table") } : { href: AT[place].href, word: t(AT[place].word) };
         return (
-          <a key={place} class="tabbar-tab" href={AT[place].href} aria-current={at === place ? "page" : undefined}>
+          <a key={place} class="tabbar-tab" href={href} aria-current={at === place ? "page" : undefined}>
             <span class="tabbar-icon">
               <Icon />
               {n > 0 && (
@@ -108,8 +126,8 @@ export function Places({ at, places, fresh = 0, asking = 0 }: { at: Place; place
                 </span>
               )}
             </span>
-            <span>{t(AT[place].word)}</span>
-            {n > 0 && <span class="hidden-words">{t(place === "site" ? "wbAsking" : "offerFresh", { n })}</span>}
+            <span>{word}</span>
+            {n > 0 && <span class="hidden-words">{t(place === "site" ? "wbAsking" : place === "floor" ? "floorWaits" : "offerFresh", { n })}</span>}
           </a>
         );
       })}
@@ -320,8 +338,8 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
   }, [toast]);
 
   const shop = home ? shopShown(home.shops, chosen) : undefined;
-  const places = home ? placesOf(home.me.owner, shop) : savedPlaces().filter((place): place is Place => (PLACES as readonly string[]).includes(place));
-  const known = places.join();
+  const { places, floor } = home ? { places: placesOf(home.me.owner, shop), floor: floorOf(shop) } : placesWere();
+  const known = [...places, floor ? `=${floor.slug}:${floor.unit}` : ""].join();
   useEffect(() => {
     if (home) savePlaces(known.split(","));
   }, [!!home, known]);
@@ -363,7 +381,7 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
         )}
       </div>
       <Toast text={toast?.text ?? null} action={toast?.act?.word} onAction={toast?.act?.go} />
-      {!trouble && <Places at={at} places={places} fresh={shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm : 0} asking={home?.applications?.length ?? 0} />}
+      {!trouble && <Places at={at} places={places} floor={floor} fresh={shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm : 0} asking={home?.applications?.length ?? 0} />}
     </div>
   );
 }

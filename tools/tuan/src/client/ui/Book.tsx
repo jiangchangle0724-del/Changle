@@ -520,7 +520,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
           >
             <h1 class="panel-title">{t("bkTailTitle", { code })}</h1>
             <label class="field">
-              <span class="field-label">{t("tailLabel")}</span>
+              <span class="field-label">{t("bkTailLabel")}</span>
               <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
             </label>
             {problem && (

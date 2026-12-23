@@ -15,7 +15,7 @@ import { getLang, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { IconCalendar, IconCheck, IconNext, Stars, svg, TopBar, useLang, useTitle } from "./common";
 
-const APPLY = `${BASE}/my/apply`;
+const APPLY = `${BASE}/my/apply?book`;
 
 // ---------- the hall, from above ----------
 

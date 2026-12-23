@@ -8018,6 +8018,17 @@ html:has(.page-grouped) {
     animation: done-draw var(--dur-emphasis) var(--ease-out) var(--dur-enter) forwards;
   }
 }
+/* the first save of a place's bookings (BookSetup.tsx Opened): the tick, then what to do next, a row each */
+.opened {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+.opened .setup-step {
+  background: var(--color-surface);
+}
 @keyframes done-pop {
   from {
     opacity: 0;
@@ -10751,7 +10762,8 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .permit-more[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
-.permit-extra {
+.permit-extra,
+.apply-step .permit-vouch {
   animation: fade var(--dur-enter) var(--ease-out);
 }
 article .merchant-pair .btn:last-child {
@@ -13700,6 +13712,11 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   min-width: 3.25rem;
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
+}
+.floor-one small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
 }
 .floor-one > span {
   display: flex;

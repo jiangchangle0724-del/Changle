@@ -450,6 +450,8 @@ export interface MyBookingsPage {
 export interface BookingSetup {
   name: string;
   kind: ShopKind;
+  /** false while the shop waits for the site's owner: it can be set up, and nobody finds it yet */
+  live: boolean;
   plan: BookingPlan | null;
   /** bookings still to come: said before it's turned off */
   coming: number;
@@ -1221,7 +1223,7 @@ export interface ShopFloor {
   /** places free for half an hour or more (what its page says), and how every one of them stands */
   spare: number;
   now: FloorNow;
-  /** the next few to come today; a name only for those who may see its customers */
+  /** the next few to come, today's first; a name only for those who may see its customers */
   coming: Pick<Booking, "code" | "at" | "what" | "people" | "name" | "status">[];
   /** what its tables came to on each of the last seven days, today the last; for those who see its numbers */
   days: { day: string; n: number; amount: number }[] | null;

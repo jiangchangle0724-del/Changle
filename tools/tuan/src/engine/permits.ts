@@ -1,17 +1,24 @@
 import type { ShopKind } from "./types";
 
-export const PERMITS = ["health", "market", "foodsafe", "sfc", "farmgate", "smalllot", "bees", "organic", "business", "cosmetic", "other"] as const;
+export const PERMITS = ["health", "market", "foodsafe", "sfc", "farmgate", "smalllot", "bees", "organic", "business", "liquor", "personal", "cosmetic", "other"] as const;
 export type Permit = (typeof PERMITS)[number];
 export const PERMIT_GROUPS = {
   food: ["health", "market", "foodsafe", "sfc"],
   farm: ["farmgate", "smalllot", "bees", "organic"],
-  other: ["business", "cosmetic", "other"],
+  other: ["business", "liquor", "personal", "cosmetic", "other"],
 } as const satisfies Record<string, readonly Permit[]>;
+
+/**
+ * What a shop is asked about first, where it isn't food or a farm (T106): a hall its city licence, the liquor licence
+ * and the health permit of what it serves; a salon the health authority's approval, which British Columbia asks of
+ * whoever works on people's hair, hands or skin (Personal Service Establishments).
+ */
+const FIRST: Partial<Record<ShopKind, readonly Permit[]>> = { play: ["business", "liquor", "health", "other"], salon: ["business", "personal", "other"] };
 
 /** Presentation only. The submitted kinds and their validation are independent of shop type. */
 export function permitChoices(kind: ShopKind, chosen: readonly Permit[]) {
   const group = kind === "kitchen" || kind === "bakery" ? "food" : kind === "farm" ? "farm" : "other";
-  const primary: readonly Permit[] = PERMIT_GROUPS[group];
+  const primary: readonly Permit[] = group === "other" ? (FIRST[kind] ?? ["business", "cosmetic", "other"]) : PERMIT_GROUPS[group];
   const rest = PERMITS.filter(permit => !primary.includes(permit));
   return {
     group,

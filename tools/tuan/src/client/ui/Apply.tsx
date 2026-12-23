@@ -15,9 +15,9 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Application, MyHome } from "../../api";
 import { BASE } from "../../base";
-import { DECLARATION } from "../../engine/apply";
+import { declarationOf } from "../../engine/apply";
 import { readLook, type ShopLook } from "../../engine/look";
-import { readEmail } from "../../engine/shop";
+import { booksFirst, readEmail } from "../../engine/shop";
 import { suggestSlug } from "../../engine/slug";
 import { SLUG_RE } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
@@ -56,6 +56,20 @@ const suggestion = (name: string, kind: Typed["kind"]) => kind && name.trim() ? 
 const linkOf = (slug: string): string => `changle.ca/tuan/s/${slug}`;
 /** The first step not yet done: what it sells, then its name and link. */
 const gapOf = (typed: Typed): Step => (!typed.kind ? 1 : !typed.name.trim() || !SLUG_RE.test(slugOf(typed.slug)) ? 2 : 3);
+/** What a shop of each kind might be called, and its link: shown in the empty fields. */
+const CALLED: Record<ShopKind, { name: Key; slug: string }> = {
+  kitchen: { name: "applyNameHint", slug: "wednesday-kitchen" },
+  bakery: { name: "applyNameBakery", slug: "wheatfield-bakery" },
+  handmade: { name: "applyNameHandmade", slug: "moonlight-crafts" },
+  care: { name: "applyNameCare", slug: "camellia-soap" },
+  farm: { name: "applyNameFarm", slug: "river-bend-farm" },
+  leader: { name: "applyNameLeader", slug: "friday-fruit" },
+  play: { name: "applyNamePlay", slug: "old-street-pool" },
+  salon: { name: "applyNameSalon", slug: "little-rain-nails" },
+  other: { name: "applyNameHint", slug: "wednesday-kitchen" },
+};
+/** The kinds in their order; whoever comes from the page for halls (/tuan/hall) finds theirs first. */
+const kindsShown = (): readonly ShopKind[] => (new URLSearchParams(location.search).has("book") ? [...SHOP_KINDS].sort((a, b) => Number(booksFirst(b)) - Number(booksFirst(a))) : SHOP_KINDS);
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Out of the asking: back where they came from (or the merchant's home, opened straight). */
 const leave = () => (history.length > 1 ? history.back() : location.assign(`${BASE}/my`));
@@ -126,8 +140,8 @@ export function ApplyAsk() {
   );
 }
 
-/** Where a shop's asking stands, as the merchant who sent it sees it: sent, being looked at, open. */
-function Track({ email }: { email: string | null }) {
+/** Where a shop's asking stands, as the merchant who sent it sees it: sent, being looked at, open. `place`: one people come to, which has its bookings to set up meanwhile. */
+function Track({ email, place }: { email: string | null; place: boolean }) {
   return (
     <ol class="asked-track">
       <li class="asked-step" data-state="done">
@@ -148,8 +162,8 @@ function Track({ email }: { email: string | null }) {
       <li class="asked-step" data-state="next">
         <span class="asked-dot" aria-hidden="true" />
         <span class="asked-what">
-          <strong>{t("applyStepOpen")}</strong>
-          <span class="hint">{t("applyStepOpenLine")}</span>
+          <strong>{t(place ? "applyStepOpenPlace" : "applyStepOpen")}</strong>
+          <span class="hint">{t(place ? "applyStepOpenBook" : "applyStepOpenLine")}</span>
         </span>
       </li>
     </ol>
@@ -179,7 +193,7 @@ export function Asked({ application, email }: { application: Application; email:
   }
   return (
     <div class="stack">
-      <Track email={email} />
+      <Track email={email} place={booksFirst(application.shop.kind)} />
       <a class="link-btn" href={`${BASE}/my/apply`}>
         {t("applyChange")}
       </a>
@@ -405,6 +419,9 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
   const reach = (more: Partial<Typed["reach"]>) => set({ reach: { ...typed.reach, ...more } });
   const filled = Object.values(typed.reach).some((value) => value.trim()) || typed.contact.trim() || typed.pays.ways.length || typed.pay.trim() || typed.about.trim();
   const mustVouch = needsVouch(typed, start?.shop);
+  const [kinds] = useState(kindsShown);
+  /** a hall, a salon: people come to it, and its words are about that */
+  const place = booksFirst(typed.kind);
 
   function reachError(text: string) {
     setOpen(true);
@@ -439,7 +456,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
     setBusy(true);
     setProblem(null);
     try {
-      await applyForShop({ ...typed, slug, pays, declared: DECLARATION });
+      await applyForShop({ ...typed, slug, pays, declared: declarationOf(typed.kind) });
       if (!start) dropApply(draftKey);
       setBusy(false);
       return turn("sent", null, slug);
@@ -489,12 +506,12 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
             {t(start ? "applyDoneAgain" : "applyDoneTitle")}
           </h1>
           {email && <p class="apply-line">{t("applyDoneLine", { email })}</p>}
-          <Track email={null} />
+          <Track email={null} place={booksFirst(typed.kind)} />
           <p class="hint">{t("firstFree")}</p>
           <div class="apply-done-do">
             {!start && (
-              <a class="btn btn-primary btn-block btn-lg" href={`${BASE}/my/new/${sent}`}>
-                {t("applyDoneFirst")}
+              <a class="btn btn-primary btn-block btn-lg" href={booksFirst(typed.kind) ? `${BASE}/my/s/${sent}/booking` : `${BASE}/my/new/${sent}`}>
+                {t(booksFirst(typed.kind) ? "applyDoneBook" : "applyDoneFirst")}
               </a>
             )}
             <a class={start ? "btn btn-primary btn-block btn-lg" : "btn btn-quiet btn-block"} href={`${BASE}/my`}>
@@ -548,7 +565,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
           <>
             {head("applyKindTitle", "applyKindLine")}
             <div class="kind-tiles">
-              {SHOP_KINDS.map((kind) => (
+              {kinds.map((kind) => (
                 <button key={kind} type="button" class="kind-tile tint" data-kind={kind} aria-pressed={typed.kind === kind} onClick={() => choose(kind)}>
                   <span class="kind-tile-icon" aria-hidden="true">
                     <KindIcon kind={kind} />
@@ -576,7 +593,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
                   name="shopname"
                   maxLength={40}
                   autocomplete="organization"
-                  placeholder={t("applyNameHint")}
+                  placeholder={t(CALLED[typed.kind || "other"].name)}
                   aria-invalid={problem?.field === "name"}
                   value={typed.name}
                   onInput={(event) => {
@@ -598,7 +615,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
                     autocapitalize="none"
                     spellcheck={false}
                     inputMode="url"
-                    placeholder="wednesday-kitchen"
+                    placeholder={CALLED[typed.kind || "other"].slug}
                     aria-invalid={problem?.field === "slug"}
                     value={typed.slug}
                     onInput={(event) => {
@@ -638,7 +655,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
                 <PayFields applying typed={typed} onChange={set} />
                 <label class="field">
                   <span class="field-label">{t("applyAbout")} <PublicTag /></span>
-                  <textarea name="about" rows={3} maxLength={600} placeholder={t("applyAboutHint")} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
+                  <textarea name="about" rows={3} maxLength={600} placeholder={t(place ? "applyAboutPlace" : "applyAboutHint")} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
                 </label>
               </div>
             </details>
@@ -661,7 +678,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
                 <span class="field-label">
                   {t("applyNote")} <span class="apply-tag">{t("applyNoteTag")}</span>
                 </span>
-                <textarea name="note" rows={4} maxLength={600} placeholder={t("applyNoteHint")} value={typed.note} onInput={(event) => set({ note: event.currentTarget.value })} />
+                <textarea name="note" rows={4} maxLength={600} placeholder={t(place ? "applyNotePlace" : "applyNoteHint")} value={typed.note} onInput={(event) => set({ note: event.currentTarget.value })} />
               </label>
               <label class="choice choice-tick apply-declare">
                 <input
@@ -677,8 +694,8 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
                   <IconCheck size={14} />
                 </span>
                 <span class="choice-what">
-                  <strong>{t("applyDeclare")}</strong>
-                  <span class="hint">{t("applyDeclareMore")}</span>
+                  <strong>{t(place ? "applyDeclarePlace" : "applyDeclare")}</strong>
+                  <span class="hint">{t(place ? "applyDeclarePlaceMore" : "applyDeclareMore")}</span>
                 </span>
               </label>
               {said("declare")}

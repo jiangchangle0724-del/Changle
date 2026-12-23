@@ -1140,7 +1140,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(progress).toHaveAttribute("aria-valuenow", "1");
 
   // what it sells: one tap, and on
-  await expect(asker.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+  await expect(asker.getByRole("heading", { name: "你的店做什么？" })).toBeVisible();
   await expect(asker.getByRole("button", { name: "下一步" }), "nothing chosen yet: the tap is the way on").toHaveCount(0);
   await fits(asker, "asking for a shop: what it sells");
   await asker.getByRole("button", { name: "私厨" }).click();
@@ -1162,7 +1162,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.locator(".wiz-more summary").click();
 
   // how buyers reach it and pay: all of it can wait
-  await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
+  await expect(asker.locator(".wiz-more summary")).toContainText("客人怎么找你、怎么付钱？");
   await expect(asker.getByRole("button", { name: "跳过" })).toBeVisible();
   await asker.locator('[name="about"]').fill("每周三开团，周五取。");
   const fillContactAndPayment = async () => {
@@ -1183,7 +1183,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect.poll(draft).toMatchObject({ step: 2, name, reachOpen: true });
   for (const field of ["contact", "reach", "pay", "pays"]) expect(await draft()).not.toHaveProperty(field);
   await asker.reload();
-  await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
+  await expect(asker.locator(".wiz-more summary")).toContainText("客人怎么找你、怎么付钱？");
   for (const field of ["wechat", "phone", "email", "pay"]) await expect(asker.locator(`[name="${field}"]`)).toHaveValue("");
   await fillContactAndPayment();
   await asker.getByRole("button", { name: "下一步" }).click();
@@ -2924,7 +2924,7 @@ test.describe("T30 shared phone", () => {
     await expect(name).toHaveValue("虚构松饼店");
     expect.soft(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("made-up-");
     await change(SESSION.asker2);
-    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "你的店做什么？" })).toBeVisible();
     await page.getByRole("button", { name: "私厨" }).click();
     await expect(name).toHaveValue("");
     await name.fill("虚构果酱店");
@@ -2932,6 +2932,6 @@ test.describe("T30 shared phone", () => {
     await change("");
     await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain("虚构果酱店");
     await change(SESSION.asker2);
-    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "你的店做什么？" })).toBeVisible();
   });
 });

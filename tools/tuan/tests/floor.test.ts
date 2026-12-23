@@ -7,6 +7,7 @@ import { momentOf, type Booking, type BookingPlan } from "../src/engine/booking"
 import { due, floorCsv, floorNow, floorOf, rowsOf, sampleFloor, spotsOf, stateOf, type FloorRow } from "../src/engine/floor";
 import { makeCode } from "../src/engine/ids";
 import { stretchesOf } from "../src/engine/report";
+import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
 
@@ -181,6 +182,23 @@ describe("a hall's home", () => {
     expect(all.n).toBe(2);
     expect(all.amount).toBeGreaterThanOrEqual(900 + 2500);
     expect(all.amount).toBeLessThan(1000 + 2500);
+  });
+
+  it("names whoever comes next whatever their day, three at most, the soonest first (T106)", async () => {
+    const slug = await hall();
+    const noon = (days: number) => momentOf(vancouverDay(Date.now() + days * 86_400_000), 12 * 60);
+    const codes: string[] = [];
+    for (const days of [4, 1, 3, 2]) {
+      const booked = await call<BookingPage>("POST", `/shops/${slug}/bookings`, { key: key(), kind: "pool", at: noon(days), minutes: 60, people: 2, name: `第${days}天`, phone: `604-555-011${days}` });
+      expect(said(booked)).toBe("ok");
+      codes[days] = booked.data.booking.code;
+    }
+    const { today, coming } = (await home(slug)).booking!;
+    expect(today).toBe(0);
+    expect(coming.map((one) => [one.code, one.at])).toEqual([1, 2, 3].map((days) => [codes[days], noon(days)]));
+    // one called off isn't coming, and the next takes its place
+    expect(said(await call("POST", `/my/bookings/${codes[1]}`, { do: "cancel" }, SESSION.leader))).toBe("ok");
+    expect((await home(slug)).booking!.coming.map((one) => one.code)).toEqual([codes[2], codes[3], codes[4]]);
   });
 
   it("counts a number taken as the first one; and someone who may not see the sales sees none", async () => {

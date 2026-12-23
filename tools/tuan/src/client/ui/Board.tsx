@@ -28,13 +28,13 @@ import { vancouverDay } from "../../engine/time";
 import { ApiFail, newKey } from "../api";
 import { addBooking, addToLine, boardPath, findOnBoard, getBoard, moveBooking, moveInLine, seeToWant } from "../api-book";
 import { cents, centsText } from "../cents";
-import { slotDayWords, t, type Key } from "../i18n";
+import { said, slotDayWords, t, type Key } from "../i18n";
 import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { LinePart, NextUp, WaiterCard, WaiterForm } from "./BoardLine";
 import { minutesPast, pastText, Person, placeOf, running, whoOf } from "./BoardParts";
 import { Extras, extrasText, WantList, wantText } from "./BoardWants";
-import { Facts, longText, spanText, unitCount, useClock, whenIn, whenShort } from "./BookCard";
+import { dayIn, Facts, longText, spanText, unitCount, useClock, whenIn, whenShort } from "./BookCard";
 import { brandStyle, IconBell, IconDown, IconNext, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { NameTags, NoteForm, SaveNote } from "./CustomerNote";
 import { Columns, FloorBar, useWide } from "./Desk";
@@ -53,7 +53,7 @@ const LOOK_AGAIN = 15_000;
 const EARLY = 2 * HOUR;
 
 /** "中式八球 3 号台" */
-const whereOf = (one: Booking, plan: BookingPlan): string => `${one.what} ${placeOf(plan, one.kind, one.place)}`;
+const whereOf = (one: Booking, plan: BookingPlan): string => `${said(one.what)} ${placeOf(plan, one.kind, one.place)}`;
 
 const heldIn = (bookings: readonly Booking[], now: number, but = ""): Held[] => bookings.filter((one) => one.code !== but).map((one) => heldBy(one, now)).filter((one): one is Held => one !== null);
 
@@ -686,6 +686,14 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
       </ul>
     </section>
   );
+  // (nobody left to come today: the next day with somebody booked is a tap away, T106)
+  const nextDay = view === "now" && !bookings.some((one) => due(one, now) && one.at < stretch.until) ? page.days.find((one) => one.day > today && one.n > 0) : undefined;
+  const nextPart = nextDay && (
+    <button type="button" class="how-chip board-next" onClick={() => (setView("list"), onDay(nextDay.day))}>
+      <span>{t("bdNextDay", { when: dayIn(nextDay.day, today), n: nextDay.n })}</span>
+      <IconNext size={16} />
+    </button>
+  );
   // (现在 is today's: another day is looked at as a list, or across its hours)
   const days = view !== "now" && <BoardDays days={page.days} day={page.day} today={today} onPick={(day) => onDay(day === today ? "" : day)} />;
   const shown = (
@@ -713,7 +721,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
       )}
     </div>
   );
-  const bell = !page.demo && <DingRow say={(text) => say({ text })} />;
+  const bell = !page.demo && <DingRow books say={(text) => say({ text })} />;
   const adds = (
     <button type="button" class="btn btn-primary btn-block" onClick={() => onOpen({ what: "add" })}>
       <IconPlus size={18} />
@@ -751,6 +759,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
             <>
               {views}
               {days}
+              {nextPart}
               {shown}
             </>
           }
@@ -770,6 +779,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
           {wantsPart}
           {needs}
           {days}
+          {nextPart}
           {view === "now" && here && linePart}
           {shown}
           {view === "now" && !here && linePart}
@@ -971,7 +981,7 @@ function Timeline({ plan, day, bookings, now, groups, onOpen, onAdd }: { plan: B
                 <button
                   type="button"
                   class="time-empty"
-                  aria-label={t("bdAddAt", { place: [kind?.name, placeOf(plan, kind?.id ?? null, n)].filter(Boolean).join(" ") })}
+                  aria-label={t("bdAddAt", { place: [kind && said(kind.name), placeOf(plan, kind?.id ?? null, n)].filter(Boolean).join(" ") })}
                   onClick={(event) => {
                     const lane = event.currentTarget.getBoundingClientRect();
                     // (tapped with a finger: the half hour under it; with a key: the next one from now)

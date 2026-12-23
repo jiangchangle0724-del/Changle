@@ -55,6 +55,7 @@ export const LINE_STRINGS = {
   lnStay: { zh: "继续等", en: "Keep waiting" },
   lnAgain: { zh: "重新取号", en: "Get a new number" },
   lnTailTitle: { zh: "打开你的号", en: "Open your number" },
+  lnTailLabel: { zh: "取号时留的电话，后四位", en: "Last four digits of the phone number you gave" },
   lnTailWrong: { zh: "电话后四位不对。", en: "Those four digits aren't right." },
   lnDemo: { zh: "示例店：几秒钟就会叫到你", en: "An example shop: it calls you in seconds" },
   lnDemoLook: { zh: "看店里怎么叫号", en: "See the shop's side" },

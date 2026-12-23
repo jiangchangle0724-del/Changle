@@ -9,6 +9,7 @@ import type { MyHome, MyShop } from "../../api";
 import { BASE } from "../../base";
 import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
+import { booksFirst } from "../../engine/shop";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { amountOf, dayText, slotDayWords, t, type Key } from "../i18n";
@@ -78,7 +79,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const setup = shop.status === "live" && page && goods;
   const only = booksOnly(shop);
   // (在线预约, T80: a hall or a salon starts with what it takes bookings for, not with goods to list)
-  const toBook = setup && !shop.booking && !shop.offers.length && (shop.kind === "play" || shop.kind === "salon");
+  const toBook = setup && !shop.booking && !shop.offers.length && booksFirst(shop.kind);
   const waiting = shop.status === "pending" && !declined && goods;
   const live = shop.status !== "pending" && !asked;
   const sold = shop.offers.some((offer) => offer.orders > 0);
@@ -94,7 +95,13 @@ function TodayAt({ desk }: { desk: DeskAt }) {
           {waiting && (
             <div class="stack">
               <p class="hint">{t("firstFree")}</p>
-              <GroupStart shop={shop} pending />
+              {booksFirst(shop.kind) && !shop.offers.length ? (
+                <a class={shop.booking ? "btn btn-quiet" : "btn btn-primary"} href={`${BASE}/my/s/${shop.slug}/booking`}>
+                  {t(shop.booking ? "applyBookSet" : "applyDoneBook")}
+                </a>
+              ) : (
+                <GroupStart shop={shop} pending />
+              )}
             </div>
           )}
         </section>
@@ -346,6 +353,12 @@ function Minding({ shop }: { shop: MyShop }) {
   );
 }
 
+/** Another day than today, over its time: 明天, or its date. */
+function nextDayWord(at: number, now: number): string {
+  const { top, date } = slotDayWords(vancouverDay(at), vancouverDay(now));
+  return top === t("slotTomorrow") ? top : date;
+}
+
 /** 预约和开台 (T80, T86): how a shop's tables stand this minute, what waits for its word, and who comes next, each a tap from the board. */
 function Floor({ shop, now }: { shop: MyShop; now: number }) {
   const floor = shop.booking;
@@ -387,7 +400,10 @@ function Floor({ shop, now }: { shop: MyShop; now: number }) {
       ))}
       {floor.coming.map((one) => (
         <a key={one.code} class="floor-one" href={`${board}?see=${one.code}`}>
-          <strong>{clockOf(one.at)}</strong>
+          <strong>
+            {vancouverDay(one.at) !== vancouverDay(now) && <small>{nextDayWord(one.at, now)}</small>}
+            {clockOf(one.at)}
+          </strong>
           <span>
             {one.name || t("floorNext")}
             <Facts parts={[one.what, one.people > 1 && t("floorPeople", { n: one.people })]} />

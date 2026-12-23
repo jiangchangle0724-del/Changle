@@ -2843,7 +2843,7 @@ async function mySetup(db: D1Database, who: Who, slug: string, now: number): Pro
   if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
   const plan = await planOf(db, shop.id);
   const coming = plan ? (await bookingsBetween(db, shop.id, now, now + 366 * 86_400_000)).filter((one) => one.status === "new" || one.status === "confirmed").length : 0;
-  return json({ name: shop.name, kind: shop.kind, plan, coming } satisfies BookingSetup);
+  return json({ name: shop.name, kind: shop.kind, live: shop.status !== "pending", plan, coming } satisfies BookingSetup);
 }
 async function saveSetup(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
@@ -2939,12 +2939,12 @@ async function addOwnBooking(req: Request, env: Env, ctx: ExecutionContext | und
   return refuse("full");
 }
 
-/** How many of those still to come today the merchant's home names. */
+/** How many of those still to come the merchant's home names: today's, then the next days'. */
 const HOME_COMING = 3;
 /** Whether what a shop's tables came to is money: it says what one costs, or did. */
 const hasPrices = (plan: BookingPlan, rows: readonly FloorRow[]): boolean => plan.kinds.some((kind) => kind.price !== null) || rows.some((row) => row.amount > 0);
 /** How a shop's floor stands (T86), for whoever works it: from today's board, an example shop's made-up day among it. */
-async function floorToday(db: D1Database, who: Who, shop: Pick<MyShop, "rights" | "role">, { plan, shopId, demo, bookings, first, codes }: BoardToday, waiting: number, wanted: number, now: number): Promise<ShopFloor> {
+async function floorToday(db: D1Database, who: Who, shop: Pick<MyShop, "rights" | "role">, { plan, shopId, demo, bookings, first, later, codes }: BoardToday, waiting: number, wanted: number, now: number): Promise<ShopFloor> {
   const today = dayNow(plan, now);
   const { until } = stretchOf(plan, today);
   const day = withSamples({ id: shopId, demo }, plan, [today], bookings, now);
@@ -2966,7 +2966,7 @@ async function floorToday(db: D1Database, who: Who, shop: Pick<MyShop, "rights" 
     turns: open.open ? open.until : open.next,
     spare: open.open ? spareNow(plan, day.map((one) => heldBy(one, now)).filter((one): one is Held => one !== null), now).free : 0,
     now: floorNow(plan, day, now),
-    coming: coming.slice(0, HOME_COMING).map(see).map(({ code, at, what, people, name, status }) => ({ code, at, what, people, name, status })),
+    coming: [...coming, ...later.filter((one) => due(one, now)).sort((a, b) => a.at - b.at)].slice(0, HOME_COMING).map(see).map(({ code, at, what, people, name, status }) => ({ code, at, what, people, name, status })),
     days: rows && last.map((one) => {
       const theirs = rows.filter((row) => row.day === one);
       return { day: one, n: theirs.reduce((sum, row) => sum + row.n, 0), amount: theirs.reduce((sum, row) => sum + row.amount, 0) };
@@ -3597,7 +3597,7 @@ async function answerApplication(req: Request, env: Env, ctx: ExecutionContext |
   if (asked.state === "accepted" || asked.state === "declined") return refuse("decided");
   if (read.decision.do === "accept" && input?.revision !== await sha256(asked.snapshot)) return refuse("busy");
   if (!(await decideApplication(env.DB, asked.shopId, read.decision, now, asked.snapshot))) return refuse("busy");
-  await afterwards(ctx, mailEach(env, [asked.email], decidedNotice(read.decision, asked.name)));
+  await afterwards(ctx, mailEach(env, [asked.email], decidedNotice(read.decision, asked.name, asked.kind)));
   return json({ id: slug } satisfies Made);
 }
 

@@ -831,6 +831,8 @@ export const permitLabels = {
   bees: "permitBees",
   organic: "permitOrganic",
   business: "permitBusiness",
+  liquor: "permitLiquor",
+  personal: "permitPersonal",
   cosmetic: "permitCosmetic",
   other: "permitOther",
 } as const satisfies Record<Permit, Key>;
