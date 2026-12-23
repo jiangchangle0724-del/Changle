@@ -5,8 +5,8 @@ import { blankDraft, draftOf, draftProblem, shareBy, spreadRest, typeFor, withRe
 import { familiar, nameOnce, namesIn } from "../src/split/familiar";
 import { money } from "../src/split/format";
 import { guessed } from "../src/split/kinds";
-import { localCurrency, looksOff, preview, settleTime, soloExpenses, suggestNames } from "../src/split/smart";
-import { CURRENCY_PLACES, say } from "../src/split/words";
+import { localCurrency, looksOff, monthlyDue, monthOn, preview, renewed, settleTime, soloExpenses, suggestNames } from "../src/split/smart";
+import { CURRENCY_PLACES, MONTHLY_SAYS, say } from "../src/split/words";
 import { CURRENCIES, isCode } from "../src/tools/money";
 import { randomLedger } from "./split/ledgers";
 import { NOTES } from "./split/notes";
@@ -54,6 +54,39 @@ assert.deepEqual(tokyo, { currency: "JPY", place: { zh: "日本", en: "Japan" } 
 assert.equal(say("en", "hereCurrency", { place: tokyo.place.en, currency: tokyo.currency }), "In Japan? Use JPY");
 assert.equal(say("zh", "hereCurrency", { place: tokyo.place.zh, currency: "日元" }), "在日本？用日元");
 console.log(`ok   local currency: ${zones.size} zones, all picker currencies, Mexico, unknown zones and both languages`);
+
+// 每月的账: what comes round, and when it is asked for
+assert.deepEqual(["2026-01-31", "2028-01-31", "2026-12-15", "2026-10-31", "2026-11-30", "2026-02-28"].map(monthOn), ["2026-02-28", "2028-02-29", "2027-01-15", "2026-11-30", "2026-12-30", "2026-03-28"]);
+const spent = (id: string, note: string, date: string, changes: Partial<Expense> = {}) => bill(id, { note, date, ...changes });
+const asked = (today: string, ...entries: Entry[]) => monthlyDue(ledger(...entries), today).map(({ last, due }) => `${last.id} ${due}`);
+const rent = spent("rent", "房租", "2026-11-01", { amount: 180_000 });
+assert.deepEqual(asked("2026-11-30", rent), [], "not before its day");
+assert.deepEqual(asked("2026-12-01", rent), ["rent 2026-12-01"], "on its day, from its first time on: its name says it comes every month");
+assert.deepEqual([asked("2026-12-22", rent), asked("2026-12-23", rent)], [["rent 2026-12-01"], []], "for three weeks, and then it has stopped");
+assert.deepEqual(asked("2026-12-05", rent, spent("again", "房租", "2026-12-03")), [], "recorded, it waits for the next");
+assert.deepEqual(asked("2027-01-03", rent, spent("again", "房租", "2026-12-03")), ["again 2027-01-03"]);
+assert.deepEqual(asked("2026-12-01", rent, spent("half", "房租", "2026-11-02", { payer: "b" })), [], "two halves of one rent are once, on the later day");
+assert.deepEqual(asked("2026-12-02", rent, spent("half", "房租", "2026-11-02", { payer: "b" })), ["half 2026-12-02"]);
+const cut = [spent("cut1", "理发", "2026-10-15"), spent("cut2", "理发", "2026-11-14")];
+assert.deepEqual([asked("2026-11-20", cut[0]), asked("2026-12-14", ...cut)], [[], ["cut2 2026-12-14"]], "anything else, once it has come twice a month apart");
+assert.deepEqual(asked("2026-12-14", ...cut, spent("cut3", "理发", "2026-11-01")), [], "with one between it is only often");
+assert.deepEqual(asked("2026-12-14", ...[1, 8, 15, 22, 29].map((d) => spent(`s${d}`, "超市", `2026-11-${String(d).padStart(2, "0")}`))), [], "the groceries of every week never are");
+const power = [spent("h1", "BC Hydro", "2026-08-10"), spent("h2", "bc hydro", "2026-10-12")];
+assert.deepEqual([asked("2026-11-12", ...power), asked("2026-12-12", ...power)], [[], ["h2 2026-12-12"]], "every two months is asked for every two");
+assert.deepEqual(asked("2026-12-12", bill("shop", { merchant: "Telus", date: "2026-10-11" }), bill("shop2", { merchant: "Telus", date: "2026-11-11" })), ["shop2 2026-12-11"], "by the business's name where nothing else is written");
+assert.deepEqual(asked("2026-12-02", { ...rent, gone: 1 }, { ...rent, id: "back", refund: true }, bill("none", { date: "2026-11-01" }), ...ignored), [], "not one taken out, given back, or with no name");
+assert.deepEqual(monthlyDue({ ...ledger(rent), locked: 0 }, "2026-12-01"), [], "a locked ledger takes nothing");
+assert.deepEqual(asked("2026-12-06", spent("net", "网费", "2026-11-05", { amount: 8_500 }), spent("phone", "话费", "2026-11-01", { amount: 4_000 }), rent), ["rent 2026-12-01", "phone 2026-12-01", "net 2026-12-05"], "the longest due first, the larger of two");
+// (a name that says its month is the same bill the month after, and called by that month)
+assert.deepEqual(monthlyDue(ledger(spent("nov", "11月房租", "2026-11-01")), "2026-12-01").map((b) => [b.last.id, b.bill, b.name]), [["nov", "房租", "12月房租"]]);
+assert.deepEqual(asked("2026-12-05", spent("nov", "11月房租", "2026-11-01"), spent("dec", "12月房租", "2026-12-01")), [], "recorded as 12月房租");
+assert.deepEqual(
+  [["12月水电", "2026-12-03", "2027-01-03"], ["十月水电", "2026-11-05", "2026-12-05"], ["Nov rent", "2026-11-01", "2026-12-01"], ["december Hydro", "2026-12-10", "2027-02-10"], ["May internet", "2026-05-02", "2026-06-02"], ["房租", "2026-11-01", "2026-12-01"], ["Marcus rent", "2026-03-01", "2026-04-01"]].map(([name, from, to]) => renewed(name, from, to)),
+  ["1月水电", "十一月水电", "Dec rent", "February Hydro", "June internet", "房租", "Marcus rent"],
+);
+for (const name of ["房租", "11月房租", "水电费", "网费", "Rent", "BC Hydro", "internet", "Netflix", "phone bill", "车位费", "Utilities"]) assert.ok(MONTHLY_SAYS.test(name), name);
+for (const name of ["晚饭", "租车", "Parents' day", "apparent", "gas", "加油", "打车", "current", "Airbnb", "停车", "different", "水果", "矿泉水"]) assert.ok(!MONTHLY_SAYS.test(name), name);
+console.log("ok   每月的账: known by its name or by coming twice, asked for on its day and for three weeks, once a month or every two");
 
 const days = 48 * 60 * 60_000;
 const meal = bill("meal", { date: "2025-01-01", split: { how: "equal", among: ["a", "b"] } });

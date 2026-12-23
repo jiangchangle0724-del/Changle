@@ -79,6 +79,57 @@ describe('涨潮集装箱速攀（Steve 12-22 的截图）', () => {
   });
 });
 
+describe('胳膊穿过台子（Steve 12-22 的第二张截图，后厨那关，摇杆松着）', () => {
+  // 25 px 厚的铁台子，右头顶着墙；人站在上面，右胳膊直直穿过台子，手在下面
+  const level: Level = {
+    id: 'through-test',
+    world: 'kitchen',
+    w: 1600,
+    h: 900,
+    spawn: { x: 460, y: 376 },
+    goal: { x: 1400, y: 100, w: 100, h: 100 },
+    rects: [
+      { x: 300, y: 400, w: 240, h: 25, material: 'metal' },
+      { x: 540, y: 0, w: 40, h: 900, material: 'metal' },
+      { x: 0, y: 800, w: 540, h: 100, kind: 'ground' },
+    ],
+    deathY: 1000,
+  };
+  const ways = { 松着: [0, 0], 往上: [0, -1], 往下: [0, 1], 往左: [-1, 0], 往右: [1, 0], 往左上: [-0.7, -0.7] } as const;
+  const through = async (loose: boolean, ax: number, ay: number): Promise<number> => {
+    const s = await createSim(level, 1);
+    s.live = true;
+    if (loose) s.loosen();
+    s.teleport(0, 460, 376, { hands: [{ x: 415, y: 385 }, { x: 508, y: 440 }] });
+    let last = 0;
+    for (let i = 0; i < 1.5 / dt; i++) {
+      s.setInput(0, { ax, ay, gl: false, gr: false });
+      s.step(dt);
+      if (s.players[0]!.arms[1].hand.y > 425) last = i * dt;
+    }
+    s.destroy();
+    return last;
+  };
+  test('负对照：不打开的话，松着、怎么推都穿在里头', async () => {
+    for (const [ax, ay] of Object.values(ways)) expect(await through(false, ax, ay)).toBeGreaterThan(1.4);
+  });
+  test('松着、往哪推，五分之一秒里都出来', async () => {
+    const took = Object.fromEntries(await Promise.all(Object.entries(ways).map(async ([name, [ax, ay]]) => [name, await through(true, ax, ay)] as const)));
+    for (const [name, t] of Object.entries(took)) expect(t, name).toBeLessThan(0.2);
+  });
+
+  test('抓着台子的底、人已经翻到上面（就是这么穿进去的）：抓着不动它，一松手就回到台子上', async () => {
+    const s = await real(level);
+    s.teleport(0, 460, 376, { hands: [{ x: 415, y: 385 }, { x: 500, y: 436 }] });
+    const p = s.players[0]!;
+    push(s, 0.6, { ax: 0, ay: 0, gr: true });
+    expect(p.arms[1].grip, '抓着台子的底').toBeTruthy();
+    expect(p.arms[1].hand.y, '手在台子的下沿').toBeGreaterThan(418);
+    push(s, 0.25, { ax: 0, ay: 0 });
+    for (const a of p.arms) expect(a.hand.y).toBeLessThan(402);
+  });
+});
+
 describe('每一关', () => {
   test('出生的时候手都不在墙里，谁也没被弹飞', async () => {
     const all = [...LEVELS, ...MULTI_LEVELS, ...TEAM_LEVELS, ...FEST_LEVELS, ...ARENAS, ...GOLD_ARENAS];
@@ -95,6 +146,56 @@ describe('每一关', () => {
     }
     expect(all.length).toBeGreaterThan(80);
     expect(bad).toEqual([]);
+  });
+});
+
+describe('升降台压下来（蒸汽上菜井、汤圆填渠，12-22）', () => {
+  // 站在井底等，升降台从头顶慢慢下来，一直降到离地 6 px
+  const lift = { x: 200, y: 400, w: 250, h: 24, path: [{ x: 200, y: 770 }], speed: 90, wait: 3, material: 'metal' };
+  const level: Level = {
+    id: 'lift-test',
+    world: 'kitchen',
+    w: 1600,
+    h: 1000,
+    spawn: { x: 325, y: 776 },
+    goal: { x: 1400, y: 100, w: 100, h: 100 },
+    rects: [{ x: 0, y: 800, w: 1600, h: 200, kind: 'ground' }],
+    movers: [lift],
+    deathY: 1200,
+  };
+  const wait = async (loose: boolean, hold = false): Promise<{ inside: number; y: number; top: number; deaths: number }> => {
+    const s = await createSim(level, 1);
+    s.live = true;
+    if (loose) s.loosen();
+    const p = s.players[0]!;
+    let sunk = 0;
+    let top = 0;
+    for (let i = 0; i < 8 / dt; i++) {
+      s.setInput(0, { ax: 0, ay: hold ? 1 : 0, gl: hold, gr: hold });
+      s.step(dt);
+      if (inside(s).embedDepth(p.body) > 0) sunk += dt;
+      top = Math.max(top, Math.hypot(p.body.vx, p.body.vy));
+    }
+    const out = { inside: sunk, y: p.body.y, top, deaths: p.deaths };
+    s.destroy();
+    return out;
+  };
+  test('负对照：不打开的话，人陷在台子里头好一会儿', async () => {
+    expect((await wait(false)).inside).toBeGreaterThan(0.4);
+  });
+  test('马上站到台子上面，不陷进去，也不会被弹飞', async () => {
+    const r = await wait(true);
+    expect(r.inside).toBeLessThan(0.12);
+    expect(r.y, '在台子上面').toBeLessThan(770 - 20);
+    expect(r.top).toBeLessThan(900);
+    expect(r.deaths).toBe(0);
+  });
+  test('手里抓着地的：多等一会儿，还压着就松手上去', async () => {
+    const r = await wait(true, true);
+    expect(r.inside).toBeLessThan(0.35);
+    expect(r.y).toBeLessThan(770 - 20);
+    // 一上去两只手又抓住台面，身子被拽一下，一步就停
+    expect(r.top).toBeLessThan(CFG.looseJump);
   });
 });
 

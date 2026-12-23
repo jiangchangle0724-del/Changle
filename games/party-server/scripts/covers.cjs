@@ -17,7 +17,7 @@ const BODY = [400, 480];
 
 (async () => {
   const js = (await esbuild.build({ entryPoints: [path.join(root, "art/covers.ts")], bundle: true, format: "iife", write: false, logLevel: "warning", absWorkingDir: root })).outputFiles[0].text;
-  const files = { "/": ["text/html", '<!doctype html><meta charset="utf-8"><body><script src="/page.js"></script>'], "/page.js": ["text/javascript", js], "/dancer.gz": ["application/octet-stream", fs.readFileSync(path.join(root, "assets/dancer/dancer.gz"))] };
+  const files = { "/": ["text/html", '<!doctype html><meta charset="utf-8"><body><script src="/page.js"></script>'], "/page.js": ["text/javascript", js], "/dancer.gz": ["application/octet-stream", fs.readFileSync(path.join(root, "assets/dancer/dancer.gz"))], ...Object.fromEntries(fs.readdirSync(path.join(root, "assets/coach")).map((f) => [`/coach/${f}`, ["application/octet-stream", fs.readFileSync(path.join(root, "assets/coach", f))]])) };
   const srv = http.createServer((q, r) => { const f = files[q.url]; if (!f) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": f[0] }); r.end(f[1]); }).listen(0);
   const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage();

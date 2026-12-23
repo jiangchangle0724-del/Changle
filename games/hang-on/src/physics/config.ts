@@ -363,12 +363,18 @@ export const CFG = {
   looseSlide: 14,
   looseT: 0.2,
   looseMoveT: 0.45,
+  /** 胳膊穿在硬东西里头（抓着台子底翻上来再松手）：这么多秒还没被挤出来就摆出来，摇杆推不推都算。 */
+  looseCutT: 0.1,
   /**
    * 胳膊伸直 90 px、手心到表面 10 px，抓着最远 100。一只手抓着缆车、一只手抓着地，会被拉到两三百 px，一松手引擎把欠的距离一步补上，
    * 人飞出去一万 px/s。所以拉过 looseStretch px 的那只手自己滑脱，looseSlipT 秒里抓不了。
    */
   looseStretch: 128,
   looseSlipT: 0.35,
+  /** 升降台压到人身上这么深（px）、这么多秒，人就直接站到台子上面去（hopOn）；手里抓着东西、被队友抓着的多等一会儿，还压着就松手上去。 */
+  squashDeep: 9,
+  squashT: 0.1,
+  squashHoldT: 0.25,
   /** 走一步引擎，谁的速度一下子多了这么多（px/s）就是算炸了（弹簧、甩人、被撞都到不了）：速度放回走之前的。 */
   looseJump: 1500,
 

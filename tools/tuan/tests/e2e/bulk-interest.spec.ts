@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { as, fits, phone, putAway, shopOnly } from "./help.ts";
+import { as, fits, phone, putAway, shopOnly, whole } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -23,7 +23,7 @@ async function editor(browser: Browser, slug: string, width: number, en: boolean
     reducedMotion: width === 320 ? "reduce" : "no-preference",
   });
   await page.route("**/tuan/api/my", async route => {
-    const response = await route.fetch();
+    const response = await whole(route);
     const home = await response.json();
     home.shops.find((shop: { slug: string }) => shop.slug === slug).cover = "a".repeat(32);
     await route.fulfill({ response, json: { ...home, ai: true } });

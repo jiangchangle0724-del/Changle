@@ -74,8 +74,8 @@ export interface PadInput {
   gl: boolean;
   /** 右手抓 */
   gr: boolean;
-  /** 偶发动作：召唤、表情、用道具（A9）。 */
-  act?: 'summon' | 'emote' | 'item';
+  /** 偶发动作：召唤、表情、用道具（A9）、自己回检查点（back，暂停那张纸里的键）。 */
+  act?: 'summon' | 'emote' | 'item' | 'back';
 }
 
 export type GripKind = 'terrain' | 'rope' | 'player' | 'prop';
@@ -172,7 +172,7 @@ export interface Player {
   /** 弹簧的冷却（秒），免得一次落地弹好几下。 */
   springCd: number;
   /** 手柄的偶发动作，等下一步处理。 */
-  pendingAct: 'summon' | 'emote' | null;
+  pendingAct: 'summon' | 'emote' | 'back' | null;
   actAt: number;
   /** 比谁先：到终点了（停在终点里，不再动、不会死）。 */
   done: boolean;
@@ -356,6 +356,8 @@ export type SimEvent =
   | { type: 'crumble'; x: number; y: number; w: number; h: number }
   /** 坐不住：一个地方抓太久，手滑了。 */
   | { type: 'slip'; player: number; arm: number }
+  /** 自己按了「卡住了？回检查点」：在哪儿卡的（主机记一份，npm run reports 看得到）。 */
+  | { type: 'stuck'; player: number; x: number; y: number }
   /** 这一局结束：闯关是大家都到了；比谁先、坐不住带赢的人（平局可能几个，坐不住一个人玩摔了是空的）。 */
   | { type: 'win'; who?: number[] }
   /** 拿到一个红包（A9b）：第几个、谁拿的、在哪。 */
@@ -572,6 +574,7 @@ export class Sim {
   /** 查胳膊摆的地方空不空用的：比手和每节小 2 px，贴着表面不算碰着。 */
   private readonly handTest: RAPIER.Ball;
   private readonly segTest: RAPIER.Capsule;
+  private readonly bodyTest: RAPIER.Ball;
   private readonly grips = new Map<Joint, { player: number; arm: number; g: GripInternal }>();
   private readonly fadingCols: { def: FadingDef; col: Col }[] = [];
   /** 定时塌的东西（until）：到点关掉碰撞体、松开抓着它的手。 */
@@ -605,7 +608,10 @@ export class Sim {
   private acc = 0;
   /** 手不许卡住（loosen）：真人玩的局面打开。每只手停在哪儿（世界里、离身子）、停了多少秒。 */
   private loose = false;
-  private readonly caughtT = new WeakMap<Arm, { still: number; all: number; at: Pt; rel: Pt }>();
+  private looseStep = 0;
+  /** 每个人被会动的台子压着多少秒了（hopOn）。 */
+  private readonly squashed: number[] = [];
+  private readonly caughtT = new WeakMap<Arm, { still: number; all: number; cut: number; at: Pt; rel: Pt }>();
   /** 胳膊绕住（hooked，C24）以后：按着这只手的键多少秒、摇杆推到头手停在 at 附近多少秒。 */
   private readonly hookT = new WeakMap<Arm, { grab: number; firm: number; at: Pt }>();
 
@@ -623,6 +629,7 @@ export class Sim {
     this.grabShape = new RAPIER.Ball(GRAB_R);
     this.grabShapeEasy = new RAPIER.Ball(GRAB_R + CFG.assistReach);
     this.handTest = new RAPIER.Ball(CFG.handR - 2);
+    this.bodyTest = new RAPIER.Ball(CFG.bodyR - 1.5);
     this.segTest = new RAPIER.Capsule(Math.max(1, CFG.segLen / 2 - CFG.segR), Math.max(1, CFG.segR - 2));
 
     // 地形：一个固定刚体，每块矩形一个碰撞体
@@ -2519,7 +2526,7 @@ export class Sim {
     p.grab[0] = !!input.gl;
     p.grab[1] = !!input.gr;
     // 偶发动作：手柄会连发几帧保证送到，1 秒内同一个动作只算一次
-    if ((input.act === 'summon' || input.act === 'emote') && this.time - p.actAt >= CFG.actCooldown) {
+    if ((input.act === 'summon' || input.act === 'emote' || input.act === 'back') && this.time - p.actAt >= CFG.actCooldown) {
       p.actAt = this.time;
       p.pendingAct = input.act;
     }
@@ -2746,7 +2753,10 @@ export class Sim {
    * 光挂着、摇杆轻轻推着等队友的不管（录好的回放里这样挂着的有好几秒，玩家没在意，回放靠它）。
    */
   private unstickHands(dt: number): void {
-    if (this.loose) return this.loosenHands(dt);
+    if (this.loose) {
+      this.hopOn(dt);
+      return this.loosenHands(dt);
+    }
     for (const p of this.players) {
       if (p.dead) continue;
       p.arms.forEach((arm, k) => {
@@ -2824,6 +2834,44 @@ export class Sim {
   }
 
   /**
+   * 升降台压下来，人在底下没处躲：以前要陷在台子里头大半秒，才被挤到上面。真人玩的局面直接站到台子上面去，像是跳上去的。
+   * 手里抓着东西、被队友抓着的多等一会儿（squashHoldT，也许正往外爬），还压着就都松开再上去；上面没地方站的不管。
+   */
+  private hopOn(dt: number): void {
+    if (!this.movers.length) return;
+    for (const p of this.players) {
+      const on = !p.dead && !p.done && p.itemOn !== 'freeze' ? this.movers.find(({ def }) => !def.deadly && this.sunk(p, def)) : undefined;
+      const t = (this.squashed[p.id] = on ? (this.squashed[p.id] ?? 0) + dt : 0);
+      const busy = p.arms.some((a) => a.grip || this.armHeld(a));
+      if (!on || t < (busy ? CFG.squashHoldT : CFG.squashT)) continue;
+      this.squashed[p.id] = 0;
+      const at = moverAt(on.def, this.time);
+      const y = this.down(p) > 0 ? at.y - CFG.bodyR - 1 : at.y + on.def.h + CFG.bodyR + 1;
+      let room = true;
+      this.world.intersectionsWithShape({ x: p.body.x, y }, 0, this.bodyTest, (col) => !this.solid(col) || (room = false), undefined, ARM_GROUPS);
+      if (!room) continue;
+      if (busy) {
+        this.releaseAll(p);
+        this.releaseGripsOn(p.id);
+      }
+      p.rb.setTranslation({ x: p.body.x, y }, true);
+      p.rb.setLinvel({ x: 0, y: 0 }, true);
+      this.world.propagateModifiedBodyPositionsToColliders();
+      this.refreshPlayer(p);
+      p.arms.forEach((arm) => this.freeNear(p, arm, { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY }));
+      this.events.push({ type: 'land', player: p.id, speed: CFG.landSpeed * 1.5 });
+    }
+  }
+
+  /** 会动的台子压进这个人身子里 squashDeep 以上。 */
+  private sunk(p: Player, def: MoverDef): boolean {
+    const at = moverAt(def, this.time);
+    const dx = Math.max(at.x - p.body.x, 0, p.body.x - at.x - def.w);
+    const dy = Math.max(at.y - p.body.y, 0, p.body.y - at.y - def.h);
+    return Math.hypot(dx, dy) < CFG.bodyR - CFG.squashDeep;
+  }
+
+  /**
    * 引擎偶尔算炸（两只手被往两边拉得老长再松开、折着的胳膊按在地上抓）：一步里多出几千 px/s，人飞过半张地图。
    * 速度放回走这一步之前的，欠的距离它自己会一步步补上。
    */
@@ -2837,6 +2885,8 @@ export class Sim {
   }
 
   private loosenHands(dt: number): void {
+    // 穿没穿进去一秒看 30 次就够（每条胳膊三条射线）
+    const look = this.looseStep++ % 4 === 0;
     for (const p of this.players) {
       if (p.dead || p.done || p.itemOn === 'freeze') continue;
       // 拉得比胳膊还长：拉得最长的那只手滑脱
@@ -2857,10 +2907,19 @@ export class Sim {
       }
       p.arms.forEach((arm, k) => {
         const rel = { x: arm.hand.x - p.body.x, y: arm.hand.y - p.body.y };
-        const was = this.caughtT.get(arm) ?? { still: 0, all: 0, at: { ...arm.hand }, rel };
+        const was = this.caughtT.get(arm) ?? { still: 0, all: 0, cut: 0, at: { ...arm.hand }, rel };
         this.caughtT.set(arm, was);
         // 被队友抓着的胳膊不管：关节拉着它，硬摆回来两个人都会被弹飞
-        const to = arm.grip || this.armHeld(arm) ? null : this.astray(p, arm);
+        const free = !arm.grip && !this.armHeld(arm);
+        if (!free) was.cut = 0;
+        else if (look) was.cut = this.pierced(arm) ? was.cut + dt * 4 : 0;
+        if (was.cut >= CFG.looseCutT) {
+          was.cut = was.still = was.all = 0;
+          const { shoulder, want } = this.wanted(p, arm);
+          this.freeArm(p, k, this.straightTo(shoulder, want));
+          return;
+        }
+        const to = free ? this.astray(p, arm) : null;
         was.all = to ? was.all + dt : 0;
         was.still = to ? was.still + dt : 0;
         // 在世界里没挪窝，或者跟着身子一起走（身子挂在卡住的手上晃）都算没动
@@ -2877,22 +2936,39 @@ export class Sim {
     }
   }
 
-  /** 这只空手是不是被什么挡着去不了该去的地方；是的话返回直着伸过去能到的地方。 */
-  private astray(p: Player, arm: Arm): Pt | null {
-    // 手心陷在硬东西里头：摇杆推不推都算
-    const deep = this.embedDepth(arm.hand) >= CFG.handStuckDepth;
+  /** 这只空手该去哪：自己找的地方、摇杆指的地方，都没有就是垂着的地方。 */
+  private wanted(p: Player, arm: Arm): { shoulder: Pt; want: Pt } {
     const lead = this.leadFor(p, arm);
     const aimed = p.aim.x !== 0 || p.aim.y !== 0;
-    if (!lead && !aimed && !deep) return null;
     const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
     const dx = lead ? lead.dx : aimed ? p.aim.x : arm.side * CFG.restX;
     const dy = lead ? lead.dy : aimed ? p.aim.y : CFG.restY * this.down(p);
-    const want = { x: shoulder.x + dx * CFG.reach, y: shoulder.y + dy * CFG.reach };
+    return { shoulder, want: { x: shoulder.x + dx * CFG.reach, y: shoulder.y + dy * CFG.reach } };
+  }
+
+  /** 这只空手是不是被什么挡着去不了该去的地方（摇杆推不推都算）；是的话返回直着伸过去能到的地方。 */
+  private astray(p: Player, arm: Arm): Pt | null {
+    const { shoulder, want } = this.wanted(p, arm);
+    const deep = this.embedDepth(arm.hand) >= CFG.handStuckDepth;
     const far = dist(arm.hand, want);
     if (!deep && far < CFG.looseFar) return null;
     const clear = this.straightTo(shoulder, want);
-    if (deep) return clear;
-    return far > dist(clear, want) + CFG.looseFar && this.armTouches(arm) ? clear : null;
+    return deep || (far > dist(clear, want) + CFG.looseFar && this.armTouches(arm)) ? clear : null;
+  }
+
+  /**
+   * 胳膊穿在硬东西里头。抓着的时候前臂和地形不碰（关节的 setContactsEnabled(false)，整张地形是一个刚体），所以抓着薄台子的底翻上来，
+   * 前臂就从台子里穿过去；一松手穿在里头，两头都被挤住，怎么推都出不来（12-22 Steve 第二张截图，后厨那关）。
+   * 胳膊有 5.5 px 粗，中线平时碰不到任何东西，碰到了就是穿进去了。
+   */
+  private pierced(arm: Arm): boolean {
+    for (let i = 1; i < arm.pts.length; i++) {
+      const a = arm.pts[i - 1] as Pt;
+      const b = arm.pts[i] as Pt;
+      const ray = new RAPIER.Ray(a, { x: b.x - a.x, y: b.y - a.y });
+      if (this.world.castRay(ray, 1, true, undefined, ARM_GROUPS, undefined, undefined, (col) => this.solid(col))) return true;
+    }
+    return false;
   }
 
   /** 手和 to 之间隔着硬东西（直着过不去），或者手跟肩膀之间隔着：自己绕不回来了。 */
@@ -3100,11 +3176,36 @@ export class Sim {
     return this.rules.teams ? (this.rules.teams[i] ?? i % 2) : i;
   }
 
+  /** 这一局里能不能自己回检查点：场地类玩法没有检查点，坐不住摔了就出局。 */
+  get canBack(): boolean {
+    return !this.level.arena && this.rules.mode !== 'last' && this.rules.mode !== 'gold' && this.rules.mode !== 'rain';
+  }
+
+  /**
+   * 自己回检查点（3.0）：卡住了，或者掉到下面几层又没摔死（汤圆填渠掉进升降井，得从头爬上来）。和摔了一样：算一次，
+   * 一秒后在检查点复活；是自己要回的，不算松手的队友害的。
+   */
+  back(i: number): boolean {
+    const p = this.players[i];
+    if (!p || p.dead || p.done || this.won || !this.canBack) return false;
+    // 下一步里再回（暂停着的时候按的，事件要等步子走起来才有人听）
+    p.pendingAct = 'back';
+    return true;
+  }
+
+  private goBack(p: Player): void {
+    if (p.dead || p.done || !this.canBack) return;
+    p.heldBy = null;
+    this.events.push({ type: 'stuck', player: p.id, x: p.body.x, y: p.body.y });
+    this.kill(p, 'fall', { x: p.body.x, y: p.body.y });
+  }
+
   /** 手柄的偶发动作：召唤 = 摔死还没复活的队友立刻从你身上掉出来。 */
   private acts(): void {
     for (const p of this.players) {
       const act = p.pendingAct;
       p.pendingAct = null;
+      if (act === 'back') this.goBack(p);
       if (!act || p.dead || p.done || act !== 'summon') continue;
       // 坐不住摔了就出局；比谁先各跑各的没有队友可以拉
       if (this.rules.mode === 'last' || this.rules.mode === 'gold' || this.rules.mode === 'rain' || (this.rules.mode === 'race' && !this.rules.teams)) continue;

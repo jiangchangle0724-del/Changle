@@ -39,6 +39,7 @@
 .tools { grid-area: tools; display: flex; gap: 12px; justify-content: flex-end; align-items: flex-start; }
 .tool { display: grid; justify-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--paper); font: 800 12.5px/1.1 var(--fd); cursor: pointer; -webkit-tap-highlight-color: transparent; text-shadow: 0 1px 0 var(--line), 0 0 5px var(--line), 0 0 5px var(--line); }
 .tool .disc { pointer-events: none; }
+.tools .lb { white-space: nowrap; }
 .tool.armed .disc { --c: var(--coral); --d: var(--coral-2); }
 .tool:active .disc { transform: translateY(3px); box-shadow: 0 0 0 var(--line), 0 1px 4px rgba(20, 10, 34, 0.3); }
 .tool:focus-visible { outline: none; }

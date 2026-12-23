@@ -6,7 +6,7 @@ import { haptic, sfx } from "../lib/sfx";
 import type { Mood } from "../online/table/mood";
 import { SEAT_COLORS, type Hat } from "../shared/looks";
 import { type Ctx, guestPics, inks, load, mix, pen, person } from "./posterKit";
-import { drinking, heading, others, performance, played, scan } from "./recapWords";
+import { drinking, heading, others, performance, played, scan, stories } from "./recapWords";
 import { GAME_BY_ID, type GameId } from "./registry";
 
 export { fitName } from "./posterKit";
@@ -15,9 +15,12 @@ export { fitName } from "./posterKit";
 export type Score = { name: string; count: number; c?: number; h?: Hat };
 type Quote = { zh: string; en: string };
 
+/** What everyone paid with: a drink, the table's own penalty (`true`), or a finger for each thing they have done. */
+type Paid = boolean | "stories";
+
 /** Everyone by what they paid, the most first, with their place and what it is called. */
-export function rankRecap<S extends Score>(scores: readonly S[], custom: boolean) {
-  const titles = custom ? performance : drinking;
+export function rankRecap<S extends Score>(scores: readonly S[], custom: Paid) {
+  const titles = custom === "stories" ? stories : custom ? performance : drinking;
   const sorted = [...scores].sort((a, b) => b.count - a.count);
   let place = 0;
   return sorted.map((s, i) => {
@@ -184,7 +187,7 @@ export function crowdRows(n: number, high: number, wide = W - 128) {
  * own light. Nobody has paid: the game's toy in the middle, and all of them glad. `quote`: the AI's line with the
  * names filled in (grow-C12).
  */
-export async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean, quote?: Quote) {
+export async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom: Paid, quote?: Quote) {
   const zh = lang === "zh";
   const { name, slug, gel } = GAME_BY_ID[id];
   const { ink, moon, soft, paper, display, body } = inks();
@@ -324,7 +327,7 @@ export async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom:
   return new File([blob], `changle-${slug}-${recapDate(Date.now())}.jpg`, { type: "image/jpeg" });
 }
 
-export async function shareRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean, quote?: Quote) {
+export async function shareRecap(id: GameId, lang: Lang, scores: Score[], custom: Paid, quote?: Quote) {
   const onShown = () => {
     haptic([20, 40, 60]);
     if (scores.some((s) => s.count)) sfx.crown();

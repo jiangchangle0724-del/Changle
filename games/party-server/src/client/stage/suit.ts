@@ -1,0 +1,124 @@
+// A dressed teacher's file, assets/coach/<name>.gz, as art/coach/suit.py packs it: the points of
+// everything from the head to the shoes, in pieces by colour; which four bones each follows; how much
+// light its fold gets; which way hair runs and what a knitted band goes round; and the bones as they
+// stand in the model. Small steps from one point to the next, gzipped.
+import { gunzipSync } from "fflate";
+
+export interface Joint {
+  name: string;
+  /** its parent's place in the list, -1 for the root */
+  parent: number;
+  at: readonly [number, number, number];
+  turn: readonly [number, number, number, number];
+}
+
+export interface Chain {
+  bones: string[];
+  stiff: number;
+  damp: number;
+  /** how long its last bone is (m) */
+  len: number;
+}
+
+export interface Suit {
+  who: "girl" | "boy";
+  /** a hat: how high above the head's middle and how far out hands stay */
+  hat: readonly [up: number, out: number] | null;
+  slots: readonly string[];
+  joints: readonly Joint[];
+  chains: readonly Chain[];
+  /** the point between the eyes, how far forward the face starts, and how big it's drawn */
+  face: readonly [number, number, number, number];
+  position: Float32Array;
+  normal: Int8Array;
+  bones: Uint8Array;
+  shares: Uint8Array;
+  /** colour, how far along its lock, how much light, a number of its own */
+  tag: Uint8Array;
+  /** which way it runs (x, y, z), and how far across */
+  run: Int8Array;
+  index: Uint16Array | Uint32Array;
+}
+
+interface Meta {
+  grid: number;
+  slots: string[];
+  verts: number;
+  idx: number;
+  parts: { n: string; s: number; v: [number, number]; i: [number, number]; d: number }[];
+  bones: { n: string; a: number; p: [number, number, number]; q: [number, number, number, number] }[];
+  who: "girl" | "boy";
+  hat?: [number, number];
+  face: [number, number, number, number];
+  chains: Chain[];
+}
+
+const unzig = (u: number) => (u & 1 ? -((u + 1) >> 1) : u >> 1);
+
+export function unpackSuit(gz: Uint8Array): Suit {
+  const b = gunzipSync(gz);
+  const len = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(0, true);
+  const meta = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + len))) as Meta;
+  let at = 4 + len;
+  const plane = (n: number) => b.subarray(at, (at += n));
+  const V = meta.verts;
+  const planes = (n: number) => Array.from({ length: n }, () => plane(V));
+  const xyz = [0, 1, 2].map(() => ({ lo: plane(V), hi: plane(V) }));
+  const nrm = planes(3);
+  const bon = planes(4);
+  const wei = planes(3);
+  const ao = plane(V);
+  const aux = planes(5);
+  const ilo = plane(meta.idx);
+  const ihi = plane(meta.idx);
+  const position = new Float32Array(V * 3);
+  const normal = new Int8Array(V * 4);
+  const bones = new Uint8Array(V * 4);
+  const shares = new Uint8Array(V * 4);
+  const tag = new Uint8Array(V * 4);
+  const run = new Int8Array(V * 4);
+  const index = V > 65535 ? new Uint32Array(meta.idx) : new Uint16Array(meta.idx);
+  for (const p of meta.parts) {
+    const [v0, nv] = p.v;
+    const [i0, ni] = p.i;
+    const end = v0 + nv;
+    for (let k = 0; k < 3; k++) {
+      let q = 0;
+      let n = 0;
+      const { lo, hi } = xyz[k]!;
+      const ns = nrm[k]!;
+      for (let i = v0; i < end; i++) {
+        q += unzig(lo[i]! | (hi[i]! << 8));
+        position[i * 3 + k] = q * meta.grid;
+        n = (n + ns[i]!) & 255;
+        normal[i * 4 + k] = n;
+      }
+    }
+    let lit = 0;
+    const a = [0, 0, 0, 0, 0];
+    for (let i = v0; i < end; i++) {
+      let rest = 255;
+      for (let k = 0; k < 4; k++) bones[i * 4 + k] = bon[k]![i]!;
+      for (let k = 0; k < 3; k++) {
+        const w = wei[k]![i]!;
+        shares[i * 4 + k + 1] = w;
+        rest -= w;
+      }
+      shares[i * 4] = rest;
+      lit = (lit + ao[i]!) & 255;
+      for (let k = 0; k < 5; k++) a[k] = (a[k]! + aux[k]![i]!) & 255;
+      for (let k = 0; k < 4; k++) run[i * 4 + k] = a[k]!;
+      tag[i * 4] = p.s;
+      tag[i * 4 + 1] = a[4]!;
+      tag[i * 4 + 2] = lit;
+      tag[i * 4 + 3] = (p.d * 37) & 255;
+    }
+    let high = 0;
+    for (let i = 0; i < ni; i++) {
+      const v = high - (ilo[i0 + i]! | (ihi[i0 + i]! << 8));
+      index[i0 + i] = v + v0;
+      if (v === high) high++;
+    }
+  }
+  return { who: meta.who, hat: meta.hat ?? null, slots: meta.slots, joints: meta.bones.map((x) => ({ name: x.n, parent: x.a, at: x.p, turn: x.q })), chains: meta.chains, face: meta.face, position, normal, bones, shares, tag, run, index };
+}

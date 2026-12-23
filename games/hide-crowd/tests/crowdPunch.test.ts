@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ARENAS, MATCH_MS, NPC_FOUL_STUN_MS, PUNCH_WINDUP_MS, SIMULATION_STEP_MS as STEP, STUN_MS,
-  advanceMatch, createMatch, leavesAt, momentAt, type ArenaId
+  ARENAS, MATCH_MS, NPC_FOUL_STUN_MS, PUNCH_WINDUP_MS, SIMULATION_STEP_MS as STEP, STUN_MS, WINDUP_LEAST_MS,
+  advanceMatch, createMatch, leavesAt, momentAt, nextPunch, type ArenaId
 } from "../src/engine";
 import { Room } from "../src/room/room";
 
 const players = ["one", "two", "three", "four"].map(id => ({ id, name: id }));
 
-function round(arena: ArenaId, seed: number) {
+function round(arena: ArenaId, seed: number, behind?: Record<string, number>) {
   let game = createMatch(players, 0, seed, arena, { cut: 2 });
+  if (behind) game.behind = behind;
+  const windups = new Set(behind ? Object.values(behind).map((ms) => PUNCH_WINDUP_MS - Math.min(ms, PUNCH_WINDUP_MS - WINDUP_LEAST_MS)) : [PUNCH_WINDUP_MS]);
+  const seen = new Set<number>();
+  /** when each one began, after the step it was thrown in */
+  const from: number[] = [];
   const starts: [number, string][] = [];
   const last = new Map<string, number>();
   let people = 0;
@@ -20,8 +25,14 @@ function round(arena: ArenaId, seed: number) {
     for (const body of game.characters) {
       if (body.lastCrowdPunchAt !== now) continue;
       assert.equal(body.kind, "npc");
-      assert.equal(body.pose, "windup");
-      assert.equal(body.attackResolveAt, now + PUNCH_WINDUP_MS);
+      // (it begins between two steps, as one from a phone does, and winds up as long as one of theirs)
+      assert.ok(body.attackFrom! > now && body.attackFrom! < now + STEP);
+      assert.notEqual(body.pose, "windup");
+      assert.equal(nextPunch(game), Math.min(...game.characters.flatMap(other => other.attackResolveAt === null || other.attackResolved ? [] : [other.attackFrom! > now ? other.attackFrom! : other.attackResolveAt])));
+      const windup = body.attackResolveAt! - body.attackFrom!;
+      assert.ok(windups.has(windup), `${windup} ms`);
+      seen.add(windup);
+      from.push(body.attackFrom! - now);
       assert.ok(now >= 8_000 && now < MATCH_MS - 10_000 && game.overtimeAt === undefined);
       assert.equal(momentAt(game, now), null);
       assert.equal(momentAt(game, now + PUNCH_WINDUP_MS), null);
@@ -42,7 +53,7 @@ function round(arena: ArenaId, seed: number) {
     }
   }
   assert.ok(game.overtimeAt !== undefined);
-  return { starts, people, crowd };
+  return { starts, people, crowd, from, windups: [...seen].sort((a, b) => a - b) };
 }
 
 for (const arena of ARENAS) {
@@ -61,6 +72,20 @@ for (const arena of ARENAS) {
 
 test("replaying a seed repeats every puncher and tick", () => {
   assert.deepEqual(round("gallery", 42), round("gallery", 42));
+});
+
+test("a passer-by's punch is as long as one from the phones here, and begins anywhere between two steps", () => {
+  // (four phones, near and far: nobody's punch may tell a player from the crowd by how long it winds up)
+  const behind = { one: 0, two: 45, three: 80, four: 400 };
+  const from: number[] = [];
+  const windups = new Set<number>();
+  for (let seed = 1; seed <= 12; seed++) {
+    const result = round("market", seed, behind);
+    from.push(...result.from);
+    for (const windup of result.windups) windups.add(windup);
+  }
+  assert.deepEqual([...windups].sort((a, b) => a - b), [WINDUP_LEAST_MS, 80, 115, PUNCH_WINDUP_MS]);
+  for (let part = 0; part < 5; part++) assert.ok(from.some((ms) => ms >= part * 10 && ms < part * 10 + 10), `none began ${part * 10} ms after a step`);
 });
 
 for (const kind of ["npc", "player", "trickster", "miss"] as const) {

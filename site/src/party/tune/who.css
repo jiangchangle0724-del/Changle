@@ -11,6 +11,15 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2) 0;
 }
+/* (a phone on its side: eight to a row, and the top of the next one shows there are more) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .wh-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .wh-say {
+    margin-bottom: 0;
+  }
+}
 .wh-one {
   display: grid;
   justify-items: center;
@@ -36,7 +45,7 @@
 .wh-one .guest-zzz {
   display: none;
 }
-.wh-one > span:last-child {
+.wh-one > span:last-of-type {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;

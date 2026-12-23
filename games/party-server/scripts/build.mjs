@@ -22,7 +22,8 @@ const mark = (...parts) => {
   return h.digest("hex").slice(0, 8);
 };
 
-// ---------- what ships as it is: the fonts, the dancer (art/pack.py), the songs' covers and the
+// ---------- what ships as it is: the fonts, the teachers in their suits (art/coach/build.py), the
+// players' 团子 (art/pack.py), the songs' covers and the
 // players' portraits (art/covers.ts), the camera mode's pose model (MediaPipe's Pose Landmarker, lite:
 // Apache 2.0) and the WebAssembly that runs it (with SIMD, and without for older phones)
 for (const f of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${f}`, `${out}/fonts/${f}`);
@@ -31,7 +32,7 @@ await writeFile(`${out}/licences.txt`, `一起跳 · Dance Along: third-party fo
 for (const f of ["dancer.gz", "env.gz"]) await copyFile(`assets/dancer/${f}`, `${out}/${f}`);
 // (the picture a shared link shows: scripts/share.cjs)
 await copyFile("assets/share.jpg", `${out}/share.jpg`);
-for (const dir of ["covers", "people"]) await cp(`assets/${dir}`, `${out}/${dir}`, { recursive: true });
+for (const dir of ["covers", "people", "coach"]) await cp(`assets/${dir}`, `${out}/${dir}`, { recursive: true });
 await mkdir(`${out}/camera/wasm`, { recursive: true });
 await copyFile("assets/camera/pose_landmarker_lite.task", `${out}/camera/pose_landmarker_lite.task`);
 for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm", "vision_wasm_nosimd_internal.js", "vision_wasm_nosimd_internal.wasm"]) {
@@ -39,7 +40,7 @@ for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm", "vision
 }
 const folder = async (dir) => mark(...(await Promise.all((await readdir(dir)).sort().map((f) => readFile(`${dir}/${f}`)))));
 /** each file's address carries a mark of what's in it, so a browser may keep it for good */
-const marks = { DANCER: mark(await readFile("assets/dancer/dancer.gz")), ENV: mark(await readFile("assets/dancer/env.gz")), SHARE: mark(await readFile("assets/share.jpg")), COVERS: await folder("assets/covers"), PEOPLE: await folder("assets/people") };
+const marks = { DANCER: mark(await readFile("assets/dancer/dancer.gz")), ENV: mark(await readFile("assets/dancer/env.gz")), SHARE: mark(await readFile("assets/share.jpg")), COVERS: await folder("assets/covers"), PEOPLE: await folder("assets/people"), SUITS: (await Promise.all((await readdir("assets/coach")).sort().map(async (f) => `${f.replace(".gz", "")}:${mark(await readFile(`assets/coach/${f}`))}`))).join(",") };
 const marked = (text) => Object.entries(marks).reduce((t, [k, v]) => t.replaceAll(`__${k}__`, v), text);
 
 // ---------- the styles: the fonts, changle.ca's tokens, then each kind of page's own
@@ -86,7 +87,7 @@ async function finish() {
       may: ["camera", "microphone", "gyroscope", "accelerometer"],
     });
   const forGood = "  cache-control: public, max-age=31536000, immutable\n";
-  const kept = ["fonts/*", "covers/*", "people/*", "dancer.gz", "env.gz", ...["stage", "screen", "join", "moves", "start", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
+  const kept = ["fonts/*", "covers/*", "people/*", "coach/*", "dancer.gz", "env.gz", ...["stage", "screen", "join", "moves", "start", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
   await writeFile(`${root}/_headers`, [...["/party", "/party/*"].map(say), ...kept.map((p) => `/party/${p}\n${forGood}`)].join("\n"));
 }
 

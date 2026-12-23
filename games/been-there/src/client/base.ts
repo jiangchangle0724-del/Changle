@@ -43,6 +43,19 @@ export function tableFrom(view: { table?: string | null } | null | undefined): s
 /** The changle.ca table's page: a phone's seat there, or the big screen's. */
 export const tableUrl = (table: string, screen = false) => (screen ? `/tv/${table}` : `/#/r/${table}`);
 
+/**
+ * 变回玩家 on the big screen: this device plays from now on. At a table it sits down there first, and the table sends it
+ * in as it does every phone; the note is what the table's page looks for then (site/src/online/config.ts, Intent).
+ */
+export function playHere(code: string, table: string | null) {
+  try {
+    if (table) sessionStorage.setItem("lazysusan.intent", JSON.stringify({ code: table, create: false, name: "", play: true }));
+  } catch {
+    // private mode: it sits down as anyone would
+  }
+  location.href = table ? `/t/${table}` : `${BASE}/r/${code}`;
+}
+
 /** The link that brings someone new to this game: the table on changle.ca when there is one. (`from`: how
  * it reached them, a code scanned or a link sent, for the site's own count of what brings people.) */
 export const joinUrl = (code: string, table: string | null, from: "qr" | "friend") => `${location.origin}${table ? `/t/${table}` : `${BASE}/r/${code}`}?from=${from}`;

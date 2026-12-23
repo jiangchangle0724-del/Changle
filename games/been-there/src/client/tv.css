@@ -1052,3 +1052,113 @@ html.on-tv {
 :root[data-reduced="1"] :is(.screen .center-disc, .world-card.big, .tv-paused, .tv-side .report) {
   animation: none;
 }
+
+/* ---------- 变回玩家 and 退出, on the big screen (ui/TvWays.tsx) ---------- */
+/* (in the page's own pixels: as big as the screen it is on, and never too small for a finger. In the lobby over the
+   picture of the table; in a game at the foot of it, left of what's going on: six teams take all of the top) */
+.tv-ways {
+  position: fixed;
+  top: max(1.8vmin, env(safe-area-inset-top, 0px));
+  left: max(1.8vmin, env(safe-area-inset-left, 0px));
+  z-index: 60;
+  display: flex;
+  gap: 0.6em;
+  font-size: clamp(16px, 2.3vmin, 44px);
+  transition: opacity 0.4s;
+}
+.tv-ways.is-game {
+  top: auto;
+  right: 26.5rem;
+  bottom: max(1.8vmin, env(safe-area-inset-bottom, 0px));
+  left: auto;
+}
+.tv-ways.is-idle {
+  opacity: 0;
+}
+.tv-ways.is-idle:focus-within {
+  opacity: 1;
+}
+.tv-ways.is-unseen {
+  pointer-events: none;
+}
+.tv-ways button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: max(48px, 2.6em);
+  padding: 0 1.1em 0 0.95em;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--dusk-2) 92%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--moon);
+  font: 800 1em / 1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tv-ways svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.tv-ask {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in oklab, var(--night) 66%, transparent);
+  color: var(--moon);
+}
+.tv-ask[open] {
+  display: grid;
+  place-items: center;
+}
+.tv-ask::backdrop {
+  background: none;
+}
+.tv-ask > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75em;
+  box-sizing: border-box;
+  width: min(100% - 32px, 26em);
+  padding: 1.5em;
+  border-radius: 28px;
+  background: var(--dusk-2);
+  font-size: clamp(16px, 2.9vmin, 48px);
+  text-align: center;
+}
+.tv-ask :is(h2, p) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.tv-ask h2 {
+  font: 900 1.5em / 1.2 var(--ui);
+}
+.tv-ask p {
+  margin-bottom: 0.6em;
+  color: var(--haze);
+  font-size: 1em;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.tv-ask button {
+  min-height: max(48px, 2.5em);
+  padding: 0 0.75em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dusk-3);
+  color: var(--moon);
+  font: 800 1em / 1.2 var(--font);
+  cursor: pointer;
+}
+.tv-ask .is-stay {
+  background: var(--moon);
+  color: var(--night);
+}
+:is(.tv-ways, .tv-ask) button:focus-visible {
+  outline: 0.14em solid var(--moon);
+  outline-offset: 0.14em;
+}

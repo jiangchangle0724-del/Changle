@@ -4,7 +4,8 @@
  * tapped; and everything counted so far. Each move gives back a new table and leaves the old one
  * alone, so a card thrown by mistake can come back exactly as it was.
  */
-import { CARDS, DEPTH, type Cat, type Mode, type Prompt } from "../data/prompts";
+import { CARDS, catAt, DEPTH, type Cat, type Mode, type Prompt } from "../data/prompts";
+import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
 import type { PromptsTally } from "../shared/protocol";
 import { awardsOf, counted, deal, fold, hasWho, pickWho, twistFor, WHO_MIN, type Fingers, type Twist } from "../shared/prompts";
@@ -13,8 +14,8 @@ import { awardsOf, counted, deal, fold, hasWho, pickWho, twistFor, WHO_MIN, type
 export type Dealt = {
   /** its place in tonight's stack: each one that comes up is higher than the last */
   key: number;
-  /** a card to read; the deck's cover, before the first one; 中场战报, the titles so far */
-  kind: "card" | "cover" | "titles";
+  /** a card to read; the deck's cover, before the first one; 中场战报, the titles so far; 全家版's stage, for whoever has no fingers left */
+  kind: "card" | "cover" | "titles" | "show";
   card: Prompt | null;
   /** its place in CARDS[mode], when it's the deck's own */
   at: number | null;
@@ -84,9 +85,11 @@ function dealt(t: Omit<Table, "next">, key: number, house: House, random: Dice):
   const pile = [...t.piles[mode]];
   // 点名卡 only with three or more players: the one named sits the card out
   const named = house.players.length >= WHO_MIN;
-  const at = deal(pile, cards, house.packs, shuffle, t.up.at, (i) => named || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cards[i].cat], random });
+  const cat = (i: number) => catAt(cards[i], house.packs);
+  const at = deal(pile, cards, house.packs, shuffle, t.up.at, (i) => named || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cat(i)], random });
   const who = hasWho(cards[at]) ? pickWho(house.players, t.lastWho, random) : null;
-  return { ...rest, piles: { ...t.piles, [mode]: pile }, next: { ...blank, card: cards[at], at, who, twist: who ? null : twist } };
+  const card = cat(at) === cards[at].cat ? cards[at] : { ...cards[at], cat: cat(at) };
+  return { ...rest, piles: { ...t.piles, [mode]: pile }, next: { ...blank, card, at, who, twist: who ? null : twist } };
 }
 
 const cover = (key: number): Dealt => ({ key, kind: "cover", card: null, at: null, from: "deck", who: null, twist: null });
@@ -202,11 +205,15 @@ export function swap(t: Table, mode: Mode, house: House, random: Dice = Math.ran
   return { ...after, ...dealt(after, next.key + 2, house, random) };
 }
 
-/** 数手指 is over: the card makes way for the gold one, with who's out and everyone's titles. */
-export function crown(t: Table): Table {
+/** A card for the end of a game, over whatever comes next. */
+function closing(t: Table, kind: "titles" | "show", card: Prompt | null = null): Table {
   const key = t.next.key;
-  return { ...t, up: { ...cover(key + 1), kind: "titles" }, next: { ...t.next, key: key + 2 }, picked: [], paid: null };
+  return { ...t, up: { ...cover(key + 1), kind, card }, next: { ...t.next, key: key + 2 }, picked: [], paid: null };
 }
+/** 数手指 is over: the card makes way for the gold one, with who's out and everyone's titles. */
+export const crown = (t: Table) => closing(t, "titles");
+/** At a family table whoever is out is called on stage first, with a little act to do (data/prompts.ts, SHOWS). */
+export const stage = (t: Table, act: T) => closing(t, "show", { zh: act.zh, en: act.en, cat: "home" });
 
 /** 再来一局, after someone ran out of fingers: everyone's come back up and the titles start over. */
 export function again(t: Table, house: House, random: Dice = Math.random): Table {

@@ -30,7 +30,7 @@ export const MATCH = 0.08;
 const KEEP = 3;
 
 /** One of the song files on this computer, listened to (crate.ts): the host's own, or (`by`) one a player's phone sent. */
-export type LocalSong = { id: string; title: string; artist: string; file: File; beat: SongBeat; seconds: number; by?: string };
+export type LocalSong = { id: string; title: string; artist: string; file: File; beat: SongBeat; seconds: number; by?: string; /** a video: its picture on the TV too (PhoneVideo.tsx) */ video?: true };
 
 type Pcm = { l: Float32Array; r: Float32Array };
 type Deck = {

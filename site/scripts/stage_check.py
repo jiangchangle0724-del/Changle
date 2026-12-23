@@ -68,6 +68,7 @@ def main():
 
         # an award for Ben: everyone votes for him, he for her
         a.locator(".board .ui-tile", has_text="最佳称号").first.click()
+        a.locator(".dish-do .btn-primary").click()
         a.locator(".lobby-actions .btn-primary").click()
         a.get_by_role("button", name="开始颁奖").click(timeout=20000)
         tv.wait_for_selector(".aw-sign, .aw-cast", timeout=20000)

@@ -74,12 +74,32 @@ export function openPractice(
   let stopped = false;
   /** the demo: when its last round ended */
   let overAt = 0;
-  const send = () => onMessage({ t: "view", view: demo ? room.view(DEMO_VIEWER, "screen", wallNow()) : room.view(ME, "player", wallNow()) });
+  // (a frame says when its bodies were there: between two steps, they're as the last one left them)
+  const send = () => {
+    const now = room.playing ? Math.min(wallNow(), room.st.game?.lastTickAt ?? Infinity) : wallNow();
+    onMessage({ t: "view", view: demo ? room.view(DEMO_VIEWER, "screen", now) : room.view(ME, "player", now) });
+  };
+  // a punch that begins or lands before the next step gets one of its own, right then, as in a room on the
+  // server (worker.ts `plan`)
+  let beatAt = 0;
+  let between: number | undefined;
+  const plan = () => {
+    window.clearTimeout(between);
+    const at = room.playing ? room.nextPunch() : null;
+    if (at === null || at >= beatAt + SIMULATION_STEP_MS) return;
+    between = window.setTimeout(() => {
+      if (stopped || isHeld() || !room.playing) return;
+      room.advance(Math.max(at, wallNow()));
+      send();
+      plan();
+    }, Math.max(0, at - wallNow()));
+  };
   const timer = window.setInterval(() => {
     // (held: a menu is open, or the page was put away. Nobody else is in it)
     if (stopped || isHeld()) return;
     const now = wallNow();
-    room.advance(now);
+    beatAt = now;
+    room.advance(now, true);
     // (a gauntlet's next stage, by itself)
     room.goOn(now);
     // the demo: a breath after a round, then the next place
@@ -91,6 +111,7 @@ export function openPractice(
       }
     }
     send();
+    plan();
   }, SIMULATION_STEP_MS);
   onStatus("online");
   send();
@@ -112,12 +133,16 @@ export function openPractice(
         room.handle(ME, message, now);
       }
       // (a move counts from the next frame, as in the room: nothing new to show before it)
-      if (message.t !== "move") send();
+      if (message.t !== "move") {
+        send();
+        plan();
+      }
       return true;
     },
     close() {
       stopped = true;
       window.clearInterval(timer);
+      window.clearTimeout(between);
     },
     round: () => room.st.game
   };

@@ -2,7 +2,7 @@
  * 一句话记账 (src/split/sentence.ts): an expense read out of one sentence, Chinese or English or
  * both. Run with `npx tsx tests/split-sentence.test.ts`.
  */
-import { readSentence, type Said } from "../src/split/sentence";
+import { LINES_MAX, readLines, readSentence, type Said } from "../src/split/sentence";
 import { CURRENCIES } from "../src/tools/money";
 import { SENTENCE_SAYS } from "../src/split/words";
 import { rng } from "./split/ledgers";
@@ -125,6 +125,9 @@ reads("小王请客 烧烤 300", { amount: "300", payer: "w", note: "烧烤" });
 reads("我刷的卡 80", { amount: "80", payer: "s" });
 reads("阿美出的 60 水果", { amount: "60", payer: "m", note: "水果" });
 reads("小王出差 酒店 300", { amount: "300", note: "小王出差 酒店" });
+reads("晚饭 186 小王请", { amount: "186", payer: "w", note: "晚饭" });
+reads("小王请，晚饭 186", { amount: "186", payer: "w", note: "晚饭" });
+reads("小王请假 40", { amount: "40", note: "小王请假" });
 reads("paid by Jason 45 cab", { amount: "45", payer: "j", note: "cab" });
 reads("Jason got it 30 drinks", { amount: "30", payer: "j", note: "drinks" });
 reads("drinks 30, on Jason", { amount: "30", payer: "j", note: "drinks" });
@@ -297,6 +300,107 @@ for (const text of ["我和小李每人50", "lunch $20 each for me and Alice", "
   for (let i = 0; i < 1000; i++) readSentence(cases[i % cases.length][0], people, "s", 3);
   const average = (performance.now() - start) / 1000;
   ok(average < 2, `1,000 corpus reads: ${average.toFixed(3)} ms each on average (under 2)`);
+}
+
+// ---------- 12. dates ----------
+{
+  const today = "2026-12-22"; // (a Tuesday)
+  const on = (text: string, want: Said, now = today) => {
+    const got = readSentence(text, people, "s", 2, now);
+    ok(sorted(got) === sorted(want), `${JSON.stringify(text)} on ${now} → ${JSON.stringify(got)}${sorted(got) === sorted(want) ? "" : `, wanted ${JSON.stringify(want)}`}`);
+  };
+  on("12月20日 晚饭 186 小王付", { date: "2026-12-20", amount: "186", payer: "w", note: "晚饭" });
+  on("12月20号晚饭186小王付的", { date: "2026-12-20", amount: "186", payer: "w", note: "晚饭" });
+  on("2026年12月3日 酒店 420", { date: "2026-12-03", amount: "420", note: "酒店" });
+  on("2026-12-20 晚饭 186", { date: "2026-12-20", amount: "186", note: "晚饭" });
+  on("12/20 19:30 晚饭 186", { date: "2026-12-20", amount: "186", note: "晚饭" });
+  on("Dec 20 dinner 186 小王 paid", { date: "2026-12-20", amount: "186", payer: "w", note: "dinner" });
+  on("dinner on December 20th, 186", { date: "2026-12-20", amount: "186", note: "dinner" });
+  on("20 Dec: lift tickets $258", { date: "2026-12-20", amount: "258", note: "lift tickets" });
+  on("Sept 5 gas 72", { date: "2026-09-05", amount: "72", note: "gas" });
+  // (with no year it is the latest one that isn't to come; one with its year that is to come is no day of ours)
+  on("12月31日 跨年 300", { date: "2025-12-31", amount: "300", note: "跨年" });
+  on("12月22日 早饭 24", { date: "2026-12-22", amount: "24", note: "早饭" });
+  on("1月2日 早饭 24", { date: "2026-01-02", amount: "24", note: "早饭" }, "2026-01-02");
+  // no day there is, or no date at all
+  on("停车 1/2 的钱 12", { amount: "12", note: "停车 1/2 的钱" });
+  on("Janice 20", { amount: "20", note: "Janice" });
+  on("Marcy lunch 18", { amount: "18", note: "Marcy lunch" });
+  on("昨天 晚饭 186", { daysAgo: 1, amount: "186", note: "晚饭" });
+  // someone called May isn't a month
+  const may = readSentence("May 20 lunch", [...people, { id: "y", name: "May" }], "s", 2, today);
+  ok(may.date === undefined && may.amount === "20", `with a May on the ledger, "May 20 lunch" → ${JSON.stringify(may)}`);
+  // and knowing what day it is changes nothing else that was read before
+  const differ = [...chinese, ...mixed, ...english].filter(([text]) => sorted(readSentence(text, people, "s", 3)) !== sorted(readSentence(text, people, "s", 3, today)));
+  ok(!differ.length, `the ${chinese.length + mixed.length + english.length} sentences read the same with today's date known${differ.length ? `: ${differ.map(([t]) => t).join(" | ")}` : ""}`);
+}
+
+// ---------- 13. several at once ----------
+{
+  const today = "2026-12-22";
+  const lines = (text: string, want: Said[], more: { total?: string; unread?: string[] } = {}) => {
+    const got = readLines(text, people, "s", 2, today);
+    const right = got.each.map((e) => sorted(e.said)).join() === want.map(sorted).join() && got.total === more.total && got.unread.join("|") === (more.unread ?? []).join("|");
+    ok(right, `${JSON.stringify(text)} → ${got.each.map((e) => JSON.stringify(e.said)).join(" ")}${got.total ? ` total ${got.total}` : ""}${got.unread.length ? ` unread ${got.unread.join(" | ")}` : ""}${right ? "" : `, wanted ${JSON.stringify(want)} ${JSON.stringify(more)}`}`);
+  };
+  const dinner = { amount: "186", payer: "w", note: "晚饭" };
+  const taxi = { amount: "24", payer: "s", note: "打车" };
+  // one alone is one, whatever it says so far
+  lines("晚饭", [{ note: "晚饭" }]);
+  lines("", []);
+  lines("晚饭 186 小王付的", [dinner]);
+  lines("晚饭 186。小王付的。", [dinner]);
+  lines("合计 186", [{ amount: "186" }]);
+  // a line each; blank ones, a list's marks and numbers, ； and full stops between them
+  lines("晚饭 186 小王付的\n\n打车 24 我付的\n", [dinner, taxi]);
+  lines("- 晚饭 186 小王付\r\n• 打车 24 我付", [dinner, taxi]);
+  lines("1. 晚饭 186 小王付\n2、打车 24 我付\n（3）咖啡 12.5", [dinner, taxi, { amount: "12.5", note: "咖啡" }]);
+  lines("晚饭 186 小王付；打车 24 我付", [dinner, taxi]);
+  lines("晚饭186，小王付的。打车24，我付的。", [dinner, taxi]);
+  lines("Dinner 186 小王 paid. Uber 24 I paid.", [{ ...dinner, note: "Dinner" }, { ...taxi, note: "Uber" }]);
+  lines("12.5 咖啡\n3.5 停车", [{ amount: "12.5", note: "咖啡" }, { amount: "3.5", note: "停车" }]);
+  // a name alone in a line of a list is who paid; two names, or a name inside a word, aren't
+  lines("晚饭 186 小王\n打车 24 我", [dinner, taxi]);
+  lines("小王 晚饭 186\n阿美 打车 24", [dinner, { ...taxi, payer: "m" }]);
+  lines("晚饭（小王）186\n打车（我）24", [dinner, taxi]);
+  lines("晚饭\t186\t小王\n打车\t24\t我", [dinner, taxi]);
+  lines("小王生日蛋糕 58\n晚饭 186 小王 阿美", [{ amount: "58", note: "小王生日蛋糕" }, { amount: "186", note: "晚饭 小王 阿美" }]);
+  // in a line by itself too: 我 anywhere, anyone else right beside the sum
+  for (const t of ["晚饭 186 小王", "晚饭186小王", "晚饭 186，小王。", "晚饭 186块 小王", "晚饭 $186 小王", "小王 186 晚饭", "小王 $186 晚饭", "晚饭 小王 186", "晚饭（小王）186", "晚饭 一百八十六 小王"]) lines(t, [dinner]);
+  for (const t of ["打车 24 我", "打车 我 24", "我 打车 24", "打车 24 我的", "打车24我"]) lines(t, [taxi]);
+  lines("dinner 60 Jason", [{ amount: "60", payer: "j", note: "dinner" }]);
+  lines("dinner 60 by Jason", [{ amount: "60", payer: "j", note: "dinner" }]);
+  lines("dinner 60 me", [{ amount: "60", payer: "s", note: "dinner" }]);
+  lines("昨天 晚饭 186 小王", [{ ...dinner, daysAgo: 1 }]);
+  // …but not somebody's cake, a present for him, two people, or a name in a word
+  for (const t of ["小王 生日蛋糕 58", "生日蛋糕 给 小王 58", "小王生日蛋糕 58", "call me a cab 58", "gift to Jason 58", "drinks with Jason 58", "晚饭 58 小王 阿美"]) {
+    const got = readLines(t, people, "s", 2, today).each[0].said;
+    ok(got.payer === undefined && got.amount === "58", `${t}: nobody is said to have paid, ${JSON.stringify(got)}`);
+  }
+  // someone and a colon: theirs, in a list or alone
+  lines("小王：晚饭 186", [dinner]);
+  lines("小王: 晚饭 186\nJason：门票 90 我和阿美", [dinner, { amount: "90", payer: "j", among: ["s", "m"], note: "门票" }]);
+  // a line with only a day, who paid or who it is for is a heading, until another says otherwise
+  lines("周六\n晚饭 186 小王付\n打车 24 我付\n周日：\n早饭 60", [{ ...dinner, daysAgo: 3 }, { ...taxi, daysAgo: 3 }, { daysAgo: 2, amount: "60", note: "早饭" }]);
+  lines("12月20日\n晚饭 186 小王付\n12/21 打车 24 我付", [{ ...dinner, date: "2026-12-20" }, { ...taxi, date: "2026-12-21" }]);
+  lines("小王付的：\n超市 138.6\n打车 24 我付", [{ payer: "w", amount: "138.6", note: "超市" }, taxi]);
+  // what they come to isn't one of them; a line with no amount is said back
+  lines("晚饭 186 小王付\n打车 24 我付\n合计 210", [dinner, taxi], { total: "210" });
+  lines("dinner 186 小王 paid\nTotal: 186.00", [{ ...dinner, note: "dinner" }], { total: "186.00" });
+  lines("惠斯勒周末账单\n晚饭 186 小王付\n停车费忘了多少", [dinner], { unread: ["惠斯勒周末账单", "停车费忘了多少"] });
+  // no more than one go takes, and what is left over is said back too
+  const many = readLines(Array.from({ length: LINES_MAX + 3 }, (_, i) => `咖啡 ${i + 1}`).join("\n"), people, "s", 2, today);
+  ok(many.each.length === LINES_MAX && many.unread.length === 3, `${LINES_MAX + 3} lines: ${many.each.length} read, ${many.unread.length} said back`);
+  // anything at all, in any order: every line is an expense, a heading, the total or said back, and nothing throws
+  const r = rng(77);
+  const bits = ["晚饭 186 小王付", "周六", "合计 9", "小王付的", "？？？", "12/20", "a: b", "；", "。。。", "1.", "$", "阿美", "🍜 52", "Dec", "2026-13-45", "  ", "3、", "没有"];
+  let lost = 0;
+  for (let i = 0; i < 4000; i++) {
+    const all = Array.from({ length: 1 + Math.floor(r() * 6) }, () => bits[Math.floor(r() * bits.length)]);
+    const got = readLines(all.join("\n"), people, r() < 0.8 ? "s" : undefined, Math.floor(r() * 7), today);
+    if (got.each.length > all.length + 1 || got.each.some((e) => got.each.length > 1 && !e.said.amount)) lost++;
+  }
+  ok(!lost, "4,000 lists of anything: nothing throws, and of several every expense has an amount");
 }
 
 console.log(failed ? `\n${failed} failure(s)` : "\nall passed");
