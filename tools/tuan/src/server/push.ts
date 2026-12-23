@@ -11,8 +11,10 @@
 import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, visitAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
+import { lineIn } from "../engine/words";
 import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
 import { demoGoods } from "./demo";
+import { wordsOn } from "./words";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -288,9 +290,25 @@ export async function sendPushes(env: Env, sends: readonly Send[], now: number, 
   await deliver(env, once, now, urgent);
 }
 
-async function deliver(env: Env, sends: readonly (Send & { id?: number })[], now: number, urgent: boolean): Promise<Set<number>> {
+/**
+ * 商家的话 in a notification (T103): the shop's and the goods' names in it in its reader's language, where there's a
+ * translation (src/server/words.ts). What a shop's own people are told stays as the shop wrote it, as in 商家后台.
+ */
+async function inTheirs<T extends Send>(db: D1Database, sends: readonly T[]): Promise<readonly T[]> {
+  const buyers = sends.filter(({ message }) => !message.u.startsWith("/tuan/my"));
+  const wanted = new Set<string>();
+  for (const { sub, message } of buyers) for (const line of [message.t, message.b]) lineIn(line, sub.lang, (text) => void wanted.add(text));
+  if (!wanted.size) return sends;
+  const words = await wordsOn(db, [...wanted]).catch(() => null);
+  if (!words) return sends;
+  const say = (line: string, lang: PushLang) => lineIn(line, lang, (text) => (Object.hasOwn(words, text) ? words[text] : undefined));
+  return sends.map((send) => (send.message.u.startsWith("/tuan/my") ? send : { ...send, message: { ...send.message, t: say(send.message.t, send.sub.lang), b: say(send.message.b, send.sub.lang) } }));
+}
+
+async function deliver(env: Env, made: readonly (Send & { id?: number })[], now: number, urgent: boolean): Promise<Set<number>> {
   const retry = new Set<number>();
-  if (!sends.length) return retry;
+  if (!made.length) return retry;
+  const sends = await inTheirs(env.DB, made);
   const keys = await pushKeys(env.DB, now);
   const sink = sinkOf(env);
   const gone: string[] = [];

@@ -90,7 +90,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type WordsPage, type CodesSetup, type TablePage, type WantMoved } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -112,7 +112,7 @@ import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, review
 import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
-import { WORD_MAX } from "../engine/words";
+import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
@@ -1640,13 +1640,21 @@ async function opensPush(req: Request, env: Env, offerId: string, now: number): 
   return json({ on } satisfies PushState);
 }
 
+/** What a merchant wrote, for something the server itself says in a reader's language (a calendar's event, T103): these texts looked up, each said by what it gives. */
+async function sayer(db: D1Database, lang: "zh" | "en", slug: string, texts: string[]): Promise<(text: string) => string> {
+  const words = new Map(Object.entries((await wordsOn(db, { slug, texts }).catch(() => null)) ?? {}));
+  return (text) => inLang(text, lang, words);
+}
+
 /** 加到日历: a group buy's opening as a calendar file (src/engine/opens.ts opensIcs), while it's still to open. */
 async function opensCalendar(db: D1Database, url: URL, offerId: string, now: number): Promise<Response> {
   const book = await publicBook(db, offerId);
   const opensAt = book && stateOf(book, now) === "soon" ? opensAhead(book.offer, now) : null;
   if (!book || opensAt === null) return refuse("notfound");
-  const event = { id: offerId, title: book.offer.title, shop: book.shop.name, opensAt, closesAt: book.offer.closesAt, url: `https://changle.ca${BASE}/t/${offerId}` };
-  return new Response(opensIcs(event, readLang(url.searchParams.get("lang")), now), {
+  const lang = readLang(url.searchParams.get("lang"));
+  const say = await sayer(db, lang, book.shop.slug, [book.offer.title, book.shop.name]);
+  const event = { id: offerId, title: say(book.offer.title), shop: say(book.shop.name), opensAt, closesAt: book.offer.closesAt, url: `https://changle.ca${BASE}/t/${offerId}` };
+  return new Response(opensIcs(event, lang, now), {
     headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": `inline; filename="opens-${offerId}.ics"`, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" },
   });
 }
@@ -2447,7 +2455,11 @@ async function bookingCalendar(db: D1Database, url: URL, slug: string, now: numb
   const end = Number(url.searchParams.get("end"));
   const kind = plan?.kinds.find((one) => one.id === url.searchParams.get("kind"));
   if (!shop || !plan || !Number.isSafeInteger(at) || !Number.isSafeInteger(end) || at < now - 86_400_000 || end <= at || end - at > 86_400_000 || at > now + 90 * 86_400_000) return refuse("notfound");
-  const text = bookingIcs({ slug: shop.slug, shop: shop.name, what: kind?.name ?? plan.kinds[0].name, at, end, address: plan.address, url: `https://changle.ca${BASE}/me` }, readLang(url.searchParams.get("lang")), now);
+  const lang = readLang(url.searchParams.get("lang"));
+  const what = kind?.name ?? plan.kinds[0].name;
+  const say = await sayer(db, lang, shop.slug, [shop.name, what]);
+  // (the address as the shop wrote it: a map reads it)
+  const text = bookingIcs({ slug: shop.slug, shop: say(shop.name), what: say(what), at, end, address: plan.address, url: `https://changle.ca${BASE}/me` }, lang, now);
   return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'inline; filename="booking.ics"', "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
 }
 
@@ -3578,6 +3590,13 @@ const PAGE_HEADERS: Record<string, string> = {
 };
 const plain = (text: string, status: number) => new Response(text, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
 
+/** What a merchant wrote, as a page's card says it to whoever asked for it (T103): by the translations its own data carries; as it's written where nobody said what they read. */
+function cardWords(req: Request, boot: { data: unknown } | undefined): { lang: "zh" | "en" | null; say: (text: string) => string; other: (text: string) => string | undefined } {
+  const lang = askedLang(req.headers.get("accept-language"));
+  const words = new Map(Object.entries((boot?.data as Worded | undefined)?.saying ?? {}));
+  return { lang, say: (text) => (lang ? inLang(text, lang, words) : text), other: (text) => words.get(text) };
+}
+
 /**
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
@@ -3613,7 +3632,8 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   const inAttribute = attribute(named);
   // a group buy's card also says what's in it, and shows its first picture (where the app shows a card's picture);
   // a shop's, its line and its cover
-  const goods = card?.line ? attribute(card.line) : card?.goods.length ? attribute(card.goods.slice(0, 6).join("、") + (card.goods.length > 6 ? "…" : "")) : null;
+  const between = card?.goods.some((one) => langOf(one) === "zh") ? "、" : ", ";
+  const goods = card?.line ? attribute(card.line) : card?.goods.length ? attribute(card.goods.slice(0, 6).join(between) + (card.goods.length > 6 ? "…" : "")) : null;
   const picture = card?.photo ? `${url.origin}${BASE}/img/${card.photo}` : (card?.image ?? null);
   // a page search engines may list (a shop that's shown): its line as its description, its one
   // address, and what it is as data (written as text: "<" can't end the script it's in)
@@ -3642,13 +3662,14 @@ function homeFirst(data: HomePage, now: number): string | null {
 }
 
 /** A shop as search engines read it (schema.org): what kind of place, its name, line, address, picture, and how to reach it where it says. */
-function storeData(shop: Shop, url: string, line: string, image: string | null): Record<string, unknown> {
+function storeData(shop: Shop, url: string, line: string, image: string | null, also?: string): Record<string, unknown> {
   const type = shop.kind === "bakery" ? "Bakery" : shop.kind === "kitchen" ? "FoodEstablishment" : "Store";
   const phone = shop.look.phone.length === 10 ? `+1${shop.look.phone}` : shop.look.phone ? `+${shop.look.phone}` : undefined;
   return {
     "@context": "https://schema.org",
     "@type": type,
     name: shop.name,
+    alternateName: also,
     description: line || undefined,
     url,
     image: image ?? undefined,
@@ -3762,7 +3783,9 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     }
     if (!data) return shell(env, url, null, 404);
     const shot = customPhotos(data.plan)[0] ?? data.shop.look.cover ?? data.shop.look.logo;
-    return shell(env, url, `定制 · ${data.shop.name}`, 200, false, { goods: [], photo: shot, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/custom`, data }), "/s/:slug/custom"));
+    const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/custom`, data }), "/s/:slug/custom");
+    const { lang, say } = cardWords(req, boot);
+    return shell(env, url, `${lang === "en" ? "Made to order" : "定制"} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: shot }, undefined, boot);
   }
   if (n === 3 && a === "s" && SLUG_RE.test(b) && (parts[2] === "book" || parts[2] === "line")) {
     let data: BookPage | null = null;
@@ -3774,7 +3797,10 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
-    return shell(env, url, `${parts[2] === "line" ? "取号排队" : "在线预约"} · ${data.shop.name}`, 200, false, { goods: [], photo: data.shop.look.cover ?? data.shop.look.logo, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book"));
+    const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book");
+    const { lang, say } = cardWords(req, boot);
+    const does = parts[2] === "line" ? (lang === "en" ? "Take a number" : "取号排队") : lang === "en" ? "Book a time" : "在线预约";
+    return shell(env, url, `${does} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: data.shop.look.cover ?? data.shop.look.logo }, undefined, boot);
   }
   // 桌码 (T91): a table's page, by the code on it, with how it stands in it
   if (n === 3 && a === "s" && SLUG_RE.test(b) && SPOT_RE.test(parts[2])) {
@@ -3820,13 +3846,18 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       console.error("tuan page", "/s/:slug", errorKind(e));
     }
     const canonical = `${url.origin}${BASE}/s/${shop.slug}`;
-    const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null) } : undefined;
     const boot = await bootOf(env.DB, async () => {
       const data = await shopData(env.DB, shop.slug, Date.now());
       return data && { path: `/shops/${shop.slug}`, data };
     }, "/s/:slug");
+    // (a name in one language has the other's after it where nobody said which they read, as a search engine or a chat
+    // making the link's card for everybody in it doesn't: 云朵烘焙 Cloud Bakery)
+    const { lang, say, other } = cardWords(req, boot);
+    const also = other(shop.name);
+    const title = lang ? say(shop.name) : [shop.name, also].filter(Boolean).join(" ");
+    const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null, also) } : undefined;
     // (its cover, the first thing its page shows, is asked for as the page arrives: the medium copy its page asks for)
-    return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found, boot, shop.look.cover && PHOTO_RE.test(shop.look.cover) ? `${BASE}/img/${shop.look.cover}/m` : null);
+    return shell(env, url, title, 200, listed, { goods: [], photo, line: say(line) }, found, boot, shop.look.cover && PHOTO_RE.test(shop.look.cover) ? `${BASE}/img/${shop.look.cover}/m` : null);
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
     let head: Awaited<ReturnType<typeof offerHead>>;
@@ -3844,7 +3875,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return data && { path: `/offers/${b}`, data };
     }, "/t/:offer");
     // (a shop's own goods: the shop's name is its title)
-    return shell(env, url, head.store ? head.shop : `${head.title} · ${head.shop}`, 200, false, head, undefined, boot);
+    const { say } = cardWords(req, boot);
+    return shell(env, url, head.store ? say(head.shop) : `${say(head.title)} · ${say(head.shop)}`, 200, false, { ...head, goods: head.goods.map(say) }, undefined, boot);
   }
   // one of a group buy's goods, on a page of its own
   if (n === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) {
@@ -3862,12 +3894,17 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const item = book?.items.find((one) => one.id === parts[2]);
     if (!book || !item) return shell(env, url, null, 404);
     // (sent on, its link's card has its price and its words' first line, and its first picture, or the shop's)
-    const words = item.detail.split("\n").find((one) => one.trim()) ?? "";
     const now = Date.now();
+    const boot = await bootOf(env.DB, async () => {
+      const data = await offerData(env.DB, book.offer.id, now, book);
+      return data && { path: `/offers/${book.offer.id}`, data };
+    }, "/t/:offer/:item");
+    const { say } = cardWords(req, boot);
+    const words = say(item.detail).split("\n").find((one) => one.trim()) ?? "";
     const quote = labelAt(item, now, "en");
     const line = `${dollars(quote.price)}${weighed(item.unit) || item.unit === "box" ? ` / ${quote.per}` : ""}${words ? ` · ${words}` : ""}`;
     const photo = item.photo ?? book.shop.look.cover ?? book.shop.look.logo;
-    const title = `${item.variant ? `${item.name} · ${item.variant}` : item.name} · ${book.shop.name}`;
+    const title = [item.name, item.variant, book.shop.name].filter(Boolean).map(say).join(" · ");
     // (a good with options is one good: its first option's page is the one address)
     const first = book.items.find((one) => one.section === item.section && one.name === item.name) ?? item;
     const canonical = `${url.origin}${BASE}/t/${book.offer.id}/${first.id}`;
@@ -3875,10 +3912,6 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const available = stateOf(book, now) === "open" && (left === null || left >= item.least);
     const images = item.photo ? [item.photo, ...item.photos].map((id) => `${url.origin}${BASE}/img/${id}`) : [];
     const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available, now) } : undefined;
-    const boot = await bootOf(env.DB, async () => {
-      const data = await offerData(env.DB, book.offer.id, now, book);
-      return data && { path: `/offers/${book.offer.id}`, data };
-    }, "/t/:offer/:item");
     return shell(env, url, title, 200, listed, { goods: [], photo, line }, found, boot);
   }
   return shell(env, url, null, 404);

@@ -4748,6 +4748,21 @@ describe("手机推送", () => {
     expect(to(answered, shop.endpoint)).toHaveLength(0);
   });
 
+  it("商家的话 (T103): a buyer who reads English is told of their order with the shop's and the group buy's names in English", async () => {
+    const at = await start();
+    const { offer, shop } = (await get<OfferPage>(`/offers/${at.id}`)).data;
+    const { id: shopId } = (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!;
+    for (const [src, said] of [[shop.name, "Rice Club"], [offer.title, "This week's rice"]]) await env.DB.prepare("INSERT INTO words (shop_id, src, said, kind, at) VALUES (?, ?, ?, 'title', 1)").bind(shopId, src, said).run();
+    const [english, chinese] = [await phone("english"), await phone("chinese")];
+    const first = (await place(at, [["五常大米", 1000]], { phone: "604-555-0147" })).data.order;
+    for (const [who, lang] of [[english, "en"], [chinese, "zh"]] as const) expect(said(await post(`/orders/${first.code}/push`, { do: "on", sub: who.sub, lang }, { tail: "0147" }))).toBe("ok");
+    await pushed();
+    expect(said(await move(first.code, { do: "paid", on: true }))).toBe("ok");
+    const paid = await pushed();
+    expect((await english.read(to(paid, english.endpoint)[0])).b).toBe("Rice Club · This week's rice");
+    expect((await chinese.read(to(paid, chinese.endpoint)[0])).b).toBe(`${shop.name} · ${offer.title}`);
+  });
+
   it("评价提醒: an order in its buyer's hands three hours with no review is asked about once, on the phones that follow it; not sooner, not long after, not one reviewed or cancelled", async () => {
     const at = await start();
     const asked = await phone("review");

@@ -1058,6 +1058,12 @@ buys, bookings, and the latest reviews and questions on it.
 * **The shop's own wording** (`/tuan/my/s/<shop>/words`, from 装修店铺): each text and how it reads, to put
   another way or give back to the translation. Its own wording is never written over, until the text itself changes.
 * The search looks in the translations too ("dumplings" finds 手工水饺).
+* **What's said away from the page** (T103) is in its reader's language too: a buyer's notifications (`inTheirs` in
+  `src/server/push.ts`: the names are found in the line by `lineIn`, by the language the phone asked to be told in; a
+  shop's own people read them as the shop wrote them), a calendar's event (`?lang=`), and the card a link becomes and
+  its page's title (`cardWords` in `worker.ts`, by the `accept-language` of whoever asks). Where nobody says what
+  they read, as a search engine or a group chat's own server doesn't, a shop's title has both names (云朵烘焙 Cloud
+  Bakery), and its data for search engines has the other as `alternateName`.
 
 What's sent to Claude is the shop's public words, and the words of public reviews and questions: no names, numbers,
 addresses or orders (the privacy page says so).
