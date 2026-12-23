@@ -49,18 +49,22 @@ export function nameOf(line: string): string {
 }
 const urlOf = (line: string, lang: Tongue) => `/sounds/superlatives/${lang}/${nameOf(line)}.mp3`;
 
-/** What has been fetched, by address; the oldest go first (a night of twelve awards needs a couple of dozen). */
+/** What has been fetched, by address; what was heard longest ago goes first (a night of twelve awards needs a couple of dozen). */
 const held = new Map<string, Promise<AudioBuffer | null>>();
 function clip(b: Bus, line: string, lang: Tongue): Promise<AudioBuffer | null> {
   const url = urlOf(line, lang);
-  let p = held.get(url);
-  if (!p) {
-    p = fetch(url)
+  const p =
+    held.get(url) ??
+    fetch(url)
       .then(async (r) => (r.ok && /audio|octet/.test(r.headers.get("content-type") ?? "") ? b.c.decodeAudioData(await r.arrayBuffer()) : null))
-      .catch(() => null);
-    held.set(url, p);
-    if (held.size > 60) held.delete(held.keys().next().value as string);
-  }
+      .catch(() => {
+        // (the line was down: asked for again the next time)
+        held.delete(url);
+        return null;
+      });
+  held.delete(url);
+  held.set(url, p);
+  if (held.size > 60) held.delete(held.keys().next().value as string);
   return p;
 }
 
@@ -172,17 +176,19 @@ export function useHost(on: boolean, lang: Tongue): Host {
       },
       say(lines, after) {
         if (!now.current.on) return;
-        const b = bus();
-        if (b) Object.values(HOST).forEach((ways) => ways.forEach((w) => void clip(b, w[now.current.lang], now.current.lang)));
+        const { lang } = now.current;
         const words = lines.flatMap((l) => {
           if (!l) return [];
-          if (typeof l !== "string") return [l[now.current.lang]];
+          if (typeof l !== "string") return [l[lang]];
           const ways: T[] = HOST[l];
           const i = put.has(l) ? (put.get(l)! + 1 + Math.floor(Math.random() * Math.max(1, ways.length - 1))) % ways.length : Math.floor(Math.random() * ways.length);
           put.set(l, i);
-          return [ways[i][now.current.lang]];
+          return [ways[i][lang]];
         });
-        say(words, now.current.lang, after);
+        say(words, lang, after);
+        // (what comes up in every game, for the next time: once these are in, so that they come first)
+        const b = bus();
+        if (b) void Promise.all(words.map((line) => clip(b, line, lang))).then(() => Object.values(HOST).forEach((ways) => ways.forEach((w) => void clip(b, w[lang], lang))));
       },
     }),
     [],
