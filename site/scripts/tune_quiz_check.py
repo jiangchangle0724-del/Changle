@@ -1343,6 +1343,28 @@ def offline(browser):
     pg.context.close()
 
 
+SESSION = "if (!navigator.audioSession) Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });"
+
+
+def own_one(browser):
+    """One phone, the songs from the players' own app, on this very phone maybe: an iPhone lets them go on under our sounds."""
+    pg = open_shelf(browser, "own-one", players=CREW, record="放你自己", script=SESSION)
+    kind = lambda: pg.evaluate("navigator.audioSession.type")
+    main_button(pg).click()
+    ok(until(lambda: pg.locator(".bz.is-live").count() == 1, 8000) is not None, "[own] one phone: a buzzer each")
+    pg.locator(".bz-pad").nth(1).click()
+    ok(pg.locator(".bz.is-live").count() == 0 and kind() == "ambient", f"[own] a slap is heard over their song, and doesn't stop it ({kind()})")
+    main_button(pg).click()
+    ok(until(lambda: "+1" in pg.locator(".tb-line").inner_text(), 3000) is not None, "[own] right: a point")
+    pg.get_by_role("button", name="结束，看分数").click()
+    until(lambda: pg.locator(".fin").count() > 0, 5000)
+    pg.wait_for_timeout(400)
+    ok(kind() == "playback", f"[own] at the end the phone's sound is ours again ({kind()})")
+    errs = errors_of([pg])
+    ok(not errs, f"[own] no console or page errors {errs[:4]}")
+    pg.context.close()
+
+
 def own(browser):
     """The host's own music: everyone else buzzes, the host judges (whatever the table's setting)."""
     host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
@@ -1379,7 +1401,7 @@ ALL = {
     "specials": [specials],
     "challenge": [challenge, challenge_online],
     "daily": [daily],
-    "own": [own],
+    "own": [own_one, own],
     "offline": [offline],
 }
 
