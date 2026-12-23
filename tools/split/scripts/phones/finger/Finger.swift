@@ -91,6 +91,41 @@ final class Finger: XCTestCase {
     sleep(2)
   }
 
+  /// A finger in from the left edge, in more ways than one: a script's isn't quite a person's, and Safari lets go of some.
+  enum Edge: String, CaseIterable { case carried, thrown, short, slow }
+  func edge(_ how: Edge) {
+    let side = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+    switch how {
+    case .carried: side.press(forDuration: 0.05, thenDragTo: side.withOffset(CGVector(dx: 330, dy: 0)), withVelocity: .default, thenHoldForDuration: 0)
+    case .thrown: side.press(forDuration: 0.01, thenDragTo: side.withOffset(CGVector(dx: 380, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
+    case .short: side.press(forDuration: 0.01, thenDragTo: side.withOffset(CGVector(dx: 200, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
+    case .slow: side.press(forDuration: 0.1, thenDragTo: side.withOffset(CGVector(dx: 300, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+  }
+
+  // ---------- whether that goes back at all, where there is nothing of 两清's (serve.mjs, PLAIN) ----------
+
+  func test3Edge() throws {
+    let root = site.replacingOccurrences(of: "/split", with: "")
+    let one = called("page one")
+    for how in Edge.allCases {
+      try open(URL(string: "\(root)/plain-one")!, until: one)
+      page.links["go on"].firstMatch.tap()
+      _ = called("page two").waitForExistence(timeout: 20)
+      sleep(1)
+      edge(how)
+      sleep(4)
+      say("30 two plain pages, \(how.rawValue)", "back", one.exists ? "yes" : "no", one.exists)
+      if !one.exists { try open(URL(string: "\(root)/plain-one")!, until: one) }
+      page.buttons["push"].firstMatch.tap()
+      _ = called("page three").waitForExistence(timeout: 20)
+      sleep(1)
+      edge(how)
+      sleep(4)
+      say("31 one put on top by a tap, \(how.rawValue)", "back", one.exists ? "yes" : "no", one.exists)
+    }
+  }
+
   // ---------- the one who starts it ----------
 
   func test2Start() throws {
@@ -202,11 +237,14 @@ final class Finger: XCTestCase {
     sleep(4)
     look("18 upright again", [("record", record), ("its row", row)])
 
-    // a finger from the screen's edge goes back, as anywhere in Safari (thrown: carried across and let go of, the page slides back under it)
-    let side = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 1, dy: 0))
-    side.press(forDuration: 0.01, thenDragTo: side.withOffset(CGVector(dx: 380, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
-    sleep(4)
-    say("19 back from the edge", "my ledgers", saying("周末露营").exists ? "there" : "not there", saying("周末露营").exists && !record.exists)
+    // a finger from the screen's edge goes back, as anywhere in Safari
+    var went = "no way did"
+    for how in Edge.allCases {
+      edge(how)
+      sleep(4)
+      if !record.exists { went = how.rawValue; break }
+    }
+    say("19 back from the edge", "my ledgers", went, saying("周末露营").exists && !record.exists)
     picture("19 back from the edge")
 
     // everything the page keeps gone, as after a week away: the ledger is still this phone's

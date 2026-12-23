@@ -151,7 +151,9 @@ async function friend() {
   await key("ENTER");
   await wait(1500);
   await touch(button("清空"));
-  await wait(1500);
+  // (cleared, it is ready for something else, its keyboard up again: a slow phone takes its time over that)
+  await up();
+  await wait(1000);
   say("3 search, cleared", "the dock", (await record.isVisible()) ? "in the way" : "aside", !(await keyboard()) || !(await record.isVisible()));
   // (the keyboard is up again for it: the phone's back puts it away)
   if (await keyboard()) await key("BACK");

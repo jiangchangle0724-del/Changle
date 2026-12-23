@@ -35,6 +35,12 @@ function SAID() {
   }, 400);
 }
 
+/* two plain pages, and one a tap puts on top of either as 两清's own pages are, with nothing of 两清 in them: does this
+   phone go back at all, when a script's finger comes in from the edge? */
+const PLAIN = (n) => `<!doctype html><meta name="viewport" content="width=device-width"><title>${n}</title>
+<body style="font:32px sans-serif;height:200vh"><p id="p">page ${n}</p><p><a href="/plain-two">go on</a></p><p><button style="font:inherit" onclick="history.pushState(1,'','/plain-three');p.textContent='page three'">push</button></p>
+<script>addEventListener("popstate",()=>{p.textContent="page ${n}"})</script>`;
+
 const onward = (q) => ({ host: "127.0.0.1", port: Number(server), method: q.method, path: q.url, headers: q.headers });
 createServer((q, s) => {
   const { pathname } = new URL(q.url, "http://127.0.0.1");
@@ -44,6 +50,8 @@ createServer((q, s) => {
     q.on("end", () => (appendFileSync(log, `${new Date().toISOString().slice(11, 19)} ${said}\n`), s.writeHead(204).end()));
     return;
   }
+  const plain = /^\/plain-(one|two|three)$/.exec(pathname)?.[1];
+  if (plain) return void (s.setHeader("content-type", TYPES[".html"]), s.end(PLAIN(plain)));
   if (pathname.startsWith("/split/api/")) {
     const r = request(onward(q), (a) => (s.writeHead(a.statusCode, a.headers), a.pipe(s)));
     r.on("error", () => (s.writeHead(502), s.end()));
