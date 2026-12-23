@@ -400,7 +400,8 @@ export function dockHtml(v: View, w: World, open: string): string {
   const one = (key: string, ic: string, name: string, to: string, on = false, extra = "") => `<a class="dk" data-go="${key}" href="${esc(to)}"${on ? ' aria-current="page"' : ""}>${ic}<span>${name}</span>${extra}</a>`;
   return (
     `<nav class="dock" aria-label="${t("主菜单", "Main")}">` +
-    one("home", I.HOME, t("清单", "Home"), href(v, { map: false, q: null }, open), !v.map && !v.q) +
+    // (the house is changle.ca's own way back, at the top left)
+    one("home", I.LIST, t("清单", "List"), href(v, { map: false, q: null }, open), !v.map && !v.q) +
     one("map", I.MAP, t("地图", "Map"), href(v, { map: true }, open), v.map) +
     `<button type="button" class="dk-roll" data-go="roll"><img src="${ART}/mascot/dice.webp" width="64" height="64" alt=""><span>${t("帮我挑", "Pick one")}</span></button>` +
     one("search", I.SEARCH, t("搜索", "Search"), href(v, { q: null }, open) + "#find", v.q !== null) +

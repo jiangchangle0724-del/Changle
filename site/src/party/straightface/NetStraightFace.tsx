@@ -171,8 +171,8 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   useEffect(() => {
     if (phase !== "accuse" && phase !== "bets") return;
     warmVerdict();
-    warmPicture();
-  }, [phase]);
+    warmPicture((seats ?? []).map((s) => s.name));
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the sounds of the night, on each phone
   useCue(phase === "peek", () => {

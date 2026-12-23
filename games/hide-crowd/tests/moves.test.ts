@@ -119,6 +119,10 @@ test("a phone knows how late it sees the room, tells it at a round's start and w
   let slow = line.frame(150, 40, (now += 50), 10);
   for (let index = 0; index < 100; index++) slow = line.frame(150, 40, (now += 50), 10);
   assert.deepEqual([slow.behind, slow.ms, slow.slow], [190, 40, false]);
+  // (nor when its pongs wait as long for their turn: what it can't tell apart, it doesn't say)
+  for (let index = 0; index < 100; index++) slow = line.frame(250, 260, (now += 50), 5);
+  assert.deepEqual([slow.behind, slow.slow], [510, false]);
+  assert.equal(line.frame(250, 260, (now += 5_000), 60).slow, false, "well again: two seconds of it before it's said");
   line.reset();
   assert.equal(line.word(now, 2, 58), null, "a new line: nothing known of it yet");
 });

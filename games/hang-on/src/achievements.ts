@@ -28,7 +28,7 @@ export const ACHIEVEMENTS = [
   { id: 'long', icon: '🧗', zh: '长关到顶', en: 'Long haul', howZh: '长关到顶', howEn: 'Reach the top of a long level' },
   { id: 'bigteam', icon: '👥', zh: '大团队', en: 'Big team', howZh: '大团队的关到顶', howEn: 'Reach the top of a Big team level' },
   { id: 'rainking', icon: '🌧️', zh: '红包王', en: 'Top catcher', howZh: '找到彩蛋红包雨，接得最多', howEn: 'Find the secret envelope rain and catch the most' },
-  { id: 'escort', icon: '🪙', zh: '护送大元宝', en: 'Gold escort', howZh: '大厅里打开「护送大元宝」，把它扛到顶', howEn: 'Turn on Gold escort in the lobby and carry the ingot to the top' },
+  { id: 'escort', icon: '🪙', zh: '护送大元宝', en: 'Gold escort', howZh: '开局前打开「护送大元宝」，把它扛到顶', howEn: 'Turn on Gold escort before a game and carry the ingot to the top' },
   { id: 'race', icon: '🏁', zh: '第一个到', en: 'First up', howZh: '比谁先赢一次', howEn: 'Win a Race' },
   { id: 'last', icon: '🪑', zh: '坐到最后', en: 'Last one hanging', howZh: '坐不住赢一次', howEn: 'Win Last one hanging' },
   { id: 'gold', icon: '👑', zh: '元宝到手', en: 'Gold rush', howZh: '抢元宝赢一局', howEn: 'Win a round of Grab the gold' },
