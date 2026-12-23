@@ -239,12 +239,14 @@ export function Was({ price, compareAt, tag = false }: { price: number; compareA
   );
 }
 // (the tab bar's drawings: lines at rest; the page you're on fills its shape in, as a phone app's does)
-const IconHome = () =>
+/** its own front page, the shops: a stall under its awning (a house is changle.ca's, at the top left) */
+const IconShops = () =>
   svg(
     24,
     <>
-      <path class="tab-fill" d="M4 10.5L12 4l8 6.5V19a1.500 1.500 0 0 1-1.500 1.500H5.500A1.500 1.500 0 0 1 4 19z" />
-      <path class="tab-cut" d="M9.500 20.500V14h5v6.500" />
+      <path class="tab-fill" d="M5.500 11.500V19A1.500 1.500 0 0 0 7 20.500h10a1.500 1.500 0 0 0 1.500-1.500v-7.500" />
+      <path class="tab-fill" d="M3.800 9L5.500 4h13l1.700 5a2.730 2.730 0 0 1-5.460 0 2.730 2.730 0 0 1-5.480 0A2.730 2.730 0 0 1 3.800 9z" />
+      <path class="tab-cut" d="M9.750 20.500V16h4.500v4.500" />
     </>,
     2,
   );
@@ -290,7 +292,7 @@ export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" 
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
   const carts = allCarts().length;
   const tabs = [
-    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconHome /> },
+    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconShops /> },
     { key: "cart", href: `${BASE}/cart`, label: t("tabCart"), icon: <IconBag /> },
     { key: "me", href: `${BASE}/me`, label: t("tabMe"), icon: <IconMe /> },
   ] as const;
@@ -454,12 +456,30 @@ export function EmptyArt() {
   );
 }
 
+/** The way back to changle.ca's front page (lucide's house, as on the site). */
+const IconHouse = () =>
+  svg(
+    20,
+    <>
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </>,
+  );
+
 /** The bar at the top: the mark and the tool's name (home), and the language. */
-/** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open). */
+/** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open).
+ *  On the app's own places changle.ca's way out comes first, the same house and word at the top left as every game
+ *  and tool (Steve, 2026-12-22; site/src/ui/HallButton.tsx). A shop's page that somebody was sent keeps to the shop. */
 export function TopBar({ at }: { at?: Place }) {
   useLang();
   return (
     <header class="bar">
+      {at && (
+        <a class="bar-hall" href="/tools" aria-label={t("toHall")}>
+          <IconHouse />
+          <span>{t("hall")}</span>
+        </a>
+      )}
       <a class="bar-brand" href={`${BASE}/`}>
         <Mark size={28} />
         {t("brand")}
