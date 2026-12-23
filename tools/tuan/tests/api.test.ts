@@ -13,7 +13,7 @@ import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type DeskPage, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import agreementFile from "../migrations/0060_order_agreement.sql";
@@ -33,9 +33,13 @@ import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 import { offerDoc } from "./sample";
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `203.0.113.${++nth}`;
@@ -59,7 +63,9 @@ async function call<T>(method: "GET" | "POST" | "PUT", path: string, sent: Sent 
   if (sent.body !== undefined) headers.set("content-type", sent.type ?? "application/json");
   const body = sent.body === undefined ? undefined : typeof sent.body === "string" ? sent.body : JSON.stringify(sent.body);
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body }), env);
-  return { status: res.status, data: (await res.json()) as T, headers: res.headers };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, sent.session, data);
+  return { status: res.status, data, headers: res.headers };
 }
 const get = <T>(path: string, sent?: Sent) => call<T>("GET", path, sent);
 const post = <T>(path: string, body: unknown, sent: Sent = {}) => call<T>("POST", path, { ...sent, body });
