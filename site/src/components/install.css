@@ -74,6 +74,7 @@
   gap: var(--space-3);
   font-weight: 700;
   line-height: var(--leading);
+  word-break: keep-all; /* (a button's name stays in one piece) */
   counter-increment: step;
 }
 .install-steps li::before {
@@ -101,6 +102,24 @@
 .install-glyph svg {
   width: 19px;
   height: 19px;
+}
+
+/* a phone held sideways: the picture beside the words, and half as wide */
+@media (max-height: 480px) and (orientation: landscape) {
+  .install {
+    grid-template-columns: 190px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-6);
+  }
+  .install-screen {
+    --cell: 54px;
+    grid-row: 1 / span 2;
+    align-self: start;
+    grid-template-columns: repeat(2, var(--cell));
+  }
+  .install-screen > :nth-child(-n + 4) {
+    display: none;
+  }
 }
 
 /* the offer on the home page, for someone who came back */
