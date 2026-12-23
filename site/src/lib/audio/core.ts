@@ -29,15 +29,14 @@ let noiseBuf: AudioBuffer | null = null;
 const isIOS = () =>
   typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
-/** a microphone of ours is open */
-let recording = false;
+/** what our sound is to an iPhone (soundAs) */
+let as = "playback";
 
 function askForPlaybackSession() {
   try {
     const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     if (s) {
-      const type = recording ? "play-and-record" : "playback";
-      if (s.type !== type) s.type = type;
+      if (s.type !== as) s.type = as;
       return true;
     }
   } catch {
@@ -196,7 +195,7 @@ function park() {
  * `ms`. For a moment when nothing plays, or when somebody says there is no sound: a game's next round, say.
  */
 export function refreshAudio(ms = 400): Promise<void> {
-  if (!A || A.c.state !== "running" || !isIOS() || recording || document.visibilityState === "hidden") return Promise.resolve();
+  if (!A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
   const { c } = A;
   return settle(c.suspend().then(() => c.resume()), ms);
 }
@@ -265,8 +264,14 @@ export function initAudio() {
  * Say so before a microphone opens, and when it has closed: an iPhone whose page asked for "playback"
  * won't open one, and cuts off one that is open if it is asked for "playback" then (WebKit bug 236219).
  */
-export function setRecording(on: boolean) {
-  recording = on;
+export const setRecording = (on: boolean) => soundAs(on ? "play-and-record" : "playback");
+
+/**
+ * "playback" has the phone to itself and is heard past the silent switch, and the first sound of it stops whatever
+ * music app was on. "ambient" lets that music go on under ours: a game whose songs come from the players' own app.
+ */
+export function soundAs(type: "playback" | "ambient" | "play-and-record") {
+  as = type;
   askForPlaybackSession();
 }
 

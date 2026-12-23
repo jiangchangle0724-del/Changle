@@ -12,15 +12,15 @@ import type { Reply } from "./hub";
 export const PAD = { many: 30, least: 12, theme: 40, had: 120 };
 /**
  * They are asked for in lists, a few more than a pad takes: some won't do, and one list can't fill it (stars and titles
- * did). Each has a place and a number of its own: asked for five kinds of its own choosing, it stopped after three; and
- * told in the same breath "up to 6 names" and "22 if that is the theme", it gave NBA球星 six stars.
+ * did). Each has a place and a number of its own: asked for five kinds of its own choosing, it stopped after three. A
+ * theme that is a list of names gets nothing but the names: with "3 if named" in the other lists it filled them all.
  */
 const LISTS = {
-  members: "only if named: 22 of them, the stars, fruits, countries or songs themselves, the best known first. Otherwise empty",
-  doing: "10 things people do there, that a body can act out (3 if named)",
-  moments: "8 things that happen to everybody there sooner or later, the funnier the better (3 if named)",
-  things: "10 things you see, hold, wear or eat there (3 if named)",
-  names: "up to 6 people or characters you meet there, or titles; for many themes none (none if named)",
+  members: "only if named: 32 of them, the stars, fruits, countries or songs themselves, the best known first. Otherwise empty",
+  doing: "10 things people do there, that a body can act out (empty if named)",
+  moments: "8 things that happen to everybody there sooner or later, the funnier the better (empty if named)",
+  things: "10 things you see, hold, wear or eat there (empty if named)",
+  names: "up to 6 people or characters you meet there, or titles; for many themes none (empty if named)",
 };
 /** (it has to say so first: told only what to do with such a theme, it took no notice) */
 const NAMED = "Whether the theme is itself a list to go through, of names or of one kind of thing: NBA球星, 水果, 国家, 周杰伦的歌. Not a place, a hobby, a show, a job or a time of life";
@@ -38,9 +38,7 @@ const MANNER: Record<string, Partial<Record<keyof typeof LISTS, string[]>>> = {
     names: ["小丑=Clown", "驯兽师=Lion tamer"],
   },
   "文具 (stationery: named)": {
-    members: ["订书机=Stapler", "修正带=Correction tape", "圆规=Pair of compasses", "荧光笔=Highlighter"],
-    doing: ["削铅笔=Sharpening a pencil"],
-    moments: ["笔没水了=Pen runs dry"],
+    members: ["订书机=Stapler", "修正带=Correction tape", "圆规=Pair of compasses", "荧光笔=Highlighter", "回形针=Paper clip"],
   },
 };
 const SHOWN = new Set(Object.values(MANNER).flatMap((lists) => Object.values(lists).flat()));
@@ -51,7 +49,7 @@ words make people jump up and do something silly. Answer only by calling write_p
 
 First idea: who asks for this theme and what they would laugh about together, in under 25 words.
 Then named: ${NAMED[0].toLowerCase()}${NAMED.slice(1)}.
-Then these lists of words that belong to it, 34 words in all (31 if named). Count them.
+Then these lists of words that belong to it, 34 words in all: only members if named, only the others if not. Count them.
 ${Object.entries(LISTS).map(([name, what]) => `- ${name}: ${what}.`).join("\n")}
 
 A good word:
@@ -152,22 +150,23 @@ function told(v: unknown): unknown[] {
 
 /**
  * The words that will do: short enough for a note, in both languages, nothing blocked, none twice, none
- * they've had. One of each list in turn, so what is over at the end is never all of one kind.
+ * they've had. The names themselves first, when the theme is names; else one of each list in turn, so what
+ * is over at the end is never all of one kind.
  */
 export function checkedWords(answer: Answer, theme: string, family: boolean, had: readonly string[] = []): string[] | null {
   const all = wrote(answer) as Record<string, unknown> | null;
-  const lists = Object.keys(LISTS).map((name) => told(all?.[name]));
+  const [members, ...rest] = Object.keys(LISTS).map((name) => told(all?.[name]));
+  const turns = Array.from({ length: Math.max(...rest.map((l) => l.length)) }, (_, i) => rest.map((l) => l[i])).flat();
   const seen = new Set([same(theme), ...had.map((w) => same(w.split("=")[0]))]);
   const out: string[] = [];
-  for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++)
-    for (const l of lists) {
-      const w = word(l[i]);
-      if (!w || SHOWN.has(w.is) || seen.has(same(w.zh)) || seen.has(same(w.en))) continue;
-      const both = `${w.zh} ${w.en}`;
-      if (BLOCK.some((re) => re.test(both)) || (family && FAMILY_BLOCK.some((re) => re.test(both)))) continue;
-      seen.add(same(w.zh)).add(same(w.en));
-      out.push(w.is);
-    }
+  for (const v of [...members, ...turns]) {
+    const w = word(v);
+    if (!w || SHOWN.has(w.is) || seen.has(same(w.zh)) || seen.has(same(w.en))) continue;
+    const both = `${w.zh} ${w.en}`;
+    if (BLOCK.some((re) => re.test(both)) || (family && FAMILY_BLOCK.some((re) => re.test(both)))) continue;
+    seen.add(same(w.zh)).add(same(w.en));
+    out.push(w.is);
+  }
   return out.length >= PAD.least ? out.slice(0, PAD.many) : null;
 }
 

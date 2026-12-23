@@ -8,7 +8,7 @@
  */
 
 /** Every world there is, in the order they are offered. `table` is the one with no theme: the site's dumpling-die, keeping the accounts. */
-export const WORLDS = ["table", "dinner", "snow", "home", "road", "sea", "city", "party", "camp", "fly", "newyear", "games", "shop", "sport", "music"] as const;
+export const WORLDS = ["table", "dinner", "snow", "home", "road", "sea", "city", "party", "camp", "fly", "christmas", "newyear", "games", "shop", "sport", "music"] as const;
 export type World = (typeof WORLDS)[number];
 
 export const isWorld = (x: unknown): x is World => typeof x === "string" && (WORLDS as readonly string[]).includes(x);

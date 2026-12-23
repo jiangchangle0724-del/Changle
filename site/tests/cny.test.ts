@@ -231,6 +231,8 @@ async function tv(lang: Lang) {
   await checkQr(page, await page.locator(".nye-qr").screenshot(), "tv");
   await page.clock.fastForward(20_000);
   await expect(game).toHaveText(lang === "zh" ? "谁是卧底" : "Undercover");
+  // (nobody has touched the mouse for twenty seconds)
+  await expect(page.locator(".nye-exit")).toHaveCSS("opacity", "0");
   await page.clock.fastForward(11_500);
   await expect(page.locator(".nye-final")).toHaveText("10");
   await expect(page.locator(".cny-scan")).toHaveCount(0);
@@ -247,8 +249,12 @@ async function tv(lang: Lang) {
   await shot(page, "tv-midnight-" + lang);
   await page.clock.fastForward(10_000);
   await expect(page.locator(".nye-qr svg")).toBeVisible();
+  await page.mouse.move(400, 400);
+  await expect(page.locator(".nye-exit")).toHaveCSS("opacity", "1");
+  await page.getByRole("button", { name: lang === "zh" ? "退出" : "Exit" }).click();
+  await expect(page).toHaveURL("/");
   await page.close();
-  console.log("ok TV", lang, "1920×1080, QR, 20-second rotation, 10 → 1, midnight, the strings");
+  console.log("ok TV", lang, "1920×1080, QR, 20-second rotation, 10 → 1, midnight, the strings, 退出");
 }
 
 try {
