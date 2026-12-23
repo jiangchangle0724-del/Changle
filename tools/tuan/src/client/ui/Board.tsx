@@ -15,11 +15,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { BoardPage } from "../../api";
 import { BASE } from "../../base";
 import { billOf, bookingClock, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, labelOf, markOf, momentOf, moveBooking as moveRule, openAt, priceAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, withExtras, type Booking, type BookingKind, type BookingMove, type BookingPlan, type Extra, type Held, type Past } from "../../engine/booking";
+import type { CustomerNote } from "../../engine/customers";
 import { due, floorNow, spotsOf, stateOf, type Spot, type SpotState } from "../../engine/floor";
 import { can } from "../../engine/helpers";
 import { moveWaiter, noWait, readWaiter, turnsNow, waitingFor, type LineMove, type Waiter } from "../../engine/line";
 import type { Color } from "../../engine/look";
 import { plainDollars } from "../../engine/money";
+import { phoneKey, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
 import { moveWant, spotRef, stayAt, type MenuItem, type TableWant, type WantMove } from "../../engine/table";
 import { vancouverDay } from "../../engine/time";
@@ -34,6 +36,7 @@ import { minutesPast, pastText, Person, placeOf, running, whoOf } from "./BoardP
 import { Extras, extrasText, WantList, wantText } from "./BoardWants";
 import { Facts, longText, spanText, unitCount, useClock, whenIn, whenShort } from "./BookCard";
 import { brandStyle, IconBell, IconDown, IconNext, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { NameTags, NoteForm, SaveNote } from "./CustomerNote";
 import { Columns, FloorBar, useWide } from "./Desk";
 import { ding, DingRow } from "./ding";
 import { tick as felt } from "./haptic";
@@ -60,7 +63,7 @@ const playedLine = new Map<string, Map<string, Waiter>>();
 const playedWants = new Map<string, Map<string, TableWant>>();
 let playedOnes = 0;
 
-type Opened = { what: "spot"; kind: string | null; place: number } | { what: "booking"; code: string } | { what: "swap"; code: string; here: boolean } | { what: "add"; kind?: string; place?: number; at?: number } | { what: "retime"; code: string } | { what: "waiter" | "seat"; code: string } | { what: "join" };
+type Opened = { what: "spot"; kind: string | null; place: number } | { what: "booking"; code: string } | { what: "swap"; code: string; here: boolean } | { what: "add"; kind?: string; place?: number; at?: number } | { what: "retime" | "note"; code: string } | { what: "waiter" | "seat"; code: string } | { what: "join" };
 type Say = { text: string; label?: string; run?: () => void } | null;
 type View = "now" | "time" | "list";
 
@@ -401,6 +404,8 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
 
   const stretch = stretchOf(plan, page.day);
   const mine = bookings.filter((one) => one.at >= stretch.from && one.at < stretch.until);
+  // (open round the clock: one that began the day before runs on into this one, and its table's row says so)
+  const opens = momentOf(page.day, hoursOn(plan, page.day)?.from ?? 24 * 60);
   const asks = bookings.filter((one) => one.status === "new" && one.end > now);
   const minding = isToday ? mine.filter((one) => one.status === "confirmed" && one.end > now && markOf(one, plan, now) !== null) : [];
 
@@ -542,11 +547,36 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
           </>
         ),
       };
+    // 顾客备注和标签 (T101): the shop's word about whoever this is, for the next time too
+    if (what.what === "note")
+      return {
+        title: whoOf(one),
+        body: (
+          <NoteForm
+            key={`note-${one.code}`}
+            slug={slug}
+            number={phoneKey(one.phone)}
+            note={page.notes[phoneKey(one.phone)]}
+            line={[phoneText(one.phone), pastText(page.past[one.code])].filter(Boolean).join(" · ")}
+            visits
+            onBusy={setBusy}
+            onSaved={(note) => {
+              onPage((had) => had && { ...had, notes: { ...had.notes, [phoneKey(one.phone)]: note } });
+              onOpen({ what: "booking", code: one.code });
+              say({ text: t("custSaved") });
+            }}
+          />
+        ),
+        foot: <SaveNote busy={busy} />,
+      };
+    const about = page.notes[phoneKey(one.phone)];
+    const known = about && (about.note || about.tags.length) ? about : undefined;
+    const onNote = can(page.rights, "customers") && !page.demo ? () => onOpen({ what: "note", code: one.code }) : undefined;
     if (one.status === "here") {
       const after = bookings.filter((each) => each.place === one.place && (room.kind === null || each.kind === one.kind) && due(each, now)).sort((a, b) => a.at - b.at)[0] ?? null;
       return {
         title,
-        body: <InUse one={one} past={page.past[one.code]} plan={plan} now={now} after={after} busy={busy} wants={wantsAt(one)} menu={page.codes?.menu ?? []} seen={page.codes?.on ? `${BASE}/s/${slug}/${spotRef(page.codes.mark, { kind: plan.shared ? null : one.kind, place: one.place })}` : null} onWant={(want, move) => void seeTo(want, move)} onExtras={(extras) => void act(one, { do: "extras", extras })} onMore={(end) => void act(one, { do: "until", end })} onSwap={() => onOpen({ what: "swap", code: one.code, here: false })} onSwapNext={() => after && onOpen({ what: "swap", code: after.code, here: false })} onSlip={() => void act(one, { do: "cancel" }).then((got) => got && (onOpen(null), say({ text: t("bdUndone") })))} />,
+        body: <InUse one={one} past={page.past[one.code]} about={known} onNote={onNote} plan={plan} now={now} after={after} busy={busy} wants={wantsAt(one)} menu={page.codes?.menu ?? []} seen={page.codes?.on ? `${BASE}/s/${slug}/${spotRef(page.codes.mark, { kind: plan.shared ? null : one.kind, place: one.place })}` : null} onWant={(want, move) => void seeTo(want, move)} onExtras={(extras) => void act(one, { do: "extras", extras })} onMore={(end) => void act(one, { do: "until", end })} onSwap={() => onOpen({ what: "swap", code: one.code, here: false })} onSwapNext={() => after && onOpen({ what: "swap", code: after.code, here: false })} onSlip={() => void act(one, { do: "cancel" }).then((got) => got && (onOpen(null), say({ text: t("bdUndone") })))} />,
         foot: (
           <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => void act(one, { do: "done" })}>
             {t(plan.unit === "table" ? "bdCloseTable" : "bdClose")}
@@ -591,7 +621,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
       };
     return {
       title: whoOf(one),
-      body: <Coming one={one} past={page.past[one.code]} plan={plan} color={page.look.color} now={now} busy={busy} onSwap={() => onOpen({ what: "swap", code: one.code, here: false })} onRetime={() => onOpen({ what: "retime", code: one.code })} onDrop={(how) => void drop(one, how)} onBack={() => void act(one, { do: "back" })} />,
+      body: <Coming one={one} past={page.past[one.code]} about={known} onNote={onNote} plan={plan} color={page.look.color} now={now} busy={busy} onSwap={() => onOpen({ what: "swap", code: one.code, here: false })} onRetime={() => onOpen({ what: "retime", code: one.code })} onDrop={(how) => void drop(one, how)} onBack={() => void act(one, { do: "back" })} />,
       foot:
         one.status === "new" ? (
           <div class="row">
@@ -651,7 +681,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
     <section class="panel board-minding" aria-label={t("bdMind")}>
       <ul>
         {[...asks, ...minding].map((one) => (
-          <Minding key={one.code} one={one} past={page.past[one.code]} plan={plan} now={now} busy={busy} onOpen={() => onOpen({ what: "booking", code: one.code })} onCame={() => void came(one)} onDrop={(how) => void drop(one, how)} onYes={() => void act(one, { do: "confirm" }).then((got) => got && undoable(t("bdYesSaid", { name: whoOf(one) }), got, { do: "cancel" }))} />
+          <Minding key={one.code} one={one} past={page.past[one.code]} about={page.notes[phoneKey(one.phone)]} plan={plan} now={now} busy={busy} onOpen={() => onOpen({ what: "booking", code: one.code })} onCame={() => void came(one)} onDrop={(how) => void drop(one, how)} onYes={() => void act(one, { do: "confirm" }).then((got) => got && undoable(t("bdYesSaid", { name: whoOf(one) }), got, { do: "cancel" }))} />
         ))}
       </ul>
     </section>
@@ -677,9 +707,9 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
           </section>
         ))
       ) : view === "time" ? (
-        <Timeline plan={plan} day={page.day} bookings={mine} now={now} groups={groups} onOpen={(code) => onOpen({ what: "booking", code })} onAdd={(kind, place, at) => onOpen({ what: "add", kind: kind ?? undefined, place, at })} />
+        <Timeline plan={plan} day={page.day} bookings={[...bookings.filter((one) => one.at < stretch.from && one.end > opens), ...mine]} now={now} groups={groups} onOpen={(code) => onOpen({ what: "booking", code })} onAdd={(kind, place, at) => onOpen({ what: "add", kind: kind ?? undefined, place, at })} />
       ) : (
-        <DayList plan={plan} bookings={mine} now={now} money={can(page.rights, "numbers")} onOpen={(code) => onOpen({ what: "booking", code })} />
+        <DayList plan={plan} bookings={mine} notes={page.notes} now={now} money={can(page.rights, "numbers")} onOpen={(code) => onOpen({ what: "booking", code })} />
       )}
     </div>
   );
@@ -828,7 +858,7 @@ function Tile({ spot, state, plan, now, until, wants, onOpen }: { spot: Spot; st
 }
 
 /** Someone who needs something of the shop now: a booking to say yes to, someone due, or late. */
-function Minding({ one, past, plan, now, busy, onOpen, onCame, onDrop, onYes }: { one: Booking; past: Past | undefined; plan: BookingPlan; now: number; busy: boolean; onOpen: () => void; onCame: () => void; onDrop: (how: "noshow" | "cancel") => void; onYes: () => void }) {
+function Minding({ one, past, about, plan, now, busy, onOpen, onCame, onDrop, onYes }: { one: Booking; past: Past | undefined; about: CustomerNote | undefined; plan: BookingPlan; now: number; busy: boolean; onOpen: () => void; onCame: () => void; onDrop: (how: "noshow" | "cancel") => void; onYes: () => void }) {
   const mark = markOf(one, plan, now);
   const asks = one.status === "new";
   const late = mark === "late" || mark === "gone";
@@ -837,7 +867,7 @@ function Minding({ one, past, plan, now, busy, onOpen, onCame, onDrop, onYes }: 
       <button type="button" class="minding-what" onClick={onOpen}>
         <strong class="minding-time">{asks ? whenShort(one.at, now) : clockOf(one.at)}</strong>
         <span>
-          <strong>{whoOf(one)}</strong>
+          <NameTags name={whoOf(one)} note={about} />
           <Facts class={late ? "problem" : "hint"} parts={[late ? t("bdLate", { n: minutesPast(one.at, now) }) : !asks && t("bdIn", { n: Math.max(1, Math.round((one.at - now) / MINUTE)) }), asks ? one.what : whereOf(one, plan), asks && one.people > 0 && t("bookPeopleN", { n: one.people }), !past?.missed && pastText(past)]} />
           {past && past.missed > 0 && <span class="problem">{pastText(past)}</span>}
         </span>
@@ -861,7 +891,7 @@ const STATUS_WORDS: Record<Booking["status"], Key> = { new: "bkChipWait", confir
 const statusChip = (one: Booking): string => (one.status === "new" ? "chip chip-new" : one.status === "confirmed" || one.status === "here" ? "chip chip-good" : one.status === "noshow" ? "chip chip-bad" : "chip");
 
 /** A day's bookings by time; walk-ins and what's over folded under them, with what the day came to. */
-function DayList({ plan, bookings, now, money: sums, onOpen }: { plan: BookingPlan; bookings: readonly Booking[]; now: number; money: boolean; onOpen: (code: string) => void }) {
+function DayList({ plan, bookings, notes, now, money: sums, onOpen }: { plan: BookingPlan; bookings: readonly Booking[]; /** what the shop knows about them, by the number they booked with */ notes: BoardPage["notes"]; now: number; money: boolean; onOpen: (code: string) => void }) {
   const row = (one: Booking) => {
     const bill = one.status === "done" ? billOf(one, now, plan) : null;
     return (
@@ -869,7 +899,7 @@ function DayList({ plan, bookings, now, money: sums, onOpen }: { plan: BookingPl
         <button type="button" class="board-row" onClick={() => onOpen(one.code)}>
           <strong class="minding-time">{clockOf(one.at)}</strong>
           <span>
-            <strong>{whoOf(one)}</strong>
+            <NameTags name={whoOf(one)} note={notes[phoneKey(one.phone)]} />
             <Facts parts={[whereOf(one, plan), one.people > 0 && t("bookPeopleN", { n: one.people }), bill ? spanText(bill.minutes) : !one.loose && longText(Math.round((one.end - one.at) / MINUTE))]} />
           </span>
           {/* (booked and still to come is how most of them are: only the others say how they stand) */}
@@ -906,8 +936,11 @@ function Timeline({ plan, day, bookings, now, groups, onOpen, onAdd }: { plan: B
   const shown = bookings.filter((one) => standing(one) || one.status === "done");
   const hours = hoursOn(plan, day);
   const start = momentOf(day, 0);
+  const opens = start + (hours?.from ?? 0) * MINUTE;
+  /** Where its block begins: one from the day before, as this day does. */
+  const began = (one: Booking) => (one.at < start ? opens : (one.hereAt ?? one.at));
   const ends = shown.map((one) => (one.status === "done" ? (one.doneAt ?? one.end) : one.status === "here" ? Math.max(one.end, now) : one.end));
-  const first = Math.floor(Math.min(hours ? hours.from / 60 : 24, ...shown.map((one) => (one.at - start) / HOUR)));
+  const first = Math.floor(Math.min(hours ? hours.from / 60 : 24, ...shown.filter((one) => one.at >= start).map((one) => (one.at - start) / HOUR)));
   const last = Math.ceil(Math.max(hours ? hours.to / 60 : 0, ...ends.map((end) => (end - start) / HOUR)));
   const box = useRef<HTMLDivElement>(null);
   const place = (at: number) => (at - start) / HOUR - first;
@@ -951,7 +984,7 @@ function Timeline({ plan, day, bookings, now, groups, onOpen, onAdd }: { plan: B
                   .filter((one) => one.place === n && (room.kind === null || one.kind === room.kind))
                   .map((one) => {
                     const end = ends[shown.indexOf(one)];
-                    const from = one.hereAt ?? one.at;
+                    const from = began(one);
                     return (
                       <button type="button" key={one.code} class="time-block" data-state={one.status === "done" ? "done" : one.status === "here" ? "busy" : markOf(one, plan, now) === "late" || markOf(one, plan, now) === "gone" ? "late" : "soon"} style={{ "--from": place(from), "--long": Math.max(0.25, (end - from) / HOUR) }} onClick={() => onOpen(one.code)}>
                         <strong>{whoOf(one)}</strong>
@@ -1022,7 +1055,7 @@ const TableWants = ({ plan, wants, now, busy, onWant }: { plan: BookingPlan; wan
   </div>
 );
 
-function InUse({ one, past, plan, now, after, busy, wants, menu, seen, onWant, onExtras, onMore, onSwap, onSwapNext, onSlip }: { one: Booking; past: Past | undefined; plan: BookingPlan; now: number; after: Booking | null; busy: boolean; wants: readonly TableWant[]; menu: readonly MenuItem[]; /** its own page, by the code on it (桌码) */ seen: string | null; onWant: (one: TableWant, move: WantMove) => void; onExtras: (extras: Extra[]) => void; onMore: (end: number) => void; onSwap: () => void; onSwapNext: () => void; onSlip: () => void }) {
+function InUse({ one, past, about, onNote, plan, now, after, busy, wants, menu, seen, onWant, onExtras, onMore, onSwap, onSwapNext, onSlip }: { one: Booking; past: Past | undefined; about: CustomerNote | undefined; onNote: (() => void) | undefined; plan: BookingPlan; now: number; after: Booking | null; busy: boolean; wants: readonly TableWant[]; menu: readonly MenuItem[]; /** its own page, by the code on it (桌码) */ seen: string | null; onWant: (one: TableWant, move: WantMove) => void; onExtras: (extras: Extra[]) => void; onMore: (end: number) => void; onSwap: () => void; onSwapNext: () => void; onSlip: () => void }) {
   const since = one.hereAt ?? one.at;
   const { minutes, billed, amount } = billOf(one, now, plan);
   const over = !one.loose && now > one.end;
@@ -1037,7 +1070,7 @@ function InUse({ one, past, plan, now, after, busy, wants, menu, seen, onWant, o
         {[t("bdSince", { time: clockOf(since) }), one.loose ? t("bdLoose") : over ? t("bdOverBy", { n: minutesPast(one.end, now) }) : t("bdUntil", { time: clockOf(one.end) }), amount !== null && billed !== minutes && t("bdBilled", { time: spanText(billed) })].filter(Boolean).join(" · ")}
       </p>
       {wants.length > 0 && <TableWants plan={plan} wants={wants} now={now} busy={busy} onWant={onWant} />}
-      {(one.name || one.phone) && <Person one={one} past={past} now={now} />}
+      {(one.name || one.phone) && <Person one={one} past={past} now={now} about={about} onNote={onNote} />}
       {after && (
         <div class="board-next">
           <p>{t("bdNextHere", { when: whenIn(after.at, now), name: whoOf(after) })}</p>
@@ -1133,7 +1166,7 @@ function Bill({ one, plan, now, busy, menu, onExtras, onCharge }: { one: Booking
 }
 
 /** One still to come (or that didn't, or was called off): when, who, and what can be done about it. */
-function Coming({ one, past, plan, color, now, busy, onSwap, onRetime, onDrop, onBack }: { one: Booking; past: Past | undefined; plan: BookingPlan; color: Color; now: number; busy: boolean; onSwap: () => void; onRetime: () => void; onDrop: (how: "noshow" | "cancel") => void; onBack: () => void }) {
+function Coming({ one, past, about, onNote, plan, color, now, busy, onSwap, onRetime, onDrop, onBack }: { one: Booking; past: Past | undefined; about: CustomerNote | undefined; onNote: (() => void) | undefined; plan: BookingPlan; color: Color; now: number; busy: boolean; onSwap: () => void; onRetime: () => void; onDrop: (how: "noshow" | "cancel") => void; onBack: () => void }) {
   const [sure, setSure] = useState(false);
   const { top, date } = slotDayWords(vancouverDay(one.at), vancouverDay(now));
   const mark = markOf(one, plan, now);
@@ -1153,7 +1186,7 @@ function Coming({ one, past, plan, color, now, busy, onSwap, onRetime, onDrop, o
         </div>
       </div>
       {(mark === "late" || mark === "gone" || !waits) && <p class="chip chip-bad board-state">{waits ? t("bdLate", { n: minutesPast(one.at, now) }) : t(STATUS_WORDS[one.status])}</p>}
-      {(one.phone || one.people > 0) && <Person one={one} named past={past} now={now} />}
+      {(one.phone || one.people > 0) && <Person one={one} named past={past} now={now} about={about} onNote={onNote} />}
       {one.note && <Lines class="hint" text={one.note} />}
       {waits ? (
         <>

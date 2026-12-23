@@ -15,7 +15,7 @@ const ALSO: Partial<Record<GameId, string>> = {
   superlatives: "谁最可能|most likely to",
   king: "kings game|king game",
   drama: "戏精|即兴表演|演短剧|improv",
-  postit: "额头|便利贴|猜我是谁|我是谁|who am i|post-it|post it",
+  postit: "额头|便利贴|猜我是谁|我是谁|who am i|sticky note|post-it|post it",
   limbo: "林波|limbo",
   prompts: "从来没有过",
   euchre: "尤克牌|尤克里牌|euchre",

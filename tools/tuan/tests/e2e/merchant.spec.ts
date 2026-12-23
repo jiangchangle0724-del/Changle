@@ -1547,8 +1547,8 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
   await buyer.reload();
   await expect(buyer.getByRole("heading", { name: "这一单怎么样？" })).toBeVisible();
-  await buyer.getByRole("button", { name: "发表评价" }).click();
-  await expect(buyer.getByText("先选几颗星")).toBeVisible();
+  // (stars first: nothing to send, or to write, before some are picked)
+  await expect(buyer.getByRole("button", { name: "发表评价" })).toHaveCount(0);
   await buyer.getByRole("radio", { name: "4 星" }).check();
   await buyer.locator('textarea[name="words"]').fill("米很香，下次还买");
   // a picture or two (评价带照片): each sent as it's picked, one taken back out

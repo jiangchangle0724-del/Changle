@@ -26,7 +26,7 @@ import { orderLimits, takeOrder, ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
-import { actPass, announceArrival, askReviews, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, announceArrival, askReviews, askVisits, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { slotText, clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -2090,8 +2090,8 @@ describe("顾客名单", () => {
     const first = (await list()).data;
     expect({ total: first.total, again: first.again }).toEqual({ total: 2, again: 1 });
     expect(first.customers).toEqual([
-      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0, note: "", tags: [] },
-      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0, note: "", tags: [] },
+      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, visits: 0, made: 0, coming: false, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0, note: "", tags: [] },
+      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, visits: 0, made: 0, coming: false, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0, note: "", tags: [] },
     ]);
     // a coupon to the ones picked: only the shop's own customers get one
     const send = (phones: unknown) => post<GiftsPage>(`/my/shops/${at.slug}/gifts`, { who: "picked", phones, off: 500, min: 0, days: 7, note: "" }, { session: SESSION.leader });
@@ -4748,6 +4748,23 @@ describe("手机推送", () => {
     expect(to(answered, shop.endpoint)).toHaveLength(0);
   });
 
+  it("商家的话 (T103): a buyer who reads English is told of their order with the shop's and the group buy's names in English", async () => {
+    const at = await start();
+    const { offer, shop } = (await get<OfferPage>(`/offers/${at.id}`)).data;
+    const { id: shopId } = (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!;
+    for (const [src, said] of [[shop.name, "Rice Club"], [offer.title, "This week's rice"]]) await env.DB.prepare("INSERT INTO words (shop_id, src, said, kind, at) VALUES (?, ?, ?, 'title', 1)").bind(shopId, src, said).run();
+    const [english, chinese] = [await phone("english"), await phone("chinese")];
+    const first = (await place(at, [["五常大米", 1000]], { phone: "604-555-0147" })).data.order;
+    for (const [who, lang] of [[english, "en"], [chinese, "zh"]] as const) expect(said(await post(`/orders/${first.code}/push`, { do: "on", sub: who.sub, lang }, { tail: "0147" }))).toBe("ok");
+    await pushed();
+    expect(said(await move(first.code, { do: "paid", on: true }))).toBe("ok");
+    const paid = await pushed();
+    expect((await english.read(to(paid, english.endpoint)[0])).b).toBe("Rice Club · This week's rice");
+    expect((await chinese.read(to(paid, chinese.endpoint)[0])).b).toBe(`${shop.name} · ${offer.title}`);
+    // (the other shops here have the same name: theirs is said as it's written again)
+    await env.DB.prepare("DELETE FROM words WHERE shop_id = ?").bind(shopId).run();
+  });
+
   it("评价提醒: an order in its buyer's hands three hours with no review is asked about once, on the phones that follow it; not sooner, not long after, not one reviewed or cancelled", async () => {
     const at = await start();
     const asked = await phone("review");
@@ -4777,6 +4794,29 @@ describe("手机推送", () => {
     expect((await look()).map((one) => one.u)).toEqual([`/tuan/o/${soon}?review=1`]);
     const marks = await env.DB.prepare(`SELECT code, review_told FROM orders WHERE code IN (?, ?, ?, ?)`).bind(due, soon, long, reviewed).all<{ code: string; review_told: number | null }>();
     expect(Object.fromEntries(marks.results.map((row) => [row.code, row.review_told !== null]))).toEqual({ [due]: true, [soon]: true, [long]: false, [reviewed]: false });
+  });
+
+  it("评价提醒 of a visit (T100): the phones that follow a booking that's over are asked once, as many as a run has left", async () => {
+    const at = await start();
+    const asked = await phone("visited");
+    const { id } = (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!;
+    const over = async (code: string) => {
+      const then = Date.now() - 4 * 3_600_000;
+      await env.DB.prepare("INSERT INTO bookings (code, shop_id, client_key, kind, what, place, at, end_at, name, phone, phone_key, status, source, here_at, done_at, created_at, updated_at) VALUES (?1, ?2, ?1, 'pool', '中式八球', 1, ?3, ?3, '王小明', '6045550166', '6045550166', 'done', 'online', ?3, ?3, ?3, ?3)").bind(code, id, then).run();
+      expect((await post<PushState>(`/bookings/${code}/push`, { do: "on", sub: asked.sub, lang: "zh" }, { tail: "0166" })).data).toEqual({ on: true });
+      return code;
+    };
+    const [first, second] = [await over("VSTAAA"), await over("VSTBBB")];
+    await pushed();
+    const look = async (most: number) => {
+      await askVisits(env, Date.now(), most);
+      return Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
+    };
+    expect(await look(0)).toEqual([]);
+    expect(await look(1)).toEqual([{ t: "这次来得怎么样？", b: "大米团（测试） · 中式八球 · 点一下写评价", u: expect.stringMatching(/^\/tuan\/b\/VST(AAA|BBB)\?review=1$/), g: expect.stringMatching(/^review-b:VST/) }]);
+    expect(await look(5)).toHaveLength(1);
+    expect(await look(5)).toEqual([]);
+    await env.DB.prepare("DELETE FROM bookings WHERE code IN (?, ?)").bind(first, second).run();
   });
 
   it("拼单: a friend's order from an order's link tells the phones that asked of that order, at once; its own number's doesn't", async () => {

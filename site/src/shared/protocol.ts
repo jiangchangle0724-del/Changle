@@ -206,6 +206,8 @@ export type RogueView = {
   order?: string[];
   /** whom the last deck landed on most: the crown is theirs for this one */
   kings?: string[];
+  /** 快局: this deck is half of one, two of every rank (rooms from before it: a whole one) */
+  quick?: boolean;
   /** 国王杯: how many kings have poured into the cup this deck, one that is up included (data/rogue13.ts `cupNow` says what that leaves in it) */
   cup?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
@@ -539,6 +541,8 @@ export type SuperView = {
   opener: string | null;
   /** the host is in family mode: no 18+ pack, no titles about drinking */
   family: boolean;
+  /** no voice reads the titles out (party/superlatives/host.ts); absent from an older server */
+  quiet?: boolean;
   awards: Record<string, SuperAward[]>;
   /** how often each voter voted for the winner (the mind reader of the night, at the ceremony) */
   hits: Record<string, number>;

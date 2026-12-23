@@ -19,7 +19,7 @@ import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
 import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, customTail, getCustom, getCustomOffer, newKey, photoUrl, savedMe, saveMe } from "../api";
-import { askCustom, changeCustom, customDraft, keepCustomDraft, rememberCustom, sendCustomPhoto, writeCustom, type CustomInput } from "../api-custom";
+import { askCustom, changeCustom, customDraft, keepCustomDraft, rememberCustom, reviewCustom, sendCustomPhoto, sendCustomShot, writeCustom, type CustomInput } from "../api-custom";
 import { came } from "../came";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
@@ -32,6 +32,8 @@ import { MadeTrack, PickPictures, readyAll, Talk, Wanted, type Ready } from "./C
 import { tick as felt } from "./haptic";
 import { PrivatePicture } from "./PrivatePicture";
 import { PushToggle } from "./push";
+import { ReviewForm } from "./ReviewForm";
+import { ReviewItem } from "./Reviews";
 import { QrCode, Stamp, TicketHead } from "./Ticket";
 
 /** A step of the sheet: its number, or a tick once it's done (as checkout's). */
@@ -526,7 +528,7 @@ const LIVE_MS = 20_000;
 /** (an example shop answers in seconds: looked at more often) */
 const DEMO_LIVE_MS = 4_000;
 
-export function CustomTicket({ code, fresh, lost }: { code: string; fresh: boolean; lost: number }) {
+export function CustomTicket({ code, fresh, lost, asked = false }: { code: string; fresh: boolean; lost: number; /** from 评价提醒 */ asked?: boolean }) {
   const lang = useLang();
   const [tail, setTail] = useState(customTail(code) ?? "");
   const [typed, setTyped] = useState("");
@@ -555,7 +557,7 @@ export function CustomTicket({ code, fresh, lost }: { code: string; fresh: boole
     setBusy(false);
   }
   useLayoutEffect(() => {
-    if (fresh) replaceAddress(location.pathname);
+    if (fresh || asked) replaceAddress(location.pathname);
     if (tail) void open(tail);
     if (lost) setToast(t("cfSome", { n: lost }));
   }, []);
@@ -804,6 +806,15 @@ export function CustomTicket({ code, fresh, lost }: { code: string; fresh: boole
         <Translated of={[shop.name, custom.what, page.place, page.words, ...custom.answers.flatMap((answer) => [answer.name, answer.own ? "" : answer.value])]} />
 
         {live && !shop.demo && <PushToggle where={{ kind: "custom", code: custom.code, tail }} label={t("pushMe")} say={setToast} />}
+
+        {/* (T100) they have it: how it turned out, with a picture of it if they like */}
+        <ReviewForm mine={page.review ?? null} may={page.mayReview === true} ask="reviewAskMade" asked={asked} send={async (review) => take(await reviewCustom(code, tail, review))} photo={(large, small, medium) => sendCustomShot(code, tail, large, small, medium)}>
+          {page.review && (
+            <ul class="reviews">
+              <ReviewItem review={{ ...page.review, name: custom.name, goods: "" }} helpful="count" />
+            </ul>
+          )}
+        </ReviewForm>
 
         <section class="panel" aria-labelledby="made-talk">
           <h2 class="panel-title" id="made-talk">
