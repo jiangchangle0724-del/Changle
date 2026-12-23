@@ -86,6 +86,7 @@ const one = (w: unknown, ...more: Parameters<typeof of> extends [unknown, ...inf
 };
 assert.equal(one("1. 小马哥＝Mark Gor。"), "小马哥=Mark Gor", "a number in front, a wide =, a full stop");
 assert.equal(one("墨镜（道具）= Sunglasses (prop) "), "墨镜=Sunglasses", "a note in brackets");
+assert.equal(one(["《七里香》", '"Common Jasmine Orange"']), "七里香=Common Jasmine Orange", "a title without its marks");
 assert.equal(one("KTV"), "KTV", "the same in both languages");
 assert.equal(one("KTV=KTV"), "KTV");
 assert.equal(one("猫=Cat"), "猫=Cat");
@@ -110,8 +111,8 @@ assert.equal(one("手枪=Pistol"), null, "blocked");
 assert.equal(one("干杯=Cheers"), "干杯=Cheers");
 assert.equal(one("干杯=Cheers", "港片", true), null, "nothing about alcohol with children there");
 assert.deepEqual(read(four), thirty, "one of each list in turn, and no more than a pad takes");
-const stars = read({ ...each((l) => l.slice(0, 5)), names: [...row("星", "Star", 10), ...row("队", "Team", 10)] })!;
-assert.deepEqual([stars.length, stars.filter((w) => /^[星队]/.test(w)).length], [30, 15], "a theme that is a list of names: half of them are");
+const stars = read({ named: true, ...each((l) => l.slice(0, 3)), names: [...row("星", "Star", 10), ...row("队", "Team", 10), ...row("国", "Country", 2)] })!;
+assert.deepEqual([stars.length, stars.filter((w) => /^[星队国]/.test(w)).length], [30, 21], "a theme that is a list of names: most of them are");
 assert.equal(one(["卧推", "bench press"]), "卧推=Bench press", "a pair");
 assert.equal(one(["KTV", "KTV"]), "KTV", "the same in both");
 assert.equal(one(["卧推"]), null, "a pair without its English");

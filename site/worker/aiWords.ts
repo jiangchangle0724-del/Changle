@@ -15,11 +15,13 @@ export const PAD = { many: 30, least: 12, theme: 40, had: 120 };
  * titles did). Each has a place of its own: asked for five kinds of its own choosing, it stopped after three.
  */
 const LISTS = {
-  doing: "10 things people do there, that a body can act out",
-  moments: "8 things that happen to everybody there sooner or later, the funnier the better",
-  things: "10 things you see, hold, wear or eat there",
-  names: "up to 6 people or characters you meet there, or titles; for many themes none",
+  doing: "10 things people do there, that a body can act out (3 if named)",
+  moments: "8 things that happen to everybody there sooner or later, the funnier the better (3 if named)",
+  things: "10 things you see, hold, wear or eat there (3 if named)",
+  names: "up to 6 people or characters you meet there, or titles; for many themes none (22 if named: they are the theme)",
 };
+/** (it has to say so first: told only what to do with such a theme, it gave NBA球星 six stars and thirty things about basketball) */
+const NAMED = "Whether the theme is itself a list to go through, of names or of one kind of thing: NBA球星, 水果, 国家, 周杰伦的歌. Not a place, a hobby, a show, a job or a time of life";
 
 /** Words in the manner of a good pad, for themes nobody is likely to name: the model sees them, and none is ever dealt. */
 const MANNER: Record<string, Partial<Record<keyof typeof LISTS, string[]>>> = {
@@ -33,7 +35,7 @@ const MANNER: Record<string, Partial<Record<keyof typeof LISTS, string[]>>> = {
     moments: ["被拉上台=Dragged on stage", "帽子变兔子=Rabbit out of a hat"],
     names: ["小丑=Clown", "驯兽师=Lion tamer"],
   },
-  "文具 (stationery: one kind of thing)": {
+  "文具 (stationery: named)": {
     names: ["订书机=Stapler", "修正带=Correction tape", "圆规=Pair of compasses", "荧光笔=Highlighter"],
     doing: ["削铅笔=Sharpening a pencil"],
     moments: ["笔没水了=Pen runs dry"],
@@ -46,17 +48,17 @@ stuck on somebody's forehead; everybody else sees it and acts it out or gives cl
 words make people jump up and do something silly. Answer only by calling write_pad, filling its fields in order.
 
 First idea: who asks for this theme and what they would laugh about together, in under 25 words.
-Then four lists of words that belong to it, 34 words in all. Count them.
+Then named: ${NAMED[0].toLowerCase()}${NAMED.slice(1)}.
+Then four lists of words that belong to it, 34 words in all (31 if named). Count them.
 ${Object.entries(LISTS).map(([name, what]) => `- ${name}: ${what}.`).join("\n")}
-When the theme is itself a list, of names or of one kind of thing (NBA球星, 水果, 国家), turn it round: 20 of them in names,
-the best known first, and 5 in each of the other lists.
+If named, names is what they asked for: 22 stars, fruits, countries or songs, the best known first.
 
 A good word:
 - belongs to this theme: one that would do for any party (下雨天, 妈妈, 作业) is left for another day.
 - is known at once by anybody who would choose the theme, and is what friends really call it out loud: lively everyday
   Chinese (抢课, 蹭饭), never a translation or a job title.
 - is one thing you could point at or do. Never an idea, a quality or a slogan.
-- is short: 2 to 6 Chinese characters, 8 at most; at most 4 English words, the first with a capital (Bench press).
+- is short: 2 to 6 Chinese characters, 8 at most; at most 5 English words, the first with a capital (Bench press).
 - names the very same thing in both languages, by the name it really has in each. A title or a person you know in only
   one of them is left out: 东成西就 is not Twin Dragons. With no settled English name, say in plain words what it is.
 - is the only one like it: not 方便面 and 泡面. None is the theme's own name, and none is in "had".
@@ -65,7 +67,7 @@ In this manner (never these very words):
 ${Object.entries(MANNER).map(([theme, lists]) => `- ${theme}: ${Object.entries(lists).map(([name, words]) => `${name}: ${words.map((w) => JSON.stringify(w.split("="))).join(" ")}`).join("; ")}`).join("\n")}
 
 Each word is a pair, ["Simplified Chinese","English"], and never without its English: half the table reads only that.
-Nothing else in either: no numbers, no brackets, no commas, no notes, no emoji. Only what is spelled the same in both
+Nothing else in either: no numbers, no brackets, no 《》, no commas, no notes, no emoji. Only what is spelled the same in both
 is written twice: ["KTV","KTV"].
 
 family true: children and grandparents are playing: nothing about alcohol, dating or being scared, and words a
@@ -80,10 +82,11 @@ nearest harmless party theme.`;
 // (as pairs: asked for 中文=English in one string, it wrote whole pads for Chinese themes without the English)
 const pairs = (what: string) => ({
   type: "array", description: what,
-  items: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" }, description: 'The Chinese, then the English: ["卧推","Bench press"]' },
+  items: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" }, description: 'The Chinese, 8 characters at most, then the English, 5 words at most: ["卧推","Bench press"]' },
 });
 const FIELDS = {
   idea: { type: "string", description: "Who asks for this theme and what they would laugh about together, in under 25 words" },
+  named: { type: "boolean", description: NAMED },
   ...Object.fromEntries(Object.entries(LISTS).map(([name, what]) => [name, pairs(what)])),
 };
 const tool = {
@@ -102,6 +105,7 @@ function word(v: unknown): { zh: string; en: string; is: string } | null {
     // (a number in front, a note in brackets, a full stop at the end: not on a note)
     .replace(/^\s*(?:\d{1,2}[.、)]\s*|[-*•]\s+)/, "")
     .replace(/\s*[([{【].*?[)\]}】]\s*/g, " ")
+    .replace(/[《》〈〉「」『』“”"]/g, "")
     .split("=")
     .map((s) => s.replace(/\s+/g, " ").replace(/[。.,，;；、|｜]+$/, "").trim());
   if (bits.length > 2) return null;
