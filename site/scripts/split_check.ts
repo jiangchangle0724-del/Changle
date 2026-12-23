@@ -5471,6 +5471,8 @@ async function tabling() {
   const kept = (await keptBy(e.page)).held[0];
   ok((await filesOn(e.page, kept.server.id, kept.key)).files.length === 1, "the receipt is with it on the server");
   await e.ctx.close();
+}
+
 // ---------- movein: 从 Splitwise 搬过来 ----------
 /** A group's file from Splitwise becomes a ledger where everyone stands as they did (movein.ts; its sums are tests/split-movein.test.ts's). */
 async function movingIn() {
