@@ -398,6 +398,8 @@ export type PromptsView = {
   mode: "never" | "likely";
   /** 分类 the cards come from (12-02; a room's view from before has none: every one but 辣) */
   packs?: Cat[];
+  /** 全家版 (12-22): a card costs a finger, and nobody drinks */
+  family?: boolean;
   phase: "draw" | "answer" | "reveal";
   reader: string;
   /** who reads the next one: from the reveal, their one tap deals it (12-22) */
@@ -420,10 +422,12 @@ export type PromptsView = {
   /**
    * `only`: the one player who had done it, asked to tell the story (three or more answered);
    * `all`: every player had; `out`: who just folded their last finger (数手指), so the next card
-   * starts a new game; `drink`: who this one lands on (with 反转 not those who had).
+   * starts a new game; `drink`: who this one lands on (with 反转 not those who had); `act`: at a family
+   * table (data/prompts.ts, isFamily), the little act whoever is `out` does, null when the table has a
+   * penalty of its own for that.
    */
   result:
-    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[]; drink?: string[] })
+    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[]; drink?: string[]; act?: T | null })
     | null;
   left: number;
   /** the table's own cards waiting, per game, and how many of them this phone wrote (12-22) */

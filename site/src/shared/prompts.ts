@@ -2,7 +2,8 @@
  * 我从来没有's rules that one phone (games/PromptDecks.tsx) and the online rooms
  * (engine/games/prompts.ts) share: 数手指, the classic way to play it (everyone starts with five or
  * ten fingers and folds one each time they're caught; the first to run out loses), and the titles
- * at the end of a game.
+ * at the end of a game. A family table (data/prompts.ts, `isFamily`) always counts them: a finger is
+ * all a card costs there.
  */
 import type { PromptsTally } from "./protocol";
 
@@ -10,6 +11,9 @@ import type { PromptsTally } from "./protocol";
 export const FINGERS = [0, 5, 10] as const;
 export type Fingers = (typeof FINGERS)[number];
 export const asFingers = (n: unknown): Fingers => (n === 5 || n === 10 ? n : 0);
+/** What a family table starts with, and what it can pick (few enough that a game is over before anyone small is bored). */
+export const FAMILY_FINGERS: Fingers = 5;
+export const familyFingers = FINGERS.filter((f) => f > 0);
 
 /** Each of `who` folds a finger; `out` is who of them has none left. */
 export function fold(lost: Readonly<Record<string, number>>, who: readonly string[], fingers: number): { lost: Record<string, number>; out: string[] } {
@@ -67,7 +71,9 @@ const LOOK = 40;
 export type Pace = { n: number; depth: (i: number) => number; random?: () => number };
 
 /** What `deal` needs to know of a card. */
-type Listed = { cat: string; off?: boolean };
+type Listed = { cat: string; fam?: string; off?: boolean };
+/** Dealt at this table: by its own 分类, or as what it counts as at a family one (data/prompts.ts, `fam`). */
+const suits = (card: Listed, packs: readonly string[]) => packs.includes(card.cat) || (!!card.fam && packs.includes(card.fam));
 
 /**
  * 分类: the next card for the categories in `packs`. `pile` holds the places (in `cards`) not dealt
@@ -86,7 +92,7 @@ export function deal(
   allow: (i: number) => boolean = () => true,
   pace?: Pace,
 ): number {
-  const fits = (i: number) => !!cards[i] && !cards[i].off && packs.includes(cards[i].cat) && allow(i);
+  const fits = (i: number) => !!cards[i] && !cards[i].off && suits(cards[i], packs) && allow(i);
   const coming = () => {
     const at: number[] = [];
     for (let k = pile.length - 1; k >= 0 && at.length < (pace ? LOOK : 1); k--) if (fits(pile[k])) at.push(k);
@@ -112,7 +118,7 @@ export function deal(
 
 /** How many of `packs`' cards are still in `pile`. */
 export const leftIn = (pile: readonly number[], cards: readonly Listed[], packs: readonly string[], allow: (i: number) => boolean = () => true) =>
-  pile.filter((i) => !!cards[i] && !cards[i].off && packs.includes(cards[i].cat) && allow(i)).length;
+  pile.filter((i) => !!cards[i] && !cards[i].off && suits(cards[i], packs) && allow(i)).length;
 
 /*
  * 加料卡: now and then a card comes with a twist on who drinks. 双倍: two sips. 反转: the other way
@@ -136,6 +142,8 @@ export function twistFor(n: number, since: number, last: Twist | null, players: 
 /** Online the answers flip one by one: when the last of `n` players' has (ms; the phones and the big screen count the same). */
 export const PROMPTS_FLIP = 110;
 export const promptsFlips = (n: number) => 260 + PROMPTS_FLIP * n;
+/** 全家版 online: so long after the last face has turned, whoever folded their last finger is called on stage (ms). */
+export const PROMPTS_STAGE = 2000;
 
 /*
  * 点名卡: a card with {who} names a player at the table, picked when it's dealt. That player sits

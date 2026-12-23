@@ -1,6 +1,6 @@
 import { motion, type MotionStyle } from "motion/react";
 import { Fragment, type CSSProperties, type ReactNode, type Ref } from "react";
-import { CATS, type Cat, type Mode } from "../data/prompts";
+import { CATS, FAMILY, isFamily, type Cat, type Mode } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
 import type { PromptsTally } from "../shared/protocol";
@@ -103,12 +103,12 @@ export function Named({ text, name, lang }: { text: string; name: string; lang: 
 }
 
 export const catName = (cat: Cat, lang: Lang) => {
-  const k = CATS.find((x) => x.id === cat);
+  const k = [...CATS, ...FAMILY].find((x) => x.id === cat);
   return k ? (lang === "zh" ? k.zh : k.en) : "";
 };
 
-/** What a card looks like: its 分类, the table's own, the AI's, the deck's cover, or the gold one with the titles. */
-export type Look = Cat | "own" | "ai" | "cover" | "titles";
+/** What a card looks like: its 分类, the table's own, the AI's, the deck's cover, the gold one with the titles, or 全家版's stage. */
+export type Look = Cat | "own" | "ai" | "cover" | "titles" | "show";
 /** The toy standing on each (public/art/v1, docs/ART.md). */
 export const TOY: Record<Look, string> = {
   spicy: "fire",
@@ -118,10 +118,16 @@ export const TOY: Record<Look, string> = {
   party: "popper",
   abroad: "abroad",
   work: "desk",
+  home: "family",
+  kid: "rocket",
+  feast: "gift",
+  out: "trip",
+  school: "desk",
   own: "pencil",
   ai: "oracle",
   cover: "prompts",
   titles: "superlatives",
+  show: "star",
 };
 
 /** How much room a line takes, in Chinese characters (a Latin letter is about half of one). */
@@ -146,19 +152,20 @@ export function sizeOf(text: string, name = "") {
   const w = wideOf(text, name);
   return w <= 4 ? 1 : w <= 8 ? 2 : w <= 13 ? 3 : w <= 19 ? 4 : 5;
 }
-/** What a line of two halves holds at each size, printed a little smaller than usual at the most. */
+/** What a line of two halves holds at each size, printed a little smaller than usual at the most; and on the big screen, whose cards are wide. */
 const HALF = [0, 5, 8, 10.4, 13, 15];
+const FAR = 16;
 /**
  * A Chinese line of two halves (把快递藏起来，怕家里人说我又乱买) breaks at its comma, as it's said, and
  * prints small enough that the longer half stays whole (`w`: how wide that is). Null when it isn't one,
- * or a half is too long for that.
+ * or a half is too long for that (`most`).
  */
-function halves(text: string, name = ""): { a: string; b: string; w: number } | null {
+function halves(text: string, name = "", most = HALF[sizeOf(text, name)]): { a: string; b: string; w: number } | null {
   const at = text.indexOf("，");
   if (at < 2 || at !== text.lastIndexOf("，") || text.length - at < 4) return null;
   const [a, b] = [text.slice(0, at + 1), text.slice(at + 1)];
   const w = Math.max(roomOf(a, name), roomOf(b, name));
-  return w <= HALF[sizeOf(text, name)] ? { a, b, w } : null;
+  return w <= most ? { a, b, w } : null;
 }
 /** What a tall card's line holds at the three biggest sizes, printed a little smaller than usual at the most. */
 const HOLDS = [0, 4, 6.2, 8.2];
@@ -193,6 +200,30 @@ export function Stock({ look, toy, toyStyle, children }: { look: Look; toy?: str
   );
 }
 
+/** The line itself, as big as it goes (`name`: the player it names). */
+function Line({ text, name, lang }: { text: string; name: string; lang: Lang }) {
+  const zh = lang === "zh";
+  const two = zh ? halves(text, name) : null;
+  // (halves too long for a phone still go on a line each on the big screen)
+  const far = zh && !two ? halves(text, name, FAR) : null;
+  const cut = two ?? far;
+  const { size, w } = two ? { size: sizeOf(text, name), w: two.w } : snug(text, name, lang);
+  return (
+    <p className="pd-text" data-size={size} style={{ ...(w && { "--w": w }), ...(far && { "--far": far.w }) } as CSSProperties} lang={zh ? "zh-CN" : "en"}>
+      {cut ? (
+        <>
+          <Named text={cut.a} name={name} lang={lang} />
+          {far && <wbr />}
+          <br className={far ? "pd-far" : undefined} />
+          <Named text={cut.b} name={name} lang={lang} />
+        </>
+      ) : (
+        <Named text={text} name={name} lang={lang} />
+      )}
+    </p>
+  );
+}
+
 /** A card to read: the lead line, the line itself as big as it goes, and the other language small under it. */
 export function PromptCard({
   mode,
@@ -217,10 +248,7 @@ export function PromptCard({
 }) {
   const zh = lang === "zh";
   const look: Look = from === "deck" ? (card.cat ?? "life") : from;
-  const text = zh ? card.zh : card.en;
   const label = onCard(name || (zh ? "TA" : "them"));
-  const two = zh ? halves(text, label) : null;
-  const { size, w } = two ? { size: sizeOf(text, label), w: two.w } : snug(text, label, lang);
   const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : card.cat ? catName(card.cat, lang) : "";
   return (
     <Stock look={look} toyStyle={toyStyle}>
@@ -228,17 +256,7 @@ export function PromptCard({
         {kind && <span className="pd-cat">{kind}</span>}
         {twist && <TwistTag mode={mode} twist={twist} lang={lang} />}
         <p className="pd-lead">{leadOf(mode, lang)}</p>
-        <p className="pd-text" data-size={size} style={w ? ({ "--w": w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
-          {two ? (
-            <>
-              <Named text={two.a} name={label} lang={lang} />
-              <br />
-              <Named text={two.b} name={label} lang={lang} />
-            </>
-          ) : (
-            <Named text={text} name={label} lang={lang} />
-          )}
-        </p>
+        <Line text={zh ? card.zh : card.en} name={label} lang={lang} />
         {/* (what the table wrote is in one language only) */}
         {card.zh !== card.en && (
           <p className="pd-other" lang={zh ? "en" : "zh-CN"}>
@@ -251,18 +269,39 @@ export function PromptCard({
   );
 }
 
-/** The deck's cover, before the first card: the game's name, and how it goes in a line. */
-export function CoverCard({ mode, lang, how, toyStyle }: { mode: Mode; lang: Lang; how?: ReactNode; toyStyle?: MotionStyle }) {
+/** The deck's cover, before the first card: the game's name, and how it goes in a line (`family`: 全家版). */
+export function CoverCard({ mode, lang, how, family = false, toyStyle }: { mode: Mode; lang: Lang; how?: ReactNode; family?: boolean; toyStyle?: MotionStyle }) {
   const zh = lang === "zh";
   const never = mode === "never";
   return (
     <Stock look="cover" toy={never ? "prompts" : "count-1"} toyStyle={toyStyle}>
       <div className={`pd-face is-cover${never ? "" : " is-likely"}`}>
+        {family && <span className="pd-cat">{zh ? "全家版" : "Family"}</span>}
         <p className="pd-title">{never ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to"}</p>
         <p className="pd-title-2" lang={zh ? "en" : "zh-CN"}>
           {never ? (zh ? "Never Have I Ever" : "我从来没有") : zh ? "Most Likely To" : "谁最有可能"}
         </p>
         {how && <p className="pd-how">{how}</p>}
+      </div>
+    </Stock>
+  );
+}
+
+/** 小节目 (全家版): the lights go down, and whoever has no fingers left is on stage with a little act to do. */
+export function ShowCard({ lang, who, act, toyStyle }: { lang: Lang; who: string; act: T; toyStyle?: MotionStyle }) {
+  const zh = lang === "zh";
+  return (
+    <Stock look="show" toyStyle={toyStyle}>
+      <div className="pd-face">
+        <span className="pd-cat">{zh ? "小节目" : "Showtime"}</span>
+        <p className="pd-lead">{fillWho(zh ? `有请${WHO}` : `Please welcome ${WHO}`, who, lang)}</p>
+        <Line text={act[lang]} name="" lang={lang} />
+        {/* (a penalty the table wrote is in one language only) */}
+        {act.zh !== act.en && (
+          <p className="pd-other" lang={zh ? "en" : "zh-CN"}>
+            {act[zh ? "en" : "zh"]}
+          </p>
+        )}
       </div>
     </Stock>
   );
@@ -329,15 +368,16 @@ export function PromptDeck({ ref, children }: { ref?: Ref<HTMLDivElement>; child
 
 /**
  * 分类: a little toy each, in the color of its cards, 辣 first. The last one on can't go off. A phone
- * that can't change them (online, everyone but the host) sees which are on. `onWrite`: the eighth
- * tile, the table's own cards (`own`: how many so far).
+ * that can't change them (online, everyone but the host) sees which are on. `onWrite`: the last
+ * tile, the table's own cards (`own`: how many so far). A family table picks among its own.
  */
 export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }: { packs: readonly Cat[]; onToggle: (c: Cat) => void; disabled?: boolean; own?: number; onWrite?: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
+  const family = isFamily(packs);
   return (
-    <div className="pd-cats" role="group" aria-label={zh ? "分类" : "Categories"}>
-      {CATS.map((k) => {
+    <div className={`pd-cats${family ? " is-family" : ""}`} role="group" aria-label={zh ? "分类" : "Categories"}>
+      {(family ? FAMILY : CATS).map((k) => {
         const on = packs.includes(k.id);
         return (
           <button
@@ -367,7 +407,7 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
 }
 
 /** The chosen 分类 with `c` turned on or off, in the order they're shown in. */
-export const toggled = (packs: readonly Cat[], c: Cat): Cat[] => CATS.map((k) => k.id).filter((id) => (id === c ? !packs.includes(c) : packs.includes(id)));
+export const toggled = (packs: readonly Cat[], c: Cat): Cat[] => [...CATS, ...FAMILY].map((k) => k.id).filter((id) => (id === c ? !packs.includes(c) : packs.includes(id)));
 
 /** 这局小结 (the game's recap, and the gold card): only what happened, ties name everyone tied. */
 export function PromptsRecap({ lang, people, tally }: { lang: Lang; people: { id: string; name: string; color?: string }[]; tally: Record<string, PromptsTally> }) {

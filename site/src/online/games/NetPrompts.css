@@ -46,6 +46,9 @@
     margin-top: var(--space-3);
     margin-bottom: var(--space-3);
   }
+  .pn.is-many .has-voters > .pd-one {
+    padding-top: 4px;
+  }
 }
 .pn .pd-layer {
   touch-action: auto;
@@ -55,6 +58,12 @@
   display: grid;
   align-content: end;
   min-height: 64px;
+}
+/* 全家版's stage: 换一个 beside the way on */
+.pn-foot:has(> .btn + *) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: var(--space-3);
 }
 .pn-answers {
   display: grid;

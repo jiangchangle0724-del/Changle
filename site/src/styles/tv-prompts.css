@@ -112,6 +112,10 @@
   right: 80px;
   bottom: 56px;
 }
+.tvpr-line-up.is-long {
+  left: 50px;
+  right: 350px;
+}
 .tvpr-yes,
 .tvpr-named {
   display: inline-block;
@@ -177,49 +181,113 @@
   gap: 4px;
 }
 
-/* ---------- 数手指: everyone's fingers stand at the right; the rest of the picture makes room ---------- */
-.tvpr.has-hands .tvpr-main:not(.is-split) {
-  right: 610px;
-  left: 70px;
-}
-.tvpr.has-hands .tvpr-main.is-row {
-  flex-direction: column;
-  gap: 24px;
+/* ---------- 数手指: everyone stands along the bottom all game, a hand up; the card and what it says share the top ---------- */
+.tvpr.has-hands .tvpr-main {
+  top: 116px;
+  bottom: auto;
+  height: 460px;
 }
 .tvpr.has-hands .tvpr-deck {
-  width: 100%;
+  width: 920px;
+  height: 400px;
 }
-.tvpr.has-hands.is-draw .tvpr-deck {
-  height: 420px;
+.tvpr.is-votes .tvpr-main {
+  height: 430px;
 }
-.tvpr.has-hands.is-reveal .tvpr-deck {
-  height: 330px;
+.tvpr.is-votes .tvpr-deck {
+  width: 860px;
+  height: 370px;
 }
-.tvpr.has-hands .tvpr-says {
-  flex: none;
-  justify-items: center;
-  min-height: 110px;
-  text-align: center;
+/* (names and phrases stay whole) */
+.tvpr.has-hands .tvpr-says > * {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* room between two of them for a hand and its number */
+.tvpr.has-hands .tvpr-line-up {
+  gap: calc(var(--fig-h) * 0.3);
+}
+.tvpr.has-hands .tvpr-line-up.is-crowded {
+  gap: calc(var(--fig-h) * 0.14);
 }
 .tvpr.has-hands .tvpr-verdict {
-  font-size: 58px;
+  font-size: 60px;
 }
-.tvpr.has-hands .tvpr-line-up {
-  right: 600px;
-  left: 50px;
+/* whoever stands before them is in front: nobody's hand is behind the next one's head */
+.tvpr.has-hands .tvpr-line-up > .tvx-person {
+  z-index: calc(20 - var(--i));
 }
-.tvpr-hands {
+.tvpr.has-hands .tvpr-line-up > .tvx-person:is([data-state="spot"], [data-state="speaking"]) {
+  z-index: calc(40 - var(--i));
+}
+/* (they have stood there since the first card) */
+.tvpr.has-hands:not(.is-draw) .tvx-person {
+  animation: none;
+}
+.tvpr.has-hands .tvx-badge {
+  top: calc(var(--fig-h) * 0.1);
+  right: calc(var(--fig-h) * -0.2);
+  width: calc(var(--fig-h) * 0.46);
+  height: calc(var(--fig-h) * 0.46);
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+.tvpr-hand {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 90%;
+  animation: tvpr-fold 0.5s var(--ease-pop) both;
+}
+.tvpr-hand img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 10px color-mix(in oklab, var(--night) 60%, transparent));
+}
+.tvpr-hand b {
   position: absolute;
-  top: 150px;
-  right: 70px;
-  width: 480px;
-  text-align: start;
+  right: -8%;
+  bottom: -14%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--moon);
+  color: var(--night);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
 }
-.tvpr.has-hands.is-likely .tvpr-main {
-  right: 580px;
+.tvpr-hand.is-last b {
+  background: var(--stop);
+  color: var(--color-on-danger);
 }
-.tvpr.has-hands.is-likely .tvpr-board {
-  width: 420px;
+.tvx-line.is-crowded .tvpr-hand b {
+  width: 32px;
+  height: 32px;
+  font-size: 21px;
+}
+@keyframes tvpr-fold {
+  from {
+    transform: scale(1.35) rotate(-12deg);
+  }
+}
+/* 谁最有可能: whoever picked them, under their name (the row is kept, so nobody moves) */
+.tvpr-from {
+  display: block;
+  height: 40px;
+}
+.tvpr-from .tvx-faces {
+  gap: 2px;
+}
+
+/* the one whose turn it is, or on stage, stands large: their name clear of their feet */
+.tvpr-who .tvx-person {
+  gap: 30px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -227,7 +295,8 @@
   .tvpr-verdict,
   .tvpr-says .tvpr-line,
   .tvpr-yes,
-  .tvpr-named {
+  .tvpr-named,
+  .tvpr-hand {
     animation: none;
   }
 }

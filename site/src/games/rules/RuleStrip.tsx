@@ -15,7 +15,7 @@ const words = {
 
 /** 看图就会: a game's rules as three pictures with a short line each. */
 export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [RuleFrame, RuleFrame, RuleFrame]; gel: string }) {
-  const { tr } = useStore();
+  const { tr, family } = useStore();
   const { isCustom } = usePenaltyText();
   const still = useRef(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches).current;
   const [at, setAt] = useState(0);
@@ -60,7 +60,10 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
     setAt((n + 3) % 3);
   };
 
-  const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene, photo: f.custom.photo ?? f.photo } : f);
+  const shown = (f: RuleFrame) => {
+    const dry = (family && f.family) || (isCustom && f.custom);
+    return dry ? { say: dry.say, scene: dry.scene ?? f.scene, photo: dry.photo ?? f.photo } : f;
+  };
   const { scene, photo: shot } = shown(frames[at]);
 
   // photographs of the game: all three are asked for as the card opens, so a step seldom waits for one
@@ -78,7 +81,7 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
       open = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frames, isCustom, tr]);
+  }, [frames, isCustom, family, tr]);
   const asked = shot && tr(shot);
   const photo = asked && here.includes(asked) ? asked : undefined;
   // a frame that came on before its photograph shows its drawing, and keeps it under the photograph

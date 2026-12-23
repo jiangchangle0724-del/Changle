@@ -41,7 +41,8 @@ for (const { id, title, intro, seo, pick } of COLLECTIONS) {
     assert(g.ready && !g.hidden, `${id} can show ${g.id}`);
   }
   if (id === "family") {
-    assert(pick.every((g) => g.category !== "drink"));
+    // (what's opened there is in 全家模式: a drinking game is on it only when it has an edition for the family)
+    assert(pick.every((g) => g.category !== "drink" || g.familyBlurb));
     assert.deepEqual(new Set(picked), new Set(gameIds(available.filter((g) => g.family))));
   } else if (id === "drinking") {
     assert.deepEqual(new Set(picked), new Set(gameIds(available.filter((g) => g.category === "drink"))));
@@ -75,7 +76,7 @@ for (const after of available)
         assert(next.length >= (n >= 2 ? 3 : 1), `${said}: enough to choose from`);
         for (const g of next) {
           assert(g.id !== played[0] && g.ready && !g.hidden && !g.speaker && !g.stage && fits(g, n), `${said}: ${g.id} can start here and now`);
-          assert(!family || g.category !== "drink", `${said}: nothing for drinking with the family`);
+          assert(!family || g.category !== "drink" || g.familyBlurb, `${said}: nothing for drinking with the family`);
         }
         played.unshift(next[0].id);
       }

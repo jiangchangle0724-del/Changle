@@ -8,10 +8,10 @@ import { Art } from "../../ui/Art";
 
 /** 怎么玩: the dish at the front, in the three pictures its card on the home page has (or in its two lines). */
 export default function HowSheet({ open, onClose, game: g }: { open: boolean; onClose: () => void; game: GameMeta }) {
-  const { tr, lang } = useStore();
+  const { tr, lang, family } = useStore();
   const custom = usePenaltyText().isCustom;
   const frames = FRAMES[g.id];
-  const how = (custom && HOW[g.id].custom) || HOW[g.id].how;
+  const how = (family && HOW[g.id].family) || (custom && HOW[g.id].custom) || HOW[g.id].how;
   return (
     <Sheet
       open={open}

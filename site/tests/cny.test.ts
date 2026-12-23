@@ -19,7 +19,7 @@ if (shots) await mkdir(shots, { recursive: true });
 const browser = await chromium.launch();
 const errors: string[] = [];
 type Lang = "zh" | "en";
-const slugs = ["draw-and-guess", "undercover", "post-it", "in-all-seriousness", "name-that-tune", "freeze-dance"];
+const slugs = ["draw-and-guess", "undercover", "never-have-i-ever", "post-it", "in-all-seriousness", "name-that-tune", "freeze-dance"];
 const until = { zh: "距离羊年春节还有", en: "Until the Year of the Goat" };
 const happy = { zh: "新春快乐 · 羊年大吉", en: "Happy Lunar New Year" };
 
@@ -138,7 +138,7 @@ async function phone(lang: Lang) {
   await page.locator(".cny-tv-link button").click();
   await expect(page).toHaveURL("/cny/tv");
   await page.close();
-  console.log("ok phone", lang, "390×844, language switch, 6 games, Family mode, TV link, copy, poster 1080×1350 and QR");
+  console.log("ok phone", lang, "390×844, language switch, 7 games, Family mode, TV link, copy, poster 1080×1350 and QR");
 }
 
 async function dates(lang: Lang) {

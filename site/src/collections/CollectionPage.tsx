@@ -13,7 +13,7 @@ import "../ui/base.css";
 import "./collection.css";
 
 export default function CollectionPage({ id }: { id: CollectionId }) {
-  const { lang, setLang, ui } = useStore();
+  const { lang, setLang, setFamily, ui } = useStore();
   const { isCustom } = usePenaltyText();
   const zh = lang === "zh";
   const { title, intro, pick } = COLLECTIONS.find((c) => c.id === id)!;
@@ -33,6 +33,7 @@ export default function CollectionPage({ id }: { id: CollectionId }) {
         <small lang={zh ? "en" : "zh-CN"}>{zh ? title.en : title.zh}</small>
       </h1>
       <p>{intro[lang]}</p>
+      {id === "family" && <p className="hint">{zh ? "从这里开的游戏会打开全家模式（设置里可以关）" : "Games opened here turn on Family mode (you can turn it off in Settings)"}</p>}
       <div className="board">
         {pick.map((game) => (
           <Tile
@@ -43,10 +44,13 @@ export default function CollectionPage({ id }: { id: CollectionId }) {
             category={game.category}
             players={{ min: game.minPlayers, max: game.maxPlayers }}
             minutes={game.minutes}
-            drinking={game.drinking && !isCustom}
+            drinking={game.drinking && !isCustom && id !== "family"}
             isNew={isNewGame(game)}
             href={pathOf({ kind: "home", tab: "party", game: game.id })}
-            onOpen={() => sfx.tap()}
+            onOpen={() => {
+              sfx.tap();
+              if (id === "family") setFamily(true);
+            }}
           />
         ))}
       </div>
