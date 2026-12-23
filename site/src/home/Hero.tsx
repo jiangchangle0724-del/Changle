@@ -6,6 +6,7 @@ import { takeOff } from "../lib/flight";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced, setLight } from "../lib/motion";
 import { toCount } from "../lib/crowd";
+import { afterTap, Tick } from "../lib/tick";
 import { hostHat } from "../online/table/season";
 import { nyeNow } from "../router";
 import { useStore } from "../store";
@@ -94,7 +95,7 @@ export function Hero({
     takeOff(document.querySelector(".susan-dish[data-front] .susan-toy"));
     // (whoever stands here now is who sits down)
     if (!players.length) setCount(count, guess);
-    onStart(g.id, count);
+    afterTap(() => onStart(g.id, count));
   };
   const range = g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`;
 
@@ -124,9 +125,11 @@ export function Hero({
           <button type="button" className="pick-side" onClick={() => table.current?.whirl()}>
             <Dices aria-hidden="true" />
             {zh ? "随便转" : "Surprise me"}
+            <Tick />
           </button>
           <button type="button" className="pick-start" onClick={start}>
             {here ? (zh ? "开局" : "Play") : zh ? "怎么开局" : "How to start"}
+            <Tick />
           </button>
           <button type="button" className="pick-side" onClick={() => onOpen(g)}>
             <BookOpenText aria-hidden="true" />
