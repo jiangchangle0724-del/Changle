@@ -143,6 +143,41 @@ describe('玩到一半卡住', () => {
     expect(free).not.toHaveBeenCalled();
   });
 
+  test('一只手抓着地、一只手抓着开走的缆车：拉得比胳膊长就滑脱一只，人不会被弹飞', async () => {
+    const lift = { x: 330, y: 400, w: 90, h: 24, path: [{ x: 330, y: 400 }, { x: 1100, y: 400 }], speed: 160, wait: 0, material: 'metal' };
+    const ground = { x: 0, y: 440, w: 280, h: 40, kind: 'ground' as const, material: 'wood' };
+    const level: Level = { ...base, spawn: { x: 262, y: 416 }, rects: [ground, base.rects[1]!], movers: [lift] };
+    const run = async (loose: boolean): Promise<{ far: number; top: number; both: boolean; x: number }> => {
+      const s = await createSim(level, 1);
+      s.live = true;
+      if (loose) s.loosen();
+      s.teleport(0, 262, 416, { hands: [{ x: 200, y: 432 }, { x: 338, y: 392 }] });
+      const p = s.players[0]!;
+      let far = 0;
+      let top = 0;
+      let both = false;
+      // 先抓牢，再让缆车拉三秒，然后松左手
+      for (let i = 0; i < 3.6 / dt; i++) {
+        s.setInput(0, { ax: 0, ay: 0, gl: i < 3 / dt, gr: true });
+        s.step(dt);
+        both ||= p.arms.every((a) => a.grip);
+        for (const a of p.arms) if (a.grip) far = Math.max(far, gap(a.grip, { x: p.body.x + a.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY }));
+        top = Math.max(top, Math.hypot(p.body.vx, p.body.vy));
+      }
+      const x = p.body.x;
+      s.destroy();
+      return { far, top, both, x };
+    };
+    const before = await run(false);
+    expect(before.both, '两只手都抓上了（这个测试还在测东西）').toBe(true);
+    expect(before.far, '负对照：不打开的话胳膊被拉到两倍长').toBeGreaterThan(200);
+    expect(before.top, '负对照：一松手人飞出去').toBeGreaterThan(3500);
+    const after = await run(true);
+    expect(after.both).toBe(true);
+    expect(after.far).toBeLessThan(CFG.looseStretch + 6);
+    expect(after.top).toBeLessThan(1500);
+  });
+
   test('队友抓着的胳膊不硬摆：关节拉着它，一摆两个人都飞出去', async () => {
     const s = await real({ ...base, v2: true, spawn: { x: 260, y: 416 } }, 2);
     s.teleport(0, 260, 416);

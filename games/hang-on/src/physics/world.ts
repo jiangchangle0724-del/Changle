@@ -2689,7 +2689,9 @@ export class Sim {
     if (this.crafts.length) this.tickCrafts();
     if (this.claw) this.tickClaw(dt);
     this.moveKinematics();
+    const before = this.loose ? this.players.map((p) => p.rb.linvel()) : null;
     this.world.step();
+    if (before) this.tame(before);
     if (this.crafts.length) this.capCrafts();
     for (const p of this.players) {
       const wasGround = p.ground;
@@ -2821,9 +2823,38 @@ export class Sim {
     });
   }
 
+  /**
+   * 引擎偶尔算炸（两只手被往两边拉得老长再松开、折着的胳膊按在地上抓）：一步里多出几千 px/s，人飞过半张地图。
+   * 速度放回走这一步之前的，欠的距离它自己会一步步补上。
+   */
+  private tame(before: readonly Pt[]): void {
+    this.players.forEach((p, i) => {
+      const was = before[i];
+      const v = p.rb.linvel();
+      if (!was || Math.hypot(v.x, v.y) - Math.hypot(was.x, was.y) < CFG.looseJump) return;
+      for (const rb of [p.rb, ...p.arms.flatMap((a) => a.segs)]) rb.setLinvel({ x: was.x, y: was.y }, true);
+    });
+  }
+
   private loosenHands(dt: number): void {
     for (const p of this.players) {
       if (p.dead || p.done || p.itemOn === 'freeze') continue;
+      // 拉得比胳膊还长：拉得最长的那只手滑脱
+      let far = CFG.looseStretch;
+      let off = -1;
+      p.arms.forEach((arm, k) => {
+        const g = arm.grip;
+        const d = g ? Math.hypot(g.x - p.body.x - arm.side * CFG.shoulderDX, g.y - p.body.y - CFG.shoulderDY) : 0;
+        if (d > far) {
+          far = d;
+          off = k;
+        }
+      });
+      if (off >= 0) {
+        this.release(p, off);
+        (p.arms[off] as Arm).slipCd = CFG.looseSlipT;
+        this.events.push({ type: 'slip', player: p.id, arm: off });
+      }
       p.arms.forEach((arm, k) => {
         const rel = { x: arm.hand.x - p.body.x, y: arm.hand.y - p.body.y };
         const was = this.caughtT.get(arm) ?? { still: 0, all: 0, at: { ...arm.hand }, rel };

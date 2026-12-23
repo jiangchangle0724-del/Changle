@@ -363,6 +363,14 @@ export const CFG = {
   looseSlide: 14,
   looseT: 0.2,
   looseMoveT: 0.45,
+  /**
+   * 胳膊伸直 90 px、手心到表面 10 px，抓着最远 100。一只手抓着缆车、一只手抓着地，会被拉到两三百 px，一松手引擎把欠的距离一步补上，
+   * 人飞出去一万 px/s。所以拉过 looseStretch px 的那只手自己滑脱，looseSlipT 秒里抓不了。
+   */
+  looseStretch: 128,
+  looseSlipT: 0.35,
+  /** 走一步引擎，谁的速度一下子多了这么多（px/s）就是算炸了（弹簧、甩人、被撞都到不了）：速度放回走之前的。 */
+  looseJump: 1500,
 
   // ---- 新机关（A12，Steve 11-18「机关太温和」）----
   /** 会塌的台子塌了多少秒长回来（关里没写 regrow 时）。 */
