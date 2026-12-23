@@ -88,7 +88,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     save(state);
-    document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+    const zh = state.lang === "zh";
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    // (what it is called on a home screen: public/manifest*.webmanifest, and an iPhone reads the meta)
+    document.querySelector('link[rel="manifest"]')?.setAttribute("href", `/manifest${zh ? "" : "-en"}.webmanifest`);
+    document.querySelector('meta[name$="app-title"]')?.setAttribute("content", zh ? "开席" : "Lazy Susan");
   }, [state]);
 
   // everyone's color goes with them, in every game that asks for it by their place (lib/people.ts)

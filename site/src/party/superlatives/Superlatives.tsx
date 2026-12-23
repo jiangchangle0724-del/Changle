@@ -1,6 +1,6 @@
 import { ArrowLeft, Eye, EyeOff, ImageDown, PenLine, Shuffle, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deckFor, defaultPacks, TITLES, type Pack } from "../../data/superlatives";
+import { deckFor, defaultPacks, inTurn, TITLE_PACK, TITLES, type Pack } from "../../data/superlatives";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Drinkers } from "../../games/rogueDrinkers";
@@ -12,6 +12,7 @@ import { reduced } from "../../lib/anim";
 import { personHue } from "../../lib/people";
 import { Deck } from "../../lib/random";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
 import { HIDDEN } from "../../shared/engine/games/superlatives";
@@ -100,13 +101,21 @@ export function Superlatives({ onBack }: { onBack: () => void }) {
 
 const add = (t: Tally, id: string, n = 1): Tally => ({ ...t, [id]: (t[id] ?? 0) + n });
 
+/** The packs in play, shuffled. */
+function deckOf(packs: readonly Pack[], family: boolean): Deck<T> {
+  const places = deckFor(packs, family);
+  const d = new Deck<T>(places.map((i) => TITLES[i]));
+  d.restore(inTurn(d.keep(), (k) => TITLE_PACK[places[k]] === "year"));
+  return d;
+}
+
 function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
   const { players, lang, family } = useStore();
   const zh = lang === "zh";
   const tr = (t: T) => (zh ? t.zh : t.en);
   const [packs, setPacks] = useState<Pack[]>(saved?.packs ?? defaultPacks(family));
   const [firstDeck] = useState(() => {
-    const d = new Deck<T>(deckFor(packs, family).map((i) => TITLES[i]));
+    const d = deckOf(packs, family);
     if (saved) d.restore(saved.cards);
     return d;
   });
@@ -195,7 +204,8 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const open = (from: number, upTo: number) => {
     clean();
     if (mode === "secret") {
-      setSlate(Array.from({ length: upTo - from + 1 }, drawn));
+      // (the night's first one is dealt already)
+      setSlate(Array.from({ length: upTo - from + 1 }, (_, i) => (from === 1 && i === 0 ? title : drawn())));
       setFirst(from);
       setBallots({});
       setPhase({ k: "pass", i: 0 });
@@ -211,7 +221,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   /** Other packs at the setup: a new deck from them. */
   const pickPacks = (next: Pack[]) => {
     setPacks(next);
-    deck.current = new Deck<T>(deckFor(next, family).map((i) => TITLES[i]));
+    deck.current = deckOf(next, family);
     setTitle(drawn());
   };
 
@@ -347,8 +357,9 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const last = useMemo(() => lastTitles({ ids: players.map((p) => p.id), awards, hits, nods, threw, rounds: round }), [players, awards, hits, nods, threw, round]);
 
   const btn = (label: React.ReactNode, run: () => void, o: { off?: boolean; ghost?: boolean; cls?: string } = {}) => (
-    <button type="button" className={`btn ${o.ghost ? "btn-ghost" : "btn-primary"} btn-lg ${o.cls ?? ""}`} disabled={o.off} aria-disabled={fresh || covering || undefined} onClick={guard(() => !covering && run())}>
+    <button type="button" className={`btn ${o.ghost ? "btn-ghost" : "btn-primary"} btn-lg ${o.cls ?? ""}`} disabled={o.off} aria-disabled={fresh || covering || undefined} onClick={guard(() => !covering && afterTap(run))}>
       {label}
+      <Tick />
     </button>
   );
   const holder = "named" in phase && phase.k === "peek-pass" ? star[phase.named] : phase.k === "pass" || phase.k === "whisper-pass" ? stars[phase.i] : null;
@@ -473,7 +484,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const drinkers = penalty.call?.kind === "everyone" ? stars : phase.k === "win" ? phase.winners.map((id) => star[id]) : "named" in phase ? [star[phase.named]] : [];
 
   return (
-    <GameShell setup={setup} title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
+    <GameShell setup={setup} title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} hats={drinkers.map((s) => s.hat)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
       <Theatre scene={scene} shut={covering || curtained} inner={body}>
         {phase.k === "setup" && (
           <div className="aw-wait">
@@ -496,10 +507,12 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => change(drawn())}>
                     <Shuffle size={15} aria-hidden="true" />
                     {zh ? "换一个" : "Another"}
+                    <Tick />
                   </button>
                   <button type="button" className="btn btn-ghost btn-sm" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
                     <PenLine size={15} aria-hidden="true" />
                     {zh ? "自己出" : "Write one"}
+                    <Tick />
                   </button>
                 </div>
               )
@@ -580,7 +593,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               ref={envelope}
               label={zh ? "装着得奖人的信封，往上拉开" : "The winner's envelope: pull the card up"}
               hint={zh ? `请 ${host.name} 往上拉` : `${host.name}, pull it up`}
-              card={<SlipWinner stars={t.winners.map((id) => star[id])} names={and(t.winners)} />}
+              card={<SlipWinner stars={t.winners.map((id) => star[id])} names={and(t.winners)} title={tr(award.t)} />}
               onStep={() => setUnsealed(true)}
               onOut={() => crown(t.winners, t.counts)}
             />
@@ -621,7 +634,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         )}
 
         {phase.k === "ceremony" && <FinaleScene people={stars} last={last} awards={awards} best={bestOf({ ids: players.map((p) => p.id), awards })} tr={tr} zh={zh} onPick={setPoster} />}
-        <PosterSheet open={poster !== null} who={poster || null} onWho={(id) => setPoster(id ?? "")} onClose={() => setPoster(null)} night={{ lang: zh ? "zh" : "en", people: stars, titles: last, awards, best: bestOf({ ids: players.map((p) => p.id), awards }) }} mode="one" />
+        <PosterSheet open={poster !== null} who={poster || null} onWho={(id) => setPoster(id ?? "")} onClose={() => setPoster(null)} night={{ year: packs.includes("year"), lang: zh ? "zh" : "en", people: stars, titles: last, awards, best: bestOf({ ids: players.map((p) => p.id), awards }) }} mode="one" />
       </Theatre>
       {counting && (
         <Count

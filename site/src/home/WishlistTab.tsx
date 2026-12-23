@@ -4,6 +4,7 @@ import { isOwner, useAccount } from "../account/AccountContext";
 import { LateSheet, ScreenGuard } from "../components/ScreenGuard";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
+import { Tick } from "../lib/tick";
 import { nyeNow, readdress } from "../router";
 import type { Wish } from "../shared/wish";
 import { useStore } from "../store";
@@ -484,9 +485,11 @@ function Wishes({ first }: { first?: number }) {
           >
             <Dices aria-hidden="true" />
             {W[w ? "next" : "shake"][lang]}
+            <Tick />
           </button>
           <button type="button" className="pick-start" onClick={write}>
             {W.wish[lang]}
+            <Tick />
           </button>
           {w ? (
             <button type="button" className="pick-side" onClick={() => share(w)}>

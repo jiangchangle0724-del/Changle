@@ -11,6 +11,7 @@ import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
 import { Button } from "../../ui/Button";
+import { afterTap, Tick } from "../../lib/tick";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { deckArt, noteArt, padOf, POSTIT_ART, warm } from "./art";
 import { BUZZ, buzz, paper, tick } from "./feel";
@@ -198,11 +199,17 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     if (deck.group === "own" && deck.words.length) void document.fonts?.load(marker(40), deck.name.zh + deck.words.map((w) => w.zh + w.en).join("")).catch(() => {});
   }, [deck]);
 
+  /** A tap that moves the game on. */
+  const go = (to: () => void) => {
+    tick();
+    afterTap(to);
+  };
   const begin = async () => {
     tick();
     // (both inside this tap: an iPhone asks again about a camera that is opened outside one)
     film.arm();
     if (sensors === "off") await enableSensors();
+    else await new Promise<void>((on) => afterTap(on));
     const kept = resume.current?.i === i ? resume.current : null;
     resume.current = kept;
     if (kept?.word) setWord(kept.word);
@@ -371,30 +378,37 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const next = phase.k === "done" && i + 1 < people.length ? people[i + 1] : null;
   /** enough on it to play */
   const enough = deck.group !== "own" || deck.words.length >= OWN.least;
+  // (each its own button: one that turned into the next would show its colours changing)
   const actions =
     phase.k === "setup" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => (enough ? setPhase({ k: "ready", i: 0 }) : (tick(), write(deck.id)))}>
+      <button key="start" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => (enough ? setPhase({ k: "ready", i: 0 }) : write(deck.id)))}>
         {enough ? (zh ? "开始" : "Start") : deck.words.length ? (zh ? `接着写，还差 ${OWN.least - deck.words.length} 个` : `Keep writing, ${OWN.least - deck.words.length} to go`) : zh ? "写一本" : "Write one"}
+        <Tick />
       </button>
     ) : phase.k === "ready" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
+      <button key="ready" type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
         {sensors === "asking" ? (zh ? "正在开启动作感应" : "Turning on motion") : zh ? "准备好了" : "I'm ready"}
+        <Tick />
       </button>
     ) : phase.k === "done" && next ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: i + 1 })}>
+      <button key="next" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => setPhase({ k: "ready", i: i + 1 }))}>
         {zh ? `下一位：${next.name}` : `Next: ${next.name}`}
+        <Tick />
       </button>
     ) : phase.k === "done" && !alone ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "final" })}>
+      <button key="who" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => setPhase({ k: "final" }))}>
         {zh ? "看谁猜得最多" : "See who got the most"}
+        <Tick />
       </button>
     ) : phase.k === "done" || phase.k === "final" ? (
       <>
-        <button type="button" className="btn btn-lg" onClick={another}>
+        <button key="another" type="button" className="btn btn-lg" onClick={() => go(another)}>
           {zh ? "换一本词" : "Another deck"}
+          <Tick />
         </button>
-        <button type="button" className="btn btn-primary btn-lg" onClick={again}>
+        <button key="again" type="button" className="btn btn-primary btn-lg" onClick={() => go(again)}>
           {zh ? "再来一轮" : "Go again"}
+          <Tick />
         </button>
       </>
     ) : undefined;
@@ -518,8 +532,9 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             {/* (its place is kept while the piles grow, so nothing moves when it turns up) */}
             <div className={`pi-share ${counted ? "is-in" : ""}`}>
               {filmed[0] && <FilmsButton film={filmed[0]} disabled={!counted} zh={zh} onOpen={() => setWatch(filmed[0].id)} />}
-              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => setPoster(true)}>
+              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => (tick(), setPoster(true))}>
                 {zh ? "发战报" : "Share the round"}
+                <Tick />
               </Button>
             </div>
             <PosterSheet

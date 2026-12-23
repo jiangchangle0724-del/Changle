@@ -42,6 +42,8 @@ import { PARTS } from "./parts";
 import { Mini, stock, type Shelf } from "./thumbs";
 import { DIRECT, P, REST, SIZE, Springs, type Pose } from "./pose";
 import { makeRig } from "./rig";
+import { SEAT, SEAT_MOODS } from "../../shared/seat";
+import { CAUGHT } from "./seat";
 
 export type View = "full" | "head" | "body" | "feet";
 export type Touch = "head" | "body" | "feet" | "dizzy";
@@ -53,6 +55,8 @@ const VIEWS: Record<View, { y: number; tall: number; wide: number; pitch: number
   body: { y: 0.66, tall: 1.5, wide: 1.5, pitch: 6 },
   feet: { y: 0.5, tall: 1.3, wide: 1.4, pitch: 9 },
 };
+/** a seat's picture: this much of the toy's own units from top to bottom, looked at from a little above, as a table is */
+const SEATED = { y: 1.5, tall: 2.72, pitch: 11 };
 const FX_MAX = 16;
 const TAU = Math.PI * 2;
 
@@ -1049,66 +1053,131 @@ export class ToyStage {
     this.r.render(this.scene, c);
   }
 
-  /**
-   * A picture of it as it stands: see-through behind, or on `bg`. `yaw` turns it (degrees), `pose` is
-   * a move caught at a moment; the stage goes on as if nothing had happened.
-   */
-  shot(o: { w: number; h: number; view?: View; yaw?: number; stand?: boolean; move?: MoveId; at?: number; zoom?: number; dy?: number; mood?: Mood }): HTMLCanvasElement {
-    const { r, cam } = this;
+  /** Lends the stage out for pictures: whatever `f` does to it, it goes on after as if nothing had happened. */
+  private aside<T>(f: () => T): T {
+    const { r } = this;
     const keep = { view: this.view, lens: { ...this.lens }, at: { ...this.at }, yaw: this.table.rotation.y, ratio: r.getPixelRatio(), exposure: r.toneMappingExposure, sway: this.heads.uSway.value.clone() };
-    const pose = new Float32Array(SIZE);
-    const out = runMove(o.move ?? "idle", o.at ?? 0, pose);
-    this.rig.pose(pose);
-    this.table.rotation.y = (((o.yaw ?? 0) + (o.move ? (TURN[o.move] ?? 0) : 0)) * Math.PI) / 180;
-    this.heads.uSway.value.set(0, 0, 0);
-    this.table.updateMatrixWorld(true);
-    const props = [...this.props].map(([id, g]): [Group, boolean] => [g, id === (o.move && MOVE[o.move].prop?.id)]);
-    const shown = props.map(([g]) => g.visible);
-    for (const [g, on] of props) g.visible = on;
-    if (o.move) this.grip(out, o.move);
-    this.stand.group.visible = o.stand ?? false;
+    const props = [...this.props.values()].map((g): [Group, boolean] => [g, g.visible]);
     const motes = [...this.moteMesh.values()].map((m) => m.count);
     for (const m of this.moteMesh.values()) m.count = 0;
-    drawFace(this.faceG, { toy: this.toy, mood: o.mood ?? out.mood, blink: 0, lookX: out.lookX, lookY: out.lookY, open: out.open });
-    this.faceT.needsUpdate = true;
-    cam.clearViewOffset();
-    cam.aspect = o.w / o.h;
-    this.view = o.view ?? "full";
-    this.aim();
-    Object.assign(this.lens, this.at);
-    this.lens.d /= o.zoom ?? 1;
-    this.lens.y += o.dy ?? 0;
+    this.heads.uSway.value.set(0, 0, 0);
+    this.cam.clearViewOffset();
     r.toneMappingExposure = 1;
     r.setPixelRatio(1);
-    // drawn twice the size and brought down, for clean edges
-    const k = Math.min(2, Math.max(1, Math.floor(2400 / Math.max(o.w, o.h))));
-    r.setSize(o.w * k, o.h * k, false);
-    this.skeleton.update();
-    this.draw();
-    const c = document.createElement("canvas");
-    c.width = o.w;
-    c.height = o.h;
-    const g = c.getContext("2d")!;
-    g.imageSmoothingQuality = "high";
-    g.drawImage(r.domElement, 0, 0, o.w, o.h);
-    // and everything back
-    this.view = keep.view;
-    this.frame();
-    Object.assign(this.lens, keep.lens);
-    Object.assign(this.at, keep.at);
-    this.heads.uSway.value.copy(keep.sway);
-    this.table.rotation.y = keep.yaw;
-    props.forEach(([g], i) => (g.visible = shown[i]));
-    this.stand.group.visible = !this.o.bare;
-    [...this.moteMesh.values()].forEach((m, i) => (m.count = motes[i]));
-    this.rig.pose(this.springs.at);
+    try {
+      return f();
+    } finally {
+      this.view = keep.view;
+      this.frame();
+      Object.assign(this.lens, keep.lens);
+      Object.assign(this.at, keep.at);
+      this.heads.uSway.value.copy(keep.sway);
+      this.table.rotation.y = keep.yaw;
+      for (const [g, on] of props) g.visible = on;
+      this.stand.group.visible = !this.o.bare;
+      [...this.moteMesh.values()].forEach((m, i) => (m.count = motes[i]));
+      this.rig.pose(this.springs.at);
+      this.table.updateMatrixWorld(true);
+      this.faceKey = "";
+      r.toneMappingExposure = keep.exposure;
+      r.setPixelRatio(keep.ratio);
+      r.setSize(this.size.w, this.size.h, false);
+      this.draw();
+    }
+  }
+  /** Stands it in a pose, turned so (degrees), with what the move holds, and paints the face for it. */
+  private strike(pose: Pose, out: Out, move: MoveId | undefined, turn: number, blink = 0) {
+    this.rig.pose(pose);
+    this.table.rotation.y = (turn * Math.PI) / 180;
     this.table.updateMatrixWorld(true);
-    this.faceKey = "";
-    r.toneMappingExposure = keep.exposure;
-    r.setPixelRatio(keep.ratio);
-    r.setSize(this.size.w, this.size.h, false);
-    this.draw();
-    return c;
+    for (const [id, g] of this.props) g.visible = id === (move && MOVE[move].prop?.id);
+    if (move) this.grip(out, move);
+    drawFace(this.faceG, { toy: this.toy, mood: out.mood, blink, lookX: out.lookX, lookY: out.lookY, open: out.open });
+    this.faceT.needsUpdate = true;
+    // (three.js moves a skeleton once a frame, and may think this one has had its turn)
+    this.skeleton.update();
+  }
+
+  /**
+   * A picture of it as it stands: see-through behind, or on `bg`. `yaw` turns it (degrees), `pose` is
+   * a move caught at a moment.
+   */
+  shot(o: { w: number; h: number; view?: View; yaw?: number; stand?: boolean; move?: MoveId; at?: number; zoom?: number; dy?: number; mood?: Mood }): HTMLCanvasElement {
+    return this.aside(() => {
+      const pose = new Float32Array(SIZE);
+      const out = runMove(o.move ?? "idle", o.at ?? 0, pose);
+      if (o.mood) out.mood = o.mood;
+      this.strike(pose, out, o.move, (o.yaw ?? 0) + (o.move ? (TURN[o.move] ?? 0) : 0));
+      this.stand.group.visible = o.stand ?? false;
+      this.cam.aspect = o.w / o.h;
+      this.view = o.view ?? "full";
+      this.aim();
+      Object.assign(this.lens, this.at);
+      this.lens.d /= o.zoom ?? 1;
+      this.lens.y += o.dy ?? 0;
+      // drawn twice the size and brought down, for clean edges
+      const k = Math.min(2, Math.max(1, Math.floor(2400 / Math.max(o.w, o.h))));
+      this.r.setSize(o.w * k, o.h * k, false);
+      this.draw();
+      const c = document.createElement("canvas");
+      c.width = o.w;
+      c.height = o.h;
+      const g = c.getContext("2d")!;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(this.r.domElement, 0, 0, o.w, o.h);
+      return c;
+    });
+  }
+
+  /** Itself from the waist up in every mood it can be in at a table, on one canvas (shared/seat.ts). Every toy at the same size. (`readyProps` first: it raises a glass.) */
+  seated(): HTMLCanvasElement {
+    const { cell, cols, rows } = SEAT;
+    return this.aside(() => {
+      const c = document.createElement("canvas");
+      c.width = cell * cols;
+      c.height = cell * rows;
+      const g = c.getContext("2d")!;
+      g.imageSmoothingQuality = "high";
+      this.stand.group.visible = false;
+      this.cam.aspect = 1;
+      const half = Math.tan((this.cam.fov / 2) * (Math.PI / 180));
+      Object.assign(this.lens, { y: SEATED.y, d: SEATED.tall / 2 / half, pitch: SEATED.pitch });
+      this.r.setSize(cell * 2, cell * 2, false);
+      SEAT_MOODS.forEach((m, i) => {
+        const how = CAUGHT[m];
+        const pose = new Float32Array(SIZE);
+        const out = runMove(how.move, (how.at ?? 0) * MOVE[how.move].loop, pose);
+        how.pose?.(pose);
+        out.mood = how.mood ?? {};
+        out.open = how.open ?? out.open;
+        [out.lookX, out.lookY] = how.look ?? [0, 0];
+        this.strike(pose, out, how.holds ? how.move : undefined, how.turn ?? 0, how.blink);
+        // (seen from across a table: what it holds is a size larger)
+        this.propG.scale.setScalar(how.holds ? 1.45 : 1);
+        this.float(how.heart);
+        this.draw();
+        g.drawImage(this.r.domElement, (i % cols) * cell, Math.floor(i / cols) * cell, cell, cell);
+      });
+      this.propG.scale.setScalar(1);
+      this.float();
+      return c;
+    });
+  }
+
+  /** One heart in the air for a picture, so far from its right hand; without a place, none. */
+  private float(from?: [number, number, number]) {
+    const mesh = this.moteMesh.get("heart");
+    if (!mesh) return;
+    mesh.count = from ? 1 : 0;
+    if (!from) return;
+    this.rig.handR.getWorldPosition(dummy.position).add(tmpA.set(...from));
+    dummy.quaternion.copy(this.cam.quaternion).multiply(quatA.setFromEuler(dummyE.set(0, -0.25, 0.16)));
+    dummy.scale.setScalar(2.3);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(0, dummy.matrix);
+    mesh.setColorAt(0, new Color("#ff4b6e"));
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
   /**
@@ -1208,9 +1277,9 @@ export class ToyStage {
     return stock(shelf);
   }
 
-  /** what every move holds, ready for its picture */
+  /** what every move holds (and a heart), ready for its picture */
   readyProps() {
-    return Promise.all(Object.values(MOVE).flatMap((m) => (m.prop ? [this.prop(m.prop.id, m.prop.at)] : [])));
+    return Promise.all([this.fxReady("heart"), ...Object.values(MOVE).flatMap((m) => (m.prop ? [this.prop(m.prop.id, m.prop.at)] : []))]);
   }
 
   dispose() {

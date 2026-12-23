@@ -57,7 +57,7 @@ export function shotAt(
   // Keep looking at the stamped space if Immigration takes the token away.
   const point = t >= plan.t.land ? plan.legs[last].to : lin;
 
-  // At 150 ms/space the walk alone uses all 60°/s. Ease the table's share
+  // At 230 ms/space the walk alone uses 40 of the 60°/s. Ease the table's share
   // of the lead in over a longer distance when necessary (smooth's steepest
   // slope is 1.5). The camera frames the remainder without turning faster.
   const spare = per / turnMs - 1;

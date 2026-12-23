@@ -356,7 +356,7 @@ fills the screen). The big screen always fits the whole board.
   computer teams play quickly) only dips it. By the clock, where frames come slowly too. Not at the
   size that shows the whole board, which stays still; not with reduced motion; a finger on the map
   ends it; this phone's own move takes the view over as pushed in as it is and gives it back at the
-  size's own. With the 3D board the camera is the map's, so the travelers and the table come closer
+  size's own (a turn that passed meanwhile gets its push then). With the 3D board the camera is the map's, so the travelers and the table come closer
   with it. (Under a test robot it's off, the tests measuring a map at rest, unless one asks:
   `window.__turnPush`.)
 * **Two fingers.** On a phone two fingers do what they do on a map app (`onSize`, `onTurn`, `onLean` in
@@ -553,28 +553,34 @@ Issue #44's part 1: the world inside the printed ring is real.
 ## Your move, first-person
 
 From the press on the dice to the question after the landing, in beats every screen plays from the
-server's moment of the throw (`ui/ridePlan.ts`, the beat sheet's clock):
+server's moment of the throw (`ui/ridePlan.ts`; the beat sheet's clock is `room/beats.ts`):
 
 | ms from the throw | what happens |
 | --- | --- |
 | 0 | the dice tumble (on the thrower's phone from the press, before the server answers) |
 | 600 | they settle, the number jumps out; the camera pushes in for 300 ms, without turning |
-| 900 | the walk: 200 ms a space, a long move runs (1.8 s at most), never under 150 ms a space |
+| 900 | the walk: 290 ms a space, a long move steps along (3 s at most), never under 230 ms a space: each space can be counted as it's stepped on (12-22, Steve: slower; it was 200 and 150) |
 | land | the stamp comes down (80 ms; the 3D board's real one has been falling for 300), holds (120 ms), lifts and leaves its ink; Immigration's gate +400 ms |
 | land + 80 | the stamp touches the page (`BEAT.touch`): its thump is booked for this moment, the phone buzzes, the camera's knock is at its deepest, the traveler's dip is at its lowest; from here the traveler turns to the table |
 | land + 350 | the question is back, while the camera pulls out (500 ms, without turning) |
 
-A card that sends the token on pauses 300 ms on its space, then walks 150 ms a space, or fades
+A card that sends the token on pauses 300 ms on its space, then walks 230 ms a space, or fades
 (500 ms) when it's more than six spaces. Later turns go quicker (pace 0.85 from a team's 4th turn,
-0.7 from its 11th; a second throw after doubles at 0.85 at most), never past 150 ms a space. A tap
-on the board skips to the stamp, a second past it. Worst case, from the press to the question: 4.2 s
+0.7 from its 11th; a second throw after doubles at 0.85 at most), never past 230 ms a space. A tap
+on the board skips to the stamp, a second past it. Worst case, from the press to the question: 5.3 s
 (`tests/ride-oracle.test.ts`, 10,000 throws), against 1.7 s before the ride existed.
+
+The server waits by the same sums (`beats.ts` `playMs`): computer teams decide nothing (a purchase, the
+end of their turn, the next throw) until the last token is down on every screen and what came of it is
+showing (`room.ts` `movedAt`), so two moves never play on top of each other, and nobody's turn comes,
+taking every camera over to them, while a computer's token is still walking. A computer's turn takes
+about 8 s. The waiting teams' question never comes sooner than 6 s after a throw.
 
 * **One camera move at a time** (motion sickness). On a phone the table rests with the team's own
   token at 9 o'clock. Push in and pull out without turning. In between, the 3D camera follows a
   point 0.6 of a space ahead, easing in over the first space and out over the last (no lead on a
-  single step). The table turns at most 60 degrees a second. At 150 ms a space the walk uses all
-  of that, so the camera pans to carry whatever lead the turn can't. Over the last space and a
+  single step). The table turns at most 60 degrees a second. At 230 ms a space the walk uses 40
+  of that, and the camera pans to carry whatever lead the turn can't. Over the last space and a
   half it comes 6% closer and 3 degrees lower, holding there for the stamp and pulling out from
   there. With the stamp the picture dips 3 CSS px and comes back in 160 ms. The big screen gets
   half the lead, approach and dip. All three follow the walk's clock (`ui/rideCam.ts`).
@@ -1150,8 +1156,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   gold as money comes in and dipping as it goes, the change floating off below it, with the till or
   the pay sound (a city bought or a building has its own). Several payments at once set off 0.28 s
   apart. With reduced motion the cash simply changes, with its sound. Each move's money shows with
-  its own token's stamp, even as the computer's teams throw one after another (each waits 0.9 s, a
-  move plays for 3 or so): `useHeld` keeps a step for each move, and the wallet's notes come in
+  its own token's stamp, even where one move comes before the last has played (a quick person's throw):
+  `useHeld` keeps a step for each move, and the wallet's notes come in
   batches the cash counts with, one each (`batchesAt`).
 * **A card** (`CardFace` in `ui/Moments.tsx`) comes off its deck: it lies face down on top of the pile
   (the deck's own backs: the journey cards' stripes, the postcards' in the gel), lifts off it at a

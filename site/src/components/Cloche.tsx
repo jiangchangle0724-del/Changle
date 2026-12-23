@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { gsap, reduced } from "../lib/anim";
 import { haptic, sfx } from "../lib/sfx";
+import { afterTap, Tick } from "../lib/tick";
 import { useStore } from "../store";
 import { prop, warm } from "../ui/props";
 
@@ -73,11 +74,12 @@ export function Cloche({
           onClick={() => {
             if (sound) sfx.lift();
             haptic(12);
-            onOpen();
+            afterTap(onOpen);
           }}
         >
           <CoverDish lid={lid} />
           <span className="cloche-hint">{label ?? ui("tapToReveal")}</span>
+          <Tick />
         </button>
       )}
     </div>

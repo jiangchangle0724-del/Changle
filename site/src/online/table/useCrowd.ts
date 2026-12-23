@@ -8,7 +8,7 @@ import type { Mood } from "./Guest";
 import { seating, toward } from "./layout";
 import type { Crowd } from "./RoundTable";
 
-export const FEELS: Record<Reaction, Mood> = { cheers: "cheer", nice: "happy", haha: "squeeze", drink: "wow" };
+export const FEELS: Record<Reaction, Mood> = { cheers: "toast", nice: "love", haha: "laugh", drink: "drink" };
 
 /**
  * What everyone at the table is up to: a face for what just happened to them, a word over their head,

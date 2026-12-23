@@ -33,6 +33,12 @@ window.addEventListener("vite:preloadError", (e) => {
 
 watchPictures();
 
+// Chrome offers once, soon after the page opens, to put the site on the phone's home screen: kept for whoever asks (lib/install.ts)
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  window.installOffer = e as typeof window.installOffer;
+});
+
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const register = () => {
     // Installation is optional: a browser that cannot store an offline copy still opens the site.

@@ -26,6 +26,19 @@ function look(): boolean {
   }
 }
 
+/**
+ * What fills the whole screen of a phone ends where the phone's own bars begin, and those are the page's
+ * night color: laid over the picture, two soft shadows take it there (styles/draw-wall.css), so no edge
+ * runs across under the clock. Returns: not any more.
+ */
+export function edges(): () => void {
+  const e = document.createElement("i");
+  e.className = "dg-edges";
+  e.setAttribute("aria-hidden", "true");
+  document.body.append(e);
+  return () => e.remove();
+}
+
 /** the bricks on the big screen's stage, against a phone's */
 const STAGE_BRICKS = 1.7;
 
@@ -68,6 +81,7 @@ export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement 
       onNeon(null);
       return;
     }
+    const noEdges = inside ? () => {} : edges();
     let watched: HTMLElement | null = null;
     const fit = () => {
       const c = canvas.getBoundingClientRect();
@@ -126,6 +140,7 @@ export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement 
       window.clearTimeout(lost);
       lost = window.setTimeout(() => {
         canvas.style.display = "none";
+        noEdges();
         onNeon(null);
       }, 1500);
     };
@@ -145,6 +160,7 @@ export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement 
       onNeon(null);
       neon.destroy();
       canvas.remove();
+      noEdges();
     };
     // the wall is put up once, with the screen
     // eslint-disable-next-line react-hooks/exhaustive-deps

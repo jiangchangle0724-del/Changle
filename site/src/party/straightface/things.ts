@@ -20,11 +20,11 @@ export const THING = {
   mortar: prop("mortar"),
 } as const;
 
-/** 骰子团子 in each part, and how the judge and the best bluffer take the verdict. */
+/** 骰子团子 in each part (the two that stand out of a book as big as the screen, drawn that big), and how the judge and the best bluffer take the verdict. */
 export const CAST = {
   judge: prop("part-judge"),
-  honest: prop("part-honest"),
-  bluffer: prop("part-bluffer"),
+  honest: prop("part-honest-big"),
+  bluffer: prop("part-bluffer-big"),
   right: prop("judge-right"),
   fooled: prop("judge-fooled"),
   master: prop("bluffer-master"),
@@ -37,7 +37,7 @@ export function warmThings() {
 }
 /** Those the verdict needs, asked for while someone is still explaining. */
 export function warmVerdict() {
-  warm(["part-honest", "part-bluffer", "judge-right", "judge-fooled", "bluffer-master", "bluffer-caught", "mortar"]);
+  warm(["part-honest-big", "part-bluffer-big", "judge-right", "judge-fooled", "bluffer-master", "bluffer-caught", "mortar"]);
 }
 
 /** What a face puts on: the judge's wig, the honest one's halo, a bluffer's moustache; at the end, the first in the dictionary's cap. */

@@ -3,7 +3,7 @@ import { lazy, Suspense, useState, type MouseEvent, type ReactNode } from "react
 import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import { homeSfx as sfx } from "../lib/homeAudio";
-import { go, pathOf, type Route } from "../router";
+import { goPlace, pathOf, type Route } from "../router";
 import { lastRoom } from "../online/phone";
 import { useStore } from "../store";
 import { leavePlace } from "./places";
@@ -45,7 +45,7 @@ export function Dock({ at }: { at: Place }) {
         if (at === id) return window.scrollTo({ top: 0, behavior: "smooth" });
         sfx.tap();
         leavePlace(at, id);
-        go(ROUTES[id], true);
+        goPlace(ROUTES[id]);
       }}
     >
       <span className="dock-icon">

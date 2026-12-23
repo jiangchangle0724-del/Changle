@@ -25,6 +25,26 @@ export const SCRIPTED: ReadonlySet<string> = new Set([
   "eu-christmas-market-cashbox", "eu-eurovision-scores", "eu-nonna-sauce", "family-paternity-at-the-party",
   "love-knock-on-the-brides-door", "palace-left-handed-consort", "love-two-boyfriends-one-birthday",
   "family-two-lost-heiresses", "show-the-top-tipper", "solo-paternity-results", "solo-ceo-surprise-wedding",
+  // the second book (dramaScripts2.ts): the rest of the scenes everyone can play
+  "office-missing-bonus", "family-heirloom-receipt", "love-rainy-umbrella", "office-remote-beach",
+  "crime-library-last-page", "show-cooking-score", "office-hot-pot-both-spicy", "crime-night-market-recipe",
+  "palace-silent-firecrackers", "crime-costco-massage-chair", "palace-mooncake-crescent", "office-money-tree",
+  "office-skytrain-laptop", "family-mom-phone-locked", "family-new-car-scratch", "show-rehearsal-leak",
+  "love-library-letter", "crime-porch-package", "palace-decree-extra-stroke", "crime-escape-room-key",
+  "family-parents-chat", "crime-cruise-necklace", "palace-banquet-seal", "crime-mansion-wine",
+  "palace-exam-blank-scroll", "office-recalled-message", "crime-halloween-ballot-box",
+  "family-mahjong-red-dragon", "show-ktv-perfect-score", "love-secret-santa-letter", "solo-birthday-call",
+  "solo-museum-guide", "solo-palace-audition", "solo-livestream-shampoo", "solo-restaurant-proposal",
+  // the third (dramaScripts3.ts): the spicy ones, so every scene in the game has its lines
+  "palace-poisoned-soup", "family-downpayment-envelope", "family-will-parking", "love-wedding-plus-one",
+  "love-honeymoon-refund", "office-promotion-toast", "office-expense-yacht", "crime-auction-empty-frame",
+  "crime-manor-recording", "palace-jade-betrothal", "palace-vault-echo", "show-reunion-cue", "show-awards-envelope",
+  "love-wedding-eve-photo", "palace-garden-love-letter", "family-surprise-heir", "family-will-last-page",
+  "office-raffle-hotel-receipt", "love-whistler-toothbrush", "family-red-envelope-double", "love-valentine-lunch",
+  "palace-hairpin-guardroom", "family-designer-bag", "show-charity-stream", "love-hotel-welcome-back",
+  "office-shared-screen-babe", "crime-poker-night-ring", "love-time-capsule-letter", "office-salary-sheet-leak",
+  "palace-lantern-masked-dancer", "show-villa-two-kisses", "love-who-objected", "show-wrap-party-leak",
+  "solo-ceo-press", "solo-eulogy", "solo-bachelorette-speech", "solo-splitting-the-assets",
 ]);
 
 /** This scene has a 新手 script. */

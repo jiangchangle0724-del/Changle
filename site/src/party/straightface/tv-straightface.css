@@ -216,9 +216,10 @@
   display: block;
   height: var(--fig-h);
 }
-/* (a drawing from head to foot: down to the chest) */
+/* (their own figure, from head to foot and more than half of it head: down to the collar, so the microphones
+   don't stand before its eyes) */
 .lect-person.is-drawn {
-  --fig-h: 470px;
+  --fig-h: 360px;
 }
 .tvsf-talk .lect-lamp {
   inset: 0 -40px 12%;
@@ -392,6 +393,10 @@
 .tvsf-show .show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]) {
   font-size: 96px;
 }
+/* (in English the verdict is a sentence: in one line, so that the book under it keeps its place) */
+.tvsf-show .show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]):lang(en) {
+  font-size: 80px;
+}
 .tvsf-show .show-line .worn {
   --ws: 84px !important;
   margin-inline-start: 40px;
@@ -404,7 +409,7 @@
 .tvsf-show .show .show-row {
   --cols: var(--n) !important;
   --dw: min(250px, calc(1420px / var(--n) - 40px)) !important;
-  gap: 40px;
+  --across: 40px !important;
 }
 .tvsf-show .show-name {
   min-height: 84px;
@@ -537,6 +542,13 @@
 .tvsf-champ:is(:has(+ .tvsf-champ), .tvsf-champ + .tvsf-champ) {
   --fig-h: 190px;
 }
+/* (their own figure is as tall as its box, with no room kept over it for a cap) */
+.tvsf-champ.is-drawn {
+  --fig-h: 380px;
+}
+.tvsf-champ.is-drawn:is(:has(+ .tvsf-champ), .tvsf-champ + .tvsf-champ) {
+  --fig-h: 250px;
+}
 /* the cap, over a head that hops: the same box as the figure's own hats, and the same hop */
 .tvsf-cap {
   position: absolute;
@@ -567,17 +579,17 @@
 .tvsf-page .entry {
   min-height: 450px;
 }
-.tvsf-page .slip .slip-who .entry-word {
+.tvsf-page .sf-slip .sf-slip-who .entry-word {
   font-size: clamp(44px, calc(600px / var(--ems)), 92px);
 }
 .tvsf-page .entry-def {
   font-size: 41px;
   line-height: 1.36;
 }
-.tvsf-page .slip-use {
+.tvsf-page .sf-slip-use {
   font-size: 34px;
 }
-.tvsf-page .slip-use b {
+.tvsf-page .sf-slip-use b {
   padding: 2px 12px;
   border-width: 2px;
 }
