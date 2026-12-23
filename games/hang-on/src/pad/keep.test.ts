@@ -21,6 +21,17 @@ describe('菜单开着的时候手不松', () => {
     expect(k.apply(false, false, [true, true], 200)).toEqual([false, true]);
   });
 
+  it('开菜单的时候手指还按着，菜单开着才抬起来：也不松', () => {
+    const k = new Keep();
+    k.start([false, true]);
+    expect(k.apply(false, true, [false, true], 0)).toEqual([false, true]);
+    expect(k.apply(false, false, [false, true], 100)).toEqual([false, true]);
+    // 一直按到菜单关上：交还给他
+    k.end(200);
+    expect(k.apply(false, true, [false, true], 300)).toEqual([false, true]);
+    expect(k.apply(false, false, [false, true], 400)).toEqual([false, false]);
+  });
+
   it('手滑了、摔了、换了一局：不再抓，也不会自己抓回去', () => {
     const k = new Keep();
     k.start([true, false]);
