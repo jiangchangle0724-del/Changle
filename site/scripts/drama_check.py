@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
 from drama_table import (  # noqa: E402
-    LANG, MAIN, PICKS, SHOWS, ballot, clear_stamps, cut, errors, fails, finish, me, next_act, ok, one_phone, past_lots,
+    LANG, MAIN, PICKS, SHOWS, ballot, clear_stamps, cut, errors, fails, finish, me, member, next_act, ok, one_phone, past_lots,
     phase, pick_show, press, read_cards, room_points, shot, sides, table, turn_card, until, view,
 )
 
@@ -173,6 +173,7 @@ def other(b, mode):
 def own(b):
     """现编一出: ideas in, the typewriter, and the curtain goes up on it."""
     pg = one_phone(b, 5, name="own")
+    member(pg)
     asks = []
     pg.on("request", lambda r: asks.append(json.loads(r.post_data)) if r.url.endswith("/ai/scene") and r.method == "POST" else None)
     pick_show(pg, "own")
@@ -372,7 +373,7 @@ def watch(b):
     """Five phones and a TV, two acts: volunteers, whose turn it is, who may turn the page, the ballots."""
     tv, P = table(b, 5)
     host = P[0]
-    ok(tv.locator(".tvd-bill").count() == 1, "the TV: tonight's poster")
+    ok(until(lambda: tv.locator(".tvd-bill").count() == 1, 5000), "the TV: tonight's poster")
     P[1].locator(".dm-who-me button").first.click()
     P[2].locator(".dm-who-me button").first.click()
     ok(until(lambda: view(host)["next"]["lo"] >= 2, 3000), "two volunteers, and everyone sees who")
@@ -447,6 +448,7 @@ def own_table(b):
     """现编一出 at a table: everyone's ideas, one typewriter on every screen."""
     tv, P = table(b, 4)
     host = P[0]
+    member(host)
     pick_show(host, "own")
     ok(until(lambda: bool(view(P[1]).get("own")), 3000), "everyone's asked for ideas")
     ok(until(lambda: view(host)["own"].get("only") == LANG, 3000), "every phone has said what it reads, and it's the same")

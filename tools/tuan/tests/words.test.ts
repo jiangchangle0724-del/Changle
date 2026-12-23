@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiError, HomePage, Made, OfferPage, OrderPage, SearchPage, ShopPage, WordsPage, Worded } from "../src/api";
-import { ASK_CHARS, ASK_TEXTS, inLang, keepsFacts, langOf, questionsOf, startOf, textsIn, tidySaid, toSay, wantedIn, type ShopText } from "../src/engine/words";
+import { ASK_CHARS, ASK_TEXTS, askedLang, inLang, keepsFacts, langOf, lineIn, questionsOf, startOf, textsIn, tidySaid, toSay, wantedIn, type ShopText } from "../src/engine/words";
 import { makeCode } from "../src/engine/ids";
 import { translateWords } from "../src/server/claude";
 import { sayDue, sayWords } from "../src/server/words";
@@ -62,6 +62,33 @@ describe("which texts are translated", () => {
   it("looks up the words on an answer, not its ids, units and codes; and the parts of names said together", () => {
     const texts = textsIn({ id: "a1b2c3", unit: "each", color: "coral", photo: "e6dc90afa82abac74185f94aba9c5699", shop: { name: "阿婆私房菜" }, lines: [{ name: "项链 · 珍珠", qty: 1000 }], areas: ["列治文"], n: 5, none: null });
     expect(texts).toEqual(["阿婆私房菜", "项链 · 珍珠", "项链", "珍珠", "列治文"]);
+  });
+});
+
+describe("in a line the site makes for somebody (T103)", () => {
+  const words: Record<string, string> = {
+    "云朵烘焙": "Cloud Bakery", "周日烘焙 · 每周五晚截单": "Sunday bakes · order by Friday night", "北海道吐司": "Hokkaido milk bread", "原味": "Original", "可颂": "Croissants", "中式八球": "Chinese 8-ball",
+    "巴斯克蛋糕（6 寸）": "Basque cheesecake, 6 inch", "大": "Large", "Milk Toast": "牛奶吐司", "Cloud Bakery": "云朵烘焙",
+  };
+  const en = (line: string) => lineIn(line, "en", (text) => words[text]);
+  const zh = (line: string) => lineIn(line, "zh", (text) => words[text]);
+  it("says the names in it, wherever they stand, and nothing else", () => {
+    expect(en("云朵烘焙 · 周日烘焙 · 每周五晚截单 · Put ABC123 in the payment note")).toBe("Cloud Bakery · Sunday bakes · order by Friday night · Put ABC123 in the payment note");
+    expect(en("Open now: 周日烘焙 · 每周五晚截单")).toBe("Open now: Sunday bakes · order by Friday night");
+    expect(en("Opens at 18:00: 周日烘焙 · 每周五晚截单")).toBe("Opens at 18:00: Sunday bakes · order by Friday night");
+    expect(en("北海道吐司 原味 · $9.00 (was $10.00) · 5 h left · 云朵烘焙")).toBe("Hokkaido milk bread Original · $9.00 (was $10.00) · 5 h left · Cloud Bakery");
+    expect(en("云朵烘焙 · 北海道吐司, 可颂 and 2 more")).toBe("Cloud Bakery · Hokkaido milk bread, Croissants and 2 more");
+    expect(en("云朵烘焙 · Sat Dec 26, 19:00–21:00 · 中式八球")).toBe("Cloud Bakery · Sat Dec 26, 19:00–21:00 · Chinese 8-ball");
+    expect(en("巴斯克蛋糕（6 寸） · Tap to review it")).toBe("Basque cheesecake, 6 inch · Tap to review it");
+    // (one it doesn't know stays, whole: 大 is a size, and no part of a name)
+    expect(en("大米团 · 王*美 joined your group buy")).toBe("大米团 · 王*美 joined your group buy");
+    expect(zh("开团了：Milk Toast")).toBe("开团了：牛奶吐司");
+    expect(zh("Cloud Bakery · Milk Toast、可颂 等 3 样")).toBe("云朵烘焙 · 牛奶吐司、可颂 等 3 样");
+    expect(zh("云朵烘焙 · 点一下写评价")).toBe("云朵烘焙 · 点一下写评价");
+  });
+
+  it("asks for a page in the language its browser says, or none", () => {
+    expect(["zh-CN,zh;q=0.9,en;q=0.8", "en-CA,en;q=0.9,zh-CN;q=0.8", "fr-CA,fr;q=0.9", "en;q=0.5,zh-TW", "fr,zh;q=0.4,en;q=0.7", "*", "", null].map(askedLang)).toEqual(["zh", "en", "en", "zh", "en", null, null, null]);
   });
 });
 
@@ -236,5 +263,36 @@ describe("商家的话，两种语言: the Worker", () => {
     expect(await due(at.shopId)).toBeNull();
     expect(await due(quiet.shopId)).not.toBeNull();
     expect((await call<ShopPage & Worded>("GET", `/shops/${at.slug}`)).data.saying).toMatchObject({ 阿婆私房菜: "Said (5)" });
+  });
+
+  it("a link's card and a calendar's event are said to whoever asked for them; nobody said: both names", async () => {
+    const at = await shop();
+    await sayWords(withKey, at.shopId, Date.now(), stand);
+    await call("POST", `/my/shops/${at.slug}/words`, SESSION.leader, { text: "阿婆私房菜", said: "Granny's Kitchen" });
+    const card = async (path: string, reads?: string) => {
+      const res = await worker.fetch(new Request(`https://changle.ca/tuan${path}`, { headers: { "cf-connecting-ip": "198.51.109.7", ...(reads ? { "accept-language": reads } : {}) } }), env);
+      const html = await res.text();
+      return { title: /<title>([^<]*)<\/title>/.exec(html)?.[1].replaceAll("&#39;", "'"), says: /<meta property="og:description" content="([^"]*)"/.exec(html)?.[1], found: /"alternateName":"([^"]*)"/.exec(html)?.[1] };
+    };
+    const site = "温村好物 Van Finds";
+    expect((await card(`/s/${at.slug}`, "en-CA,en;q=0.9")).title).toBe(`Granny's Kitchen · ${site}`);
+    expect((await card(`/s/${at.slug}`, "zh-CN,zh;q=0.9,en;q=0.5")).title).toBe(`阿婆私房菜 · ${site}`);
+    expect(await card(`/s/${at.slug}`)).toMatchObject({ title: `阿婆私房菜 Granny's Kitchen · ${site}`, found: "Granny's Kitchen" });
+    const offer = (await call<OfferPage & Worded>("GET", `/offers/${at.id}`)).data;
+    const theirs = await card(`/t/${at.id}`, "en");
+    expect(theirs.title).toBe(`${offer.saying![offer.offer.title]} · Granny's Kitchen · ${site}`);
+    expect(theirs.says).not.toMatch(/\p{Script=Han}/u);
+    const rice = offer.items.find((item) => item.name.startsWith("五常大米"))!;
+    expect((await card(`/t/${at.id}/${rice.id}`, "en")).title).toBe(`${[rice.name, rice.variant].filter(Boolean).map((one) => offer.saying![one] ?? one).join(" · ")} · Granny's Kitchen · ${site}`);
+    expect((await card(`/t/${at.id}/${rice.id}`)).title).toContain(rice.name);
+
+    // its bookings' calendar file, in the language of whoever took it
+    const plan = { on: true, unit: "table", shared: 0, kinds: [{ id: "round", name: "大圆桌", note: "", count: 2, price: null, seats: 10, minutes: null }], week: Array.from({ length: 7 }, () => ({ from: 0, to: 1440 })), shut: [], step: 30, least: 60, most: 240, lead: 0, ahead: 14, hold: 15, gap: 0, ask: false, live: false, line: false, address: "", note: "" };
+    expect((await call("POST", `/my/shops/${at.slug}/booking`, SESSION.leader, plan)).status).toBe(200);
+    await sayWords(withKey, at.shopId, Date.now(), stand);
+    const from = Math.ceil((Date.now() + DAY) / 1_800_000) * 1_800_000;
+    const event = async (lang: string) => /SUMMARY:(.*)\r/.exec(await (await worker.fetch(new Request(`https://changle.ca/tuan/api/shops/${at.slug}/booking.ics?at=${from}&end=${from + 3_600_000}&kind=round&lang=${lang}`), env)).text())?.[1];
+    expect(await event("en")).toBe("Granny's Kitchen · Said (3)");
+    expect(await event("zh")).toBe("阿婆私房菜 · 大圆桌");
   });
 });

@@ -97,6 +97,15 @@ sends `POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no 
 card has the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr,
 poster, venue, friend). Never send a name, an id, an email or anything else about a person.
 
+## When a page breaks
+
+A page of the main site tells of its own trouble since 2026-12-22 (`site/src/lib/oops.ts`): an error in our code, a
+screen that broke, one that stood still, lost its 3D picture or was closed by the phone, and nothing about who it
+was. Steve sees it in the back office (数据 · 出错) and pastes it to the chat it belongs to; `node scripts/where.mjs
+"<a line of the stack>"` in `site/` gives the line of the source. An error you catch yourself but a player still
+notices: `oops("error", e)`. A standalone app can send the same to `POST https://rooms.changle.ca/api/oops`
+(`site/worker/oops.ts` has the fields). Never put a name or anything a person typed into an error's message.
+
 ## Design
 
 * Follow [docs/DESIGN.md](docs/DESIGN.md) for the full rules.

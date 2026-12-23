@@ -281,6 +281,14 @@ export const momentOf = (day: string, minutes: number): number => vancouverTime(
 /** A day's hours as that date has them: none on a day it's closed. */
 export const hoursOn = (plan: Pick<BookingPlan, "week" | "shut">, day: string): BookingHours | null => (plan.shut.includes(day) ? null : (plan.week[weekdayOf(day)] ?? null));
 
+/** When what's booked on a day has to be over, in minutes from its start: at its close, or, where the next day begins as it ends (open round the clock), at that one's. */
+export function lastEnd(plan: Pick<BookingPlan, "week" | "shut">, day: string): number {
+  const hours = hoursOn(plan, day);
+  if (hours?.to !== 1440) return hours?.to ?? 0;
+  const next = hoursOn(plan, dayAfter(day, 1));
+  return next?.from === 0 ? 1440 + next.to : 1440;
+}
+
 /** The day whose hours `now` is in: yesterday, while it's still open past midnight; else today. */
 export function dayNow(plan: Pick<BookingPlan, "week" | "shut">, now: number): string {
   const today = vancouverDay(now);
@@ -298,7 +306,16 @@ export function dayOf(plan: Pick<BookingPlan, "week" | "shut">, at: number): str
 export function openAt(plan: Pick<BookingPlan, "week" | "shut">, now: number): { open: true; until: number } | { open: false; next: number | null } {
   const day = dayNow(plan, now);
   const hours = hoursOn(plan, day);
-  if (hours && now >= momentOf(day, hours.from) && now < momentOf(day, hours.to)) return { open: true, until: momentOf(day, hours.to) };
+  if (hours && now >= momentOf(day, hours.from) && now < momentOf(day, hours.to)) {
+    // (open round the clock: on into the days that begin as the last one ends, a week of them at most)
+    let [last, close] = [day, hours.to];
+    for (let n = 0; n < 7 && close === 1440; n++) {
+      const next = hoursOn(plan, dayAfter(last, 1));
+      if (next?.from !== 0) break;
+      [last, close] = [dayAfter(last, 1), next.to];
+    }
+    return { open: true, until: momentOf(last, close) };
+  }
   for (let n = 0; n <= 7; n++) {
     const next = dayAfter(day, n);
     const theirs = hoursOn(plan, next);
@@ -429,7 +446,8 @@ export function startTimes(plan: BookingPlan, kind: BookingKind, day: string, mi
   const hours = hoursOn(plan, day);
   if (!hours) return [];
   const out: StartTime[] = [];
-  for (let start = hours.from; start + minutes <= hours.to; start += plan.step) {
+  const last = lastEnd(plan, day);
+  for (let start = hours.from; start < hours.to && start + minutes <= last; start += plan.step) {
     const at = momentOf(day, start);
     if (at < now + plan.lead * MINUTE) continue;
     const end = at + minutes * MINUTE;
@@ -490,19 +508,25 @@ export interface Piece {
 export function piecesOf({ price: usual, rates = [] }: Priced, at: number, minutes: number, { week = [], shut = [] }: BillRule): Piece[] {
   if (usual === null || minutes <= 0) return [];
   if (!rates.length) return [{ at, minutes, price: usual }];
-  const day = dayOf({ week, shut }, at);
-  const start = momentOf(day, 0);
-  const theirs = rates.filter((one) => one.days.includes(weekdayOf(day)));
-  const edges = theirs.flatMap((one) => [one.from, one.to]);
   const out: Piece[] = [];
-  let from = Math.floor((at - start) / MINUTE);
-  for (const end = from + minutes; from < end; ) {
-    const price = theirs.find((one) => one.from <= from && from < one.to)?.price ?? usual;
-    const until = Math.min(end, ...edges.filter((edge) => edge > from));
-    const last = out[out.length - 1];
-    if (last?.price === price) last.minutes += until - from;
-    else out.push({ at: out.length ? start + from * MINUTE : at, minutes: until - from, price });
-    from = until;
+  let left = minutes;
+  // by the prices of the day it began on, past closing too; open round the clock, a day at a time, each by its own
+  for (let day = dayOf({ week, shut }, at), from = Math.floor((at - momentOf(day, 0)) / MINUTE); left > 0; ) {
+    const start = momentOf(day, 0);
+    const over = lastEnd({ week, shut }, day) > (hoursOn({ week, shut }, day)?.to ?? Infinity) ? Math.max(1440, from + 1) : Infinity;
+    const theirs = rates.filter((one) => one.days.includes(weekdayOf(day)));
+    const edges = theirs.flatMap((one) => [one.from, one.to]);
+    for (const end = Math.min(from + left, over); from < end; ) {
+      const price = theirs.find((one) => one.from <= from && from < one.to)?.price ?? usual;
+      const until = Math.min(end, ...edges.filter((edge) => edge > from));
+      const last = out[out.length - 1];
+      if (last?.price === price) last.minutes += until - from;
+      else out.push({ at: out.length ? start + from * MINUTE : at, minutes: until - from, price });
+      left -= until - from;
+      from = until;
+    }
+    from -= 1440;
+    day = dayAfter(day, 1);
   }
   return out;
 }

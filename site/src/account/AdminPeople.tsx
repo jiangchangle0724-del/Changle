@@ -30,8 +30,8 @@ export type Overview = {
   };
   /** the mail the other apps sent through the rooms server today, by app */
   mails?: { app: string; n: number }[];
-  /** what waits for the owner: scenes sent in, cards players flagged, no lock on these pages yet, and whether anyone can pay (a server from before this has none) */
-  todo?: { scenes: number; cards: number; unlocked: boolean; pay: "none" | "test" | "live" };
+  /** what waits for the owner: scenes sent in, cards players flagged, no lock on these pages yet, whether anyone can pay, and the kinds of trouble people's pages had this week (a server from before this has none) */
+  todo?: { scenes: number; cards: number; unlocked: boolean; pay: "none" | "test" | "live"; oops?: number };
 };
 /** who the sheet is about: someone with an account, a seat at a table, or an email to put back */
 type About = { kind: "person"; p: Person } | { kind: "seat"; code: string; s: Seat } | { kind: "revert"; p: Person; to: string };
