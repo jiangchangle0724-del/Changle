@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { AV_COLORS } from "../../../account/Avatar";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
-import { feelOn } from "../../../lib/tick";
+import { feelOn } from "../../../lib/feel";
 import { art } from "../../../lib/art";
 import { backArt, piece } from "../art";
 import { play, type Thrown } from "../sounds";

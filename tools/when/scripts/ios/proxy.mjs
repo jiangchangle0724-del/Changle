@@ -14,6 +14,7 @@ const asked = (headers) =>
 const upstream = (req) => http.request({ host: "127.0.0.1", port: behind, path: req.url, method: req.method, headers: asked(req.headers) });
 
 const server = http.createServer((req, res) => {
+  console.log(req.method, req.url);
   if (req.url === "/__drive.js") return void res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }).end(drive);
   if (req.url === "/__report") {
     let body = "";

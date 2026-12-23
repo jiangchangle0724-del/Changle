@@ -7,6 +7,7 @@ import type { Activity } from "../../engine";
 import { copyText } from "../api";
 import { dishArt, PLATE } from "../art/dishes";
 import { getLang, onLang, setLang, t } from "../i18n";
+import { onKeys, showField } from "../keys";
 import { letGo, traced, type Trace } from "../letgo";
 
 /**
@@ -177,6 +178,8 @@ const FLICK = 0.5;
 /** The sheet as it was slides away on its own once it's closed, however it was closed: the page under it is ready at once. */
 function slideAway(scrim: HTMLElement, from: number) {
   const ghost = scrim.cloneNode(true) as HTMLElement;
+  // (a keyboard goes at the same time: it leaves from where it stood on it)
+  ghost.style.setProperty("--keys", getComputedStyle(scrim).paddingBottom);
   ghost.setAttribute("aria-hidden", "true");
   ghost.setAttribute("inert", "");
   ghost.classList.add("scrim-leaving");
@@ -186,7 +189,7 @@ function slideAway(scrim: HTMLElement, from: number) {
   if (body && was) body.scrollTop = was.scrollTop;
   const panel = ghost.querySelector<HTMLElement>(".sheet")!;
   const wide = getComputedStyle(scrim).alignItems === "center";
-  const away = wide ? { transform: "scale(0.97)", opacity: 0 } : { transform: "translateY(100%)", opacity: 1 };
+  const away = wide ? { transform: "scale(0.97)", opacity: 0 } : { transform: "translateY(calc(100% + var(--keys)))", opacity: 1 };
   panel.style.transform = "";
   panel.animate([{ transform: wide ? "none" : `translateY(${from}px)`, opacity: 1 }, away], { duration: wide ? 150 : 260, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
   const dim = ghost.querySelector<HTMLElement>(".scrim-dim")!.animate([{ opacity: getComputedStyle(scrim.querySelector(".scrim-dim")!).opacity }, { opacity: 0 }], { duration: wide ? 150 : 260, easing: "ease-out", fill: "forwards" });
@@ -279,6 +282,24 @@ export function Sheet({ title, sub, onClose, children, footer, class: name = "" 
       if (!gone.current && !still()) slideAway(whole, Math.max(0, down.current));
     };
   }, []);
+
+  // it stands on a phone's keyboard (keys.ts), with the field being typed in where it can be seen: from
+  // wherever it is, on its way up or not, it glides to its new place
+  useLayoutEffect(
+    () =>
+      onKeys(() => {
+        const el = panel.current!;
+        const was = el.getBoundingClientRect().top;
+        return () => {
+          showField(el.querySelector<HTMLElement>(".sheet-body")!);
+          if (drag.current || gone.current || still() || typeof el.animate !== "function") return;
+          for (const running of el.getAnimations()) running.cancel();
+          const from = down.current + was - el.getBoundingClientRect().top;
+          el.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${down.current}px)` }], { duration: 360, easing: GLIDE });
+        };
+      }),
+    [],
+  );
 
   useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;

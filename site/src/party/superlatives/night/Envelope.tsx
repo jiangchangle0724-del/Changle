@@ -2,7 +2,7 @@ import { ChevronUp } from "lucide-react";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type PointerEvent as Touch, type ReactNode } from "react";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
-import { feelOn, type Feel } from "../../../lib/tick";
+import { feelOn, type Feel } from "../../../lib/feel";
 import { piece } from "../art";
 import { play, roll } from "../sounds";
 import "./night.css";

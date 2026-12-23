@@ -49,7 +49,7 @@
 
 ## 定过的事
 
-- **公仔坐到桌边**（12-22，账号那个对话做的，细节在 `accounts.md`）：座位的 `fg` 到了 2000000 就是有公仔（`shared/seat.ts` 的 `isSeated`），图是 `/figure/<id>/seat?v=<fg>`，一张图里十二个表情。表情和团子的对上了（`moods.ts`），所以 `useCrowd` 不用知道坐着的是谁。图没到或下不来就先画团子。**桌上的人在哪儿画都用 `Sitter`**（大厅、投到电视、烟花、各个联机游戏都是），别直接用 `Guest`；画布上用 `sitterPicture.ts` 的 `sitter()` 和 `minisOf()`；大屏上的 `SeatFace` 自己会挑。
+- **公仔坐到桌边**（12-22，账号那个对话做的，细节在 `accounts.md`）：座位的 `fg` 到了 2000000 就是有公仔（`shared/seat.ts` 的 `isSeated`），图是 `/figure/<id>/seat?v=<fg>`，一张图里十六个表情（最后四个是喊的那四句：`toast`、`drink`、`laugh`、`love`；团子没有，`mood.ts` 的 `plain()` 换成老的）。表情和团子的对上了（`moods.ts`），所以 `useCrowd` 不用知道坐着的是谁。图没到或下不来就先画团子。**桌上的人在哪儿画都用 `Sitter`**（大厅、投到电视、烟花、各个联机游戏都是），别直接用 `Guest`；画布上用 `sitterPicture.ts` 的 `sitter()` 和 `minisOf()`；大屏上的 `SeatFace` 自己会挑。
 - 12-22 大升级（Steve 12-21：「对这个程序进行迭代大升级……我希望这是你见过世面的最惊艳的产品」）：
   - 大厅就是首页那张转桌，人坐在远的那一边脸朝你。主人坐正中（主位）戴皇冠；新来的坐两头，别人不换边（`layout.ts`，`tests/table.test.ts` 看着）；九个人以内一排，再多两排，后排踮脚。
   - 颜色由服务器发：先给你要的，有人用了就给跟全桌最不像的那个（OKLab 算距离）。第一次给的颜色就是你的，下次还要它。所有画人的地方都用 `seatColor(seat)`，别再按 id 算颜色。

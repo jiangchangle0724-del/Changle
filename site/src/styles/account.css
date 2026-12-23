@@ -773,19 +773,6 @@ button.face-dot:disabled {
   flex: none;
   display: inline-grid;
 }
-.seat-face .seat-dot {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 11px;
-  height: 11px;
-  background: var(--dusk-3);
-  box-shadow: 0 0 0 2.5px var(--dusk);
-}
-.seat-face .seat-dot.on {
-  background: var(--go);
-  box-shadow: 0 0 0 2.5px var(--dusk);
-}
 .stamp-face {
   margin-right: 6px;
   align-self: center;
@@ -1251,10 +1238,5 @@ button.tag {
   background: var(--gel-amber);
   color: var(--night);
   vertical-align: middle;
-}
-.acct-me .member-mark {
-  position: absolute;
-  left: -2px;
-  bottom: -2px;
 }
 

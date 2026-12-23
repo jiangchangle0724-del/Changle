@@ -686,6 +686,8 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       const v = view.current;
       v.ridden = false;
       v.held = false;
+      // (the turn passed while the token was still walking: in on the next team now that the map is back)
+      if (v.turnAt > -1e11) v.turnAt = performance.now();
       v.z = z;
       v.fx = opts.current.free.x;
       v.fy = opts.current.free.y;
