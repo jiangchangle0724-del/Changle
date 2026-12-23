@@ -53,6 +53,8 @@ export class PhoneView {
   /** 这部手机是第几个人（样子名单来了才知道）。 */
   me = -1;
   phase: Phase = 'lobby';
+  /** 正在手把手教（ui/coach.ts）：先不指路。 */
+  teaching = false;
   /** 收到过几张快照、放过几件事、看到几次到顶（检查脚本看）。 */
   snaps = 0;
   events = 0;
@@ -283,6 +285,7 @@ export class PhoneView {
     if (this.stage) {
       this.stage.home = this.phase === 'lobby' ? this.home() : null;
       this.stage.podium = this.phase === 'results' ? this.podium() : null;
+      this.stage.guide = this.phase === 'playing' && !this.teaching;
       this.stage.updateCamera(this.sim, dt, this.me);
       this.stage.draw(this.sim, dt);
     }

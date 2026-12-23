@@ -9,8 +9,8 @@
  */
 import type { GameMode } from '../physics/world';
 
-export type ReportKind = 'error' | 'rejection' | 'freeze' | 'offline' | 'webgl' | 'killed';
-const KINDS: readonly ReportKind[] = ['error', 'rejection', 'freeze', 'offline', 'webgl', 'killed'];
+export type ReportKind = 'error' | 'rejection' | 'freeze' | 'offline' | 'webgl' | 'killed' | 'stuck';
+const KINDS: readonly ReportKind[] = ['error', 'rejection', 'freeze', 'offline', 'webgl', 'killed', 'stuck'];
 /** tv：电视局的大屏；phone：手机局房主的手机；pad：电视局的手柄；padview：手机局里别人的手机（手柄加画面）。 */
 export type ReportScreen = 'tv' | 'phone' | 'pad' | 'padview';
 const SCREENS: readonly ReportScreen[] = ['tv', 'phone', 'pad', 'padview'];
@@ -172,6 +172,8 @@ export const topFrame = (stack: string | undefined): string =>
 export function signature(r: ReportIn): string {
   if (r.kind === 'freeze' || r.kind === 'webgl' || r.kind === 'killed') return `${r.kind}|${r.screen}|${r.phase ?? '-'}`;
   if (r.kind === 'offline') return `offline|${r.screen}`;
+  // 卡住了自己回检查点：同一关、同一块地方（话的开头，一百像素一格）算一种
+  if (r.kind === 'stuck') return `stuck|${r.level ?? '-'}|${r.msg.split(' ')[0]}`;
   const file = topFrame(r.stack)
     .replace(/:\d+(:\d+)?$/, '')
     .replace(/-[\w-]{8}\.js$/, '.js');
