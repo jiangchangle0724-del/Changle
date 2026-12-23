@@ -24,6 +24,7 @@ import { usePicture } from "./PictureSheet";
 import { Press } from "./press";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
+import { useUpright } from "./upright";
 import { useBook } from "./book";
 import { Casting, castingWait, LotsTitle, useCasting, useLanded } from "./Casting";
 import { ActorFigure } from "./Puppet";
@@ -117,10 +118,11 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const alone = players.length === 1;
   const tableScenes = (leave: (then: () => void) => void) => player && <TableScenes v={v} me={me} isHost={isHost} nameOf={nameOf} onWrite={() => leave(() => setWriting(true))} onRemove={(id) => g("unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = false; setLibraryAttempt((n) => n + 1); } }} few={players.length < 3} full={writeFull(v, me, zh)} />;
 
-  // every scene's lines, and how to play each role: they come once this phone is in
-  useBook(`${v.round}|${v.phase}`);
+  // the scene's lines, and how to play each role: they come as it's dealt
+  useBook(v);
   // the scene has its own sound: the lounge music waits
   useEffect(() => holdBackground(), []);
+  useUpright();
   // phones that sleep through the scene make the vote wait for them: the screens stay on
   useWakeLock(v.phase !== "setup" && v.phase !== "end");
   // 跟读: the line the act is on, and the twist's own moment before the next one
