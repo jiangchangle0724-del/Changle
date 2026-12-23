@@ -3,7 +3,7 @@
 // the server keeps is the same for all of them.
 import { expect, test, type Page } from "@playwright/test";
 import { addDays, awakeHours, dateLabel, instant, wallAt, weekday, weekdayLabel, type Day } from "../../src/engine";
-import { act, catchCopies, closePhones, copied, day, done, fits, hero, on, open, phone, plan, said, savedAs, sheet, sit, slot, stateOf, thumbs } from "./helpers";
+import { act, become, catchCopies, closePhones, copied, day, done, fits, hero, on, open, phone, plan, said, savedAs, sheet, sit, slot, stateOf, thumbs } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -151,6 +151,29 @@ test("set, everyone has a ticket in their own time, with the others' under it; t
   await expect(mum.locator(".mine a").first()).toHaveText(`视频聊天定了 ${dateLabel(addDays(SAT, 1), "zh")}`);
   await steve.goto("/when/");
   await expect(steve.locator(".mine a").first()).toHaveText(`视频聊天定了 ${dateLabel(SAT, "zh")}`);
+});
+
+test("the ticket of a call as its time comes and goes, by their own clock; nobody paid for it, so there is no bill", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver", "china"], { Steve: on(days, "eve:3"), 妈妈: on(days, "eve:3") });
+  // seven in the evening here on Saturday is ten on Sunday morning there
+  await act(request, p, { do: "settle", slot: `${SAT}:eve`, from: 1140, to: 1200 });
+  for (const [now, tag, main] of [
+    [instant(SAT, 8), "定了", "加到日历"], // Saturday there too, eleven at night
+    [instant(SAT, 12), "就是今天", "加到日历"], // Sunday there, Saturday here
+    [instant(SAT, 19, 5), "正在聚", "发到群里"],
+    [instant(SAT, 23, 30), "聚过了", "再约一次"],
+  ] as const) {
+    const mum = await phone(browser, CHINA);
+    await become(mum, p, "妈妈");
+    await mum.clock.install({ time: now });
+    await mum.goto(p.url);
+    await expect(mum.locator(".ticket-tag")).toHaveText(tag);
+    await expect(mum.locator(".set-acts .btn-ink")).toHaveText(main);
+    await expect(mum.locator(".ticket-side")).toContainText("周日");
+    await expect(mum.getByText("算账")).toHaveCount(0);
+    await fits(mum);
+    await mum.context().close();
+  }
 });
 
 test("on a small phone it still says how many have answered, and until when", async ({ browser, request }) => {

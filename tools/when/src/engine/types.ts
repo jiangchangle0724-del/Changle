@@ -60,6 +60,13 @@ export type Settled = { day: Day; part: Part; at: number; from?: number; to?: nu
  */
 export type Here = { at: number; ids: string[]; others: number; host: boolean };
 
+/**
+ * The ledger somebody who was there started for it in 两清 (算账, changle.ca/split), as everyone sees it:
+ * which one it is, who put it on the ticket, who is in it, and when. What opens it is told only to the
+ * people in it (LedgerWay, src/room/protocol.ts).
+ */
+export type OnTicket = { id: string; by: string | null; people: string[]; at: number };
+
 /** Everything a phone is shown. Nothing here is secret: everyone sees everyone's answers. */
 export type EventState = {
   code: string;
@@ -82,6 +89,8 @@ export type EventState = {
   settled: Settled | null;
   /** the start times the host is asking about (几点开始), in order; empty when not asking */
   starts: number[];
+  /** what was spent (算账), once someone has said; null until then */
+  ledger: OnTicket | null;
   people: Person[];
   /** a call between places (跟外地的人视频): the cities everyone is in, by the world clock's ids; not there in a gathering where people meet */
   places?: string[];

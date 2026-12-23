@@ -300,20 +300,57 @@
   height: 100%;
   overflow: visible;
 }
+.fzd-body {
+  position: relative;
+  display: block;
+  height: 100%;
+}
+.fzd-toy > .fzd-limbs,
 .fzd-wood {
   position: absolute;
   inset: 0;
 }
-.fzd .du-arm {
+.fzd .du-arm,
+.fzd-stick {
   transform-box: view-box;
 }
 .fzd .du-arm.is-left {
-  transform: rotate(calc(22deg + var(--la) * 112deg));
+  transform: rotate(33deg);
   transform-origin: 15px 88px;
 }
 .fzd .du-arm.is-right {
-  transform: rotate(calc(-22deg - var(--ra) * 112deg));
+  transform: rotate(-33deg);
   transform-origin: 105px 88px;
+}
+/* a statue: the body up on its legs (--up, --big, --tilt: statue.ts), arms and legs instead of stubs */
+.fzd-one.is-statue .fzd-body {
+  transform: translateY(var(--up)) rotate(var(--tilt)) scale(var(--big));
+  transform-origin: 50% 98.6%;
+  transition: transform var(--dur-enter) var(--ease-pop);
+}
+.fzd-one.is-statue :is(.du-arm, .du-foot) {
+  display: none;
+}
+.fzd-stick {
+  animation: fzd-spring var(--dur-enter) var(--ease-pop) both;
+}
+@keyframes fzd-spring {
+  from {
+    transform: scale(0);
+  }
+}
+.fzd-edge {
+  fill: none;
+  stroke: color-mix(in oklab, var(--tc) 58%, var(--fz-wood-deep));
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fzd-joint {
+  fill: color-mix(in oklab, var(--tc) 72%, var(--fz-wood-deep));
+}
+.fzd-shoe {
+  fill: var(--fz-wood-pale);
 }
 .fzd .du-mouth,
 .fzd .du-shut,
@@ -364,9 +401,8 @@
 }
 .fzd.is-wood .fzd-one:not(.is-bench) .fzd-toy {
   --tc2: color-mix(in oklab, var(--own) 46%, var(--fz-wood));
-  transform: rotate(var(--tilt));
 }
-.fzd.is-wood .fzd-one:not(.is-bench) .dumpling {
+.fzd.is-wood .fzd-one:not(.is-bench) :is(.dumpling, .fzd-limbs) {
   --tc: var(--tc2);
   filter: saturate(0.8) sepia(0.28);
 }
@@ -378,14 +414,12 @@
 .fzd.is-wood .is-bench :is(.du-eyes, .du-smile) {
   display: inline;
 }
-.fzd-one.is-gold .dumpling {
+.fzd-one.is-gold :is(.dumpling, .fzd-limbs) {
   --tc: #f2b13c;
   filter: sepia(0.5) saturate(1.5);
 }
 .fzd.is-wood .fzd-one.is-down .fzd-toy {
   transform: rotate(82deg) translate(4%, 22%);
-}
-.fzd-one.is-down {
   transition: transform var(--dur-enter) var(--ease-pop);
 }
 .fzd.is-end .fzd-one.is-gold {
@@ -393,7 +427,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fzd-one.is-statue .fzd-body,
+  .fzd.is-wood .fzd-one.is-down .fzd-toy {
+    transition: none;
+  }
   .fz-moved,
+  .fzd-stick,
   .fzd.is-dance :is(.fzd-wall, .fzd-floor i, .fzd-toy, .du-arm.is-left, .du-arm.is-right) {
     animation: none;
   }

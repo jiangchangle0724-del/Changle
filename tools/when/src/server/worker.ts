@@ -18,7 +18,7 @@ import { vancouverDay } from "../engine/time";
 import type { EventState, Here } from "../engine/types";
 import { NO_FORECAST, readForecast, WEATHER_SOURCE, type Forecast } from "../engine/weather";
 import { EventRoom, KEEP_MS, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
-import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Given, type Hello, type Hosted, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Given, type Hello, type Hosted, type LedgerPut, type LedgerWay, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
 import { keptKey, withKey } from "./phone";
 
 export interface Env {
@@ -256,6 +256,11 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
       },
     });
   }
+  // what opens the ledger on its ticket, for someone who is in it
+  if (parts.length === 4 && what === "ledger" && req.method === "GET") {
+    const way = await stub.ledgerFor(keyHash);
+    return way.ok ? json({ id: way.id, key: way.key } satisfies LedgerWay) : failed(way);
+  }
   if (parts.length !== 4 || req.method !== "POST") return refuse("notfound", 404);
   if (!keyHash) return refuse("key", 400);
   const input = await body(req);
@@ -268,6 +273,10 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (what === "start") {
     const voted = await stub.vote(keyHash, input.starts);
     return voted.ok ? json({ state: voted.state } satisfies Voted) : failed(voted);
+  }
+  if (what === "ledger") {
+    const put = await stub.putLedger(keyHash, input);
+    return put.ok ? json({ state: put.state } satisfies LedgerPut) : failed(put);
   }
   if (what === "host") {
     const done = await stub.hostAct(keyHash, input as unknown as HostAction);
@@ -493,6 +502,17 @@ export class EventDO extends DurableObject<Env> {
     const state = this.changed();
     if (this.room.dueAt !== null) await this.wakeBy(this.room.dueAt);
     return { ok: true, state, ...(done.id ? { id: done.id } : {}) };
+  }
+
+  async putLedger(keyHash: string, input: Record<string, unknown>): Promise<WithState | Fail> {
+    if (!(await this.live())) return { ok: false, error: "gone" };
+    const put = this.room.putLedger(keyHash, input, Date.now());
+    return put.ok ? { ok: true, state: this.changed() } : put;
+  }
+
+  async ledgerFor(keyHash: string | null): Promise<{ ok: true; id: string; key: string } | Fail> {
+    if (!(await this.live())) return { ok: false, error: "gone" };
+    return this.room.ledgerFor(keyHash);
   }
 
   async claim(keyHash: string, code: string): Promise<{ ok: true } | Fail> {

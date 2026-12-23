@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { GAMES } from "../src/games/registry";
 import { clauses } from "../src/home/wish/Clauses";
-import { already, gameAt } from "../src/home/wish/have";
+import { already, gameAt, TOOLS_HERE } from "../src/home/wish/have";
 import { nextOut } from "../src/home/wish/jar/next";
 import { FULL, LEAST, Pace } from "../src/home/wish/jar/pace";
 import { PAPERS } from "../src/home/wish/jar/papers";
@@ -16,6 +16,7 @@ import { anyTurn, MOST, Pile, sizeFor } from "../src/home/wish/jar/pile";
 import { FLOOR, MOUTH, offPicture, onPicture, widthAt } from "../src/home/wish/jar/shape";
 import { STARTS, W } from "../src/home/wish/words";
 import { WISH_PAPERS, wishProblem } from "../src/shared/wish";
+import { madeAt } from "../worker/wishes";
 
 let n = 0;
 const ok = (what: string) => console.log(`ok   ${++n}. ${what}`);
@@ -154,6 +155,8 @@ ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
     }
   for (const s of ["狼人杀", "掼蛋", "adjust the volume", "a quiz about dogs", "桌上冰球", ""]) assert.equal(already(s), null, s);
   assert.equal(already("能不能加个分账的")?.href, "/split");
+  assert.equal(already("想要一个看八字的")?.href, "https://jian.changle.ca/");
+  assert.ok(TOOLS_HERE.length > 5 && TOOLS_HERE.every((t) => madeAt(t.to) === t.to), "whatever the owner can say a wish became, the server takes");
   assert.equal(gameAt("/tools"), null);
   ok(`all ${open.length} games are known by both their names; what we don't have isn't claimed`);
 }

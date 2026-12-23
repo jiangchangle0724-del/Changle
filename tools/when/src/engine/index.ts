@@ -1,5 +1,6 @@
 export * from "./activity";
 export * from "./after";
+export * from "./bill";
 export * from "./blocks";
 export * from "./call";
 export * from "./card";

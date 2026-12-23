@@ -1,6 +1,6 @@
 // What a gathering's screens show, worked out once from what the server and this phone know: which
 // times are still ahead, how many can make each, the best three, who sits at the table then.
-import { activityOf, atTime, best, counted, everyoneIn, leftOf, offClock, parseSlot, partRange, partsOf, readerOf, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
+import { activityOf, atTime, best, counted, everyoneIn, leftOf, offClock, parseSlot, partRange, partsOf, readerOf, slotBegins, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
 import type { Day, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
@@ -23,6 +23,7 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
   const setOne = settledSlot ? tallies.find((x) => x.slot === settledSlot) : undefined;
   // the time that was set, counting who is free for all of it (by the period, to the minute)
   const settledTally = setOne && settled ? atTime(setOne, people, grain, settled.from, settled.to, hours) : null;
+  const whoComes = settledTally && counted(settledTally);
   const tones = new Map(state.people.map((p, i) => [p.id, i] as const));
   tones.set(UNNAMED, state.people.length);
   const left = leftOf(state, named);
@@ -75,6 +76,10 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     activity: activityOf(state.title),
     settledSlot,
     settledTally,
+    /** who the ticket counts: free then, or trying to be */
+    coming: whoComes ? people.filter((p) => whoComes.yes.includes(p.id) || whoComes.maybe.includes(p.id)) : [],
+    /** the time that was set has come */
+    begun: !!settled && now >= slotBegins(settled, grain, hours),
     tallyOf: (slot: SlotKey) => tallies.find((x) => x.slot === slot)!,
     /** The minutes a slot stands for, by the period; null otherwise. */
     rangeOf: (slot: SlotKey): Span | null => {

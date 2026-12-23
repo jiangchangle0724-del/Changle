@@ -417,6 +417,8 @@ html[data-set] body {
   display: flex;
   flex: 1;
   flex-direction: column;
+  /* (the slip lies under the ticket, and over the table) */
+  isolation: isolate;
 }
 .ticket {
   position: relative;
@@ -499,6 +501,10 @@ html[data-set] body {
   line-height: 1.16;
   text-align: start;
 }
+/* one under another beside the date */
+.ticket-side > span {
+  display: contents;
+}
 .ticket-side small {
   word-break: keep-all;
   color: var(--color-text-2);
@@ -508,6 +514,56 @@ html[data-set] body {
 }
 :lang(en) .ticket-side {
   font-size: min(var(--text-xl), 6.9vw);
+}
+/* from when it has begun everyone knows what day it is: the date takes two lines, and the bill has the room */
+.set-page[data-begun] .ticket-num {
+  font-size: min(var(--text-4xl), 18vw);
+}
+.set-page[data-begun] .ticket-side {
+  font-size: min(var(--text-xl), 6.9vw);
+  line-height: 1.25;
+}
+.set-page[data-begun] .ticket-side > span {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.set-page[data-begun] .ticket-card .ticket-who {
+  flex-direction: row;
+  justify-content: space-between;
+  min-height: 60px;
+  padding-block: var(--space-2);
+  text-align: end;
+}
+.set-page[data-begun] .set-acts {
+  margin-top: var(--space-4);
+}
+/* on a small phone the dish gives up some of its size too: the slip and the main button are on the first screen */
+:root[data-room="tight"] .set-page[data-begun] .ticket {
+  margin-top: 36px;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-plate {
+  top: -34px;
+  width: 84px;
+  height: 84px;
+  margin-left: -42px;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-card {
+  padding-top: 54px;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-date {
+  margin: var(--space-2) 0 0;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-who {
+  margin-top: var(--space-3);
+}
+:root[data-room="tight"] .slip-paper {
+  padding-block: calc(var(--space-2) + var(--space-3)) var(--space-3);
+}
+:root[data-room="tight"] .slip-mine {
+  min-height: calc(var(--text-lg) * 1.4 + var(--space-2));
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
 }
 .ticket-hours {
   white-space: nowrap;
@@ -635,6 +691,114 @@ html[data-set] body {
   gap: var(--space-1) var(--space-2);
 }
 
+/* 算账: a slip printed out from under the ticket, and torn off along a row of teeth */
+.slip {
+  --tooth: 7px;
+  z-index: -1;
+  width: min(88%, 370px);
+  margin: calc(var(--space-2) * -1) auto 0;
+  padding-bottom: var(--tooth);
+  filter: drop-shadow(0 4px 5px color-mix(in oklab, var(--shade) 34%, transparent));
+}
+.slip-paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: calc(var(--space-2) + var(--space-4)) var(--space-4) var(--space-4);
+  background: var(--color-surface);
+  text-align: start;
+}
+/* (drawn on, each a whole number of pixels: cut out of the paper, whose height is any fraction, there was a hair of it left under them) */
+.slip-paper::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  right: 0;
+  left: 0;
+  height: calc(var(--tooth) + 2px);
+  background: conic-gradient(from -45deg at bottom, transparent, var(--color-surface) 1deg 89deg, transparent 90deg) 50% 0 / calc(var(--tooth) * 2) calc(var(--tooth) + 1px) repeat-x;
+}
+.slip-paper small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.slip-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  font-weight: 700;
+}
+.slip-line > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* the amount, with the dots that lead to it: next to the words, or under a long name, on a line of its own */
+.slip-led {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.slip-line i {
+  flex: 1;
+  min-width: var(--space-4);
+  border-bottom: 2px dotted var(--color-line);
+}
+.slip-line b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.slip-line .slip-total {
+  font-family: var(--font-display);
+  font-size: min(var(--text-2xl), 9.6vw);
+  font-weight: 900;
+  line-height: 1.1;
+}
+/* a long amount is smaller, not cut off: from eight characters on, and from eleven */
+.slip-line .slip-total[data-long="1"] {
+  font-size: min(var(--text-2xl), 6.9vw);
+}
+.slip-line .slip-total[data-long="2"] {
+  font-size: min(var(--text-xl), 4.9vw);
+}
+.slip-wait {
+  display: inline-block;
+  width: 4.2em;
+  height: 0.8em;
+}
+.slip-mine {
+  min-height: calc(var(--text-lg) * 1.4 + var(--space-3));
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 2px dashed var(--color-line);
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+.slip-mine > * {
+  font-weight: 800;
+}
+/* nobody owes anybody: stamped */
+.slip-seal {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-3);
+  padding: 1px var(--space-3);
+  border: 3px solid currentColor;
+  border-radius: var(--r-small);
+  color: color-mix(in oklab, var(--stop) 88%, var(--night));
+  font-size: var(--text-xl);
+  font-weight: 900;
+  line-height: 1.3;
+  opacity: 0.9;
+  transform: rotate(-12deg);
+}
+
 /* over the shade the ticket throws */
 .set-page > :not(.ticket):not(.foot) {
   position: relative;
@@ -661,6 +825,26 @@ html[data-set] .set-page .link-btn {
 .set-stuck {
   font-size: var(--text-sm);
   font-weight: 700;
+}
+/* from when it has begun: the main thing to do with a line under it, and the others beside each other */
+.set-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.set-hint {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+.set-rest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 10px;
+}
+.set-rest .btn {
+  padding-inline: var(--space-3);
 }
 .next {
   display: flex;

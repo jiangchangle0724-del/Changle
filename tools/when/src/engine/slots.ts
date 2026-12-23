@@ -1,6 +1,6 @@
 // Days, parts of a day, and the slots people answer.
 import { daysBetween, instant, isDay, weekday } from "./time";
-import type { Answer, Answers, Day, Grain, Hours, Lang, Part, SlotKey } from "./types";
+import type { Answer, Answers, Day, Grain, Hours, Lang, Part, Settled, SlotKey } from "./types";
 
 /** The periods of a day, from midnight on. */
 export const PERIOD_PARTS: readonly Part[] = ["dawn", "morning", "noon", "afternoon", "eve"];
@@ -65,11 +65,20 @@ export function parseSlot(key: unknown): { day: Day; part: Part } | null {
 /** Every slot of a gathering, in the order they're shown: by day, then from the first part of the day to the last. */
 export const slotsOf = (days: readonly Day[], grain: Grain, hours?: Hours): SlotKey[] => days.flatMap((day) => partsOf(grain, hours).map((part) => slotKey(day, part)));
 
-/** Whether a slot has gone by: nobody can come to it any more, so it can't be filled in and isn't offered. */
-export function slotOver(day: Day, part: Part, grain: Grain, now: number, hours?: Hours): boolean {
+/** When a slot is over. */
+export function slotEnds(day: Day, part: Part, grain: Grain, hours?: Hours): number {
   const range = partRange(grain, part, hours);
   const [hour, minute] = part === "day" ? [24, 0] : range ? [0, range[1]] : PART_HOURS[part].end;
-  return now >= instant(day, hour, minute);
+  return instant(day, hour, minute);
+}
+/** Whether a slot has gone by: nobody can come to it any more, so it can't be filled in and isn't offered. */
+export const slotOver = (day: Day, part: Part, grain: Grain, now: number, hours?: Hours): boolean => now >= slotEnds(day, part, grain, hours);
+
+/** When the time that was set comes: its start, where one is set; otherwise its period's (a whole day: from midnight on). */
+export function slotBegins({ day, part, from }: Pick<Settled, "day" | "part" | "from">, grain: Grain, hours?: Hours): number {
+  const range = partRange(grain, part, hours);
+  const [hour, minute] = from !== undefined ? [0, from] : part === "day" ? [0, 0] : range ? [0, range[0]] : PART_HOURS[part].start;
+  return instant(day, hour, minute);
 }
 
 /** The days a host may ask about, checked and put in order; null when the list won't do. */

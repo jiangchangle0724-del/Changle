@@ -13,7 +13,7 @@ import { everyonesTime, leadingTime, type Tally } from "../engine/rank";
 import { cleanAnswers, cleanDays, parseSlot, partRange, slotsOf } from "../engine/slots";
 import { cleanText } from "../engine/text";
 import { cleanStarts, startFits, startWindow } from "../engine/start";
-import type { Day, EventState, Grain, Here, Person, SlotKey } from "../engine/types";
+import type { Day, EventState, Grain, Here, OnTicket, Person, SlotKey } from "../engine/types";
 
 export const MAX_PEOPLE = 40;
 /**
@@ -31,7 +31,11 @@ export const ADMIN_LOCK_MS = 3_600_000;
 /** Phones that can manage one gathering. */
 export const MAX_HOSTS = 8;
 
-export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto"> & {
+/** Where a ledger is and what opens it (算账), as 两清's phones make them. */
+const LEDGER_ID = /^[A-Za-z0-9_-]{6,64}$/;
+const LEDGER_KEY = /^[A-Za-z0-9_-]{22,128}$/;
+
+export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto" | "ledger"> & {
   /** the start times asked about (几点开始); a gathering that never asked has none */
   starts?: number[];
   /** how many there will be; a gathering whose host never said has none */
@@ -40,6 +44,8 @@ export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto"> & {
   auto?: boolean;
   /** the deadline that has had its say already: it has it once (settleIfDue) */
   passed?: number;
+  /** what was spent (算账): the ledger, with the key that opens it, which only the people in it are told */
+  ledger?: OnTicket & { key: string };
   /** fingerprints of the keys of the phones that manage this gathering */
   hosts: string[];
   admin: { hash: string; salt: string; fails: number; lockedUntil: number };
@@ -126,9 +132,9 @@ export class EventRoom {
   /** What every phone is shown; null when there is no such gathering (never made, or deleted). */
   state(): EventState | null {
     if (!this.meta) return null;
-    const { hosts: _hosts, admin: _admin, passed: _passed, ...shown } = this.meta;
+    const { hosts: _hosts, admin: _admin, passed: _passed, ledger, ...shown } = this.meta;
     // a gathering made before the list came in (2026-11-14) has none
-    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
+    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], ledger: ledger ? { id: ledger.id, by: ledger.by, people: ledger.people, at: ledger.at } : null, people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
   }
 
   isHost(keyHash: string | null): boolean {
@@ -344,6 +350,37 @@ export class EventRoom {
     this.store.saveRow(row);
     this.bump();
     return { ok: true };
+  }
+
+  /**
+   * 算账: someone who was there has started a ledger for it in 两清, and everyone's ticket says so. Where
+   * it is and what opens it is for the people in it only (`ledgerFor`): the gathering's own link may have
+   * gone further than the table. One is enough, so another is refused; unless this one can't be opened any
+   * more (deleted, or its owner changed the key), which someone in it says with `instead`.
+   */
+  putLedger(keyHash: string, input: { id?: unknown; key?: unknown; people?: unknown; instead?: unknown }, now: number): Ok | Fail {
+    const meta = this.meta;
+    if (!meta) return fail("gone");
+    const by = this.rowOf(keyHash);
+    if (!by && !this.isHost(keyHash)) return fail("forbidden");
+    const { id, key } = input;
+    if (!meta.settled || typeof id !== "string" || !LEDGER_ID.test(id) || typeof key !== "string" || !LEDGER_KEY.test(key) || !Array.isArray(input.people)) return fail("bad");
+    // the same one again: the answer to the first time was lost on the way
+    if (meta.ledger?.id === id && meta.ledger.key === key) return { ok: true };
+    if (meta.ledger && !(input.instead === true && by && meta.ledger.people.includes(by))) return fail("exists");
+    // whoever isn't one of the gathering's own (added in 两清) comes in by the ledger's own invitation
+    const people = [...new Set([...(by ? [by] : []), ...(input.people as unknown[])])].filter((p): p is string => typeof p === "string" && this.rows.has(p));
+    meta.ledger = { id, key, by, people, at: now };
+    this.bump();
+    return { ok: true };
+  }
+
+  /** What opens the ledger on the ticket, for someone who is in it. */
+  ledgerFor(keyHash: string | null): Ok<{ id: string; key: string }> | Fail {
+    if (!this.meta) return fail("gone");
+    const { ledger } = this.meta;
+    const row = this.rowOf(keyHash);
+    return ledger && row && ledger.people.includes(row) ? { ok: true, id: ledger.id, key: ledger.key } : fail("forbidden");
   }
 
   /** Each vote keeps only the times still asked about. */
