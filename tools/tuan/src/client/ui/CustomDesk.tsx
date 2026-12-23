@@ -10,9 +10,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { CustomsPage, ShopCustom, ShopCustomPage } from "../../api";
 import { BASE } from "../../base";
 import { CUSTOM_AHEAD_MAX, CUSTOM_PRICE_MAX, customFrom, customOver, customOwed, daysTo, deskPart, moveCustom, QUOTE_DAYS, QUOTE_LEAST, quoteOver, sampleCustoms, type CustomDay, type CustomMove, type CustomNote, type CustomPlan, type SampleWords } from "../../engine/custom";
+import type { CustomerNote } from "../../engine/customers";
 import { can } from "../../engine/helpers";
 import { plainDollars } from "../../engine/money";
-import { phoneText } from "../../engine/phone";
+import { phoneKey, phoneText } from "../../engine/phone";
 import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { LISTED } from "../../engine/words";
@@ -21,6 +22,7 @@ import { getCustoms, getShopCustom, moveShopCustom, sendShopCustomPhoto, writeSh
 import { cents, centsText } from "../cents";
 import { getLang, slotDayWords, t, whenText, type Key } from "../i18n";
 import { IconMade, STATUS_WORDS } from "./CustomCard";
+import { Known, NoteForm, SaveNote } from "./CustomerNote";
 import { MadeTrack, Talk, Wanted } from "./CustomTalk";
 import { Calendar } from "./Calendar";
 import { CopyButton, IconCheck, IconDown, IconNext, IconPin, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
@@ -302,7 +304,7 @@ function Card({ slug, one, now, dated, came, busy, onMove }: { slug: string; one
 
 // ---------- one of them ----------
 
-type Asking = "quote" | "decline" | "cancel" | null;
+type Asking = "quote" | "decline" | "cancel" | "note" | null;
 
 export function CustomOne({ slug, code, query }: { slug: string; code: string; query: URLSearchParams }) {
   useLang();
@@ -404,6 +406,11 @@ export function CustomOne({ slug, code, query }: { slug: string; code: string; q
             if (demo) play(page!.custom, [...page!.notes, { id: `me${page!.notes.length}`, byShop: true, words: note.words, photos: [], at: Date.now() }]);
             else real.setPage(await writeShopCustom(code, note));
           }}
+          onAbout={(about) => {
+            real.setPage((had) => had && { ...had, about });
+            setAsking(null);
+            setToast(t("custSaved"));
+          }}
         />
       )}
       <Toast text={toast} />
@@ -434,7 +441,7 @@ function stageOf(one: ShopCustom, now: number): { title: Key; line: string } {
   }
 }
 
-function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, say }: {
+function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout, say }: {
   slug: string;
   page: ShopCustomPage;
   sample: boolean;
@@ -443,10 +450,13 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, say }: {
   onAsk: (what: Asking) => void;
   onMove: (...moves: CustomMove[]) => Promise<void>;
   onNote: (note: { words: string; photos: string[] }) => Promise<void>;
+  /** 顾客备注和标签 (T101): the shop's word about whoever asked, as it is now */
+  onAbout: (about: CustomerNote) => void;
   say: (text: string) => void;
 }) {
   const { custom: one, notes, shop, plan, now } = page;
   const { quote, status } = one;
+  const [noting, setNoting] = useState(false);
   const lang = getLang();
   const { title, line } = stageOf(one, now);
   const { top, date } = slotDayWords(one.day, vancouverDay(now));
@@ -558,6 +568,7 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, say }: {
             </a>
           )}
         </div>
+        {page.about !== undefined && <Known note={page.about} onEdit={phone && !page.shop.demo ? () => onAsk("note") : undefined} />}
         {phone && !page.shop.demo && (
           <>
             <CopyButton text={link} label={t("csLinkOne")} />
@@ -634,6 +645,11 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, say }: {
         </div>
       )}
 
+      {asking === "note" && (
+        <Sheet title={whoIs(one)} onClose={() => onAsk(null)} footer={<SaveNote busy={noting} />}>
+          <NoteForm slug={slug} number={phoneKey(phone)} note={page.about} line={`${phoneText(phone)} · ${one.what}`} onBusy={setNoting} onSaved={onAbout} />
+        </Sheet>
+      )}
       {asking === "quote" && <QuoteSheet one={one} plan={plan} now={now} busy={busy} onClose={() => onAsk(null)} onSend={(what) => void onMove(what)} />}
       {asking === "decline" && <WhySheet title="csDeclineTitle" body="csDeclineBody" go="csDecline" busy={busy} picks={["csWhyFull", "csWhyHard", "csWhyRest"]} onClose={() => onAsk(null)} onSend={(words) => void onMove({ do: "decline", words })} />}
       {asking === "cancel" && <WhySheet title="csCancelTitle" body="csCancelBody" go="csCancel" busy={busy} picks={[]} onClose={() => onAsk(null)} onSend={(words) => void onMove({ do: "cancel", words })} />}

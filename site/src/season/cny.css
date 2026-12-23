@@ -119,6 +119,11 @@
   font: 700 6.7cqw / 1.4 var(--font-text);
   text-wrap: balance;
 }
+/* (Chinese breaks at its comma) */
+.cny-task b:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .cny-task small {
   color: var(--cny-gold);
   font: 700 4.6cqw / var(--leading-tight) var(--font-text);

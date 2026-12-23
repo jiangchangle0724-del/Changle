@@ -168,6 +168,24 @@ export const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4
     {children}
   </svg>
 );
+/** A star: filled, or an outline. */
+export const IconStar = ({ size = 16, filled = true }: { size?: number; filled?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" stroke-width={2} stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />
+  </svg>
+);
+
+/** A review's stars: as many filled as it gives, of five; said as "4 星". */
+export function Stars({ n, size = 14 }: { n: number; size?: number }) {
+  return (
+    <span class="stars" role="img" aria-label={t("starsLabel", { n })}>
+      {[1, 2, 3, 4, 5].map((at) => (
+        <IconStar key={at} size={size} filled={at <= n} />
+      ))}
+    </span>
+  );
+}
+
 export const IconCheck = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12.5l4.5 4.5L19 7.5" />, 3);
 export const IconBack = ({ size = 20 }: IconProps) => svg(size, <path d="M14.5 5.5L8 12l6.5 6.5" />);
 export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);

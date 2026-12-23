@@ -260,6 +260,10 @@ npm run test:server   # the Worker, on this machine
 npm run dev           # http://localhost:8794/split/api, with the stand-in rooms server
 ```
 
+A finger goes through all of it in Safari, on Apple's iPhone simulator, when a pull request gets the label
+`ios-split` (`scripts/ios`, `.github/workflows/split-ios.yml`): the run's summary says where every field and button
+was and whether the finger reached it, and its artifact has a picture of every step.
+
 `npm run dev` runs the stand-in rooms server beside the Worker (`tests/rooms`), so a sign-in works
 on this machine with the test sessions in `tests/accounts.ts`, and with any session
 `test-account-<name>` (the site's `scripts/split_check.ts` gives each phone its own). Two such

@@ -2980,6 +2980,11 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   ok(t.view<V<"superlatives">>("p1").packs.join() === "spicy", "nobody looks back on the year in July");
   t.g("p0", "config", { total: 7 });
   ok(t.view<V<"superlatives">>("p1").total === 12, "an award count that isn't offered changes nothing");
+  ok(!v.quiet, "the host's voice is on");
+  t.g("p1", "config", { quiet: true });
+  ok(!t.view<V<"superlatives">>("p1").quiet, "only the host turns it off");
+  t.g("p0", "config", { quiet: true });
+  ok(t.view<V<"superlatives">>("p1").quiet === true && t.view<V<"superlatives">>("p1").total === 12, "off, for every screen, with the rest as it was");
   ok(nothing(t.g("p1", "start")), "only the host starts");
   t.g("p0", "start");
   v = t.view<V<"superlatives">>("p1");
@@ -10957,6 +10962,48 @@ test("rogue: the next player draws straight on; the host moves people to where t
   ok(rv().deck === 3 && rv().turn === next && rv().drawer === null, "off a finished card, the next player's shuffle moves the turn on");
 });
 
+test("rogue: 快局 (Dec 22): before a deck's first card the host has the table play with half of it, two of every rank; the next deck is dealt the same, and the king's cup is poured once and drunk once", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { deck: number[] };
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  ok(rv().quick === false && rv().left === 52, "a whole deck, unless somebody says");
+  t.g("p1", "quick", { on: true });
+  ok(!rv().quick && rv().left === 52, "a guest can't halve it");
+  t.g("p0", "quick", { on: true });
+  ok(rv().quick === true && rv().left === 26 && rv().stock!.every((n) => n === 2) && new Set(s.deck).size === 26, "half a deck: two of every rank, no card twice");
+  t.g("p0", "quick", { on: false });
+  ok(!rv().quick && rv().left === 52 && rv().stock!.every((n) => n === 4), "and the whole of it again");
+  t.g("p0", "quick", { on: true });
+  t.g("p0", "house", { rank: "K", id: "cup" });
+  /** Everything left in the deck, card by card; the host ends what needs somebody. */
+  const through = () => {
+    let kings = 0;
+    while (rv().left) {
+      const by = rv().phase === "done" ? rv().order![(rv().order!.indexOf(rv().drawer!) + 1) % 3] : rv().turn;
+      t.g(by, "draw");
+      if (rv().card?.rank === "K") {
+        const n = t.pens().length;
+        t.advance(ROGUE_MS.told + 100);
+        kings += 1;
+        if (kings === 1) ok(rv().cup === 1 && t.pens().length === n, "the first king pours, and nobody drinks");
+        else ok(t.pens().slice(-1)[0].kind === "full" && t.pens().slice(-1)[0].who.join() === by && t.pens().slice(-1)[0].note?.zh === "国王杯：整杯喝掉", "the second drinks the whole cup");
+      }
+      t.advance(ROGUE_MS.told + 100);
+      for (let k = 0; k < 4 && rv().phase !== "done"; k++) t.g("p0", "skip", { at: `${rv().phase}:${rv().turn}` });
+      if (rv().log!.length === 1) {
+        t.g("p0", "quick", { on: false });
+        ok(rv().quick === true && rv().left === 25, "once a card has been turned, this deck stays as it is");
+      }
+    }
+    return kings;
+  };
+  ok(through() === 2 && rv().log!.length === 26, "26 cards, two kings");
+  t.g(rv().order![(rv().order!.indexOf(rv().drawer!) + 1) % 3], "shuffle");
+  ok(rv().deck === 2 && rv().quick === true && rv().left === 26 && rv().cup === 0, "the next deck is half of one too");
+  t.g("p0", "quick", { on: false });
+  ok(rv().left === 52 && rv().deck === 2 && rv().house?.K === "cup", "unless the host wants a long one: everything else stays");
+});
 test("rogue: 国王杯 (Dec 22): every king pours into the cup, and the deck's last one pays for it: the whole cup, or the table's own penalty as often as it was saved up", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "rogue" });

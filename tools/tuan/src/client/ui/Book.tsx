@@ -17,7 +17,7 @@ import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
-import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking } from "../api-book";
+import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
 import { came } from "../came";
 import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
@@ -27,6 +27,7 @@ import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlu
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
+import { ReviewForm } from "./ReviewForm";
 import { QrCode, Stamp, TicketHead } from "./Ticket";
 import { billText, DayPrices, dayState, DayStrip, dayWord, LongStepper, PeopleStepper, Times } from "./Times";
 
@@ -429,7 +430,7 @@ function untilText(ms: number): string {
   return t("bkDays", { n: Math.round(minutes / DAY_MINUTES) });
 }
 
-export function BookingView({ code, fresh, moved }: { code: string; fresh: boolean; moved: boolean }) {
+export function BookingView({ code, fresh, moved, asked = false }: { code: string; fresh: boolean; moved: boolean; /** from 评价提醒 */ asked?: boolean }) {
   useLang();
   const [tail, setTail] = useState(bookingTail(code) ?? "");
   const [typed, setTyped] = useState("");
@@ -456,7 +457,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
     setBusy(false);
   }
   useLayoutEffect(() => {
-    if (fresh || moved) replaceAddress(location.pathname);
+    if (fresh || moved || asked) replaceAddress(location.pathname);
     if (tail) void open(tail);
     if (moved) setToast(t("bkMoved"));
   }, []);
@@ -612,6 +613,20 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
             </div>
           </section>
         </div>
+
+        {/* (T100) it's over: how it was */}
+        <ReviewForm
+          mine={page.review ?? null}
+          may={page.mayReview === true}
+          ask="reviewAskVisit"
+          asked={asked}
+          send={async (review) => {
+            const got = await reviewBooking(code, tail, review);
+            setPage(got);
+            rememberBooking(got);
+          }}
+          photo={(large, small, medium) => sendBookingShot(code, tail, large, small, medium)}
+        />
 
         {/* (桌码, T91: they're there, and their table has a page of its own) */}
         {page.table && (
