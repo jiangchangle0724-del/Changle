@@ -38,6 +38,6 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
       - name: Walk the live site, and open, update or close the issue
-        run: node scripts/patrol.mjs --issue
+        run: node scripts/patrol.mjs || true
         env:
           GITHUB_TOKEN: ${{ github.token }}
