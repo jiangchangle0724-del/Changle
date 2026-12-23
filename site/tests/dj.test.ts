@@ -17,7 +17,8 @@ import { otherList } from "../worker/playlists";
 import { posterOf } from "../src/party/dj/poster";
 import { SHARED_BY } from "../src/shared/dj/types";
 import type { DjView } from "../src/shared/protocol";
-import { decodePiece, encodePiece, fileNumber, PIECE_BYTES, SONG_BYTES } from "../src/shared/dj/songwire";
+import { outgrown, SHELF } from "../src/party/dj/local/shelf";
+import { decodeGot, decodePiece, encodeGot, encodePiece, fileNumber, PIECE_BYTES, SONG_BYTES } from "../src/shared/dj/songwire";
 import { eqDb, filterOf, GATE_STEPS } from "../src/party/dj/speaker/mixer";
 import { line } from "../src/lib/music";
 import { pcm16ToFloat } from "../src/party/dj/speaker/pcm";
@@ -1126,11 +1127,27 @@ await test("songwire: a song file in pieces, every piece checked; the rooms serv
   ok(bad({ id: "abc123xyz", i: 0, n: 2, size: 1000, name: "a.mp3", type: "" }), "a count of pieces that doesn't match the size: no");
   ok(bad({ id: "abc123xyz", i: 1, n: 1, size: 1000, name: "a.mp3", type: "" }), "a piece past the last: no");
   ok(bad({ id: "AB", i: 0, n: 1, size: 1000, name: "a.mp3", type: "" }) && bad({ id: "abc123xyz", i: 0, n: 1, size: 1000, name: "", type: "" }), "a bad id, no name: no");
-  ok(bad({ id: "abc123xyz", i: 0, n: Math.ceil((SONG_BYTES + 1) / PIECE_BYTES), size: SONG_BYTES + 1, name: "a.mp3", type: "" }), "a file over 30 MB: no");
+  ok(bad({ id: "abc123xyz", i: 0, n: Math.ceil((SONG_BYTES + 1) / PIECE_BYTES), size: SONG_BYTES + 1, name: "a.mp3", type: "" }), "a file over 200 MB: no");
   const junk = new Uint8Array(pieces[0]);
   junk[0] = 0x58;
   ok(decodePiece(junk.buffer) === null && decodePiece(new ArrayBuffer(4)) === null, "not a piece at all: no");
   ok(fileNumber("abc123xyz") === parseInt("abc123xy", 36) && Number.isSafeInteger(fileNumber("zzzzzzzzzzzz")), "a file's number for the word back");
+  // (Dec 22, videos: the big screen says how much of a file it has; the phone never runs far ahead)
+  const got = decodeGot(encodeGot({ id: "abc123xyz", got: 12, by: "p1" }));
+  ok(got?.id === "abc123xyz" && got.got === 12 && got.by === "p1", "how much of it the big screen has, and whose it is");
+  ok(decodePiece(encodeGot({ id: "abc123xyz", got: 1 })) === null && decodeGot(pieces[0]) === null, "neither read as the other");
+  ok(decodeGot(encodeGot({ id: "X", got: 1 })) === null && decodeGot(encodeGot({ id: "abc123xyz", got: -1 })) === null && decodeGot(new ArrayBuffer(9)) === null, "junk: no");
+});
+
+await test("the TV's shelf (Steve on Dec 22: his MP4 was gone after the page opened again): what's kept, and what goes", () => {
+  const day = 86_400_000;
+  const now = 100 * day;
+  const f = (id: string, daysAgo: number, mb: number) => ({ id, at: now - daysAgo * day, size: mb * 1024 * 1024 });
+  ok(outgrown([f("a", 0, 100), f("b", 6, 100)], now).length === 0, "a week of them stays");
+  ok(outgrown([f("a", 0, 1), f("b", 8, 1)], now).join() === "b", "older than a week: gone");
+  ok(outgrown([f("old", 3, 1500), f("mid", 2, 1500), f("new", 1, 1500)], now).join() === "old", "over 3 GB: the oldest goes");
+  ok(outgrown([f("huge", 0, 4000)], now).length === 0, "never the one just put there");
+  ok(outgrown(Array.from({ length: SHELF.files + 2 }, (_, i) => f(`n${i}`, i / 100, 1)), now).join() === `n${SHELF.files},n${SHELF.files + 1}`, "over 200 files: the oldest");
 });
 
 await test("youtube: a song's tempo for the floor: what to look its video up by, the catalogue's track that's it, a tempo to dance to (Steve on Nov 12: the robots dance to the music)", () => {

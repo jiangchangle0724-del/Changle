@@ -52,7 +52,6 @@ export async function keepFile(song: LocalSong, table: string): Promise<void> {
   try {
     const row: Row = { ...song, table, at: Date.now(), size: song.file.size };
     await asked((await store("readwrite")).put(row));
-    void navigator.storage?.persist?.().catch(() => {});
     const rows = await asked((await store("readonly")).getAll() as IDBRequest<Row[]>);
     const gone = outgrown(rows, Date.now());
     if (gone.length) {

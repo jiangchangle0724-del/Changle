@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FAKE_MIX, mixFor, playing } from "../../shared/dj/curve";
 import { offAir, onAir } from "../../shared/dj/deck";
-import { fileNumber, type SongPiece } from "../../shared/dj/songwire";
+import { GOT_EVERY, fileNumber, type SongPiece } from "../../shared/dj/songwire";
 import type { DeckSide, DjPhase, Mix, PadId, SongSent, Source, StyleId } from "../../shared/dj/types";
 import type { DeckView } from "../../shared/protocol";
 import { previewUrl } from "../../shared/songs";
@@ -240,7 +240,7 @@ function addSongs(b: PageBooth, files: File[], told?: (f: File, r: SongSent, id:
  * own, as theirs; `told`: how it went, for that phone (with the song's id on the list: one already
  * there goes on their 歌单 too). Files that go quiet for a minute are given up on.
  */
-function takePiece(b: PageBooth, p: { h: SongPiece; bytes: Uint8Array }, told: (by: string, id: number, r: SongSent, song: string) => void) {
+function takePiece(b: PageBooth, p: { h: SongPiece; bytes: Uint8Array }, told: (by: string, id: number, r: SongSent, song: string) => void, got: (by: string, id: string, n: number) => void) {
   const by = p.h.by;
   if (!by) return;
   const now = Date.now();
@@ -257,6 +257,7 @@ function takePiece(b: PageBooth, p: { h: SongPiece; bytes: Uint8Array }, told: (
   f.parts[p.h.i] = new Blob([p.bytes as Uint8Array<ArrayBuffer>]);
   f.got += 1;
   f.at = now;
+  if (f.got === 1 || f.got % GOT_EVERY === 0 || f.got === f.n) got(by, f.id, f.got);
   if (f.got < f.n) return;
   b.incoming.delete(key);
   const num = fileNumber(f.id);
@@ -700,7 +701,10 @@ export function useBooth({
     },
     [booth],
   );
-  const takeSongPiece = useCallback((p: { h: SongPiece; bytes: Uint8Array }, told: (by: string, id: number, r: SongSent, song: string) => void) => takePiece(booth, p, told), [booth]);
+  const takeSongPiece = useCallback(
+    (p: { h: SongPiece; bytes: Uint8Array }, told: (by: string, id: number, r: SongSent, song: string) => void, got: (by: string, id: string, n: number) => void) => takePiece(booth, p, told, got),
+    [booth],
+  );
   const clearSongs = useCallback(() => {
     booth.crate = [];
     booth.failed = [];

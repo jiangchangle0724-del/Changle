@@ -253,7 +253,7 @@ function swapped(s: RoomState, api: Api) {
         }
       }
       // (a switch that landed while the room was paused: its time starts with 播放)
-      if (!d.paused) api.timer("song", d.song.at + DECK.songMaxMs);
+      if (!d.paused) api.timer("song", d.song.at + wholeMs(s));
     }
     d.up = null;
     api.clear("req");
@@ -263,6 +263,13 @@ function swapped(s: RoomState, api: Api) {
     api.clear("now");
   }
   air(s, api);
+}
+
+/** How long the song playing whole may: a file from a phone its own length and a little (a long video), another DECK.songMaxMs. */
+function wholeMs(s: RoomState) {
+  const id = s.deck.song?.local;
+  const file = id ? s.crate.find((x) => x.id === id) : undefined;
+  return Math.max(DECK.songMaxMs, file ? (file.s + 30) * 1000 : 0);
 }
 
 /**
@@ -677,7 +684,7 @@ function carryOn(s: RoomState, api: Api): boolean {
   d.paused = 0;
   if (d.song) {
     d.song = { ...d.song, at: d.song.at + held };
-    api.timer("song", d.song.at + DECK.songMaxMs);
+    api.timer("song", d.song.at + wholeMs(s));
   } else if (d.up && !d.drop) api.timer("req", api.now + (s.juke ? DECK.jukeGapMs : DECK.reqWaitMs));
   return true;
 }
@@ -695,12 +702,12 @@ function seek(s: RoomState, g: { [k: string]: unknown }, api: Api): boolean {
   let to: number;
   if (typeof g.to === "number" && Number.isFinite(g.to)) {
     // (Dec 21: the bar dragged, to a place in the song; never past its last moments)
-    to = Math.round(Math.max(0, Math.min(d.song.len ? Math.max(0, d.song.len - 2) : DECK.songMaxMs / 1000, g.to))) * 1000;
+    to = Math.round(Math.max(0, Math.min(d.song.len ? Math.max(0, d.song.len - 2) : wholeMs(s) / 1000, g.to))) * 1000;
   } else if (typeof g.by === "number" && Number.isFinite(g.by)) to = Math.max(0, into + Math.round(Math.max(-DECK.seekMaxS, Math.min(DECK.seekMaxS, g.by))) * 1000);
   else return false;
   if (to === into) return false;
   d.song = { ...d.song, at: here - to };
-  if (!d.paused) api.timer("song", d.song.at + DECK.songMaxMs);
+  if (!d.paused) api.timer("song", d.song.at + wholeMs(s));
   return true;
 }
 
