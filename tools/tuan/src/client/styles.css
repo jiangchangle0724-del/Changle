@@ -7210,6 +7210,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   position: absolute;
   top: var(--space-2);
   left: var(--space-2);
+  max-width: calc(100% - var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--stop);
   color: var(--color-on-danger);
 }
@@ -9108,7 +9112,10 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--color-text);
   font-size: var(--text-md);
 }
-.rests-say {
+/* (its people's own words: as large as the rest, on a group buy's page too, whose lines are larger) */
+.rests .rests-say {
+  margin: 0;
+  font-size: inherit;
   overflow-wrap: anywhere;
 }
 /* a sentence that breaks at its commas, where it has to */

@@ -97,14 +97,14 @@ const STRINGS = {
 
   // ---------- home ----------
   homeWish: { zh: "希望这个免费的小平台，能帮你筑梦。", en: "Free, and here to help you build your dream." },
-  homeLine: { zh: "点开就能下单，钱直接付给店家。", en: "Open one, order, and pay the shop directly." },
+  homeLine: { zh: "下单后直接付给店家。", en: "Order, then pay the shop." },
   // what stands at the front of 为你推荐, and its last tile (ui/Top.tsx)
   topPlace: { zh: "卖得第 {n} 好", en: "No. {n} best seller" },
   topBought: { zh: "{n} 人买过", en: "{n} bought" },
   topAd: { zh: "推广", en: "Promoted" },
   topExample: { zh: "示例", en: "Example" },
   topYours: { zh: "放你的商品", en: "Put yours here" },
-  topYoursLine: { zh: "开了店就能放，现在免费", en: "Open a shop, free" },
+  topYoursLine: { zh: "开店就能放，免费", en: "Open a shop, free" },
   homeWhen: { zh: "哪天取？", en: "Which day?" },
   dayAny: { zh: "都行", en: "Any" },
   // a group buy's ticket on home: a word over each fact on its stub
