@@ -2,6 +2,7 @@ import type { T } from "../i18n";
 import { SCENES } from "./drama";
 import { hasScript } from "./dramaScriptIds";
 import { MORE_SCRIPTS } from "./dramaScripts2";
+import { SPICY_SCRIPTS } from "./dramaScripts3";
 
 /**
  * 戏精大赏 · 新手台词本 (Steve on Nov 26: "看完之后根本不知道怎么去演"). On a 新手 table every actor
@@ -2773,8 +2774,9 @@ export const SCRIPTS: Record<string, SceneScript> = {
     ],
   },
 
-  // the second book: dramaScripts2.ts
+  // the second book and the third: dramaScripts2.ts, dramaScripts3.ts
   ...MORE_SCRIPTS,
+  ...SPICY_SCRIPTS,
 };
 
 /** One role's script in a scene (found by the role's Chinese name, the same on every phone). */
