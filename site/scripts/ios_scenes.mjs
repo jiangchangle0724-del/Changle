@@ -216,6 +216,11 @@ const scenes = [
   { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".crew-who"], ["wait", 1300], ["click", ".wr-seat", 1]], seconds: 9 },
   { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
   { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
+  // the table as it opens (with the season's hat and snow, if there is one today), New Year's Eve and its poster, how to put the site on the home screen
+  { name: "home-front", path: "/", players: 5, steps: [["wait", 9000]], seconds: 9, film: true },
+  { name: "home-nye", path: "/nye", players: 5, steps: [["wait", 9000]], seconds: 9, film: true },
+  { name: "home-nye-poster", path: "/nye", players: 5, steps: [["wait", 2600], ["click", ".nye-share button", 0]], seconds: 11 },
+  { name: "home-install", path: "/me", players: 4, steps: [["until", ".me-links button"], ["wait", 1500], ["click", ".me-links button", 1]], seconds: 11 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },
   { name: "undercover-judge", path: "/g/undercover/play", players: 7, store: kept("reveal", { wrote: 3, out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },

@@ -355,17 +355,6 @@
   width: 128px;
   pointer-events: none;
 }
-.join-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2);
-}
-.join-row > .code-field:only-child {
-  grid-column: 1 / -1;
-}
-.join-row .field {
-  min-height: 60px;
-}
 .join-scan {
   display: grid;
   place-items: center;

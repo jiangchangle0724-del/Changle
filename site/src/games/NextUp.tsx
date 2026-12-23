@@ -1,6 +1,7 @@
 import { LayoutGrid } from "lucide-react";
 import { useMemo, type MouseEvent } from "react";
 import { takeOff } from "../lib/flight";
+import { afterTap, Tick } from "../lib/tick";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { nextUp } from "./menu";
@@ -21,7 +22,7 @@ export function NextUp({ after, onStart, onAll }: { after: GameId; onStart: (id:
   const start = (id: GameId) => (e: MouseEvent<HTMLButtonElement>) => {
     // its picture goes along to its own opening (GameToy.tsx)
     takeOff(e.currentTarget.querySelector(".ui-art"));
-    onStart(id);
+    afterTap(() => onStart(id));
   };
   return (
     <section className="next-up" aria-label={zh ? "下一道" : "Next up"}>
@@ -33,6 +34,7 @@ export function NextUp({ after, onStart, onAll }: { after: GameId; onStart: (id:
               <Art name={g.id} eager />
             </span>
             <span>{g.name[lang]}</span>
+            <Tick />
           </button>
         ))}
         <button type="button" className="next-up-dish next-up-all" onClick={onAll}>

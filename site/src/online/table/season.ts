@@ -1,6 +1,12 @@
 /** On its own: the home page's first download needs this much of the wardrobe and no more. */
 import type { Hat } from "../../shared/looks";
 
+/** What the host in the middle of the home page wears: a Santa hat to Boxing Day, a party hat into the new year, the goat's horns for its own year. */
+export function hostHat(now: Date): Hat | null {
+  const day = (now.getMonth() + 1) * 100 + now.getDate();
+  return day >= 1227 || day === 101 ? "party" : day >= 1220 ? "santa" : inSeason("ram", now) ? "ram" : null;
+}
+
 /** Hats with a season: they lead the wardrobe while it lasts, and nobody is dealt one outside it. */
 export function inSeason(h: Hat, now = new Date()) {
   const day = (now.getMonth() + 1) * 100 + now.getDate();
