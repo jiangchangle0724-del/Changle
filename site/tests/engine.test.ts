@@ -3763,6 +3763,101 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   seed = seedWas;
 });
 
+test("punchline: the other language under the answers, brought by one member's phone for the whole table", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
+  type PV = V<"punchline">;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "punchline" });
+  const v = (pid = "p0") => t.view<PV>(pid);
+  const lines = (pid: string, ...said: [text: string, gloss: unknown][]) => t.g(pid, "gloss", { lines: said.map(([text, gloss]) => ({ text, gloss })) });
+  const under = (pid = "p0") => Object.fromEntries(v(pid).match!.answers.map((x) => [x.text, x.gloss]));
+  /** everybody writes: two of a kind in each language, and a stock line from whoever `stock` is */
+  const write = (stock = "") => {
+    for (const pid of t.ids) for (const m of v(pid).mine) t.g(pid, "answer", pid === stock ? { k: m.k, safety: true, lang: "zh" } : { k: m.k, text: ["p1", "p3"].includes(pid) ? `${pid} says ${m.k}` : `${pid} 说 ${m.k}` });
+  };
+  ok(v().glosser === null && v().how!.gloss === true, "nobody has said they can, and the table would like it");
+  lines("p2", ["p0 说 0", "p0 says 0"]);
+  ok(v().glosser === "p2" && v("p4").glosser === "p2", "a phone says it can, while they write");
+  lines("p3");
+  ok(v().glosser === "p2", "one is enough");
+  write();
+  ok(v().phase === "present" && v().match!.answers.every((x) => x.text && x.gloss === undefined), "nothing was kept from before the answers were up");
+  const [a, b] = v().match!.answers.map((x) => x.text);
+  const next = (t.eng.d.game!.s as { matches: { answers: string[] }[] }).matches[1].answers.find((x) => x !== a && x !== b)!;
+  lines("p3", [a, "from somebody else"]);
+  ok(under()[a] === undefined, "only the phone that said so");
+  const step = v().step;
+  lines("p2", [a, "  A in the\nother language "], [b, b], [next, "too early"], ["nobody wrote this", "x"], [b, 7]);
+  ok(under()[a] === "A in the other language" && under()[b] === undefined && under("p4")[a] === under()[a], `what is up there, for everybody, and never the same words again (${JSON.stringify(under())})`);
+  ok(v().step === step, "the show doesn't start over for it");
+  lines("p2", [a, "a second thought"], [b, "B in the other language"]);
+  ok(under()[a] === "A in the other language" && under()[b] === "B in the other language", "the first one stays");
+  // the vote and the result keep them
+  t.g("p0", "next");
+  ok(v().phase === "vote" && under()[a] === "A in the other language", "there at the vote");
+  for (const pid of t.ids) if (v(pid).match!.canVote) t.g(pid, "vote", { slot: 0 });
+  ok(v().phase === "result" && under()[a] === "A in the other language", "and at the result");
+  t.advance(20_000);
+  ok(v().phase === "present" && under()[next] === undefined, "what came too early wasn't kept");
+  // that phone is gone: another can take over, and not before
+  t.eng.setOnline("p2", false);
+  lines("p3", [next, "N in the other language"]);
+  ok(v().glosser === "p3" && under()[next] === "N in the other language", "somebody else's phone goes on when that one is gone");
+  t.eng.setOnline("p2", true);
+  lines("p2");
+  ok(v().glosser === "p3", "and keeps it");
+  // the night's best lines have theirs
+  for (let i = 0; i < 80 && v().phase !== "end"; i++) {
+    if (v().phase === "write") write("p4");
+    else if (v().phase === "vote") {
+      lines("p3", ...v().match!.answers.map((x): [string, string] => [x.text, /说/.test(x.text) ? `${x.text.length} in English` : "中文"]));
+      for (const pid of t.ids) {
+        const m = v(pid).match!;
+        if (m.canVote) m.answers.map((_, j) => j).filter((j) => j !== m.mine).slice(0, m.maxVotes).forEach((j) => t.g(pid, "vote", { slot: j }));
+      }
+    } else t.advance(15_000);
+  }
+  ok(v().phase === "end" && v().best!.length > 0 && v().best!.filter((x) => x.text).every((x) => !!x.gloss), `the best lines keep them (${JSON.stringify(v().best!.map((x) => [x.text, x.gloss]))})`);
+
+  // again, with a stock line: it has its own, and only at a table that has them at all
+  t.g("p0", "again");
+  ok(v().phase === "write" && v().glosser === "p3", "the same phone does the next game too");
+  const stock = PUNCH_SAFETY[5];
+  const two = v("p1").mine[0].k;
+  const s = t.eng.d.game!.s as { matches: { authors: string[]; answers: string[] }[]; glosser: string | null; gloss: Record<string, string> };
+  ok(!Object.keys(s.gloss).length, "with nothing left of the last one's");
+  write();
+  s.matches[0].answers[0] = stock.zh;
+  ok(two >= 0 && under()[stock.zh] === stock.en, "a stock line comes with both");
+  s.glosser = null;
+  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a member's phone none has: it would give the stock ones away");
+  t.g("p2", "gloss", { lines: "no" });
+  ok(v().glosser === "p2", "(a phone with nothing to say yet is still one that can)");
+
+  // the host can do without, before the first prompt has been played, and nobody writes again for that
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "punchline" });
+  const w = (pid = "p0") => u.view<PV>(pid);
+  u.g("p1", "gloss", { lines: [] });
+  u.g("p1", "answer", { k: w("p1").mine[0].k, text: "先写一句" });
+  const was = w().step;
+  u.g("p0", "choose", { ...w().how!, gloss: false });
+  ok(w().how!.gloss === false && w().step === was && w("p1").mine[0].done, "off, and what was written stays");
+  for (const pid of u.ids) for (const m of w(pid).mine) if (!m.done) u.g(pid, "answer", { k: m.k, text: `${pid} 说 ${m.k}` });
+  const [c] = w().match!.answers.map((x) => x.text);
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }] });
+  ok(w().phase === "present" && w().match!.answers.every((x) => x.gloss === undefined), "then there are none");
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }, null, 3, { text: 9 }] });
+  u.g("p0", "choose", { ...w().how!, gloss: true });
+  ok(w().how!.gloss === true, "and back on, while nothing has been played");
+  u.g("p1", "gloss", { lines: [null, 3, { text: 9 }, { text: c, gloss: "C" }] });
+  ok(w().match!.answers.find((x) => x.text === c)!.gloss === "C", "whatever else is in the message");
+  u.act("p1", { a: "leave" });
+  ok(w().glosser === null, "whoever leaves takes it along");
+  seed = seedWas;
+});
+
 test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
   // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
   const seedWas = seed;

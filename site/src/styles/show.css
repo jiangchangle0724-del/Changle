@@ -93,7 +93,7 @@
   left: 50%;
   z-index: 6;
   display: grid;
-  /* (a long line in the other language is cut short, and never widens the bubble) */
+  /* (a long line in the other language takes a second row, and never widens the bubble) */
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 2px;
@@ -127,24 +127,21 @@
   text-wrap: balance;
 }
 .pn-ask-under {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
   max-width: 100%;
   font-size: var(--text-xs);
   line-height: 1.25;
+  text-wrap: balance;
 }
 .pn-ask-under > b {
-  flex: none;
+  margin-right: 8px;
   font-weight: 900;
 }
+.pn-ask-under > b:last-child {
+  margin-right: 0;
+}
 .pn-ask-other {
-  overflow: hidden;
-  min-width: 0;
   color: color-mix(in oklab, var(--pn-ink) 66%, var(--moon));
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* (the top middle is this show's: the TV's own line about full screen or sound waits in the corner, under the heading while everyone writes, and is only its icon where a prompt or the golden mic needs the room) */
 html.tv-mode:has(.pn-stage) .tv-gate:not(.is-lobby) {
@@ -183,8 +180,10 @@ html.tv-mode:has(.pn-stage[data-lit="1"], .pn-end.is-open) .tv-gate:not(.is-lobb
   height: 40px;
 }
 .is-tv .pn-ask-under {
-  gap: 18px;
   font-size: 24px;
+}
+.is-tv .pn-ask-under > b:not(:last-child) {
+  margin-right: 18px;
 }
 
 /* ---------- 开口说: whoever is on has this long ---------- */
@@ -336,6 +335,39 @@ button.pn-band:focus-visible {
 }
 .pn-say-text.is-blank {
   opacity: 0.6;
+}
+/* (the answer and the line under it stand on the same spot, each moved off it by fit.ts) */
+:is(.pn-say, .pn-row-text) > * {
+  position: relative;
+  grid-area: 1 / 1;
+}
+/* what it says in the other language (gloss.ts), once the answer itself is out */
+.pn-gloss {
+  width: max-content;
+  opacity: var(--here, 1);
+  transition: opacity var(--dur-exit);
+}
+.pn-gloss > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: color-mix(in oklab, var(--pn-ink) 88%, transparent);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+}
+[data-out="1"] > .pn-gloss > span {
+  opacity: 1;
+  animation: pn-gloss-in var(--dur-enter) var(--ease-out);
+}
+@keyframes pn-gloss-in {
+  from {
+    opacity: 0;
+    translate: 0 0.6em;
+  }
 }
 .pn-bit {
   position: relative;
@@ -1621,6 +1653,14 @@ button.pn-row:active .pn-row-fill::after {
   line-height: 1.2;
   -webkit-text-stroke: var(--pn-heft) currentColor;
 }
+.pn-best > .pn-gloss {
+  width: auto;
+  font-size: var(--text-md);
+  transition: none;
+}
+.pn-best > .pn-gloss > span {
+  opacity: 1;
+}
 .pn-best-by {
   display: flex;
   align-items: center;
@@ -1822,6 +1862,9 @@ button.pn-row:active .pn-row-fill::after {
 .is-tv .pn-best-kicker b {
   padding: 6px 26px;
 }
+.is-tv .pn-best > .pn-gloss {
+  font-size: 34px;
+}
 .is-tv .pn-best-by {
   gap: 16px;
   font-size: 28px;
@@ -1915,7 +1958,14 @@ button.pn-row:active .pn-row-fill::after {
   --gel: var(--night);
   color: var(--night);
 }
-/* (the language switch keeps its own colors: it has a dark ground of its own) */
+/* (the way back to the hall and the language switch keep their own colors: each has a dark ground of its own) */
+.screen:has(:is(.pn-stage[data-lit="1"], .pn-pad.is-flood)) .ui-hall::before {
+  background: color-mix(in oklab, #0e0c22 84%, transparent);
+  box-shadow: none;
+}
+.screen:has(:is(.pn-stage[data-lit="1"], .pn-pad.is-flood)) .ui-hall {
+  color: #f5f4fd;
+}
 .screen:has(.pn-stage[data-lit="1"]) .ui-lang {
   --moon: #f5f4fd;
   --haze: #b6b4d0;

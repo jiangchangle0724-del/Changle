@@ -62,6 +62,37 @@ export function fit(el: HTMLElement, w: number, h: number, min: number, max: num
   return block;
 }
 
+/** The type of the line under an answer set at `size`: about a third of it, never too small to read across a table (or a room), nor as loud as the answer. */
+export const underSize = (size: number, tv: boolean) => (tv ? Math.min(46, Math.max(27, size * 0.4)) : Math.min(21, Math.max(14, size * 0.4)));
+
+/** ...and the air above it. */
+export const underGap = (size: number, tv: boolean) => size * 0.1 + (tv ? 4 : 2);
+
+/**
+ * `fit` for an answer with what it says in the other language under it: that line gets its room first, and the
+ * answer is as large as what is left. Both stand in the middle of the same spot: `up` and `down` are how far
+ * each moves from it, `under` how much taller the two are than the answer alone, `gw` how wide the line is.
+ */
+export function fitBoth(el: HTMLElement, line: HTMLElement | null, w: number, h: number, min: number, max: number, keep: number, tv: boolean) {
+  let a = fit(el, w, h, min, max, keep);
+  if (!line) return { ...a, gw: 0, under: 0, up: 0, down: 0, type: 0 };
+  let type = 0;
+  let gap = 0;
+  const room = () => {
+    type = underSize(a.size, tv);
+    gap = underGap(a.size, tv);
+    line.style.fontSize = `${type}px`;
+    line.style.maxWidth = `${w}px`;
+    return line.offsetHeight + gap;
+  };
+  let under = room();
+  if (a.h + under > h) {
+    a = fit(el, w, Math.max(h - under, h * 0.5), min, max, keep);
+    under = room();
+  }
+  return { ...a, gw: line.offsetWidth, under, up: under / 2, down: (a.h + gap) / 2, type };
+}
+
 /** Each line in the middle to the eye: one that ends in a full-width mark moves over by the half of it that is empty. */
 function level(el: HTMLElement, size: number) {
   const bits = [...el.querySelectorAll<HTMLElement>(".pn-bit")];

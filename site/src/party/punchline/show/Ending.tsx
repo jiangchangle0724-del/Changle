@@ -8,7 +8,7 @@ import { END_BEATS } from "../../../shared/punchline";
 import { usePenaltyText } from "../../../store";
 import { cue, countUp, usePassed, usePhaseTimeline } from "./clock";
 import { fit, hemOf, roomy, type Box } from "./fit";
-import { joined, Letters, Line, pic, type StageProps, type Tx } from "./pieces";
+import { Gloss, joined, Letters, Line, pic, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
 gsap.registerPlugin(Flip);
@@ -54,7 +54,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     const line = el.querySelector<HTMLElement>(".pn-best-line");
     const card = el.querySelector<HTMLElement>(".pn-best");
     const desk = !tv && roomy(box);
-    const set = (max: number) => line && card && fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) : desk ? 150 : wide ? 92 : 124, tv ? 40 : 18, max, 0.8);
+    const set = (max: number) => line && card && fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) - (best?.gloss ? 22 : 0) : desk ? 150 : wide ? 92 : 124, tv ? 40 : 18, max, 0.8);
     const large = tv ? (ranked.length > 4 ? 100 : 124) : desk ? 72 : wide ? 34 : 44;
     const night = el.querySelector<HTMLElement>(".pn-night");
     if (tv || !open || !night) {
@@ -81,7 +81,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     }
     el.style.setProperty("--row", `${Math.min(ROW.most, row).toFixed(1)}px`);
     el.dataset.more = all ? "0" : "1";
-  }, [box, room, open, names, lang, tv, wide, bestText, ranked.length]);
+  }, [box, room, open, names, lang, tv, wide, bestText, best?.gloss, ranked.length]);
 
   usePhaseTimeline(
     (tl, q) => {
@@ -116,6 +116,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
       tl.fromTo(q(".pn-best-line"), { scale: 0.4, opacity: 0, rotate: -4 }, { scale: 1, opacity: 1, rotate: 0, duration: 0.5, ease: "back.out(1.7)" }, s(line));
       cue(tl, sound, s(line), () => sfx.slam(0.9));
       cue(tl, voice, s(line) + 0.1, () => best && say(bestText, lang));
+      tl.fromTo(q(".pn-best > .pn-gloss"), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, s(line) + 0.45);
       tl.fromTo(q(".pn-best-by"), { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, s(line) + 0.7);
       cue(tl, sound, s(line) + 0.8, () => sfx.applause(2.2));
       tl.fromTo(q(".pn-prize"), { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, ease: "back.out(1.6)", stagger: 0.12 }, best ? s(titles) : s(turn) + 0.7);
@@ -165,6 +166,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
             <strong className="pn-best-line" lang={/[\u4e00-\u9fff]/.test(bestText) ? "zh-CN" : "en"}>
               <Letters text={bestText} />
             </strong>
+            <Gloss text={best.gloss} />
             <p className="pn-best-by">
               {who(best.by).face(tv ? 54 : 28)}
               <b>{nameOf(best.by)}</b>

@@ -9,10 +9,10 @@ import type { PunchMatch } from "../../../shared/protocol";
 import { FINAL_BEATS, finalSortAt, presentBeats, readMs } from "../../../shared/punchline";
 import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
 import { Call, PopIn } from "./Duel";
-import { fit, roomy, TRY, type Box } from "./fit";
+import { fitBoth, roomy, TRY, underGap, underSize, type Box } from "./fit";
 import { plain } from "./words";
 import { lower, raise } from "./hands";
-import { Bubble, Glove, joined, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
+import { Bubble, Gloss, Glove, joined, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
 import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
 import { say } from "./voice";
 
@@ -30,22 +30,21 @@ type FinalProps = StageProps & { m: PunchMatch; tx: Tx; box: Box; canvas: RefObj
  * came in (`set`, 0 to 1: five short lines that were large on their own are two long ones in a thin stripe).
  */
 type Stripe = { y: number; h: number; by: number; side: number; mini: number; set: number };
-/** An answer as it is set: the room it takes, and how to set it so. */
-type Block = { w: number; h: number; lines: number; css: Partial<CSSStyleDeclaration> };
+/** An answer as it is set: the room it takes, and how to set it so. `under`: what it says in the other language, how much taller that makes it, how wide it is, and where each of the two stands. */
+type Block = { w: number; h: number; lines: number; css: Partial<CSSStyleDeclaration>; under?: { h: number; w: number; up: number; down: number; type: number; max: number } };
 /** (`end`: kept free at the right, for the votes) */
-type Plan = { w: number; h: number; top: number; bottom: number; lean: number; pad: number; left: number; end: number; votes: number; byH: number; tv: boolean; blocks: Block[]; placed: (Block | null)[]; level: number[] };
+type Plan = { w: number; h: number; top: number; bottom: number; lean: number; pad: number; /** kept free above and below the words of a stripe */ air: number; left: number; end: number; votes: number; byH: number; tv: boolean; blocks: Block[]; placed: (Block | null)[]; level: number[] };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 /** The words are set at the largest they are ever shown, and scaled down from there (Duel.tsx). */
 const GROW = 1.7;
-/** The width a name takes beside the words: across a TV, on a phone on its side. */
-const BESIDE = { tv: 480, phone: 250 };
+/** The width a name takes beside the words: across a TV (the best one's is set larger), on a phone on its side. */
+const BESIDE = { tv: 480, best: 620, phone: 250 };
 
 export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang, onVote, tally, box, canvas }: FinalProps) {
   const root = useRef<HTMLDivElement>(null);
   const plan = useRef<Plan | null>(null);
   const tv = mode === "tv";
-  const beside = tv ? BESIDE.tv : BESIDE.phone;
   /** a phone on its side: every stripe is a line, the best one too */
   const desk = !tv && roomy(box);
   const low = !tv && !desk && box.w > box.h * 1.15;
@@ -76,8 +75,9 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
   };
   /** Whose name is set larger: the best one's (both, when a phone has two; more of them haven't the room). */
   const grand = (i: number) => !low && rank.indexOf(i) < tied && (tied === 1 || (tied === 2 && !tv));
-  /** Whether a writer's name comes in beside their words (there is the width for it), or under them. */
-  const besideWords = (i: number) => low || (tv && !grand(i));
+  /** Whether a writer's name comes in beside their words (there is the width for it), or under them. (With the other language there too, nothing goes under on a TV: the words would have to be small.) */
+  const besideWords = (i: number) => low || (tv && (!grand(i) || !!m.answers[i].gloss));
+  const beside = (i: number) => (tv ? (grand(i) ? BESIDE.best : BESIDE.tv) : BESIDE.phone);
   const underWords = (i: number, byH: number) => (besideWords(i) ? 0 : byH * (grand(i) ? 1.6 : rank.indexOf(i) < tied ? 1.2 : 1));
 
   /** Put stripe `i` where its numbers say. */
@@ -93,14 +93,26 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const placed = p.placed[i];
     const b = placed && s.set > 0.5 ? placed : p.blocks[i];
     const words = text?.firstElementChild as HTMLElement | null;
+    const line = words?.nextElementSibling as HTMLElement | null | undefined;
     const as = b === placed ? "placed" : "level";
     if (words && words.dataset.set !== as) {
       words.dataset.set = as;
       Object.assign(words.style, b.css);
+      if (line) Object.assign(line.style, b.under ? { fontSize: `${b.under.type}px`, maxWidth: `${b.under.max}px` } : { fontSize: "", maxWidth: "" });
     }
-    const room = Math.max(1, s.h - s.by - p.pad * 0.3);
-    const wide = p.w - p.left - p.pad - p.end - s.side * beside;
-    const k = Math.max(0.2 / GROW, Math.min(1, wide / b.w, room / b.h));
+    const room = Math.max(1, s.h - s.by - p.air);
+    const wide = p.w - p.left - p.pad - p.end - s.side * beside(i);
+    // (the line in the other language is there while the two of them are about as large as they were set, and goes in a stripe too thin for both)
+    const alone = Math.min(1, wide / b.w, room / b.h);
+    const both = b.under ? Math.min(1, wide / Math.max(b.w, b.under.w), room / (b.h + b.under.h)) : alone;
+    const share = b.under ? Math.min(1, Math.max(0, (both * (b === placed ? 1 : GROW) - 0.8) / 0.08)) : 0;
+    const k = Math.max(0.2 / GROW, alone + (both - alone) * share);
+    const tall = b.h + (b.under?.h ?? 0) * share;
+    if (words) words.style.top = b.under ? `${(-b.under.up * share).toFixed(2)}px` : "";
+    if (line) {
+      line.style.top = `${(b.under?.down ?? 0).toFixed(2)}px`;
+      line.style.setProperty("--here", share.toFixed(3));
+    }
     // the words and the name under them, together in the middle of the stripe
     const mid = p.left + wide / 2;
     const cy = p.lean + (s.h - s.by) / 2;
@@ -114,7 +126,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       mini.style.opacity = String(s.mini);
       mini.style.transform = `translate3d(0, ${(p.lean + s.h / 2).toFixed(2)}px, 0)`;
     }
-    if (by) by.style.transform = s.side ? `translate3d(${(p.left + wide + beside / 2).toFixed(2)}px, ${(p.lean + s.h / 2).toFixed(2)}px, 0)` : `translate3d(${mid.toFixed(2)}px, ${(cy + (b.h * k) / 2 + s.by * 0.56).toFixed(2)}px, 0)`;
+    if (by) by.style.transform = s.side ? `translate3d(${(p.left + wide + beside(i) / 2).toFixed(2)}px, ${(p.lean + s.h / 2).toFixed(2)}px, 0)` : `translate3d(${mid.toFixed(2)}px, ${(cy + (tall * k) / 2 + s.by * 0.56).toFixed(2)}px, 0)`;
     const end = el.querySelector<HTMLElement>(".pn-row-end");
     if (end) {
       const kn = Math.min(1, s.h / (tv ? 74 : 40));
@@ -154,59 +166,78 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const bottom = tv ? h : box.bottom;
     const area = bottom - top;
     const texts = range(n).map((i) => el.querySelector<HTMLElement>(`.pn-row[data-slot="${i}"] .pn-row-text > span`)!);
+    const glosses = range(n).map((i) => el.querySelector<HTMLElement>(`.pn-row[data-slot="${i}"] .pn-gloss`));
     // (the shared phone's minus buttons stand at the left edge)
     const left = tally && !shown ? 42 : pad;
     const roomW = w - left - pad - (tv ? clock : votes);
-    const gap = tv ? 22 : 11;
+    /** whether what they say in the other language has its place under each (many long answers on a small phone leave none) */
+    let both = glosses.some(Boolean);
+    // (two lines of type in a stripe need less air around them: across a TV that is all the difference)
+    const gap = tv ? (both ? 14 : 22) : 11;
+    const air = tv && both ? 8 : pad * 0.3;
+    const under = (i: number, size: number) => (both && glosses[i] ? glosses[i].offsetHeight + underGap(size, tv) : 0);
     /** How tall they all are together at `size`, tried at one size in a box to match (fit.ts). */
     const tall = (size: number) => {
       const k = size / TRY;
       // (all written, then all read: one layout a try, not one an answer)
       for (const t of texts) t.style.maxWidth = `${roomW / k}px`;
-      return texts.reduce((sum, t) => sum + t.offsetHeight * k + gap, 0);
+      if (both) for (const l of glosses) if (l) l.style.fontSize = `${underSize(size, tv)}px`;
+      return texts.reduce((sum, t, i) => sum + t.offsetHeight * k + under(i, size) + gap, 0);
     };
+    for (const l of glosses) if (l) l.style.maxWidth = `${roomW}px`;
     // the same size of type for everybody: as large as lets them all in
     const min = tv ? 26 : 14;
     texts.forEach((t) => {
       Object.assign(t.style, { width: "max-content", whiteSpace: "", overflowWrap: "", display: "", webkitLineClamp: "", fontSize: `${TRY}px` });
       t.style.setProperty("text-wrap", "wrap");
     });
-    let lo = min;
-    let hi = tv ? 92 : desk ? 72 : 44;
-    for (let i = 0; i < 9 && hi - lo > 0.5; i++) {
-      const mid = (lo + hi) / 2;
-      if (tall(mid) <= area) lo = mid;
-      else hi = mid;
+    const largest = () => {
+      let lo = min;
+      let hi = tv ? 92 : desk ? 72 : 44;
+      for (let i = 0; i < 9 && hi - lo > 0.5; i++) {
+        const mid = (lo + hi) / 2;
+        if (tall(mid) <= area) lo = mid;
+        else hi = mid;
+      }
+      return Math.floor(lo * 2) / 2;
+    };
+    let size = largest();
+    if (both && size < (tv ? 34 : 17)) {
+      both = false;
+      size = largest();
     }
-    const size = Math.floor(lo * 2) / 2;
     // (eight long ones on a small phone: each is cut to its share; the host has read them out whole)
     const lines = tall(size) > area ? Math.max(1, Math.floor((area / n - gap) / (size * 1.24))) : 0;
     texts.forEach((t) => {
       Object.assign(t.style, { maxWidth: `${roomW}px`, fontSize: `${size}px`, ...(lines ? { display: "-webkit-box", webkitLineClamp: String(lines) } : {}) });
       t.style.removeProperty("text-wrap");
     });
-    const set = texts.map((t) => ({ w: Math.max(1, t.offsetWidth), h: Math.max(1, t.offsetHeight) }));
-    const used = set.reduce((a, b) => a + b.h + gap, 0);
-    const level = set.map((b) => b.h + gap + Math.max(0, area - used) / n);
+    if (both) for (const l of glosses) if (l) l.style.fontSize = `${underSize(size, tv)}px`;
+    const set = texts.map((t, i) => ({ w: Math.max(1, t.offsetWidth), h: Math.max(1, t.offsetHeight), under: under(i, size), gw: glosses[i]?.offsetWidth ?? 0 }));
+    const used = set.reduce((a, b) => a + b.h + b.under + gap, 0);
+    const level = set.map((b) => b.h + b.under + gap + Math.max(0, area - used) / n);
     const byH = tv ? 74 : 34;
     const blocks = set.map((b, i): Block => {
       const { display, webkitLineClamp } = texts[i].style;
-      return { w: b.w * GROW, h: b.h * GROW, lines: linesOf(b.h, size), css: { maxWidth: "none", width: `${Math.ceil((b.w + 1) * GROW)}px`, fontSize: `${size * GROW}px`, whiteSpace: "", overflowWrap: "", display, webkitLineClamp } };
+      return { w: b.w * GROW, h: b.h * GROW, lines: linesOf(b.h, size), css: { maxWidth: "none", width: `${Math.ceil((b.w + 1) * GROW)}px`, fontSize: `${size * GROW}px`, whiteSpace: "", overflowWrap: "", display, webkitLineClamp }, under: b.under ? { h: b.under * GROW, w: b.gw * GROW, up: (b.under / 2) * GROW, down: ((b.h + underGap(size, tv)) / 2) * GROW, type: underSize(size, tv) * GROW, max: Math.ceil((roomW + 1) * GROW) } : undefined };
     });
     // the three best, set for the stripes they end up in
     const heights = shown ? lineup(area) : [];
     const placed = texts.map((t, i): Block | null => {
       if (!shown || rank.indexOf(i) >= named) return null;
       Object.assign(t.style, { maxWidth: "none", display: "", webkitLineClamp: "" });
-      const b = fit(t, w - left - pad - votes - (besideWords(i) ? beside : 0), Math.max(12, heights[i] - underWords(i, byH) - pad * 0.3 - (tv ? 12 : 6)), tv ? 22 : 11, tv ? 132 : desk ? 100 : 64, 0.7);
+      const wide = w - left - pad - votes - (besideWords(i) ? beside(i) : 0);
+      const b = fitBoth(t, low ? null : glosses[i], wide, Math.max(12, heights[i] - underWords(i, byH) - air - (tv ? 12 : 6)), tv ? 22 : 11, tv ? 132 : desk ? 100 : 64, 0.7, tv);
       const { width, fontSize, whiteSpace, overflowWrap } = t.style;
-      return { w: b.w, h: b.h, lines: linesOf(b.h, b.size), css: { maxWidth: "none", width, fontSize, whiteSpace, overflowWrap, display: "", webkitLineClamp: "" } };
+      return { w: b.w, h: b.h, lines: linesOf(b.h, b.size), css: { maxWidth: "none", width, fontSize, whiteSpace, overflowWrap, display: "", webkitLineClamp: "" }, under: b.under ? { h: b.under, w: b.gw, up: b.up, down: b.down, type: b.type, max: Math.ceil(wide + 1) } : undefined };
     });
     texts.forEach((t, i) => {
       t.dataset.set = "level";
       Object.assign(t.style, blocks[i].css);
+      const u = blocks[i].under;
+      if (u) Object.assign(glosses[i]!.style, { fontSize: `${u.type}px`, maxWidth: `${u.max}px` });
     });
-    plan.current = { w, h, top, bottom, lean, pad, left, end, votes, byH, tv, blocks, placed, level };
+    plan.current = { w, h, top, bottom, lean, pad, air, left, end, votes, byH, tv, blocks, placed, level };
     el.style.setProperty("--lean", `${lean}px`);
     el.style.setProperty("--floor", `${h - bottom}px`);
     el.style.setProperty("--top", `${top}px`);
@@ -216,7 +247,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     el.style.setProperty("--mini-lines", String(Math.max(1, Math.floor(line / 24))));
     // (a name swapped for the line the die gave: the stripes are where they were, with the new words in them)
     drawAll();
-  }, [box, tv, n, m.prompt.zh, m.answers.map((a) => a.text).join("\n"), lang, v.phase, shown, !!tally]);
+  }, [box, tv, n, m.prompt.zh, m.answers.map((a) => a.text).join("\n"), m.answers.map((a) => a.gloss ?? "").join("\n"), lang, v.phase, shown, !!tally]);
 
   /** Heights for these weights, top to bottom in this order. */
   const stack = (order: number[], heights: number[]): Partial<Stripe>[] => {
@@ -256,9 +287,12 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
           p.level.map((h, j) => (j === i ? Math.max(h * 2.4, (p.bottom - p.top) * 0.3) : h)),
         );
       const away = all.map(() => ({ y: p.h + 60, h: 0, by: 0, side: 0, mini: 0, set: 0 }));
+      /** Whether an answer is out, and what it says in the other language with it (show.css). */
+      const out = (on: "0" | "1", at = 0, i?: number) => tl.set(q(i === undefined ? ".pn-row-text" : `.pn-row[data-slot="${i}"] .pn-row-text`), { attr: { "data-out": on } }, at);
       /** The prompt, in the middle of the dark room, read out; at `first` it goes up. */
       const ask = (first: number) => {
         lit(false);
+        out("0");
         put(away);
         const bubble = q(".pn-bubble")[0];
         const down = p.h * 0.4 - (bubble.offsetTop + bubble.offsetHeight / 2);
@@ -280,6 +314,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
         tl.set(q(`.pn-row[data-slot="${i}"]`), { autoAlpha: 1 }, at - 0.2);
         range(i + 1).forEach((j) => tl.to(s[j], { ...goal[j], duration: 0.45, ease: j === i ? "back.out(1.2)" : "power3.out" }, at - 0.2));
         tl.fromTo(q(`.pn-row[data-slot="${i}"] .pn-bit`), { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)", stagger: { amount: over } }, at);
+        out("1", at + over + 0.1, i);
         cue(tl, sound, at - 0.05, () => sfx.slam(0.55));
       };
 
@@ -312,6 +347,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
         to(beats.end / 1000 - 0.55, 0.5, level);
       } else if (v.phase === "vote") {
         lit(true);
+        out("1");
         if (m.turn === undefined) put(level);
         else {
           put(upTo(n - 1).map((g) => ({ ...g, by: 0, side: 0, mini: 0, set: 0 })));
@@ -321,6 +357,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
         cue(tl, sound, 0.05, () => sfx.woodblock(1.3, 0.9));
       } else if (shown) {
         lit(true);
+        out("1");
         put(level);
         reveal(tl, q, to);
       }
@@ -425,6 +462,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
               <span className={a.text ? "" : "is-blank"} lang={/[\u4e00-\u9fff]/.test(a.text) ? "zh-CN" : "en"}>
                 {a.text ? <Letters text={a.text} /> : tx("（交了白卷）", "(left it blank)")}
               </span>
+              <Gloss text={a.gloss} />
             </span>
             {shown && (
               <span className="pn-mini" aria-hidden="true">

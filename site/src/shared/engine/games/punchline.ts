@@ -1,4 +1,4 @@
-import { PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, withName } from "../../../data/punchline";
+import { otherTongue, PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, stockGloss, withName } from "../../../data/punchline";
 import type { T } from "../../../i18n";
 import type { PenaltyKind, PunchMatch, PunchView } from "../../protocol";
 import {
@@ -93,6 +93,10 @@ type S = {
   about?: string[];
   /** every prompt as it was played, for the ending */
   log?: Played[];
+  /** what this game's answers say in the other language, by their words */
+  gloss?: Record<string, string>;
+  /** whose phone brings that: a member's, who may ask the site's AI (docs/membership.md). Without one no answer has it, the stock ones neither: that would give them away */
+  glosser?: string | null;
   /** a stamp that waits for the show to get to it, `after` ms into this phase (missing in a game saved before 2.0) */
   owed?: { who: string[]; kind: PenaltyKind; note: T; after: number } | null;
   winners: string[] | null;
@@ -108,6 +112,8 @@ const REMEMBER = 2 * MAX_WRITERS * (ROUNDS - 1);
 
 const isFinal = (s: S) => s.round >= s.rounds;
 const howOf = (s: S): How => s.how ?? HOW;
+/** The line under an answer, if the table wants one and has somebody whose phone brings it. */
+const glossOf = (s: S, text: string) => (!s.glosser || howOf(s).gloss === false || howOf(s).say ? undefined : (s.gloss?.[text] ?? stockGloss(text)));
 /** Nothing has been played yet: the host may still change how, and everybody starts over. */
 const early = (s: S) => s.round === 1 && s.phase !== "end" && !s.log?.length;
 const writersHere = (s: S, api: Api) => s.players.filter((pid) => api.has(pid));
@@ -420,6 +426,8 @@ function newGame(api: Api, prev?: S, over = false): S {
     latest: prev?.latest ?? {},
     about: prev?.about ?? [],
     log: [],
+    gloss: {},
+    glosser: prev?.glosser ?? null,
     owed: null,
     winners: null,
     last: null,
@@ -505,6 +513,28 @@ export const punchline: GameDef<S> = {
         m.safety[i] = true;
         return;
       }
+      case "gloss": {
+        // what the answers on the stage say in the other language: from a member's phone, which had the site's
+        // AI put them into it (party/punchline/gloss.ts). It says first that it is here for that (no lines yet);
+        // then only for what everyone can read already, and the first one counts
+        let any = false;
+        if (s.glosser !== pid && (!s.glosser || !api.has(s.glosser) || !api.online(s.glosser))) {
+          s.glosser = pid;
+          any = true;
+        }
+        const m = s.matches[s.cur];
+        const up = m && ["present", "vote", "result"].includes(s.phase);
+        if (s.glosser !== pid || !up || howOf(s).say || howOf(s).gloss === false || !Array.isArray(g.lines)) return any ? undefined : api.quiet();
+        for (const it of (g.lines as unknown[]).slice(0, MAX_WRITERS)) {
+          const { text, gloss } = (it ?? {}) as { text?: unknown; gloss?: unknown };
+          const line = typeof gloss === "string" ? clean(gloss.replace(/\s+/g, " "), 200) : "";
+          if (typeof text !== "string" || !line || line === text || !m.answers.includes(text) || !otherTongue(text) || glossOf(s, text)) continue;
+          (s.gloss ??= {})[text] = line;
+          any = true;
+        }
+        if (!any) api.quiet();
+        return;
+      }
       case "choose": {
         // how this table plays it: the host's, and everybody starts over with it
         if (!host || !early(s)) return;
@@ -513,8 +543,14 @@ export const punchline: GameDef<S> = {
           packs: PACKS.map((p) => p.id).filter((id) => Array.isArray(g.packs) && g.packs.includes(id)),
           named: g.named !== false,
           rounds: g.rounds === 2 ? 2 : 3,
+          gloss: g.gloss !== false,
         };
-        if (JSON.stringify(how) === JSON.stringify(howOf(s))) return;
+        const same = { ...howOf(s), gloss: how.gloss };
+        if (JSON.stringify(how) === JSON.stringify(same)) {
+          // (the line under the answers is nothing to start over for)
+          s.how = how;
+          return;
+        }
         for (const timer of ["write", "present", "vote", "next"]) api.clear(timer);
         Object.assign(s, newGame(api, { ...s, how }, true));
         return;
@@ -537,7 +573,8 @@ export const punchline: GameDef<S> = {
     else if (key === "next" && (s.phase === "result" || s.phase === "scores")) advance(s, api);
   },
 
-  leave(s, _pid, api) {
+  leave(s, pid, api) {
+    if (s.glosser === pid) s.glosser = null;
     const i = onStage(s);
     if (s.phase === "write" && !howOf(s).say && allWritten(s, api)) present(s, 0, api);
     else if (i >= 0 && !api.has(s.matches[s.cur].authors[i])) nextUp(s, api);
@@ -563,8 +600,10 @@ export const punchline: GameDef<S> = {
         prompt: m.prompt,
         answers: m.order.map((ai, slot) => {
           const who = shown ? Object.entries(m.votes).filter(([, slots]) => slots.includes(slot)).map(([voter]) => voter) : null;
+          const gloss = glossOf(s, m.answers[ai]);
           return {
             text: m.answers[ai],
+            ...(gloss ? { gloss } : {}),
             by: shown || m.turn !== undefined ? m.authors[ai] : null,
             votes: shown ? m.counts[ai] : null,
             voters: who,
@@ -607,8 +646,9 @@ export const punchline: GameDef<S> = {
       winners: s.winners,
       last: s.last,
       how: howOf(s),
+      glosser: s.glosser ?? null,
       // (the night looked back on: only lines whose writer is still here to take a bow)
-      ...(s.phase === "end" && s.log ? { best: bestLines(s.log.map((x) => ({ ...x, answers: x.answers.map((a, i) => (api.has(x.authors[i]) ? a : "")), counts: x.counts.map((c, i) => (api.has(x.authors[i]) ? c : 0)) }))), titles: titlesOf(s.log, writersHere(s, api), s.scores) } : {}),
+      ...(s.phase === "end" && s.log ? { best: bestLines(s.log.map((x) => ({ ...x, answers: x.answers.map((a, i) => (api.has(x.authors[i]) ? a : "")), counts: x.counts.map((c, i) => (api.has(x.authors[i]) ? c : 0)) }))).map((l) => ({ ...l, ...(l.text && glossOf(s, l.text) ? { gloss: glossOf(s, l.text) } : {}) })), titles: titlesOf(s.log, writersHere(s, api), s.scores) } : {}),
     };
   },
 };
