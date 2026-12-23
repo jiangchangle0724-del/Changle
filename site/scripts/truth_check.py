@@ -1,14 +1,15 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [chairs] [screens] [small] [cards] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [chairs] [toys] [screens] [small] [cards] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
 phone; online: anonymous, never dealt to their writer); a whisper shows only while it's held; a card kept as a picture (its code read back
 when OpenCV is here); people put where they
 really sit, coming, leaving and renamed mid-game; online, everyone at the bottom of their own phone in the hat they
-put on in the lobby, the host putting the whole table where it really sits, and a card saying who is on the left; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+put on in the lobby, the host putting the whole table where it really sits, and a card saying who is on the left; whoever
+shows a 公仔 of their own there as it, on every screen and in the picture their friends get; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -21,7 +22,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "chairs", "screens", "small", "cards", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "chairs", "toys", "screens", "small", "cards", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -867,6 +868,168 @@ def chairs(browser):
     T.phone = plain
 
 
+# who shows a 公仔 of their own: made-up ones (tests/fixtures/seats), put on the seats as they come from the table.
+# Lee's picture never comes
+TOYS = {"Steve": "utoytoytoy2", "Mia": "utoytoytoy3", "Jay": "utoytoytoy1", "Lee": "ulostlostlost"}
+SEATED = 2_000_001
+
+
+def in_toys(pg):
+    """This page's table, with the made-up 公仔 sitting at it."""
+
+    def line(ws):
+        server = ws.connect_to_server()
+
+        def back(said):
+            if isinstance(said, str) and said.startswith("{"):
+                it = json.loads(said)
+                for s in it.get("room", {}).get("seats", []) if it.get("t") == "room" else []:
+                    if s["name"] in TOYS:
+                        s.update(uid=TOYS[s["name"]], fg=SEATED, av=1)
+                said = json.dumps(it)
+            ws.send(said)
+
+        server.on_message(back)
+        ws.on_message(lambda said: server.send(said))
+
+    def drawn(route):
+        uid = re.search(r"/figure/(\w+)/", route.request.url).group(1)
+        at = os.path.join(os.path.dirname(__file__), "..", "tests", "fixtures", "seats", uid + ".jpg")
+        cors = {"Access-Control-Allow-Origin": "*"}
+        route.fulfill(path=at, headers=cors) if os.path.exists(at) else route.fulfill(status=404, body="", headers=cors)
+
+    pg.route_web_socket(re.compile(r"^wss?://[^/]*:8787/"), line)
+    pg.route(re.compile(r"/api/figure/\w+/seat"), drawn)
+    return pg
+
+
+# every seat: the mood a 公仔 is in (None: a dumpling sits there), and where its bottle is from there
+MOODS = """() => Object.fromEntries([...document.querySelectorAll('.td-seat')].map((e) => [e.querySelector('.td-seat-name').textContent, e.querySelector('.td-toy[data-here] canvas')?.dataset.mood ?? null]))"""
+PAINTED = """(sel) => [...document.querySelectorAll(sel)].map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 200; return +(n / (d.length / 4)).toFixed(2); })"""
+
+
+def toys(browser):
+    """Online: whoever shows a 公仔 of their own is at the bottle as it, and it plays along as the dumplings do."""
+    plain = T.phone
+    T.phone = lambda *a, **k: in_toys(plain(*a, **k))
+    names = ["Steve", "Mia", "Jay", "Kevin", "Lee"]
+    host, guests, code = T.seat_table(browser, names)
+    everyone = [host] + guests
+    mia = guests[0]
+    tv = in_toys(browser.new_context(viewport={"width": 1366, "height": 768}).new_page())
+    tv._errs, tv._name = [], "tv"
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
+    T.start_game(host, everyone, "truth")
+    for g in everyone + [tv]:
+        ready(g)
+    by = {T.me(g): g for g in everyone}
+    dolls = {"Steve", "Mia", "Jay"}
+
+    def moods(g):
+        return g.evaluate(MOODS)
+
+    ok(T.until(lambda: all({n for n, m in moods(g).items() if m} == dolls for g in everyone + [tv]), 9000), f"their own 公仔 sit at the bottle on every screen, dumplings for the rest and for one that never comes {moods(tv)}")
+    full = [n for g in everyone + [tv] for n in g.evaluate(PAINTED, ".td-seat .td-toy canvas")]
+    ok(len(full) == 18 and min(full) > 0.1, f"and each is drawn {min(full)}")
+    ok(all(g.locator(".td-seat .td-toy > img").count() == 1 for g in everyone + [tv]), "the host's with the crown on")
+    # (the bottle lies towards somebody: every 公仔 has its head turned that way)
+    host.wait_for_timeout(600)
+    for g in (host, guests[2], tv):
+        a = math.radians(bottle_angle(g))
+        mouth = (math.sin(a) * 0.8, -math.cos(a) * 0.8)
+        at = dict(zip(TD.seats(g), TD.seat_angles(g)))
+        said = moods(g)
+        off = {}
+        for n in dolls:
+            r = math.radians(at[n])
+            dx, dy = mouth[0] - math.sin(r), mouth[1] + math.cos(r)
+            want = ("left" if dx < 0 else "right") if abs(dx) > abs(dy) * 0.6 else ("down" if dy > 0 else "idle")
+            if said[n] != want:
+                off[n] = (said[n], want)
+        ok(not off, f"{g._name}: they look at the bottle {said} {off or ''}")
+    for g in everyone:
+        fits(g, f"公仔 at the bottle, {g._name}'s phone")
+    for g, w, h in ((guests[2], 320, 568), (guests[1], 740, 340)):
+        g.set_viewport_size({"width": w, "height": h})
+        g.wait_for_timeout(700)
+        fits(g, f"...at {w}x{h}")
+        T.shot(g, f"toys-ring-{w}")
+        g.set_viewport_size({"width": 390, "height": 844})
+        g.wait_for_timeout(500)
+    T.shot(host, "toys-ring")
+    tv.screenshot(path=os.path.join(OUT, "toys-tv.png"))
+
+    def turn(want):
+        while True:
+            spinner = by[T.view(host)["spinner"]]
+            T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+            TD.spin(spinner)
+            T.until(lambda: (T.view(host) or {}).get("phase") == "choose", 9000)
+            up = by[T.view(host)["chosen"]]
+            T.until(lambda: TD.may_pick(up), 20000)
+            up.wait_for_timeout(1300)  # (the cork has been, and they're over it)
+            if want(up):
+                return up
+            pick(up, "truth")
+            over(up)
+
+    def over(up):
+        up.wait_for_timeout(450)
+        dock(up).last.click()
+        T.until(lambda: all((T.view(g) or {}).get("phase") == "spin" for g in everyone), 9000)
+        host.wait_for_timeout(500)
+
+    up = turn(lambda g: g._name in dolls)
+    said = moods(tv)
+    ok(said[up._name] == "wow" and all(said[n] == "cheer" for n in dolls - {up._name}), f"it's {up._name}: hands up there, and the other 公仔 cheer {said}")
+    ok(all(g.locator(".td-who .td-toy[data-here] canvas[data-mood=wow]").count() == 1 for g in everyone), "over the two cards it's their own 公仔 too")
+    T.shot(up, "toys-pick")
+    pick(up, "truth")
+    for g in everyone:
+        landed(g)
+        fits(g, f"a 公仔 on the card's edge, {g._name}'s phone")
+    T.shot(up, "toys-card")
+    # the picture: friends see whose it was, strangers a dumpling in their color
+    up.locator(".td-keep").click()
+    im = picture(up)
+    im.save(os.path.join(OUT, "toys-friends.png"))
+    ok(code_on(im) in (LINK, None), "the picture for friends still leads to the game")
+    up.locator(".td-shot .seg button").nth(1).click()
+    up.wait_for_timeout(120)
+    public = picture(up)
+    public.save(os.path.join(OUT, "toys-public.png"))
+    color = up.evaluate("() => getComputedStyle(document.querySelector('.td-seat[data-me]')).getPropertyValue('--dp').trim()")
+    rgb = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+    there = (150, 60, 400, 240)
+    ok(has(public, rgb, there, 60) > has(im, rgb, there, 60) + 0.1, f"for strangers it's a dumpling, not their 公仔 ({has(public, rgb, there, 60):.2f} of it in their color, {has(im, rgb, there, 60):.2f} for friends)")
+    up.keyboard.press("Escape")
+    up.wait_for_timeout(500)
+    over(up)
+
+    # a whisper: everyone there to choose from, as they sit
+    up = turn(lambda g: True)
+    up.locator(".td-dock button", has_text="悄悄话").click()
+    T.until(lambda: (T.view(up) or {}).get("kind") == "secret")
+    landed(up)
+    hold_to_read(up)
+    dock(up).last.click()
+    up.wait_for_timeout(550)
+    ok(up.locator(".whisper-chip .td-toy[data-here]").count() == 3, "whom did you name: the same people to choose from")
+    fits(up, "公仔 to choose from")
+    T.shot(up, "toys-names")
+    up.locator(".whisper-chip", has_text="Mia").click()
+    ok(all(T.until(lambda g=g: g.locator(".td-coin .td-toy canvas").count() == 1, 6000) for g in everyone), "and the one they named")
+    T.shot(up, "toys-named")
+    # someone's phone goes: theirs falls asleep
+    mia.context.close()
+    everyone.remove(mia)
+    ok(T.until(lambda: all(moods(g)["Mia"] == "sleep" for g in everyone + [tv]), 60000), "a phone that has gone: its 公仔 sleeps")
+    errs = [(g._name, e) for g in everyone + [tv] for e in g._errs if "favicon" not in e and "WebSocket" not in e and "vibrate" not in e and "404" not in e]
+    ok(not errs, f"no page errors {errs[:3]}")
+    T.phone = plain
+
+
 def whisper_small(browser):
     """A whisper on a small phone and on its side: reading it, fifteen names and the coin, all in sight."""
     many = [{"id": f"p{i}", "name": n} for i, n in enumerate(NAMES + ["阿杰", "Mia", "小红", "Kevin", "大壮", "Lily", "佳佳", "Tom", "晓雯", "Zoe"])]
@@ -1226,6 +1389,8 @@ if __name__ == "__main__":
             online(browser)
         if "chairs" in ONLY:
             chairs(browser)
+        if "toys" in ONLY:
+            toys(browser)
         browser.close()
 
     print("\n" + (f"{len(fails)} FAILED:\n  " + "\n  ".join(fails) if fails else "all passed"))

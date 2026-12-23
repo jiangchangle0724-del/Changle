@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { art } from "../lib/art";
 import { AV_COLORS } from "../lib/people";
+import { TUCKED } from "../online/table/mood";
 import type { Hat } from "../shared/looks";
 
 /**
@@ -37,8 +38,6 @@ export const bodyOf = (color: string | undefined, pose: Pose) => {
 
 /** What they put on in the lobby (shared/looks.ts), and the host's crown. */
 export type Wear = { hat?: Hat | null; crown?: boolean };
-/** hats that would poke out of the host's crown (the lobby's own list is in online/table, with the rest of its people) */
-const TUCKED: Hat[] = ["party", "chef", "sprout", "halo"];
 type Worn = Hat | "crown";
 export const wornBy = (w: Wear | undefined): Worn[] => {
   const hat = w?.hat && !(w.crown && TUCKED.includes(w.hat)) ? w.hat : null;
@@ -49,6 +48,10 @@ export const hatArt = (name: Worn) => art("guest", `hat-${name}`);
 /** How far each reaches over their own box, in their size: a name over their head goes that much higher. */
 const RISE: Partial<Record<Worn, number>> = { party: 0.29, bunny: 0.23, crown: 0.22, santa: 0.21, chef: 0.19, beanie: 0.16, halo: 0.14, sprout: 0.1, ram: 0.06, horns: 0.03 };
 export const capOf = (w: Wear | undefined) => Math.max(0, ...wornBy(w).map((name) => RISE[name] ?? 0));
+/** The lobby's pictures round their own box, in its size: as far over it, as far left of it, and as large (.dp-hat; online/games/truthToy.css). */
+export const ROUND = { up: 0.389, left: 0.212, size: 1.4286 };
+/** Somebody's own 公仔 in that box: how far it reaches over theirs. `top`: where its head begins (online/table/moods.ts). */
+export const toyRise = (top: number, crown = false) => Math.max(0, ROUND.up - (top - (crown ? 0.187 : 0)) * ROUND.size);
 
 /** Pictures asked for, held so the phone keeps them at hand; and those that have come. */
 const held = new Map<string, HTMLImageElement>();
