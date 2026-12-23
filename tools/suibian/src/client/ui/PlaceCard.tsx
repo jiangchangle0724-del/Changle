@@ -352,7 +352,8 @@ export const PlaceCard = kept(function PlaceCard({ c, ranked, compact, occasion,
   const small = compact && !open;
   const article = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (article.current && arrival !== undefined) return enter(article.current, arrival, arrival >= 0);
+    // (Not when the whole screen is coming in: the card comes with it.)
+    if (article.current && arrival !== undefined && !document.documentElement.dataset.nav) return enter(article.current, arrival, arrival >= 0);
   }, []);
   // One-shot moves for what changes while the card is on screen; none when it first appears.
   const heatEl = useRef<HTMLSpanElement>(null);

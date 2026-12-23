@@ -58,7 +58,14 @@ export function RankedList(p: {
     const next = requestAnimationFrame(() => setDrawn(drawn + 1));
     return () => cancelAnimationFrame(next);
   }, [arriving, drawn, wanted]);
-  const initial = useRef(new Map(p.cards.slice(0, shown).map((c, i) => [c.place.id, i])));
+  // The first cards rise into place, and a new one at the top fades in. One that comes further down is simply
+  // there: nobody sees it come, and while a card moves it is a sheet of its own to the phone, as big as itself.
+  const initial = useRef(new Set(p.cards.slice(0, FIRST).map((c) => c.place.id)));
+  const arrivals = useRef(new Map<string, number | undefined>());
+  const arrival = (id: string, i: number) => {
+    if (!arrivals.current.has(id)) arrivals.current.set(id, i >= FIRST ? undefined : initial.current.has(id) ? i : -1);
+    return arrivals.current.get(id);
+  };
   const cards = p.order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
   // Another order, or the closed ones taken away: the cards on screen slide to their new places instead of
@@ -79,7 +86,7 @@ export function RankedList(p: {
         {cards.slice(0, Math.min(shown, drawn)).map((c, i) => (
           <Fragment key={c.place.id}>
             {/* Nearest first, the rank numbers would jump about: they're the best-match order. */}
-            <PlaceCard c={c} ranked={p.order === "best"} compact={i >= p.top} occasion={p.occasion} onVote={p.onVote} yes={p.approve.includes(c.place.id)} vetoed={p.veto === c.place.id} spent={p.veto !== null} matched={!!p.matched?.includes(c.place.id)} heat={p.heat?.(c.place.id) ?? 0} arrival={initial.current.get(c.place.id) ?? -1} onOpen={p.onOpen} />
+            <PlaceCard c={c} ranked={p.order === "best"} compact={i >= p.top} occasion={p.occasion} onVote={p.onVote} yes={p.approve.includes(c.place.id)} vetoed={p.veto === c.place.id} spent={p.veto !== null} matched={!!p.matched?.includes(c.place.id)} heat={p.heat?.(c.place.id) ?? 0} arrival={arrival(c.place.id, i)} onOpen={p.onOpen} />
             {i === p.top - 1 && p.order === "best" && p.afterTop}
           </Fragment>
         ))}
