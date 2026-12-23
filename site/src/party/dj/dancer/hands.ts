@@ -9,6 +9,7 @@
  * the elbow, about the elbow's hinge), as little as takes it out, softly: a hand comes to rest on her.
  */
 import * as THREE from "three";
+import type { Shape } from "./solid";
 
 /** directions around a bone, and the slices' height (m) */
 const A = 24;
@@ -164,6 +165,27 @@ export function bodyOf(root: THREE.Object3D): Body | null {
     // (her bones' rest turns are none: her forearm's way at rest is her hand's place on it)
     const hinge = foot.position.clone().normalize().cross(new THREE.Vector3(0, 0, 1)).normalize();
     arms.push({ up, knee, foot, tip: sk.bones[it], tipAt: tip.applyMatrix4(sk.boneInverses[it]), hinge });
+  }
+  return { parts, arms };
+}
+
+/** The same, of a figure whose file says her shape (figure.ts): measured with what she wears on, `DY` and `A` as here. */
+export function bodyFrom(root: THREE.Object3D, shapes: Shape[]): Body | null {
+  const parts: Part[] = [];
+  for (const s of shapes) {
+    const bone = root.getObjectByName(s.bone);
+    if (!bone || !PARTS.includes(s.bone) || s.a !== A || Math.abs(s.dy - DY) > 1e-6) continue;
+    const mm = (l: number[]) => Float32Array.from(l, (x) => x / 1000);
+    parts.push({ bone, y0: s.y0, n: s.n, cx: mm(s.cx), cz: mm(s.cz), r: mm(s.r), inv: new THREE.Matrix4() });
+  }
+  const arms: Arm[] = [];
+  for (const s of ["Left", "Right"]) {
+    const [up, knee, foot, tip, end] = ["Arm", "ForeArm", "Hand", "HandMiddle1", "HandMiddle3"].map((b) => root.getObjectByName(s + b));
+    if (!up || !knee || !foot || !tip || !end) return null;
+    // (her bones' rest turns are none: the way along her middle finger is where its last joint sits from its first, a
+    // fingertip past it)
+    const along = end.position.clone().add(end.parent === tip ? new THREE.Vector3() : (end.parent as THREE.Object3D).position);
+    arms.push({ up, knee, foot, tip, tipAt: along.multiplyScalar(1 + 0.02 / Math.max(0.01, along.length())), hinge: foot.position.clone().normalize().cross(new THREE.Vector3(0, 0, 1)).normalize() });
   }
   return { parts, arms };
 }

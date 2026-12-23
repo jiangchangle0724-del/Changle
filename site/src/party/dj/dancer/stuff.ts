@@ -33,8 +33,8 @@ function skin(map: THREE.Texture | null, maps: Maps, tone: THREE.Color, dials: S
       s.uniforms.uSmile = dials.smile;
     }
     s.vertexShader = s.vertexShader
-      .replace("void main() {", `${map ? "attribute float ho; attribute float seam;" : ""} varying float vHo; varying float vSeam;\nvoid main() {`)
-      .replace("#include <fog_vertex>", `#include <fog_vertex>\n ${map ? "vHo = ho; vSeam = seam;" : "vHo = 1.; vSeam = 1.;"}`);
+      .replace("void main() {", `attribute float ho; attribute float ${map ? "seam" : "low"}; varying float vHo; varying float vSeam;\nvoid main() {`)
+      .replace("#include <fog_vertex>", `#include <fog_vertex>\n vHo = ho; vSeam = ${map ? "seam" : "1."};${map ? "" : "\n // (her clothes lie a few millimetres off her: where a dance folds the two together, the cloth stays in front)\n vec4 back = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - low * .004, 1. ); gl_Position.z = back.z / back.w * gl_Position.w;"}`);
     s.fragmentShader = s.fragmentShader
       .replace(
         "void main() {",
@@ -201,10 +201,32 @@ const sequins = (color: number, size = 0.0036) =>
   );
 /** Satin: smooth and heavy, its shine a long soft streak across the thread. */
 const satin = (color: number, sheen = 0.5) => {
-  const m = new THREE.MeshPhysicalMaterial({ color, metalness: 0.08, roughness: 0.36, specularIntensity: 1, sheen, sheenRoughness: 0.35, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), side: THREE.DoubleSide });
+  const m = new THREE.MeshPhysicalMaterial({ color, metalness: 0.04, roughness: 0.47, specularIntensity: 0.85, sheen, sheenRoughness: 0.4, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), side: THREE.DoubleSide });
   return woven(m, "satin", `
   vec2 w = vCu * vec2( 26., 9. ); float e = .35; float n0 = n2( w ), nx = n2( w + vec2( e, 0. ) ), ny = n2( w + vec2( 0., e ) ); normal = normalize( normal - ( cT * ( nx - n0 ) + cB * ( ny - n0 ) ) * .20 );
   float th = n2( vCu * vec2( 5200., 60. ) ); roughnessFactor *= mix( .9, 1.12, th );`);
+};
+/** Brocade: satin with plum blossoms woven into it in gold, a branch between them. */
+const brocade = (color: number, gold = 0xe2ae5c) => {
+  const c = new THREE.Color(gold);
+  const m = new THREE.MeshPhysicalMaterial({ color, metalness: 0.05, roughness: 0.45, specularIntensity: 0.9, sheen: 0.5, sheenRoughness: 0.4, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5), side: THREE.DoubleSide });
+  return woven(
+    m,
+    "brocade",
+    `
+  float pxs = max( length( dFdx( vCu ) ), length( dFdy( vCu ) ) ); vec2 g = vCu / .062; float row = floor( g.y ); g.x += mod( row, 2. ) * .5; vec2 id = vec2( floor( g.x ), row );
+  float th = blossom( fract( g ) - .5, hash3( id ) ) * ( 1. - smoothstep( .0022, .0075, pxs ) * .55 );
+  float wv = n2( vCu * vec2( 2600., 900. ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)} ), th * .82 );
+  metalnessFactor = mix( metalnessFactor, .75, th ); roughnessFactor = mix( roughnessFactor * mix( .92, 1.1, wv ), .38, th );`,
+    `
+float blossom( vec2 p, vec3 h ) {
+  float t = ( h.x - .5 ) * 1.6; p = mat2( cos( t ), sin( t ), - sin( t ), cos( t ) ) * p; float r = length( p ), a = atan( p.y, p.x );
+  float edge = .235 * ( .70 + .30 * pow( abs( cos( 2.5 * a ) ), .75 ) ); float petal = smoothstep( .022, .0, abs( r - edge ) - .006 );
+  float vein = smoothstep( .012, .0, abs( sin( 2.5 * a ) ) * r - .002 ) * step( .07, r ) * step( r, edge * .8 ); float heart = smoothstep( .012, .0, abs( r - .055 ) - .006 );
+  vec2 q = p - vec2( .36, - .10 ); float bud = smoothstep( .012, .0, length( q * vec2( 1., 1.35 ) ) - .040 ); vec2 l = p - vec2( .02, .5 * p.x * p.x ); float branch = smoothstep( .012, .0, abs( l.y + .26 ) - .004 ) * step( abs( p.x ), .42 );
+  return max( max( petal, vein * .8 ), max( heart, max( bud, branch * .9 ) ) );
+}`,
+  );
 };
 /** Leather: a tight grain, fine creases, a polish on top. */
 const leather = (color: number, polish = 0.55) =>
@@ -228,6 +250,7 @@ const plain = (color: number, roughness = 0.8) => new THREE.MeshStandardMaterial
 const CLOTHES: Record<string, (color?: number) => THREE.Material> = {
   sequin: (c = 0xf0a890) => sequins(c),
   satin: (c = 0x7a0f22) => satin(c),
+  brocade: (c = 0xa80f1e) => brocade(c),
   leather: (c = 0x0b0b0d) => leather(c),
   patent: (c = 0x0a0a0c) => leather(c, 1),
   chiffon: (c = 0xfff6f2) => chiffon(c),

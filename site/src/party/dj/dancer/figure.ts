@@ -10,9 +10,11 @@
  */
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { Cloth, Drape, type Shape, type SkirtData } from "./cloth";
+import { Cloth, Drape, type SkirtData } from "./cloth";
 import { DANCER_DIR } from "./dances";
 import { danceMoves, fetchZipped, type Her } from "./her";
+import { easeShoulders, makeRolls } from "./limbs";
+import { Solid, type Shape } from "./solid";
 import { makeSprings, type SpringData } from "./springs";
 import { hair as hairStuff, hairShadow, stuff, type Maps, type SkinDials } from "./stuff";
 
@@ -28,10 +30,12 @@ export type FigFile = {
   tone?: V3;
   eye?: { L: V3; R: V3; r: number };
   /** her hair's chains, and the round shapes on her it's kept off */
-  hair?: { chains: { name: string; at: V3; tail: V3 }[][]; off: SpringData["colliders"] };
+  hair?: { chains: { name: string; at: V3; tail: V3; near: number }[][]; off: SpringData["colliders"]; on: Shape[] };
   skirt?: SkirtData;
   sew?: { i: number[]; w: number[] };
   shapes?: Shape[];
+  /** which way each finger joint bends towards her palm (an axis, as she stands) */
+  curls?: Record<string, V3>;
   /** the skirt's own stuff, and how many sheets of it (each: its stuff, how far out from the net, how far down it goes) */
   layers?: { mat: string; off: number; to: number }[];
 };
@@ -257,6 +261,8 @@ export async function loadFigure(outfit: string): Promise<Her> {
   const sewn: { bone: THREE.Bone; inv: THREE.Matrix4 }[] = list.map((bone, i) => ({ bone, inv: inverse[i] }));
   if (file.skirt && file.shapes) {
     cloth = new Cloth(file.skirt, file.shapes);
+    // (where her hips are at rest: the skirt was made on them there)
+    cloth.bone("Hips", new THREE.Matrix4().makeTranslation(...file.rest.Hips).elements);
     cloth.balls.push(...["LeftHand", "RightHand"].map(() => ({ x: 0, y: 9, z: 0, r: 0.045 })));
     for (const l of file.layers ?? [{ mat: "sequin", off: 0, to: 1 }]) {
       const drape = new Drape(file.skirt, 2, 3, l.to);
@@ -315,11 +321,15 @@ export async function loadFigure(outfit: string): Promise<Her> {
 
   const springs = makeSprings(
     chains.length
-      ? { colliders: me.fig.file.hair!.off, groups: [{ name: "hair", bones: chains.flatMap((c) => c.map((b, j) => ({ name: b.name, tail: b.tail, k: 1.6 - j * 0.2 }))), stiffness: 0.55, gravity: 0.22, drag: 0.16, hit: 0.004, max: 0.9, colliders: Object.keys(me.fig.file.hair!.off) }] }
+      ? { colliders: me.fig.file.hair!.off, groups: [{ name: "hair", bones: chains.flatMap((c) => c.map((b, j) => ({ name: b.name, tail: b.tail, near: b.near, k: 1.5 - j * 0.17 }))), stiffness: 0.85, gravity: 0.34, drag: 0.24, hit: 0.004, max: 0.75, colliders: Object.keys(me.fig.file.hair!.off) }] }
       : undefined,
     bones,
+    chains.length ? new Solid(me.fig.file.hair!.on) : undefined,
   );
-  const moves = danceMoves(body, bones.get("Hips")!.position.clone());
+  // (she's kept in her canvas's middle while the dance takes her about: her hair feels where the dance takes her)
+  const was = root.position.clone();
+  const moves = danceMoves(body, bones.get("Hips")!.position.clone(), (d) => easeShoulders(d, file.rest));
+  const rolls = makeRolls(bones, file.rest);
 
   const say = (name: string, k: number) => {
     for (const f of faces) {
@@ -327,6 +337,33 @@ export async function loadFigure(outfit: string): Promise<Her> {
       if (i >= 0) f.mesh.morphTargetInfluences![i] = k;
     }
   };
+  // her fingers (the dances have none: a hand was one stiff piece): easy at her side, opening as she lifts or reaches, each
+  // a little after the one before it, never quite still
+  const hands = (["Left", "Right"] as const).map((s) => ({
+    hand: bones.get(`${s}Hand`)!,
+    arm: bones.get(`${s}Arm`)!,
+    joints: Object.entries(file.curls ?? {}).filter(([k]) => k.startsWith(s) && bones.has(k)).map(([k, a]) => ({ bone: bones.get(k)!, axis: new THREE.Vector3(...a), f: ["Thumb", "Index", "Middle", "Ring", "Pinky"].findIndex((x) => k.includes(x)), j: Number(k.at(-1)) - 1 })),
+    open: [0.3, 0.3, 0.3, 0.3, 0.3],
+  }));
+  let life = 0;
+  const fingers = (dt: number) => {
+    life += dt;
+    hands.forEach((h, side) => {
+      const y = h.hand.getWorldPosition(_v).y - h.arm.getWorldPosition(_w).y;
+      const reach = _v.distanceTo(_w) / 0.43;
+      const want = Math.max(0, Math.min(1, 0.32 + y * 1.5 + (reach - 0.8) * 1.1));
+      for (let f = 0; f < 5; f++) h.open[f] += (want - h.open[f]) * (1 - Math.exp(-dt * (9 - f * 1.1)));
+      for (const k of h.joints) {
+        const o = h.open[k.f];
+        const drift = 0.05 * Math.sin(life * 1.9 + k.f * 0.75 + side * 2.1);
+        // (closed: more at the little finger; open: bent back a touch, her index leading)
+        const shut = k.f === 0 ? [0.04, 0.06, 0.1][k.j] : [0.14, 0.2, 0.12][k.j] * (0.7 + 0.14 * k.f);
+        const wide = k.f === 0 ? [-0.1, -0.05, 0][k.j] : [-0.2, -0.1, -0.08][k.j] * (1.3 - 0.12 * k.f);
+        k.bone.quaternion.setFromAxisAngle(k.axis, shut + (wide - shut) * o + drift * (k.j === 0 ? 1 : 0.6));
+      }
+    });
+  };
+
   let lids = 0;
   let glance = 0;
   return {
@@ -336,7 +373,11 @@ export async function loadFigure(outfit: string): Promise<Her> {
     shapes: file.shapes,
     ...moves,
     swing: (dt) => {
+      rolls();
       root.updateMatrixWorld(true);
+      fingers(Math.min(dt, 0.1));
+      springs?.shift(_v.subVectors(root.position, was));
+      was.copy(root.position);
       springs?.update(root, dt);
       moveCloth(dt);
     },

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { danceFile, herFile, readDance, type DanceHead } from "./dances";
-import type { Shape } from "./cloth";
+import type { Shape } from "./solid";
 import { makeSprings, type SpringData } from "./springs";
 
 /** The files come gzipped (Cloudflare doesn't compress .glb or .bin): unzipped by the browser's own stream (or fflate). */
@@ -88,7 +88,7 @@ export type Her = {
 };
 
 /** Her dances on a skeleton: each fetched when it's first wanted and kept, posed by its beat. */
-export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3): Pick<Her, "learn" | "knows" | "pose" | "facing" | "beats"> & { stop(): void } {
+export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3, fit?: (d: ReturnType<typeof readDance>) => void): Pick<Her, "learn" | "knows" | "pose" | "facing" | "beats"> & { stop(): void } {
   const mixer = new THREE.AnimationMixer(on);
   const actions = new Map<string, THREE.AnimationAction>();
   const learning = new Map<string, Promise<void>>();
@@ -101,7 +101,9 @@ export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3): Pick<He
     if (!p && at !== undefined && performance.now() - at < 30_000) return Promise.reject(new Error(`${id} not here`));
     if (!p) {
       p = (async () => {
-        const clip = danceClip(readDance(await fetchZipped(danceFile(id))), hipsRest);
+        const dance = readDance(await fetchZipped(danceFile(id)));
+        fit?.(dance);
+        const clip = danceClip(dance, hipsRest);
         const a = mixer.clipAction(clip);
         a.play();
         a.setEffectiveWeight(0);

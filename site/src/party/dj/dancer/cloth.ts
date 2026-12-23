@@ -8,8 +8,8 @@
  * The net is coarse; what's drawn is a smooth sheet through it (`Drape`). No three.js here: tested without a page.
  */
 
-/** A part of her a skirt lies on: round a bone, how far out her skin is, slice by slice (bodies.py wrote it, in mm). */
-export type Shape = { bone: string; y0: number; dy: number; n: number; a: number; cx: number[]; cz: number[]; r: number[] };
+import { rigidInverse, Solid, type Shape } from "./solid";
+
 /** What the outfit's file says of its skirt. */
 export type SkirtData = {
   /** points round it and down it (the first row is the waist's) */
@@ -26,11 +26,11 @@ export type SkirtData = {
   weight: number;
   bend: number;
   air: number;
-  /** a slit, open from this row down: the net is a strip then, its first and last columns on top of each other above it */
-  slit?: number;
+  /** how much it remembers the shape it was made in, on her hips (none: it may ride up a leg and stay there) */
+  keep?: number;
+  /** slits: between column `u` and the next, which lie on top of each other above row `v` and are open from there down */
+  cuts?: { u: number; v: number }[];
 };
-/** A body part as the solver uses it: its shape, and where the bone is now (column-major 4×4, and the inverse of it). */
-type Solid = { s: Shape; m: Float64Array; inv: Float64Array; rMax: number };
 /** a round thing that pushes the cloth (her hands): where, how big */
 export type Ball = { x: number; y: number; z: number; r: number };
 
@@ -40,14 +40,6 @@ const H = 1 / 240;
 const MOST = 14;
 /** cloth lies this far off her skin */
 const SKIN = 0.004;
-
-/** The inverse of a turn-and-move matrix (no scale). */
-export function rigidInverse(m: ArrayLike<number>, o: Float64Array) {
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[j * 4 + i] = m[i * 4 + j];
-  for (let i = 0; i < 3; i++) o[12 + i] = -(o[i] * m[12] + o[4 + i] * m[13] + o[8 + i] * m[14]);
-  o[3] = o[7] = o[11] = 0;
-  o[15] = 1;
-}
 
 export class Cloth {
   readonly n: number;
@@ -63,10 +55,14 @@ export class Cloth {
   private readonly cb: Uint16Array;
   private readonly len: Float32Array;
   private readonly give: Float32Array;
-  private readonly solids: Solid[];
+  private readonly her: Solid;
   private left = 0;
   private settled = false;
   readonly balls: Ball[] = [];
+  /** where each point would hang if it hung on her hips as it was made; and that, now */
+  private readonly made: Float64Array;
+  private readonly there: Float64Array;
+  private hips: Float64Array | null = null;
 
   constructor(readonly d: SkirtData, shapes: Shape[]) {
     const { nu, nv } = d;
@@ -75,21 +71,16 @@ export class Cloth {
     for (let i = 0; i < n * 3; i++) this.x[i] = d.at[i] / 1000;
     this.p = this.x.slice();
     this.v = new Float64Array(n * 3);
+    this.made = this.x.slice();
+    this.there = this.x.slice();
     this.from = this.x.slice(0, nu * d.sewn * 3);
     this.to = this.from.slice();
-    this.solids = shapes.map((s) => ({ s, m: new Float64Array(16), inv: new Float64Array(16), rMax: Math.max(...s.r) / 1000 + 0.03 }));
+    this.her = new Solid(shapes.filter((q) => /Hips|Leg/.test(q.bone)));
     const a: number[] = [];
     const b: number[] = [];
     const l: number[] = [];
     const g: number[] = [];
-    // (a strip's last column has nobody after it)
-    const last = d.slit === undefined ? nu : nu - 1;
-    if (d.slit !== undefined) for (let j = d.sewn; j < d.slit; j++) {
-      a.push(j * nu);
-      b.push(j * nu + nu - 1);
-      l.push(0);
-      g.push(0);
-    }
+    const cut = new Map((d.cuts ?? []).map((c) => [c.u, c.v]));
     const tie = (i: number, k: number, len: number, give: number) => {
       a.push(i);
       b.push(k);
@@ -106,9 +97,9 @@ export class Cloth {
     for (let j = 0; j < nv; j++) {
       const r = d.round[j] / 1000;
       for (let u = 0; u < nu; u++) {
-        const open = u >= last;
-        if (j >= d.sewn && !open) tie(at(u, j), at(u + 1, j), r, 0);
-        if (j >= d.sewn && (last === nu || u + 2 <= last)) tie(at(u, j), at(u + 2, j), r * 2, bend);
+        const open = cut.has(u);
+        if (j >= d.sewn && (!open || j < cut.get(u)!)) tie(at(u, j), at(u + 1, j), open ? 0 : r, 0);
+        if (j >= d.sewn && !open && !cut.has((u + 1) % nu)) tie(at(u, j), at(u + 2, j), r * 2, bend);
         if (j + 1 < nv && j + 1 >= d.sewn) {
           const h = d.drop[j] / 1000;
           tie(at(u, j), at(u, j + 1), h, 0);
@@ -131,59 +122,28 @@ export class Cloth {
   }
   /** Where a bone is now (its shape goes with it). */
   bone(name: string, m: ArrayLike<number>) {
-    for (const s of this.solids)
-      if (s.s.bone === name) {
-        for (let i = 0; i < 16; i++) s.m[i] = m[i];
-        rigidInverse(s.m, s.inv);
-      }
+    this.her.bone(name, m);
+    if (name !== "Hips") return;
+    // (first told where her hips are at rest: what it was made on)
+    if (!this.hips) {
+      this.hips = new Float64Array(16);
+      rigidInverse(m, this.hips);
+    }
+    const a = this.hips;
+    const { made, there } = this;
+    for (let i = 0; i < made.length; i += 3) {
+      const x = made[i], y = made[i + 1], z = made[i + 2];
+      const lx = a[0] * x + a[4] * y + a[8] * z + a[12], ly = a[1] * x + a[5] * y + a[9] * z + a[13], lz = a[2] * x + a[6] * y + a[10] * z + a[14];
+      there[i] = m[0] * lx + m[4] * ly + m[8] * lz + m[12];
+      there[i + 1] = m[1] * lx + m[5] * ly + m[9] * lz + m[13];
+      there[i + 2] = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
+    }
   }
   /** Where the sewn rows' point `i` is now. */
   sew(i: number, x: number, y: number, z: number) {
     this.to[i * 3] = x;
     this.to[i * 3 + 1] = y;
     this.to[i * 3 + 2] = z;
-  }
-
-  /** Off her by how much, and which way is out: 0 when `x y z` is clear of her. */
-  private push(x: number, y: number, z: number, out: Float64Array): number {
-    let most = 0;
-    for (const { s, m, inv, rMax } of this.solids) {
-      const ly = inv[1] * x + inv[5] * y + inv[9] * z + inv[13];
-      const t = (ly - s.y0) / s.dy;
-      if (t < 0 || t > s.n - 1) continue;
-      const lx = inv[0] * x + inv[4] * y + inv[8] * z + inv[12];
-      const lz = inv[2] * x + inv[6] * y + inv[10] * z + inv[14];
-      const k = Math.min(s.n - 2, Math.floor(t));
-      const f = t - k;
-      const cx = (s.cx[k] * (1 - f) + s.cx[k + 1] * f) / 1000;
-      const cz = (s.cz[k] * (1 - f) + s.cz[k + 1] * f) / 1000;
-      const dx = lx - cx;
-      const dz = lz - cz;
-      const d = Math.hypot(dx, dz);
-      if (d > rMax || d < 1e-6) continue;
-      let a = ((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI)) * s.a - 0.5;
-      if (a < 0) a += s.a;
-      const a0 = Math.floor(a) % s.a;
-      const a1 = (a0 + 1) % s.a;
-      const g = a - Math.floor(a);
-      const r0 = s.r[k * s.a + a0] * (1 - g) + s.r[k * s.a + a1] * g;
-      const r1 = s.r[(k + 1) * s.a + a0] * (1 - g) + s.r[(k + 1) * s.a + a1] * g;
-      const r = (r0 * (1 - f) + r1 * f) / 1000 + SKIN;
-      const deep = r - d;
-      if (deep <= most) continue;
-      most = deep;
-      // (which way her skin faces: out from the bone, leaning as it widens or narrows along it)
-      const lean = (r1 - r0) / 1000 / s.dy;
-      const q = 1 / Math.sqrt(1 + lean * lean);
-      const nx = (dx / d) * q;
-      const ny = -lean * q;
-      const nz = (dz / d) * q;
-      out[0] = m[0] * nx + m[4] * ny + m[8] * nz;
-      out[1] = m[1] * nx + m[5] * ny + m[9] * nz;
-      out[2] = m[2] * nx + m[6] * ny + m[10] * nz;
-      out[3] = deep * q;
-    }
-    return most > 0 ? out[3] : 0;
   }
 
   /** `dt` seconds on. (The bones and the sewn rows have been told first.) */
@@ -203,11 +163,16 @@ export class Cloth {
     if (k < 1) return;
     const { x, p, v, n, ca, cb, len, give, d } = this;
     const nu = d.nu;
-    const strip = d.slit !== undefined;
-    const o = new Float64Array(4);
+    const cut = new Set((d.cuts ?? []).map((c) => c.u));
+    const prev = Array.from({ length: nu }, (_, u) => (cut.has((u + nu - 1) % nu) ? u : (u + nu - 1) % nu));
+    const next = Array.from({ length: nu }, (_, u) => (cut.has(u) ? u : (u + 1) % nu));
+    const her = this.her;
+    const o = her.out;
     const drag = Math.exp(-H * 0.9);
     const free = nu * d.sewn;
     const hh = H * H;
+    const keep = (d.keep ?? 0) * H;
+    const there = this.there;
     for (let s = 1; s <= k; s++) {
       const f = s / k;
       p.set(x);
@@ -219,8 +184,8 @@ export class Cloth {
         v[q + 2] *= drag;
         // the air: it holds back what moves face on, and lets by what moves along the cloth
         const u = i % nu;
-        const l = strip ? i - (u ? 1 : 0) : i - u + ((u + nu - 1) % nu);
-        const r = strip ? i + (u < nu - 1 ? 1 : 0) : i - u + ((u + 1) % nu);
+        const l = i - u + prev[u];
+        const r = i - u + next[u];
         const a = i - nu;
         const b = i + nu < n ? i + nu : i;
         const ax = x[r * 3] - x[l * 3], ay = x[r * 3 + 1] - x[l * 3 + 1], az = x[r * 3 + 2] - x[l * 3 + 2];
@@ -235,6 +200,13 @@ export class Cloth {
         v[q] -= c * nx;
         v[q + 1] -= c * ny;
         v[q + 2] -= c * nz;
+        if (keep) {
+          // (more near her hips than at the hem)
+          const k = keep * (1.6 - (1.2 * i) / n);
+          v[q] += (there[q] - x[q]) * k;
+          v[q + 1] += (there[q + 1] - x[q + 1]) * k;
+          v[q + 2] += (there[q + 2] - x[q + 2]) * k;
+        }
         x[q] += v[q] * H;
         x[q + 1] += v[q + 1] * H;
         x[q + 2] += v[q + 2] * H;
@@ -273,7 +245,7 @@ export class Cloth {
           x[q + 1] += dy * e;
           x[q + 2] += dz * e;
         }
-        const deep = this.push(x[q], x[q + 1], x[q + 2], o);
+        const deep = her.depth(x[q], x[q + 1], x[q + 2], SKIN);
         if (deep > 0) {
           x[q] += o[0] * deep;
           x[q + 1] += o[1] * deep;
@@ -281,7 +253,7 @@ export class Cloth {
           // cloth on skin holds a little: what slid along her this step slides less
           const mx = x[q] - p[q], my = x[q + 1] - p[q + 1], mz = x[q + 2] - p[q + 2];
           const mn = mx * o[0] + my * o[1] + mz * o[2];
-          const hold = 0.12;
+          const hold = 0.03;
           x[q] -= (mx - mn * o[0]) * hold;
           x[q + 1] -= (my - mn * o[1]) * hold;
           x[q + 2] -= (mz - mn * o[2]) * hold;
@@ -342,14 +314,22 @@ export class Drape {
   readonly nor: Float32Array;
   private readonly cols: number;
   private readonly rows: number;
+  /** each drawn column's four columns of the net, and how much of each (and of which way the sheet runs there) */
+  private readonly qu: Uint16Array;
   private readonly wu: Float32Array;
   private readonly wv: Float32Array;
   private readonly iv: Uint16Array;
 
-  constructor(readonly d: SkirtData, readonly ku = 2, readonly kv = 3, readonly to = 1) {
+  constructor(readonly d: SkirtData, ku = 2, kv = 3, to = 1) {
     const { nu, nv } = d;
-    const squares = d.slit === undefined ? nu : nu - 1;
-    const cols = (this.cols = squares * ku + 1);
+    // round it panel by panel (a panel ends at a slit; with none, one panel meets itself)
+    const cuts = (d.cuts ?? []).map((c) => c.u).sort((a, b) => a - b);
+    const panels = cuts.length ? cuts.map((c, k) => ({ from: (c + 1) % nu, n: (cuts[(k + 1) % cuts.length] - c - 1 + nu * (cuts.length === 1 || cuts[(k + 1) % cuts.length] <= c ? 1 : 0)) % (nu + 1) })) : [{ from: 0, n: nu }];
+    const round: { p: number; s: number }[] = [];
+    panels.forEach((p, k) => {
+      for (let i = 0; i <= p.n * ku; i++) round.push({ p: k, s: i / ku });
+    });
+    const cols = (this.cols = round.length);
     const rows = (this.rows = Math.max(2, Math.round((nv - 1) * kv * to) + 1));
     this.count = cols * rows;
     this.pos = new Float32Array(this.count * 3);
@@ -357,8 +337,30 @@ export class Drape {
     this.uv = new Float32Array(this.count * 2);
     const b = (t: number) => [((1 - t) ** 3) / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
     const db = (t: number) => [-((1 - t) ** 2) / 2, (3 * t * t - 4 * t) / 2, (-3 * t * t + 2 * t + 1) / 2, (t * t) / 2];
-    this.wu = new Float32Array(ku * 8);
-    for (let k = 0; k < ku; k++) this.wu.set([...b(k / ku), ...db(k / ku)], k * 8);
+    this.qu = new Uint16Array(cols * 4);
+    this.wu = new Float32Array(cols * 8);
+    round.forEach(({ p, s }, i) => {
+      const { from, n } = panels[p];
+      const whole = !cuts.length;
+      const c = whole ? Math.floor(s) : Math.min(n - 1, Math.floor(s));
+      const t = s - c;
+      const at = [0, 0, 0, 0];
+      const w = new Float32Array(8);
+      const add = (col: number, wb: number, wd: number) => {
+        // (at a slit's edge the sheet reaches the last column itself: what's past it is the ones before, mirrored)
+        if (!whole && col < 0) return void (add(0, wb * 2, wd * 2), add(-col, -wb, -wd));
+        if (!whole && col > n) return void (add(n, wb * 2, wd * 2), add(2 * n - col, -wb, -wd));
+        const k = col - (c - 1);
+        at[k] = (((from + col) % nu) + nu) % nu;
+        w[k] += wb;
+        w[4 + k] += wd;
+      };
+      const B = b(t);
+      const D = db(t);
+      for (let k = 0; k < 4; k++) add(c - 1 + k, B[k], D[k]);
+      this.qu.set(at, i * 4);
+      this.wu.set(w, i * 8);
+    });
     this.wv = new Float32Array(rows * 8);
     this.iv = new Uint16Array(rows * 4);
     const down = [0];
@@ -394,13 +396,14 @@ export class Drape {
       const y = down[i] + (down[i + 1] - down[i]) * t;
       const r = (d.round[i] + (d.round[i + 1] - d.round[i]) * t) / widest;
       for (let u = 0; u < cols; u++) {
-        this.uv[(j * cols + u) * 2] = ((u / ku - squares / 2) * widest * (0.55 + 0.45 * r)) / 1000;
+        this.uv[(j * cols + u) * 2] = ((round[u].s + panels[round[u].p].from - nu / 2) * widest * (0.55 + 0.45 * r)) / 1000;
         this.uv[(j * cols + u) * 2 + 1] = y;
       }
     }
     const I: number[] = [];
     for (let j = 0; j < rows - 1; j++)
       for (let u = 0; u < cols - 1; u++) {
+        if (round[u].p !== round[u + 1].p) continue;
         const a = j * cols + u;
         I.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1);
       }
@@ -409,9 +412,8 @@ export class Drape {
 
   /** The sheet as the net is now (`off`: this far out from it, a layer over or under another). */
   draw(x: Float64Array, off = 0) {
-    const { cols, rows, ku, wu, wv, iv, pos, nor } = this;
+    const { cols, rows, qu, wu, wv, iv, pos, nor } = this;
     const nu = this.d.nu;
-    const strip = this.d.slit !== undefined;
     // down first, for each column of the net; then round
     const C = new Float64Array(nu * 9);
     for (let j = 0; j < rows; j++) {
@@ -424,28 +426,14 @@ export class Drape {
         C[k + 3] = x[a + i] * wv[o + 4] + x[b + i] * wv[o + 5] + x[c + i] * wv[o + 6] + x[e + i] * wv[o + 7];
       }
       for (let u = 0; u < cols; u++) {
-        const col = Math.floor(u / ku);
-        const f = (u % ku) * 8;
         let px = 0, py = 0, pz = 0, ux = 0, uy = 0, uz = 0, vx = 0, vy = 0, vz = 0;
-        const take = (c: number, w: number, dw: number) => {
-          const s = c * 9;
+        for (let k = 0; k < 4; k++) {
+          const w = wu[u * 8 + k];
+          const dw = wu[u * 8 + 4 + k];
+          const s = qu[u * 4 + k] * 9;
           px += C[s] * w; py += C[s + 1] * w; pz += C[s + 2] * w;
           ux += C[s] * dw; uy += C[s + 1] * dw; uz += C[s + 2] * dw;
           vx += C[s + 3] * w; vy += C[s + 4] * w; vz += C[s + 5] * w;
-        };
-        for (let k = 0; k < 4; k++) {
-          const c = col - 1 + k;
-          const w = wu[f + k];
-          const dw = wu[f + 4 + k];
-          if (!strip) take(((c % nu) + nu) % nu, w, dw);
-          // (at a strip's edges the sheet reaches the last column itself: what's past it is the ones before, mirrored)
-          else if (c < 0) {
-            take(0, w * 2, dw * 2);
-            take(-c, -w, -dw);
-          } else if (c > nu - 1) {
-            take(nu - 1, w * 2, dw * 2);
-            take(2 * (nu - 1) - c, -w, -dw);
-          } else take(c, w, dw);
         }
         let nx = uz * vy - uy * vz, ny = ux * vz - uz * vx, nz = uy * vx - ux * vy;
         const L = Math.hypot(nx, ny, nz) || 1;
