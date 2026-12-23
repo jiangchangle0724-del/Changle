@@ -270,7 +270,7 @@ def table(browser):
             sizes = [g.evaluate("Math.max(document.scrollingElement.scrollWidth, innerWidth)") for g in everyone]
             if set(sizes) != {390}:
                 wrong("a page is wider than its phone", sizes, did[-20:])
-    errs = [(g._name, e[:200]) for g in everyone for e in g._errs if not re.search("WebSocket|ERR_|Failed to load|sessionStorage|vibrate", e)]
+    errs = [(g._name, e[:200]) for g in everyone for e in g._errs if not re.search("WebSocket|ERR_|Failed to load|(local|session)Storage' property|vibrate", e)]  # (the blank page of somebody who left has no storage)
     if errs:
         wrong("page errors", errs[:3])
     print(f"table {code}, seed {SEED}, {STEPS} steps, {many} phones: card {view(host)['n']}, {bad} wrong")
