@@ -368,7 +368,7 @@ export function Hall() {
   const slug = example?.slug;
   return (
     <div
-      class="page sell hall"
+      class="page page-room sell hall"
       onClickCapture={(event) => {
         if (event.target instanceof Element && event.target.closest("a")?.getAttribute("href") === APPLY) track({ kind: "sell", page: "sell", what: "open" });
       }}

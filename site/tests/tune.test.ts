@@ -99,9 +99,10 @@ for (const id of LISTS) {
   const on = (d: string, zh = true, daily = true) => shelf(zh, new Date(`${d}T12:00:00`), daily).map((r) => r.id);
   ok(on("2026-12-21").slice(0, 3).join() === "daily,hits,xmas" && firstRec(true) === "hits" && !on("2026-12-21").includes("cny"), "December: it opens at 人人会唱, today's record on its left and 圣诞 on its right");
   ok(on("2027-02-06")[2] === "cny" && !on("2027-02-06").includes("xmas"), "New Year: 新年 there instead");
-  ok(!on("2027-06-01").some((x) => x === "xmas" || x === "cny") && on("2027-06-01").length === CRATE.length - 2, "the rest of the year neither, and everything else is there");
-  ok(on("2027-06-01", false)[1] === "en" && firstRec(false) === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 2, "an English phone starts at Pop Hits, nothing lost");
-  ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - 3, "at a table of phones: no record of the day, and still one on either side");
+  ok(on("2026-12-21")[3] === "nye" && on("2026-12-31")[2] === "nye" && on("2027-01-03")[2] === "nye" && !on("2026-12-31").includes("xmas") && !on("2027-01-04").includes("nye") && !on("2026-12-19").includes("nye"), "跨年: from Dec 20, after 圣诞, then in its place, and over into January");
+  ok(!on("2027-06-01").some((x) => x === "xmas" || x === "nye" || x === "cny") && on("2027-06-01").length === CRATE.length - 3, "the rest of the year none of them, and everything else is there");
+  ok(on("2027-06-01", false)[1] === "en" && firstRec(false) === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 3, "an English phone starts at Pop Hits, nothing lost");
+  ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - 4, "at a table of phones: no record of the day, and still one on either side");
   ok(CRATE.filter((r) => isList(r.id)).length === LISTS.length, "every list is on the shelf");
 }
 

@@ -46,6 +46,8 @@ document.addEventListener(
   },
   true,
 );
+// (with a mouse, a row that slides sideways has an arrow at its ends: T99)
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 const parts = partsOf(location.pathname);
 const buyer = parts[0] !== "my" && parts[0] !== "sell" && parts[0] !== "hall";
 

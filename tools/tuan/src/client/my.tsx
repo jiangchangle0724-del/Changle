@@ -284,6 +284,7 @@ addEventListener("storage", event => {
 });
 
 startApp();
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 document.documentElement.addEventListener("click", () => {});
 document.addEventListener("click", event => {
   const summary = event.target instanceof Element ? event.target.closest("summary") : null;

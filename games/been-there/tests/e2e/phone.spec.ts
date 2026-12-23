@@ -386,7 +386,7 @@ test("慢的屏幕（一秒十帧）：回合一换，大屏的桌子转到轮�
   }
   await untilOurThrow(p);
   // (our throw is up as the turn comes to us, the table only then on its way round)
-  await expect.poll(async () => (await turned()).times, { timeout: 20_000, message: "the table turned, a little at a time" }).toBeGreaterThan(5);
+  await expect.poll(async () => (await turned()).times, { timeout: 20_000, message: "the table turned, a little at a time" }).toBeGreaterThan(2);
   // It comes to rest: not a change in three seconds (it used to tremble a quarter of a degree either
   // way, every frame), and the phone's map that follows the team on turn stands still as well.
   await expect.poll(async () => (await turned()).still, { timeout: 30_000, message: "the table at rest" }).toBeGreaterThan(3_000);

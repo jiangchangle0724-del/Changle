@@ -217,6 +217,8 @@ const scenes = [
   { name: "home-front", path: "/", players: 5, steps: [["wait", 9000]], seconds: 9, film: true },
   { name: "home-nye", path: "/nye", players: 5, steps: [["wait", 9000]], seconds: 9, film: true },
   { name: "home-nye-poster", path: "/nye", players: 5, steps: [["wait", 2600], ["click", ".nye-share button", 0]], seconds: 11 },
+  { name: "home-cny", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0]], seconds: 9, film: true },
+  { name: "home-cny-slip", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0], ["until", ".cny-sky[data-now=falls]"], ["wait", 1200], ["click", ".cny-tap", 0]], seconds: 11 },
   { name: "home-install", path: "/me", players: 4, steps: [["until", ".me-links button"], ["wait", 1500], ["click", ".me-links button", 1]], seconds: 11 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },

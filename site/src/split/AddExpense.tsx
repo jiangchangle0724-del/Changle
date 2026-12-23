@@ -10,7 +10,7 @@
  * already recorded says so in place of the line under the amount (twins.ts).
  */
 import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, CopyPlus, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
@@ -103,7 +103,14 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   // (the kept draft as it was when this opened: the page may keep another as this one closes)
   const [kept] = useState(() => keptNow ?? null);
   const [draft, setRaw] = useState<Draft>(() => kept?.draft ?? start.draft);
-  const [sheet, setSheet] = useState<"payer" | "share" | "person" | "currency" | "rate" | "details" | "sentence" | null>(sayIt ? "sentence" : null);
+  const [sheet, setSheet] = useState<"payer" | "share" | "person" | "currency" | "rate" | "details" | "sentence" | null>(null);
+  // 一句话 at the ledger's foot opens 记一笔 with its sheet up. (Put up once this page is there, and not with it: what
+  // the back button closes stands in the order it opened, and closing one takes whatever is above it along. The sheet
+  // first and the page on top, 填上 shut the page itself and nothing was filled in: live 12-21 to 12-22.)
+  const cameToSay = useRef(!!sayIt);
+  useLayoutEffect(() => {
+    if (cameToSay.current) setSheet("sentence");
+  }, []);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
   // rest of the details). A day picked here is never replaced by one read off a receipt.
@@ -708,7 +715,11 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
       <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} member={member} live={editing?.items ? editing : undefined} />
       <SentenceSheet
         open={sheet === "sentence"}
-        onClose={() => setSheet(null)}
+        onClose={() => {
+          setSheet(null);
+          // (shut with nothing filled in, it leads back to where 一句话 was tapped)
+          if (cameToSay.current) onClose();
+        }}
         ledger={ledger}
         me={me}
         lang={lang}
@@ -717,6 +728,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
         onFill={(d) => {
           // (a day said is a day picked: a receipt read afterwards doesn't change it)
           if (d.date !== draft.date) dayPicked.current = true;
+          cameToSay.current = false;
           setDraft(d);
           setSheet(null);
         }}

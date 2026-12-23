@@ -39,10 +39,11 @@
 @media (max-height: 640px) { .places .cover { height: calc(var(--tap) * 2.4); } }
 @media (max-height: 580px) { .places .cover { height: calc(var(--tap) * 1.8); } }
 /* The dish kept the photo's place: it goes as the photo comes, or it would show through one that is faded (closed, 否决). */
-.cover > .dish { transition: opacity var(--dur-enter) var(--ease-out); }
 .cover.seen > .dish { opacity: 0; }
-.cover .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }
+.cover .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .cover .photo.seen { opacity: 1; }
+/* Only while someone is looking: further down the list, or kept by the phone, it's there at once. */
+.cover.fades > .dish, .cover.fades .photo, .place.vetoed .cover .photo { transition: opacity var(--dur-enter) var(--ease-out); }
 .cover figcaption {
   position: absolute;
   right: var(--space-2);

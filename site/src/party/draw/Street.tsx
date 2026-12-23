@@ -288,6 +288,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     const el = walk.current;
     const s = street.current;
     if (!p || !el || !s) return;
+    touched.current = performance.now();
     const to = p.stops[clamp(i, 0, p.stops.length - 1)];
     if (reduced() || Math.abs(to - el.scrollLeft) < 2) {
       el.scrollLeft = to;
@@ -311,7 +312,8 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       return;
     }
     stopTune.current = drawSound.tune(tuneOf(lines));
-    own.current[i] = { is: "run", t0: performance.now() };
+    touched.current = performance.now();
+    own.current[i] = { is: "run", t0: touched.current };
     setLight(signs[i].color, 0.4);
     street.current?.wake();
   };

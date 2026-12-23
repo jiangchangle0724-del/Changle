@@ -1164,6 +1164,69 @@ def t_postit_own(browser):
     pg.context.close()
 
 
+PAD_WORDS = [f"道具{i}号=Prop number {i}" for i in range(1, 31)]
+
+
+def pi_ai(pg, left):
+    """The rooms server's AI, made up here: `left` as /ai/status has it (None: a member; 0: nobody's member)."""
+    asked = []
+    head = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
+
+    def answer(route, body):
+        if route.request.method == "OPTIONS":
+            route.fulfill(status=204, headers=head)
+        else:
+            route.fulfill(status=200, headers=head, json=body)
+
+    def words(route):
+        if route.request.method == "POST":
+            asked.append(route.request.post_data_json)
+        answer(route, {"words": PAD_WORDS, "left": left})
+
+    pg.route("**/api/ai/status", lambda route: answer(route, {"on": True, "left": left}))
+    pg.route("**/api/ai/words", words)
+    return asked
+
+
+def t_postit_ai(browser):
+    """AI 写一本: a member names a theme and gets a pad nobody has read; anybody else is shown the way in, and writes by hand."""
+    pg = phone(browser, "ai", players=PLAYERS[:3])
+    asked = pi_ai(pg, None)
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("radio", name="自己写", exact=True).click()
+    pg.get_by_role("button", name="说个主题，AI 来写").click()
+    go = pg.get_by_role("button", name="写 30 个词")
+    ok(until(lambda: go.count() == 1) and go.is_disabled(), "the AI's pad: a theme first")
+    pg.locator(".pi-own-says.is-themes button").first.click()
+    pg.wait_for_timeout(300)
+    shot(pg, "pi-ai")
+    go.click()
+    down = pg.locator(".pi-own-wall .is-down")
+    ok(until(lambda: down.count() == 30) and "道具" not in pg.locator(".pi-own").inner_text(), "thirty notes, all face down")
+    ok(asked == [{"theme": "港片", "family": False, "had": []}], f"nothing but the theme is sent {asked}")
+    ok(pg.get_by_role("textbox", name="这本叫什么").input_value() == "港片", "the pad is called what it is about")
+    pg.wait_for_timeout(1200)
+    shot(pg, "pi-ai-dealt")
+    pg.get_by_role("button", name="好了，30 个词").click()
+    ok(until(lambda: pg.get_by_role("radio", name="港片 (30 个词)").get_attribute("aria-checked") == "true"), "it stands on the shelf, to be played")
+    errors([pg])
+    pg.context.close()
+    pg = phone(browser, "ai-guest", players=PLAYERS[:3])
+    asked = pi_ai(pg, 0)
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("radio", name="自己写", exact=True).click()
+    pg.get_by_role("button", name="说个主题，AI 来写").click()
+    ok(until(lambda: pg.locator(".members-ai").count() == 1), "no member: what it does, and the way in")
+    pg.wait_for_timeout(500)
+    shot(pg, "pi-ai-guest")
+    pg.get_by_role("button", name="自己写，免费").click()
+    ok(until(lambda: pg.get_by_role("textbox", name="写一个词").count() == 1) and not asked, "and a pad of their own by hand, as before")
+    errors([pg])
+    pg.context.close()
+
+
 def pi_scribble(pg):
     """Draw on the note with a finger: two eyes and a smile."""
     box = pg.locator(".pi-write-face").bounding_box()
@@ -3343,7 +3406,7 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_own, t_postit_film, t_postit_online],
+    "postit": [t_postit_single, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
